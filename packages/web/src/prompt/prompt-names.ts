@@ -4,7 +4,8 @@ import {
     type GameManifest,
     type MapLandmark,
     type Position3D,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
+import { boundedName, isSendableId } from './prompt-limits.js';
 
 /*
  * How the AI prompt and the questions it is asked name the area, the difficulty and a live actor
@@ -18,7 +19,8 @@ export const PROMPT_ACTOR_TEXT_MAX_CHARS = 48;
 export const UNLISTED_AREA = "an area the game's map data doesn't list";
 
 /**
- * The area's registry name (with its act), or undefined when the registry doesn't list it. Out of
+ * The area's registry name (with its act), or undefined when the registry doesn't list it, or
+ * lists one longer than a question carries (CHAT-24). Out of
  * context, where the pack gives levels, the whole list: "Lea Monde › Wine Cellar › Gallows"
  * (MAP-39), ending at the floor the player is on when `position` says which.
  */
@@ -29,7 +31,8 @@ export function findAreaName(
 ): string | undefined {
     const loc = manifest.locations[locationId];
     if (!loc) return undefined;
-    return `${joinLevels(levelsHere(loc, position))}${loc.act ? ` (${loc.act})` : ''}`;
+    const name = `${joinLevels(levelsHere(loc, position))}${loc.act ? ` (${loc.act})` : ''}`;
+    return boundedName(name);
 }
 
 /** The area as the prompt and the chips name it. */
@@ -62,7 +65,8 @@ export function promptPinLabel(lm: Pick<MapLandmark, 'kind' | 'label'>): string 
     return boundedActorText(lm.label) ?? (lm.kind === 'enemy' ? 'this enemy' : 'this character');
 }
 
-/** A pin's id as the prompt may carry it: undefined for a live actor's over-long id. */
+/** A pin's id as the prompt may carry it: undefined for one over the limit, a live actor's sooner. */
 export function promptPinId(lm: Pick<MapLandmark, 'kind' | 'id'>): string | undefined {
-    return isActor(lm) ? boundedActorText(lm.id) : lm.id;
+    if (isActor(lm)) return boundedActorText(lm.id);
+    return isSendableId(lm.id) ? lm.id : undefined;
 }

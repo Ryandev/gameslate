@@ -1,10 +1,10 @@
 import { useContext } from 'react';
-import { NEVER_READ, type PluginsResponse, type PluginView } from '@gameslate/sdk';
+import { NEVER_READ, type PluginsResponse, type PluginView } from '@mabelguide/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { MayChange } from './PluginFiles.js';
 
 /*
- * What GameSlate reads, in Settings → Plugins (docs/specs/settings.md, SETTINGS-71 to 79): the
+ * What Mabel reads, in Settings → Plugins (docs/specs/settings.md, SETTINGS-71 to 79): the
  * games being read now, what each plugin may read, Block / Allow for each game, and the blocks
  * that name nothing offered now. Every word from a manifest or a game is shown as text; the
  * labels are the core's.
@@ -13,16 +13,13 @@ import { MayChange } from './PluginFiles.js';
 const sinceOf = (iso: string) =>
     new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-/** SETTINGS-71: one line a game, or why there is none. */
+/** SETTINGS-71: one line a game; its page draws it only while one is read. */
 export function ReadingNow({ reading }: { reading: PluginsResponse['reading'] }) {
     return (
         <div className="plugin-block reading-now" aria-live="polite">
             <div className="sec-kicker">
                 <span>Reading now</span>
             </div>
-            {reading.length === 0 && (
-                <p className="plugin-job-note">GameSlate isn&apos;t reading a game.</p>
-            )}
             {reading.map(r => (
                 <p key={r.gameId} className="plugin-job-note">
                     {r.known ? (
@@ -91,7 +88,7 @@ export function BlocksNotOffered({
         <>
             {blocks.problem && (
                 <p className="plugin-job-note is-error" role="alert">
-                    {blocks.problem}: GameSlate reads no game and builds no maps until the file
+                    {blocks.problem}: Mabel reads no game and builds no maps until the file
                     reading-blocks.json in its config folder is fixed or removed.
                 </p>
             )}

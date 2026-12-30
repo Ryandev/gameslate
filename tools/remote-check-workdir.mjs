@@ -64,12 +64,12 @@ export function prepareMirror(layout, repo, init = initBare) {
 
 /* caches kept per repo, newest first: a lockfile change makes a new one */
 export const KEEP_CACHES = 3;
-export const RUN_REF = runId => `refs/gameslate-runs/${runId}`;
+export const RUN_REF = runId => `refs/mabel-runs/${runId}`;
 /*
  * kept after each run, so the next push finds what the mirror has: with no ref left, git sends
  * the whole history every time (the correctness review, 2026-12-23)
  */
-export const LAST_BASE_REF = 'refs/gameslate/last-base';
+export const LAST_BASE_REF = 'refs/mabel/last-base';
 /* a cache this recent may be being copied by another run: pruning leaves it */
 export const CACHE_IN_USE_MS = 30 * 60_000;
 /* the runner's git never runs a hook or an fsmonitor command a checked tree could have set */
@@ -225,7 +225,7 @@ export function resetWorkdir(layout, args, env) {
      * XDG_CONFIG_HOME are the check's (it can write them): git would read `git/attributes` and
      * `git/ignore` there, so they point at an empty folder of the runner's own.
      */
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-reset-'));
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-reset-'));
     const empty = path.join(scratch, 'empty');
     fs.mkdirSync(empty);
     const gitEnv = {
@@ -303,7 +303,7 @@ export const STALE_RUN_REF_MS = 7 * 24 * 60 * 60_000;
 export function pruneRunRefs(mirror, wallNow, env = process.env) {
     const refs = git(
         mirror,
-        ['for-each-ref', '--format=%(refname) %(committerdate:unix)', 'refs/gameslate-runs/'],
+        ['for-each-ref', '--format=%(refname) %(committerdate:unix)', 'refs/mabel-runs/'],
         env,
     );
     const pruned = [];

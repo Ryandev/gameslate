@@ -47,10 +47,10 @@ function fakeHost(answers: { dpiAware?: boolean } = {}) {
 }
 
 const data = trayWorkerData({
-    koffiPath: '/home/user/GameSlate/app/koffi.node',
-    iconPath: '/home/user/GameSlate/app/gameslate.ico',
-    title: 'GameSlate on port 4310',
-    tip: 'GameSlate',
+    koffiPath: '/home/user/Mabel/app/koffi.node',
+    iconPath: '/home/user/Mabel/app/mabel.ico',
+    title: 'Mabel on port 4310',
+    tip: 'Mabel',
     status: newStatusBuffer(),
 });
 

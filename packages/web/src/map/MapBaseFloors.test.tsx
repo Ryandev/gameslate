@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MapLayer } from '@gameslate/sdk';
+import type { MapLayer } from '@mabelguide/sdk';
 import { FADE_MS, HOLD_LIMIT_MS } from '../hooks/useFloorCrossfade.js';
 import { MapBaseFloors, leavingProps, type FloorCamera } from './MapBaseFloors.js';
 import type { BaseMapProps } from './MapLayers.js';
@@ -355,6 +355,36 @@ describe('MapBaseFloors', () => {
                 host.querySelector('image')?.dispatchEvent(new Event('load'));
             });
             expect(leaving()?.classList.contains('is-fading-out')).toBe(true);
+        });
+
+        it('MAP-466, MAP-598: a floor whose mesh is being read holds the old one until it is', () => {
+            const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
+            const over = (meshPending: boolean) => ({ kind: 'mesh' as const, meshPending });
+            show(floor('b1'), camera);
+            show(floor('f1'), camera, false, over(true));
+            act(() => {
+                vi.advanceTimersByTime(FADE_MS * 3);
+            });
+            expect(leaving()).not.toBeNull();
+            expect(leaving()?.classList.contains('is-fading-out')).toBe(false);
+        });
+
+        it('MAP-598: a floor whose mesh did not load has no canvas and does not hold the old one', () => {
+            const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
+            const over = (meshUnread: boolean) => ({
+                kind: 'mesh' as const,
+                gameId: 'g',
+                meshUnread,
+            });
+            show(floor('b1'), camera);
+            show(floor('f1'), camera, false, over(true));
+            act(() => {
+                vi.advanceTimersByTime(FADE_MS + 20);
+            });
+            expect(leaving()).toBeNull();
+            expect(host.querySelector('.map-webgl-canvas')).toBeNull();
+            show(floor('f1'), camera, false, over(false));
+            expect(host.querySelector('.map-webgl-canvas')).not.toBeNull();
         });
 
         it('MAP-466: a floor whose plan is being fetched holds the old one until it comes', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { UpdateStatusSchema } from '@gameslate/sdk';
+import { UpdateStatusSchema } from '@mabelguide/sdk';
 import { UpdateStateSchema } from './update-state.js';
 
 /*

@@ -26,13 +26,13 @@ describe('tools/build-demo.mjs guard', () => {
         const r = spawnSync(process.execPath, [SCRIPT], {
             cwd: ROOT,
             encoding: 'utf8',
-            env: { ...process.env, GAMESLATE_DEMO_PLUGIN_DIR: empty },
+            env: { ...process.env, MABEL_DEMO_PLUGIN_DIR: empty },
             timeout: 60_000,
         });
         expect(r.status).not.toBe(0);
         expect(r.stderr).not.toContain('ENOENT');
         expect(r.stderr).toContain(
-            `Error: ${path.join(empty, 'assets.js')} is missing: GAMESLATE_DEMO_PLUGIN_DIR names a folder without the plugin's build\n`,
+            `Error: ${path.join(empty, 'assets.js')} is missing: MABEL_DEMO_PLUGIN_DIR names a folder without the plugin's build\n`,
         );
     }, 60_000);
 
@@ -42,12 +42,12 @@ describe('tools/build-demo.mjs guard', () => {
         const r = spawnSync(process.execPath, [PREFLIGHT], {
             cwd: ROOT,
             encoding: 'utf8',
-            env: { ...process.env, GAMESLATE_DEMO_PLUGIN_DIR: empty },
+            env: { ...process.env, MABEL_DEMO_PLUGIN_DIR: empty },
             timeout: 60_000,
         });
         expect(r.status).not.toBe(0);
         expect(r.stderr).toContain(
-            `Error: ${path.join(empty, 'assets.js')} is missing: GAMESLATE_DEMO_PLUGIN_DIR names a folder without the plugin's build\n`,
+            `Error: ${path.join(empty, 'assets.js')} is missing: MABEL_DEMO_PLUGIN_DIR names a folder without the plugin's build\n`,
         );
     }, 60_000);
 
@@ -55,11 +55,9 @@ describe('tools/build-demo.mjs guard', () => {
         'DEMO-46: the message shows the named folder as given, wherever the checkout (%s) is',
         root => {
             const named = path.join(os.tmpdir(), 'gs-named-plugin');
-            expect(() =>
-                assertPluginBuilt(root, named, { GAMESLATE_DEMO_PLUGIN_DIR: named }),
-            ).toThrow(
+            expect(() => assertPluginBuilt(root, named, { MABEL_DEMO_PLUGIN_DIR: named })).toThrow(
                 new Error(
-                    `${path.join(named, 'assets.js')} is missing: GAMESLATE_DEMO_PLUGIN_DIR names a folder without the plugin's build`,
+                    `${path.join(named, 'assets.js')} is missing: MABEL_DEMO_PLUGIN_DIR names a folder without the plugin's build`,
                 ),
             );
         },

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { pluginPermissions } from '@gameslate/sdk';
+import { pluginPermissions } from '@mabelguide/sdk';
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { root, versionOn } from '../testing/install-harness.js';
@@ -32,6 +32,25 @@ describe('PLUGINS-61: reading plugins-wanted.json', () => {
         expect(installer.choiceProblem).toBeNull();
         expect(s.installed()).toEqual([]);
         expect(installer.knownList().map(k => k.id)).toEqual(['demo', 'other']);
+    });
+
+    it('PLUGINS-72: an install that has plugins and no choice file (made before the file existed) keeps them: nothing fetched, removed or hidden, the record untouched', async () => {
+        const pin = demo();
+        const { s, requests, make } = firstStartRig([pin, pinFor('other')]);
+        /* the player's earlier install of demo, and their own hiding of another plugin */
+        await make().installKnown('demo', pin.entry.sha256);
+        const before = fs.readFileSync(path.join(root, STATE_FILE), 'utf8');
+        const seen = requests.length;
+        expect(fs.existsSync(wantedFile())).toBe(false);
+        const installer = make();
+        await new FirstStartInstall(installer, wantedFile()).start();
+        expect(requests.length).toBe(seen);
+        expect(installer.wanted()).toEqual({});
+        expect(installer.choiceProblem).toBeNull();
+        expect(s.installed()).toHaveLength(1);
+        expect(versionOn('demo')).toBe(pin.entry.version);
+        expect(fs.readFileSync(path.join(root, STATE_FILE), 'utf8')).toBe(before);
+        expect(savedState().chosen).toBeNull();
     });
 
     const BAD: Array<[string, string]> = [
@@ -153,7 +172,7 @@ describe('PLUGINS-63: a first-start install records no file line', () => {
         const pin = pinFor('demo', { folders: ['~/Games/Demo'] });
         const { s, make } = firstStartRig([pin]);
         const grants = new FileGrants(path.join(root, 'config'), () => {});
-        /* an earlier yes under this id (a plugin removed outside GameSlate): not carried over */
+        /* an earlier yes under this id (a plugin removed outside Mabel): not carried over */
         grants.acceptAll(pin.entry.manifest);
         expect(grants.getUnaccepted(pin.entry.manifest)).toEqual([]);
         writeChoice(['demo']);
@@ -229,5 +248,34 @@ describe('PLUGINS-67: only what the player chose, and never put back', () => {
         expect(requests).toEqual([]);
         expect(savedState().wanted.demo?.reason).toBe('it asks for more than you were shown');
         expect(installer.knownList().map(k => k.id)).toEqual(['demo']);
+    });
+});
+
+describe('LINUXINSTALL-40: why a put-back restores what the daemon recorded as well as the file', () => {
+    /* the daemon's side of a failed run: it read the new file into installed.json and then did
+     * not answer. These pin what the old file does to that record, so the installer puts the
+     * record back with the file (tests/linux-install.test.ts holds that it does). */
+    it('LINUXINSTALL-40: the old file under another installId is read again as a new choice', async () => {
+        const { make } = firstStartRig([demo(), pinFor('other')]);
+        writeChoice([], 'new-run');
+        await make().adoptChoice(wantedFile());
+        expect(savedState().chosen).toEqual({ installId: 'new-run', ids: [] });
+        writeChoice(['demo'], 'old-run');
+        await make().adoptChoice(wantedFile());
+        expect(savedState().chosen).toEqual({ installId: 'old-run', ids: ['demo'] });
+        expect(Object.keys(savedState().wanted)).toEqual(['demo']);
+    });
+
+    it('LINUXINSTALL-40: an old default "all" is ignored once a choice is recorded, so the failed run stays', async () => {
+        const { make } = firstStartRig([demo(), pinFor('other')]);
+        writeChoice([], 'new-run');
+        await make().adoptChoice(wantedFile());
+        fs.writeFileSync(
+            wantedFile(),
+            JSON.stringify({ installId: 'old-run', ids: ['demo', 'other'], byDefault: true }),
+        );
+        await make().adoptChoice(wantedFile());
+        expect(savedState().chosen?.installId).toBe('new-run');
+        expect(savedState().wanted).toEqual({});
     });
 });

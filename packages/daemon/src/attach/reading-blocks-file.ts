@@ -26,10 +26,9 @@ export type Blocks = z.infer<typeof BlocksSchema>;
 
 /** Why nothing is read while the file can't be used, in fixed words: the path and the parser's
  * text go to the log. */
-export const BLOCKS_UNREADABLE =
-    "Can't read what you blocked GameSlate from reading: can't be read";
-export const BLOCKS_DAMAGED = "Can't read what you blocked GameSlate from reading: damaged";
-export const BLOCKS_UNWRITABLE = "Can't save what you blocked GameSlate from reading";
+export const BLOCKS_UNREADABLE = "Can't read what you blocked Mabel from reading: can't be read";
+export const BLOCKS_DAMAGED = "Can't read what you blocked Mabel from reading: damaged";
+export const BLOCKS_UNWRITABLE = "Can't save what you blocked Mabel from reading";
 
 export type BlocksRead =
     { kind: 'ok'; blocks: Blocks } | { kind: 'problem'; reason: string; detail: string };

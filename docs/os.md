@@ -4,7 +4,7 @@
 because "platform" in the core already means a console (`docs/platforms.md`, the pattern this
 follows). Windows work (#21) then never edits the Linux code.
 
-**Decided (the maintainer, 2026-12-18): GameSlate supports Linux and Windows only; macOS is ruled out** (`plugin-architecture.md`), so there is no `macos/` folder and `osFor('darwin')` throws. **One exception (#181, OSPROC-14 to 17):** the demo daemon (`yarn demo`, `yarn ui:demo`) takes its OS as an explicit option, `tools/demo-os.ts`, which reads no process, because the demo feeds scripted state and attaches to no game; it is what lets the demo (and the `ui:demo` stamp) run on a Mac. It is given only by `tools/demo-daemon-main.ts` (`dist/gameslate-demo.mjs`, which no package lists); the shipped bundle's entry (`cli/main.ts`) gives none, and no environment variable or `NODE_ENV` chooses an OS.
+**Decided (the maintainer, 2026-12-18): Mabel supports Linux and Windows only; macOS is ruled out** (`plugin-architecture.md`), so there is no `macos/` folder and `osFor('darwin')` throws. **One exception (#181, OSPROC-14 to 17):** the demo daemon (`yarn demo`, `yarn ui:demo`) takes its OS as an explicit option, `tools/demo-os.ts`, which reads no process, because the demo feeds scripted state and attaches to no game; it is what lets the demo (and the `ui:demo` stamp) run on a Mac. It is given only by `tools/demo-daemon-main.ts` (`dist/mabel-demo.mjs`, which no package lists); the shipped bundle's entry (`cli/main.ts`) gives none, and no environment variable or `NODE_ENV` chooses an OS.
 
 ## Layout
 
@@ -24,7 +24,7 @@ Consoles (`platforms/<console>/`) sit on top: they ask the OS layer for a proces
 interface Os { id: 'linux' | 'windows'; processes: OsProcesses; network: OsNetwork; desktop: OsDesktop; dirs: OsDirs; ownReader; games? /* Windows: PC games */; bind() }
 interface OsProcesses {
     list /* pid, parent, program name: the process table, opening none */, listPids, parentPid,
-    isRunning, emulators /* programs GameSlate may open as emulators (Windows) */,
+    isRunning, emulators /* programs Mabel may open as emulators (Windows) */,
     ownerUid, exePath, commandLine, workingDirectory, environment, stat /* parent + start time */,
     executableBuildId, mappedPeExecutables /* Wine/Proton */, memoryFile,
     openMemory /* a MemoryReader over the process, or why the OS refused (both) */, udpSocketTables
@@ -34,7 +34,7 @@ interface OsProcesses {
 Both OSes have a process view (`docs/specs/os-processes.md`, OSPROC-). What an OS can't answer
 throws `OsUnsupportedError`, naming the OS, the operation and why; it never answers with nothing.
 Windows answers `list`, `listPids`, `parentPid`, `isRunning`, `emulators` and `openMemory` (known
-emulators only, WINMEM-02) and refuses the rest: they need a process opened, which GameSlate does
+emulators only, WINMEM-02) and refuses the rest: they need a process opened, which Mabel does
 for emulators' memory, and for a listed PC game's after the player's yes, through `Os.games` (two
 narrow openers: identify, then read one allowed run; `windows-games.md`). Linux answers all but `emulators` (an emulator is found by its command
 line). One reader shape serves both: `openMemory` gives a `MemoryReader` or a refusal
@@ -50,7 +50,7 @@ source for (its image's regions, symbols, a range check). A test makes every ope
 
 ESLint (`eslint.config.mjs`, `tests/os-lint.test.ts` proves each rule fires):
 
-- Nothing outside `os/` imports an OS's folder (`@gameslate/sources` still re-exports the Windows
+- Nothing outside `os/` imports an OS's folder (`@mabelguide/sources` still re-exports the Windows
   koffi loader, which the tray binds). Tests may.
 - An OS's folder never imports another's, nor the package's barrels, statically or with `import()`.
 - Only `os/linux/` names `/proc`: the daemon, the generic sources, every console and the other OS

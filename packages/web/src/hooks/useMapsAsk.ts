@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import type { FileGrant, FileLine, JobStatus, PluginsResponse } from '@gameslate/sdk';
+import type { FileGrant, JobStatus, PluginsResponse, ReadPlace } from '@mabelguide/sdk';
 import { usePlugins, type PluginsApi } from './usePlugins.js';
 import { buildingForOther, mapsJobOf } from './useMapsJob.js';
 import type { ConsentState } from '../session/consent-messages.js';
+import { placesOf } from '../panels/readGroups.js';
 import { questionFor, type BuildQuestionFacts } from '../panels/buildQuestionRules.js';
 
 /**
@@ -11,7 +12,9 @@ import { questionFor, type BuildQuestionFacts } from '../panels/buildQuestionRul
  * which is what holds the build the PC would otherwise start by itself on launch (MAP-80).
  */
 export interface MapsAsk {
-    lines: readonly FileLine[];
+    /** everything read, folder by folder, and the PC's home folder for the `~` (FILES-34, 38) */
+    places: readonly ReadPlace[];
+    home: string | undefined;
     grants: readonly FileGrant[];
     problem: string | null;
     /** records the yes (FILES-08), then starts the build; throws the PC's reason */
@@ -39,9 +42,10 @@ function askFor(
     if (!plugin || !game || folder === undefined || folder === null) return null;
     if (!plugin.features.assets.on || plugin.files.accepted) return null;
     if (game.blocked || game.maps.state !== 'none') return null;
-    const { lines, grants, problem } = plugin.files;
+    const { grants, problem } = plugin.files;
     return {
-        lines,
+        places: placesOf(plugin.files),
+        home: data.home,
         grants,
         problem,
         allow: async shown => {

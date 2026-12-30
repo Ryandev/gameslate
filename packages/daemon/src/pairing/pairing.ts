@@ -6,14 +6,16 @@ import {
     PairingSpendBodySchema,
     type PairingCode,
     type PairingView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { CROSS_ORIGIN, fromOwnPage, isThisComputer } from '../network/access.js';
 import { ZodError } from 'zod';
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
-import { monotonicMs, wallClockMs } from '@gameslate/sources';
+import { monotonicMs, wallClockMs } from '@mabelguide/sources';
 import { landingLink, secureLink, type NetworkAccess } from '../network/network-access.js';
-import { DEVICE_COOKIE, DEVICE_LIFETIME_MS, PairingStore, type PairedDevice } from './store.js';
+import { deviceCookie, deviceCookieOf } from './device-cookie.js';
+import { PairingStore, type PairedDevice } from './store.js';
 import { makeMainRoute } from './make-main-route.js';
+import { renameRoute, type BodyLimit } from './rename-route.js';
 import type { Route, Who } from '../http/routes.js';
 import { wayOf } from '../tls/landing-routes.js';
 import { RESET_PAGE_PATH, serveResetPage } from './reset-page.js';
@@ -30,17 +32,18 @@ export const FIRST_BOOT_PATH = '/api/first-boot';
  *   POST /api/pairing/add      {}       Add a device: a one-time code         primary, the PC
  *   POST /api/pairing/cancel   { id }   cancel a pending code                 primary, the PC
  *   POST /api/pairing/remove   { id }   remove a device, closing its sockets  primary, the PC
- *   POST /api/pairing/main     { id }   make a paired device the main device (PAIRING-79)  the PC only
- *   POST /api/pairing/reset    {}       Factory reset: every device, the main one too, and every code goes   primary, the PC
+ *   POST /api/pairing/main     { id }   make a paired device the primary device (PAIRING-79)  the PC only
+ *   POST /api/pairing/rename   { id?, name }  name a device (PAIRING-137)     primary, the PC; a paired device itself
+ *   POST /api/pairing/reset    {}       Factory reset: every device, the primary one too, and every code goes   primary, the PC
  *   POST /api/pairing/pair     { code } spend a code: sets the device cookie  over TLS only
  *   POST /api/pairing/claim    {}       the first load makes the primary      once (PAIRING-59)
  *   POST /api/first-boot       whether a reset started on the PC awaits its page (PAIRING-65)  the PC only
  *   GET  /reset-pairing        the Steam shortcut's Factory reset page (PAIRING-19)  the PC only
  *
- * The primary is the first device to load GameSlate (the maintainer, 2026-12-22, #194): the PC's
+ * The primary is the first device to load Mabel (the maintainer, 2026-12-22, #194): the PC's
  * own page, or a device over TLS with its own key. Only it and the PC manage devices
  * (PAIRING-27, 60): those routes are `who: 'primary'`, refused to the rest by `handleHttp`.
- * Every route is taken only from GameSlate's own page (`fromOwnPage`).
+ * Every route is taken only from Mabel's own page (`fromOwnPage`).
  */
 
 /** Who a request comes from (PAIRING-10, 16): the PC itself, a paired device over TLS, or any
@@ -52,25 +55,23 @@ export type Asker =
 
 /** The refusal for a change only a paired device or the PC may make (PAIRING-16). */
 export const ONLY_PAIRED = 'Only a paired device can do this';
-/** The refusal for managing devices to any but the main device and the PC (PAIRING-27, 60). */
+/** The refusal for managing devices to any but the primary device and the PC (PAIRING-27, 60). */
 export const ONLY_PRIMARY =
-    'Only the main device, or GameSlate on the PC itself, can do this: open it there.';
-/** The one line the start prints when it removes the devices paired before the main device
+    'Only the primary device, or Mabel on the PC itself, can do this: open it there.';
+/** The one line the start prints when it removes the devices paired before the primary device
  * existed (PAIRING-66). */
 export const MIGRATED_NOTICE =
-    'GameSlate has a main device now, so every device paired before was removed once: the first device to open GameSlate becomes the main device.';
-/** A claim after GameSlate has a main device (PAIRING-59). */
-export const ALREADY_CLAIMED = 'GameSlate already has a main device.';
+    'Mabel has a primary device now, so every device paired before was removed once: the first device to open Mabel becomes the primary device.';
+/** A claim after Mabel has a primary device (PAIRING-59). */
+export const ALREADY_CLAIMED = 'Mabel already has a primary device.';
 /** The refusal for what only the PC may do: uninstalling, the certificate, the PC's page. */
-export const ONLY_PC = 'Only GameSlate on the PC itself can do this: open it in the PC’s browser.';
+export const ONLY_PC = 'Only Mabel on the PC itself can do this: open it in the PC’s browser.';
 /** A spent, cancelled, expired or wrong code (PAIRING-11): one line for all of them, so a guesser
  * learns nothing (PAIRING-132). */
 export const CODE_REFUSED =
     "That code didn't work. Check the eight digits, or get a new code on the PC.";
 
-/* the cookie lasts as long as the PC keeps the device, the browsers' 400-day cap (PAIRING-15) */
-const COOKIE_MAX_AGE_S = DEVICE_LIFETIME_MS / 1000;
-const MAX_BODY_CHARS = 200;
+const BODY_LIMIT: BodyLimit = { maxChars: 200, status: 413, error: 'too large' };
 
 /** Why `asker` may not use a route or send a message marked `who`, or null when it may
  * (PAIRING-16, 27, 60). */
@@ -89,28 +90,12 @@ export function refusalFor(who: Who, asker: Asker): string | null {
     }
 }
 
-/** The device cookie's value in a Cookie header, or undefined. */
-export function deviceCookieOf(header: string | undefined): string | undefined {
-    if (header === undefined) return undefined;
-    for (const part of header.split(';')) {
-        const at = part.indexOf('=');
-        if (at < 0) continue;
-        if (part.slice(0, at).trim() === DEVICE_COOKIE) return part.slice(at + 1).trim();
-    }
-    return undefined;
-}
-
-/** The Set-Cookie that pairs this device (PAIRING-26). */
-export function deviceCookie(secret: string): string {
-    return `${DEVICE_COOKIE}=${secret}; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=${COOKIE_MAX_AGE_S}`;
-}
-
 export interface PairingOptions {
     store: PairingStore;
     /** the https app and landing links a new device opens, or null while other devices may not
      * connect */
     links: () => { secure: string; landing: string } | null;
-    /** the port GameSlate listens on: the Steam shortcut's page says the PC's own link */
+    /** the port Mabel listens on: the Steam shortcut's page says the PC's own link */
     port: () => number;
 }
 
@@ -163,9 +148,9 @@ export class Pairing {
         return { kind: 'paired', device, secret };
     }
 
-    /** Factory reset (PAIRING-18, 62): every device, the main one too, and every pending code
+    /** Factory reset (PAIRING-18, 62): every device, the primary one too, and every pending code
      * goes, and every connection closes. Asked first by its caller: the PC's page, the command,
-     * the tray, the Steam page, the main device's page: every entry point does the same
+     * the tray, the Steam page, the primary device's page: every entry point does the same
      * (decision 7); `asked` is the page's response on the route, answered before its connection
      * closes. A store that can't be written throws before anything changes, connections
      * included. */
@@ -204,10 +189,10 @@ export class Pairing {
             },
             '/api/pairing/remove': (body, res, asker) => {
                 const { id } = PairingIdBodySchema.parse(body);
-                /* a stray tap can't lock the main device out: Factory reset is its way out */
+                /* a stray tap can't lock the primary device out: Factory reset is its way out */
                 if (this.opts.store.isMain(id))
                     return reply(res, 409, {
-                        error: "The main device can't be removed. Factory reset removes every device.",
+                        error: "The primary device can't be removed. Factory reset removes every device.",
                     });
                 this.opts.store.remove(id);
                 this.closeSockets(id);
@@ -216,8 +201,8 @@ export class Pairing {
             '/api/pairing/reset': (_body, res, asker) => {
                 if (asker.kind === 'pc') this.resetByPc(res);
                 else this.reset(res);
-                /* the main device asked and is gone: its answer is an unpaired device's, with no
-                 * main device yet */
+                /* the primary device asked and is gone: its answer is an unpaired device's, with no
+                 * primary device yet */
                 reply(res, 200, this.viewFor(asker.kind === 'pc' ? asker : { kind: 'unpaired' }));
             },
         };
@@ -248,6 +233,10 @@ export class Pairing {
             })),
             this.firstBootRoute(),
             makeMainRoute(this, this.opts.store, ONLY_PC),
+            renameRoute(this, this.opts.store, {
+                onlyPaired: ONLY_PAIRED,
+                onlyPrimary: ONLY_PRIMARY,
+            }),
             {
                 method: 'GET',
                 path: RESET_PAGE_PATH,
@@ -289,7 +278,7 @@ export class Pairing {
         serveResetPage(res, held, noScreenSentence(this.opts.port(), this.shareLink()));
     }
 
-    /* the PC's own page asks once on opening whether GameSlate was just reset (PAIRING-65) */
+    /* the PC's own page asks once on opening whether Mabel was just reset (PAIRING-65) */
     private firstBootRoute(): Route {
         return {
             /* a POST, because answering clears the flag: a GET that carries no Origin (an <img> on
@@ -329,8 +318,8 @@ export class Pairing {
         reply(res, 200, this.viewFor(asker), { 'Set-Cookie': deviceCookie(asker.secret) });
     }
 
-    /** What `asker` is shown of pairing: the PC's page and the main device see the devices and
-     * pending codes; any other device only whether GameSlate has a main device, which tells a
+    /** What `asker` is shown of pairing: the PC's page and the primary device see the devices and
+     * pending codes; any other device only whether Mabel has a primary device, which tells a
      * page that it may claim (PAIRING-59, 64). */
     viewFor(asker: Asker): PairingView {
         const main = this.opts.store.main();
@@ -350,6 +339,7 @@ export class Pairing {
             : {
                   asker: 'paired',
                   name: device.name,
+                  ...(device.givenName === undefined ? {} : { givenName: device.givenName }),
                   hasMain: this.opts.store.main().kind !== 'none',
               };
     }
@@ -377,7 +367,7 @@ export class Pairing {
         const device = asker.kind === 'paired' ? asker.device : null;
         if (asker.kind !== 'pc' && wayOf(req) !== 'tls')
             return reply(res, 403, {
-                error: 'GameSlate is claimed only over the secure address.',
+                error: 'Mabel is claimed only over the secure address.',
             });
         const outcome =
             asker.kind === 'pc'
@@ -405,7 +395,7 @@ export class Pairing {
             id: made.id,
             /* in the fragment: a browser never sends it in a request (PAIRING-12) */
             link: `${links.secure}#pair=${made.code}`,
-            /* shown only to the page that pressed Add a device, and to `gameslate pairing`
+            /* shown only to the page that pressed Add a device, and to `mabel pairing`
              * (PAIRING-76) */
             shortCode: made.shortCode,
             landingLink: links.landing,
@@ -436,16 +426,17 @@ export class Pairing {
         req: http.IncomingMessage,
         res: http.ServerResponse,
         run: (body: unknown) => void,
+        limit: BodyLimit = BODY_LIMIT,
     ): Promise<void> {
         let body: Awaited<ReturnType<typeof readRequestBody>>;
         try {
-            body = await readRequestBody(req, MAX_BODY_CHARS);
+            body = await readRequestBody(req, limit.maxChars);
         } catch (e) {
             /* Recovered: a body that could not be read is answered by abortedBody, which replies
              * for that failure */
             return abortedBody(res)(e);
         }
-        if (body.kind === 'too-large') return reply(res, 413, { error: 'too large' });
+        if (body.kind === 'too-large') return reply(res, limit.status, { error: limit.error });
         let json: unknown;
         try {
             json = JSON.parse(body.text || '{}');
@@ -461,7 +452,7 @@ export class Pairing {
              * sentence, never a crash of the daemon; its path stays in the PC's log, out of a
              * device's answer */
             console.warn(`pairing: ${e instanceof Error ? e.message : String(e)}`);
-            reply(res, 500, { error: "GameSlate couldn't save its paired devices." });
+            reply(res, 500, { error: "Mabel couldn't save its paired devices." });
         }
     }
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import type { FileLine, PluginView } from '@gameslate/sdk';
-import { FileLines } from './PluginFiles.js';
+import type { PluginView, ReadPlace } from '@mabelguide/sdk';
+import { FileGroups } from './FileGroups.js';
+import { fullPath } from './readGroups.js';
 
 /*
  * The folder the PC found a game running from, asked on the game's permissions page (SETTINGS-594).
@@ -13,11 +14,12 @@ type Game = PluginView['games'][number];
  * it be (GAMEDIR-07, 08, 31). */
 export function FoundFolder(props: {
     game: Game;
-    found: { id: string; folder: string; lines: readonly FileLine[] };
+    found: { id: string; folder: string; places: readonly ReadPlace[] };
+    /** the PC's home folder, for the `~` (FILES-38) */
+    home: string | undefined;
     answer: (id: string, use: boolean) => Promise<void>;
 }) {
-    const { game, found } = props;
-    const { lines } = found;
+    const { game, found, home } = props;
     const [problem, setProblem] = useState<string | null>(null);
     /* the answer's failure is caught below and shown: nothing is left to await at a click */
     const send = (use: boolean) =>
@@ -29,10 +31,11 @@ export function FoundFolder(props: {
         <div className="plugin-source-row">
             <p className="plugin-job-note">
                 Found a folder for {game.title}:{' '}
-                <span className="plugin-source-folder">{found.folder}</span>. Build maps from it?
+                <span className="plugin-source-folder">{fullPath(found.folder, home)}</span>. Build
+                maps from it?
             </p>
-            <p className="plugin-job-note">GameSlate remembers this folder for {game.title}.</p>
-            {lines.length > 0 && <FileLines lines={lines} />}
+            <p className="plugin-job-note">Mabel remembers this folder for {game.title}.</p>
+            {found.places.length > 0 && <FileGroups places={found.places} home={home} />}
             <div className="plugin-source">
                 <button
                     type="button"

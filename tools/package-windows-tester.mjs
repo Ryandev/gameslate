@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /*
  * Packs the tester's Windows zip (docs/specs/windows.md, WINDOWS-11, 12) from a built tree
- * (`yarn build`): GameSlate.exe, made from Node for Windows at the version pinned in
+ * (`yarn build`): Mabel.exe, made from Node for Windows at the version pinned in
  * deploy/windows/node.json (checked by sha256; tools/windows-exe.mjs, WINDOWS-27, 28), koffi's native file for reading emulators' memory (built from source by the koffi
  * release workflow, pinned in deploy/windows/koffi.json by sha256: docs/specs/windows-memory.md,
- * WINMEM-10), the daemon bundle and its WebAssembly, the web app, the pinned plugins, the licences,
- * the launcher, the setup script and the tester's README, in release/GameSlate-<version>-windows.zip
+ * WINMEM-10), the daemon bundle and its WebAssembly, the web app, the licences (no plugin: the
+ * first start adds them, docs/specs/plugins-separate.md, PLUGINS-69),
+ * the launcher, the setup script and the tester's README, in release/Mabel-<version>-windows.zip
  * with its .sha256. The build sits in `app/`, which an update replaces whole; the release
  * workflow signs a manifest of the zip (docs/specs/updates.md). The zip is written by hand (stored
  * or deflated entries, fixed times), so no zip tool is needed and the same tree gives the same zip.
@@ -19,25 +20,24 @@ import zlib from 'node:zlib';
 import { REMOVE_AFTER_EXIT } from './remove-after-exit.mjs';
 import { readTarGzFile, seaBlob, seaExe } from './windows-exe.mjs';
 
-/** What goes in the zip: repo-relative source → path inside `GameSlate-<version>/`. */
+/** What goes in the zip: repo-relative source → path inside `Mabel-<version>/`. */
 export const TESTER_FILES = [
     /* the build an update replaces whole (docs/specs/updates.md, UPDATES-16) */
-    ['dist/gameslate.mjs', 'app/gameslate.mjs'],
+    ['dist/mabel.mjs', 'app/mabel.mjs'],
     /* names a crash's frames (docs/specs/reports.md, REPORTS-22) */
-    ['dist/gameslate.mjs.map', 'app/gameslate.mjs.map'],
+    ['dist/mabel.mjs.map', 'app/mabel.mjs.map'],
     ['dist/quickjs.wasm', 'app/quickjs.wasm'],
     ['dist/webp_enc.wasm', 'app/webp_enc.wasm'],
     ['dist/webp_enc.LICENSE', 'app/webp_enc.LICENSE'],
     ['dist/THIRD_PARTY_LICENSES.txt', 'app/THIRD_PARTY_LICENSES.txt'],
-    ['dist/plugins', 'app/plugins'],
     ['packages/web/dist', 'app/web'],
     /* the tray's icon, read from beside the bundle (docs/specs/windows-tray.md, TRAY-10) */
-    ['deploy/windows/gameslate.ico', 'app/gameslate.ico'],
+    ['deploy/windows/mabel.ico', 'app/mabel.ico'],
     /* outside app: an update never rewrites the launcher that is running it */
-    ['deploy/windows/GameSlate.cmd', 'GameSlate.cmd'],
-    ['deploy/windows/Setup-GameSlate.ps1', 'Setup-GameSlate.ps1'],
+    ['deploy/windows/Mabel.cmd', 'Mabel.cmd'],
+    ['deploy/windows/Setup-Mabel.ps1', 'Setup-Mabel.ps1'],
     /* runs the setup past PowerShell's policy for unsigned, downloaded scripts (WINDOWS-21) */
-    ['deploy/windows/Setup-GameSlate.cmd', 'Setup-GameSlate.cmd'],
+    ['deploy/windows/Setup-Mabel.cmd', 'Setup-Mabel.cmd'],
     /* kept as .md: a tracked .txt reads as someone else's guide (tests/tracked-documents.test.ts) */
     ['deploy/windows/README-tester.md', 'README-tester.txt'],
     /* in app too: an update replaces only app, and a 2.4.2 install's top folder keeps an MIT LICENSE
@@ -49,11 +49,11 @@ export const TESTER_FILES = [
     ['THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'],
 ];
 
-/** The files taken from Node's own zip, and where they go: node.exe becomes app/GameSlate.exe
+/** The files taken from Node's own zip, and where they go: node.exe becomes app/Mabel.exe
  * (seaExe), its licence goes beside it. */
 export const NODE_FILES = [['LICENSE', 'app/node.LICENSE']];
 
-/** GameSlate.exe's own script, put in the exe (WINDOWS-27). */
+/** Mabel.exe's own script, put in the exe (WINDOWS-27). */
 export const SEA_MAIN = 'deploy/windows/sea-main.cjs';
 
 /* Windows' own tools read these as text: cmd.exe misreads a batch file with bare LF endings */
@@ -64,7 +64,7 @@ const NODE_MAJOR = 'v24';
 const SHA256 = /^[0-9a-f]{64}$/;
 
 /** The pin in deploy/windows/node.json, checked: the project's major, the win-x64 zip, a sha256,
- * and the same version's linux-x64 tarball, whose node makes GameSlate.exe's blob on Linux
+ * and the same version's linux-x64 tarball, whose node makes Mabel.exe's blob on Linux
  * (WINDOWS-28: the blob comes from the very Node the exe is made from). */
 export function readNodePin(text) {
     const pin = JSON.parse(text);
@@ -118,7 +118,7 @@ export function readKoffiPin(text, installedVersion) {
 
 /** Where the koffi release workflow publishes the file: this repo's own release, never npm's. */
 export const koffiUrl = pin =>
-    `https://github.com/Ryandev/gameslate/releases/download/koffi-v${pin.release}/${pin.file}`;
+    `https://github.com/mabelguide/mabelguide/releases/download/koffi-v${pin.release}/${pin.file}`;
 
 /* koffi's licence, and those of the Node-API headers compiled into it, as one file */
 const KOFFI_LICENCES = [
@@ -250,11 +250,30 @@ export function nodeZipFile(node, from) {
     return data;
 }
 
-/** The zip's entries under `root/`: the built tree's files, then GameSlate.exe (`node.exe`, made
- * by gameSlateExe) and Node's licence,
- * then koffi's (its file, checked against its pin, and its licence). Throws naming every file the
+/** The plugin ids of the index this tree holds (the core's own list, SETTINGS-86). */
+export function indexIds(repoRoot) {
+    const index = JSON.parse(
+        fs.readFileSync(
+            path.join(repoRoot, 'packages/daemon/src/install/known-plugins.json'),
+            'utf8',
+        ),
+    );
+    return index.plugins.map(p => p.id);
+}
+
+/** The zip's own `plugins-wanted.json` (PLUGINS-85, 81): every id of the index it was built from,
+ * marked as no choice of a player's. The same ids give the same file, so the zip stays reproducible. */
+export function zipChoiceFile(ids) {
+    const installId = `zip-${sha256Of(Buffer.from(ids.join(','))).slice(0, 16)}`;
+    return Buffer.from(`${JSON.stringify({ installId, ids, fromZip: true }, null, 2)}\n`, 'utf8');
+}
+
+/** The zip's entries under `root/`: the built tree's files, then Mabel.exe (`node.exe`, made
+ * by mabelExe) and Node's licence,
+ * then koffi's (its file, checked against its pin, and its licence), and the zip's own choice of
+ * plugins, `pluginIds` (outside `app/`, PLUGINS-05). Throws naming every file the
  * build didn't make, or that Node's zip lacks. */
-export function testerEntries(repoRoot, root, node, koffi) {
+export function testerEntries(repoRoot, root, node, { koffi, pluginIds }) {
     const missing = TESTER_FILES.filter(([from]) => !fs.existsSync(path.join(repoRoot, from)));
     if (missing.length > 0)
         throw new Error(
@@ -277,13 +296,14 @@ export function testerEntries(repoRoot, root, node, koffi) {
             });
         }
     }
-    entries.push({ name: `${root}/app/GameSlate.exe`, data: node.exe });
+    entries.push({ name: `${root}/app/Mabel.exe`, data: node.exe });
     for (const [from, to] of NODE_FILES)
         entries.push({ name: `${root}/${to}`, data: nodeZipFile(node, from) });
     checkSha256(koffi.node, koffi.pin);
     /* beside the bundle: the daemon loads it from its own folder (WINMEM-09) */
     entries.push({ name: `${root}/app/koffi.node`, data: koffi.node });
     entries.push({ name: `${root}/app/koffi.LICENSE`, data: koffi.licence });
+    entries.push({ name: `${root}/plugins-wanted.json`, data: zipChoiceFile(pluginIds) });
     return entries;
 }
 
@@ -309,16 +329,16 @@ export async function pinnedDownload(pin, url, cacheDir) {
 export async function hostNode(node, cacheDir, host = `${process.platform}-${process.arch}`) {
     if (host === 'win32-x64') return { name: 'node.exe', data: nodeZipFile(node, 'node.exe') };
     if (host !== 'linux-x64')
-        throw new Error(`GameSlate.exe is made on Windows x64 or Linux x64, not ${host}`);
+        throw new Error(`Mabel.exe is made on Windows x64 or Linux x64, not ${host}`);
     const { version, linux } = node.pin;
     const tgz = await pinnedDownload(linux, nodeUrl({ version, file: linux.file }), cacheDir);
     const base = linux.file.replace(/\.tar\.gz$/, '');
     return { name: 'node', data: readTarGzFile(tgz, `${base}/bin/node`) };
 }
 
-/** GameSlate.exe (WINDOWS-27, 28): the zip's node.exe with a blob the same Node made from
- * sea-main.cjs, and GameSlate's version resource and icon. */
-export async function gameSlateExe(repoRoot, node, version, { cacheDir, host }) {
+/** Mabel.exe (WINDOWS-27, 28): the zip's node.exe with a blob the same Node made from
+ * sea-main.cjs, and Mabel's version resource and icon. */
+export async function mabelExe(repoRoot, node, version, { cacheDir, host }) {
     const builder = await hostNode(node, cacheDir, host);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-sea-node-'));
     try {
@@ -328,7 +348,7 @@ export async function gameSlateExe(repoRoot, node, version, { cacheDir, host }) 
         return seaExe(nodeZipFile(node, 'node.exe'), blob, {
             version,
             nodeVersion: node.pin.version,
-            icon: fs.readFileSync(path.join(repoRoot, 'deploy/windows/gameslate.ico')),
+            icon: fs.readFileSync(path.join(repoRoot, 'deploy/windows/mabel.ico')),
         });
     } finally {
         fs.rmSync(dir, REMOVE_AFTER_EXIT);
@@ -336,7 +356,7 @@ export async function gameSlateExe(repoRoot, node, version, { cacheDir, host }) 
 }
 
 /** The pinned node.exe, from the release zip `yarn package:windows` cached, written to a folder
- * of its own: the runtime GameSlate.exe is made from, for a check that needs a plain Node. */
+ * of its own: the runtime Mabel.exe is made from, for a check that needs a plain Node. */
 export function pinnedNodeExe(repoRoot) {
     const pin = readNodePin(
         fs.readFileSync(path.join(repoRoot, 'deploy/windows/node.json'), 'utf8'),
@@ -367,10 +387,12 @@ async function main() {
         node: await pinnedDownload(koffiPin, koffiUrl(koffiPin), cacheDir),
         licence: koffiLicence(repoRoot),
     };
-    const root = `GameSlate-${version}`;
+    const root = `Mabel-${version}`;
     const node = { zip: nodeZip, pin };
-    const exe = await gameSlateExe(repoRoot, node, version, { cacheDir });
-    const zip = zipEntries(testerEntries(repoRoot, root, { ...node, exe }, koffi));
+    const exe = await mabelExe(repoRoot, node, version, { cacheDir });
+    const zip = zipEntries(
+        testerEntries(repoRoot, root, { ...node, exe }, { koffi, pluginIds: indexIds(repoRoot) }),
+    );
     const name = `${root}-windows.zip`;
     fs.mkdirSync(outDir, { recursive: true });
     fs.writeFileSync(path.join(outDir, name), zip);

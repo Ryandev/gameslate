@@ -42,7 +42,7 @@ describe('the check of HEAD on the gaming PC', () => {
                 git: unused,
                 secretScan: unused,
                 pushUrl: 'pc:x.git',
-                repo: 'gameslate',
+                repo: 'mabelguide',
                 runId: '0123456789abcdef',
                 log: () => {},
                 fallback: () => ({ passed: false, reason: 'here' }),

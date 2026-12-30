@@ -1,4 +1,4 @@
-import type { CustomMapPin } from '@gameslate/sdk';
+import type { CustomMapPin } from '@mabelguide/sdk';
 
 /*
  * Per-game pin marks, shared by every screen: pins the player ticked off by hand (keyed

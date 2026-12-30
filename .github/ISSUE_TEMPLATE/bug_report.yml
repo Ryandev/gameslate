@@ -10,7 +10,7 @@ body:
     id: what-happened
     attributes:
       label: What happened
-      description: What you did, what you expected, and what you saw instead. A picture of GameSlate's own screen helps; leave out pictures of a game.
+      description: What you did, what you expected, and what you saw instead. A picture of Mabel's own screen helps; leave out pictures of a game.
     validations:
       required: true
   - type: input
@@ -36,10 +36,10 @@ body:
     validations:
       required: true
   - type: input
-    id: gameslate-version
+    id: mabel-version
     attributes:
-      label: GameSlate version
-      description: Shown in GameSlate's Settings, under About.
+      label: Mabel version
+      description: Shown in Mabel's Settings, under About.
     validations:
       required: true
   - type: input

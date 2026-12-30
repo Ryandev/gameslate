@@ -1,4 +1,4 @@
-import type { CollectibleEntry, GameManifest, SpoilerLevel } from '@gameslate/sdk';
+import type { CollectibleEntry, GameManifest, SpoilerLevel } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';

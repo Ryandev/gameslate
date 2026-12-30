@@ -376,7 +376,7 @@ async function main() {
     const args = process.argv.slice(2);
     const shots = args.includes('--shots') ? path.resolve(args[args.indexOf('--shots') + 1]) : null;
     if (shots) fs.mkdirSync(shots, { recursive: true });
-    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-tags-'));
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-tags-'));
     await buildHarness(outDir, args.includes('--break'));
     const server = await serve(outDir);
     const browser = await chromium.launch();

@@ -50,7 +50,7 @@ const plugin = { id: 'soh', name: 'Ship of Harkinian', version: '1.0.0', unteste
 const consent = { type: 'consent:state', problem: null, paused: [], blockedAllowed: [], waiting: [],
     prompts: [{ promptId: 'q1', kind: 'first', game: { id: 'oot', name: 'Ocarina of Time' },
         plugin: { id: 'soh', name: 'Ship of Harkinian', version: '1.0.0' }, program: { name: null, pid: null },
-        file: null, build: null, started: 'through-gameslate', warnings: [], builds: [], canAnswer: true }] };
+        file: null, build: null, started: 'through-mabel', warnings: [], builds: [], canAnswer: true }] };
 window.mountNeeds = () => {
     localStorage.clear();
     window.location.hash = '#settings/needs';
@@ -61,7 +61,7 @@ window.mountNeeds = () => {
     const props = {
         titleStrip: null, connStatus: 'live', isGameRunning: false, gameId: 'oot', gameTitle: 'Ocarina of Time',
         connectedClients: 1, stayAwakeOn: false, onToggleStayAwake: noop, consent,
-        llmSettings: { kind: 'anthropic', apiKey: '', tokensPerDay: 0 }, onChangeLlmSettings: noop,
+        llmSettings: { kind: 'anthropic', apiKey: '', baseUrl: '', model: '', tokensPerDay: 0 }, onChangeLlmSettings: noop,
         aiUsage: { day: '', tokens: 0 }, chatOptions: { hintTier: 1, drawMapTrails: false },
         onChangeChatOptions: noop,
         plugins: everything({ data: { plugins: [plugin], job: null, hidden: [], known: [], reading: [] }, error: null }),
@@ -87,7 +87,7 @@ async function script() {
         jsx: 'automatic',
         define: {
             'process.env.NODE_ENV': '"production"',
-            __GAMESLATE_VERSION__: '"check"',
+            __MABEL_VERSION__: '"check"',
             'import.meta.env.BASE_URL': '"/"',
         },
         loader: { '.svg': 'dataurl', '.png': 'dataurl' },

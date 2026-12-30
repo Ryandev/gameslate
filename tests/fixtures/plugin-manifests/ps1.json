@@ -2,9 +2,9 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.9.0",
+    "version": "0.13.2",
     "sdkApi": 5,
-    "minSdk": "0.54.0",
+    "minSdk": "0.56.0",
     "games": [
         {
             "id": "chrono-cross",
@@ -12,7 +12,7 @@
             "aliases": [
                 "cc"
             ],
-            "mapsSince": "0.6.0",
+            "mapsSince": "0.9.1",
             "inputs": [
                 {
                     "label": "Chrono Cross (US Disc 1 & Disc 2)",
@@ -51,7 +51,7 @@
             "aliases": [
                 "vs"
             ],
-            "mapsSince": "0.6.0",
+            "mapsSince": "0.9.1",
             "inputs": [
                 {
                     "label": "Vagrant Story (US Disc, SLUS-01040)",
@@ -84,7 +84,7 @@
             "aliases": [
                 "lom"
             ],
-            "mapsSince": "0.9.0",
+            "mapsSince": "0.10.0",
             "inputs": [
                 {
                     "label": "Legend of Mana (US Disc, SLUS-01013)",
@@ -183,7 +183,7 @@
             "aliases": [
                 "ct"
             ],
-            "mapsSince": "0.7.0",
+            "mapsSince": "0.12.0",
             "inputs": [
                 {
                     "label": "Chrono Trigger (US Disc, SLUS-01363 / Final Fantasy Chronicles)",
@@ -216,7 +216,7 @@
             "aliases": [
                 "xg"
             ],
-            "mapsSince": "0.9.0",
+            "mapsSince": "0.9.1",
             "inputs": [
                 {
                     "label": "Xenogears (US Disc 1 & Disc 2, SLUS-00664 / SLUS-00669)",
@@ -255,7 +255,7 @@
             "aliases": [
                 "ff7"
             ],
-            "mapsSince": "0.6.0",
+            "mapsSince": "0.10.0",
             "inputs": [
                 {
                     "label": "Final Fantasy VII (US Discs 1 to 3, SCUS-94163 / 94164 / 94165)",
@@ -331,7 +331,49 @@
                     ]
                 }
             ],
-            "mapsSince": "0.8.0"
+            "mapsSince": "0.13.0"
+        },
+        {
+            "id": "resident-evil-2",
+            "title": "Resident Evil 2",
+            "inputs": [
+                {
+                    "label": "Resident Evil 2 (US, SLUS-00421 and SLUS-00592)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-00421.d2ff1b37",
+                    "name": "SLUS-00421 (Resident Evil 2 US, disc 1, Leon)",
+                    "kind": "image",
+                    "sha1s": [
+                        "692464fde709e59cd43cf4e4d0a5a98a90827521",
+                        "289af72d48c8758bca46b7fedef97a88ea376bde"
+                    ]
+                },
+                {
+                    "id": "SLUS-00592.666d3824",
+                    "name": "SLUS-00592 (Resident Evil 2 US, disc 2, Claire)",
+                    "kind": "image",
+                    "sha1s": [
+                        "55cc6d6b6689a194f1d8b71742b4c8ee8fa98df9",
+                        "d18e962d473a3e0f42315115f7c3e11912e0694d"
+                    ]
+                }
+            ],
+            "mapsSince": "0.13.2"
         }
     ],
     "credits": [
@@ -374,6 +416,21 @@
             "name": "silent-hill-decomp (shdecompilations)",
             "for": "Silent Hill decompilation: addresses and struct layouts (facts only)",
             "url": "https://github.com/shdecompilations/silent-hill-decomp"
+        },
+        {
+            "name": "bio2-ds and Resident-Evil-2-Starter-Kit (MeganGrass)",
+            "for": "Resident Evil 2: what the fields of its memory and its save mean (facts only)",
+            "url": "https://github.com/MeganGrass/bio2-ds"
+        },
+        {
+            "name": "resident-evil-2-annotated-map (eggu)",
+            "for": "Resident Evil 2: the layout of the save and the items' numbers (facts only)",
+            "url": "https://github.com/eggu/resident-evil-2-annotated-map"
+        },
+        {
+            "name": "biohazard-utils (biorand)",
+            "for": "Resident Evil 2: the items' numbers (facts only)",
+            "url": "https://github.com/biorand/biohazard-utils"
         },
         {
             "name": "RetroArch",
@@ -421,10 +478,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "70e7c273ccdd85b08736b4727fd99b9e2da872dc853c6bbfe71b7bee89fbc9cd"
+        "sha256": "3903f5f44946f8a63faec12ac0fe41864a70842b9e402fb208e486c25dc7e6bc"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "84b72f5a9346b2a4b1eeefc89ee20b0aaada8df3e643c66b2df3f9426f211fdb"
+        "sha256": "ce6d732b048eb67fedcd2d11f36d3f68b271a121b68e7fa84fb0c6390b47e991"
     }
 }

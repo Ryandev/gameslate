@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ServerWsMessageSchema, type CustomMapPin } from '@gameslate/sdk';
+import { ServerWsMessageSchema, type CustomMapPin } from '@mabelguide/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WebSocket, { WebSocketServer } from 'ws';
 import { newLiveSession } from '../live-session.js';
@@ -49,7 +49,7 @@ async function serve(known: string[]) {
     const host: WsHost = {
         live: newLiveSession(),
         clients: new Set(),
-        policy: { hostname: 'testhost', mdnsFqdn: 'gameslate-testhost.local', extraHosts: [] },
+        policy: { hostname: 'testhost', mdnsFqdn: 'mabel-testhost.local', extraHosts: [] },
         store: new PlayerStore(tmp),
         packs: () => catalog,
         broadcast: msg => broadcastTo(host.clients, msg, false),

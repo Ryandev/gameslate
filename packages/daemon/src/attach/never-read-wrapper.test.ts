@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import createDebug from 'debug';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type * as Sources from '@gameslate/sources';
+import type * as Sources from '@mabelguide/sources';
 import type { PinnedSource } from '../config/build-pins.js';
 import { IMAGE_SHA1, KnownImageHashes } from '../testing/known-image-hashes.js';
 import { WrappedGame, WrapperProblems } from './launch-wrapper.js';
@@ -31,7 +31,7 @@ const processes = {
         [13, 12],
     ]),
     exe: new Map([
-        [10, '/usr/bin/gameslate'],
+        [10, '/usr/bin/mabel'],
         [11, '/home/user/.steam/ubuntu12_32/reaper'],
         [12, '/usr/lib/wine/wine64-preloader'],
         [13, '/usr/lib/wine/wine64-preloader'],
@@ -40,7 +40,7 @@ const processes = {
     args: new Map<number, string[]>(),
 };
 
-vi.mock('@gameslate/sources', async importOriginal => {
+vi.mock('@mabelguide/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     const real = actual.processesOf(actual.osFor('linux'));
     return {
@@ -63,7 +63,7 @@ vi.mock('@gameslate/sources', async importOriginal => {
                 },
             },
         }),
-        openPluginSession: () => ({ poll: () => null, close() {} }),
+        openPluginSession: () => ({ poll: () => null, gone: () => false, close() {} }),
     };
 });
 
@@ -118,7 +118,7 @@ describe.each(STUBS)('a launch wrapper, then the steam.exe stub at %s, then the 
         const sent = scan(['steam.exe']);
         expect(sent).toContainEqual({
             type: 'bridge:unsupported',
-            detail: 'Not read: steam.exe is never read by GameSlate.',
+            detail: 'Not read: steam.exe is never read by Mabel.',
         });
         expect(JSON.stringify(sent)).not.toContain('/home/user');
         expect(opened).toEqual([13]);
@@ -164,7 +164,7 @@ describe('a refused process whose arguments name a console game', () => {
 
     it('SETTINGS-105: a refused native program no plugin names is not opened by the unclaimed-game log either', () => {
         processes.exe.set(14, '/usr/lib/firefox/firefox');
-        createDebug.enable('gameslate:unclaimed');
+        createDebug.enable('mabel:unclaimed');
         scan([]);
         expect(opened).not.toContain(14);
     });
@@ -172,7 +172,7 @@ describe('a refused process whose arguments name a console game', () => {
     it('SETTINGS-105: the unclaimed-game log does open a program that is not refused (the control)', () => {
         processes.exe.set(14, '/usr/lib/wine/wine64-preloader');
         processes.pe.set(14, [{ exePath: '/x/other.exe', pe: { buildId: 'OTHER' } }]);
-        createDebug.enable('gameslate:unclaimed');
+        createDebug.enable('mabel:unclaimed');
         scan([]);
         expect(opened).toContain(14);
     });

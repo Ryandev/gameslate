@@ -2,9 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { osFor, startGivenOs } from '@gameslate/sources';
+import { currentOs, osFor, startGivenOs } from '@mabelguide/sources';
 import { WINDOWS_PROGRAMS, type WindowsProgram } from '../attach/windows-programs.js';
-import { daemonNetwork } from './network-access.js';
+import { daemonHttps, daemonNetwork } from './network-access.js';
 
 /* the shipped list is empty until a reviewer adds an entry (windows-programs.ts), so a test of the
  * default needs one in it: the module's own constant, one entry long */
@@ -55,5 +55,41 @@ describe('SHELL-58: the daemon’s switch says whether the core lists Windows ga
     it('the daemon, which gives the switch no list, is wired to the core’s own: the default is that list, not an empty one', () => {
         expect(WINDOWS_PROGRAMS.length).toBeGreaterThan(0);
         expect(networkWith().viewForPc().windowsGames).toBe(true);
+    });
+});
+
+describe('OSNET-07: the address the QR code and the certificate give', () => {
+    it('OSNET-07: is the one the daemon’s own names read by the routes, at the start and at each check', async () => {
+        const configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-net-wiring-'));
+        dirs.push(configDir);
+        const adapter = (address: string): os.NetworkInterfaceInfo => ({
+            address,
+            family: 'IPv4',
+            internal: false,
+            netmask: '255.255.255.0',
+            mac: '00:00:00:00:00:00',
+            cidr: `${address}/24`,
+        });
+        const nets = vi.spyOn(os, 'networkInterfaces').mockReturnValue({
+            enp5s0: [adapter('10.77.0.1')],
+            wlan0: [adapter('192.168.1.9')],
+        });
+        const routes = vi
+            .spyOn(currentOs().network, 'defaultRoutes')
+            .mockResolvedValueOnce([{ by: 'adapter', name: 'wlan0' }])
+            .mockResolvedValueOnce([{ by: 'adapter', name: 'enp5s0' }]);
+        try {
+            const https = daemonHttps(
+                { configDir },
+                { serve: () => undefined, mdnsFqdn: 'mabel-pc.local' },
+            );
+            await https.refresh();
+            expect(https.address).toBe('192.168.1.9');
+            await https.refresh();
+            expect(https.address).toBe('10.77.0.1');
+        } finally {
+            nets.mockRestore();
+            routes.mockRestore();
+        }
     });
 });

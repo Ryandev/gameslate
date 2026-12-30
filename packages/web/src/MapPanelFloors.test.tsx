@@ -1,5 +1,5 @@
 import { act } from 'react';
-import type { LocationMapConfig, MapTrail, NavGraph, NavLink, Position3D } from '@gameslate/sdk';
+import type { LocationMapConfig, MapTrail, NavGraph, NavLink, Position3D } from '@mabelguide/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MapPanel } from './map/MapPanel.js';
 import type { MapPanelProps } from './map/map-types.js';
@@ -79,7 +79,11 @@ const ON_FLOOR_1: Position3D = { x: 20, y: 0, z: 50, headingDeg: 0 };
 
 /* The player on Floor 1's west side, then (once the graphs are in) routed to a spot on Floor 2's
  * west side; `named: false` leaves the floor out of the waypoint. */
-async function routeUpstairs({ named = true, place }: { named?: boolean; place?: string } = {}) {
+async function routeUpstairs({
+    named = true,
+    place,
+    fromAnotherScreen,
+}: { named?: boolean; place?: string; fromAnotherScreen?: true } = {}) {
     const positionRef = { current: ON_FLOOR_1 };
     const base: MapPanelProps = mapPanelProps({
         mapConfig: namedFloors(place),
@@ -95,7 +99,10 @@ async function routeUpstairs({ named = true, place }: { named?: boolean; place?:
         label: 'Boss',
         waypoints: [named ? { ...waypoint, layerId: 'f2' } : waypoint],
     };
-    const withTrail = { ...base, activeTrail: { trail, seq: 1 } };
+    const withTrail = {
+        ...base,
+        activeTrail: { trail, seq: 1, ...(fromAnotherScreen ? { fromAnotherScreen } : {}) },
+    };
     r.rerender(<MapPanel {...withTrail} />);
     await settle();
     /* the player walks to `at`, the game reporting their height as it does */
@@ -207,6 +214,104 @@ describe('MapPanel routing across floors', () => {
         expect(shownFloor(r)).toBe('Floor 2');
         expect(routeXs(r).length).toBeGreaterThan(1);
         expect(floorTags(r)).toEqual([]);
+    });
+
+    it("MAP-602: a route another screen set shows its banner and leaves the player's floor shown, and the banner's tap goes to it", async () => {
+        serve(UNJOINED);
+        const r = await routeUpstairs({ fromAnotherScreen: true });
+        expect(shownFloor(r)).toBe('Floor 1');
+        expect(readout(r)).toContain(' · Floor 2');
+        r.click(r.container.querySelector<HTMLElement>('.trail-tag-label') ?? undefined);
+        await settle();
+        expect(shownFloor(r)).toBe('Floor 2');
+    });
+});
+
+describe('a Map opened by its own route (ITEMS-51, MAP-602)', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    /* Regression: the Map opens guessing its first floor, then finds the player's. With the pin on
+     * that first floor, only the PC's echo of the route, shown again, had put the right one up. */
+    it("shows the pin's floor, also when that is the place's first and the player is on another", async () => {
+        serve({});
+        const r = render(
+            <MapPanel
+                {...mapPanelProps({
+                    mapConfig: namedFloors(),
+                    positionRef: { current: { x: 20, y: 50, z: 50, headingDeg: 0 } },
+                    yCoord: 50,
+                    activeTrail: {
+                        trail: {
+                            label: 'Boss',
+                            waypoints: [{ world: [20, 0, 50], layerId: 'f1' }],
+                        },
+                        seq: 1,
+                    },
+                })}
+            />,
+        );
+        await settle();
+        expect(shownFloor(r)).toBe('Floor 1');
+    });
+
+    /* Regression: the guessed first floor was kept as if picked, for a route to a pin of another
+     * place, whose stop names no floor here */
+    it("a stop that names no floor leaves the player's floor shown, before the walk data is in and after", async () => {
+        serve(GRAPHS);
+        const r = render(
+            <MapPanel
+                {...mapPanelProps({
+                    mapConfig: namedFloors(),
+                    localNavs: new Set(['f1', 'f2']),
+                    positionRef: { current: { x: 20, y: 50, z: 50, headingDeg: 0 } },
+                    yCoord: 50,
+                    activeTrail: {
+                        trail: { label: 'Boss', waypoints: [{ world: [500, 0, 500] }] },
+                        seq: 1,
+                    },
+                })}
+            />,
+        );
+        expect(shownFloor(r)).toBe('Floor 2');
+        await settle();
+        expect(shownFloor(r)).toBe('Floor 2');
+    });
+});
+
+describe('Follow over a floor the player is not on (MAP-601)', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    const isFollowing = (r: Rendered) => r.button('Follow')?.classList.contains('active') === true;
+    async function openMap() {
+        serve({});
+        const positionRef = { current: ON_FLOOR_1 };
+        const base = mapPanelProps({ mapConfig: namedFloors(), positionRef, yCoord: 0 });
+        const r = render(<MapPanel {...base} />);
+        await settle();
+        const tap = async (name: string) => {
+            r.click(r.button(name));
+            await settle();
+        };
+        return { r, tap };
+    }
+
+    it("shows the player's own floor and turns on, then off as before", async () => {
+        const { r, tap } = await openMap();
+        await tap('Floor 2');
+        expect(shownFloor(r)).toBe('Floor 2');
+        await tap('Follow');
+        expect([shownFloor(r), isFollowing(r)]).toEqual(['Floor 1', true]);
+        await tap('Follow');
+        expect([shownFloor(r), isFollowing(r)]).toEqual(['Floor 1', false]);
+    });
+
+    it('lit already, it stays lit', async () => {
+        const { r, tap } = await openMap();
+        await tap('Follow');
+        await tap('Floor 2');
+        expect([shownFloor(r), isFollowing(r)]).toEqual(['Floor 2', true]);
+        await tap('Follow');
+        expect([shownFloor(r), isFollowing(r)]).toEqual(['Floor 1', true]);
     });
 });
 

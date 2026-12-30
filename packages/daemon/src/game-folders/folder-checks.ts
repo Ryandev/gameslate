@@ -1,186 +1,119 @@
-import { monotonicMs } from '@gameslate/sources';
-import type { PluginManifest } from '@gameslate/sdk';
+import path from 'node:path';
+import type { PluginManifest, ReadPlace } from '@mabelguide/sdk';
 import {
-    existingOfGame,
     gameFolderChoices,
     inputLocationFor,
+    isFolder,
+    placesOfGame,
     type Owner,
 } from './agreed-folders.js';
-import type { PcGameFolders } from './game-folders.js';
-import { readableInputs } from './input-folders.js';
+import { askedOnce, diskOnce } from './folder-disk.js';
+import { resolvedFolder, type PcGameFolders } from './game-folders.js';
+import { judgeOffered, readableInputs, type ReadableInputs } from './input-folders.js';
 
 /*
- * What looking at a game's folders on the disk found, kept for a short while
- * (docs/specs/settings.md, SETTINGS-642 to 644). A PC that is building maps is asked for its
- * plugins by every open page, and each answer looked at every game's folders again, on the one
- * thread that also answers the health check.
+ * What looking at a game's folders on the disk finds (docs/specs/settings.md, SETTINGS-642 to 644).
+ * The list of plugins keeps it for a short while (plugins/listing-looks.ts); everything else looks
+ * each time.
  *
- * Only what the disk says is kept. Whether the player blocked a game or a folder is read when
+ * Only what the disk says is here. Whether the player blocked a game or a folder is read when
  * each answer is made, so a block (or an allow) shows at once and a blocked folder is never
  * the one a build would use (PRINCIPLES, "We ask first").
  */
 
 type Game = PluginManifest['games'][number];
 
-/** How long what the disk said is kept: a page asks about once a second while a build runs, so
- * the folders are looked at about every other time; a file the player puts in a folder shows in
- * a build's offer within this. */
-export const FOLDER_CHECKS_LIFETIME_MS = 2000;
-
 /** What the disk says about one game's folders, as a person at a given device is told. */
 export interface FolderChecked {
-    choices: ReturnType<typeof gameFolderChoices>;
+    choices: Omit<ReturnType<typeof gameFolderChoices>, 'offerDir'>;
+    /** the real folder of `choices.found`: never sent to a device (GAMEDIR-07) */
+    offerDir: string | null;
     /** the offered folders a build could read all the maps from, as the disk holds them, in the
      * order they are offered; the ones the player blocked are not taken out here */
     buildable: string[];
-    /** the folders of the game's locations that exist, whatever they hold (FIRSTRUN-95) */
-    existing: string[];
+    /** the real folders the files of each offered folder are in, for the list to know when all of them
+     * are switched off (FILES-43); none for a folder that holds none, or can't be read */
+    readFrom: Array<[string, string[]]>;
+    /** every folder the game's maps are built from, and whether each is there (FIRSTRUN-95) */
+    places: ReadPlace[];
 }
 
 /** One look at a game's folders. A folder the player agreed to is named by an id the manifest
  * doesn't have (GAMEDIR-08); one that builds only some of the maps builds none of the rest and
  * would record the game as built (MAP-88). */
 export function lookAtFolders(game: Game, pc: PcGameFolders, owner: Owner): FolderChecked {
-    const choices = gameFolderChoices(game, pc, owner);
-    const buildable = choices.sources.flatMap(s => {
-        const location = inputLocationFor(game, s.folder, pc, owner.pluginId);
-        if (!location || location.partial === true) return [];
-        const readable = readableInputs(s.folder, location, pc);
-        return typeof readable !== 'string' && readable.inputs.length > 0 ? [s.folder] : [];
+    const { offerDir, ...choices } = gameFolderChoices(game, pc, owner);
+    const held = choices.sources.map(({ folder }) => {
+        const location = inputLocationFor(game, folder, pc, owner.pluginId);
+        const readable = location ? readableInputs(folder, location, pc) : '';
+        const dirs = typeof readable === 'string' ? [] : inputDirs(readable);
+        return { folder, dirs, whole: location?.partial !== true };
     });
-    return { choices, buildable, existing: existingOfGame(game, pc) };
+    const buildable = held.filter(h => h.whole && h.dirs.length > 0).map(h => h.folder);
+    const readFrom = held.map((h): [string, string[]] => [h.folder, h.dirs]);
+    /* by where they lead: an offered folder may be listed under a second name (FILES-40) */
+    const read = new Set(choices.sources.map(s => resolvedFolder(s.folder, pc)));
+    const places = placesOfGame(game, pc, owner).map(place => {
+        if (place.here === undefined || read.has(resolvedFolder(place.folder, pc))) return place;
+        if (place.here) return { ...place, unused: whyUnused(game, place.folder, pc) };
+        /* a subfolder that isn't here, in a folder that is refused, is not read when it appears */
+        return place.sub !== null && isRefused(game, place.folder, pc)
+            ? { ...place, unused: 'other' as const }
+            : place;
+    });
+    return { choices, offerDir, buildable, readFrom, places };
 }
 
-/** What the folder checks of one request ask: kept or looked at. */
+/* the real folders a folder's files are in */
+const inputDirs = (read: ReadableInputs): string[] => [
+    ...new Set(read.inputs.map(f => path.dirname(f)).map(d => read.checkedDirs[d] ?? d)),
+];
+
+/* whether a folder that is on the PC is one nothing may be read from, whatever it holds */
+function isRefused(game: Game, folder: string, pc: PcGameFolders): boolean {
+    if (isFolder(resolvedFolder(folder, pc), pc) !== true) return false;
+    const locations = game.inputs.filter(i => i.folders.includes(folder));
+    /* an agreed folder has no location: the rule judges it by its own name */
+    if (locations.length === 0) {
+        const judged = judgeOffered(folder, [], pc);
+        /* one that leads elsewhere now is not the folder the yes was for (GAMEDIR-08) */
+        return judged.verdict !== 'game' || judged.dir !== resolvedFolder(folder, pc);
+    }
+    return locations.every(at => typeof readableInputs(folder, at, pc) === 'string');
+}
+
+/* why a folder that is here is not among those offered (FILES-39) */
+function whyUnused(game: Game, folder: string, pc: PcGameFolders): 'empty' | 'other' {
+    const locations = game.inputs.filter(i => i.folders.includes(folder));
+    /* an agreed folder has no location: why it isn't offered is said beside it (GAMEDIR-10) */
+    if (locations.length === 0) return 'other';
+    const looks = locations.map(location => readableInputs(folder, location, pc));
+    return looks.every(l => typeof l !== 'string' && l.inputs.length === 0) ? 'empty' : 'other';
+}
+
+/** What one request asks of the folder checks: kept or looked at. */
 export interface FolderChecksAt {
     of(game: Game, owner: Owner): FolderChecked;
-    /** the folders of the game's locations that exist, for a game that is not looked at in full
-     * (a hidden plugin's, one with no map builder): three directory reads, not the whole look */
-    existing(game: Game, owner: Owner): string[];
+    /** the folders of any game: a hidden plugin's, or one with no map builder, has a look per folder
+     * and not the whole look */
+    places(game: Game, owner: Owner): readonly ReadPlace[];
 }
 
 /** Looks every time: for a caller whose answer must be what the disk holds now (a build's start). */
 export const lookEveryTime = (pc: PcGameFolders): FolderChecksAt => ({
     of: (game, owner) => lookAtFolders(game, pc, owner),
-    existing: game => existingOfGame(game, pc),
+    places: (game, owner) => placesOfGame(game, pc, owner),
 });
 
-/* The PC's folders with where a link leads kept for as long as they are: the list names a folder
- * by it for every block (`resolvedFolder`), which followed each link on the disk every time.
- * Only the list uses these roots; what decides whether a game is read (the gate, the consent
- * prompt, a build's start) asks the PC afresh. A link that fails is kept failing too. */
-function followedOnce(pc: PcGameFolders): PcGameFolders {
-    const followed = new Map<string, { real: string } | { failed: unknown }>();
-    const realFolder = (folder: string): string => {
-        let held = followed.get(folder);
-        if (held === undefined) {
-            try {
-                held = { real: pc.host.realFolder(folder) };
-            } catch (e) {
-                /* Reported: kept as the failure and thrown again to whoever asks, as the host would */
-                held = { failed: e };
-            }
-            followed.set(folder, held);
-        }
-        if ('failed' in held) throw held.failed;
-        return held.real;
-    };
-    return { ...pc, host: { ...pc.host, realFolder } };
-}
-
-interface Kept {
-    at: number;
-    /** when the PC's folders it was looked at through were made (SETTINGS-679); `undefined` for
-     * folders not made by `pc()`, which have no age of their own */
-    rootsAt: number | undefined;
-    stamp: string;
-    value: FolderChecked;
-}
-
-/**
- * The kept folder checks of a daemon. A check is kept for `lifetimeMs`, and only while nothing
- * that could change it has: the agreed-folders record or what was found for a game (its stamp),
- * the PC's own word on where the player's files are, and every call of `invalidate` (a plugin
- * installed, updated or removed, a change of the PC's word on its folders).
- */
-export class FolderChecks {
-    private generation = 0;
-    private readonly kept = new Map<string, Kept>();
-    private roots: { at: number; generation: number; pc: PcGameFolders } | null = null;
-    private readonly rootsMadeAt = new WeakMap<PcGameFolders, number>();
-
-    constructor(
-        private readonly now: () => number = monotonicMs,
-        private readonly lifetimeMs: number = FOLDER_CHECKS_LIFETIME_MS,
-    ) {}
-
-    /** Forgets everything kept: the next request looks again. */
-    invalidate(): void {
-        this.generation += 1;
-        this.kept.clear();
-        this.roots = null;
-    }
-
-    /** Forgets the PC's folders only: the next request makes them again, the checks kept for the
-     * games stay (they are judged by what the PC says, which is part of their stamp). */
-    forgetRoots(): void {
-        this.roots = null;
-    }
-
-    /** The PC's folders (where the games are, what is never read), made by `make` no more often
-     * than the lifetime allows. */
-    pc(make: () => PcGameFolders): PcGameFolders {
-        const now = this.now();
-        const held = this.roots;
-        if (held && held.generation === this.generation && now - held.at < this.lifetimeMs)
-            return held.pc;
-        const pc = followedOnce(make());
-        this.roots = { at: now, generation: this.generation, pc };
-        this.rootsMadeAt.set(pc, now);
-        return pc;
-    }
-
-    /* Kept only while it and the folders it was looked at through are both within the lifetime:
-     * a check made late in the folders' life must not outlive them by its own lifetime, or the
-     * list is nearly twice the lifetime behind the disk (SETTINGS-679). */
-    private usable(held: Kept | undefined, stamp: string): held is Kept {
-        if (held === undefined || held.stamp !== stamp) return false;
-        const now = this.now();
-        const young = (at: number) => now - at < this.lifetimeMs;
-        return young(held.at) && (held.rootsAt === undefined || young(held.rootsAt));
-    }
-
-    /** The checks for one request, which judges the kept ones by `pc` as it is now. A game is looked
-     * at at most once for the request, however many times its list asks (SETTINGS-655). */
-    at(pc: PcGameFolders): FolderChecksAt {
-        const stamp = `${this.generation}|${pc.buildFoldersProblem ?? ''}|${pc.running?.stamp() ?? ''}`;
-        const rootsAt = this.rootsMadeAt.get(pc);
-        const thisRequest = new Map<string, FolderChecked>();
-        const keyOf = (game: Game, owner: Owner) =>
-            `${owner.pluginId}\n${game.id}\n${owner.paired}`;
-        return {
-            of: (game, owner) => {
-                const key = keyOf(game, owner);
-                const seen = thisRequest.get(key);
-                if (seen) return seen;
-                const held = this.kept.get(key);
-                if (this.usable(held, stamp)) {
-                    thisRequest.set(key, held.value);
-                    return held.value;
-                }
-                const value = lookAtFolders(game, pc, owner);
-                /* kept from when the look ended: one slower than the lifetime is still reused */
-                this.kept.set(key, { at: this.now(), rootsAt, stamp, value });
-                thisRequest.set(key, value);
-                return value;
-            },
-            existing: (game, owner) => {
-                const key = keyOf(game, owner);
-                const held = this.kept.get(key);
-                const seen =
-                    thisRequest.get(key) ?? (this.usable(held, stamp) ? held.value : undefined);
-                return seen ? seen.existing : existingOfGame(game, pc);
-            },
-        };
-    }
-}
+/** The PC's folders as one look at the disk sees them: each path followed, each folder listed and
+ * each file asked about once, however many games and rules ask. Only for one answer that is made in
+ * one go; whatever decides something later asks the disk afresh. */
+export const seenOnce = (pc: PcGameFolders): PcGameFolders => ({
+    ...pc,
+    disk: diskOnce(pc.disk),
+    host: {
+        ...pc.host,
+        realFolder: askedOnce(folder => pc.host.realFolder(folder)),
+        list: askedOnce(folder => pc.host.list(folder)),
+    },
+});

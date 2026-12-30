@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GameManifest, MapTrail, Position3D, SpoilerLevel } from '@gameslate/sdk';
+import type { GameManifest, MapTrail, Position3D, SpoilerLevel } from '@mabelguide/sdk';
 import { resolveTrailFromReplyOrQuery } from './ai/reply-actions.js';
 import { nudgeTrail, withNudgeWaypoint } from './chat/nudge.js';
 import { MapPanel } from './map/MapPanel.js';

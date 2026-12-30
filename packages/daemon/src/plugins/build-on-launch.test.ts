@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readMapsBuilt, recordRun, recordStarted } from '../assets/build-record.js';
-import { guardNotNull } from '@gameslate/sdk';
+import { guardNotNull } from '@mabelguide/sdk';
 import { ASSET_CODE } from '../testing/plugin-control.js';
 import { mapsDeleteDepsOf } from '../http/maps-delete-routes.js';
 import { deleteMaps } from './delete-maps.js';
@@ -224,7 +224,7 @@ describe('building a game by itself when it launches', () => {
         expect(first.control.startJob('g', '~/Games/g')).toBeNull();
         await settle();
         expect(first.control.currentJob()?.state).toBe('cancelled');
-        /* a new run of GameSlate: a new control over the same disk */
+        /* a new run of Mabel: a new control over the same disk */
         const again = rig();
         await buildOnLaunch(again.control, 'g');
         await settle();

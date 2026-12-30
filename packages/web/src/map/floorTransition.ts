@@ -1,4 +1,4 @@
-import { guard, layerViewBox, type MapLayer } from '@gameslate/sdk';
+import { guard, layerViewBox, type MapLayer } from '@mabelguide/sdk';
 
 /*
  * How two floors of one place sit against each other, from their drawings' own `affine` (world

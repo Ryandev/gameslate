@@ -1,4 +1,4 @@
-import type { GameManifest, GameState, MapLandmark, PackData, SpoilerLevel } from '@gameslate/sdk';
+import type { GameManifest, GameState, MapLandmark, PackData, SpoilerLevel } from '@mabelguide/sdk';
 import { scopeAt } from '../testing/spoilers.js';
 import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
 import { describe, expect, it } from 'vitest';
@@ -46,7 +46,7 @@ const manifest = (locationId: string, name: string): GameManifest => ({
                 layers: [
                     {
                         id: 'f1',
-                        label: 'F1',
+                        name: 'F1',
                         landmarks: [
                             {
                                 id: 'key_chest',
@@ -368,7 +368,7 @@ describe('SPOILERS-16: chips at each level', () => {
         expect(ids({ b: true })).toContain('poi-secret');
     });
 
-    /* gameslate-n64 d527f9b: a chip that may name what its revealWhen keeps back */
+    /* mabelguide-n64 d527f9b: a chip that may name what its revealWhen keeps back */
     it('SPOILERS-26: below level 3 a pack chip waits for its revealWhen', () => {
         const gated: PackData = {
             ...pack,

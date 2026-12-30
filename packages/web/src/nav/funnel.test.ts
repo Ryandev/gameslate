@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { NavLink } from '@gameslate/sdk';
+import type { NavLink } from '@mabelguide/sdk';
 import { portal, pullTight } from './funnel.js';
 
 describe('pullTight', () => {

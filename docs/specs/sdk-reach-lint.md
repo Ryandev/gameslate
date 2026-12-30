@@ -10,18 +10,18 @@ is in `tools/sdk-reach-scope.mjs`; a test keeps it in step with what the entries
 - **SDKREACH-01** A `debug` import in an sdk file a plugin entry can reach is a lint error
   (`no-restricted-imports`), whatever its form: default, named, `import type` or side-effect.
 - **SDKREACH-02** A call, `new`, `.apply` or `Reflect` call in an sdk file a plugin ships that
-  passes an array's length of arguments is a lint error (`gameslate/no-spread-call`), by the build's
+  passes an array's length of arguments is a lint error (`mabel/no-spread-call`), by the build's
   own check (`spreadProblems`), so a `/* spread-ok: <why> */` marker above the statement is
   accepted exactly as the build accepts it, and a bad marker is reported.
 - **SDKREACH-03** The lint scope and the files the entries reach agree: every non-test file
-  reachable from `@gameslate/sdk`, `@gameslate/sdk/plugin` or `@gameslate/sdk/assets-core` is under
+  reachable from `@mabelguide/sdk`, `@mabelguide/sdk/plugin` or `@mabelguide/sdk/assets-core` is under
   the `debug` rule, every non-host, non-`testing/` sdk file is under the spread rule, and nothing
   reachable is outside both. A file the entries reach that the scope misses fails a test, not CI.
 - **SDKREACH-04** The `debug` ban holds in every form a bundle could load it by: a subpath
   (`debug/src/browser`, by `no-restricted-imports`), and `require('debug')` or a dynamic
-  `import('debug')`, subpaths included (`gameslate/no-debug-module`), in the same files as
+  `import('debug')`, subpaths included (`mabel/no-debug-module`), in the same files as
   SDKREACH-01. A computed specifier can't be read and is left to the build.
-- **SDKREACH-05** `gameslate/no-spread-call` is tested as a rule, on snippets: an array or object
+- **SDKREACH-05** `mabel/no-spread-call` is tested as a rule, on snippets: an array or object
   spread, a rest, `.apply` or `Reflect.apply` with a literal list and a marked statement are
   accepted; `push(...x)`, `new X(...a)`, `.apply` or `Reflect.apply` or `Reflect.construct` with a
   list that isn't a literal, and a marker without a reason are reported.

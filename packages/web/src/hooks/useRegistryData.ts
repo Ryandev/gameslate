@@ -1,10 +1,47 @@
-import { useEffect, useState } from 'react';
-import type { GameManifest, HintGraph } from '@gameslate/sdk';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { GameManifest, HintGraph } from '@mabelguide/sdk';
 import type { LocalAssets, RegistrySink } from '../session/registryData.js';
 import { emptyLocalAssets, loadRegistryData } from '../session/registryData.js';
+import { retryDelayMs } from '../session/retryDelay.js';
 
 /** Where the current game's map data is: none (no game), loading, loaded, or failed to load. */
 export type RegistryStatus = 'idle' | 'loading' | 'ready' | 'failed';
+
+/**
+ * Asks the PC again while it doesn't answer (MAP-589): `again` changes when it is time to, sooner
+ * after the first failed try of a game than after many. `askAgainUnless` returns what calls it off.
+ */
+function useAskAgain(gameId: string | null) {
+    const failures = useRef({ gameId, count: 0 });
+    const [again, setAgain] = useState(0);
+    const askAgainUnless = useCallback(
+        (answered: boolean) => {
+            const before = failures.current.gameId === gameId ? failures.current.count : 0;
+            const count = answered ? 0 : before + 1;
+            failures.current = { gameId, count };
+            if (answered) return () => {};
+            const timer = setTimeout(() => setAgain(n => n + 1), retryDelayMs(count));
+            return () => clearTimeout(timer);
+        },
+        [gameId],
+    );
+    return { again, askAgainUnless };
+}
+
+function statusOf(
+    gameId: string | null,
+    loaded: { gameId: string; ok: boolean } | null,
+): RegistryStatus {
+    if (!gameId) return 'idle';
+    if (loaded?.gameId !== gameId) return 'loading';
+    return loaded.ok ? 'ready' : 'failed';
+}
+
+type GameAssets = { gameId: string; value: LocalAssets };
+
+/* no answer to a re-sync: what was loaded before is still what the PC has */
+const assetsAfter = (before: GameAssets | null, now: GameAssets): GameAssets =>
+    now.value.extraction === 'unknown' && before?.gameId === now.gameId ? before : now;
 
 /** The current game's registry manifest and hints, plus what was extracted on the player's PC. */
 export function useRegistryData(gameId: string | null, registryUrl: string, syncTick: number) {
@@ -12,7 +49,7 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
     /* hints and local assets carry the game they came from: another game's are never shown, not
      * even for the render between a switch and its effect, yet a re-sync keeps them (no flicker) */
     const [hints, setHints] = useState<{ gameId: string; value: HintGraph } | null>(null);
-    const [local, setLocal] = useState<{ gameId: string; value: LocalAssets } | null>(null);
+    const [local, setLocal] = useState<GameAssets | null>(null);
     const [mapsProblem, setMapsProblem] = useState<{ gameId: string; value: string | null } | null>(
         null,
     );
@@ -24,6 +61,7 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
     } | null>(null);
     /* which game's manifest has loaded (a re-sync of the same game keeps it shown, no flicker) */
     const [loaded, setLoaded] = useState<{ gameId: string; ok: boolean } | null>(null);
+    const { again, askAgainUnless } = useAskAgain(gameId);
     useEffect(() => {
         if (!gameId) {
             setManifest(null);
@@ -50,7 +88,7 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
                 if (!cancelled) setHints({ gameId, value: h });
             },
             setLocalAssets: (a: LocalAssets) => {
-                if (!cancelled) setLocal({ gameId, value: a });
+                if (!cancelled) setLocal(prev => assetsAfter(prev, { gameId, value: a }));
             },
             setMapsProblem: (p: string | null) => {
                 if (!cancelled) setMapsProblem({ gameId, value: p });
@@ -59,26 +97,24 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
                 if (!cancelled) setMapsBuild({ gameId, value, olderBy, olderVersion });
             },
         };
-        const settle = () => {
+        let stopAsking = () => {};
+        const settle = (allAnswered: boolean) => {
             /* no manifest (unreachable registry, or one that fails its schema): say so, don't spin */
             if (!cancelled && !gotManifest) {
                 setLoaded(prev =>
                     prev?.gameId === gameId && prev.ok ? prev : { gameId, ok: false },
                 );
             }
+            if (!cancelled) stopAsking = askAgainUnless(allAnswered);
         };
-        loadRegistryData(registryUrl, gameId, sink).then(settle, settle);
+        /* Recovered: a throw is a registry file that didn't come: asked for again */
+        loadRegistryData(registryUrl, gameId, sink).then(settle, () => settle(false));
         return () => {
             cancelled = true;
+            stopAsking();
         };
-    }, [gameId, registryUrl, syncTick]);
-    const status: RegistryStatus = !gameId
-        ? 'idle'
-        : loaded?.gameId !== gameId
-          ? 'loading'
-          : loaded.ok
-            ? 'ready'
-            : 'failed';
+    }, [gameId, registryUrl, syncTick, again, askAgainUnless]);
+    const status = statusOf(gameId, loaded);
     /* only this game's manifest: on 2026-12-05 the PC showed F-Zero X's title beside Doom 64's
      * state, as Doom 64 had no registry entry and the last game's manifest was never replaced */
     const build = mapsBuild?.gameId === gameId ? mapsBuild : NO_BUILD;

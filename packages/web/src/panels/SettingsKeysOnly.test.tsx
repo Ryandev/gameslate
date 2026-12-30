@@ -69,8 +69,7 @@ describe('Settings by keys alone, with no pad listed (STEAMENTRY-03)', () => {
     it.each(SETTINGS_PAGES)(
         'STEAMENTRY-03: the %s page: the arrows reach every control, Enter is left to the control, Escape goes back to the list',
         async place => {
-            const r = render(<SettingsPage {...settingsProps()} />);
-            document.body.append(r.container);
+            const r = render(<SettingsPage {...settingsProps()} />, { attached: true });
             window.location.hash = `#settings/${place}`;
             await act(async () => {
                 window.dispatchEvent(new HashChangeEvent('hashchange'));
@@ -82,8 +81,11 @@ describe('Settings by keys alone, with no pad listed (STEAMENTRY-03)', () => {
             expect(all.filter(el => !seen.has(el)).map(el => el.outerHTML.slice(0, 140))).toEqual(
                 [],
             );
+            /* a row of choices is the control that takes the Enter itself, and says so: the browser
+             * must not press what gets the focus next with it (SETTINGS-838) */
+            const isRow = document.activeElement?.matches('.choice-row input') === true;
             const enter = press('Enter');
-            expect(enter.defaultPrevented).toBe(false);
+            expect(enter.defaultPrevented).toBe(isRow);
             /* a text field gives the focus up on the first Escape, the page goes back on the next */
             press('Escape');
             if (r.container.querySelector('.settings-page-title')) press('Escape');
@@ -91,7 +93,7 @@ describe('Settings by keys alone, with no pad listed (STEAMENTRY-03)', () => {
         },
     );
 
-    it('STEAMENTRY-03: the yellow bar’s "How to set up GameSlate" is reached by the arrows from the page and back, and Enter is left to the link', () => {
+    it('STEAMENTRY-03: the yellow bar’s "How to set up Mabel" is reached by the arrows from the page and back, and Enter is left to the link', () => {
         const host = document.createElement('div');
         document.body.append(host);
         const root = createRoot(host);
@@ -114,7 +116,7 @@ describe('Settings by keys alone, with no pad listed (STEAMENTRY-03)', () => {
         );
         act(() => root.render(<Both />));
         const link = host.querySelector<HTMLElement>('.no-game a');
-        expect(link?.textContent).toBe('How to set up GameSlate');
+        expect(link?.textContent).toBe('How to set up Mabel');
         const first = host.querySelector<HTMLElement>(
             '.settings-own a[href], .settings-own button',
         );

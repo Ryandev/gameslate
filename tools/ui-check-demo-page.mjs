@@ -56,7 +56,7 @@ const TYPES = {
 
 /* the page is served below a folder, as GitHub Pages serves a project site: an address that
  * climbs out of it (an absolute /fonts/..) finds nothing here, as it would not there */
-const SUBPATH = '/gameslate/';
+const SUBPATH = '/mabel/';
 /* the pages beside the front page: one game stands for all, which share their markup */
 const BESIDE = ['faq/', 'warning.html', 'shipofharkinian/', 'games/ship-of-harkinian/'];
 const liveBuilt = fs.existsSync(path.join(DIST, 'plugin/live.js'));
@@ -101,7 +101,7 @@ let lastPage = null;
 const trail = [];
 const note = line => trail.push(`${((Date.now() - STARTED) / 1000).toFixed(1)}s ${line}`);
 const STARTED = Date.now();
-const OUT_DIR = process.env.GAMESLATE_CHECK_OUT ?? path.join(ROOT, 'check-out');
+const OUT_DIR = process.env.MABEL_CHECK_OUT ?? path.join(ROOT, 'check-out');
 
 /* writes what the page shows and the trail, and a picture, to OUT_DIR (CI uploads it on failure) */
 async function dumpPage(page, name) {
@@ -183,7 +183,7 @@ configureLayout({ expect });
 
 /* set for a pull request (pages.yml): the reels are watched at laptop width alone. The co-op one
  * takes four minutes to come round, and main's run watches it on the phone too before it deploys */
-const reelsOnce = process.env.GAMESLATE_CHECK_REELS_ONCE === '1';
+const reelsOnce = process.env.MABEL_CHECK_REELS_ONCE === '1';
 
 /* the map drawn (the recording's level, or the live one after Start playing) */
 async function mapDrawn(page, { reels }) {
@@ -339,12 +339,12 @@ try {
             );
             expect(readings > 0, `DEMO-23: the plugin delivered no reading (${readings})`);
         }
-        if (process.env.GAMESLATE_DEMO_SHOT) {
-            await wide.screenshot({ path: process.env.GAMESLATE_DEMO_SHOT });
+        if (process.env.MABEL_DEMO_SHOT) {
+            await wide.screenshot({ path: process.env.MABEL_DEMO_SHOT });
         }
     }
     expect(
-        (await wide.getByRole('link', { name: 'Install GameSlate' }).count()) === 1,
+        (await wide.getByRole('link', { name: 'Install Mabel' }).count()) === 1,
         'DEMO-24: the page has no install link',
     );
     const csp = await wide
@@ -371,7 +371,7 @@ try {
     const own = await wide.request.get(new URL('LICENSE.txt', base).href);
     expect(
         own.status() === 200 && (await own.text()).includes('GNU GENERAL PUBLIC LICENSE'),
-        "DEMO-10: GameSlate's own licence is not served",
+        "DEMO-10: Mabel's own licence is not served",
     );
     for (const [width, height] of [
         [1440, 900],

@@ -7,7 +7,7 @@ import {
     type MapLandmark,
     type MapLayer,
     type Position3D,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { MapPanel } from './MapPanel.js';
 import { replyNamesKept } from '../ai/reply-filters.js';
 import { useLiveActors } from '../hooks/useLiveActors.js';

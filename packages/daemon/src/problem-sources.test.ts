@@ -1,13 +1,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { ProblemRecord } from '@gameslate/sdk';
+import type { ProblemRecord } from '@mabelguide/sdk';
 import {
     NetcmdNoRamError,
     NetcmdUnansweredError,
     type ConsoleImage,
     type Platform,
-} from '@gameslate/sources';
+} from '@mabelguide/sources';
 import { describe, expect, it, vi } from 'vitest';
 import { IpcMessageSchema, type IpcMessage } from './config/boundaries.js';
 import type { PinnedSource } from './config/build-pins.js';
@@ -221,7 +221,7 @@ describe('records from a plugin the daemon loads', () => {
         fs.mkdirSync(dir);
         const code = `globalThis.__gs = { describe: () => { throw new Error('C:/Users/user secret'); } };\n`;
         fs.writeFileSync(path.join(dir, 'live.js'), code);
-        const { SDK_API } = await import('@gameslate/sdk');
+        const { SDK_API } = await import('@mabelguide/sdk');
         fs.writeFileSync(
             path.join(dir, 'manifest.json'),
             JSON.stringify({
@@ -270,12 +270,12 @@ describe('records from a plugin the daemon loads', () => {
 
 describe("the daemon's side of the records", () => {
     it("REPORTS-16, REPORTS-26: a wrapper's record over the IPC socket goes in the daemon's log, its plugin's words beside it", async () => {
-        const { GameSlateDaemon } = await import('./server.js');
+        const { MabelDaemon } = await import('./server.js');
         const { ProblemLog } = await import('./problems/problem-log.js');
         const { ProblemRoutes } = await import('./problems/problem-routes.js');
         const net = await import('node:net');
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-problem-ipc-'));
-        const daemon = new GameSlateDaemon({
+        const daemon = new MabelDaemon({
             port: 0,
             webDistDir: dir,
             configDir: dir,

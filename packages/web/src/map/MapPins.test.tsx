@@ -1,4 +1,4 @@
-import type { MapLandmark } from '@gameslate/sdk';
+import type { MapLandmark } from '@mabelguide/sdk';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { MapPinButton, pinNumber } from './MapPins.js';

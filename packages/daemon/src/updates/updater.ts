@@ -1,5 +1,5 @@
 import createDebug from 'debug';
-import { compareVersions, guard, type UpdateStatus, type UpdaterView } from '@gameslate/sdk';
+import { compareVersions, guard, type UpdateStatus, type UpdaterView } from '@mabelguide/sdk';
 import type { FetchFn } from '../install/fetch-plugin.js';
 import {
     fetchReleaseFile,
@@ -19,9 +19,6 @@ import { clearPutBack, wasPutBack } from './put-back.js';
 import {
     checkZip,
     hasStaged,
-    incomingPlugins,
-    installedPermissions,
-    pluginsAsking,
     removeLeftovers,
     removeStaged,
     stageBuild,
@@ -36,11 +33,11 @@ import {
 
 /*
  * The tester build's updater (docs/specs/updates.md, UPDATES-08..16). It checks the core's signed
- * releases, stages a checked build in update/next, and hands it to the launcher (GameSlate.cmd) by
+ * releases, stages a checked build in update/next, and hands it to the launcher (Mabel.cmd) by
  * stopping with exit code 75; it never writes the running build's files. One check at a time.
  */
 
-const log = createDebug('gameslate:updates');
+const log = createDebug('mabel:updates');
 
 export const FIRST_CHECK_AFTER_MS = 60 * 1000;
 export const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
@@ -50,10 +47,8 @@ const SMALL_FILE_BYTES = 4 * 1024;
 const MANIFEST_MAX_BYTES = 4 * 1024 * 1024;
 
 export interface UpdaterOptions {
-    /** `<GAMESLATE_APP_DIR>/update` */
+    /** `<MABEL_APP_DIR>/update` */
     updateDir: string;
-    /** the running build's plugins (`<GAMESLATE_APP_DIR>/app/plugins`) */
-    appPluginsDir: string;
     /** the version this build is */
     installed: string;
     /** the built-in root public key, or null (UPDATES-07) */
@@ -109,7 +104,7 @@ export class Updater {
         try {
             this.reconcile();
         } catch (e) {
-            /* Recovered: a disk that refuses the record at the start stops updates, never GameSlate */
+            /* Recovered: a disk that refuses the record at the start stops updates, never Mabel */
             console.error('[updates] update/state.json not written at the start:', e);
             this.state = { ...this.state, outcome: outcomeOf(e) };
         }
@@ -252,9 +247,10 @@ export class Updater {
         if (this.state.staged) this.handOver();
     }
 
-    /** The tester's yes to what the release's plugins ask for (UPDATES-14): that release only. */
+    /** The tester's yes to one release, which installs it. No build holds a plugin now, so no
+     * release waits for a yes (PLUGINS-71); the route stays until the page's button goes. */
     async accept(manifestSha256: string): Promise<void> {
-        await this.check('install', manifestSha256);
+        await this.check('install');
         if (this.state.staged?.manifestSha256 === manifestSha256) this.handOver();
     }
 
@@ -295,24 +291,24 @@ export class Updater {
 
     /* one check at a time: a second caller waits for the running one; Install now and a yes
      * then run their own, since a daily or look-only check stages nothing they asked for */
-    private check(mode: CheckMode, accepted?: string): Promise<void> {
+    private check(mode: CheckMode): Promise<void> {
         const why = this.refusedWhy();
         if (why) return Promise.reject(new Error(`updates are off: ${why}`));
         if (this.running) {
             if (mode !== 'install') return this.running;
-            const after = () => this.check(mode, accepted);
+            const after = () => this.check(mode);
             return this.running.then(after, after);
         }
-        this.running = this.runCheck(mode, accepted).finally(() => {
+        this.running = this.runCheck(mode).finally(() => {
             this.running = null;
         });
         return this.running;
     }
 
-    private async runCheck(mode: CheckMode, accepted: string | undefined): Promise<void> {
+    private async runCheck(mode: CheckMode): Promise<void> {
         let outcome: UpdateStatus;
         try {
-            outcome = await this.findUpdate(mode, accepted);
+            outcome = await this.findUpdate(mode);
         } catch (e) {
             /* Recovered: a failed check becomes the recorded outcome (outcomeOf), so the player
              * sees why */
@@ -387,7 +383,7 @@ export class Updater {
         return now.kind === 'discarded' ? now : { kind: 'available', version, notes };
     }
 
-    private async findUpdate(mode: CheckMode, accepted: string | undefined): Promise<UpdateStatus> {
+    private async findUpdate(mode: CheckMode): Promise<UpdateStatus> {
         const rootKey = this.opts.rootKey;
         if (rootKey === null) return { kind: 'no-key' };
         const { manifest, sha256 } = await this.signedManifest(rootKey);
@@ -410,12 +406,6 @@ export class Updater {
         if (this.switchedOff(mode)) return this.offOutcome(version, notes);
         const zip = await fetchReleaseFile(this.opts.fetchZip, zipUrl(version), manifest.zip.size);
         const files = checkZip(zip, manifest);
-        const plugins = pluginsAsking(
-            installedPermissions(this.opts.appPluginsDir),
-            incomingPlugins(files, manifest),
-        );
-        if (plugins.length > 0 && accepted !== sha256)
-            return { kind: 'needs-yes', version, notes, manifestSha256: sha256, plugins };
         if (this.switchedOff(mode)) return this.offOutcome(version, notes);
         stageBuild(this.opts.updateDir, files);
         this.save({

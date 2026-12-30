@@ -2,13 +2,13 @@
     "id": "shipofharkinian",
     "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
     "author": "Ryandev",
-    "version": "0.8.51",
+    "version": "0.8.54",
     "sdkApi": 5,
-    "minSdk": "0.49.0",
+    "minSdk": "0.58.0",
     "games": [
         {
             "id": "ship-of-harkinian",
-            "mapsSince": "0.8.49",
+            "mapsSince": "0.8.54",
             "title": "The Legend of Zelda: Ocarina of Time (Ship of Harkinian)",
             "inputs": [
                 {
@@ -82,7 +82,7 @@
         },
         {
             "id": "2ship2harkinian",
-            "mapsSince": "0.8.49",
+            "mapsSince": "0.8.54",
             "title": "The Legend of Zelda: Majora's Mask (2 Ship 2 Harkinian)",
             "inputs": [
                 {
@@ -221,16 +221,16 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "11a40e63b00425902d78f6cebeb0656919fd7c28eef628581e51518084fbd0b9"
+        "sha256": "4e9d741b618c2ade54557a9a50075366a238e1d0159bb673cba0f51363385c1a"
     },
     "wasm": [
         {
             "file": "pack-texture.wasm",
-            "sha256": "eb7f384ec8f7aa6723b93806e385851d3f59ea4ee7c77b2d300474d908f06d73"
+            "sha256": "ce7a1318fc9d488db17cc282aec4c3a37ff771bf31450cae63a05295410c1c91"
         }
     ],
     "assets": {
         "file": "assets.js",
-        "sha256": "047c22bb1600fb094eb1764c3635c01cf56b0fe508899eef1d39135eb299e215"
+        "sha256": "c600a4407812c6ac095f4d3dbf79a4f8feba5ff79fe8a6bac55e82a9bfb1577f"
     }
 }

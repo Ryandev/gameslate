@@ -1,13 +1,13 @@
 /*
  * Project64's cheat files (`Config/Cheats/<game> (U) (V1.0).cht`): one file per ROM revision, so
- * the best lead source for `gameslate drive codes`. A file names its ROM by the header's CRC pair
+ * the best lead source for `mabel drive codes`. A file names its ROM by the header's CRC pair
  * (`[A83E101A-E937B69D-C:45]`), then lists cheats as `$Name` lines, each followed by code lines and,
  * for a placeholder, option lines naming its values (`00 Off`, `0C (12:00 PM - Noon)`).
  */
 
 import { addCodeLine } from './gameshark.js';
 import { newCheat, type Cheat } from '../common/cheats.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /** The ROM a list was made for: its header's two CRC words, as the file writes them. */
 export interface ListRom {

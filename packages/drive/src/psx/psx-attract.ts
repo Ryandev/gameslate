@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PSX_RAM_BYTES } from '@gameslate/sources/consoles/psx';
+import { PSX_RAM_BYTES } from '@mabelguide/sources/consoles/psx';
 import { frameDir, writeRamSnapshot } from '../common/snapshot-series.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * `drive attract <disc> <frames>` for a PlayStation disc: what the run samples, and how a sample
@@ -129,7 +129,7 @@ export function psxSnapshotRoot(buildId: string, core: string, startedAt: Date):
     return path.join(
         os.homedir(),
         '.cache',
-        'gameslate',
+        'mabel',
         'snapshots',
         buildId,
         `attract-retroarch-${coreName}-${stamp}`,

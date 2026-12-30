@@ -37,7 +37,7 @@ const ORDINARY = [
 
 /* the tests' own repositories: none of the GIT_* a pre-commit hook sets (GIT_INDEX_FILE names the
  * outer repo's index, whose objects a test repo hasn't got). Why: on 2026-12-14 the whole check
- * run inside gameslate-gamecube's first commit failed 20 of these tests on "invalid object" */
+ * run inside mabelguide-gamecube's first commit failed 20 of these tests on "invalid object" */
 const outsideGit = Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
 );

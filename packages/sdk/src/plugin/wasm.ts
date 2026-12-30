@@ -6,7 +6,7 @@ import { guard } from '../guard.js';
  * "Closing the sandbox" item 3). The core runs the module in the host's engine, far faster than
  * the interpreter, and passes only numbers and byte ranges across: copy input in with `write`,
  * `call` an export, copy the result out with `read`. Asset code's modules can also read the
- * player's files straight into their memory (`gameslate.input_read`), so big inputs never pass
+ * player's files straight into their memory (`mabel.input_read`), so big inputs never pass
  * through the interpreter. Each call into the core costs about 0.2 ms: call once per buffer,
  * never per pixel.
  */
@@ -26,7 +26,7 @@ export interface WasmModule {
     memoryBytes(): number;
 }
 
-/** The module the manifest lists as `file` (`palette.wasm`), as `gameslate-plugin build` copied
+/** The module the manifest lists as `file` (`palette.wasm`), as `mabel-plugin build` copied
  * it from the plugin's `wasm/` folder. */
 export function wasmModule(file: string): WasmModule {
     const host = (): SandboxWasmHostApi => {

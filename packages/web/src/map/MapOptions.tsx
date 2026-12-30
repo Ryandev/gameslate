@@ -1,8 +1,9 @@
 import { useId, type ReactNode } from 'react';
+import type { MapLayer } from '@mabelguide/sdk';
 import { IconClose } from '../icons.js';
 import { OptionToggle } from '../panels/PanelChrome.js';
 import { GROUP_BELOW_ZOOM } from './map-clusters.js';
-import { MAP_MODE_LABEL, modeShown, withMapMode, type MapMode } from './map-mode.js';
+import { MAP_MODE_LABEL, modePicked, modeShown, withModePicked, type MapMode } from './map-mode.js';
 import type { MapOptions, MapPanelProps } from './map-types.js';
 
 /* Map Options: how the map is drawn ("Map view") and which pins show ("POIs"), MAP-33. */
@@ -143,16 +144,18 @@ function OptionGroup(props: { heading: ReactNode; children: ReactNode }) {
 /** The mode picker: Render, Outline and Hybrid, the one on ticked (MAP-211). */
 function MapModeRows(props: {
     modes: readonly MapMode[];
+    opensAs: MapLayer['opensAs'];
     options: MapOptions;
     onChange: (next: MapOptions) => void;
 }) {
-    const shown = modeShown(props.modes, props.options.mapMode);
+    const { options, opensAs } = props;
+    const shown = modeShown(props.modes, modePicked(options, opensAs));
     return props.modes.map(mode => (
         <OptionToggle
             key={mode}
             label={MAP_MODE_LABEL[mode]}
             checked={shown === mode}
-            onToggle={() => props.onChange(withMapMode(props.options, mode))}
+            onToggle={() => props.onChange(withModePicked(options, mode, opensAs))}
         />
     ));
 }
@@ -162,6 +165,8 @@ interface MapOptionsPopoverProps {
     onChange: (next: MapOptions) => void;
     /** the modes the shown floor has (MAP-211, MAP-218): none or one, and the row isn't offered */
     modes: readonly MapMode[];
+    /** how the shown floor opens (MAP-591): its pick is apart from the other floors' */
+    opensAs?: MapLayer['opensAs'];
     /** whether the shown floor names its places (MAP-31): "Area names" turns them */
     hasPlaceNames: boolean;
     /** whether a live enemy carries health (MAP-194): "Health bars" turns its bars */
@@ -206,7 +211,12 @@ export function MapOptionsPopover(props: MapOptionsPopoverProps) {
             </div>
             <OptionGroup heading="Map view">
                 {props.modes.length > 1 && (
-                    <MapModeRows modes={props.modes} options={options} onChange={onChange} />
+                    <MapModeRows
+                        modes={props.modes}
+                        opensAs={props.opensAs}
+                        options={options}
+                        onChange={onChange}
+                    />
                 )}
                 <OptionRows rows={drawing} options={options} onChange={onChange} />
                 {props.cellLists.map(l => (

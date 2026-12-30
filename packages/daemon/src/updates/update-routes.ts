@@ -5,14 +5,14 @@ import {
     UpdateAcceptBodySchema,
     UpdateSwitchBodySchema,
     type UpdatesResponse,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import { readRequestBody } from '../config/boundaries.js';
 import type { Route } from '../http/routes.js';
 import type { Updater } from './updater.js';
 
 /*
- * Settings → Updates (docs/specs/updates.md, UPDATES-18), from GameSlate's own page only (the
+ * Settings → Updates (docs/specs/updates.md, UPDATES-18), from Mabel's own page only (the
  * request handler checks the Host first, `allowsHost`):
  *   GET  /api/updates                              what the updater shows
  *   POST /api/updates/switch   { on }              the Updates switch

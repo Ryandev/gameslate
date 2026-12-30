@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { CellView } from '@gameslate/sdk';
+import type { CellView } from '@mabelguide/sdk';
 import type { ParsedVectorFloorplan, VectorShape } from './floorplan.js';
 import type { BaseMapKind } from './base-map-kind.js';
 import { planLines } from './plan-lines.js';
@@ -21,7 +21,7 @@ const EDGE_INK = 'var(--hybrid-edge, rgba(8, 12, 20, 0.85))';
 
 /** The pictures the lines go over: a render, a render cut to its cells, a flat mesh (Doom's counts). */
 export const linesOverKind = (kind: BaseMapKind): boolean =>
-    kind === 'rendered' || kind === 'rendered-cells' || kind === 'mesh';
+    kind === 'rendered' || kind === 'rendered-cells' || kind === 'mesh' || kind === 'sheet';
 
 /** The kind with no picture, where the lines stand alone: the plan under its fills is not shown. */
 export const linesAlone = (kind: BaseMapKind): boolean => kind === 'vector';

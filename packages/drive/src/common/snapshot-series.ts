@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { RamLayoutSchema, type RamLayout, type Snapshot } from './find.js';
-import { guard, guardNotNull } from '@gameslate/sdk';
+import { guard, guardNotNull } from '@mabelguide/sdk';
 
 /*
  * A snapshot series on disk, as every console's runs file it: one folder per frame

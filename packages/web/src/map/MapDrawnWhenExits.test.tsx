@@ -1,5 +1,5 @@
 import { act } from 'react';
-import type { LocationMapConfig, NavGraph, NavLink, SpoilerLevel } from '@gameslate/sdk';
+import type { LocationMapConfig, NavGraph, NavLink, SpoilerLevel } from '@mabelguide/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MapPanel } from './MapPanel.js';
 import { oneLayerMap, state } from '../testing/fixtures.js';

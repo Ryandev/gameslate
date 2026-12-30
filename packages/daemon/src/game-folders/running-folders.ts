@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { declaredFiles, guard, type PluginManifest } from '@gameslate/sdk';
+import { declaredFiles, guard, type PluginManifest } from '@mabelguide/sdk';
 import {
     candidateFolders,
     runCandidate,
@@ -98,7 +98,7 @@ const own = (record: Record<string, string[]>, key: string): string[] =>
 export const DATA_FOLDER_WORDS = 'the folder its data variable names';
 export const CHANGED_WORDS = 'the folder changed since the game was checked';
 export const MOVE_WORDS = "Move the game's folder to ~/Games and start it again.";
-export const DATA_REFUSED_WORDS = "it isn't a folder GameSlate may offer";
+export const DATA_REFUSED_WORDS = "it isn't a folder Mabel may offer";
 
 /** A folder the PC found a game running from, as GET /api/plugins shows it (GAMEDIR-07). */
 export interface FoundFolder {
@@ -133,6 +133,16 @@ interface Found {
     candidates: Candidate[];
 }
 
+/** What another thread needs to answer for the same folders (`RunningFolders.seed`). */
+export interface RunningFoldersSeed {
+    configDir: string;
+    salt: string;
+    found: Array<[string, Found]>;
+    /** the record as it was read for the seed: a folder agreed to and forgotten while the other
+     * thread looks must not be in what it finds */
+    record: Read;
+}
+
 /* the candidate and the folder judged are one place, as the rule spells it (a link swapped in since
  * the check leads elsewhere) */
 const sameFolder = (judged: string, candidate: string, pc: PcGameFolders): boolean =>
@@ -146,10 +156,12 @@ export const declaredPatterns = (game: Game): string[] => [
 export class RunningFolders {
     private readonly file: string;
     private logged: string | null = null;
-    /* new for each run of the daemon: an alias is for the page open now, never a name to keep */
-    private readonly salt = crypto.randomUUID();
     private readonly loggedRefusals = new Set<string>();
     private readonly found = new Map<string, Found>();
+    /* the record as `onOneRead` read it, while its work runs */
+    private held: Read | null = null;
+    /* the record another thread's copy was given: it never reads the file */
+    private given: Read | null = null;
     /* counts each time what was found for a game is set or dropped (stamp()) */
     private foundChanges = 0;
     /* the notes last logged for each game: asked again at every refresh, said when they change */
@@ -160,16 +172,20 @@ export class RunningFolders {
         private readonly log: (line: string) => void,
         /** the process's own file and environment, from the OS layer */
         private readonly view: (pid: number) => ProgramView,
+        /* new for each run of the daemon: an alias is for the page open now, never a name to keep */
+        private readonly salt: string = crypto.randomUUID(),
     ) {
         this.file = path.join(configDir, FILE);
     }
 
-    /** GameSlate's own config folder, which no folder offered may be or hold (GAMEDIR-04) */
+    /** Mabel's own config folder, which no folder offered may be or hold (GAMEDIR-04) */
     get ownFolder(): string {
         return this.configDir;
     }
 
     private read(): Read {
+        const known = this.held ?? this.given;
+        if (known) return known;
         const loaded = load(this.file);
         if (loaded.kind === 'ok') {
             this.logged = null;
@@ -179,6 +195,39 @@ export class RunningFolders {
         if (line !== this.logged) this.log(line);
         this.logged = line;
         return loaded;
+    }
+
+    /** `work` with one read of the record for everything it asks: a list asks for every game and
+     * folder (365 reads an answer, 2026-12-29). Only for work that reads, and in one go. */
+    onOneRead<T>(work: () => T): T {
+        this.held = this.read();
+        try {
+            return work();
+        } finally {
+            this.held = null;
+        }
+    }
+
+    /** What the PC found games running from and the record of now, for a thread that looks at their
+     * folders (plugins/listing-thread.ts): names and offers come out the same. */
+    seed(): RunningFoldersSeed {
+        return {
+            configDir: this.configDir,
+            salt: this.salt,
+            found: [...this.found],
+            record: this.read(),
+        };
+    }
+
+    /** The record `seed` came from as it was then, naming folders alike. */
+    static from(seed: RunningFoldersSeed, log: (line: string) => void): RunningFolders {
+        const nothingRuns = () => {
+            throw new Error('this record looks at no program');
+        };
+        const running = new RunningFolders(seed.configDir, log, nothingRuns, seed.salt);
+        running.given = seed.record;
+        for (const [gameId, found] of seed.found) running.found.set(gameId, found);
+        return running;
     }
 
     /** The record as it is now with how often what was found changed: the same text, the same
@@ -255,7 +304,7 @@ export class RunningFolders {
      * written, so its caller changes nothing. */
     forgetPlugin(pluginId: string): void {
         const r = this.read();
-        /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
+        /* eslint-disable-next-line mabel/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
         if (r.kind === 'problem') throw new Error(r.reason);
         this.forget(r.file, key => key.startsWith(`${pluginId}/`));
     }
@@ -274,7 +323,7 @@ export class RunningFolders {
      * first slash (a plugin's id holds none). */
     forgetGame(gameId: string): void {
         const r = this.read();
-        /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
+        /* eslint-disable-next-line mabel/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
         if (r.kind === 'problem') throw new Error(r.reason);
         this.forget(r.file, key => key.slice(key.indexOf('/') + 1) === gameId);
     }

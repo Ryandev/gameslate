@@ -78,6 +78,14 @@ describe('what each place becomes', () => {
         ['chimera.gameslate-app.yaml', 'chimera.mabel-app.yaml', 'command'],
         ['shortcuts.vdf.gameslate-backup', 'shortcuts.vdf.mabel-backup', 'command'],
         ['__Host-gameslate-device', '__Host-mabel-device', 'command'],
+        ['`${file}.gameslate-new`', '`${file}.mabel-new`', 'command'],
+        ["'gameslate-listing-look'", "'mabel-listing-look'", 'command'],
+        ['`gameslate installer-offer` prints', '`mabel installer-offer` prints', 'command'],
+        [
+            String.raw`(?!github\.com\/(Ryandev|jrsoftware))`,
+            String.raw`(?!github\.com\/(mabelguide|jrsoftware))`,
+            'address',
+        ],
     ])('%s', (old, now, kind) => {
         expect(renamed(old)).toEqual({ out: now, kinds: [kind], unknown: 0 });
         /* what it wrote is not touched by a second run */
@@ -282,6 +290,19 @@ describe('a whole repo', () => {
         await rename(dir);
         expect(filesOf(dir)['a.md']).toBe('Mabel: "when gameslate\nis busy"\n');
         expect(filesOf(dir)[ALLOWED_FILE]).toBe(JSON.stringify(list));
+    });
+
+    it('leaves the old owner alone too in what the list keeps, though it doesn’t say the old name', async () => {
+        const said = String.raw`/github\.com\/(Ryandev|jrsoftware)/`;
+        const list = { on: false, stays: [{ file: 'kept.ts', count: 1, reason: 'x' }] };
+        const dir = repo({
+            'kept.ts': `gameslate ${said}\n`,
+            'other.ts': `${said}\n`,
+            [ALLOWED_FILE]: JSON.stringify(list),
+        });
+        await rename(dir);
+        expect(filesOf(dir)['kept.ts']).toBe(`gameslate ${said}\n`);
+        expect(filesOf(dir)['other.ts']).toBe(`${said.replace('Ryandev', 'mabelguide')}\n`);
     });
 
     it('leaves the import released plugins ask for, by the list this repo has', async () => {

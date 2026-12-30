@@ -55,7 +55,7 @@ const everything = base => new Proxy(base, { get: (t, k) => (k in t ? t[k] : noo
 const props = {
     titleStrip: null, connStatus: 'live', isGameRunning: true, gameId: 'doom', gameTitle: 'Doom',
     connectedClients: 1, stayAwakeOn: true, onToggleStayAwake: noop,
-    llmSettings: { kind: 'anthropic', apiKey: '', tokensPerDay: 0 }, onChangeLlmSettings: noop,
+    llmSettings: { kind: 'anthropic', apiKey: '', baseUrl: '', model: '', tokensPerDay: 0 }, onChangeLlmSettings: noop,
     aiUsage: { day: '', tokens: 0 }, chatOptions: { hintTier: 1, drawMapTrails: false },
     onChangeChatOptions: noop,
     plugins: everything({ data: null, error: null }),
@@ -117,7 +117,7 @@ async function script() {
         jsx: 'automatic',
         define: {
             'process.env.NODE_ENV': '"production"',
-            __GAMESLATE_VERSION__: '"check"',
+            __MABEL_VERSION__: '"check"',
             'import.meta.env.BASE_URL': '"/"',
         },
         loader: { '.svg': 'dataurl', '.png': 'dataurl' },

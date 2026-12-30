@@ -3,14 +3,14 @@ import { PRODUCT_NAME } from '../brand.js';
 
 /*
  * The page another device gets over plain http (PAIRING-04, 31..34, 46, docs/specs/pairing.md): the
- * steps to install and trust GameSlate's certificate on the device it's opened on, then on to
+ * steps to install and trust Mabel's certificate on the device it's opened on, then on to
  * the https app. Everything is in this one answer (its style and script inline, allowed by hash
  * in its own policy), so network http serves nothing else of the app. It holds the core's own
- * text and GameSlate's certificate's name: no plugin or game text.
+ * text and Mabel's certificate's name: no plugin or game text.
  */
 
-/** Where GameSlate's certificate is downloaded (PAIRING-30). */
-export const CERTIFICATE_PATH = '/gameslate.crt';
+/** Where Mabel's certificate is downloaded (PAIRING-30). */
+export const CERTIFICATE_PATH = '/mabel.crt';
 /** The small image the page loads from the https address to tell it works (PAIRING-33). */
 export const PROBE_PATH = '/tls-probe.png';
 /** How often the page tries the https address. */
@@ -42,17 +42,17 @@ export const LANDING_COLOURS = {
  */
 /** The settings that move with the player (hostSwitch.ts's CARRIED_KEYS). */
 export const CARRIED_STORAGE_KEYS = [
-    'gameslate.activePanel',
-    'gameslate.mapOptions',
-    'gameslate.inventoryOptions',
-    'gameslate.missionsOptions',
-    'gameslate.chatOptions',
+    'mabel.activePanel',
+    'mabel.mapOptions',
+    'mabel.inventoryOptions',
+    'mabel.missionsOptions',
+    'mabel.chatOptions',
 ] as const;
 /** Where the web app keeps the AI settings, key included (ai-settings.ts). */
-export const AI_SETTINGS_KEY = 'gameslate.llmSettings';
+export const AI_SETTINGS_KEY = 'mabel.llmSettings';
 /** Set on this http address once https has loaded here and its settings went with the page:
  * a later carry would put stale settings over what the player set on https since. */
-export const CARRY_SENT_KEY = 'gameslate.carriedToSecure';
+export const CARRY_SENT_KEY = 'mabel.carriedToSecure';
 /** The AI types the web app knows (ai-settings.ts's AI_KINDS): an AI value it can't read would
  * make the https app refuse the whole carry, the other settings with it. */
 export const CARRIED_AI_KINDS = [
@@ -113,7 +113,7 @@ function missingFeatures() {
 const SCRIPT = `(function () {
   'use strict';
   ${FEATURE_CHECK}
-  /* too old for GameSlate (BROWSER-07): the words replace the steps, and nothing is tried */
+  /* too old for Mabel (BROWSER-07): the words replace the steps, and nothing is tried */
   var tooOld = missingFeatures().length > 0;
   var root = document.documentElement;
   var checking = !tooOld;
@@ -342,12 +342,16 @@ export const LANDING_CSP = [
     "frame-ancestors 'none'",
 ].join('; ');
 
-/* iPhone and iPad: GameSlate's certificate is required (PAIRING-31), and how many steps there are
+/* iPhone and iPad: Mabel's certificate is required (PAIRING-31), and how many steps there are
  * is said before the first (FIRSTRUN-09) */
+/* beside every Download (PAIRING-21): what trusting the certificate gives away */
+const OWN_DEVICES =
+    'Install it only on your own devices: a device that has it trusts any site this PC signs for.';
+
 const appleSteps = (name: string, download: string, goOn: string) => `<section data-for="apple">
 <p>On iPhone and iPad, install ${PRODUCT_NAME}'s certificate first: Safari won't open the secure app without it. There are 4 short steps.</p>
 <ol>
-<li>Tap ${download}. When Safari asks to allow a configuration profile download, tap Allow, then Close.</li>
+<li>Tap ${download}. When Safari asks to allow a configuration profile download, tap Allow, then Close. ${OWN_DEVICES}</li>
 <li>Open Settings and tap Profile Downloaded, near the top. Check it is "${name}" and that Contains lists only a certificate; if it lists anything else, tap Cancel. Tap Install, enter your passcode, tap Install again, then Done.</li>
 <li>Go to Settings → General → About → Certificate Trust Settings and turn on "${name}", then tap Continue.</li>
 <li>Come back here. The page goes on by itself, or tap "Continue to the secure app".</li>
@@ -356,12 +360,16 @@ const appleSteps = (name: string, download: string, goOn: string) => `<section d
 ${goOn}
 </section>`;
 
-/* Opened by address on an iPhone or iPad (PAIRING-36): https by address fails on iPadOS even
- * with the certificate trusted (#17's spike), so the steps would lead nowhere. */
+/* Opened by address on an iPhone or iPad (PAIRING-36, 144), as Add a device's QR code opens it:
+ * https by address fails on iPadOS even with the certificate trusted (#17's spike), so the steps
+ * would lead nowhere here. The link is the landing page's own on the name, and carries nothing. */
 const appleByName = (namedHost: string) => {
     const landing = escapeHtml(`http://${namedHost}/`);
     return `<section data-for="apple">
-<p>On iPhone and iPad, ${PRODUCT_NAME} works only by its name: open <a class="continue" href="${landing}">${landing}</a></p>
+<p>One more tap: iPhone and iPad open ${PRODUCT_NAME} by its name.</p>
+<a class="continue" href="${landing}">Continue</a>
+<p>It opens ${landing}, which has 4 short steps.</p>
+<p>If that doesn't open, check this device is on the same Wi-Fi as the PC and turn off any VPN, then tap Continue again.</p>
 </section>`;
 };
 
@@ -375,7 +383,7 @@ const ESCAPES: Readonly<Record<string, string>> = {
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, c => ESCAPES[c] ?? c);
 
 export interface LandingPageFacts {
-    /** GameSlate's certificate's name, as the device lists it (`GameSlate on chimeraos …`) */
+    /** Mabel's certificate's name, as the device lists it (`Mabel on chimeraos …`) */
     authorityName: string;
     /** the https app's host and port (`secureAddressFor`) */
     host: string;
@@ -416,7 +424,7 @@ ${namedHost === null ? appleSteps(name, download, goOn) : appleByName(namedHost)
 ${goOn}
 <p>Your browser will warn once. In Chrome: "Your connection is not private", then Advanced, then "Proceed to ${escapeHtml(hostname)} (unsafe)".</p>
 <h2>Stop the warning coming back</h2>
-<p>${download}, then install and trust it:</p>
+<p>${download}, then install and trust it. ${OWN_DEVICES}</p>
 <ul>
 <li><strong>Android:</strong> open Settings and search for "CA certificate" (it is under Security, then Encryption &amp; credentials, on most phones), tap Install anyway, and choose the downloaded file.</li>
 <li><strong>Windows:</strong> open the downloaded file, choose Install Certificate, then Current User, then "Place all certificates in the following store", Browse, Trusted Root Certification Authorities, then Next, Finish and Yes.</li>

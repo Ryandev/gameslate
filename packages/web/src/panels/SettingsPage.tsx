@@ -1,14 +1,5 @@
-import { focusFirstControlWhenReady } from '../gamepad/firstControl.js';
-import { usedKeys } from '../gamepad/keyedInput.js';
-import {
-    useEffect,
-    useLayoutEffect,
-    useRef,
-    useState,
-    type ReactNode,
-    type RefObject,
-} from 'react';
-import type { SpoilerLevel, UpdatesResponse } from '@gameslate/sdk';
+import { useEffect, useRef, type ReactNode } from 'react';
+import type { SpoilerLevel, UpdatesResponse } from '@mabelguide/sdk';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { postConsentAnswer } from '../session/consent-answer.js';
 import { limitNeeded } from '../ai/ai-settings.js';
@@ -43,12 +34,15 @@ import {
 } from './settingsLater.js';
 import { AboutSection } from './AboutSection.js';
 import { useSettingsInput } from './useSettingsInput.js';
+import { useKeptPlace } from './useKeptPlace.js';
 import { ReportSection } from './ReportSection.js';
 import { StoragePage } from './StoragePage.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
-import { ShareSheet } from './ShareSheet.js';
+import { HelpPage } from './HelpPage.js';
+import { SharePage } from './SharePage.js';
 import { SettingsBreadcrumbs } from './SettingsBreadcrumbs.js';
-import { shareAddressLink, shareLink, useNetwork } from './NetworkSwitch.js';
+import { useNetwork } from './NetworkSwitch.js';
+import { useShareStep } from '../hooks/useShareStep.js';
 import { SettingsHome, type HomeRow } from './SettingsHome.js';
 import { CORE_VERSION } from '../connection/version.js';
 import { useNeedsYou } from '../hooks/useNeedsYou.js';
@@ -61,7 +55,6 @@ import { mayChangeOf } from '../hooks/usePairing.js';
 import { updateBadge } from '../connection/updates.js';
 import {
     AiSection,
-    ShareSection,
     StatusSummary,
     type ConnStatus,
     type SettingsPageProps,
@@ -102,18 +95,11 @@ const CONN_BADGE: Record<ConnStatus, string> = {
     offline: 'Offline',
 };
 
-/** Share with another device's state: the switch, the links another device opens, and whether
- * the QR code's pop-up is open. */
+/** Share with another device's state: the switch, and which page under Share is open. */
 function useShare() {
-    const [showQr, setShowQr] = useState(false);
     const { network, set: setNetwork } = useNetwork();
-    const link = shareLink(network.view);
-    const addressLink = shareAddressLink(network.view);
-    /* a sheet closed by the switch going off doesn't open again by itself when it's back on */
-    useEffect(() => {
-        if (link === null) setShowQr(false);
-    }, [link]);
-    return { network, setNetwork, link, addressLink, showQr, setShowQr };
+    const { step, go } = useShareStep();
+    return { network, setNetwork, step, go };
 }
 
 /** A page's row in the home list and what it opens: a word beside the title, with a mark when it
@@ -139,37 +125,6 @@ function askedPlace({ problemFocus, pluginFocus }: SettingsPageProps): SettingsP
     if (pluginFocus) return 'plugins';
     if (problemFocus) return 'report';
     return null;
-}
-
-/** What the home list returns to (SETTINGS-159): its scroll position, and the row that was
- * opened, which takes the focus again. */
-function useKeptPlace(place: SettingsPlace, page: RefObject<HTMLDivElement | null>) {
-    const left = useRef<{ from: SettingsPageId; scrollTop: number } | null>(null);
-    const last = useRef<SettingsPlace>(null);
-    const stopFirst = useRef<() => void>(() => undefined);
-    useEffect(() => () => stopFirst.current(), []);
-    useLayoutEffect(() => {
-        const el = page.current;
-        if (el === null) return;
-        stopFirst.current();
-        if (place === null) {
-            const kept = left.current;
-            left.current = null;
-            if (kept === null) return;
-            el.scrollTop = kept.scrollTop;
-            const row = el.querySelector<HTMLElement>(`[data-page="${kept.from}"]`);
-            row?.focus({ preventScroll: true });
-            /* a page that was short or long leaves the row off screen: the ring must show (STEAMENTRY-03) */
-            row?.scrollIntoView({ block: 'nearest' });
-        } else if (last.current === null) {
-            left.current = { from: place, scrollTop: el.scrollTop };
-            el.scrollTop = 0;
-            /* a key or a controller opened it: the first control of the page is in focus, ringed
-             * (STEAMENTRY-14); a touch or a click leaves the page as it was */
-            if (usedKeys()) stopFirst.current = focusFirstControlWhenReady(el);
-        }
-        last.current = place;
-    }, [place, page]);
 }
 
 /* Settings, the page, then its later steps, on the shared breadcrumbs (one line, SETTINGS-444) */
@@ -259,24 +214,23 @@ export function SettingsPage(props: SettingsPageProps) {
         if (settled && place !== null && !rows.has(place)) correct(null);
     }, [settled, place, rows, correct]);
     const page = useRef<HTMLDivElement>(null);
-    useKeptPlace(place, page);
     useKeptGameRow(permissions.place.gameId, place === 'permissions', page);
     const row = place === null ? undefined : rows.get(place);
     const { busy } = useBusy(props.plugins.data, props.connStatus === 'live');
-    const later = laterCrumbs(place, { plugin, game, permissions, data: props.plugins.data });
+    const later = laterCrumbs(place, {
+        plugin,
+        game,
+        permissions,
+        share,
+        data: props.plugins.data,
+    });
+    useKeptPlace(place, later, page);
     useSettingsInput(page, { place, later, go });
     const heading = headingOf(place, later, row);
     return (
         <PermissionStates.Provider value={permissions.api.data}>
             <div className="settings-page settings-own" ref={page}>
                 {props.titleStrip}
-                {share.showQr && share.link !== null && (
-                    <ShareSheet
-                        url={share.link}
-                        addressLink={share.addressLink}
-                        onClose={() => share.setShowQr(false)}
-                    />
-                )}
                 {/* the home is titled once, by the shell's heading (SETTINGS-300): crumbs lead back to it */}
                 {place !== null && row && (
                     <PageCrumbs place={place} title={row.title} later={later} go={go} />
@@ -385,9 +339,11 @@ function firstRows(
             title: 'Share with another device',
             badge: props.connStatus === 'live' ? String(props.connectedClients) : undefined,
             body: (
-                <ShareSection
-                    {...share}
-                    onShowQr={() => share.setShowQr(true)}
+                <SharePage
+                    network={share.network}
+                    setNetwork={share.setNetwork}
+                    step={share.step}
+                    goStep={share.go}
                     disc={disc}
                     pairing={props.pairing}
                 />
@@ -402,7 +358,9 @@ function firstRows(
 }
 
 /** Chat AI to About (Updates is its own). */
-function lastRows(p: SettingsPageProps): RowsOf<'ai' | 'reading' | 'storage' | 'report' | 'about'> {
+function lastRows(
+    p: SettingsPageProps,
+): RowsOf<'ai' | 'help' | 'reading' | 'storage' | 'report' | 'about'> {
     return {
         ai: {
             title: 'Chat AI',
@@ -410,6 +368,7 @@ function lastRows(p: SettingsPageProps): RowsOf<'ai' | 'reading' | 'storage' | '
             isState: true,
             body: <AiSection {...p} />,
         },
+        help: { title: 'Help', body: <HelpPage open={null} /> },
         reading: { title: `How to read ${PRODUCT_NAME}`, body: <ReadingKeySection /> },
         storage: {
             title: 'Storage',

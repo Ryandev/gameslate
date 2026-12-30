@@ -1,4 +1,4 @@
-# GameSlate
+# Mabel
 
 A second-screen companion for PC games: a daemon on the gaming PC reads live game state and
 streams it to a React web app on phones and tablets (map, inventory, missions, reference, AI chat).
@@ -23,12 +23,12 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
 | Offline UI check (no PC needed) | `yarn build && yarn ui:demo` (or `yarn ui:demo --remote`: built and run on the gaming PC, `docs/remote-check.md`) |
 | Live UI check (PC on) | `node tools/ui-check.mjs` |
 | Build | `yarn build` |
-| Use unreleased plugin builds (ui:demo, deploy) | set `GAMESLATE_LOCAL_PLUGINS` to their `dist/<id>` folders, then `yarn build` (see `.env.local.example`) |
-| Publish the sdk (first bump `packages/sdk/package.json` and its copy, `SDK_VERSION` in `packages/sdk/src/plugin-package/min-sdk.ts`) | `set -a && . ./.env.agent && set +a && cd packages/sdk && YARN_NPM_AUTH_TOKEN="$NPMJS_ACCESS_TOKEN" yarn npm publish --access public`, then tag `sdk-vX.Y.Z` (the git-ignored `.env.agent` holds the maintainer's npm token; never print it). The registry can take 20 minutes or more to list a new version: a second publish then fails "Cannot publish over previously staged version" (409), which means it's already there, not that it waits for an approval; check `curl -s https://registry.npmjs.org/@gameslate%2fsdk/<version>` (2026-12-17: 0.8.0 was sent to the maintainer as needing approval when it was only slow) |
-| Release plugin repos and pin them (patch bump, check, tag, push, wait for the release run, pin, build and `ui:demo` on the pins, commit the pins; no push of the core, no deploy) | `yarn release-plugins --summary "<pin note>" --trailer "<co-author line>" <id>="<release note>"...` |
+| Use unreleased plugin builds (ui:demo, deploy) | set `MABEL_LOCAL_PLUGINS` to their `dist/<id>` folders, then `yarn build` (see `.env.local.example`) |
+| Publish the sdk (first bump `packages/sdk/package.json` and its copy, `SDK_VERSION` in `packages/sdk/src/plugin-package/min-sdk.ts`) | `set -a && . ./.env.agent && set +a && cd packages/sdk && YARN_NPM_AUTH_TOKEN="$NPMJS_ACCESS_TOKEN" yarn npm publish --access public`, then tag `sdk-vX.Y.Z` (the git-ignored `.env.agent` holds the maintainer's npm token; never print it). The registry can take 20 minutes or more to list a new version: a second publish then fails "Cannot publish over previously staged version" (409), which means it's already there, not that it waits for an approval; check `curl -s https://registry.npmjs.org/@mabelguide%2fsdk/<version>` (2026-12-17: 0.8.0 was sent to the maintainer as needing approval when it was only slow) |
+| Release plugin repos and pin them (each with its `release-notes/<version>.md` written first: `commits-and-releases.md`; patch bump, check, tag, push, wait for the release run, pin, build and `ui:demo` on the pins, commit the pins; no push of the core, no deploy) | `yarn release-plugins --summary "<pin note>" --trailer "<co-author line>" <id>...` |
 | Pin released plugins | `node tools/pin-plugin.mjs <id>@<version>...` (one call for all; never a shell loop), then `yarn build && yarn ui:demo` before committing: the hook refuses pins the demo hasn't passed on (but on a `lead-pins-<n>` branch, whose PR runs it: REMOTE-31) |
-| The Windows tester's zip (after `yarn build`; unsigned, no updater: #37) | `yarn package:windows` → `release/GameSlate-<version>-windows.zip` and its `.sha256` (send the sha256 apart from the zip) |
-| Deploy to the gaming PC | `yarn verify && yarn deploy:chimeraos` (refuses an unverified tree; the PC is `GAMESLATE_PC` in `.env.local`) |
+| The Windows tester's zip (after `yarn build`; unsigned, no updater: #37) | `yarn package:windows` → `release/Mabel-<version>-windows.zip` and its `.sha256` (send the sha256 apart from the zip) |
+| Deploy to the gaming PC | `yarn verify && yarn deploy:chimeraos` (refuses an unverified tree; the PC is `MABEL_PC` in `.env.local`) |
 
 ## Before implementing
 
@@ -41,9 +41,9 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
    Ask the premise questions first (`docs/mfic.md`, "Premise first"): is each constraint
    you're working around still live, and does this change make an existing check's premise
    stale?
-3. Game-specific behaviour goes in a plugin repo (`../gameslate-n64`, `-idtech1`, `-perfectdark`,
+3. Game-specific behaviour goes in a plugin repo (`../mabelguide-n64`, `-idtech1`, `-perfectdark`,
    `-timesplitters2`, `-shipofharkinian`, `-ps1`, `-ps3`, `-xbox360`, `-blasphemous`,
-   `../mabelguide-hollow-knight`) and nowhere else, registry data included
+   `-hollow-knight`, `-twilight-princess`) and nowhere else, registry data included
    (`plugin/registry/games/<id>/`). Shared code reads behaviour from the pack. ESLint flags
    game-id literals in the core.
 
@@ -52,8 +52,8 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
 - **Refine as you go.** Every game added or fixed leaves the tools and skills better: what a
   review, a route or a live run taught goes into the plugin skills
   (`packages/sdk/template/claude/skills`, synced to the plugin repos with
-  `yarn plugins:claude --write`) or into `gameslate drive` /
-  `gameslate-plugin`, in the same change. A build-skill lesson goes in the side file it belongs to
+  `yarn plugins:claude --write`) or into `mabel drive` /
+  `mabel-plugin`, in the same change. A build-skill lesson goes in the side file it belongs to
   (`SKILL.md` lists them). Brief agents to do the same (`game-packs.md`).
 - **Get better without being asked.** Nobody should have to ask "what did we learn?". Every agent's
   brief asks for its lessons, and every hand-back gives them: what went wrong or took long, and what
@@ -66,10 +66,10 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
 - **`PRINCIPLES.md` is the promise to players.** A change that breaks one is refused and raised with the maintainer, never worked around; a game's memory, files and saves are never written to in anything a player runs (`.claude/rules/principles.md`).
 - No `any`, no type assertions (`as`) outside tests. Validate untrusted input once, at the
   boundary, with zod.
-- Use `debug` (`gameslate:<area>`) for logging in libraries, not `console.log`.
+- Use `debug` (`mabel:<area>`) for logging in libraries, not `console.log`.
 - Tests live next to the code (`*.test.ts` / `*.test.tsx`). Every bug fix gets a regression test
   that fails without the fix. Never weaken or skip a test to get green.
-- Guards read as guards: `guard(cond, msg)` / `guardNotNull(value, msg)` from `@gameslate/sdk`, not
+- Guards read as guards: `guard(cond, msg)` / `guardNotNull(value, msg)` from `@mabelguide/sdk`, not
   `if (!x) throw new Error(...)`; every `catch` rethrows or says in a comment how it recovers
   (`.claude/rules/code-quality.md`, `fail-loud.md`).
 - Fail loud: a fallback is only legitimate when the absent state is *expected* and the fallback
@@ -90,18 +90,18 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
   2026-12-21 #163 drew the player's level first, and the demo page's DEMO-37 check, which
   asserted no Inventory pictures during the build, kept main's Demo page red until #174.
   For decisions: Why: on
-  2026-12-16 the "numbers are fine" ruling (`data-licensing.md`) left gameslate-gamecube's
+  2026-12-16 the "numbers are fine" ruling (`data-licensing.md`) left mabelguide-gamecube's
   "names no amount" test blocking digits, and an agent wrote vaguer text around it ("a second
   batch" for 40 Joy Pendants) until `71ea43c`.
 - Commits: `type(scope): description`, straight to `main`, with the co-author line from the
-  session. Commit messages and release notes (a `v*` tag's message, which the tester reads):
+  session. Commit messages and release notes (`release-notes/<version>.md`: a release's page, and the core's tag message):
   `.claude/rules/commits-and-releases.md`.
 
 ## The gaming PC
 
-`$GAMESLATE_PC` in the git-ignored `.env.local` (ChimeraOS). It may be off: then verify offline (`yarn ui:demo`) and list
+`$MABEL_PC` in the git-ignored `.env.local` (ChimeraOS). It may be off: then verify offline (`yarn ui:demo`) and list
 what still needs the PC. To test, launch and quit games yourself with `gs-game` (but never close one the player is playing);
-deploying restarts only `gameslate.service`. See `.claude/rules/gaming-pc.md`.
+deploying restarts only `mabel.service`. See `.claude/rules/gaming-pc.md`.
 
 When the maintainer is away for a set time, keep working until they're back, and report a blocker the minute
 you hit it (`.claude/rules/unattended-work.md`).

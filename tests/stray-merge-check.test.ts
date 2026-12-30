@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { guardNotNull } from '@gameslate/sdk';
+import { guardNotNull } from '@mabelguide/sdk';
 import { describe as refusal, strayMerges } from '../tools/stray-merge-check.mjs';
 
 /* a pre-commit hook sets GIT_*, which would point these calls at the outer repo */

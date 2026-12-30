@@ -4,8 +4,8 @@ import type { PermissionsListing } from '../settings/permissions-state.js';
 import type { ConsentAnswers } from '../session/consent-messages.js';
 
 /*
- * What the player told GameSlate to read, in Settings → Plugins (docs/specs/settings.md,
- * SETTINGS-119): each plugin and game with its answer, and a button that forgets it so GameSlate
+ * What the player told Mabel to read, in Settings → Plugins (docs/specs/settings.md,
+ * SETTINGS-119): each plugin and game with its answer, and a button that forgets it so Mabel
  * asks again. Plugin and game names are the plugins' own words, shown as text; the rest is the
  * core's. Answers of a plugin that is no longer installed are listed apart, as blocks are.
  */
@@ -99,12 +99,11 @@ export function ConsentAnswersList({
             {offered.length > 0 && (
                 <div className="plugin-block consent-answers">
                     <div className="sec-kicker">
-                        <span>What you told GameSlate to read</span>
+                        <span>What you told Mabel to read</span>
                     </div>
                     <Rows rows={offered} forget={forget} blocked={blocked} />
                     <p className="plugin-job-note">
-                        Forget an answer and GameSlate asks you again the next time that game is
-                        read.
+                        Forget an answer and Mabel asks you again the next time that game is read.
                     </p>
                 </div>
             )}

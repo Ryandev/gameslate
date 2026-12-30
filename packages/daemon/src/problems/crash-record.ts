@@ -1,4 +1,4 @@
-import type { ProblemRecord } from '@gameslate/sdk';
+import type { ProblemRecord } from '@mabelguide/sdk';
 import { bundleFrames, namedPositions } from './code-positions.js';
 import type { ProblemLog } from './problem-log.js';
 
@@ -42,13 +42,13 @@ export function recordCrash(
     } catch (e) {
         /* Recovered: recording a crash must never throw while handling a crash, so the failure
          * to record is only logged */
-        console.error('[gameslate] Could not record the crash:', e);
+        console.error('[mabel] Could not record the crash:', e);
     }
 }
 
 /**
  * Records the daemon's uncaught exceptions and unhandled rejections, then exits with 1 as Node
- * would have (a listener stops Node from exiting by itself). Only `gameslate daemon` installs it:
+ * would have (a listener stops Node from exiting by itself). Only `mabel daemon` installs it:
  * a launch wrapper and the asset workers run the same bundle and must not write the daemon's log.
  */
 export function recordCrashes(log: ProblemLog, bundle: DaemonBundle): void {
@@ -59,7 +59,7 @@ export function recordCrashes(log: ProblemLog, bundle: DaemonBundle): void {
             origin === 'unhandledRejection' ? 'unhandled-rejection' : 'uncaught-exception',
             bundle,
         );
-        console.error('Fatal GameSlate error:', err);
+        console.error('Fatal Mabel error:', err);
         process.exit(1);
     });
 }

@@ -94,7 +94,7 @@ const App = appModule.PairedApp;
 const GatedApp = appModule.App;
 const UNPAIRED_HEADING = 'Pair this device';
 
-/* a PC that has no main device until a claim, and the calls it was asked */
+/* a PC that has no primary device until a claim, and the calls it was asked */
 function stubUnclaimedPc() {
     const calls: string[] = [];
     let claimed = false;
@@ -308,8 +308,8 @@ describe('the shell with no game live', () => {
             'Chat',
             'IGN',
         ]);
-        expect(s.text()).toContain('No game streaming. Launch a game through GameSlate to start.');
-        expect(s.text()).toContain('How to set up GameSlate');
+        expect(s.text()).toContain('No game streaming. Launch a game through Mabel to start.');
+        expect(s.text()).toContain('How to set up Mabel');
         expect(s.text()).toContain('Last played: The Game');
         expect(s.text()).not.toContain('Forest');
         expect(s.r.container.querySelector('[data-testid="spoiler-question"]')).toBeNull();
@@ -346,11 +346,11 @@ describe('the shell with no game live', () => {
         const s = shell(NO_GAME);
         const body = s.r.container.querySelector('main.no-game-steps');
         expect(body?.textContent).toContain(
-            'On your PC, start a game through GameSlate, such as The Game.',
+            'On your PC, start a game through Mabel, such as The Game.',
         );
         expect(body?.textContent).toContain('it switches to the game by itself');
         /* beside, not instead of, the banner's message */
-        expect(s.text()).toContain('No game streaming. Launch a game through GameSlate to start.');
+        expect(s.text()).toContain('No game streaming. Launch a game through Mabel to start.');
         const inSettings = shell({ ...NO_GAME, settingsOpen: true });
         expect(inSettings.r.container.querySelector('main.no-game-steps')).toBeNull();
         s.show(STREAMING);
@@ -361,7 +361,7 @@ describe('the shell with no game live', () => {
         const unsupportedVersion = {
             game: 'Ship of Harkinian',
             works: ['9.1.2'],
-            supportUrl: 'https://github.com/Ryandev/gameslate-shipofharkinian/issues',
+            supportUrl: 'https://github.com/mabelguide/mabelguide-shipofharkinian/issues',
             buildId: 'abc',
         };
         const s = shell({ ...NO_GAME, unsupportedVersion });
@@ -486,7 +486,7 @@ describe('the shell with no game live', () => {
             vi.advanceTimersByTime(LINK_GRACE_MS);
         });
         expect(colour()).toBe('');
-        expect(s.text()).toContain("Can't reach GameSlate on your PC");
+        expect(s.text()).toContain("Can't reach Mabel on your PC");
         expect(s.text()).not.toContain('No game streaming');
         expect(s.tabs().every(t => t.getAttribute('aria-disabled') === 'true')).toBe(true);
     });
@@ -673,7 +673,7 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
         for (let i = 0; i < 4; i++) await act(async () => new Promise(r => setTimeout(r, 0)));
     };
     /** the PC's answer on /api/pairing: its own page; or, for a first device (`firstDevice`), "no
-     * main device" until the claim, then a main device */
+     * primary device" until the claim, then a primary device */
     const pairingAnswer = (url: string, firstDevice: boolean) =>
         !firstDevice
             ? { asker: 'pc', devices: [], pending: [], main: 'pc' }
@@ -688,7 +688,7 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
             pairingHeld?: boolean;
             refuse?: boolean;
             fails?: boolean;
-            /** the first device: the PC says "no main device" until its claim, which is held */
+            /** the first device: the PC says "no primary device" until its claim, which is held */
             claimHeld?: boolean;
         } = {},
     ) {
@@ -889,7 +889,7 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
         const release = stubPc({ claimHeld: true });
         const s = shell(STREAMING, consentState());
         await settle();
-        /* the PC has said "no main device", and the claim is on its way */
+        /* the PC has said "no primary device", and the claim is on its way */
         expect(spoilerUp(s.r)).toBe(false);
         expect(spoiler.mounts).toBe(0);
         release();
@@ -1107,7 +1107,7 @@ describe('PAIRING-72: the door in front of the app (the real wiring)', () => {
     it('PAIRING-70: a paired device on a page served the strict policy loads it again once, through the real shell', async () => {
         sessionStorage.clear();
         const meta = document.createElement('meta');
-        meta.name = 'gameslate-policy';
+        meta.name = 'mabel-policy';
         meta.content = 'strict';
         document.head.append(meta);
         const reload = vi.fn();
@@ -1160,7 +1160,7 @@ describe('PAIRING-72: the door in front of the app (the real wiring)', () => {
         model.current = modelFor({ ...STREAMING, conn: 'offline' });
         r.rerender(<GatedApp />);
         await act(async () => {});
-        expect(r.text()).toContain('GameSlate was reset.');
+        expect(r.text()).toContain('Mabel was reset.');
         expect(r.container.querySelector('.fm-shell')).toBeNull();
         expect(calls.filter(c => c.startsWith('POST /api/pairing'))).toEqual([]);
     });

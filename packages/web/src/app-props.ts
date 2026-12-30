@@ -1,4 +1,4 @@
-import type { PackTheme, StatusStripView } from '@gameslate/sdk';
+import type { PackTheme, StatusStripView } from '@mabelguide/sdk';
 import type { PanelId } from './settings/appConfig.js';
 import { makeIconUrl } from './widgets/common.js';
 import type { GuideContext } from './prompt/guide-context.js';

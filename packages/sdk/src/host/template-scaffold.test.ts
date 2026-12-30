@@ -17,7 +17,7 @@ const ROOT = path.resolve(__dirname, '../../../..');
 const TEMPLATE = path.join(ROOT, 'packages/sdk/template');
 
 function scaffold(id = 'demo'): string {
-    const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), `gameslate-${id}`);
+    const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), `mabelguide-${id}`);
     initPlugin({
         dir,
         id,
@@ -89,7 +89,7 @@ describe("a new plugin's own check", () => {
     it('runs support in its check, and support is in the release too', () => {
         const dir = scaffold();
         expect(scripts(dir)['check:run']).toMatch(/&& yarn support$/);
-        expect(scripts(dir).support).toBe('gameslate-plugin support plugin --built dist/demo');
+        expect(scripts(dir).support).toBe('mabel-plugin support plugin --built dist/demo');
         const release = fs.readFileSync(path.join(dir, '.github/workflows/release.yml'), 'utf8');
         expect(release).toContain('- run: yarn run check');
         expect(release).not.toContain('yarn typecheck && yarn test');
@@ -210,7 +210,7 @@ describe("a new plugin's identity check (IDENT-13)", () => {
     );
     /* a repo made under `who`, as init finds it: its git config is the person scaffolding */
     function scaffoldAs(who: { name: string; email: string } | undefined) {
-        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'gameslate-who');
+        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'mabelguide-who');
         fs.mkdirSync(dir);
         git(dir, ['init', '-q']);
         if (who) {
@@ -305,8 +305,8 @@ describe("a new plugin's machine settings", () => {
         const lines = fs
             .readFileSync(path.join(scaffold('badge'), 'README.md'), 'utf8')
             .split('\n');
-        const repo = 'https://github.com/Ryandev/gameslate-badge/actions/workflows';
-        expect(lines[0]).toBe('# gameslate-badge');
+        const repo = 'https://github.com/mabelguide/mabelguide-badge/actions/workflows';
+        expect(lines[0]).toBe('# mabelguide-badge');
         const row = lines.slice(1, 4).find(l => l.includes('badge.svg')) ?? '';
         expect(row).toContain(`[![CI](${repo}/ci.yml/badge.svg?branch=main)](${repo}/ci.yml`);
         expect(row).toContain(`[![Release](${repo}/release.yml/badge.svg)](${repo}/release.yml)`);
@@ -317,7 +317,7 @@ describe("a new plugin's machine settings", () => {
         const lines = fs
             .readFileSync(path.join(scaffold('nightly'), 'README.md'), 'utf8')
             .split('\n');
-        const repo = 'https://github.com/Ryandev/gameslate-nightly/actions/workflows';
+        const repo = 'https://github.com/mabelguide/mabelguide-nightly/actions/workflows';
         const row = lines.slice(1, 4).find(l => l.includes('badge.svg')) ?? '';
         expect(row).toContain(
             `[![Audit](${repo}/audit.yml/badge.svg?branch=main)](${repo}/audit.yml?query=branch%3Amain)`,
@@ -355,7 +355,7 @@ describe("a new plugin's machine settings", () => {
             /## Disclaimer\n\n([\s\S]*?)\n\nIf you hold rights/.exec(core)?.[1] ?? '';
         expect(disclaimer).toContain('unofficial');
         expect(readme).toContain(disclaimer);
-        expect(readme).toContain('https://github.com/Ryandev/gameslate-claim/issues/new');
+        expect(readme).toContain('https://github.com/mabelguide/mabelguide-claim/issues/new');
     });
 
     it("TEMPLATE-12: it has the sdk's LICENSE file", () => {
@@ -449,6 +449,7 @@ describe('the rules a plugin repo gets', () => {
     it('ships the rules the tests and skills cite', () => {
         expect(ruleFiles.sort()).toEqual(
             [
+                'commits-and-releases.md',
                 'data-licensing.md',
                 'fail-loud.md',
                 'memory-offsets.md',

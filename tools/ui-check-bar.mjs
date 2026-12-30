@@ -1,5 +1,5 @@
 /*
- * The top bar's criteria at the phone width the demo runs at (SHELL-03, 04, 09, 13, 16), split from
+ * The top bar's criteria at the phone width the demo runs at (SHELL-03, 04, 09, 13, 16, 74), split from
  * ui-check-specs.mjs. `expect(game, ok, message)` records a failure.
  */
 /* SHELL-16's bounds come from the sdk, which holds plugin themes to the same ones (themeProblems);
@@ -9,16 +9,78 @@ import { contrast } from './css-colour.mjs';
 import { openPanel, PANEL_LABEL } from './ui-check-nav.mjs';
 import { checkTitleStrips } from './ui-check-titles.mjs';
 
+const PHONE_WIDTHS = [360, 390];
+/* a picture the shape of a game's logo: the demo has no game art */
+const LOGO =
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='38'/%3E";
+/* a box is measured to a fraction of a pixel */
+const SLACK_PX = 0.5;
+
+/** The names of the tabs that don't stand whole inside the row of tabs. Runs in the page. */
+const cutTabs = page =>
+    page.evaluate(slack => {
+        const row = document.querySelector('.fm-panel-tabs');
+        row.scrollLeft = 0;
+        const r = row.getBoundingClientRect();
+        return [...row.querySelectorAll('.fm-tab')]
+            .filter(t => {
+                const b = t.getBoundingClientRect();
+                return b.width === 0 || b.left < r.left - slack || b.right > r.right + slack;
+            })
+            .map(t => t.getAttribute('aria-label'));
+    }, SLACK_PX);
+
+/** SHELL-74: every tab whole on a phone, with no guide open, in a game with no logo. */
+async function checkTabsFit(page, game, expect) {
+    const size = page.viewportSize();
+    const setLogo = src =>
+        page.evaluate(to => {
+            const box = document.querySelector('.fm-topbar-logo');
+            box.replaceChildren();
+            if (!to) return;
+            const img = document.createElement('img');
+            img.className = 'fm-logo';
+            img.src = to;
+            box.append(img);
+        }, src);
+    const hasLogo = await page.locator('.fm-topbar-logo img').count();
+    expect(game, hasLogo === 0, 'the demo game has a logo of its own: SHELL-74 needs one without');
+    if (hasLogo) return;
+    for (const width of PHONE_WIDTHS) {
+        await page.setViewportSize({ ...size, width });
+        const cut = await cutTabs(page);
+        expect(game, cut.length === 0, `no logo, ${width} px: tabs cut off: ${cut.join(', ')}`);
+        /* KNOWN, not a pass: with a logo the last tab is cut, until the maintainer picks what gives
+         * way. Named here so that whoever fixes it is told to hold it like the case above. */
+        await setLogo(LOGO);
+        const five = (await page.locator('.fm-panel-tabs .fm-tab').count()) >= 5;
+        const cutByLogo = await cutTabs(page);
+        if (five)
+            expect(
+                game,
+                cutByLogo.length > 0,
+                `a logo, ${width} px: the tabs fit now, so SHELL-74's known case is fixed: check it`,
+            );
+        await setLogo(null);
+    }
+    await page.setViewportSize(size);
+}
+
 /** The bar at the phone width the demo runs at (360 px). */
 export async function checkBar(page, game, expect) {
     await openPanel(page, PANEL_LABEL.inventory);
+    await checkTabsFit(page, game, expect);
     const bar = await page.evaluate(() => {
         const tabs = [...document.querySelectorAll('.fm-tab')];
         const icons = tabs.map(t => t.querySelector('img, svg')).filter(Boolean);
-        const logo = document.querySelector('.fm-topbar-logo');
+        /* the logo's place, not its picture: the demo has no game art, so the place is given
+         * something to hold (an empty one is the tabs', SHELL-74) */
+        const place = document.querySelector('.fm-topbar-logo');
+        const holder = place.appendChild(document.createElement('i'));
+        const logo = place.getBoundingClientRect().width > 0;
+        holder.remove();
         return {
-            /* the logo's place, not its picture: the demo has no game art */
-            logo: logo.getClientRects().length > 0 && logo.getBoundingClientRect().width > 0,
+            logo,
             names: tabs.map(t => t.textContent.trim()).filter(Boolean),
             iconPx: icons.map(i => Math.round(i.getBoundingClientRect().width)),
             dimmed: icons.filter(i => {

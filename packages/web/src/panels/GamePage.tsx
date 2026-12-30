@@ -1,5 +1,6 @@
+import { placesOf } from './readGroups.js';
 import { useContext, useEffect, useState } from 'react';
-import type { JobStatus } from '@gameslate/sdk';
+import type { JobStatus } from '@mabelguide/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { mapsHeadline, systemLineOf, type GameEntry } from '../settings/games-list.js';
 import { worksWithLine } from '../settings/game-where.js';
@@ -68,6 +69,8 @@ function MapsBlock(props: {
     job: JobStatus | null;
     api: Pick<PluginsApi, 'startJob' | 'cancelJob' | 'acceptFiles'>;
     foldersError: string | null;
+    /** the PC's home folder, for a folder drawn in full (FILES-38) */
+    home: string | undefined;
 }) {
     const { entry, job, api } = props;
     const mayChange = useContext(MayChange);
@@ -136,7 +139,8 @@ function MapsBlock(props: {
                 )}
                 {reviewing && (
                     <FilesAsk
-                        lines={files.lines}
+                        places={placesOf(files)}
+                        home={props.home}
                         grants={files.grants}
                         problem={files.problem}
                         allowLabel="Allow and build"
@@ -159,6 +163,8 @@ export function GamePage(props: {
     job: JobStatus | null;
     api: Pick<PluginsApi, 'startJob' | 'cancelJob' | 'acceptFiles'>;
     foldersError: string | null;
+    /** the PC's home folder, for a folder drawn in full (FILES-38) */
+    home: string | undefined;
 }) {
     const { entry } = props;
     const { plugin } = entry;
@@ -180,6 +186,7 @@ export function GamePage(props: {
                 job={props.job}
                 api={props.api}
                 foldersError={props.foldersError}
+                home={props.home}
             />
             <ul className="settings-list">
                 <GamePermissionRow gameId={entry.game.id} />

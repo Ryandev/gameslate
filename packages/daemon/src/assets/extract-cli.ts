@@ -8,14 +8,19 @@ import {
     gamesFileGrants,
     type InputPick,
     type PluginManifest,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { runOutcome, type AssetJob, type JobEvent, type JobResult } from './job.js';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
-import { folderInputs, InputLimitError, offeredInputs } from '../game-folders/input-folders.js';
+import {
+    folderInputs,
+    InputLimitError,
+    offeredInputs,
+    type ReadableInputs,
+} from '../game-folders/input-folders.js';
 import { startAssetJob } from './job-worker.js';
 
 /*
- * `gameslate extract-assets <gameId> --input <file> [--input <file> ...] | --input-dir <folder>
+ * `mabel extract-assets <gameId> --input <file> [--input <file> ...] | --input-dir <folder>
  * [--out-dir <dir>]`: builds a game's local assets from the player's files with its plugin's
  * sandboxed asset code, in a worker. `--wad` / `--wad-dir` are kept as older names for the same.
  */
@@ -120,15 +125,22 @@ function folderIsPartial(game: PluginManifest['games'][number], dir: string): bo
     });
 }
 
+/** The player's switches over the folders a plugin offers. */
+export interface FolderSwitches {
+    /** why the folder may not be built from (SETTINGS-76), or null */
+    problem(folder: string): string | null;
+    /** its files less those in a folder switched off inside it (FILES-43), or why none is left */
+    withoutOff(read: ReadableInputs): ReadableInputs | string;
+}
+
 /** The job's inputs: the files or folder given, else the folder the plugin offers; or why
  * not. */
 export function extractInputs(
     game: PluginManifest['games'][number],
     args: readonly string[],
     pc: PcGameFolders,
-    /** why a folder the plugin offers may not be built from (the player blocked it, SETTINGS-76),
-     * or null */
-    folderProblem: (folder: string) => string | null = () => null,
+    /** what the player switched off, asked only of a folder the plugin offers */
+    switches: FolderSwitches = { problem: () => null, withoutOff: read => read },
 ):
     | (Pick<AssetJob, 'inputs' | 'inputRoot' | 'checkedDirs' | 'pick' | 'partial'> & {
           outDir?: string;
@@ -145,12 +157,14 @@ export function extractInputs(
     if (!offered)
         return `None of the folders the plugin offers for ${game.id} exist; give --input-dir.`;
     if (typeof offered === 'string') return `The plugin for ${game.id} ${offered}.`;
-    const refused = folderProblem(offered.folder);
+    const refused = switches.problem(offered.folder);
     if (refused) return `${offered.folder}: ${refused}.`;
+    const read = switches.withoutOff(offered);
+    if (typeof read === 'string') return `${offered.folder}: ${read}.`;
     return {
-        inputs: offered.inputs,
+        inputs: read.inputs,
         inputRoot: offered.dir,
-        checkedDirs: offered.checkedDirs,
+        checkedDirs: read.checkedDirs,
         pick: 'folder',
         partial: offered.partial,
         outDir: given?.outDir,

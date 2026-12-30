@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { inside, ProfileWriter, realPathSoFar } from './profile-writer.js';
 import { PAD_PORT } from './retroarch-pad.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /** network_cmd_port's default, where gs-game shot sends SCREENSHOT. */
 export const RETROARCH_CMD_PORT = 55355;
@@ -75,7 +75,7 @@ export function retroarchShim(root: string, realRetroarch: string): string {
         .concat('  *) sys_sub="" ;;')
         .join('\n');
     return `#!/usr/bin/env bash
-# GameSlate's headless RetroArch (packages/drive/src/common/headless-retroarch.ts writes it):
+# Mabel's headless RetroArch (packages/drive/src/common/headless-retroarch.ts writes it):
 # the real one with one more --appendconfig file, and saves in the profile's own copy.
 set -euo pipefail
 ROOT=${shellQuote(root)}
@@ -99,7 +99,7 @@ while [ $# -gt 0 ]; do
     shift
   fi
 done
-fail() { echo "gameslate headless retroarch: $*; not starting" >&2; exit 1; }
+fail() { echo "mabel headless retroarch: $*; not starting" >&2; exit 1; }
 # a copy of $1 at $2 holding no link: the emulator would write through one into the player's files
 copy_own() {
   rm -rf "$2.part"

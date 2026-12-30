@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { PRODUCT_NAME } from '../brand.js';
-import type { GameManifest, GameState, MapLandmark } from '@gameslate/sdk';
+import type { GameManifest, GameState, MapLandmark } from '@mabelguide/sdk';
 import {
     effectiveLandmarkKind,
     getActiveObjectivesForDifficulty,
@@ -9,7 +9,7 @@ import {
     levelsHere,
     levelsOfPin,
     objectivesById,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /** What the manifest says about where the player is: the location, its objectives and labels.
  * `packTitle` names the game when it has no registry entry yet. */

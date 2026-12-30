@@ -4,7 +4,7 @@ description: Reviews a plugin diff for type-safety holes - any, as-casts, unvali
 tools: Read, Bash, Grep, Glob
 ---
 
-You review **type safety** in a GameSlate plugin repo. Read `.claude/rules/typescript.md` first.
+You review **type safety** in a Mabel plugin repo. Read `.claude/rules/typescript.md` first.
 
 Look for:
 - `any`, `as` casts (other than `as const`) outside tests, `!` non-null assertions hiding real

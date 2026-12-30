@@ -1,15 +1,15 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuietAfter } from '../hooks/useQuietAfter.js';
-import { FileLines } from './PluginFiles.js';
+import { FilesToAllow } from './PluginFiles.js';
+import { fullPath } from './readGroups.js';
 import { holdTab, inertAllBut } from './SpoilerFirstOpen.js';
 import { useHeldPress, type HeldPress } from './useHeldPress.js';
 import {
     BUILD_MEANWHILE,
-    foundFirst,
+    askedPlaces,
     pressBuild,
-    NOT_HERE_ALLOWED_LATER,
-    splitLines,
+    isFoundFolder,
     type BuildQuestionFacts,
     type BuildApi,
 } from './buildQuestionRules.js';
@@ -17,7 +17,7 @@ import {
 /*
  * "Build the maps for <game>?" (docs/specs/first-run.md, FIRSTRUN-10 to 15): the second question of
  * a game's first run, after the read question's Allow, a pop-up for a screen that may answer. What
- * it will read is FILES-06's own words, the time is fixed words, and one press of Build maps does
+ * it will read is drawn as the game's permissions page draws it (FILES-34), the time is fixed words, and one press of Build maps does
  * what the cog's three steps do, for exactly the files shown. Not now is remembered for the game by
  * the PC. A screen that may not answer, and a game whose files are not found, are told on the Map
  * (MapQuestionNote), never in a pop-up that blocks the way to what it points at.
@@ -25,7 +25,7 @@ import {
 
 /** What a yes leaves behind, said plainly (FIRSTRUN-14). */
 export const BUILD_LEAVES =
-    'These files stay allowed for this plugin and map building stays on, so GameSlate may build maps by itself for any of its games that has none. You can turn that off in Settings.';
+    'These files stay allowed for this plugin and map building stays on, so Mabel may build maps by itself for any of its games that has none. You can turn that off in Settings.';
 
 export type AskFacts = Extract<BuildQuestionFacts, { kind: 'ask' }>;
 
@@ -39,27 +39,19 @@ export const questionKey = (facts: AskFacts): string =>
         ...facts.plugin.files.grants.map(g => `${g.folder}\n${g.pattern}`),
     ].join('\n');
 
-/** The lines the yes covers: the folders on this PC in full, the running game's own folder among
- * them, and the plugin's other folders under one closed line, none dropped (FIRSTRUN-93). */
-function QuestionLines(props: { facts: AskFacts }) {
-    const { plugin, found, folder } = props.facts;
-    const { here, elsewhere } = splitLines(plugin.files.lines, plugin.files.notHere);
+/** Everything the yes covers, none folded or counted (FIRSTRUN-93): the running game's own folder
+ * first, the plugin's other folders after it. */
+function QuestionFiles({ facts }: { facts: AskFacts }) {
+    const { plugin, found, folder, home } = facts;
     return (
-        <>
-            <FileLines
-                lines={foundFirst([...(found?.lines ?? []), ...here], folder)}
-                problem={plugin.files.problem}
-            />
-            {elsewhere.length > 0 && (
-                <details className="plugin-files">
-                    <summary className="plugin-job-note">
-                        {elsewhere.length} more {elsewhere.length === 1 ? 'folder' : 'folders'} it
-                        looks in, none found on this PC; {NOT_HERE_ALLOWED_LATER}
-                    </summary>
-                    <FileLines lines={elsewhere} intro={false} />
-                </details>
-            )}
-        </>
+        <FilesToAllow
+            places={askedPlaces(facts)}
+            home={home}
+            problem={plugin.files.problem}
+            top={at =>
+                isFoundFolder(at, folder) || (found?.places ?? []).some(p => p.folder === at)
+            }
+        />
     );
 }
 
@@ -70,7 +62,7 @@ function Question(props: {
     titleId: string;
     onAway: () => void;
 }) {
-    const { plugin, game, found, folder } = props.facts;
+    const { plugin, game, found, folder, home } = props.facts;
     const quiet = useQuietAfter(questionKey(props.facts));
     const { held, run } = props.press;
     const problem = held?.problem ?? null;
@@ -83,11 +75,12 @@ function Question(props: {
                  * element of its own, like the file lines' folders */
                 <p className="connect-line">
                     Found a folder for {game.title}:{' '}
-                    <span className="plugin-files-folder">{folder}</span>. Build maps agrees to read
-                    the files below from it, and GameSlate remembers it for {game.title}.
+                    <span className="plugin-files-folder">{fullPath(folder, home)}</span>. Build
+                    maps agrees to read the files below from it, and Mabel remembers it for{' '}
+                    {game.title}.
                 </p>
             )}
-            <QuestionLines facts={props.facts} />
+            <QuestionFiles facts={props.facts} />
             <p className="connect-line">{BUILD_MEANWHILE}</p>
             <p className="connect-line">{BUILD_LEAVES}</p>
             {problem && (

@@ -8,20 +8,20 @@ description: What game data may be committed, what must be generated on the play
 > word for word: the sdk's template test fails when they drift. Paths are the core repo's, except
 > those under `plugin/`, `tools/` and `verify/`, which are this repo's too.
 
-GameSlate is public, so data goes in three tiers:
+Mabel is public, so data goes in three tiers:
 
 | Tier | Where | Licence | What |
 |---|---|---|---|
-| Engine | `gameslate` repo | GPL-3.0-or-later with the plugin exception; `packages/sdk` MIT | Code only: daemon, sdk, UI. **No game data, no game code.** |
-| Plugin | each plugin repo (`gameslate-n64`, …) | its own (`LICENSE` in its repo) | The game's code, plus `plugin/registry/games/<id>/`: simplified data *we produced*: schematic SVG floorplans, pins, affines, our own hint prose, item names. |
-| Local | `~/.local/share/gameslate/local-assets/<id>/` on the player's PC | n/a (never leaves the LAN) | Anything extracted from the player's own files or from sources without a clear licence: renders, meshes, icons, textures, Ship of Harkinian randomizer notes. |
+| Engine | `mabelguide` repo | GPL-3.0-or-later with the plugin exception; `packages/sdk` MIT | Code only: daemon, sdk, UI. **No game data, no game code.** |
+| Plugin | each plugin repo (`mabelguide-n64`, …) | its own (`LICENSE` in its repo) | The game's code, plus `plugin/registry/games/<id>/`: simplified data *we produced*: schematic SVG floorplans, pins, affines, our own hint prose, item names. |
+| Local | `~/.local/share/mabel/local-assets/<id>/` on the player's PC | n/a (never leaves the LAN) | Anything extracted from the player's own files or from sources without a clear licence: renders, meshes, icons, textures, Ship of Harkinian randomizer notes. |
 
 ## Rules
 
 - **Ship the extractor, not the output.** Textures, models, icons, audio and full-fidelity
   geometry are always local tier.
 - **No licence means local tier.** Ship of Harkinian has no published licence, so data parsed from
-  its source (gameslate-shipofharkinian's extractor, run by `gameslate extract-assets oot`) is
+  its source (mabelguide-shipofharkinian's extractor, run by `mabel extract-assets oot`) is
   generated locally. The download is pinned to the exact SoH version the memory offsets were verified
   against.
 - WADs, PAKs and VPKs belong to the player: extract locally, never commit them or their contents.
@@ -35,7 +35,7 @@ GameSlate is public, so data goes in three tiers:
   `objectives` of a `location` output (the local manifest merges over the registry's).
   Boot recipes (`verify/*.steps`) describe the screen in our words ("dismiss the name entry
   box"), never quoting a prompt or a line, and act and chapter titles are our own wording or
-  "Chapter N" (gameslate-ps1's v0.3.1 review, 2026-12-14).
+  "Chapter N" (mabelguide-ps1's v0.3.1 review, 2026-12-14).
 - **Data traced from the game is local tier.** Floorplans traced from collision or level geometry,
   their affines, spawn and exit positions, and room ids from level files are built by the plugin's
   extractor on the player's PC, never committed (the maintainer's call, 2026-12-05). Tests that need
@@ -61,7 +61,7 @@ GameSlate is public, so data goes in three tiers:
   shapes only label buttons, never decorate. Why: a pad's look and marks are its maker's (#537,
   2026-12-25).
 - Registry data lives in the plugin repos, never in the engine, so a takedown of one game can't take
-  down the engine. (The separate `gameslate-registry` repo was retired on 2026-12-05.)
+  down the engine. (The separate `mabelguide-registry` repo was retired on 2026-12-05.)
 
 ## Walkthroughs and guides
 
@@ -75,7 +75,7 @@ GameSlate is public, so data goes in three tiers:
   tracked-documents test fails on any tracked path under it (`git add -f` gets past an ignore).
   It lives in the main checkout only: a worktree reaches it by the main checkout's path.
 - Hint prose is in our own words. Before committing, compare it with its sources and reword any
-  run of 6 or more words they share: `gameslate-plugin overlap <sourcesDir> <file>...` lists
+  run of 6 or more words they share: `mabel-plugin overlap <sourcesDir> <file>...` lists
   them and exits 1 while any is left.
 - Name the sources in the commit message only.
 
@@ -104,4 +104,4 @@ plugin. Before porting code (a decoder, a parser) from a decomp or a port, read 
   real input. The build skill's "Read the decomp's licence" pitfall has the steps.
 
 Why: on 2026-12-05 the Doom 64 decompressor was ported step by step from GPL DOOM64-RE into the
-gameslate-n64 (MIT then), and a review caught it only because the repo was about to go public.
+mabelguide-n64 (MIT then), and a review caught it only because the repo was about to go public.

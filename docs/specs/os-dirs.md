@@ -1,6 +1,6 @@
 # The OS layer's folders and IPC endpoint (`Os.dirs`)
 
-Where the daemon keeps its files and where `gameslate run` launch wrappers reach it, per OS.
+Where the daemon keeps its files and where `mabel run` launch wrappers reach it, per OS.
 Design: `docs/os.md` (#28, follow-up 1). Today `config/daemon-paths.ts` names the runtime folder with
 `platform === 'linux'`, `ipc-server.ts` holds the socket-path limit per platform, and `server.ts`
 skips the IPC with `process.platform !== 'win32'`; all three are on the daemon's OS-name debt
@@ -13,49 +13,49 @@ built, waiting on the question.**
 
 What the record already settles, quoted; nothing here is asked again.
 
-- **GameSlate supports Linux and Windows only** (the maintainer, 2026-12-18,
-  `plugin-architecture.md`): no macOS runtime folder (`/tmp/gameslate-<uid>` is only what the code
+- **Mabel supports Linux and Windows only** (the maintainer, 2026-12-18,
+  `plugin-architecture.md`): no macOS runtime folder (`/tmp/mabel-<uid>` is only what the code
   falls back to for a platform that isn't Linux, and goes with the platform check), no 104-byte
   socket limit.
 - **Windows data stays where the installer and uninstaller already put it, so there is nothing to
-  migrate.** Shipped and in the criteria: `INSTALLER-08` names "`%USERPROFILE%\.config\gameslate`,
-  `.local\share\gameslate`, `.cache\gameslate`" as the data the uninstaller asks about;
+  migrate.** Shipped and in the criteria: `INSTALLER-08` names "`%USERPROFILE%\.config\mabel`,
+  `.local\share\mabel`, `.cache\mabel`" as the data the uninstaller asks about;
   `UNINSTALL-10`: "The data folders the page names and the uninstaller deletes are one list
-  (`~\.config\gameslate`, `~\.local\share\gameslate`, `~\.cache\gameslate`)", held by a test over
-  `DATA_FOLDERS` (`uninstall.ts`) and `GameSlate.iss`'s `DelTree`s; `WINDOWS-07` makes the same
-  three never readable by a plugin; `Setup-GameSlate.ps1` writes its record to
-  `%USERPROFILE%\.config\gameslate\windows-setup.json`. `%APPDATA%` and `%LOCALAPPDATA%` hold no
-  GameSlate data (the install itself is `%LOCALAPPDATA%\Programs\GameSlate`, INSTALLER-01). The
+  (`~\.config\mabel`, `~\.local\share\mabel`, `~\.cache\mabel`)", held by a test over
+  `DATA_FOLDERS` (`uninstall.ts`) and `Mabel.iss`'s `DelTree`s; `WINDOWS-07` makes the same
+  three never readable by a plugin; `Setup-Mabel.ps1` writes its record to
+  `%USERPROFILE%\.config\mabel\windows-setup.json`. `%APPDATA%` and `%LOCALAPPDATA%` hold no
+  Mabel data (the install itself is `%LOCALAPPDATA%\Programs\Mabel`, INSTALLER-01). The
   ticket's wording "config and data folders (`%APPDATA%`)" is older than all of this. Moving them
   would orphan a tester's map builds and certificate authority and need those four places
   changed together, for no gain the record asks for. So the config, data and cache folders are
-  the same on both OSes: `<home>/.config/gameslate`, `<home>/.local/share/gameslate`,
-  `<home>/.cache/gameslate`.
+  the same on both OSes: `<home>/.config/mabel`, `<home>/.local/share/mabel`,
+  `<home>/.cache/mabel`.
 - **Windows reads games with the process reader only** (WINMEM-12, the maintainer, 2026-12-18):
-  "on Windows the process reader only … GameSlate sends nothing to, and listens on nothing at,
+  "on Windows the process reader only … Mabel sends nothing to, and listens on nothing at,
   UDP 55355". Nothing in the record gives Windows a launch wrapper; `windows-installer.md` says
   "elsewhere the launch wrapper names the game", `os.md` says a launch wrapper "is Linux only".
 - **The runtime folder holds only the socket** (`UNINSTALL-10`), so it is off the data list.
 - **A failed start is said, never silent** (`.claude/rules/fail-loud.md`, #41): a socket path
-  past the limit stops the start naming the limit and `GAMESLATE_SOCK`.
+  past the limit stops the start naming the limit and `MABEL_SOCK`.
 
 ## Open: one question
 
 **Q. Should a Windows daemon listen for launch wrappers at all (a named pipe), now?**
 
 - *What it is.* On Linux the daemon listens on a Unix socket in the runtime folder and
-  `gameslate run -- <game>` streams the game's state to it (`ipc-server.ts`). On Windows the
-  daemon does not listen (`server.ts` skips `ipc.start()`) and `gameslate run` is not offered:
+  `mabel run -- <game>` streams the game's state to it (`ipc-server.ts`). On Windows the
+  daemon does not listen (`server.ts` skips `ipc.start()`) and `mabel run` is not offered:
   games are read by the process reader (WINMEM-12).
 - *What happens now.* Nothing is wrong: the tester's laptop works without it. The only effect is
   that the daemon's code names `win32` to skip it, which this spec must remove from the debt one
   way or the other.
 - *If yes (build the pipe).* The spec's `OSDIR-07..10` become built: a named pipe with the ACL
-  below, a client in `gameslate run` for Windows, and a Windows live test. Costs a security
+  below, a client in `mabel run` for Windows, and a Windows live test. Costs a security
   surface (the pipe) that the process reader doesn't have, and a second way to read a game the
   record hasn't asked for (a wrapper on Windows reads nothing the process reader can't).
 - *If no (the endpoint is "none" on Windows).* `OSDIR-07..10` stay unbuilt; the OS answers "no
-  endpoint" and says why (`OsUnsupportedError`-style), `gameslate run` on Windows says
+  endpoint" and says why (`OsUnsupportedError`-style), `mabel run` on Windows says
   "launch wrappers are Linux only" and exits, the daemon starts no IPC there, and no pipe exists
   to attack. If a later reason appears (a wrapper that names the game, the "game worked out from
   the running emulator" step that `windows-memory.md` lists as next), the pipe spec is already
@@ -75,8 +75,8 @@ OSDIR-01 to 06 are built (#28 item 1): `Os.dirs` (`os/linux/linux-dirs.ts`,
   (`Os.dirs`) and names no OS to choose them: `config/daemon-paths.ts` has no `platform` input, and
   drops off `OS_NAME_DEBT` when item 1 is built.
 - **OSDIR-02** On both OSes the config, data and cache folders are
-  `<home>/.config/gameslate`, `<home>/.local/share/gameslate` and `<home>/.cache/gameslate`, the
-  list `DATA_FOLDERS` holds; a test fails if the OS layer names a folder GameSlate keeps under
+  `<home>/.config/mabel`, `<home>/.local/share/mabel` and `<home>/.cache/mabel`, the
+  list `DATA_FOLDERS` holds; a test fails if the OS layer names a folder Mabel keeps under
   the home folder outside it (UNINSTALL-10 stays true and untouched).
 - **OSDIR-03** On Linux the runtime folder is `$XDG_RUNTIME_DIR` or
   `/run/user/<uid>` (the systemd unit's RuntimeDirectory), made owner-only (0700), as now. Windows
@@ -88,15 +88,15 @@ OSDIR-01 to 06 are built (#28 item 1): `Os.dirs` (`os/linux/linux-dirs.ts`,
 ### The IPC endpoint
 
 - **OSDIR-05** The OS names the daemon's IPC endpoint: a Unix socket path
-  (Linux: `<runtime>/gameslate.sock`, `GAMESLATE_SOCK` overriding), a named pipe (Windows, if
+  (Linux: `<runtime>/mabel.sock`, `MABEL_SOCK` overriding), a named pipe (Windows, if
   the question above is answered yes), or none, said with why. The daemon starts the IPC when
   there is an endpoint and names no OS to decide.
 - **OSDIR-06** A socket path past the OS's limit (108 bytes, the NUL
-  included, on Linux) stops the start naming the path, the limit and `GAMESLATE_SOCK`, as
+  included, on Linux) stops the start naming the path, the limit and `MABEL_SOCK`, as
   `socketPathProblem` does now (#41). The 104-byte macOS branch is deleted with macOS. A pipe's
   name has no folder, so no length question but Windows' 256-character name limit.
 - _OSDIR-07 (not built: waits on the question) The Windows pipe is named for the user it
-  serves, `\\.\pipe\gameslate-<user SID>`, and carries a descriptor that grants access to that
+  serves, `\\.\pipe\mabel-<user SID>`, and carries a descriptor that grants access to that
   user's SID and `SYSTEM` only, with no entry for `Everyone`, `Authenticated Users`, `Users`,
   `ANONYMOUS LOGON` or the network (below)._
 - _OSDIR-08 (not built: waits on the question) The daemon creates the pipe as the first
@@ -137,9 +137,9 @@ Nothing here sends data off the PC: the pipe is local, as the socket is.
 
 `config/daemon-paths.ts`, `ipc-server.ts`, `server.ts` and `cli.ts` are off `OS_NAME_DEBT`
 (`tests/os-lint.test.ts`, OSDIR-01). On Windows `ipcEndpoint` is `none`, with why, so the daemon
-listens on nothing (as before) and `gameslate run` now says "launch wrappers are Linux only" and
+listens on nothing (as before) and `mabel run` now says "launch wrappers are Linux only" and
 exits 2, where it used to spawn the game and fail to reach a daemon. A Linux system with neither
-`XDG_RUNTIME_DIR` nor a uid throws, naming both; macOS's `/tmp/gameslate-<uid>` and 104-byte limit
+`XDG_RUNTIME_DIR` nor a uid throws, naming both; macOS's `/tmp/mabel-<uid>` and 104-byte limit
 went with macOS.
 
 ## Not in this slice

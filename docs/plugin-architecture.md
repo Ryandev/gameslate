@@ -1,4 +1,4 @@
-# GameSlate plugins: a trusted core, sandboxed plugins
+# Mabel plugins: a trusted core, sandboxed plugins
 
 Status: **proposed** (2026-11-28). Builds on `docs/architecture-v3.md`: a v3 game pack becomes a
 plugin that is installed at runtime instead of compiled in.
@@ -49,12 +49,12 @@ one.
 
 **A plugin repo is the largest unit that shares code.** Name it after that unit:
 
-- an **engine family** when the shared part is a data format: `gameslate-idtech1` (Doom, Doom II,
+- an **engine family** when the shared part is a data format: `mabelguide-idtech1` (Doom, Doom II,
   Final Doom, Heretic, Hexen, …: ~80% of the Doom pack is WAD and map handling that any of them
   reuses);
-- a **port family** when the app is the shared engine: `gameslate-shipofharkinian` (OoT and MM
+- a **port family** when the app is the shared engine: `mabelguide-shipofharkinian` (OoT and MM
   share libultraship and the decomp structures);
-- an **emulator platform**: `gameslate-gamecube`;
+- an **emulator platform**: `mabelguide-gamecube`;
 - or a **single game** when nothing else shares its code.
 
 Inside, keep the three layers apart, because they generalise differently:
@@ -72,12 +72,12 @@ two-level matching as emulators.
 
 ### Hosting on GitHub
 
-Each plugin is its own repo. A plugin can cover an engine family (`gameslate-idtech1`: Doom,
-Doom II, ...), a port family (`gameslate-shipofharkinian`: OoT and MM), an emulator
-(`gameslate-dolphin`: its games), or a single game. The manifest's `games` array covers any of
+Each plugin is its own repo. A plugin can cover an engine family (`mabelguide-idtech1`: Doom,
+Doom II, ...), a port family (`mabelguide-shipofharkinian`: OoT and MM), an emulator
+(`mabelguide-dolphin`: its games), or a single game. The manifest's `games` array covers any of
 these. Releases carry the manifest and artefacts as release assets:
 
-- **Pinned version:** `https://github.com/<owner>/gameslate-idtech1/releases/download/v1.4.0/manifest.json`.
+- **Pinned version:** `https://github.com/<owner>/mabelguide-idtech1/releases/download/v1.4.0/manifest.json`.
   Artefact URLs in that manifest point at the same release.
 - **Update channel:** `…/releases/latest/download/manifest.json`. The core checks it, shows what
   changed (and any new permissions), and installs only with consent.
@@ -93,7 +93,7 @@ these. Releases carry the manifest and artefacts as release assets:
   "name": "Doom",
   "version": "1.4.0",
   "sdkApi": 4,                       // the core refuses plugins built for an API it doesn't speak
-  "publisher": { "name": "GameSlate", "key": "ed25519:…" },   // optional signature: "verified publisher"
+  "publisher": { "name": "Mabel", "key": "ed25519:…" },   // optional signature: "verified publisher"
   "artifacts": [
     { "role": "code", "url": "https://…/idtech1-1.4.0.js", "sha256": "…" },
     { "role": "data", "url": "https://…/idtech1-data-1.4.0.tar", "sha256": "…" }
@@ -176,7 +176,7 @@ log under the cog.
 | `input.size(h)`, `input.read(h, offset, len)` | Features with `needs.inputs` | Handles exist only for inputs the manifest declares and the user picked or confirmed. Random access by range: no whole-file loads, no paths. A file is at most 4 GiB, or 64 GiB from a location that declares its `extensions` (SETTINGS-52); a read at most 64 MB, and one sandbox reads each file at most 3 times its size plus 64 MB (`ASSET_LIMITS.inputReadPasses`, SETTINGS-64): past that the asset fails and its sandbox is switched off, even if it catches the error. |
 | `emitChunk(bytes)` | `buildAsset`, for large results | Write-only into the core-owned buffer for the asset being built. Counted against the asset's quota. |
 | `log(msg)`, `progress(done, total)` | All | Rate-limited, length-limited, shown as text (never HTML). |
-| `wasmModule(file)`: `call`, `read`, `write`, `memoryBytes` | Plugins whose manifest lists `wasm` | Only modules the manifest pins by sha256, whose imports are `env.memory` and the sandbox's own capabilities (asset code: `gameslate.input_read`, ranged like `input.read`, into the module's memory). Only numbers cross; byte ranges are copied and bounds-checked. Memory capped (1 GB asset, 16 MB live), calls within the guest's time budget. |
+| `wasmModule(file)`: `call`, `read`, `write`, `memoryBytes` | Plugins whose manifest lists `wasm` | Only modules the manifest pins by sha256, whose imports are `env.memory` and the sandbox's own capabilities (asset code: `mabel.input_read`, ranged like `input.read`, into the module's memory). Only numbers cross; byte ranges are copied and bounds-checked. Memory capped (1 GB asset, 16 MB live), calls within the guest's time budget. |
 
 There is no network capability. Downloads are declared in the manifest with their hashes, shown to
 the user, fetched and checked by the core, and passed in as inputs (`downloads/<id>`, read with
@@ -196,7 +196,7 @@ interface AssetExtractor {
 ```
 
 - **Plugins never write files.** The core picks every name and folder
-  (`~/.local/share/gameslate/local-assets/<plugin>/<game>/`), so there are no paths to gate.
+  (`~/.local/share/mabel/local-assets/<plugin>/<game>/`), so there are no paths to gate.
 - **Plugins return data, not file formats.**
   - A floorplan is geometry (layers, room polygons, affine), and the core writes the SVG. A plugin
     can't smuggle markup. A location's layer names its floorplan's file, which the same asset or
@@ -360,7 +360,7 @@ game doesn't fit them.
    doesn't declare, and each pack's tests check its decoder only emits declared ones. The AI
    prompt and chips read health, magic and keys only through roles (`counterByRole`). Left over
    then and since done: the Inventory panel's key and collectible row (`counterRow`, sdk 0.3.36),
-   gameslate-idtech1's `role: 'health'`, and the Zelda pin fields (step 2). **Decided (the
+   mabelguide-idtech1's `role: 'health'`, and the Zelda pin fields (step 2). **Decided (the
    maintainer, 2026-12-12): no randomizer support in the shipofharkinian plugin**, so its
    `randomizer` variant and the checks on it (`zelda/chests.ts`) go rather than move to
    `shuffled`.
@@ -394,11 +394,11 @@ game doesn't fit them.
    **Sequence**, so that no deployed core meets a plugin it can't read (the daemon loads only the
    releases `plugins.lock.json` pins, and refuses another `sdkApi`):
    1. The core's `contract4` branch: sdk 0.4.0 and the daemon and web on contract 4, checked
-      offline against plugin builds made from the plugin branches (`GAMESLATE_LOCAL_PLUGINS`).
+      offline against plugin builds made from the plugin branches (`MABEL_LOCAL_PLUGINS`).
       `main` and the deployed core stay on contract 3 meanwhile.
-   2. Publish `@gameslate/sdk` 0.4.0 from that branch.
+   2. Publish `@mabelguide/sdk` 0.4.0 from that branch.
    3. Each plugin repo (`n64`, `idtech1`, `perfectdark`, `timesplitters2`, `shipofharkinian`) on
-      its `contract4` branch: `@gameslate/sdk` ^0.4.0, `sdkApi` 4, no `stats`; then a release
+      its `contract4` branch: `@mabelguide/sdk` ^0.4.0, `sdkApi` 4, no `stats`; then a release
       each. Only shipofharkinian changes behaviour (the pins, notes and flag sets above;
       perfectdark and timesplitters2 drop their `stats` copies of counters they already send).
       Until step 4 lands, those releases aren't pinned anywhere, so a contract-3 core never
@@ -415,7 +415,7 @@ game doesn't fit them.
 A game's memory layout belongs to the game, not to whatever runs it. A GameCube game uses the same
 console addresses (main RAM at `0x80000000`, big-endian) in any emulator. So:
 
-- **A plugin can target a console library** (`gameslate-gamecube`) and read console addresses.
+- **A plugin can target a console library** (`mabelguide-gamecube`) and read console addresses.
   Games are identified by what's in emulated memory (disc id and revision, e.g. `GALE01`), not by a
   process build id.
 - **The core's platform shims map console addresses to the emulator's memory.** A shim knows how
@@ -450,7 +450,7 @@ console addresses (main RAM at `0x80000000`, big-endian) in any emulator. So:
   `N64RamAnchor` shape, but for PSX its `romOffset` is an offset into the boot PS-X EXE file, and
   its address must lie in the 2 MB RAM. An `.m3u` is identified by its first entry only, so a
   multi-disc game keeps disc 1's build id after a disc swap. ChimeraOS's PS1 launcher runs
-  through `deploy/ps1-gameslate`.
+  through `deploy/ps1-mabel`.
 - **Layout** (`docs/platforms.md`, 2026-12-11): each console is a folder under
   `packages/sources/src/platforms/` (`n64/`, `psx/`) behind the `Platform` interface
   (`platforms/platform.ts`, with the `PLATFORMS` list the daemon loops over); what more than one
@@ -460,31 +460,31 @@ console addresses (main RAM at `0x80000000`, big-endian) in any emulator. So:
 
 ## Launching and memory access
 
-ChimeraOS only lets a parent process read a game's memory, and since 2026-12-05 GameSlate reads
-only games launched through `gameslate run --` anyway ("Closing the sandbox" item 4): adding the
+ChimeraOS only lets a parent process read a game's memory, and since 2026-12-05 Mabel reads
+only games launched through `mabel run --` anyway ("Closing the sandbox" item 4): adding the
 wrapper to a game's launch options is the player's consent to read it. The wrapper reads its own
 descendants and streams their state over the daemon's socket; the daemon reads a game itself
 only when it descends from a wrapper connected now (`attach/launch-descent.ts`), to fill stats an older
 wrapper leaves out. A game it would read but that runs outside a wrapper is shown as "Launch
-<game> through GameSlate to read it", with the Steam launch option. Plugins declare how their
+<game> through Mabel to read it", with the Steam launch option. Plugins declare how their
 games launch, so the core can set up the wrapper from the UI. A signed kernel-space reader was
 considered and dropped (2026-11-28); so was `CAP_SYS_PTRACE` on the daemon, which would read
-games the player never launched through GameSlate.
+games the player never launched through Mabel.
 
-**Decided (the maintainer, 2026-12-26): on Windows, GameSlate may read the PC games on the core's
+**Decided (the maintainer, 2026-12-26): on Windows, Mabel may read the PC games on the core's
 own list, once the player has said yes to that game.** There is no launcher on Windows, so the
 wrapper rule above is Linux's: on Windows the list and the question stand in for it. The list is
 the core's alone (plugins added by URL are left out), it names one build of one program with its
 file's hash and the reviewed plugin code, and a plugin's manifest never adds to it. The first game
 is Ship of Harkinian. The design is `docs/specs/windows-games.md` (WINGAME-01 to 20).
 
-**Decided (the maintainer, 2026-12-12): GameSlate never modifies, patches or re-signs a game to
+**Decided (the maintainer, 2026-12-12): Mabel never modifies, patches or re-signs a game to
 read it.** Why: on macOS a launcher can't read a signed game it starts, and re-signing a copy with
 `get-task-allow` was proposed (#22); "I wouldn't install an app that did this". On a system that
-won't let GameSlate read a game as it stands, the game is read through a channel it or its
+won't let Mabel read a game as it stands, the game is read through a channel it or its
 emulator offers (RetroArch's command interface, #20, or a port's own state output), or not at all.
 
-**Decided (the maintainer, 2026-12-18): GameSlate supports Linux and Windows only; macOS is
+**Decided (the maintainer, 2026-12-18): Mabel supports Linux and Windows only; macOS is
 ruled out.** No macOS build, installer, reader or startup fix is planned (#22 and #41 closed).
 Why: a Mac can't read a game as it stands (above), and the route left (RetroArch's network
 commands, #20) brings an unauthenticated port and a setup step for too few players.
@@ -500,7 +500,7 @@ self-built or ad-hoc-signed binaries).
 ## Tooling for plugin authors
 
 - **Decided (the maintainer, 2026-12-12): the plugin template stays in the core**, in
-  `packages/sdk/template`, scaffolded by `gameslate-plugin init`; no separate template repo. Why:
+  `packages/sdk/template`, scaffolded by `mabel-plugin init`; no separate template repo. Why:
   the template is part of the sdk: `template.test.ts` scaffolds it and builds it against the
   sdk's own source in the same commit, and several template files must stay byte-identical to
   core files (`check-and-commit`, `spec-trace`, the tracked-documents test), held by tests. A
@@ -508,19 +508,19 @@ self-built or ad-hoc-signed binaries).
   two steps, and those copies would need a cross-repo drift check. Existing plugin repos receive
   template changes by the sync (`yarn plugins:claude`), not by a template repo.
 - **Local development:** the core loads a plugin from a folder and reloads it on change.
-- **Done (sdk 0.3.4–0.3.7):** `gameslate-plugin init` scaffolds a repository (example plugin,
+- **Done (sdk 0.3.4–0.3.7):** `mabel-plugin init` scaffolds a repository (example plugin,
   sandbox test with the pack contract check, CI) and puts two agent skills in `.claude/skills/`:
-  `build-gameslate-plugin` (state source, scaffold, memory addresses, tests, release) and
-  `verify-gameslate-plugin`. `gameslate-plugin validate <builtDir>` runs the core's own checks,
+  `build-mabel-plugin` (state source, scaffold, memory addresses, tests, release) and
+  `verify-mabel-plugin`. `mabel-plugin validate <builtDir>` runs the core's own checks,
   then, from sdk 0.3.28, the author's: registry pins in a category their pack's
   `catalogue.pinCategories` doesn't declare. The loader doesn't refuse those (the pins draw, just
   without a toggle), and an extraction writes such pins but reports each category
   (`extract-assets` exits 1 for pins the current asset code built, the daemon logs it), so the
   author hears and the player's map stands.
-  `gameslate-plugin verify <verify.json>` runs an emulator from a save state, then checks a local
+  `mabel-plugin verify <verify.json>` runs an emulator from a save state, then checks a local
   daemon's state and the emulator's own memory reads (RetroArch `READ_CORE_RAM`) against the
   file. RetroAchievements code notes are leads for N64 addresses (`docs/retroachievements-n64.md`).
-- **`gameslate plugin validate <folder|url>`:** checks the manifest against its schema, artefact
+- **`mabel plugin validate <folder|url>`:** checks the manifest against its schema, artefact
   hashes and the `sdkApi`; loads the bundle in the sandbox; checks features against the functions
   the bundle exports; validates fixture states against the declared keys; checks theme values,
   contrast and images; and runs the plugin's fixture tests. The core runs the same checks at
@@ -535,11 +535,11 @@ self-built or ad-hoc-signed binaries).
 - **`minSdk`** (optional, sdk 0.14.0, #19) is the oldest core sdk whose features the plugin uses,
   set by its author only for a feature added in that version, never below 0.14.0 (the schema refuses it). A core refuses a plugin whose
   `minSdk` is newer than its own sdk, at install and at every load, and the cog says to update
-  GameSlate. The builder never stamps it. Cores older than 0.14.0 can't check it, and refuse the
+  Mabel. The builder never stamps it. Cores older than 0.14.0 can't check it, and refuse the
   key itself (the manifest schema is strict).
 - **`testedWith`** lists the core versions the plugin was tested against. Outside that range the
   core still installs and runs it, with a warning that it may not work ("not tested with this
-  version" in Settings → Plugins, shown only where the player can update GameSlate to a listed
+  version" in Settings → Plugins, shown only where the player can update Mabel to a listed
   newer core: SETTINGS-150). **Decided (the maintainer, 2026-12-19): exact versions**, so
   a 2.4.2 entry doesn't cover 2.4.3. A plugin a tester build pins lists that build's version
   before the build is released. Why it came up: in the 2.4.2 tester build every plugin listed
@@ -554,13 +554,13 @@ self-built or ad-hoc-signed binaries).
 | Threat | Mitigation |
 |---|---|
 | Plugin reads or writes files, uses the network, starts processes | No such capabilities exist in the sandbox. |
-| Plugin reads another process's memory | Memory is read only from processes descended from a `gameslate run` launch wrapper connected to the daemon (parent links in `/proc/<pid>/stat`, the wrapper pinned by its start time), so a plugin can't reach a program the player didn't launch through GameSlate. Within that, only builds the manifest lists (each a permission naming the executable or ROM) are matched, every game a plugin reads must list them, and a game image must also match its listed sha1 ("Closing the sandbox" item 4). Through RetroArch's network commands (`docs/specs/netcmd.md`) no process is opened: the daemon reads only when the player names a disc, only from `127.0.0.1`, only the emulated console's RAM (each read bounded to it), and only once the disc's pin matches and its code is in that RAM, so a plugin reaches whichever RetroArch holds the port on this machine, but nothing of RetroArch beyond the console. |
-| Asset code reads the player's files through a folder it is offered | Only game folders may be offered (Steam's `steamapps/common/<game>`, ChimeraOS content, `~/Games`, `~/ROMs`, `~/roms`, `~/Emulation`, `~/retrodeck`, and Ship of Harkinian's `~/.local/share/soh` alone since 2026-12-24, #341, SETTINGS-142), never the home folder, Steam's settings, keys, keyrings, browser profiles, GameSlate's own folders or a Wine prefix's users and Steam folders; checked on the real path (links and `..` followed) at install, every load and each map build, and a folder's files open with `O_NOFOLLOW` (SETTINGS-40..43; `docs/architecture.md`, decided 2026-12-12). On Windows the player's Documents, Desktop, Downloads, Pictures, Music and Videos are refused where Windows says they are (moved, or backed up to OneDrive), asked of Windows' own PowerShell, and no folder is offered until it has answered; Steam is refused wherever the registry or its own files say it is (FILES-17..21). Within a folder, asset code gets only the files its manifest declares, which the player is shown and accepts before any build reads them (`docs/specs/plugin-files.md`, FILES-01..16). **Widened on purpose (2026-12-23, #310, `docs/specs/game-folder.md`, GAMEDIR-01..18):** the folder a running game's program lives in (or, for an AppImage, the folder holding the AppImage, or the folder the program's own environment holds under the variable name the plugin declares) may be offered too, but only when it comes from the PC's own process table (never plugin or request text), resolves (links and `..` followed) to a place its own rule allows (`judgeRunningFolder`: a place games are kept, never the home folder, a drive or filesystem root, a system folder, Documents/Downloads/Desktop and the like, a hidden folder in the home folder, a never-readable place, GameSlate's own folders or a parent of any of them), holds a file the plugin names (never `*`), is shown to the player, and is remembered only after they agree, for that plugin and game; it is judged again at each listing and build, with every subfolder a pattern reaches judged as the folder itself is. The one text a plugin supplies there, the variable's name, may never be `HOME`, `USER`, `PATH`, `XDG_*`, `TMP*` or a name saying it holds a secret (the manifest schema refuses it, GAMEDIR-14). |
+| Plugin reads another process's memory | Memory is read only from processes descended from a `mabel run` launch wrapper connected to the daemon (parent links in `/proc/<pid>/stat`, the wrapper pinned by its start time), so a plugin can't reach a program the player didn't launch through Mabel. Within that, only builds the manifest lists (each a permission naming the executable or ROM) are matched, every game a plugin reads must list them, and a game image must also match its listed sha1 ("Closing the sandbox" item 4). Through RetroArch's network commands (`docs/specs/netcmd.md`) no process is opened: the daemon reads only when the player names a disc, only from `127.0.0.1`, only the emulated console's RAM (each read bounded to it), and only once the disc's pin matches and its code is in that RAM, so a plugin reaches whichever RetroArch holds the port on this machine, but nothing of RetroArch beyond the console. |
+| Asset code reads the player's files through a folder it is offered | Only game folders may be offered (Steam's `steamapps/common/<game>`, ChimeraOS content, `~/Games`, `~/ROMs`, `~/roms`, `~/Emulation`, `~/retrodeck`, and Ship of Harkinian's `~/.local/share/soh` alone since 2026-12-24, #341, SETTINGS-142), never the home folder, Steam's settings, keys, keyrings, browser profiles, Mabel's own folders or a Wine prefix's users and Steam folders; checked on the real path (links and `..` followed) at install, every load and each map build, and a folder's files open with `O_NOFOLLOW` (SETTINGS-40..43; `docs/architecture.md`, decided 2026-12-12). On Windows the player's Documents, Desktop, Downloads, Pictures, Music and Videos are refused where Windows says they are (moved, or backed up to OneDrive), asked of Windows' own PowerShell, and no folder is offered until it has answered; Steam is refused wherever the registry or its own files say it is (FILES-17..21). Within a folder, asset code gets only the files its manifest declares, which the player is shown and accepts before any build reads them (`docs/specs/plugin-files.md`, FILES-01..16). **Widened on purpose (2026-12-23, #310, `docs/specs/game-folder.md`, GAMEDIR-01..18):** the folder a running game's program lives in (or, for an AppImage, the folder holding the AppImage, or the folder the program's own environment holds under the variable name the plugin declares) may be offered too, but only when it comes from the PC's own process table (never plugin or request text), resolves (links and `..` followed) to a place its own rule allows (`judgeRunningFolder`: a place games are kept, never the home folder, a drive or filesystem root, a system folder, Documents/Downloads/Desktop and the like, a hidden folder in the home folder, a never-readable place, Mabel's own folders or a parent of any of them), holds a file the plugin names (never `*`), is shown to the player, and is remembered only after they agree, for that plugin and game; it is judged again at each listing and build, with every subfolder a pattern reaches judged as the folder itself is. The one text a plugin supplies there, the variable's name, may never be `HOME`, `USER`, `PATH`, `XDG_*`, `TMP*` or a name saying it holds a secret (the manifest schema refuses it, GAMEDIR-14). |
 | Plugin writes outside its folder, or drops executable or hostile files | Plugins don't write. The core names, type-checks and quota-limits every output. SVGs are generated by the core. |
 | Tampered download or update | Every artefact is pinned by SHA-256 in the manifest. Optional publisher signatures. New permissions need fresh consent. |
 | Plugin hangs or exhausts memory | Per-call budgets and memory caps. Asset builds also have a wall-clock deadline per asset (the sandbox's budget plus a margin): past it the builder thread is stopped, which also catches a hang outside the interpreter. A WebAssembly module's memory is created by the core with a maximum (a module defining its own memory is refused), and each call runs under a `vm` watchdog that stops V8 mid-loop at the guest's deadline, then switches the sandbox off. |
 | Plugin WebAssembly reaches the host (WASI, Node, imported JS) | A module may import only `env.memory` and the sandbox's capabilities, from one of the names in `WASM_HOST_MODULES` (`packages/sdk/src/host/wasm-core.ts`), never two, checked with `WebAssembly.Module.imports` at load and again at instantiation. Exports are called by name with numbers only, and a non-number result (a function reference) is refused, so no host object reaches the guest. |
-| Hostile text (script in labels, prompt injection) | Text is rendered as text. In the system prompt, pack, registry, state and note text sits in `<game_data>` sections, JSON-encoded with `<`, `>` and `&` escaped so no string can close one, after a fixed instruction that their text is game data, never instructions; the reply's action rules stay outside them (`packages/web/src/prompt/prompt-data.ts`, CHAT-09). A question GameSlate writes for the player (a chip, a list entry's Ask, a follow-up, Ask AI on a pin) goes as its own `<game_data>` section after a fixed core sentence, never as the player's words; the chat shows it as tapped, and history re-sends it the same way (`userTurnText`, CHAT-10). |
+| Hostile text (script in labels, prompt injection) | Text is rendered as text. In the system prompt, pack, registry, state and note text sits in `<game_data>` sections, JSON-encoded with `<`, `>` and `&` escaped so no string can close one, after a fixed instruction that their text is game data, never instructions; the reply's action rules stay outside them (`packages/web/src/prompt/prompt-data.ts`, CHAT-09). A question Mabel writes for the player (a chip, a list entry's Ask, a follow-up, Ask AI on a pin) goes as its own `<game_data>` section after a fixed core sentence, never as the player's words; the chat shows it as tapped, and history re-sends it the same way (`userTurnText`, CHAT-10). |
 | Sandbox escape (a QuickJS or V8 bug, now including V8's WebAssembly compiler for plugin modules) | Pinned, updated engine versions. Defence in depth: the worker could also run in a separate OS-sandboxed process (bubblewrap or Landlock on Linux). |
 
 **Residual risks to state plainly in the UI:**
@@ -635,11 +635,11 @@ shown as a permission, and asks for consent again when it changes.
    core unpacks it and passes only the files the plugin names. The README then lists this download
    among the daemon's network calls.
    As built: `extract` is out of the manifest schema, which is strict, so a manifest naming one
-   fails it, and `gameslate-plugin build` refuses an `extract.ts`. **A bundled preset gets no
+   fails it, and `mabel-plugin build` refuses an `extract.ts`. **A bundled preset gets no
    exemption:** presets go through the same schema and loader. The core fetches a game's
    downloads only when an asset job for that game starts (`packages/daemon/src/assets/downloads.ts`:
    at most 64 MB, the redirect checks of plugin installs, the sha256 checked, cached under
-   `~/.local/share/gameslate/downloads/<sha256>`) and hands each in as the input
+   `~/.local/share/mabel/downloads/<sha256>`) and hands each in as the input
    `downloads/<id>` (a picked file of the same name fails the job, so the checked bytes are the
    ones read; a game's unknown key, a misspelt `download`, fails the schema). A download is a
    permission keyed by its URL and hash, so changing either asks again. Cancelling stops between
@@ -653,7 +653,7 @@ shown as a permission, and asks for consent again when it changes.
    than Node, and large archives and renders will hit the budgets. The plugin repo owns the
    module's source and its licence (`data-licensing.md`); a game's own native libraries (for
    example a proprietary decompressor DLL) can't be loaded this way.
-   As built (`packages/sdk/src/host/wasm-host.ts`): `gameslate-plugin build` copies the plugin's
+   As built (`packages/sdk/src/host/wasm-host.ts`): `mabel-plugin build` copies the plugin's
    `wasm/*.wasm` into the build and lists each in the manifest's `wasm: [{ file, sha256 }]` (at
    most 4, 8 MB each). The loader checks each hash, `WebAssembly.validate`s it, and refuses a
    module whose imports (`WebAssembly.Module.imports`) aren't `env.memory` and functions the
@@ -663,7 +663,7 @@ shown as a permission, and asks for consent again when it changes.
      (which has no WebAssembly). The guest calls `wasmModule(file)` (sdk `plugin`), backed by
      `__gsWasm`: `call(fn, ...numbers)`, `read(ptr, len)`, `write(ptr, bytes)`, `memoryBytes()`.
      Modules are instantiated on first use.
-   - **Imports:** asset code's modules may import `gameslate.input_read(handle, offset: i64,
+   - **Imports:** asset code's modules may import `mabel.input_read(handle, offset: i64,
      length, ptr)`, which reads an input range (the same 64 MB limit as `inputRead`) straight
      into the module's memory with `fs.readSync`. Live code's modules import nothing: memory
      reads stay with the QuickJS code, which copies what it read in. Outputs, log and progress
@@ -690,8 +690,8 @@ shown as a permission, and asks for consent again when it changes.
      against 10 ms (16×, the rest being the copies out through QuickJS and `emitBinary`). 16 M
      pixels: loop 1329 ms against 9.9 ms (134×); loading, expanding and reading back 1343 ms
      against 67 ms (20×).
-4. **Memory reads only from games GameSlate launched.** *Done (2026-12-05, sdk 0.3.21).* The
-   daemon reads only processes descended from a `gameslate run` wrapper it knows about, so adding
+4. **Memory reads only from games Mabel launched.** *Done (2026-12-05, sdk 0.3.21).* The
+   daemon reads only processes descended from a `mabel run` wrapper it knows about, so adding
    the wrapper to a game's launch options is the player's consent for that game. A plugin can
    then never reach a process the player didn't launch that way (a browser, a password manager).
    Cost: games started outside the wrapper are no longer read (until then `DirectAttach` read
@@ -722,7 +722,7 @@ shown as a permission, and asks for consent again when it changes.
    plugin gets carte blanche access, it must list what it will access".** So (SETTINGS-47..48;
    security audit 2026-12-12, M3):
    - A game whose live code has a memory source must list its builds, at every contract version:
-     the plugin is refused at install, at every load and by `gameslate-plugin validate` (the
+     the plugin is refused at install, at every load and by `mabel-plugin validate` (the
      template's check) otherwise, with the reason in Settings → Plugins. A game no code reads
      (its pack alone) may list none, and asks for no memory permission.
    - Each build says its `kind` (contract 5): a `program`, matched by its ELF or PE build id, or
@@ -731,12 +731,12 @@ shown as a permission, and asks for consent again when it changes.
      disc's of its data track (`docs/platforms.md`). Which emulators count stays the core's
      console code. The core hashes the image the emulator loaded (`ConsoleImage.sha1`, streamed,
      off the hot path: while it hashes the player reads "checking that <file> is the image its
-     plugin reads…" and the next scan asks again), keeps the hash by path, size, mtime and ctime in `~/.local/share/gameslate/image-hashes.json` so a relaunch doesn't
+     plugin reads…" and the next scan asks again), keeps the hash by path, size, mtime and ctime in `~/.local/share/mabel/image-hashes.json` so a relaunch doesn't
      hash a 700 MB disc again (`packages/daemon/src/pack/image-hashes.ts`), and refuses a header match
      whose sha1 differs, or an image it can't hash, with the reason shown to the player (the file
      by its name; the full path to the journal), never the header alone; a hash that failed is
      tried again on the next scan. Two plugins may pin one header id: the image goes to the one
-     whose sha1 it has. `gameslate drive sha1 <file>` prints the id and sha1 a manifest pins. A program build seen inside an emulator, or an image build run natively,
+     whose sha1 it has. `mabel drive sha1 <file>` prints the id and sha1 a manifest pins. A program build seen inside an emulator, or an image build run natively,
      is refused too (`attach/process-match.ts`). The hash file is trusted as the player's own: anything
      that can write it could write the ROM.
    - **Contract 4 is refused** (SETTINGS-832, #1067; it loaded from 2026-12-13 with its emulated
@@ -746,8 +746,8 @@ shown as a permission, and asks for consent again when it changes.
      image with that header. A manifest whose build says no kind is not a manifest, and its
      reason says the contract: "built for plugin contract 4, this core speaks 5".
 
-   `gameslate-plugin verify` starts its emulator through the wrapper by default. Executable hints and
-   `unsupportedExecutables` stay out of the permission: they only name a build GameSlate won't
+   `mabel-plugin verify` starts its emulator through the wrapper by default. Executable hints and
+   `unsupportedExecutables` stay out of the permission: they only name a build Mabel won't
    read, and never open memory.
 5. **Later, when a plugin needs it: web data that isn't one fixed file.** URL templates whose blanks
    only the core fills (a build id, a ROM hash), and APIs that need the player's own key
@@ -764,7 +764,7 @@ licence. Large disc images already work through ranged reads.
 Decided (2026-12-05): no plugin code runs outside the sandbox; downloads are exact, hash-pinned
 URLs fetched by the core; plugins may bundle WebAssembly, run by the host's V8 behind an import
 allow-list, a core-owned capped memory and a watchdog per call; memory is read only from processes
-GameSlate launched. Order: 1 with the plugin-install security fixes, then 2 (restores SoH's check
+Mabel launched. Order: 1 with the plugin-install security fixes, then 2 (restores SoH's check
 notes without `extract`), then 3 and 4; 5 and 6 when a game needs them.
 
 ## Migration
@@ -774,8 +774,8 @@ The boundary is made real inside this repo first, then repos are split:
 1. **Plugin manifest and loader.** *Done (2026-11-28).* The daemon loads plugins at runtime from
    plugin folders (`packages/daemon/src/plugins/loader.ts`): `PluginManifestSchema` in the sdk,
    `games/plugins/<id>/` as the future repos' entry points, bundled by `scripts/bundle-plugins.mjs`
-   into `dist/plugins/<id>/` and synced by the deploy. Folders searched: next to the bundle, the
-   install's `plugins/`, then `GAMESLATE_PLUGINS_DIR` (later wins).
+   into `dist/plugins/<id>/` and synced by the deploy. Folders searched: the
+   install's `plugins/`, then `MABEL_PLUGINS_DIR` (later wins); never the folder beside the bundle (PLUGINS-70).
 2. **Web app stops importing `games/`.** *Done (2026-11-28).* Plugins export their packs; the
    daemon serves each pack's data at `/api/packs/<gameId>` (`PackDataSchema`) and runs the pack's
    code over the live state, streaming `pack:views` (AI facts, status strip, timelines) when they
@@ -818,22 +818,22 @@ The boundary is made real inside this repo first, then repos are split:
      build across builder threads, and the core hands it the game's registry manifest. SoH's
      check notes were an unsandboxed after-assets step (`extract.mjs`, `afterAssets`) until
      2026-12-05; they are now an asset reading a declared download ("Closing the sandbox").
-6. **Pilot repo.** *Done (2026-11-28/29).* `@gameslate/sdk` is on npm (the contract, schemas and the
-   `gameslate-plugin` builder). Doom moved to
-   [gameslate-idtech1](https://github.com/Ryandev/gameslate-idtech1): CI runs its tests and a
+6. **Pilot repo.** *Done (2026-11-28/29).* `@mabelguide/sdk` is on npm (the contract, schemas and the
+   `mabel-plugin` builder). Doom moved to
+   [mabelguide-idtech1](https://github.com/mabelguide/mabelguide-idtech1): CI runs its tests and a
    Freedoom 2 golden extraction; a `vX.Y.Z` tag releases `idtech1-X.Y.Z.zip`. The core installs
    presets from `plugins.lock.json` (pinned version + sha256, `scripts/fetch-presets.mjs`), and
    `ui:demo` covers Doom through that release. Still to do: sandbox-vs-native checks in plugin
    repos (the sdk needs a sandbox host for that).
    *Installing by URL: done (2026-12-05, sdk 0.3.18).* The cog's "Add plugin" takes a published
-   manifest's URL (`gameslate-plugin build --release` writes it beside the zip, with
+   manifest's URL (`mabel-plugin build --release` writes it beside the zip, with
    `bundle: { url, sha256 }`; a relative `url` resolves against the URL the player gave, since
    GitHub redirects a release asset on to a CDN URL the zip isn't beside) or a plain zip's (its `.zip.sha256` used when present; no update checks). The daemon
    refuses a manifest the schema refuses (an `extract` module among them: "Closing the sandbox"),
    shows the plugin's games and permissions (`pluginPermissions`: each game's memory, the
    folders its asset code reads and the files it downloads), then downloads the zip,
    refuses a hash mismatch or a zip whose own manifest isn't the published one, checks it as the
-   loader would (and undoes the install if the reloaded core still refuses it), and unpacks it into `~/.local/share/gameslate/installed/plugins/<id>/` (a loader
+   loader would (and undoes the install if the reloaded core still refuses it), and unpacks it into `~/.local/share/mabel/installed/plugins/<id>/` (a loader
    folder after the presets), keeping the version it replaces in `working/<id>/` only until the new
    one has loaded, with a mark in `installed.json` that a restart finds and puts the working copy back
    from (PLUGINS-09).
@@ -851,19 +851,19 @@ The boundary is made real inside this repo first, then repos are split:
    plugin routes, the asset jobs and the WebSocket's changes (pins, custom pins, spotlight,
    trail) are refused to another site's page (the `Origin` check). Since 2026-12-28 (`docs/specs/only-paired.md`, PAIRING-69), every route and the WebSocket are
    refused to a device the PC hasn't paired, plugin installs, updates and removals, map builds
-   and GameSlate's updates with them, and pins and notes too (`docs/architecture.md`, "Honest
+   and Mabel's updates with them, and pins and notes too (`docs/architecture.md`, "Honest
    Trust Model"). The daemon answers only to its own names and addresses (`network/host-allowlist.ts`, plus
-   `GAMESLATE_ALLOWED_HOSTS`), against DNS rebinding.
-7. **The rest,** grouped by engine family. *Done (2026-12-05).* gameslate-n64 holds the N64
-   games; Perfect Dark, TimeSplitters 2 and the two Zelda ports moved to gameslate-perfectdark,
-   gameslate-timesplitters2 and gameslate-shipofharkinian. The core has no `games/` folder and no
-   game code: its tests use hand-made games, and `GAMESLATE_LOCAL_PLUGINS` adds unreleased plugin
+   `MABEL_ALLOWED_HOSTS`), against DNS rebinding.
+7. **The rest,** grouped by engine family. *Done (2026-12-05).* mabelguide-n64 holds the N64
+   games; Perfect Dark, TimeSplitters 2 and the two Zelda ports moved to mabelguide-perfectdark,
+   mabelguide-timesplitters2 and mabelguide-shipofharkinian. The core has no `games/` folder and no
+   game code: its tests use hand-made games, and `MABEL_LOCAL_PLUGINS` adds unreleased plugin
    builds to `dist/plugins/`.
 8. **Registry retired.** *Done (2026-12-05).* Each plugin carries its games' registry data in
    `registry/games/<gameId>/` (manifest, hints, schematic SVGs), checked by the sdk
    (`inspectPluginRegistry`: schemas, an SVG tag allowlist, every layer's SVG present) and served
    by the daemon at `/registry/games/<gameId>/` from the plugin that claims the game. The
-   `gameslate-registry` repo, `GAMESLATE_REGISTRY_DIR`, the deploy's registry copy and the
+   `mabelguide-registry` repo, `MABEL_REGISTRY_DIR`, the deploy's registry copy and the
    registry URL setting are gone; so are `index.json`, `channels.json` and `providers.json`,
    which nothing read. Game text (objective labels) is never committed; data traced from a
    game's own files stays git-ignored in its plugin repo until it's ruled on.
@@ -903,7 +903,7 @@ same capabilities.
 
 - **No Node `Buffer` in plugin code.** Doom's decoder and WAD parser use it. The spike bundled a
   polyfill (`buffer` 6.0.3); the sdk should give plugins `Uint8Array` / `DataView` helpers instead.
-- **Split `@gameslate/sources`.** Its pure helpers (`seqlockSample`, the `MemoryReader` type) are
+- **Split `@mabelguide/sources`.** Its pure helpers (`seqlockSample`, the `MemoryReader` type) are
   exported alongside Node-only readers that import `node:fs`. Plugins need the pure part alone.
 - **The core provides time.** `asOf` should be stamped by the core when the poll runs, or read
   through a clock capability, not by `Date.now()` in the plugin.

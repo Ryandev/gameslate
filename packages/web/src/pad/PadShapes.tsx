@@ -1,4 +1,4 @@
-import type { PadButton, PadShape } from '@gameslate/sdk';
+import type { PadButton, PadShape } from '@mabelguide/sdk';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { TEXT_MIN } from './padLayout.js';
 

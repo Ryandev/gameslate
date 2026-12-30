@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { cacheDirOf, configDirOf, dataDirOf } from '../home-dirs.js';
 import type { OsDirs } from '../os.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 export const linuxDirs: OsDirs = {
     configDir: configDirOf,
@@ -17,10 +17,9 @@ export const linuxDirs: OsDirs = {
     },
     socketPathMaxBytes: 108,
     ipcEndpoint(runtimeDir, env) {
-        if (env.GAMESLATE_SOCK !== undefined)
-            return { kind: 'unix-socket', path: env.GAMESLATE_SOCK };
+        if (env.MABEL_SOCK !== undefined) return { kind: 'unix-socket', path: env.MABEL_SOCK };
         if (runtimeDir === null) return { kind: 'none', why: 'linux has no runtime folder' };
         /* in its own folder: the unit hides the rest of the runtime folder (the session bus) */
-        return { kind: 'unix-socket', path: path.join(runtimeDir, 'gameslate', 'gameslate.sock') };
+        return { kind: 'unix-socket', path: path.join(runtimeDir, 'mabel', 'mabel.sock') };
     },
 };

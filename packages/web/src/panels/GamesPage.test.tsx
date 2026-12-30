@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { JobStatus } from '@gameslate/sdk';
+import type { JobStatus } from '@mabelguide/sdk';
 import { pluginsApi, pluginView } from '../testing/plugins.js';
 import { render } from '../testing/render.js';
 import { gameCrumbs } from '../settings/game-crumbs.js';
@@ -76,7 +76,7 @@ const type = (r: ReturnType<typeof render>, value: string) => {
 describe('SETTINGS-371, 372, 373: the Games list', () => {
     it('SETTINGS-440: says how many, then Systems with their counts, and no heading per plugin', () => {
         const r = page();
-        expect(r.text()).toContain('3 games GameSlate can follow.');
+        expect(r.text()).toContain('3 games Mabel can follow.');
         const groups = [...r.container.querySelectorAll('.settings-group-title')].map(
             e => e.textContent,
         );
@@ -406,13 +406,16 @@ describe('FILES-32, FILES-33, GAMEDIR-07: a game with no folder offered says why
 
     it('FILES-33: a game that builds no maps says that, not that no files were found', async () => {
         const r = await pageOf({});
-        expect(r.text()).toContain('GameSlate builds no maps for this game');
+        expect(r.text()).toContain('Mabel builds no maps for this game');
         expect(r.text()).not.toContain('No game files were found');
         expect(r.text()).not.toContain("We couldn't find");
     });
 
     it('SETTINGS-596, GAMEDIR-07: "No game files were found" is not said above a found folder, only without one; the found one is linked to', async () => {
-        const r = await pageOf({ lookedFor, found: { id: 'o1', folder: '~/Apps/soh', lines: [] } });
+        const r = await pageOf({
+            lookedFor,
+            found: { id: 'o1', folder: '~/Apps/soh', lines: [], places: [], asked: [] },
+        });
         expect(r.text()).toContain('A folder was found for Ship: it waits for your answer');
         expect(r.text()).not.toContain('No game files were found');
         expect(r.text()).not.toContain("We couldn't find");
@@ -430,7 +433,10 @@ describe('FILES-32, FILES-33, GAMEDIR-07: a game with no folder offered says why
         const sources = [
             { label: 'Place', folder: '@agreed', shown: '~/Apps/soh', blocked: false },
         ];
-        const r = await pageOf({ sources, found: { id: 'o1', folder: '~/Apps/soh', lines: [] } });
+        const r = await pageOf({
+            sources,
+            found: { id: 'o1', folder: '~/Apps/soh', lines: [], places: [], asked: [] },
+        });
         const link = [...r.container.querySelectorAll('a')].find(a =>
             a.textContent?.includes('Answer on its permissions page'),
         );
@@ -443,7 +449,7 @@ describe('FILES-32, FILES-33, GAMEDIR-07: a game with no folder offered says why
     });
 
     it('GAMEDIR-49: the reason a folder agreed to is not offered is said on the game’s page', async () => {
-        const reason = 'GameSlate needs your yes again for ~/Apps/soh: start the game, then answer';
+        const reason = 'Mabel needs your yes again for ~/Apps/soh: start the game, then answer';
         const r = await pageOf({ lookedFor, unoffered: [{ folder: '~/Apps/soh', reason }] });
         expect(r.text()).toContain(reason);
     });
@@ -463,7 +469,7 @@ describe('FILES-32, FILES-33, GAMEDIR-07: a game with no folder offered says why
             reply(os);
             const r = await pageOf({ lookedFor });
             await act(async () => void (await new Promise(done => setTimeout(done, 0))));
-            expect(r.text().includes('gameslate extract-assets soh')).toBe(said);
+            expect(r.text().includes('mabel extract-assets soh')).toBe(said);
             r.unmount();
         }
         vi.unstubAllGlobals();
@@ -611,7 +617,7 @@ describe('SETTINGS-45, SETTINGS-141, SETTINGS-597, MAP-119: older maps and a fai
             at: '2026-12-01T00:00:00Z',
             code: { state: 'current' },
         } as const;
-        const reason = 'GameSlate could not save a file. Close other pages and try again.';
+        const reason = 'Mabel could not save a file. Close other pages and try again.';
         const failures = Array.from({ length: 20 }, (_, i) => ({
             label: `part ${i}`,
             error: reason,

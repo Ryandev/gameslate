@@ -1,5 +1,7 @@
 import { findTablePrice, type ModelPrice } from './ai-prices.js';
 import { AI_KIND_INFO, limitExempt, type LlmSettings } from './ai-settings.js';
+import { questionTokens, type AskedModel } from './ai-models.js';
+import { thinkingTokens } from './ai-thinking.js';
 import { dayKey, type LimitPeriod, type UsageRecord } from './llm-usage.js';
 
 /*
@@ -10,11 +12,10 @@ import { dayKey, type LimitPeriod, type UsageRecord } from './llm-usage.js';
 
 /** Replies this device needs, each reporting input and output, before its own mix is used. */
 export const MIN_MIX_REPLIES = 10;
-/* GameSlate sends the game's state with each question and asks for short replies, so most of
+/* Mabel sends the game's state with each question and asks for short replies, so most of
  * the tokens are input; the words below say this assumption wherever it is used. */
 const ASSUMED_INPUT_SHARE = 0.9;
-const ASSUMED_WORDS = "assuming 9 in 10 tokens are input, as GameSlate's chats mostly are";
-
+const ASSUMED_WORDS = "assuming 9 in 10 tokens are input, as Mabel's chats mostly are";
 const PER_MILLION = 1_000_000;
 const SMALLEST_DOLLARS = 0.01;
 
@@ -24,11 +25,23 @@ export interface EstimateMix {
     words: string;
 }
 
+/** For a model that always thinks (SETTINGS-850): a question's own share, in the same tenths. */
+function thinkingMix(s: AskedModel): EstimateMix {
+    const { input, output } = questionTokens(s);
+    const tenths = Math.round((10 * input) / (input + output));
+    return {
+        inputShare: tenths / 10,
+        words: `assuming ${tenths} in 10 tokens are input, as this model thinks before it answers and that is charged as output`,
+    };
+}
+
 /** The input share to estimate with: this device's own once it has enough replies. */
-export function estimateMix(rec: UsageRecord): EstimateMix {
+export function estimateMix(rec: UsageRecord, s: AskedModel): EstimateMix {
     const total = rec.mixInputTokens + rec.mixOutputTokens;
     if (rec.mixReplies < MIN_MIX_REPLIES || total === 0) {
-        return { inputShare: ASSUMED_INPUT_SHARE, words: ASSUMED_WORDS };
+        return thinkingTokens(s.kind, s.model) === 0
+            ? { inputShare: ASSUMED_INPUT_SHARE, words: ASSUMED_WORDS }
+            : thinkingMix(s);
     }
     const inputShare = rec.mixInputTokens / total;
     return {
@@ -72,10 +85,10 @@ export function lookUpPrice(
     }
 }
 
-/* the amount as the line opens: about so much, or under a cent */
-const aboutDollars = (n: number): string => {
+/** An amount after its lead ("About $0.56", "Up to about $0.15"), or that it is under a cent. */
+export const dollarsAs = (lead: string, n: number): string => {
     if (n < SMALLEST_DOLLARS) return 'Under $0.01';
-    return `About $${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    return `${lead} $${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
 
 /** What `tokens` would cost at `price` with this mix. */
@@ -86,18 +99,24 @@ export function estimateDollars(tokens: number, price: ModelPrice, mix: Estimate
     return tokens * perToken;
 }
 
-/** The limit an estimate is for; `fastModel` names the cheaper model fast replies use, when
- * Fast AI responses is on (SETTINGS-37: the estimate prices every token at the chosen model). */
+/** Fast AI responses' own model and its price, while they are on. */
+export interface FastReplies {
+    model: string;
+    lookup: PriceLookup;
+}
+
+/** The limit an estimate is for. With Fast AI responses on, every token is priced at the dearer of
+ * the two models (SETTINGS-37). */
 export interface EstimatedLimit {
     period: LimitPeriod;
     limit: number | undefined;
-    fastModel?: string;
+    fast?: FastReplies;
 }
 
 /** The line beside a limit field; null with no limit typed, no charge, or the price loading. */
 export function limitEstimateLine(
     s: Pick<LlmSettings, 'kind' | 'model'>,
-    { period, limit, fastModel }: EstimatedLimit,
+    { period, limit, fast }: EstimatedLimit,
     lookup: PriceLookup,
     mix: EstimateMix,
 ): string | null {
@@ -114,8 +133,16 @@ export function limitEstimateLine(
         case 'price': {
             const dollars = estimateDollars(limit, lookup.price, mix);
             if (dollars === 0) return `No charge at ${model}'s prices.`;
-            const fast = fastModel ? ` Fast replies use ${fastModel}, which costs less.` : '';
-            return `${aboutDollars(dollars)} a ${period} at ${model}'s prices: an estimate, ${mix.words}.${fast}`;
+            const estimate = (n: number, at: string) =>
+                `${dollarsAs('About', n)} a ${period} at ${at}'s prices: an estimate, ${mix.words}.`;
+            if (fast === undefined) return estimate(dollars, model);
+            if (fast.lookup.kind !== 'price')
+                return `${estimate(dollars, model)} Fast replies use ${fast.model}, whose price isn't known.`;
+            const fastDollars = estimateDollars(limit, fast.lookup.price, mix);
+            if (fastDollars > dollars)
+                return `${estimate(fastDollars, fast.model)} Fast replies use it, and it costs more than ${model}.`;
+            const less = fastDollars < dollars ? ', which costs less' : '';
+            return `${estimate(dollars, model)} Fast replies use ${fast.model}${less}.`;
         }
     }
 }

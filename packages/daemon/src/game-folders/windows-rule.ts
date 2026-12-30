@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { NeverReadable } from '@gameslate/sdk';
+import type { NeverReadable } from '@mabelguide/sdk';
 import { codeOf, listOrNone, UnreadablePath, type FolderHost } from './folder-host.js';
 import {
     cantTellText,
@@ -8,7 +8,7 @@ import {
     thisPcKnownFolders,
     type KnownFoldersState,
 } from './windows-known-folders.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * The folder rule on Windows (WINDOWS-01..09, docs/specs/windows.md): Windows resolves a path
@@ -242,14 +242,14 @@ export function windowsNeverReadable(
                 : [];
         }),
         ...knownOf(known).ownFiles.map(folder => ({ folder, what: OWN_FILES })),
-        ...(env.GAMESLATE_APP_DIR !== undefined && isWindowsPath(env.GAMESLATE_APP_DIR)
-            ? [{ folder: env.GAMESLATE_APP_DIR, what: "GameSlate's own files" }]
+        ...(env.MABEL_APP_DIR !== undefined && isWindowsPath(env.MABEL_APP_DIR)
+            ? [{ folder: env.MABEL_APP_DIR, what: "Mabel's own files" }]
             : []),
         at(home, '.ssh', 'your SSH keys'),
         at(home, '.gnupg', 'your GnuPG keys'),
-        at(home, '.config\\gameslate', "GameSlate's own settings"),
-        at(home, '.local\\share\\gameslate', "GameSlate's own data"),
-        at(home, '.cache\\gameslate', "GameSlate's own data"),
+        at(home, '.config\\mabel', "Mabel's own settings"),
+        at(home, '.local\\share\\mabel', "Mabel's own data"),
+        at(home, '.cache\\mabel', "Mabel's own data"),
         ...windowsSteamInstalls(env, known).flatMap(s => [
             at(s, 'config', STEAM_LOGINS),
             at(s, 'userdata', STEAM_LOGINS),
@@ -325,6 +325,10 @@ export function windowsHost(
         buildFoldersProblem: () => {
             const answer = known();
             return answer.kind === 'known' ? null : cantTellText(lookupFailureText(answer.failure));
+        },
+        foldersStamp: () => {
+            const answer = known();
+            return answer.kind === 'known' ? JSON.stringify(answer.folders) : answer.failure.why;
         },
     };
 }

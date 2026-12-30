@@ -4,7 +4,7 @@ import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { GameSlateDaemon } from '../server.js';
+import { MabelDaemon } from '../server.js';
 
 /*
  * `touch`, the one boolean a device adds to the claim and to the code it spends (PAIRING-120 to
@@ -30,7 +30,7 @@ const MAC =
 const ANDROID =
     'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
 
-let daemon: GameSlateDaemon;
+let daemon: MabelDaemon;
 let tmp: string;
 let port: number;
 let authorityPem: string;
@@ -38,7 +38,7 @@ let authorityPem: string;
 beforeAll(async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-touch-'));
     fs.writeFileSync(path.join(tmp, 'index.html'), '<!doctype html><p>the app</p>');
-    daemon = new GameSlateDaemon({
+    daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         configDir: tmp,
@@ -224,7 +224,7 @@ describe('touch in the claim body', () => {
         expect(claim.status).toBe(400);
     });
 
-    it('PAIRING-121: the claim of a Mac that says touch names the main device iPad', async () => {
+    it('PAIRING-121: the claim of a Mac that says touch names the primary device iPad', async () => {
         const claim = await send('/api/pairing/claim', { touch: true }, {});
         expect(claim.status).toBe(200);
         expect(json(claim)).toMatchObject({ asker: 'primary', name: 'iPad · Safari' });

@@ -1,6 +1,9 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { SettingsPlace } from '../settings/settings-route.js';
-import { isTextEntry, pageControlsOf, useArrowFocus } from '../gamepad/arrowFocus.js';
+import { isTextEntry, useArrowFocus } from '../gamepad/arrowFocus.js';
+import { pressedTooSoon } from '../gamepad/firstControl.js';
+import { useKeptFocus } from '../gamepad/keptFocus.js';
+import { useSwitchSounds } from '../gamepad/switchSound.js';
 import { DIALOGS, openDialog, pressAway } from '../gamepad/dialogs.js';
 import { usePad } from '../gamepad/usePad.js';
 import { isSteamEntry } from '../gamepad/steamEntry.js';
@@ -10,6 +13,9 @@ import { isSteamEntry } from '../gamepad/steamEntry.js';
  * and a pad's D-pad or stick move the focus, Enter and A press, Escape and B go back one step. The
  * list of pages leaves Settings on Escape as the shell does (a page's back is its previous crumb).
  */
+
+/* a part of a page whose Escape is its own Cancel */
+const ESCAPE_CANCELS = '[data-escape-cancels]';
 
 /** One step back from the page shown: the crumb before the last one, else the page's own list, else
  * Settings' list; none on the list itself, where the shell's Escape leaves Settings. */
@@ -32,14 +38,13 @@ export function useSettingsInput(
 ) {
     usePad();
     useArrowFocus(page);
-    /* opened by the Steam entry: the focus on the page's first button, the ring drawn at once */
+    useKeptFocus(page);
+    useSwitchSounds(page);
+    /* the Steam entry's first control is put in focus by SettingsPage (STEAMENTRY-18, 19); a pad's
+     * moves then show the ring */
     useEffect(() => {
-        if (!isSteamEntry()) return;
-        const at = document.activeElement;
-        if (at !== null && at !== document.body) return;
-        pageControlsOf(page.current)[0]?.focus();
-        document.documentElement.dataset.input = 'pad';
-    }, [page]);
+        if (isSteamEntry()) document.documentElement.dataset.input = 'pad';
+    }, []);
     /* a held Enter is not a press for the control the page has just put in focus: a browser clicks a
      * focused button for every repeat, and a controller's A comes as Enter from Steam's layouts
      * (STEAMENTRY-17); a text field types what is held. Only the first press of a hold activates anything in Settings. */
@@ -53,6 +58,18 @@ export function useSettingsInput(
         window.addEventListener('keydown', onKey, true);
         return () => window.removeEventListener('keydown', onKey, true);
     }, [page]);
+    /* a click of the control the page has just put in focus, with no pointer (detail 0: what Enter,
+     * Space and a pad's A make), is the second of a double press, not a choice: the first press opened
+     * the page (STEAMENTRY-28). A finger's or a mouse's click has a detail and is never held. */
+    useEffect(() => {
+        const onClick = (ev: MouseEvent) => {
+            if (ev.detail !== 0 || !pressedTooSoon(ev.target)) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+        };
+        window.addEventListener('click', onClick, true);
+        return () => window.removeEventListener('click', onClick, true);
+    }, []);
     const back = backFrom(at.place, at.later, at.go);
     const latest = useRef(back);
     latest.current = back;
@@ -71,8 +88,22 @@ export function useSettingsInput(
                 return;
             }
             const at = document.activeElement;
-            if (isTextEntry(at) && at instanceof HTMLElement) {
-                /* the first Escape leaves the field (what was typed stays), the second goes back */
+            /* a field that stands in place of a row's buttons (Rename, SETTINGS-845): Escape and B
+             * put it away, nothing saved, and the page stays */
+            const inPlace = at?.closest(ESCAPE_CANCELS) ?? null;
+            if (inPlace !== null) {
+                ev.preventDefault();
+                pressAway(inPlace);
+                return;
+            }
+            const typed =
+                at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement
+                    ? at.value !== ''
+                    : true;
+            if (isTextEntry(at) && at instanceof HTMLElement && typed) {
+                /* the first Escape leaves the field (what was typed stays), the second goes back; a field
+                 * with nothing in it has nothing to leave, and the page's first focus may be there (a
+                 * search): Escape goes back at once */
                 ev.preventDefault();
                 at.blur();
                 return;

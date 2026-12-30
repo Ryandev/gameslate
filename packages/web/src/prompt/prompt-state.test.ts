@@ -1,4 +1,4 @@
-import type { GameManifest, GameState, HintGraph, PackData } from '@gameslate/sdk';
+import type { GameManifest, GameState, HintGraph, PackData } from '@mabelguide/sdk';
 import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
 import { describe, expect, it } from 'vitest';
 import { omittedLine } from './prompt-omissions.js';

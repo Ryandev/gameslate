@@ -1,4 +1,4 @@
-import type { CollectibleEntry, MapLandmark } from '@gameslate/sdk';
+import type { CollectibleEntry, MapLandmark } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { pinMatchesEntry } from './pins.js';
 

@@ -51,6 +51,7 @@ import { checkChecklistMarks } from './ui-check-marks.mjs';
 import { checkEntryFacts, FACTS_REACHED } from './ui-check-facts.mjs';
 import { checkCredits } from './ui-check-credits.mjs';
 import { checkPluginFiles, pluginFilesUnreached } from './ui-check-plugin-files.mjs';
+import { checkAiSetup } from './ui-check-ai-setup.mjs';
 import { checkAiUsageBars } from './ui-check-ai-usage.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
 import { mapPinchUnreached } from './ui-check-map-pinch.mjs';
@@ -64,7 +65,9 @@ import { checkSpoilers } from './ui-check-spoilers.mjs';
 import { checkHostSwitch } from './ui-check-host-switch.mjs';
 import { checkUnpairedPage } from './ui-check-unpaired.mjs';
 import { checkRing } from './ui-check-ring.mjs';
-import { checkPairCode } from './ui-check-pair-code.mjs';
+import { checkAddDevice } from './ui-check-add-device.mjs';
+import { checkSteamSound } from './ui-check-steam-sound.mjs';
+import { checkSteamSettings } from './ui-check-steam-settings.mjs';
 import { demoRun, partsAtOnce, verdict } from './demo-parts.mjs';
 import { endDemo } from './demo-stamp.mjs';
 import { collectPageErrors } from './ui-check-csp.mjs';
@@ -88,6 +91,24 @@ async function checkFacts(page, ctx, { game, url }) {
     const reached = await checkChecklistMarks(page, { game, expect });
     const facts = await checkEntryFacts(ctx, { game, url, expect, outDir: OUT_DIR });
     for (const [what, n] of Object.entries({ ...reached, ...facts })) marksReached[what] += n;
+}
+
+/* The pack and the notes file arrive by requests of their own, after the state: Ref is late on a loaded machine,
+ * so the tabs are read until they are the wanted ones (10 s); one that never comes still fails in the caller,
+ * and a tab that came and went is caught by one more read after 300 ms (#1123). */
+async function tabsWhenSettled(page, want) {
+    const same = tabs => JSON.stringify(tabs) === JSON.stringify(want);
+    const deadline = globalThis.performance.now() + 10_000;
+    let tabs = await panelTabs(page);
+    while (!same(tabs) && globalThis.performance.now() < deadline) {
+        await page.waitForTimeout(250);
+        tabs = await panelTabs(page);
+    }
+    if (same(tabs)) {
+        await page.waitForTimeout(300);
+        tabs = await panelTabs(page);
+    }
+    return tabs;
 }
 
 async function checkGame(browser, demo, { game, url }) {
@@ -118,14 +139,12 @@ async function checkGame(browser, demo, { game, url }) {
     // Wait for the live game state to arrive (not a fixed sleep): the app records the game id
     // once the daemon's state for it has been received.
     try {
-        await page.waitForFunction(
-            gid => localStorage.getItem('gameslate.lastGameId') === gid,
-            game,
-            { timeout: 15000 },
-        );
+        await page.waitForFunction(gid => localStorage.getItem('mabel.lastGameId') === gid, game, {
+            timeout: 15000,
+        });
     } catch (err) {
         await page.screenshot({ path: path.join(OUT_DIR, `demo-${game}-timeout.png`) });
-        const seen = await page.evaluate(() => localStorage.getItem('gameslate.lastGameId'));
+        const seen = await page.evaluate(() => localStorage.getItem('mabel.lastGameId'));
         const text = (await page.locator('body').innerText()).slice(0, 300).replace(/\s+/g, ' ');
         throw new Error(
             `no ${game} state after 15s (lastGameId=${seen}; page: "${text}"; errors: ${errors.join(' | ')})`,
@@ -134,8 +153,8 @@ async function checkGame(browser, demo, { game, url }) {
     }
     await page.waitForTimeout(300);
 
-    const tabs = await panelTabs(page);
     const want = (GAME_CHECKS[game] ?? checkZelda).tabs;
+    const tabs = await tabsWhenSettled(page, want);
     expect(game, JSON.stringify(tabs) === JSON.stringify(want), `tabs were ${tabs}`);
     expect(
         game,
@@ -392,7 +411,7 @@ async function checkZeldaPanels(page, game) {
 }
 
 const games = (
-    process.env.GAMESLATE_DEMO_GAMES ??
+    process.env.MABEL_DEMO_GAMES ??
     '2ship2harkinian,ship-of-harkinian,doom,super-mario-64,wind-waker'
 ).split(',');
 /* Safari's engine through launchWebkit: here, or the laptop's from the gaming PC (#254); a missing
@@ -437,7 +456,10 @@ async function checkShellPart(browser, demo, at) {
     await checkHostSwitch({ chromium: browser.raw, webkit: safari.raw }, where);
     await checkUnpairedPage({ chromium: browser.raw, webkit: safari.raw }, where);
     await checkRing({ chromium: browser.raw, webkit: safari.raw }, where);
-    await checkPairCode({ chromium: browser.raw, webkit: safari.raw }, where);
+    await checkAddDevice({ chromium: browser.raw, webkit: safari.raw }, where);
+    await checkSteamSettings({ chromium: browser.raw, webkit: safari.raw }, where);
+    await checkSteamSound({ chromium: browser.raw, webkit: safari.raw }, where);
+    await checkAiSetup({ chromium: browser, webkit: safari }, where);
 }
 
 const parts = [
@@ -449,11 +471,11 @@ console.log(`ui:demo: ${parts.length} parts, ${atOnce} at once`);
 
 await demoRun({ parts, atOnce, failures, close: () => safari.close() });
 
-const only = process.env.GAMESLATE_DEMO_GAMES;
+const only = process.env.MABEL_DEMO_GAMES;
 failures.push(...unmeasured(), ...counterRowUnreached(only), ...placeNamesUnreached(only));
 failures.push(...pluginFilesUnreached(only), ...partnersUnreached(only), ...specsMissed(only));
 failures.push(...mapPinchUnreached(only), ...mapsBuildUnreached(only));
-if (!process.env.GAMESLATE_DEMO_GAMES)
+if (!process.env.MABEL_DEMO_GAMES)
     for (const [what, n] of Object.entries(marksReached))
         if (n === 0) failures.push(`ui-check-marks reached no ${what} in any demo game`);
 /* the scripts that measure the built stylesheet on markup of their own (DEMO-58); not with a game subset.

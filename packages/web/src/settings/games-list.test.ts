@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { JobStatus } from '@gameslate/sdk';
+import type { JobStatus } from '@mabelguide/sdk';
 import { pluginView } from '../testing/plugins.js';
 import {
     filterGames,
@@ -146,8 +146,8 @@ describe('SETTINGS-376: the maps headline and its button', () => {
         expect(head({ sources: [], lookedFor: [] })).toMatchObject({ button: null });
         expect(head({ sources: [], lookedFor: [] }).headline).toMatch(/No game files/);
         /* FILES-33: a game the PC can't build maps for says that, and a found folder waits */
-        expect(head({ sources: [] }).headline).toBe('GameSlate builds no maps for this game');
-        const found = { id: 'o', folder: '~/x', lines: [] };
+        expect(head({ sources: [] }).headline).toBe('Mabel builds no maps for this game');
+        const found = { id: 'o', folder: '~/x', lines: [], places: [], asked: [] };
         expect(head({ sources: [], lookedFor: [], found }).headline).toBe(
             'A folder was found for G: it waits for your answer',
         );

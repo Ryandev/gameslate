@@ -17,6 +17,17 @@ describe('spec trace', () => {
         ).toEqual(['DEMO-01', 'DEMO-02']);
     });
 
+    it('reads a prefix with digits after its first letter, in a spec and in a test', () => {
+        const t = traceSpecs(
+            [spec('- **RE4-01** Held.\n- **RE4-02** Not held.\n- **N64ICONS-01** Held.\n')],
+            [holder('a.test.ts', "it('RE4-01: x') it('N64ICONS-01: y') it('RE4-09: gone')")],
+        );
+        expect([...t.defined.keys()]).toEqual(['RE4-01', 'RE4-02', 'N64ICONS-01']);
+        expect(t.unheld).toEqual(['RE4-02']);
+        expect(t.unknown).toEqual(['RE4-09 in a.test.ts']);
+        expect(t.unreadable).toEqual([]);
+    });
+
     it('finds ids with a known prefix only, once each', () => {
         expect(referencesIn("it('DEMO-01: …') /* DEMO-01 */ OTHER-02 XDEMO-03", ['DEMO'])).toEqual([
             'DEMO-01',
@@ -36,14 +47,43 @@ describe('spec trace', () => {
         expect(t.duplicated).toEqual(['DEMO-01']);
     });
 
+    it.each([
+        '- **4RE-01** A digit first.',
+        '- **demo-01** Small letters.',
+        '- **DEMO-1** One digit.',
+        '- **DEMO-01:** The colon inside.',
+        '- **DEMO-01**No space.',
+        '* **DEMO-01** Another bullet.',
+        '  - **DEMO-01** Indented.',
+        '1. **DEMO-01** Numbered.',
+    ])('names the file and line of an id it cannot read: %s', line => {
+        const t = traceSpecs([spec(`# Demo\n\n- **DEMO-02** Read.\n${line}\n`)], []);
+        expect(t.unreadable).toEqual([`docs/specs/demo.md:4: ${line.trim()}`]);
+    });
+
+    it('takes a line about a criterion defined elsewhere, a date and plain bold words as they are', () => {
+        const text =
+            '- **DEMO-01** One.\n- **DEMO-01, 02:** how it is tested.\n' +
+            '- **2026-12-30** a date.\n- **Two-part words** here.\n';
+        expect(traceSpecs([spec(text)], []).unreadable).toEqual([]);
+    });
+
+    it('names a spec file with no criterion, but not one of promises not built yet', () => {
+        const planned = { file: 'docs/specs/planned.md', text: '# P\n\n- _DEMO-09 Later._\n' };
+        expect(traceSpecs([spec('# Demo\n\nWords only.\n'), planned], []).empty).toEqual([
+            'docs/specs/demo.md',
+        ]);
+    });
+
     it("holds every criterion in this repo's specs with a test, and names none that don't exist", () => {
         const t = traceRepo(path.resolve(import.meta.dirname, '..'));
-        /* criteria files that parse to none would hold nothing: a new plugin may have no files yet */
-        if (t.specFiles > 0) expect(t.defined.size).toBeGreaterThan(0);
-        expect({ unheld: t.unheld, unknown: t.unknown, duplicated: t.duplicated }).toEqual({
+        const { unheld, unknown, duplicated, unreadable, empty } = t;
+        expect({ unheld, unknown, duplicated, unreadable, empty }).toEqual({
             unheld: [],
             unknown: [],
             duplicated: [],
+            unreadable: [],
+            empty: [],
         });
     });
 });

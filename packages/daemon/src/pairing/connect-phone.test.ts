@@ -4,7 +4,7 @@ import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { GameSlateDaemon } from '../server.js';
+import { MabelDaemon } from '../server.js';
 import { CARD_ASKED_FOR_MS, ConnectPhone, connectRoutes } from './connect-phone.js';
 import { ONLY_PC } from './pairing.js';
 
@@ -28,7 +28,7 @@ function connectWith(over: Partial<ConstructorParameters<typeof ConnectPhone>[0]
 }
 
 describe('the ask (FIRSTRUN-04)', () => {
-    it('FIRSTRUN-04: with a main device the network is turned on, and the PC’s page is told once', async () => {
+    it('FIRSTRUN-04: with a primary device the network is turned on, and the PC’s page is told once', async () => {
         const { phone, turnOn } = connectWith();
         expect(await phone.fromPc()).toEqual({ network: 'on', problem: null });
         expect(turnOn).toHaveBeenCalledOnce();
@@ -36,14 +36,14 @@ describe('the ask (FIRSTRUN-04)', () => {
         expect(phone.take()).toBe(false);
     });
 
-    it('FIRSTRUN-04: with no main device it turns nothing on, and the PC’s page is still told, so its button does the rest', async () => {
+    it('FIRSTRUN-04: with no primary device it turns nothing on, and the PC’s page is still told, so its button does the rest', async () => {
         const { phone, turnOn } = connectWith({ main: () => 'none' });
         expect(await phone.fromPc()).toEqual({ network: 'left-off', problem: null });
         expect(turnOn).not.toHaveBeenCalled();
         expect(phone.take()).toBe(true);
     });
 
-    it('FIRSTRUN-04: with no main device and the network on already, the answer says it is on and nothing is turned on', async () => {
+    it('FIRSTRUN-04: with no primary device and the network on already, the answer says it is on and nothing is turned on', async () => {
         const { phone, turnOn } = connectWith({ main: () => 'none', isOn: () => true });
         expect(await phone.fromPc()).toEqual({ network: 'on', problem: null });
         expect(turnOn).not.toHaveBeenCalled();
@@ -51,10 +51,10 @@ describe('the ask (FIRSTRUN-04)', () => {
 
     it('FIRSTRUN-04: the reason the network was not turned on is told with the ask, once, for the page to say', async () => {
         const { phone } = connectWith({
-            turnOn: () => Promise.resolve('GameSlate could not listen'),
+            turnOn: () => Promise.resolve('Mabel could not listen'),
         });
         await phone.fromPc();
-        expect(phone.told()).toEqual({ asked: true, problem: 'GameSlate could not listen' });
+        expect(phone.told()).toEqual({ asked: true, problem: 'Mabel could not listen' });
         expect(phone.told()).toEqual({ asked: false, problem: null });
     });
 
@@ -78,8 +78,8 @@ describe('the ask (FIRSTRUN-04)', () => {
     it.each([
         [
             'a refusal',
-            () => Promise.resolve('GameSlate couldn’t listen on the network: busy'),
-            'GameSlate couldn’t listen on the network: busy',
+            () => Promise.resolve('Mabel couldn’t listen on the network: busy'),
+            'Mabel couldn’t listen on the network: busy',
         ],
         ['a write that throws', () => Promise.reject(new Error('EPERM')), 'EPERM'],
     ])(
@@ -92,7 +92,7 @@ describe('the ask (FIRSTRUN-04)', () => {
     );
 });
 
-let daemon: GameSlateDaemon;
+let daemon: MabelDaemon;
 let tmp: string;
 let port: number;
 let authorityPem: string;
@@ -110,7 +110,7 @@ beforeAll(async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-connect-'));
     fs.writeFileSync(path.join(tmp, 'index.html'), '<!doctype html><p>the app</p>');
-    daemon = new GameSlateDaemon({
+    daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         configDir: tmp,
@@ -166,7 +166,7 @@ function fromPc(path: string, over: { method?: string; headers?: Record<string, 
     });
 }
 
-/** Another device on the network, over https by GameSlate's one name. */
+/** Another device on the network, over https by Mabel's one name. */
 function fromDevice(path: string) {
     return new Promise<Answer>((resolve, reject) => {
         https
@@ -206,7 +206,7 @@ describe('against a daemon whose network is off (FIRSTRUN-04, 05, 06)', () => {
         expect(parsed(await fromPc('/api/connect-card'))).toEqual({ asked: false, problem: null });
     });
 
-    it('FIRSTRUN-04: with no main device, `gameslate connect` turns nothing on, and the PC’s page is told once', async () => {
+    it('FIRSTRUN-04: with no primary device, `mabel connect` turns nothing on, and the PC’s page is told once', async () => {
         expect(daemon.pairing.viewFor({ kind: 'pc' })).toMatchObject({ main: 'none' });
         expect(parsed(await fromPc('/api/connect'))).toEqual({
             network: 'left-off',
@@ -217,7 +217,7 @@ describe('against a daemon whose network is off (FIRSTRUN-04, 05, 06)', () => {
         expect(parsed(await fromPc('/api/connect-card'))).toEqual({ asked: false, problem: null });
     });
 
-    it('FIRSTRUN-04, 05: with a main device, `gameslate connect` turns the network on, and the PC’s page is told once', async () => {
+    it('FIRSTRUN-04, 05: with a primary device, `mabel connect` turns the network on, and the PC’s page is told once', async () => {
         expect((await fromPc('/api/pairing/claim')).status).toBe(200);
         expect(parsed(await fromPc('/api/connect'))).toEqual({ network: 'on', problem: null });
         expect(daemon.lanAccess).toBe(true);

@@ -5,12 +5,12 @@
     "exeName": "soh.exe",
     "buildId": "2def128adc82aa4d87a1dd1c614915ee",
     "sha256": "212eff5214fe79a21289e67c771e2ddd7d2405e92cf94453e38421aff3bad7ea",
-    "liveCodeSha256": "11a40e63b00425902d78f6cebeb0656919fd7c28eef628581e51518084fbd0b9",
-    "wasmSha256": ["eb7f384ec8f7aa6723b93806e385851d3f59ea4ee7c77b2d300474d908f06d73"],
+    "liveCodeSha256": "4e9d741b618c2ade54557a9a50075366a238e1d0159bb673cba0f51363385c1a",
+    "wasmSha256": ["ce7a1318fc9d488db17cc282aec4c3a37ff771bf31450cae63a05295410c1c91"],
     "antiCheat": "none",
     "loadsSteamClient": false,
     "checked": {
-      "source": "Started directly, not from Steam. Read by a build of the plugin's commit 9ea520a (0.8.50 changes only the version) in a trial GameSlate package. Maps drawn: 5 places, Kakariko to the Forest Temple. No anti-cheat found. Online: Anchor, off by default; its rooms allow PvP.",
+      "source": "Started directly, not from Steam. Read by a build of the plugin's commit 9ea520a (0.8.50 changes only the version) in a trial Mabel package. Maps drawn: 5 places, Kakariko to the Forest Temple. No anti-cheat found. Online: Anchor, off by default; its rooms allow PvP. 0.8.54: read, not watched.",
       "date": "2026-12-28"
     }
   },
@@ -20,12 +20,12 @@
     "exeName": "2ship.exe",
     "buildId": "8b97d00ae863054089485cd2c2691d6b",
     "sha256": "e9b91dba82a00d617df67abd10ea54383a8c8f8d6b901a1a4e05dd7d8ef157fa",
-    "liveCodeSha256": "11a40e63b00425902d78f6cebeb0656919fd7c28eef628581e51518084fbd0b9",
-    "wasmSha256": ["eb7f384ec8f7aa6723b93806e385851d3f59ea4ee7c77b2d300474d908f06d73"],
+    "liveCodeSha256": "4e9d741b618c2ade54557a9a50075366a238e1d0159bb673cba0f51363385c1a",
+    "wasmSha256": ["ce7a1318fc9d488db17cc282aec4c3a37ff771bf31450cae63a05295410c1c91"],
     "antiCheat": "none",
     "loadsSteamClient": false,
     "checked": {
-      "source": "Started directly, not from Steam. Read by a build of the plugin's commit 9ea520a (0.8.50 changes only the version) in a trial GameSlate package. Maps drawn: South Clock Town, Woodfall Temple, Odolwa's Lair. No anti-cheat found. No online features found.",
+      "source": "Started directly, not from Steam. Read by a build of the plugin's commit 9ea520a (0.8.50 changes only the version) in a trial Mabel package. Maps drawn: South Clock Town, Woodfall Temple, Odolwa's Lair. No anti-cheat found. No online features found. 0.8.54: read, not watched.",
       "date": "2026-12-28"
     }
   },
@@ -35,12 +35,12 @@
     "exeName": "2ship.exe",
     "buildId": "4900875e9b7c1d4089eb9fdb30518d03",
     "sha256": "00823187b4516617a020ac762971203ce038750d6c3cecf67fd479679b555fa9",
-    "liveCodeSha256": "11a40e63b00425902d78f6cebeb0656919fd7c28eef628581e51518084fbd0b9",
-    "wasmSha256": ["eb7f384ec8f7aa6723b93806e385851d3f59ea4ee7c77b2d300474d908f06d73"],
+    "liveCodeSha256": "4e9d741b618c2ade54557a9a50075366a238e1d0159bb673cba0f51363385c1a",
+    "wasmSha256": ["ce7a1318fc9d488db17cc282aec4c3a37ff771bf31450cae63a05295410c1c91"],
     "antiCheat": "none",
     "loadsSteamClient": false,
     "checked": {
-      "source": "Started directly, not from Steam. Read by a build of the plugin's commit 9ea520a (0.8.50 changes only the version) in a trial GameSlate package. Maps drawn: South Clock Town, Woodfall Temple, Odolwa's Lair. No anti-cheat found. No online features found.",
+      "source": "Started directly, not from Steam. Read by a build of the plugin's commit 9ea520a (0.8.50 changes only the version) in a trial Mabel package. Maps drawn: South Clock Town, Woodfall Temple, Odolwa's Lair. No anti-cheat found. No online features found. 0.8.54: read, not watched.",
       "date": "2026-12-28"
     }
   }

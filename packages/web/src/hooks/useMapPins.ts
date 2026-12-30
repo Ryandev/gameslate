@@ -1,15 +1,24 @@
 import { useMemo } from 'react';
-import type { CustomMapPin, MapLandmark } from '@gameslate/sdk';
+import type { CustomMapPin, MapLandmark } from '@mabelguide/sdk';
 import { makePinKey } from '../ai/llm.js';
 import { deleteCustomPin, resetGamePins, setPinDone, upsertCustomPin } from '../map/pinState.js';
 import { nextSavedAt } from '../session/liveMessages.js';
+import { KEY_NOTE_SAVED, noteHoldsKey, type HoldsKey } from '../notes/keyNotes.js';
 import type { LiveSession } from './useLiveSession.js';
+
+/* time to read two sentences */
+const KEY_NOTE_MS = 8000;
 
 /**
  * Pins the player marks by hand: ticked-off pins and their own map notes. Changes apply here at
  * once and go to the daemon, which shares them with every other screen.
  */
-export function useMapPins(live: LiveSession, flashToast: (msg: string) => void) {
+export function useMapPins(
+    live: LiveSession,
+    flashToast: (msg: string, ms?: number) => void,
+    /** whether a text holds a key (CHAT-30) */
+    isKey: HoldsKey,
+) {
     const { gameId, gameIdRef, gameState, activeTrail, send, broadcastTrail } = live;
     const locationId = gameState?.locationId;
     const manualDoneForGame = useMemo(
@@ -44,7 +53,8 @@ export function useMapPins(live: LiveSession, flashToast: (msg: string) => void)
         };
         live.updateCustomPins(all => upsertCustomPin(all, gid, stamped));
         send({ type: 'pin:custom:upsert', gameId: gid, pin: stamped });
-        flashToast(`Saved note: ${pin.label}`);
+        if (noteHoldsKey(pin, isKey)) flashToast(KEY_NOTE_SAVED, KEY_NOTE_MS);
+        else flashToast(`Saved note: ${pin.label}`);
     };
     const deletePin = (pinId: string) => {
         const gid = activeGameId();

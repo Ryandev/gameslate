@@ -43,7 +43,7 @@ const plugin = n => ({
     id: 'p' + n, name: 'Plugin ' + n, version: '1.0.0', untested: false, updateNotices: [],
     installed: null, notices: false, author: null, credits: [],
     features: { live: { available: true, on: true }, assets: { available: true, on: true } },
-    mayRead: ['Read the memory of game' + n + '.exe (Game ' + n + ', build abcdef12…), when you start it, and GameSlate asks'],
+    mayRead: ['Read the memory of game' + n + '.exe (Game ' + n + ', build abcdef12…), when you start it, and Mabel asks'],
     files: { lines: [], grants: [], accepted: true, problem: null },
     games: [game('g' + n)],
 });
@@ -70,7 +70,7 @@ window.mountAsked = () => {
     props = {
         titleStrip: null, connStatus: 'live', isGameRunning: false, gameId: null, gameTitle: undefined,
         connectedClients: 1, stayAwakeOn: false, onToggleStayAwake: noop,
-        llmSettings: { kind: 'anthropic', apiKey: '', tokensPerDay: 0 }, onChangeLlmSettings: noop,
+        llmSettings: { kind: 'anthropic', apiKey: '', baseUrl: '', model: '', tokensPerDay: 0 }, onChangeLlmSettings: noop,
         aiUsage: { day: '', tokens: 0 }, chatOptions: { hintTier: 1, drawMapTrails: false },
         onChangeChatOptions: noop,
         plugins: everything({ data: { plugins, job: null, hidden: [], known: [], refused: [],
@@ -108,7 +108,7 @@ async function script() {
         jsx: 'automatic',
         define: {
             'process.env.NODE_ENV': '"production"',
-            __GAMESLATE_VERSION__: '"check"',
+            __MABEL_VERSION__: '"check"',
             'import.meta.env.BASE_URL': '"/"',
         },
         loader: { '.svg': 'dataurl', '.png': 'dataurl' },

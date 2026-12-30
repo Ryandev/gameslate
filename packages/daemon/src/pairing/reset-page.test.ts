@@ -25,7 +25,7 @@ function styleOf(html: string): string {
 
 /* what the page says once the reset is written, with no screen to open (PAIRING-65, 52) */
 const PRINTED =
-    'No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its main device. On this PC, open http://localhost:4310/ in its browser; on another device, open https://gamingpc.local:4310/.';
+    'No screen to open Mabel on from here, so nothing was opened. The first device to open Mabel becomes its primary device. On this PC, open http://localhost:4310/ in its browser; on another device, open https://gamingpc.local:4310/.';
 
 let posts: { url: string; init: RequestInit | undefined }[] = [];
 
@@ -130,13 +130,13 @@ describe('the Reset page (PAIRING-19)', () => {
     });
 
     it.each([
-        [{ devices: 0, pending: 0 }, "This PC's own browser is the main device."],
+        [{ devices: 0, pending: 0 }, "This PC's own browser is the primary device."],
         [
             { devices: 2, pending: 1 },
-            "This PC's own browser is the main device, and 2 devices are paired, and 1 pairing code is waiting.",
+            "This PC's own browser is the primary device, and 2 devices are paired, and 1 pairing code is waiting.",
         ],
     ])(
-        'PAIRING-19, 62: when the PC\'s own browser is the main device, %o still asks, starting a sentence: "%s"',
+        'PAIRING-19, 62: when the PC\'s own browser is the primary device, %o still asks, starting a sentence: "%s"',
         (held, sentence) => {
             open({ ...held, pcIsMain: true });
             expect(document.body.textContent).toContain(`${RESET_WORDS.question} ${sentence}`);
@@ -145,7 +145,7 @@ describe('the Reset page (PAIRING-19)', () => {
         },
     );
 
-    it("PAIRING-19, 62: with nothing held and the PC's browser not the main device, it asks nothing", () => {
+    it("PAIRING-19, 62: with nothing held and the PC's browser not the primary device, it asks nothing", () => {
         open({ devices: 0, pending: 0, pcIsMain: false });
         expect(document.getElementById('ask')).toBeNull();
         expect(document.body.textContent).toContain(RESET_WORDS.nothing);
@@ -202,7 +202,7 @@ describe('the Reset page (PAIRING-19)', () => {
         expect(opened()?.textContent).toBe(PRINTED);
     });
 
-    it("PAIRING-65: after the reset the page loads GameSlate's own page, so the PC's page claims at once (a link until then)", async () => {
+    it("PAIRING-65: after the reset the page loads Mabel's own page, so the PC's page claims at once (a link until then)", async () => {
         open({ devices: 1, pending: 0 });
         /* a click on the link is the page going there (jsdom can't navigate, so the click is read) */
         const clicks: boolean[] = [];

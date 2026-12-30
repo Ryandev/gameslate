@@ -112,10 +112,10 @@ describe('ui-check-ring: a ring stays clear of the words beside its control', ()
         const reach = ringReach({ outlineOffset: 3, outlineWidth: 3, shadowSpread: 9 });
         expect(reach).toBe(9);
         const out = ringOverlapProblems([
-            { name: 'How to set up GameSlate', box: link, reach, texts: [words, wrapped] },
+            { name: 'How to set up Mabel', box: link, reach, texts: [words, wrapped] },
         ]);
         expect(out).toHaveLength(1);
-        expect(out[0]).toContain('How to set up GameSlate');
+        expect(out[0]).toContain('How to set up Mabel');
     });
     it('STEAMENTRY-03: passes a ring drawn inside the box, which reaches nothing', () => {
         const reach = ringReach({ outlineOffset: -3, outlineWidth: 3, shadowSpread: 0 });

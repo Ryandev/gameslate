@@ -1,9 +1,24 @@
 import type { DaemonPaths as Paths } from '../config/daemon-paths.js';
+import type { DaemonConfigFile } from '../config/boundaries.js';
+import { loadOrCreateDaemonConfig } from '../config/daemon-config.js';
 import { PortTakenError } from '../network/listeners.js';
+import { findPrimaryLanIp } from '../network/mdns.js';
 
 /* what the start says before it goes on, apart from `main` */
 
-export function warnIfIpChanged(from: string | null, now: string | undefined): void {
+/** The daemon's settings, once the PC's routes are read: the address compared with last time's, and
+ * named in the warning, is the one the QR code gives (OSNET-07). */
+export async function startingConfig(
+    configDir: string,
+): Promise<{ config: DaemonConfigFile; firstRun: boolean }> {
+    /* read for what it keeps: the settings ask getPrimaryLanIp themselves */
+    void (await findPrimaryLanIp());
+    const { config, ipChangedFrom, firstRun } = loadOrCreateDaemonConfig(configDir);
+    warnIfIpChanged(ipChangedFrom, config.lastKnownIp);
+    return { config, firstRun };
+}
+
+function warnIfIpChanged(from: string | null, now: string | undefined): void {
     if (!from) return;
     console.warn(
         `[WARN] Host LAN IP changed from ${from} to ${now}! ` +

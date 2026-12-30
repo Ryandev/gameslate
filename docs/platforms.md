@@ -25,12 +25,12 @@ The N64 is a special case written into shared code, not a plugged-in platform:
 |---|---|
 | `packages/sources/src/` | `n64.ts`, `n64-search.ts`, `n64-process.ts`, `n64-live-copy.ts`, `n64-video.ts` beside the generic `memory.ts`, `elf.ts`, `pe.ts` |
 | `packages/daemon/src/attach/process-match.ts` | `matchN64Rom`, an `n64Rom` field on every match |
-| `attach/direct-attach.ts`, `attach/launch-wrapper.ts` | pass `n64Rom` into `openPluginSession`; the launcher hint `n64-gameslate` |
+| `attach/direct-attach.ts`, `attach/launch-wrapper.ts` | pass `n64Rom` into `openPluginSession`; the launcher hint `n64-mabel` |
 | `packages/sdk/src/plugin/contract.ts` | `N64RamAnchor` as `BuildSupport.ramAnchor` |
 | `packages/drive/src/drive.ts` | the `peek` path |
 
 Adding the PS1 (Gemini's branch `psx-core`) had to edit every row: a `psxDisc` field threaded
-beside `n64Rom` through matching, both attach paths and session opening, `launchThroughGameSlate`
+beside `n64Rom` through matching, both attach paths and session opening, `launchThroughMabel`
 grown from a boolean to `boolean | 'n64' | 'psx'`, and the shared `memory.ts` and N64 search
 changed to fit the PS1's mirrored RAM. A third console would add a third field to each, and any
 of those edits can break the N64 games.
@@ -65,7 +65,7 @@ image's own type for a caller holding one platform (`Platform<N64Image>` gives `
 interface Platform<I extends ConsoleImage = ConsoleImage> {
     id: string;                         /* "n64", "psx" */
     label: string;                      /* "Nintendo 64", for notices */
-    launcherHint?: string;              /* "for ChimeraOS's N64 launcher, use ~/.local/bin/n64-gameslate" */
+    launcherHint?: string;              /* "for ChimeraOS's N64 launcher, use ~/.local/bin/n64-mabel" */
     /** the game an emulator was started with, from its arguments; null when none is this
      *  platform's; throws, naming the file, when one is there but can't be read */
     identify(args: readonly string[]): I | null;
@@ -89,12 +89,12 @@ interface ConsoleImage {
   mismatch), one field however many consoles there are. A platform that can't read its file
   doesn't stop the others: a later verified match wins, else its detail is said.
 - `openPluginSession` calls `match.console.attach(…)`. The daemon never names a console.
-- **Two entry points.** `@gameslate/sources` has the generic modules, `platforms/common/`, the
-  interface and `PLATFORMS`; each console's own modules are `@gameslate/sources/consoles/<id>`
-  (`consoles/n64`, `consoles/psx`), for `drive` and tests, and `@gameslate/sources/consoles` has
+- **Two entry points.** `@mabelguide/sources` has the generic modules, `platforms/common/`, the
+  interface and `PLATFORMS`; each console's own modules are `@mabelguide/sources/consoles/<id>`
+  (`consoles/n64`, `consoles/psx`), for `drive` and tests, and `@mabelguide/sources/consoles` has
   them all (for the daemon's tests and drive's commands). ESLint refuses every consoles entry in
   `packages/daemon/src` outside tests.
-- The notice uses `platform.launcherHint`; `launchThroughGameSlate` loses its flag.
+- The notice uses `platform.launcherHint`; `launchThroughMabel` loses its flag.
 - `BuildSupport.ramAnchor` becomes per-platform data the sdk types by platform
   (`{ platform: 'n64', romOffset, ramAddress }`), so a PS1 anchor can't be given to the N64 shim.
   **Not done:** it is an sdk change, which needs a publish; steps 1-3 left the sdk alone and
@@ -117,6 +117,9 @@ interface ConsoleImage {
   `unit_only` as verified.
 - **Adding a console touches only `platforms/<id>/` and one line in the list.** If it needs more,
   the interface is missing something: extend it, with a test, as the pack boundary does.
+  Two of the daemon's attach tests also list every platform, so that none is forgotten:
+  `EMULATOR_NAMES` in `path-refused.test.ts`, a name for each of its programs, and the platform
+  rows and ids in `process-match.test.ts`. Both fail until the new one is added.
 - **The contract test** runs every platform against a fake emulator: identifies its own image and
   no other platform's, attaches to RAM placed at a random offset, refuses an ambiguous or missing
   match loudly. A new platform gets these for free.
@@ -158,7 +161,7 @@ interface ConsoleImage {
    stay in `src/*.ts`, and look a console up in one table (`DriveConsole`, `drive-consoles.ts`:
    its attract, its cheat lists, how its series reads, the flags it takes); a console with no
    entry is refused by name. ESLint, from the same folder lists, keeps drive's console folders
-   importing only their own console's sources (`@gameslate/sources/consoles/<id>`), never each
+   importing only their own console's sources (`@mabelguide/sources/consoles/<id>`), never each
    other or the commands, and `common/` from importing a console's folder or sources or naming
    a console; dynamic `import()`s too, in tests as well (`tests/platform-lint.test.ts`). What
    only one console uses stays in its folder until a second needs it (the Windows host and run
@@ -190,7 +193,7 @@ directly through `/proc`, with no RPCS3 config change (PINE, which needs RPCS3's
 comes later, to make it easier for the player). `platforms/ps3/`:
 
 - **Which game** (`ps3-platform.ts`): the `EBOOT.BIN` in a `USRDIR` on RPCS3's command line
-  (`deploy/ps3-gameslate` starts `rpcs3 --no-gui <game>/PS3_GAME/USRDIR/EBOOT.BIN`), and the
+  (`deploy/ps3-mabel` starts `rpcs3 --no-gui <game>/PS3_GAME/USRDIR/EBOOT.BIN`), and the
   `PARAM.SFO` beside that `USRDIR` (`param-sfo.ts`). The build id is its `TITLE_ID` and
   `APP_VER` (`BLES00932.01.00`); the image's sha1 is the `EBOOT.BIN`'s. The id comes from the
   file, never from memory: RPCS3's heap holds about 136 copies of it. The `EBOOT.BIN` must
@@ -210,9 +213,9 @@ comes later, to make it easier for the player). `platforms/ps3/`:
   (`ProcessMemory.refreshMappings`).
 - **Which process**: the one holding the guest is `AppRun.wrapped`, a child of the AppImage's
   runtime; both carry the game on their command line, and only the first finds its memory.
-- **No plugin yet** (gameslate-ps3#1): a game no plugin reads stays quiet in the app, as on
-  every console. The launch log (`~/.local/share/gameslate/ps3-launch.log`, on while `DEBUG`
-  names `gameslate:*`) says what the core made of it (`attach/unclaimed-console.ts`, any console): the
+- **No plugin yet** (mabelguide-ps3#1): a game no plugin reads stays quiet in the app, as on
+  every console. The launch log (`~/.local/share/mabel/ps3-launch.log`, on while `DEBUG`
+  names `mabel:*`) says what the core made of it (`attach/unclaimed-console.ts`, any console): the
   game's build id, and whether its RAM was found. For an N64 or PS1 game that means one
   background RAM search at launch, as a plugin's would.
 - **Not decided yet**: the PS3's row in `memory-offsets.md` (the verification route). Until the
@@ -221,7 +224,7 @@ comes later, to make it easier for the player). `platforms/ps3/`:
 ## GameCube (RetroArch's Dolphin core)
 
 **#34, 2026-12-14**: the first step reads RetroArch's Dolphin core (ChimeraOS's `/usr/bin/ngc`,
-started through `deploy/ngc-gameslate`), the way N64 and PS1 games are read. `platforms/gamecube/`:
+started through `deploy/ngc-mabel`), the way N64 and PS1 games are read. `platforms/gamecube/`:
 
 - **Which game** (`gamecube-platform.ts`, `gamecube-disc.ts`): the disc image on RetroArch's
   command line (`.iso`, `.gcm`) whose header carries the GameCube magic word (0xc2339f3d at 0x1c).
@@ -249,8 +252,8 @@ started through `deploy/ngc-gameslate`), the way N64 and PS1 games are read. `pl
 
 ## Dreamcast (RetroArch's Flycast core)
 
-**#34, gameslate-dreamcast#1, 2026-12-14**: RetroArch's Flycast core (ChimeraOS's
-`/usr/bin/dreamcast`, started through `deploy/dreamcast-gameslate`). `platforms/dreamcast/`:
+**#34, mabelguide-dreamcast#1, 2026-12-14**: RetroArch's Flycast core (ChimeraOS's
+`/usr/bin/dreamcast`, started through `deploy/dreamcast-mabel`). `platforms/dreamcast/`:
 
 - **Which game** (`dreamcast-platform.ts`, `dreamcast-disc.ts`): the `.gdi` on RetroArch's
   command line. Its high-density area starts at sector 45000 with IP.BIN, whose product number
@@ -280,8 +283,8 @@ started through `deploy/ngc-gameslate`), the way N64 and PS1 games are read. `pl
 
 ## Xbox 360 (Xenia under Proton)
 
-**#34, gameslate-xbox360#1, 2026-12-14**: Xenia Canary's Windows build under Proton, as EmuDeck
-installs it, started through `deploy/xbox360-gameslate`. One game proves it: Sonic Unleashed
+**#34, mabelguide-xbox360#1, 2026-12-14**: Xenia Canary's Windows build under Proton, as EmuDeck
+installs it, started through `deploy/xbox360-mabel`. One game proves it: Sonic Unleashed
 (the maintainer: "keep to xenia emulator for now"). `platforms/xbox360/`:
 
 - **Which process** (`xbox360-platform.ts`): Xenia itself, whose command line starts with its
@@ -290,7 +293,7 @@ installs it, started through `deploy/xbox360-gameslate`. One game proves it: Son
   guest, and a search there would end in "not found" while Xenia ran fine.
 - **The launch wrapper's reach**: Wine starts each Windows program with a double fork, so Xenia's
   parent becomes the nearest subreaper (Steam's `reaper`, a headless gamescope's
-  `gamescopereaper`), not `gameslate run`, and `ptrace_scope=1` refused the read. The wrapper
+  `gamescopereaper`), not `mabel run`, and `ptrace_scope=1` refused the read. The wrapper
   runs the launcher under its own `gamescopereaper`, which makes Xenia its descendant again
   (seen on the PC, 2026-12-14). The same holds for any Proton game read through the wrapper.
 - **Which game** (`xbox360-disc.ts`, `xdvdfs.ts`, `xex.ts`): the `.iso` after Xenia's executable.
@@ -315,3 +318,38 @@ installs it, started through `deploy/xbox360-gameslate`. One game proves it: Son
   and GameCube pattern: no decomp exists, so Unleashed Recompiled's reverse-engineered symbols
   and community cheat tables are leads, each address confirmed on the game's own screen in three
   snapshots from shared saves; attract demos count too.
+
+## Super Nintendo (Snes9x): a proposal
+
+`platforms/snes/` reads the console's 128 KB of work RAM inside Snes9x, RetroArch's core:
+
+- **Which game** (`snes-platform.ts`, `snes-rom.ts`): the `.sfc` or `.smc` on the command line,
+  known by the header at 00:FFC0 (its checksum beside the checksum's complement), with or without a
+  copier's 512 bytes in front. The build id is `SNES-<title>.<checksum>.v<version>`; the sha1 leaves
+  a copier's header out.
+- **Its memory** (`snes-memory.ts`): a cartridge runs from ROM, so RAM holds no code to search for.
+  Snes9x keeps a table of pointers for the console's address space, and that table is found
+  through the cartridge's own header: its blocks for 00:8000 to 00:FFFF must lead to the bytes the
+  header was found in. The table then names RAM three ways (7E, 7F and 00:0000 to 00:1FFF), which
+  must agree. It is the table the emulator itself reads through, so it names the live RAM, not a copy.
+- **Another game loaded**, or the same one again, in the same RetroArch: every read checks that the
+  table still names the same RAM and leads to this cartridge's header, wherever that is now. It reads
+  on when only the cartridge moved. Otherwise it gives nothing, and after five seconds in a row says
+  it is gone (`ConsoleMemory.isGone`): the launch wrapper and the Windows reader end the session and
+  look for the game afresh. No other console says so yet.
+- **Checked** on 2026-12-29 in RetroArch 1.22.2 with Snes9x 1.63 on Linux, paused, against
+  RetroArch's own `READ_CORE_RAM`: A Link to the Past and Super Metroid, all 128 KB equal in each.
+  Snes9x keeps 8 MB for a cartridge of any size, so its header is looked for only in regions as large.
+- **Checked** on 2026-12-30, the same RetroArch on Linux: a game closed and loaded again. The cartridge
+  moved and the work RAM didn't. The session ended about five seconds after the close, and the game
+  was read again about five seconds after it was back.
+- **Not checked:** RetroArch on Windows, standalone Snes9x on Linux, a HiROM cartridge in a real
+  emulator (a fake one only).
+- **Not read:** standalone Snes9x on Windows, though its program's name is known, so that no plugin takes it
+  for a game.
+- **Not handled:** other emulators (bsnes, Mesen), cartridges in a `.zip` or `.7z`, attaching over
+  network commands, SA-1 and Super FX cartridges (refused, by the header's chips byte), ExHiROM (its
+  header is elsewhere in the file), a HiROM cartridge of 256 KB or less (its address repeats in the
+  table more often than a search may answer), and RetroArch's run-ahead with a second instance: the
+  game then runs in two cores, and the message says so.
+- Its row in `memory-offsets.md` is a draft and waits on the maintainer; until then no Super Nintendo plugin ships.

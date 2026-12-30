@@ -2,7 +2,6 @@ import type { PluginLock } from './pin-plugin.mjs';
 
 export interface Release {
     id: string;
-    note: string;
 }
 /* whether a game's maps changed in this release (RELPLUG-03) */
 export interface MapsDeclaration {

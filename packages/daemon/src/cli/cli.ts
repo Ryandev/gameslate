@@ -15,7 +15,7 @@ import { PluginInstaller } from '../install/installer.js';
 import { publicOnlyFetch } from '../install/public-host.js';
 import { runDriveCommand } from './drive-command.js';
 import { pluginLogFor } from './plugin-log.js';
-import { startOrStop, stopForSocketPath, warnIfIpChanged } from './start-notes.js';
+import { startingConfig, startOrStop, stopForSocketPath } from './start-notes.js';
 import { runLaunchWrapper, type WrapperProblems } from '../attach/launch-wrapper.js';
 import { attachProblems, problemsFor } from '../problems/daemon-problems.js';
 import { ImageHashes } from '../pack/image-hashes.js';
@@ -26,6 +26,7 @@ import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folde
 import { RunningFolders } from '../game-folders/running-folders.js';
 import { BuildQuestion } from '../plugins/build-question.js';
 import { assetJobFor, PluginControl } from '../plugins/control.js';
+import { listingThread } from '../plugins/listing-thread.js';
 import { coalescedAssetsUpdated } from '../plugins/assets-announcer.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { fileGrantsForgettingFolders } from '../plugins/found-folders.js';
@@ -42,9 +43,9 @@ import {
     type LoadedPlugins,
     type LoadOptions,
 } from '../plugins/loader.js';
-import { loadQuickJs } from '@gameslate/sdk/host';
-import { loadOrCreateDaemonConfig } from '../config/daemon-config.js';
-import { GameSlateDaemon } from '../server.js';
+import { loadQuickJs } from '@mabelguide/sdk/host';
+import type { DaemonConfigFile } from '../config/boundaries.js';
+import { MabelDaemon } from '../server.js';
 import { runLoopbackCommand } from '../loopback-commands.js';
 import { fixedOnByEnv } from '../network/network-access.js';
 import { commandOf, directAttachOn } from './commands.js';
@@ -54,17 +55,17 @@ import { extraAllowedHosts } from '../network/host-allowlist.js';
 import type { DaemonPaths as Paths } from '../config/daemon-paths.js';
 import { devLoad, networkOf, startPaths, type DevWindows } from './dev-windows.js';
 import { announceStart } from './announce.js';
-import { currentOs, processesOf, wallClockMs, type Os } from '@gameslate/sources';
+import { currentOs, processesOf, wallClockMs, type Os } from '@mabelguide/sources';
 import { startTesterUpdates } from '../updates/tester-updater.js';
 import type { Tray } from '../tray/tray.js';
 import { startWindowsTray } from '../tray/windows-tray.js';
 import { schedulePluginUpdates } from '../install/update-timers.js';
 
-declare const __GAMESLATE_VERSION__: string | undefined;
+declare const __MABEL_VERSION__: string | undefined;
 /* injected by the bundle; an unbundled run (tests, tsc output) has no release version */
-const CORE_VERSION = typeof __GAMESLATE_VERSION__ === 'string' ? __GAMESLATE_VERSION__ : 'dev';
-/* the tester's build: started by GameSlate.cmd, which names the folder it was unpacked to */
-const TESTER = { appDir: process.env.GAMESLATE_APP_DIR, installed: CORE_VERSION };
+const CORE_VERSION = typeof __MABEL_VERSION__ === 'string' ? __MABEL_VERSION__ : 'dev';
+/* the tester's build: started by Mabel.cmd, which names the folder it was unpacked to */
+const TESTER = { appDir: process.env.MABEL_APP_DIR, installed: CORE_VERSION };
 /* where `open`, `status`, `pairing`, `certificate` and `install-open` print (loopback-commands.ts) */
 const terminalFor = (paths: Paths) => ({
     appDir: TESTER.appDir,
@@ -109,7 +110,7 @@ function resolveGame(plugins: LoadedPlugins, name: string) {
 
 /** The daemon's look at running games; `control` is read only once the daemon runs. */
 function newDirectAttach(
-    daemon: GameSlateDaemon,
+    daemon: MabelDaemon,
     control: () => PluginControl,
     hashes: ImageHashes,
 ): DirectAttach {
@@ -146,7 +147,7 @@ const downloadCache = (paths: Paths) =>
     publicDownloadCache(paths.downloadsDir, lookupAll, line => console.error(line));
 
 /**
- * `gameslate extract-assets <id|alias> [--input <file> ... | --input-dir <folder>] [--out-dir]`:
+ * `mabel extract-assets <id|alias> [--input <file> ... | --input-dir <folder>] [--out-dir]`:
  * a sandboxed extraction job, with the game's declared downloads fetched first. Without files,
  * the folder its plugin offers (as the cog does). Returns the exit code.
  */
@@ -174,10 +175,8 @@ async function runExtractAssets(
     const held = pluginId !== undefined && control.mapsHeld({ pluginId, gameId: game.id });
     for (const line of readsText(game.inputs)) console.log(line);
     const pc = gameFolderRoots(os.homedir(), line => console.error(line));
-    const folderOk = folderCheck(paths.configDir, pc);
-    const inputs = extractInputs(game, args.slice(2), pc, folder =>
-        held ? "this game's folders are off in Permissions" : folderOk(folder),
-    );
+    const switches = folderCheck(paths.configDir, pc, held);
+    const inputs = extractInputs(game, args.slice(2), pc, switches);
     if (typeof inputs === 'string') {
         console.error(inputs);
         return 1;
@@ -212,36 +211,31 @@ function pluginControl(
         'onLiveSources' | 'onAssetsUpdated' | 'currentLocation' | 'install' | 'reading'
     >,
 ): PluginControl {
-    const running = new RunningFolders(
-        paths.configDir,
-        line => console.error(line),
-        pid => {
-            const processes = processesOf(currentOs());
-            return {
-                exePath: () => processes.exePath(pid),
-                environment: () => processes.environment(pid),
-            };
-        },
-    );
+    const log = (line: string) => console.error(line);
+    const entryFile = fileURLToPath(import.meta.url);
+    const running = new RunningFolders(paths.configDir, log, pid => {
+        const processes = processesOf(currentOs());
+        return {
+            exePath: () => processes.exePath(pid),
+            environment: () => processes.environment(pid),
+        };
+    });
     return new PluginControl({
         loaded: plugins,
-        buildQuestion: new BuildQuestion(paths.configDir, line => console.error(line)),
-        blocks: new ReadingBlocks(paths.configDir, line => console.error(line)),
-        fileGrants: new FileGrants(paths.configDir, line => console.error(line)),
+        buildQuestion: new BuildQuestion(paths.configDir, log),
+        blocks: new ReadingBlocks(paths.configDir, log),
+        fileGrants: new FileGrants(paths.configDir, log),
         coreVersion: CORE_VERSION,
-        entryFile: fileURLToPath(import.meta.url),
+        entryFile,
         consent,
         /* with no desk the control reads the answers file itself (SETTINGS-290, 296) */
-        consents:
-            consent === undefined
-                ? new ReadingConsents(paths.configDir, line => console.error(line))
-                : undefined,
+        consents: consent === undefined ? new ReadingConsents(paths.configDir, log) : undefined,
         localAssetsDir: paths.localAssetsDir,
         downloads: downloadCache(paths),
-        log: line => console.error(line),
-        gameFolders: () =>
-            gameFolderRoots(os.homedir(), line => console.error(line), undefined, running),
+        log,
+        gameFolders: () => gameFolderRoots(os.homedir(), log, undefined, running),
         runningFolders: running,
+        listingDisk: listingThread({ entryFile, home: os.homedir(), running, log }),
         refreshFolders: () => refreshKnownFolders(),
         ...hooks,
     });
@@ -251,14 +245,14 @@ function pluginControl(
  * change (a plugin whose folder didn't change keeps its loaded code), and its routes. */
 async function pluginInstaller(
     paths: Paths,
-    daemon: GameSlateDaemon,
+    daemon: MabelDaemon,
     control: () => PluginControl,
     loading: Pick<LoadOptions, 'onProblem' | 'known' | 'only'>,
 ): Promise<{ installer: PluginInstaller; routes: InstallRoutes }> {
     const quickJs = await loadQuickJs();
     const log = (line: string) => console.error(line);
     const installer: PluginInstaller = new PluginInstaller({
-        root: paths.installedRoot,
+        ...paths.installerFolders,
         fetch: publicFetch(),
         now: wallClockMs,
         inspect: (dir, manifest) =>
@@ -298,20 +292,16 @@ async function pluginInstaller(
     return { installer, routes: new InstallRoutes(installer, undefined, paths.wantedFile) };
 }
 
-function daemonOptionsOf(
-    paths: Paths,
-    config: ReturnType<typeof loadOrCreateDaemonConfig>['config'],
-    dev?: DevWindows,
-) {
+function daemonOptionsOf(paths: Paths, config: DaemonConfigFile, dev?: DevWindows) {
     return {
         ...paths,
-        extraHosts: extraAllowedHosts(process.env.GAMESLATE_ALLOWED_HOSTS),
+        extraHosts: extraAllowedHosts(process.env.MABEL_ALLOWED_HOSTS),
         network: networkOf(config.lanAccess ?? false, fixedOnByEnv(process.env), dev),
         guideFetch: publicFetchFor(GUIDE_CHECK_TIMEOUT_MS),
     };
 }
 
-/** `gameslate run -- <game>`: the game's exit code. */
+/** `mabel run -- <game>`: the game's exit code. */
 async function runWrapped(
     args: string[],
     paths: Paths,
@@ -334,10 +324,10 @@ async function runWrapped(
     });
 }
 
-/* GAMESLATE_DIRECT_ATTACH=0: only launch wrappers stream, and the daemon neither fills their
+/* MABEL_DIRECT_ATTACH=0: only launch wrappers stream, and the daemon neither fills their
  * stats nor reports games running outside one (demo runs mustn't touch the machine's games) */
 function startDirectAttach(
-    daemon: GameSlateDaemon,
+    daemon: MabelDaemon,
     direct: DirectAttach,
 ): ReturnType<typeof setInterval> | undefined {
     if (!directAttachOn(process.env, currentOs().desktop)) return undefined;
@@ -353,7 +343,7 @@ function startDirectAttach(
 /* the daemon's own timers: the watch on its event loop (REPORTS-28), direct attach, and the block
  * file's watch (SETTINGS-73), and what an interrupted delete of maps left (SETTINGS-721) */
 function startDaemonTimers(
-    daemon: GameSlateDaemon,
+    daemon: MabelDaemon,
     readers: { direct: DirectAttach; own: ReturnType<typeof startOwnReaders> },
     control: PluginControl,
 ): () => void {
@@ -369,7 +359,7 @@ function startDaemonTimers(
     };
 }
 
-/* this PC's game folders as GameSlate starts: on Windows, once Windows has said where the
+/* this PC's game folders as Mabel starts: on Windows, once Windows has said where the
  * player's own files are, before any folder is judged (FILES-19). The launch wrapper builds
  * nothing and starts with every game, so it doesn't wait for Windows. */
 async function startingFolders(sub: string) {
@@ -406,12 +396,11 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
 
     if (sub === 'extract-assets') process.exit(await runExtractAssets(args, paths, plugins));
 
-    const { config, ipChangedFrom, firstRun } = loadOrCreateDaemonConfig(paths.configDir);
+    const { config, firstRun } = await startingConfig(paths.configDir);
     const daemonOptions = daemonOptionsOf(paths, config, dev);
 
-    const daemon = new GameSlateDaemon(daemonOptions);
+    const daemon = new MabelDaemon(daemonOptions);
     const problemLog = attachProblems(daemon, problems, paths.webDistDir, CORE_VERSION);
-    warnIfIpChanged(ipChangedFrom, config.lastKnownIp);
 
     daemon.setPacks(packCatalogOf(plugins, paths));
     daemon.setRegistry(plugins.registry, plugins.registryManifests);

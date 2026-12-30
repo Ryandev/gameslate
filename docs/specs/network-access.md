@@ -1,21 +1,21 @@
 # Who can connect: this computer, or the network too
 
-GameSlate answers only the computer it runs on until the player lets other devices connect, with
+Mabel answers only the computer it runs on until the player lets other devices connect, with
 a switch in Settings → Share with another device.
 
 ## Decided (the maintainer, 2026-12-18)
 
-- **Default: GameSlate answers only this computer** (localhost), on every system. Nothing on the
+- **Default: Mabel answers only this computer** (localhost), on every system. Nothing on the
   network can reach it, so Windows shows no firewall prompt at install or at first run.
-- **A Settings switch, "Let other devices on this network connect"**, makes GameSlate reachable
+- **A Settings switch, "Let other devices on this network connect"**, makes Mabel reachable
   on the network.
-- **No system-specific network detection.** GameSlate doesn't read Windows' Private or Public
+- **No system-specific network detection.** Mabel doesn't read Windows' Private or Public
   network type, or anything like it on another system.
 - **Once the switch is on, a note shows under it:** Windows may ask to allow "Node.js JavaScript
-  Runtime": choose Allow; on public Wi-Fi anyone on that network could open GameSlate, so turn it
+  Runtime": choose Allow; on public Wi-Fi anyone on that network could open Mabel, so turn it
   off there. Plain words, and per system only where the system really differs (only Windows
-  asks). Since GameSlate.exe (`windows.md`, WINDOWS-27, the same day) the prompt names
-  GameSlate, and the note says so.
+  asks). Since Mabel.exe (`windows.md`, WINDOWS-27, the same day) the prompt names
+  Mabel, and the note says so.
 
 ## Decided here (2026-12-18)
 
@@ -23,17 +23,17 @@ a switch in Settings → Share with another device.
   address is loopback), never by a header. Off from any device that can connect. While it's off
   only the PC can connect anyway; the route checks it all the same.
 - **The gaming PC keeps it on by a daemon setting in its service unit**,
-  `Environment=GAMESLATE_NETWORK_ACCESS=always` in `deploy/gameslate.service`, which both
+  `Environment=MABEL_NETWORK_ACCESS=always` in `deploy/mabel.service`, which both
   `yarn deploy:chimeraos` and `install-chimeraos.sh` copy. Chosen over a value the deploy writes
   into the settings: on ChimeraOS the PC's own browser is the TV's (GNOME Web, not yet checked
   under gamescope), so a phone that turned a saved setting off might find no way back on; with
   the unit's setting the switch can't be turned off there, and Settings says why. The release's
-  `gameslate.service` is the same file, with those lines between `# gaming-pc-only` markers: the
+  `mabel.service` is the same file, with those lines between `# gaming-pc-only` markers: the
   one-step Linux install (`linux-install.md`, LINUXINSTALL-26) writes it without them, so a
   desktop follows the switch (off until the player turns it on, and they can turn it off);
   `deploy-chimeraos` and `install-chimeraos.sh` copy it whole.
-- **The PC's own browser opens `http://localhost:<port>/`**: the tray's Open GameSlate, a second
-  launch (`gameslate open`) and the first start. It answers either way. Share's QR code on that
+- **The PC's own browser opens `http://localhost:<port>/`**: the tray's Open Mabel, a second
+  launch (`mabel open`) and the first start. It answers either way. Share's QR code on that
   page draws the PC's network link, which the PC gives. A tester whose browser had the page on
   the network address (the WINDOWS-13 of before) finds its page settings, AI key included, on
   that address, not on localhost: they're set again once.
@@ -47,23 +47,23 @@ a switch in Settings → Share with another device.
 | Field | Who controls it | Who receives it, how |
 |---|---|---|
 | GET `/api/network`: `lan`, `fixed` | the core (the switch, the service's setting) | any device that can connect, over the page's HTTP request |
-| `link` (only while on) | the core: the PC's own network address (`getPrimaryLanIp`) or its `.local` name, and the port | the same; the PC's page draws it as the QR code and the Copy link text |
+| `link` (only while on) | the core: the PC's own network address (`getPrimaryLanIp`) or its `.local` name, and the port | the same; the PC's page shows it as the address to try where the one by IP doesn't open (PAIRING-141) |
 | `pcOs` (`windows` or `other`) | the core (`process.platform`) | the same |
 | an error's text | the core's own words, or Node's listen error (`EADDRINUSE`, the address and port) | the device that asked |
-| POST body `{ lan }` | the player | the PC, from GameSlate's own page only (`fromOwnPage`), to the PC's own names (`allowsHost`) |
+| POST body `{ lan }` | the player | the PC, from Mabel's own page only (`fromOwnPage`), to the PC's own names (`allowsHost`) |
 
 Nothing a plugin controls is in either answer. A device that can connect already knows the PC's
 address.
 
 ## Criteria (`packages/daemon/src/network/network-access.ts`, `listeners.ts`, `packages/web/src/panels/NetworkSwitch.tsx`)
 
-- **NETWORK-01** Out of the box, on every system, GameSlate answers only this computer: its
+- **NETWORK-01** Out of the box, on every system, Mabel answers only this computer: its
   IPv4 and IPv6 loopback (`127.0.0.1`, `::1`). A connection to the PC's network address is
   refused, so Windows has nothing to ask about at install or first run.
-- **NETWORK-02** Off, GameSlate listens on `127.0.0.1` and `::1` only; on, on every IPv4 address
+- **NETWORK-02** Off, Mabel listens on `127.0.0.1` and `::1` only; on, on every IPv4 address
   (`0.0.0.0`, as before the switch) and `::1`. A computer with IPv6 turned off listens on IPv4
   loopback alone, and says so.
-- **NETWORK-03** Turning it on is taken only from GameSlate on this computer
+- **NETWORK-03** Turning it on is taken only from Mabel on this computer
   (`isThisComputer`), which takes all three: the socket's remote address is this computer's
   loopback (`127.0.0.0/8`, `::1`, or either as IPv4-mapped IPv6); the `Host` names loopback
   (`localhost`, `127.x.x.x`, `[::1]`, any port); and the request carries no proxy header
@@ -81,53 +81,50 @@ address.
   it on.
 - **NETWORK-04** _(Decided 2026-12-28, the maintainer, #929: turning it off is for a paired device or the PC, never an unpaired device; replaced by PAIRING-82 in [only-paired.md](only-paired.md) when built. What follows is the rule built.)_ Turning it off is taken from a paired device or the PC, never from an unpaired one. The answer goes
   first; then every connection from the network closes (the one that asked included) and new
-  ones are refused, while this computer's stay. On a device other than the PC, Share says that
-  turning it off disconnects that device too and that only the PC can turn it back on.
-- **NETWORK-05** The switch is saved with GameSlate's other settings (`config.json`'s
-  `lanAccess`, in the settings folder), and a GameSlate started with it saved on listens on the
+  ones are refused, while this computer's stay. On a device other than the PC, Help, one press from the switch (SETTINGS-846, 847),
+  says that turning it off disconnects that device too and that only the PC can turn it back on.
+- **NETWORK-05** The switch is saved with Mabel's other settings (`config.json`'s
+  `lanAccess`, in the settings folder), and a Mabel started with it saved on listens on the
   network.
 - **NETWORK-06** A change takes effect at once, without a restart: only the listener on the
   changed address closes or opens; this computer's connections, the game readers and the
   launch wrappers carry on.
-- **NETWORK-07** GameSlate answers mDNS (`gameslate-<pc>.local`) only while the switch is on: it
+- **NETWORK-07** Mabel answers mDNS (`mabel-<pc>.local`) only while the switch is on: it
   starts answering when turned on and stops when turned off.
-- **NETWORK-08** `GAMESLATE_NETWORK_ACCESS=always` (the gaming PC's service unit) keeps the
-  switch on: GameSlate listens on the network from its start, and turning it off is refused.
-  Any other value stops GameSlate's start, naming the value it takes.
+- **NETWORK-08** `MABEL_NETWORK_ACCESS=always` (the gaming PC's service unit) keeps the
+  switch on: Mabel listens on the network from its start, and turning it off is refused.
+  Any other value stops Mabel's start, naming the value it takes.
 - **NETWORK-09** Settings → Share with another device, on the PC with the switch off, offers the
-  switch "Let other devices on this network connect" (a touch-sized row, off), its note, and no
-  QR code or link; tapped, it turns on and the QR code and Copy link appear, with pairing's lines
-  under them (`pairing.md`, since 2026-12-18): the link by address (PAIRING-36), Add a device and
-  the Devices list on the PC's own page (PAIRING-11, 13), and what the connection protects
-  (PAIRING-21); tapped again, they all go. On another device with the switch off (a page left open), no switch: Share says other
-  devices can be let in only from GameSlate on the PC itself. A refusal or failure is said in
-  the PC's own words, in the warning red, under the switch, which stays; so is a listener the
-  PC should have and couldn't open (it says so at every `GET /api/network` until a change
-  listens again), and turning off where the switch can't be saved still shuts the network out
-  and says it will be on again at the next start.
-- **NETWORK-10** While the switch is on, the QR code and Copy link carry the PC's network link
-  as the PC gives it, never `localhost`, on a page opened on the PC itself (`localhost`, `127.x`,
-  `[::1]`) and on another device alike. Since 2026-12-18 that link is the landing page on the
-  PC's one https name (PAIRING-05, #17), where it used to be the network address, and another
-  device used to share the address it had opened, which on https a new device can't open yet.
-  "On the PC itself" is the PC's judgement of the asking request (`isThisComputer`, NETWORK-03:
-  `here` in the answer), not the page's address.
-- **NETWORK-11** The tray's Open GameSlate, a second launch (`gameslate open`) and the first
+  switch "Let other devices on this network connect" (a touch-sized row, off), its line
+  (NETWORK-44), and nothing else; tapped, it turns on and Add a device and the devices appear
+  (SETTINGS-843); tapped again, they go. On another device with the switch off (a page left open),
+  no switch: Share says other devices can be let in only from Mabel on the PC itself. A refusal
+  or failure is said in the PC's own words, in the warning red, above the switch, which stays; so
+  is a listener the PC should have and couldn't open (it says so at every `GET /api/network` until
+  a change listens again), and turning off where the switch can't be saved still shuts the network
+  out and says it will be on again at the next start.
+- **NETWORK-10** While the switch is on, the address another device opens (Add a device's and the
+  Connect card's) is the PC's on the network as the PC gives it, never `localhost`, on a page
+  opened on the PC itself (`localhost`, `127.x`, `[::1]`) and on another device alike: the landing
+  page (PAIRING-05), where another device used to share the address it had opened, which on https a
+  new device can't open yet. "On the PC itself" is the PC's judgement of the asking request
+  (`isThisComputer`, NETWORK-03: `here` in the answer), not the page's address.
+- **NETWORK-11** The tray's Open Mabel, a second launch (`mabel open`) and the first
   start's page open `http://localhost:<port>/` in the PC's browser, which answers whether or not
   other devices may connect.
-- **NETWORK-12** While other devices can't connect, GameSlate's start-up lines and `gameslate
+- **NETWORK-12** While other devices can't connect, Mabel's start-up lines and `mabel
   status` give this computer's link and say where the switch is, and no phone link.
-- **NETWORK-13** The note under the switch, shown with the switch off and on: on Windows only,
-  "Windows may ask whether to allow GameSlate on public and private networks. Choose Allow."; everywhere, "On public Wi-Fi (a café, a hotel, a train), anyone on that network could
-  open GameSlate: turn this off there." It is light text on a dark plate.
-- **NETWORK-14** Kept on by the PC (NETWORK-08), Share says: "Other devices on this network can
-  connect: this PC keeps it that way, so a phone can't switch it off and lock itself out." It
-  doesn't say the PC has no screen or browser of its own: the PC's own browser is the primary
-  ("I think the primary device is the PC itself via the default browser", the maintainer,
-  2026-12-18, `pairing.md`). It offers no switch, and shows the QR code with the same lines as
-  the switch turned on (NETWORK-09). Devices are still added only from the PC's own page
-  (PAIRING-10, 11: on the gaming PC, its browser on the TV, or `gameslate pairing` over SSH;
-  decided 2026-12-18, `pairing.md`).
+- **NETWORK-13** Before the Connect card turns the network on (FIRSTRUN-01) it says, on Windows
+  only, "Windows may ask whether to allow Mabel on public and private networks. Choose
+  Allow."; everywhere, "On public Wi-Fi (a café, a hotel, a train), anyone on that network could
+  open Mabel: turn this off there." It is light text on a dark plate. Share says the same in
+  NETWORK-44's one line, and Help in full.
+- **NETWORK-14** Kept on by the PC (NETWORK-08), Share says so in NETWORK-44's words, and Help's
+  answer about public Wi-Fi names no switch. Neither says the PC has no screen or browser of its
+  own: the PC's own browser is the primary ("I think the primary device is the PC itself via the
+  default browser", the maintainer, 2026-12-18, `pairing.md`). It offers no switch, and the rest of
+  the page as the switch turned on (NETWORK-09). Devices are added from the PC's own page or the
+  primary device's (PAIRING-60), or `mabel pairing` over SSH.
 - **NETWORK-15** Nothing adds a firewall rule for the phone: not the installer, nor the zip's
   setup script, whose normal run only offers back an earlier setup's RetroArch changes; its
   `-Undo` still removes the phone rules an earlier setup added (WINDOWS-19). Windows asks
@@ -136,7 +133,7 @@ address.
   to that address and port as plain DNS (RFC 6762 §6.7): the query's ID, its question repeated,
   no cache-flush bit and a TTL of 10 s; a query from 5353 is answered to the group as before.
   Android's resolver asks this way and listens only on its own port, so without it no Android
-  phone opened `gameslate-<pc>.local`. _(Found 2026-12-21, #17: a Pixel 7a on Android 17 asked
+  phone opened `mabel-<pc>.local`. _(Found 2026-12-21, #17: a Pixel 7a on Android 17 asked
   from its own port and got no answer.)_
 - **NETWORK-17** No route reads a request's body except through `readRequestBody`, which stops at
   a size the route names: a body over it is refused, and nothing in the daemon's sources reads
@@ -252,3 +249,14 @@ user profile and started with its own home folder and port, with no firewall rul
   app?") opened two seconds later: the prompt moves from install to this moment, as the note
   under the switch says (NETWORK-13).
 - `POST {"lan":false}`: back to `127.0.0.1` and `::1` only (NETWORK-04).
+
+## The Share page's words (the maintainer, 2026-12-29)
+
+- **NETWORK-44** What Share says beside the switch is one line, by
+  what is true now. On: "Turn this off on public Wi-Fi." and the i. Off, on the PC: "Turn this on
+  to use Mabel on a phone or tablet.", and on Windows that Windows may ask, and to choose
+  Allow (kept while the page is open once it is turned on: Windows asks a moment later); no Add a device and no devices. Off, on another device: that only the PC can turn it on,
+  and no switch. Kept on by the PC (NETWORK-08): "This PC keeps sharing on, so other devices can
+  always connect." and the i, and no switch. That turning it off disconnects the device in hand,
+  and what Windows asks, are also in Help (SETTINGS-846). Replaces the note of NETWORK-13 and the
+  sentence of NETWORK-14 on this page. Proved by: page tests, one a state.

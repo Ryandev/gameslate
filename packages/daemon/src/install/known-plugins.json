@@ -2,15 +2,15 @@
     "plugins": [
         {
             "id": "blasphemous",
-            "repo": "Ryandev/gameslate-blasphemous",
-            "version": "0.4.0",
-            "url": "https://github.com/Ryandev/gameslate-blasphemous/releases/download/v0.4.0/blasphemous-0.4.0.zip",
-            "sha256": "e54bdf26dcb9b7bfb7af3891117732ca31e97ceac5decdce4006ea4280e9a368",
+            "repo": "mabelguide/mabelguide-blasphemous",
+            "version": "0.4.1",
+            "url": "https://github.com/mabelguide/mabelguide-blasphemous/releases/download/v0.4.1/blasphemous-0.4.1.zip",
+            "sha256": "8aa6a7874bddc97fe35aca7644bd438c0b953615376789c3ed6545c5820895d4",
             "manifest": {
                 "id": "blasphemous",
                 "name": "Blasphemous",
                 "author": "Ryandev",
-                "version": "0.4.0",
+                "version": "0.4.1",
                 "sdkApi": 5,
                 "minSdk": "0.54.0",
                 "credits": [],
@@ -58,25 +58,25 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "4a5173c3fa45778e6161a2e59318ef3d66d62706e5f53707c7ec14674b3cedcc"
+                    "sha256": "94c9c073d81fd684b4cc876732af7bfae24bb25757501a8d01e6ffcbbd4ae1dd"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "2977e582f68742186a945a37d8ed2b3c46ef5f23c73d71891a272cfea6e4c447"
+                    "sha256": "3b50e839ce159470ba863e313836bc7ff498782df4d8c0bb4b73813094f5cebe"
                 }
             }
         },
         {
             "id": "dreamcast",
-            "repo": "Ryandev/gameslate-dreamcast",
-            "version": "0.3.5",
-            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.3.5/dreamcast-0.3.5.zip",
-            "sha256": "3c16b7c4e3ab6984fca3a00d486212dd02746a00b356bab83b17b996f3443679",
+            "repo": "mabelguide/mabelguide-dreamcast",
+            "version": "0.3.6",
+            "url": "https://github.com/mabelguide/mabelguide-dreamcast/releases/download/v0.3.6/dreamcast-0.3.6.zip",
+            "sha256": "932da2625a8466cc83121df5a0f4a2fcaf42b427b87dfeb78fc750bf322ed919",
             "manifest": {
                 "id": "dreamcast",
                 "name": "Dreamcast",
                 "author": "Ryandev",
-                "version": "0.3.5",
+                "version": "0.3.6",
                 "sdkApi": 5,
                 "minSdk": "0.36.0",
                 "credits": [
@@ -165,25 +165,25 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "3f706eb86fba8e9f4c0dcf2c368ed3b9b8051a3d402d9e84cab392766d0b2dc3"
+                    "sha256": "59a2a36225f9070d076d4943fc8938e800b8a22438768707bcc3c14406a87027"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "ef7b5d3b674911fe362358dc1ed0c90d6eec60b982a0fc6ca187c19f6804b1fa"
+                    "sha256": "ebaf3e0f74dcfa93e8ed24cbea0bca64710003e700414de63eed684ce87cb1a4"
                 }
             }
         },
         {
             "id": "gamecube",
-            "repo": "Ryandev/gameslate-gamecube",
-            "version": "0.8.38",
-            "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.38/gamecube-0.8.38.zip",
-            "sha256": "19f40714466b1269422164664f9d5e6d6654aa3f79469eddf0801ea38efb6c22",
+            "repo": "mabelguide/mabelguide-gamecube",
+            "version": "0.9.2",
+            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.9.2/gamecube-0.9.2.zip",
+            "sha256": "d88f24efdb2e295c0f6f513bff7304b127576e92ed03d8ca855ff7d25e254736",
             "manifest": {
                 "id": "gamecube",
                 "name": "GameCube",
                 "author": "Ryandev",
-                "version": "0.8.38",
+                "version": "0.9.2",
                 "minSdk": "0.46.0",
                 "sdkApi": 5,
                 "credits": [
@@ -203,6 +203,11 @@
                         "url": "https://github.com/CryZe/WindWakerSaves"
                     },
                     {
+                        "name": "PrimeDecomp/prime, in the fork rzkowskii/prime",
+                        "for": "The Metroid Prime decompilation (CC0-1.0): RAM addresses, struct layouts, file formats and item ids, read at commit 65e6a7b",
+                        "url": "https://github.com/rzkowskii/prime/tree/65e6a7b669ba86e1c62ab8a36e37738f6945cd3e"
+                    },
+                    {
                         "name": "RetroArch and its Dolphin core",
                         "for": "The emulator the reads were confirmed in",
                         "url": "https://github.com/libretro/dolphin"
@@ -211,7 +216,7 @@
                 "games": [
                     {
                         "id": "wind-waker",
-                        "mapsSince": "0.8.34",
+                        "mapsSince": "0.9.1",
                         "title": "The Legend of Zelda: The Wind Waker",
                         "aliases": [
                             "tww",
@@ -241,6 +246,38 @@
                                 "sha1": "baef7b91023a42336cb1e16677a205986fe54e34"
                             }
                         ]
+                    },
+                    {
+                        "id": "metroid-prime",
+                        "mapsSince": "0.9.1",
+                        "title": "Metroid Prime",
+                        "aliases": [
+                            "mp1"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Metroid Prime (US disc, GM8E01, first revision) as a plain disc image: .iso or .gcm",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ngc",
+                                    "~/Emulation/roms/gc",
+                                    "~/ROMs/gc",
+                                    "~/roms/gc",
+                                    "~/Games/GameCube"
+                                ],
+                                "extensions": [
+                                    ".iso",
+                                    ".gcm"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "GM8E01.00",
+                                "name": "GM8E01 rev 0 (Metroid Prime US)",
+                                "kind": "image",
+                                "sha1": "ac20c744db18fdf0339f37945e880708fd317231"
+                            }
+                        ]
                     }
                 ],
                 "testedWith": [
@@ -248,25 +285,25 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "4b948cde11cf3cec3c91abe0ff3d864b2b35be98583f41d3ad1d4fb685f4c8c5"
+                    "sha256": "5179aff1853e44c3a40e166ab2917f3169ec87d2fe68b4395fd4d582823ec637"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "0b3d6868ff5f8c99d7fdf6bc0f3102a6600c142f0c6c901f95bf015d23a8f941"
+                    "sha256": "b88933eda33a0bb581edc4aa1a2d22a83665c6b5cbde433d037e5791b56ee913"
                 }
             }
         },
         {
             "id": "hollow-knight",
             "repo": "mabelguide/mabelguide-hollow-knight",
-            "version": "0.1.0",
-            "url": "https://github.com/mabelguide/mabelguide-hollow-knight/releases/download/v0.1.0/hollow-knight-0.1.0.zip",
-            "sha256": "700048ac29c8cdf3f990af91eb54b1e50e0ef814c057bf9a5847a25d98f94ae6",
+            "version": "0.1.1",
+            "url": "https://github.com/mabelguide/mabelguide-hollow-knight/releases/download/v0.1.1/hollow-knight-0.1.1.zip",
+            "sha256": "4cb1f8ac2947dcdbec89a4ca066f1e35830f64c35e2eccd07708e4974ef72245",
             "manifest": {
                 "id": "hollow-knight",
                 "name": "Hollow Knight",
                 "author": "Ryandev",
-                "version": "0.1.0",
+                "version": "0.1.1",
                 "sdkApi": 5,
                 "minSdk": "0.53.0",
                 "credits": [],
@@ -309,25 +346,25 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "fece9e8d66424b6ae36c2294f7aa4f617fe5a7d5317591efe812c1ac47c1da74"
+                    "sha256": "c8740ce228d936f4dbfeb70b37e2963c177fb7f2f6e3e4cb9e0f7febe3f32a56"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "8265b0648bea858ddb3c80b0609cb2df3b93db9c18050b84b339aa6c1ef7dfeb"
+                    "sha256": "541ae51feac99f2b978b442e9b1d9e775333474a232e6ecd34a36663333fcf7a"
                 }
             }
         },
         {
             "id": "idtech1",
-            "repo": "Ryandev/gameslate-idtech1",
-            "version": "0.11.0",
-            "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.11.0/idtech1-0.11.0.zip",
-            "sha256": "68059943208fbf7426500386e6ba7292697ecd9d0d46fde8a93ca71d22187e8c",
+            "repo": "mabelguide/mabelguide-idtech1",
+            "version": "0.11.2",
+            "url": "https://github.com/mabelguide/mabelguide-idtech1/releases/download/v0.11.2/idtech1-0.11.2.zip",
+            "sha256": "7c8b01b96a44aa05a8d2d64679298b98013ea16d740f0e38bd11949542051f90",
             "manifest": {
                 "id": "idtech1",
                 "name": "Doom",
                 "author": "Ryandev",
-                "version": "0.11.0",
+                "version": "0.11.2",
                 "sdkApi": 5,
                 "minSdk": "0.44.0",
                 "games": [
@@ -342,17 +379,7 @@
                                     "~/Games/Doom/wads"
                                 ],
                                 "files": [
-                                    "freedoom1.wad",
-                                    "freedoom2.wad",
-                                    "doom.wad",
-                                    "doom2.wad",
-                                    "tnt.wad",
-                                    "plutonia.wad",
-                                    "nerve.wad",
-                                    "masterlevels.wad",
-                                    "sigil.wad",
-                                    "sigil2.wad",
-                                    "id1.wad",
+                                    "*.wad",
                                     "Common.kpf"
                                 ],
                                 "partial": true
@@ -364,15 +391,7 @@
                                     "~/.steam/steam/steamapps/common/Ultimate Doom/rerelease"
                                 ],
                                 "files": [
-                                    "doom.wad",
-                                    "doom2.wad",
-                                    "tnt.wad",
-                                    "plutonia.wad",
-                                    "nerve.wad",
-                                    "masterlevels.wad",
-                                    "sigil.wad",
-                                    "sigil2.wad",
-                                    "id1.wad",
+                                    "*.wad",
                                     "Common.kpf"
                                 ]
                             }
@@ -431,26 +450,26 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "9e92ac0509018dda9919aaf01bc4b7ae64020784216905f50115ee929a3d6564"
+                    "sha256": "3819d0b8cebc61caf59b35324227a18a00e1a6553d681cf4de4ab9eafb5cb2df"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "0adb44a358d880ff00756f12dea43fb6dafc31bbdc0c80496658e63e7fbb2f7d"
+                    "sha256": "9fe467072a83951ac9c33675408d4300747d5afbffec809d07e7d62bf75961c4"
                 }
             }
         },
         {
             "id": "n64",
-            "repo": "Ryandev/gameslate-n64",
-            "version": "0.159.33",
-            "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.33/n64-0.159.33.zip",
-            "sha256": "28a5e7b19e70f85ba9c025c8875a5690d073c0bfe970f64a0f9a403fce9ab829",
+            "repo": "mabelguide/mabelguide-n64",
+            "version": "0.159.34",
+            "url": "https://github.com/mabelguide/mabelguide-n64/releases/download/v0.159.34/n64-0.159.34.zip",
+            "sha256": "f079c968dd56a3c011639096e71ba26b01a794fc06a32378598a048087541868",
             "manifest": {
                 "id": "n64",
                 "name": "Nintendo 64",
                 "author": "Ryandev",
-                "minSdk": "0.33.0",
-                "version": "0.159.33",
+                "minSdk": "0.36.0",
+                "version": "0.159.34",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -1414,25 +1433,25 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "30adbbd8b26b4d45631e24b1a6c43816626c70d2466191546fe54c430506826e"
+                    "sha256": "e9820a48bb94ec5f9acabe659346fd7e88a85f4712982c97d3ca6ddeeaf2179d"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "33557107572291a4e4150b712d5a144077123fe0f108dfb98dc86bbeb662161a"
+                    "sha256": "a9a08680b3ab9010601152f8cfd3195fa16cb07b4abaeb974a9bd080e19f89ae"
                 }
             }
         },
         {
             "id": "perfect-dark",
-            "repo": "Ryandev/gameslate-perfectdark",
-            "version": "0.5.15",
-            "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.15/perfect-dark-0.5.15.zip",
-            "sha256": "434faa2f4804600ed79c23ce3cd8e90ba42082a67dedf94836ab42f180ecb99c",
+            "repo": "mabelguide/mabelguide-perfectdark",
+            "version": "0.5.16",
+            "url": "https://github.com/mabelguide/mabelguide-perfectdark/releases/download/v0.5.16/perfect-dark-0.5.16.zip",
+            "sha256": "c2618fb690d89ebaaa5575718466a5524f996bc95d1b42a65deb40bd85b8a866",
             "manifest": {
                 "id": "perfect-dark",
                 "name": "Perfect Dark",
                 "author": "Ryandev",
-                "version": "0.5.15",
+                "version": "0.5.16",
                 "sdkApi": 5,
                 "minSdk": "0.36.0",
                 "games": [
@@ -1498,27 +1517,27 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "cc0193397c04fabc09acc64fabcf98daa5e12786b6c2b83c3a713efcc3494d1f"
+                    "sha256": "056988f5f8f84a22b67ee1d5f9a1c1317d3e81f1eb25c1a0191ce1510a9ecd53"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "c9c4a4492d51e105a866e7955182105725f56baf3fcac7376362dc907786acc5"
+                    "sha256": "0584a8c31e887e380ba914cbf6f9677ab7b57865620296d2c6f8ef43a7358957"
                 }
             }
         },
         {
             "id": "ps1",
-            "repo": "Ryandev/gameslate-ps1",
-            "version": "0.9.0",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.9.0/ps1-0.9.0.zip",
-            "sha256": "c2abea3c52022a7f45887801b4400ae349b0a203f31355e41e832e81ddf6f3cf",
+            "repo": "mabelguide/mabelguide-ps1",
+            "version": "0.13.2",
+            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.13.2/ps1-0.13.2.zip",
+            "sha256": "94e9a78b14a7d7a50247cf61f1ffcbe5038c93e8c60c118067b62f62594ac8b5",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.9.0",
+                "version": "0.13.2",
                 "sdkApi": 5,
-                "minSdk": "0.54.0",
+                "minSdk": "0.56.0",
                 "games": [
                     {
                         "id": "chrono-cross",
@@ -1526,7 +1545,7 @@
                         "aliases": [
                             "cc"
                         ],
-                        "mapsSince": "0.6.0",
+                        "mapsSince": "0.9.1",
                         "inputs": [
                             {
                                 "label": "Chrono Cross (US Disc 1 & Disc 2)",
@@ -1565,7 +1584,7 @@
                         "aliases": [
                             "vs"
                         ],
-                        "mapsSince": "0.6.0",
+                        "mapsSince": "0.9.1",
                         "inputs": [
                             {
                                 "label": "Vagrant Story (US Disc, SLUS-01040)",
@@ -1598,7 +1617,7 @@
                         "aliases": [
                             "lom"
                         ],
-                        "mapsSince": "0.9.0",
+                        "mapsSince": "0.10.0",
                         "inputs": [
                             {
                                 "label": "Legend of Mana (US Disc, SLUS-01013)",
@@ -1697,7 +1716,7 @@
                         "aliases": [
                             "ct"
                         ],
-                        "mapsSince": "0.7.0",
+                        "mapsSince": "0.12.0",
                         "inputs": [
                             {
                                 "label": "Chrono Trigger (US Disc, SLUS-01363 / Final Fantasy Chronicles)",
@@ -1730,7 +1749,7 @@
                         "aliases": [
                             "xg"
                         ],
-                        "mapsSince": "0.9.0",
+                        "mapsSince": "0.9.1",
                         "inputs": [
                             {
                                 "label": "Xenogears (US Disc 1 & Disc 2, SLUS-00664 / SLUS-00669)",
@@ -1769,7 +1788,7 @@
                         "aliases": [
                             "ff7"
                         ],
-                        "mapsSince": "0.6.0",
+                        "mapsSince": "0.10.0",
                         "inputs": [
                             {
                                 "label": "Final Fantasy VII (US Discs 1 to 3, SCUS-94163 / 94164 / 94165)",
@@ -1845,7 +1864,49 @@
                                 ]
                             }
                         ],
-                        "mapsSince": "0.8.0"
+                        "mapsSince": "0.13.0"
+                    },
+                    {
+                        "id": "resident-evil-2",
+                        "title": "Resident Evil 2",
+                        "inputs": [
+                            {
+                                "label": "Resident Evil 2 (US, SLUS-00421 and SLUS-00592)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SLUS-00421.d2ff1b37",
+                                "name": "SLUS-00421 (Resident Evil 2 US, disc 1, Leon)",
+                                "kind": "image",
+                                "sha1s": [
+                                    "692464fde709e59cd43cf4e4d0a5a98a90827521",
+                                    "289af72d48c8758bca46b7fedef97a88ea376bde"
+                                ]
+                            },
+                            {
+                                "id": "SLUS-00592.666d3824",
+                                "name": "SLUS-00592 (Resident Evil 2 US, disc 2, Claire)",
+                                "kind": "image",
+                                "sha1s": [
+                                    "55cc6d6b6689a194f1d8b71742b4c8ee8fa98df9",
+                                    "d18e962d473a3e0f42315115f7c3e11912e0694d"
+                                ]
+                            }
+                        ],
+                        "mapsSince": "0.13.2"
                     }
                 ],
                 "credits": [
@@ -1888,6 +1949,21 @@
                         "name": "silent-hill-decomp (shdecompilations)",
                         "for": "Silent Hill decompilation: addresses and struct layouts (facts only)",
                         "url": "https://github.com/shdecompilations/silent-hill-decomp"
+                    },
+                    {
+                        "name": "bio2-ds and Resident-Evil-2-Starter-Kit (MeganGrass)",
+                        "for": "Resident Evil 2: what the fields of its memory and its save mean (facts only)",
+                        "url": "https://github.com/MeganGrass/bio2-ds"
+                    },
+                    {
+                        "name": "resident-evil-2-annotated-map (eggu)",
+                        "for": "Resident Evil 2: the layout of the save and the items' numbers (facts only)",
+                        "url": "https://github.com/eggu/resident-evil-2-annotated-map"
+                    },
+                    {
+                        "name": "biohazard-utils (biorand)",
+                        "for": "Resident Evil 2: the items' numbers (facts only)",
+                        "url": "https://github.com/biorand/biohazard-utils"
                     },
                     {
                         "name": "RetroArch",
@@ -1935,25 +2011,25 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "70e7c273ccdd85b08736b4727fd99b9e2da872dc853c6bbfe71b7bee89fbc9cd"
+                    "sha256": "3903f5f44946f8a63faec12ac0fe41864a70842b9e402fb208e486c25dc7e6bc"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "84b72f5a9346b2a4b1eeefc89ee20b0aaada8df3e643c66b2df3f9426f211fdb"
+                    "sha256": "ce6d732b048eb67fedcd2d11f36d3f68b271a121b68e7fa84fb0c6390b47e991"
                 }
             }
         },
         {
             "id": "ps3",
-            "repo": "Ryandev/gameslate-ps3",
-            "version": "0.3.4",
-            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.3.4/ps3-0.3.4.zip",
-            "sha256": "56ca5cf8dbc6ac50e8f22a0f4157ff0e2bfd1ea32dfa424d96dcc990c1f5dceb",
+            "repo": "mabelguide/mabelguide-ps3",
+            "version": "0.3.6",
+            "url": "https://github.com/mabelguide/mabelguide-ps3/releases/download/v0.3.6/ps3-0.3.6.zip",
+            "sha256": "a21b4dc9497ac174d1be245c7421d852dc89e3791c35ea2345381f987e5256b8",
             "manifest": {
                 "id": "ps3",
                 "name": "PlayStation 3",
                 "author": "Ryandev",
-                "version": "0.3.4",
+                "version": "0.3.6",
                 "sdkApi": 5,
                 "minSdk": "0.49.0",
                 "credits": [
@@ -1996,7 +2072,7 @@
                 "games": [
                     {
                         "id": "demons-souls",
-                        "mapsSince": "0.3.2",
+                        "mapsSince": "0.3.5",
                         "title": "Demon's Souls",
                         "aliases": [
                             "des"
@@ -2050,22 +2126,7 @@
                                 ],
                                 "partial": true,
                                 "files": [
-                                    "c5001/c5001.chrbnd",
-                                    "c5000/c5000.chrbnd",
-                                    "c5010/c5010.chrbnd",
-                                    "c5020/c5020.chrbnd",
-                                    "c5100/c5100.chrbnd",
-                                    "c4050/c4050.chrbnd",
-                                    "c6050/c6050.chrbnd",
-                                    "c5060/c5060.chrbnd",
-                                    "c3040/c3040.chrbnd",
-                                    "c6030/c6030.chrbnd",
-                                    "c5040/c5040.chrbnd",
-                                    "c6020/c6020.chrbnd",
-                                    "c5030/c5030.chrbnd",
-                                    "c5090/c5090.chrbnd",
-                                    "c5080/c5080.chrbnd",
-                                    "c6040/c6040.chrbnd"
+                                    "*/*.chrbnd"
                                 ]
                             },
                             {
@@ -2085,18 +2146,7 @@
                                 ],
                                 "partial": true,
                                 "files": [
-                                    "01.tpf",
-                                    "03.tpf",
-                                    "05.tpf",
-                                    "06.tpf",
-                                    "08.tpf",
-                                    "09.tpf",
-                                    "10.tpf",
-                                    "13.tpf",
-                                    "14.tpf",
-                                    "15.tpf",
-                                    "16.tpf",
-                                    "menu.tpf"
+                                    "*.tpf"
                                 ]
                             },
                             {
@@ -2116,8 +2166,7 @@
                                 ],
                                 "partial": true,
                                 "files": [
-                                    "gameparam/npcparam.param",
-                                    "gameparam/speffectparam.param"
+                                    "gameparam/*.param"
                                 ]
                             }
                         ]
@@ -2128,31 +2177,31 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "f90e4ef6e26dca2a671c16671fd315ce508cbcfd7620f57e0d0358b04a55ad4a"
+                    "sha256": "9db7d3d40ec70bd03a4e85901552fb436bfe3b4b51fd9a30f344b30fb830b0c6"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "b959b8ab89c2c8e3c95cb4ee6d1c6f822aea9263f34300432baa83358282b174"
+                    "sha256": "c63c3bafc2d3e6dcb985a5859fcec98ce45706710748535198f7da54d34124c7"
                 }
             }
         },
         {
             "id": "shipofharkinian",
-            "repo": "Ryandev/gameslate-shipofharkinian",
-            "version": "0.8.51",
-            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.51/shipofharkinian-0.8.51.zip",
-            "sha256": "c5a7670ddab190a258f8c8ad2548a3a52bcef531465453516f0a6649720cb4de",
+            "repo": "mabelguide/mabelguide-shipofharkinian",
+            "version": "0.8.54",
+            "url": "https://github.com/mabelguide/mabelguide-shipofharkinian/releases/download/v0.8.54/shipofharkinian-0.8.54.zip",
+            "sha256": "d35290d4db7eae9e21ecb111f031803e96fad2782bff56eff7bf111fcf493b84",
             "manifest": {
                 "id": "shipofharkinian",
                 "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
                 "author": "Ryandev",
-                "version": "0.8.51",
+                "version": "0.8.54",
                 "sdkApi": 5,
-                "minSdk": "0.49.0",
+                "minSdk": "0.58.0",
                 "games": [
                     {
                         "id": "ship-of-harkinian",
-                        "mapsSince": "0.8.49",
+                        "mapsSince": "0.8.54",
                         "title": "The Legend of Zelda: Ocarina of Time (Ship of Harkinian)",
                         "inputs": [
                             {
@@ -2226,7 +2275,7 @@
                     },
                     {
                         "id": "2ship2harkinian",
-                        "mapsSince": "0.8.49",
+                        "mapsSince": "0.8.54",
                         "title": "The Legend of Zelda: Majora's Mask (2 Ship 2 Harkinian)",
                         "inputs": [
                             {
@@ -2365,31 +2414,31 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "11a40e63b00425902d78f6cebeb0656919fd7c28eef628581e51518084fbd0b9"
+                    "sha256": "4e9d741b618c2ade54557a9a50075366a238e1d0159bb673cba0f51363385c1a"
                 },
                 "wasm": [
                     {
                         "file": "pack-texture.wasm",
-                        "sha256": "eb7f384ec8f7aa6723b93806e385851d3f59ea4ee7c77b2d300474d908f06d73"
+                        "sha256": "ce7a1318fc9d488db17cc282aec4c3a37ff771bf31450cae63a05295410c1c91"
                     }
                 ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "047c22bb1600fb094eb1764c3635c01cf56b0fe508899eef1d39135eb299e215"
+                    "sha256": "c600a4407812c6ac095f4d3dbf79a4f8feba5ff79fe8a6bac55e82a9bfb1577f"
                 }
             }
         },
         {
             "id": "timesplitters-2",
-            "repo": "Ryandev/gameslate-timesplitters2",
-            "version": "0.4.13",
-            "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.4.13/timesplitters-2-0.4.13.zip",
-            "sha256": "4025046abcb108166920a317fab5986d7869bd2d7ad9d800761ca64e0785c3d6",
+            "repo": "mabelguide/mabelguide-timesplitters2",
+            "version": "0.4.16",
+            "url": "https://github.com/mabelguide/mabelguide-timesplitters2/releases/download/v0.4.16/timesplitters-2-0.4.16.zip",
+            "sha256": "6e4562a4962be8fb59f2cf8dc2ffe345400131303abd145aac6d72559cf3bb2a",
             "manifest": {
                 "id": "timesplitters-2",
                 "name": "TimeSplitters 2",
                 "author": "Ryandev",
-                "version": "0.4.13",
+                "version": "0.4.16",
                 "sdkApi": 5,
                 "minSdk": "0.36.0",
                 "games": [
@@ -2402,8 +2451,10 @@
                                 "folders": [
                                     "~/.local/share/Steam/steamapps/common/Homefront_The_Revolution"
                                 ],
-                                "subfolders": [
-                                    "Bin64"
+                                "files": [
+                                    "*.pak",
+                                    "Bin64/*.pak",
+                                    "Bin64/TimeSplitters2.exe"
                                 ]
                             }
                         ],
@@ -2442,25 +2493,111 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "a335e0f0fbd85442d7c6e253e85723ca59305d6d8a336b48a115c8d0ce587bf0"
+                    "sha256": "500c0ab9b034c427d3b967f9069b7ad52f0bad4af0ddbde0d85b08be58b22886"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "85359ca0396d1b7ddad7deda3696e7e0f0ab4eafdd3e7193665c4d4ded0811ae"
+                    "sha256": "8e47c4aaf9f571d4ee1351c9d50ff32b4b8cc567347ca964545f1a54a292ffbe"
+                }
+            }
+        },
+        {
+            "id": "twilight-princess",
+            "repo": "mabelguide/mabelguide-twilight-princess",
+            "version": "0.1.0",
+            "url": "https://github.com/mabelguide/mabelguide-twilight-princess/releases/download/v0.1.0/twilight-princess-0.1.0.zip",
+            "sha256": "2a529eb4b33bf78bd41774d643295a7f03de4ae2fad32ff8a4884b37c6034989",
+            "manifest": {
+                "id": "twilight-princess",
+                "name": "Twilight Princess",
+                "version": "0.1.0",
+                "sdkApi": 5,
+                "minSdk": "0.54.0",
+                "author": "Ryandev",
+                "credits": [
+                    {
+                        "name": "zeldaret/tp",
+                        "url": "https://github.com/zeldaret/tp",
+                        "for": "struct layouts, file formats and what each value means"
+                    },
+                    {
+                        "name": "TwilitRealm/dusklight",
+                        "url": "https://github.com/TwilitRealm/dusklight",
+                        "for": "where the PC port keeps the game's state, and the places' names"
+                    }
+                ],
+                "games": [
+                    {
+                        "id": "twilight-princess",
+                        "title": "The Legend of Zelda: Twilight Princess",
+                        "inputs": [
+                            {
+                                "label": "Twilight Princess disc image (.iso, US GameCube)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ngc",
+                                    "~/Emulation/roms/gc",
+                                    "~/ROMs/gc",
+                                    "~/roms/gc",
+                                    "~/Games/GameCube"
+                                ],
+                                "extensions": [
+                                    ".iso",
+                                    ".gcm"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "aad0366a4f5b2e630730914b1a348b73fa589ea2",
+                                "name": "dusklight",
+                                "kind": "program",
+                                "version": "2.0.4"
+                            },
+                            {
+                                "id": "a1329429e1211ddf067924e2d98021e2b00546cd",
+                                "name": "dusklight",
+                                "kind": "program",
+                                "version": "2.0.3"
+                            },
+                            {
+                                "id": "89decd93e862844eb28a88d4f33c56a3",
+                                "name": "dusklight.exe",
+                                "kind": "program",
+                                "version": "2.0.4"
+                            },
+                            {
+                                "id": "GZ2E01.00",
+                                "name": "GZ2E01 rev 0 (Twilight Princess US)",
+                                "kind": "image",
+                                "sha1": "d7b6e448de115bd2876d51262d300a1348122949"
+                            }
+                        ]
+                    }
+                ],
+                "testedWith": [
+                    "2.3.0"
+                ],
+                "code": {
+                    "file": "live.js",
+                    "sha256": "bc44a9fff0b8236164bca71c88fd5ba86a05c6c11db72ca4452fbc5afaa1404d"
+                },
+                "assets": {
+                    "file": "assets.js",
+                    "sha256": "aa84919af592a8b56c6aaf3408b8ecc7ffb7961168804c9a894b344af9392228"
                 }
             }
         },
         {
             "id": "xbox360",
-            "repo": "Ryandev/gameslate-xbox360",
-            "version": "0.3.3",
-            "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.3.3/xbox360-0.3.3.zip",
-            "sha256": "54140d3bd4043260f0c9df8c6a942f6e16f298a36da2e3437f4ea8f22a7cd110",
+            "repo": "mabelguide/mabelguide-xbox360",
+            "version": "0.3.4",
+            "url": "https://github.com/mabelguide/mabelguide-xbox360/releases/download/v0.3.4/xbox360-0.3.4.zip",
+            "sha256": "2abb4195e45688333ce0552a4c369f3cc353c66ff5af8957b9a353caab58ab75",
             "manifest": {
                 "id": "xbox360",
                 "name": "Xbox 360",
                 "author": "Ryandev",
-                "version": "0.3.3",
+                "version": "0.3.4",
                 "sdkApi": 5,
                 "minSdk": "0.44.0",
                 "credits": [
@@ -2514,7 +2651,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "337b4a12509ae57a28c6b5be657efc801104a83c183e49b12c2ef443747b0831"
+                    "sha256": "215f6bee9cdda88bc4e32b55db225ff1c80b68eb035fb087973cffe61d70d564"
                 },
                 "wasm": [
                     {
@@ -2524,7 +2661,7 @@
                 ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "49f1884547d05a580aebc0dd0d360a9130f2b5c14d5d97bb06398f7171b3ff80"
+                    "sha256": "77f9781347aafbf860d02bf93e65ab65d5308740358643c7d061588dff7fff71"
                 }
             }
         }

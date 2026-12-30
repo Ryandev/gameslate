@@ -1,4 +1,4 @@
-import type { ServedPackData } from '@gameslate/sdk';
+import type { ServedPackData } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { PackProblemBanner } from './PackProblemBanner.js';
 import { render } from '../testing/render.js';
@@ -83,7 +83,7 @@ describe('PackProblemBanner', () => {
 
     it('says when the pin notes were built by an older plugin, beside the maps', () => {
         const maps = "This game's maps were built by an older plugin: rebuild them.";
-        const notes = "This game's pin notes were built by an older GameSlate: rebuild them.";
+        const notes = "This game's pin notes were built by an older Mabel: rebuild them.";
         const r = render(
             <PackProblemBanner
                 load={{ pack: pack(), error: null, loading: false }}

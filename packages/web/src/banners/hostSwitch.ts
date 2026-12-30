@@ -6,7 +6,7 @@ import {
     llmSettingsFromCarried,
     saveLlmSettings,
 } from '../ai/ai-settings.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * A page opened by IP address (a QR code, a typed address) stops working when the router hands
@@ -17,7 +17,7 @@ import { guard } from '@gameslate/sdk';
  */
 
 /** Set once the player has answered the offer, either way: it is never shown again here. */
-export const ASKED_KEY = 'gameslate.hostnameAsked';
+export const ASKED_KEY = 'mabel.hostnameAsked';
 
 /* Settings that move with the player. Not the caches (last state) or the pins: the daemon keeps
  * those and sends them on connect. The landing page (the daemon's `tls/landing-page.ts`) carries
@@ -39,7 +39,7 @@ const CARRY_PARAM = 'carry';
 /* A tab opened before 2026-12-12 carried the pairing token (dropped: there is none now) and the
  * AI settings under their storage key, with the key; links from such a tab arrive for as long as
  * one stays open. */
-const LEGACY_TOKEN_KEY = 'gameslate.pairingToken';
+const LEGACY_TOKEN_KEY = 'mabel.pairingToken';
 const CarriedSchema = z.record(
     z.enum([...CARRIED_KEYS, AI_PARAM, LEGACY_CARRIED_LLM_KEY, LEGACY_TOKEN_KEY]),
     z.string(),

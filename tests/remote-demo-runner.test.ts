@@ -87,7 +87,7 @@ const YARN_LOCK = `"playwright-core@npm:${PLAYWRIGHT}":\n  version: ${PLAYWRIGHT
 const release = (id: string, bytes: string) => ({
     id,
     version: '1.2.3',
-    url: `https://github.com/Ryandev/gameslate-${id}/releases/download/v1.2.3/${id}-1.2.3.zip`,
+    url: `https://github.com/mabelguide/mabelguide-${id}/releases/download/v1.2.3/${id}-1.2.3.zip`,
     sha256: sha256(bytes),
 });
 const quiet = () => {};
@@ -270,7 +270,7 @@ describe('unreleased plugin builds on the PC', () => {
         const mine = { ...args, job: 'demo-local' as const, plugins };
         const out = tmp('dist-plugins');
         const step: Step = () => {
-            const dirs = pluginsEnv(layout, mine).GAMESLATE_LOCAL_PLUGINS?.split(':') ?? [];
+            const dirs = pluginsEnv(layout, mine).MABEL_LOCAL_PLUGINS?.split(':') ?? [];
             expect(installLocalPlugins(dirs, out, quiet)).toEqual(['ps3']);
             return ended(0);
         };
@@ -283,26 +283,24 @@ describe('unreleased plugin builds on the PC', () => {
     });
 
     it("REMOTE-33: the sandbox gets no path and no network a demo on the pins doesn't, and another run's builds are outside it", () => {
-        const layout = runnerLayout('/home/user/gameslate-runner');
+        const layout = runnerLayout('/home/user/mabel-runner');
         const other = 'fedcba9876543210';
-        const pins = { repo: 'gameslate', runId: RUN, wsPath: TOKEN };
+        const pins = { repo: 'mabelguide', runId: RUN, wsPath: TOKEN };
         const local = { ...pins, plugins: [sentPlugin('ps3')] };
         const view = sandboxed(layout, local, ['true'], { demo: true });
         expect(view).toEqual(sandboxed(layout, pins, ['true'], { demo: true }));
-        const dir = pluginsEnv(layout, local).GAMESLATE_LOCAL_PLUGINS ?? '';
+        const dir = pluginsEnv(layout, local).MABEL_LOCAL_PLUGINS ?? '';
         expect(path.relative(layout.runPresets(RUN), dir)).toBe('local/ps3');
         expect(view[view.indexOf(layout.runPresets(RUN)) - 1]).toBe('--ro-bind');
         expect(view.filter(a => a.includes(other) || a === layout.runsPresets)).toEqual([]);
-        expect(pluginsEnv(layout, { ...local, runId: other }).GAMESLATE_LOCAL_PLUGINS).toContain(
-            other,
-        );
+        expect(pluginsEnv(layout, { ...local, runId: other }).MABEL_LOCAL_PLUGINS).toContain(other);
     });
 
     it('REMOTE-33: only the demo step of a run with builds is told of them', () => {
-        const layout = runnerLayout('/home/user/gameslate-runner');
+        const layout = runnerLayout('/home/user/mabel-runner');
         expect(pluginsEnv(layout, { runId: RUN })).toEqual({});
         expect(checkEnv(layout, { runId: RUN, commitPaths: '' })).not.toHaveProperty(
-            'GAMESLATE_LOCAL_PLUGINS',
+            'MABEL_LOCAL_PLUGINS',
         );
     });
 
@@ -555,8 +553,8 @@ describe('screenshots on the PC', () => {
 });
 
 describe("a remote demo's WebKit, from the PC", () => {
-    const layout = runnerLayout('/home/user/gameslate-runner');
-    const args = { repo: 'gameslate', runId: RUN, wsPath: TOKEN };
+    const layout = runnerLayout('/home/user/mabel-runner');
+    const args = { repo: 'mabelguide', runId: RUN, wsPath: TOKEN };
     const binds = (cmd: string[]) =>
         cmd.flatMap((a, i) =>
             a.endsWith('bind') || a.endsWith('bind-try') ? [`${a} ${cmd[i + 1]}`] : [],
@@ -760,15 +758,15 @@ describe('the runner folds', () => {
             });
         const old = commitAt(now - STALE_RUN_REF_MS - 60_000);
         const recent = commitAt(now - STALE_RUN_REF_MS + 60_000);
-        must(laptop, ['push', '-q', mirror, `${old}:refs/gameslate-runs/aaaaaaaaaaaaaaaa`]);
-        must(laptop, ['push', '-q', mirror, `${recent}:refs/gameslate-runs/bbbbbbbbbbbbbbbb`]);
-        expect(pruneRunRefs(mirror, now, gitEnv)).toEqual(['refs/gameslate-runs/aaaaaaaaaaaaaaaa']);
+        must(laptop, ['push', '-q', mirror, `${old}:refs/mabel-runs/aaaaaaaaaaaaaaaa`]);
+        must(laptop, ['push', '-q', mirror, `${recent}:refs/mabel-runs/bbbbbbbbbbbbbbbb`]);
+        expect(pruneRunRefs(mirror, now, gitEnv)).toEqual(['refs/mabel-runs/aaaaaaaaaaaaaaaa']);
         expect(must(mirror, ['for-each-ref', '--format=%(refname)'])).toBe(
-            'refs/gameslate-runs/bbbbbbbbbbbbbbbb',
+            'refs/mabel-runs/bbbbbbbbbbbbbbbb',
         );
         /* a ref with no commit date is never taken for an old one */
         const tree = must(mirror, ['rev-parse', `${recent}^{tree}`]);
-        must(mirror, ['update-ref', 'refs/gameslate-runs/cccccccccccccccc', tree]);
+        must(mirror, ['update-ref', 'refs/mabel-runs/cccccccccccccccc', tree]);
         expect(() => pruneRunRefs(mirror, now, gitEnv)).toThrow(/names no commit with a date/);
         expect(must(mirror, ['for-each-ref', '--format=%(refname)']).split('\n')).toHaveLength(2);
     });
@@ -819,31 +817,27 @@ describe('the runner folds', () => {
     });
 
     it('a runner change is tried in a runner folder of its own; the shared one is the default', () => {
-        expect(runnerDir({})).toBe('gameslate-runner');
-        expect(runnerDir({ GAMESLATE_RUNNER_DIR: '' })).toBe('gameslate-runner');
+        expect(runnerDir({})).toBe('mabel-runner');
+        expect(runnerDir({ MABEL_RUNNER_DIR: '' })).toBe('mabel-runner');
         /* every runner's slots are the shared folder's, so the limit holds for the machine */
-        expect(runnerLayout('/home/user/gameslate-runner-rc290').slots).toBe(
-            path.join(os.homedir(), 'gameslate-runner', 'slots'),
+        expect(runnerLayout('/home/user/mabel-runner-rc290').slots).toBe(
+            path.join(os.homedir(), 'mabel-runner', 'slots'),
         );
         const unlanded = (...files: string[]) => ({ kind: 'unlanded' as const, files });
         const games = 'tools/remote-check-games.mjs';
         const sandbox = 'tools/remote-check-sandbox.mjs';
-        expect(landedFor('gameslate-runner', unlanded(games))).toEqual(unlanded(games));
-        expect(landedFor('gameslate-runner-rc290', unlanded(games))).toEqual({ kind: 'landed' });
-        expect(landedFor('gameslate-runner-rc290', unlanded(games, sandbox))).toEqual(
+        expect(landedFor('mabel-runner', unlanded(games))).toEqual(unlanded(games));
+        expect(landedFor('mabel-runner-rc290', unlanded(games))).toEqual({ kind: 'landed' });
+        expect(landedFor('mabel-runner-rc290', unlanded(games, sandbox))).toEqual(
             unlanded(sandbox),
         );
-        expect(landedFor('gameslate-runner-rc290', { kind: 'unknown', why: 'x' })).toEqual({
+        expect(landedFor('mabel-runner-rc290', { kind: 'unknown', why: 'x' })).toEqual({
             kind: 'unknown',
             why: 'x',
         });
-        expect(runnerDir({ GAMESLATE_RUNNER_DIR: 'gameslate-runner-rc290' })).toBe(
-            'gameslate-runner-rc290',
-        );
-        for (const bad of ['../x', 'gameslate-runner/../.ssh', 'runner', 'gameslate-runner-A B'])
-            expect(() => runnerDir({ GAMESLATE_RUNNER_DIR: bad })).toThrow(
-                /isn't gameslate-runner/,
-            );
+        expect(runnerDir({ MABEL_RUNNER_DIR: 'mabel-runner-rc290' })).toBe('mabel-runner-rc290');
+        for (const bad of ['../x', 'mabel-runner/../.ssh', 'runner', 'mabel-runner-A B'])
+            expect(() => runnerDir({ MABEL_RUNNER_DIR: bad })).toThrow(/isn't mabel-runner/);
     });
 
     it.runIf(process.platform === 'linux')(
@@ -867,12 +861,12 @@ describe('the runner folds', () => {
                     encoding: 'utf8',
                 });
             };
-            expect(run('gameslate-runner-rc290', 60).stdout).toBe('ran\n');
-            const old = run('gameslate-runner-rc290', 25 * 60);
+            expect(run('mabel-runner-rc290', 60).stdout).toBe('ran\n');
+            const old = run('mabel-runner-rc290', 25 * 60);
             expect(old.status).toBe(1);
             expect(old.stderr).toContain('installed over a day ago');
-            expect(run('gameslate-runner-rc290').status).toBe(1);
-            expect(run('gameslate-runner', 25 * 60).stdout).toBe('ran\n');
+            expect(run('mabel-runner-rc290').status).toBe(1);
+            expect(run('mabel-runner', 25 * 60).stdout).toBe('ran\n');
         },
         30_000,
     );

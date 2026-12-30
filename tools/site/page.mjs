@@ -111,7 +111,7 @@ export const TABS = [
 ];
 /** The one command that starts a plugin, as the sdk's README has it. */
 export const PLUGIN_COMMAND =
-    'yarn dlx -p @gameslate/sdk gameslate-plugin init gameslate-mygame --id mygame --name "My Game"';
+    'yarn dlx -p @mabelguide/sdk mabel-plugin init mabelguide-mygame --id mygame --name "My Game"';
 
 const tabs = missing =>
     `<section class="screen tour" id="tabs" aria-label="What each tab does"><div class="w"><nav class="tabbar" aria-label="Tabs">${TABS.map((t, i) => `<a href="#tab-${t.id}"${i === 0 ? ' aria-current="true"' : ''}>${icon(t.id)}${esc(t.label)}</a>`).join('')}</nav></div>

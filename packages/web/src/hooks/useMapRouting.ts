@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { evaluate, type MapLayer, type MapTrail, type NavLink } from '@gameslate/sdk';
+import { evaluate, type MapLayer, type MapTrail, type NavLink } from '@mabelguide/sdk';
 import type { MapPanelProps } from '../map/map-types.js';
 import type { FloorChange } from '../nav/navMap.js';
 import { routeStops, routeThrough } from '../nav/routeThrough.js';

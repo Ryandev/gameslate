@@ -3,7 +3,7 @@ import type http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { StorageResponseSchema } from '@gameslate/sdk';
+import { StorageResponseSchema } from '@mabelguide/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lastRunOf } from '../assets/build-record.js';
 import { ASSET_CODE, emptyPluginControl, loaded } from '../testing/plugin-control.js';

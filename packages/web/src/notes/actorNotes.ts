@@ -5,7 +5,7 @@ import {
     type ActorFacts,
     type ActorNotesFile,
     type MapLandmark,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { fetchLocalNotes, useLocalNotes, type NotesLoad } from './checkNotes.js';
 
 /*

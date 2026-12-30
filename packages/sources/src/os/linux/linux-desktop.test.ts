@@ -32,12 +32,10 @@ describe('Linux behind Os.desktop', () => {
                 install: { kind: 'unsupported' },
                 uninstaller: null,
             });
-            expect(linuxDesktop.findInstall('C:\\Users\\u\\GameSlate\\app\\GameSlate.exe')).toEqual(
-                {
-                    install: { kind: 'unsupported' },
-                    uninstaller: null,
-                },
-            );
+            expect(linuxDesktop.findInstall('C:\\Users\\u\\Mabel\\app\\Mabel.exe')).toEqual({
+                install: { kind: 'unsupported' },
+                uninstaller: null,
+            });
             expect(readdir).not.toHaveBeenCalled();
         } finally {
             readdir.mockRestore();
@@ -84,7 +82,7 @@ describe('Linux behind Os.desktop', () => {
         });
     });
 
-    describe('OSDESK-09: whether GameSlate runs with more rights than the player', () => {
+    describe('OSDESK-09: whether Mabel runs with more rights than the player', () => {
         it.each([
             ['an ordinary session', {}, false],
             ['under sudo', { SUDO_USER: 'deck' }, true],

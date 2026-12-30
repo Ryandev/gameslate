@@ -9,7 +9,7 @@ import {
     type ProblemMessagesResponse,
     type ProblemRecord,
     type ProblemsResponse,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import { readRequestBody } from '../config/boundaries.js';
 import { namedPositions } from './code-positions.js';
@@ -17,7 +17,7 @@ import type { ProblemLog } from './problem-log.js';
 import type { Route } from '../http/routes.js';
 
 /*
- * The problem routes (docs/specs/reports.md, REPORTS-20), from GameSlate's own page only:
+ * The problem routes (docs/specs/reports.md, REPORTS-20), from Mabel's own page only:
  *   GET  /api/problems            the records, as Settings lists them
  *   POST /api/problems/page       { kind, script?, at? }: the page's own failure, numbers only
  *   POST /api/problems/reported   { ids }: the tester opened or copied a report of these
@@ -46,6 +46,8 @@ export function pageRecord(
     webDistDir: string,
     say: (line: string) => void = line => console.error(line),
 ): ProblemRecord {
+    if (body.kind === 'map-not-drawn')
+        return { source: 'page', kind: body.kind, reason: body.reason };
     const base: ProblemRecord = { source: 'page', kind: body.kind };
     if (!body.script || !body.at) return base;
     const script = path.join(webDistDir, 'assets', body.script);
@@ -145,7 +147,7 @@ export class ProblemRoutes {
                     action.run(checked.data);
                 } catch (e) {
                     /* Reported: a bug to see in the log, as a route's throw is (http-routes.ts) */
-                    console.error(`[gameslate] ${req.method} ${req.url} failed:`, e);
+                    console.error(`[mabel] ${req.method} ${req.url} failed:`, e);
                     return reply(500, { error: 'Internal Server Error' });
                 }
                 reply(200, this.response());

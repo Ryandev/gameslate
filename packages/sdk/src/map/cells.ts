@@ -13,7 +13,7 @@ import type { GameState } from '../types.js';
  * drawn (unknown is never "not explored", fail-loud.md).
  *
  * The web's map draws by it, and a plugin's test asks it what a level draws of its own layers, so
- * the rule has one copy (gameslate-ps1 copied it into a test until sdk 0.7.3).
+ * the rule has one copy (mabelguide-ps1 copied it into a test until sdk 0.7.3).
  */
 
 export type CellView = (cell: string | undefined) => SpoilerView;
@@ -57,6 +57,12 @@ function spoilerCellView(layer: CellLayer, state: GameState | null, level: Spoil
         });
     };
 }
+
+/** Whether the layer says anything of when this cell is drawn. */
+export const layerNamesCell = (layer: CellLayer, cell: string): boolean =>
+    [layer.exploredWhen, layer.secretWhen, layer.drawnWhen].some(
+        when => when !== undefined && Object.hasOwn(when, cell),
+    );
 
 /** Whether spoilers hold cells back now (MAP-19, MAP-170): `exploredWhen` or `secretWhen`, below Everything. */
 export function layerHoldsCellsBack(layer: CellLayer, level: SpoilerLevel) {

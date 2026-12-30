@@ -1,5 +1,5 @@
 import type { BootCodeHit, MemoryRegion, ProcessMemory } from './console-memory.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * Searching an emulator's memory for a game's code synchronously, and turning where it was found

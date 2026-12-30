@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MapLandmark, SpoilerLevel } from '@gameslate/sdk';
+import type { MapLandmark, SpoilerLevel } from '@mabelguide/sdk';
 import { MapPanel } from './MapPanel.js';
 import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX } from '../hooks/useMapGestures.js';
 import type { MapPanelProps } from './map-types.js';

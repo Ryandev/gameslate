@@ -1,6 +1,8 @@
 import type { PluginControl } from './control.js';
 import { gameFolderChoices } from '../game-folders/agreed-folders.js';
+import { seenOnce } from '../game-folders/folder-checks.js';
 import { hasDiscToFind } from '../game-folders/disc-search.js';
+import { saveLinkTargets } from '../attach/link-targets.js';
 import type { PermissionHost } from '../attach/permission-writes.js';
 import { isWindowsProgram } from '../attach/consent-decision.js';
 import { pcIsWindows } from '../config/build-pins.js';
@@ -11,12 +13,13 @@ import { LegacyFiles } from '../attach/legacy-mirror.js';
 import { reviewAgain } from './file-grants.js';
 import {
     folderResolver,
+    linkTarget,
     nameOnScreen,
     resolvedFolder,
     type FolderNameSource,
     type PcGameFolders,
 } from '../game-folders/game-folders.js';
-import type { FileGrant, PluginManifest } from '@gameslate/sdk';
+import type { FileGrant, PluginManifest } from '@mabelguide/sdk';
 import type { PluginFeature } from './settings.js';
 import type { Route } from '../http/routes.js';
 import { permissionRoutes } from '../attach/permission-routes.js';
@@ -51,7 +54,7 @@ export const PERMISSION_FILES = [
 type PcOnce = () => PcGameFolders;
 function pcOnce(control: PluginControl): PcOnce {
     let pc: PcGameFolders | null = null;
-    return () => (pc ??= control.opts.gameFolders());
+    return () => (pc ??= seenOnce(control.opts.gameFolders()));
 }
 
 /* the folders the cog offers this game's maps to be built from, as the page names them */
@@ -175,7 +178,7 @@ function allowCoversAll(control: PluginControl, pluginId: string, gameId: string
     const answered = new Set(entries.flatMap(e => e.builds));
     const windowsPc = pcIsWindows();
     /* and on a Windows PC a Linux build can't run, and the disc search never finds a cartridge's
-     * image (only a file named by GAMESLATE_DISC could still ask): not waited for (SETTINGS-667) */
+     * image (only a file named by MABEL_DISC could still ask): not waited for (SETTINGS-667) */
     const listed = game?.builds ?? [];
     const imageAsks = !windowsPc || (game !== undefined && hasDiscToFind(game));
     return (
@@ -273,6 +276,12 @@ export function reconcilePermissions(control: PluginControl): void {
     if (control.opts.consents !== undefined) return;
     const why = control.permissions.reconcile(false);
     if (why !== null) control.opts.log(`[permissions] not moved to each game yet: ${why}`);
+    const now = control.opts.blocks.now();
+    /* while the switches can't be read nothing is added to them: every folder is off (SETTINGS-78) */
+    if (now.kind === 'problem') return;
+    const pc = control.opts.gameFolders();
+    const { blocks, log } = control.opts;
+    saveLinkTargets({ blocks, log, linkTarget: f => linkTarget(f, pc) }, now.folders);
 }
 
 /** Why a build of `gameId` from `folder` may not start, or null: maps held, the first-time prompt
@@ -317,6 +326,7 @@ export function permissionHostOf(control: PluginControl): PermissionHost {
         /* held for as long as the control: the folders are asked at each call */
         resolveFolder: resolverOf(() => opts.gameFolders()),
         nameOnScreen: dir => nameOnScreen(dir, opts.gameFolders()),
+        linkTarget: folder => linkTarget(folder, opts.gameFolders()),
         loadedGames: () =>
             control.manifests().map(p => ({
                 pluginId: p.manifest.id,

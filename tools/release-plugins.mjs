@@ -5,9 +5,9 @@
  * plugin, in the order given, in its repo beside the core's main checkout (`../<repo name>` from
  * plugins.lock.json, also when run from a worktree; or the folder under the repo's other prefix,
  * when its origin is that repo, `plugin-repo-names.mjs`): pulls,
- * installs, bumps the patch version in `package.json` and `plugin/manifest.json`, commits them
- * through `check-and-commit`, tags `vX.Y.Z`, pushes, and waits for the tag's `release.yml` run
- * to succeed. Then it pins every release with `pin-plugin.mjs`, builds the core and runs
+ * installs, bumps the patch version in `package.json` and `plugin/manifest.json`, commits them with
+ * the release's notes (`release-plugins-notes.mjs`) through `check-and-commit`, tags `vX.Y.Z`,
+ * pushes, and waits for the tag's `release.yml` run to succeed. Then it pins every release with `pin-plugin.mjs`, builds the core and runs
  * `yarn ui:demo` on the pins (the hook refuses pins the demo hasn't passed on, demo-stamp.mjs),
  * and commits the pins through `check-and-commit`. It stops at the first step that fails,
  * saying what was released and how to pin it. It doesn't push the core, verify or deploy: `yarn verify && yarn deploy:chimeraos` stay separate, the deploy with its own guard.
@@ -20,15 +20,17 @@
  * the game's `mapsSince` to the new version, so players are asked to rebuild that game's maps and
  * no other's (docs/specs/release-plugins.md, RELPLUG-03 to 05).
  *
- *   yarn release-plugins --summary "<what the pins bring>" [--trailer "<line>"]... <id>="<note>"...
+ *   yarn release-plugins --summary "<what the pins bring>" [--trailer "<line>"]... <id>...
  *   e.g. yarn release-plugins --summary "rewards on their own line" \
- *            --trailer "Co-Authored-By: …" gamecube="the guide's amounts" ps1="tiers"
+ *            --trailer "Co-Authored-By: …" gamecube ps1
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lockEntry } from './pin-plugin.mjs';
+import { NEVER_RELEASED, notesFile } from './release-page.mjs';
+import { checkNotes, releaseSubject } from './release-plugins-notes.mjs';
 import { folderNamesOf, sameRepoName } from './plugin-repo-names.mjs';
 import {
     checkMapsAgainstManifest,
@@ -54,9 +56,9 @@ export const POLL_MS = 15 * 1000;
  */
 const PUSH_AUTH = ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential'];
 const USAGE =
-    'usage: release-plugins [--remote] --summary "<text>" [--trailer "<line>"]... [--maps <id>/<game>=changed|same]... <id>="<release note>"...';
+    'usage: release-plugins [--remote] --summary "<text>" [--trailer "<line>"]... [--maps <id>/<game>=changed|same]... <id>...';
 
-/** `{ releases: [{ id, note }], summary, trailers, maps }` from the command line; throws on a bad
+/** `{ releases: [{ id }], summary, trailers, maps }` from the command line; throws on a bad
  * one. `maps` is `[{ id, game, changed }]`, from `--maps <id>/<game>=changed|same` (RELPLUG-03). */
 export function parseArgs(argv) {
     const releases = [];
@@ -82,13 +84,12 @@ export function parseArgs(argv) {
             else trailers.push(value);
             continue;
         }
-        const eq = arg.indexOf('=');
-        const id = eq < 0 ? arg : arg.slice(0, eq);
-        const note = eq < 0 ? '' : arg.slice(eq + 1).trim();
-        if (!PLUGIN_ID.test(id) || !note)
-            throw new Error(`"${arg}" is not <id>="<release note>". ${USAGE}`);
-        if (releases.some(r => r.id === id)) throw new Error(`"${id}" is named twice`);
-        releases.push({ id, note });
+        if (!PLUGIN_ID.test(arg))
+            throw new Error(
+                `"${arg}" is not a plugin's id. Its notes go in its own repo, ${notesFile('<version>')}. ${USAGE}`,
+            );
+        if (releases.some(r => r.id === arg)) throw new Error(`"${arg}" is named twice`);
+        releases.push({ id: arg });
     }
     if (!releases.length) throw new Error(`name at least one plugin. ${USAGE}`);
     checkSummary(summary);
@@ -113,7 +114,7 @@ export function checkReleaseIds({ releases }, lock) {
 }
 
 /** Set on the re-run under wait-for-quiet, so arguments are checked once, before the wait. */
-export const VALIDATED_ENV = 'GAMESLATE_RELEASE_ARGS_CHECKED';
+export const VALIDATED_ENV = 'MABEL_RELEASE_ARGS_CHECKED';
 
 /** The next patch version: 0.8.18 → 0.8.19. */
 export function nextPatch(version) {
@@ -214,7 +215,7 @@ export async function releasePlugins(
     { releases, summary, trailers, maps = [], remote = false },
     deps,
 ) {
-    const { run, exists, readFile, writeFile, sleep, now, log, coreDir, reposDir, lock } = deps;
+    const { run, exists, readFile, writeFile, log, coreDir, reposDir, lock } = deps;
     const must = (what, cmd, args, cwd) => {
         const result = run(cmd, args, { cwd });
         if (result.status !== 0) {
@@ -238,17 +239,20 @@ export async function releasePlugins(
     refuseOtherPins();
     checkMapsFirst(repos, maps, readFile);
     warnIfOutOfStep(repos, { run, log, coreDir });
+    for (const repo of repos) {
+        /* RELPLUG-10: on what its origin has, before the first release */
+        pull(repo, must);
+        refuseUncommitted(repo, must);
+        const { version } = JSON.parse(readFile(path.join(repo.dir, VERSIONED_FILES[0])));
+        checkNotes({ ...repo, version: nextPatch(version), maps }, { must, coreDir });
+    }
     const released = [];
     try {
         for (const repo of repos) {
             released.push(
                 await releaseOne(repo, {
+                    ...deps,
                     must,
-                    readFile,
-                    writeFile,
-                    sleep,
-                    now,
-                    log,
                     trailers,
                     maps: maps.filter(m => m.id === repo.id),
                 }),
@@ -350,19 +354,23 @@ function pinAndCheckMaps(
     throw new Error(stops.join('\n\n'));
 }
 
-async function releaseOne(
-    { id, note, slug, dir },
-    { must, readFile, writeFile, sleep, now, log, trailers, maps },
-) {
+const pull = ({ id, dir }, must) =>
     must(`${id}: git pull`, 'git', [...PUSH_AUTH, 'pull', '-q', '--ff-only'], dir);
-    const dirty = must(
-        `${id}: git status`,
-        'git',
-        ['status', '--porcelain', '--', ...VERSIONED_FILES],
-        dir,
-    );
-    if (dirty.trim())
-        throw new Error(`${id}: ${VERSIONED_FILES.join(' or ')} has uncommitted changes`);
+
+/* the notes are checked against what is committed, so nothing they count on may be waiting */
+function refuseUncommitted({ id, dir }, must) {
+    const files = [...VERSIONED_FILES, NEVER_RELEASED];
+    const status = ['status', '--porcelain', '--', ...files];
+    if (must(`${id}: git status`, 'git', status, dir).trim())
+        throw new Error(`${id}: ${files.join(' or ')} has uncommitted changes`);
+}
+
+async function releaseOne(
+    { id, slug, dir },
+    { must, readFile, writeFile, sleep, now, log, trailers, maps, coreDir },
+) {
+    pull({ id, dir }, must);
+    refuseUncommitted({ id, dir }, must);
     must(`${id}: yarn install`, 'yarn', ['install'], dir);
     const texts = VERSIONED_FILES.map(f => readFile(path.join(dir, f)));
     const from = JSON.parse(texts[0]).version;
@@ -372,6 +380,8 @@ async function releaseOne(
             `${id}: package.json says ${from}, plugin/manifest.json ${manifestVersion}`,
         );
     const version = nextPatch(from);
+    /* again: the pull may have brought more than the notes were checked on */
+    checkNotes({ id, dir, version, maps }, { must, coreDir });
     const bumped = VERSIONED_FILES.map((f, i) =>
         withVersion(texts[i], from, version, `${id}'s ${f}`),
     );
@@ -385,11 +395,12 @@ async function releaseOne(
         bumped[1] = withMapsSince(bumped[1], m.game, version, manifestFile);
     }
     VERSIONED_FILES.forEach((f, i) => writeFile(path.join(dir, f), bumped[i]));
-    const message = commitMessage(`chore(release): ${version}: ${note}`, trailers);
+    const subject = releaseSubject(version, readFile(path.join(dir, notesFile(version))));
+    const message = commitMessage(subject, trailers);
     must(
         `${id}: the release commit`,
         'yarn',
-        ['run', 'check-and-commit', '-m', message, ...VERSIONED_FILES],
+        ['run', 'check-and-commit', '-m', message, ...VERSIONED_FILES, notesFile(version)],
         dir,
     );
     must(`${id}: git tag`, 'git', ['tag', `v${version}`], dir);

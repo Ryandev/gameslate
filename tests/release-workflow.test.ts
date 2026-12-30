@@ -139,11 +139,11 @@ describe('release.yml', () => {
     });
 
     it('UPDATES-03: only the sign job, in the release environment, sees the key, in one step that runs the signer', () => {
-        expect(TEXT.match(/secrets\.GAMESLATE_RELEASE_KEY/g)).toHaveLength(1);
+        expect(TEXT.match(/secrets\.MABEL_RELEASE_KEY/g)).toHaveLength(1);
         const sign = job('sign');
         expect(sign).toMatch(/^ {4}environment: release$/m);
         expect(sign).toContain('git merge-base --is-ancestor "$GITHUB_SHA" origin/main');
-        const withKey = steps(sign).filter(s => s.includes('GAMESLATE_RELEASE_KEY'));
+        const withKey = steps(sign).filter(s => s.includes('MABEL_RELEASE_KEY'));
         expect(withKey).toHaveLength(1);
         expect(withKey[0]).not.toMatch(/uses:/);
         expect(withKey[0]).toMatch(
@@ -158,7 +158,7 @@ describe('release.yml', () => {
         /* the build job's files are data, outside the checkout */
         expect(sign).toMatch(/path: \$\{\{ runner\.temp \}\}\/release/);
         /* the step order: the main check before the key */
-        expect(sign.indexOf('merge-base')).toBeLessThan(sign.indexOf('GAMESLATE_RELEASE_KEY'));
+        expect(sign.indexOf('merge-base')).toBeLessThan(sign.indexOf('MABEL_RELEASE_KEY'));
     });
 
     it('LINUXINSTALL-20: the build hands the Linux entry on, the signed files carry its signature, and no key, secret or permission is added', () => {
@@ -173,12 +173,12 @@ describe('release.yml', () => {
     it('UPDATES-06: the release carries the zip, the manifest, the statement, their signatures and the tarball', () => {
         const publish = job('publish');
         /* and the installer, from the zip (INSTALLER-11) */
-        expect(publish).toMatch(/needs: \[build, installer, sign\]/);
+        expect(publish).toMatch(/needs: \[page, build, installer, sign\]/);
         for (const file of [
-            '"gameslate-$v.tar.gz"',
-            '"gameslate-$v.tar.gz.sha256"',
-            '"GameSlate-$v-windows.zip"',
-            '"GameSlate-$v-windows.zip.sha256"',
+            '"mabel-$v.tar.gz"',
+            '"mabel-$v.tar.gz.sha256"',
+            '"Mabel-$v-windows.zip"',
+            '"Mabel-$v-windows.zip.sha256"',
             'update-manifest.json',
             'update-manifest.json.sig',
             'linux-manifest.json',
@@ -189,6 +189,8 @@ describe('release.yml', () => {
             expect(publish).toContain(file);
         expect(publish).toContain('test -f "release/$f" || { echo "missing release/$f"; exit 1; }');
         expect(publish).toContain('gh release create "$GITHUB_REF_NAME" release/*');
+        /* the README, the site and the updater ask for the latest release: said, not left to GitHub */
+        expect(publish).toMatch(/gh release create .* --latest$/m);
     });
 });
 
@@ -357,6 +359,12 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
             '.github/workflows/release.yml',
             'tools/package-*.mjs',
             'tools/release-manifest.mjs',
+            'tools/release-draft.mjs',
+            'tools/release-notes.mjs',
+            'tools/release-page.mjs',
+            'tools/release-private.mjs',
+            'tools/secret-patterns.ere',
+            'release-notes/**',
             'tools/remove-after-exit.mjs',
             'tools/reproducible-tar.mjs',
             'tools/update-signing.mjs',
@@ -392,7 +400,14 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
 
     it('UPDATES-28: the sign and publish jobs, and the release environment, run only on a pushed v* tag', () => {
         const jobs = WORKFLOW.jobs;
-        expect(Object.keys(jobs)).toEqual(['build', 'installer', 'vouch', 'sign', 'publish']);
+        expect(Object.keys(jobs)).toEqual([
+            'page',
+            'build',
+            'installer',
+            'vouch',
+            'sign',
+            'publish',
+        ]);
         /* the jobs that can reach the key or write: the environment, a secret, a write token */
         const guarded = Object.entries(jobs)
             .filter(
@@ -417,7 +432,7 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
         expect(TEXT).not.toMatch(/pull_request_target|workflow_run|id-token/);
         /* the rehearsal runs the build, the installer and the vouch on every event */
         for (const run of [TAG_PUSH, ...REHEARSALS])
-            for (const name of ['build', 'installer', 'vouch'])
+            for (const name of ['page', 'build', 'installer', 'vouch'])
                 expect(jobRuns(jobs[name] ?? { steps: [] }, run), `${name} on ${run.event}`).toBe(
                     true,
                 );
@@ -426,7 +441,7 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
         expect(TEXT).not.toMatch(/needs\.[\w-]+\.outputs/);
         expect(JSON.stringify(jobs['build'])).not.toMatch(/\benv\.RELEASE\b|\$\{?RELEASE\b/);
         /* and no step or job that could fail lets the run go on */
-        for (const name of ['build', 'installer', 'vouch', 'sign', 'publish']) {
+        for (const name of Object.keys(jobs)) {
             const job = jobs[name];
             if (!job) throw new Error(name);
             expect(job, name).not.toHaveProperty('continue-on-error');
@@ -448,6 +463,19 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
             step('build', "The manifest, with the tag's notes"),
         ];
         const standIn = step('build', "The manifest, with a rehearsal's stand-in notes");
+        /* the page job: the same checkout, the notes' page or a stand-in's, uploaded on a tag alone */
+        const page = WORKFLOW.jobs['page'];
+        if (!page) throw new Error('no page job');
+        const standInPage = step('page', 'The page, for a rehearsal');
+        expect(standInPage.run).toBe('node tools/release-page.mjs page --rehearsal --out page');
+        expect(page.steps.filter(s => !stepsRun(page, TAG_PUSH).includes(s))).toEqual([
+            standInPage,
+        ]);
+        for (const run of REHEARSALS)
+            expect(page.steps.filter(s => !stepsRun(page, run).includes(s))).toEqual([
+                step('page', "The page, from the release's notes"),
+                page.steps.find(s => s.with?.['name'] === 'page'),
+            ]);
         expect(tagOnly[2]?.run).toBe(
             'node tools/release-manifest.mjs build --tag "$GITHUB_REF_NAME"',
         );
@@ -481,10 +509,12 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
     it('UPDATES-28: a rehearsal uploads only the build’s files, named as such and kept a day; a release’s are the ones the sign and publish jobs read', () => {
         const jobs = WORKFLOW.jobs;
         const all = (run: Run, action: 'upload' | 'download') =>
-            ['build', 'installer', 'vouch'].flatMap(n =>
+            ['page', 'build', 'installer', 'vouch'].flatMap(n =>
                 artifacts(jobs[n] ?? { steps: [] }, run, action),
             );
         expect(all(TAG_PUSH, 'upload')).toEqual([
+            /* the page apart from the release's files, which publish uploads whole (RELPAGE-12) */
+            { name: 'page', days: undefined },
             { name: 'release', days: 0 },
             { name: 'installer', days: undefined },
         ]);
@@ -492,7 +522,7 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
         const read = ['sign', 'publish']
             .flatMap(n => artifacts(jobs[n] ?? { steps: [] }, TAG_PUSH, 'download'))
             .map(a => a.name);
-        expect(read).toEqual(expect.arrayContaining(['release', 'installer']));
+        expect(read).toEqual(expect.arrayContaining(['release', 'installer', 'page']));
         for (const run of REHEARSALS) {
             expect(all(run, 'upload')).toEqual([{ name: 'rehearsal-not-a-release', days: 1 }]);
             expect(all(run, 'download').map(a => a.name)).toEqual([
@@ -526,18 +556,18 @@ describe('release.yml’s scripts, run (UPDATES-03, 28)', () => {
             JSON.stringify({
                 version,
                 zip: {
-                    name: `GameSlate-${version}-windows.zip`,
+                    name: `Mabel-${version}-windows.zip`,
                     size,
                     sha256: crypto.createHash('sha256').update(zip).digest('hex'),
                 },
             });
-        fs.writeFileSync(path.join(tmp, 'GameSlate-2.4.0-windows.zip'), zip);
+        fs.writeFileSync(path.join(tmp, 'Mabel-2.4.0-windows.zip'), zip);
         const tar = Buffer.from('a tarball');
-        fs.writeFileSync(path.join(tmp, 'gameslate-2.4.0.tar.gz'), tar);
+        fs.writeFileSync(path.join(tmp, 'mabel-2.4.0.tar.gz'), tar);
         const linux = (
             size = tar.length,
             sha = crypto.createHash('sha256').update(tar).digest('hex'),
-        ) => JSON.stringify({ tarball: { name: 'gameslate-2.4.0.tar.gz', size, sha256: sha } });
+        ) => JSON.stringify({ tarball: { name: 'mabel-2.4.0.tar.gz', size, sha256: sha } });
         fs.writeFileSync(path.join(tmp, 'linux-manifest.json'), linux());
         const summary = path.join(tmp, 'summary.md');
         const vouch = (release: string, ref: string) => {
@@ -552,7 +582,7 @@ describe('release.yml’s scripts, run (UPDATES-03, 28)', () => {
         fs.writeFileSync(path.join(tmp, 'update-manifest.json'), manifest('2.4.0'));
         const release = vouch('true', 'v2.4.0');
         expect(release.status).toBe(0);
-        expect(release.summary).toContain('GameSlate-2.4.0-windows.zip');
+        expect(release.summary).toContain('Mabel-2.4.0-windows.zip');
         expect(release.summary).not.toContain('Rehearsal');
         /* a release whose tag isn't the manifest's version fails */
         expect(vouch('true', 'v2.4.1').status).not.toBe(0);
@@ -571,7 +601,7 @@ describe('release.yml’s scripts, run (UPDATES-03, 28)', () => {
         expect(vouch('true', 'v2.4.0').status).not.toBe(0);
         fs.writeFileSync(
             path.join(tmp, 'linux-manifest.json'),
-            linux().replace('gameslate-2.4.0.tar.gz', 'gameslate-2.4.1.tar.gz'),
+            linux().replace('mabel-2.4.0.tar.gz', 'mabel-2.4.1.tar.gz'),
         );
         expect(vouch('true', 'v2.4.0').status).not.toBe(0);
     });

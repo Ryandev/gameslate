@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { STORAGE_GAME_ID } from '@gameslate/sdk';
+import { STORAGE_GAME_ID } from '@mabelguide/sdk';
 import { folderBytes } from '../cli/uninstall.js';
 import { replaceFile, type ReplaceIo } from '../config/replace-file.js';
 import { lastRunOf, recordEnded, type AssetCode } from '../assets/build-record.js';
@@ -8,7 +8,7 @@ import { codeOf, LEFTOVER_PREFIX, removeTree } from './delete-leftovers.js';
 
 /*
  * Delete a game's built maps (SETTINGS-690 to 695, 711, 712). The only thing removed is the folder
- * GameSlate built for one game, inside the maps folder: the id is matched against the names found
+ * Mabel built for one game, inside the maps folder: the id is matched against the names found
  * there and never joined into a path, and no link is followed.
  */
 
@@ -92,7 +92,7 @@ export async function deleteMaps(deps: DeleteMapsDeps, gameId: string): Promise<
 async function deleteClaimed(deps: DeleteMapsDeps, gameId: string): Promise<DeleteMapsAnswer> {
     const entry = await folderEntry(deps.mapsDir, gameId);
     if (entry === undefined) return { kind: 'nothing-built' };
-    /* a link or a file in the folder's place is not GameSlate's own: left as it is */
+    /* a link or a file in the folder's place is not Mabel's own: left as it is */
     if (!entry.isDirectory()) return { kind: 'not-a-folder' };
     const dir = path.join(deps.mapsDir, entry.name);
     if (lastRunOf(dir)?.runningElsewhere === true) return { kind: 'building' };

@@ -37,7 +37,7 @@ describe('the engine build is pinned', () => {
         const check = read('tools/ui-check-demo-page.mjs');
         expect(check).not.toMatch(/devNull|\/dev\/null/);
         expect(check).toMatch(
-            /if \(process\.env\.GAMESLATE_DEMO_SHOT\) \{\s*await [\w.]+\.screenshot\(\{ path: process\.env\.GAMESLATE_DEMO_SHOT \}\)/,
+            /if \(process\.env\.MABEL_DEMO_SHOT\) \{\s*await [\w.]+\.screenshot\(\{ path: process\.env\.MABEL_DEMO_SHOT \}\)/,
         );
     });
 
@@ -54,6 +54,39 @@ describe('the engine build is pinned', () => {
         expect(pinned).toMatch(/^wasm_sha256=[0-9a-f]{64}$/m);
         expect(pinned).toMatch(/^js_sha256=[0-9a-f]{64}$/m);
         expect(pinned).not.toMatch(/=0{64}$/m);
+    });
+
+    /* only CI builds the engine, so without this an edit of the text shows there first: the rename to
+     * Mabel changed the text and the path below, and neither was seen until the engine job (#1174) */
+    it.skipIf(process.platform === 'win32')(
+        'DEMO-45: SOURCE-PINNED holds the SOURCE.txt that build.sh writes for the pinned engine',
+        () => {
+            const script = read('tools/demo-engine/build.sh');
+            const ci = read('tools/demo-engine/ci-build.sh');
+            const heredoc = /SOURCE\.txt" (<<TXT\n[\s\S]*?\nTXT\n)/.exec(script)?.[1];
+            const written = spawnSync('bash', ['-c', `cat ${heredoc}`], {
+                encoding: 'utf8',
+                env: {
+                    PATH: process.env.PATH,
+                    head: /^DOOM_COMMIT=([0-9a-f]{40})/m.exec(ci)?.[1],
+                    emsdk_commit: /^EMSDK_COMMIT=([0-9a-f]{40})/m.exec(ci)?.[1],
+                    EMSCRIPTEN: /^EMSCRIPTEN=(\S+)/m.exec(script)?.[1],
+                    sha: ENGINE_PIN.wasmSha256,
+                    js_sha: ENGINE_PIN.jsSha256,
+                },
+            }).stdout;
+            expect(read('tools/demo-engine/SOURCE-PINNED')).toContain(
+                `${sha256(written)}  SOURCE.txt\n`,
+            );
+        },
+    );
+
+    it('DEMO-22: both build scripts build the libraries at the one path the pinned wasm holds', () => {
+        const paths = ['build.sh', 'build-twice.sh'].map(
+            f => /MABEL_ENGINE_CACHE:-([^}]+)\}/.exec(read(`tools/demo-engine/${f}`))?.[1],
+        );
+        expect(paths[0]).toMatch(/^\/tmp\//);
+        expect(paths[1]).toBe(paths[0]);
     });
 
     it('DEMO-22: the engine workflow runs on a pull request that touches the engine, reads only, and pins every action', () => {
@@ -125,8 +158,8 @@ echo "stub build $n"
                 encoding: 'utf8',
                 env: {
                     ...process.env,
-                    GAMESLATE_ENGINE_PINNED: pinned,
-                    GAMESLATE_ENGINE_CACHE: path.join(dir, 'cache'),
+                    MABEL_ENGINE_PINNED: pinned,
+                    MABEL_ENGINE_CACHE: path.join(dir, 'cache'),
                 },
             },
         );
@@ -222,7 +255,7 @@ describe.skipIf(process.platform === 'win32')('verifying an engine another job b
             const verify = () =>
                 spawnSync('bash', [path.join(ENGINE, 'verify-engine.sh'), engine], {
                     encoding: 'utf8',
-                    env: { ...process.env, GAMESLATE_ENGINE_PINNED: pinned },
+                    env: { ...process.env, MABEL_ENGINE_PINNED: pinned },
                 });
             expect(verify().status).toBe(0);
             fs.writeFileSync(path.join(engine, 'websockets-doom.js'), 'tampered');

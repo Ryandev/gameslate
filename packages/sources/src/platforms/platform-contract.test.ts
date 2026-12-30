@@ -8,7 +8,7 @@ import { LiveCopyPicker, SAMPLE_GAP_MS } from './common/live-copy.js';
 import { RAM_NOT_FOUND_MS } from './common/ram-locator.js';
 import { MemorySearches } from './common/ram-search.js';
 import { RDRAM_BYTES, ROM_HEAD_BYTES } from './n64/n64.js';
-import type { N64RamAnchor } from '@gameslate/sdk/plugin';
+import type { N64RamAnchor } from '@mabelguide/sdk/plugin';
 import { createN64Platform, type N64Files } from './n64/n64-platform.js';
 import { fakeEmulator, fakeRom } from './n64/testing/n64-fakes.js';
 import { PLATFORMS, type Platform } from './platform.js';
@@ -32,6 +32,13 @@ import {
     fakeXbox360Iso,
 } from './xbox360/testing/xbox360-fakes.js';
 import { createXbox360Platform } from './xbox360/xbox360-platform.js';
+import { createSnesPlatform } from './snes/snes-platform.js';
+import {
+    FAKE_SNES9X_BYTES,
+    FAKE_WRAM_MARK,
+    fakeSnes9x,
+    fakeSnesRom,
+} from './snes/testing/snes-fakes.js';
 import { fakePsxEmulator, fakePsxImage, sliceReaderOf } from './psx/testing/psx-fakes.js';
 
 /*
@@ -249,6 +256,26 @@ const FIXTURES: PlatformFixture[] = [
         }),
         /* the PE image Xenia loaded at the executable's base */
         probe: { address: 0x82000000n, bytes: fakePeHead().slice(0, 4) },
+        anchor: 'refused',
+        anchoredCode: () => undefined,
+    },
+    {
+        id: 'snes',
+        create: files =>
+            createSnesPlatform({ readHead: (p, n) => files.get(p)?.slice(0, n) ?? null }),
+        imageFile: '/roms/game.sfc',
+        image: fakeSnesRom(),
+        companions: new Map(),
+        buildId: 'SNES-TEST-CARTRIDGE.1234.v1',
+        /* a Snes9x per copy, each with its own cartridge, table and RAM; its pointers are real
+         * addresses, so each is made for where it goes */
+        emulator: copies => {
+            const starts = copies.map((offset, i) => offset + i * FAKE_SNES9X_BYTES);
+            const bytes = new Uint8Array(Math.max(0, ...starts) + FAKE_SNES9X_BYTES);
+            for (const start of starts) bytes.set(fakeSnes9x(REGION_START + BigInt(start)), start);
+            return emulatorWith(bytes);
+        },
+        probe: { address: 0x7e0100n, bytes: FAKE_WRAM_MARK },
         anchor: 'refused',
         anchoredCode: () => undefined,
     },

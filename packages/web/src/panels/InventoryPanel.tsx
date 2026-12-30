@@ -8,7 +8,7 @@ import {
     type PackData,
     type GameState,
     type PackFault,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { useId } from 'react';
 import type { InventoryOptions } from '../settings/appConfig.js';
 import { humanizeId } from '../settings/appConfig.js';

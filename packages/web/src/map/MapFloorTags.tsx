@@ -1,4 +1,4 @@
-import type { MapLayer } from '@gameslate/sdk';
+import type { MapLayer } from '@mabelguide/sdk';
 import { IconLock } from '../icons.js';
 import { arrowOf, floorExitLabel, type FloorExit } from '../nav/floorExits.js';
 import { opposite, sideOf, wayName, wayNames } from '../nav/wayNames.js';

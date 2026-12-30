@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { guardNotNull, type PluginManifest } from '@gameslate/sdk';
+import { guardNotNull, type PluginManifest } from '@mabelguide/sdk';
 import type { AssetJob, JobResult } from '../assets/job.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';

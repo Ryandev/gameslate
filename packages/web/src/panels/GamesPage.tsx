@@ -106,8 +106,8 @@ function GameList(props: {
         <>
             <p className="plugin-row-line">
                 {props.entries.length === 1
-                    ? '1 game GameSlate can follow.'
-                    : `${props.entries.length} games GameSlate can follow.`}
+                    ? '1 game Mabel can follow.'
+                    : `${props.entries.length} games Mabel can follow.`}
             </p>
             <label className="game-find">
                 <span className="settings-group-title">Find a game</span>
@@ -317,6 +317,7 @@ function GamesBody(props: {
                     job={props.api.data?.job ?? null}
                     api={props.api}
                     foldersError={props.api.data?.foldersError ?? null}
+                    home={props.api.data?.home}
                 />
             );
         case 'system':

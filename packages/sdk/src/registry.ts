@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { CELL_ID_PATTERN } from './cell-id.js';
 import { ConditionSchema } from './condition.js';
+import { CloseUpSchema, closeUpBoxProblems } from './map/close-up.js';
 import { CameraSchema } from './map/camera-schema.js';
 import { levelProblems } from './map/levels.js';
+import { RoomThingSchema } from './map/room-things.js';
 import { placeLinkProblems } from './map/place-links.js';
 import { boundedId } from './state/state-limits.js';
 import { GameCapabilitySchema } from './types.js';
@@ -172,6 +174,10 @@ export const MapLayerSchema = z.object({
      * game itself makes (a door scribbled shut, the same door open); a condition not read draws
      * nothing (MAP-579 to MAP-581, sdk change #1064) */
     drawnWhen: z.record(MapCellIdSchema, ConditionSchema).optional(),
+    /** the mode a map with a picture opens in until the player picks one on such a map: a picture whose
+     * places don't line up with the player's, say. Left out, Render, as every map (MAP-591, sdk
+     * 0.55.0) */
+    opensAs: z.literal('outline').optional(),
     /** the names of the places it draws, as text over each (MAP-31, sdk 0.12.0) */
     placeNames: z.array(PlaceNameSchema).optional(),
     /** where the floor is, broadest first, its own level last ("Lea Monde", "Wine Cellar",
@@ -181,6 +187,12 @@ export const MapLayerSchema = z.object({
      * floor's name gives nothing away early (SPOILERS-36, sdk 0.31.0); the floor shown is always
      * listed */
     revealWhen: ConditionSchema.optional(),
+    /** the things to use in its rooms, by the catalogue's `roomThings` kinds: never drawn, told to
+     * the player's AI when they ask from that room (CHAT-20, sdk 0.58.0) */
+    things: z.array(RoomThingSchema).max(2000).optional(),
+    /** a close picture of each cell, drawn in the place of its flat drawing once the Map is zoomed
+     * in (MAP-603, MAP-604, sdk NEXT); an older core drops it and draws as before */
+    closeUp: CloseUpSchema.optional(),
 });
 export type MapLayer = z.infer<typeof MapLayerSchema>;
 
@@ -288,7 +300,30 @@ export const GameManifestSchema = GameManifestObjectSchema.superRefine((m, ctx) 
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['locations'], message });
     for (const message of placeLinkProblems(m))
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['locations'], message });
+    for (const message of manifestCloseUpProblems(m))
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['locations'], message });
 });
+
+/* MAP-604: a close picture's box lies inside its floor's canvas (a floor's own, else its place's);
+ * a shared floor with no canvas of its own has no place's to hold it to here */
+function manifestCloseUpProblems(
+    m: Pick<z.infer<typeof GameManifestObjectSchema>, 'locations' | 'sharedLayers'>,
+): string[] {
+    const own = Object.entries(m.locations).flatMap(([placeId, loc]) =>
+        (loc.map?.layers ?? []).flatMap(layer => {
+            const viewBox = layer.viewBox ?? loc.map?.viewBox;
+            return layer.closeUp && viewBox
+                ? closeUpBoxProblems(layer.closeUp, viewBox, `${placeId} ${layer.id}`)
+                : [];
+        }),
+    );
+    const shared = (m.sharedLayers ?? []).flatMap(layer =>
+        layer.closeUp && layer.viewBox
+            ? closeUpBoxProblems(layer.closeUp, layer.viewBox, `shared ${layer.id}`)
+            : [],
+    );
+    return [...own, ...shared];
+}
 export type GameManifest = z.infer<typeof GameManifestSchema>;
 
 export const HintNodeSchema = z.object({

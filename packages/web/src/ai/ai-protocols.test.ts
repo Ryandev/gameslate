@@ -56,8 +56,12 @@ describe('Anthropic requests', () => {
 
     it('answer short calls on Haiku with a smaller budget, without thinking', () => {
         const fast = chatRequest(anthropic, { systemPrompt: 's', turns, fast: true, spend: SPEND });
-        expect(fast.body).toMatchObject({ model: 'claude-haiku-4-5', max_tokens: 1200 });
-        expect(fast.body).not.toHaveProperty('thinking');
+        expect(fast.body).toMatchObject({
+            model: 'claude-haiku-5-5',
+            max_tokens: 1200,
+            /* it thinks unless told not to, and thinking counts toward max_tokens */
+            thinking: { type: 'disabled' },
+        });
         const full = chatRequest(anthropic, {
             systemPrompt: 's',
             turns,
@@ -65,9 +69,9 @@ describe('Anthropic requests', () => {
             spend: SPEND,
         });
         expect(full.body).toMatchObject({
-            model: 'claude-sonnet-5-5',
-            max_tokens: 2048,
-            thinking: { type: 'between_tools' },
+            model: 'claude-sonnet-5-6',
+            max_tokens: 4096,
+            output_config: { effort: 'low' },
         });
     });
 
@@ -94,7 +98,7 @@ describe('Anthropic requests', () => {
         const test = testRequest(anthropic, SPEND);
         expect(test.url).toBe(chat.url);
         expect(test.headers).toEqual(chat.headers);
-        expect(test.body).toMatchObject({ stream: true, max_tokens: 2048, model: anthropic.model });
+        expect(test.body).toMatchObject({ stream: true, max_tokens: 4096, model: anthropic.model });
     });
 });
 
@@ -245,7 +249,9 @@ describe("providerErrorText: the provider's own words", () => {
         [500, '', 'The AI answered 500 with no message.'],
         /* a long message is cut like a long page */
         [400, JSON.stringify({ error: { message: 'm'.repeat(1000) } }), 'm'.repeat(300)],
-    ])('%i %s', (status, body, expected) => expect(providerErrorText(status, body)).toBe(expected));
+    ])('%i %s', (status, body, expected) =>
+        expect(providerErrorText(limited('openai', HOST), status, body)).toBe(expected),
+    );
 });
 
 describe('parseModelPrices', () => {

@@ -27,7 +27,7 @@ import {
 export const NOT_OFFERED = 'nothing offers that game';
 export const NOT_THIS_GAMES_FOLDER = "that isn't a folder this game's maps are built from";
 export const NOT_KEPT = "That change didn't hold: it was not kept";
-export const GAME_UNKNOWN = 'GameSlate knows nothing of that game';
+export const GAME_UNKNOWN = 'Mabel knows nothing of that game';
 export const MIXED_LIVE =
     'Some of its games are set on their own: use each game’s switch in Permissions';
 
@@ -44,6 +44,8 @@ export interface PermissionHost {
     resolveFolder: FolderResolver;
     /** how a saved real folder is named to a device: this start's alias, never the path (GAMEDIR-07) */
     nameOnScreen(dir: string): string;
+    /** the real folder a name reaches through a link, or null when the name is the folder's own */
+    linkTarget(folder: string): string | null;
     /** the plugins that are loaded, with their games */
     loadedGames(): readonly LoadedGames[];
     /** whether the PC has answered where its game folders are (a hold on maps waits for it) */
@@ -137,7 +139,7 @@ export class PermissionWriter {
         return held(now) ? null : NOT_KEPT;
     }
 
-    /** "Let GameSlate read this game". Turning it on forgets a Never and nothing else, so the
+    /** "Let Mabel read this game". Turning it on forgets a Never and nothing else, so the
      * game asks first; it never records an Allow (SETTINGS-258, 259). */
     setRead(gameId: string, on: boolean): string | null {
         const offered = this.host.offered(gameId) !== null;
@@ -264,11 +266,16 @@ export class PermissionWriter {
 
     /* A block is saved under the folder's real path: the name the cog offers an agreed folder by
      * (`@…`) is new at each start, so a block saved under it would match nothing after a restart
-     * (GAMEDIR-44). The path stays in the file and never reaches a screen or an answer. */
+     * (GAMEDIR-44). A name that is a link is saved with the folder it leads to, so the folder stays
+     * off when the link goes or is moved (SETTINGS-297). The path stays in the file and never reaches
+     * a screen or an answer. */
     private blockFolder(folder: string, offered: boolean): string | null {
         const name = folder.startsWith('@') ? this.host.resolveFolder(folder) : folder;
         if (name.startsWith('@')) return NOT_THIS_GAMES_FOLDER;
-        return this.host.blocks.setFolder(name, true, offered);
+        const problem = this.host.blocks.setFolder(name, true, offered);
+        const real = this.host.linkTarget(name);
+        if (problem !== null || real === null) return problem;
+        return this.host.blocks.setFolder(real, true, offered);
     }
 
     private isOff(now: Extract<BlocksNow, { kind: 'ok' }>, folder: string): boolean {
@@ -466,7 +473,7 @@ export class PermissionWriter {
      * 268, 270). It only reduces, and does nothing the second time. Returns a reason, or null.
      */
     reconcile(announce: boolean): string | null {
-        /* what an older GameSlate reduced since our last write comes in first (SETTINGS-295) */
+        /* what an older Mabel reduced since our last write comes in first (SETTINGS-295) */
         const absorbed = this.host.blocks.permissions.absorbLegacy();
         if (absorbed.kind === 'problem') return absorbed.reason;
         const moved = absorbed.kind === 'absorbed';
@@ -483,7 +490,7 @@ export class PermissionWriter {
             return null;
         }
         for (const folder of new Set(maps)) {
-            const problem = this.host.blocks.setFolder(folder, true, true);
+            const problem = this.blockFolder(folder, true);
             if (problem !== null) return problem;
         }
         if (live.length > 0) {

@@ -8,9 +8,9 @@ import {
     type OpenRefused,
     type Platform,
     type ProcessEntry,
-} from '@gameslate/sources';
-import { isNeverRead, type ProblemRecord } from '@gameslate/sdk';
-import type { PluginSession } from '@gameslate/sdk/plugin';
+    type ReadingSession,
+} from '@mabelguide/sources';
+import { isNeverRead, type ProblemRecord } from '@mabelguide/sdk';
 import type { PinnedSource } from '../config/build-pins.js';
 import { isPlainWindowsPath } from '../game-folders/windows-rule.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
@@ -23,7 +23,7 @@ import { EmulatorQuestion, type EmulatorDesk } from './emulator-question.js';
 import type { EmulatorAccess, OpenEmulator } from './emulator-access.js';
 import type { ReadingNow } from './reading-now.js';
 import { waitsToRestart } from './restart-wait.js';
-import type { GameSlateDaemon } from '../server.js';
+import type { MabelDaemon } from '../server.js';
 
 /*
  * The daemon's own reader on Windows (docs/specs/windows-memory.md): the named disc's game read
@@ -46,7 +46,7 @@ const FAILED_SAMPLES = 3;
 export type DiscAnswer = { path: string } | { notice: string; whenEmulatorRuns?: true };
 
 type Daemon = Pick<
-    GameSlateDaemon,
+    MabelDaemon,
     | 'hasIpcBridge'
     | 'hasUnintroducedWrapper'
     | 'reportUnsupported'
@@ -63,7 +63,7 @@ interface DiscGame {
 
 interface Streaming {
     plugin: PinnedSource;
-    session: PluginSession;
+    session: ReadingSession;
     emulator: OpenEmulator;
     run: RunIdentity;
     exeName: string;
@@ -90,7 +90,7 @@ export class ProcessAttach {
         private readonly desk: EmulatorDesk,
         private plugins: readonly PinnedSource[],
         private readonly host: {
-            /** the disc to read: the player's (GAMESLATE_DISC), or the one found by itself; else
+            /** the disc to read: the player's (MABEL_DISC), or the one found by itself; else
              * why there's none, for the screens (DISC-02, 03) */
             disc: () => DiscAnswer;
             hashes: ImageHashes;
@@ -275,7 +275,7 @@ export class ProcessAttach {
         }
         const { startTime } = known;
         /* a file on a share, which no screen can name and no folder rule can judge, is one the
-         * question says GameSlate can't see (SETTINGS-368) */
+         * question says Mabel can't see (SETTINGS-368) */
         const file = isPlainWindowsPath(known.path) ? known.path : null;
         return { gameId, pid: entry.pid, buildId, startTime, path: file, via: 'emulator-memory' };
     }
@@ -401,7 +401,7 @@ export class ProcessAttach {
             this.host.log(`${s.plugin.gameId}: ${s.exeName} exited`);
             return this.stop('stopped');
         }
-        let state: ReturnType<PluginSession['poll']>;
+        let state: ReturnType<ReadingSession['poll']>;
         try {
             state = s.session.poll();
         } catch (e) {
@@ -412,6 +412,8 @@ export class ProcessAttach {
             return;
         }
         s.failures = 0;
+        /* closed in the emulator, or another loaded: looked for afresh at the next look */
+        if (s.session.gone()) return this.stop('stopped');
         if (state) {
             this.daemon.ingestGameState(
                 s.plugin.gameId,

@@ -1,5 +1,5 @@
-import type { Catalogue, GameState } from '@gameslate/sdk';
-import { counterRowViews } from '@gameslate/sdk';
+import type { Catalogue, GameState } from '@mabelguide/sdk';
+import { counterRowViews } from '@mabelguide/sdk';
 import type { InventoryCounter } from './panels/InventoryPanel.js';
 
 /** The key and token counters the Inventory panel shows for this state: the pack's counter row. */

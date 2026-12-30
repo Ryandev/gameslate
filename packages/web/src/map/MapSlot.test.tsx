@@ -1,4 +1,4 @@
-import type { BuildAsk } from '@gameslate/sdk';
+import type { BuildAsk } from '@mabelguide/sdk';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppModel } from '../hooks/useAppModel.js';
@@ -295,7 +295,7 @@ describe('NoMap', () => {
         stubPluginsOf(pluginOf());
         const t = render(paired(<NoMap m={model(asking)} />));
         await settle();
-        expect(t.text()).toContain('~/Games/g: every .z64 file');
+        expect(t.text()).toContain('Reads .z64 files from:~/Games/g');
         expect(t.button('Allow and build')).toBeDefined();
         t.unmount();
     });
@@ -441,7 +441,7 @@ describe('NoMap', () => {
         const t = render(<NoMap m={model(asking)} />);
         await settle();
         expect(t.button('Allow and build')).toBeUndefined();
-        expect(t.text()).not.toContain('~/Games/g: every .z64 file');
+        expect(t.text()).not.toContain('Reads .z64 files from:~/Games/g');
         t.unmount();
     });
 

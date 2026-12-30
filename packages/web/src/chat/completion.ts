@@ -10,26 +10,28 @@ import type {
     MapTrail,
     ObjectiveMeta,
     SessionEvent,
-} from '@gameslate/sdk';
-import { filterHintGraph, guard, variantShuffling } from '@gameslate/sdk';
+} from '@mabelguide/sdk';
+import { filterHintGraph, guard, variantShuffling } from '@mabelguide/sdk';
 import type { ChatOptions } from '../settings/appConfig.js';
 import type { ChatTurn, ReplyAction } from '../ai/llm.js';
 import {
     hasNeededLimit,
-    limitExempt,
+    holdsKey,
     LIMIT_NEEDED_MESSAGE,
     settingsProblem,
     type LlmSettings,
 } from '../ai/ai-settings.js';
 import { insecureServerProblem } from '../connection/secure-page.js';
-import type { TokenUsage } from '../ai/ai-protocols.js';
-import { limitMessage, limitState, type ReplyEnd, type UsageRecord } from '../ai/llm-usage.js';
+import { limitMessage, limitState, type UsageRecord } from '../ai/llm-usage.js';
 import { sanitizeChatHistoryForLlm, stripTrailTagForDisplay } from '../ai/llm.js';
 import { decodeDataEscapes, userTurnText, type Asked } from '../prompt/prompt-data.js';
+import { PROMPT_LIMITS } from '../prompt/prompt-limits.js';
 import { buildSpoilerSafeSystemPrompt } from '../prompt/system-prompt.js';
+import { heldBackNote, KEY_QUESTION, notesToSend, turnsToSend } from '../notes/keyNotes.js';
 import type { CategoryShown } from '../map/pinVisibility.js';
 import { resolveTrailFromReplyOrQuery } from '../ai/reply-actions.js';
 import { streamLlmReply } from '../ai/llm-stream.js';
+import { replyCount, type OnReplyUsage } from '../ai/reply-count.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 export type HintTier = 1 | 2 | 3;
@@ -53,8 +55,7 @@ export interface CompletionContext {
     llmSettings: LlmSettings;
     /** this device's token count so far (SETTINGS-11) */
     aiUsage: UsageRecord;
-    /** a reply's reported usage (null when the provider gave none) and how it ended */
-    onReplyUsage: (usage: Partial<TokenUsage> | null, end: ReplyEnd) => void;
+    onReplyUsage: OnReplyUsage;
     now: () => Date;
     /** whether pins of this category may be offered (`categoryOfferedFor`) */
     categoryShown: CategoryShown;
@@ -73,6 +74,9 @@ export interface CompletionRequest {
     /** the map pin the question is about (never set for a general nudge) */
     focusedLandmark?: MapLandmark;
     fast?: boolean;
+    /** answers with this model instead of the chosen one: the question asked again while that
+     * one is busy, before the new choice has reached the page (SETTINGS-840) */
+    model?: string | undefined;
     skipActions?: boolean;
     multiWayfind?: boolean;
     offMapTarget?: boolean;
@@ -182,11 +186,12 @@ async function streamReply(
     req: CompletionRequest,
     systemPrompt: string,
 ): Promise<string> {
-    let raw = '';
-    /* counted however the reply ends: a stream that fails midway was still paid for */
-    let usage: Partial<TokenUsage> | null = null;
-    let completed = false;
     const userMessage = userTurnText(req.prompt, req.asked);
+    /* what goes out: the last turns as sent, suggested ones as data */
+    const history = sanitizeChatHistoryForLlm(req.priorTurns).map(t => t.content);
+    const sent = [systemPrompt, ...history, userMessage];
+    const counted = replyCount(ctx.llmSettings, sent, ctx.onReplyUsage);
+    let completed = false;
     try {
         await streamLlmReply({
             settings: ctx.llmSettings,
@@ -197,44 +202,43 @@ async function streamReply(
             spend: { usage: ctx.aiUsage, now: ctx.now() },
             signal: req.signal,
             onChunk: delta => {
-                raw += delta;
-                req.onPartial?.(stripTrailTagForDisplay(raw));
+                counted.onText(delta);
+                req.onPartial?.(stripTrailTagForDisplay(counted.text()));
             },
-            onUsage: u => {
-                usage = u;
-            },
+            onUsage: counted.onUsage,
+            onMayCharge: counted.onMayCharge,
         });
         completed = true;
     } finally {
-        /* what goes out: the last turns as sent, suggested ones as data */
-        const history = sanitizeChatHistoryForLlm(req.priorTurns).map(t => t.content);
-        const sent = [systemPrompt, ...history, userMessage];
-        /* estimated only for a reply the AI answered (it finished, or sent text) and that may
-         * charge; a refusal before any reply (a 503) is left uncounted, as before */
-        const answered = completed || raw !== '';
-        const estimate = answered && !limitExempt(ctx.llmSettings);
-        ctx.onReplyUsage(usage, {
-            completed,
-            ...(estimate ? { estimatedTokens: textTokens([...sent, raw]) } : {}),
-        });
+        counted.end(completed);
     }
-    return raw;
+    return counted.text();
 }
 
-/* About four characters a token in English text: a stated estimate for a reply whose AI
- * reported no size, so a limit still counts it (SETTINGS-11). */
-const CHARS_PER_TOKEN = 4;
-const textTokens = (texts: string[]): number =>
-    Math.ceil(texts.reduce((n, t) => n + t.length, 0) / CHARS_PER_TOKEN);
+const TOO_LONG =
+    'Not sent: there is more to tell your AI about this moment than one question may carry.';
+const plainReply = (cleanText: string): CompletionResult => ({
+    cleanText,
+    trail: null,
+    actions: [],
+});
+
+/* CHAT-30: what may leave this device of the player's notes and of questions written around one */
+function withoutKeys(ctx: CompletionContext, req: CompletionRequest) {
+    const isKey = (text: string) => holdsKey(ctx.llmSettings, text);
+    const { sent, heldBack } = notesToSend(ctx.customPinsForGame, isKey);
+    return {
+        isAboutKey: req.asked !== 'typed' && isKey(req.prompt),
+        ctx: { ...ctx, customPinsForGame: sent },
+        req: { ...req, priorTurns: turnsToSend(req.priorTurns, isKey) },
+        heldBack,
+    };
+}
 
 async function liveReply(
     ctx: CompletionContext,
     req: CompletionRequest,
-    {
-        manifest,
-        state,
-        nearNote,
-    }: { manifest: GameManifest; state: GameState; nearNote: string | null },
+    { manifest, state, note }: { manifest: GameManifest; state: GameState; note: string },
 ): Promise<CompletionResult> {
     const systemPrompt = buildSpoilerSafeSystemPrompt({
         pack: ctx.pack,
@@ -247,17 +251,21 @@ async function liveReply(
         allowMapTrail: ctx.chatOptions.drawMapTrails,
         includeReplyActions: !req.skipActions,
         focusedLandmark: req.focusedLandmark,
+        question: req.prompt,
+        isNudge: req.multiWayfind,
         manualDoneForGame: ctx.manualDoneForGame,
         customPinsForGame: ctx.customPinsForGame,
         categoryShown: ctx.categoryShown,
         spoilers: ctx.spoilers,
     });
+    /* CHAT-24: the rules and the question are never cut to make it fit */
+    if (systemPrompt.length > PROMPT_LIMITS.instructions) return plainReply(TOO_LONG);
     const raw = await streamReply(ctx, req, systemPrompt);
     guard(raw.trim(), 'AI stream returned empty output — please try again.');
     const resolved = resolveReply(ctx, req, raw);
     guard(resolved.cleanText.trim(), 'AI reply contained no visible text — please try again.');
     /* CHAT-04: a model that writes no reply tags (or broken ones) still answers: no actions */
-    return shapeResult(ctx, req, { ...resolved, ...(nearNote ? { metaNote: nearNote } : {}) });
+    return shapeResult(ctx, req, { ...resolved, ...(note ? { metaNote: note } : {}) });
 }
 
 /**
@@ -265,29 +273,35 @@ async function liveReply(
  * so (with the registry's offline hints); at the player's limit it stops, saying why.
  */
 export async function runCompletion(
-    ctx: CompletionContext,
+    saved: CompletionContext,
     req: CompletionRequest,
 ): Promise<CompletionResult> {
+    const ctx =
+        req.model === undefined
+            ? saved
+            : { ...saved, llmSettings: { ...saved.llmSettings, model: req.model } };
     const problem = settingsProblem(ctx.llmSettings);
     if (problem) return noAiReply(ctx, req, problem);
     /* PAIRING-38: said first, in place of a network error: no limit or state would let it through */
     const unreachable = insecureServerProblem(ctx.llmSettings);
-    if (unreachable) return { cleanText: unreachable, trail: null, actions: [] };
+    if (unreachable) return plainReply(unreachable);
     /* SETTINGS-36: said here in the player's words; the request door refuses it anyway */
     if (!hasNeededLimit(ctx.llmSettings)) {
-        return { cleanText: LIMIT_NEEDED_MESSAGE, trail: null, actions: [] };
+        return plainReply(LIMIT_NEEDED_MESSAGE);
     }
     const limit = limitState(ctx.aiUsage, ctx.llmSettings, ctx.now());
     if (limit.status === 'reached') {
-        return { cleanText: limitMessage(limit) ?? '', trail: null, actions: [] };
+        return plainReply(limitMessage(limit) ?? '');
     }
     if (!ctx.manifest || !ctx.gameState) {
-        return { cleanText: 'Waiting for active game state…', trail: null, actions: [] };
+        return plainReply('Waiting for active game state…');
     }
-    return liveReply(ctx, req, {
+    const safe = withoutKeys(ctx, req);
+    if (safe.isAboutKey) return plainReply(KEY_QUESTION);
+    return liveReply(safe.ctx, safe.req, {
         manifest: ctx.manifest,
         state: ctx.gameState,
-        nearNote: limitMessage(limit),
+        note: [limitMessage(limit), heldBackNote(safe.heldBack)].filter(Boolean).join(' · '),
     });
 }
 

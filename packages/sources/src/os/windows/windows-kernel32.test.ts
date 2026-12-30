@@ -12,14 +12,14 @@ import { emulatorProcesses, WindowsProcessMemory } from './windows-memory.js';
 import { openProgram } from './windows-program.js';
 
 /*
- * WINMEM-11: the real reader on Windows, through the koffi.node named by GAMESLATE_KOFFI_NODE (the
+ * WINMEM-11: the real reader on Windows, through the koffi.node named by MABEL_KOFFI_NODE (the
  * Windows CI job's own build, then the one in the tester's zip). A child Node, copied under an
  * emulator's name so the reader may open it, holds a buffer of random bytes; the reader lists it,
  * opens it, searches its memory for the bytes and reads them back, and sees it exit. No emulator
  * is needed. Elsewhere it doesn't run.
  */
 
-const KOFFI = process.env.GAMESLATE_KOFFI_NODE;
+const KOFFI = process.env.MABEL_KOFFI_NODE;
 const LIVE = KOFFI !== undefined && KOFFI !== '';
 
 /* room for a loaded runner: copying node.exe and starting it */
@@ -36,14 +36,12 @@ process.stdout.write('ready\\n');
 setInterval(() => {}, 1000);
 `;
 
-describe.runIf(LIVE)('the reader through koffi (GAMESLATE_KOFFI_NODE)', () => {
+describe.runIf(LIVE)('the reader through koffi (MABEL_KOFFI_NODE)', () => {
     it(
         "WINMEM-11: finds and reads a known buffer in a running emulator's memory, and sees it exit",
         async () => {
             if (process.platform !== 'win32' || !KOFFI) {
-                throw new Error(
-                    'GAMESLATE_KOFFI_NODE is for Windows: it names a Windows koffi.node',
-                );
+                throw new Error('MABEL_KOFFI_NODE is for Windows: it names a Windows koffi.node');
             }
             const k32 = loadKernel32(KOFFI);
             const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-koffi-live-'));
@@ -103,9 +101,9 @@ describe.runIf(LIVE)('the reader through koffi (GAMESLATE_KOFFI_NODE)', () => {
     );
 });
 
-describe.runIf(LIVE)('the OS layer through koffi (GAMESLATE_KOFFI_NODE)', () => {
+describe.runIf(LIVE)('the OS layer through koffi (MABEL_KOFFI_NODE)', () => {
     it('OSPROC-07: the same koffi.node bound twice reuses the first binding', () => {
-        if (!KOFFI) throw new Error('GAMESLATE_KOFFI_NODE names a Windows koffi.node');
+        if (!KOFFI) throw new Error('MABEL_KOFFI_NODE names a Windows koffi.node');
         expect(loadKernel32(KOFFI)).toBe(loadKernel32(KOFFI));
     });
 
@@ -113,9 +111,7 @@ describe.runIf(LIVE)('the OS layer through koffi (GAMESLATE_KOFFI_NODE)', () => 
         'OSPROC-08: lists, finds, opens and refuses real processes through Os.processes',
         async () => {
             if (process.platform !== 'win32' || !KOFFI) {
-                throw new Error(
-                    'GAMESLATE_KOFFI_NODE is for Windows: it names a Windows koffi.node',
-                );
+                throw new Error('MABEL_KOFFI_NODE is for Windows: it names a Windows koffi.node');
             }
             const { processes } = osFor('win32', { koffiPath: KOFFI });
             const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-os-live-'));
@@ -164,10 +160,10 @@ describe.runIf(LIVE)('the OS layer through koffi (GAMESLATE_KOFFI_NODE)', () => 
     );
 });
 
-describe.runIf(LIVE)('a program identified through koffi (GAMESLATE_KOFFI_NODE)', () => {
+describe.runIf(LIVE)('a program identified through koffi (MABEL_KOFFI_NODE)', () => {
     it('WINGAME-05: this very process, opened with the limited right, gives its own path and a start time', () => {
         if (process.platform !== 'win32' || !KOFFI) {
-            throw new Error('GAMESLATE_KOFFI_NODE is for Windows: it names a Windows koffi.node');
+            throw new Error('MABEL_KOFFI_NODE is for Windows: it names a Windows koffi.node');
         }
         const k32 = loadKernel32(KOFFI);
         const opened = openProgram(k32, process.pid);

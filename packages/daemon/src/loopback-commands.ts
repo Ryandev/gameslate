@@ -8,12 +8,12 @@ import { runConnect } from './cli/connect.js';
 import { runStatus } from './cli/status.js';
 import { offerJson } from './install/installer-offer.js';
 import { runInstallOpen, startOpener, type InstallOpenIo } from './cli/install-open.js';
-import { currentOs } from '@gameslate/sources';
+import { currentOs } from '@mabelguide/sources';
 
-/* The commands that ask the GameSlate running on this computer, through loopback, on the
+/* The commands that ask the Mabel running on this computer, through loopback, on the
  * terminal they were typed in. */
 
-/* one question on the terminal (`gameslate pairing reset`, `gameslate certificate reset`) */
+/* one question on the terminal (`mabel pairing reset`, `mabel certificate reset`) */
 async function ask(question: string): Promise<string> {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     try {
@@ -53,7 +53,7 @@ export async function runLoopbackCommand(
     port: number,
     terminal: {
         appDir: string | undefined;
-        /** GameSlate's settings folder, whose owner the install's page opening checks (PAIRING-58) */
+        /** Mabel's settings folder, whose owner the install's page opening checks (PAIRING-58) */
         configDir: string;
         say: (line: string) => void;
         /** this computer's screen, opener and account: a test's own, else the real ones */

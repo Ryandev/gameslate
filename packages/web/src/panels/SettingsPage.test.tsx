@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SECURITY_NOTICE, type NetworkAccessResponse, type UpdatesResponse } from '@gameslate/sdk';
+import { type NetworkAccessResponse, type UpdatesResponse } from '@mabelguide/sdk';
 import { settingsForKind } from '../ai/ai-settings.js';
 import { emptyUsage } from '../ai/llm-usage.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
@@ -50,6 +50,8 @@ function props(over: Partial<SettingsPageProps> = {}): SettingsPageProps {
         llmSettings: settingsForKind('anthropic', 'pc.local'),
         onChangeLlmSettings: () => undefined,
         aiUsage: emptyUsage(new Date()),
+        onReplyUsage: () => undefined,
+        onStartChat: () => undefined,
         chatOptions: { hintTier: 1, drawMapTrails: false },
         onChangeChatOptions: () => undefined,
         plugins,
@@ -123,8 +125,8 @@ function settings(over: Partial<SettingsPageProps> = {}) {
     return render(<SettingsPage {...props(over)} />);
 }
 
-/** Settings with the PC letting other devices connect (NETWORK-09): Share then has its QR code. */
-async function sharing() {
+/** Settings with the PC letting other devices connect (NETWORK-09): Share then has Add a device. */
+async function sharing(over: Partial<SettingsPageProps> = {}) {
     const on: NetworkAccessResponse = {
         lan: true,
         fixed: false,
@@ -147,7 +149,7 @@ async function sharing() {
             ),
         ),
     );
-    const r = settings();
+    const r = settings(over);
     await act(async () => {
         await new Promise(resolve => setTimeout(resolve, 0));
     });
@@ -334,10 +336,10 @@ describe('SettingsPage', () => {
             );
             expect(dangerRows(r)).toEqual([
                 ['BUTTON', 'Factory reset', 'dialog'],
-                ['BUTTON', 'Uninstall GameSlate', 'dialog'],
+                ['BUTTON', 'Uninstall Mabel', 'dialog'],
             ]);
             const before = window.location.hash;
-            r.click(r.button('Uninstall GameSlate'));
+            r.click(r.button('Uninstall Mabel'));
             expect(r.container.querySelector('[role="dialog"]')).not.toBeNull();
             expect(window.location.hash).toBe(before);
             expect(r.container.querySelector('nav[aria-label="Breadcrumbs"]')).toBeNull();
@@ -349,10 +351,10 @@ describe('SettingsPage', () => {
             expect(shown(r)).toBeNull();
             expect(window.location.hash).toBe('#settings');
             open(r, 'About');
-            expect(r.text()).not.toContain('Uninstall GameSlate');
+            expect(r.text()).not.toContain('Uninstall Mabel');
         });
 
-        it('SETTINGS-421: there is no Restart GameSlate row or button', () => {
+        it('SETTINGS-421: there is no Restart Mabel row or button', () => {
             const r = settings();
             expect(r.text()).not.toMatch(/restart/i);
         });
@@ -362,7 +364,7 @@ describe('SettingsPage', () => {
             const r = settings({ pairing: pairingApi({ reset }) });
             r.click(r.button('Factory reset'));
             const text = r.container.querySelector('[role="dialog"]')?.textContent ?? '';
-            expect(text).toContain('Every device is removed, the main one too.');
+            expect(text).toContain('Every device is removed, the primary one too.');
             expect(text).toContain('Your maps, notes, plugins and permissions.');
             r.click(r.button('Cancel'));
             expect(reset).not.toHaveBeenCalled();
@@ -379,16 +381,32 @@ describe('SettingsPage', () => {
             expect(r.container.querySelector('[role="dialog"]')).toBeNull();
         });
 
-        it('SETTINGS-422: no Factory reset row where this device may not reset', () => {
+        it('SETTINGS-422, SETTINGS-848: where this device may not reset, the row keeps its place and says who may', () => {
+            const reset = vi.fn(() => Promise.resolve(null));
             const r = settings({
                 pairing: pairingApi({
                     view: { asker: 'paired', name: 'iPad · Safari', hasMain: true },
+                    reset,
                 }),
             });
-            expect(r.container.textContent).toContain(
-                'Factory reset is only on the main device and on the PC itself.',
+            const danger = r.container.querySelector('.settings-group.is-danger');
+            const row = [...(danger?.querySelectorAll('button') ?? [])].find(b =>
+                b.textContent?.includes('Factory reset'),
             );
-            expect(dangerRows(r).map(d => d[1])).toEqual(['Uninstall GameSlate']);
+            expect(row).toBe(danger?.querySelector('button'));
+            expect(row?.getAttribute('aria-disabled')).toBe('true');
+            expect(row?.disabled).toBe(false);
+            expect(row?.getAttribute('aria-haspopup')).toBeNull();
+            expect(row?.querySelectorAll('svg')).toHaveLength(2);
+            const note = danger?.querySelector('[role="status"]');
+            /* empty and never hidden: a line a screen reader doesn't know yet is not read out */
+            expect(note?.textContent).toBe('');
+            expect(note?.hasAttribute('hidden')).toBe(false);
+            r.click(row);
+            expect(note?.textContent).toBe('Only the primary device or the PC can do this.');
+            expect(note?.hasAttribute('hidden')).toBe(false);
+            expect(r.container.querySelector('[role="dialog"]')).toBeNull();
+            expect(reset).not.toHaveBeenCalled();
         });
     });
 
@@ -427,7 +445,8 @@ describe('SettingsPage', () => {
             'Permissions',
             'Share with another device',
             'Updates',
-            'How to read GameSlate',
+            'Help',
+            'How to read Mabel',
             'Storage',
             'Report a problem',
             'About',
@@ -456,7 +475,8 @@ describe('SettingsPage', () => {
             ['Plugins', null],
             ['Permissions', null],
             ['Share with another device', '1'],
-            ['How to read GameSlate', null],
+            ['Help', null],
+            ['How to read Mabel', null],
             ['Storage', null],
             ['Report a problem', null],
             ['About', CORE_VERSION],
@@ -534,7 +554,7 @@ describe('SettingsPage', () => {
         );
         expect(
             [...(help?.querySelectorAll('.settings-row-title') ?? [])].map(t => t.textContent),
-        ).toEqual(['How to read GameSlate', 'Storage', 'Report a problem', 'About']);
+        ).toEqual(['Help', 'How to read Mabel', 'Storage', 'Report a problem', 'About']);
         open(r, 'Storage');
         await act(async () => {
             await new Promise(resolve => setTimeout(resolve, 0));
@@ -545,7 +565,7 @@ describe('SettingsPage', () => {
             'Settings',
             'Storage',
         ]);
-        expect(r.text()).toContain('GameSlate uses 5.0 MB on your PC.');
+        expect(r.text()).toContain('Mabel uses 5.0 MB on your PC.');
         expect(fetcher).toHaveBeenCalledWith('/api/storage', expect.anything());
     });
 
@@ -656,7 +676,7 @@ describe('SettingsPage', () => {
         });
     });
 
-    describe('SETTINGS-441, 443, 445: Games pages, through Settings', () => {
+    describe('SETTINGS-441, SETTINGS-443, SETTINGS-445: Games pages, through Settings', () => {
         const game = pluginView().games[0];
         if (game === undefined) throw new Error('the fixture has a game');
         const listed = () =>
@@ -994,7 +1014,7 @@ describe('SettingsPage', () => {
             const r = settings();
             expect(shown(r)).toBeNull();
             expect(r.container.querySelector('img')).toBeNull();
-            expect(heads(r)).toHaveLength(11);
+            expect(heads(r)).toHaveLength(12);
         },
     );
 
@@ -1045,7 +1065,7 @@ describe('SettingsPage', () => {
 
     it('MAP-29, MAP-30: explains the map’s veil, dashed edge and gold edge, by the map’s own classes', () => {
         const r = settings();
-        open(r, 'How to read GameSlate');
+        open(r, 'How to read Mabel');
         const marks = [...r.container.querySelectorAll('#settings-reading .reading-key-mark')];
         expect(
             marks.slice(11, 14).map(m => m.querySelector('rect')?.getAttribute('class')),
@@ -1054,7 +1074,7 @@ describe('SettingsPage', () => {
 
     it('MAP-19: explains the map’s fog over places not explored, by the map’s own class', () => {
         const r = settings();
-        open(r, 'How to read GameSlate');
+        open(r, 'How to read Mabel');
         const rows = [...r.container.querySelectorAll('#settings-reading .reading-key li')];
         expect(rows[14]?.querySelector('.reading-key-mark g.map-unexplored rect')).not.toBeNull();
         expect(rows[14]?.textContent).toBe(
@@ -1064,7 +1084,7 @@ describe('SettingsPage', () => {
 
     it('COOP-05: explains a co-op partner by the Map’s own partner mark', () => {
         const r = settings();
-        open(r, 'How to read GameSlate');
+        open(r, 'How to read Mabel');
         const rows = [...r.container.querySelectorAll('#settings-reading .reading-key li')];
         expect(rows[15]?.querySelector('.reading-key-mark svg.partner-mark')).not.toBeNull();
         expect(rows[15]?.textContent).toBe(
@@ -1074,7 +1094,7 @@ describe('SettingsPage', () => {
 
     it('MAP-50: says lighter ground is higher, beside a light and a dark swatch, not as the veil', () => {
         const r = settings();
-        open(r, 'How to read GameSlate');
+        open(r, 'How to read Mabel');
         const rows = [...r.container.querySelectorAll('#settings-reading .reading-key li')];
         const fills = [...(rows[16]?.querySelectorAll('.reading-key-mark rect') ?? [])].map(x =>
             x.getAttribute('fill'),
@@ -1087,7 +1107,7 @@ describe('SettingsPage', () => {
     it('SETTINGS-63: explains each mark beside the mark itself, drawn by the screens’ own code', () => {
         const r = settings();
         expect(r.container.querySelector('#settings-reading')).toBeNull();
-        open(r, 'How to read GameSlate');
+        open(r, 'How to read Mabel');
         const rows = [...r.container.querySelectorAll('#settings-reading .reading-key li')];
         const mark = (i: number) => rows[i]?.querySelector('.reading-key-mark') ?? null;
         const said = rows.map(li => {
@@ -1142,7 +1162,7 @@ describe('SettingsPage', () => {
 
     it('SETTINGS-63: the empty slot, and count lines that say what the totals leave out', () => {
         const r = settings();
-        open(r, 'How to read GameSlate');
+        open(r, 'How to read Mabel');
         const rows = [...r.container.querySelectorAll('#settings-reading .reading-key li')];
         /* design rule 9: the empty slot level 1 draws (SPOILERS-08), as a slot grid's, and the "?"
          * level 2 draws, with how to reveal it */
@@ -1301,68 +1321,53 @@ describe('SettingsPage', () => {
         });
     });
 
-    it('SETTINGS-08: has no page switches, and shows the QR code in a pop-up that closes', async () => {
-        const r = await sharing();
-        expect(r.container.querySelector('.panel-toggle-row')).toBeNull();
+    it('SETTINGS-158, SETTINGS-582, PAIRING-141: Add a device is a step under Share, with its own address, heading and breadcrumbs, and the crumb before it goes back', async () => {
+        const code = {
+            id: 'c1',
+            link: 'https://chimeraos.local:4310/#pair=x',
+            shortCode: '1234 5678',
+            landingLink: 'http://chimeraos.local:4310/',
+            expiresInS: 900,
+        };
+        const closeCode = vi.fn();
+        const r = await sharing({ pairing: pairingApi({ closeCode }) });
         open(r, 'Share');
-        expect(r.container.querySelector('.share-qr')).toBeNull();
-        r.click(r.button('Show QR code'));
-        const sheet = r.container.querySelector('[role="dialog"]');
-        expect(sheet?.getAttribute('aria-label')).toBe('Share with another device');
-        expect(sheet?.querySelector('.share-qr')).not.toBeNull();
-        expect(sheet?.textContent).not.toContain('panels=');
-        r.click(
-            r.container.querySelector<HTMLElement>('[role="dialog"] [aria-label="Close"]') ??
-                undefined,
+        /* the PC's answer to Add a device */
+        r.rerender(<SettingsPage {...props({ pairing: pairingApi({ code, closeCode }) })} />);
+        expect(window.location.hash).toBe('#settings/share/add');
+        const crumbs = () => [...r.container.querySelectorAll('.settings-crumbs li')];
+        expect(crumbs().map(c => c.textContent)).toEqual([
+            'Settings',
+            'Share with another device',
+            'Add a device',
+        ]);
+        /* on a phone Share's name is the one cut, never the step's */
+        expect(crumbs().map(c => c.classList.contains('long'))).toEqual([false, true, false]);
+        expect(r.container.querySelector('.settings-card h2')?.textContent).toBe('Add a device');
+        r.click(crumbs()[1]?.querySelector('a') ?? undefined);
+        /* the browser says the address changed a moment later */
+        await act(async () => new Promise(resolve => setTimeout(resolve, 0)));
+        expect(window.location.hash).toBe('#settings/share');
+        expect(crumbs()).toHaveLength(2);
+        expect(closeCode).toHaveBeenCalled();
+    });
+
+    it('SETTINGS-158, SETTINGS-846: Help is a page of its own, all closed, and a step under Share that a reload opens at its question', async () => {
+        const r = await sharing();
+        open(r, 'Help');
+        expect(window.location.hash).toBe('#settings/help');
+        expect(r.container.querySelectorAll('.unpaired-question')).toHaveLength(3);
+        expect(r.container.querySelector('.unpaired-answer')).toBeNull();
+        r.unmount();
+        window.location.hash = '#settings/share/help';
+        const again = await sharing();
+        expect(window.location.hash).toBe('#settings/share/help');
+        expect(
+            [...again.container.querySelectorAll('.settings-crumbs li')].map(c => c.textContent),
+        ).toEqual(['Settings', 'Share with another device', 'Help']);
+        expect(again.container.querySelector('[aria-expanded="true"]')?.textContent).toBe(
+            'Is it safe on public Wi-Fi?',
         );
-        expect(r.container.querySelector('[role="dialog"]')).toBeNull();
-    });
-
-    it('SETTINGS-08: offers Copy link, and closes the QR pop-up with Esc or a tap outside it', async () => {
-        const r = await sharing();
-        open(r, 'Share');
-        expect(r.button('Copy link')).toBeDefined();
-        r.click(r.button('Show QR code'));
-        act(() => {
-            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-        });
-        expect(r.container.querySelector('[role="dialog"]')).toBeNull();
-        r.click(r.button('Show QR code'));
-        /* a tap on the sheet itself keeps it */
-        r.click(r.container.querySelector<HTMLElement>('[role="dialog"]') ?? undefined);
-        expect(r.container.querySelector('[role="dialog"]')).not.toBeNull();
-        r.click(r.container.querySelector<HTMLElement>('.settings-backdrop') ?? undefined);
-        expect(r.container.querySelector('[role="dialog"]')).toBeNull();
-    });
-
-    it('PAIRING-21: says under the link, and under the QR code, what the connection protects and what it does not', async () => {
-        const words = SECURITY_NOTICE;
-        const r = await sharing();
-        open(r, 'Share');
-        const share = r.container.querySelector('#settings-share');
-        expect(share?.textContent?.replace(/\s+/g, ' ')).toContain(words);
-        r.click(r.button('Show QR code'));
-        const sheet = r.container.querySelector('[role="dialog"]');
-        const shown = [...(sheet?.children ?? [])].map(c => c.className);
-        /* under the QR code and the link it shows */
-        expect(shown.indexOf('qr-help share-security')).toBeGreaterThan(shown.indexOf('share-url'));
-        expect(sheet?.textContent?.replace(/\s+/g, ' ')).toContain(words);
-    });
-
-    it("PAIRING-36: says under the link, and under the QR code, the PC's address for a device that can't open its name", async () => {
-        const words = "If that doesn't open, use http://192.168.1.250:4310/";
-        const r = await sharing();
-        open(r, 'Share');
-        const share = r.container.querySelector('#settings-share .share-section');
-        expect(share?.textContent).toContain(words);
-        const parts = [...(share?.children ?? [])].map(c => c.className);
-        /* right under the QR code and Copy link buttons */
-        expect(parts.indexOf('qr-help share-address')).toBe(parts.indexOf('qr-actions-row') + 1);
-        r.click(r.button('Show QR code'));
-        const sheet = r.container.querySelector('[role="dialog"]');
-        expect(sheet?.textContent).toContain(words);
-        const shown = [...(sheet?.children ?? [])].map(c => c.className);
-        expect(shown.indexOf('qr-help share-address')).toBe(shown.indexOf('share-url') + 1);
     });
 
     const awakeRow = (r: ReturnType<typeof render>) => r.button(/Keep the screen awake/);
@@ -1579,6 +1584,10 @@ describe('SettingsPage', () => {
 });
 
 describe('Settings → Permissions, through the page (SETTINGS-390, 392, 394, 397)', () => {
+    beforeEach(() => {
+        /* a touch: no key from an earlier test is this one's (keyedInput.ts) */
+        window.dispatchEvent(new Event('pointerdown'));
+    });
     afterEach(() => {
         vi.unstubAllGlobals();
         window.location.hash = '';
@@ -1632,7 +1641,7 @@ describe('Settings → Permissions, through the page (SETTINGS-390, 392, 394, 39
         expect(crumbs).toEqual(['Settings', 'Permissions', 'Ocarina of Time']);
         const read = [
             ...r.container.querySelectorAll<HTMLButtonElement>('button[role="switch"]'),
-        ].find(b => b.textContent?.includes('Let GameSlate read this game'));
+        ].find(b => b.textContent?.includes('Let Mabel read this game'));
         expect(read?.getAttribute('aria-checked')).toBe('true');
         r.click(read);
         await settle();
@@ -1738,7 +1747,7 @@ describe('Settings → Permissions, through the page (SETTINGS-390, 392, 394, 39
         window.location.hash = '#settings/permissions';
         const r = settings({ pairing: unpaired });
         await settle();
-        expect(r.text()).toContain('Add this device from GameSlate on the PC');
+        expect(r.text()).toContain('Add this device from Mabel on the PC');
         expect(fetched.mock.calls.some(c => String(c[0]).startsWith('/api/permissions'))).toBe(
             false,
         );

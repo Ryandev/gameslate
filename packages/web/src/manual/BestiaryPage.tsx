@@ -1,4 +1,4 @@
-import type { ManualSection } from '@gameslate/sdk';
+import type { ManualSection } from '@mabelguide/sdk';
 import { ActorSection } from '../widgets/ActorSection.js';
 import type { PageProps } from './pages.js';
 

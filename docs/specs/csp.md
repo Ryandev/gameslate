@@ -12,7 +12,7 @@ Every way the web app's own code, and the code it ships, could turn a string int
 | Sink | In `packages/web/src` | Verdict |
 |---|---|---|
 | `dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `createContextualFragment`, `srcdoc` | none outside tests | clean |
-| `DOMParser.parseFromString` | `map/svg-document.ts`, for a floor plan's SVG (`floorplan.ts`). A sink for every type, XML too: Chrome and Android throw "This document requires 'TrustedHTML'" on a string (found in review, 2026-12-23, in Chromium 153). The first survey called it clean. | the one policy, `gameslate-svg` (CSP-03) |
+| `DOMParser.parseFromString` | `map/svg-document.ts`, for a floor plan's SVG (`floorplan.ts`). A sink for every type, XML too: Chrome and Android throw "This document requires 'TrustedHTML'" on a string (found in review, 2026-12-23, in Chromium 153). The first survey called it clean. | the one policy, `mabel-svg` (CSP-03) |
 | `eval`, `new Function`, `setTimeout` with a string | none (tests only: `engineShell.test.tsx`); the CSP already has no `'unsafe-eval'` | clean |
 | a `<script>` made from code, `importScripts` | none | clean |
 | `new Worker(url)` | `demo/main.tsx` only: the GitHub Pages demo build, which is not served by the daemon and carries no header | outside this header |
@@ -31,13 +31,13 @@ every game with a map (Doom's, Ship of Harkinian's and 2Ship2Harkinian's hand-ma
 header refuses can't fall back to the plain image unseen. A code path the demo never opens is
 not covered by it.
 
-So one sink needs a policy, the SVG parser's: the header lists `gameslate-svg` and nothing else
+So one sink needs a policy, the SVG parser's: the header lists `mabel-svg` and nothing else
 in `trusted-types`, so the browser refuses every other policy, and a second one under that name.
 
 ## Criteria
 
 - **CSP-01** The page's Content-Security-Policy carries `require-trusted-types-for 'script'` and
-  `trusted-types gameslate-svg`, and nothing else in that list (no `'allow-duplicates'`, no
+  `trusted-types mabel-svg`, and nothing else in that list (no `'allow-duplicates'`, no
   `'none'`): the one policy is the SVG parser's, and the browser refuses any other. Without a
   `trusted-types` directive any script can make a policy.
 - **CSP-03** A floor plan's SVG is parsed with `DOMParser` from a TrustedHTML made by that one

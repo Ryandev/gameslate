@@ -1,7 +1,7 @@
 import { type Resume, type Watch, bizhawkSnapshotLua } from '../common/bizhawk.js';
 import { N64_LUA_RAM } from './n64-lua-ram.js';
 import { type Poke, pokeLua } from './poke.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * The N64's side of a BizHawk replay (common/bizhawk.ts has the rest): its RDRAM as the script

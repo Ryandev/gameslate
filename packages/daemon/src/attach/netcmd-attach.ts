@@ -13,8 +13,8 @@ import {
     openTryOn,
     type Platform,
     PLATFORMS,
-} from '@gameslate/sources';
-import type { ProblemRecord } from '@gameslate/sdk';
+} from '@mabelguide/sources';
+import type { ProblemRecord } from '@mabelguide/sdk';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { exposedPortWarning, portExposure, type PortExposure } from './netcmd-exposure.js';
@@ -24,8 +24,8 @@ import type { RunIdentity } from './consent-view.js';
 import { EmulatorQuestion, type EmulatorDesk } from './emulator-question.js';
 import type { ReadingNow } from './reading-now.js';
 import { waitsToRestart } from './restart-wait.js';
-import type { GameSlateDaemon } from '../server.js';
-import { guard } from '@gameslate/sdk';
+import type { MabelDaemon } from '../server.js';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * The daemon's own reader for a game in RetroArch, through its network commands on this machine
@@ -51,24 +51,24 @@ export interface NetcmdSettings {
     port: number;
 }
 
-/** The player's settings (`GAMESLATE_DISC`, `GAMESLATE_NETCMD_PORT`); null when no disc is
+/** The player's settings (`MABEL_DISC`, `MABEL_NETCMD_PORT`); null when no disc is
  * named. A port that isn't one throws: a reader that silently isn't there helps nobody. */
 export function netcmdSettings(env: NodeJS.ProcessEnv): NetcmdSettings | null {
     const disc = namedDisc(env)?.path;
     if (!disc) return null;
-    const portText = env.GAMESLATE_NETCMD_PORT;
+    const portText = env.MABEL_NETCMD_PORT;
     const port = portText === undefined || portText === '' ? NETCMD_DEFAULT_PORT : Number(portText);
     guard(
         Number.isInteger(port) && !(port < 1) && !(port > 65535),
-        `GAMESLATE_NETCMD_PORT=${portText} isn't a port`,
+        `MABEL_NETCMD_PORT=${portText} isn't a port`,
     );
     return { disc, port };
 }
 
 /** The disc setting's name (DISC-04), and the one it had until 2026-12-18, still read when the
  * new one isn't set, so a tester whose setup wrote the old one keeps working. */
-export const DISC_SETTING = 'GAMESLATE_DISC';
-export const OLD_DISC_SETTING = 'GAMESLATE_NETCMD_DISC';
+export const DISC_SETTING = 'MABEL_DISC';
+export const OLD_DISC_SETTING = 'MABEL_NETCMD_DISC';
 
 /** The disc the player named, resolved, with the setting that named it; null when none does. */
 export function namedDisc(
@@ -81,7 +81,7 @@ export function namedDisc(
 }
 
 type Daemon = Pick<
-    GameSlateDaemon,
+    MabelDaemon,
     | 'hasIpcBridge'
     | 'hasUnintroducedWrapper'
     | 'reportUnsupported'

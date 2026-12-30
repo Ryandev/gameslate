@@ -6,6 +6,7 @@ import {
     hintAgeFlags,
     isDifficultyUnknown,
     objectivesById,
+    selectMapLayer,
 } from './logic.js';
 import type { GameManifest, HintGraph, HintNode, ObjectiveMeta } from './registry.js';
 import type { GameState } from './types.js';
@@ -298,7 +299,7 @@ describe('filterHintGraph and item-completed objectives', () => {
         ]);
     });
 
-    /* the call shape before objectives were passed (gameslate-timesplitters2's hints test) */
+    /* the call shape before objectives were passed (mabelguide-timesplitters2's hints test) */
     it('without objectives, reads only what the state says', () => {
         const old = (state: GameState) =>
             filterHintGraph(gated, state, 2, { shuffled: false }).map(h => h.id);
@@ -433,5 +434,35 @@ describe('getActiveObjectivesForDifficulty', () => {
             },
         };
         expect(getActiveObjectivesForDifficulty(named, 'cave', 'difficulty_7')).toHaveLength(1);
+    });
+});
+
+describe('selectMapLayer hold', () => {
+    const floor = (id: string, priority: number, yRange: [number, number]) => ({
+        id,
+        name: id,
+        priority,
+        rooms: [],
+        svg: 'x.svg',
+        affine: [1, 0, 0, 1, 0, 0] as [number, number, number, number, number, number],
+        headingOffsetDeg: 0,
+        headingSign: 1 as const,
+        landmarks: [],
+        yRange,
+    });
+    const map = {
+        viewBox: [10, 10] as [number, number],
+        hysteresisMs: 500,
+        layers: [floor('low', 0, [-10, 0]), floor('high', 1, [1, 10])],
+    };
+    const high = { x: 0, y: 5, z: 0, headingDeg: 0 };
+
+    it.each([
+        ['MAP-595: a floor this map lacks is not held', 'elsewhere', 100, 'high'],
+        ['MAP-595: a floor of this map is held within the hysteresis', 'low', 100, 'low'],
+        ['MAP-596: a held floor is chosen again once the hysteresis passed', 'low', 600, 'high'],
+    ])('%s', (_name, previousId, nowMs, expected) => {
+        const out = selectMapLayer(map, high, { layerId: previousId, switchedAtMs: 0 }, nowMs);
+        expect(out.layerId).toBe(expected);
     });
 });

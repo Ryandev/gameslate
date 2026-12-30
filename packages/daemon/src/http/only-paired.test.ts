@@ -5,9 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import WebSocket from 'ws';
 import { z } from 'zod';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { GameSlateDaemon } from '../server.js';
+import { MabelDaemon } from '../server.js';
 import { ONLY_PAIRED, refusalFor } from '../pairing/pairing.js';
 import { routesFor } from './http-routes.js';
 
@@ -26,7 +26,7 @@ const IPAD =
 const ANDROID =
     'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36';
 const GUIDE_SITE = 'https://www.ign.com';
-const NO_COOKIE = '__Host-gameslate-device=not-a-device-secret';
+const NO_COOKIE = '__Host-mabel-device=not-a-device-secret';
 
 function networkAddress(): string {
     for (const addrs of Object.values(os.networkInterfaces()))
@@ -65,7 +65,7 @@ async function startDaemon() {
         path.join(dir, 'index.html'),
         '<!doctype html><html><head></head><p>the app</p></html>',
     );
-    const daemon = new GameSlateDaemon({
+    const daemon = new MabelDaemon({
         port: 0,
         webDistDir: dir,
         configDir: dir,
@@ -211,7 +211,7 @@ describe('an unpaired device gets nothing, by every way in (PAIRING-69, 70)', ()
         s = await startDaemon();
         const claimed = await s.overHttps(CLAIM);
         cookie = cookieOf(claimed);
-        guard(claimed.status === 200, 'the first load did not claim GameSlate');
+        guard(claimed.status === 200, 'the first load did not claim Mabel');
     }, START_TIMEOUT_MS);
     afterAll(async () => {
         await s.stop();
@@ -321,18 +321,18 @@ describe('an unpaired device gets nothing, by every way in (PAIRING-69, 70)', ()
         expect(json(api)).toEqual({ error: 'Not Found' });
         const paired = await s.overHttps({ path: '/' }, cookie);
         expect(paired.headers['content-security-policy']).toContain(GUIDE_SITE);
-        expect(paired.body).toContain('<meta name="gameslate-policy" content="guides" />');
+        expect(paired.body).toContain('<meta name="mabel-policy" content="guides" />');
     });
 
     it('PAIRING-70: a document asked for without the cookie says it is strict, and the same device’s next request, with the cookie, is a paired one', async () => {
         const page = await s.overHttps({ path: '/' });
         expect(page.headers['content-security-policy']).not.toContain(GUIDE_SITE);
-        expect(page.body).toContain('<meta name="gameslate-policy" content="strict" />');
+        expect(page.body).toContain('<meta name="mabel-policy" content="strict" />');
         expect((await s.overHttps({ path: '/api/guides' }, cookie)).status).toBe(200);
     });
 });
 
-describe('with no main device, an unpaired device may only claim (PAIRING-73)', () => {
+describe('with no primary device, an unpaired device may only claim (PAIRING-73)', () => {
     let s: Running;
     beforeAll(async () => {
         quiet();
@@ -368,8 +368,8 @@ describe('Remove and a factory reset close the device’s connections first (PAI
     beforeAll(async () => {
         quiet();
         s = await startDaemon();
-        /* the first device to load GameSlate is the main device, which can't be removed */
-        guard((await s.overHttps(CLAIM)).status === 200, 'the first load did not claim GameSlate');
+        /* the first device to load Mabel is the primary device, which can't be removed */
+        guard((await s.overHttps(CLAIM)).status === 200, 'the first load did not claim Mabel');
     }, START_TIMEOUT_MS);
     afterAll(async () => {
         await s.stop();

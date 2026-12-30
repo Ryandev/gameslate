@@ -1,5 +1,5 @@
-import type { GameMemory } from '@gameslate/sdk/plugin';
-import { guard } from '@gameslate/sdk';
+import type { GameMemory } from '@mabelguide/sdk/plugin';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * What an N64 game shows, read from its own memory rather than the emulator's window (a window

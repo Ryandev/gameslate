@@ -8,7 +8,7 @@ import type {
     MapLayer,
     PinCategory,
     PinRule,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { IconChat, IconCheck, IconClose, IconRoute } from '../icons.js';
 import { getLandmarkDoneState, isDonePlace, type ReplyAction } from '../ai/llm.js';
 import type { MapPanelProps, SpotHintPayload } from './map-types.js';
@@ -30,6 +30,7 @@ export interface SpotCardState {
     aiLoading: boolean;
     aiReply: string | null;
     aiActions?: ReplyAction[];
+    aiMeta?: string;
 }
 
 export interface SpotPopoverProps extends Pick<
@@ -105,14 +106,10 @@ async function askAiAboutSpot(p: SpotPopoverProps): Promise<void> {
         return;
     }
     const askedPayload = spotCard.payload;
+    const { text: aiReply, actions: aiActions, metaNote: aiMeta } = inlineAnswer;
     setSpotCard(prev =>
         prev && prev.payload === askedPayload
-            ? {
-                  ...prev,
-                  aiLoading: false,
-                  aiReply: inlineAnswer.text,
-                  aiActions: inlineAnswer.actions,
-              }
+            ? { ...prev, aiLoading: false, aiReply, aiActions, aiMeta }
             : prev,
     );
 }
@@ -255,6 +252,7 @@ function SpotBody(props: SpotPopoverProps) {
             {spotCard.aiReply && (
                 <>
                     <div className="spot-ai-reply">{spotCard.aiReply}</div>
+                    {spotCard.aiMeta && <div className="msg-meta">{spotCard.aiMeta}</div>}
                     <ReplyButtons {...props} />
                 </>
             )}

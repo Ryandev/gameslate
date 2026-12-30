@@ -1,4 +1,4 @@
-import type { GameManifest } from '@gameslate/sdk';
+import type { GameManifest } from '@mabelguide/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAPS_BUILDER_UNLOADED } from '../map/mapsCode.js';
 import {

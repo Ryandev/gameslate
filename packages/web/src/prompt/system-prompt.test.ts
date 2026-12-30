@@ -6,7 +6,7 @@ import {
     type GameManifest,
     type GamePack,
     type GameState,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
 import { collectiblePinOnMap } from '../chat/nudge.js';

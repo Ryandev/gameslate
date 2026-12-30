@@ -6,16 +6,16 @@ import {
     type DeclaredPinCategories,
     type InputPick,
     type LocalManifest,
-} from '@gameslate/sdk';
-import { errorText, type BuiltAsset, type WasmFile } from '@gameslate/sdk/host';
-import { monotonicMs } from '@gameslate/sources';
+} from '@mabelguide/sdk';
+import { errorText, type BuiltAsset, type WasmFile } from '@mabelguide/sdk/host';
+import { monotonicMs } from '@mabelguide/sources';
 import { recordEnded, recordRun, recordStarted, type AssetCode } from './build-record.js';
 import {
     currentLocationFirst,
     heldFailure,
     waitsForParts,
     type Held,
-} from '@gameslate/sdk/assets-core';
+} from '@mabelguide/sdk/assets-core';
 import { bringForward } from './job-priority.js';
 import { rest, restMs, restPacer } from './job-rest.js';
 import { builtEvent, failureLine, hasMaps, partsToRedo } from './job-format.js';
@@ -26,7 +26,7 @@ import type { WebpEncoder } from './webp.js';
 import { AssetWriter } from './writer.js';
 
 export { rest, restMs };
-const debug = createDebug('gameslate:assets');
+const debug = createDebug('mabel:assets');
 
 /*
  * One extraction run (docs/plugin-architecture.md § Asset extraction): open the player's files,
@@ -352,12 +352,12 @@ function replacesIndex(run: Run): boolean {
 /* A partial run adds to the maps earlier ones left, so it replaces none of them; but a retry that
  * kept parts (up to date: stamped with this run's key, so by this code), whose stamps all carry
  * that key and cover every map the manifest now lists, holds only maps this code built or kept
- * (SETTINGS-190). A run that kept nothing is left as SETTINGS-46 has it. A cancelled run's stamps
- * are only those of the parts it got to. */
+ * (SETTINGS-190). So does a partial run that rebuilt every part, where the stamps say what each
+ * earlier part listed. A cancelled run's stamps are only those of the parts it got to. */
 function keptOnlyThisCodesParts(run: Run, written: LocalManifest): boolean {
     return (
         !run.result.cancelled &&
-        run.result.upToDate > 0 &&
+        run.stamps.knowIndex &&
         run.stamps.allMatchKey() &&
         run.stamps.coversLocations(Object.keys(written.locations))
     );

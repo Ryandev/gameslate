@@ -12,7 +12,7 @@ import {
 } from './reading-blocks-file.js';
 
 /*
- * Going back to an older GameSlate (docs/specs/settings.md, SETTINGS-295): the updater keeps the
+ * Going back to an older Mabel (docs/specs/settings.md, SETTINGS-295): the updater keeps the
  * build before, and an older build reads the old files, never `permissions.json`. So a reduction
  * made now (a game blocked, a live switch or maps switched off) is also written into the old files
  * as far as they can say it, and only ever added: nothing is removed, so an older build is never
@@ -25,9 +25,8 @@ const PLUGINS_FILE = 'plugins.json';
 const OffSchema = z.object({
     off: z.record(z.string(), z.array(PluginFeatureSchema)).default({}),
 });
-const PLUGINS_DAMAGED =
-    'plugins.json is damaged, so an older GameSlate already reads it as all off';
-export const PLUGINS_UNWRITABLE = "Can't save the old switches an older GameSlate reads";
+const PLUGINS_DAMAGED = 'plugins.json is damaged, so an older Mabel already reads it as all off';
+export const PLUGINS_UNWRITABLE = "Can't save the old switches an older Mabel reads";
 
 /** What the write function asks of the old files. Each returns why it couldn't, or null. */
 export interface LegacyMirror {

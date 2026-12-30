@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { REGISTRY_INPUT_NAME, type JobStatus } from '@gameslate/sdk';
+import { REGISTRY_INPUT_NAME, type JobStatus } from '@mabelguide/sdk';
 import { recordEnded } from './build-record.js';
 import type { AssetJob } from './job.js';
 import type { GameAssets } from '../plugins/loader.js';
@@ -80,7 +80,7 @@ export function keepOutcome(
         return 'kept';
     } catch (e) {
         /* Reported: the outcome could not be kept; the log says it, the job's own state stands,
-         * and the caller keeps it in memory for as long as GameSlate runs (MAP-105) */
+         * and the caller keeps it in memory for as long as Mabel runs (MAP-105) */
         log(`[maps] could not keep how ${spec.gameId}'s build ended: ${String(e)}`);
         return 'not kept';
     }

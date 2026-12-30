@@ -1,5 +1,5 @@
 /*
- * Writes tools/site/support.json: the support data of the plugins a GameSlate release carries, for
+ * Writes tools/site/support.json: the support data of the plugins a Mabel release carries, for
  * the site's games, stars and "Verified" tables (docs/specs/site.md, SITE-10, SITE-12). Each plugin
  * repository's game folders hold the game's support record in a `support.json`, or, in a repository
  * that has not moved yet, in the YAML at the top of its `README.md`. For a release tag this reads

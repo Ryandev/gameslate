@@ -102,6 +102,28 @@ describe('GAMEDIR-44: GET /api/plugins and a blocked agreed folder', () => {
         expect(control.listing(false).blocks.folders).toEqual([]);
     });
 
+    it('SETTINGS-297: a folder blocked by a link’s name is one row when nothing offers it, and its switch clears both', () => {
+        const { control } = rig();
+        const link = path.join(home, 'Games', 'link');
+        fs.mkdirSync(path.dirname(link), { recursive: true });
+        fs.symlinkSync(dir, link);
+        agree([]);
+        for (const folders of [
+            ['~/Games/link', dir],
+            [dir, '~/Games/link'],
+        ]) {
+            fs.writeFileSync(
+                path.join(configDir, 'reading-blocks.json'),
+                JSON.stringify({ games: [], folders }),
+            );
+            expect(control.listing(false).blocks.folders).toEqual(['~/Games/link']);
+            expect(answer(control)).not.toContain(dir);
+            expect(control.setFolderBlocked('~/Games/link', false)).toBeNull();
+            expect(control.listing(false).blocks.folders).toEqual([]);
+            expect(saved()).not.toContain('Apps');
+        }
+    });
+
     it('GAMEDIR-44: an old unsalted block of a folder no plugin offers goes out by this start alias too', () => {
         const { control, running } = rig();
         fs.writeFileSync(

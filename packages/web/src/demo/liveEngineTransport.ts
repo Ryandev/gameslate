@@ -4,7 +4,7 @@ import {
     type GameState,
     type PackViews,
     type ServerWsMessage,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { engineBridge } from './engineBridge.js';
 import type { LiveTransport, LiveTransportFactory } from '../session/liveSocket.js';
 import { TRANSPORT_OPEN } from '../session/liveSocket.js';

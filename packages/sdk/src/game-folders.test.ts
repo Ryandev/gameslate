@@ -75,8 +75,8 @@ describe('gameFolderProblem', () => {
         [`${home}/.mozilla/firefox`, /a web browser's profile/],
         [`${home}/.config/google-chrome/Default`, /a web browser's profile/],
         [`${home}/.var/app/org.mozilla.firefox`, /a web browser's profile/],
-        [`${home}/.config/gameslate`, /GameSlate's own/],
-        [`${home}/.local/share/gameslate/local-assets`, /GameSlate's own/],
+        [`${home}/.config/mabel`, /Mabel's own/],
+        [`${home}/.local/share/mabel/local-assets`, /Mabel's own/],
     ])('SETTINGS-41: refuses %s', (folder, problem) => {
         expect(judgeFolder(folder, roots)).toEqual({
             verdict: 'forbidden',

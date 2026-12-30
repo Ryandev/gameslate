@@ -1,6 +1,6 @@
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import createDebug from 'debug';
-import { currentOs, processesOf } from '@gameslate/sources';
+import { currentOs, processesOf } from '@mabelguide/sources';
 import type { PluginControl } from '../plugins/control.js';
 import { programGone, seenProgram, seenRun } from '../plugins/found-folders.js';
 import { ConsentDesk, type ConsentDeskDeps, type ExeRead } from './consent-desk.js';
@@ -8,7 +8,7 @@ import type { ReadingNow } from './reading-now.js';
 import { ReadingBlocks } from './reading-blocks.js';
 import { ReadingConsents } from './reading-consents.js';
 
-const log = createDebug('gameslate:consent');
+const log = createDebug('mabel:consent');
 const REFUSED = new Set(['EACCES', 'EPERM']);
 const GONE = new Set(['ENOENT', 'ESRCH']);
 
@@ -17,7 +17,7 @@ const MAX_TOLD = 256;
 
 /** The program's real path, read by the daemon itself (SETTINGS-368): `gone` where the process has
  * left (ENOENT, ESRCH), `refused` for every other failure (an installed service's sandbox, an OS
- * layer that can't say, an I/O error). The question then says GameSlate can't see the file, the
+ * layer that can't say, an I/O error). The question then says Mabel can't see the file, the
  * safe direction, and the consent desk never throws. A refusal is journaled once per process id,
  * with no path and no OS text (an errno's own code at most). */
 export function exePathReader(exePath: (pid: number) => string): (pid: number) => ExeRead {

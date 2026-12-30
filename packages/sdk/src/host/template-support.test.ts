@@ -6,7 +6,7 @@ import { initPlugin } from '../../build/init-plugin.mjs';
 import { parseSupportFile, SDK_API } from '../index.js';
 import { verifyOrWriteSupportDocs } from './index.js';
 
-/* `gameslate-plugin init`'s template starts a plugin with its support record in a file. */
+/* `mabel-plugin init`'s template starts a plugin with its support record in a file. */
 
 describe("the template's support record", () => {
     it('SUPPORT-10: starts a plugin with its support record in a file, and no YAML on its README', () => {
@@ -30,7 +30,7 @@ describe("the template's support record", () => {
         const readme = fs.readFileSync(path.join(dir, 'plugin/README.md'), 'utf8');
         expect(readme.startsWith('---')).toBe(false);
         expect(readme).not.toContain('gameId:');
-        expect(readme).toContain('<!-- gameslate:game-support:start -->');
+        expect(readme).toContain('<!-- mabel:game-support:start -->');
         expect(readme).toContain('[Rec](README.md)');
         /* and its own check passes as it stands: the record, the README and the top table agree */
         expect(

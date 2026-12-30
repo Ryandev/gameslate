@@ -2,7 +2,7 @@ import {
     guardNotNull,
     type SpoilerLevel,
     type Walkthrough as WalkthroughData,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { act, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { state } from '../testing/fixtures.js';

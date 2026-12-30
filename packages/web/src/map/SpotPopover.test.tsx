@@ -1,4 +1,4 @@
-import type { PinCategory } from '@gameslate/sdk';
+import type { PinCategory } from '@mabelguide/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
@@ -42,7 +42,28 @@ function card(category: string, manual: string[] = [], alsoByGame = false) {
     return { props, ...render(<SpotPopover {...props} />) };
 }
 
+const flushAsks = () => new Promise(resolve => setTimeout(resolve, 0));
+
 describe('SpotPopover', () => {
+    it('CHAT-30: Ask AI’s answer says a note was left out', async () => {
+        const metaNote = '1 note was not sent: it looks like it holds a key';
+        const { props, button, click } = card('doors');
+        const answer = { text: 'Push it.', actions: [], metaNote };
+        vi.mocked(props.onAskAiAboutSpot).mockResolvedValue(answer);
+        click(button('Ask AI'));
+        await flushAsks();
+        /* the card as the answer leaves it, drawn */
+        const updates = vi.mocked(props.setSpotCard).mock.calls.map(([u]) => u);
+        const after = updates.reduce<SpotPopoverProps['spotCard'] | null>(
+            (now, u) => (typeof u === 'function' ? u(now) : u),
+            props.spotCard,
+        );
+        if (!after) throw new Error('the card closed');
+        const drawn = render(<SpotPopover {...props} spotCard={after} />);
+        expect(drawn.text()).toContain('Push it.');
+        expect(drawn.text()).toContain(metaNote);
+    });
+
     it('MAP-62: a ticked pin of a still-a-place category says its word and keeps Mark route', () => {
         const { text, button, click, props } = card('doors');
         expect(text()).toContain('Opened');

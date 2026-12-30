@@ -1,12 +1,12 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PairingView } from '@gameslate/sdk';
+import type { PairingView } from '@mabelguide/sdk';
 import { renderHook } from '../testing/renderHook.js';
 import type { ConnStatus } from '../session/liveMessages.js';
 import { usePairing } from './usePairing.js';
 
 /* PAIRING-72 (#929, slice C): the app's own claim is not thrown out by its own reads, and only a
- * gate that saw GameSlate with no main device lets it claim. */
+ * gate that saw Mabel with no primary device lets it claim. */
 
 const UNCLAIMED: PairingView = { asker: 'unpaired', hasMain: false };
 const CLAIMED: PairingView = {
@@ -112,7 +112,7 @@ describe('the first claim, under an open page (PAIRING-72)', () => {
         h.unmount();
     });
 
-    it('PAIRING-72: a gate whose own read did not see no main device lets no claim go: the page is sent to the unpaired page', async () => {
+    it('PAIRING-72: a gate whose own read did not see no primary device lets no claim go: the page is sent to the unpaired page', async () => {
         const pc = slowPc(UNCLAIMED);
         const left = vi.fn();
         const h = renderHook(() =>

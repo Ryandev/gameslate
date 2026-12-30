@@ -1,5 +1,5 @@
 import debug from 'debug';
-import { HEIGHTS_WALL_FLOATS, type HeightsData } from '@gameslate/sdk';
+import { HEIGHTS_WALL_FLOATS, type HeightsData } from '@mabelguide/sdk';
 import type { MapPart } from './heights-part.js';
 import { HEIGHT_WALL, isShown, rgbOf, type Rgb } from './height-shade.js';
 import {
@@ -30,7 +30,7 @@ export * from './heights-shaders.js';
  * The shader runs height-shade.ts's maths, written from its constants.
  */
 
-const log = debug('gameslate:map-heights');
+const log = debug('mabel:map-heights');
 
 /** how wide a wall is, in CSS pixels, at every zoom: thinner than the player's arrow's edge */
 export const WALL_CSS_PX = 1.5;

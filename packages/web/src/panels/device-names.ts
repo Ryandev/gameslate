@@ -1,28 +1,39 @@
-import type { PairedDeviceView } from '@gameslate/sdk';
+import { deviceLabel, type PairedDeviceView } from '@mabelguide/sdk';
+
+/** A device as the list and its questions name it. */
+export type ListedDevice = PairedDeviceView & {
+    /** the row's own name: the typed one, else the PC's guess, numbered when two read alike */
+    title: string;
+    /** the name in a sentence: a typed one with the guess beside it (PAIRING-139) */
+    label: string;
+};
 
 /** The devices as the list shows them (SETTINGS-741): a second device the PC named "Mac · Safari"
- * reads "Mac · Safari 2", a third "Mac · Safari 3". The numbers go in the order of the devices'
- * ids, not of the list, which is drawn by last seen and reorders as devices reconnect: a device
- * keeps its number. A number that another device already has as its whole name is skipped, so no
- * two rows read alike. The list comes back in the order it came. */
-export function numberedDevices(devices: readonly PairedDeviceView[]): PairedDeviceView[] {
-    const taken = new Set(devices.map(d => d.name));
+ * reads "Mac · Safari 2", a third "Mac · Safari 3", and two given one name alike. The numbers go in
+ * the order of the devices' ids, not of the list, which is drawn by last seen and reorders as
+ * devices reconnect: a device keeps its number. A number that another device already has as its
+ * whole name is skipped, so no two rows read alike. The list comes back in the order it came. */
+export function listedDevices(devices: readonly PairedDeviceView[]): ListedDevice[] {
+    const plain = (d: PairedDeviceView) => d.givenName ?? d.name;
+    const taken = new Set(devices.map(plain));
     const seen = new Map<string, number>();
-    const names = new Map<string, string>();
+    const titles = new Map<string, string>();
     const byId = [...devices].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     for (const d of byId) {
-        const count = (seen.get(d.name) ?? 0) + 1;
-        seen.set(d.name, count);
+        const name = plain(d);
+        const count = (seen.get(name) ?? 0) + 1;
+        seen.set(name, count);
         if (count === 1) continue;
         let n = count;
-        while (taken.has(`${d.name} ${n}`)) n++;
-        const name = `${d.name} ${n}`;
-        taken.add(name);
-        names.set(d.id, name);
+        while (taken.has(`${name} ${n}`)) n++;
+        const title = `${name} ${n}`;
+        taken.add(title);
+        titles.set(d.id, title);
     }
     return devices.map(d => {
-        const name = names.get(d.id);
-        return name === undefined ? d : { ...d, name };
+        const title = titles.get(d.id) ?? plain(d);
+        const label = d.givenName === undefined ? title : deviceLabel({ ...d, givenName: title });
+        return { ...d, title, label };
     });
 }
 
@@ -30,12 +41,6 @@ export function numberedDevices(devices: readonly PairedDeviceView[]): PairedDev
  * it. A popup that outlives a re-read looks its device up here, so it never names it with a copy
  * taken before the list reordered. */
 export const listedDevice = (
-    devices: readonly PairedDeviceView[],
+    devices: readonly ListedDevice[],
     id: string,
-): PairedDeviceView | undefined => devices.find(d => d.id === id);
-
-/** The name the list gives the device with this id, or undefined when it no longer holds it. */
-export const nameOfDevice = (
-    devices: readonly PairedDeviceView[],
-    id: string,
-): string | undefined => listedDevice(devices, id)?.name;
+): ListedDevice | undefined => devices.find(d => d.id === id);

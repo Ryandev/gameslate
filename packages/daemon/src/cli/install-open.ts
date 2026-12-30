@@ -1,20 +1,20 @@
 import { execFile } from 'node:child_process';
 import { z } from 'zod';
-import { NetworkAccessResponseSchema } from '@gameslate/sdk';
-import type { OsDesktop } from '@gameslate/sources';
+import { NetworkAccessResponseSchema } from '@mabelguide/sdk';
+import type { OsDesktop } from '@mabelguide/sources';
 import { askRunningCopy, NoAnswerError } from '../pairing/cli.js';
 import { localPage } from './commands.js';
 
 /*
- * What the install does about opening GameSlate's own page (docs/specs/pairing.md, PAIRING-47..49,
- * 52..55, 58): `gameslate install-open`, the install's last step. It opens
- * `http://localhost:<port>/` in the PC's browser once, and only when GameSlate has no main device
+ * What the install does about opening Mabel's own page (docs/specs/pairing.md, PAIRING-47..49,
+ * 52..55, 58): `mabel install-open`, the install's last step. It opens
+ * `http://localhost:<port>/` in the PC's browser once, and only when Mabel has no primary device
  * yet, the session has a screen and is the player's own, and no game runs. In every other case it
  * opens nothing and prints the link. It claims nothing: a device's own load does (PAIRING-61), so
  * it only asks.
  */
 
-/** Whether GameSlate has a main device, as the PC's own view says it (PAIRING-59, 64); `unknown`
+/** Whether Mabel has a primary device, as the PC's own view says it (PAIRING-59, 64); `unknown`
  * when no answer says: that is never taken for `none`. */
 export type MainState = 'none' | 'pc' | 'device' | 'unknown';
 
@@ -24,7 +24,7 @@ export interface InstallFacts {
     desktop: OsDesktop;
     /** the session's user id where the OS has one (not Windows) */
     uid: number | undefined;
-    /** the owner of GameSlate's settings folder where the OS has owners: `null` when it can't be
+    /** the owner of Mabel's settings folder where the OS has owners: `null` when it can't be
      * read, `undefined` where the OS has none (Windows) */
     settingsOwner: number | null | undefined;
     main: MainState;
@@ -39,7 +39,7 @@ export type InstallOpening =
     | { kind: 'open'; program: string; url: string; lines: string[] }
     | { kind: 'print'; lines: string[] };
 
-const OPENING_LINE = 'Opening GameSlate in your browser to set up this PC.';
+const OPENING_LINE = 'Opening Mabel in your browser to set up this PC.';
 
 const SO_NOTHING = 'so nothing was opened.';
 
@@ -50,7 +50,7 @@ function printing(why: string, facts: Pick<InstallFacts, 'port' | 'shareLink'>):
     return {
         kind: 'print',
         lines: [
-            `${why} ${SO_NOTHING} The first device to open GameSlate becomes its main device. On this PC, open ${here} in its browser${there}.`,
+            `${why} ${SO_NOTHING} The first device to open Mabel becomes its primary device. On this PC, open ${here} in its browser${there}.`,
         ],
     };
 }
@@ -58,15 +58,13 @@ function printing(why: string, facts: Pick<InstallFacts, 'port' | 'shareLink'>):
 /** PAIRING-52's sentence for a PC with no screen to open the page on: the Steam shortcut's page
  * (already on the TV) says it after a Factory reset in place of an open (PAIRING-65). */
 export function noScreenSentence(port: number, shareLink: string | null): string {
-    return printing('No screen to open GameSlate on from here,', { port, shareLink }).lines.join(
-        '\n',
-    );
+    return printing('No screen to open Mabel on from here,', { port, shareLink }).lines.join('\n');
 }
 
-/** The lines for an opener that was there but didn't start (PAIRING-53), in GameSlate's own
+/** The lines for an opener that was there but didn't start (PAIRING-53), in Mabel's own
  * words: what it printed may hold a path. */
 export function openerFailed(facts: InstallFacts): InstallOpening {
-    return printing("GameSlate couldn't start the program that opens a page,", facts);
+    return printing("Mabel couldn't start the program that opens a page,", facts);
 }
 
 /** The opening the facts allow. A port that is no port, answers it can't read or an opener it
@@ -74,21 +72,20 @@ export function openerFailed(facts: InstallFacts): InstallOpening {
 export function installOpening(facts: InstallFacts): InstallOpening {
     const { port, env, desktop } = facts;
     if (!Number.isInteger(port) || port < 1 || port > 65535)
-        return printing("GameSlate's port isn't a port,", facts);
+        return printing("Mabel's port isn't a port,", facts);
     if (facts.main === 'pc' || facts.main === 'device')
         return {
             kind: 'print',
-            lines: ['This PC is already set up.', `Open GameSlate: ${localPage(port)}`],
+            lines: ['This PC is already set up.', `Open Mabel: ${localPage(port)}`],
         };
     if (facts.main === 'unknown')
-        return printing("GameSlate's answers weren't ones this version reads,", facts);
+        return printing("Mabel's answers weren't ones this version reads,", facts);
     if (elevatedOrOtherAccount(facts))
         return printing(
-            `This ${facts.afterReset === true ? 'reset' : 'install'} runs with administrator rights, or isn't the account GameSlate's settings belong to,`,
+            `This ${facts.afterReset === true ? 'reset' : 'install'} runs with administrator rights, or isn't the account Mabel's settings belong to,`,
             facts,
         );
-    if (!desktop.hasScreen(env))
-        return printing('No screen to open GameSlate on from here,', facts);
+    if (!desktop.hasScreen(env)) return printing('No screen to open Mabel on from here,', facts);
     if (facts.gameRunning) return printing('A game is running,', facts);
     try {
         const program = desktop.pageOpener(env);
@@ -96,7 +93,7 @@ export function installOpening(facts: InstallFacts): InstallOpening {
     } catch {
         /* Recovered: an OS that can't say where its opener is gets the lines, said in our words
          * (PAIRING-53); the error's text may be a path or a variable */
-        return printing("GameSlate couldn't find the program that opens a page,", facts);
+        return printing("Mabel couldn't find the program that opens a page,", facts);
     }
 }
 
@@ -117,7 +114,7 @@ export function elevatedOrOtherAccount(
     }
 }
 
-/* only the one field of each answer is read: a GameSlate of another version, or another
+/* only the one field of each answer is read: a Mabel of another version, or another
  * program on the port, gives none of them */
 const MainSchema = z.object({ main: z.enum(['none', 'pc', 'device']) });
 const HealthSchema = z.object({ activeGameId: z.string().nullable() });
@@ -139,7 +136,7 @@ async function askFacts(
     justReset: boolean,
 ): Promise<InstallFacts> {
     const ask = (route: string) => askRunningCopy(port, route, io.fetch);
-    /* a reset just written left no main device, as the tray's facts say: a device that claimed
+    /* a reset just written left no primary device, as the tray's facts say: a device that claimed
      * in the meantime is told by the page that opens (PAIRING-65), never "already set up" */
     const main = justReset
         ? ({ success: true, data: { main: 'none' } } as const)
@@ -175,8 +172,8 @@ async function started(
     }
 }
 
-/** `gameslate install-open`: asks the running GameSlate, then opens its page or prints the link.
- * 0 whatever it did (nothing opened is not a failure, PAIRING-52); 1 when no GameSlate answers. */
+/** `mabel install-open`: asks the running Mabel, then opens its page or prints the link.
+ * 0 whatever it did (nothing opened is not a failure, PAIRING-52); 1 when no Mabel answers. */
 export async function runInstallOpen(
     port: number,
     io: InstallOpenIo,
@@ -189,7 +186,7 @@ export async function runInstallOpen(
         /* Recovered: nothing answering is said as 'not running', any other failure is shown, and
          * the command exits non-zero */
         if (e instanceof NoAnswerError)
-            io.say(`GameSlate isn't running on this computer: nothing answered on port ${port}.`);
+            io.say(`Mabel isn't running on this computer: nothing answered on port ${port}.`);
         else io.say(e instanceof Error ? e.message : String(e));
         return 1;
     }

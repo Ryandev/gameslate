@@ -8,15 +8,13 @@ import {
     type ReactNode,
 } from 'react';
 import { z } from 'zod';
-import type { PairingView } from '@gameslate/sdk';
-import { AddressFallback, QrCode, SecurityNote } from './ShareSheet.js';
+import { SECURITY_NOTICE, type PairingView } from '@mabelguide/sdk';
+import { LandingQr, LandingWords } from './LandingCode.js';
 import { CodeNote, ConnectThen } from './ConnectThen.js';
 import {
     NetworkNote,
-    NO_MAIN_CODE,
+    NO_PRIMARY_CODE,
     problemsOf,
-    shareAddressLink,
-    shareLink,
     useNetwork,
     type NetworkRead,
 } from './NetworkSwitch.js';
@@ -44,7 +42,7 @@ export const CONNECT_KEPT =
     'Devices on your network can connect, but only a device you pair sees your game: this PC keeps it that way.';
 export const CONNECT_JOINED = 'A device connected.';
 
-/* the PC's one-time word that it was just asked for the card (the tray's choice, `gameslate
+/* the PC's one-time word that it was just asked for the card (the tray's choice, `mabel
  * connect`): a POST, as answering clears it (FIRSTRUN-04). No address, query or fragment asks. */
 const AskedSchema = z.object({ asked: z.boolean(), problem: z.string().nullable().optional() });
 
@@ -164,7 +162,8 @@ function Code(props: {
 }) {
     const { network, joined } = props;
     const { view } = network;
-    const link = shareLink(view);
+    /* none can connect: there is no address to show (NETWORK-10) */
+    const shown = view?.lan === true ? view : null;
     const fixed = view?.fixed === true;
     return (
         <>
@@ -173,13 +172,13 @@ function Code(props: {
                     {CONNECT_JOINED}
                 </p>
             )}
-            {link !== null && (
+            {shown !== null && (
                 <>
                     <p className="connect-line connect-scan">Scan this with your phone's camera</p>
                     <div className="connect-code">
-                        <QrCode url={link} />
+                        <LandingQr network={shown} />
                         <div className="connect-side">
-                            <p className="share-url">{link}</p>
+                            <LandingWords network={shown} />
                             <div className="connect-actions">
                                 {!fixed && (
                                     <button
@@ -214,23 +213,18 @@ function Code(props: {
                     </div>
                 </>
             )}
-            {link !== null && <ConnectThen />}
+            {shown !== null && <ConnectThen />}
             {view && <CodeNote pcOs={view.pcOs} />}
             <details className="connect-about">
                 <summary>About this connection</summary>
                 <p className="connect-line">{fixed ? CONNECT_KEPT : CONNECT_AFTER}</p>
-                {link !== null && (
-                    <>
-                        <AddressFallback link={shareAddressLink(view)} />
-                        <SecurityNote />
-                    </>
-                )}
+                {shown !== null && <p className="qr-help share-security">{SECURITY_NOTICE}</p>}
             </details>
         </>
     );
 }
 
-/** The card over a running game, drawn as the scrolling pop-up the share sheet uses, so on a short
+/** The card over a running game, drawn as a scrolling pop-up, so on a short
  * screen its buttons are reached by scrolling it and never lie off the screen (FIRSTRUN-01). */
 export function ConnectPopup(props: {
     pairing: PairingView | undefined;
@@ -329,10 +323,10 @@ function PcCard(props: {
     const joined = useJoined(view?.lan === true, props.away);
     const standing = standingOf(props.pairing);
     const refused = network.error;
-    /* a press the PC refused for want of a main device, by its code and not its words */
-    const noMain = network.code === NO_MAIN_CODE;
-    /* a press the PC refused for want of a main device: who this page is is read again, and the
-     * claim made if GameSlate has none now (once for each refusal) */
+    /* a press the PC refused for want of a primary device, by its code and not its words */
+    const noMain = network.code === NO_PRIMARY_CODE;
+    /* a press the PC refused for want of a primary device: who this page is is read again, and the
+     * claim made if Mabel has none now (once for each refusal) */
     const recheck = useRef(props.recheck);
     recheck.current = props.recheck;
     useEffect(() => {

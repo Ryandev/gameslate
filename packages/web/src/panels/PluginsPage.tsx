@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
-import type { PluginsResponse } from '@gameslate/sdk';
+import type { PluginsResponse } from '@mabelguide/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { usePluginPlace } from '../hooks/usePluginPlace.js';
 import type { PluginPlace } from '../settings/settings-route.js';
@@ -8,7 +8,7 @@ import { ConsentAnswers } from './ConsentAnswersList.js';
 import { ConsentDialogs, promptsOf } from './ConsentDialog.js';
 import { KnownPluginPage } from './KnownPluginPage.js';
 import { SwitchInWords } from './PanelChrome.js';
-import { UNPAIRED_NOTE } from './PairingSection.js';
+import { UNPAIRED_NOTE } from './pairing-notes.js';
 import { HiddenRow, MayChange } from './PluginFiles.js';
 import { AddPlugin } from './PluginInstall.js';
 import { InstalledPluginPage, PluginCreditsPage } from './PluginPage.js';

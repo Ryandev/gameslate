@@ -4,7 +4,7 @@
 # 3. Plugin pins only once yarn ui:demo passed on them: the check runs no demo (tools/demo-stamp.mjs).
 #    A lead-pins-* branch is let through: its pull request runs the demo on GitHub.
 # 4. Lint caps, but not when `yarn check-and-commit` has just checked exactly the tree being
-#    committed, here or on the gaming PC (it hands the tree over in GAMESLATE_CHECKED_TREE): its
+#    committed, here or on the gaming PC (it hands the tree over in MABEL_CHECKED_TREE): its
 #    check ran them. Any doubt and they run.
 # 5. Commit identities: the author and committer are declared in .mailmap.
 # Installed by `yarn install` (postinstall sets core.hooksPath). Skip once with --no-verify.

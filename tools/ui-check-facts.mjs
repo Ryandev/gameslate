@@ -346,10 +346,7 @@ export async function checkEntryFacts(ctx, { game, url, expect, outDir }) {
     try {
         await page.goto(url);
         await page.waitForSelector('[data-panel-tab]');
-        await page.waitForFunction(
-            gid => localStorage.getItem('gameslate.lastGameId') === gid,
-            game,
-        );
+        await page.waitForFunction(gid => localStorage.getItem('mabel.lastGameId') === gid, game);
         await page.waitForTimeout(300);
         const itemFacts = await checkItemDetail(page, { game, expect });
         if (itemFacts)

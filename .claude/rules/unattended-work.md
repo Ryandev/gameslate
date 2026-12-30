@@ -79,8 +79,10 @@ spent its run finding the bug was CLI-only and in the core.
   run alone isn't proof: read its callers. Why: #627 said another temple's fairies read as found; the
   Map already passes the viewed place, and the MacBook built a fix nobody needed (2026-12-25).
 - **Before saying a game isn't supported, search every plugin repo** (README and `support.json`), not one
-  repo's folder names: the N64 Zeldas live in gameslate-shipofharkinian, and the maintainer was quoted days
+  repo's folder names: the N64 Zeldas live in mabelguide-shipofharkinian, and the maintainer was quoted days
   of work for games already done (2026-12-26).
+- **A brief that wants a downloaded build run says so:** auto mode refuses an agent the scripts of a download, so
+  the check is otherwise lost (2026-12-30).
 - **Look at a picture before a brief says what a screen shows.** One said the Zelda enemies' cards had
   pictures; none did (2026-12-26). When a spec gives a real place as its example, try the rule there.
 - **Never tell the maintainer a feature works while its README row says untested in play:** say it is
@@ -127,7 +129,7 @@ A summary of earlier work leaves things out. Before saying whether something was
 or relayed, check the record: `gh issue list` and the tickets' comments, `git log`, and a
 finished agent's report. Answer from what they show. Why: on 2026-12-14 the maintainer was told a
 finished spike's report "may never have been passed on", when it had gone into #24,
-gameslate-idtech1#8 and #31 within twenty minutes of finishing; the summary didn't mention it.
+mabelguide-idtech1#8 and #31 within twenty minutes of finishing; the summary didn't mention it.
 
 ## Ask the maintainer only what the record doesn't decide
 
@@ -139,6 +141,12 @@ was checked.
 Why: on 2026-12-15 the lead relayed "should a Hero's Shield byte of 0 count as no shield?" from
 an agent's report. The decomp named the bit (`item_func_shield`), and the GameCube rule already
 said how to confirm it on screen. The maintainer asked "why did you ask me then?"
+
+**A follow-up that reaches a recorded decision stops there and asks.** When a brief or a review finding
+would add an exception to a criterion the maintainer decided, leave that part unbuilt, finish the rest and
+name the decision in the hand-back: neither a lead's brief nor an agent changes it. Why: on 2026-12-30 a
+brief's "every place that reads" took the disc search in too, against SETTINGS-76 (a switched-off folder
+leaves live reading unchanged); it was built with an exception written into the spec, then taken out.
 
 ## One question at a time, with its context
 
@@ -178,7 +186,7 @@ level. Why: on 2026-12-29 a brief's "literal 0.0" played Ship of Harkinian for s
 sleeping maintainer, and the meter was read only after the start.
 
 **Decided (the maintainer, 2026-12-07): attract demos and shared saves, never live play.** Besides
-TAS replays, a run here may be a game's attract demos (`gameslate drive attract`, no input) or a
+TAS replays, a run here may be a game's attract demos (`mabel drive attract`, no input) or a
 save someone shared online, loaded through a **boot recipe**: a timed list of presses from
 power-on to the loaded save ("wait 10s, Start, wait 1s, C-down, wait 1s, A"), written per game
 before the run and followed blind. Screenshots are read only after a run, to check the recipe
@@ -217,7 +225,7 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   The core's `yarn check`, `check-and-commit`, `release-plugins` and `ui:demo` wait by themselves
   (`tools/wait-for-quiet.mjs`): until the 1-minute load average is below 16 and no other of them
   is running anywhere on the machine, any worktree, saying why every few minutes, and giving up
-  after two hours. Each holds a marker (`/tmp/gameslate-full-checks-<uid>/<pid>.json`) while it
+  after two hours. Each holds a marker (`/tmp/mabel-full-checks-<uid>/<pid>.json`) while it
   runs. `--no-wait` skips the wait, still holding the marker. A plugin repo's `yarn run check`
   and `check-and-commit` wait and hold the same way (its copy of the tool, from the sdk template).
   Anything else heavy (`yarn verify`'s build) waits through it: `yarn wait-for-quiet -- <command>`, or
@@ -226,7 +234,7 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   itself. Why: on 2026-12-18 an agent's `pgrep -f` wait stalled for 80 minutes on its own
   command line.
 - **The core is owned by this project's Claude session.** An agent from outside it (another tool,
-  or an agent briefed for a plugin repo, as Gemini was on gameslate-ps1 until 2026-12-14) works in its own repo.
+  or an agent briefed for a plugin repo, as Gemini was on mabelguide-ps1 until 2026-12-14) works in its own repo.
   A core change it needs arrives as a branch (`<topic>-core`), never a commit on `main`; the owner
   reviews it with the lenses, tidies it and lands it. Found on `main`: move it to a branch with
   `git branch <topic>-core && git reset --keep <base>` (keeps the files, refuses to drop any).
@@ -245,14 +253,14 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   ready while the Mario Golf map, half done in the same tree, failed the support check. Later that
   day an agent's plain `update-ref` dropped a commit that landed during its check.
   Give the worktree its own `yarn install`, never a `node_modules` link to the main tree: the
-  link resolves the workspace packages (`@gameslate/sources`) to the main tree's copies, so a
+  link resolves the workspace packages (`@mabelguide/sources`) to the main tree's copies, so a
   branch that changes one typechecks against the wrong code (2026-12-11, psx-core).
   A commit made wholly in the worktree leaves the main checkout's index and files at `<base>`
   after `update-ref`, so its staged state reads as a revert of your commit. Bring it along with
   `git -C <main checkout> read-tree -m -u <base> <new>`: it refuses rather than overwrite local
   edits (stop and report then; never force it). If the commit changed a `package.json` or
   `yarn.lock`, run `yarn install` in the main checkout too. Why: on 2026-12-16 worktree commits
-  left main checkouts looking reverted, and gameslate-ps1's still on sdk 0.5.16 after its
+  left main checkouts looking reverted, and mabelguide-ps1's still on sdk 0.5.16 after its
   worktree moved it to 0.6.0.
 - Never `git checkout -- <path>`, `git restore` or `git stash` a path in a shared tree: it throws
   away another agent's unstaged edits with no warning. To drop your own change to a shared file,
@@ -271,9 +279,14 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   `main`, changed `tools/` files, and the shared git identity and hook path. It put everything
   back within two minutes, and nothing was pushed; another agent's unsaved edits there would
   have been lost.
+- **After a scripted edit, read `git diff --stat` before anything else**, and match both ends of a cut
+  by text that occurs once. Why: a cut in a stylesheet whose end mark was found too late took out
+  3,100 lines, and only the numbers showed it (2026-12-29).
 - **`set -e` typed into an agent's shell tool does nothing**: the tool runs the command inside a list, where
   the shell ignores it, so the lines after a failure still run. Put steps that depend on each other in a
-  script file and run it with `bash`, or join them with `&&`. Why: on 2026-12-29 an edit failed and the same
+  script file and run it with `bash`, or join them with `&&`. Start the file with `set -eo pipefail`: a pipe to `tail`
+  hides a failed step (2026-12-30). In zsh an `rm` whose glob matches nothing stops the rest of its line.
+  Why: on 2026-12-29 an edit failed and the same
   command went on to commit, push and open a pull request that described it.
 - **No command prints the shell's environment** (a bare `export`, `env`, `set` or `printenv`): what
   it holds is not for a log. Test one variable with `[ -n "${NAME:-}" ]`. Every agent's brief says
@@ -285,7 +298,7 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   so in its brief, and that it leaves nothing running. Why: on 2026-12-23 a review agent's search
   of `/` for a disc, Windows drives included, outlived the agent and held the laptop's load at 35.
 - Stop a process by the PID its own script recorded, never by pattern (`pkill -f`): agents
-  run the same commands in their worktrees. Why: on 2026-12-06 a `pkill -f "vitest.*gameslate/"`
+  run the same commands in their worktrees. Why: on 2026-12-06 a `pkill -f "vitest.*mabel/"`
   meant for one check could have killed every agent's test run.
   `pgrep -f`/`pkill -f <pattern>` also matches the shell whose own command line holds the
   pattern, so it kills the command that ran it. Why: on 2026-12-16

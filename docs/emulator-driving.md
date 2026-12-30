@@ -1,13 +1,13 @@
 # Driving an emulator for verification
 
 Status: proven live on 2026-11-30 (Mario Kart 64, Star Fox 64, Majora's Mask in Gopher64), and
-shipped as `gameslate drive`.
+shipped as `mabel drive`.
 
 ```sh
-gameslate drive peek <pid> 0x800dc50c:4 0x800dc5a0:2   # guest values, read with the game frozen
-gameslate drive frame <pid> screen.png                 # what the game drew, from RDRAM
-gameslate drive press Return 120 Shift_L 9000          # keys (with hold times) into the focused window
-gameslate drive freeze <pid> / thaw <pid>
+mabel drive peek <pid> 0x800dc50c:4 0x800dc5a0:2   # guest values, read with the game frozen
+mabel drive frame <pid> screen.png                 # what the game drew, from RDRAM
+mabel drive press Return 120 Shift_L 9000          # keys (with hold times) into the focused window
+mabel drive freeze <pid> / thaw <pid>
 ```
 
 Its first real run found a bug a save state wouldn't have: at the start of a race Mario Kart's
@@ -16,7 +16,7 @@ lap counter reads -1, and the plugin said lap 0 under a HUD showing LAP 1/3.
 ## Why
 
 A plugin's reads are verified when a known moment of the game reads correctly. Last night's
-`verify-gameslate-plugin` skill assumed a person makes a save state at that moment. An agent has
+`verify-mabel-plugin` skill assumed a person makes a save state at that moment. An agent has
 to reach the moment itself:
 
 1. pause the game;
@@ -31,7 +31,7 @@ to reach the moment itself:
 | Step | How | Notes |
 |---|---|---|
 | **Pause / resume** | `SIGSTOP` / `SIGCONT` on the emulator process | Exact and emulator-independent. Memory stays readable through `/proc` while it's stopped. |
-| **Read the plugin's state** | A local daemon (`GAMESLATE_PLUGINS_DIR=<plugin>/dist`) and its WebSocket | The real attach path, unchanged. |
+| **Read the plugin's state** | A local daemon (`MABEL_PLUGINS_DIR=<plugin>/dist`) and its WebSocket | The real attach path, unchanged. |
 | **Read the screen** | The frame the game drew, from RDRAM | libultra's `__osViCurr` points at the video context, whose `framep` (+4) is the framebuffer (RGBA5551, 320×240). It works whatever the emulator's window does: a WSLg grab of a GPU surface comes back black. Before libultra sets up video (Mario Party's first frames) there is no context: the snapshot then has no `screen.png`, and BizHawk's own `bizhawk.png` stands in. |
 | **Find `__osViCurr` without symbols** | Scan the first 4 MB for two adjacent words pointing at contexts 0x30 apart, just before them, each holding a framebuffer pointer | One unique hit in all three games. It matched the MK64 symbol map, and found SF64 and MM, which have no usable map. |
 | **Press buttons** | XTEST key events into Gopher64's window (its keys are SDL scancodes: Start = Return, A = Left Shift, B = Left Ctrl, Z = `z`, stick = arrows, d-pad = `w` `a` `s` `d`, C buttons = `i` `j` `k` `l`; from `~/.config/gopher64/config.json`. Some menus read only the d-pad: Kirby 64's ignore the stick) | Drove MK64 from the title to a Grand Prix race, and SF64 from the title to Corneria. |
@@ -56,7 +56,7 @@ nobody at the machine. Sticks go the same way: `pad:LSTICK:<x>,<y>` (and `RSTICK
 sent as RETRO_DEVICE_ANALOG messages (input_remote.c stores them as int16 per axis).
 
 The first proof used a git-ignored harness and a Python `ctypes` key presser. Both are replaced
-by `gameslate drive`.
+by `mabel drive`.
 
 ## Replaying a TAS to known moments
 
@@ -71,13 +71,13 @@ on 993 of those frames, this core can send ±119 at most, and the game reads the
 replay's snapshots to find addresses by diffing real events, never as "frame N is event X".
 
 ```sh
-gameslate drive tas <movie.bk2> <rom.z64> 2440,4000,6000 \
+mabel drive tas <movie.bk2> <rom.z64> 2440,4000,6000 \
     --retroarch ~/Apps/emulators/RetroArch-Linux-x86_64/RetroArch-Linux-x86_64.AppImage \
     --core ~/Apps/emulators/stable-cores/mupen64plus_next_libretro.so [--port 55361]
-gameslate drive ra --port 55361 READ_CORE_MEMORY 800f9390 4   # while one is paused
+mabel drive ra --port 55361 READ_CORE_MEMORY 800f9390 4   # while one is paused
 ```
 
-Each frame gets a snapshot in `~/.cache/gameslate/snapshots/<rom sha1>/<movie>/<frame>/`:
+Each frame gets a snapshot in `~/.cache/mabel/snapshots/<rom sha1>/<movie>/<frame>/`:
 `core.state` (RetroArch's state file), `save.srm` (EEPROM), `rdram.bin` (8 MB, big-endian,
 offset = guest address − 0x80000000) and `screen.png` (drawn from RDRAM). Snapshot X is the
 game after movie frames 0..X−1. A later run starts from the nearest usable snapshot, so "replay
@@ -160,7 +160,7 @@ How it works, and the traps found on the way:
   dynarec and no pak; angrylion forces the LLE parallel RSP, and the 2014 mupen64plus and
   today's mupen64plus-next differ in ways no option reaches. Snapshots are kept per set of core
   options. The tool writes its own RetroArch config and core options in
-  `~/.cache/gameslate/retroarch/`, so the player's are untouched, and runs one RetroArch at a
+  `~/.cache/mabel/retroarch/`, so the player's are untouched, and runs one RetroArch at a
   time there (two runs at once would share its files).
 
 ## Replaying a TAS in BizHawk (its own emulator)
@@ -168,9 +168,9 @@ How it works, and the traps found on the way:
 Nearly every TASVideos N64 movie is a BizHawk `.bk2`; of the 105 published, 21 are on 2.9.1 or
 later, and 8 of those name the Ares64 core in their header (`Core`), the rest Mupen64Plus.
 Replaying in the movie's own emulator is the only way to stay in sync (RetroArch's cores drifted,
-above). `gameslate drive tas <movie.bk2> <rom> <frames> --emulator bizhawk` reads `emuVersion`
+above). `mabel drive tas <movie.bk2> <rom> <frames> --emulator bizhawk` reads `emuVersion`
 from the header, installs that BizHawk (official TASEmulators/BizHawk release) into
-`%LOCALAPPDATA%\GameSlate\emulators\BizHawk-<version>`, and runs it with `--movie` and a
+`%LOCALAPPDATA%\Mabel\emulators\BizHawk-<version>`, and runs it with `--movie` and a
 generated `--lua` script that writes RDRAM, a state and a screenshot at each frame, then exits.
 `--watch 0x8016e0a4:4,0x8016d6a4:4` also snapshots whenever one of those values changes (a
 stage, a game state) and at the movie's end, so stage starts needn't be known in advance; the
@@ -195,7 +195,7 @@ mount of C: returns EIO, or an interop call is lost. A read is retried on EIO or
 (five tries, a second apart); any other error stops the run as before. When the tool still can't
 see the run (the retries ran out, or Windows can't be asked whether BizHawk lives), it stops
 watching but leaves BizHawk playing: the error, and the line printed as BizHawk starts, name the
-run id, its folder (`%LOCALAPPDATA%\GameSlate\runs\<id>`), the PID and its `Stop-Process`. Once
+run id, its folder (`%LOCALAPPDATA%\Mabel\runs\<id>`), the PID and its `Stop-Process`. Once
 `done.txt` is in that folder, the same command with `--collect <id>` files the run's snapshots.
 The run's `run.json` records what it was started for (snapshot folder, `--resume` frame, PID), so
 collect refuses another movie's run or a `--resume` it wasn't started with, names the log as the
@@ -213,7 +213,7 @@ On Windows 11 24H2 the 1.x dynarec (`Core` 2) sits at frame 0: the script's log 
 frame 0 the error names the fix. `--cpu interpreter` replays a copy on `Core` 1, alone
 or with `--video` (Banjo-Kazooie's 3260M and Pokémon Stadium's 5014S both needed both).
 
-Run the bundled CLI, `node dist/gameslate.mjs drive …` (after `yarn build`):
+Run the bundled CLI, `node dist/mabel.mjs drive …` (after `yarn build`):
 `packages/daemon/dist/cli.js` imports the sdk's TypeScript sources and stops at
 `ERR_MODULE_NOT_FOUND`. Movies from BizHawk 2.10+ list the stick as `#P1 Y Axis|P1 X Axis`
 (Kirby 64, TASVideos 7288M); the reader takes each axis by its LogKey name.
@@ -266,9 +266,9 @@ converted first (`drive m64`, below).
 ### mupen64-rr movies (`drive m64`)
 
 ```sh
-gameslate drive m64 <movie.m64> <rom> --out movie.bk2   # one BizHawk 2.9.1 pass
+mabel drive m64 <movie.m64> <rom> --out movie.bk2   # one BizHawk 2.9.1 pass
 #   --inexact allow   keep a .bk2 some of whose reads can't get their sample (then prove it syncs)
-gameslate drive tas movie.bk2 <rom> 5000,10000 --emulator bizhawk
+mabel drive tas movie.bk2 <rom> 5000,10000 --emulator bizhawk
 ```
 
 A `.m64` holds one sample per controller read, a `.bk2` one input per frame. The pass runs the
@@ -309,7 +309,7 @@ accepting it is a rename, not a second pass.
 - **Resets.** The movie resets the console, and the emulator clears RAM there: those frames' dumps are all zeros. They're filed as reset frames with no screen. A run whose every dump is empty fails, because that means the script read the wrong memory.
 
 **Choosing a movie.** Prefer, in order: (1) glitchless, "100%" or standard categories that
-play the game as intended (levels, menus and the ending are the states GameSlate snapshots);
+play the game as intended (levels, menus and the ending are the states Mabel snapshots);
 (2) the newest BizHawk version; (3) the default core and plugin. Avoid ACE, wrong-warp and
 "game end glitch" categories: they skip content and are timing-fragile. Read the submission
 text (`tasvideos.org/<n>S`) for sync steps: Star Fox 64's RTA-timed 7400 "fully syncs on
@@ -348,7 +348,7 @@ game over (lives lost at the Corneria boss from frame 20000), so the glitchless 
   (`DispMethod` 1; 1.9.2's OpenGL path failed with "Error compiling shader") and no sound. If the
   script hasn't written its first line 3 minutes after launch, BizHawk is stopped. The display method doesn't touch
   sync: Star Fox 64's 7400 logged identical lives, hits and shields under GDI+ and D3D11.
-- **Out of the way**: BizHawk starts on a Windows desktop of its own (`gameslate-drive`), with
+- **Out of the way**: BizHawk starts on a Windows desktop of its own (`mabel-drive`), with
   `RunInBackground` on, so its windows never show and can't take the focus from whoever is at the
   laptop: started minimized on the desktop in use, it came to the front for 0.8 s (2026-12-23).
   The desktop goes when BizHawk does. A start WSL dropped and `drive` tries again gives back the
@@ -373,7 +373,7 @@ game over (lives lost at the Corneria boss from frame 20000), so the glitchless 
 ## Attract demos in BizHawk or RetroArch (`drive attract`)
 
 ```sh
-gameslate drive attract <rom.z64> 30000 --every 600 --watch 0x800be9f0:4,0x800e0b94:1
+mabel drive attract <rom.z64> 30000 --every 600 --watch 0x800be9f0:4,0x800e0b94:1
 #   [--pak none|memory|rumble] [--press <frame>:<button>,…]
 #   [--steps "wait 10s, Start, wait 1s, A" | --steps-file <game>-load-save.steps]
 #   [--save <file.eep|.mpk|.sra|.fla|.SaveRAM> [--save-order cart|swapped]]
@@ -390,7 +390,7 @@ refuses a run that would snapshot nothing (no watch, and no `--every` frame insi
 `--resume`), an unknown flag, more than 216000 frames (an hour), and two presses of one button
 closer than 5 frames. The
 same ROM, length, presses and save make the same movie, so the snapshots land in one folder
-(`~/.cache/gameslate/snapshots/<rom sha1>/<movie>-bizhawk-2.9.1`) and `--resume` carries on there.
+(`~/.cache/mabel/snapshots/<rom sha1>/<movie>-bizhawk-2.9.1`) and `--resume` carries on there.
 Only a big-endian `.z64` is taken: the movie names the ROM by its file's SHA1.
 
 Demos usually read as a menu or attract phase in a pack, so it may send no position: read the
@@ -417,7 +417,7 @@ decomp for what starts the demo.
 ### In RetroArch (`--retroarch`)
 
 ```sh
-gameslate drive attract <rom.z64> 3600 --every 300 \
+mabel drive attract <rom.z64> 3600 --every 300 \
     --retroarch ~/Apps/emulators/RetroArch-Linux-x86_64/RetroArch-Linux-x86_64.AppImage \
     --core ~/Apps/emulators/stable-cores/mupen64plus_next_libretro.so
 #   [--options <core-options.cfg>] [--port <n>] [--pak none|memory|rumble]
@@ -428,7 +428,7 @@ For a game BizHawk can't boot: Pokémon Puzzle League (US) waits on its boot HVQ
 BizHawk 2.9.1 never plays, so two 30000-frame runs stayed black, while RetroArch got through.
 `--retroarch` makes the same `.bk2` a BizHawk run would (`attractMovie`) and replays it as
 `drive tas --retroarch` does (above): one RetroArch per stretch, snapshots in
-`~/.cache/gameslate/snapshots/<rom sha1>/<movie>-<core and options>/<frame>/`, the same folder
+`~/.cache/mabel/snapshots/<rom sha1>/<movie>-<core and options>/<frame>/`, the same folder
 `drive tas --retroarch` uses for that `.bk2`, and a rerun starts from the nearest snapshot by
 itself. Each `--every` frame is a stretch of its own, resumed from the last (parallel-n64 can't
 resume, so each of its stretches plays from power-on: use mupen64plus-next). RetroArch's
@@ -452,7 +452,7 @@ screen and pressing keys. A recipe is written in advance and followed blind; the
 read only after the run, to see whether it landed, and the recipe is changed between runs.
 
 ```sh
-gameslate drive attract <rom.z64> 1800 --every 60 \
+mabel drive attract <rom.z64> 1800 --every 60 \
   --save ~/saves/game.eep --steps-file verify/game-load-save.steps
 ```
 
@@ -557,7 +557,7 @@ What the first recipes ran into (2026-12-07), worth trying before anything else:
 ## Poke and watch (`--poke`)
 
 ```sh
-gameslate drive tas <movie.bk2> <rom> <frames> --emulator bizhawk --resume <frame> \
+mabel drive tas <movie.bk2> <rom> <frames> --emulator bizhawk --resume <frame> \
     --poke 1300:u32@0x801cab40=1234,1700:u8@0x801cab84=0x08:hold
 #   [--poke-file verify/<game>.pokes]   (drive attract takes both too)
 ```
@@ -632,7 +632,7 @@ either way.
 ### With presses (`--press`, `--steps-at`)
 
 ```sh
-gameslate drive tas <movie.bk2> <rom> - --emulator bizhawk --resume 1275 \
+mabel drive tas <movie.bk2> <rom> - --emulator bizhawk --resume 1275 \
     --poke 1300:u8@0x80xxxxxx=3 --press 1850:Start:6
 #   or a recipe from a frame: --steps "Start, wait 1s, C Down" --steps-at 1850   (or --steps-file)
 ```
@@ -693,16 +693,16 @@ then back to the menu. Poke an item count before the recipe to see its name. `dr
 
 ## Finding an address from snapshots
 
-`gameslate drive find` ranks the RAM addresses that move in step with an event across a
+`mabel drive find` ranks the RAM addresses that move in step with an event across a
 snapshot series (any folder of `<frame>/rdram.bin`, such as a `drive tas` run's, or of
 `<frame>/ram.bin` with the `ram.json` that says its console and byte order, such as a PS1
 `drive attract` run's; `common/snapshot-series.ts`):
 
 ```sh
-D=~/.cache/gameslate/snapshots/<rom sha1>/<movie>-bizhawk-2.9.1
-gameslate drive find $D --at 4000,4700,7200 --values 10,19,30      # a count the screen shows
-gameslate drive find $D --values 0,0,1,1,?,2                        # one per snapshot, ? for any
-gameslate drive find $D --at 7200,9400,10000 --changes changed,same # moved, then held
+D=~/.cache/mabel/snapshots/<rom sha1>/<movie>-bizhawk-2.9.1
+mabel drive find $D --at 4000,4700,7200 --values 10,19,30      # a count the screen shows
+mabel drive find $D --values 0,0,1,1,?,2                        # one per snapshot, ? for any
+mabel drive find $D --at 7200,9400,10000 --changes changed,same # moved, then held
     [--decomp ~/Projects/decomps/<game>] [--objdump mips-linux-gnu-objdump] [--limit 20]
 ```
 
@@ -746,7 +746,7 @@ Infinite Health
 Infinite Jiggies
 80385FCB 0063
 LIST
-gameslate drive codes $D $SCRATCH/cheats.txt [--at 4000,7200,9400]
+mabel drive codes $D $SCRATCH/cheats.txt [--at 4000,7200,9400]
 ```
 
 - **The format**: a name line, then its code lines, `TTAAAAAA VVVV`: type byte, the low 24 bits
@@ -812,8 +812,8 @@ An option meant for another kind of file (`--rom` or `--flag-base` with a module
 `--version` with a flag list) is refused rather than ignored.
 
 ```sh
-gameslate drive codes $D sssv.lua --version USA
-gameslate drive codes $D dk64_flags.lua --flag-base 0x7ECEA8
+mabel drive codes $D sssv.lua --version USA
+mabel drive codes $D dk64_flags.lua --flag-base 0x7ECEA8
 ```
 
 Proven on 2026-12-04 against DK64's 7165S snapshots (US, slot 0 at `0x807ECEA8`): 5 of 2447 flags
@@ -824,21 +824,21 @@ frames as the source, not the module.
 
 ## Checking a game attaches, without the PC
 
-The PC runs each N64 game as `gameslate run -- /usr/bin/n64 <rom>` (RetroArch + mupen64plus-next).
+The PC runs each N64 game as `mabel run -- /usr/bin/n64 <rom>` (RetroArch + mupen64plus-next).
 The same path runs here, so whether the core finds a game's RAM and the plugin reads it can be
 checked before a deploy (2026-12-05, Mario Tennis after its `ramAnchor`):
 
 ```sh
 # a daemon of its own: another port, its own socket, and no direct attach, so only the wrapper reads
-GAMESLATE_PORT=4399 GAMESLATE_SOCK=/tmp/claude-1000/gst.sock GAMESLATE_DIRECT_ATTACH=0 \
-    node dist/gameslate.mjs daemon &
-GAMESLATE_SOCK=/tmp/claude-1000/gst.sock node dist/gameslate.mjs run -- \
+MABEL_PLUGINS_DIR=dist/plugins MABEL_PORT=4399 MABEL_SOCK=/tmp/claude-1000/gst.sock MABEL_DIRECT_ATTACH=0 \
+    node dist/mabel.mjs daemon &
+MABEL_SOCK=/tmp/claude-1000/gst.sock node dist/mabel.mjs run -- \
     ~/Apps/emulators/RetroArch-Linux-x86_64/RetroArch-Linux-x86_64.AppImage --config <scratch>/retroarch.cfg \
     -L ~/Apps/emulators/stable-cores/mupen64plus_next_libretro.so "<rom>"
 ```
 
 Then read `ws://127.0.0.1:4399/ws`: the `hello` names `activeGameId` and `unsupportedBuild` (why a
-game that matched isn't read), and `state:full` the state. It uses `dist/plugins/` as built, so run
+game that matched isn't read), and `state:full` the state. The bundle reads no plugin folder of its own (PLUGINS-70): start the daemon with `MABEL_PLUGINS_DIR=dist/plugins` (the plugins as built), so run
 `yarn build` (or `yarn verify`) after pinning a plugin. Notes:
 
 - The socket path must be short: a Unix socket's path is limited to 107 bytes, and a session's
@@ -853,12 +853,12 @@ game that matched isn't read), and `state:full` the state. It uses `dist/plugins
 ## PS1 (`drive attract` on a disc, `peek`, `find`, `codes`)
 
 ```sh
-gameslate drive attract <disc.cue|.m3u> 3600 --every 1200 [--watch 0x8xxxxxxx:<1|2|4>,…] \
+mabel drive attract <disc.cue|.m3u> 3600 --every 1200 [--watch 0x8xxxxxxx:<1|2|4>,…] \
     --retroarch ~/Apps/emulators/RetroArch-Linux-x86_64/RetroArch-Linux-x86_64.AppImage \
     --core ~/Apps/emulators/stable-cores/pcsx_rearmed_libretro.so [--port <n>]
-gameslate drive peek <pid> 0x80010000:4      # a running PS1 emulator: KSEG0/KSEG1, little-endian
-gameslate drive find <snapshot dir> --values 1160,2321,3488
-gameslate drive codes <snapshot dir> <cheats.txt>   # PS1 GameShark lists
+mabel drive peek <pid> 0x80010000:4      # a running PS1 emulator: KSEG0/KSEG1, little-endian
+mabel drive find <snapshot dir> --values 1160,2321,3488
+mabel drive codes <snapshot dir> <cheats.txt>   # PS1 GameShark lists
 ```
 
 **The BIOS.** `drive attract` on a disc runs RetroArch's `pcsx_rearmed` on its built-in HLE BIOS
@@ -874,7 +874,7 @@ BizHawk's `Firmware\` folder under its hash, and chooses it in `config.ini`
 
 **How a run works** (`packages/drive/src/psx/`). The disc is identified as the daemon identifies
 it (the psx platform: `SYSTEM.CNF`'s boot PS-X EXE), and keyed by its build id. RetroArch runs it
-natively with a throwaway config in `~/.cache/gameslate/retroarch-psx/` (no audio, no saves, none
+natively with a throwaway config in `~/.cache/mabel/retroarch-psx/` (no audio, no saves, none
 of the player's history touched), and the console's 2 MB RAM is found through `/proc` by the
 platform's own attach, as the daemon's live path does. Nothing is pressed. At each sample:
 FRAMEADVANCE pauses RetroArch (the RAM is read until two reads agree), the process is frozen
@@ -888,7 +888,7 @@ as the console holds it), `ram.json` (`{"platform":"psx","byteOrder":"little"}`)
 (RetroArch's shot of the core's frame; the PS1's VRAM isn't in main RAM, so the screen can't be
 drawn from it as the N64's is) and `sample.json` (why it was taken, how long the game had run,
 the watched values), under
-`~/.cache/gameslate/snapshots/<SERIAL>.<exe crc32>/attract-retroarch-pcsx_rearmed-<start>/<frame>/`,
+`~/.cache/mabel/snapshots/<SERIAL>.<exe crc32>/attract-retroarch-pcsx_rearmed-<start>/<frame>/`,
 with `run.json` beside them (the build id, the sha1 of the disc image's data track, the core, its
 frame rate and the plan). Each run has its own folder.
 
@@ -926,13 +926,13 @@ little-endian and never big-endian, the screens show the intro and then the titl
 
 ```sh
 # PSX_BIOS set in .env.local; the movie and the disc's .cue as for an N64 movie and ROM
-gameslate drive tas <movie.bk2> <disc.cue> 24000,30000 --emulator bizhawk [--other-bios allow] \
+mabel drive tas <movie.bk2> <disc.cue> 24000,30000 --emulator bizhawk [--other-bios allow] \
     [--watch 0x8xxxxxxx:<1|2|4>,…] [--poke <frame>:u16@0x8005ff28=7] [--press 9000:Cross] [--steps … --steps-at …] \
     [--host pc]   # on the gaming PC instead of Windows: "BizHawk on the gaming PC" below
 ```
 
 A PlayStation movie replays in the BizHawk it was made on, as an N64 movie does (the same
-`common/` plumbing: the run folder under `%LOCALAPPDATA%\GameSlate\runs\`, `--resume`,
+`common/` plumbing: the run folder under `%LOCALAPPDATA%\Mabel\runs\`, `--resume`,
 `--collect`, heartbeats, kept snapshots). What is the PS1's (`packages/drive/src/psx/`):
 
 - **The disc must be the movie's.** A PS1 `.bk2`'s header keeps `SHA1`, which is BizHawk's own
@@ -953,7 +953,7 @@ A PlayStation movie replays in the BizHawk it was made on, as an N64 movie does 
 - **Snapshots are filed as a PS1 attract sample is**: `ram.bin` (MainRAM's 2 MB, little-endian),
   `ram.json`, `screen.png` (BizHawk's screenshot: the PS1's VRAM isn't in main RAM),
   `sample.json` (`{frame, reason, watched}`) and `bizhawk.state`, under
-  `~/.cache/gameslate/snapshots/<build id>/<movie sha1 12>-bizhawk-<v>-bios-<sha1 8>/<frame>/`, with
+  `~/.cache/mabel/snapshots/<build id>/<movie sha1 12>-bizhawk-<v>-bios-<sha1 8>/<frame>/`, with
   `run.json` beside them (build id, `dataTrackSha1`, disc hash, core, BizHawk, the movie's sha1
   and both BIOSes). `drive find`, `drive codes` (with `--poked allow` over a poked run) read them
   as they read an attract run; frames here are exact movie frames, not the clock's.
@@ -978,7 +978,7 @@ MP 53/53, Risk 41 at 60000, 104/250, 61/61, 83 at 90000, 50/250, 2/75, 62 at 180
 
 ### A shared memory-card save (PS1)
 
-There is no `--save` for the PS1 yet; a save loads through a movie made by hand (gameslate-ps1's
+There is no `--save` for the PS1 yet; a save loads through a movie made by hand (mabelguide-ps1's
 `verify/<game>-load-save.steps` header says how). The movie is an idle `.bk2`: a copy of a TAS's
 header for that disc (Nymashock, its `SHA1`, its BIOS) with every input line neutral, and
 `StartsFromSaveRam True`. Its `MovieSaveRam.bin` is the 128 KiB card (a raw `.mcr`; a `.gme`
@@ -1037,7 +1037,7 @@ so a port to BizHawk was tried, as 9786S adapted PSXjin inputs to BizHawk 2.10 b
 
 A spike on 2026-12-14 (ChimeraOS, read-only root, user-level installs only: nothing from pacman
 on the host, nothing in system files), then `drive tas --host pc` the same day (below). The spike
-ran by hand from `~/.local/share/gameslate-dev/` (`bizhawk/`, `bios/`, `discs/`, `roms/`,
+ran by hand from `~/.local/share/mabel-dev/` (`bizhawk/`, `bios/`, `discs/`, `roms/`,
 `movies/`; the player's files copied in under plain names, folders `chmod 700`, never committed):
 
 - **PS1 runs natively: BizHawk 2.9.1 Linux under Mono, in a podman container.** The release
@@ -1073,7 +1073,7 @@ ran by hand from `~/.local/share/gameslate-dev/` (`bizhawk/`, `bios/`, `discs/`,
   ```sh
   podman run --rm --name gs-bizhawk-spike --userns keep-id --network none \
     -e HOME=/gs/bizhawk/home -e DISPLAY=:${N} -v /tmp/.X11-unix/X${N}:/tmp/.X11-unix/X${N} \
-    -v $HOME/.local/share/gameslate-dev:/gs gs-bizhawk sh -c "cd /gs/bizhawk/2.9.1 && \
+    -v $HOME/.local/share/mabel-dev:/gs gs-bizhawk sh -c "cd /gs/bizhawk/2.9.1 && \
     ./EmuHawkMono.sh --mono-no-redirect --chromeless --movie=/gs/movies/${MOVIE}.bk2 \
     --lua=/gs/bizhawk/run/snap.lua /gs/discs/${GAME}/disc.cue"
   ```
@@ -1093,7 +1093,7 @@ ran by hand from `~/.local/share/gameslate-dev/` (`bizhawk/`, `bios/`, `discs/`,
   ```sh
   P="$HOME/.local/share/Steam/steamapps/common/Proton 10.0"
   DISPLAY=:${N} PROTON_USE_XALIA=0 WINEDEBUG=-all \
-    STEAM_COMPAT_DATA_PATH=$HOME/.local/share/gameslate-dev/bizhawk/proton-prefix \
+    STEAM_COMPAT_DATA_PATH=$HOME/.local/share/mabel-dev/bizhawk/proton-prefix \
     STEAM_COMPAT_CLIENT_INSTALL_PATH=$HOME/.local/share/Steam \
     nohup setsid "$P/proton" run <...>/win-2.11/EmuHawk.exe --chromeless \
     '--movie=Z:\...\movies\<movie>.bk2' '--lua=Z:\...\n64.lua' 'Z:\...\roms\<rom>.z64' &
@@ -1117,13 +1117,13 @@ ran by hand from `~/.local/share/gameslate-dev/` (`bizhawk/`, `bios/`, `discs/`,
 
 ### `drive tas --host pc`
 
-`gameslate drive tas <movie.bk2> <disc.cue> <frames> --emulator bizhawk --host pc` replays a
-PS1 movie on the PC (`GAMESLATE_PC`, environment or `.env.local`) instead of Windows. Everything
+`mabel drive tas <movie.bk2> <disc.cue> <frames> --emulator bizhawk --host pc` replays a
+PS1 movie on the PC (`MABEL_PC`, environment or `.env.local`) instead of Windows. Everything
 else about the run is a Windows run's: the checks before it starts, the Lua script, the filing,
 `--resume` and `--collect`. The host (`packages/drive/src/common/pc-host.ts`):
 
-- writes the run folder under `~/.cache/gameslate/pc-bizhawk/` here, a mirror of the PC's
-  `~/.local/share/gameslate-dev/` (`emulators/BizHawk-<v>/config.ini` and `Firmware/`,
+- writes the run folder under `~/.cache/mabel/pc-bizhawk/` here, a mirror of the PC's
+  `~/.local/share/mabel-dev/` (`emulators/BizHawk-<v>/config.ini` and `Firmware/`,
   `runs/<id>/`), and copies it there with rsync, folders 700 and files 600. Paths in the script
   and on BizHawk's command line are the container's (`/gs/…`), so the script joins file names
   with `/`.
@@ -1145,7 +1145,7 @@ else about the run is a Windows run's: the checks before it starts, the Lua scri
   vanished" (exit 24) counts as copied. Once BizHawk has stopped it copies the folder a last
   time and deletes the run folder on the PC, with the disc and movie copies and the BIOS dump in
   it; a finished run whose last copy fails is refused, its folder kept on the PC
-  (`~/.local/share/gameslate-dev/runs/<id>`, `/gs/runs/<id>` in messages).
+  (`~/.local/share/mabel-dev/runs/<id>`, `/gs/runs/<id>` in messages).
 - files its snapshots in a series of its own, `<movie>-bizhawk-<v>-mono-bios-<sha1>/` (run.json's
   `emulator` says `bizhawk-<v>-mono`): another build of BizHawk never writes over a Windows
   series.
@@ -1173,13 +1173,42 @@ the screen off. The rule is the emulator recipes' (above, and `.claude/rules/una
 the recipe is written before the run and followed blind, and its screenshots are read after.
 
 ```sh
-ssh "$GAMESLATE_PC" .local/bin/gs-game press "<name>" "Cross"              # now: buttons and waits, no shots
-ssh "$GAMESLATE_PC" .local/bin/gs-game recipe "<name>" <file.steps>        # a timed recipe; prints its run folder
-ssh "$GAMESLATE_PC" .local/bin/gs-game save-import <PS3 save folder>        # a save into the headless RPCS3 profile
-ssh "$GAMESLATE_PC" .local/bin/gs-game save-import <save.gci>               # a GameCube save onto the headless card
-ssh "$GAMESLATE_PC" .local/bin/gs-game save-import <save.VMS>               # a Dreamcast save (its .VMI beside it) onto the headless VMU
-ssh "$GAMESLATE_PC" .local/bin/gs-game save-import <title id folder>       # an Xbox 360 title's saves into the headless Xenia's content
+ssh "$MABEL_PC" .local/bin/gs-game press "<name>" "Cross"              # now: buttons and waits, no shots
+ssh "$MABEL_PC" .local/bin/gs-game recipe "<name>" <file.steps>        # a timed recipe; prints its run folder
+ssh "$MABEL_PC" .local/bin/gs-game save-import <PS3 save folder>        # a save into the headless RPCS3 profile
+ssh "$MABEL_PC" .local/bin/gs-game save-import <save.gci>               # a GameCube save onto the headless card
+ssh "$MABEL_PC" .local/bin/gs-game save-import <save.VMS>               # a Dreamcast save (its .VMI beside it) onto the headless VMU
+ssh "$MABEL_PC" .local/bin/gs-game save-import <title id folder>       # an Xbox 360 title's saves into the headless Xenia's content
 ```
+
+**A game with no Steam shortcut** is named in a file of ours on the PC, so nothing has to restart
+Steam: `~/.local/share/mabel-dev/headless-games.json`, a list read beside Steam's own.
+
+```json
+[
+  {
+    "appId": 901,
+    "name": "Moon Cavern headless",
+    "exe": "/home/user/.local/bin/ps1-mabel",
+    "startDir": "/home/user",
+    "launchOptions": "\"/home/user/discs/Moon Cavern.cue\""
+  }
+]
+```
+
+- All five fields, and no other. `exe` and `startDir` are full paths (no `~`); a path in
+  `launchOptions` is in quotes, for the shell reads it.
+- `exe` is the launch wrapper a shortcut of that console has (`ps1-mabel`, `ngc-mabel`), or Mabel
+  can't read the emulator. A console with none, such as the Super Nintendo: `exe` is
+  `/home/user/.local/bin/mabel` and `launchOptions` is `run -- /usr/bin/snes "<cartridge file>"`.
+- `appId` is ours to pick, from 1 to 999: Steam gives its shortcuts numbers above two billion. `name`
+  is one no part of which finds a game of the player's: `gs-game` takes part of a name and refuses two
+  that fit ("Final Fantasy VI" is in "Final Fantasy VII").
+- `gs-game list` marks these `headless-only`, and `launch` refuses them. Every other command takes them
+  like a shortcut: the same headless profiles, never the player's, and the same record of the run, so the
+  check runner knows it for an agent's.
+- A broken file, or an app id or a name that Steam's list has too, stops every `gs-game` command that
+  takes a name, and says which entry.
 
 **A recipe** is a `.steps` file in the emulator recipes' format (`parseStepsFile`: a step a line or
 several split by commas, `#` comments), timed by the clock (`common/headless-recipe.ts`):
@@ -1199,7 +1228,7 @@ shot title
 as long as it says (`Cross 0.5s`); `shot <label>` saves `<nn>-<label>.png` (nn the step's
 number) through `gs-game shot`. Every step is checked before the run starts: an unknown button
 is refused, naming the emulator's own. The run folder is
-`~/.local/share/gameslate-dev/runs/headless/<date>-<app id>/` on the PC, with a copy of the recipe;
+`~/.local/share/mabel-dev/runs/headless/<date>-<app id>/` on the PC, with a copy of the recipe;
 the run prints each press and shot with its time from the start. There's no RAM dump step in a
 recipe: under `ptrace_scope=1` only the launch wrapper may ptrace the emulator. For a GameCube or
 Dreamcast game, dump the RAM beside the run instead (below); for the others, read memory through
@@ -1212,7 +1241,7 @@ the `GAMESCOPE_COMPOSITE_FORCE` property on its root window (1, then 0): it draw
 again and writes it. Reading the window's own pixels through X (`XGetImage`) can be many presses
 behind: on 2026-12-29 that looked like a browser that had frozen.
 
-**RAM for evidence** (`gameslate drive ram <pid> <out.bin>`, `common/ram-dump.ts`): Dolphin and
+**RAM for evidence** (`mabel drive ram <pid> <out.bin>`, `common/ram-dump.ts`): Dolphin and
 Flycast keep the console's memory in a shared-memory object (`/dev/shm/dolphin-emu.<pid>`,
 `/dev/shm/dcnzorz_mem`) that they unlink once mapped but keep open, so
 `/proc/<pid>/fd/<n>` still opens it, with no ptrace. The command finds that fd by the names the
@@ -1225,7 +1254,7 @@ they're game data.
 
 ```sh
 # <pid>: the emulator's, known by its executable (the Dolphin core's process calls itself "Video thread")
-ssh "$GAMESLATE_PC" .local/bin/gameslate drive ram <pid> /tmp/ram-title.bin
+ssh "$MABEL_PC" .local/bin/mabel drive ram <pid> /tmp/ram-title.bin
 ```
 
 **Buttons** are the console's (`Cross`, `Circle`, `Start`, `A`, `Z`), mapped per emulator in one
@@ -1236,10 +1265,12 @@ table, `common/headless-buttons.ts`:
 | `rpcs3` | Cross Circle Square Triangle Start Select, PS Button, Up Down Left Right (the D-pad), L1 R1 L2 R2 L3 R3, Stick and Right Stick Up Down Left Right (pushed all the way; on Xenia's keys, W A S D and I J K L) | X keys by XTEST into the headless display (gamescope gives the game the keyboard; nothing else is on that display) and RPCS3's Keyboard pad in the headless profile |
 | `retroarch:dolphin` (GameCube) | A B X Y Z L R Start, Up Down Left Right (the D-pad), Stick Up Down Left Right and the diagonals Stick Up Left, Up Right, Down Left, Down Right (pushed all the way), Right Stick Up Down Left Right (the C-stick) | RetroArch's network RetroPad (`pad:<BUTTON>`, UDP 55400), so no keyboard and no focus |
 | `retroarch:flycast` (Dreamcast) | A B X Y L R (the triggers) Start, Up Down Left Right (the D-pad), Stick Up Down Left Right | the network RetroPad, as the Dolphin core; Flycast's descriptors put the Dreamcast's A on the RetroPad's B and its X on the RetroPad's Y |
+| `retroarch:mednafen_psx_hw` (PlayStation) | Cross Circle Square Triangle Start Select, Up Down Left Right (the D-pad), L1 R1 L2 R2 | the network RetroPad, from `psx/psx-headless-pad.ts`; Cross is the RetroPad's bottom button, B |
+| `retroarch:snes9x` (Super Nintendo) | A B X Y L R Start Select, Up Down Left Right (the cross) | the network RetroPad, from `snes/snes-headless-pad.ts`; each button is its namesake there |
 | `xenia` (Xbox 360; Xenia's Windows build under Wine, known by the program its preloader runs) | A B X Y Start Back Guide, LB RB LT RT, LS RS (stick clicks), Up Down Left Right (the D-pad), Stick and Right Stick Up Down Left Right | X keys by XTEST into the headless display (Wine gives Xenia's window the keyboard) and Xenia's keyboard pad (`keyboard_mode = 1`, WinKey binds) in the headless profile |
 
-Another core (mupen64plus, a PS1 core) needs its row, from the core's input
-descriptors, before a recipe can press in it.
+Another core (mupen64plus, another PS1 core) needs its map, from the core's input descriptors, in its
+console's folder (`packages/drive/src/<console>/`), and its row here, before a recipe can press in it.
 
 RPCS3's pad config names the sticks' directions `Left Stick Up` and so on; the table's
 `setting` maps the shared names to them. The profile's pad is written again on every headless
@@ -1248,16 +1279,16 @@ start, so a key added to the table reaches a profile built before it.
 **An import waits for its own emulator only.** `gs-game save-import` refuses while the emulator
 whose profile the save goes into runs headless (it holds its saves open and writes its own copy
 back over the import): RPCS3 for a PS3 save, RetroArch for a `.gci` or a `.VMS`, Xenia for a title folder
-(`gameslate drive headless save-target <save>` names which). A headless run of another emulator,
+(`mabel drive headless save-target <save>` names which). A headless run of another emulator,
 another agent's say, doesn't stop it. A game started under 30 s ago with no emulator yet may
 still be in its launch wrapper, so the import waits until one appears (and refuses if it's the
 save's) or the game is 30 s old (a native port: no emulator, nothing to race).
 
 **The player's setup is never touched.** The maintainer plays these games on the TV with a
-controller, so headless runs have their own profiles under `~/.local/share/gameslate-dev/`:
+controller, so headless runs have their own profiles under `~/.local/share/mabel-dev/`:
 
-- **RPCS3** (`rpcs3-headless/`, `ps3/rpcs3-profile.ts`): `ps3-gameslate`, when `gs-game headless`
-  starts it (`GAMESLATE_HEADLESS`), sets `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` into the profile.
+- **RPCS3** (`rpcs3-headless/`, `ps3/rpcs3-profile.ts`): `ps3-mabel`, when `gs-game headless`
+  starts it (`MABEL_HEADLESS`), sets `XDG_CONFIG_HOME` and `XDG_CACHE_HOME` into the profile.
   It's built once from copies (reflinks on the PC's btrfs) of the player's `config.yml`,
   `custom_configs/` (Demon's Souls' Write Color Buffers), `games.yml`, the firmware's
   `dev_flash*`, the compiled PPU/SPU caches, and `dev_hdd0`, with `vfs.yml` pointing at the
@@ -1270,7 +1301,7 @@ controller, so headless runs have their own profiles under `~/.local/share/games
   save-import <folder>` copies a save folder (one holding `PARAM.SFO`, as RPCS3 keeps it) into
   the profile's `dev_hdd0/home/00000001/savedata/`, replacing one of the same name, then a recipe
   of the few presses that load it (title, Load, the slot) runs. Stop the PS3 game first (below).
-- **Xenia** (`xenia-headless/`, `xbox360/xenia-profile.ts`): `xbox360-gameslate`, when `gs-game
+- **Xenia** (`xenia-headless/`, `xbox360/xenia-profile.ts`): `xbox360-mabel`, when `gs-game
   headless` starts it, runs the profile's own portable Xenia under Proton with the profile's own
   Wine prefix (`pfx/`), never EmuDeck's launcher, the player's prefix or their content folder.
   It's built once from copies of the player's executable, licence, `patches/` and shader cache,
@@ -1342,7 +1373,7 @@ own (RetroArch's network command, RPCS3's F12) or the X grab.
 
 **Xenia** (Sonic Unleashed, 2026-12-14): `Start` (Return) took the intro to the title screen.
 Under Wine, Xenia's parent becomes the nearest subreaper (Wine starts a Windows program with a
-double fork), so `xbox360-gameslate` runs it under its own `gamescopereaper`, inside the launch
+double fork), so `xbox360-mabel` runs it under its own `gamescopereaper`, inside the launch
 wrapper, and the daemon can read it.
 
 **A web page headless** (GNOME Web, 2026-12-21, `pairing.md`'s open question 4): run
@@ -1352,7 +1383,7 @@ run found:
 - gamescope writes a `gamescopectl screenshot` only at its next composited frame, and an idle
   page composites none: send a key (`xdotool key shift`) after asking;
 - an X grab of the window (`xwd -id`) can lag a change behind, and once stuck it stayed stuck, so
-  read the outcome from the daemon (a file, `gameslate status`) or the window title, not the
+  read the outcome from the daemon (a file, `mabel status`) or the window title, not the
   picture alone;
 - `xdotool` clicks take the window's own X coordinates (its 1024×720), not the 1280×720 frame
   gamescope scales it into: a click read off a gamescope screenshot lands 128 px off;
@@ -1375,10 +1406,19 @@ run found:
 
 ### What a headless run touches (2026-12-28)
 
-- `GAMESLATE_WRAPPED=1` in the environment makes RPCS3 and Xenia skip the headless profile.
+- `MABEL_WRAPPED=1` in the environment makes RPCS3 and Xenia skip the headless profile.
 - A Flatpak emulator writes its shader cache into the player's own `~/.var/app/<id>/cache`; only
   `MESA_SHADER_CACHE_DIR` moves it, not `XDG_CACHE_HOME`.
 - ChimeraOS's launcher rewrites `retroarch-core-options.cfg` at each PS1 or N64 launch.
+
+### RetroArch with a config of its own, and a game loaded again (2026-12-30)
+
+- A run with its own config file still writes core options, cheats and playlists into the default profile. Set
+  `rgui_config_directory`, `cheat_database_path`, `playlist_directory` and `input_remapping_directory` too.
+- RetroArch's own screenshots leave its menu out. Xvfb's `-fbdir <folder>` has the whole screen: it showed "No Cores
+  Available" after a reload that was taken for working.
+- To close a game and load it again over network commands: `CLOSE_CONTENT` twice, `LOAD_CORE <path>`, then the menu, where
+  `MENU_B` is OK. Snes9x's cartridge moved in memory; its RAM didn't.
 
 ## What didn't
 
@@ -1392,14 +1432,14 @@ run found:
 
 ## Decisions taken
 
-1. **Input without Python:** `gameslate drive` speaks X11 itself
+1. **Input without Python:** `mabel drive` speaks X11 itself
    (`packages/drive/src/common/x11-input.ts`): connection setup, `QueryExtension("XTEST")`,
    `GetKeyboardMapping`, and XTEST `FakeInput`. That's about 200 lines with no dependency and no
    install, and it reads `~/.Xauthority` when the display needs a cookie.
-2. **Where it lives:** `gameslate drive` in the daemon bundle, beside the N64 memory finder it
+2. **Where it lives:** `mabel drive` in the daemon bundle, beside the N64 memory finder it
    uses. Since 2026-12-08 its code is its own package, `packages/drive` (`docs/refactor-survey.md`
-   item 6); the daemon's CLI still dispatches `drive`, because `gameslate-plugin verify` runs a
-   spec's steps as `<dist/gameslate.mjs> drive …`. The screen read is
+   item 6); the daemon's CLI still dispatches `drive`, because `mabel-plugin verify` runs a
+   spec's steps as `<dist/mabel.mjs> drive …`. The screen read is
    `packages/sources/src/platforms/n64/n64-video.ts`.
 3. **Reaching known places without anyone playing:** a per-game script of inputs and checks, as
    used for MK64 and SF64. For deeper moments:
@@ -1411,7 +1451,7 @@ run found:
 ## Next steps
 
 1. Done (10:27): `verify.json` `steps` (`press`, `until`, `waitFor`, `frame`), run by
-   `gameslate-plugin verify` on any emulator. `press` focuses the emulator's window first (by its
+   `mabel-plugin verify` on any emulator. `press` focuses the emulator's window first (by its
    `_NET_WM_PID`); without that, keys went to whatever had focus.
 2. Routes for Star Fox 64 and Majora's Mask (MM needs a new file and the opening cutscene).
 3. Input that doesn't need focus: checked 2026-11-30, not available here. WSL2's kernel has no

@@ -4,8 +4,8 @@ import type {
     MapLayer,
     MapTrail,
     SpotlightTarget,
-} from '@gameslate/sdk';
-import { effectiveLandmarkKind, guardNotNull, selectMapLayer } from '@gameslate/sdk';
+} from '@mabelguide/sdk';
+import { effectiveLandmarkKind, guardNotNull, selectMapLayer } from '@mabelguide/sdk';
 import type { NavMap } from '../nav/navMap.js';
 
 /*
@@ -18,6 +18,8 @@ type Waypoint = MapTrail['waypoints'][number];
 export interface FocusPoint {
     world: [number, number, number];
     layer: MapLayer;
+    /** nothing says which floor it is on: `layer` is only the one shown, never to be picked */
+    floorUnknown?: true;
 }
 
 const isCalibration = (lm: MapLandmark) => effectiveLandmarkKind(lm) === 'calibration';
@@ -72,10 +74,32 @@ export function waypointLayer(
     fallback: MapLayer,
     nav: Pick<NavMap, 'layerAt'> | null = null,
 ): MapLayer {
+    return findWaypointLayer(wp, layers, nav) ?? fallback;
+}
+
+/** `waypointLayer` where something says so: the floor named, or the loaded walk data's. */
+function findWaypointLayer(
+    wp: Waypoint,
+    layers: readonly MapLayer[],
+    nav: Pick<NavMap, 'layerAt'> | null,
+): MapLayer | undefined {
     const named = wp.layerId ? layers.find(l => l.id === wp.layerId) : undefined;
     if (named) return named;
     const walkable = nav?.layerAt(wp.world);
-    return (walkable ? layers.find(l => l.id === walkable) : undefined) ?? fallback;
+    return walkable ? layers.find(l => l.id === walkable) : undefined;
+}
+
+/** A waypoint to centre on: on its own floor, else on the one shown. */
+export function waypointFocus(
+    wp: Waypoint,
+    layers: readonly MapLayer[],
+    shown: MapLayer,
+    nav: Pick<NavMap, 'layerAt'> | null,
+): FocusPoint {
+    const layer = findWaypointLayer(wp, layers, nav);
+    return layer
+        ? { world: wp.world, layer }
+        : { world: wp.world, layer: shown, floorUnknown: true };
 }
 
 /**

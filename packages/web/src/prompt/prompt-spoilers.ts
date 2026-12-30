@@ -1,4 +1,4 @@
-import type { ObjectiveView } from '@gameslate/sdk';
+import type { ObjectiveView } from '@mabelguide/sdk';
 import type { Counts } from './prompt-omissions.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import type { StageObjective } from './prompt-state.js';

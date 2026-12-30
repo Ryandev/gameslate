@@ -2,8 +2,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CORE_COPIES } from '../tools/plugin-core-copies.mjs';
-import { copiesPart, driftLines, syncRepo, targetRepos } from '../tools/plugin-claude-sync.mjs';
+import { CORE_COPIES, FILLED_COPIES } from '../tools/plugin-core-copies.mjs';
+import {
+    copiesPart,
+    driftLines,
+    filledPart,
+    syncRepo,
+    targetRepos,
+} from '../tools/plugin-claude-sync.mjs';
 import { warnIfOutOfStep } from '../tools/release-plugins.mjs';
 
 /* the core's own copies, what moves with them, and which folder (#658) */
@@ -26,7 +32,7 @@ function fixture(repoFiles: Record<string, string>) {
     const core = mk();
     write(core, 'tools/a.mjs', 'a2');
     write(core, 'tests/b.test.ts', 'b2');
-    const repo = path.join(mk(), 'gameslate-x');
+    const repo = path.join(mk(), 'mabelguide-x');
     write(repo, 'plugin/manifest.json', '{}');
     for (const [file, text] of Object.entries(repoFiles)) write(repo, file, text);
     const earlierOf = (f: string) => (f === 'tools/a.mjs' ? ['a1'] : []);
@@ -47,8 +53,8 @@ describe('plugin-claude-sync: the core copies', () => {
     it('PCSYNC-08: replaces an older copy, writes a missing one, leaves an edited one', () => {
         const { repo, run } = fixture({ 'tools/a.mjs': 'a1', 'plugin/b.test.ts': 'mine' });
         expect(run(false).lines).toEqual([
-            'gameslate-x: tools/a.mjs older',
-            'gameslate-x: plugin/b.test.ts edited',
+            'mabelguide-x: tools/a.mjs older',
+            'mabelguide-x: plugin/b.test.ts edited',
         ]);
         run(true);
         expect(read(repo, 'tools/a.mjs')).toBe('a2');
@@ -68,6 +74,37 @@ describe('plugin-claude-sync: the core copies', () => {
         for (const [, core] of CORE_COPIES) expect(fs.existsSync(path.join(ROOT, core))).toBe(true);
     });
 
+    it("PCSYNC-14: the release workflow follows the same rule, with the plugin's id filled in", () => {
+        const templateDir = mk();
+        write(templateDir, 'w.yml', 'new {{id}} {{id}}');
+        const go = (copy?: string) => {
+            const repo = path.join(mk(), 'mabelguide-x');
+            write(repo, 'plugin/manifest.json', '{"id":"demo"}');
+            if (copy !== undefined) write(repo, '.github/w.yml', copy);
+            const { lines } = syncRepo({
+                repo,
+                templateDir,
+                parts: [filledPart([['.github/w.yml', 'w.yml']])],
+                earlierOf: () => ['old {{id}}'],
+                write: true,
+            });
+            return { lines, now: read(repo, '.github/w.yml') };
+        };
+        expect(go()).toEqual({
+            lines: ['mabelguide-x: .github/w.yml missing (updated)'],
+            now: 'new demo demo',
+        });
+        expect(go('old demo').now).toBe('new demo demo');
+        expect(go('new demo demo').lines).toEqual([]);
+        expect(go('old demo, and a step of its own')).toEqual({
+            lines: ['mabelguide-x: .github/w.yml edited'],
+            now: 'old demo, and a step of its own',
+        });
+        const template = path.join(ROOT, 'packages/sdk/template');
+        for (const [, file] of FILLED_COPIES)
+            expect(read(template, file).match(/\{\{(?!id\}\})\w+/g)).toBeNull();
+    });
+
     it("PCSYNC-09: names the template's line a companion lacks, and writes nothing", () => {
         const templateDir = mk();
         write(
@@ -80,15 +117,15 @@ describe('plugin-claude-sync: the core copies', () => {
             'githooks/pre-commit',
             '#!/bin/sh\nnode tools/identity-check.mjs ident || exit 1\n',
         );
-        const repo = path.join(mk(), 'gameslate-x');
+        const repo = path.join(mk(), 'mabelguide-x');
         write(repo, '.mailmap', 'Ryan <r@example.com>\n');
         const companions: Array<[string, string]> = [
             ['.mailmap', 'mailmap'],
             ['.githooks/pre-commit', 'githooks/pre-commit'],
         ];
         expect(driftLines({ repo, templateDir, companions })).toEqual([
-            "gameslate-x: .mailmap lacks the template's line: Claude <noreply@anthropic.com>",
-            'gameslate-x: .githooks/pre-commit missing (the template has it)',
+            "mabelguide-x: .mailmap lacks the template's line: Claude <noreply@anthropic.com>",
+            'mabelguide-x: .githooks/pre-commit missing (the template has it)',
         ]);
         expect(read(repo, '.mailmap')).toBe('Ryan <r@example.com>\n');
         write(repo, '.mailmap', 'Ryan <r@example.com>\nClaude <noreply@anthropic.com>\n');
@@ -99,7 +136,7 @@ describe('plugin-claude-sync: the core copies', () => {
     it('PCSYNC-09: a companion that lacks a line makes the repo out of step', () => {
         const templateDir = mk();
         write(templateDir, 'mailmap', 'Claude <noreply@anthropic.com>\n');
-        const repo = path.join(mk(), 'gameslate-x');
+        const repo = path.join(mk(), 'mabelguide-x');
         write(repo, 'plugin/manifest.json', '{}');
         write(repo, '.mailmap', 'nobody\n');
         const result = syncRepo({
@@ -116,7 +153,7 @@ describe('plugin-claude-sync: the core copies', () => {
     });
 
     it('PCSYNC-10: --repo names the folders to sync, a worktree included, and refuses a non-plugin', () => {
-        const repo = path.join(mk(), 'gameslate-x-wt');
+        const repo = path.join(mk(), 'mabelguide-x-wt');
         write(repo, 'plugin/manifest.json', '{}');
         write(repo, '.git', 'gitdir: /elsewhere');
         const discovered = () => ['found'];
@@ -131,18 +168,18 @@ describe('plugin-claude-sync: the core copies', () => {
         const calls: string[][] = [];
         const run = (cmd: string, args: string[]) => {
             calls.push([cmd, ...args]);
-            return { status: 1, stdout: 'gameslate-x: tools/a.mjs older\n', stderr: '' };
+            return { status: 1, stdout: 'mabelguide-x: tools/a.mjs older\n', stderr: '' };
         };
-        warnIfOutOfStep([{ dir: '/home/user/src/gameslate-x' }], {
+        warnIfOutOfStep([{ dir: '/home/user/src/mabelguide-x' }], {
             run,
             log: (l: string) => void logs.push(l),
-            coreDir: '/home/user/src/gameslate',
+            coreDir: '/home/user/src/mabelguide',
         });
         expect(calls).toEqual([
-            ['node', 'tools/plugin-claude-sync.mjs', '--repo', '/home/user/src/gameslate-x'],
+            ['node', 'tools/plugin-claude-sync.mjs', '--repo', '/home/user/src/mabelguide-x'],
         ]);
         expect(logs).toHaveLength(1);
-        expect(logs[0]).toContain('gameslate-x: tools/a.mjs older');
+        expect(logs[0]).toContain('mabelguide-x: tools/a.mjs older');
         expect(logs[0]).toContain('yarn plugins:claude --write');
         const quiet: string[] = [];
         warnIfOutOfStep([{ dir: '/d' }], {

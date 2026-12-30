@@ -1,11 +1,11 @@
 {
-  "name": "@gameslate/sdk",
-  "version": "0.54.0",
-  "description": "Build plugins for GameSlate, the second-screen companion for PC games: the plugin contract, game-state and catalogue schemas, and the plugin builder.",
+  "name": "@mabelguide/sdk",
+  "version": "0.58.0",
+  "description": "Build plugins for Mabel, the second-screen companion for PC games: the plugin contract, game-state and catalogue schemas, and the plugin builder.",
   "license": "MIT",
   "type": "module",
   "keywords": [
-    "gameslate",
+    "mabel",
     "game",
     "companion",
     "plugin",
@@ -27,7 +27,7 @@
     "./testing": "./src/plugin-testing/index.ts"
   },
   "bin": {
-    "gameslate-plugin": "./bin/gameslate-plugin.mjs"
+    "mabel-plugin": "./bin/mabel-plugin.mjs"
   },
   "files": [
     "lib",
@@ -81,7 +81,7 @@
     "typescript": "^5.7.2",
     "zod": "^3.24.1"
   },
-  "gameslate": {
+  "mabel": {
     "testedCore": "2.3.0"
   }
 }

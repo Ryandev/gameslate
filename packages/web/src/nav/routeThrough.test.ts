@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { NavGraph, NavLink } from '@gameslate/sdk';
+import type { NavGraph, NavLink } from '@mabelguide/sdk';
 import { NavMap, type Spot } from './navMap.js';
 import { nextTurn, routeThrough, startingAt } from './routeThrough.js';
 

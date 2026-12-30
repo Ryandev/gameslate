@@ -1,10 +1,10 @@
 {
-  "release": "main",
+  "release": "v2.5.0",
   "plugins": [
     {
       "id": "blasphemous",
-      "repo": "Ryandev/gameslate-blasphemous",
-      "version": "0.4.0",
+      "repo": "mabelguide/mabelguide-blasphemous",
+      "version": "0.4.1",
       "games": [
         {
           "gameId": "blasphemous",
@@ -65,8 +65,8 @@
     },
     {
       "id": "dreamcast",
-      "repo": "Ryandev/gameslate-dreamcast",
-      "version": "0.3.5",
+      "repo": "mabelguide/mabelguide-dreamcast",
+      "version": "0.3.6",
       "games": [
         {
           "gameId": "sonic-adventure",
@@ -127,9 +127,94 @@
     },
     {
       "id": "gamecube",
-      "repo": "Ryandev/gameslate-gamecube",
-      "version": "0.8.38",
+      "repo": "mabelguide/mabelguide-gamecube",
+      "version": "0.9.2",
       "games": [
+        {
+          "gameId": "metroid-prime",
+          "title": "Metroid Prime",
+          "source": "record",
+          "builds": [
+            {
+              "id": "GM8E01.00",
+              "label": "US disc, first revision (GM8E01)",
+              "verification": "shared_save"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.tilt3d",
+              "map.rotate",
+              "map.floors",
+              "map.wholeMap",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.items",
+              "map.exits",
+              "map.clearsFound",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals"
+            ],
+            "partial": {
+              "map.render": "Drawn from the shapes of the game's own map screen, not its painted rooms.",
+              "map.floorNames": "The levels are numbered, as the game gives them no names.",
+              "map.fogOfWar": "Rooms wait for the game's own map to show them, but the shaded view leaves them out instead of greying them.",
+              "map.secretAreasHidden": "A room the game's map doesn't show yet is grey or left out, but its shape shows in the outline.",
+              "map.pointsOfInterest": "Save and Missile Stations, but not the Map Stations.",
+              "map.nextMarked": "Once the game's own hint for the place is due; not seen in play.",
+              "items.whereToFind": "Tanks, expansions and artifacts say their room; the upgrades don't yet.",
+              "missions.walkthrough": "Tested on made-up memory: no shared save from the middle of the story was found.",
+              "missions.side": "The artifacts, two Energy Tanks, the Charge Beam and any upgrade gone past, not every secret.",
+              "missions.requirements": "A step names the upgrades its place takes, but not every fight.",
+              "missions.collectibles": "Tanks, expansions, artifacts and rooms are listed on the Items tab.",
+              "missions.showOnMap": "Once the game's own map shows the room.",
+              "chat.knowsYourGame": "It is told the world, energy, missiles, what was found and the next step."
+            },
+            "no": [
+              "map.hybrid",
+              "map.heightShading",
+              "map.floorsBelow",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.stairLinks",
+              "map.routes",
+              "items.gamePictures",
+              "items.details",
+              "items.showOnMap",
+              "missions.main",
+              "missions.optionalBosses",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.onScreen",
+              "ref.howToPlay",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemies",
+              "ref.enemyPictures",
+              "ref.enemyWeaknesses",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "ref.fillsInAsYouPlay",
+              "chat.suggestions",
+              "chat.hints"
+            ],
+            "na": ["map.rivals", "items.level", "missions.timeline"]
+          },
+          "path": "plugin/metroid-prime/README.md"
+        },
         {
           "gameId": "wind-waker",
           "title": "The Legend of Zelda: The Wind Waker",
@@ -219,7 +304,7 @@
     {
       "id": "hollow-knight",
       "repo": "mabelguide/mabelguide-hollow-knight",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "games": [
         {
           "gameId": "hollow-knight",
@@ -313,8 +398,8 @@
     },
     {
       "id": "idtech1",
-      "repo": "Ryandev/gameslate-idtech1",
-      "version": "0.11.0",
+      "repo": "mabelguide/mabelguide-idtech1",
+      "version": "0.11.2",
       "games": [
         {
           "gameId": "doom",
@@ -424,8 +509,8 @@
     },
     {
       "id": "n64",
-      "repo": "Ryandev/gameslate-n64",
-      "version": "0.159.33",
+      "repo": "mabelguide/mabelguide-n64",
+      "version": "0.159.34",
       "games": [
         {
           "gameId": "banjo-kazooie",
@@ -1995,8 +2080,8 @@
     },
     {
       "id": "perfect-dark",
-      "repo": "Ryandev/gameslate-perfectdark",
-      "version": "0.5.15",
+      "repo": "mabelguide/mabelguide-perfectdark",
+      "version": "0.5.16",
       "games": [
         {
           "gameId": "perfect-dark",
@@ -2061,8 +2146,8 @@
     },
     {
       "id": "ps1",
-      "repo": "Ryandev/gameslate-ps1",
-      "version": "0.8.0",
+      "repo": "mabelguide/mabelguide-ps1",
+      "version": "0.13.2",
       "games": [
         {
           "gameId": "castlevania-sotn",
@@ -2466,6 +2551,100 @@
           "path": "plugin/legend-of-mana/README.md"
         },
         {
+          "gameId": "resident-evil-2",
+          "title": "Resident Evil 2",
+          "source": "record",
+          "builds": [
+            {
+              "id": "SLUS-00421.d2ff1b37",
+              "label": "US disc 1, Leon (SLUS_004.21)",
+              "verification": "unit_only"
+            },
+            {
+              "id": "SLUS-00592.666d3824",
+              "label": "US disc 2, Claire (SLUS_005.92)",
+              "verification": "unit_only"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.floorNames",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.fogOfWar",
+              "map.secretAreasHidden",
+              "map.clearsFound",
+              "map.nextMarked",
+              "map.notes",
+              "items.carried",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.fillsInAsYouPlay",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "map.items": "What lies in a room. What is handed over or turns up in a search has no pin.",
+              "map.exits": "Locked doors, with the key each needs. Other doors have no mark.",
+              "items.equipment": "Every weapon carried, but not which is in hand.",
+              "missions.main": "The story’s chapters stand in for a list of missions: the walkthrough ticks them as you go.",
+              "missions.walkthrough": "All four stories. Each step ends on a mark the game keeps; no whole story was played beside it yet.",
+              "ref.enemyWeaknesses": "In how to fight each, where a weapon is best for it."
+            },
+            "no": [
+              "map.tilt3d",
+              "map.heightShading",
+              "map.wholeMap",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.stairLinks",
+              "map.pointsOfInterest",
+              "map.routes",
+              "items.details",
+              "items.whereToFind",
+              "items.showOnMap",
+              "missions.side",
+              "missions.optionalBosses",
+              "missions.requirements",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "ref.onScreen",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemyPictures",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": [
+              "map.render",
+              "map.hybrid",
+              "map.floorsBelow",
+              "map.rivals",
+              "items.level",
+              "missions.timeline"
+            ]
+          },
+          "path": "plugin/resident-evil-2/README.md"
+        },
+        {
           "gameId": "silent-hill",
           "title": "Silent Hill",
           "source": "record",
@@ -2479,6 +2658,8 @@
           "features": {
             "yes": [
               "map.render",
+              "map.outline",
+              "map.tilt3d",
               "map.rotate",
               "map.floors",
               "map.floorNames",
@@ -2501,12 +2682,16 @@
             ],
             "partial": {
               "map.pointsOfInterest": "What the paper map itself names. Its red marks are drawn as the game draws them. The save points aren’t shown yet.",
+              "map.nextMarked": "47 of 82 steps. The README says why for each of the rest; most have no paper map or no place on the disc.",
               "items.vitals": "Health is a number here; the game shows only a colour, which agrees with it.",
               "missions.main": "The story’s chapters stand in for a list of missions: the walkthrough ticks them as you go.",
               "ref.enemies": "The fights that have to be won, with how. Not the ordinary creatures.",
               "ref.enemyWeaknesses": "For those fights, in how to win."
             },
             "no": [
+              "map.hybrid",
+              "map.heightShading",
+              "map.floorsBelow",
               "map.wholeMap",
               "map.fogOfWar",
               "map.enemies",
@@ -2520,7 +2705,6 @@
               "map.exits",
               "map.stairLinks",
               "map.clearsFound",
-              "map.nextMarked",
               "map.routes",
               "items.gamePictures",
               "items.details",
@@ -2541,16 +2725,7 @@
               "ref.people",
               "chat.hints"
             ],
-            "na": [
-              "map.outline",
-              "map.hybrid",
-              "map.tilt3d",
-              "map.heightShading",
-              "map.floorsBelow",
-              "map.rivals",
-              "items.level",
-              "missions.timeline"
-            ]
+            "na": ["map.rivals", "items.level", "missions.timeline"]
           },
           "path": "plugin/silent-hill/README.md"
         },
@@ -2672,8 +2847,8 @@
     },
     {
       "id": "ps3",
-      "repo": "Ryandev/gameslate-ps3",
-      "version": "0.3.4",
+      "repo": "mabelguide/mabelguide-ps3",
+      "version": "0.3.6",
       "games": [
         {
           "gameId": "demons-souls",
@@ -2763,8 +2938,8 @@
     },
     {
       "id": "shipofharkinian",
-      "repo": "Ryandev/gameslate-shipofharkinian",
-      "version": "0.8.51",
+      "repo": "mabelguide/mabelguide-shipofharkinian",
+      "version": "0.8.54",
       "games": [
         {
           "gameId": "2ship2harkinian",
@@ -2972,8 +3147,8 @@
     },
     {
       "id": "timesplitters-2",
-      "repo": "Ryandev/gameslate-timesplitters2",
-      "version": "0.4.13",
+      "repo": "mabelguide/mabelguide-timesplitters2",
+      "version": "0.4.16",
       "games": [
         {
           "gameId": "timesplitters-2",
@@ -3033,9 +3208,119 @@
       ]
     },
     {
+      "id": "twilight-princess",
+      "repo": "mabelguide/mabelguide-twilight-princess",
+      "version": "0.1.0",
+      "games": [
+        {
+          "gameId": "twilight-princess",
+          "title": "The Legend of Zelda: Twilight Princess",
+          "displayName": "Twilight Princess",
+          "source": "record",
+          "builds": [
+            {
+              "id": "aad0366a4f5b2e630730914b1a348b73fa589ea2",
+              "label": "Dusklight 2.0.4, Linux",
+              "verification": "live_route"
+            },
+            {
+              "id": "a1329429e1211ddf067924e2d98021e2b00546cd",
+              "label": "Dusklight 2.0.3, Linux",
+              "verification": "live_route"
+            },
+            {
+              "id": "89decd93e862844eb28a88d4f33c56a3",
+              "label": "Dusklight 2.0.4, Windows (not run)",
+              "verification": "unit_only"
+            },
+            {
+              "id": "GZ2E01.00",
+              "label": "GameCube, US disc, in RetroArch's Dolphin core (one built before 2026-10-23 can freeze by itself)",
+              "verification": "shared_save"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.heightShading",
+              "map.floors",
+              "map.floorNames",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.nextMarked",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "items.whereToFind",
+              "items.showOnMap",
+              "missions.main",
+              "missions.walkthrough",
+              "missions.side",
+              "missions.requirements",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.howToPlay",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemies",
+              "ref.enemyWeaknesses",
+              "ref.fillsInAsYouPlay"
+            ],
+            "partial": {},
+            "no": [
+              "map.render",
+              "map.hybrid",
+              "map.tilt3d",
+              "map.rotate",
+              "map.floorsBelow",
+              "map.wholeMap",
+              "map.fogOfWar",
+              "map.secretAreasHidden",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.rivals",
+              "map.stairLinks",
+              "map.routes",
+              "items.level",
+              "items.details",
+              "missions.optionalBosses",
+              "missions.timeline",
+              "ref.onScreen",
+              "ref.enemyPictures",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions",
+              "chat.hints"
+            ],
+            "na": []
+          },
+          "path": "plugin/README.md"
+        }
+      ]
+    },
+    {
       "id": "xbox360",
-      "repo": "Ryandev/gameslate-xbox360",
-      "version": "0.3.3",
+      "repo": "mabelguide/mabelguide-xbox360",
+      "version": "0.3.4",
       "games": [
         {
           "gameId": "sonic-unleashed",

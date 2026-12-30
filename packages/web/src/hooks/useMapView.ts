@@ -1,14 +1,14 @@
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { goalPinVisible, resolveLayerSvgUrl, type MapLayer, type MapTrail } from '@gameslate/sdk';
+import { goalPinVisible, resolveLayerSvgUrl, type MapLayer, type MapTrail } from '@mabelguide/sdk';
 import {
     spotlightFocus,
     trailDestination,
-    waypointLayer,
+    waypointFocus,
     type FocusPoint,
 } from '../map/map-focus.js';
 import { planKind, type PlanKind } from '../map/plan-lines.js';
-import { modeShown, modesFor } from '../map/map-mode.js';
+import { modePicked, modeShown, modesFor } from '../map/map-mode.js';
 import type { NavMap } from '../nav/navMap.js';
 import type { Camera3DAngles } from '../map/map-projection.js';
 import type { MapPanelProps } from '../map/map-types.js';
@@ -53,7 +53,7 @@ export function baseLayerFor(o: MapViewOptions, plan: PlanKind = 'lines') {
     /* A textured view: a pre-rendered image, or a mesh drawn from above */
     const hasTexturedView = hasRenderedLayer || hasMeshLayer;
     const modes = modesFor(hasTexturedView, plan);
-    const mode = modeShown(modes, o.mapOptions.mapMode);
+    const mode = modeShown(modes, modePicked(o.mapOptions, layer.opensAs));
     const rev = o.localAssetsRev ? `?r=${o.localAssetsRev}` : '';
     const svgUrl = resolveLayerSvgUrl(o.registryBaseUrl, layer.svg);
     return {
@@ -229,13 +229,14 @@ export function useFocusOnArrival(
         if (focus) centerCameraOnWorld(focus, SPOTLIGHT_ZOOM);
     }, [spotlight?.seq, focusRef, goalRef]);
 
-    /* Centre on the destination of an AI trail or nudge when it arrives */
+    /* Centre on the destination of a route or nudge this screen asked for; one another screen set
+     * leaves the floor and the camera here alone (MAP-602) */
     useEffect(() => {
         const { activeLayer, layers, centerCameraOnWorld, activeTrail, nav } = focusRef.current;
         const trail = activeTrail?.trail ?? null;
         const dest = trailDestination(trail);
-        if (!trail || !dest) return;
-        const focus = { world: dest.world, layer: waypointLayer(dest, layers, activeLayer, nav) };
+        if (!trail || !dest || activeTrail?.fromAnotherScreen) return;
+        const focus = waypointFocus(dest, layers, activeLayer, nav);
         /* the route's first stretch and its "Up to" tag are on this floor */
         const elsewhere = focus.layer.id !== activeLayer.id;
         if (elsewhere && !trail.nudgeOnly && focusRef.current.routeChangesFloor(trail)) return;

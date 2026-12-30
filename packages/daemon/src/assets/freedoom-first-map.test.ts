@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { LocalManifestSchema } from '@gameslate/sdk';
+import { LocalManifestSchema } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import {
     FIXTURE,
@@ -16,7 +16,7 @@ import { FsAssetStore, MemoryAssetStore } from './store.js';
 
 describe.runIf(REQUIRED)('the real Doom extractor check is required', () => {
     it('DEMO-57: with the check required, Freedoom 1 and the built plugin are there, not skipped', () => {
-        expect(WAD, 'GAMESLATE_FREEDOOM1_WAD is not set').toBeTruthy();
+        expect(WAD, 'MABEL_FREEDOOM1_WAD is not set').toBeTruthy();
         expect(fs.existsSync(WAD ?? ''), `${WAD} is not there`).toBe(true);
         expect(fs.existsSync(PLUGIN), 'dist/plugins/idtech1 is not built: run yarn build').toBe(
             true,

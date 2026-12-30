@@ -1,4 +1,4 @@
-import type { PluginView } from '@gameslate/sdk';
+import type { PluginView } from '@mabelguide/sdk';
 
 /* A plugin's state in one word (SETTINGS-312), told from what the PC sends and nothing else. */
 

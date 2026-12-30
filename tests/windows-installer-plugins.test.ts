@@ -19,7 +19,7 @@ import { KNOWN_PLUGINS } from '../packages/daemon/src/install/known-plugins.js';
  */
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const ISS = fs.readFileSync(path.join(ROOT, 'deploy/windows/GameSlate.iss'), 'utf8');
+const ISS = fs.readFileSync(path.join(ROOT, 'deploy/windows/Mabel.iss'), 'utf8');
 const SPEC = fs.readFileSync(path.join(ROOT, 'docs/specs/plugins-separate.md'), 'utf8');
 
 /* one Pascal routine, from its header to its closing `end;` at the start of a line */
@@ -32,7 +32,7 @@ function routine(header: string): string {
 describe('PLUGINS-82: the welcome page and the Plugins page', () => {
     it('PLUGINS-82: the welcome page says what Install adds and what Advanced install lets you leave out', () => {
         expect(ISS).toContain(
-            "Install also adds GameSlate's game plugins; Advanced install lets you leave some out, and you can see what each may do in Settings > Plugins.",
+            "Install also adds Mabel's game plugins; Advanced install lets you leave some out, and you can see what each may do in Settings > Plugins.",
         );
     });
 
@@ -64,7 +64,7 @@ describe('PLUGINS-82: the welcome page and the Plugins page', () => {
     it('PLUGINS-82: the page is made at build time from the offer: the script includes it, and fetches nothing', () => {
         expect(ISS).toMatch(/#ifndef PluginsInclude\r?\n\s*#error/);
         expect(ISS).toMatch(/#include PluginsInclude/);
-        expect(ISS).not.toMatch(/\bhttps?:\/\/(?!github\.com\/(Ryandev|jrsoftware))/);
+        expect(ISS).not.toMatch(/\bhttps?:\/\/(?!github\.com\/(mabelguide|jrsoftware))/);
         expect(ISS).not.toMatch(/\bDownloadTemporaryFile|TDownloadWizardPage|CreateDownloadPage/);
     });
 });
@@ -116,7 +116,7 @@ describe('PLUGINS-83: the installer writes plugins-wanted.json', () => {
         /* given, the page is not shown */
         expect(routine('function ShouldSkipPage')).toMatch(/PluginsParam\(Given\)/);
         /* the message names the ids the offer does hold */
-        expect(ISS).toMatch(/GameSlate''s installer holds: /);
+        expect(ISS).toMatch(/Mabel''s installer holds: /);
     });
 
     it("PLUGINS-83: the uninstaller removes the file, and the zip's own is never copied over the installer's", () => {
@@ -177,7 +177,7 @@ describe('PLUGINS-84: the offer, and the include made from it', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-offer-'));
         fs.mkdirSync(path.join(dir, 'app'));
         fs.writeFileSync(
-            path.join(dir, 'app', 'gameslate.mjs'),
+            path.join(dir, 'app', 'mabel.mjs'),
             `if (process.argv[2] !== 'installer-offer') process.exit(3);\nconsole.log(${JSON.stringify(JSON.stringify(offer))});\n`,
         );
         expect(readPluginOffer(dir, execFileSync)).toEqual(offer);

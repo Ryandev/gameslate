@@ -12,10 +12,10 @@ Full design: `docs/architecture-v3.md`. This file is the short "where does it go
 |---|---|---|
 | `packages/sdk` | Pure TS + zod: `GameState` v2, `Condition` + evaluator, `Catalogue`/`GamePack` types, map types. No I/O, no DOM, no Node APIs. | zod, debug |
 | `packages/sources` | Ways to obtain state: the OS layer (`src/os/<os>/`: Linux's `/proc` reader, Windows' kernel32 reader, behind `Os`), seqlock sampling, ELF/PE build ids, Unity games by class and field name (`src/mono/`), launch-wrapper protocol, the consoles read inside emulators (`src/platforms/`: N64, PS1, and what they share in `common/`), PNG encoding | sdk |
-| `packages/drive` | Developer tooling: driving emulators for verification (`gameslate drive …`: TAS replays, attract demos, peek, press, find, codes). The daemon's CLI dispatches to it; the server never imports it (an ESLint error outside `cli.ts`). Split like `platforms/`: `src/<console>/` per console, `common/` shared, commands in `src/*.ts` | sdk, sources |
+| `packages/drive` | Developer tooling: driving emulators for verification (`mabel drive …`: TAS replays, attract demos, peek, press, find, codes). The daemon's CLI dispatches to it; the server never imports it (an ESLint error outside `cli.ts`). Split like `platforms/`: `src/<console>/` per console, `common/` shared, commands in `src/*.ts` | sdk, sources |
 | `packages/daemon` | Generic server: WebSocket, static files, registry, local-assets, CLI (no AI relay: chat runs in the browser) | sdk, sources, drive (only `cli.ts`, for the `drive` subcommand; plugins are loaded at runtime from `dist/plugins/`) |
 | `packages/web` | React app: shell, panels, generic widgets | sdk only: pack data from `/api/packs/<id>`, computed views from `pack:views` |
-| plugin repos | Everything game-specific: decoder, source and offsets, catalogue, AI chips, asset extractors, registry data, fixtures (`../gameslate-n64`, `-idtech1`, `-perfectdark`, `-timesplitters2`, `-shipofharkinian`, `-ps1`, `-ps3`, `-xbox360`) | `@gameslate/sdk` from npm |
+| plugin repos | Everything game-specific: decoder, source and offsets, catalogue, AI chips, asset extractors, registry data, fixtures (`../mabelguide-n64`, `-idtech1`, `-perfectdark`, `-timesplitters2`, `-shipofharkinian`, `-ps1`, `-ps3`, `-xbox360`) | `@mabelguide/sdk` from npm |
 | `tools/` | Generic CLIs: deploy, UI checks, release packing | anything |
 
 (`packages/sources` holds ELF/PE parsing, the `/proc` reader, `seqlockSample` and the
@@ -24,7 +24,7 @@ daemon's QuickJS sandbox), optionally `assets.js` (extractors, run by sandboxed 
 `packages/daemon/src/assets/`), `manifest.json` (with any `downloads` its asset code reads), and `registry/games/<gameId>/`
 (the map data the daemon serves at `/registry/games/<gameId>/`). `yarn build` fetches the
 releases pinned in `plugins.lock.json` into `dist/plugins/<id>/`, plus any built folders named in
-`GAMESLATE_LOCAL_PLUGINS`; the daemon loads them at runtime. The core has no game code.)
+`MABEL_LOCAL_PLUGINS`; the daemon loads them at runtime. The core has no game code.)
 
 ## Folders by concern
 
@@ -41,11 +41,11 @@ entry (`src/index.ts`, the `exports` map) is the one barrel and stays as it is.
 | sdk | `pack/` | the `GamePack` contract and its icon rules |
 | sdk | `map/` | pins, levels, cells, categories, notes, actor names |
 | sdk | `theme/`, `state/` | a pack's theme and colours; state diffs and limits |
-| sdk | `plugin/`, `host/` | the sandbox guest contract (`@gameslate/sdk/plugin`); the Node host: sandboxes, assets, verification |
+| sdk | `plugin/`, `host/` | the sandbox guest contract (`@mabelguide/sdk/plugin`); the Node host: sandboxes, assets, verification |
 | daemon | `tray/` | the Windows tray icon: worker thread, menu, window, user32 calls |
-| daemon | `pairing/` | pairing codes, the paired-device store, `gameslate pair` |
+| daemon | `pairing/` | pairing codes, the paired-device store, `mabel pair` |
 | daemon | `plugins/` | loading and running installed plugins, their settings and notices |
-| daemon | `cli/` | the `gameslate` command (the bundle's entry) and its subcommands |
+| daemon | `cli/` | the `mabel` command (the bundle's entry) and its subcommands |
 | daemon | `attach/` | finding the running game and attaching a reader (process, direct, netcmd, launch wrapper) |
 | daemon | `game-folders/` | which folders a game's files may be read from, and finding them; `windows-*.ts` is the Windows rule that moves behind `Os` (docs/os.md, follow-up 4) |
 | daemon | `problems/` | the problem log, its routes, crash records |
@@ -98,4 +98,8 @@ entry (`src/index.ts`, the `exports` map) is the one barrel and stays as it is.
   (but for the files on `OS_NAME_DEBT`, which only shrinks). "Platform" always means a console.
 - A new daemon HTTP route → an entry in its module's `Route[]` (`packages/daemon/src/http/routes.ts`),
   listed in `routesFor` (`http/http-routes.ts`); never a branch in the request handler.
+- An answer that needs the disk for every game or folder → looked at off the event loop, one look
+  shared by all who ask, each path asked once (`plugins/listing-looks.ts`, SETTINGS-851). A cache
+  shorter than the page's polling period saves nothing: count the disk calls an answer makes. Why:
+  on 2026-12-29 the plugin list's 71,000 calls held the live game for up to 21.8 s.
 - A one-off script → `tools/` (TypeScript or `.mjs`; no new Python).

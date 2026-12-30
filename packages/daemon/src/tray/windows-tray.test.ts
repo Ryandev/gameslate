@@ -1,14 +1,14 @@
 import type { ConnectOutcome } from '../pairing/connect-phone.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type * as Sources from '@gameslate/sources';
-import { osFor } from '@gameslate/sources';
+import type * as Sources from '@mabelguide/sources';
+import { osFor } from '@mabelguide/sources';
 import { openPage, startWindowsTray, trayCommands } from './windows-tray.js';
 import { RESTART_TO_UPDATE } from '../updates/tester-updater.js';
 
 /* the OS the tray asks: Linux, which has no tray, wherever the tests run, unless a test pins
  * Windows */
 const pinned = vi.hoisted<{ platform: 'linux' | 'win32' }>(() => ({ platform: 'linux' }));
-vi.mock('@gameslate/sources', async importOriginal => {
+vi.mock('@mabelguide/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     return { ...actual, currentOs: () => actual.osFor(pinned.platform) };
 });
@@ -57,7 +57,7 @@ describe('startWindowsTray', () => {
         log: () => undefined,
     };
 
-    it("OSDESK-03: starts no tray without the launcher's folder (a plain `gameslate daemon`), even on Windows", () => {
+    it("OSDESK-03: starts no tray without the launcher's folder (a plain `mabel daemon`), even on Windows", () => {
         pinned.platform = 'win32';
         expect(startWindowsTray(undefined, 4310, hooks)).toBeNull();
         expect(started.calls).toEqual([]);
@@ -80,7 +80,7 @@ describe('openPage', () => {
         const lines: string[] = [];
         const started = vi.fn();
         openPage(
-            { program: '/nonexistent/gameslate-opener', url: 'http://192.168.1.20:4310/' },
+            { program: '/nonexistent/mabel-opener', url: 'http://192.168.1.20:4310/' },
             l => lines.push(l),
             started,
         );
@@ -159,8 +159,8 @@ describe('trayCommands', () => {
         expect(w.shutdown).not.toHaveBeenCalled();
         await settled();
         expect(w.lines).toEqual([
-            '[tray] Factory reset: every device, the main one too, and every pending code is removed',
-            '[tray] Opening GameSlate in your browser to set up this PC.',
+            '[tray] Factory reset: every device, the primary one too, and every pending code is removed',
+            '[tray] Opening Mabel in your browser to set up this PC.',
         ]);
     });
 
@@ -172,16 +172,16 @@ describe('trayCommands', () => {
             'C:\\WINDOWS\\explorer.exe',
             'http://localhost:4310/',
         );
-        expect(w.lines).toContain('[tray] Opening GameSlate in your browser to set up this PC.');
+        expect(w.lines).toContain('[tray] Opening Mabel in your browser to set up this PC.');
     });
 
     it.each([
-        ['no display', { screen: false }, 'No screen to open GameSlate on from here,'],
+        ['no display', { screen: false }, 'No screen to open Mabel on from here,'],
         ['a game running', { game: 'oot' }, 'A game is running,'],
         [
             'an elevated session',
             { elevated: true },
-            "This reset runs with administrator rights, or isn't the account GameSlate's settings belong to,",
+            "This reset runs with administrator rights, or isn't the account Mabel's settings belong to,",
         ],
     ])(
         'TRAY-13, PAIRING-65, 52, 54, 58: with %s it opens nothing and logs the link',
@@ -191,7 +191,7 @@ describe('trayCommands', () => {
             await settled();
             expect(w.open).not.toHaveBeenCalled();
             expect(w.lines).toContain(
-                `[tray] ${because} so nothing was opened. The first device to open GameSlate becomes its main device. On this PC, open http://localhost:4310/ in its browser; on another device, open http://gamingpc.local:4310/.`,
+                `[tray] ${because} so nothing was opened. The first device to open Mabel becomes its primary device. On this PC, open http://localhost:4310/ in its browser; on another device, open http://gamingpc.local:4310/.`,
             );
         },
     );
@@ -200,14 +200,14 @@ describe('trayCommands', () => {
         ['says it did not start', false],
         ['throws', 'throws' as const],
     ])(
-        'TRAY-13, PAIRING-53: an opener that %s is said in GameSlate’s words, and the reset stands',
+        'TRAY-13, PAIRING-53: an opener that %s is said in Mabel’s words, and the reset stands',
         async (_how, opens) => {
             const w = wired({}, opens);
             expect(w.commands.run('factory-reset')).toBe('done');
             await settled();
             const said = w.lines.join('\n');
             expect(said).toContain(
-                "GameSlate couldn't start the program that opens a page, so nothing was opened.",
+                "Mabel couldn't start the program that opens a page, so nothing was opened.",
             );
             expect(said).not.toContain('secret path');
         },

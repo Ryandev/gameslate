@@ -25,7 +25,7 @@ describe('yarn verify', () => {
         const remote = stepsFor(['--remote'], local);
         expect(remote.at(-1)).toEqual(['ui:demo', '--here']);
         expect(remote[0]).toEqual(['node', 'tools/check-remote.mjs']);
-        /* without --remote too: GAMESLATE_CHECK_REMOTE=1 would send it otherwise */
+        /* without --remote too: MABEL_CHECK_REMOTE=1 would send it otherwise */
         expect(stepsFor([], local).at(-1)).toEqual(['ui:demo', '--here']);
     });
 });

@@ -16,7 +16,7 @@ import {
 import type { ReleaseDeps, RunResult } from '../tools/release-plugins.mjs';
 
 /* a worktree of the core, apart from the folder its plugin repos sit in */
-const CORE = '/home/user/wt/gameslate';
+const CORE = '/home/user/wt/mabelguide';
 const lock = {
     plugins: [
         {
@@ -61,6 +61,15 @@ function world(answer: (call: Call) => Partial<RunResult> | undefined = () => un
         ['/home/user/src/gameslate-gamecube/plugin/manifest.json', manifest('0.8.18')],
         ['/home/user/src/gameslate-ps1/package.json', pkg('0.4.2')],
         ['/home/user/src/gameslate-ps1/plugin/manifest.json', manifest('0.4.2')],
+        /* each release's notes, in its own repo before the run (RELPLUG-10) */
+        [
+            '/home/user/src/gameslate-gamecube/release-notes/0.8.19.md',
+            '# The guide states amounts\n\n## One\n\n- It does.\n\nLessons: tests.md\n',
+        ],
+        [
+            '/home/user/src/gameslate-ps1/release-notes/0.4.3.md',
+            "# Tiers\n\nNothing you'll notice: a test.\n",
+        ],
         /* the core's copies of the pinned releases' manifests, which pinning rewrites */
         [`${CORE}/tests/fixtures/plugin-manifests/gamecube.json`, pinnedCopy('0.8.18', 'a')],
         [`${CORE}/tests/fixtures/plugin-manifests/ps1.json`, pinnedCopy('0.4.2', 'a')],
@@ -118,21 +127,19 @@ const args = parseArgs([
     'rewards apart',
     '--trailer',
     'Co-Authored-By: A <a@example.com>',
-    'gamecube=the guide states amounts',
-    'ps1=tiers',
+    'gamecube',
+    'ps1',
 ]);
 /* PCSYNC-11: the report on the repos about to be released, before the first release */
 const syncReport =
-    'gameslate: node tools/plugin-claude-sync.mjs --repo /home/user/src/gameslate-gamecube --repo /home/user/src/gameslate-ps1';
+    'mabelguide: node tools/plugin-claude-sync.mjs --repo /home/user/src/gameslate-gamecube --repo /home/user/src/gameslate-ps1';
+const isNotesCheck = (c: Call) => c.args[0] === 'tools/release-page.mjs';
 const line = (c: Call) => `${c.cwd.split('/').pop()}: ${c.cmd} ${c.args.join(' ')}`;
 
 describe('release-plugins', () => {
     it('parses the releases, the summary and the trailers', () => {
         expect(args).toEqual({
-            releases: [
-                { id: 'gamecube', note: 'the guide states amounts' },
-                { id: 'ps1', note: 'tiers' },
-            ],
+            releases: [{ id: 'gamecube' }, { id: 'ps1' }],
             summary: 'rewards apart',
             trailers: ['Co-Authored-By: A <a@example.com>'],
             maps: [],
@@ -143,38 +150,38 @@ describe('release-plugins', () => {
     it("REMOTE-13: with --remote, runs the demo on the pins and the pin commit's check on the gaming PC", async () => {
         const w = world();
         await releasePlugins({ ...args, remote: true }, w.deps);
-        const core = w.calls.map(line).filter(l => l.startsWith('gameslate: yarn '));
-        expect(core[1]).toBe('gameslate: yarn ui:demo --remote');
-        expect(core[2]).toMatch(/^gameslate: yarn check-and-commit --remote -m chore\(plugins\)/);
-        expect(parseArgs(['--remote', '--summary', 's', 'a=x']).remote).toBe(true);
+        const core = w.calls.map(line).filter(l => l.startsWith('mabelguide: yarn '));
+        expect(core[1]).toBe('mabelguide: yarn ui:demo --remote');
+        expect(core[2]).toMatch(/^mabelguide: yarn check-and-commit --remote -m chore\(plugins\)/);
+        expect(parseArgs(['--remote', '--summary', 's', 'a']).remote).toBe(true);
     });
 
     it.each([
-        [['--summary', 's', 'gamecube'], '"gamecube" is not <id>="<release note>"'],
-        [['--summary', 's', 'gamecube='], '"gamecube=" is not'],
-        [['--summary', 's', 'gamecube 0.8.18=x'], '"gamecube 0.8.18=x" is not'],
-        [['--summary', 's', 'a=x', 'a=y'], '"a" is named twice'],
+        /* RELPLUG-10: a note given here, as until 2026-12-30, says where notes go */
+        [['--summary', 's', 'gamecube=tiers'], 'in its own repo, release-notes/<version>.md'],
+        [['--summary', 's', 'gamecube 0.8.18'], '"gamecube 0.8.18" is not'],
+        [['--summary', 's', 'a', 'a'], '"a" is named twice'],
         [['--summary', 's'], 'name at least one plugin'],
-        [['a=x'], '--summary is required'],
-        [['a=x', '--summary'], '--summary needs a value'],
+        [['a'], '--summary is required'],
+        [['a', '--summary'], '--summary needs a value'],
     ])('refuses %j', (argv, message) => {
         expect(() => parseArgs(argv)).toThrow(message);
     });
 
     it('RELPLUG-02: refuses a summary that repeats the pin subject, saying what it is for', () => {
         for (const summary of ['pin n64 0.159.23', 'chore(plugins): pin n64', 'Pin n64 x']) {
-            expect(() => parseArgs(['--summary', summary, 'a=x'])).toThrow(
+            expect(() => parseArgs(['--summary', summary, 'a'])).toThrow(
                 /repeats the pin commit's subject.*only the note in the brackets/s,
             );
         }
-        expect(parseArgs(['--summary', 'pinned maps apart', 'a=x']).summary).toBe(
+        expect(parseArgs(['--summary', 'pinned maps apart', 'a']).summary).toBe(
             'pinned maps apart',
         );
     });
 
     it("RELPLUG-01: refuses an id the lock doesn't hold, naming the lock's own", () => {
         const named = (id: string) => ({
-            releases: [{ id, note: 'n' }],
+            releases: [{ id }],
             summary: 's',
             trailers: [],
         });
@@ -201,9 +208,9 @@ describe('release-plugins', () => {
                         cwd: '/home/user/x',
                     }),
                 );
-                const env: NodeJS.ProcessEnv = { ...process.env, GAMESLATE_QUIET_DIR: quietDir };
-                delete env.GAMESLATE_QUIET_HOLDER;
-                delete env.GAMESLATE_RELEASE_ARGS_CHECKED;
+                const env: NodeJS.ProcessEnv = { ...process.env, MABEL_QUIET_DIR: quietDir };
+                delete env.MABEL_QUIET_HOLDER;
+                delete env.MABEL_RELEASE_ARGS_CHECKED;
                 return spawnSync(process.execPath, [TOOL, ...toolArgs], {
                     env,
                     encoding: 'utf8',
@@ -215,7 +222,7 @@ describe('release-plugins', () => {
         };
 
         it('RELPLUG-01: a bad id fails at once, with no wait', () => {
-            const r = runTool('--summary', 'a note', 'nosuchgame=x');
+            const r = runTool('--summary', 'a note', 'nosuchgame');
             expect(r.signal).toBeNull();
             expect(r.status).toBe(1);
             expect(r.stderr).toContain('plugins.lock.json has no plugin "nosuchgame"');
@@ -223,7 +230,7 @@ describe('release-plugins', () => {
         }, 30_000);
 
         it('RELPLUG-02: a summary repeating the pin subject fails at once, with no wait', () => {
-            const r = runTool('--summary', 'pin n64 0.1.2', 'n64=x');
+            const r = runTool('--summary', 'pin n64 0.1.2', 'n64');
             expect(r.signal).toBeNull();
             expect(r.status).toBe(1);
             expect(r.stderr).toContain("repeats the pin commit's subject");
@@ -233,8 +240,7 @@ describe('release-plugins', () => {
     describe('what a release says of its maps (#708)', () => {
         const GC = '/home/user/src/gameslate-gamecube/plugin/manifest.json';
         const copy = `${CORE}/tests/fixtures/plugin-manifests/gamecube.json`;
-        const only = (...extra: string[]) =>
-            parseArgs(['--summary', 'maps', ...extra, 'gamecube=a release']);
+        const only = (...extra: string[]) => parseArgs(['--summary', 'maps', ...extra, 'gamecube']);
         /* a release of gamecube whose pin writes a copy with `assetsSha` */
         const releaseWith = (assetsSha: string, extra: string[], mapsSince = {}) => {
             const w: ReturnType<typeof world> = world(c => {
@@ -256,7 +262,7 @@ describe('release-plugins', () => {
                 { id: 'gamecube', game: 'one', changed: true },
                 { id: 'gamecube', game: 'two', changed: false },
             ]);
-            expect(parseArgs(['--summary', 's', 'ps1=x']).maps).toEqual([]);
+            expect(parseArgs(['--summary', 's', 'ps1']).maps).toEqual([]);
             for (const bad of [
                 'gamecube=changed',
                 'gamecube/one=maybe',
@@ -335,8 +341,8 @@ describe('release-plugins', () => {
                 'maps',
                 '--maps',
                 'ps1/one=changed',
-                'gamecube=a release',
-                'ps1=another',
+                'gamecube',
+                'ps1',
             ]);
             w.files.set(
                 '/home/user/src/gameslate-ps1/plugin/manifest.json',
@@ -411,33 +417,46 @@ describe('release-plugins', () => {
         ]);
         const auth = '-c credential.helper= -c credential.helper=!gh auth git-credential';
         const message = (s: string) => `${s}\n\nCo-Authored-By: A <a@example.com>`;
+        const pull = (id: string) => `gameslate-${id}: git ${auth} pull -q --ff-only`;
+        const check = (id: string, v: string) =>
+            `mabelguide: node tools/release-page.mjs check ${v} --repo /home/user/src/gameslate-${id}`;
+        const status = (id: string) =>
+            `gameslate-${id}: git status --porcelain -- package.json plugin/manifest.json release-notes/never-released.json`;
         const release = (id: string, v: string, note: string) => [
-            `gameslate-${id}: git ${auth} pull -q --ff-only`,
-            `gameslate-${id}: git status --porcelain -- package.json plugin/manifest.json`,
+            pull(id),
+            status(id),
             `gameslate-${id}: yarn install`,
-            `gameslate-${id}: yarn run check-and-commit -m ${message(`chore(release): ${v}: ${note}`)} package.json plugin/manifest.json`,
+            check(id, v),
+            `gameslate-${id}: yarn run check-and-commit -m ${message(`chore(release): ${v}: ${note}`)} package.json plugin/manifest.json release-notes/${v}.md`,
             `gameslate-${id}: git tag v${v}`,
             `gameslate-${id}: git ${auth} push -q origin main v${v}`,
         ];
         const gh = (id: string) =>
             `gameslate-${id}: gh run list --repo Owner/gameslate-${id} --workflow release.yml --limit 10 --json headBranch,status,conclusion`;
         const pinStatus =
-            'gameslate: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests packages/daemon/src/install/known-plugins.json';
+            'mabelguide: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests packages/daemon/src/install/known-plugins.json';
         expect(w.calls.map(line)).toEqual([
             pinStatus,
             syncReport,
-            ...release('gamecube', '0.8.19', 'the guide states amounts'),
+            /* RELPLUG-10: every release's notes are checked before the first release */
+            pull('gamecube'),
+            status('gamecube'),
+            check('gamecube', '0.8.19'),
+            pull('ps1'),
+            status('ps1'),
+            check('ps1', '0.4.3'),
+            ...release('gamecube', '0.8.19', 'The guide states amounts\n\nLessons: tests.md'),
             gh('gamecube'),
             gh('gamecube'),
-            ...release('ps1', '0.4.3', 'tiers'),
+            ...release('ps1', '0.4.3', 'Tiers'),
             gh('ps1'),
             gh('ps1'),
             pinStatus,
-            'gameslate: node tools/pin-plugin.mjs gamecube@0.8.19 ps1@0.4.3',
-            'gameslate: yarn build',
-            'gameslate: yarn ui:demo',
-            'gameslate: node tools/demo-stamp.mjs check-lock',
-            `gameslate: yarn check-and-commit -m ${message('chore(plugins): pin gamecube 0.8.19, ps1 0.4.3 (rewards apart)')} plugins.lock.json packages/daemon/src/install/known-plugins.json tests/fixtures/plugin-manifests/gamecube.json tests/fixtures/plugin-manifests/ps1.json`,
+            'mabelguide: node tools/pin-plugin.mjs gamecube@0.8.19 ps1@0.4.3',
+            'mabelguide: yarn build',
+            'mabelguide: yarn ui:demo',
+            'mabelguide: node tools/demo-stamp.mjs check-lock',
+            `mabelguide: yarn check-and-commit -m ${message('chore(plugins): pin gamecube 0.8.19, ps1 0.4.3 (rewards apart)')} plugins.lock.json packages/daemon/src/install/known-plugins.json tests/fixtures/plugin-manifests/gamecube.json tests/fixtures/plugin-manifests/ps1.json`,
         ]);
         expect(w.files.get('/home/user/src/gameslate-gamecube/package.json')).toBe(pkg('0.8.19'));
         expect(w.files.get('/home/user/src/gameslate-gamecube/plugin/manifest.json')).toBe(
@@ -456,7 +475,7 @@ describe('release-plugins', () => {
                 p.id === 'gamecube' ? { ...p, repo: 'mabelguide/mabelguide-gamecube' } : p,
             ),
         };
-        const one = parseArgs(['--summary', 'a note', 'gamecube=amounts']);
+        const one = parseArgs(['--summary', 'a note', 'gamecube']);
         const origin = (url: string) => (c: Call) => {
             if (c.cmd === 'git' && c.args.join(' ') === 'remote get-url origin')
                 return { stdout: `${url}\n` };
@@ -537,6 +556,36 @@ describe('release-plugins', () => {
         });
     });
 
+    it("RELPLUG-10: notes that don't fit stop the run with nothing released, saying why", async () => {
+        const w = world(c =>
+            c.args[0] === 'tools/release-page.mjs' && c.args.includes('0.4.3')
+                ? { status: 1, stderr: 'release-page: 0.4.3 has no notes' }
+                : undefined,
+        );
+        await expect(releasePlugins(args, w.deps)).rejects.toThrow(
+            /ps1: the notes for 0\.4\.3 failed.*0\.4\.3 has no notes/s,
+        );
+        /* gamecube comes first and its notes are fine */
+        expect(w.calls.some(c => c.args.includes('check-and-commit'))).toBe(false);
+        expect(w.calls.some(c => c.args.includes('push'))).toBe(false);
+    });
+
+    it('RELPLUG-10: tells the check which maps this release says changed', async () => {
+        const w = world();
+        w.files.set(
+            '/home/user/src/gameslate-gamecube/plugin/manifest.json',
+            gamesManifest('0.8.18', { two: '0.8.1' }),
+        );
+        const maps = ['--maps', 'gamecube/one=changed', '--maps', 'gamecube/two=same'];
+        /* the pin copy is unchanged here, so the run stops after the release */
+        await releasePlugins(parseArgs(['--summary', 's', ...maps, 'gamecube']), w.deps).catch(
+            () => undefined,
+        );
+        const checks = w.calls.filter(c => c.args[0] === 'tools/release-page.mjs');
+        expect(checks).toHaveLength(2);
+        for (const c of checks) expect(c.args.slice(5)).toEqual(['--maps-changed', 'one']);
+    });
+
     it('stops at a failed release commit: no tag, no push, nothing pinned', async () => {
         const w = world(c =>
             c.args.includes('check-and-commit') && c.cwd.endsWith('ps1')
@@ -546,10 +595,12 @@ describe('release-plugins', () => {
         await expect(releasePlugins(args, w.deps)).rejects.toThrow(
             /ps1: the release commit failed \(exit 1\): Tests {2}1 failed/,
         );
-        const after = w.calls.slice(w.calls.findIndex(c => c.cwd.endsWith('ps1')));
+        const after = w.calls.slice(
+            w.calls.findIndex(c => c.args.includes('check-and-commit') && c.cwd.endsWith('ps1')),
+        );
         expect(after.some(c => c.args.includes('tag') || c.args.includes('push'))).toBe(false);
-        expect(w.calls.filter(c => c.cwd === CORE).map(line)).toEqual([
-            'gameslate: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests packages/daemon/src/install/known-plugins.json',
+        expect(w.calls.filter(c => c.cwd === CORE && !isNotesCheck(c)).map(line)).toEqual([
+            'mabelguide: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests packages/daemon/src/install/known-plugins.json',
             syncReport,
         ]);
         expect(w.logs).toContain(
@@ -599,8 +650,8 @@ describe('release-plugins', () => {
         await expect(releasePlugins(args, w.deps)).rejects.toThrow(
             /gamecube 0.8.19: the release run ended failure/,
         );
-        expect(w.calls.filter(c => c.cwd === CORE).map(line)).toEqual([
-            'gameslate: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests packages/daemon/src/install/known-plugins.json',
+        expect(w.calls.filter(c => c.cwd === CORE && !isNotesCheck(c)).map(line)).toEqual([
+            'mabelguide: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests packages/daemon/src/install/known-plugins.json',
             syncReport,
         ]);
     });
@@ -622,6 +673,8 @@ describe('release-plugins', () => {
         );
         await expect(releasePlugins(args, dirty.deps)).rejects.toThrow(/uncommitted changes/);
         expect(dirty.calls.some(c => c.args.includes('install'))).toBe(false);
+        /* before its notes are held to a HEAD without those changes (RELPLUG-10) */
+        expect(dirty.calls.some(isNotesCheck)).toBe(false);
 
         const split = world();
         split.files.set(
@@ -636,10 +689,7 @@ describe('release-plugins', () => {
     it('refuses a plugin the lock does not name before touching any repo', async () => {
         const w = world();
         await expect(
-            releasePlugins(
-                { ...args, releases: [...args.releases, { id: 'nope', note: 'n' }] },
-                w.deps,
-            ),
+            releasePlugins({ ...args, releases: [...args.releases, { id: 'nope' }] }, w.deps),
         ).rejects.toThrow(/no plugin "nope"/);
         expect(w.calls).toEqual([]);
     });
@@ -660,7 +710,7 @@ describe('release-plugins', () => {
         };
         await expect(
             releasePlugins(
-                { ...args, releases: [...args.releases, { id: 'perfectdark', note: 'n' }] },
+                { ...args, releases: [...args.releases, { id: 'perfectdark' }] },
                 { ...w.deps, lock: repoNamed },
             ),
         ).rejects.toThrow(
@@ -760,7 +810,7 @@ describe('release-plugins', () => {
             Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
         );
         const top = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-release-main-')));
-        const main = path.join(top, 'gameslate');
+        const main = path.join(top, 'mabelguide');
         const tree = path.join(top, 'elsewhere', 'wt');
         fs.mkdirSync(main);
         const git = (...a: string[]) =>

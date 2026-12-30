@@ -13,7 +13,7 @@ import {
     type UnsupportedVersion,
     type SessionEvent,
     type SpotlightTarget,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { z } from 'zod';
 import { eventsKeyForGame, loadJson, STORAGE_KEYS } from '../settings/appConfig.js';
 import type { ConnStatus, LiveSink, PcFacts } from '../session/liveMessages.js';
@@ -25,6 +25,13 @@ import {
 } from '../session/liveMessages.js';
 import { openLiveSocket, TRANSPORT_OPEN, type LiveTransport } from '../session/liveSocket.js';
 import { LiveTransportContext } from '../session/liveTransportContext.js';
+import {
+    createSentTrails,
+    ownTrail,
+    trailHeard,
+    type SentTrails,
+    type TrailState,
+} from '../session/sentTrails.js';
 import { checkPageApp } from '../session/appUpdate.js';
 import { useLinkStatus } from './useLinkStatus.js';
 import { useStreamStatus } from '../banners/NoGameBanner.js';
@@ -32,7 +39,7 @@ import { playerPlaceOf } from '../spoilers/spoiler-scope.js';
 
 /* A counter that changes on every send, so sending the same overlay again still re-shows it. */
 export type SpotlightState = { target: SpotlightTarget | null; seq: number } | null;
-export type TrailState = { trail: MapTrail | null; seq: number } | null;
+export type { TrailState };
 /** a pack's views and the game they were computed for */
 type GameViews = { gameId: string; views: PackViews };
 
@@ -46,9 +53,6 @@ const SessionEventsSchema = z.array(SessionEventSchema);
 const bumpSpotlight =
     (target: SpotlightTarget | null) =>
     (prev: SpotlightState): SpotlightState => ({ target, seq: (prev?.seq ?? 0) + 1 });
-const bumpTrail =
-    (trail: MapTrail | null) =>
-    (prev: TrailState): TrailState => ({ trail, seq: (prev?.seq ?? 0) + 1 });
 
 /** React state persisted to localStorage on every update; `update` derives from the previous value. */
 function usePersisted<T>(key: string, schema: z.ZodType<T, z.ZodTypeDef, unknown>, fallback: T) {
@@ -75,6 +79,7 @@ interface SessionRefs extends NoteRefusalRefs {
     runRef: MutableRefObject<RunSeen>;
     positionRef: MutableRefObject<Position3D | null>;
     trailRef: MutableRefObject<Position3D[]>;
+    sentTrails: SentTrails;
 }
 
 /** Stable React setters the socket writes through (identities never change between renders). */
@@ -126,7 +131,10 @@ function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send
         setConnStatus: status => {
             /* a (re)connecting page joins whatever run is on as a page just opened does: it may
              * have missed the title, or the PC may have restarted, so play counts afresh */
-            if (status === 'connecting') refs.runRef.current = null;
+            if (status === 'connecting') {
+                refs.runRef.current = null;
+                refs.sentTrails.forget();
+            }
             s.setConnStatus(status);
         },
         bumpRegistrySync: () => s.setRegistrySyncTick(t => t + 1),
@@ -174,7 +182,10 @@ function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send
                 return events;
             }),
         showSpotlight: target => s.setSpotlight(bumpSpotlight(target)),
-        showTrail: trail => s.setActiveTrail(bumpTrail(trail)),
+        showTrail: trail => {
+            const whose = refs.sentTrails.heard(trail);
+            s.setActiveTrail(prev => trailHeard(prev, trail, whose));
+        },
         setCompletedPins: s.setCompletedPins,
         setCustomPins: s.setCustomPins,
         dropCustomPin: (gameId, pinId, savedAt) =>
@@ -275,20 +286,25 @@ function useSharedMapState() {
 
 /** Sending to the daemon, and the overlay changes this screen makes and shares. */
 function overlayActions(
-    wsRef: MutableRefObject<LiveTransport | null>,
+    {
+        wsRef,
+        sentTrails,
+    }: { wsRef: MutableRefObject<LiveTransport | null>; sentTrails: SentTrails },
     setSpotlight: Dispatch<SetStateAction<SpotlightState>>,
     setActiveTrail: Dispatch<SetStateAction<TrailState>>,
 ) {
     /** Sends when connected; otherwise the change stays on this screen only. */
     const send = (payload: ClientWsMessage) => {
         const ws = wsRef.current;
-        if (ws && ws.readyState === TRANSPORT_OPEN) ws.send(JSON.stringify(payload));
+        if (ws?.readyState !== TRANSPORT_OPEN) return;
+        if (payload.type === 'trail') sentTrails.sent(payload.trail);
+        ws.send(JSON.stringify(payload));
     };
     const showSpotlight = (target: SpotlightTarget | null) => setSpotlight(bumpSpotlight(target));
     /** Shows a trail on every screen; clearing it clears the spotlight too. */
     const broadcastTrail = (trail: MapTrail | null) => {
         send({ type: 'trail', trail });
-        setActiveTrail(bumpTrail(trail));
+        setActiveTrail(ownTrail(trail));
         if (!trail) {
             send({ type: 'spotlight', clear: true });
             showSpotlight(null);
@@ -352,6 +368,7 @@ export function useLiveSession(onNoteNotKept: () => void = () => undefined) {
     const { gameIdRef, positionRef, trailRef } = session;
     const { setSpotlight, setActiveTrail, setCompletedPins, setCustomPins } = shared;
     const { updateCustomPins } = shared;
+    const [sentTrails] = useState(createSentTrails);
     const noteRefs = useNoteRefusal(shared.customPinsByGame, onNoteNotKept);
 
     useCleanMapPerLocation(session, shared);
@@ -374,7 +391,7 @@ export function useLiveSession(onNoteNotKept: () => void = () => undefined) {
                 setCustomPins,
                 updateCustomPins,
             },
-            { gameIdRef, runRef, positionRef, trailRef, ...noteRefs },
+            { gameIdRef, runRef, positionRef, trailRef, sentTrails, ...noteRefs },
         );
         return openLiveSocket({
             sink,
@@ -404,10 +421,11 @@ export function useLiveSession(onNoteNotKept: () => void = () => undefined) {
         runRef,
         positionRef,
         trailRef,
+        sentTrails,
         noteRefs,
     ]);
 
-    const actions = overlayActions(wsRef, setSpotlight, setActiveTrail);
+    const actions = overlayActions({ wsRef, sentTrails }, setSpotlight, setActiveTrail);
     return {
         ...link.status,
         /** the held stream status the whole screen goes by (SHELL-26), computed once */

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PairingView } from '@gameslate/sdk';
+import type { PairingView } from '@mabelguide/sdk';
 import { render } from '../testing/render.js';
 import { useReloadOnStrictPage } from './useReloadOnStrictPage.js';
 
@@ -9,10 +9,10 @@ function Probe(props: { asker: PairingView['asker'] | undefined; reload: () => v
 }
 
 function servedPolicy(policy: 'strict' | 'guides' | null) {
-    document.head.querySelectorAll('meta[name="gameslate-policy"]').forEach(m => m.remove());
+    document.head.querySelectorAll('meta[name="mabel-policy"]').forEach(m => m.remove());
     if (policy === null) return;
     const meta = document.createElement('meta');
-    meta.name = 'gameslate-policy';
+    meta.name = 'mabel-policy';
     meta.content = policy;
     document.head.append(meta);
 }
@@ -34,7 +34,7 @@ describe('a page served the strict policy that finds itself paired loads again o
         expect(reload).toHaveBeenCalledTimes(1);
     });
 
-    it('PAIRING-70: the device that claims after a reset reloads once it is the main device', () => {
+    it('PAIRING-70: the device that claims after a reset reloads once it is the primary device', () => {
         servedPolicy('strict');
         const reload = vi.fn();
         const view = render(<Probe asker="unpaired" reload={reload} />);

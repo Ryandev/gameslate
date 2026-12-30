@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { GamePhase } from '@gameslate/sdk';
+import type { GamePhase } from '@mabelguide/sdk';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -127,7 +127,7 @@ describe('the engine pane', () => {
         act(() => {
             window.dispatchEvent(
                 new MessageEvent('message', {
-                    data: { type: 'gameslate-demo:tics', tics: 35 },
+                    data: { type: 'mabel-demo:tics', tics: 35 },
                     origin: window.location.origin,
                     source: frame?.contentWindow,
                 }),
@@ -149,7 +149,7 @@ describe('the engine pane', () => {
             act(() => {
                 window.dispatchEvent(
                     new MessageEvent('message', {
-                        data: { type: 'gameslate-demo:stopped' },
+                        data: { type: 'mabel-demo:stopped' },
                         origin,
                         source: source as MessageEventSource,
                     }),
@@ -168,7 +168,7 @@ describe('the engine pane', () => {
         act(() => {
             window.dispatchEvent(
                 new MessageEvent('message', {
-                    data: { type: 'gameslate-demo:tics', tics: 35 },
+                    data: { type: 'mabel-demo:tics', tics: 35 },
                     origin: window.location.origin,
                     source: host.querySelector('iframe')?.contentWindow,
                 }),
@@ -190,7 +190,7 @@ describe('the engine pane', () => {
         expect(button()?.textContent).toBe('Start playing');
         act(() => button()?.click());
         expect(asked).toHaveBeenCalledExactlyOnceWith(
-            { type: 'gameslate-demo:start' },
+            { type: 'mabel-demo:start' },
             window.location.origin,
         );
         expect(focusFrame).toHaveBeenCalledOnce();
@@ -283,7 +283,7 @@ describe('the engine pane', () => {
         act(() => {
             window.dispatchEvent(
                 new MessageEvent('message', {
-                    data: { type: 'gameslate-demo:focus', focused: true },
+                    data: { type: 'mabel-demo:focus', focused: true },
                     origin: window.location.origin,
                     source: host.querySelector('iframe')?.contentWindow,
                 }),
@@ -305,12 +305,12 @@ describe('the engine pane', () => {
         /* before the engine runs there is nothing to click yet (#94's UI review) */
         expect(hint()?.textContent).toMatch(/^When the game starts, click it to play/);
         post({
-            data: { type: 'gameslate-demo:tics', tics: 35 },
+            data: { type: 'mabel-demo:tics', tics: 35 },
             origin: window.location.origin,
             source: frameWindow,
         });
         expect(hint()?.textContent).toContain('Click it to play');
-        const on = { type: 'gameslate-demo:focus', focused: true };
+        const on = { type: 'mabel-demo:focus', focused: true };
         post({ data: on, origin: window.location.origin, source: window });
         post({ data: on, origin: 'https://evil.example', source: frameWindow });
         expect(hint()?.getAttribute('data-focused')).toBe('false');
@@ -324,7 +324,7 @@ describe('the engine pane', () => {
             'arrows or W A S D to move, Space to fire, E to open doors, Shift to run',
         );
         post({
-            data: { type: 'gameslate-demo:focus', focused: false },
+            data: { type: 'mabel-demo:focus', focused: false },
             origin: window.location.origin,
             source: frameWindow,
         });
@@ -339,7 +339,7 @@ describe('the engine pane', () => {
         act(() => {
             window.dispatchEvent(
                 new MessageEvent('message', {
-                    data: { type: 'gameslate-demo:tics', tics: 35 },
+                    data: { type: 'mabel-demo:tics', tics: 35 },
                     origin: window.location.origin,
                     source: window,
                 }),
@@ -404,7 +404,7 @@ describe('the engine pane', () => {
             act(async () => {
                 window.dispatchEvent(
                     new MessageEvent('message', {
-                        data: { type: 'gameslate-demo:need-file', name },
+                        data: { type: 'mabel-demo:need-file', name },
                         origin,
                         source: source as MessageEventSource,
                     }),
@@ -416,7 +416,7 @@ describe('the engine pane', () => {
         expect(toFrame).not.toHaveBeenCalled();
         await ask('a.wad', frameWindow);
         expect(toFrame).toHaveBeenCalledWith(
-            { type: 'gameslate-demo:file', name: 'a.wad', bytes: wad },
+            { type: 'mabel-demo:file', name: 'a.wad', bytes: wad },
             window.location.origin,
         );
         expect(loadSteps.get().engine).toBe('working');
@@ -451,7 +451,7 @@ describe('the engine pane', () => {
         expect(asked).not.toHaveBeenCalled();
         act(() => sound()?.click());
         expect(asked).toHaveBeenCalledExactlyOnceWith(
-            { type: 'gameslate-demo:sound', on: true },
+            { type: 'mabel-demo:sound', on: true },
             window.location.origin,
         );
         expect(sound()?.getAttribute('aria-pressed')).toBe('true');
@@ -460,7 +460,7 @@ describe('the engine pane', () => {
         expect(crossed()).toBeNull();
         act(() => sound()?.click());
         expect(asked).toHaveBeenLastCalledWith(
-            { type: 'gameslate-demo:sound', on: false },
+            { type: 'mabel-demo:sound', on: false },
             window.location.origin,
         );
         expect(sound()?.getAttribute('aria-pressed')).toBe('false');
@@ -480,7 +480,7 @@ describe('the engine pane', () => {
             frame.dispatchEvent(new Event('load'));
         });
         expect(asked).toHaveBeenLastCalledWith(
-            { type: 'gameslate-demo:sound', on: false },
+            { type: 'mabel-demo:sound', on: false },
             window.location.origin,
         );
         unmount();

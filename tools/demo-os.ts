@@ -6,14 +6,14 @@ import {
     type OsDirs,
     type OsNetwork,
     type OsProcesses,
-} from '@gameslate/sources';
+} from '@mabelguide/sources';
 
 /*
  * The demo daemon's OS (`yarn demo`, `yarn ui:demo`; OSPROC-15, #181). The demo feeds scripted game
  * state and attaches to no game, so it needs no process's memory; this OS reads none and says so in
- * its name. It is NOT a platform: GameSlate supports Linux and Windows only (decided 2026-12-18,
+ * its name. It is NOT a platform: Mabel supports Linux and Windows only (decided 2026-12-18,
  * docs/os.md), `osFor('darwin')` still throws, and only `tools/demo-daemon-main.ts`, the entry of
- * `dist/gameslate-demo.mjs`, gives it to the daemon. The shipped bundle never contains it (OSPROC-16).
+ * `dist/mabel-demo.mjs`, gives it to the daemon. The shipped bundle never contains it (OSPROC-16).
  */
 
 const refuse = (operation: string): never => {
@@ -43,6 +43,8 @@ export const demoProcesses: OsProcesses = {
 
 const demoNetwork: OsNetwork = {
     isLanAddress: adapter => adapter !== 'lo' && !adapter.startsWith('lo'),
+    /* the first adapter's address is good enough for a demo */
+    defaultRoutes: () => Promise.resolve([]),
     pcOs: 'other',
     findsRunningGames: false,
     /* the demo binds no command port */
@@ -65,17 +67,17 @@ const demoDesktop: OsDesktop = {
 };
 
 /* the folders under the home folder, as both real OSes keep them (OSDIR-02); the demo's socket
- * is the one `GAMESLATE_SOCK` names, in the session's own folder */
+ * is the one `MABEL_SOCK` names, in the session's own folder */
 const demoDirs: OsDirs = {
-    configDir: home => path.join(home, '.config', 'gameslate'),
-    dataDir: home => path.join(home, '.local', 'share', 'gameslate'),
-    cacheDir: home => path.join(home, '.cache', 'gameslate'),
+    configDir: home => path.join(home, '.config', 'mabel'),
+    dataDir: home => path.join(home, '.local', 'share', 'mabel'),
+    cacheDir: home => path.join(home, '.cache', 'mabel'),
     runtimeDir: env => env.XDG_RUNTIME_DIR ?? null,
     socketPathMaxBytes: 104,
     ipcEndpoint: (_runtimeDir, env) =>
-        env.GAMESLATE_SOCK === undefined
-            ? { kind: 'none', why: 'the demo OS needs GAMESLATE_SOCK to name its socket' }
-            : { kind: 'unix-socket', path: env.GAMESLATE_SOCK },
+        env.MABEL_SOCK === undefined
+            ? { kind: 'none', why: 'the demo OS needs MABEL_SOCK to name its socket' }
+            : { kind: 'unix-socket', path: env.MABEL_SOCK },
 };
 
 export const demoOs: Os = {

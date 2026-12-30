@@ -1,4 +1,4 @@
-import type { JobStatus } from '@gameslate/sdk';
+import type { JobStatus } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { jobSummary } from './PluginGameMaps.js';
 

@@ -3,7 +3,7 @@
  * the game): slot shapes at iPad size in Chrome and WebKit, a place's long floor list at phone and
  * iPad sizes in both, Report a problem's Copy on localhost and over plain http in both, the
  * approved screenshots. checkShellScreens is what no game changes, once a run: Settings →
- * Uninstall GameSlate's cover, a refused pairing link's banner, a plugin's own words in About's
+ * Uninstall Mabel's cover, a refused pairing link's banner, a plugin's own words in About's
  * problem list, the line a plugin's failed read puts under the tabs, and the landing page's
  * checking line (ui-check-landing.mjs, which needs no game).
  */
@@ -17,6 +17,7 @@ import { checkSlotGeometry } from './ui-check-slots.mjs';
 import { checkRefRows } from './ui-check-ref-rows.mjs';
 import { checkPad } from './ui-check-pad.mjs';
 import { checkFloorList } from './ui-check-floors.mjs';
+import { checkTwoScreens } from './ui-check-two-screens.mjs';
 import { checkPluginWords, checkReportCopies } from './ui-check-reports.mjs';
 import { checkUninstallCovers } from './ui-check-uninstall.mjs';
 import { checkPairingRefused } from './ui-check-pairing-refused.mjs';
@@ -31,7 +32,7 @@ import { checkUnsupportedVersion } from './ui-check-unsupported-version.mjs';
 const SLOT_GAMES = new Set(['2ship2harkinian', 'ship-of-harkinian']);
 
 const gameReady = game => page =>
-    page.waitForFunction(gid => localStorage.getItem('gameslate.lastGameId') === gid, game);
+    page.waitForFunction(gid => localStorage.getItem('mabel.lastGameId') === gid, game);
 
 /* the demo's frames come every 200 ms; a few land before a held shot */
 const FRAMES_TO_LAND_MS = 800;
@@ -61,7 +62,7 @@ async function checkGameScreens({ browser, safari, game, port, expect, root, out
         ready,
         expect,
         dir: path.join(root, 'tests/ui-baselines'),
-        approve: process.env.GAMESLATE_APPROVE_BASELINES === '1',
+        approve: process.env.MABEL_APPROVE_BASELINES === '1',
         outDir,
     });
     for (const [engine, b] of [
@@ -76,6 +77,7 @@ async function checkGameScreens({ browser, safari, game, port, expect, root, out
         if (game in DEMO_LOCAL_ASSETS)
             await checkMapRoom({ browser: b, engine, game, url, ready, expect });
         await checkFloorList({ browser: b, engine, game, url, ready, expect, outDir });
+        await checkTwoScreens({ browser: b, engine, game, url, ready, expect });
         await checkReportCopies({ browser: b, engine, game, url, expect });
     }
 }

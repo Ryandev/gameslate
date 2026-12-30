@@ -64,7 +64,7 @@ Answer these, in order, and write the answers down (the commit message or the al
      <package>@<fixed version>` outside the range), and put the entry's reason in the commit: the
      advisory, why it can't wait, who decided. Take the entry out a week later, when the gate
      would let the version in anyway; the lockfile keeps it. `tests/dependency-freshness.test.ts`
-     accepts only exact entries. The plugin template exempts only `@gameslate/sdk` (FRESH-02).
+     accepts only exact entries. The plugin template exempts only `@mabelguide/sdk` (FRESH-02).
    - Outside it: a `resolutions` entry in the root `package.json` forces a version; only when the
      fixed version is API-compatible (read its changelog), with a comment-free reason in the
      commit message.
@@ -106,7 +106,7 @@ When it can't be fixed now, add an entry to `audit-allowlist.json`:
 
 A production or development package under a licence outside `PERMISSIVE` fails. Copyleft
 (GPL, AGPL, LGPL in a bundle) in the daemon or web bundles would undo the permission that lets a
-plugin carry any licence, which can be given only for GameSlate's own code, so a new dependency with one needs the maintainer's yes before it is added, not an
+plugin carry any licence, which can be given only for Mabel's own code, so a new dependency with one needs the maintainer's yes before it is added, not an
 allowlist entry after. A package with no licence field fails too: read its repository's LICENSE.
 Accept one with a `licences` entry (`licence` as printed, `none` for a missing field; same fields
 otherwise). The licence *texts* of what the bundles include are shipped by

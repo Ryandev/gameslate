@@ -3,9 +3,9 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { guard, type BuildPin } from '@gameslate/sdk';
-import type * as sources from '@gameslate/sources';
-import { PLATFORMS, readElfBuildId, type GamePlugin, type Platform } from '@gameslate/sources';
+import { guard, type BuildPin } from '@mabelguide/sdk';
+import type * as sources from '@mabelguide/sources';
+import { PLATFORMS, readElfBuildId, type GamePlugin, type Platform } from '@mabelguide/sources';
 import {
     createN64Platform,
     createPsxPlatform,
@@ -14,7 +14,7 @@ import {
     psxBuildId,
     readPsxDisc,
     type DiscFs,
-} from '@gameslate/sources/consoles';
+} from '@mabelguide/sources/consoles';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
@@ -35,7 +35,7 @@ import {
 
 /* The process scan runs on the daemon's event loop for every process of the player's: it reads
  * build ids alone, never a symbol table (node's takes about 0.35 s). A parse here is a failure. */
-vi.mock('@gameslate/sources', async importOriginal => {
+vi.mock('@mabelguide/sources', async importOriginal => {
     const actual = await importOriginal<typeof sources>();
     return {
         ...actual,
@@ -47,7 +47,7 @@ vi.mock('@gameslate/sources', async importOriginal => {
     };
 });
 
-/* these tests start node itself as a stand-in emulator or game: GameSlate's own Node (refused by
+/* these tests start node itself as a stand-in emulator or game: Mabel's own Node (refused by
  * identity, SETTINGS-104) is not this one here; never-read-self.test.ts holds that refusal */
 vi.mock('./never-read.js', async importOriginal => ({
     ...(await importOriginal<typeof neverRead>()),
@@ -812,6 +812,7 @@ describe('programs a plugin never reads', () => {
         ['gamecube', 'Dolphin.exe'],
         ['dreamcast', 'flycast'],
         ['xbox360', 'xenia_canary.exe'],
+        ['snes', 'snes9x-x64.exe'],
     ])('SETTINGS-70: the %s platform names its emulator %s', (id, name) => {
         const platform = PLATFORMS.find(p => p.id === id);
         expect(platform?.emulatorPrograms?.some(re => re.test(name))).toBe(true);
@@ -820,7 +821,7 @@ describe('programs a plugin never reads', () => {
 
     it('SETTINGS-70: every platform names an emulator', () => {
         expect(PLATFORMS.map(p => p.id).sort()).toEqual(
-            ['dreamcast', 'gamecube', 'n64', 'ps3', 'psx', 'xbox360'].sort(),
+            ['dreamcast', 'gamecube', 'n64', 'ps3', 'psx', 'snes', 'xbox360'].sort(),
         );
         for (const platform of PLATFORMS)
             expect(platform.emulatorPrograms?.length, platform.id).toBeGreaterThan(0);
@@ -871,7 +872,7 @@ describe('never-readable programs in the matcher', () => {
         executableHints: hints,
     });
 
-    it.each(['firefox', 'Chrome', 'discord', 'gpg-agent', 'steamwebhelper', 'gameslate'])(
+    it.each(['firefox', 'Chrome', 'discord', 'gpg-agent', 'steamwebhelper', 'mabel'])(
         'SETTINGS-104: a native %s is not matched whatever build the plugin pins or hints',
         name => {
             expect(matchElfProgram(name, () => 'B', [pinned('B')], notUnity([]))).toEqual({

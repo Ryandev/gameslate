@@ -226,7 +226,7 @@ describe('every page of the site', () => {
         const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
             cwd: ROOT,
             encoding: 'utf8',
-            env: { PATH: process.env.PATH, GAMESLATE_SITE_NAME: 'Othername' },
+            env: { PATH: process.env.PATH, MABEL_SITE_NAME: 'Othername' },
             maxBuffer: 64 * 1024 * 1024,
         });
         const pages: string[] = JSON.parse(out);
@@ -242,7 +242,7 @@ describe('every page of the site', () => {
                     ['alt', 'aria-label', 'content'].map(n => e.getAttribute(n) ?? '').join(' '),
                 ),
             ].join(' ');
-            expect(shown.match(/.{30}GameSlate.{20}/g) ?? []).toEqual([]);
+            expect(shown.match(/.{30}Mabel.{20}/g) ?? []).toEqual([]);
         }
     });
 });

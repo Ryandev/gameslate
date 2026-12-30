@@ -57,7 +57,7 @@ export function createN64Platform(files: N64Files = {}): Platform<N64Image> {
         id: 'n64',
         label: 'Nintendo 64',
         emulatorPrograms: [RETROARCH_PROGRAM, /^(?:gopher64|mupen64plus)(?:\.exe)?$/i],
-        launcherHint: "for ChimeraOS's N64 launcher, use ~/.local/bin/n64-gameslate",
+        launcherHint: "for ChimeraOS's N64 launcher, use ~/.local/bin/n64-mabel",
         identify: args => {
             let file: ReturnType<typeof romFileFromCommandLine>;
             try {

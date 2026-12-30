@@ -1,4 +1,4 @@
-import type { PluginsResponse } from '@gameslate/sdk';
+import type { PluginsResponse } from '@mabelguide/sdk';
 import { nameOnScreen, resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
 import { lookEveryTime, type FolderChecksAt } from '../game-folders/folder-checks.js';
 import type { LoadedPlugins } from '../plugins/loader.js';
@@ -81,11 +81,17 @@ export function blocksSummary(
      * alias, never the real path (GAMEDIR-07, 44) */
     const named = (saved: string) =>
         saved.startsWith('~') ? saved : nameOnScreen(resolvedFolder(saved, pc, 'saved'), pc);
+    /* a folder blocked by a link's name is saved under its own too: one folder, one row, by the name
+     * the player pressed (SETTINGS-297) */
+    const rows = new Map<string, string>();
+    for (const saved of now.folders) {
+        const real = resolvedFolder(saved, pc, 'saved');
+        const row = rows.get(real);
+        if (!offered.has(real) && !row?.startsWith('~')) rows.set(real, named(saved));
+    }
     return {
         problem: null,
         games: [...now.games].filter(g => !games.has(g)),
-        folders: [...now.folders]
-            .filter(f => !offered.has(resolvedFolder(f, pc, 'saved')))
-            .map(named),
+        folders: [...rows.values()],
     };
 }

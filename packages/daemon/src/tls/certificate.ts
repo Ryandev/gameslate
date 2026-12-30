@@ -1,5 +1,5 @@
 /*
- * GameSlate's own certificate authority and the server certificate it signs, for https on the
+ * Mabel's own certificate authority and the server certificate it signs, for https on the
  * network (#17, docs/specs/pairing.md, "Making the certificates", PAIRING-28 and -29). Node makes
  * keys and signs, but can't write a certificate, so this writes two fixed shapes in DER. The
  * server certificate follows Apple's rules for TLS server certificates (RSA 2048, SHA-256, at
@@ -31,7 +31,7 @@ import {
     x509Time,
 } from './der.js';
 import { BlockList, isIPv4 } from 'node:net';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 export const RSA_KEY_BITS = 2048;
 /** Apple's limit for a TLS server certificate's lifetime. */
@@ -114,14 +114,14 @@ const AUTHORITY_NAME = /^[A-Za-z0-9]([A-Za-z0-9 .-]*[A-Za-z0-9.-])?$/;
 
 export interface MadeCertificate {
     certificatePem: string;
-    /** PKCS #8. Kept only in GameSlate's settings folder, never logged (PAIRING-02, when wired). */
+    /** PKCS #8. Kept only in Mabel's settings folder, never logged (PAIRING-02, when wired). */
     privateKeyPem: string;
     /** SHA-256 of the certificate, upper-case hex in groups of four: `AB12 CD34 …`. */
     fingerprint: string;
 }
 
 export interface AuthorityRequest {
-    /** Its common name, such as `GameSlate on chimeraos`: what a device lists it as. */
+    /** Its common name, such as `Mabel on chimeraos`: what a device lists it as. */
     name: string;
     /** Milliseconds since the epoch: the authority is valid from this moment. */
     now: () => number;
@@ -176,7 +176,7 @@ export function signServerCertificate(request: ServerCertificateRequest): MadeCe
     /* x509Time keeps whole seconds; the lifetime counts from the backdated start, so it stays
      * within MAX_VALID_DAYS */
     const notBeforeMs = request.now() - NOT_BEFORE_SKEW_MS;
-    /* eslint-disable-next-line gameslate/no-manual-guard -- toISOString throws on an invalid date, so the message is built only when the check fails */
+    /* eslint-disable-next-line mabel/no-manual-guard -- toISOString throws on an invalid date, so the message is built only when the check fails */
     if (notBeforeMs + request.validDays * DAY_MS > authority.validToDate.getTime())
         throw new Error(
             `a server certificate can't outlast its authority (valid to ${authority.validToDate.toISOString()})`,
@@ -282,10 +282,7 @@ function checkAuthorityName(name: string): void {
  * maker made and the key is its own. */
 function issuerOf(authority: X509Certificate, key: KeyObject): Buffer {
     const name = /^CN=(.*)$/.exec(authority.subject)?.[1];
-    guard(
-        authority.ca && name !== undefined,
-        `not an authority GameSlate made: ${authority.subject}`,
-    );
+    guard(authority.ca && name !== undefined, `not an authority Mabel made: ${authority.subject}`);
     checkAuthorityName(name);
     guard(
         authority.checkPrivateKey(key),

@@ -5,8 +5,8 @@ import { z } from 'zod';
  * and how it is written into a Markdown cell or line (docs/specs/game-support.md, SUPPORT-17).
  */
 
-export const GAME_SUPPORT_START = '<!-- gameslate:game-support:start -->';
-export const GAME_SUPPORT_END = '<!-- gameslate:game-support:end -->';
+export const GAME_SUPPORT_START = '<!-- mabel:game-support:start -->';
+export const GAME_SUPPORT_END = '<!-- mabel:game-support:end -->';
 
 /** The longest a name, label, version or what-it-runs-in may be (characters). */
 export const NAME_MAX_CHARS = 120;
@@ -18,7 +18,7 @@ export const isSafeGameId = (id: string): boolean =>
     id.length > 0 && !/[/\\]/.test(id) && !id.includes('..') && !id.startsWith('.');
 
 /* the generated block's own markers, or anything shaped like them, in a text field */
-const MARKER = /gameslate:game-support/i;
+const MARKER = /mabel:game-support/i;
 
 /** A text field of a record: at most `max` characters, never the block's markers. */
 export const textField = (max: number) =>
@@ -80,6 +80,7 @@ export const SPEC_PREFIXES = [
     'QUEST',
     'README',
     'REFMAN',
+    'RELPAGE',
     'RELPLUG',
     'REMOTE',
     'REPORTS',

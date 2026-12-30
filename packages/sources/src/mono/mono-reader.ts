@@ -4,7 +4,7 @@ import {
     type MonoAnswer,
     type MonoFound,
     type MonoQuery,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { monotonicMs } from '../clock.js';
 import type { LoadedBuild } from '../elf.js';
 import { fullName, nameOf, Nesting, pathOf, type ClassQuery } from './mono-class-path.js';
@@ -158,7 +158,7 @@ export class MonoReader {
                     build.kind === 'id' ? `${file} build ${build.id}` : [],
                 )
                 .join(', ');
-            this.refusedLibrary = `GameSlate can't read this version of Unity's Mono (${name}: ${said || 'no build id'})`;
+            this.refusedLibrary = `Mabel can't read this version of Unity's Mono (${name}: ${said || 'no build id'})`;
             throw new Refused(this.refusedLibrary);
         }
         throw new NotYet("the game to load Unity's Mono");

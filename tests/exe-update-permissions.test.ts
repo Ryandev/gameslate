@@ -2,16 +2,22 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { GameBuild, PluginManifest, PluginView } from '@gameslate/sdk';
-import { readPluginManifest } from '@gameslate/sdk/host';
-import { osFor, startGivenOs } from '@gameslate/sources';
+import {
+    addedPermissions,
+    fileGrantPermissions,
+    pluginFileGrants,
+    pluginPermissions,
+    type GameBuild,
+    type PluginManifest,
+    type PluginPermission,
+    type PluginView,
+} from '@mabelguide/sdk';
+import { readPluginManifest } from '@mabelguide/sdk/host';
+import { osFor, startGivenOs } from '@mabelguide/sources';
 import { FileGrants } from '../packages/daemon/src/plugins/file-grants.js';
 import { PluginInstaller } from '../packages/daemon/src/install/installer.js';
 import { pinAhead, type KnownEntry } from '../packages/daemon/src/install/known-plugins.js';
-import {
-    installedPermissions,
-    pluginsAsking,
-} from '../packages/daemon/src/updates/staged-build.js';
+import { PERMISSION_CONTEXT } from '../packages/daemon/src/config/build-pins.js';
 import {
     fakeFetch,
     makeRelease,
@@ -23,7 +29,13 @@ import { needsOf } from '../packages/web/src/settings/settings-needs.js';
 
 /* SETTINGS-650 to 654, through the real callers: the installer's own answer (what installs itself,
  * what the Plugins list is told), the Plugins list's and Settings' words made from that answer,
- * a GameSlate update's ask, and an index pin. The OS is the injected layer, never the real one. */
+ * an index pin (a Mabel update's own ask went with UPDATES-14, PLUGINS-71). The OS is the injected layer, never the real one. */
+
+/* what a plugin may do, its file grants one a line: what the player accepted when it was installed */
+const permissionsOf = (manifest: PluginManifest): PluginPermission[] => [
+    ...pluginPermissions(manifest, PERMISSION_CONTEXT),
+    ...fileGrantPermissions(pluginFileGrants(manifest)),
+];
 
 const linuxOs = osFor('linux');
 let windows = false;
@@ -36,7 +48,7 @@ beforeAll(() => {
     });
 });
 
-const BASE = 'https://github.com/o/gameslate-demo/releases';
+const BASE = 'https://github.com/o/mabel-demo/releases';
 const LATEST = `${BASE}/latest/download/manifest.json`;
 const LINUX: GameBuild = { id: 'lin', name: 'game', kind: 'program' };
 const EXE: GameBuild = { id: 'exe', name: 'game.exe', kind: 'program' };
@@ -136,7 +148,7 @@ describe('SETTINGS-650: an update that only adds a Windows program installs itse
         const update = installer.info('demo', dir())?.update;
         expect(update).toMatchObject({ automatic: false });
         expect(update?.wants.map(w => w.label)).toEqual([
-            expect.stringMatching(/game\.exe .*when you start it, and GameSlate asks$/),
+            expect.stringMatching(/game\.exe .*when you start it, and Mabel asks$/),
         ]);
     });
 });
@@ -183,35 +195,12 @@ describe('the Plugins list and Settings for an update held by something else', (
     });
 });
 
-describe('a GameSlate update and an index pin', () => {
-    const asked = (from: GameBuild[], to: GameBuild[]) => {
-        const old = makeRelease({ builds: from }).manifest;
-        const next = makeRelease({ version: '1.1.0', builds: to }).manifest;
-        fs.mkdirSync(path.join(root, 'app/demo'), { recursive: true });
-        fs.writeFileSync(path.join(root, 'app/demo/manifest.json'), JSON.stringify(old));
-        return pluginsAsking(installedPermissions(path.join(root, 'app')), [
-            { id: 'demo', name: 'Demo demo', manifest: next },
-        ]);
-    };
-
-    it('SETTINGS-653: on Linux it leaves out a plugin that only added a Windows program', () => {
-        expect(asked([LINUX], [LINUX, EXE])).toEqual([]);
-    });
-
-    it('SETTINGS-654: on Windows it asks, and on Linux asks for the Linux build only', () => {
-        windows = true;
-        expect(asked([LINUX], [LINUX, EXE])).toHaveLength(1);
-        windows = false;
-        const [ask] = asked([LINUX], [LINUX, EXE, OTHER_LINUX]);
-        expect(ask?.wants).toHaveLength(1);
-        expect(ask?.wants[0]).toContain('game2');
-    });
-
+describe('an index pin', () => {
     const pinOf = (builds: GameBuild[]): KnownEntry => {
         const manifest: PluginManifest = makeRelease({ version: '1.1.0', builds }).manifest;
         return {
             id: 'demo',
-            repo: 'o/gameslate-demo',
+            repo: 'o/mabel-demo',
             version: '1.1.0',
             url: `${BASE}/download/v1.1.0/demo-1.1.0.zip`,
             sha256: 'a'.repeat(64),
@@ -222,14 +211,8 @@ describe('a GameSlate update and an index pin', () => {
         version: '1.0.0',
         permissions: installedPermissionsOf([LINUX]),
     });
-    const installedPermissionsOf = (builds: GameBuild[]) => {
-        fs.mkdirSync(path.join(root, 'held/demo'), { recursive: true });
-        fs.writeFileSync(
-            path.join(root, 'held/demo/manifest.json'),
-            JSON.stringify(makeRelease({ builds }).manifest),
-        );
-        return installedPermissions(path.join(root, 'held')).get('demo') ?? [];
-    };
+    const installedPermissionsOf = (builds: GameBuild[]) =>
+        permissionsOf(makeRelease({ builds }).manifest);
 
     it('SETTINGS-653: on Linux an index pin that only adds a Windows program adds nothing', () => {
         expect(pinAhead(pinOf([LINUX, EXE]), held(), () => [])?.wants).toEqual([]);
@@ -307,12 +290,21 @@ describe('SETTINGS-650: what an update may not slip past a Linux player', () => 
     });
 
     describe('SETTINGS-650: with a Windows program to leave out, a download, a file and a second game still ask', () => {
-        const askedFor = (old: PluginManifest, next: PluginManifest) => {
-            fs.mkdirSync(path.join(root, 'app/demo'), { recursive: true });
-            fs.writeFileSync(path.join(root, 'app/demo/manifest.json'), JSON.stringify(old));
-            return pluginsAsking(installedPermissions(path.join(root, 'app')), [
-                { id: 'demo', name: 'Demo demo', manifest: next },
-            ]);
+        /* what the pin of `next` asks beyond what `old` was accepted with, as the installer lists it */
+        const askedFor = (old: PluginManifest, next: PluginManifest): PluginPermission[] => {
+            const had = permissionsOf(old);
+            const pin: KnownEntry = {
+                id: 'demo',
+                repo: 'o/mabel-demo',
+                version: '1.1.0',
+                url: `${BASE}/download/v1.1.0/demo-1.1.0.zip`,
+                sha256: 'a'.repeat(40).padEnd(64, 'a'),
+                manifest: next,
+            };
+            const wants = pinAhead(pin, { version: '1.0.0', permissions: had }, m =>
+                addedPermissions(had, fileGrantPermissions(pluginFileGrants(m))),
+            )?.wants;
+            return wants ?? [];
         };
         const base = () => makeRelease({ builds: [LINUX] }).manifest;
         const next = (o: Parameters<typeof makeRelease>[0] = {}) =>
@@ -341,9 +333,9 @@ describe('SETTINGS-650: what an update may not slip past a Linux player', () => 
         });
 
         it('a second game with a Linux build', () => {
-            const [ask] = askedFor(base(), next({ games: ['demo-game', 'g2'], builds: [LINUX] }));
-            expect(ask?.wants).toHaveLength(1);
-            expect(ask?.wants[0]).toContain('g2');
+            const wants = askedFor(base(), next({ games: ['demo-game', 'g2'], builds: [LINUX] }));
+            expect(wants).toHaveLength(1);
+            expect(wants[0]?.label).toContain('g2');
         });
     });
 });

@@ -18,7 +18,7 @@ afterAll(() => {
 const XUID = 'E0300000ABCDEF12';
 
 /* the parts of Xenia Canary's config the profile changes, as Xenia writes them (padded, with
- * comments), and one bind Xenia has that GameSlate's table doesn't name */
+ * comments), and one bind Xenia has that Mabel's table doesn't name */
 function xeniaConfig(xuid = XUID): string {
     const binds = [...Object.values(XENIA_KEYS).map(k => k.bind), 'unknown_new_button'];
     return [

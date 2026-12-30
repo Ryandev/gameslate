@@ -31,7 +31,7 @@ What the spike measured (RetroArch 1.22.2, the 2025-11 cores, SotN US) and this 
 
 ### The client (`packages/sources/src/platforms/common/netcmd-*.ts`)
 
-- **NETCMD-01** GameSlate sends RetroArch only `VERSION`, `READ_CORE_MEMORY` and `READ_CORE_RAM`.
+- **NETCMD-01** Mabel sends RetroArch only `VERSION`, `READ_CORE_MEMORY` and `READ_CORE_RAM`.
   Any other command, `GET_STATUS` and every write among them, is refused before it's sent.
   _(#20; the spike: `GET_STATUS` crashes 1.22.2)_
 - **NETCMD-02** It talks to this machine only: its socket is bound to `127.0.0.1` and sends to
@@ -73,7 +73,7 @@ What the spike measured (RetroArch 1.22.2, the 2025-11 cores, SotN US) and this 
   `READ_CORE_RAM` at 0, and only when RAM's first and last bytes and both sides of each seam
   answer (rcheevos splits the PlayStation's RAM at `0x10000`), so a core reporting less RAM is
   never read past its end. A core that answers neither is said to the player ("RetroArch's core
-  gives GameSlate no PlayStation RAM"), never taken for "no game".
+  gives Mabel no PlayStation RAM"), never taken for "no game".
 - **NETCMD-10** A game is read only once RetroArch's RAM holds the named disc's code where the
   BIOS puts it (its boot EXE's code at its load address, or the plugin's RAM anchor). That code is
   read again in every burst, and a sample whose copy doesn't hold it isn't decoded. RetroArch on
@@ -82,10 +82,10 @@ What the spike measured (RetroArch 1.22.2, the 2025-11 cores, SotN US) and this 
 ### The daemon (`packages/daemon/src/attach/netcmd-attach.ts`)
 
 - **NETCMD-11** The daemon reads over network commands only when the player names the disc
-  RetroArch runs (`GAMESLATE_DISC`; the old name `GAMESLATE_NETCMD_DISC` is still read, DISC-04), and never on Windows (WINMEM-12); without it nothing
+  RetroArch runs (`MABEL_DISC`; the old name `MABEL_NETCMD_DISC` is still read, DISC-04), and never on Windows (WINMEM-12); without it nothing
   is sent to RetroArch's port. Until the player has allowed the disc's build only `VERSION` is sent, to
   know a RetroArch is there to ask about (SETTINGS-120). The
-  port is `GAMESLATE_NETCMD_PORT`, RetroArch's 55355 by default; a value that isn't a port stops
+  port is `MABEL_NETCMD_PORT`, RetroArch's 55355 by default; a value that isn't a port stops
   the daemon with its name.
 - **NETCMD-12** The named disc is identified as a disc on an emulator's command line is: its
   build id, its plugin's pin (sha1), and an unverified revision said to the player.
@@ -100,7 +100,7 @@ What the spike measured (RetroArch 1.22.2, the 2025-11 cores, SotN US) and this 
   without reporting the game stopped, and a sample still running then is dropped.
 - **NETCMD-16** On Windows the daemon doesn't scan `/proc` (there is none), so no "couldn't check
   the running games" notice shows there.
-- **NETCMD-17** Live (gated: `GAMESLATE_NETCMD_LIVE=1`): RetroArch with pcsx_rearmed running
+- **NETCMD-17** Live (gated: `MABEL_NETCMD_LIVE=1`): RetroArch with pcsx_rearmed running
   SotN streams a state the SotN plugin decoded, through the daemon's loop.
 - **NETCMD-18** When it starts reading, the daemon checks where RetroArch's port listens
   (`/proc/net/udp` on Linux, `netstat` on Windows) and, when it listens beyond this machine, logs
@@ -120,8 +120,8 @@ Nothing new leaves the PC. The table lists what crosses each new boundary.
 | RetroArch's read replies | whatever holds `127.0.0.1:<port>` (RetroArch, or another program or account on this machine), so untrusted | the plugin, as RAM bytes, after NETCMD-04's checks; never into a message |
 | RetroArch's `VERSION` reply (asked before the player's yes, SETTINGS-120, and of a disc in a version not checked, SHELL-33) | the same | taken only in a version's form (`1.22.2`), never shown |
 | A bad reply | the same | a local log line naming the read and the byte counts, never the reply's text; never in a report |
-| The disc's path | the player (`GAMESLATE_DISC`, or its old name) | the daemon reads the disc to identify it; the screens see only its file name in a notice, as today |
-| The port | the player (`GAMESLATE_NETCMD_PORT`) | nowhere |
+| The disc's path | the player (`MABEL_DISC`, or its old name) | the daemon reads the disc to identify it; the screens see only its file name in a notice, as today |
+| The port | the player (`MABEL_NETCMD_PORT`) | nowhere |
 
 - **Anything a plugin controls is hostile.** The plugin chooses which RAM addresses are asked
   for. They go only to `127.0.0.1`, are bounded to the console's 2 MB, and carry nothing off the
@@ -136,7 +136,7 @@ Nothing new leaves the PC. The table lists what crosses each new boundary.
   (SETTINGS-120).
 - **The open port is RetroArch's**, and it's open to the network in 1.22.2: anyone on the Wi-Fi
   can read and write the game's RAM, crash RetroArch, load a core from a path (on Windows a
-  `\\host\share` path), or read past RAM's end. GameSlate doesn't open it. The Windows setup
+  `\\host\share` path), or read past RAM's end. Mabel doesn't open it. The Windows setup
   used to turn it on behind firewall block rules; since 2026-12-18 it doesn't, and offers to put
   an earlier setup's change back (`windows.md`, WINDOWS-25). The daemon warns while the port
   listens beyond this machine (NETCMD-18). On Linux the route is for development: ChimeraOS has
@@ -146,7 +146,7 @@ Nothing new leaves the PC. The table lists what crosses each new boundary.
 - **Spoofing.** Another program or account on this PC holding the port (while RetroArch doesn't,
   or bound more narrowly than RetroArch's `0.0.0.0` on Windows) can feed made-up RAM. The plugin
   decodes it in its sandbox as untrusted input, and screens and the chat can show made-up state.
-  Nothing leaves through it: GameSlate's requests carry only addresses.
+  Nothing leaves through it: Mabel's requests carry only addresses.
 - **A plugin that reads too much** can't stall the game: a sample's burst is capped (NETCMD-05)
   and its rounds and time bounded (NETCMD-07).
 - **The Windows daemon** runs without the systemd unit's hardening (`ProtectHome`,

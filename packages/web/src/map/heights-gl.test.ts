@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { encodeHeights, decodeHeights } from '@gameslate/sdk';
+import { encodeHeights, decodeHeights } from '@mabelguide/sdk';
 import {
     GROUND_FRAGMENT,
     WALL_CSS_PX,

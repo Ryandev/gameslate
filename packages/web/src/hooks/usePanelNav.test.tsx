@@ -1,4 +1,4 @@
-import { ReferenceSectionSchema, type GameState, type PackData } from '@gameslate/sdk';
+import { ReferenceSectionSchema, type GameState, type PackData } from '@mabelguide/sdk';
 import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { STORAGE_KEYS } from '../settings/appConfig.js';

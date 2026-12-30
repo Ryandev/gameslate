@@ -1,23 +1,17 @@
-import type { Walkthrough as WalkthroughData } from '@gameslate/sdk';
-import { evaluate, findNextStep, getStepStatus, type WalkthroughReach } from '@gameslate/sdk';
+import type { Walkthrough as WalkthroughData } from '@mabelguide/sdk';
+import { findNextStep, walkthroughUnread, type WalkthroughReach } from '@mabelguide/sdk';
 import { useRef, useState } from 'react';
 import { prefersReducedMotion } from '../hooks/prefersReducedMotion.js';
 import { scroller } from './keepInPlace.js';
 import { splitOnNames } from './key-names.js';
 import { useSpoilers } from './Spoilers.js';
+import { nextPlace } from './next-place.js';
 import { artAllowance, hasArt, type StepArt } from './step-art.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { StepPic } from './StepPic.js';
+import { useCutArt } from './useCutArt.js';
 import { StepDetails, type Shared } from './WalkthroughSteps.js';
 import { PassedOver } from './WalkthroughPassedOver.js';
-
-/* the step's area, or its chapter's, or where the player stands, and whether it may be named:
- * visited, or here (SPOILERS-55) */
-function nextPlace(scope: SpoilerScope, next: NonNullable<ReturnType<typeof findNextStep>>) {
-    const where = next.step.locationId ?? next.chapter.locationId ?? scope.here;
-    const visited = where !== undefined && (scope.visited.has(where) || scope.here === where);
-    return { where, visited };
-}
 
 /* SPOILERS-77: at the middle level the card says where, under SPOILERS-55's visited rule */
 function nextPlaceName(
@@ -94,19 +88,14 @@ export function NextCard(
 ) {
     const { scope } = useSpoilers();
     const next = findNextStep(props.walkthrough, props.state, props.ctx);
+    /* SPOILERS-81: `hinted` is stepHowOpen's answer for this step, made once by the walkthrough */
+    const open = props.hinted;
+    /* SPOILERS-85: the picture, cut to the cells the Map draws (a hook, so before any return) */
+    const art = useCutArt(next ? nextArt(props.guide, scope, next, open) : null, open);
     if (!next) {
         /* MISSIONS-63, 56: no next step is "finished" only when no step with a condition after the
          * furthest step known done is unread (one before progress can't hold the card for ever) */
-        const steps = props.walkthrough.chapters.flatMap(c => c.steps);
-        const furthest = steps
-            .map(step => getStepStatus(step, props.state, props.ctx))
-            .lastIndexOf('done');
-        const unread = steps.some(
-            (step, i) =>
-                i > furthest &&
-                step.done !== undefined &&
-                evaluate(step.done, props.state, props.ctx) === 'unknown',
-        );
+        const unread = walkthroughUnread(props.walkthrough, props.state, props.ctx);
         return (
             <div className="guide-next is-done">
                 <span className="guide-next-kicker">Walkthrough</span>
@@ -118,9 +107,6 @@ export function NextCard(
             </div>
         );
     }
-    /* SPOILERS-81: `hinted` is stepHowOpen's answer for this step, made once by the walkthrough */
-    const open = props.hinted;
-    const art = nextArt(props.guide, scope, next, open);
     const placeName = nextPlaceName(props.guide, scope, next);
     return (
         <div

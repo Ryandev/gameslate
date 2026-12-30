@@ -1,11 +1,11 @@
 import createDebug from 'debug';
-import { compareVersions, fileGrantPermissions, guard } from '@gameslate/sdk';
+import { compareVersions, fileGrantPermissions, guard } from '@mabelguide/sdk';
 import { addedHere } from '../config/permissions-here.js';
 import type { FileGrants } from '../plugins/file-grants.js';
 import { fetchPluginSource, type FetchFn } from './fetch-plugin.js';
 import type { InstalledPlugin } from './install-state.js';
 
-const log = createDebug('gameslate:install');
+const log = createDebug('mabel:install');
 
 /** Re-reads a plugin's manifest URL: the record to save, with the newer version it names waiting
  * (or none), and the check's own error when the URL can't be read. A zip that already failed

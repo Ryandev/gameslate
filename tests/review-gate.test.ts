@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+    REVIEWER,
     gitSince,
     judge,
     outputLines,
@@ -20,12 +21,11 @@ const outsideGit = {
     GIT_COMMITTER_EMAIL: 'test@example.com',
 };
 
-const OWNER = 'Ryandev';
 const HEAD = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
 const OLD = '0123456789abcdef0123456789abcdef01234567';
 
 let clock = 0;
-const said = (body: string, login = OWNER): GateComment => ({
+const said = (body: string, login = REVIEWER): GateComment => ({
     id: ++clock,
     login,
     body,
@@ -49,7 +49,7 @@ describe('the review-gate matcher', () => {
         for (const sha of [HEAD, HEAD.slice(0, 12), HEAD.slice(0, 20)]) {
             const answer = judge({
                 comments: [said(`Review (lead session) of ${sha}: ready`)],
-                owner: OWNER,
+                reviewer: REVIEWER,
                 head: HEAD,
                 since: never,
             });
@@ -60,7 +60,7 @@ describe('the review-gate matcher', () => {
     it('GATE-01: a review of a different sha is not a review of the head', () => {
         const answer = judge({
             comments: [review(OLD)],
-            owner: OWNER,
+            reviewer: REVIEWER,
             head: HEAD,
             since: () => null,
         });
@@ -69,7 +69,7 @@ describe('the review-gate matcher', () => {
 
     it('GATE-02: an ancestor with only merges of main since passes; one not in the history fails', () => {
         const comments = [review(OLD)];
-        const base = { comments, owner: OWNER, head: HEAD };
+        const base = { comments, reviewer: REVIEWER, head: HEAD };
         expect(judge({ ...base, since: () => [merge(true), merge(true)] }).pass).toBe(true);
         expect(judge({ ...base, since: () => [] }).pass).toBe(true);
         const gone = judge({ ...base, since: () => null });
@@ -80,7 +80,7 @@ describe('the review-gate matcher', () => {
     it('GATE-03: a real commit after the review fails and says how many', () => {
         const answer = judge({
             comments: [review(OLD)],
-            owner: OWNER,
+            reviewer: REVIEWER,
             head: HEAD,
             since: () => [plain, merge(true), plain],
         });
@@ -92,7 +92,7 @@ describe('the review-gate matcher', () => {
     it('GATE-03: a merge whose second parent is not on main is a real commit', () => {
         const answer = judge({
             comments: [review(OLD)],
-            owner: OWNER,
+            reviewer: REVIEWER,
             head: HEAD,
             since: () => [merge(false)],
         });
@@ -103,7 +103,7 @@ describe('the review-gate matcher', () => {
     it('GATE-04: a latest review that says changes needed fails', () => {
         const answer = judge({
             comments: [review(HEAD, 'changes needed (2 findings)')],
-            owner: OWNER,
+            reviewer: REVIEWER,
             head: HEAD,
             since: never,
         });
@@ -111,12 +111,16 @@ describe('the review-gate matcher', () => {
         expect(answer.reason).toContain('changes needed');
     });
 
-    it('GATE-05: a comment by anyone but the owner is ignored; logins compare without case', () => {
-        const base = { owner: OWNER, head: HEAD, since: never };
+    it('GATE-05: a comment by anyone but the reviewer is ignored; logins compare without case', () => {
+        const base = { reviewer: REVIEWER, head: HEAD, since: never };
         const stranger = judge({ ...base, comments: [said(review(HEAD).body, 'someone-else')] });
         expect(stranger.pass).toBe(false);
         expect(stranger.reason).toContain('no review');
         expect(judge({ ...base, comments: [said(review(HEAD).body, 'ryandev')] }).pass).toBe(true);
+        /* the organisation the repo belongs to reviews nothing */
+        expect(judge({ ...base, comments: [said(review(HEAD).body, 'mabelguide')] }).pass).toBe(
+            false,
+        );
         /* a stranger's later "changes needed" or "ready" changes nothing either way */
         const ready = review(HEAD);
         const later = said(review(HEAD, 'changes needed').body, 'someone-else');
@@ -157,7 +161,7 @@ describe('the review-gate matcher', () => {
         const evil = { ...merge(true), strayFiles: ['added.txt'] };
         const answer = judge({
             comments: [review(OLD)],
-            owner: OWNER,
+            reviewer: REVIEWER,
             head: HEAD,
             since: () => [evil],
         });
@@ -176,7 +180,7 @@ describe('the review-gate matcher', () => {
         for (const body of hostile) {
             const answer = judge({
                 comments: [said(body)],
-                owner: OWNER,
+                reviewer: REVIEWER,
                 head: HEAD,
                 since: never,
             });
@@ -192,7 +196,7 @@ describe('the review-gate matcher', () => {
         for (const length of [7, 11]) {
             const answer = judge({
                 comments: [said(`Review (lead session) of ${HEAD.slice(0, length)}: ready`)],
-                owner: OWNER,
+                reviewer: REVIEWER,
                 head: HEAD,
                 since: never,
             });
@@ -201,7 +205,7 @@ describe('the review-gate matcher', () => {
         }
         const plainNone = judge({
             comments: [said('Looks fine')],
-            owner: OWNER,
+            reviewer: REVIEWER,
             head: HEAD,
             since: never,
         });
@@ -214,14 +218,14 @@ describe('the review-gate matcher', () => {
 
     it('GATE-07: with no review at all the gate fails saying so', () => {
         for (const comments of [[], [said('looks fine to me')]]) {
-            const answer = judge({ comments, owner: OWNER, head: HEAD, since: never });
+            const answer = judge({ comments, reviewer: REVIEWER, head: HEAD, since: never });
             expect(answer.pass).toBe(false);
             expect(answer.reason).toContain('no review');
         }
     });
 
     it('GATE-07: the latest review wins, in the order written, wherever the list puts it', () => {
-        const base = { owner: OWNER, head: HEAD, since: never };
+        const base = { reviewer: REVIEWER, head: HEAD, since: never };
         const needed = review(HEAD, 'changes needed (1 finding)');
         const again = review(HEAD, 'ready', 'Re-review');
         expect(judge({ ...base, comments: [needed, again] }).pass).toBe(true);
@@ -273,7 +277,7 @@ describe('the review-gate history rule on real git', () => {
 
             const only = judge({
                 comments: [review(reviewed)],
-                owner: OWNER,
+                reviewer: REVIEWER,
                 head: afterMerge,
                 since: gitSince(git, 'main', afterMerge),
             });
@@ -282,7 +286,7 @@ describe('the review-gate history rule on real git', () => {
             const real = commit(git, dir, 'more.txt');
             const behind = judge({
                 comments: [review(reviewed)],
-                owner: OWNER,
+                reviewer: REVIEWER,
                 head: real,
                 since: gitSince(git, 'main', real),
             });
@@ -296,7 +300,7 @@ describe('the review-gate history rule on real git', () => {
             const head = git('rev-parse', 'HEAD').trim();
             return judge({
                 comments: [review(reviewed)],
-                owner: OWNER,
+                reviewer: REVIEWER,
                 head,
                 since: gitSince(git, 'main', head),
             }).pass;
@@ -357,7 +361,7 @@ describe('the review-gate history rule on real git', () => {
             const head = git('rev-parse', 'HEAD').trim();
             const answer = judge({
                 comments: [review(reviewed)],
-                owner: OWNER,
+                reviewer: REVIEWER,
                 head,
                 since: gitSince(git, 'main', head),
             });
@@ -404,6 +408,14 @@ describe('the review-gate command and workflow', () => {
         });
         expect(done.status).toBe(2);
         expect(done.stderr).toContain('GITHUB_TOKEN');
+    });
+
+    it('GATE-05: the command judges by the named account, never by who owns the repository', () => {
+        /* the repo moved to an organisation, and every review stopped counting (2026-12-30) */
+        const text = fs.readFileSync(tool, 'utf8');
+        expect(REVIEWER).toBe('Ryandev');
+        expect(text).toContain('reviewer: REVIEWER');
+        expect(text).not.toContain('REPOSITORY_OWNER');
     });
 
     it('GATE-08: the command posts the review-gate status on the head', () => {

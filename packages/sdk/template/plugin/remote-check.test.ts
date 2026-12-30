@@ -79,7 +79,7 @@ function laptop(answers: Record<string, { status: number; stdout?: string }> = {
             calls.push(line);
             return answer(line);
         },
-        pushUrl: 'user@192.168.1.250:gameslate-runner/repos/x.git',
+        pushUrl: 'user@192.168.1.250:mabel-runner/repos/x.git',
         repo,
         runId: RUN,
         log: line => void logs.push(line),
@@ -98,7 +98,7 @@ describe('remoteCheck', () => {
             'ssh prepare x',
             `git commit-tree ${TREE} -p ${HEAD} -m check-and-commit --remote`,
             `scan ${HEAD}..${COMMIT}`,
-            `git push --no-verify --quiet user@192.168.1.250:gameslate-runner/repos/x.git ${COMMIT}:${runRef(RUN)}`,
+            `git push --no-verify --quiet user@192.168.1.250:mabel-runner/repos/x.git ${COMMIT}:${runRef(RUN)}`,
             `ssh run x ${RUN} ${HEAD} ${COMMIT} ${TREE} ${Buffer.from('a.ts').toString('base64')}`,
             `ssh result ${RUN}`,
         ]);
@@ -298,7 +298,7 @@ describe('stopping a run (REMOTE-17)', () => {
         expect(watch?.options.stdio?.[0]).toBe('pipe');
         expect(watch?.args.slice(1)).toEqual([
             'user@192.168.1.250',
-            'gameslate-runner/bin/gs-check',
+            'mabel-runner/bin/gs-check',
             calls.runId,
         ]);
         expect(calls.written).toEqual(['done\n']);
@@ -320,7 +320,7 @@ function fakeStop() {
         const line = [cmd, ...args].join(' ');
         const out = (stdout: string) => ({ status: 0, stdout });
         if (line.includes('--git-common-dir')) return out('/home/user/none/.git\n');
-        if (line.includes('get-url')) return out('git@github.com:Ryandev/gameslate-n64.git\n');
+        if (line.includes('get-url')) return out('git@github.com:mabelguide/mabelguide-n64.git\n');
         if (line.includes('--show-toplevel')) return out('/home/user/wt\n');
         if (line.includes(' prepare ')) return out('ready\n');
         if (cmd === 'git' && args[0] === 'commit-tree') return out(`${COMMIT}\n`);
@@ -344,11 +344,11 @@ function fakeStop() {
             },
         };
     };
-    const before = process.env.GAMESLATE_PC;
-    process.env.GAMESLATE_PC = 'user@192.168.1.250';
+    const before = process.env.MABEL_PC;
+    process.env.MABEL_PC = 'user@192.168.1.250';
     const restore = () => {
-        if (before === undefined) delete process.env.GAMESLATE_PC;
-        else process.env.GAMESLATE_PC = before;
+        if (before === undefined) delete process.env.MABEL_PC;
+        else process.env.MABEL_PC = before;
     };
     return { calls, spawn: { sync, watch }, restore };
 }
@@ -415,19 +415,20 @@ describe('remoteCheckFromEnv', () => {
             const line = [cmd, ...args].join(' ');
             const out = (stdout: string) => ({ status: 0, stdout });
             if (line.includes('--git-common-dir')) return out('/home/user/none/.git\n');
-            if (line.includes('get-url')) return out('git@github.com:Ryandev/gameslate-n64.git\n');
+            if (line.includes('get-url'))
+                return out('git@github.com:mabelguide/mabelguide-n64.git\n');
             if (line.includes('--show-toplevel')) return out('/home/user/wt\n');
             if (line.includes(' prepare ')) return out('ready\n');
             if (cmd === 'git' && args[0] === 'commit-tree') return out(`${COMMIT}\n`);
             if (line.includes(' result ')) return out(JSON.stringify({ tree: TREE, status: 0 }));
             return out('');
         };
-        const before = process.env.GAMESLATE_PC;
-        if (pc === undefined) delete process.env.GAMESLATE_PC;
-        else process.env.GAMESLATE_PC = pc;
+        const before = process.env.MABEL_PC;
+        if (pc === undefined) delete process.env.MABEL_PC;
+        else process.env.MABEL_PC = pc;
         const restore = () => {
-            if (before === undefined) delete process.env.GAMESLATE_PC;
-            else process.env.GAMESLATE_PC = before;
+            if (before === undefined) delete process.env.MABEL_PC;
+            else process.env.MABEL_PC = before;
         };
         return { calls, spawn, restore };
     }
@@ -452,14 +453,14 @@ describe('remoteCheckFromEnv', () => {
             expect(c.args.slice(0, SSH_OPTIONS.length)).toEqual(SSH_OPTIONS);
             expect(c.args.slice(SSH_OPTIONS.length, SSH_OPTIONS.length + 2)).toEqual([
                 'user@192.168.1.250',
-                'gameslate-runner/bin/gs-check',
+                'mabel-runner/bin/gs-check',
             ]);
         }
         for (const option of ['BatchMode=yes', 'ServerAliveInterval=15', 'ClearAllForwardings=yes'])
             expect(SSH_OPTIONS).toContain(option);
         expect(SSH_OPTIONS).toContain('-a');
         const push = calls.find(c => c.cmd === 'git' && c.args[0] === 'push');
-        expect(push?.args).toContain('user@192.168.1.250:gameslate-runner/repos/gameslate-n64.git');
+        expect(push?.args).toContain('user@192.168.1.250:mabel-runner/repos/mabelguide-n64.git');
         expect(push?.env?.GIT_SSH_COMMAND).toBe(['ssh', ...SSH_OPTIONS].join(' '));
         const scan = calls.find(c => c.cmd === 'sh');
         expect(scan?.args.slice(1)).toEqual(['range', `${HEAD}..${COMMIT}`]);
@@ -471,7 +472,7 @@ describe('remoteCheckFromEnv', () => {
         try {
             expect(() =>
                 remoteCheckFromEnv(() => ({ passed: true }), { spawn, envFile: NO_FILE }),
-            ).toThrow(/needs GAMESLATE_PC/);
+            ).toThrow(/needs MABEL_PC/);
         } finally {
             restore();
         }
@@ -480,10 +481,10 @@ describe('remoteCheckFromEnv', () => {
 
 describe('repoName', () => {
     it.each([
-        ['git@github.com:Ryandev/gameslate-n64.git', '/home/user/wt', 'gameslate-n64'],
-        ['https://github.com/Ryandev/gameslate.git', '/home/user/wt', 'gameslate'],
+        ['git@github.com:mabelguide/mabelguide-n64.git', '/home/user/wt', 'mabelguide-n64'],
+        ['https://github.com/mabelguide/mabelguide.git', '/home/user/wt', 'mabelguide'],
         ['https://github.com/Ryandev/Game_Slate/', '/home/user/wt', 'game-slate'],
-        ['', '/home/user/gameslate-wt-x', 'gameslate-wt-x'],
+        ['', '/home/user/mabelguide-wt-x', 'mabelguide-wt-x'],
     ])('names %j (top level %j) %j', (url, top, name) => {
         expect(repoName(url, top)).toBe(name);
     });

@@ -1,4 +1,4 @@
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 /* The page's origin, and what a secure (https) page can't reach (PAIRING-38,
  * docs/specs/pairing.md). */
 import { AI_KIND_INFO, type AiEndpoint } from '../ai/ai-settings.js';
@@ -7,7 +7,7 @@ import { AI_KIND_INFO, type AiEndpoint } from '../ai/ai-settings.js';
  * maintainer, 2026-12-18); https isn't offered instead, as SETTINGS-29 refuses it for a server of
  * the player's own */
 const INSECURE_SERVER_MESSAGE =
-    "This device opens GameSlate securely (https), so it can't reach an AI server at an http:// address. Chat with this server from GameSlate in the PC's own browser.";
+    "This device opens Mabel securely (https), so it can't reach an AI server at an http:// address. Chat with this server from Mabel in the PC's own browser.";
 
 /* the device's own loopback, which a browser counts as secure from an https page
  * (w3c.github.io/webappsec-secure-contexts, "potentially trustworthy") */

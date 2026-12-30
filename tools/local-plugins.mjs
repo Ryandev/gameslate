@@ -1,6 +1,6 @@
 /*
  * Plugins built from local checkouts of their repositories, installed over the pinned presets:
- * `GAMESLATE_LOCAL_PLUGINS` (environment or `.env.local`) lists built plugin folders
+ * `MABEL_LOCAL_PLUGINS` (environment or `.env.local`) lists built plugin folders
  * (`<repo>/dist/<id>`), separated by `:`. For a plugin that isn't released yet, or one being
  * changed beside the core; `yarn build` copies each into dist/plugins/<id>/.
  */
@@ -17,7 +17,7 @@ function refuseLinks(dir) {
     for (const entry of fs.readdirSync(dir, { recursive: true, withFileTypes: true })) {
         if (entry.isSymbolicLink()) {
             const name = path.relative(dir, path.join(entry.parentPath, entry.name));
-            throw new Error(`GAMESLATE_LOCAL_PLUGINS: ${dir} holds a symlink, ${name}: refused`);
+            throw new Error(`MABEL_LOCAL_PLUGINS: ${dir} holds a symlink, ${name}: refused`);
         }
     }
 }
@@ -30,12 +30,12 @@ export function readBuild(dir) {
     const file = path.join(dir, 'manifest.json');
     if (!fs.existsSync(file)) {
         throw new Error(
-            `GAMESLATE_LOCAL_PLUGINS: ${dir} has no manifest.json (build the plugin first)`,
+            `MABEL_LOCAL_PLUGINS: ${dir} has no manifest.json (build the plugin first)`,
         );
     }
     const { id, version } = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (typeof id !== 'string' || !/^[a-z0-9-]+$/.test(id)) {
-        throw new Error(`GAMESLATE_LOCAL_PLUGINS: ${file} has no valid id`);
+        throw new Error(`MABEL_LOCAL_PLUGINS: ${file} has no valid id`);
     }
     const at = fs.realpathSync(dir);
     refuseLinks(at);
@@ -66,7 +66,7 @@ export function notInstalled(dirs, outRoot) {
                 fs.readFileSync(path.join(at, f)).equals(fs.readFileSync(path.join(out, f))),
             );
         if (!same)
-            return `dist/plugins/${id} here isn't the unreleased build of ${id} ${version} that GAMESLATE_LOCAL_PLUGINS names: build here first (yarn build, with the variable set)`;
+            return `dist/plugins/${id} here isn't the unreleased build of ${id} ${version} that MABEL_LOCAL_PLUGINS names: build here first (yarn build, with the variable set)`;
     }
     return undefined;
 }
@@ -82,7 +82,7 @@ export function packLocalPlugins(dirs) {
     const packed = dirs.map(dir => {
         const { id, version, at } = readBuild(dir);
         if (path.basename(at) !== id || path.basename(path.dirname(at)) !== 'dist')
-            throw new Error(`GAMESLATE_LOCAL_PLUGINS: ${dir} isn't a dist/${id}: not sent`);
+            throw new Error(`MABEL_LOCAL_PLUGINS: ${dir} isn't a dist/${id}: not sent`);
         builds.push({ id, version });
         const files = filesIn(at).map(file => ({
             path: file,
@@ -93,7 +93,7 @@ export function packLocalPlugins(dirs) {
     const text = JSON.stringify(packed);
     if (text.length > MAX_PLUGINS_BYTES)
         throw new Error(
-            `GAMESLATE_LOCAL_PLUGINS: the builds are ${text.length} bytes to send, over ${MAX_PLUGINS_BYTES}`,
+            `MABEL_LOCAL_PLUGINS: the builds are ${text.length} bytes to send, over ${MAX_PLUGINS_BYTES}`,
         );
     /* the PC's own rules, before anything is sent */
     return { builds, plugins: parsePlugins(text), text };

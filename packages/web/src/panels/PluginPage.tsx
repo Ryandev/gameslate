@@ -1,5 +1,5 @@
 import { useContext, useState, type ReactNode } from 'react';
-import type { JobStatus, PluginView } from '@gameslate/sdk';
+import type { JobStatus, PluginView } from '@mabelguide/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import type { PluginPlace } from '../settings/settings-route.js';
 import { authorLine, stateOf } from '../settings/plugin-state.js';
@@ -38,7 +38,7 @@ function Facts({ plugin }: { plugin: PluginView }) {
                  * change plugins reads it (as the old card had it) */}
                 {plugin.installed && mayChange && <bdi dir="ltr">{plugin.installed.url}</bdi>}
                 {plugin.installed && !mayChange && 'Added by link'}
-                {!plugin.installed && 'Built in with GameSlate'}
+                {!plugin.installed && 'Built in with Mabel'}
             </Fact>
         </dl>
     );

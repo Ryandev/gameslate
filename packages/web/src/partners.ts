@@ -1,4 +1,4 @@
-import type { GameState, MapLayer, Partner } from '@gameslate/sdk';
+import type { GameState, MapLayer, Partner } from '@mabelguide/sdk';
 import { withinFloorHeight } from './map/liveActors.js';
 
 /* Co-op partners on the Map (COOP-05): which are drawn on the floor shown, and the colour each

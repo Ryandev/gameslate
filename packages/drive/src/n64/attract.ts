@@ -15,7 +15,7 @@ import {
 } from './boot-steps.js';
 import { LOG_KEY, bk2Header, inputLine, storedZip } from './m64-bk2.js';
 import { saveOrder, saveToSaveRam, type SaveKind } from './n64-saveram.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * `drive attract`: a movie that powers the console on and touches nothing, so the game plays
@@ -217,7 +217,7 @@ export function idleMovie(m: {
     const lines = held.map(h => inputLine(heldToPad(h)));
     const log = ['[Input]', LOG_KEY, ...lines, '[/Input]', ''];
     const header = bk2Header({
-        movie: { author: 'gameslate drive attract', rerecords: 0 },
+        movie: { author: 'mabel drive attract', rerecords: 0 },
         bizhawkVersion: m.bizhawkVersion,
         romSha1: m.romSha1,
         gameName: romName(m.rom),

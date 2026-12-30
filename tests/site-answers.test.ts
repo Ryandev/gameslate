@@ -214,7 +214,7 @@ describe('the questions', () => {
             const all = answer(id);
             expect(all).not.toMatch(/\b(?=[0-9a-f]*\d)[0-9a-f]{7,}\b/);
             expect(all).not.toMatch(/\bcommits?\b/i);
-            expect(all).not.toMatch(/gameslate drive|\byarn\b|\bbizhawk\b/i);
+            expect(all).not.toMatch(/mabel drive|\byarn\b|\bbizhawk\b/i);
             /* the install line is the one address with a path in it */
             const prose = all.replace(/https:\/\/raw\.\S+/, '');
             expect(prose).not.toMatch(/\b(docs|packages|tools|tests)\/|\.(md|ts|mjs)\b/);
@@ -249,7 +249,9 @@ describe('the exact facts an answer leaves out', () => {
     it('SITE-35: each link from an answer to a document in the repository names a file and a heading in it', () => {
         const links = [...doc.querySelectorAll('.faq a')]
             .map(a => a.getAttribute('href') ?? '')
-            .filter(h => /^https:\/\/github\.com\/Ryandev\/gameslate(\/blob\/main\/|#)/.test(h));
+            .filter(h =>
+                /^https:\/\/github\.com\/mabelguide\/mabelguide(\/blob\/main\/|#)/.test(h),
+            );
         expect(links).toEqual(expect.arrayContaining(Object.values(SAFETY_URL)));
         for (const href of links) {
             const url = new URL(href);
@@ -269,7 +271,7 @@ describe('the install and the first session', () => {
             /Windows \(in testing\) ?Download the Setup program from the latest release/,
         );
         expect(get).toContain(
-            `curl -fsSL https://raw.githubusercontent.com/Ryandev/gameslate/${support.release}/deploy/linux/install.sh | sh`,
+            `curl -fsSL https://raw.githubusercontent.com/mabelguide/mabelguide/${support.release}/deploy/linux/install.sh | sh`,
         );
         expect([...doc.querySelectorAll('#install a')].map(a => a.getAttribute('href'))).toContain(
             LINUX_BY_HAND_URL,
@@ -303,7 +305,7 @@ describe('the install and the first session', () => {
             /\*\*MAP-86\*\* A build the PC starts by itself, or one the player starts/,
         );
         expect(read('docs/specs/first-run.md')).toMatch(
-            /\*\*FIRSTRUN-10\*\* When a game is being read[^:]*GameSlate asks: "Build the maps for/,
+            /\*\*FIRSTRUN-10\*\* When a game is being read[^:]*Mabel asks: "Build the maps for/,
         );
     });
 
@@ -328,7 +330,7 @@ describe('the install and the first session', () => {
         for (const q of quoted) expect(known, q).toContain(q);
         for (const w of APP_WORDS) expect(web, `"${w}" is not in the app's source`).toContain(w);
         const installer =
-            read('deploy/windows/GameSlate.iss') + read('deploy/windows/README-tester.md');
+            read('deploy/windows/Mabel.iss') + read('deploy/windows/README-tester.md');
         for (const w of INSTALLER_WORDS) expect(installer, w).toContain(w);
         expect(answer('install')).toMatch(/Press More info, then Run anyway/);
     });
@@ -378,7 +380,7 @@ describe('the safety section', () => {
         expect(verifies).toBeGreaterThan(0);
         expect(verifies).toBeLessThan(line.indexOf('tar -tvzf'));
         /* the updater is the Windows build's alone */
-        expect(checked).toMatch(/Linux: GameSlate doesn't update itself/);
+        expect(checked).toMatch(/Linux: Mabel doesn't update itself/);
         expect(read('docs/specs/updates.md')).toMatch(
             /\*\*UPDATES-08\*\* The updater exists only in the tester's build/,
         );
@@ -388,15 +390,15 @@ describe('the safety section', () => {
     });
 
     it('SITE-15: says it only reads the game, as the code does it', () => {
-        expect(reads).toMatch(/GameSlate only reads the game you play/);
+        expect(reads).toMatch(/Mabel only reads the game you play/);
         expect(reads).toMatch(
-            /opens only RetroArch and DuckStation, and the PC games on GameSlate's own list, once you've said yes to that game/,
+            /opens only RetroArch and DuckStation, and the PC games on Mabel's own list, once you've said yes to that game/,
         );
         expect(reads).toMatch(
-            /`gameslate drive`, which tests plugins\. It can press keys into a window, send RetroArch a command, pause a program, write to the memory of an emulator it starts itself, and put a save into an emulator's own profile/,
+            /`mabel drive`, which tests plugins\. It can press keys into a window, send RetroArch a command, pause a program, write to the memory of an emulator it starts itself, and put a save into an emulator's own profile/,
         );
         expect(reads).toMatch(
-            /project rule, none of GameSlate's plugins is for a game with anti-cheat/,
+            /project rule, none of Mabel's plugins is for a game with anti-cheat/,
         );
         expect(reads).toMatch(/not a check in the code/);
         expect(reads).not.toMatch(/never touches a game you are running/);
@@ -420,7 +422,7 @@ describe('the safety section', () => {
         /* the hourly check is Linux's: the Windows build has no timer (UPDATES-17) */
         expect(fetches).toMatch(/a minute after it starts and then hourly/);
         expect(fetches).toMatch(
-            /In the Windows tester build only the check for GameSlate's own updates \(below\) runs on a timer/,
+            /In the Windows tester build only the check for Mabel's own updates \(below\) runs on a timer/,
         );
         expect(fetches).toMatch(/when you open the settings \(at most once a minute\)/);
         expect(read('packages/daemon/src/install/update-timers.ts')).toMatch(
@@ -441,16 +443,16 @@ describe('the safety section', () => {
         expect(fetches).not.toMatch(/\bMB\b/);
         /* the plugin zips and the developer command's emulator download are on the list */
         expect(fetches).toMatch(/it fetches the zip the manifest names/);
-        expect(fetches).toMatch(/gameslate drive`[^.]*asked to run a game in BizHawk/);
+        expect(fetches).toMatch(/mabel drive`[^.]*asked to run a game in BizHawk/);
         expect(fetches).toMatch(/`drive tas` or `drive attract` with `--emulator bizhawk`/);
         /* the plugins chosen when installing, fetched at the start (PLUGINS-64, 65) */
         expect(fetches).toMatch(
-            /plugins you chose when installing\. When it starts, GameSlate fetches/,
+            /plugins you chose when installing\. When it starts, Mabel fetches/,
         );
         expect(fetches).toMatch(/tries again up to five times/);
         expect(RETRY_WAITS_MS).toHaveLength(5);
         /* the install line's own */
-        expect(fetches).toMatch(/Node, which GameSlate runs on, from nodejs\.org/);
+        expect(fetches).toMatch(/Node, which Mabel runs on, from nodejs\.org/);
         expect(read('deploy/linux/install.sh')).toMatch(/https:\/\/nodejs\.org\/dist/);
         expect(read('packages/drive/src/common/bizhawk-install.ts')).toMatch(
             /io\.download\(url, zip\)/,
@@ -555,7 +557,7 @@ describe('the Ship of Harkinian page', () => {
             expect(APP_WORDS).toContain(w);
         }
         expect(
-            soh.querySelector('#report a[href$="gameslate-shipofharkinian/issues"]'),
+            soh.querySelector('#report a[href$="mabelguide-shipofharkinian/issues"]'),
         ).not.toBeNull();
     });
 });
@@ -565,7 +567,7 @@ describe('the AI statement', () => {
 
     it('SITE-17: the README says what Claude did, what the maintainer does, and what to check', () => {
         for (const said of [
-            /^How AI is used here Most of GameSlate is written with AI/,
+            /^How AI is used here Most of Mabel is written with AI/,
             /written with Claude Code, Anthropic's coding assistant/,
             /as of \d+ \w+ \d{4} \(main at [0-9a-f]+\), [\d,]+ of this repository's [\d,]+ commits/,
             /Co-Authored-By: Claude/,

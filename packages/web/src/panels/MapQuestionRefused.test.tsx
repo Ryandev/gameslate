@@ -51,8 +51,8 @@ describe('a folder the PC refuses to read is not "not found" (FIRSTRUN-100)', ()
         "asks to read ~/Desktop/oot: that's your own files",
         "asks to read ~/Games/oot, which can't be read (permission denied)",
         '~/Games/oot is not offered',
-        'GameSlate reads nothing from ~/Games/oot: you said no; Remove permissions on the game’s page asks again',
-        'GameSlate needs your yes again for ~/Games/oot: start the game, then answer on its permissions page',
+        'Mabel reads nothing from ~/Games/oot: you said no; Remove permissions on the game’s page asks again',
+        'Mabel needs your yes again for ~/Games/oot: start the game, then answer on its permissions page',
         '~/Games/oot holds none of the files Ocarina of Time is built from',
         'oot now leads elsewhere.',
     ];
@@ -62,7 +62,7 @@ describe('a folder the PC refuses to read is not "not found" (FIRSTRUN-100)', ()
             <MapQuestionNote said={said([{ folder: '~/x', reason }])} onOpenGame={() => {}} />,
         );
         const text = r.container.textContent ?? '';
-        expect(text).toContain("GameSlate found a folder for this game but won't read it.");
+        expect(text).toContain("Mabel found a folder for this game but won't read it.");
         /* the reason is its own sentence: a capital, one full stop, no stray ": " before it, no ".." */
         const shown = r.container.querySelector('.build-question-reasons li')?.textContent ?? '';
         expect(shown).toBe(`${reason[0]?.toUpperCase()}${reason.slice(1).replace(/\.$/, '')}.`);
@@ -85,7 +85,7 @@ describe('a folder the PC refuses to read is not "not found" (FIRSTRUN-100)', ()
         );
         const text = r.container.textContent ?? '';
         expect(text.split('but won').length - 1).toBe(1);
-        expect(text).toContain("GameSlate found folders for this game but won't read them.");
+        expect(text).toContain("Mabel found folders for this game but won't read them.");
         expect(
             [...r.container.querySelectorAll('.build-question-reasons li')].map(
                 li => li.textContent,

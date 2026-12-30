@@ -4,22 +4,22 @@ import type { Route } from '../http/routes.js';
 /* The web app opened by IP address offers to move to one of these names, so a bookmark or a home
  * screen icon keeps working after the router hands the machine a new address. The web app checks
  * each name in order by fetching /api/ping there: a page on the IP is another origin, so the ping
- * must allow any origin. It reveals nothing but that GameSlate answers at that name. */
+ * must allow any origin. It reveals nothing but that Mabel answers at that name. */
 
 /** This machine's name as the daemon answers to it (`n64mini`), and the mDNS name it publishes
- * (`gameslate-n64mini.local`), from the system's host name. */
+ * (`mabel-n64mini.local`), from the system's host name. */
 export function hostIdentity(systemHostname: string): { hostname: string; mdnsFqdn: string } {
     const hostname = systemHostname.replace(/[^a-zA-Z0-9-]/g, '-').toLowerCase();
-    return { hostname, mdnsFqdn: `gameslate-${hostname}.local` };
+    return { hostname, mdnsFqdn: `mabel-${hostname}.local` };
 }
 
 /** The names the web app may try, best first: the machine's own (`n64mini.local`, published by
- * avahi or Windows), then the one this daemon publishes itself (`gameslate-n64mini.local`). */
+ * avahi or Windows), then the one this daemon publishes itself (`mabel-n64mini.local`). */
 export function hostNamesFor(hostname: string, mdnsFqdn: string): string[] {
     return [`${hostname}.local`, mdnsFqdn];
 }
 
-/** /api/hostnames' answer: what the web app moves to, and what `gameslate open` tells a GameSlate
+/** /api/hostnames' answer: what the web app moves to, and what `mabel open` tells a Mabel
  * by (running-copy.ts) */
 export const HostNamesSchema = z.object({ names: z.array(z.string()) });
 export type HostNames = z.infer<typeof HostNamesSchema>;

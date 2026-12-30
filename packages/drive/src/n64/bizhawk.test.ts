@@ -53,8 +53,8 @@ describe('replaying a movie in BizHawk', () => {
     });
 
     it('turns WSL paths into the ones Windows opens', () => {
-        expect(windowsPath('/mnt/c/Users/user/AppData/Local/GameSlate', 'Ubuntu')).toBe(
-            'C:\\Users\\user\\AppData\\Local\\GameSlate',
+        expect(windowsPath('/mnt/c/Users/user/AppData/Local/Mabel', 'Ubuntu')).toBe(
+            'C:\\Users\\user\\AppData\\Local\\Mabel',
         );
         expect(windowsPath("/home/user/ROMS/Yoshi's Story (U) [!].z64", 'Ubuntu')).toBe(
             "\\\\wsl.localhost\\Ubuntu\\home\\user\\ROMS\\Yoshi's Story (U) [!].z64",

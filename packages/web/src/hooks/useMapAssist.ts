@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { CustomMapPin, PackData, GameState, MapLandmark, MapTrail } from '@gameslate/sdk';
+import type { CustomMapPin, PackData, GameState, MapLandmark, MapTrail } from '@mabelguide/sdk';
 import type { ChatOptions } from '../settings/appConfig.js';
 import type { CheckNotes } from '../notes/checkNotes.js';
 import { findCheckNote } from '../notes/checkNotes.js';
@@ -65,7 +65,8 @@ export function useNudge(deps: NudgeDeps) {
                 multiWayfind: true,
             });
             const actions = withNudgeWaypoint(res.actions, target);
-            setNudgeCard({ title, text: res.cleanText, loading: false, tier, actions });
+            const { cleanText: text, metaNote } = res;
+            setNudgeCard({ title, text, loading: false, tier, actions, metaNote });
         } catch (err) {
             /* Recovered: the failure is shown on the nudge card as its text; the map stays usable. */
             setNudgeCard({ title, text: `Error: ${errorText(err)}`, loading: false, tier });
@@ -120,7 +121,7 @@ export function spotCard(deps: SpotDeps) {
     const askAiAboutSpot = async (
         title: string,
         lm?: MapLandmark,
-    ): Promise<{ text: string; actions: ReplyAction[] }> => {
+    ): Promise<{ text: string; actions: ReplyAction[]; metaNote?: string }> => {
         const prompt = spotQuestion({
             title,
             lm,
@@ -143,7 +144,7 @@ export function spotCard(deps: SpotDeps) {
                 skipActions: false,
             });
             if (res.trail) deps.broadcastTrail(res.trail);
-            return { text: res.cleanText, actions: res.actions };
+            return { text: res.cleanText, actions: res.actions, metaNote: res.metaNote };
         } catch (err) {
             /* Recovered: the failure is returned as the assistant's reply text, so the chat shows what went wrong. */
             return { text: `Error: ${errorText(err)}`, actions: [] };

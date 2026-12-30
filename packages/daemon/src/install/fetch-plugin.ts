@@ -5,7 +5,7 @@ import {
     contractProblemOfRaw,
     minSdkProblemOfRaw,
     type PluginManifest,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { privateHostProblem } from './public-host.js';
 import { readZip, topFolder, type ZipFile } from './zip.js';
 

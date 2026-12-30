@@ -30,7 +30,7 @@ describe('minSdkProblem', () => {
         'SETTINGS-66: minSdk %s is not met by a core with sdk %s, and the reason names both',
         (minSdk, core) => {
             expect(minSdkProblem({ minSdk }, core)).toBe(
-                `This plugin needs a newer GameSlate: update GameSlate and try again (it needs sdk ${minSdk} or later; this one has ${core}).`,
+                `This plugin needs a newer Mabel: update Mabel and try again (it needs sdk ${minSdk} or later; this one has ${core}).`,
             );
         },
     );
@@ -42,7 +42,7 @@ describe('minSdkProblemOfRaw', () => {
         [{ minSdk: '0.10.0' }, '0.9.9'],
     ])('SETTINGS-147: reads minSdk from %j before any schema, and refuses it', (raw, core) => {
         expect(minSdkProblemOfRaw(raw, core)).toBe(minSdkProblem({ minSdk: raw.minSdk }, core));
-        expect(minSdkProblemOfRaw(raw, core)).toContain('This plugin needs a newer GameSlate');
+        expect(minSdkProblemOfRaw(raw, core)).toContain('This plugin needs a newer Mabel');
     });
 
     it.each([
@@ -83,7 +83,7 @@ describe('a version too long to be a version', () => {
         const said = minSdkProblemOfRaw({ minSdk: '999999999.0.0' }, '0.43.0');
         expect(said).toContain('needs sdk 999999999.0.0 or later');
         expect(said?.length).toBeLessThan(200);
-        expect(minSdkProblemOfRaw({ minSdk: '0.43.0' }, '0.9.0')).toContain('newer GameSlate');
+        expect(minSdkProblemOfRaw({ minSdk: '0.43.0' }, '0.9.0')).toContain('newer Mabel');
         expect(minSdkProblemOfRaw({ minSdk: '0.9.0' }, '0.43.0')).toBeNull();
     });
 });
@@ -125,7 +125,7 @@ describe('what plugin authors are told about minSdk', () => {
     const read = (rel: string) => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
 
     it('SETTINGS-69: the build skill says when to set it, and the README marks its version', () => {
-        const skill = read('../../template/claude/skills/build-gameslate-plugin/SKILL.md');
+        const skill = read('../../template/claude/skills/build-mabel-plugin/SKILL.md');
         expect(skill).toMatch(/`minSdk` only when needed/);
         expect(skill).toMatch(/Never set it to the sdk you build with/);
         expect(skill).not.toMatch(/6a\./);

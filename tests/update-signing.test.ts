@@ -271,23 +271,25 @@ describe('signing-keys.mjs', () => {
     });
 });
 
-/* a tester zip of `version` with one plugin, laid out as package-windows-tester makes it */
-function testerZip(version: string, plugin = { id: 'demo', version: '1.0.0' }) {
-    const root = `GameSlate-${version}`;
+/* a tester zip of `version`, laid out as package-windows-tester makes it: no plugin folder
+ * (PLUGINS-69); `plugin` puts one in, as an older build did */
+function testerZip(version: string, plugin?: { id: string; version: string }) {
+    const root = `Mabel-${version}`;
     const files = [
-        { name: `${root}/GameSlate.cmd`, data: Buffer.from('@echo off\r\n') },
-        { name: `${root}/app/gameslate.mjs`, data: Buffer.from('/* bundle */\n') },
-        {
-            name: `${root}/app/plugins/${plugin.id}/manifest.json`,
-            data: Buffer.from(JSON.stringify(plugin)),
-        },
+        { name: `${root}/Mabel.cmd`, data: Buffer.from('@echo off\r\n') },
+        { name: `${root}/app/mabel.mjs`, data: Buffer.from('/* bundle */\n') },
+        ...(plugin
+            ? [
+                  {
+                      name: `${root}/app/plugins/${plugin.id}/manifest.json`,
+                      data: Buffer.from(JSON.stringify(plugin)),
+                  },
+              ]
+            : []),
     ];
     return zipEntries(files);
 }
 
-const LOCK = {
-    plugins: [{ id: 'demo', version: '1.0.0', sha256: 'b'.repeat(64), repo: 'x', url: 'y' }],
-};
 const NODE_PIN = {
     version: 'v24.5.0',
     file: 'node-v24.5.0-win-x64.zip',
@@ -295,59 +297,60 @@ const NODE_PIN = {
     linux: { file: 'node-v24.5.0-linux-x64.tar.gz', sha256: 'd'.repeat(64) },
 };
 
+/* the notes signed below, and the file they are made from (RELPAGE-11) */
+const NOTES = "Fixes the map.\n\nNothing you'll notice: a rename.";
 /* the repo's files the build step reads, for `version` */
 function builtRepo(version: string, zip = testerZip(version)) {
     fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ version }));
-    fs.writeFileSync(path.join(repo, 'plugins.lock.json'), JSON.stringify(LOCK));
+    fs.mkdirSync(path.join(repo, 'release-notes'), { recursive: true });
+    fs.writeFileSync(
+        path.join(repo, `release-notes/${version}.md`),
+        "# Fixes the map\n\nNothing you'll notice: a rename.\n",
+    );
     fs.mkdirSync(path.join(repo, 'deploy/windows'), { recursive: true });
     fs.writeFileSync(path.join(repo, 'deploy/windows/node.json'), JSON.stringify(NODE_PIN));
     fs.mkdirSync(path.join(repo, 'release'), { recursive: true });
-    fs.writeFileSync(path.join(repo, `release/GameSlate-${version}-windows.zip`), zip);
-    fs.writeFileSync(path.join(repo, `release/gameslate-${version}.tar.gz`), `tarball ${version}`);
+    fs.writeFileSync(path.join(repo, `release/Mabel-${version}-windows.zip`), zip);
+    fs.writeFileSync(path.join(repo, `release/mabel-${version}.tar.gz`), `tarball ${version}`);
 }
 
 describe('release-manifest.mjs build', () => {
-    it('UPDATES-05: the manifest holds the version, the zip, every file, the lock, Node and the notes', () => {
+    it('UPDATES-05, PLUGINS-71: the manifest holds the version, the zip, every file, Node and the notes, and no plugin', () => {
         builtRepo('2.4.0');
         const text = fs.readFileSync(buildManifest(repo, 'Fixes the map.\n'), 'utf8');
-        const zip = read('release/GameSlate-2.4.0-windows.zip');
+        const zip = read('release/Mabel-2.4.0-windows.zip');
         const sha = (b: Buffer) => crypto.createHash('sha256').update(b).digest('hex');
         expect(JSON.parse(text)).toEqual({
             format: 1,
-            product: 'gameslate-windows-tester',
+            product: 'mabel-windows-tester',
             version: '2.4.0',
-            zip: { name: 'GameSlate-2.4.0-windows.zip', size: zip.length, sha256: sha(zip) },
+            zip: { name: 'Mabel-2.4.0-windows.zip', size: zip.length, sha256: sha(zip) },
             files: [
-                { path: 'GameSlate.cmd', size: 11, sha256: sha(Buffer.from('@echo off\r\n')) },
-                { path: 'app/gameslate.mjs', size: 13, sha256: sha(Buffer.from('/* bundle */\n')) },
-                {
-                    path: 'app/plugins/demo/manifest.json',
-                    size: 31,
-                    sha256: sha(Buffer.from(JSON.stringify({ id: 'demo', version: '1.0.0' }))),
-                },
+                { path: 'Mabel.cmd', size: 11, sha256: sha(Buffer.from('@echo off\r\n')) },
+                { path: 'app/mabel.mjs', size: 13, sha256: sha(Buffer.from('/* bundle */\n')) },
             ],
-            plugins: [{ id: 'demo', version: '1.0.0', sha256: 'b'.repeat(64) }],
             node: { version: 'v24.5.0', sha256: 'c'.repeat(64) },
             notes: 'Fixes the map.',
         });
     });
 
-    it('UPDATES-05: refuses plugins that aren’t the lock’s, empty or long notes, and a misnamed zip', () => {
-        builtRepo('2.4.0', testerZip('2.4.0', { id: 'demo', version: '1.0.1' }));
-        expect(() => buildManifest(repo, 'notes')).toThrow(/demo 1\.0\.0 is 1\.0\.1/);
+    it('UPDATES-05, PLUGINS-71: refuses a zip holding a plugin folder, empty or long notes, and a misnamed zip', () => {
+        builtRepo('2.4.0', testerZip('2.4.0', { id: 'demo', version: '1.0.0' }));
+        expect(() => buildManifest(repo, 'notes')).toThrow(
+            /holds a plugin folder: app\/plugins\/demo/,
+        );
         builtRepo('2.4.0');
         expect(() => buildManifest(repo, '  \n')).toThrow(/no message/);
         expect(() => buildManifest(repo, 'x'.repeat(4001))).toThrow(/over 4000/);
         expect(() =>
             manifestText({
                 version: '2.4.0',
-                zipName: 'GameSlate-2.4.1-windows.zip',
+                zipName: 'Mabel-2.4.1-windows.zip',
                 zip: testerZip('2.4.0'),
-                lock: LOCK,
                 nodePin: NODE_PIN,
                 notes: 'n',
             }),
-        ).toThrow(/not GameSlate-2\.4\.0-windows\.zip/);
+        ).toThrow(/not Mabel-2\.4\.0-windows\.zip/);
     });
 
     it('UPDATES-05: the notes are the annotated tag’s subject and body; a lightweight tag fails', () => {
@@ -384,6 +387,7 @@ describe('release-manifest.mjs build', () => {
     });
 
     it('UPDATES-28: build takes the tag’s notes, or with --rehearsal fixed ones; nothing else', () => {
+        const message = "Fixes the map.\n\nNothing you'll notice: a rename.";
         const git = (...args: string[]) =>
             execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
                 cwd: repo,
@@ -391,8 +395,14 @@ describe('release-manifest.mjs build', () => {
             });
         git('init', '-q');
         git('commit', '-q', '--allow-empty', '-m', 'the commit message');
-        git('tag', '-a', 'v2.4.0', '-m', 'Fixes the map.');
-        expect(manifestNotes(repo, ['--tag', 'v2.4.0']).trim()).toBe('Fixes the map.');
+        git('tag', '-a', 'v2.4.0', '-m', message);
+        /* the notes the tag's message was made from (RELPAGE-11) */
+        fs.mkdirSync(path.join(repo, 'release-notes'), { recursive: true });
+        fs.writeFileSync(
+            path.join(repo, 'release-notes/2.4.0.md'),
+            "# Fixes the map\n\nNothing you'll notice: a rename.\n",
+        );
+        expect(manifestNotes(repo, ['--tag', 'v2.4.0']).trim()).toBe(message);
         expect(manifestNotes(repo, ['--rehearsal'])).toBe('Rehearsal build: not a release.');
         for (const args of [
             [],
@@ -414,8 +424,8 @@ describe('release-manifest.mjs sign', () => {
     async function signedRepo(o: Parameters<typeof maintainerKeys>[0] = {}) {
         const made = await maintainerKeys(o);
         builtRepo('2.4.0');
-        buildManifest(repo, 'Fixes the map.');
-        buildLinuxManifest(repo, 'Fixes the map.');
+        buildManifest(repo, NOTES);
+        buildLinuxManifest(repo, NOTES);
         const dir = path.join(tmp, 'artifact');
         fs.mkdirSync(dir);
         for (const name of ['update-manifest.json', 'linux-manifest.json'])
@@ -447,7 +457,7 @@ describe('release-manifest.mjs sign', () => {
     it('UPDATES-04, 06: signs the manifest with the statement’s key, which the daemon accepts', async () => {
         const { rootPublic, releasePublic, releasePem, dir } = await signedRepo();
         signRelease(repo, dir, {
-            env: { GAMESLATE_RELEASE_KEY: releasePem },
+            env: { MABEL_RELEASE_KEY: releasePem },
             nowMs: NOW,
             tag: 'v2.4.0',
         });
@@ -488,36 +498,36 @@ describe('release-manifest.mjs sign', () => {
 
     it('UPDATES-04: fails loud, naming the secret but never quoting it', async () => {
         const { releasePem, dir } = await signedRepo();
-        expect(failure(dir, {})).toMatch(/GAMESLATE_RELEASE_KEY is not set/);
-        expect(failure(dir, { GAMESLATE_RELEASE_KEY: '  \n' })).toMatch(/is not set/);
+        expect(failure(dir, {})).toMatch(/MABEL_RELEASE_KEY is not set/);
+        expect(failure(dir, { MABEL_RELEASE_KEY: '  \n' })).toMatch(/is not set/);
         const rsa = crypto
             .generateKeyPairSync('rsa', { modulusLength: 1024 })
             .privateKey.export({ format: 'pem', type: 'pkcs8' })
             .toString();
-        expect(failure(dir, { GAMESLATE_RELEASE_KEY: rsa })).toMatch(/not an ed25519 private key/);
-        expect(failure(dir, { GAMESLATE_RELEASE_KEY: 'garbage that is not a key' })).toMatch(
+        expect(failure(dir, { MABEL_RELEASE_KEY: rsa })).toMatch(/not an ed25519 private key/);
+        expect(failure(dir, { MABEL_RELEASE_KEY: 'garbage that is not a key' })).toMatch(
             /not a private key/,
         );
         const other = crypto
             .generateKeyPairSync('ed25519')
             .privateKey.export({ format: 'pem', type: 'pkcs8' })
             .toString();
-        expect(failure(dir, { GAMESLATE_RELEASE_KEY: other })).toMatch(/isn't the release key/);
+        expect(failure(dir, { MABEL_RELEASE_KEY: other })).toMatch(/isn't the release key/);
         /* a statement with under 30 days left */
         expect(
-            failure(dir, { GAMESLATE_RELEASE_KEY: releasePem }, NOW + 160 * 24 * 3600 * 1000),
+            failure(dir, { MABEL_RELEASE_KEY: releasePem }, NOW + 160 * 24 * 3600 * 1000),
         ).toMatch(/sign a new one first/);
         fs.writeFileSync(
             path.join(dir, 'update-manifest.json'),
             Buffer.alloc(MAX_MANIFEST_BYTES + 1),
         );
-        expect(failure(dir, { GAMESLATE_RELEASE_KEY: releasePem })).toMatch(/over 4194304 bytes/);
+        expect(failure(dir, { MABEL_RELEASE_KEY: releasePem })).toMatch(/over 4194304 bytes/);
         expect(fs.existsSync(path.join(dir, 'update-manifest.json.sig'))).toBe(false);
     });
 
-    it('UPDATES-04: signs only this checkout’s release: the tag, product, version, plugin lock and Node', async () => {
+    it('UPDATES-04, PLUGINS-71: signs only this checkout’s release: the tag, product, version and Node, and a manifest naming plugins not at all', async () => {
         const { releasePem, dir } = await signedRepo();
-        const env = { GAMESLATE_RELEASE_KEY: releasePem };
+        const env = { MABEL_RELEASE_KEY: releasePem };
         const file = path.join(dir, 'update-manifest.json');
         const good = fs.readFileSync(file, 'utf8');
         expect(failure(dir, env, NOW, 'v2.4.1')).toMatch(/isn't package\.json's v2\.4\.0/);
@@ -545,9 +555,28 @@ describe('release-manifest.mjs sign', () => {
         expect(fs.existsSync(`${file}.sig`)).toBe(false);
     });
 
+    it('RELPAGE-11, UPDATES-04: signs neither manifest unless its notes are the checked-out notes', async () => {
+        const { releasePem, dir } = await signedRepo();
+        const env = { MABEL_RELEASE_KEY: releasePem };
+        for (const name of ['update-manifest.json', 'linux-manifest.json']) {
+            const file = path.join(dir, name);
+            const good = fs.readFileSync(file, 'utf8');
+            for (const notes of [`${NOTES} Get it at example.com.`, '', undefined]) {
+                fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(good), notes }));
+                expect(failure(dir, env)).toContain(
+                    `${name}'s notes aren't what release-notes/2.4.0.md says: not signing it`,
+                );
+            }
+            fs.writeFileSync(file, good);
+        }
+        expect(fs.readdirSync(dir).filter(f => f.endsWith('.sig'))).toEqual([]);
+        fs.rmSync(path.join(repo, 'release-notes/2.4.0.md'));
+        expect(failure(dir, env)).toMatch(/v2\.4\.0 has no release-notes\/2\.4\.0\.md/);
+    });
+
     it('UPDATES-04: fails with no root key, a statement the root key didn’t sign, or one naming no key', async () => {
         const { releasePem, dir } = await signedRepo();
-        const env = { GAMESLATE_RELEASE_KEY: releasePem };
+        const env = { MABEL_RELEASE_KEY: releasePem };
         const statementFile = path.join(repo, 'deploy/update-keys/release-key.json');
         const original = fs.readFileSync(statementFile, 'utf8');
         fs.writeFileSync(statementFile, original.replace('"serial": 1', '"serial": 5'));
@@ -576,22 +605,22 @@ describe('the Linux entry (LINUXINSTALL-20)', () => {
         const entry = JSON.parse(
             fs.readFileSync(buildLinuxManifest(repo, 'Fixes the map.\n'), 'utf8'),
         );
-        const tar = read('release/gameslate-2.4.0.tar.gz');
+        const tar = read('release/mabel-2.4.0.tar.gz');
         expect(entry).toEqual({
             format: 1,
-            product: 'gameslate-linux',
+            product: 'mabel-linux',
             version: '2.4.0',
             serial: 3,
             tarball: {
-                name: 'gameslate-2.4.0.tar.gz',
-                url: 'https://github.com/Ryandev/gameslate/releases/download/v2.4.0/gameslate-2.4.0.tar.gz',
+                name: 'mabel-2.4.0.tar.gz',
+                url: 'https://github.com/mabelguide/mabelguide/releases/download/v2.4.0/mabel-2.4.0.tar.gz',
                 size: tar.length,
                 sha256: sha(tar),
             },
             notes: 'Fixes the map.',
         });
         /* its own file: the Windows manifest holds none of it */
-        buildManifest(repo, 'Fixes the map.');
+        buildManifest(repo, NOTES);
         expect(JSON.parse(read('release/update-manifest.json').toString())).not.toHaveProperty(
             'tarball',
         );
@@ -619,36 +648,36 @@ describe('the Linux entry (LINUXINSTALL-20)', () => {
         expect(() =>
             linuxManifestText({
                 version: '2.4.0',
-                tarName: 'gameslate-2.4.1.tar.gz',
+                tarName: 'mabel-2.4.1.tar.gz',
                 tar: Buffer.from('t'),
                 serial: 1,
                 notes: 'n',
             }),
-        ).toThrow(/not gameslate-2\.4\.0\.tar\.gz/);
+        ).toThrow(/not mabel-2\.4\.0\.tar\.gz/);
         expect(() =>
             linuxManifestText({
                 version: '2.4.0',
-                tarName: 'gameslate-2.4.0.tar.gz',
+                tarName: 'mabel-2.4.0.tar.gz',
                 tar: Buffer.from('t'),
                 serial: 0,
                 notes: 'n',
             }),
         ).toThrow(/serial is 1 or more/);
-        fs.rmSync(path.join(repo, 'release/gameslate-2.4.0.tar.gz'));
+        fs.rmSync(path.join(repo, 'release/mabel-2.4.0.tar.gz'));
         expect(() => buildLinuxManifest(repo, 'n')).toThrow(/ENOENT/);
     });
 
     it('LINUXINSTALL-20: is signed by the release key as its own kind, which the daemon’s updater and the Windows kind both refuse', async () => {
         const { releasePublic, releasePem } = await maintainerKeys();
         builtRepo('2.4.0');
-        buildManifest(repo, 'Fixes the map.');
-        buildLinuxManifest(repo, 'Fixes the map.');
+        buildManifest(repo, NOTES);
+        buildLinuxManifest(repo, NOTES);
         const dir = path.join(tmp, 'artifact');
         fs.mkdirSync(dir);
         for (const name of ['update-manifest.json', 'linux-manifest.json'])
             fs.copyFileSync(path.join(repo, 'release', name), path.join(dir, name));
         signRelease(repo, dir, {
-            env: { GAMESLATE_RELEASE_KEY: releasePem },
+            env: { MABEL_RELEASE_KEY: releasePem },
             nowMs: NOW,
             tag: 'v2.4.0',
         });
@@ -674,15 +703,15 @@ describe('the Linux entry (LINUXINSTALL-20)', () => {
     it('LINUXINSTALL-20: the signer signs only this checkout’s entry: tag, product, version, serial, name and address, never a rehearsal’s or a missing one', async () => {
         const { releasePem } = await maintainerKeys();
         builtRepo('2.4.0');
-        buildManifest(repo, 'Fixes the map.');
-        buildLinuxManifest(repo, 'Fixes the map.');
+        buildManifest(repo, NOTES);
+        buildLinuxManifest(repo, NOTES);
         const dir = path.join(tmp, 'artifact');
         fs.mkdirSync(dir);
         fs.copyFileSync(
             path.join(repo, 'release/update-manifest.json'),
             path.join(dir, 'update-manifest.json'),
         );
-        const env = { GAMESLATE_RELEASE_KEY: releasePem };
+        const env = { MABEL_RELEASE_KEY: releasePem };
         const sign = () => signRelease(repo, dir, { env, nowMs: NOW, tag: 'v2.4.0' });
         expect(sign).toThrow(/ENOENT/);
         const good = JSON.parse(read('release/linux-manifest.json').toString());
@@ -695,7 +724,7 @@ describe('the Linux entry (LINUXINSTALL-20)', () => {
         expect(attempt({ ...good, version: '2.4.1' })).toThrow(/version isn't this checkout's/);
         expect(attempt({ ...good, serial: 2 })).toThrow(/serial isn't this checkout's/);
         expect(
-            attempt({ ...good, tarball: { ...good.tarball, name: 'gameslate-2.4.1.tar.gz' } }),
+            attempt({ ...good, tarball: { ...good.tarball, name: 'mabel-2.4.1.tar.gz' } }),
         ).toThrow(/tarball isn't this release's/);
         expect(
             attempt({ ...good, tarball: { ...good.tarball, url: 'https://example.org/x.tar.gz' } }),
@@ -737,7 +766,7 @@ describe('the built-in root key', () => {
         expect(bundler).toMatch(
             /readRootKey\(\s*fs\.readFileSync\(path\.join\(root, 'deploy\/update-keys\/root\.json'\)/,
         );
-        expect(bundler).toMatch(/__GAMESLATE_UPDATE_ROOT_KEY__: JSON\.stringify\(updateRootKey\)/);
+        expect(bundler).toMatch(/__MABEL_UPDATE_ROOT_KEY__: JSON\.stringify\(updateRootKey\)/);
     });
 
     it('UPDATES-13: a statement lasts 1 to 400 days, never more', async () => {

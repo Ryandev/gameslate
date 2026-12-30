@@ -1,20 +1,20 @@
 import { act, useRef } from 'react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { guardNotNull, type PairingCode } from '@gameslate/sdk';
+import { guardNotNull, type PairingCode } from '@mabelguide/sdk';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextControl, useArrowFocus } from '../gamepad/arrowFocus.js';
-import { pairingApi } from '../testing/pairing.js';
+import { NETWORK_ON } from '../testing/shareNetwork.js';
 import { render } from '../testing/render.js';
 import { settingsProps } from '../testing/settingsProps.js';
-import { PairingSection } from './PairingSection.js';
+import { AddDevice } from './AddDevice.js';
 import { useSettingsInput } from './useSettingsInput.js';
 import { SettingsPage } from './SettingsPage.js';
 
 /* STEAMENTRY-14, 15, 16 (#1073): what the page puts in focus when it opens or a code comes up, and
  * where Down goes. jsdom has no layout, so the arrow order is held on boxes laid out as the page
- * draws them, and the sizes by `tools/ui-check-pair-code.mjs` in the browsers. */
+ * draws them, and the sizes by `tools/ui-check-add-device.mjs` in the browsers. */
 
 const input = (type: string) =>
     act(() => {
@@ -35,8 +35,7 @@ afterEach(() => {
 });
 
 function settings() {
-    const r = render(<SettingsPage {...settingsProps()} />);
-    document.body.append(r.container);
+    const r = render(<SettingsPage {...settingsProps()} />, { attached: true });
     return r;
 }
 
@@ -99,12 +98,11 @@ describe('STEAMENTRY-14: Enter on a real row, a page whose body is still loading
         vi.unstubAllGlobals();
     });
 
-    it('never puts the focus on the crumb "Settings": the first control of the body takes it once it is there', async () => {
+    it('a body with nothing to press yet has the way back in focus, and the first control takes it when it comes', async () => {
         const r = settings();
         keys();
         const row = r.container.querySelector<HTMLElement>('[data-page="storage"]');
         row?.focus();
-        /* Enter on the row: the key, then the click a browser makes for it */
         act(
             () =>
                 void row?.dispatchEvent(
@@ -112,17 +110,18 @@ describe('STEAMENTRY-14: Enter on a real row, a page whose body is still loading
                 ),
         );
         act(() => row?.click());
+        /* STEAMENTRY-18: something is in focus while it loads: the page's way back */
         const crumb = r.container.querySelector('.settings-crumbs a');
         expect(crumb).not.toBeNull();
-        expect(document.activeElement).not.toBe(crumb);
-        expect(document.activeElement?.closest('.settings-crumbs')).toBeNull();
+        expect(document.activeElement).toBe(crumb);
         await act(async () => {
             release?.();
             await new Promise(done => setTimeout(done, 0));
         });
         const body = r.container.querySelector('.settings-card-body');
-        expect(body?.querySelector('button, a[href], input, summary')).not.toBeNull();
-        expect(document.activeElement).toBe(body?.querySelector('button, a[href], input, summary'));
+        const first = body?.querySelector('button, a[href], input, summary');
+        expect(first).not.toBeNull();
+        expect(document.activeElement).toBe(first);
     });
 });
 
@@ -131,16 +130,29 @@ describe('STEAMENTRY-15: the code just made', () => {
         id: 'c1',
         link: 'https://pc.local:1/p/abc',
         landingLink: 'https://pc.local:1/',
-        shortCode: '1234',
+        shortCode: '1234 5678',
         expiresInS: 600,
     };
-    const withCode = () => {
+    const withCode = (usedUp = false) => {
         const host = document.createElement('div');
         document.body.append(host);
         const root = createRoot(host);
         roots.push(root);
-        act(() => root.render(<PairingSection api={pairingApi({ code })} />));
-        return { container: host };
+        const show = (made: PairingCode) =>
+            act(() =>
+                root.render(
+                    <AddDevice
+                        code={made}
+                        pending={[{ id: made.id, expiresInS: 600, typedUsedUp: usedUp }]}
+                        network={NETWORK_ON}
+                        renewing={false}
+                        onRenew={() => undefined}
+                        onDone={() => undefined}
+                    />,
+                ),
+            );
+        show(code);
+        return { container: host, show };
     };
     const roots: Root[] = [];
     afterEach(() => {
@@ -161,161 +173,101 @@ describe('STEAMENTRY-15: the code just made', () => {
         expect(document.activeElement).toBe(document.body);
     });
 
-    it('the QR, its words and Done are one block, scrolled into view when it appears', () => {
-        const scrolled: Element[] = [];
-        Element.prototype.scrollIntoView = function (this: Element) {
-            scrolled.push(this);
-        };
-        touch();
-        const r = withCode();
-        expect(scrolled).toEqual([r.container.querySelector('.pairing-code')]);
-        expect(r.container.querySelector('.pairing-code .share-qr')).not.toBeNull();
-        expect(r.container.querySelector('.pairing-code .pairing-short-code')).not.toBeNull();
+    it('with the digits used up, Make a new code is in focus, and Done again once there is one', () => {
+        keys();
+        const r = withCode(true);
+        expect(document.activeElement?.textContent).toBe('Make a new code');
+        r.show({ ...code, id: 'c2' });
+        expect(document.activeElement?.textContent).toBe('Make a new code');
     });
 
-    it('the css sizes the QR by the height as well as the width, with a floor of 180 px, in the one column of Settings', () => {
+    it('STEAMENTRY-15, STEAMENTRY-27, SETTINGS-834: the css keeps the QR at 180 px or more, and draws the digits larger on a TV', () => {
         const css = readFileSync(
-            path.join(import.meta.dirname, 'settings-shell.css'),
+            path.join(import.meta.dirname, 'settings-share.css'),
             'utf8',
         ).replace(/\/\*[\s\S]*?\*\//g, '');
-        expect(css).toMatch(
-            /\.settings-own \.pairing-code \.share-qr\s*\{\s*width: clamp\(180px, min\(60vw, 30vh\), 280px\)/,
-        );
-        /* the block ends clear of the window's bottom edge, however it is scrolled into view */
-        expect(css).toMatch(
-            /\.settings-own \.pairing-code\s*\{[^}]*padding-bottom: 12px[^}]*scroll-margin-bottom: 12px/,
-        );
+        const px = (what: RegExp) => [...css.matchAll(what)].map(m => Number(m[1]));
+        const qr = px(/\.add-step \.share-qr\s*\{\s*width: (\d+)px/g);
+        expect(qr).toHaveLength(3);
+        expect(Math.min(...qr)).toBeGreaterThanOrEqual(180);
+        const [small, tv] = px(/\.add-step \.code-box\s*\{[^}]*font-size: (\d+)px/g);
+        expect(tv).toBeGreaterThan(small ?? Infinity);
+        expect(css).toMatch(/@media \(min-width: 1600px\) and \(min-height: 900px\)/);
     });
 });
 
-describe('STEAMENTRY-16: Down from Copy link', () => {
+describe('STEAMENTRY-16: Down goes to the next row, never sideways', () => {
     const box = (el: HTMLElement, [left, top, width]: [number, number, number], height = 44) => {
         el.getBoundingClientRect = () => new DOMRect(left, top, width, height);
         return el;
     };
+    const NAMES = ['One', 'Two', 'Under', 'Far'] as const;
     function Page() {
         const page = useRef<HTMLDivElement>(null);
         useArrowFocus(page);
         return (
             <div ref={page}>
-                <button type="button">Show QR code</button>
-                <button type="button">Copy link</button>
-                <PairingSection
-                    api={pairingApi({
-                        view: {
-                            asker: 'pc',
-                            main: 'pc',
-                            pending: [],
-                            devices: [],
-                        },
-                    })}
-                />
+                {NAMES.map(n => (
+                    <button key={n} type="button">
+                        {n}
+                    </button>
+                ))}
             </div>
         );
     }
-    /* as the page draws them at 1280 x 800: the two buttons on a row, Add a device under them at the
-     * left, Factory reset… a full-width link two rows lower */
-    function layOut(r: ReturnType<typeof render>) {
-        const b = (name: string) => {
-            const el = [...r.container.querySelectorAll<HTMLElement>('button')].find(x =>
-                x.textContent?.includes(name),
-            );
+    /* two on a row, one under them at the left, and one the page's width two rows lower */
+    function layOut() {
+        const r = render(<Page />);
+        document.body.append(r.container);
+        const b = (name: (typeof NAMES)[number]) => {
+            const el = r.button(name);
             guardNotNull(el, `no ${name}`);
             return el;
         };
-        box(b('Show QR code'), [40, 100, 200]);
-        box(b('Copy link'), [256, 100, 200]);
-        box(b('Add a device'), [40, 160, 160]);
-        box(b('Factory reset…'), [40, 400, 700]);
+        box(b('One'), [40, 100, 200]);
+        box(b('Two'), [256, 100, 200]);
+        box(b('Under'), [40, 160, 160]);
+        box(b('Far'), [40, 400, 700]);
+        return { b, list: NAMES.map(b) };
     }
 
-    it('lands on Add a device, to its left on the next row, not on Factory reset…', () => {
-        const r = render(<Page />);
-        document.body.append(r.container);
-        layOut(r);
-        const copy = r.button('Copy link') as HTMLButtonElement;
-        copy.focus();
+    it('lands on the control of the next row, to its left, not on the wider one below that', () => {
+        const { b, list } = layOut();
+        b('Two').focus();
         act(() => {
-            copy.dispatchEvent(
+            b('Two').dispatchEvent(
                 new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }),
             );
         });
-        expect(document.activeElement).toBe(r.button('Add a device'));
-        const list = [...r.container.querySelectorAll<HTMLElement>('button')];
-        expect(nextControl(list, r.button('Add a device') ?? null, 'down')).toBe(
-            r.button('Factory reset…'),
-        );
-        expect(nextControl(list, r.button('Factory reset…') ?? null, 'up')).toBe(
-            r.button('Add a device'),
-        );
+        expect(document.activeElement).toBe(b('Under'));
+        expect(nextControl(list, b('Under'), 'down')).toBe(b('Far'));
+        expect(nextControl(list, b('Far'), 'up')).toBe(b('Under'));
     });
 
     it('Up and Down never move sideways: a control beside, a few px taller, is not below', () => {
-        const r = render(<Page />);
-        document.body.append(r.container);
-        layOut(r);
-        const row = [...r.container.querySelectorAll<HTMLElement>('button')];
-        const [show, copy] = [r.button('Show QR code'), r.button('Copy link')];
+        const { b, list } = layOut();
         /* tops aligned at 100: a 44 px button beside a 50 px one, centres 3 px apart */
-        box(copy as HTMLElement, [256, 100, 200], 50);
-        expect(nextControl(row, show ?? null, 'down')).toBe(r.button('Add a device'));
+        box(b('Two'), [256, 100, 200], 50);
+        expect(nextControl(list, b('One'), 'down')).toBe(b('Under'));
         /* with nothing else below, the one beside is still better than none */
-        const two = [show, copy].filter((b): b is HTMLButtonElement => b !== undefined);
-        expect(nextControl(two, show ?? null, 'down')).toBe(copy);
+        expect(nextControl([b('One'), b('Two')], b('One'), 'down')).toBe(b('Two'));
     });
 
     it('beside each other on a row, the nearest across is still the one beside', () => {
-        const r = render(<Page />);
-        document.body.append(r.container);
-        layOut(r);
-        const list = [...r.container.querySelectorAll<HTMLElement>('button')];
-        expect(nextControl(list, r.button('Show QR code') ?? null, 'right')).toBe(
-            r.button('Copy link'),
-        );
-        expect(nextControl(list, r.button('Show QR code') ?? null, 'down')).toBe(
-            r.button('Add a device'),
-        );
+        const { b, list } = layOut();
+        expect(nextControl(list, b('One'), 'right')).toBe(b('Two'));
+        expect(nextControl(list, b('One'), 'down')).toBe(b('Under'));
     });
 
-    it('Factory reset… is on a row of its own under Add a device, so Down from a row above reaches Add a device at every width', () => {
-        const css = readFileSync(
-            path.join(import.meta.dirname, 'settings-shell.css'),
-            'utf8',
-        ).replace(/\/\*[\s\S]*?\*\//g, '');
-        expect(css).toMatch(
-            /\.settings-own \.pairing-pc > \.text-link-btn\s*\{[^}]*display: block/,
-        );
-    });
-
-    it('with the phone layout, Add a device and Factory reset… on rows of their own, Down from Copy link is Add a device', () => {
-        const r = render(<Page />);
-        document.body.append(r.container);
-        const b = (name: string) => {
-            const el = [...r.container.querySelectorAll<HTMLElement>('button')].find(x =>
-                x.textContent?.includes(name),
-            );
-            guardNotNull(el, `no ${name}`);
-            return el;
-        };
-        /* 390 wide: Show QR code and Copy link on a row, Add a device alone at the left, Factory
-         * reset… alone on the row below (the whole width of its text, centred in its own row) */
-        box(b('Show QR code'), [16, 100, 150]);
-        box(b('Copy link'), [172, 100, 120]);
-        box(b('Add a device'), [16, 150, 140]);
-        box(b('Factory reset…'), [16, 200, 358]);
-        const list = [...r.container.querySelectorAll<HTMLElement>('button')];
-        expect(nextControl(list, b('Copy link'), 'down')).toBe(b('Add a device'));
-        expect(nextControl(list, b('Add a device'), 'down')).toBe(b('Factory reset…'));
-    });
-
-    it('Factory reset… is in the link colour of the cards, not the page trim', () => {
-        const css = readFileSync(
-            path.join(import.meta.dirname, 'settings-shell.css'),
-            'utf8',
-        ).replace(/\/\*[\s\S]*?\*\//g, '');
-        expect(css).toMatch(
-            /\.settings-own \.pairing-pc \.text-link-btn\s*\{\s*color: var\(--accent-text\)/,
-        );
+    it('STEAMENTRY-27: on Share, Down from the switch is the i under it, then Add a device', () => {
+        const { b, list } = layOut();
+        box(b('One'), [16, 100, 358], 56);
+        box(b('Two'), [220, 160, 44]);
+        box(b('Under'), [16, 224, 358], 52);
+        box(b('Far'), [16, 330, 358], 64);
+        expect(nextControl(list, b('One'), 'down')).toBe(b('Two'));
+        expect(nextControl(list, b('Two'), 'down')).toBe(b('Under'));
+        expect(nextControl(list, b('Under'), 'up')).toBe(b('Two'));
     });
 });
 
@@ -334,29 +286,51 @@ describe('STEAMENTRY-17: a held Enter presses nothing the page has just put in f
     it('on a page opened by a key: the repeats do not click its first control, the first press does', () => {
         const r = settings();
         keys();
-        r.click(r.container.querySelector<HTMLElement>('[data-page="spoilers"]') ?? undefined);
+        r.click(r.container.querySelector<HTMLElement>('[data-page="about"]') ?? undefined);
         const first = document.activeElement;
-        expect(first).not.toBeNull();
+        expect(first?.closest('.settings-card-body')).not.toBeNull();
         expect(enter(first as Element, true).defaultPrevented).toBe(true);
         expect(enter(first as Element, false).defaultPrevented).toBe(false);
     });
 
+    it('on a page that opens on a choice row: the repeats pick nothing, the first press does', () => {
+        const onChangeLlmSettings = vi.fn();
+        const r = render(
+            <SettingsPage {...settingsProps()} onChangeLlmSettings={onChangeLlmSettings} />,
+            { attached: true },
+        );
+        keys();
+        r.click(r.container.querySelector<HTMLElement>('[data-page="ai"]') ?? undefined);
+        const row = document.activeElement;
+        guardNotNull(row, 'nothing is in focus');
+        expect(row.matches('.choice-row input[type="radio"]')).toBe(true);
+        for (let i = 0; i < 3; i++) enter(row, true);
+        expect(onChangeLlmSettings).not.toHaveBeenCalled();
+        enter(row, false);
+        expect(onChangeLlmSettings).toHaveBeenCalledOnce();
+    });
+
     it('on a code just made: the repeats do not press Done', () => {
-        const api = pairingApi({
-            code: {
-                id: 'c1',
-                link: 'https://pc.local:1/p/abc',
-                landingLink: 'https://pc.local:1/',
-                shortCode: '1234',
-                expiresInS: 600,
-            },
-        });
+        const onDone = vi.fn();
         function Held() {
             const page = useRef<HTMLDivElement>(null);
             useSettingsInput(page, { place: 'share', later: [], go: () => undefined });
             return (
                 <div ref={page}>
-                    <PairingSection api={api} />
+                    <AddDevice
+                        code={{
+                            id: 'c1',
+                            link: 'https://pc.local:1/p/abc',
+                            landingLink: 'https://pc.local:1/',
+                            shortCode: '1234 5678',
+                            expiresInS: 600,
+                        }}
+                        pending={[]}
+                        network={NETWORK_ON}
+                        renewing={false}
+                        onRenew={() => undefined}
+                        onDone={onDone}
+                    />
                 </div>
             );
         }
@@ -369,7 +343,7 @@ describe('STEAMENTRY-17: a held Enter presses nothing the page has just put in f
         done?.focus();
         expect(done).toBeDefined();
         expect(enter(done as Element, true).defaultPrevented).toBe(true);
-        expect(api.closeCode).not.toHaveBeenCalled();
+        expect(onDone).not.toHaveBeenCalled();
     });
 
     it('in a text field of Settings a held key goes through: it types', () => {
@@ -395,5 +369,67 @@ describe('STEAMENTRY-17: a held Enter presses nothing the page has just put in f
         document.body.append(outside);
         settings();
         expect(enter(outside, true).defaultPrevented).toBe(false);
+    });
+});
+
+describe('STEAMENTRY-18: a page inside a page has its first control in focus too', () => {
+    const game = {
+        gameId: 'oot',
+        title: 'Ocarina of Time',
+        plugin: { id: 'soh', name: 'Ship of Harkinian' },
+        status: 'allowed',
+        problem: null,
+        filesAgain: false,
+        switches: {
+            read: { on: true, usable: true },
+            live: { on: true, usable: true },
+            folders: [],
+        },
+    };
+    beforeEach(() => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string) =>
+                Promise.resolve(
+                    String(url).startsWith('/api/permissions')
+                        ? new Response(JSON.stringify({ problem: null, games: [game] }))
+                        : new Response('{}', { status: 404 }),
+                ),
+            ),
+        );
+    });
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        window.location.hash = '';
+    });
+    const settle = () =>
+        act(async () => {
+            await new Promise(done => setTimeout(done, 10));
+        });
+
+    it("from the Permissions list, by a key, a game's own page takes the focus on its first control", async () => {
+        window.location.hash = '#settings/permissions';
+        const r = settings();
+        keys();
+        await settle();
+        const go = [...r.container.querySelectorAll<HTMLElement>('a.settings-row')].find(a =>
+            a.textContent?.includes('Ocarina of Time'),
+        );
+        go?.focus();
+        act(() => go?.click());
+        await settle();
+        expect(window.location.hash).toBe('#settings/permissions/oot');
+        const body = r.container.querySelector('.settings-card-body');
+        expect(body?.contains(document.activeElement)).toBe(true);
+    });
+
+    it("a game's page opened by its address, in the Steam entry, has it too", async () => {
+        window.history.replaceState(null, '', '/?steam');
+        window.location.hash = '#settings/permissions/oot';
+        const r = settings();
+        await settle();
+        const body = r.container.querySelector('.settings-card-body');
+        expect(body?.contains(document.activeElement)).toBe(true);
+        window.history.replaceState(null, '', '/');
     });
 });

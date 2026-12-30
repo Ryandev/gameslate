@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-GameSlate Remote Harness Agent (runs on ChimeraOS / Linux gaming host).
+Mabel Remote Harness Agent (runs on ChimeraOS / Linux gaming host).
 
 Provides a persistent, safety-interlocked headless Gamescope + virtual /dev/uinput
 Xbox 360 controller + PipeWire frame grabber so an AI agent or developer can
@@ -22,8 +22,8 @@ import threading
 import time
 
 XDG_RUNTIME_DIR = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
-SOCK_PATH = os.path.join(XDG_RUNTIME_DIR, "gameslate-harness.sock")
-LOG_PATH = os.path.join(XDG_RUNTIME_DIR, "gameslate-harness-gs.log")
+SOCK_PATH = os.path.join(XDG_RUNTIME_DIR, "mabel-harness.sock")
+LOG_PATH = os.path.join(XDG_RUNTIME_DIR, "mabel-harness-gs.log")
 FRAME_PATH = "/tmp/gs_harness_frame.jpg"
 IDLE_TIMEOUT_SEC = 1800  # Auto-quit after 30m idle so systemd-inhibit never hangs overnight
 
@@ -163,7 +163,7 @@ def check_safety_interlocks(force: bool = False) -> dict:
 
 def resolve_preset(preset: str, stage: int | None):
     home = os.path.expanduser("~")
-    gs_bin = os.path.join(home, ".local/bin/gameslate")
+    gs_bin = os.path.join(home, ".local/bin/mabel")
     if preset == "perfect-dark":
         cwd = os.path.join(home, "Games/PerfectDark")
         # Copy saves/config into /tmp/gs_pd_saves so headless runs never clobber real pd.ini / eeprom.bin!
@@ -176,8 +176,8 @@ def resolve_preset(preset: str, stage: int | None):
             if os.path.exists(src):
                 with open(src, "rb") as rf, open(dst, "wb") as wf:
                     wf.write(rf.read())
-        # Invoke ./pd.pal.x86_64 directly: on ChimeraOS this is the Steam-compatible GameSlate wrapper
-        # (which execs `gameslate run -- ./pd.pal.x86_64.bin "$@"`), exercising the exact TV launch path!
+        # Invoke ./pd.pal.x86_64 directly: on ChimeraOS this is the Steam-compatible Mabel wrapper
+        # (which execs `mabel run -- ./pd.pal.x86_64.bin "$@"`), exercising the exact TV launch path!
         cmd = ["./pd.pal.x86_64", "--savedir", tmp_save, "--no-sound", "--skip-intro"]
         if stage is not None:
             cmd += ["--boot-stage", str(stage)]

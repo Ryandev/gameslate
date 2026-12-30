@@ -5,7 +5,6 @@ import { pairingApi } from '../testing/pairing.js';
 import { settingsProps } from '../testing/settingsProps.js';
 import { render } from '../testing/render.js';
 import { ReportSheet } from './ProblemReport.js';
-import { ShareSheet } from './ShareSheet.js';
 import { SettingsPopup } from './SettingsPopup.js';
 import { SettingsPage, type SettingsPageProps } from './SettingsPage.js';
 import { readFileSync } from 'node:fs';
@@ -17,8 +16,7 @@ import path from 'node:path';
 
 /** The page, in the document so the focus can be in it. */
 function shown(over: Partial<SettingsPageProps> = {}) {
-    const r = render(<SettingsPage {...settingsProps(over)} />);
-    document.body.append(r.container);
+    const r = render(<SettingsPage {...settingsProps(over)} />, { attached: true });
     return r;
 }
 
@@ -53,6 +51,8 @@ const fakePad = () => ({
 
 let pageShown = true;
 beforeEach(() => {
+    /* a touch: no key from an earlier test is this one's (keyedInput.ts) */
+    window.dispatchEvent(new Event('pointerdown'));
     localStorage.clear();
     window.location.hash = '';
     held.a = held.b = held.down = held.right = false;
@@ -112,7 +112,7 @@ describe('Settings by keyboard (STEAMENTRY-03)', () => {
         expect(onList.defaultPrevented).toBe(false);
     });
 
-    it('STEAMENTRY-03, 04: a question opens on its safe answer, the arrows reach its other button, Escape closes it and resets nothing', () => {
+    it('STEAMENTRY-03, STEAMENTRY-04: a question opens on its safe answer, the arrows reach its other button, Escape closes it and resets nothing', () => {
         const reset = vi.fn(() => Promise.resolve(null));
         const r = shown({ pairing: pairingApi({ reset }) });
         r.click(r.button('Factory reset'));
@@ -162,11 +162,8 @@ describe('Settings by keyboard (STEAMENTRY-03)', () => {
 });
 
 describe('a sheet over Settings (STEAMENTRY-03)', () => {
-    it('STEAMENTRY-03: Escape (a pad’s B) closes the share sheet and the report sheet and does not leave Settings, which the shell does on an Escape nobody stopped', () => {
+    it('STEAMENTRY-03: Escape (a pad’s B) closes the report sheet and does not leave Settings, which the shell does on an Escape nobody stopped', () => {
         for (const sheet of [
-            (close: () => void) => (
-                <ShareSheet url="https://pc.local:4310/" addressLink={null} onClose={close} />
-            ),
             (close: () => void) => <ReportSheet data={null} onClose={close} onSent={() => {}} />,
         ]) {
             const closed = vi.fn();
@@ -190,26 +187,12 @@ describe('a sheet over Settings (STEAMENTRY-03)', () => {
             r.unmount();
         }
     });
-
-    it('STEAMENTRY-03, 04: the share sheet is a modal, so the arrows stay inside it, and it opens on its Close', () => {
-        const host = document.createElement('div');
-        document.body.append(host);
-        const root = createRoot(host);
-        act(() =>
-            root.render(
-                <ShareSheet url="https://pc.local:4310/" addressLink={null} onClose={() => {}} />,
-            ),
-        );
-        expect(host.querySelector('[role="dialog"]')?.getAttribute('aria-modal')).toBe('true');
-        expect(document.activeElement?.getAttribute('aria-label')).toBe('Close');
-        act(() => root.unmount());
-    });
 });
 
 describe('every question starts on its safe answer (STEAMENTRY-04)', () => {
     it.each([
         ['a danger question (Remove, Factory reset, Delete maps, Uninstall)', 'danger', 'Cancel'],
-        ['a next-step question (Update, Install, Make main)', 'next', 'Cancel'],
+        ['a next-step question (Update, Install, Make primary)', 'next', 'Cancel'],
         ['a notice', 'notice', 'Close'],
     ] as const)(
         'STEAMENTRY-04: %s opens with the focus on %s, which answers no',
@@ -261,18 +244,35 @@ describe('Settings by controller, on the real clock (STEAMENTRY-03, 04)', () => 
     });
 
     it('STEAMENTRY-04: the A that opened Settings, still held, and a press in the first half second do nothing', async () => {
-        const r = shown();
-        held.a = true;
-        document.body.focus();
-        controls(r)[0]?.focus();
-        await wait(250);
-        expect(r.container.querySelector('.settings-page-title')).toBeNull();
-        held.a = false;
-        await wait(50);
-        held.a = true;
-        await wait(100);
-        held.a = false;
-        expect(r.container.querySelector('.settings-page-title')).toBeNull();
+        /* stepped time, not the real clock: a loaded machine can't stretch the waits past the half second */
+        vi.useFakeTimers({
+            toFake: ['setTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'],
+        });
+        try {
+            const r = shown();
+            const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+            held.a = true;
+            document.body.focus();
+            controls(r)[0]?.focus();
+            await advance(250);
+            expect(r.container.querySelector('.settings-page-title')).toBeNull();
+            held.a = false;
+            await advance(50);
+            held.a = true;
+            await advance(100);
+            held.a = false;
+            await advance(50);
+            expect(r.container.querySelector('.settings-page-title')).toBeNull();
+            /* past the half second the same press answers, so the test can see a press */
+            await advance(300);
+            held.a = true;
+            await advance(100);
+            held.a = false;
+            await advance(50);
+            expect(r.container.querySelector('.settings-page-title')).not.toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('STEAMENTRY-04: a question that opens starts on Cancel, and the A that opened it and one in its first half second answer nothing', async () => {

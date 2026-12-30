@@ -105,15 +105,21 @@ export function dataFolderEnvProblem(name: string): string | null {
 /* a file next to the manifest, never a path out of the plugin's folder */
 const FileName = z.string().regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/, 'a plain file name');
 
+/* characters a screen draws as nothing (U+3164, a variation selector), as FILES-27 refuses them */
+const UNDRAWN = /\p{Default_Ignorable_Code_Point}/u;
+
 /* A game folder under the player's home (`~/...`): SETTINGS-40, 41. It is shown to the player
  * in the lines of what a plugin reads, so it is one plain line (FILES-05). */
 const HomeFolder = z
     .string()
     .max(MAX_FOLDER_CHARS)
     .superRefine((p, ctx) => {
+        /* a character drawn as nothing makes two folders look like one (FILES-42) */
         const problem = NOT_PLAIN.test(p)
             ? 'a folder holding a control, format or line-break character'
-            : homeFolderProblem(p);
+            : UNDRAWN.test(p)
+              ? "a folder holding a character that isn't drawn"
+              : homeFolderProblem(p);
         if (problem) ctx.addIssue({ code: 'custom', message: problem });
     });
 
@@ -335,7 +341,7 @@ function atLeast(version: string | undefined, floor: string): boolean {
 }
 
 /** The release zip a published manifest names: its URL (absolute, or relative to the URL the
- * player gave for the manifest, as `gameslate-plugin build --release` writes it) and its sha256. */
+ * player gave for the manifest, as `mabel-plugin build --release` writes it) and its sha256. */
 export const PluginBundleSchema = z.object({
     url: z.string().min(1).max(2000),
     sha256: Sha256,
@@ -380,7 +386,7 @@ export const PluginManifestSchema = z
                         id: Id,
                         /* shown in the stopped line (REPORTS-30): one plain line */
                         title: plainText(GAME_TITLE_MAX),
-                        /** short names a player may type for it (`gameslate extract-assets oot`) */
+                        /** short names a player may type for it (`mabel extract-assets oot`) */
                         aliases: z.array(Id).max(5).optional(),
                         /** the name of an environment variable the running game's own process
                          * may hold the folder of its data in (GAMEDIR-01): a name only, never a
@@ -498,7 +504,7 @@ export const PluginManifestSchema = z
 export const MAPS_SINCE_SDK = '0.44.0';
 
 /** The sdk whose core first takes a WebAssembly module importing from the project's new name
- * (BRAND-09). The manifest can't show what a module imports, so `gameslate-plugin validate` asks for
+ * (BRAND-09). The manifest can't show what a module imports, so `mabel-plugin validate` asks for
  * it, not this schema. Written before that version is out: validate.test.ts fails if it ships as
  * another. */
 export const MABEL_IMPORT_SDK = '0.54.0';

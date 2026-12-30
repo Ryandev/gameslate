@@ -1,5 +1,5 @@
-import { PluginManifestSchema, pluginPermissions } from '@gameslate/sdk';
-import { osFor, startGivenOs } from '@gameslate/sources';
+import { PluginManifestSchema, pluginPermissions } from '@mabelguide/sdk';
+import { osFor, startGivenOs } from '@mabelguide/sources';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PERMISSION_CONTEXT } from './build-pins.js';
 
@@ -36,13 +36,13 @@ const manifest = PluginManifestSchema.parse({
 const label = () => pluginPermissions(manifest, PERMISSION_CONTEXT)[0]?.label;
 
 describe('SETTINGS-173: the permission words follow the PC the daemon runs on', () => {
-    it('a Windows PC says the game is read when it is started, and GameSlate asks', () => {
+    it('a Windows PC says the game is read when it is started, and Mabel asks', () => {
         windows = true;
-        expect(label()).toMatch(/when you start it, and GameSlate asks$/);
+        expect(label()).toMatch(/when you start it, and Mabel asks$/);
     });
 
-    it('another PC says the game is read when it is launched through GameSlate', () => {
+    it('another PC says the game is read when it is launched through Mabel', () => {
         windows = false;
-        expect(label()).toMatch(/when you launch it through GameSlate$/);
+        expect(label()).toMatch(/when you launch it through Mabel$/);
     });
 });

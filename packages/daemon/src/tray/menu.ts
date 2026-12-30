@@ -10,7 +10,7 @@ import { PRODUCT_NAME } from '../brand.js';
  * it is tray-window.ts, and the user32 calls are tray-user32.ts.
  */
 
-/** What a click on the tray icon or its menu asks GameSlate to do. */
+/** What a click on the tray icon or its menu asks Mabel to do. */
 export const TRAY_COMMANDS = ['open', 'connect', 'restart', 'factory-reset', 'quit'] as const;
 export type TrayCommand = (typeof TRAY_COMMANDS)[number];
 
@@ -31,13 +31,13 @@ export const FACTORY_RESET_QUESTION = {
 } as const;
 
 /** What the tray says when a reset the player said Yes to failed (TRAY-13): the core's own words
- * only, as the error's may carry anything; why it failed is in GameSlate.log. */
+ * only, as the error's may carry anything; why it failed is in Mabel.log. */
 export const FACTORY_RESET_FAILED = {
     caption: FACTORY_RESET_NAME,
     text: `${PRODUCT_NAME} couldn't be reset: see its log.`,
 } as const;
 
-/** What a command came to: done, refused as GameSlate stops, or a Factory reset that failed,
+/** What a command came to: done, refused as Mabel stops, or a Factory reset that failed,
  * which the player must be told. */
 export type TrayOutcome = 'done' | 'stopping' | 'reset-failed';
 
@@ -46,7 +46,7 @@ export type TrayMenuItem =
     | { kind: 'separator' }
     | { kind: 'command'; command: TrayCommand; label: string; isDefault: boolean };
 
-/** The status line: the game GameSlate is reading, by its display name, or that it waits. */
+/** The status line: the game Mabel is reading, by its display name, or that it waits. */
 export function statusLine(gameTitle: string | null): string {
     return gameTitle === null ? 'Waiting for a game' : `Watching ${gameTitle}`;
 }
@@ -153,7 +153,7 @@ export class TrayCommands {
     }
 
     /* a store that can't be written is said in the log, and to the player by the tray (tray.ts);
-     * it never stops GameSlate */
+     * it never stops Mabel */
     private factoryReset(): TrayOutcome {
         try {
             this.actions.factoryReset();
@@ -166,7 +166,7 @@ export class TrayCommands {
             return 'reset-failed';
         }
         this.actions.log(
-            '[tray] Factory reset: every device, the main one too, and every pending code is removed',
+            '[tray] Factory reset: every device, the primary one too, and every pending code is removed',
         );
         return 'done';
     }

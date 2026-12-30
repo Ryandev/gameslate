@@ -1,6 +1,6 @@
-import { spoilerKey } from '@gameslate/sdk';
-import type { CollectibleEntry, CollectibleSet, GameState, CounterView } from '@gameslate/sdk';
-import type { SpoilerLevel } from '@gameslate/sdk';
+import { spoilerKey } from '@mabelguide/sdk';
+import type { CollectibleEntry, CollectibleSet, GameState, CounterView } from '@mabelguide/sdk';
+import type { SpoilerLevel } from '@mabelguide/sdk';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { IconClose } from '../icons.js';
@@ -24,6 +24,8 @@ export interface ChecklistSheetProps {
     state: GameState;
     /** display name for a location id (falls back to the entry's own name) */
     locationName: (entry: CollectibleEntry) => string;
+    /** a row with no place stands apart, under no heading (ITEMS-101); absent: every row has one */
+    hasPlace?: (entry: CollectibleEntry) => boolean;
     currentLocationName: string | undefined;
     /** returns a wayfind action when this entry has a pin on the current map */
     findWayfind: (entry: CollectibleEntry) => (() => void) | null;
@@ -235,6 +237,12 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
     const { placed, rest } = splitUnseen(unseen, leftOnly);
     /* an untracked row isn't known to be missing (fail-loud.md): it's counted aside in the header */
     const missing = rows.filter(r => r.status === 'missing').length;
+    const { groups, placeless } = groupRows(
+        [...shown, ...placed],
+        props.locationName,
+        props.currentLocationName,
+        props.hasPlace ?? (() => true),
+    );
     return (
         <div className="settings-backdrop" onClick={props.onClose}>
             <section
@@ -265,11 +273,7 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
                     {shown.length === 0 && unseen.length === 0 && notFoundHidden === 0 && (
                         <p className="empty-note">Nothing left to find. Nice work!</p>
                     )}
-                    {groupRows(
-                        [...shown, ...placed],
-                        props.locationName,
-                        props.currentLocationName,
-                    ).map(([group, list]) => (
+                    {groups.map(([group, list]) => (
                         <div key={group} className="collect-group">
                             <PlaceHeading
                                 place={group}
@@ -281,6 +285,11 @@ export function ChecklistSheet(props: ChecklistSheetProps) {
                             <PlaceRows list={list} props={props} pictured={pictured} />
                         </div>
                     ))}
+                    {placeless.length > 0 && (
+                        <div className="collect-group">
+                            <PlaceRows list={placeless} props={props} pictured={pictured} />
+                        </div>
+                    )}
                     <UnseenGroup setId={props.set.id} rows={rest} counted={leftOnly} />
                     {notFoundHidden > 0 && (
                         <p className="empty-note collect-hidden-note">More not found yet</p>

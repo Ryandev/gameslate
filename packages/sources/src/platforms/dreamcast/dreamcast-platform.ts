@@ -15,17 +15,17 @@ import {
 } from './dreamcast-disc.js';
 import { dreamcastMemoryOf, FLYCAST_RAM_OBJECT } from './dreamcast-memory.js';
 import { RETROARCH_PROGRAM } from '../common/emulator-programs.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * The Dreamcast behind the Platform interface, in RetroArch's Flycast core (ChimeraOS's
- * /usr/bin/dreamcast, under deploy/dreamcast-gameslate). Which game: the `.gdi` on the command
+ * /usr/bin/dreamcast, under deploy/dreamcast-mabel). Which game: the `.gdi` on the command
  * line, by the IP.BIN at the start of its high-density area. Its memory: dreamcast-memory.ts.
  * Only `.gdi` images are read: a `.chd` is compressed (and PlayStation discs use the form too), a
  * `.cdi` is DiscJuggler's own layout; each would need its own reader for IP.BIN and the sha1.
  */
 
-const log = createDebug('gameslate:dreamcast');
+const log = createDebug('mabel:dreamcast');
 
 const GDI = /\.gdi$/i;
 /* a .gdi lists at most 99 tracks of a few dozen characters */
@@ -149,7 +149,7 @@ export function createDreamcastPlatform(files: DreamcastFiles = {}): Platform<Dr
         id: 'dreamcast',
         label: 'Dreamcast',
         emulatorPrograms: [RETROARCH_PROGRAM, /^flycast(?:\.exe)?$/i],
-        launcherHint: "for ChimeraOS's Dreamcast launcher, use ~/.local/bin/dreamcast-gameslate",
+        launcherHint: "for ChimeraOS's Dreamcast launcher, use ~/.local/bin/dreamcast-mabel",
         identify: args => {
             for (const arg of args) {
                 if (!GDI.test(arg)) continue;

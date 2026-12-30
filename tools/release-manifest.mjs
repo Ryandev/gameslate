@@ -4,11 +4,12 @@
  * workflow:
  *   build --tag <vX.Y.Z>   after `yarn package:windows`: writes release/update-manifest.json for
  *                          the zip and release/linux-manifest.json for the tarball (its own
- *                          entry), with the tag's annotation as the release notes
+ *                          entry), with the tag's annotation as the release notes, which must
+ *                          be what release-notes/<X.Y.Z>.md says (RELPAGE-11)
  *   build --rehearsal      the same with no tag (a rehearsal run of the workflow, UPDATES-28):
  *                          package.json's version and REHEARSAL_NOTES, which the signer refuses
  *   sign <dir>             in the signing job: checks the committed release-key statement against
- *                          the built-in root key and the GAMESLATE_RELEASE_KEY secret, signs
+ *                          the built-in root key and the MABEL_RELEASE_KEY secret, signs
  *                          <dir>/update-manifest.json and <dir>/linux-manifest.json (the build
  *                          job's files, outside the checkout), and puts the statement beside them
  * Node built-ins only: the signing job installs nothing.
@@ -18,6 +19,7 @@ import { isDeepStrictEqual } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseNotes, plainText } from './release-notes.mjs';
 import { readNodePin } from './package-windows-tester.mjs';
 import {
     LINUX_PRODUCT,
@@ -34,7 +36,7 @@ import {
     verifyFile,
 } from './update-signing.mjs';
 
-export const SECRET = 'GAMESLATE_RELEASE_KEY';
+export const SECRET = 'MABEL_RELEASE_KEY';
 export const MANIFEST = 'update-manifest.json';
 /** The Linux install's own entry, beside the Windows manifest (LINUXINSTALL-20). */
 export const LINUX_MANIFEST = 'linux-manifest.json';
@@ -64,10 +66,33 @@ export function tagNotes(repoRoot, tag) {
     ]);
 }
 
+const notesFile = tag => `release-notes/${tag.slice(1)}.md`;
+
+/* the checked-out notes as plain text, which is all a tag or a manifest may say */
+function notesText(repoRoot, tag) {
+    const file = notesFile(tag);
+    if (!fs.existsSync(path.join(repoRoot, file)))
+        throw new Error(`${tag} has no ${file}: the notes go in before the tag`);
+    return plainText(parseNotes(read(repoRoot, file).toString('utf8'))).trim();
+}
+
+/* the page's source says what the tag says: `release-page.mjs tag-message` makes the one from the other */
+function checkTagSaysTheNotes(repoRoot, tag, message) {
+    if (message.trim() !== notesText(repoRoot, tag))
+        throw new Error(
+            `${tag}'s message isn't what ${notesFile(tag)} says: tag with the text ` +
+                `node tools/release-page.mjs tag-message ${tag.slice(1)} prints`,
+        );
+}
+
 /** The notes `build`'s arguments name: the tag's (`--tag <vX.Y.Z>`) or a rehearsal's (`--rehearsal`). */
 export function manifestNotes(repoRoot, args) {
     const [flag, tag] = args;
-    if (args.length === 2 && flag === '--tag' && tag) return tagNotes(repoRoot, tag);
+    if (args.length === 2 && flag === '--tag' && tag) {
+        const notes = tagNotes(repoRoot, tag);
+        checkTagSaysTheNotes(repoRoot, tag, notes);
+        return notes;
+    }
     if (args.length === 1 && flag === '--rehearsal') return REHEARSAL_NOTES;
     throw new Error(USAGE);
 }
@@ -75,12 +100,11 @@ export function manifestNotes(repoRoot, args) {
 /** Writes release/update-manifest.json for the built zip; returns its path. */
 export function buildManifest(repoRoot, notes) {
     const { version } = JSON.parse(read(repoRoot, 'package.json').toString('utf8'));
-    const zipName = `GameSlate-${version}-windows.zip`;
+    const zipName = `Mabel-${version}-windows.zip`;
     const text = manifestText({
         version,
         zipName,
         zip: read(repoRoot, `release/${zipName}`),
-        lock: JSON.parse(read(repoRoot, 'plugins.lock.json').toString('utf8')),
         nodePin: readNodePin(read(repoRoot, 'deploy/windows/node.json').toString('utf8')),
         notes,
     });
@@ -93,7 +117,7 @@ export function buildManifest(repoRoot, notes) {
  * release-key statement; returns its path. */
 export function buildLinuxManifest(repoRoot, notes) {
     const { version } = JSON.parse(read(repoRoot, 'package.json').toString('utf8'));
-    const tarName = `gameslate-${version}.tar.gz`;
+    const tarName = `mabel-${version}.tar.gz`;
     const { serial } = parseStatement(read(repoRoot, `${KEYS_DIR}/${STATEMENT}`).toString('utf8'));
     const text = linuxManifestText({
         version,
@@ -142,7 +166,7 @@ export function checkLinuxManifestIsOurs(repoRoot, manifestBytes, tag) {
 
 /* the tarball's own name and address for this release, and a size and sha256 in the right shape */
 function isOurTarball(tarball, version, tag) {
-    const name = `gameslate-${version}.tar.gz`;
+    const name = `mabel-${version}.tar.gz`;
     return (
         tarball?.name === name &&
         tarball?.url === `${RELEASE_DOWNLOADS}/${tag}/${name}` &&
@@ -151,8 +175,8 @@ function isOurTarball(tarball, version, tag) {
     );
 }
 
-/** Refuses a manifest that isn't this checkout's release of `tag`: its product, version, plugin
- * lock and Node must be the committed ones. The build job ran every dependency, so what it wrote
+/** Refuses a manifest that isn't this checkout's release of `tag`: its product, version and Node
+ * must be the committed ones, and it names no plugin (PLUGINS-71). The build job ran every dependency, so what it wrote
  * is checked against the tree before the key vouches for it (UPDATES-04). */
 export function checkManifestIsOurs(repoRoot, manifestBytes, tag) {
     let m;
@@ -165,18 +189,25 @@ export function checkManifestIsOurs(repoRoot, manifestBytes, tag) {
     if (tag !== `v${version}`) throw new Error(`the tag ${tag} isn't package.json's v${version}`);
     if (typeof m?.notes === 'string' && m.notes.trim() === REHEARSAL_NOTES)
         throw new Error(`${MANIFEST} is a rehearsal's (its notes): not signing it`);
-    const lock = JSON.parse(read(repoRoot, 'plugins.lock.json').toString('utf8'));
     const nodePin = readNodePin(read(repoRoot, 'deploy/windows/node.json').toString('utf8'));
     const expected = {
         format: 1,
         product: PRODUCT,
         version,
-        plugins: lock.plugins.map(p => ({ id: p.id, version: p.version, sha256: p.sha256 })),
+        /* a manifest names no plugin (PLUGINS-71): one that does is another's */
+        plugins: undefined,
         node: { version: nodePin.version, sha256: nodePin.sha256 },
     };
     for (const [field, want] of Object.entries(expected))
         if (!isDeepStrictEqual(m?.[field], want))
             throw new Error(`${MANIFEST}'s ${field} isn't this checkout's: not signing it`);
+}
+
+/* the build job ran every dependency: the notes Settings will show are held to the repo's own */
+function checkNotesAreOurs(repoRoot, name, manifestBytes, tag) {
+    const { notes } = JSON.parse(manifestBytes.toString('utf8'));
+    if (notes !== notesText(repoRoot, tag))
+        throw new Error(`${name}'s notes aren't what ${notesFile(tag)} says: not signing it`);
 }
 
 function readCapped(file) {
@@ -213,8 +244,10 @@ export function signRelease(repoRoot, dir, { env, nowMs, tag }) {
         );
     const manifest = readCapped(path.join(dir, MANIFEST));
     checkManifestIsOurs(repoRoot, manifest, tag);
+    checkNotesAreOurs(repoRoot, MANIFEST, manifest, tag);
     const linux = readCapped(path.join(dir, LINUX_MANIFEST));
     checkLinuxManifestIsOurs(repoRoot, linux, tag);
+    checkNotesAreOurs(repoRoot, LINUX_MANIFEST, linux, tag);
     fs.writeFileSync(path.join(dir, `${MANIFEST}.sig`), signFile('manifest', manifest, key));
     fs.writeFileSync(
         path.join(dir, `${LINUX_MANIFEST}.sig`),

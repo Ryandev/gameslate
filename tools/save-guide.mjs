@@ -11,7 +11,7 @@
  *       Saves each url's text to <outDir>/<slug>.txt. With --links, the first url is an index:
  *       the links on it whose address matches <regex> are saved, in page order.
  *
- * The Chrome profile (cookies of a sign-in) lives at GAMESLATE_BROWSER_PROFILE (.env.local).
+ * The Chrome profile (cookies of a sign-in) lives at MABEL_BROWSER_PROFILE (.env.local).
  * Pages are read a few seconds apart. A check page ("Just a moment…") waits up to 15 minutes
  * for someone to clear it in the window. A page saved before is skipped, so a run resumes.
  */
@@ -86,7 +86,7 @@ function parseArgs(argv) {
 
 async function openProfile() {
     const { chromium } = await import('playwright');
-    const profile = requireLocalEnv('GAMESLATE_BROWSER_PROFILE', "save-guide's Chrome profile");
+    const profile = requireLocalEnv('MABEL_BROWSER_PROFILE', "save-guide's Chrome profile");
     fs.mkdirSync(profile, { recursive: true });
     return chromium.launchPersistentContext(profile, {
         channel: 'chrome',

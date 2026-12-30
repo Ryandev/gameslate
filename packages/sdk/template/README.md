@@ -1,13 +1,13 @@
-# gameslate-{{id}}
+# mabelguide-{{id}}
 
-[![CI](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/ci.yml?query=branch%3Amain) [![Release](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/release.yml/badge.svg)](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/release.yml) [![Audit](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/audit.yml/badge.svg?branch=main)](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/audit.yml?query=branch%3Amain)
-A [GameSlate](https://www.npmjs.com/package/@gameslate/sdk) plugin for {{name}}.
+[![CI](https://github.com/mabelguide/mabelguide-{{id}}/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mabelguide/mabelguide-{{id}}/actions/workflows/ci.yml?query=branch%3Amain) [![Release](https://github.com/mabelguide/mabelguide-{{id}}/actions/workflows/release.yml/badge.svg)](https://github.com/mabelguide/mabelguide-{{id}}/actions/workflows/release.yml) [![Audit](https://github.com/mabelguide/mabelguide-{{id}}/actions/workflows/audit.yml/badge.svg?branch=main)](https://github.com/mabelguide/mabelguide-{{id}}/actions/workflows/audit.yml?query=branch%3Amain)
+A [Mabel](https://www.npmjs.com/package/@mabelguide/sdk) plugin for {{name}}.
 
 ```bash
 yarn install     # `init` made this a git repository with its files staged and the hook on;
                  # in a fresh clone, install points git at .githooks: a commit runs the check
 yarn run check   # typecheck, lint caps, tests (in the core's own sandbox), build, validate, support,
-                 # once the machine is quiet: no other GameSlate check running, load below 16
+                 # once the machine is quiet: no other Mabel check running, load below 16
 yarn check-and-commit -m "feat(game): what changed" <path>...   # the check, then a commit of only those paths
 yarn audit:deps  # known advisories and licences of every locked package (needs the network; CI runs it)
 ```
@@ -22,26 +22,26 @@ the review every release gets.
 
 What each game gets, from its `plugin/<game>/README.md` (or `plugin/README.md` in a plugin of one
 game). `yarn support` checks every one against the built code and fails when this table is out of
-date; `yarn gameslate-plugin support plugin --built dist/{{id}} --write` rewrites it.
+date; `yarn mabel-plugin support plugin --built dist/{{id}} --write` rewrites it.
 
-<!-- gameslate:support-table:start -->
+<!-- mabel:support-table:start -->
 
 | Game | Builds | Map & Layers | Camera | Live on Map | Pins & Wayfind | Inventory & Missions | Ref & AI |
 |---|---|---|---|---|---|---|---|
 | [{{name}}](plugin/README.md) | `00000000…` (unit) | _open_ | pan/zoom | — | notes | game icons; no missions | — |
 
-<!-- gameslate:support-table:end -->
+<!-- mabel:support-table:end -->
 
 ## Themes
 
 Each game's look comes from four seed colours sampled from its own screens (`themeFromSeeds` in
-`@gameslate/sdk`). `plugin/theme.test.ts` holds every game's text to 4.5:1, its base dark, its
+`@mabelguide/sdk`). `plugin/theme.test.ts` holds every game's text to 4.5:1, its base dark, its
 accent out of the done green, and every two games apart.
 
 ## Maps and assets from the player's files
 
 Nothing derived from a game is committed: maps, icons and text are built on the player's PC by
-`plugin/assets.ts`, from their own files, when they press Build in GameSlate's settings (the cog).
+`plugin/assets.ts`, from their own files, when they press Build in Mabel's settings (the cog).
 What may be committed is in `.claude/rules/data-licensing.md`. Code ported from another project
 is named in `THIRD_PARTY_NOTICES.md`.
 
@@ -53,25 +53,27 @@ copy it to `.env.local` (git-ignored) and fill in your paths.
 
 ## Verify routes
 
-`verify/` holds routes that run the game to a known moment and check what GameSlate reports
-(`gameslate-plugin verify verify/<route>.json`); `verify/README.md` describes the files.
+`verify/` holds routes that run the game to a known moment and check what Mabel reports
+(`mabel-plugin verify verify/<route>.json`); `verify/README.md` describes the files.
 
 ## Release
 
-Bump the version in `package.json` and `plugin/manifest.json`, then push a `vX.Y.Z` tag. The release
-workflow runs the whole check, then uploads `{{id}}-X.Y.Z.zip`, its `.sha256` and `manifest.json`.
-Players add the plugin in GameSlate's settings (the cog, "Add plugin") with
-`https://github.com/<owner>/gameslate-{{id}}/releases/latest/download/manifest.json`, and GameSlate
+Write `release-notes/<version>.md` (`.claude/rules/commits-and-releases.md`), bump the version in
+`package.json` and `plugin/manifest.json`, and commit. `node tools/release-page.mjs check <version>` says
+whether the notes fit what changed. Then push a `vX.Y.Z` tag. The release workflow runs the whole check,
+makes the release's page from the notes, then uploads `{{id}}-X.Y.Z.zip`, its `.sha256` and `manifest.json`.
+Players add the plugin in Mabel's settings (the cog, "Add plugin") with
+`https://github.com/<owner>/mabelguide-{{id}}/releases/latest/download/manifest.json`, and Mabel
 checks that URL for updates.
 
 ## Disclaimer
 
-GameSlate is an unofficial, free, open source project. It is not made, endorsed or sponsored by, or
+Mabel is an unofficial, free, open source project. It is not made, endorsed or sponsored by, or
 affiliated with, any game's publisher or developer, or any console maker. Game and console names
-are trademarks of their owners and are used only to say what GameSlate works with. This repository
+are trademarks of their owners and are used only to say what Mabel works with. This repository
 contains no games, ROMs, or artwork or audio copied from them: maps and pictures are built on your
 own PC from your own copy of the game.
 
 If you hold rights in something you think this repository contains, please
-[open an issue](https://github.com/Ryandev/gameslate-{{id}}/issues/new) saying what and where, and
+[open an issue](https://github.com/mabelguide/mabelguide-{{id}}/issues/new) saying what and where, and
 it will be looked at promptly.

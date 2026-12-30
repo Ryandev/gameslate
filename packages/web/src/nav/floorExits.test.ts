@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CellView, NavGraph, NavLink } from '@gameslate/sdk';
+import type { CellView, NavGraph, NavLink } from '@mabelguide/sdk';
 import {
     TAG_BOX,
     type ToScreen,

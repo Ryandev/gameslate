@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Puts GameSlate's entry in Steam's own list of non-Steam games, and takes it out
+ * Puts Mabel's entry in Steam's own list of non-Steam games, and takes it out
  * (docs/specs/steam-entry.md, STEAMENTRY-07). That file, shortcuts.vdf, holds every other game the
  * player added, so: it is changed only while Steam is closed (Steam writes it whole when it
  * closes), copied first, spliced rather than rewritten, checked, and moved into place in one step.
@@ -147,7 +147,7 @@ const EMPTY = Buffer.concat([
     Buffer.from([MAP_END]),
 ]);
 
-/* the entry is known by its command, a file only GameSlate puts there: a player can rename an entry
+/* the entry is known by its command, a file only Mabel puts there: a player can rename an entry
  * in Steam, and the app's own name can change */
 const isOurs = command => entry => entry.exe.replace(/^"(.*)"$/, '$1') === command;
 
@@ -244,7 +244,7 @@ const readOrNull = file => {
 
 /* the bytes on the disk before the name points at them, so a power cut leaves the old or the new */
 function writeWhole(file, bytes, mode) {
-    const beside = `${file}.gameslate-new`;
+    const beside = `${file}.mabel-new`;
     fs.rmSync(beside, { force: true });
     const fd = fs.openSync(beside, 'wx', mode);
     try {
@@ -274,7 +274,7 @@ export function changeFile(link, change, { command, assertSteamClosed }) {
     if (after === null) return false;
     checkOthersKept(before ?? EMPTY, after, command);
     const mode = before === null ? 0o644 : fs.statSync(file).mode & 0o777;
-    if (before !== null) writeWhole(`${file}.gameslate-backup`, before, mode);
+    if (before !== null) writeWhole(`${file}.mabel-backup`, before, mode);
     /* asked again at the last moment: Steam may have started, or closed and written, meanwhile */
     assertSteamClosed();
     const now = readOrNull(file);

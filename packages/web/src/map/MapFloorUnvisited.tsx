@@ -1,4 +1,4 @@
-import type { MapLayer } from '@gameslate/sdk';
+import type { MapLayer } from '@mabelguide/sdk';
 import { ownFloors } from '../session/sharedLayers.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import { floorUnvisited, noMapYet } from './floorUnvisited.js';

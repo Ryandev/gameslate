@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { guardNotNull, PluginManifestSchema, type PluginManifest } from '@gameslate/sdk';
+import { guardNotNull, PluginManifestSchema, type PluginManifest } from '@mabelguide/sdk';
 import { PluginControl } from '../plugins/control.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { ConsentDesk } from '../attach/consent-desk.js';
@@ -387,7 +387,7 @@ describe('judging a folder (GAMEDIR-03..06)', () => {
     it.each([
         ['.ssh', /SSH keys/],
         ['Downloads', /Downloads/],
-        ['.config/gameslate', /GameSlate/],
+        ['.config/mabel', /Mabel/],
     ])('GAMEDIR-03: a game folder that is a link into ~/%s is refused as that', (name, why) => {
         const { pc } = rig();
         fs.mkdirSync(path.join(home, name), { recursive: true });
@@ -612,7 +612,7 @@ describe('shown, agreed, remembered (GAMEDIR-06..11)', () => {
         expect(r.running.agreed('demo', 'g')).toEqual(dirs.slice(1));
     });
 
-    it("GAMEDIR-04: GameSlate's own folder, wherever it is kept, is never proposed", () => {
+    it("GAMEDIR-04: Mabel's own folder, wherever it is kept, is never proposed", () => {
         const r = rig();
         touch(path.join(configDir, 'oot.o2r'));
         r.run(path.join(configDir, 'soh'));
@@ -869,6 +869,15 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
         r.run(path.join(home, 'Apps', 'soh', 'soh'));
         const offered = present(foundFolder(r.game, r.pc()), 'no folder found');
         expect(offered.lines).toEqual([{ folder: '~/Apps/soh', files: 'oot.o2r' }]);
+        expect(offered.places).toEqual([
+            {
+                folder: r.running.aliasOf(path.join(home, 'Apps', 'soh')),
+                shown: '~/Apps/soh',
+                sub: null,
+                files: ['oot.o2r'],
+                here: true,
+            },
+        ]);
         expect(r.answer({ id: offered.id, use: true })).toBeNull();
         const grants = new FileGrants(
             path.join(home, 'grants'),
@@ -898,6 +907,11 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
                 files: 'oot.z64, mm.z64; in its mods folder: every .o2r file, every .otr file',
             },
         ]);
+        /* FILES-37: nothing is said of what is inside a folder still to be agreed to */
+        expect(offered.places.map(p => [p.sub, p.files, p.here])).toEqual([
+            [null, ['oot.z64', 'mm.z64'], true],
+            ['mods', ['*.o2r', '*.otr'], undefined],
+        ]);
     });
 
     it('GAMEDIR-08: a yes to a link that has been moved since it was shown records nothing', () => {
@@ -919,10 +933,10 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
         expect(r.running.agreed('demo', 'g')).toEqual([path.join(home, 'b')]);
     });
 
-    it("GAMEDIR-04: GameSlate's own folder is judged with every other, so an agreed one is refused too", () => {
+    it("GAMEDIR-04: Mabel's own folder is judged with every other, so an agreed one is refused too", () => {
         const r = rig();
         const own = judgeRunningFolder(path.join(configDir, 'x'), r.pc());
-        expect(own.kind === 'refused' && own.reason).toMatch(/GameSlate/);
+        expect(own.kind === 'refused' && own.reason).toMatch(/Mabel/);
         expect(judgeRunningFolder(path.dirname(configDir), r.pc()).kind).toBe('refused');
         touch(path.join(configDir, 'sub', 'oot.o2r'));
         fs.writeFileSync(
@@ -931,7 +945,7 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
         );
         const listed = gameFolderChoices(r.game, r.pc());
         expect(listed.sources).toEqual([]);
-        expect(listed.unoffered[0]?.reason).toMatch(/GameSlate/);
+        expect(listed.unoffered[0]?.reason).toMatch(/Mabel/);
     });
 
     it('GAMEDIR-18: a found folder is forgotten when the game stops, and when a new run finds nothing', () => {
@@ -1018,6 +1032,13 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
 const answer = (c: PluginControl, gameId: string, id: string, use: boolean) =>
     foundFolderPosts(c)['/api/plugins/game-folder']?.({ gameId, id, use });
 
+/* a paired screen's listing without `home`, its one field that names the home folder (FILES-38): no
+ * folder's own name holds it */
+const foldersSaid = (c: PluginControl) => {
+    const { home: _home, ...rest } = c.listing(true);
+    return JSON.stringify(rest);
+};
+
 describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
     it("GAMEDIR-12: the process view is the OS layer's, so the folder search names no OS", () => {
         const src = fs.readFileSync(path.join(import.meta.dirname, 'running-folder.ts'), 'utf8');
@@ -1099,12 +1120,12 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
         seenProgram(c, { gameId: 'g', pid: 1 }, () => {});
         const found = c.listing(true).plugins[0]?.games[0]?.found;
         expect(found?.folder).toBe('~/Apps/soh');
-        expect(JSON.stringify(c.listing(true))).not.toContain(home);
+        expect(foldersSaid(c)).not.toContain(home);
         expect(answer(c, 'g', 'wrong', true)).toBe(NOT_THE_OFFER);
         expect(answer(c, 'g', found!.id, true)).toBeNull();
         const [source] = c.listing(true).plugins[0]?.games[0]?.sources ?? [];
         expect(source?.shown).toBe('~/Apps/soh');
-        expect(JSON.stringify(c.listing(true))).not.toContain(home);
+        expect(foldersSaid(c)).not.toContain(home);
         expect(c.startJob('g', present(source, 'no source offered').folder)).toBeNull();
         await new Promise(resolve => setTimeout(resolve, 0));
         expect(started).toEqual([{ inputs: [path.join(dir, 'oot.o2r')] }]);
@@ -1119,56 +1140,74 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
         expect(answer(c, 'nothing', 'x', true)).toMatch(/nothing offers/);
     });
 
+    type Listing = ReturnType<PluginControl['listing']>;
     const fetchListing = (c: PluginControl, paired: boolean) => {
         const route = c
             .routes(() => paired)
             .find(r => r.method === 'GET' && r.path === '/api/plugins');
-        let body = '';
-        route?.handle(
-            {} as never,
-            { writeHead: () => {}, end: (b: string) => (body = b) } as never,
-            '',
+        return new Promise<Listing>(resolve =>
+            route?.handle(
+                {} as never,
+                {
+                    writeHead: () => {},
+                    end: (b: string) => resolve(JSON.parse(b) as Listing),
+                } as never,
+                '',
+            ),
         );
-        return JSON.parse(body) as ReturnType<PluginControl['listing']>;
     };
 
     const listedGame = (listing: ReturnType<PluginControl['listing']>) =>
         present(listing.plugins[0]?.games[0], 'no game listed');
 
-    it('GAMEDIR-16: GET /api/plugins leaves the found folder out for a device that is not paired, and names agreed ones by their last part', () => {
+    it('GAMEDIR-16: GET /api/plugins leaves the found folder out for a device that is not paired, and names agreed ones by their last part', async () => {
         const r = rig();
         const dir = path.join(home, 'Apps', 'soh');
         touch(path.join(dir, 'oot.o2r'), path.join(home, 'Apps', 'two', 'oot.o2r'));
         const { c } = controlWith(r);
         c.setFeature('demo', 'assets', true);
         r.run(path.join(dir, 'soh'));
-        const theGame = listedGame(fetchListing(c, true));
+        const theGame = listedGame(await fetchListing(c, true));
         expect(theGame.found?.folder).toBe('~/Apps/soh');
         expect(answer(c, 'g', present(theGame.found, 'no folder found').id, true)).toBeNull();
         r.run(path.join(home, 'Apps', 'two', 'soh'));
-        const paired = listedGame(fetchListing(c, true));
+        const paired = listedGame(await fetchListing(c, true));
         expect(paired.found?.folder).toBe('~/Apps/two');
         expect(paired.sources.map(s => s.shown)).toContain('~/Apps/soh');
-        const stranger = fetchListing(c, false);
+        const stranger = await fetchListing(c, false);
         const strangerGame = listedGame(stranger);
         expect(strangerGame.found ?? null).toBeNull();
         expect(strangerGame.sources.map(s => s.shown)).toContain('soh');
+        /* FILES-38: a paired screen is told what stands behind the ~, once; a stranger never */
+        const told = await fetchListing(c, true);
+        expect(told.home).toBe(home);
+        expect(JSON.stringify(told).split(home)).toHaveLength(2);
+        expect('home' in stranger).toBe(false);
+        /* FILES-37: the agreed folder is among the game's places, by the name its switch has */
+        expect(paired.places).toContainEqual({
+            folder: paired.sources.find(s => s.shown === '~/Apps/soh')?.folder,
+            shown: '~/Apps/soh',
+            sub: null,
+            files: ['oot.o2r'],
+            here: true,
+        });
+        expect(strangerGame.places?.filter(p => 'here' in p)).toEqual([]);
         expect(JSON.stringify(stranger)).not.toContain('Apps');
         expect(JSON.stringify(stranger)).not.toContain(home);
         /* a listing asked for with no word on who asks is the stranger's */
         expect(listedGame(c.listing()).found ?? null).toBeNull();
     });
 
-    it('FIRSTRUN-92: the found folder and its line are for the PC and a paired device; a stranger gets neither, nor a path', () => {
+    it('FIRSTRUN-92: the found folder and its line are for the PC and a paired device; a stranger gets neither, nor a path', async () => {
         const r = rig();
         touch(path.join(home, 'Apps', 'soh', 'oot.o2r'));
         const { c } = controlWith(r);
         c.setFeature('demo', 'assets', true);
         r.run(path.join(home, 'Apps', 'soh', 'soh'));
-        expect(listedGame(fetchListing(c, true)).found?.lines).toEqual([
+        expect(listedGame(await fetchListing(c, true)).found?.lines).toEqual([
             { folder: '~/Apps/soh', files: 'oot.o2r' },
         ]);
-        const stranger = fetchListing(c, false);
+        const stranger = await fetchListing(c, false);
         expect(listedGame(stranger).found ?? null).toBeNull();
         expect(JSON.stringify(stranger)).not.toContain('Apps');
         expect(JSON.stringify(stranger)).not.toContain(home);
@@ -1208,7 +1247,7 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
             program: 'soh',
             pid: 7,
             buildId: null,
-            started: 'through-gameslate',
+            started: 'through-mabel',
         });
         c.setLoaded(withPlugin);
         expect(c.list(c.pcFolders(), true)[0]?.games[0]?.found?.folder).toBe('~/Apps/soh');

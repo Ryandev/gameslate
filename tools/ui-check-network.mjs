@@ -1,9 +1,8 @@
 /* Offline check of Settings → Share with another device's network switch
- * (docs/specs/network-access.md; ui-check-specs.mjs runs it). The demo's PC starts with the
- * switch off, as every GameSlate does; the page is on 127.0.0.1, this computer.
- * `expect(game, ok, message)` records a failure. */
+ * (docs/specs/network-access.md; ui-check-specs.mjs runs it) against the demo's own PC, which
+ * starts with the switch off, as every Mabel does; the page is on 127.0.0.1, this computer. How
+ * the page is worked is ui-check-add-device.mjs. `expect(game, ok, message)` records a failure. */
 
-import { luminance } from './css-colour.mjs';
 import { openSettingsPage } from './ui-check-nav.mjs';
 
 const MIN_TOUCH_PX = 44;
@@ -12,33 +11,38 @@ const LABEL = 'Let other devices on this network connect';
 /** What Share holds now, measured in the page. */
 async function measureShare(share) {
     return share.evaluate(el => {
-        const sw = [...el.querySelectorAll('button')].find(b =>
-            b.textContent?.includes('Let other devices on this network connect'),
-        );
-        const note = el.querySelector('.network-note');
-        const noteStyle = note ? window.getComputedStyle(note) : null;
-        const shown = n => n !== null && n.getClientRects().length > 0;
+        const sw = el.querySelector('[role="switch"]');
         return {
             switchHeight: sw ? sw.getBoundingClientRect().height : 0,
-            switchOn: sw?.querySelector('.switch.on') !== null && sw !== undefined,
-            noteText: shown(note) ? (note?.textContent ?? '') : '',
-            noteBg: noteStyle?.backgroundColor ?? '',
-            noteInk: noteStyle?.color ?? '',
-            qr: [...el.querySelectorAll('button')].some(
-                b => b.textContent?.trim() === 'Show QR code',
+            switchOn: sw?.getAttribute('aria-checked') === 'true',
+            help: el.querySelector('.share-i') !== null,
+            add: [...el.querySelectorAll('button')].some(
+                b => b.textContent?.trim() === 'Add a device',
             ),
             text: el.textContent ?? '',
         };
     });
 }
 
-/** NETWORK-09, 10, 13, PAIRING-05: off, Share is the switch and its note, no QR code; on, the
- * QR code's link is the landing page on the PC's .local name, not this page's localhost; off again, the QR code goes; a refusal
- * reads in the warning red. */
+/** The address of Add a device's QR code, as the page writes it; the page is left at Share. */
+async function addressShown(page, share) {
+    await share.getByRole('button', { name: 'Add a device' }).click();
+    const address = page.locator('.add-view .add-address');
+    await address.waitFor({ timeout: 10_000 });
+    const text = (await address.textContent())?.trim() ?? '';
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    /* the code just made waits its 15 minutes: cancelled, so the checks after find none */
+    await share.getByRole('button', { name: 'Cancel', exact: true }).click();
+    return text;
+}
+
+/** NETWORK-09, 10, 44, PAIRING-05: off, Share is the switch and its line, and no way to add a
+ * device; on, Add a device's address is the PC's own on the network, not this page's localhost;
+ * off again, it goes; a refusal reads in the warning red. */
 export async function checkNetworkSwitch(page, game, expect) {
     /* the checks before may have left Settings (the report sheet's Escape) */
     const card = await openSettingsPage(page, 'share');
-    const share = card.locator('.share-section');
+    const share = card.locator('.share-page');
     const toggle = share.getByRole('switch', { name: LABEL });
     await toggle.waitFor();
 
@@ -50,8 +54,8 @@ export async function checkNetworkSwitch(page, game, expect) {
     ); /* NETWORK-01 */
     expect(
         game,
-        !off.qr,
-        'Share offers a QR code while no other device can connect',
+        !off.add && !off.help,
+        'Share offers to add a device while none can connect',
     ); /* NETWORK-09 */
     expect(
         game,
@@ -60,36 +64,31 @@ export async function checkNetworkSwitch(page, game, expect) {
     ); /* NETWORK-09 */
     expect(
         game,
-        /public Wi-Fi/.test(off.noteText) && /turn this off there/.test(off.noteText),
-        'no public Wi-Fi line under the switch',
-    ); /* NETWORK-13 */
-    expect(
-        game,
-        off.noteBg !== '' && luminance(off.noteBg) < 0.1 && luminance(off.noteInk) > 0.4,
-        `the switch's note isn't light text on a dark plate (${off.noteInk} on ${off.noteBg})`,
-    ); /* NETWORK-13 */
+        /Turn this on to use Mabel on a phone or tablet/.test(off.text),
+        'Share does not say what turning it on is for',
+    ); /* NETWORK-44 */
 
     await toggle.click();
-    await share.getByRole('button', { name: 'Show QR code' }).waitFor({ timeout: 10_000 });
+    await share.getByRole('button', { name: 'Add a device' }).waitFor({ timeout: 10_000 });
     const on = await measureShare(share);
     expect(game, on.switchOn, "the switch doesn't show on once tapped"); /* NETWORK-09 */
-    await share.getByRole('button', { name: 'Show QR code' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Share with another device' });
-    await sheet.waitFor();
-    const url = (await sheet.locator('.share-url').textContent())?.trim() ?? '';
-    /* never this page's localhost: the landing page on the PC's .local name */
     expect(
         game,
-        /^http:\/\/[a-z0-9.-]+\.local:\d+\/$/.test(url),
-        `the QR code's link is "${url}", not the landing page on the PC's .local name`,
+        on.help && /Turn this off on public Wi-Fi/.test(on.text),
+        'no public Wi-Fi line under the switch',
+    ); /* NETWORK-44 */
+    const url = await addressShown(page, share);
+    /* the PC's address, or its .local name on a machine with no home address: never localhost */
+    expect(
+        game,
+        /^http:\/\/([a-z0-9-]+\.local|(?!127\.)\d+(\.\d+){3}):\d+$/.test(url),
+        `Add a device's address is "${url}", not the PC's on the network`,
     ); /* NETWORK-10, PAIRING-05 */
-    /* its ✕, not Escape: Escape leaves Settings too */
-    await sheet.getByRole('button', { name: 'Close' }).click();
 
     await toggle.click();
-    await share.getByRole('button', { name: 'Show QR code' }).waitFor({ state: 'detached' });
+    await share.getByRole('button', { name: 'Add a device' }).waitFor({ state: 'detached' });
     const back = await measureShare(share);
-    expect(game, !back.switchOn && !back.qr, 'turning it off left the QR code'); /* NETWORK-09 */
+    expect(game, !back.switchOn && !back.add, 'turning it off left Add a device'); /* NETWORK-09 */
 
     /* a failed change (here an answer the page can't read: a 4xx would count as a page error)
      * reads in the warning red, not the note's ink */

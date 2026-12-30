@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guardNotNull, type SpoilerLevel } from '@gameslate/sdk';
+import { guardNotNull, type SpoilerLevel } from '@mabelguide/sdk';
 import { oneLayerMap, pin, state } from '../testing/fixtures.js';
 import { scopeAt } from '../testing/spoilers.js';
 import { mapPieceKeptBack } from './mapPiece.js';

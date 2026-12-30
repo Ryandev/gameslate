@@ -3,7 +3,7 @@ import {
     type GameManifest,
     type LocationMapConfig,
     type MapLayer,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 const SHARED = 'shared';
 

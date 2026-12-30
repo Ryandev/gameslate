@@ -6,7 +6,7 @@ import { PRODUCT_NAME } from '../brand.js';
 
 /*
  * The gaming PC's Factory reset page (docs/specs/pairing.md, PAIRING-19, 62; the shortcut keeps
- * its old name, "Reset GameSlate pairing", until it is renamed): the Steam shortcut opens it in GNOME Web on the TV, where the controller sends only what Steam's desktop
+ * its old name, "Reset Mabel pairing", until it is renamed): the Steam shortcut opens it in GNOME Web on the TV, where the controller sends only what Steam's desktop
  * configuration maps (arrows, Enter, Escape). It asks, as PAIRING-18 does, and resets through the
  * PC's own route (`POST /api/pairing/reset`), so it can do nothing that route doesn't already let
  * the PC do. Everything is in this one answer, its style and script allowed by hash.
@@ -21,10 +21,10 @@ export const RESET_WORDS = {
     keep: 'Keep them',
     remove: 'Remove them all',
     nothing:
-        'No device is paired, there is no main device and no pairing code is waiting: there is nothing to reset.',
+        'No device is paired, there is no primary device and no pairing code is waiting: there is nothing to reset.',
     kept: 'Nothing changed.',
     removed: FACTORY_RESET_DONE,
-    failed: `${PRODUCT_NAME} couldn't be reset. Nothing changed. Try again, or run \`gameslate pairing reset\` over SSH.`,
+    failed: `${PRODUCT_NAME} couldn't be reset. Nothing changed. Try again, or run \`mabel pairing reset\` over SSH.`,
     /* the request may have reached the PC before the connection dropped */
     unanswered: `${PRODUCT_NAME} didn't answer, so this page can't tell whether it was reset: open it again to see what ${PRODUCT_NAME} holds.`,
     close: 'To close this, press the Steam button and choose Exit Game.',
@@ -33,7 +33,7 @@ export const RESET_WORDS = {
 /** How long a press is ignored after the page loads, shows again or the window gains focus. */
 export const SETTLE_MS = 500;
 
-/** How long the page that has reset GameSlate stays readable before it loads GameSlate's own page
+/** How long the page that has reset Mabel stays readable before it loads Mabel's own page
  * (PAIRING-65): nothing on the gaming PC's TV would load it otherwise, so nothing would claim
  * as the PC, and the first device on the network to load it would. */
 export const HOME_MS = 8000;
@@ -165,8 +165,8 @@ const escapeHtml = (text: string) =>
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** What GameSlate holds: paired devices (the main one among them), codes waiting, and whether
- * the PC's own browser is the main device (which no device's record shows). */
+/** What Mabel holds: paired devices (the primary one among them), codes waiting, and whether
+ * the PC's own browser is the primary device (which no device's record shows). */
 export interface Held {
     devices: number;
     pending: number;
@@ -176,7 +176,7 @@ export interface Held {
 /** What pairing holds, leaving out a part that is none. */
 function heldSentence(devices: number, pending: number, pcIsMain: boolean): string {
     const parts = [
-        ...(pcIsMain ? ["This PC's own browser is the main device"] : []),
+        ...(pcIsMain ? ["This PC's own browser is the primary device"] : []),
         ...(devices > 0 ? [`${plural(devices, 'device is', 'devices are')} paired`] : []),
         ...(pending > 0
             ? [`${plural(pending, 'pairing code is', 'pairing codes are')} waiting`]

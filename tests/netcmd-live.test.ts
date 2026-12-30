@@ -2,8 +2,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { GameStateSchema, type GameState } from '@gameslate/sdk';
-import { deadlineIn } from '@gameslate/sources';
+import { GameStateSchema, type GameState } from '@mabelguide/sdk';
+import { deadlineIn } from '@mabelguide/sources';
 import { describe, expect, it } from 'vitest';
 import { gameFolderRoots } from '../packages/daemon/src/game-folders/game-folders.js';
 import { ImageHashes } from '../packages/daemon/src/pack/image-hashes.js';
@@ -14,12 +14,12 @@ import { allowingDesk } from '../packages/daemon/src/testing/consent.js';
 /*
  * NETCMD-17, live: a real RetroArch running Castlevania: Symphony of the Night under pcsx_rearmed,
  * read through its network commands by the daemon's own loop and the released ps1 plugin
- * (dist/plugins, from `yarn build`). Gated: GAMESLATE_NETCMD_LIVE=1, with RetroArch, the core and
- * the disc named by GAMESLATE_RETROARCH, GAMESLATE_PSX_CORE and SOTN_ROM (never printed). The
+ * (dist/plugins, from `yarn build`). Gated: MABEL_NETCMD_LIVE=1, with RetroArch, the core and
+ * the disc named by MABEL_RETROARCH, MABEL_PSX_CORE and SOTN_ROM (never printed). The
  * RetroArch it starts gets its own folders and is stopped by its process group.
  */
 
-const LIVE = process.env.GAMESLATE_NETCMD_LIVE === '1';
+const LIVE = process.env.MABEL_NETCMD_LIVE === '1';
 const SOTN = 'castlevania-sotn';
 /* a port of its own, not the player's 55355 */
 const PORT = 55_473;
@@ -69,10 +69,10 @@ describe.runIf(LIVE)('reading RetroArch over its network commands, live', () => 
     it(
         'NETCMD-17: the SotN plugin streams a decoded state from RetroArch running SotN',
         async () => {
-            const retroArch = required('GAMESLATE_RETROARCH');
-            const core = required('GAMESLATE_PSX_CORE');
+            const retroArch = required('MABEL_RETROARCH');
+            const core = required('MABEL_PSX_CORE');
             const disc = required('SOTN_ROM');
-            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-netcmd-live-'));
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-netcmd-live-'));
             const child = spawn(retroArch, ['--config', retroArchConfig(dir), '-L', core, disc], {
                 detached: true,
                 stdio: 'ignore',

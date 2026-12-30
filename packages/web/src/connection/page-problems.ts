@@ -1,4 +1,4 @@
-import { PageProblemBodySchema, type PageProblemBody } from '@gameslate/sdk';
+import { PageProblemBodySchema, type MapNotDrawn, type PageProblemBody } from '@mabelguide/sdk';
 
 /*
  * The page's own failures, sent to the PC as numbers only (docs/specs/reports.md, REPORTS-18):
@@ -27,7 +27,7 @@ export function ownScript(url: string, origin: string): string | undefined {
 }
 
 function body(
-    kind: PageProblemBody['kind'],
+    kind: 'uncaught-error' | 'unhandled-rejection',
     script: string | undefined,
     line: number,
     column: number,
@@ -95,9 +95,23 @@ export function reportPageProblems(
 
 /** POSTs one to the PC; a failure to is dropped (the page is already failing). */
 export function postPageProblem(b: PageProblemBody): void {
+    /* dropped on purpose: its own catch below says why */
     void fetch('/api/problems/page', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(b),
     }).catch(() => undefined);
+}
+
+const mapFaultsSent = new Set<MapNotDrawn>();
+
+/** Tells the PC what the device refused when the Map couldn't be drawn (REPORTS-56): one word of
+ * the core's own, once each in a page's life. */
+export function postMapNotDrawn(
+    reason: MapNotDrawn,
+    send: (b: PageProblemBody) => void = postPageProblem,
+): void {
+    if (mapFaultsSent.has(reason)) return;
+    mapFaultsSent.add(reason);
+    send({ kind: 'map-not-drawn', reason });
 }

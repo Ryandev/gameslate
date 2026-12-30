@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { buildPin, isWithin, judgeFolder, plainPluginText } from '@gameslate/sdk';
-import type { PluginManifest } from '@gameslate/sdk';
+import { buildPin, isWithin, judgeFolder, plainPluginText } from '@mabelguide/sdk';
+import type { PluginManifest } from '@mabelguide/sdk';
 import { shown, type PcGameFolders } from '../game-folders/game-folders.js';
 import { shownProgramName } from './reading-now.js';
 
@@ -19,7 +19,7 @@ export type Warning =
     | { kind: 'also-wanted'; pluginId: string; plugin: string }
     | { kind: 'found-running' };
 
-export type Started = 'through-gameslate' | 'found-running';
+export type Started = 'through-mabel' | 'found-running';
 
 /** How a build was matched, by the kind its manifest gives it (SETTINGS-48). */
 export type MatchedBy = 'build-id' | 'image';
@@ -81,7 +81,7 @@ function fileWarning(exePath: string, pc: PcGameFolders): Warning | null {
 }
 
 /** Whether "found running" is worth a warning: a Windows run is always found running, never
- * started by GameSlate, so there it tells the player nothing (SETTINGS-622). The run itself
+ * started by Mabel, so there it tells the player nothing (SETTINGS-622). The run itself
  * decides, not the build's name. */
 const isFoundRunningNews = (started: Started, windowsRun: boolean): boolean =>
     started === 'found-running' && !windowsRun;

@@ -1,4 +1,4 @@
-import type { MapsBuilt } from '@gameslate/sdk';
+import type { MapsBuilt } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import {
     MAPS_BUILDER_UNREADABLE,

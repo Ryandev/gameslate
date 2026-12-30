@@ -1,5 +1,5 @@
 import createDebug from 'debug';
-import { pluginPermissions } from '@gameslate/sdk';
+import { pluginPermissions } from '@mabelguide/sdk';
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
 import { knownEntry, type KnownEntry } from './known-plugins.js';
 import type { InstallState } from './install-state.js';
@@ -10,7 +10,7 @@ import type { Choice } from './wanted-file.js';
  * one state to the next, so the installer's own file stays about installing.
  */
 
-const log = createDebug('gameslate:install');
+const log = createDebug('mabel:install');
 
 /** The state after a choice is read: a new `installId` makes it the recorded choice and its ids,
  * those of the index not already here, the wanted ones. The same `installId` changes nothing,
@@ -26,7 +26,7 @@ export function withChoice(
     for (const id of choice.ids) {
         const pin = knownEntry(id, index);
         if (!pin) {
-            log('plugins-wanted.json names %s, which this GameSlate does not hold: left out', id);
+            log('plugins-wanted.json names %s, which this Mabel does not hold: left out', id);
         } else if (!isHere(id) && !state.hidden.includes(id)) {
             wanted[id] = {
                 permissions: pluginPermissions(pin.manifest, PERMISSION_CONTEXT),
@@ -35,7 +35,47 @@ export function withChoice(
             };
         }
     }
-    return { ...state, chosen: choice, wanted };
+    /* a new choice brings back what the player removed under the last one (PLUGINS-05) */
+    return { ...state, chosen: choice, wanted, removed: [] };
+}
+
+/** The state with each id of the recorded choice that is not here wanted again (PLUGINS-91): a
+ * choice read by a build that held plugins left them out of `wanted`, and a later build without
+ * them has nothing to show for it. Not an id the player removed or hid, one already wanted, or
+ * one the index no longer holds (PLUGINS-67). */
+export function withChosenMissing(
+    state: InstallState,
+    index: readonly KnownEntry[],
+    isHere: (id: string) => boolean,
+): InstallState {
+    if (state.chosen === null) return state;
+    const wanted = { ...state.wanted };
+    let added = false;
+    for (const id of state.chosen.ids) {
+        const pin = knownEntry(id, index);
+        if (
+            pin &&
+            !Object.hasOwn(wanted, id) &&
+            !isHere(id) &&
+            !state.hidden.includes(id) &&
+            !state.removed.includes(id)
+        ) {
+            wanted[id] = {
+                permissions: pluginPermissions(pin.manifest, PERMISSION_CONTEXT),
+                reason: null,
+                failedSha256: null,
+            };
+            added = true;
+        }
+    }
+    return added ? { ...state, wanted } : state;
+}
+
+/** The state with `id` noted as removed by the player, or as no longer removed (PLUGINS-91). */
+export function withRemoved(state: InstallState, id: string, removed: boolean): InstallState {
+    const others = state.removed.filter(r => r !== id);
+    if (!removed && others.length === state.removed.length) return state;
+    return { ...state, removed: removed ? [...others, id] : others };
 }
 
 /** The state with `id` hidden or shown (PLUGINS-67). A hidden built-in plugin isn't wanted: it

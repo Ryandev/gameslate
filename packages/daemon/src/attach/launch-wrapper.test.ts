@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { GameState } from '@gameslate/sdk';
-import type { GamePlugin } from '@gameslate/sources';
+import type { GameState } from '@mabelguide/sdk';
+import type { GamePlugin } from '@mabelguide/sources';
 import { describe, expect, it, vi } from 'vitest';
 import { IpcMessageSchema } from '../config/boundaries.js';
 import { LaunchWrapperIpc } from '../ipc-server.js';
@@ -17,12 +17,12 @@ import {
     unstartedFailure,
     WrapperProblems,
 } from './launch-wrapper.js';
-import type * as Sources from '@gameslate/sources';
+import type * as Sources from '@mabelguide/sources';
 
 /* these tests drive the Linux code paths (a fake or the real /proc): the barrel's currentOs is
  * pinned to Linux, so the daemon's own calls do; code inside sources that reads os/current
  * directly is passed its OS where a test needs one */
-vi.mock('@gameslate/sources', async importOriginal => {
+vi.mock('@mabelguide/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     return { ...actual, currentOs: () => actual.osFor('linux') };
 });
@@ -85,7 +85,7 @@ describe('runLaunchWrapper on an OS with no endpoint (OSDIR-05)', () => {
             {} as never,
         );
         expect(code).toBe(2);
-        expect(said).toHaveBeenCalledWith('gameslate run: launch wrappers are Linux only');
+        expect(said).toHaveBeenCalledWith('mabel run: launch wrappers are Linux only');
         said.mockRestore();
     });
 });
@@ -139,10 +139,17 @@ describe('runLaunchWrapper', () => {
             /* REPORTS-25: each connection lets a failed read be told again */
             expect(relinked).toHaveBeenCalledTimes(2);
         } finally {
-            process.kill(sleepChild() ?? 0, 'SIGTERM');
-            await run;
-            await ipc.stop();
-            fs.rmSync(dir, { recursive: true, force: true });
+            /* no sleep when the wrapper never started it: the failure above is then the one to see */
+            const sleep = sleepChild();
+            try {
+                if (sleep !== undefined) {
+                    process.kill(sleep, 'SIGTERM');
+                    await run;
+                }
+            } finally {
+                await ipc.stop();
+                fs.rmSync(dir, { recursive: true, force: true });
+            }
         }
         /* and so does the game's end (its session stops) */
         expect(tellAgain).toHaveBeenCalledTimes(1);
@@ -213,7 +220,7 @@ describe('a game that cannot be started (FIRSTRUN-24)', () => {
         const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         try {
             const code = await runLaunchWrapper(
-                ['gameslate-no-such-command'],
+                ['mabel-no-such-command'],
                 { kind: 'unix-socket', path: path.join(dir, 's') },
                 {
                     plugins: [],
@@ -225,7 +232,7 @@ describe('a game that cannot be started (FIRSTRUN-24)', () => {
             );
             expect(code).toBe(127);
             expect(said).toHaveBeenCalledWith(
-                "gameslate run: Couldn't find gameslate-no-such-command. If it's in this folder, type ./gameslate-no-such-command",
+                "mabel run: Couldn't find mabel-no-such-command. If it's in this folder, type ./mabel-no-such-command",
             );
         } finally {
             said.mockRestore();

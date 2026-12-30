@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import { SettingsButton, SettingsButtons } from './SettingsButton.js';
 import { keepFocusIn, useRestoreFocus } from './useModalFocus.js';
 

@@ -1,33 +1,33 @@
-# @gameslate/sdk
+# @mabelguide/sdk
 
-Build plugins for **GameSlate**, a second-screen companion for PC games: a daemon on the gaming
+Build plugins for **Mabel**, a second-screen companion for PC games: a daemon on the gaming
 PC reads the game and streams it to a web app on phones and tablets (map, inventory, missions,
 AI hints).
 
-A plugin teaches GameSlate one family of games. It only **decodes**: the core attaches to the game,
+A plugin teaches Mabel one family of games. It only **decodes**: the core attaches to the game,
 runs the plugin in a QuickJS sandbox, validates everything it returns, and owns the UI.
 
 ## What's in the package
 
 | Import | For |
 |---|---|
-| `@gameslate/sdk` | Game state, catalogue (items, missions, collectibles, pins), conditions, map and asset schemas, `Bytes`, `yaz0Decode` |
-| `@gameslate/sdk/plugin` | The plugin contract (`GamePlugin`, `GameMemory`, `AssetExtractor`, `PluginModule`), `seqlockSample`, and the sandbox adapters |
-| `@gameslate/sdk/host` | (Node) the core's own sandbox and checks, for testing a built plugin the way the core runs it |
-| `gameslate-plugin init` | Scaffolds a new plugin repository: an example plugin, a test in the core's sandbox, CI |
-| `gameslate-plugin build` | Builds a plugin folder into what the core loads |
-| `gameslate-plugin validate` | Checks a built plugin exactly as the core does: manifest, contract, hashes, and its code loaded in the sandbox |
-| `gameslate-plugin verify` | Runs the game to a known moment (an emulator save state) and checks what a local GameSlate daemon reports, plus the emulator's own memory reads, against a `verify.json` |
-| `gameslate-plugin addresses` | A game's address table from its decompilation: globals from its symbol maps (less a revision delta when it builds another revision), struct offsets, sizes and constants from a clang probe of its headers |
+| `@mabelguide/sdk` | Game state, catalogue (items, missions, collectibles, pins), conditions, map and asset schemas, `Bytes`, `yaz0Decode` |
+| `@mabelguide/sdk/plugin` | The plugin contract (`GamePlugin`, `GameMemory`, `AssetExtractor`, `PluginModule`), `seqlockSample`, and the sandbox adapters |
+| `@mabelguide/sdk/host` | (Node) the core's own sandbox and checks, for testing a built plugin the way the core runs it |
+| `mabel-plugin init` | Scaffolds a new plugin repository: an example plugin, a test in the core's sandbox, CI |
+| `mabel-plugin build` | Builds a plugin folder into what the core loads |
+| `mabel-plugin validate` | Checks a built plugin exactly as the core does: manifest, contract, hashes, and its code loaded in the sandbox |
+| `mabel-plugin verify` | Runs the game to a known moment (an emulator save state) and checks what a local Mabel daemon reports, plus the emulator's own memory reads, against a `verify.json` |
+| `mabel-plugin addresses` | A game's address table from its decompilation: globals from its symbol maps (less a revision delta when it builds another revision), struct offsets, sizes and constants from a clang probe of its headers |
 
-New plugin repos also get two agent skills in `.claude/skills/`: `build-gameslate-plugin` (from
-choosing a state source to release) and `verify-gameslate-plugin`.
+New plugin repos also get two agent skills in `.claude/skills/`: `build-mabel-plugin` (from
+choosing a state source to release) and `verify-mabel-plugin`.
 
 ## Start a plugin
 
 ```bash
-yarn dlx -p @gameslate/sdk gameslate-plugin init gameslate-mygame --id mygame --name "My Game"
-cd gameslate-mygame && yarn install && yarn run check
+yarn dlx -p @mabelguide/sdk mabel-plugin init mabelguide-mygame --id mygame --name "My Game"
+cd mabelguide-mygame && yarn install && yarn run check
 ```
 
 `init` makes the folder a git repository (or uses the `.git` already there), stages the files
@@ -43,14 +43,14 @@ wasm/*.wasm     optional: WebAssembly modules for hot loops, built by the repo's
 ```
 
 ```bash
-gameslate-plugin build ./my-plugin --out ./dist/my-plugin --tested-with 2.3.0
-gameslate-plugin validate ./dist/my-plugin
+mabel-plugin build ./my-plugin --out ./dist/my-plugin --tested-with 2.3.0
+mabel-plugin validate ./dist/my-plugin
 ```
 
 For a release, `--release <dir>` also writes `<id>-<version>.zip`, its `.sha256`, and the published
 `manifest.json` naming the zip and its sha256 (`bundle`). Upload all three: players add the plugin in
-GameSlate's settings by the manifest's URL (for GitHub,
-`https://github.com/<owner>/<repo>/releases/latest/download/manifest.json`), and GameSlate checks it
+Mabel's settings by the manifest's URL (for GitHub,
+`https://github.com/<owner>/<repo>/releases/latest/download/manifest.json`), and Mabel checks it
 for updates. An update asking for new permissions (another game's memory, another folder, another
 download) waits for the player's consent; any other installs itself. All of a plugin's code runs in
 the sandbox: there is no `extract` module any more, and the build refuses an `extract.ts`.
@@ -71,12 +71,12 @@ validates it and writes every file.
 
 The sandbox refuses a call of more than 65535 arguments, where Node (and so vitest) takes far more:
 `Math.min(...xs)`, `out.push(...items)` or `String.fromCharCode(...bytes)` over a map's worth of
-data passes the tests and fails in the core. So `gameslate-plugin build` refuses a spread argument,
+data passes the tests and fails in the core. So `mabel-plugin build` refuses a spread argument,
 and `x.apply(t, list)` (also `x['apply']`, `apply.call`), `Reflect.apply(fn, t, list)` and
 `Reflect.construct(C, list)` with a list that isn't an array literal, in the plugin's own code,
 naming the file and line; a file it can't parse fails the build too. Fold and append by loop with
 `extent(values, what)` (`{ min, max }`; throws on no values or a non-finite one) and
-`append(into, items)` from `@gameslate/sdk`. A spread whose length the code fixes (four header
+`append(into, items)` from `@mabelguide/sdk`. A spread whose length the code fixes (four header
 bytes, a triangle's corners) stays with `/* spread-ok: <why> */` on the line directly above its
 statement (a function, class, `export default` or class property counts as one). The marker covers
 the calls that start on that statement's first line, including those of a statement nested there
@@ -97,12 +97,79 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.54.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract.
+`0.5.x` to `0.58.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract.
 
+- **0.58.0** (CHAT-20 to CHAT-22, #1153): what there is to use in a room, for the built-in chat. A
+  catalogue may name the kinds (`roomThings`: `id`, `name`, `workedBy`, `does`, `note`, the words
+  `states: { used, unused }`, `moves` for one that rises and sinks, and `reference`, the Ref entry that says how it is worked), and a floor
+  of a built map may place them (`things`: `id`, `kind`, `room`, `world`, `when`, `usedWhen`,
+  `revealWhen`, `changes`, the ids of the things in the same room it changes, and, on a door,
+  `barredBy`: what stands in its way while that is used, and `until`, what moves it). A question then
+  carries those of the player's room, with whether each is used now, how far it is and which way. A
+  placed thing holds no words: they are the catalogue's. Nothing of it is drawn on the Map. **A plugin
+  that sets either sets `minSdk` to this version, 0.58.0** (0.57.0 is published without them): the schemas are strict, so an older core refuses
+  them.
+- **0.58.0** (MAP-595, MAP-596): `selectMapLayer` no longer holds a floor the map doesn't have (a floor left over from another place is replaced at once); the Map in the web app makes a held floor choice again when the hold ends. A plugin changes nothing.
+- **0.58.0** (REPORTS-56): `PageProblemBodySchema` also takes `map-not-drawn` with a `reason`
+  (`MapNotDrawnSchema`), and a page's `ProblemRecord` may be one. Core-internal: a plugin never sees it.
+- **0.57.0** (PAIRING-137 to 139): a paired device in `PairingView` may carry `givenName`, the name
+  typed for it, beside `name`, the PC's guess; `PairingRenameBodySchema`, `DEVICE_NAME_MAX` and
+  `deviceLabel(device)` go with it. Core-internal: a plugin never sees it.
+- **0.57.0** (FILES-34 to 42, SETTINGS-857): the plugin listing says what is read folder by folder
+  (`places`: `readPlaces`, `mergedPlaces`), each marked with whether it is on the PC and why one that is there is not used, and names the PC's
+  home folder once (`home`) to a paired screen; `files.notHere` is gone. Each says too whether the
+  player switched it off (`blocked`, and `offInside` for one inside a `*`), and a folder found for a game has all its question lists (`found.asked`). A manifest folder holding a character that isn't drawn is refused
+  (no released plugin has one); a plugin changes nothing else.
+- **0.57.0** (RELPAGE-01 to RELPAGE-13): a new plugin repo's release has a page players can read, made from
+  `release-notes/<version>.md`, which is written before the tag: a title, what to do first, and a few bullets
+  per game that changed, with the change log folded below. `node tools/release-page.mjs check <version>` says
+  what is missing, and the release stops without notes that fit what changed. An existing repo takes
+  `tools/release-page.mjs`, `release-notes.mjs`, `release-private.mjs`, `release-draft.mjs`, `plugin/release-page.test.ts` and the
+  template's `.github/workflows/release.yml` (with its own id for `{{id}}`) together.
+- **0.57.0** (TEMPLATE-18): `@mabelguide/sdk/testing` exports `playOutOfOrder(catalogue, needed, story?)`, for a plugin's own
+  tests. `needed` lists the steps the story can't go on without, each with those that must be done before it. It gives a line
+  for each needed step Next would keep a player from: its chapter comes after one that ends on a step they can leave out, or
+  its own chapter's last step can be done first, or one that waits for it is told in an earlier chapter. It throws when a step
+  left out reads done all the same (a story told by one number): list what waits for it. Never import it from `live.ts`; a plugin whose tests import it needs this sdk
+  version in its devDependency, and no `minSdk`.
+- **0.56.0** (MISSIONS-67 to MISSIONS-72, #1129): a walkthrough's chapter and step may carry a `when` (a
+  condition): which of a game's stories it belongs to. While it isn't met, or can't be read yet, it
+  isn't there: not drawn, not counted, never Next, no mark on the Map, and a chapter left with no
+  step goes too. (A Ref `when` that can't be read is still drawn.) `walkthroughNow(walkthrough,
+  state, ctx)` gives the walkthrough as it is now, and `findNextStep` and `walkthroughReach` ask it
+  themselves. While a step whose `when` can't be read may come first, `findNextStep` gives null, and
+  `readNext` tells that (`unread`) from nothing left (`none`). `playAsNext(catalogue, story)` in
+  `@mabelguide/sdk/testing` plays one story at a time, and throws when a step waits for a story it
+  wasn't given. With stories told apart by a flag or a counter it can't tell that one was forgotten,
+  so pass each one. A pack without `when` is unchanged. **A plugin that sets a walkthrough `when` sets `minSdk` to this
+  version**: the schema is strict, so an older core refuses it.
+- **0.55.0** (SETTINGS-832, #1067): a core refuses a plugin built for contract 4, which it used to load
+  with its emulated games read by header only. A build that says no kind is not a manifest at any
+  contract, and the reason says the contract ("built for plugin contract 4, this core speaks 5").
+  `PREVIOUS_SDK_API` and `HEADER_ONLY_REFUSED_FROM` are gone, `buildPin` no longer returns
+  `{ kind: 'unsaid' }`, and `PermissionContext` no longer has `readByHeader`. Every plugin pinned
+  in the core is contract 5; rebuild any other for contract 5, with `kind` (and `sha1` for images)
+  on every build.
+  `contractProblemOfRaw(raw)` reads a raw manifest's `sdkApi` before the schema, so the player reads that sentence whatever else the manifest holds.
+- **0.55.0** (MAP-590 to MAP-593): for a picture of another shape than the outline. A `cellAreas` area of a cell
+  the map layer names a condition for (`exploredWhen`, `secretWhen`, `drawnWhen`) is what the picture and its
+  fog are cut to; an area of any other cell marks a list's rows and nothing else, as before. A map layer's
+  `opensAs: 'outline'` opens it in Outline until the player picks a mode on such a map, whatever they picked
+  on others. New `layerNamesCell(layer, cell)`. A plugin that relies on either sets `minSdk` to the version
+  that has them: an older core cuts the picture to the outline's shapes and opens every map in Render.
+- **0.55.0** (BROWSER-10, #1091): `namesMatcher` no longer builds a regular expression with a
+  lookbehind, which Safari reads only from 16.4. It matches the same texts. A plugin changes nothing.
+- **0.55.0** (SPOILERS-84): `spoilerView` takes `SpoilerFacts.saveRead`, and `saveReadIn(state)` says
+  whether a state is a save's (false only on the `title` phase). While none is read, a thing whose
+  found state is unknown and whose pack set no reveal is a "?" at the two lower levels, never drawn
+  by name; `unseenNames` keeps its name back too. A plugin changes nothing.
+- **0.55.0** (SETTINGS-833, #1050): `worksWhere(builds, listed)` says where a PC game works from its
+  manifest's program builds (`linux`, `proton`, `windows`), and the plugin listing's games carry it as
+  an optional `where`. A plugin changes nothing.
 - **0.54.0** (BRAND-09, #1042): a plugin's WebAssembly may import its reads from `mabel` too, beside the name
   released plugins use: the same functions behind both. A module that asks for any other name, or for both,
   is refused, and the refusal lists what may be imported. A plugin whose module imports from `mabel` sets
-  `minSdk` to 0.54.0 or later (`MABEL_IMPORT_SDK`), and `gameslate-plugin validate` fails without it. For
+  `minSdk` to 0.54.0 or later (`MABEL_IMPORT_SDK`), and `mabel-plugin validate` fails without it. For
   hosts, `WASM_HOST_MODULE` is now `WASM_HOST_MODULES`, the list of both.
 - **0.54.0** (MAP-579 to MAP-581, #1064): a map layer's `drawnWhen` (a condition per cell id, the ids
   `exploredWhen` takes) draws a cell only while its condition is met, at every spoiler level,
@@ -120,7 +187,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   with `sha1` gives a list of one). The permission names up to three of
   the sha1s, cut short, then how many more; its key lists them sorted, so an update that adds or drops one asks the player again and a one-sha1 build's
   key is as it was. The template's `pin-provenance.test.ts` traces every sha1 of a `sha1s` build.
-- **0.54.0** (PAIRING-111): `MakeMainAnswerSchema` and `MakeMainAnswer`, the answer of `POST /api/pairing/main` between the daemon and the web app: `{ view, before }`, `view` the PC's `PairingView` and `before` the old main device's `{ id, name }` or `null`. Plugins never see it; it is core-internal, so no plugin's `minSdk` changes.
+- **0.54.0** (PAIRING-111): `MakeMainAnswerSchema` and `MakeMainAnswer`, the answer of `POST /api/pairing/main` between the daemon and the web app: `{ view, before }`, `view` the PC's `PairingView` and `before` the old primary device's `{ id, name }` or `null`. Plugins never see it; it is core-internal, so no plugin's `minSdk` changes.
 - **0.54.0** (SETTINGS-716): `MapsBuilt` of state `none` has two optional fields, `someBuilt` (a stopped
   build left maps on the PC, so a page offers Delete) and `cancelled` (the last run was cancelled, by the
   player's no or a delete, so the PC builds nothing by itself). Both are `true` or left out, and an older
@@ -130,7 +197,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   or doesn't load is dropped and the working one kept, and `checkError` then reads "<version>
   couldn't be installed: <the reason>, <the working version> is still in use". Nothing else changes
   in the shape.
-- **0.54.0** (OVERLAP-13 to 17, #815): `gameslate-plugin overlap <sourcesDir> <file>... --order` lists each
+- **0.54.0** (OVERLAP-13 to 17, #815): `mabel-plugin overlap <sourcesDir> <file>... --order` lists each
   passage of ours (a paragraph, or a string of a code file) that tells a source passage's points in
   the source's order: the longest common subsequence of stemmed content words is 0.6 or more of the
   shorter passage's (5+ words), against a source passage of like length. Each line gives file:line,
@@ -154,7 +221,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   `PairingClaimBodySchema` (`POST /api/pairing/claim`) is `{ touch?: boolean }`; both stay strict,
   so any other key is still refused. The PC only picks between its own fixed names with it and it
   decides no level. No plugin is affected: a plugin never posts to these routes.
-- **0.54.0** (PLUGINS-60): `gameslate-plugin validate` refuses a plugin with a pack whose game has a map
+- **0.54.0** (PLUGINS-60): `mabel-plugin validate` refuses a plugin with a pack whose game has a map
   (it doesn't say `panels: { map: false }`) but neither `registry/games/<id>/manifest.json` nor asset
   code that builds that game's maps: the problem starts `map:` and names the missing file. A plugin
   that passed before without one now fails validate; add the manifest, or `panels: { map: false }` if
@@ -171,10 +238,10 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   arrival; reached any other way (following the player, the Whole map, the place list) it opens its
   card. The core never reads the exit's label. An older core ignores the field and opens the card,
   so a plugin using it requires the sdk that holds it.
-- **0.52.0** (LICENCE-05): `gameslate-plugin build` copies the plugin repository's `LICENSE` into the
-  plugin, beside `THIRD_PARTY_NOTICES.md`. GameSlate itself is now under the GNU GPL, version 3 or
+- **0.52.0** (LICENCE-05): `mabel-plugin build` copies the plugin repository's `LICENSE` into the
+  plugin, beside `THIRD_PARTY_NOTICES.md`. Mabel itself is now under the GNU GPL, version 3 or
   later; this package and its template stay MIT, and a plugin may carry any licence
-  (`PLUGIN-EXCEPTION.md` in GameSlate's repository). The template's rules, review lens and skill say
+  (`PLUGIN-EXCEPTION.md` in Mabel's repository). The template's rules, review lens and skill say
   so, and that a plugin has the licence in its own `LICENSE`. The credit of the traced N64 pad now stays in a
   plugin's bundle, and the package carries `THIRD_PARTY_NOTICES.md`, which it names.
 - **0.51.0** (MAP-544 to MAP-551, #829): a map layer may carry `camera`, twelve numbers (a 3x4 matrix,
@@ -234,9 +301,9 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   the file and the pack, so a plugin using either declares `minSdk` 0.47.0 or newer. `droppedBy` is
   at most 200 characters. Nothing of it goes to the chat or off the PC.
 - **0.46.0** (SETTINGS-173, SHELL-58, #741): a plugin's "May read" line for a program named `*.exe`
-  ends "when you start it, and GameSlate asks" on a Windows PC only (a game is found running
+  ends "when you start it, and Mabel asks" on a Windows PC only (a game is found running
   there), "when it runs in an emulator" for an emulator's game there, and "when you launch it
-  through GameSlate" on any other PC: `PermissionContext` gains an optional `windows()`, which the
+  through Mabel" on any other PC: `PermissionContext` gains an optional `windows()`, which the
   daemon fills from the PC's own system. `GET /api/network` gains an optional `windowsGames`
   (whether the core lists a Windows game). Words and one optional field: no key or contract
   changes, so nothing asks again.
@@ -252,12 +319,12 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   holding a `{ ref }`, fails the whole views parse, not that entry alone: let the pack's code pick
   the pin and send that one with no `when`.
 - **0.45.0** (WINGAME-13, #719): the reading-now list (`how`) may say "program's memory", for a PC game
-  GameSlate reads on Windows through the program's own memory, besides "launch wrapper", "emulator's
+  Mabel reads on Windows through the program's own memory, besides "launch wrapper", "emulator's
   memory" and "through RetroArch's network commands".
 - **0.45.0** (SUPPORT-28, #729): the support list's `map.render` is labelled "Picture of the rooms"
   (it was "Map drawn", which read as "not yet" for a game with an outline map); READMEs say it after
   the next `support --write`.
-- **0.45.0** (SUPPORT-26, #729): `gameslate-plugin move-support` no longer refuses a game whose README
+- **0.45.0** (SUPPORT-26, #729): `mabel-plugin move-support` no longer refuses a game whose README
   says `items: partial`: it writes the partial with an empty note and lists it as to be filled in
   (`MoveSupportResult.toFill`); the `support` check still refuses the record until the note is written.
 - **0.45.0** (SUPPORT-27, #729): the `support` check refuses a file name, a spec id or a working word
@@ -283,8 +350,8 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   only with a `playthrough: { date }` on record, else 4.5; the weights and cut-offs are constants
   in `support-stars.ts`). The README's generated block carries the stars line. It adds what was tested (version, system, what it runs in, how, by `human` or `AI`), the name
   to show, official links (https only, never a game or archive file) and an empty `pictures` field.
-  `gameslate-plugin support` reads the file when there is one, else the README's YAML, says which
-  it read, and keeps the README's generated block in step. `gameslate-plugin move-support
+  `mabel-plugin support` reads the file when there is one, else the README's YAML, says which
+  it read, and keeps the README's generated block in step. `mabel-plugin move-support
   <gamesDir>` moves a plugin's READMEs over, and a new plugin starts with the file. Exports
   `SupportFileSchema`, `parseSupportFile`, `supportScore`, `moveSupportToFiles` and the block
   helpers; a plugin using the file requires this version, since an older `support` command would
@@ -299,7 +366,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   is not marked `ground` or `walls`, has paths, is no cell-areas layer, and is in an ink the app does
   not keep for fills. It lists nothing for a drawing with no `heights`; a plugin tests that it
   returns none, so a temple's outline does not show every storey's edges at once.
-- **0.44.0** (SETTINGS-147, #707): `minSdkProblemOfRaw` reads a manifest's `minSdk` before its schema is parsed, and `readPluginManifest` and the core's install use it, so a plugin made for a newer GameSlate is refused with "This plugin needs a newer GameSlate" and not a schema error from a shape the older core can't read. `minSdkProblem`'s sentence is now that one.
+- **0.44.0** (SETTINGS-147, #707): `minSdkProblemOfRaw` reads a manifest's `minSdk` before its schema is parsed, and `readPluginManifest` and the core's install use it, so a plugin made for a newer Mabel is refused with "This plugin needs a newer Mabel" and not a schema error from a shape the older core can't read. `minSdkProblem`'s sentence is now that one.
 - **0.44.0** (SETTINGS-147, #707): a plugin version's parts are at most 9 digits each (`PluginVersionSchema`, and the plain version `minSdk` is read as before the schema), so a long number is no version and cannot reach the compare or a refusal sentence. A pack check refusing a longer version is not a `minSdk` matter.
 - **0.44.0** (SETTINGS-151 to SETTINGS-154, #708): a game in a plugin's manifest may carry `mapsSince`, the first plugin version whose built maps and pictures for that game come out as the installed ones do (`MAPS_SINCE_SDK`, 0.44.0: a plugin using it declares `minSdk` 0.44.0 or later, since an older core's strict schema refuses the key; its value is a plain `major.minor.patch` not later than the plugin's own version). The core asks to rebuild a game's maps only when they were built by an earlier plugin version than `mapsSince`, or by other asset code where the game has none; a release that changes only a game's text, or another game's maps, no longer asks. Raise it only in a release whose asset code changes that game's maps (`yarn release-plugins --maps <id>/<game>=changed|same` sets it).
 - **0.44.0** (MAP-457, #626): a live enemy, a live NPC or a landmark may carry `notes`, a key of the
@@ -314,7 +381,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   the quest off the Missions page, met or unknown draws it, and unlike `availableWhen` it is no
   sign the player has reached the quest. A `when` naming something undeclared is reported.
 - **0.43.0** (MAP-439 to MAP-443, #695): the web now draws a registry pin's `goal` (the field is read since sdk 0.42.0, which draws every goal pin at once): the Whole map shows a goal pin only while Next is that goal (or always, for `always: true`) and marks it with the Next ring and label, nothing is filtered out of the registry's pins, and the new `knownGoalPins(walkthrough)` lists the goal pins a walkthrough names for a pack to check its pins against (`goalPinProblems`); a plugin whose pins carry `goal` declares `minSdk` 0.43.0 or later, the first core that draws them only while Next names them.
-- **0.43.0** (ITEMS-85, #619): a checklist entry takes an optional `opens: { checklist: <set id> }`, as a counter does: its row leads to that list. `gameslate-plugin validate` and the pack contract refuse an `opens` naming no set. A plugin using it declares the `minSdk` of the release that carries it: an older core's strict schema refuses all of the plugin's packs.
+- **0.43.0** (ITEMS-85, #619): a checklist entry takes an optional `opens: { checklist: <set id> }`, as a counter does: its row leads to that list. `mabel-plugin validate` and the pack contract refuse an `opens` naming no set. A plugin using it declares the `minSdk` of the release that carries it: an older core's strict schema refuses all of the plugin's packs.
 - **0.43.0** (REFMAN-01, REFMAN-21): a manual takes up to 16 sections (12 before), and its `logo` is
   no longer drawn in the bar of pages. No pack changes.
 - **0.43.0** (PADREF-11): the N64 pad has the real shell's outline, and its buttons sit where the
@@ -332,23 +399,23 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
 - **0.42.0** (REFMAN-47, #540): the pack check reads a manual section's own `when` and `revealWhen` like any other condition: an unknown item or counter in either is a problem naming the section and the key (`conditionSites`).
 - **0.42.0** (REMOTE-29, #668): the plugin template's `tools/remote-check.mjs` (and its `.d.mts` and `plugin/remote-check.test.ts`) is the core's again: a remote check the PC stopped for printing nothing fails as "stopped: no output … run it again", not as a failing check. An existing plugin repo copies the three files by hand; no `minSdk` needed.
 - **0.42.0** (MAP-427, MAP-428, #690): a registry pin's `goal` takes an optional `always: true`: such a pin is drawn by the normal rules and only marked while Next is that goal. `goalPinVisible` is true for it whatever Next is, and the new `goalPinMarked(pin, next)` says when it is the mark of the goal Next names (a goal, a Next that names one, both ids equal; `null` marks nothing). The mark is the spoiler-sensitive part, since an `always` pin is always drawn: the caller of `goalPinVisible` and `goalPinMarked` passes `null` whenever Next shows nothing (MAP-425). `goalPinVisible`, `goalPinMarked`, `goalPinProblems` and their types are now exported from the sdk entry. A plugin using `always` declares `minSdk` 0.42.0, as for `goal`.
-- **0.41.0** (SETTINGS-142..146, FILES-31, #341): `~/.local/share/soh`, where Ship of Harkinian 9.3's AppImage keeps a new install's files, is a game folder a manifest may offer (that folder and its named subfolders alone: nothing else under `~/.local/share`, no hidden folder below it; never-readable places and links still judged where they lead). A plugin offering it requires `@gameslate/sdk` ^0.41.0 (an older core refuses the manifest); it should list the files it reads by name in `files` (`*.o2r`, `*.otr`, `shipofharkinian.json`, `mods/*.o2r`) rather than the type `.json`. The player is asked again on the update that adds the folder.
+- **0.41.0** (SETTINGS-142..146, FILES-31, #341): `~/.local/share/soh`, where Ship of Harkinian 9.3's AppImage keeps a new install's files, is a game folder a manifest may offer (that folder and its named subfolders alone: nothing else under `~/.local/share`, no hidden folder below it; never-readable places and links still judged where they lead). A plugin offering it requires `@mabelguide/sdk` ^0.41.0 (an older core refuses the manifest); it should list the files it reads by name in `files` (`*.o2r`, `*.otr`, `shipofharkinian.json`, `mods/*.o2r`) rather than the type `.json`. The player is asked again on the update that adds the folder.
 - **0.41.0** (REMOTE-01, #573): the plugin template's `plugin/remote-check.test.ts` is the core's again: it also holds when a git hook's `GIT_DIR`, `GIT_INDEX_FILE` and `GIT_WORK_TREE` name another repo. An existing plugin repo copies the one test by hand; no `minSdk` needed.
 - **0.40.0** (ITEMS-81, #655): a `slotGrid` layout may say `count: false`: its heading shows no "2/2" total, for a grid of what is in hand ("Carrying now") rather than a set to fill. A plugin using it needs `minSdk` 0.40.0.
 - **0.39.1** (PADREF-76 to PADREF-79, #540): the PlayStation pad's Start and Select sit in the middle of the pad's centre band, its L2 and R2 are centred on L1 and R1, and every pad's D-pad cross has rounded outer corners. Drawing data only.
 - **0.39.1** (ITEMS-80, MAP-367, #610): `progressCountProblems` now covers a counter with
-  `role: 'keys'` (health, magic and armor stay passed over); `gameslate-plugin validate` makes the
+  `role: 'keys'` (health, magic and armor stay passed over); `mabel-plugin validate` makes the
   warning a problem once `PROGRESS_COUNTS_REFUSED` is switched on (off for now); new
   `navReturnProblems(graphs, oneWay?)` lists a way to another floor with no way back, a `drop`
   excepted, a real one-way door named in `oneWay` with why.
-- **0.39.1** (OVERLAP-12, #633): `gameslate-plugin overlap` names every file it cannot read (missing, a directory, no permission) one line each and exits 2 before checking any, in place of a stack trace.
+- **0.39.1** (OVERLAP-12, #633): `mabel-plugin overlap` names every file it cannot read (missing, a directory, no permission) one line each and exits 2 before checking any, in place of a stack trace.
 - **0.39.1** (REMOTE-24 to REMOTE-27, #632): the plugin template's remote check keeps a lease on its run, so
   a laptop that vanishes frees its slot on the checking PC after about 90 seconds and says why.
 - **0.39.0** (MAP-340, MAP-341, #604): a walk link may name the map `cell` its near side is in, as a
   pin does; the Map side of it follows. Optional: walk
   data without it reads as before. New exports `cellWithheld` and `navLinkCellProblems(gameId, graphs,
   layers)`, which a plugin's extractor test asks whether a link names a cell its floor's `exploredWhen`
-  doesn't. A plugin naming a cell on a link requires `@gameslate/sdk` ^0.39.0, since an older core strips it.
+  doesn't. A plugin naming a cell on a link requires `@mabelguide/sdk` ^0.39.0, since an older core strips it.
 - **0.39.0** (PADREF-66, PADREF-67, #540): a pad row's `withDirection` also goes on a row whose `buttons` hold the D-pad (a move that presses the D-pad by itself, Castlevania's Duck), not only on one whose `with` does. A pack that uses it sets `minSdk` to `0.39.0`: an older core refuses the row.
 - **0.39.0** (PADREF-75): the PS pad's L2 and R2 and the Xbox pad's LT and RT run their sides down under L1 and R1 (LB and RB), which cover them, so the picture shows their side curves and top with no loose corner. Their outline paths changed; a pack's `buttons` ids did not.
 - **0.39.0** (MISSIONS-37, #568): `findNextStep` also returns `passedOver`, the steps with no done condition between the furthest step done and the next step. Additive: which step is next is unchanged; no `minSdk` needed.
@@ -371,7 +438,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
 - **0.38.0** (PADREF-53 to PADREF-55, #540): a pad row takes `withDirection`, the way a held D-pad is
   held (`up`, `down`, `left`, `right`, `forward`, `back` and the diagonals), and a `PadUse` carries
   it. A pack that uses it sets `minSdk` to `0.38.0`: the row schema is strict.
-- **0.38.0** (TEMPLATE-15): `@gameslate/sdk/testing` exports `playAsNext`, the walk that plays a
+- **0.38.0** (TEMPLATE-15): `@mabelguide/sdk/testing` exports `playAsNext`, the walk that plays a
   pack's walkthrough as the Next step and lists each held-back name a step's title gives away, for a
   plugin's own tests (the template's next-step test uses it). Never import it from `live.ts`. A new
   entry; a plugin whose tests import it needs this sdk version in its devDependency.
@@ -409,11 +476,11 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   below spoiler level 3, the pin is not drawn, named (a link, the chat, a button) or counted until
   it is found. **A plugin that sets `cell` requires the sdk that ships it**: `LandmarkSchema` is
   not strict, so an older core strips `cell` without a word and draws the pin.
-- **0.31.0** (OVERLAP-05 to 07, #305): `gameslate-plugin overlap` reads each
+- **0.31.0** (OVERLAP-05 to 07, #305): `mabel-plugin overlap` reads each
   line-end hyphen on its own, so a run through both a split word and a wrapped compound matches;
   `--paraphrase` no longer cuts a sentence at a word split over lines and reads a wrapped
   compound as kept too.
-- **0.31.0** (OVERLAP-08 to 10, #378): `gameslate-plugin overlap` joins a word split
+- **0.31.0** (OVERLAP-08 to 10, #378): `mabel-plugin overlap` joins a word split
   at a line-end U+2010 or U+2011 as it does one split at a hyphen, in `--paraphrase` too. The run
   search now has a step bound sized to the text's own split words, so a text it cannot search in
   linear time makes the command throw instead of hanging.
@@ -505,7 +572,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   `exploredWhen`, as a pin's, MAP-99): at "Only what I've found" one in a cell not yet explored is
   not drawn on the Map or named to the chat (an enemy the player has hurt still is).
   `actorsInDrawnCells` and `stateWithDrawnActors` are the one rule. **A plugin that sets it requires
-  `@gameslate/sdk` ^0.34.0**: an older core drops `cell` and draws the actor.
+  `@mabelguide/sdk` ^0.34.0**: an older core drops `cell` and draws the actor.
 - **0.34.0** (ITEMS-64, ITEMS-74, #256): a checklist set (`collectibles`) may set
   `namesSafe: true` when its names are no spoiler (a cup or planet list whose names Missions already
   shows): its rows are named at every spoiler level, found or not, on the sheet and the map, and
@@ -541,7 +608,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   it is in (`filters`). **A plugin whose catalogue or notes file uses `levelProgress` or
   `filters` sets `minSdk` to `0.33.0`**: those schemas are strict, so an older core refuses
   them. An older core drops `health` and `boss`.
-- **0.32.0** (OVERLAP-11, #423): `gameslate-plugin overlap` finds a verbatim copy of any length; a
+- **0.32.0** (OVERLAP-11, #423): `mabel-plugin overlap` finds a verbatim copy of any length; a
   very long one used to overflow the stack.
 - **0.32.0** (MAP-62 to MAP-64, SPOILERS-39, #271): a pin category may set `stillAPlace: true`,
   for pins the game marks done that are still a place to go (an opened door, a lift, a shortcut).
@@ -581,7 +648,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   plain label for the game version it matches, which the core shows as "Works with" when it finds a
   game in a version no plugin lists. **A plugin that labels a build sets `minSdk` to `0.31.0` or
   later**: an older core refuses the whole manifest. `BUILD_VERSION_SDK` names that version.
-- **0.26.0** (OVERLAP-01 to 03, #209): `gameslate-plugin overlap <sourcesDir> <file>... --paraphrase`
+- **0.26.0** (OVERLAP-01 to 03, #209): `mabel-plugin overlap <sourcesDir> <file>... --paraphrase`
   lists each sentence with 0.6+ of its stemmed content words (4+) in one source sentence, beside
   that sentence, for a person to read (`findParaphrases`, `formatParaphrase`). It never fails.
 - **0.28.0** (MAP-56 to 61, #273): GS3D version 2, a mesh with an index block (each distinct
@@ -592,7 +659,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   older core refuses version 2 and the player gets no 3D map. Version 1 meshes still read.
 - **0.25.0** (SETTINGS-104 to 106, #25, #199): `NEVER_READ`, the core's fixed list of programs no
   plugin may read (browsers, password managers and keyrings, chat apps, mail, Steam's client and
-  GameSlate itself), with `isNeverRead` and `neverReadName` to match a program's name (case and
+  Mabel itself), with `isNeverRead` and `neverReadName` to match a program's name (case and
   `.exe` ignored, a replaced file's ` (deleted)` dropped). A plugin can't add to it or turn it off.
 - **0.24.0** (MISSIONS-29, MISSIONS-30, #185): a `labels` output may name a mission step's id as well as a mission's, and
   the label is then that step's text. An id that names no mission and no step, or more than one
@@ -618,7 +685,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   drawn first as the Where line) and `tip` (a sentence on how to fight it, drawn last), both longer
   than a `stats` value (QUEST-13); and the catalogue's `actorNotes.reference` may set `namesSafe`,
   so Ref's list names every actor below spoiler level 3 even where the game records no meeting
-  (QUEST-14). A plugin using any of them requires `@gameslate/sdk` ^0.22.0: the schemas are strict,
+  (QUEST-14). A plugin using any of them requires `@mabelguide/sdk` ^0.22.0: the schemas are strict,
   so an older core refuses the file or the pack.
 - **0.21.0**: an objective that only flags (or items, or a condition) complete reads **unknown**,
   not incomplete, while the state can't say (none of its flags streamed, an item unread):
@@ -633,7 +700,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
 - **0.20.0**: the live socket says when the plugin reading the game failed a read: a
   `game:reading` message, and `hello`'s optional `readingStopped`, carry `ReadingStopped` (the
   plugin's and the game's names from the manifest, and the problem's id) or null. In
-  `@gameslate/sdk/host`, `onProblem` is also told the call a fault was in (`SandboxCall`): a
+  `@mabelguide/sdk/host`, `onProblem` is also told the call a fault was in (`SandboxCall`): a
   failed `poll` stops the reading. Nothing a plugin writes changes.
 - **0.19.0**: co-op partners (COOP-01): a state's optional `partners`, each
   `{ player, locationId?, position? }` (`PartnerSchema`, `MAX_PLAYER_NUMBER`). `player` is their
@@ -674,7 +741,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   level above, and the core's registry check refuses a manifest that fails it. Test your extractor
   with it.
 - **0.15.1**: a new plugin's `yarn run check` and `check-and-commit` first wait for a quiet
-  machine (`tools/wait-for-quiet.mjs`, the core's own copy): no other GameSlate full check running,
+  machine (`tools/wait-for-quiet.mjs`, the core's own copy): no other Mabel full check running,
   the core's or a plugin's, and the load average below 16. An existing plugin copies the tool and
   wraps its two scripts by hand. The core's messages gain the https certificate check
   (`AuthorityCheckSchema`, `authorityText`), `foldersError` and the disc status `cant-tell`.
@@ -684,7 +751,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   FILES-01..03). A build hands the asset code only the files that match, never a hidden one;
   `subfolders` and `extensions` still say the same thing (`*.z64`, `mods/*.z64`) and can't be
   given beside `files`. A manifest using `files` must declare `minSdk: "0.15.0"`. Don't move a
-  plugin to `files` until a GameSlate with 0.15.0 has reached the players: an older core's
+  plugin to `files` until a Mabel with 0.15.0 has reached the players: an older core's
   strict schema refuses the key, so its update screen can only say it can't read the manifest
   (`docs/specs/plugin-files.md`). A manifest's folder holding a control, format or line-break
   character is refused (FILES-05), as are a folder over 200 characters, a subfolder over 64 and
@@ -696,7 +763,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
 - **0.14.0**: a manifest may carry `minSdk`, the oldest core sdk a plugin needs, and a core
   refuses a plugin whose `minSdk` is newer than its own sdk, at install and at every load, with
   the reason in the cog (`minSdkProblem`, `SDK_VERSION`; SETTINGS-65..68). Set it only when the
-  plugin uses a feature marked here as added in 0.14.0 or later ("requires `@gameslate/sdk`
+  plugin uses a feature marked here as added in 0.14.0 or later ("requires `@mabelguide/sdk`
   ^x.y.z"); a lower value is refused by the manifest schema, since a core with this check has every
   older feature already. Never the sdk you build with, which would make every older core refuse a
   plugin that uses nothing new. It protects only cores that have this check, and a core older than
@@ -719,12 +786,12 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   grouped into a count, never tapped, moved aside or faded where they'd cover a pin, and below
   spoiler level 3 one with an area waits for the player to reach it (MAP-31). Below level 3 a
   cell not explored (MAP-19) is now one flat grey fog rather than its outline. A plugin using
-  `placeNames` requires `@gameslate/sdk` ^0.12.0: an older core drops the field, so its names
+  `placeNames` requires `@mabelguide/sdk` ^0.12.0: an older core drops the field, so its names
   show nowhere.
 - **0.11.0**: an actor note's drop may carry `hadWhen`, the game's own record that the player
   has had it (a rare-drop bit): the card, on a pin or in Ref, ticks the drop once it holds and
   draws nothing while it's unmet or unread (QUEST-12). A plugin using it requires
-  `@gameslate/sdk` ^0.11.0: the notes schema is strict, so an older core refuses the file.
+  `@mabelguide/sdk` ^0.11.0: the notes schema is strict, so an older core refuses the file.
 - **0.10.0**: a checklist's rows can be places on the map: an entry's `mapCell` names the cell its
   place's drawings tag (`data-cell`). Map Options then has "<list title> left", which veils every
   cell of the list not yet found and edges, dashed, each one not read, by `mapCellMarks(rows,
@@ -732,12 +799,12 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   names), and a row or a place's heading opens the map on its cells (MAP-29, MAP-30, ITEMS-45). A drawing that draws cells only as part
   of bigger shapes (a room of several cells) adds a `cellAreas: true` floorplan layer, one path
   a cell with its `cells`, which the map never draws and reads only for the marks. A plugin
-  using either requires `@gameslate/sdk` ^0.10.0: the schemas are strict, so an older core
+  using either requires `@mabelguide/sdk` ^0.10.0: the schemas are strict, so an older core
   refuses its packs.
 - **0.9.0**: an actor note may name its `picture`: the id of an `image` output of `purpose:
   'actor'` the same game's assets build. Ref's list of actors shows it before each name, and the
   card (the row's and the map's) above the facts (QUEST-11). Several notes may name one picture. A
-  plugin using it requires `@gameslate/sdk` ^0.9.0: the notes schema is strict, so an older core
+  plugin using it requires `@mabelguide/sdk` ^0.9.0: the notes schema is strict, so an older core
   refuses the file.
 - **0.8.1**: the README support check counts the actor-notes Ref section (`actorNotes.reference`) after the catalogue's own sections, as Ref draws it, so a README listing it under `panels.reference` passes.
 - **0.8.0**: design rule 12, every progress count opens what's left. A counter may name the
@@ -747,7 +814,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   join its list only while `when` holds (ITEMS-43), and a set of hundreds lists only what's left
   (`rows: 'left'`, ITEMS-44). Actor notes take each actor's `name` and the game's record of
   meeting it (`seenWhen`), and `actorNotes.reference` draws them as a Ref section (QUEST-09,
-  QUEST-10). A plugin using any of them requires `@gameslate/sdk` ^0.8.0: the schemas are strict,
+  QUEST-10). A plugin using any of them requires `@mabelguide/sdk` ^0.8.0: the schemas are strict,
   so an older core refuses its packs.
 - **0.7.6**: a Missions section can carry a `revealWhen` (`missionSections: [{ section,
   revealWhen }]`, its `note` now optional beside it). Below spoiler level 3 the whole section,
@@ -755,7 +822,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   titles are unseen names to the chat (SPOILERS-29).
   `isMissionSectionWithheld(level, { section, sections }, state, ctx)` says whether a level
   leaves one out. `spoilerProblems` reads a section's heading, note and quest titles as
-  drawn under it. A plugin using it requires `@gameslate/sdk` ^0.7.6: an older core refuses all
+  drawn under it. A plugin using it requires `@mabelguide/sdk` ^0.7.6: an older core refuses all
   its packs.
 - **0.7.5**: a `duration` counter below zero is a hacked clock and shows signed
   (`formatDuration(-1000)` is `-0'01"000`), no longer a malformed value, and
@@ -773,7 +840,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   take, a layer drawing a floorplan no asset builds), with `floorplansFromOtherAssets` and
   `floorplanFile`. A map layer may now draw a floorplan another asset of the same game builds, so
   a drawing several places share is built once (MAP-21); a core before this fails each asset
-  whose layer does, so a plugin relying on it requires `@gameslate/sdk` ^0.7.3. A counter row
+  whose layer does, so a plugin relying on it requires `@mabelguide/sdk` ^0.7.3. A counter row
   cell saying "Pack error" carries the reason in `packError`, which the core draws as the Items
   card draws it (ITEMS-39).
 - **0.7.2**: `counterRowViews` draws a `percent` or `duration` counter as its card
@@ -791,7 +858,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
 - **0.7.1**: asset code reads each input at most 3 times its size plus 64 MB per sandbox
   (`ASSET_LIMITS.inputReadPasses`, the core's SETTINGS-64): past that the asset fails, naming the
   file, and the sandbox is switched off even if the code caught the error. Keep what you parse
-  across assets (gameslate-n64's extractors keep the ROM) rather than reading a file again for
+  across assets (mabelguide-n64's extractors keep the ROM) rather than reading a file again for
   each. The core takes a file over 4 GiB only from a location that declares its `extensions`
   (up to 64 GiB, SETTINGS-52).
 - **0.7.0**: a `percent` counter takes `decimals` (0 to 3), so 2006 of 1000 shows "200.6%"
@@ -811,7 +878,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   0.6.0's gaps: Items' key and token row honours a counter's `revealWhen`, a count of what's kept
   back never counts what isn't read, a pin's held-back context has its own Reveal, and the
   buttons under an AI reply name nothing unseen (SPOILERS-21 to 25). **A plugin using any of the
-  new fields requires `@gameslate/sdk` ^0.7.0**: the schemas are strict, so an older core refuses
+  new fields requires `@mabelguide/sdk` ^0.7.0**: the schemas are strict, so an older core refuses
   all of the plugin's packs.
 - **0.6.0**: one spoiler level per game decides what the core draws of what the player hasn't
   found (the core's `docs/specs/spoilers.md`, design rule 11): a pack says when a thing is safe to
@@ -827,7 +894,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   lists always-drawn text (a chip, a title) that names a thing the pack gates, and the template's
   pack test asserts it's empty. `findPinRevealWhen`, `findPinContextRevealWhen`, `findPinArea`
   and `isPinFindable` read a pin's own field, else the first matching rule's. **A plugin using
-  any of the new fields requires `@gameslate/sdk` ^0.6.0**: the schemas are strict, so an older
+  any of the new fields requires `@mabelguide/sdk` ^0.6.0**: the schemas are strict, so an older
   core refuses all of the plugin's packs. Setting none of them is fine: a title naming something
   unseen is held back with it.
 - **0.5.18**: a catalogue mission gains `where`, `needsText` and `reward` (a sentence or
@@ -837,13 +904,13 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   tiers out of order as elsewhere. A Reference entry gains `icon`, an icon id the player's
   assets build, drawn where an `item`'s picture is (its row, its card, its slot; a slot section
   takes it in place of an item) for an entry that isn't a catalogue item; with `item` too, the
-  item's picture wins (QUEST-08). **A plugin using any of them requires `@gameslate/sdk`
+  item's picture wins (QUEST-08). **A plugin using any of them requires `@mabelguide/sdk`
   ^0.5.18**: both schemas are strict, so an older core refuses all of the plugin's packs.
 - **0.5.17**: a timeline entry (`ui.timelines`) gains `where`, `needsText` and `reward` (a
   sentence or tiers, as on a checklist entry), drawn as the labelled lines Where, Needs, Reward
   under its `when` and before its `detail` (MISSIONS-22). The views schema refuses a blank one,
   tiers whose counts don't rise or repeat, and more than 100 tiers. **A plugin using them
-  requires `@gameslate/sdk` ^0.5.17**: an older core drops the unknown keys, so the reward
+  requires `@mabelguide/sdk` ^0.5.17**: an older core drops the unknown keys, so the reward
   would show nowhere.
 - **0.5.16**: an entry's facts on labelled lines wherever it opens, and rewards in tiers. A
   Reference entry, and so an `itemGuide` entry, gains `needsText` (a requirement in words, drawn
@@ -854,21 +921,21 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   `checkCatalogue` refuses a blank `where`, `needsText`, reward or tier, and tiers whose counts
   don't rise or repeat. A Ref entry's `where` that a pack already gives is drawn as the Where
   line, with nothing to change. **A plugin using `needsText`, a Ref `reward` or tiers requires
-  `@gameslate/sdk` ^0.5.16**: an older core refuses the unknown key or shape, and so all its
+  `@mabelguide/sdk` ^0.5.16**: an older core refuses the unknown key or shape, and so all its
   packs.
 - **0.5.15**: an optional `reward` on a checklist entry: what getting it gives beyond the thing
   itself. An opened row draws its facts as labelled lines, Where, Needs, Reward, in that order,
   and leaves out a line it has nothing for (ITEMS-32, design rule 10); `checkCatalogue` refuses a
-  `where` or `reward` with no words. **A plugin using `reward` requires `@gameslate/sdk`
+  `where` or `reward` with no words. **A plugin using `reward` requires `@mabelguide/sdk`
   ^0.5.15**: an older core refuses the unknown key, and so all its packs.
 - **0.5.14**: three optional fields on a checklist entry: `where` (where it is and how to get it,
   a sentence), `needItems` (catalogue item ids, each shown held or not, as a Ref entry's needs are)
   and `icon` (a picture from the player's assets, greyed until collected). `checkCatalogue` refuses
   an unknown `needItems` id (ITEMS-27, ITEMS-28). **A plugin using them requires
-  `@gameslate/sdk` ^0.5.14**: an older core refuses the unknown keys, and so all its packs.
+  `@mabelguide/sdk` ^0.5.14**: an older core refuses the unknown keys, and so all its packs.
 - **0.5.13**: `repeatedCountWarnings(catalogue)` lists the counts the Inventory tab would show
   twice: a counter in the counter row and a `counters` layout, in two layouts, or a health or
-  magic counter (the vitals bar's) in a layout too. `gameslate-plugin validate` prints them as
+  magic counter (the vitals bar's) in a layout too. `mabel-plugin validate` prints them as
   warnings and still passes (ITEMS-26). Nothing in the contract changes.
 - **0.5.12**: two optional additions for an inventory read in part. `GameState.inventoryUnread`
   lists the item ids the decoder doesn't read while it reads the rest (an item no menu confirmed):
@@ -881,12 +948,12 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   later stage in `inventoryUnread`: then the latest stage known held, counted held). `checkCatalogue` refuses a
   chain naming an unknown item, an empty one, and a stage in two slots; `slotItemIds(slot)` lists
   a slot's items. `layoutSlotViews` gives each slot its `status` and `held` (for the count). **A plugin using either needs a
-  core built on sdk >= 0.5.12 (require `@gameslate/sdk` ^0.5.12):** an older core's
+  core built on sdk >= 0.5.12 (require `@mabelguide/sdk` ^0.5.12):** an older core's
   `GameStateSchema` drops `inventoryUnread` (so those items read "not held" again), and its
   catalogue schema refuses a `chain` slot, and with it all of the plugin's packs.
-  `gameslate-plugin overlap` reads a code file's (`.ts`, `.js`, `.json`) string literals alone,
+  `mabel-plugin overlap` reads a code file's (`.ts`, `.js`, `.json`) string literals alone,
   each its own (`isCodeFile`), so a notes array or an id beside its name isn't a shared run.
-- **0.5.11**: `gameslate-plugin overlap` fails when the sources come from fewer than three
+- **0.5.11**: `mabel-plugin overlap` fails when the sources come from fewer than three
   sites (`sourceSites`: a folder under `sources/`, or a file's name up to its first `-`), so a
   guide's facts can be checked against each other.
 - **0.5.10**: `yaz0Decode`, Nintendo's Yaz0 decompression (the GameCube's archives, the Zelda
@@ -975,7 +1042,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
 - **0.4.9**: offered folders are game folders only (`homeFolderProblem`, `gameFolderProblem`):
   a game in a Steam library's `steamapps/common`, ChimeraOS content, or `~/Games`, `~/ROMs`,
   `~/roms`, `~/Emulation`, `~/retrodeck`; never the home folder, Steam's settings, keys and
-  keyrings, browser profiles, GameSlate's own folders or a Wine prefix's `drive_c/users` and
+  keyrings, browser profiles, Mabel's own folders or a Wine prefix's `drive_c/users` and
   `drive_c/Program Files…/Steam`. A manifest offering another folder (`~/.var/app/...`,
   `~/Documents`) no longer parses. `judgeFolder` tells a never-readable folder from one merely
   elsewhere; `PluginView` games list `unoffered` folders with why. No contract change.
@@ -1041,7 +1108,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   the next step behind a tap. `getReferenceEntryStatus`, `getStepStatus`, `getChapterStatus`
   and `findNextStep` read them (an unread flag is untracked, never "not done");
   `checkCatalogue` refuses unknown items, bad conditions and duplicate step ids in them.
-  `gameslate-plugin overlap` lists the runs of 6+ words guide text shares with its sources.
+  `mabel-plugin overlap` lists the runs of 6+ words guide text shares with its sources.
   **A plugin using the guide fields needs a core built on sdk >= 0.4.1:** an older core's
   catalogue schema refuses them. A catalogue's `itemGuide` (an item's entry, shown on its
   inventory slot); a reference entry's `where` (a detail's subheading) and `uses` (one bullet
@@ -1115,7 +1182,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   >= 0.3.35, deployed with it:** an older core's sandbox parses plugin state with
   `GameStateSchema` and rejects the state, and an older web tab rejects a patch with
   `removed: ['inventory']`.
-- **0.3.34**: `gameslate-plugin build` refuses a type assertion other than `as const` in the
+- **0.3.34**: `mabel-plugin build` refuses a type assertion other than `as const` in the
   plugin's own bundled code (not tests, `.d.ts` or `node_modules`), naming file:line.
 - **0.3.33**: the Limitations check nests as Markdown does: an item indented as far as its
   parent's text (2 spaces under `- `, as Prettier writes it) is nested, not a top-level bullet
@@ -1124,27 +1191,27 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   support check refuses one with no bullets, a top-level bullet that doesn't start with
   `**Not tracked:**`, `**Not shown:**`, `**Can be wrong:**` or `**Not supported:**`, or those
   labels out of order (the build skill, §7, says what goes under each). `QuickJsGuest` and
-  `PluginSandbox` (from `@gameslate/sdk/host`) take an optional `now: () => number` clock, in
+  `PluginSandbox` (from `@mabelguide/sdk/host`) take an optional `now: () => number` clock, in
   milliseconds, that their time budgets are kept by, so a test can drive the budget on its own
   clock. Left out, it is `performance.now()`: monotonic, so a step of the wall clock (WSL, NTP)
   can't interrupt a healthy plugin.
-- **0.3.27**: \`runInSandbox(code, dir, budgetMs)\` from \`@gameslate/sdk/build\`, for tests: bundles
+- **0.3.27**: \`runInSandbox(code, dir, budgetMs)\` from \`@mabelguide/sdk/build\`, for tests: bundles
   \`code\` and runs it in QuickJS as the core does, so a cost only the sandbox has (a string built
   by \`+=\`) fails a test instead of a player's build.
 - **0.3.26**: `Bytes#toString` decodes 8 KiB per call and joins the pieces, since building the
   string a byte at a time was quadratic in QuickJS (a 1 MB string took 147 s). `isCoreInput(name)`
   and `REGISTRY_INPUT_NAME` name the inputs the core adds (the registry manifest, downloads), which
   code reading every picked file must leave out.
-- **0.3.25**: `extent` and `append` fold and append by loop; `gameslate-plugin build` refuses a
+- **0.3.25**: `extent` and `append` fold and append by loop; `mabel-plugin build` refuses a
   call whose argument count is an array's length (a spread argument, `.apply`, `Reflect.apply`,
   `Reflect.construct`) unless a `/* spread-ok: <why> */` marker sits directly above its
   statement: the sandbox refuses more than 65535 arguments. The sdk now depends on `typescript` (the check
   parses the plugin's source).
-- **0.3.24**: `gameslate-plugin addresses` takes `sourceTypes` (`[{ file, types }]`): types a
+- **0.3.24**: `mabel-plugin addresses` takes `sourceTypes` (`[{ file, types }]`): types a
   decomp declares only in a `.c` file, lifted into the probe at probe time so their `offsetof`
   and `sizeof` can be checked. A declaration inside an `#if` region, or holding a preprocessor
   line, is refused.
-- **0.3.22**: plugins may bundle WebAssembly. `gameslate-plugin build`
+- **0.3.22**: plugins may bundle WebAssembly. `mabel-plugin build`
   copies `wasm/*.wasm` into the build and pins each in the manifest's `wasm`; code calls them with
   `wasmModule('<file>.wasm')` (`call`, `read`, `write`, `memoryBytes`). A module may import only
   `env.memory` and, in asset code, the sandbox's `input_read`; the core caps its memory and stops a
@@ -1152,20 +1219,20 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   "WebAssembly for hot loops" has the toolchain flags.
 - **0.3.19**: no plugin code runs outside the sandbox.
   - `extract` (`afterAssets`, `pythonExtract`) is gone from the contract: the manifest schema is
-    strict and refuses it, and `gameslate-plugin build` refuses an `extract.ts`;
+    strict and refuses it, and `mabel-plugin build` refuses an `extract.ts`;
   - games declare `downloads: [{ id, url, sha256 }]`, fetched by the core and read as the input
     `downloads/<id>`;
   - a `notes` asset output (`{ kind: 'notes', id, json }`, the text of one JSON object), written as
     `notes/<id>.json` for a pack's `localSource`.
-- **Earlier 0.3** (version not recorded): `gameslate-plugin addresses` takes `statics`,
+- **Earlier 0.3** (version not recorded): `mabel-plugin addresses` takes `statics`,
   file-static variables placed at their object's section base in the ld map plus the offset
   their accessor shows (IDO keeps statics out of the map), each with its `evidence`.
-- **0.3.9**: `gameslate-plugin addresses` takes `expectSizes` and fails
+- **0.3.9**: `mabel-plugin addresses` takes `expectSizes` and fails
   when the probe disagrees with a size the decomp states. `verify.json`'s `expect` also checks the inventory (`has`,
   `lacks`, `exactly`), the equipped item (`null` for nothing) and flags; a flag the state doesn't
   report is a mismatch, not false.
-- **0.3.8:** `verify.json` `steps` drive an emulator to its moment through GameSlate's
-  `gameslate drive`, with any `emulator` command:
+- **0.3.8:** `verify.json` `steps` drive an emulator to its moment through Mabel's
+  `mabel drive`, with any `emulator` command:
   - `press` once, until a check matches, or taking turns between keys;
   - `waitFor` a check;
   - `waitMs`;
@@ -1175,7 +1242,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   reads in a row.
 
   Also in 0.3.8:
-  - `gameslate-plugin addresses <spec.json>`: a decomp's addresses, offsets and sizes as a
+  - `mabel-plugin addresses <spec.json>`: a decomp's addresses, offsets and sizes as a
     TypeScript table that names its sources;
   - `verify.json`'s `ui` screenshots each of the app's tabs (Map, Inventory, Missions, Ref) at a
     phone's width, or the tabs you list;
@@ -1192,7 +1259,7 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
     `~/.local/share`, `~/.steam`);
   - `afterAssets` steps replace `pythonExtract` (deprecated; both removed in 0.3.19);
   - `raToGuest` / `guestToRa` translate RetroAchievements' N64 addresses;
-  - `gameslate-plugin verify`, and the two agent skills in the template;
+  - `mabel-plugin verify`, and the two agent skills in the template;
   - a plugin's sandbox refuses a build none of its sources verified, instead of using the first
     source.
 
@@ -1212,9 +1279,9 @@ use counted; the NAMEDCOND-06 cap, well above the biggest pack known). It is a n
 
 ## Licence
 
-MIT, and so is the template `gameslate-plugin init` copies. GameSlate itself is under the GNU GPL,
+MIT, and so is the template `mabel-plugin init` copies. Mabel itself is under the GNU GPL,
 version 3 or later, with a permission for plugins
-([PLUGIN-EXCEPTION.md](https://github.com/Ryandev/gameslate/blob/main/PLUGIN-EXCEPTION.md)): your
+([PLUGIN-EXCEPTION.md](https://github.com/mabelguide/mabelguide/blob/main/PLUGIN-EXCEPTION.md)): your
 plugin may carry any licence you like, a closed one included. Put yours in the repo's `LICENSE`; the
 build copies it into the plugin, beside `THIRD_PARTY_LICENSES.txt`, which carries the notices of the
 sdk and the packages your bundle holds and must stay with it.

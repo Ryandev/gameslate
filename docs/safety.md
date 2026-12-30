@@ -1,24 +1,24 @@
-# What GameSlate reads, fetches and sends
+# What Mabel reads, fetches and sends
 
 The exact, complete facts behind the short answers in the README's "Is it safe?" and in the site's
 FAQ. What we promise, and what holds each promise, is in [PRINCIPLES.md](../PRINCIPLES.md).
 
 ## What it reads
 
-GameSlate only reads the game you play. It never writes to a game's memory, files or saves.
+Mabel only reads the game you play. It never writes to a game's memory, files or saves.
 
 - **On Linux** it opens the game's memory for reading only, and only that of a game you started
-  through GameSlate.
+  through Mabel.
 - **On Windows** it asks Windows for the right to read and look at the program, and for no other. It
-  opens only RetroArch and DuckStation, and the PC games on GameSlate's own list, once you've said yes
+  opens only RetroArch and DuckStation, and the PC games on Mabel's own list, once you've said yes
   to that game.
 - **To build maps** it reads the game files it lists when it asks you, once you've said yes.
-- **One exception, for developers:** `gameslate drive`, which tests plugins. It can press keys into a
+- **One exception, for developers:** `mabel drive`, which tests plugins. It can press keys into a
   window, send RetroArch a command, pause a program, write to the memory of an emulator it starts
   itself, and put a save into an emulator's own profile. It does nothing unless you type it, and it is
   not in the builds players install, from the release after 2.4.2 on
   ([PRINCIPLES-14](specs/principles.md)).
-- **Anti-cheat:** as a project rule, none of GameSlate's plugins is for a game with anti-cheat
+- **Anti-cheat:** as a project rule, none of Mabel's plugins is for a game with anti-cheat
   ([which games we support](which-games.md)). That is a rule for which plugins are built, not a check
   in the code.
 
@@ -28,9 +28,9 @@ This is every fetch we know of. All go over https, from public addresses only (n
 network, redirects included), and none sends data about you or your games. Every server it fetches
 from can see your PC's internet address, as with any download.
 
-- **The game plugins you chose when installing.** When it starts, GameSlate fetches each one it doesn't
+- **The game plugins you chose when installing.** When it starts, Mabel fetches each one it doesn't
   hold yet, from that plugin's own release on GitHub, and refuses one that doesn't match the
-  fingerprint GameSlate carries. If the network is down it tries again up to five times over about an
+  fingerprint Mabel carries. If the network is down it tries again up to five times over about an
   hour and a half, and again at its next start. A plugin of ours that you add or update later in
   Settings is fetched the same way, once you confirm.
 - **A plugin you add by its address.** When you look up a URL under the settings' "Add plugin", it
@@ -38,58 +38,61 @@ from can see your PC's internet address, as with any download.
   it fetches the zip the manifest names.
 - **Updates for plugins you added by a manifest URL.** It re-reads each of those URLs when you open the
   settings (at most once a minute) and, except in the Windows tester build, a minute after it
-  starts and then hourly. In the Windows tester build only the check for GameSlate's own updates
+  starts and then hourly. In the Windows tester build only the check for Mabel's own updates
   (below) runs on a timer. When a newer
   version installs (by itself if it asks for no new permissions, else after you confirm), it fetches
-  that version's zip. A plugin added as a plain zip, and GameSlate's own plugins, are never
-  checked: a newer one of ours is offered when a new GameSlate knows of it.
+  that version's zip. A plugin added as a plain zip, and Mabel's own plugins, are never
+  checked: a newer one of ours is offered when a new Mabel knows of it.
 - **Files a plugin declares as downloads, when you build its maps.** A plugin may name exact files
   it needs from the web, each pinned by its sha256 and shown among its permissions (adding or
   changing one asks again). The daemon fetches them only when a build for that game starts,
   refuses any whose hash differs, and keeps them in a `downloads` folder in its data folder (on Linux,
-  `~/.local/share/gameslate/downloads/`), so each is fetched once. Of GameSlate's own plugins only
-  Ship of Harkinian has any, two, one per game, each at the version GameSlate supports:
+  `~/.local/share/mabel/downloads/`), so each is fetched once. Of Mabel's own plugins only
+  Ship of Harkinian has any, two, one per game, each at the version Mabel supports:
   Ocarina of Time's source (`codeload.github.com/HarbourMasters/Shipwright/tar.gz/0dc6989…`) and
   Majora's Mask's source (`codeload.github.com/HarbourMasters/2ship2harkinian/tar.gz/99a989d…`).
   The plugin uses them to give the pins it shows their names and requirements.
 - **A guide site you save.** When you save a guide's address, the daemon asks that site once
-  whether it can be shown inside GameSlate (its frame headers, redirects followed within the
+  whether it can be shown inside Mabel (its frame headers, redirects followed within the
   same public-only rule) and fetches its `/favicon.ico`. The PC fetches nothing more from it later.
   The guide itself is opened by the device you read it on, as any web page is.
-- **GameSlate's own updates (Windows, with updates turned on).** An https GET of 4 release assets
-  on `github.com/Ryandev/gameslate`, about once a day while the switch is on, or when you choose
+- **Mabel's own updates (Windows, with updates turned on).** An https GET of 4 release assets
+  on `github.com/mabelguide/mabelguide`, about once a day while the switch is on, or when you choose
   Check now or Install now, then the release zip; the first request is always to that address.
   Redirects are followed only to `github.com` under `/<owner>/<repo>/releases/` (so an update
   still arrives if the repositories move to another owner), `objects.githubusercontent.com` or
   `release-assets.githubusercontent.com`; any other page, host, port or `http` is refused. Each
-  file is checked against GameSlate's built-in signing key before it is used, so a different
+  file is checked against Mabel's built-in signing key before it is used, so a different
   address never makes a file trusted. The request shows GitHub your PC's
   address, the time and Node's own User-Agent.
-- **The Linux install line.** The line you run in a terminal fetches its scripts and GameSlate's
-  release from GitHub, and Node, which GameSlate runs on, from nodejs.org.
-- **The developer command `gameslate drive`,** which a player doesn't have: asked to run a game in
+- **The Linux install line.** The line you run in a terminal fetches its scripts and Mabel's
+  release from GitHub, and Node, which Mabel runs on, from nodejs.org.
+- **The developer command `mabel drive`,** which a player doesn't have: asked to run a game in
   BizHawk (`drive tas` or `drive attract` with `--emulator bizhawk`), it downloads that emulator from
   GitHub, checked against a pinned hash. It also reaches the developer's own gaming PC over `ssh`.
 
 ## What else leaves your PC
 
-GameSlate has no sign-up and no login, and no server of its own. It runs on your PC, and your phone
+Mabel has no sign-up and no login, and no server of its own. It runs on your PC, and your phone
 talks to your PC. Two things can leave, and you start both:
 
-- **Chat,** only if you set it up. Your phone or tablet sends your progress and your question straight
-  to the AI you chose, and a note only when you tap Ask AI on that note. It uses your own key, which
-  stays on that device. The PC relays nothing.
+- **Chat,** only if you set it up, in Settings → Chat AI. It goes from each phone or tablet straight
+  to the AI set up on it, with a key kept on that device; the PC relays nothing. Each question sends
+  your AI where you are, what you have, your progress, who is nearby, the map's pins, what's in the
+  room, the guide's lines about it, your notes from every area, and the last messages of the chat.
+  Notes that look like a key are left out, but Mabel can't spot every secret: don't keep passwords
+  or keys in notes.
 - **A problem report,** only when you choose "Open on GitHub (sends this text to GitHub)", after you
   could read its text. Reports there are public.
 
 ## How updates are checked
 
-- **Windows:** GameSlate can update itself once you turn that on in Settings (it is off at first). It
+- **Windows:** Mabel can update itself once you turn that on in Settings (it is off at first). It
   then looks once a day, installs only a build whose signature checks out, never while a game is being
   read (unless you press Install now), and goes back to the old one if the new one doesn't start. The
   Windows installer itself is not signed yet.
-- **Linux:** GameSlate doesn't update itself. Running the install line again installs the latest
+- **Linux:** Mabel doesn't update itself. Running the install line again installs the latest
   release. The line checks the release's signature before it opens the download, and then every file
   in it. A download you unpack by hand has a checksum beside it to check.
-- **Plugins:** every plugin GameSlate downloads is checked against a fingerprint before it is used. On Linux a plugin
+- **Plugins:** every plugin Mabel downloads is checked against a fingerprint before it is used. On Linux a plugin
   added by its address can install a newer version by itself when it asks for nothing new.

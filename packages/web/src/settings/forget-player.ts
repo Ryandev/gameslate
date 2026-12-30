@@ -14,7 +14,7 @@ import {
  * What a device that finds itself unpaired must not keep (PAIRING-72): the player's own data from
  * the PC (pins and notes, completed pins, events, chat, the last game), and what the page holds in
  * memory of the PC (packs, meshes). The device's own preferences and its AI key stay: they are the
- * device owner's, not the PC's. Never done by reloading: with no main device a reload claims.
+ * device owner's, not the PC's. Never done by reloading: with no primary device a reload claims.
  */
 
 const PLAYER_KEYS: readonly string[] = [
@@ -31,7 +31,7 @@ const PLAYER_PREFIXES: readonly string[] = [
     rebuildDismissedKey(''),
 ];
 
-/** Every other `gameslate.` key the page writes: the device's own, kept (a test finds a new one
+/** Every other `mabel.` key the page writes: the device's own, kept (a test finds a new one
  * not named here or above). The AI settings, with the key, are named only in ai-settings.ts, the
  * one door to it, and are never listed or deleted here. */
 export const DEVICE_KEYS: readonly string[] = [
@@ -43,16 +43,16 @@ export const DEVICE_KEYS: readonly string[] = [
     STORAGE_KEYS.chatOptions,
     STORAGE_KEYS.stayAwake,
     AI_USAGE_KEY,
-    'gameslate.hostnameAsked',
-    'gameslate.refOpen',
-    'gameslate.reloadedForBuild',
-    'gameslate.settings.dismissed',
-    'gameslate.spoilers',
+    'mabel.hostnameAsked',
+    'mabel.refOpen',
+    'mabel.reloadedForBuild',
+    'mabel.settings.dismissed',
+    'mabel.spoilers',
     /* keys older pages wrote, which the page only removes */
-    'gameslate.chat',
-    'gameslate.events',
-    'gameslate.panels',
-    'gameslate.pairingToken',
+    'mabel.chat',
+    'mabel.events',
+    'mabel.panels',
+    'mabel.pairingToken',
 ];
 
 export const isPlayerKey = (key: string): boolean =>

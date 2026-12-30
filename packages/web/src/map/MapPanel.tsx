@@ -1,9 +1,9 @@
 import { useId, useMemo, useRef } from 'react';
-import { layerViewBox } from '@gameslate/sdk';
+import { layerViewBox } from '@mabelguide/sdk';
 import { useOwnFloor } from '../hooks/useSharedFloorFollow.js';
 import { withOwnPlaceOpening } from './openPlace.js';
 import { useFloorTags } from '../hooks/useFloorTags.js';
-import { routeDestination, waypointLayer } from './map-focus.js';
+import { routeDestination, waypointFocus } from './map-focus.js';
 import { restoreFollow, takeReturnLayer, useMirrorFollow } from '../hooks/useFollowMemo.js';
 import { useOnPlaceChange } from '../hooks/useOnPlaceChange.js';
 import { useMapGestures } from '../hooks/useMapGestures.js';
@@ -13,6 +13,7 @@ import { useMapRouting, type MapElements } from '../hooks/useMapRouting.js';
 import { useFocusOnArrival, useMapView } from '../hooks/useMapView.js';
 import { useMapCellFocus } from '../hooks/useCellFocus.js';
 import { useVisiblePins } from '../hooks/useVisiblePins.js';
+import { useBaseMap } from './useBaseMap.js';
 import { MapBottomBar } from './MapBottomBar.js';
 import { MapChromeLayer, MapPopoverLayer, MapViewport } from './MapPanelParts.js';
 import { nextOf } from './nextOf.js';
@@ -189,13 +190,14 @@ export function MapPanel(props: MapPanelProps) {
     /* Tapping the banner centres the map on the destination; for a nudge, reopens its hint card. */
     const centerOnRouteDestination = () => {
         if (routeDest) {
-            const at = waypointLayer(routeDest, p.mapConfig.layers, activeLayer, routing.nav);
-            v.centerCameraOnWorld({ world: routeDest.world, layer: at }, BANNER_FOCUS_ZOOM);
+            const at = waypointFocus(routeDest, p.mapConfig.layers, activeLayer, routing.nav);
+            v.centerCameraOnWorld(at, BANNER_FOCUS_ZOOM);
         } else if (trail?.nudgeOnly) {
             pop.showSpotHint(p.getSpotHint(pins.destination()));
         }
     };
-    const parts = { p, activeLayer, playerLayer, v, pins, pop, el };
+    const baseMap = useBaseMap(p, v, activeLayer, playerLayer);
+    const parts = { p, activeLayer, playerLayer, v, pins, pop, el, baseMap };
     const zoomKeys = useZoomKeysA11y();
     const floorTags = useFloorTags(p, { layer, routing, v });
 
@@ -219,7 +221,6 @@ export function MapPanel(props: MapPanelProps) {
                     wayfinding={routeDest !== null}
                     onCenter={centerOnRouteDestination}
                     navProblem={routing.navProblem}
-                    mapsBuild={p.mapsBuild}
                 />
             </div>
         </div>

@@ -9,7 +9,7 @@ import { memoryJob, searchJob, type MemorySearches } from './ram-search.js';
  * is told apart by which one changes (LiveCopyPicker).
  */
 
-const log = createDebug('gameslate:sources:ram-search');
+const log = createDebug('mabel:sources:ram-search');
 
 /* enough hits to see mirrors and copies in a field report, without hundreds of lines */
 const LOGGED_HITS = 8;

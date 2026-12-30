@@ -14,7 +14,7 @@ export function retiredLlmConfigNotice(configDir: string): string | null {
     const file = path.join(configDir, RETIRED_LLM_CONFIG);
     if (!fs.existsSync(file)) return null;
     return (
-        `[gameslate] ${file} is no longer used: chat goes from each phone or tablet straight to ` +
+        `[mabel] ${file} is no longer used: chat goes from each phone or tablet straight to ` +
         'its AI, with the key set on that device in Settings → Chat AI. You can delete the file.'
     );
 }

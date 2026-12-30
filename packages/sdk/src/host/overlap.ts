@@ -1,7 +1,7 @@
 /*
  * Prose overlap: the runs of words our guide text shares with the walkthroughs it was checked
  * against (.claude/rules/data-licensing.md: reword any run of 6 or more shared words before a
- * commit). `gameslate-plugin overlap` runs it over a plugin's files and its private/ sources.
+ * commit). `mabel-plugin overlap` runs it over a plugin's files and its private/ sources.
  */
 
 import { chainToWords, makeTake, type Chain } from './overlap-extend.js';

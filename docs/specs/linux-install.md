@@ -1,17 +1,17 @@
 # One-step install on Linux
 
-**#23, the Linux part, first slice.** One line in a terminal installs GameSlate on a Linux PC
+**#23, the Linux part, first slice.** One line in a terminal installs Mabel on a Linux PC
 (Debian, Ubuntu, ChimeraOS, SteamOS's desktop mode, any systemd distribution), with nothing else
 to install and no administrator rights, and ends by showing a QR code to scan on the phone. The
 Windows installer is `windows-installer.md`; macOS is ruled out (`docs/os.md`).
 
-Decided already (#23's comments, the maintainer): GameSlate ships its own Node, kept privately
+Decided already (#23's comments, the maintainer): Mabel ships its own Node, kept privately
 beside the app; updates are automatic; uninstall happens in the browser UI and clears what
-GameSlate made; Debian and Ubuntu belong in this install, and the ptrace note is said, never fixed
+Mabel made; Debian and Ubuntu belong in this install, and the ptrace note is said, never fixed
 by changing the sysctl.
 
 ```
-curl -fsSL https://raw.githubusercontent.com/Ryandev/gameslate/<release tag>/deploy/linux/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/mabelguide/mabelguide/<release tag>/deploy/linux/install.sh | sh
 ```
 
 The README's line names a release **tag**, never `main`: a tag can't move (the tag ruleset,
@@ -23,7 +23,7 @@ The README's line names a release **tag**, never `main`: a tag can't move (the t
 checks and hands over; it holds no logic that matters after the checks.
 
 It also takes the player's choice of game plugins, `--plugins <ids separated by commas, or none>`
-or `GAMESLATE_PLUGINS` (all by default, no question), and hands it to the installer inside the
+or `MABEL_PLUGINS` (all by default, no question), and hands it to the installer inside the
 tarball, which writes `plugins-wanted.json` beside the install's data. It fetches no plugin and
 runs no plugin code: what it adds is the tag's own copy of the core's index, read to check the ids
 (`plugins-separate.md`, PLUGINS-27).
@@ -32,13 +32,14 @@ runs no plugin code: what it adds is the tag's own copy of the core's index, rea
    answers, and `curl`, `tar`, `gzip`, `systemctl`, `mktemp`, `find`, `sort` and a sha256 tool
    (GNU `tar` runs `gzip` itself). Anything else stops it before a download.
 2. **The tag's files** (the trust anchor): `verify-release.mjs`, `install-release.sh`,
-   `print-address.mjs`, `node-pin`, `root.json`, `release-key.json`, `gameslate.service`,
-   `gameslate`, `LICENSE` and `THIRD_PARTY_NOTICES.md`, each fetched from
-   `raw.githubusercontent.com/Ryandev/gameslate/refs/tags/<tag>/…` (`refs/tags/`, so a branch
+   `print-address.mjs`, `node-pin`, `root.json`, `release-key.json`, `mabel.service`,
+   `mabel`, the console launchers (`bin/<name>-mabel`), `gs-steam-entry`, `gs-steam-entry.mjs`,
+   `known-plugins.json`, `LICENSE` and `THIRD_PARTY_NOTICES.md`, each fetched from
+   `raw.githubusercontent.com/mabelguide/mabelguide/refs/tags/<tag>/…` (`refs/tags/`, so a branch
    named like the tag can't stand in) for the release being installed (not necessarily the tag the README's line names).
 3. **Node,** at the version and sha256 `node-pin` names (the Linux build of the pin in
    `deploy/windows/node.json`), from nodejs.org. Its sha256 is checked before it is unpacked or run.
-4. **The release's files** from its GitHub release: `gameslate-X.Y.Z.tar.gz` and its `.sha256`,
+4. **The release's files** from its GitHub release: `mabel-X.Y.Z.tar.gz` and its `.sha256`,
    `update-manifest.json` and `.sig`, `linux-manifest.json` and `.sig`, `release-key.json` and
    `.sig`. The tarball's sha256 is checked before it is opened.
 5. **The checks,** by `verify-release.mjs` under that Node, on the tarball unpacked into a private
@@ -62,8 +63,9 @@ tarball installs that tarball.
 
 `update-manifest.json` is the Windows zip's manifest (`updates.md`, UPDATES-05): it lists every
 file of the zip with its sha256, signed by the release key, which the root key's statement names.
-The Linux tarball carries the same bytes of the daemon bundle, its WebAssembly, the web app and the
-plugins (one build makes both), so the signed manifest vouches for each of them in the tarball.
+The Linux tarball carries the same bytes of the daemon bundle, its WebAssembly and the web app
+(one build makes both; neither holds a plugin, PLUGINS-69), so the signed manifest vouches for each
+of them in the tarball.
 It does not vouch for the files only Linux has: the installer, the QR printer, the command and the
 unit. Those must equal the tag's copies, which is what the tag's protection is for. **The tarball
 itself is not named in the Windows manifest**: its own signed entry, `linux-manifest.json`, names it
@@ -73,25 +75,25 @@ itself is not named in the Windows manifest**: its own signed entry, `linux-mani
 
 | What | Controlled by | Goes to, through |
 |---|---|---|
-| The requests: this PC's address, curl's own User-Agent, the time, which release and files | the core (fixed URLs under `github.com/Ryandev/gameslate`, `raw.githubusercontent.com/Ryandev/gameslate`, `nodejs.org/dist`); the version comes from GitHub's redirect for "latest" or from `GAMESLATE_VERSION`, checked to be `N.N.N` | GitHub and nodejs.org, over https only |
+| The requests: this PC's address, curl's own User-Agent, the time, which release and files | the core (fixed URLs under `github.com/mabelguide/mabelguide`, `raw.githubusercontent.com/mabelguide/mabelguide`, `nodejs.org/dist`); the version comes from GitHub's redirect for "latest" or from `MABEL_VERSION`, checked to be `N.N.N` | GitHub and nodejs.org, over https only |
 | What the stub runs: the tag's files | whoever can move the tag (the maintainer; a tag ruleset limits it) | this PC, as the player, in a private temporary folder |
 | The tarball and signed files, `linux-manifest.json` (the tarball's name, address, size, sha256, version, serial and notes) among them | the release job; the key chain is the updater's; the entry's fields are the build's own (the tag's version and notes, the tarball's bytes, the committed statement's serial) | read by Node's check; run only after it |
 | The temporary folder | the stub (`mktemp -d`, mode 0700), removed on exit and on Ctrl-C | this PC |
-| The service the install starts | the tag's `gameslate.service`, a sandboxed user service | systemd's user manager |
-| The QR and address | the daemon's own `gameslate status` text; only an `http://` IPv4 link with a port is drawn | the terminal; nothing is sent |
+| The service the install starts | the tag's `mabel.service`, a sandboxed user service | systemd's user manager |
+| The QR and address | the daemon's own `mabel status` text; only an `http://` IPv4 link with a port is drawn | the terminal; nothing is sent |
 
 Nothing is sent from this PC but the GETs above. **Accepted risk:** whoever controls the tag
 controls what the stub runs, as whoever controls the repo's Actions controls what the updater
 installs (`updates.md`). The Node override variables below exist for the tests and are said aloud.
 
-## Criteria (`deploy/linux/`, `tests/linux-install.test.ts`)
+## Criteria (`deploy/linux/`, `tests/linux-install*.test.ts`)
 
 - **LINUXINSTALL-01** Run with no argument, the stub installs the latest release (found by GitHub's
-  redirect for `releases/latest`, so no API limit applies), and with `GAMESLATE_VERSION=X.Y.Z` (a
+  redirect for `releases/latest`, so no API limit applies), and with `MABEL_VERSION=X.Y.Z` (a
   leading `v` allowed) installs that one. Anything that isn't three numbers is refused.
 - **LINUXINSTALL-02** It refuses, with a plain message and before downloading anything, on a system
   that isn't Linux (naming Windows' Setup.exe and that macOS isn't supported), on one that isn't
-  x86_64, when `HOME` isn't a folder, when it runs as root (`sudo sh`, a root shell: GameSlate
+  x86_64, when `HOME` isn't a folder, when it runs as root (`sudo sh`, a root shell: Mabel
   installs for the user who plays), when the systemd user manager doesn't answer
   (`systemctl --user show-environment`), and when `curl`, `tar`, `gzip`, `systemctl`, `mktemp`,
   `find`, `sort` or a sha256 tool is missing, naming every missing one. Every refusal ends
@@ -112,27 +114,28 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   other bytes, and a manifest for another version than the tag's are each refused, and nothing is
   written under the home folder.
 - **LINUXINSTALL-07** Every file of the unpacked tarball is checked: those the manifest vouches for
-  (the daemon bundle, its WebAssembly, `web/`, `plugins/`) match its sizes and sha256s and none is
+  (the daemon bundle, its WebAssembly, `web/`) match its sizes and sha256s and none is
   missing; the installer, the QR printer, the command, the unit, the entry in
-  Steam (`gs-steam-entry`, `gs-steam-entry.mjs`), `LICENSE` and `THIRD_PARTY_NOTICES.md` (all of which are installed or run) equal the tag's copies; any other
-  file the installer never reads is `README.md`, `PLUGIN-EXCEPTION.md` or a `bin/<name>-gameslate` (the other consoles'
-  wrappers: any name of that form); any other is refused.
+  Steam (`gs-steam-entry`, `gs-steam-entry.mjs`), `LICENSE`, `THIRD_PARTY_NOTICES.md` and every
+  console launcher in `bin/` (`bin/<name>-mabel`: LINUXINSTALL-42) (all of which are installed or run) equal the tag's copies; any other
+  file the installer never reads is `README.md` or `PLUGIN-EXCEPTION.md`; any other is refused.
 - **LINUXINSTALL-08** Only when every check has passed does the installer inside the tarball run,
   with the checked Node folder; its exit code is the install's.
 - **LINUXINSTALL-09** The installer needs no administrator rights and writes only under the home
-  folder: the app in `~/.local/share/gameslate`, the command in `~/.local/bin`, the unit in
+  folder: the app in `~/.local/share/mabel`, the command in `~/.local/bin`, the unit in
   `~/.config/systemd/user`. It makes the three folders the unit's sandbox needs (`installed`,
-  `local-assets`, `downloads`), replaces the app as a whole, and never touches those three, so
+  `local-assets`, `downloads`), replaces the app as a whole, and never touches those three, nor
+  `plugins/` (an older install's folder: the tarball holds none, PLUGINS-72), so
   an update keeps the player's plugins and built maps. The command and the unit are written beside
   their place and renamed over it, so a link there is replaced, never written through.
-- **LINUXINSTALL-10** GameSlate's own Node sits at `~/.local/share/gameslate/node`, the one the
+- **LINUXINSTALL-10** Mabel's own Node sits at `~/.local/share/mabel/node`, the one the
   checks ran under, beside a record of its sha256; it is replaced only when the pin's sha256
   differs.
-- **LINUXINSTALL-11** The `gameslate.service` user service is enabled and started, and restarted
+- **LINUXINSTALL-11** The `mabel.service` user service is enabled and started, and restarted
   only when something it runs changed (the app, the Node, the unit); a stopped service is started.
-  The installer waits up to `GAMESLATE_WAIT_SECONDS` (60) for `gameslate status` to answer, and
+  The installer waits up to `MABEL_WAIT_SECONDS` (60) for `mabel status` to answer, and
   fails saying where to read the log when it doesn't.
-- **LINUXINSTALL-12** It prints `gameslate status`'s own links and, under them, a QR code for the
+- **LINUXINSTALL-12** It prints `mabel status`'s own links and, under them, a QR code for the
   "If that doesn't open" link: the PC's IP address, never a `.local` name, which Android doesn't
   resolve (`pairing.md`, PAIRING-36). The code is Settings' own encoder (`packages/web/src/qr.ts`,
   bundled into `deploy/linux/print-address.mjs`), so no dependency is added, drawn in black and white
@@ -142,7 +145,7 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   be" means is LINUXINSTALL-28's.) After a changed
   release, it says what it replaced.
 - **LINUXINSTALL-14** When `kernel.yama.ptrace_scope` is 1 or more (Debian and Ubuntu), it says
-  that GameSlate then reads only games it started itself, through `gameslate run -- <game>`, and
+  that Mabel then reads only games it started itself, through `mabel run -- <game>`, and
   that it leaves the setting alone. At 0 or with no Yama it says nothing.
 - **LINUXINSTALL-15** The install never changes a system setting: the only system programs it calls
   beyond reading and downloading are `systemctl --user`'s; it never calls `sysctl`, `sudo` or writes
@@ -160,33 +163,33 @@ installs (`updates.md`). The Node override variables below exist for the tests a
 - **LINUXINSTALL-25** The stub is one function called on its last line, so a download cut short
   (`curl | sh` runs what has arrived) runs nothing: no request, no file.
 - **LINUXINSTALL-26** The install doesn't open the network to other devices. The release's
-  `gameslate.service` keeps the gaming PC's `GAMESLATE_NETWORK_ACCESS=always` (NETWORK-08,
+  `mabel.service` keeps the gaming PC's `MABEL_NETWORK_ACCESS=always` (NETWORK-08,
   `network-access.md`) between `# gaming-pc-only: begin` and `end` lines; the unit a desktop gets
   is that file without them, so the switch is off by default, the player turns it on in Settings
   and can turn it off again (PAIRING-59's accepted risk rests on that, and on the PC's own page
   normally being the first to load: PAIRING-47). The installer refuses a unit that still sets the
-  switch or lost its `ExecStart` outside the markers. Its last step is `gameslate install-open`
+  switch or lost its `ExecStart` outside the markers. Its last step is `mabel install-open`
   (the Chimera install's, PAIRING-52): it opens the PC's page or prints its link, and a failure of
   it doesn't fail the install. With the switch off `status` has no address, and the QR printer says
   where the switch is ("Let other devices on this network connect") instead of drawing a code.
 - **LINUXINSTALL-27** An update that fails leaves a working install. Every new file (the app, the
-  folders, a new Node) is copied beside the old, in `~/.local/share/gameslate/.new-<pid>`, with
+  folders, a new Node) is copied beside the old, in `~/.local/share/mabel/.new-<pid>`, with
   its modes made writable by the player (a tarball folder at `0555` can't stop the next update);
   only then is the service stopped, the old of each item moved to `.old-<pid>`, the new moved in,
-  and `.gameslate-version` removed first and written last. A failure in the copy changes nothing
+  and `.mabel-version` removed first and written last. A failure in the copy changes nothing
   (the service isn't stopped); a failure in the swap puts the old install back and starts it
   again. The stub's temporary folder is removed even when the tarball's folders were read-only.
 - **LINUXINSTALL-28** Running the line again says what is true. Before touching a file it checks
-  that the user manager answers. It compares every file of the app (and `web/`, `plugins/` as
-  trees, so a missing, changed or extra file counts) and Node's record and program with the
+  that the user manager answers. It compares every file of the app (and `web/` as a
+  tree, so a missing, changed or extra file counts) and Node's record and program with the
   checked release, and a file that differs is put right, said in its line. A change to any of
   them or to the unit leaves `.restart-needed` until a restart works, so a failed `daemon-reload`
   or restart is redone by the next run, even when every file then matches; "Nothing to change"
   is said only without one. (Node's own files beyond its program aren't compared: hashing a
   whole Node costs more than it's worth; its sha256 record and `bin/node` are.)
 - **LINUXINSTALL-29** A release older than the installed one is refused ("2.0.0 is installed, and
-  this release, 1.0.0, is older"), compared as numbers, unless `GAMESLATE_VERSION` names it; then
-  it says "Going back from GameSlate 2.0.0 to 1.0.0, as you asked.". It changes nothing when it
+  this release, 1.0.0, is older"), compared as numbers, unless `MABEL_VERSION` names it; then
+  it says "Going back from Mabel 2.0.0 to 1.0.0, as you asked.". It changes nothing when it
   refuses. (The updater refuses a downgrade too: UPDATES-12.)
 - **LINUXINSTALL-30** The release key can't be rolled back: the tag's own `release-key.json` is
   fetched, and a release whose statement has a lower serial, or the same serial with other bytes,
@@ -198,20 +201,20 @@ installs (`updates.md`). The Node override variables below exist for the tests a
 - **LINUXINSTALL-32** Every file of the tag is fetched from `refs/tags/<tag>/…`, never from a bare
   `<tag>/…`, which a branch of the same name could answer.
 - **LINUXINSTALL-33** Nothing is stopped before the command and the unit are ready. The
-  `gameslate` command and the desktop's unit are copied beside their places (and the old ones
+  `mabel` command and the desktop's unit are copied beside their places (and the old ones
   kept in `.old-<pid>`) in the same checked step as the app's files, so a full disk, a read-only
   folder, or a folder where the command or unit should be fails with "Nothing was changed", the
   service still running. The two are renamed into place with the swap, and the old install is
   kept until `daemon-reload`, `enable` and the restart have worked: if one fails after the
   service was stopped, the old app, Node, command and unit are put back, the service is started
   again, and the message says whether it is running or stopped. (Completes LINUXINSTALL-27.)
-  The old install is kept until the new one has answered `gameslate status` (a unit of
+  The old install is kept until the new one has answered `mabel status` (a unit of
   `Type=simple` is "started" once its process is, so a release that crashes at start passes the
   restart); one that doesn't answer, when this run replaced a running install, is replaced by the
   old one, started again. INT, TERM, HUP, PIPE and QUIT are ignored from before the stop until then
   (a broken output pipe or Ctrl-\ ends nothing), and any other end (a closed terminal, a restart
   mark that can't be written) puts the old install back the same way. A folder that can't be made
-  (a read-only parent) also ends with "Nothing of GameSlate was changed". A stop that
+  (a read-only parent) also ends with "Nothing of Mabel was changed". A stop that
   fails but left the service down is started again, and the message says so.
   A restart that fails on a changed unit alone is put back too: it stopped the service as well.
 - **LINUXINSTALL-34** Nothing is left behind: no copy of the unit stays in
@@ -222,33 +225,33 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   run's `.old-<pid>` and the message names it, as does a release that can't be started.
 - **LINUXINSTALL-35** The last line of a failed update says what is true: "the old install is put
   back" only when it was; when a move back failed it says the old install could NOT be fully put
-  back and where what is left of it is (`.old-<pid>`, which is then kept). "GameSlate is STOPPED" is
+  back and where what is left of it is (`.old-<pid>`, which is then kept). "Mabel is STOPPED" is
   said only when a stop succeeded, and the version record is put back only when this run moved it.
-- **LINUXINSTALL-36** An install with no `.gameslate-version` (put there by hand) can't be compared
+- **LINUXINSTALL-36** An install with no `.mabel-version` (put there by hand) can't be compared
   for age, and the installer says so rather than staying silent. It checks nothing more or less
   than before.
 - **LINUXINSTALL-37** The README's by-hand steps don't turn the network switch on for a desktop:
-  they name the `# gaming-pc-only` lines of `gameslate.service` to delete, and the one-step install.
+  they name the `# gaming-pc-only` lines of `mabel.service` to delete, and the one-step install.
 - **LINUXINSTALL-38** A taken port is said plainly, and never taken for success (#988). (a) The
   daemon, when its port is held by another program (`EADDRINUSE`), prints one line, "Another
   program is using port 4310.", with the real port, and exits with code 98 and no stack trace
-  (the trace goes to the `gameslate:network` debug log); any other failure to listen still ends as
+  (the trace goes to the `mabel:network` debug log); any other failure to listen still ends as
   a fatal error. (b) The service unit has `RestartPreventExitStatus=98`, so systemd leaves it
   stopped instead of restarting it every 3 seconds. (c) Before the installer starts a service that
-  isn't running, it asks whether the port (`GAMESLATE_PORT`, 4310) accepts a connection: when it
-  does and `gameslate status` doesn't answer, it says "Another program is using port 4310"; when
-  `status` answers, the GameSlate there isn't the service this install set up (that one isn't
-  running), so it says "Another GameSlate is already answering on port 4310" and what to do. Either
+  isn't running, it asks whether the port (`MABEL_PORT`, 4310) accepts a connection: when it
+  does and `mabel status` doesn't answer, it says "Another program is using port 4310"; when
+  `status` answers, the Mabel there isn't the service this install set up (that one isn't
+  running), so it says "Another Mabel is already answering on port 4310" and what to do. Either
   way it says nothing of "installed and running", exits 1, and puts the old install back when it
   had stopped it. (That `status` answers is a message only, never trusted for a decision about
-  what to read or send.) Tests: `LINUXINSTALL-38` in `tests/linux-install.test.ts`,
+  what to read or send.) Tests: `LINUXINSTALL-38` in `tests/linux-install*.test.ts`,
   `packages/daemon/src/network/listeners.test.ts` and `packages/daemon/src/cli/start-notes.test.ts`.
 - **LINUXINSTALL-20** The signature covers the tarball: the release has `linux-manifest.json`, the
   Linux install's own signed entry, apart from the Windows `update-manifest.json`: `format` 1,
-  `product` `gameslate-linux`, `version`, `serial` (the committed release-key statement's),
-  `tarball` (`name` `gameslate-X.Y.Z.tar.gz`, `url` the release's download address for it, `size`,
+  `product` `mabel-linux`, `version`, `serial` (the committed release-key statement's),
+  `tarball` (`name` `mabel-X.Y.Z.tar.gz`, `url` the release's download address for it, `size`,
   `sha256`) and `notes` (the tag's). Its signature is the release key's under a kind of its own
-  (`gameslate-linux-manifest-v1`), so it never verifies as the Windows manifest or the statement,
+  (`mabel-linux-manifest-v1`), so it never verifies as the Windows manifest or the statement,
   nor they as it, and the updater never takes it. The release job builds it beside the manifest,
   the vouch job compares its name, size and sha256 with the tarball (as it does the zip), the one
   signing step signs both (no new key, secret or permission), and publish needs both files.
@@ -257,19 +260,19 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   size or sha256 differs from it, and a format, size or serial that isn't a whole number, and an
   entry over 64 KB. `install.sh` fetches the entry and its signature and runs the verifier without
   `--stage` before anything opens the tarball (not even `tar -t`), accepting only that call's own
-  success line ("signed entry and tarball checked for GameSlate X.Y.Z"); the tree check follows the
+  success line ("signed entry and tarball checked for Mabel X.Y.Z"); the tree check follows the
   unpacking. A test records every `tar` call and sees none on the release's tarball when the entry
   is bad. The installer, the unit and the command are then vouched for by the key, as well as being
   equal to the tag's copies (LINUXINSTALL-07). This protects against someone who controls only the
   release's files: the verifier and the root key come from the same tag, so whoever controls the tag
   controls the check (the accepted risk above). A key id read from a signature
   file is never printed unless it is 16 hex digits, and the sha256 file's own name is not echoed.
-  `GAMESLATE_VERSION` keeps the stub the player ran and takes only the verifier from the tag, so a
+  `MABEL_VERSION` keeps the stub the player ran and takes only the verifier from the tag, so a
   new file the verifier needs, or a new way of calling it, would break older install lines: the
   stub's call is kept compatible with every verifier it can be run against, and a change to it needs
   a new stub in the README's line. The same goes for the plugin choice: the stub passes
   `--plugins` or `--plugins-default` and reads the tag's `known-plugins.json`, so with
-  `GAMESLATE_VERSION` naming an older tag whose installer doesn't know those options, or a tag with no
+  `MABEL_VERSION` naming an older tag whose installer doesn't know those options, or a tag with no
   `known-plugins.json`, the install stops ("doesn't know the option", or the list is unreadable)
   before anything is changed: such a release is installed with the stub of its own day
   (PLUGINS-27).
@@ -281,12 +284,86 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   (`docs/signing.md`). A link, a special file or a path too long for a tar header is refused. Equal
   bytes also need the same Node (the deflate stream is zlib's) and the same built files, which a
   second machine's `yarn build` has not been shown to give.
+- **LINUXINSTALL-40** An update that is put back (it didn't answer, or the swap failed) puts back what
+  the new daemon recorded of the plugin choice too, not only `plugins-wanted.json`: the old
+  `installed/installed.json` is kept beside the old install when a choice is written and restored
+  with it (removed, when there was none). Otherwise the old file, under another `installId`, is read
+  again as a new choice (plugins the player took out are wanted again), and an old default "all" is
+  ignored for the failed run's choice, which then stays (`first-start-choice.test.ts` pins both
+  reads). The daemon had no answer to give the player in the meantime, so nothing of theirs is lost.
+  (the lead, #1090 review, #1105, 2026-12-29)
+- **LINUXINSTALL-41** A link to a file at `plugins-wanted.json` is never replaced by a plain file: a
+  run that would write a choice stops before anything is written, saying the file is a link and that
+  nothing was changed; a run with no choice to write leaves the link and its target as they are.
+  (decided in #1105: refuse, since writing through the link would be neither atomic nor put back by
+  a move.)
+- **LINUXINSTALL-42** The install puts every file the download holds in `bin/` but `mabel`
+  itself (the console launchers: `n64-mabel` and the like) in `~/.local/bin` beside the
+  `mabel` command, mode 755. The list is what the download's `bin/` holds when the install runs,
+  never a list in the installer: a launcher added to the release is installed with no change to
+  the script. Each is a tag copy (LINUXINSTALL-07), fetched by the stub like `deploy/mabel`:
+  a test fails when a launcher `tools/package-release.mjs` puts in `bin/` is missing from the
+  verifier's copies or the stub's fetch list. (the lead, #1120)
+- **LINUXINSTALL-43** A launcher is handled with the command's care (LINUXINSTALL-09, 33): made
+  ready beside its place and renamed over it, the old kept until the restart works and put back
+  with the command when the new version doesn't answer or the swap fails (a launcher that wasn't
+  there is removed again), and one already equal to the release's is not written, so a rerun
+  changes nothing and says "already as it should be".
+- **LINUXINSTALL-44** A launcher the player changed is never overwritten. The install records what
+  it put in `~/.local/share/mabel/launchers.sha256` (`sha256sum`'s format: the sha256, two
+  spaces, the file's name). A launcher that differs from the release's replaces the installed one
+  only when it still matches that record; otherwise (changed by the player, copied by hand, or
+  put by no install) it stays as it is, the release's copy is put beside it as `<name>.new` in the
+  same folder, and the output says so, naming both. The record is put back with the launchers.
+  (decided by the lead, #1120)
+- **LINUXINSTALL-45** The end of the install says in one line how to start a console game: run its
+  launcher with the game (the example it names is LINUXINSTALL-50's); and where that is written
+  (`docs/install-linux-manual.md`, step 5). It says nothing of consoles when the release holds no
+  launcher. It comes before the Steam question, so `install-open` is still the last thing it does.
+- **LINUXINSTALL-46** A launcher already in `~/.local/bin` that no install recorded and that equals
+  the release's (copied there by hand, `docs/install-linux-manual.md` step 3) is taken over: the
+  install records it, writes nothing, puts no `<name>.new` and says nothing but "unchanged". One that
+  differs and has no record is treated as the player's change (LINUXINSTALL-44). (the lead, #1120)
+- **LINUXINSTALL-47** A launcher's name that is a link, or is not a plain file (a folder, a pipe),
+  is left alone whatever it holds or points at: nothing is written through it or beside it (no
+  `<name>.new`: that copy is only for a changed plain file), it gets no line in the record, and the
+  output names it and says why ("left <name> in <folder>: it is a link" or "... it is not a plain
+  file"). (the lead, #1120)
+- **LINUXINSTALL-48** What the install makes only to move a file into place (the copy of a
+  launcher or of the command while it is put in place or put back) has a hidden name only the
+  installer uses (`.launcher-<name>.new-<pid>`, `.<name>.back-<pid>`), and the clean-up of an
+  install that was interrupted removes only names of that form whose process is gone. A player's
+  own `<name>.back-<number>`, `mabel.back-<number>` or folder of that kind is never removed. The
+  installer's own leftovers go: those of a killed run at the next run, and those of a run that
+  fails part way at once. (the lead, #1120)
+- **LINUXINSTALL-49** A `<name>.new` is replaced only while it is a plain file the install wrote:
+  the record (LINUXINSTALL-44) holds a line for it with the sha256 it still has. When it is
+  anything else (the player's own merge in it, a link, a folder, a file the record has no line
+  for) it is left as it is, the release's copy is not put anywhere, and the output says so naming
+  the file. A `.new` already equal to the release's copy is recorded and written no more.
+  (the lead, #1120)
+- **LINUXINSTALL-50** The closing line (LINUXINSTALL-45) names a launcher as its example only when
+  that launcher is in `~/.local/bin` as the release's own copy and the program it starts (the
+  path after `run --` in it) is present; it gives the command with its full path and the
+  manual's address on GitHub at the release's tag. When no launcher qualifies it is one line
+  saying what each console launcher needs, naming none as ready. (the lead, #1120)
+- **LINUXINSTALL-51** When every launcher the release holds is left alone (LINUXINSTALL-47), the
+  record loses the old lines of those launchers: a record that would be empty replaces a
+  non-empty one. A release with no launcher and no record writes none (LINUXINSTALL-45).
+  (the lead, #1120)
+- **LINUXINSTALL-52** A launcher already equal to the release's but not executable is made
+  executable and recorded. A folder where the record belongs stops the install before anything is
+  written. A first install that does not answer does not say an old install is kept. A launcher
+  kept as the player's says it isn't the one this installer put there, not that they changed it.
+  (the lead, #1120)
+- **LINUXINSTALL-53** The README and the manual give the install line itself, naming a release's
+  tag, and point at nothing that says the line isn't finished. (the lead, #1120)
 - _LINUXINSTALL-21 (not built: needs the updater, `updates.md` UPDATES-08 builds it in the Windows
   tester's build only) Automatic updates on Linux, with Settings' switch, from the same signed
   manifest. Until then re-running the install line updates._
 - _LINUXINSTALL-22 (not built: `uninstall.md` owes it) Uninstall from Settings on Linux, which
   clears what the install made: the app folder, the command, the unit (disabled first), and the
-  data when the player says so. The install records its version in `~/.local/share/gameslate/.gameslate-version`
+  data when the player says so. The install records its version in `~/.local/share/mabel/.mabel-version`
   for it._
 - _LINUXINSTALL-23 (not built: later slices of #23) The Steam launch wrappers that
   `deploy/install-chimeraos.sh` makes (the entry in Steam is offered: STEAMENTRY-07); Steam as a Flatpak (its
@@ -294,11 +371,11 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   Avahi absent; ARM computers and the Steam Deck's read-only system._
 - _LINUXINSTALL-24 (not built: a decision) Whether the user service should keep running when the
   player isn't logged in (`loginctl enable-linger`, which needs administrator rights). Until then
-  GameSlate runs from login to logout._
+  Mabel runs from login to logout._
 
 ## Testing
 
-`tests/linux-install.test.ts` runs the real scripts in a temporary home folder against a fake
+`tests/linux-install*.test.ts` run the real scripts in a temporary home folder against a fake
 release served from a local HTTP server on port 0, with `uname`, `systemctl` and `sysctl` faked on
 `PATH`, keys made for the test, and no network. It can't run a real systemd or the real daemon:
 what remains for a real PC is the runsheet in #23's PR.

@@ -8,16 +8,16 @@ import {
     type AuthorityCheck,
     type NetworkAccessBody,
     type NetworkAccessResponse,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { WINDOWS_PROGRAMS, type WindowsProgram } from '../attach/windows-programs.js';
 import { CROSS_ORIGIN, fromOwnPage, isThisComputer, type AskingRequest } from './access.js';
 import { readRequestBody } from '../config/boundaries.js';
 import { saveLanAccess } from '../config/daemon-config.js';
 import { isLoopbackAddress, Listeners, listenAddresses } from './listeners.js';
-import { getPrimaryLanIp, startMdnsResponder } from './mdns.js';
+import { findPrimaryLanIp, getPrimaryLanIp, startMdnsResponder } from './mdns.js';
 import type { Route } from '../http/routes.js';
 import type { DaemonOptions } from '../server.js';
-import { currentOs, wallClockMs, type OsNetwork } from '@gameslate/sources';
+import { currentOs, wallClockMs, type OsNetwork } from '@mabelguide/sources';
 import { CertificateStore } from '../tls/certificate-store.js';
 import { findAvahiName, keptAvahiName, runCommand } from '../tls/https-name.js';
 import { HttpsService } from '../tls/https-service.js';
@@ -27,20 +27,20 @@ import type { HttpsFacts } from '../tls/landing-routes.js';
 /*
  * Settings → Share with another device's "Let other devices on this network connect"
  * (docs/specs/network-access.md; the maintainer, 2026-12-18). Off, the default on every system,
- * GameSlate listens on loopback only. On, it listens on the network and answers mDNS.
+ * Mabel listens on loopback only. On, it listens on the network and answers mDNS.
  *
  *   GET  /api/network            the switch, and the link a phone opens while it's on
- *   POST /api/network  { lan }   on only from GameSlate on this computer (`isThisComputer`:
+ *   POST /api/network  { lan }   on only from Mabel on this computer (`isThisComputer`:
  *                                its socket and Host are loopback, no proxy header); off from
  *                                any device
  *
- * Both from GameSlate's own page only (`fromOwnPage`), to this machine's names (`allowsHost`).
+ * Both from Mabel's own page only (`fromOwnPage`), to this machine's names (`allowsHost`).
  */
 
 /** The service's setting that keeps the switch on: the gaming PC, whose own browser is on the
- * TV and not yet checked to open GameSlate, so a device that turned it off might find no way
- * back on (`deploy/gameslate.service`). */
-export const NETWORK_ACCESS_ENV = 'GAMESLATE_NETWORK_ACCESS';
+ * TV and not yet checked to open Mabel, so a device that turned it off might find no way
+ * back on (`deploy/mabel.service`). */
+export const NETWORK_ACCESS_ENV = 'MABEL_NETWORK_ACCESS';
 const FIXED_ON = 'always';
 
 /** Whether the service keeps the switch on (NETWORK-08). Unset or empty: the switch decides.
@@ -56,18 +56,18 @@ export function fixedOnByEnv(env: Readonly<Record<string, string | undefined>>):
 
 const MAX_BODY_CHARS = 100;
 
-/** The code the refusal for want of a main device carries, for the PC's own page to act on (it
+/** The code the refusal for want of a primary device carries, for the PC's own page to act on (it
  * reads who it is again and claims): never the words, which are the player's. */
-export const NO_MAIN_CODE = 'no-main-device';
+export const NO_PRIMARY_CODE = 'no-primary-device';
 
-/** Why the network is not turned on while GameSlate has no main device (FIRSTRUN-04): the first
+/** Why the network is not turned on while Mabel has no primary device (FIRSTRUN-04): the first
  * device to claim would become it, and that must be the PC's own page, not whoever is on the
  * network first. The page claims, then its button does the rest. */
 export const NO_MAIN_TO_LET_IN =
-    "GameSlate has no main device yet, so it can't let other devices in: open GameSlate on this computer first.";
+    "Mabel has no primary device yet, so it can't let other devices in: open Mabel on this computer first.";
 
 /** The link another device opens (PAIRING-05): the landing page on the one https name, plain
- * http, which every device can open before it has GameSlate's certificate. Throws before https
+ * http, which every device can open before it has Mabel's certificate. Throws before https
  * has started, which is before the network is let in. */
 export function landingLink(httpsName: string | null, port: number): string {
     guard(httpsName !== null, "there is no link yet: https hasn't started");
@@ -81,10 +81,10 @@ export function secureLink(httpsName: string | null, port: number): string {
     return `https://${httpsName}:${port}/`;
 }
 
-/** What Share and `gameslate status` say while the minute check fails (PAIRING-39): the
+/** What Share and `mabel status` say while the minute check fails (PAIRING-39): the
  * reason is in the PC's log, not here. */
 export function checkProblemOf(secure: string): string {
-    return `GameSlate couldn't check this PC's secure address just now, so it keeps using ${secure}. It tries again every minute.`;
+    return `Mabel couldn't check this PC's secure address just now, so it keeps using ${secure}. It tries again every minute.`;
 }
 
 /** The landing page by address (PAIRING-36), for a device that can't resolve `.local` names
@@ -95,7 +95,7 @@ export function addressLink(address: string | null, port: number): string | null
 }
 
 /** The daemon's https (PAIRING-01): its certificates in `opts.configDir`, its name avahi's or
- * GameSlate's own (https-name.ts), each request given to `serve`. */
+ * Mabel's own (https-name.ts), each request given to `serve`. */
 export function daemonHttps(
     opts: Pick<DaemonOptions, 'configDir' | 'pcNames'>,
     daemon: { serve: (server: EventEmitter) => void; mdnsFqdn: string },
@@ -105,7 +105,7 @@ export function daemonHttps(
         opts.pcNames ??
         (async () => ({
             httpsName: (await avahi()) ?? daemon.mdnsFqdn,
-            ip: getPrimaryLanIp(),
+            ip: await findPrimaryLanIp(),
         }));
     return new HttpsService({
         store: new CertificateStore({
@@ -127,7 +127,7 @@ export function daemonNetwork(
     daemon: {
         serve: (server: EventEmitter) => void;
         mdnsFqdn: string;
-        /** whether GameSlate has a main device (PAIRING-59) */
+        /** whether Mabel has a primary device (PAIRING-59) */
         hasMain?: () => boolean;
     },
     /** the core's list of Windows games: a test gives its own */
@@ -170,7 +170,7 @@ export interface NetworkAccessOptions {
     fixed: boolean;
     /** never on: the developer build (this computer only) */
     loopbackOnly?: boolean;
-    /** whether GameSlate has a main device: other devices are let in only then (FIRSTRUN-04).
+    /** whether Mabel has a primary device: other devices are let in only then (FIRSTRUN-04).
      * Unset where pairing is not part of what is run. */
     hasMain?: () => boolean;
     listeners: SwitchListeners;
@@ -208,10 +208,10 @@ type Socket = { remoteAddress?: string | undefined };
 export class NetworkAccess {
     private lan: boolean;
     private stopMdns: (() => void) | null = null;
-    /* an address GameSlate should listen on and couldn't: said by every answer until a change
+    /* an address Mabel should listen on and couldn't: said by every answer until a change
      * listens again */
     private problem: string | null = null;
-    /* the problem is https's start's (a GameSlate's certificate that can't be read), which a
+    /* the problem is https's start's (a Mabel's certificate that can't be read), which a
      * reset clears (PAIRING-35) */
     private problemIsHttps = false;
     /* one listener change at a time: a request is checked before it joins, so a slow or
@@ -244,7 +244,7 @@ export class NetworkAccess {
         if (this.lan) this.stopMdns = this.opts.startMdns();
     }
 
-    /* A saved switch whose https can't start (a GameSlate's certificate that can't be read)
+    /* A saved switch whose https can't start (a Mabel's certificate that can't be read)
      * starts on this computer only and says why at every answer, so the PC's own page can
      * still be opened. A PC kept on by its service has no page of its own: its start fails. */
     private async startHttpsOrStayLocal(): Promise<void> {
@@ -254,9 +254,9 @@ export class NetworkAccess {
             if (this.opts.fixed) throw e;
             const why = e instanceof Error ? e.message : String(e);
             this.lan = false;
-            this.problem = `GameSlate couldn't start https, so other devices can't connect: ${why}`;
+            this.problem = `Mabel couldn't start https, so other devices can't connect: ${why}`;
             this.problemIsHttps = true;
-            this.opts.log(`[gameslate] ${this.problem}`);
+            this.opts.log(`[mabel] ${this.problem}`);
         }
     }
 
@@ -311,14 +311,14 @@ export class NetworkAccess {
         };
     }
 
-    /* while other devices may connect, https has started, so GameSlate's certificate is read */
+    /* while other devices may connect, https has started, so Mabel's certificate is read */
     private getAuthorityCheck(): AuthorityCheck {
         const check = this.opts.https.findAuthorityCheck();
-        guard(check !== null, "other devices may connect, but GameSlate's certificate isn't read");
+        guard(check !== null, "other devices may connect, but Mabel's certificate isn't read");
         return check;
     }
 
-    /** `gameslate certificate reset` (PAIRING-35): new certificates, served at once, and the
+    /** `mabel certificate reset` (PAIRING-35): new certificates, served at once, and the
      * landing link a device opens to install the new one while other devices may connect. */
     resetCertificate(): CertificateReset {
         const reset = this.opts.https.resetCertificate();
@@ -349,7 +349,7 @@ export class NetworkAccess {
                 handle: (req, res) => {
                     void this.answerPost(req, res).catch((e: unknown) => {
                         const why = e instanceof Error ? e.message : String(e);
-                        this.opts.log(`[gameslate] the network switch failed: ${why}`);
+                        this.opts.log(`[mabel] the network switch failed: ${why}`);
                         if (!res.headersSent)
                             reply(res, 500, { error: `The switch failed: ${why}` });
                     });
@@ -368,7 +368,7 @@ export class NetworkAccess {
         if (!parsed) return reply(res, 400, { error: 'invalid body' });
         if (parsed.lan && !isThisComputer(req))
             return reply(res, 403, {
-                error: 'other devices can be let in only from GameSlate on the PC itself',
+                error: 'other devices can be let in only from Mabel on the PC itself',
             });
         if (this.opts.loopbackOnly === true && parsed.lan)
             return reply(res, 409, { error: 'this developer build listens on this computer only' });
@@ -396,13 +396,13 @@ export class NetworkAccess {
         if (refused !== null)
             return reply(res, 500, {
                 error: refused,
-                ...(refused === NO_MAIN_TO_LET_IN ? { code: NO_MAIN_CODE } : {}),
+                ...(refused === NO_MAIN_TO_LET_IN ? { code: NO_PRIMARY_CODE } : {}),
             });
         reply(res, 200, this.view(req));
     }
 
     /** The PC's own act of letting other devices in without a page's request: the tray's
-     * Connect a phone or tablet and `gameslate connect` (FIRSTRUN-04, 05). The caller has
+     * Connect a phone or tablet and `mabel connect` (FIRSTRUN-04, 05). The caller has
      * judged who is asking (a call inside the daemon, or the loopback route's PC check); this
      * only refuses what the page's own press would be refused: a build that listens on this
      * computer only, a PC whose service keeps it on already. Null when it is on now, else the
@@ -433,8 +433,8 @@ export class NetworkAccess {
             /* Recovered: a certificate that cannot be made is logged and answered with 500, so
              * the network is not let in over http */
             const why = e instanceof Error ? e.message : String(e);
-            this.opts.log(`[gameslate] couldn't make the https certificate: ${why}`);
-            return `GameSlate couldn't make its https certificate: ${why}`;
+            this.opts.log(`[mabel] couldn't make the https certificate: ${why}`);
+            return `Mabel couldn't make its https certificate: ${why}`;
         }
         /* again, just before listening: https took time, and a Factory reset may have come in it */
         if (!this.mayLetIn()) {
@@ -453,12 +453,12 @@ export class NetworkAccess {
             this.opts.https.stop();
             await this.listenOrSay(false);
             this.opts.save(false);
-            this.opts.log(`[gameslate] couldn't listen on the network: ${why}`);
-            return `GameSlate couldn't listen on the network: ${why}`;
+            this.opts.log(`[mabel] couldn't listen on the network: ${why}`);
+            return `Mabel couldn't listen on the network: ${why}`;
         }
         this.lan = true;
         this.stopMdns = this.opts.startMdns();
-        this.opts.log('[gameslate] other devices on this network may connect now');
+        this.opts.log('[mabel] other devices on this network may connect now');
         return null;
     }
 
@@ -477,19 +477,18 @@ export class NetworkAccess {
             /* Recovered: a failed save is logged and kept as saveFailed, which the reply
              * reports; the switch is off regardless */
             saveFailed = e instanceof Error ? e.message : String(e);
-            this.opts.log(`[gameslate] the network switch is off, but not saved: ${saveFailed}`);
+            this.opts.log(`[mabel] the network switch is off, but not saved: ${saveFailed}`);
         }
         if (saveFailed === null) reply(res, 200, this.view(req));
         else
             reply(res, 500, {
-                error: `Other devices are shut out, but the switch couldn't be saved, so it will be on again at GameSlate's next start: ${saveFailed}`,
+                error: `Other devices are shut out, but the switch couldn't be saved, so it will be on again at Mabel's next start: ${saveFailed}`,
             });
         /* settles at once for an answer whose connection already closed */
         await finished(res).catch(() => undefined);
         this.opts.listeners.closeOutsideLoopback();
         await this.listenOrSay(false);
-        if (this.problem === null)
-            this.opts.log('[gameslate] GameSlate answers only this computer now');
+        if (this.problem === null) this.opts.log('[mabel] Mabel answers only this computer now');
     }
 
     /* listens as `lan` says; a failure is kept and said by every answer (Settings shows it),
@@ -504,8 +503,8 @@ export class NetworkAccess {
              * than pretending the switch took */
             const why = e instanceof Error ? e.message : String(e);
             this.problemIsHttps = false;
-            this.problem = `GameSlate couldn't listen on ${lan ? 'the network' : 'this computer'}: ${why}. Restart GameSlate.`;
-            this.opts.log(`[gameslate] ${this.problem}`);
+            this.problem = `Mabel couldn't listen on ${lan ? 'the network' : 'this computer'}: ${why}. Restart Mabel.`;
+            this.opts.log(`[mabel] ${this.problem}`);
         }
     }
 }

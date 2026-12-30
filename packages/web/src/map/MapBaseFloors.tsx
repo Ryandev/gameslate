@@ -1,4 +1,4 @@
-import type { MapLayer } from '@gameslate/sdk';
+import type { MapLayer } from '@mabelguide/sdk';
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { FADE_MS, useFloorCrossfade, type Outgoing } from '../hooks/useFloorCrossfade.js';
 import { prefersReducedMotion } from '../hooks/prefersReducedMotion.js';
@@ -143,10 +143,11 @@ export function MapBaseFloors(props: {
     /* a floor drawn from its plan has nothing to show until the plan is fetched: its own kind
      * when it is known, and `none` while the plan that decides the kind is on its way (MAP-466) */
     const waiting =
-        !base.plan &&
-        (base.kind === 'vector' ||
-            base.kind === 'rendered-cells' ||
-            (base.kind === 'none' && base.planPending === true));
+        (base.kind === 'mesh' && base.meshPending === true) ||
+        (!base.plan &&
+            (base.kind === 'vector' ||
+                base.kind === 'rendered-cells' ||
+                (base.kind === 'none' && base.planPending === true)));
     const shown = useLayerReady(waiting, props.layer.id);
     const { outgoing, fading } = useFloorCrossfade<BaseMapProps>({
         layer: props.layer,

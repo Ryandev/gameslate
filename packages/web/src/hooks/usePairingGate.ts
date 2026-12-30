@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PairingViewSchema, type PairingView } from '@gameslate/sdk';
+import { PairingViewSchema, type PairingView } from '@mabelguide/sdk';
 import { dropCarry } from '../banners/hostSwitch.js';
 import { fetchWithin, spendPairingCode, takePairingCode } from '../connection/pairing-link.js';
 import { reloadDocument } from '../connection/reload-document.js';
 import { forgetPlayer } from '../settings/forget-player.js';
 
 /*
- * Whether this page is let into the app at all (PAIRING-72). An unpaired device that finds GameSlate
- * has a main device gets one page and nothing else: the app is not mounted, so no WebSocket is
+ * Whether this page is let into the app at all (PAIRING-72). An unpaired device that finds Mabel
+ * has a primary device gets one page and nothing else: the app is not mounted, so no WebSocket is
  * opened and no request but `GET /api/pairing` (and the spend of a code) is sent. The page never
  * claims by itself: only the app's own opening does (PAIRING-59), and only when this door's own
- * opening read saw GameSlate with no main device.
+ * opening read saw Mabel with no primary device.
  */
 
 /* as PAIRING-40's page asks while it waits to be paired */
@@ -19,9 +19,9 @@ const UNPAIRED_POLL_MS = 3000;
 export type PairingGate =
     /** the PC has not said yet: the page says it is connecting */
     | { kind: 'checking' }
-    /** the app is let in; `mayClaim` is whether this door saw no main device (PAIRING-59) */
+    /** the app is let in; `mayClaim` is whether this door saw no primary device (PAIRING-59) */
     | { kind: 'open'; mayClaim: boolean }
-    /** the unpaired page; `hasMain` false says GameSlate was reset */
+    /** the unpaired page; `hasMain` false says Mabel was reset */
     | { kind: 'unpaired'; hasMain: boolean };
 
 export interface PairingGateApi {

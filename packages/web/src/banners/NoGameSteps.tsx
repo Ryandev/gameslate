@@ -1,4 +1,4 @@
-import type { PairingView } from '@gameslate/sdk';
+import type { PairingView } from '@mabelguide/sdk';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { CopyButton } from '../panels/CopyButton.js';
 import { usePcOs, startsByItself, type PcRead } from '../hooks/usePcOs.js';
@@ -7,7 +7,7 @@ import { ConnectCard, useCardAsk } from '../panels/ConnectCard.js';
 /* FIRSTRUN-31: where no Windows program is listed, what does work there; null elsewhere */
 const emulatorStep = (read: PcRead | undefined): string | null =>
     read?.pcOs === 'windows' && read.windowsGames !== true
-        ? 'Start a PlayStation game in RetroArch or DuckStation. The first time, GameSlate asks to read it.'
+        ? 'Start a PlayStation game in RetroArch or DuckStation. The first time, Mabel asks to read it.'
         : null;
 
 /** A game is running that the PC does not read, so the steps to start one are not for it
@@ -17,9 +17,9 @@ const emulatorStep = (read: PcRead | undefined): string | null =>
 export const gameRunsUnread = (live: AppModel['live']): boolean =>
     live.unsupportedGame !== null || live.readingStopped !== null;
 
-/** Steam's launch options for a game GameSlate reads (SHELL-71): the daemon's `STEAM_LAUNCH_OPTION`
+/** Steam's launch options for a game Mabel reads (SHELL-71): the daemon's `STEAM_LAUNCH_OPTION`
  * and docs/install-linux-manual.md say the same, and tests/steam-launch-option.test.ts holds them. */
-export const STEAM_LAUNCH_LINE = '~/.local/bin/gameslate run -- %command%';
+export const STEAM_LAUNCH_LINE = '~/.local/bin/mabel run -- %command%';
 
 /** The line to paste into Steam, with a Copy button: the clipboard is written on the tap alone, and
  * nothing is sent. */
@@ -71,8 +71,8 @@ export function NoGameSteps(props: {
                 <li>
                     {emulator ??
                         (found
-                            ? `On your PC, start a game GameSlate supports${such}. The first time, it asks to read it.`
-                            : `On your PC, start a game through GameSlate${such}.`)}
+                            ? `On your PC, start a game Mabel supports${such}. The first time, it asks to read it.`
+                            : `On your PC, start a game through Mabel${such}.`)}
                 </li>
                 <li>Keep this page open: it switches to the game by itself.</li>
                 <li>The Map then shows where you are, with the other pages beside it.</li>

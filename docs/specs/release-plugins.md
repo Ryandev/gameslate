@@ -1,12 +1,12 @@
 # release-plugins
 
-`yarn release-plugins --summary "<note>" <id>="<release note>"...` (`tools/release-plugins.mjs`)
-releases plugin repos and pins them. It checks its arguments, then re-runs itself under
+`yarn release-plugins --summary "<note>" <id>...` (`tools/release-plugins.mjs`)
+releases plugin repos and pins them, each with the notes its own repo holds. It checks its arguments, then re-runs itself under
 `wait-for-quiet`, so a bad argument never sits in the queue of other agents' checks.
 
 - **RELPLUG-01** A plugin id that `plugins.lock.json` doesn't hold is refused before the tool waits
   for a quiet machine, naming the lock's ids (and the lock's id for a repo's name, as
-  `timesplitters-2` for `gameslate-timesplitters2`). Why: on 2026-12-22 a run with `timesplitters2=…`
+  `timesplitters-2` for `mabelguide-timesplitters2`). Why: on 2026-12-22 a run with `timesplitters2=…`
   waited about 45 minutes behind other checks and then refused at once (#241).
 - **RELPLUG-02** A `--summary` that starts with "pin " or "chore(" is refused before the wait,
   saying the summary is only the note in the brackets of the pin commit's subject. Why: on
@@ -45,3 +45,9 @@ releases plugin repos and pins them. It checks its arguments, then re-runs itsel
   A folder with the repo's own name is used first. _(the rename, 2026-12-28)_
 - **RELPLUG-09** `tools/pin-plugin.mjs`, refusing an id that is a repo's name without its prefix,
   names the lock's id and that repo, whichever prefix the repo has. _(the rename, 2026-12-28)_
+- **RELPLUG-10** Each release takes its notes from its own repo, `release-notes/<the next patch version>.md`
+  (docs/specs/release-page.md). Every named repo is pulled, refused if its versions or its
+  `never-released.json` have uncommitted changes, and its notes checked, with the maps `--maps` says
+  changed, before the first plugin is released; one that doesn't fit stops the run with nothing released. The
+  release commit holds the notes, its subject is their title, and their `Lessons:` line goes in its body. A
+  note on the command line, as until 2026-12-30, is refused, saying where it goes.

@@ -8,7 +8,7 @@ import {
     type GameState,
     type SpoilerLevel,
     type SpoilerView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { foundOf } from './Spoilers.js';
 
@@ -118,19 +118,44 @@ export function checklistRows(o: {
     });
 }
 
-/** Rows by the place heading naming them, the player's own place first (ITEMS-21). */
+/**
+ * Rows by the place heading naming them, the player's own place first (ITEMS-21). A row with no
+ * place (`hasPlace` false) goes in `placeless`, in order, with no heading to name it (ITEMS-101).
+ */
 export function groupRows<R extends { entry: CollectibleEntry }>(
     rows: readonly R[],
     name: (e: CollectibleEntry) => string,
     here: string | undefined,
-): [string, R[]][] {
+    hasPlace: (e: CollectibleEntry) => boolean,
+): { groups: [string, R[]][]; placeless: R[] } {
     const groups = new Map<string, R[]>();
+    const placeless: R[] = [];
     for (const r of rows) {
+        if (!hasPlace(r.entry)) {
+            placeless.push(r);
+            continue;
+        }
         const g = name(r.entry);
         groups.set(g, [...(groups.get(g) ?? []), r]);
     }
-    return [...groups.entries()].sort(([a], [b]) => (a === here ? -1 : b === here ? 1 : 0));
+    return {
+        groups: [...groups.entries()].sort(([a], [b]) => (a === here ? -1 : b === here ? 1 : 0)),
+        placeless,
+    };
 }
+
+/**
+ * Whether a row has a place at all: a registry place by its id, its own `locationName`, or a name
+ * that is itself a registry place (a planet, ITEMS-74). The rest have none (ITEMS-101).
+ */
+export const entryHasPlace =
+    (manifest: GameManifest | null) =>
+    (e: CollectibleEntry): boolean =>
+        Boolean(
+            (e.locationId && manifest?.locations?.[e.locationId]?.name) ||
+            e.locationName ||
+            Object.values(manifest?.locations ?? {}).some(l => l.name === e.name),
+        );
 
 /** A row's place as its group heading names it: the registry's name, else the entry's own. */
 export const entryPlaceName =

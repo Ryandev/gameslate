@@ -5,7 +5,7 @@ Status: design for the Ocarina of Time proof of concept (Ship of Harkinian), 202
 ## Why
 
 A walkthrough guide answers three questions: what do I do next, how do I do it, and what have
-I missed. GameSlate already answers the third better than a guide (pins and checklists tick off
+I missed. Mabel already answers the third better than a guide (pins and checklists tick off
 from the save) and knows where the player is. It doesn't yet say what to do next or how. This
 design adds that, for one game first, and iterates from there.
 
@@ -100,7 +100,8 @@ All additions are optional, so no plugin needs a change.
 - `ReferenceEntry.needs`: item ids needed first.
 - `ReferenceEntry.pinId`: the pin to show on the map.
 - `catalogue.walkthrough`: `{ chapters: [{ id, title, locationId?, steps: [{ id, text, done,
-  needs?, pinId?, locationId? }] }] }`. A chapter is done when every tracked step is.
+  needs?, pinId?, locationId? }] }] }`. A chapter is done when every tracked step is. A chapter and a
+  step may carry `when`, the story they belong to: unmet or unread, they aren't there (MISSIONS-67).
 - Later: `catalogue.theme` (the per-game skin, below).
 
 The web draws all of it with generic widgets. Nothing in the core knows Ocarina of Time.

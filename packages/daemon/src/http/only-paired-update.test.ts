@@ -4,11 +4,11 @@ import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { GameSlateDaemon } from '../server.js';
-import { wallClockMs } from '@gameslate/sources';
+import { MabelDaemon } from '../server.js';
+import { wallClockMs } from '@mabelguide/sources';
 
 /*
- * A GameSlate updated from the version before "only a paired device gets in" (PAIRING-78,
+ * A Mabel updated from the version before "only a paired device gets in" (PAIRING-78,
  * docs/specs/only-paired.md): its pairing.json is read as it is, its paired devices still work, and
  * a device that only ever looked, so has no record and no cookie, is refused.
  */
@@ -27,7 +27,7 @@ const LAN = networkAddress();
 
 describe('an update keeps its paired devices and refuses a device that only looked (PAIRING-78)', () => {
     let dir = '';
-    let daemon: GameSlateDaemon;
+    let daemon: MabelDaemon;
     let ca = '';
 
     const ask = (cookie?: string) =>
@@ -57,7 +57,7 @@ describe('an update keeps its paired devices and refuses a device that only look
             vi.spyOn(console, level).mockImplementation(() => undefined);
         dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-update-paired-'));
         fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><html></html>');
-        /* the file as the version before wrote it: devices and a main device, already migrated */
+        /* the file as the version before wrote it: devices and a primary device, already migrated */
         fs.writeFileSync(
             path.join(dir, 'pairing.json'),
             JSON.stringify({
@@ -74,7 +74,7 @@ describe('an update keeps its paired devices and refuses a device that only look
                 migrated: true,
             }),
         );
-        daemon = new GameSlateDaemon({
+        daemon = new MabelDaemon({
             port: 0,
             webDistDir: dir,
             configDir: dir,
@@ -93,9 +93,9 @@ describe('an update keeps its paired devices and refuses a device that only look
     });
 
     it('PAIRING-78: the paired device still works, and a request with no cookie is refused', async () => {
-        expect(await ask(`__Host-gameslate-device=${SECRET}`)).toBe(200);
+        expect(await ask(`__Host-mabel-device=${SECRET}`)).toBe(200);
         expect(await ask()).toBe(403);
-        expect(await ask('__Host-gameslate-device=not-a-device-secret')).toBe(403);
+        expect(await ask('__Host-mabel-device=not-a-device-secret')).toBe(403);
     });
 
     it('PAIRING-78: the file is read as it was, nothing migrated or removed', () => {

@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { StorageResponse } from '@gameslate/sdk';
+import type { StorageResponse } from '@mabelguide/sdk';
 import { render } from '../testing/render.js';
 import { storageRows } from '../settings/storage-view.js';
 import { NO_PLUGIN, StorageBody, StoragePage } from './StoragePage.js';
@@ -26,11 +26,9 @@ const names = (r: ReturnType<typeof render>) =>
 afterEach(() => vi.unstubAllGlobals());
 
 describe('StorageBody', () => {
-    it('SETTINGS-411: says what GameSlate uses and that the player’s own games aren’t counted', () => {
+    it('SETTINGS-411: says what Mabel uses and that the player’s own games aren’t counted', () => {
         const r = render(<StorageBody data={data()} error={null} plugins={plugins} />);
-        expect(r.text()).toContain(
-            'GameSlate uses 300 MB on your PC. Your own games aren’t counted.',
-        );
+        expect(r.text()).toContain('Mabel uses 300 MB on your PC. Your own games aren’t counted.');
     });
 
     it('SETTINGS-698: a read after a delete that failed is said beside the old sizes, which stay', () => {

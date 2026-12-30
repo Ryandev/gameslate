@@ -72,7 +72,7 @@ Each was true when written, or nearly. The page has the second column.
 | Press **Connect a phone or tablet** there, and scan the code with it. | … Then press **Add a device** and scan that code too. | Since #929 the first code only connects |
 | Tap **Games**, then your game, then **Build**. | Tap **Supported games**, then your game, then **Build**. | The row’s name in the app |
 | PlayStation games so far (Windows) | PlayStation games, 2 Ship 2 Harkinian and Ship of Harkinian so far | Both ports are read there since plugin 0.8.50 |
-| gameslate-plugin init | gameslate-plugin init gameslate-mygame --id mygame --name "My Game" | The command needs all three |
+| mabel-plugin init | mabel-plugin init mabelguide-mygame --id mygame --name "My Game" | The command needs all three |
 | 39 games supported | Counted from the records (40 on 2026-12-29) | SITE-10 |
 
 ## Before the site is published
@@ -95,7 +95,7 @@ None. No page has a form, stores anything or loads anything from another address
   front page plays or opens the demo and is in the first screen at 1440 and 820 px wide (on a phone it
   comes under the two pictures, as approved): "Play it now" where the page can play it in place
   (SITE-25), else a link, "Try the demo", which on a touch screen reads "Watch the demo". Under it the page says how much is downloaded. The demo's header links
-  back to the front page (44 px tall, the way back on a phone, and "About GameSlate" on a wider screen).
+  back to the front page (44 px tall, the way back on a phone, and "About Mabel" on a wider screen).
 - **SITE-02** The front page names what ships, a feature a tab (SITE-07), read-only by design, and
   Windows and Linux. macOS is named only to say no, with the reason, and that a Mac can be the second
   screen. No sentence says nothing leaves the PC without naming Chat.
@@ -115,7 +115,7 @@ None. No page has a form, stores anything or loads anything from another address
   and a swipe moves both. Every tab has one frame of one size, so nothing moves from one to the next.
   Plugins has the command that starts one in it; each other shows the app beside a different game, never
   Freedoom, with that game's credit under it: a tablet's screen, or a phone's on a phone where the
-  tablet's words are too small to read. The pictures come from the folder `GAMESLATE_SITE_PICTURES`
+  tablet's words are too small to read. The pictures come from the folder `MABEL_SITE_PICTURES`
   names, not the repository (`tab-pictures.mjs`). With a folder that lacks one the build stops; with no
   folder it says so, and the frame holds the picture's words. _(the maintainer, 2026-12-29: "a nice mix
   of screenshots different ones across all the tabs, not all freedoom (infact no freedoom here)")_
@@ -144,14 +144,14 @@ None. No page has a form, stores anything or loads anything from another address
 - **SITE-14** `faq/`, "Getting started", takes a player through the first time, a question a step:
   install, connect the phone and add it, start the game, build the maps. Every label an answer quotes
   is a string of the app's own source, or of the Windows installer.
-- **SITE-15** `docs/safety.md`, which the answers under "Safety" link, says: GameSlate only reads the game you play, apart from the
-  developer command `gameslate drive` (the Linux read opens the process's memory read-only; the
+- **SITE-15** `docs/safety.md`, which the answers under "Safety" link, says: Mabel only reads the game you play, apart from the
+  developer command `mabel drive` (the Linux read opens the process's memory read-only; the
   Windows read asks Windows for read and query rights only); that no plugin is for a game with
   anti-cheat, as a project rule and not a check in the code; it has no account; it lists every
   fetch it knows of (the plugins chosen when installing, a plugin added by URL and its zip, the update check: about hourly on Linux, on
   opening Settings, and in the Windows build only then; the two pinned source downloads of Ship of
-  Harkinian when its maps are built; GameSlate's own releases on Windows with updates on and daily;
-  a guide site's frame header and icon when one is saved; `gameslate drive`'s BizHawk download, only when asked to run a game in BizHawk) and
+  Harkinian when its maps are built; Mabel's own releases on Windows with updates on and daily;
+  a guide site's frame header and icon when one is saved; `mabel drive`'s BizHawk download, only when asked to run a game in BizHawk) and
   Chat only when used, which sends a note only when the player taps Ask AI on it; that a fetch tells the other end the PC's internet address; and that a
   problem report leaves only when the player taps "Open on GitHub". The two read-only facts are
   checked against the source. It says too that
@@ -163,7 +163,7 @@ None. No page has a form, stores anything or loads anything from another address
 - **SITE-16** `shipofharkinian/` says: the versions of Ship of Harkinian and 2 Ship 2 Harkinian seen
   working, each with its system, from the data; that no other version is read and randomizer files are
   not supported; what it shows; what it does not track yet; and how to report a problem.
-- **SITE-17** The README's "How AI is used here" says that most of GameSlate is written with AI (Claude
+- **SITE-17** The README's "How AI is used here" says that most of Mabel is written with AI (Claude
   Code, Anthropic's coding assistant); that commits carry a `Co-Authored-By: Claude` line; that the
   maintainer directs the work and approves each release; what stands between AI-written code and
   a release; that this does not mean the code is free of mistakes; and that the hint chat is an AI
@@ -178,7 +178,7 @@ None. No page has a form, stores anything or loads anything from another address
   a game. _(2026-12-28: it had written none for four plugins whose records had moved)_
 - **SITE-20** The Ship of Harkinian page names the plugin version its lists were read against
   (`READ_AGAINST`), and a test fails when the release's support data carries a later one.
-- **SITE-21** `faq/`, "Why does it ask to build maps?", says what the app does: GameSlate asks, listing
+- **SITE-21** `faq/`, "Why does it ask to build maps?", says what the app does: Mabel asks, listing
   the files (FIRSTRUN-10), the maps are built while the player plays, the place they are in first
   (MAP-51, MAP-86), and how to build them after a "Not now".
 - **SITE-22** On a wide, tall enough window each section fills the screen, and one turn of the wheel or
@@ -188,7 +188,7 @@ None. No page has a form, stores anything or loads anything from another address
   and starts from 0 only once it is in view, so a still picture never says 0 games. With scripts off every word of the page is
   still there to read, and no control that needs a script is shown.
 - **SITE-23** The product's name on every page is `PRODUCT_NAME` (`tools/brand.mjs`), one line for the
-  rename. `GAMESLATE_SITE_NAME` shows the site under another name; built so, the old name is left only in
+  rename. `MABEL_SITE_NAME` shows the site under another name; built so, the old name is left only in
   addresses, commands and file names.
 - **SITE-24** A game in the list opens a window with its article: who tested it, where it runs, what
   Windows does, where to get what it runs in, the "Verified" table (each version, its system, what it

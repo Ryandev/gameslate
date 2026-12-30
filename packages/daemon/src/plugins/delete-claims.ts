@@ -1,9 +1,12 @@
-import type { JobStatus } from '@gameslate/sdk';
+import type { JobStatus } from '@mabelguide/sdk';
 
 /* The games whose built maps are being deleted (SETTINGS-714): no build starts in one, and a second
  * delete of it is refused. */
 export class DeleteClaims {
     private readonly claimed = new Set<string>();
+
+    /** `onOver`: a delete has ended, whatever came of it. */
+    constructor(private readonly onOver: () => void = () => {}) {}
 
     has(gameId: string): boolean {
         return this.claimed.has(gameId);
@@ -17,6 +20,7 @@ export class DeleteClaims {
         this.claimed.add(gameId);
         return () => {
             this.claimed.delete(gameId);
+            this.onOver();
         };
     }
 }

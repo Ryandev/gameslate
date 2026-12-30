@@ -1,4 +1,4 @@
-import type { MapLandmark } from '@gameslate/sdk';
+import type { MapLandmark } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { state } from '../testing/fixtures.js';
 import { hiddenByLiveActors, isPinVisible, type PinVisibilityContext } from './pinVisibility.js';

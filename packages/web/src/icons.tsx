@@ -1,4 +1,4 @@
-// Crisp 1.75px stroke SVG icons — zero Unicode dingbats or emojis anywhere in GameSlate.
+// Crisp 1.75px stroke SVG icons — zero Unicode dingbats or emojis anywhere in Mabel.
 import type { ReactNode } from 'react';
 
 /** The 24×24 round-cap stroke frame every icon here draws in (decorative: aria-hidden). */
@@ -181,17 +181,6 @@ export function IconCopy({ size = 13 }: { size?: number }) {
         <StrokeIcon size={size} strokeWidth="1.8">
             <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
             <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-        </StrokeIcon>
-    );
-}
-
-export function IconQr({ size = 13 }: { size?: number }) {
-    return (
-        <StrokeIcon size={size} strokeWidth="1.8">
-            <rect x="3" y="3" width="7" height="7" rx="1" />
-            <rect x="14" y="3" width="7" height="7" rx="1" />
-            <rect x="3" y="14" width="7" height="7" rx="1" />
-            <path d="M14 14h3v3M21 14v.01M14 21h3M21 18v3h-1" />
         </StrokeIcon>
     );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CollectibleEntry, PackData, SpoilerLevel } from '@gameslate/sdk';
+import type { CollectibleEntry, PackData, SpoilerLevel } from '@mabelguide/sdk';
 import { cellFocusHere, cellListsOf, cellsLeftOn, showCellsOnMap } from './map-cell-lists.js';
 import { packData, state } from '../testing/fixtures.js';
 import { scopeAt } from '../testing/spoilers.js';

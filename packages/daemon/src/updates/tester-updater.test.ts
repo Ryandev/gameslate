@@ -3,11 +3,10 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GameSlateDaemon } from '../server.js';
+import type { MabelDaemon } from '../server.js';
 import { fakeFetch, type FakeRoute } from '../testing/plugin-release.js';
 import {
     newKey,
-    presetManifest,
     publishRelease,
     signed,
     statementFile,
@@ -26,7 +25,7 @@ import { FIRST_CHECK_AFTER_MS } from './updater.js';
 let tmp = '';
 beforeEach(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-tester-updater-'));
-    fs.mkdirSync(path.join(tmp, 'app', 'plugins'), { recursive: true });
+    fs.mkdirSync(path.join(tmp, 'app'), { recursive: true });
 });
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -34,7 +33,7 @@ afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 function fakeDaemon(game: { id: string | null } = { id: null }, port = 0) {
     const daemon = { updates: new UpdateRoutes(null), activeGame: () => game.id, port };
     /* a test double: only these members are read */
-    return daemon as unknown as GameSlateDaemon;
+    return daemon as unknown as MabelDaemon;
 }
 
 describe('startTesterUpdates', () => {
@@ -45,7 +44,7 @@ describe('startTesterUpdates', () => {
     };
     const shutdown = () => Promise.resolve();
 
-    it('UPDATES-08: no updater unless GameSlate.cmd named the folder', () => {
+    it('UPDATES-08: no updater unless Mabel.cmd named the folder', () => {
         const daemon = fakeDaemon();
         expect(
             startTesterUpdates(
@@ -82,7 +81,7 @@ describe('startTesterUpdates', () => {
                 fetchFor,
                 shutdown,
             ),
-        ).toThrow(/GAMESLATE_APP_DIR must be/);
+        ).toThrow(/MABEL_APP_DIR must be/);
         expect(() =>
             startTesterUpdates({ appDir: tmp, installed: 'dev' }, fakeDaemon(), fetchFor, shutdown),
         ).toThrow(/needs a release version, not "dev"/);
@@ -94,11 +93,6 @@ describe('startTesterUpdates, wired to the daemon and the launcher', () => {
 
     it('UPDATES-15, UPDATES-16: the routes are the updater’s, it waits while the daemon reads a game, then exits with the launcher’s code', async () => {
         vi.useFakeTimers({ now: Date.parse('2026-12-17T12:00:00Z') });
-        fs.mkdirSync(path.join(tmp, 'app', 'plugins', 'demo'));
-        fs.writeFileSync(
-            path.join(tmp, 'app', 'plugins', 'demo', 'manifest.json'),
-            JSON.stringify(presetManifest('demo', '1.0.0')),
-        );
         writeUpdateState(path.join(tmp, 'update'), { ...FIRST_STATE, on: true });
         const root = newKey();
         const key = newKey();

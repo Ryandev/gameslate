@@ -87,7 +87,7 @@ function trayOn(api: TrayApi, status = 'Waiting for a game') {
     const tray = new TrayWindow(api, {
         hwnd: HWND,
         icon: ICON,
-        tip: 'GameSlate',
+        tip: 'Mabel',
         taskbarCreated: TASKBAR_CREATED,
         status: () => status,
         onCommand: c => commands.push(c),
@@ -117,21 +117,21 @@ describe('the menu', () => {
                 enabled: false,
             },
             { kind: 'separator' },
-            { kind: 'text', id: MENU_IDS.open, label: 'Open GameSlate', enabled: true },
+            { kind: 'text', id: MENU_IDS.open, label: 'Open Mabel', enabled: true },
             {
                 kind: 'text',
                 id: MENU_IDS.connect,
                 label: 'Connect a phone or tablet',
                 enabled: true,
             },
-            { kind: 'text', id: MENU_IDS.restart, label: 'Restart GameSlate', enabled: true },
+            { kind: 'text', id: MENU_IDS.restart, label: 'Restart Mabel', enabled: true },
             {
                 kind: 'text',
                 id: MENU_IDS['factory-reset'],
                 label: 'Factory reset…',
                 enabled: true,
             },
-            { kind: 'text', id: MENU_IDS.quit, label: 'Quit GameSlate', enabled: true },
+            { kind: 'text', id: MENU_IDS.quit, label: 'Quit Mabel', enabled: true },
         ]);
         expect(calls).toContain(`setDefaultItem ${MENU} ${MENU_IDS.open}`);
         expect(calls).toContain(`trackPopupMenu ${MENU} 1800,-20 ${HWND}`);
@@ -175,7 +175,7 @@ describe('the menu', () => {
 });
 
 describe('clicks and commands', () => {
-    it('TRAY-02: a left click, or Enter on the icon, opens GameSlate', () => {
+    it('TRAY-02: a left click, or Enter on the icon, opens Mabel', () => {
         const { api } = fakeApi();
         const { tray, commands } = trayOn(api);
         tray.handle(...iconEvent(NIN_SELECT));
@@ -209,7 +209,7 @@ describe('clicks and commands', () => {
         tray.showIcon();
         tray.handle(WM_CLOSE, 0n, 0n);
         expect(logs).toEqual([
-            "[tray] Windows didn't take GameSlate's icon out of the tray (error 1400)",
+            "[tray] Windows didn't take Mabel's icon out of the tray (error 1400)",
             "[tray] Windows didn't close the tray's window (error 1400)",
         ]);
     });
@@ -224,8 +224,8 @@ describe('clicks and commands', () => {
         const { tray, logs } = trayOn(refusing);
         tray.handle(...iconEvent(WM_CONTEXTMENU));
         expect(logs).toEqual([
-            '[tray] Windows didn\'t make "Open GameSlate" the menu\'s default (error 1400)',
-            '[tray] Windows left "Restart GameSlate" out of the menu (error 1400)',
+            '[tray] Windows didn\'t make "Open Mabel" the menu\'s default (error 1400)',
+            '[tray] Windows left "Restart Mabel" out of the menu (error 1400)',
         ]);
     });
 
@@ -239,21 +239,21 @@ describe('the icon', () => {
     it('TRAY-02: is added with its tooltip', () => {
         const { api, calls } = fakeApi();
         expect(trayOn(api).tray.showIcon()).toBe(true);
-        expect(calls).toEqual([`addIcon ${HWND} ${ICON} GameSlate`, `setVersion ${HWND}`]);
+        expect(calls).toEqual([`addIcon ${HWND} ${ICON} Mabel`, `setVersion ${HWND}`]);
     });
 
-    it('TRAY-09: a refusal is logged, GameSlate runs on, and the taskbar restarting puts it back', () => {
+    it('TRAY-09: a refusal is logged, Mabel runs on, and the taskbar restarting puts it back', () => {
         const { api, calls } = fakeApi({ addIcon: [false, true] });
         const { tray, logs } = trayOn(api);
         expect(tray.showIcon()).toBe(false);
         expect(logs).toEqual([
-            "[tray] Windows didn't put GameSlate's icon in the tray (error 1400); GameSlate runs on, and tries again when the taskbar restarts",
+            "[tray] Windows didn't put Mabel's icon in the tray (error 1400); Mabel runs on, and tries again when the taskbar restarts",
         ]);
         tray.handle(TASKBAR_CREATED, 0n, 0n);
         expect(tray.iconShown).toBe(true);
         expect(calls).toEqual([
-            `addIcon ${HWND} ${ICON} GameSlate`,
-            `addIcon ${HWND} ${ICON} GameSlate`,
+            `addIcon ${HWND} ${ICON} Mabel`,
+            `addIcon ${HWND} ${ICON} Mabel`,
             `setVersion ${HWND}`,
         ]);
     });
@@ -339,7 +339,7 @@ describe('Factory reset… (TRAY-13, PAIRING-18)', () => {
         expect(() => tray?.handle(WM_COMMAND, BigInt(RESET), 0n)).toThrow('no answer');
     });
 
-    it('a question GameSlate closes as it stops (WM_CLOSE in its loop) resets nothing, and is said as that, not as a Windows failure', () => {
+    it('a question Mabel closes as it stops (WM_CLOSE in its loop) resets nothing, and is said as that, not as a Windows failure', () => {
         const { api } = fakeApi({ asked: [0] });
         let tray: TrayWindow | null = null;
         const closing: TrayApi = {
@@ -354,7 +354,7 @@ describe('Factory reset… (TRAY-13, PAIRING-18)', () => {
         tray.handle(WM_COMMAND, BigInt(RESET), 0n);
         expect(on.commands).toEqual([]);
         expect(on.logs).toEqual([
-            '[tray] Factory reset: GameSlate stopped before it was answered; nothing was reset',
+            '[tray] Factory reset: Mabel stopped before it was answered; nothing was reset',
         ]);
     });
 
@@ -368,12 +368,12 @@ describe('Factory reset… (TRAY-13, PAIRING-18)', () => {
 });
 
 describe('a Factory reset that failed (TRAY-13)', () => {
-    const WARNING = `warn ${HWND} Factory reset: GameSlate couldn't be reset: see its log.`;
+    const WARNING = `warn ${HWND} Factory reset: Mabel couldn't be reset: see its log.`;
 
     it("says so in a message box with the core's own words, and nothing else", () => {
         expect(FACTORY_RESET_FAILED).toEqual({
             caption: 'Factory reset',
-            text: "GameSlate couldn't be reset: see its log.",
+            text: "Mabel couldn't be reset: see its log.",
         });
         const { api, calls } = fakeApi();
         const { tray, commands, logs } = trayOn(api);
@@ -413,7 +413,7 @@ describe('a Factory reset that failed (TRAY-13)', () => {
         expect(calls.filter(c => c === WARNING)).toHaveLength(2);
     });
 
-    it('a box GameSlate closes as it stops is said as that, not as a Windows failure', () => {
+    it('a box Mabel closes as it stops is said as that, not as a Windows failure', () => {
         const { api } = fakeApi({ warned: 0 });
         let tray: TrayWindow | null = null;
         const closing: TrayApi = {
@@ -427,7 +427,7 @@ describe('a Factory reset that failed (TRAY-13)', () => {
         tray = on.tray;
         tray.handle(WM_PAIRING_NOT_RESET, 0n, 0n);
         expect(on.logs).toEqual([
-            '[tray] Factory reset failed: GameSlate stopped before its message was closed',
+            '[tray] Factory reset failed: Mabel stopped before its message was closed',
         ]);
     });
 });

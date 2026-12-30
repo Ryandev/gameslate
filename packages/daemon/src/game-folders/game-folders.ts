@@ -12,12 +12,13 @@ import {
     type GameFolderRoots,
     type NeverReadable,
     type PluginManifest,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
+import type { FolderDisk } from './folder-disk.js';
 import { codeOf, posixHost, UnreadablePath, type FolderHost } from './folder-host.js';
 import type { Check, Offer, Scope } from './running-folders.js';
 import { steamInstallProblem } from './steam-installs.js';
 import { isWindowsPath, windowsHost, windowsShown } from './windows-rule.js';
-import { thisPcKnownFolders } from './windows-known-folders.js';
+import { thisPcKnownFolders, type KnownFoldersState } from './windows-known-folders.js';
 
 export { realFolder, UnreadablePath, type FolderHost } from './folder-host.js';
 
@@ -44,13 +45,16 @@ export interface PcGameFolders extends GameFolderRoots {
     /** why no folder is offered for map builds now (Windows hasn't said where the player's own
      * files are, FILES-19), or null */
     buildFoldersProblem: string | null;
+    /** the disk as one look at the folders sees it, each thing asked once (`seenOnce`); absent:
+     * asked every time */
+    disk?: FolderDisk;
     /** the folders the player agreed to build a running game's maps from (GAMEDIR-08) */
     running?: RunningFolderSource;
 }
 
 /** What the folder rule asks of the record of agreed folders (running-folders.ts). */
 export interface RunningFolderSource {
-    /** GameSlate's own config folder, which nothing offered may be or hold (GAMEDIR-04) */
+    /** Mabel's own config folder, which nothing offered may be or hold (GAMEDIR-04) */
     readonly ownFolder: string;
     /** the real folders agreed for a plugin's game; none while the record can't be read */
     agreed(pluginId: string, gameId: string): string[];
@@ -72,6 +76,8 @@ export interface RunningFolderSource {
     forgetGame(gameId: string): void;
     /** why nothing is offered from the record, or null (GAMEDIR-11) */
     problem(): string | null;
+    /** `work` with the record read once for all it asks: it asks for every game and folder. */
+    onOneRead<T>(work: () => T): T;
     /** a text that differs whenever what the record holds, or what the PC found a game running
      * from, differs: kept folder checks are good for as long as it is the same (SETTINGS-643) */
     stamp(): string;
@@ -96,7 +102,7 @@ export interface RunningFolderSource {
     ): string | null;
 }
 
-const debug = createDebug('gameslate:folders');
+const debug = createDebug('mabel:folders');
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -104,7 +110,8 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export const hostFolders = (
     platform: NodeJS.Platform = process.platform,
     env: NodeJS.ProcessEnv = process.env,
-): FolderHost => (platform === 'win32' ? windowsHost(env) : posixHost);
+    known: () => KnownFoldersState = () => thisPcKnownFolders.current(),
+): FolderHost => (platform === 'win32' ? windowsHost(env, undefined, known) : posixHost);
 
 /** Asks Windows again where the player's own files and Steam are (FILES-19): at the start and
  * before each map build. Nothing to ask elsewhere. */
@@ -283,6 +290,10 @@ export const folderResolver =
 export const nameOnScreen = (dir: string, pc: PcGameFolders): string =>
     pc.running ? pc.running.aliasOf(dir) : shown(dir, pc.homePath);
 
+/** The path a folder's name stands for: a `~/…` one in the home folder, any other as it is. */
+export const writtenPath = (folder: string, home: string): string =>
+    folder.startsWith('~') ? expandHome(folder, home) : folder;
+
 /** A `~/…` folder's real path (links followed); the name as written when it can't be resolved
  * (it doesn't exist, or can't be read): then only the same name is the same folder. */
 export function resolvedFolder(
@@ -296,13 +307,28 @@ export function resolvedFolder(
                 source === 'saved' ? pc.running?.resolveSaved(folder) : pc.running?.resolve(folder);
             return known ?? folder;
         }
-        return pc.host.realFolder(
-            folder.startsWith('~') ? expandHome(folder, pc.homePath) : folder,
-        );
+        return pc.host.realFolder(writtenPath(folder, pc.homePath));
     } catch (e) {
         /* Recovered: no real path to compare, so the name as written stands for it */
         void e;
         return folder;
+    }
+}
+
+/** The real folder a `~/…` name reaches through a link, or null when the name is the folder's own
+ * or can't be followed. A block is saved under both, so it holds when the link goes or is moved
+ * (SETTINGS-297). */
+export function linkTarget(folder: string, pc: PcGameFolders): string | null {
+    if (!folder.startsWith('~/')) return null;
+    try {
+        const real = pc.host.realFolder(writtenPath(folder, pc.homePath));
+        /* `homePath` is already the home folder's real path */
+        const own = pc.host.ruleForm(expandHome(folder, pc.homePath));
+        return pc.host.ruleForm(real) === own ? null : real;
+    } catch (e) {
+        /* Recovered: a name that leads nowhere now has no other folder to block */
+        void e;
+        return null;
     }
 }
 

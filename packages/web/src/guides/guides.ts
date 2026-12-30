@@ -40,7 +40,7 @@ export function framedByServedPage(guide: Guide, served: readonly string[]): boo
 }
 
 /** The frame's sandbox (GUIDES-13): the guide's own scripts, storage and forms work; it can't
- * navigate GameSlate's page (no `allow-top-navigation`). */
+ * navigate Mabel's page (no `allow-top-navigation`). */
 export const GUIDE_SANDBOX = 'allow-scripts allow-same-origin allow-popups allow-forms';
 
 /** A guide tab's page name: `guide:<id>`. */

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
-import type { Condition, GameState, Position3D, SpoilerLevel } from '@gameslate/sdk';
+import type { Condition, GameState, Position3D, SpoilerLevel } from '@mabelguide/sdk';
 import { MapFloorPicker } from './MapFloorPicker.js';
 import { MapPanel } from './MapPanel.js';
 import { floorsDrawn } from '../spoilers/floorSpoilers.js';

@@ -1,5 +1,5 @@
 import type { DemoRoute } from './demoData.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /** The paths the PC answers; the demo answers them from its snapshot or says it can't. */
 const PC_PATH = /^\/(api|local-assets|registry|healthz)(\/|$)/;

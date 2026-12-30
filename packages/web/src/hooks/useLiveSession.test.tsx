@@ -1,5 +1,5 @@
 import { act } from 'react';
-import type { GameState, ServerWsMessage } from '@gameslate/sdk';
+import type { GameState, ServerWsMessage } from '@mabelguide/sdk';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LiveTransport } from '../session/liveSocket.js';
@@ -131,12 +131,12 @@ describe('useLiveSession keeps no game', () => {
     beforeEach(() => localStorage.clear());
 
     it("SHELL-23: a game's state is neither restored from an old visit nor stored; its id is, for Last played", () => {
-        localStorage.setItem('gameslate.lastState', JSON.stringify(STATE));
-        localStorage.setItem('gameslate.lastGameId', 'old-game');
+        localStorage.setItem('mabel.lastState', JSON.stringify(STATE));
+        localStorage.setItem('mabel.lastGameId', 'old-game');
         const hook = renderHook(() => useLiveSession());
         expect(hook.result.current.gameState).toBeNull();
         expect(hook.result.current.gameId).toBe('old-game');
-        expect(localStorage.getItem('gameslate.lastState')).toBeNull();
+        expect(localStorage.getItem('mabel.lastState')).toBeNull();
         act(() =>
             FakeSocket.last.onmessage?.({
                 data: JSON.stringify({
@@ -153,8 +153,8 @@ describe('useLiveSession keeps no game', () => {
         );
         expect(hook.result.current.gameId).toBe('new-game');
         expect(hook.result.current.gameState?.locationId).toBe('temple');
-        expect(localStorage.getItem('gameslate.lastGameId')).toBe('new-game');
-        expect(localStorage.getItem('gameslate.lastState')).toBeNull();
+        expect(localStorage.getItem('mabel.lastGameId')).toBe('new-game');
+        expect(localStorage.getItem('mabel.lastState')).toBeNull();
         hook.unmount();
     });
 });
@@ -586,5 +586,51 @@ describe('useLiveSession unsupported game', () => {
         expect(hook.result.current.unsupportedVersion).toBeNull();
         expect(hook.result.current.unsupportedGame).toBeNull();
         hook.unmount();
+    });
+});
+
+describe('useLiveSession and whose a route is (MAP-602)', () => {
+    const say = (msg: object) =>
+        act(() => FakeSocket.last.onmessage?.({ data: JSON.stringify(msg) }));
+    const heard = (trail: object | null) => say({ type: 'ui:trail', timestamp: 1, trail });
+    const to = (x: number) => ({
+        label: 'Wayfind',
+        waypoints: [{ world: [x, 0, 0] as [number, number, number] }],
+    });
+
+    it("this screen's own stays its own when the PC tells it back; the next is another screen's", () => {
+        const hook = renderHook(() => useLiveSession());
+        act(() => hook.result.current.broadcastTrail(to(1)));
+        const own = hook.result.current.activeTrail;
+        expect(own).toEqual({ trail: to(1), seq: 1 });
+        heard(to(1));
+        expect(hook.result.current.activeTrail).toBe(own);
+        heard(to(2));
+        expect(hook.result.current.activeTrail).toMatchObject({
+            trail: to(2),
+            fromAnotherScreen: true,
+        });
+        hook.unmount();
+    });
+
+    it("a route sent on a link that dropped is not waited for on the next: the same one there is another screen's", () => {
+        vi.useFakeTimers();
+        const hook = renderHook(() => useLiveSession());
+        act(() => hook.result.current.broadcastTrail(to(1)));
+        const first = FakeSocket.last;
+        act(() => first.onclose?.());
+        act(() => {
+            vi.advanceTimersByTime(60_000);
+        });
+        expect(FakeSocket.last).not.toBe(first);
+        /* the PC never got it, and says no route is on; then another screen asks for the same */
+        heard(null);
+        heard(to(1));
+        expect(hook.result.current.activeTrail).toMatchObject({
+            trail: to(1),
+            fromAnotherScreen: true,
+        });
+        hook.unmount();
+        vi.useRealTimers();
     });
 });

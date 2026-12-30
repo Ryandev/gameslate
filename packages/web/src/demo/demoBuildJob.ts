@@ -3,7 +3,7 @@ import {
     PluginsResponseSchema,
     guard,
     type JobStatus,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { DemoRoute } from './demoData.js';
 
 /*

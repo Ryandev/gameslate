@@ -2,21 +2,44 @@ name: Release
 
 # Tag vX.Y.Z (matching package.json and plugin/manifest.json) to publish the built plugin. The
 # release carries {{id}}-X.Y.Z.zip, its .sha256 and manifest.json, the published manifest naming
-# the zip and its sha256. Players add the plugin in GameSlate's settings by this URL, and their
-# GameSlate checks it for updates:
+# the zip and its sha256. Players add the plugin in Mabel's settings by this URL, and their
+# Mabel checks it for updates:
 #   https://github.com/<owner>/<repo>/releases/latest/download/manifest.json
+# Its page is made from release-notes/<version>.md, which goes in before the tag (tools/release-page.mjs):
+# with no notes, or notes that don't fit what changed, nothing is released.
 on:
   push:
     tags: ['v*']
 
-# Two jobs (security audit 2026-12-12, L8): `build` installs and runs every dependency with a
+# Three jobs (security audit 2026-12-12, L8): `page` makes the release's page; `build` installs and runs every dependency with a
 # read-only token; only `publish`, which installs and runs nothing of the repo's, may write, and
-# it uploads exactly the files `build` made.
+# it uploads exactly the files the other two made.
 permissions:
   contents: read
 
 jobs:
+  # first and apart: Node built-ins only and no install, so no dependency has run before it, and
+  # notes that don't fit stop the release here
+  page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # every tag and commit: the page says what changed since the release before
+          fetch-depth: 0
+      - name: Make the release's page from its notes
+        run: node tools/release-page.mjs page --tag "$GITHUB_REF_NAME" --out page
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: page
+          path: |
+            page/title.txt
+            page/body.md
+          if-no-files-found: error
+
   build:
+    needs: page
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,7 +74,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: build
+    needs: [page, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -60,12 +83,18 @@ jobs:
         with:
           name: release
           path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: page
+          path: page
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           # no checkout here: gh names the repository from this, not from a clone
           GH_REPO: ${{ github.repository }}
-        run: >-
-          gh release create "$GITHUB_REF_NAME"
-          release/{{id}}-*.zip release/{{id}}-*.zip.sha256 release/manifest.json
-          --title "{{id}} $GITHUB_REF_NAME" --generate-notes
+        # the page is text nobody here trusts: read from files, never written into this script
+        run: |
+          title="$(cat page/title.txt)"
+          gh release create "$GITHUB_REF_NAME" \
+            release/{{id}}-*.zip release/{{id}}-*.zip.sha256 release/manifest.json \
+            --title "$title" --notes-file page/body.md

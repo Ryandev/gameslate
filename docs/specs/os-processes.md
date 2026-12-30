@@ -7,7 +7,7 @@ code names neither `/proc` nor kernel32.
 
 ## Decided
 
-- **GameSlate supports Linux and Windows only** (the maintainer, 2026-12-18,
+- **Mabel supports Linux and Windows only** (the maintainer, 2026-12-18,
   `plugin-architecture.md`).
 - **Only known emulators are opened on Windows** (WINMEM-02, 2026-12-18), and the PC games on the
   core's own list once the player has said yes to that game (the maintainer, 2026-12-26,
@@ -28,7 +28,7 @@ code names neither `/proc` nor kernel32.
   parent it is, both from `list()`, the same on both OSes. A process that isn't there has no
   parent: `parentPid` is null, `isRunning` is false.
 - **OSPROC-04** On Windows `openMemory(pid)` opens a known emulator for reading only, and says why
-  when it refuses (OSPROC-11). Any other program, GameSlate's own process, and a Wine PE path
+  when it refuses (OSPROC-11). Any other program, Mabel's own process, and a Wine PE path
   (which names an image in a Linux process) are refused by throwing, before Windows is called. A
   listed PC game is not opened here: `Os.games` has two narrow openers, one with the limited query
   right to identify a program, one that reads only the run that was identified and allowed
@@ -45,10 +45,10 @@ code names neither `/proc` nor kernel32.
   reader gets the two openers of `Os.games` and binds none either.
 - **OSPROC-07** Windows' kernel32 is bound when the daemon starts its Windows reader (`Os.bind()`,
   from `osEmulators`), from the path of `koffi.node` the daemon gave when it started its OS: with
-  no path, or a file that isn't there, GameSlate stops as it starts the reader, naming the file
+  no path, or a file that isn't there, Mabel stops as it starts the reader, naming the file
   (WINMEM-09), and never answers a process question empty. Nothing off Windows loads koffi, and
   one `koffi.node` is bound once.
-- **OSPROC-08** Live, on Windows (gated: `GAMESLATE_KOFFI_NODE`, the Windows CI job's run of
+- **OSPROC-08** Live, on Windows (gated: `MABEL_KOFFI_NODE`, the Windows CI job's run of
   WINMEM-11): a child process copied under an emulator's name is listed through `Os.processes`
   with this process as its parent, found by name, seen among this process's children, opened
   for reading, and, once it exits, no longer running; the same call on this process's own id, and
@@ -63,8 +63,8 @@ code names neither `/proc` nor kernel32.
 - **OSPROC-11** A refusal says why in terms every OS shares: `gone` (the process exited),
   `access-denied` (it runs with more rights, as administrator) or `failed`, with the OS's own code
   when it gave one. The daemon holds no Windows error number.
-- **OSPROC-12** The running programs GameSlate may open as emulators come from the OS
-  (`emulators()`): on Windows by executable name and never GameSlate itself (WINMEM-02); on Linux
+- **OSPROC-12** The running programs Mabel may open as emulators come from the OS
+  (`emulators()`): on Windows by executable name and never Mabel itself (WINMEM-02); on Linux
   there is none, and it says so. The daemon names no executable.
 - **OSPROC-13** Linux reads as before: a process opened through `openMemory` gives the same regions,
   reads, build id and symbols, and a process that can't be opened gives `failed`, where it gave
@@ -78,16 +78,16 @@ code names neither `/proc` nor kernel32.
   platform folder under `os/`, and no `osFor` platform maps to it.
 - **OSPROC-16** macOS stays unsupported for real use (decided 2026-12-18): `osFor('darwin')` still
   throws, a real start on darwin (no OS given) throws the same, and the bundle's real entry
-  (`cli/main.ts`) gives no OS and contains no demo OS: the demo's code is in `dist/gameslate-demo.mjs`
+  (`cli/main.ts`) gives no OS and contains no demo OS: the demo's code is in `dist/mabel-demo.mjs`
   only, which no package lists.
 - **OSPROC-17** The demo session (`yarn demo`, `yarn ui:demo`) starts the demo daemon
-  (`dist/gameslate-demo.mjs`, built by `yarn build` from `tools/demo-daemon-main.ts`), so it runs
+  (`dist/mabel-demo.mjs`, built by `yarn build` from `tools/demo-daemon-main.ts`), so it runs
   where `osFor` refuses the platform (a Mac), and never starts the shipped bundle.
 
 ## Security design (`.claude/rules/security-design.md`)
 
 A process-reading API is what a hostile plugin would want. Plugins run in a sandbox and never
-see `@gameslate/sources`; the daemon calls this layer only from the code listed in `docs/os.md`.
+see `@mabelguide/sources`; the daemon calls this layer only from the code listed in `docs/os.md`.
 What the Windows side exposes: the names and parent ids of processes (what Task Manager shows any
 user; no process is opened), and the memory of a known emulator, read-only, as WINMEM-01 and 02
 already allowed, and of a listed PC game the player has said yes to (WINGAME-07). It adds no way to read a command line, an environment or an arbitrary process's

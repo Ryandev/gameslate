@@ -1,4 +1,4 @@
-import type { GameState, PackData } from '@gameslate/sdk';
+import type { GameState, PackData } from '@mabelguide/sdk';
 
 /** A meter for a counter whose role is a vital (health, magic). */
 export interface Vital {

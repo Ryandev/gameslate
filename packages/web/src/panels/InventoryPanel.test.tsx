@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { RebuildNotice } from './RebuildNotice.js';
 import { stubGuide } from '../testing/guide.js';
-import type { GameState, PackData } from '@gameslate/sdk';
+import type { GameState, PackData } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { inventoryCountersFor } from '../inventoryCounters.js';
 import { packData, state } from '../testing/fixtures.js';
@@ -87,7 +87,7 @@ function renderEquipment(
 }
 
 describe('InventoryPanel equipment list', () => {
-    /* Why: Doom's pictures were built as PNG (gameslate-idtech1#9) while the list asked for .webp */
+    /* Why: Doom's pictures were built as PNG (mabelguide-idtech1#9) while the list asked for .webp */
     it("ITEMS-47: draws a built picture in the game's own image format", () => {
         const src = (imageExt: 'webp' | 'png') =>
             render(panel(['sword'], undefined, { icons: new Set(['sword']), imageExt }))
@@ -511,7 +511,7 @@ it("ITEMS-08: doesn't open a set's checklist until that set's entries have loade
     expect(cells.map(c => c[4])).toEqual(['Coin checklist', null]);
 });
 
-/* regression (gameslate-ps1 abe1473): the row drew a counter its pack's revealWhen keeps back */
+/* regression (mabelguide-ps1 abe1473): the row drew a counter its pack's revealWhen keeps back */
 describe('SPOILERS-21: the key and token row at each spoiler level', () => {
     const pack = packData({
         flagSets: ['story'],

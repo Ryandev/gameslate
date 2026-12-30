@@ -52,7 +52,8 @@
   Tapping a tag shows the floor it names, until the player reaches that floor; then the map follows
   their floor again. A stop that names no floor is on the floor whose walk data holds it, for the
   route, the map and the distance readout alike. A route the walk data can't take between floors
-  (data that doesn't join them) goes straight and shows the destination's floor, as before. The
+  (data that doesn't join them) goes straight and shows the destination's floor, as before, on the
+  screen that asked (MAP-602). The
   tags and the distance readout name each floor as its button does (MAP-15: "Up to Gallows" under
   "Wine Cellar", not "Up to Wine Cellar - Gallows"). _(the maintainer, 2026-12-12, #13; the three
   sentences before the last from the review of nav-floors, the last from the review of the floor
@@ -110,7 +111,7 @@
   "not explored"). While a layer hides cells it's drawn by its vector drawing, or by its rendered
   picture cut to those cells (MAP-27), or by a 3D mesh that names the cell of each part (MAP-93 to
   MAP-97), never by a mesh that doesn't, which can't leave a cell out; and by
-  nothing until the vector drawing has loaded. _(gameslate-ps1's
+  nothing until the vector drawing has loaded. _(mabelguide-ps1's
   Castlevania: Symphony of the Night, which streams `g_CastleMap`, 2026-12-16)_
 - **MAP-20** A pack can file what its game's data says of each kind of enemy or actor (`actorNotes`,
   a file its asset code builds on the player's PC, keyed by `actorLabelToSlug` of the label):
@@ -119,7 +120,7 @@
   them on labelled lines (design rule 10), a drop's chance first ("3.1% · Potion"); a line the
   pack gave nothing for is left out. Below level 3 a drop naming something unseen is its chance,
   a "?" and a Reveal. None of it goes to the chat. A file that can't be read is the banner's
-  "rebuild in the cog". _(gameslate-ps1's Castlevania: Symphony of the Night, 2026-12-16)_
+  "rebuild in the cog". _(mabelguide-ps1's Castlevania: Symphony of the Night, 2026-12-16)_
 - **MAP-21** A map layer may draw a floorplan another asset of the same game builds, so a drawing
   several places share (a whole castle under each of its zones) is built once. A build writes the
   place once that drawing is written in the same build, or kept with an asset that was up to date;
@@ -300,8 +301,8 @@
   casing under its dash, wider than the dash, following the same path on every frame and every
   floor, so it reads on mid-lightness ground (about 1.3:1 bare against a slate ramp's middle
   shades, and 1.1:1 against SM64's floor `#5b6b82`; a non-text mark needs 3:1). _(#138, found on
-  gameslate-dreamcast's Sonic Adventure maps, 2026-12-20)_
-- **MAP-50** "How to read GameSlate" says that on a map whose ground is shaded by height lighter
+  mabelguide-dreamcast's Sonic Adventure maps, 2026-12-20)_
+- **MAP-50** "How to read Mabel" says that on a map whose ground is shaded by height lighter
   ground is higher than you, beside a light and a dark swatch, and that it is not the pale veil
   of MAP-29. _(#138, 2026-12-20; amended 2026-12-23, #291: "higher", which was higher than the
   map's lowest ground, is higher than you)_
@@ -309,7 +310,7 @@
   boss key chest) only when it names a chest: what is left of it, once a bracketed part and what
   follows a colon are dropped ("Chest: Tonic"), ends in the word "chest". A name that merely holds
   the word ("Treasure Chest Man", "Chest Shop Girl") is a person's or place's and keeps its own
-  key (`actorLabelToSlug`). _(#279, found by gameslate-shipofharkinian's map-token sweep,
+  key (`actorLabelToSlug`). _(#279, found by mabelguide-shipofharkinian's map-token sweep,
   2026-12-23: the Treasure Chest Man and the Chest Shop Girl were drawn as chests)_
 
 Maps shaded by height (#291, the core half; the maintainer, 2026-12-23, from a picture of both
@@ -399,7 +400,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-79** The player's marker reads against every grey of the shaded ground, the mid grey
   included: its edge is at least 3 to 1 against each, and brighter than the wall lines. _(looked
   at on Sonic Adventure's maps on a real graphics card, 2026-12-23)_
-- **MAP-80** When the PC first gets a game's state (the game has started, or GameSlate has just
+- **MAP-80** When the PC first gets a game's state (the game has started, or Mabel has just
   found it running), and its plugin builds that game's maps, map building is on for the plugin,
   none of the game's maps are built, every file grant of the plugin is accepted (FILES-09), the
   game and the folder are not blocked, reading is not paused for it (SETTINGS-113) and no job is
@@ -416,7 +417,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-81** The last way a build of a game's maps ended (done, cancelled or failed), with the
   plugin's asset code that ran it, is kept with the maps (`.last-build.json`), whoever started
   it: the cog's button or the PC. The PC does not start a game by itself when its last run, of
-  the asset code installed now, was cancelled or failed, and not again after GameSlate is run
+  the asset code installed now, was cancelled or failed, and not again after Mabel is run
   again; only the player's own press of the build button, or a new asset code of the plugin, builds
   again. A build that could not start (a refusal) is tried again the next time the game is seen,
   its reason written to the log once and not for each sample. A refusal other than the player's
@@ -444,7 +445,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   of the game, never a request. No route starts a build by itself, so no device, paired or not,
   can make the PC build by asking; the player's agreement to the files (FILES-09) and the plugin's
   map-building switch are what allow it, and a paired device's press of "Build maps" is unchanged.
-- **MAP-85** A build that was cut short (the PC switched off, or GameSlate updated, while it ran)
+- **MAP-85** A build that was cut short (the PC switched off, or Mabel updated, while it ran)
   is found unfinished: the PC writes that a run has begun before the first part is built, and the
   record of its end replaces that. A game found so, whose maps are not all built, is built again
   by itself the next time it is seen, as one with none built (MAP-80), unless its last run of the
@@ -615,7 +616,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   long the last part took, and the last part is not followed by a rest at all: nothing follows it.
   _(#351)_
 - **MAP-105** A cancelled or failed end of a build that could not be written down (a maps folder
-  that is read-only) is kept in memory until GameSlate next runs, so the PC does not start that
+  that is read-only) is kept in memory until Mabel next runs, so the PC does not start that
   game again each time it is seen (MAP-81); the log says once that it could not be kept. _(#351)_
 - **MAP-106** A build the PC would start by itself because its last run began and never ended
   (MAP-85) is not started while the process that began it is still alive and is not the PC's own
@@ -675,7 +676,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   and how many others), and that the maps shown are the earlier ones only where that holds (an
   earlier build left maps and this one built none: not on a first build, nor after a build some of
   whose parts built); Needs you lists it (NOTICE-09). The daemon logs the same facts under
-  `gameslate:assets`. _(#461)_
+  `mabel:assets`. _(#461)_
 - **MAP-150** A live enemy or NPC may name the map cell it is in (`cell`, the same ids as MAP-19's
   `exploredWhen` and MAP-99's pin `cell`; sdk 0.34.0). An actor that names none reads as before. A
   value that isn't a cell id is refused where the state is read. _(#484)_
@@ -692,7 +693,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   (Live actors have no spot card or chip of their own.) _(#484)_
 - **MAP-153** _(the boss bar is gone, MAP-300; the rest holds)_ The boss bar (MAP-121) follows MAP-151: a boss (`boss`) in a cell MAP-151 keeps off
   the Map gets no named bar, as it gets no marker, and the level bar (MAP-123) stays where it is
-  out of a fight. A debug line (`gameslate:map`), once per cell, says that an actor's cell is named
+  out of a fight. A debug line (`mabel:map`), once per cell, says that an actor's cell is named
   by no layer that hides cells (the actor is drawn), since the pack check can't see a live value.
   _(#484)_
 - **MAP-230** A boss (`boss`) may be sent without a position (sdk 0.36.0): many bosses float or
@@ -729,7 +730,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   report, or a pack naming none, shows nothing. The amount left is shown as read, never clamped.
   The Map draws it only once the player has turned "Level bar" on (MAP-195, MAP-360). _(#458)_
 - **MAP-124** A pin's `cell` (MAP-99) that is not a key of its own layer's `exploredWhen` is a
-  problem the plugin check reports (`gameslate-plugin validate`), one line per game naming how many
+  problem the plugin check reports (`mabel-plugin validate`), one line per game naming how many
   pins and the first: a mistyped cell would otherwise be drawn, as a cell the layer names no
   condition for is (unknown is never "not explored"), and the pin the author meant to hide
   would show. A layer with no `exploredWhen` at all is the same problem for each pin that names a
@@ -792,7 +793,9 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   most and leaves black and white as they are, and a texel stays a hard, sharp square when zoomed
   in close, where it was blurred. The same in Render and Hybrid, tilted or flat, and never in
   Outline. Only a mesh that is the floor's whole picture, with no rendered picture of its own: a
-  pack that paints its own pictures lifts them itself, and its mesh is left as it is. _(#529: "lift the brightness
+  pack that paints its own pictures lifts them itself, and its mesh is left as it is. A flat sheet
+  (MAP-598) is shown in the game's own colours, no lift: "just render as the game has" (the
+  maintainer, 2026-12-30). _(#529: "lift the brightness
   in Render and Hybrid alike and keep the texture sharp close up (it is dark and blurred today)")_
 - **MAP-217** Hybrid is never the Outline's fills or height shading: where the Map has no picture
   to put the lines over (a level that hides cells, while its plan or its picture's cells are not
@@ -1211,7 +1214,7 @@ one opened) are its state, not a spoiler: a mark is drawn when its flag is on, a
 - **MAP-341** `navLinkCellProblems(gameId, graphs, layers)` lists, as one line for the game naming how many
   links and the first, each link whose `cell` isn't a key of its own floor's `exploredWhen`, as MAP-124
   does for a pin; a link naming no cell is never one. The graphs are made on the player's PC, so a
-  plugin's extractor test asks it, not `gameslate-plugin validate`. _(#604)_
+  plugin's extractor test asks it, not `mabel-plugin validate`. _(#604)_
 - **MAP-372** The pin whose card is open is ringed, and only that pin: four pins named "Small Key
   Chest" can't be told apart by their card, so the one tapped stands out until the card is closed
   or another pin is tapped. The ring is a mark of its own (`is-open-pin`, not the spotlight's red
@@ -1302,6 +1305,13 @@ one opened) are its state, not a spoiler: a mark is drawn when its flag is on, a
   leaves it out, no live actor is marked. A pin left out for any other reason (its category
   off, "Hide completed", the level) gets no stand-in. _(#635; the lead's trial: "Show Mido
   you're ready" never got its ring in Kokiri Forest)_
+- **MAP-597** A pin that stands for Next's goal but isn't the step's own (`goal`, MAP-442) passes its mark on in the same way when
+  it is left out because its room is live: to the live person or enemy of the pin's name in the pin's own room, "Next: <name>", with
+  the pin out. Each pin gives its mark to one and each person takes one, the nearest pair first, so a second of the same name is
+  never marked, nor is one whose own pin the save has taken away: of four prisoners, only those still to free. With nobody of its
+  name in its room the pin is drawn and marked, as it is when the live list goes. Held back, switched off or left out for another
+  reason, it marks nobody. Someone the step's words name and no pin does is not marked: only a pin says who is meant and what the
+  level holds back. _(the lead, 2026-12-30, from the two N64 Zeldas: carpenters in their cells, Kotake in the woods, the Moon's children)_
 - **MAP-426** The goal never loses its own name to its mark: where its name shows with the switch
   off, it shows with it on. A neighbour's name may give way to the goal's (that is what a mark is
   for). The label of a goal whose name the level shows takes the first of these that has a free
@@ -1824,3 +1834,110 @@ map, MAP-518), never from a game's name.
   launched meanwhile waits, MAP-86); the line promises nothing automatic. Said only for a game that
   builds maps and has none, never for a game whose own build runs (MAP-45), and not once the other
   build has ended. (#1000, Majora's Mask beside Ocarina of Time's build, 29 Dec.)
+- **MAP-585** A floor's picture that is a mesh (Silent Hill's paper maps, Doom, Metroid Prime, any
+  tilted map) and didn't come from the PC is asked for again, after 1, 2, 4 and 8 s and then every
+  15 s while the floor is shown, and drawn when it comes. A file that came and is damaged is not
+  asked for again. However many parts of the Map ask at once, one request and one picture are loaded.
+  One lost request used to leave the floor empty until the player changed floor.
+  _(the maintainer, 2026-12-29, Silent Hill on an iPad: "still nothing rendered or outline")_
+- **MAP-586** While the picture the Map should be showing can't be drawn, the Map says why, over its
+  bottom tools: "This map's picture couldn't be loaded from the PC. Trying again.", or that it
+  can't be read and to rebuild (a damaged file alone, never an error while drawing). Never in Outline, which draws no picture, and gone once it draws.
+- **MAP-587** When the device takes the Map's graphics context back (asleep, in the background, short
+  of memory), the Map draws again on a new canvas once the page is seen. A device that gives no
+  context, or takes back three within 30 s, shows the plan, and the Map says "This device can't draw
+  this map's picture right now." with a Retry.
+- **MAP-588** A plan that is one plain box and nothing else (no line, no heights) is no outline: a
+  floor with a picture and such a plan has Render alone, as MAP-218's has, and a saved Outline shows
+  Render there, as does one that opens in Outline (MAP-591). Silent Hill's sheets, in Outline, were an
+  empty grey rectangle.
+- **MAP-589** When the PC doesn't answer for a game's registry files, its built maps or the list of
+  their pictures, they are asked for again at MAP-585's pace until it does, and the app says the
+  maps couldn't be loaded meanwhile. A re-sync that isn't answered keeps the pictures already known.
+- **MAP-594** A floor's painted picture, and its drawing (the plan), that the PC didn't give are asked
+  for again at MAP-585's pace and drawn when they come; a drawing that isn't there (404) is not. A
+  painted picture that failed is said as MAP-586's is, and a floor that hides rooms and has no
+  drawing to cut by says "This map couldn't be loaded from the PC." instead of standing empty.
+
+### A picture of another shape than the outline (Hollow Knight's own map drawings)
+
+A game's own drawing of its rooms isn't the shape of the rooms' real ground, so a picture cut to the
+outline would lose its lines, and in places it lies apart from where the player stands.
+
+- **MAP-590** Where a drawing has a `cellAreas` area for a cell its layer names a condition for
+  (`exploredWhen`, `secretWhen`, `drawnWhen`), the picture and its fog (MAP-27) are cut to that area and
+  not to the shapes the Outline draws of the cell. A cell with no area is cut as before. An area of a
+  cell the layer names no condition for cuts nothing and uncovers nothing: it is there for a list's
+  marks (MAP-29), as Castlevania: Symphony of the Night's are, whose Map doesn't change.
+- **MAP-591** A map layer may say it opens in Outline (`opensAs: 'outline'`). With a picture, it opens there
+  whatever mode was picked on other maps, and the switch still offers every mode it has. A layer that says
+  nothing opens as before (MAP-212). _(the maintainer, 2026-12-29, of Hollow Knight: the game's own drawings
+  first, except in Dirtmouth and Howling Cliffs, with Render still there to switch to)_
+- **MAP-592** The pick on maps that open in Outline is kept apart from the general one, by the bottom button
+  and Map Options alike: none until the player picks there, then it holds on every such map and
+  after a reload. Neither pick changes the other.
+- **MAP-593** `opensAs` takes `outline` alone; the registry refuses any other value.
+- **MAP-595** A floor the Map is holding for `hysteresisMs` is held only if it is one of this map's floors: a floor the map doesn't have (left from another place) is replaced at once by the one the player's room and height give. _(#1114)_
+- **MAP-596** A floor change the hold put off is made when the hold ends, though the player has stood still since (no new room or height): the Map doesn't stay on the old floor until they move. _(#1114)_
+- **MAP-598** A floor whose mesh is only a picture lying flat (rectangles of its picture, untinted, not
+  repeated, no higher than 1% of their width: Silent Hill's paper maps and the marks on them) is drawn
+  with ordinary images, at any tilt or turn, and never by the device's 3D graphics: a tilt only moves a
+  flat picture's corners. It shows with 3D graphics refused, and its marks come and go by the cells they
+  name as before, and pieces that meet show no gap. No 3D canvas is made until the mesh has been read:
+  while the PC doesn't give it, the Map says MAP-586's words, never that the device can't draw. _(the maintainer, 2026-12-30,
+  Silent Hill on an iPad: "nothing rendered other than waypoint")_
+- **MAP-599** A mesh drawn in 3D is drawn again on the frame after it loads, when the page is seen again
+  and once its size on the screen has settled: a browser may drop a drawn frame without a word, and nothing else
+  redraws a Map whose player stands still.
+- **MAP-600** A device that gives no context, refuses the shader or the picture, or reports an error on
+  the first frame gets MAP-587's words and Retry over the plan, never a blank canvas, and the PC is told
+  which it was (REPORTS-56). A refused picture or an error while drawing is that floor's alone: another
+  floor or game is still drawn in 3D. No context, no shader and contexts taken back are the device's,
+  for every floor until Retry. The card is asked once a load, not each frame.
+- **MAP-601** Follow, tapped while the Map shows another floor than the player's (picked by hand, by a
+  tag or by "Show on map"), shows the player's own floor again, with Follow on afterwards: lit
+  already, it stays lit. On the player's own floor it turns on and off as before. _(2026-12-30: Follow
+  lit up over a floor the player wasn't on, and only the floor's own button led back)_
+- **MAP-602** A route or nudge another screen set draws its line and its banner here and moves
+  neither the floor nor the camera, whether the Map is open when it comes or opened later; the
+  banner's tap goes to it. The screen that asked moves as before (MAP-13), and the PC telling it of its
+  own route changes nothing on it. _(2026-12-30: "Show on map" on a phone moved the iPad beside it to a
+  floor the player wasn't on; ITEMS-51 already said it keeps the player's floor)_
+
+### Close pictures of a floor's rooms (Hollow Knight's real rooms, zoomed in; #1152)
+
+A layer may give each of its cells a close picture, drawn in the place of the cell's flat drawing once
+the Map is zoomed in. One picture of a floor would be hundreds of megabytes decoded, so there is one
+for each room, loaded as it comes into view and held to a budget. Part 1 is the sdk's field and the
+one pure choice of what to draw, load and drop; the drawing of it on the Map is not built yet.
+
+- **MAP-603** A map layer may carry `closeUp`: `from` (the Map's zoom from which the pictures are drawn) and
+  `cells`, a record by cell id of a `box` (x, y, width, height in the floor's viewBox units) and 1 to 3
+  `images` (`id`, own `width` and `height` in pixels). A layer without it reads and is drawn as before,
+  and a shared floor may carry it. _(sdk NEXT: an older core drops the field)_
+- **MAP-604** The registry refuses a `closeUp` whose `from` is not over 1 or is over 6, a cell id that is not
+  one, a cell with no image or more than 3, images not in rising size, a box with no width or height, and
+  a box outside its floor's viewBox (the floor's own, else its place's).
+- **MAP-605** `builtAssetProblems` names a close picture's id that no asset of the game builds as an image
+  for the map, and one built at another size than the layer says; a picture not built yet is never a
+  fault of the writer.
+- **MAP-606** The choice of what to draw is one pure function (`closeUpPlan`). A picture is drawn when the
+  zoom is `from` or more, and stays drawn until it is under 0.9 x `from`. In Outline, and on a map
+  tilted or turned, nothing is drawn, loaded or held. Between 0.9 x `from` and `from` what is held stays drawn and nothing new is asked for.
+- **MAP-607** Only a cell the cell view says is `shown` is in any list of the plan, the load list too:
+  a cell in fog, held back, secret or not drawn is never asked for.
+- **MAP-608** Only the pictures whose box touches the part on the screen, or half a screen round it, are
+  loaded, the nearest to the middle first, at most 4 at a time.
+- **MAP-609** The size is the smallest image with at least 0.75 of the device pixels the box covers, else
+  the biggest. A zoom that settles on another size loads that one and keeps what is drawn until it is
+  decoded.
+- **MAP-610** What is held, on the screen or not, never passes 64 MB (width x height x 4). Before loading
+  past it, the pictures out of view, the ring round the screen too, go first, the furthest first, and a
+  load in the ring never takes the place of one in view or of a nearer one; when those in view do not fit alone, the biggest take
+  their smaller image, and a room that still does not fit keeps its flat drawing.
+- **MAP-611** A zoom back out under the line, a change of floor, or a mode that draws none drops all.
+- **MAP-612** While zooming the plan loads nothing and changes no size: what is held stays.
+- **MAP-613** An id the build has not listed is not asked for. One that is listed and failed is asked for
+  again at MAP-585's pace (`retryDelayMs`), never sooner. A chosen size that is not built leaves its room
+  flat, however small a size is built, and takes no part of the budget.
+- _MAP-614 (not built: part 2): the Map draws the plan: the flat drawing of a cell stays until its close picture is decoded, a fade of about 150 ms (none with reduced motion), dropped pictures are out of the page with `src` cleared, and everything else on the Map is as before._

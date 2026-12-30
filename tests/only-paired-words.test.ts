@@ -32,7 +32,7 @@ const PLACES = [
 /* sentences that were true until 2026-12-28 and are not now */
 const RETIRED = [
     /may view/i,
-    /can see what GameSlate shows/i,
+    /can see what Mabel shows/i,
     /Any device on your network can look/i,
     /paired or not \(PAIRING-16\)/i,
     /paired or not, PAIRING-16/i,
@@ -53,9 +53,9 @@ describe('the words that said an unpaired device may view are gone (PAIRING-80)'
     });
 });
 
-/* The promise is true as written only with its one exception (PAIRING-59, 73: while GameSlate has no
- * main device, the first device to load it claims it, from anywhere on the network). The short
- * places (the site's line, the security notice, the connect card) are reached only once a main
+/* The promise is true as written only with its one exception (PAIRING-59, 73: while Mabel has no
+ * primary device, the first device to load it claims it, from anywhere on the network). The short
+ * places (the site's line, the security notice, the connect card) are reached only once a primary
  * device exists, so they carry no exception. */
 const PROMISES = [
     'PRINCIPLES.md',
@@ -66,10 +66,13 @@ const PROMISES = [
 ];
 
 describe('a promise that nothing is seen before pairing names its one exception (PAIRING-80)', () => {
-    it.each(PROMISES)('PAIRING-80: %s says the very first device becomes the main device', file => {
-        const flat = read(file).replace(/\s+/g, ' ');
-        expect(flat).toMatch(
-            /The one exception is the very first device to open GameSlate on a new install or after a factory reset: it becomes the main device\. Open GameSlate on the PC first and that is the PC\./,
-        );
-    });
+    it.each(PROMISES)(
+        'PAIRING-80: %s says the very first device becomes the primary device',
+        file => {
+            const flat = read(file).replace(/\s+/g, ' ');
+            expect(flat).toMatch(
+                /The one exception is the very first device to open Mabel on a new install or after a factory reset: it becomes the primary device\. Open Mabel on the PC first and that is the PC\./,
+            );
+        },
+    );
 });

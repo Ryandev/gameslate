@@ -1,7 +1,7 @@
 import type { ParsedVectorFloorplan, VectorShape } from './floorplan.js';
 import type { MapView3D } from './map-projection.js';
 import type { MapPanelProps } from './map-types.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * MAP-29, MAP-30: the cells a list's rows are, marked on the map: each cell left to find under a
@@ -73,7 +73,7 @@ function pathPoints(d: string): Array<[number, number]> {
     let i = 0;
     const take = () => {
         const n = Number(tokens[i++]);
-        /* eslint-disable-next-line gameslate/no-manual-guard -- once per coordinate: the message is built only when it fails */
+        /* eslint-disable-next-line mabel/no-manual-guard -- once per coordinate: the message is built only when it fails */
         if (!Number.isFinite(n)) throw new Error(`a map cell's path ends early: ${d}`);
         return n;
     };

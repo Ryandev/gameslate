@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import type http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { StorageResponseSchema } from '@gameslate/sdk';
+import { StorageResponseSchema } from '@mabelguide/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findRoute } from './routes.js';
 import { STORAGE_KEEP_MS, storageRoutes, type StorageDeps } from './storage-routes.js';
@@ -64,12 +64,12 @@ describe('storageRoutes', () => {
         expect(spy).not.toHaveBeenCalled();
     });
 
-    it('SETTINGS-411, 412: the total counts GameSlate’s folders, the maps list is largest first with ids and bytes only', async () => {
-        const assets = path.join(home, '.local', 'share', 'gameslate', 'local-assets');
+    it('SETTINGS-411, 412: the total counts Mabel’s folders, the maps list is largest first with ids and bytes only', async () => {
+        const assets = path.join(home, '.local', 'share', 'mabel', 'local-assets');
         put(path.join(assets, 'small', 'a.png'), 100);
         put(path.join(assets, 'big', 'maps', 'b.svg'), 5000);
         put(path.join(assets, 'empty', 'x'), 0);
-        put(path.join(home, '.config', 'gameslate', 'notes.json'), 40);
+        put(path.join(home, '.config', 'mabel', 'notes.json'), 40);
         /* never counted: the player's own games */
         put(path.join(home, 'Games', 'rom.bin'), 99_999);
         const answer = await ask({ home, localAssetsDir: assets });
@@ -84,7 +84,7 @@ describe('storageRoutes', () => {
     });
 
     it('SETTINGS-413: a folder that is no plain game id is counted but never named, and a link leads nowhere', async () => {
-        const assets = path.join(home, '.local', 'share', 'gameslate', 'local-assets');
+        const assets = path.join(home, '.local', 'share', 'mabel', 'local-assets');
         put(path.join(assets, 'ok', 'a'), 10);
         put(path.join(assets, 'has space', 'a'), 20);
         put(path.join(assets, '.hidden', 'a'), 30);
@@ -101,7 +101,7 @@ describe('storageRoutes', () => {
     it('SETTINGS-411: a maps folder an environment setting moved outside the data folders is counted too', async () => {
         const assets = path.join(home, 'elsewhere', 'maps');
         put(path.join(assets, 'game', 'a'), 300);
-        put(path.join(home, '.config', 'gameslate', 'n'), 5);
+        put(path.join(home, '.config', 'mabel', 'n'), 5);
         expect(await answerOf({ home, localAssetsDir: assets })).toEqual({
             totalBytes: 305,
             maps: [{ gameId: 'game', bytes: 300 }],
@@ -116,7 +116,7 @@ describe('storageRoutes', () => {
     });
 
     it('SETTINGS-411: a 3D map’s pictures hard-linked to their atlas count once, in the game and in the total', async () => {
-        const assets = path.join(home, '.local', 'share', 'gameslate', 'local-assets');
+        const assets = path.join(home, '.local', 'share', 'mabel', 'local-assets');
         const atlas = path.join(assets, 'g', 'atlas.png');
         put(atlas, 1000);
         for (let i = 0; i < 20; i++) fs.linkSync(atlas, path.join(assets, 'g', `m${i}.png`));
@@ -127,7 +127,7 @@ describe('storageRoutes', () => {
     });
 
     it('SETTINGS-413: a build renaming files under the walk doesn’t fail the page', async () => {
-        const assets = path.join(home, '.local', 'share', 'gameslate', 'local-assets');
+        const assets = path.join(home, '.local', 'share', 'mabel', 'local-assets');
         put(path.join(assets, 'g', 'keep'), 10);
         put(path.join(assets, 'g', 'x.tmp'), 90);
         const real = fs.promises.lstat.bind(fs.promises);

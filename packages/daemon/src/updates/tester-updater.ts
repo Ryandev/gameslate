@@ -1,20 +1,20 @@
 import path from 'node:path';
-import { PluginVersionSchema, guard } from '@gameslate/sdk';
-import { wallClockMs } from '@gameslate/sources';
+import { PluginVersionSchema, guard } from '@mabelguide/sdk';
+import { wallClockMs } from '@mabelguide/sources';
 import type { FetchFn } from '../install/fetch-plugin.js';
-import type { GameSlateDaemon } from '../server.js';
+import type { MabelDaemon } from '../server.js';
 import { askHealth, confirmStart } from './put-back.js';
 import { rootKeyOf } from './signed-files.js';
 import { UpdateRoutes } from './update-routes.js';
 import { Updater } from './updater.js';
 
-declare const __GAMESLATE_UPDATE_ROOT_KEY__: string | null | undefined;
+declare const __MABEL_UPDATE_ROOT_KEY__: string | null | undefined;
 /* the root public key the bundle was built with (docs/specs/updates.md, UPDATES-07); none in an
  * unbundled run, or before the maintainer made one */
 const UPDATE_ROOT_KEY = rootKeyOf(
-    typeof __GAMESLATE_UPDATE_ROOT_KEY__ === 'string' ? __GAMESLATE_UPDATE_ROOT_KEY__ : null,
+    typeof __MABEL_UPDATE_ROOT_KEY__ === 'string' ? __MABEL_UPDATE_ROOT_KEY__ : null,
 );
-/** The exit code that asks GameSlate.cmd to swap in the staged build and start again. */
+/** The exit code that asks Mabel.cmd to swap in the staged build and start again. */
 export const RESTART_TO_UPDATE = 75;
 const UPDATE_TICK_MS = 60 * 1000;
 /* the route that asked for the restart answers first */
@@ -28,7 +28,7 @@ export const ZIP_FETCH_TIMEOUT_MS = 30 * 60 * 1000;
 export function testerUpdater(opts: {
     appDir: string;
     installed: string;
-    daemon: GameSlateDaemon;
+    daemon: MabelDaemon;
     fetch: (timeoutMs: number) => FetchFn;
     restart: () => void;
     rootKey: string | null;
@@ -36,7 +36,6 @@ export function testerUpdater(opts: {
     const { appDir, daemon } = opts;
     const updater = new Updater({
         updateDir: path.join(appDir, 'update'),
-        appPluginsDir: path.join(appDir, 'app', 'plugins'),
         installed: opts.installed,
         rootKey: opts.rootKey,
         fetch: opts.fetch(SMALL_FETCH_TIMEOUT_MS),
@@ -52,12 +51,12 @@ export function testerUpdater(opts: {
     return { updater, timer: timer.unref() };
 }
 
-/** The tester build's updater, when GameSlate.cmd started the daemon and named `appDir`; its
+/** The tester build's updater, when Mabel.cmd started the daemon and named `appDir`; its
  * restart exits with RESTART_TO_UPDATE for the launcher. */
 export function startTesterUpdates(
     /* rootKey: the bundle's unless a test names its own */
     build: { appDir: string | undefined; installed: string; rootKey?: string | null },
-    daemon: GameSlateDaemon,
+    daemon: MabelDaemon,
     fetch: (timeoutMs: number) => FetchFn,
     shutdown: (code: number) => Promise<void>,
 ): NodeJS.Timeout[] {
@@ -65,7 +64,7 @@ export function startTesterUpdates(
     if (appDir === undefined) return [];
     guard(
         path.isAbsolute(appDir),
-        `GAMESLATE_APP_DIR must be GameSlate's folder, an absolute path: "${appDir}"`,
+        `MABEL_APP_DIR must be Mabel's folder, an absolute path: "${appDir}"`,
     );
     const installed = PluginVersionSchema.safeParse(build.installed);
     guard(installed.success, `a tester build needs a release version, not "${build.installed}"`);

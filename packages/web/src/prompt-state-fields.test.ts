@@ -1,4 +1,4 @@
-import type { GameManifest, GameState, HintGraph, PackData, SessionEvent } from '@gameslate/sdk';
+import type { GameManifest, GameState, HintGraph, PackData, SessionEvent } from '@mabelguide/sdk';
 import { EVERYTHING_SCOPE } from './spoilers/spoiler-scope.js';
 import { describe, expect, it } from 'vitest';
 import { buildContextualChatPrompts } from './ai/chat-chips.js';
@@ -250,9 +250,10 @@ describe('CHAT-08: the cap covers every list', () => {
     it('CHAT-08: a fixed part that cannot fit is a programming error, said loud', () => {
         const huge: GameManifest = {
             ...manifest,
-            locations: { temple: { name: 'T'.repeat(PROMPT_STATE_MAX_CHARS) } },
+            difficulties: { hard: { label: 'T'.repeat(PROMPT_STATE_MAX_CHARS), rank: 1 } },
         };
-        expect(() => promptFor(makeState(), { manifest: huge })).toThrow(/before any list/);
+        const s = makeState({ difficulty: 'hard' });
+        expect(() => promptFor(s, { manifest: huge })).toThrow(/before any list/);
     });
 });
 

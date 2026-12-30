@@ -1,4 +1,4 @@
-import type { MapLandmark, PlacedActor } from '@gameslate/sdk';
+import type { MapLandmark, PlacedActor } from '@mabelguide/sdk';
 import type { MapView3D } from './map-projection.js';
 import { drawOrder } from './enemyHealth.js';
 import { LiveActorPin } from './MapPins.js';
@@ -7,8 +7,8 @@ import { LiveActorPin } from './MapPins.js';
 export function LiveActors(props: {
     npcs: readonly PlacedActor[];
     enemies: readonly PlacedActor[];
-    /** the live actor carrying the Next mark for the goal pin it stands in for (MAP-399) */
-    nextActorId?: string;
+    /** the live actors carrying the Next mark for the pins they stand in for (MAP-399, MAP-597) */
+    nextActorIds?: ReadonlySet<string>;
     view: MapView3D;
     token: (id: string, kind: string, label: string, notes?: string) => string | null;
     onOpen: (lm: MapLandmark) => void;
@@ -26,7 +26,7 @@ export function LiveActors(props: {
                     tokenUrl={token(np.id, 'npc', np.label, np.notes)}
                     onOpen={onOpen}
                     isOpen={np.id === props.openId}
-                    next={np.id === props.nextActorId ? 'named' : undefined}
+                    next={props.nextActorIds?.has(np.id) ? 'named' : undefined}
                 />
             ))}
             {drawOrder(props.enemies).map(en => (
@@ -38,7 +38,7 @@ export function LiveActors(props: {
                     tokenUrl={token(en.id, 'enemy', en.label, en.notes)}
                     onOpen={onOpen}
                     isOpen={en.id === props.openId}
-                    next={en.id === props.nextActorId ? 'named' : undefined}
+                    next={props.nextActorIds?.has(en.id) ? 'named' : undefined}
                 />
             ))}
         </>

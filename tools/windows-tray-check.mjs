@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /*
- * Drives GameSlate's tray icon on Windows from outside, as a click would (docs/specs/windows-tray.md,
- * TRAY-12): finds its hidden window by class and title (the port tells two GameSlates apart),
+ * Drives Mabel's tray icon on Windows from outside, as a click would (docs/specs/windows-tray.md,
+ * TRAY-12): finds its hidden window by class and title (the port tells two Mabels apart),
  * opens its right-click menu and reads it back, then posts its menu commands and checks what they
- * did: Restart leaves one GameSlate listening on the port, a new process; Quit leaves none, and no
+ * did: Restart leaves one Mabel listening on the port, a new process; Quit leaves none, and no
  * window. Run by CI's Windows job on the unpacked zip, and by hand on a laptop:
  *   node tools/windows-tray-check.mjs --koffi <koffi.node> --port <n|auto> [--start <unpacked folder>
  *     --home <folder>] [--status "<status line>"] menu restart factory-reset second quit held
- * With --start it runs the folder's GameSlate.cmd (as a double-click does) with that home folder
- * and GAMESLATE_OPEN_PAGE=0, so no browser opens. Never touches another GameSlate: only the
+ * With --start it runs the folder's Mabel.cmd (as a double-click does) with that home folder
+ * and MABEL_OPEN_PAGE=0, so no browser opens. Never touches another Mabel: only the
  * window for its port, and only the processes it started stop.
  */
 import { spawn } from 'node:child_process';
@@ -21,7 +21,7 @@ import { checkOwnExe } from './windows-smoke.mjs';
 import { bindUser32, ICON_ID, listenersOn } from './windows-tray-user32.mjs';
 import { checkExit, checkResetPairing, checkResetPairingFails } from './windows-tray-steps.mjs';
 
-const TRAY_CLASS = 'GameSlateTray';
+const TRAY_CLASS = 'MabelTray';
 /* room for a loaded runner: a cold start loads every plugin into its sandbox */
 const WAIT_MS = 120_000;
 const POLL_MS = 250;
@@ -70,15 +70,15 @@ async function freePort() {
 function runLauncher(dir, port, home) {
     return spawn(
         path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'cmd.exe'),
-        ['/d', '/s', '/c', `""${path.join(dir, 'GameSlate.cmd')}""`],
+        ['/d', '/s', '/c', `""${path.join(dir, 'Mabel.cmd')}""`],
         {
             windowsVerbatimArguments: true,
             /* stdin from nowhere: a `pause` in the launcher returns at once */
             stdio: ['ignore', 'pipe', 'pipe'],
             env: {
                 ...process.env,
-                GAMESLATE_PORT: String(port),
-                GAMESLATE_OPEN_PAGE: '0',
+                MABEL_PORT: String(port),
+                MABEL_OPEN_PAGE: '0',
                 USERPROFILE: home,
                 HOME: home,
             },
@@ -86,7 +86,7 @@ function runLauncher(dir, port, home) {
     );
 }
 
-/* GameSlate.cmd run to its end, as a double-click does: its exit code and what its window said */
+/* Mabel.cmd run to its end, as a double-click does: its exit code and what its window said */
 function launcherRun(dir, port, home) {
     const child = runLauncher(dir, port, home);
     let said = '';
@@ -107,24 +107,24 @@ function launcherRun(dir, port, home) {
     });
 }
 
-async function startGameSlate(dir, port, home) {
+async function startMabel(dir, port, home) {
     const { code, said } = await launcherRun(dir, port, home);
-    if (code !== 0) throw new Error(`GameSlate.cmd exited ${code}: ${said}`);
+    if (code !== 0) throw new Error(`Mabel.cmd exited ${code}: ${said}`);
 }
 
-const startsIn = log => fs.readFileSync(log, 'utf8').split('GameSlate is starting (').length - 1;
+const startsIn = log => fs.readFileSync(log, 'utf8').split('Mabel is starting (').length - 1;
 
-/* GameSlate.cmd double-clicked again while GameSlate runs: it names the running one (CI sets
- * GAMESLATE_OPEN_PAGE=0, so no browser) and starts nothing: the same process alone listens, the
- * same tray window, and no new start in GameSlate.log */
+/* Mabel.cmd double-clicked again while Mabel runs: it names the running one (CI sets
+ * MABEL_OPEN_PAGE=0, so no browser) and starts nothing: the same process alone listens, the
+ * same tray window, and no new start in Mabel.log */
 async function checkSecond({ u, title, port }, o, hwnd) {
     const { pid } = u.pidOf(hwnd);
     const dir = path.resolve(o.start);
-    const log = path.join(dir, 'GameSlate.log');
+    const log = path.join(dir, 'Mabel.log');
     const starts = startsIn(log);
     const { code, said } = await launcherRun(dir, port, path.resolve(o.home));
-    if (code !== 0 || !said.includes(`GameSlate is already running on port ${port}`)) {
-        throw new Error(`TRAY-14: a second GameSlate.cmd exited ${code}, saying: ${said}`);
+    if (code !== 0 || !said.includes(`Mabel is already running on port ${port}`)) {
+        throw new Error(`TRAY-14: a second Mabel.cmd exited ${code}, saying: ${said}`);
     }
     /* a hidden copy started by mistake would show within this */
     await new Promise(r => setTimeout(r, 5000));
@@ -132,23 +132,23 @@ async function checkSecond({ u, title, port }, o, hwnd) {
     const window = u.findWindow(TRAY_CLASS, title);
     if (JSON.stringify(listening) !== JSON.stringify([pid]) || u.pidOf(window).pid !== pid) {
         throw new Error(
-            `TRAY-14: after a second GameSlate.cmd, ${port} is listened on by ${listening}, the tray is ${u.pidOf(window).pid}, not only ${pid}`,
+            `TRAY-14: after a second Mabel.cmd, ${port} is listened on by ${listening}, the tray is ${u.pidOf(window).pid}, not only ${pid}`,
         );
     }
     if (startsIn(log) !== starts)
-        throw new Error('TRAY-14: a second GameSlate.cmd started GameSlate again (GameSlate.log)');
+        throw new Error('TRAY-14: a second Mabel.cmd started Mabel again (Mabel.log)');
     console.log(
-        `ok   TRAY-14: a second GameSlate.cmd named the running GameSlate and started nothing: ${pid} alone listens on ${port}, one tray window`,
+        `ok   TRAY-14: a second Mabel.cmd named the running Mabel and started nothing: ${pid} alone listens on ${port}, one tray window`,
     );
     return hwnd;
 }
 
-/* GameSlate.cmd on a port another program holds: its window says so and it stops, starting
- * nothing, and GameSlate.log says it too */
+/* Mabel.cmd on a port another program holds: its window says so and it stops, starting
+ * nothing, and Mabel.log says it too */
 async function checkHeld(o, u) {
     const dir = path.resolve(o.start ?? o.dir);
     const sockets = [];
-    const held = net.createServer(socket => sockets.push(socket.end('not GameSlate\r\n')));
+    const held = net.createServer(socket => sockets.push(socket.end('not Mabel\r\n')));
     await new Promise(r => held.listen(0, '127.0.0.1', r));
     const { port } = held.address();
     try {
@@ -156,18 +156,16 @@ async function checkHeld(o, u) {
         const want = `another program holds its port, ${port}`;
         /* `pause`'s own prompt is in Windows' language: the exit code and the message tell the branch */
         if (code !== 1 || !said.includes(want)) {
-            throw new Error(
-                `TRAY-14: GameSlate.cmd on a held port exited ${code}, saying: ${said}`,
-            );
+            throw new Error(`TRAY-14: Mabel.cmd on a held port exited ${code}, saying: ${said}`);
         }
-        if (!fs.readFileSync(path.join(dir, 'GameSlate.log'), 'utf8').includes(want)) {
-            throw new Error("TRAY-14: GameSlate.log doesn't say the port is held");
+        if (!fs.readFileSync(path.join(dir, 'Mabel.log'), 'utf8').includes(want)) {
+            throw new Error("TRAY-14: Mabel.log doesn't say the port is held");
         }
-        if (u.findWindow(TRAY_CLASS, `GameSlate on port ${port}`) !== 0n) {
-            throw new Error('TRAY-14: GameSlate started its tray on a held port');
+        if (u.findWindow(TRAY_CLASS, `Mabel on port ${port}`) !== 0n) {
+            throw new Error('TRAY-14: Mabel started its tray on a held port');
         }
         console.log(
-            `ok   TRAY-14: GameSlate.cmd on a held port (${port}) said so, in its window and the log, and started nothing`,
+            `ok   TRAY-14: Mabel.cmd on a held port (${port}) said so, in its window and the log, and started nothing`,
         );
     } finally {
         /* close waits for every connection: one left open ended Node at 0 here (until 2026-12-18) */
@@ -212,11 +210,11 @@ async function readMenu(u, hwnd, status) {
         { label: status, separator: false, grayed: true, isDefault: false },
         /* Windows reports a separator as grayed too */
         { label: '', separator: true, grayed: true, isDefault: false },
-        { label: 'Open GameSlate', separator: false, grayed: false, isDefault: true },
+        { label: 'Open Mabel', separator: false, grayed: false, isDefault: true },
         { label: 'Connect a phone or tablet', separator: false, grayed: false, isDefault: false },
-        { label: 'Restart GameSlate', separator: false, grayed: false, isDefault: false },
+        { label: 'Restart Mabel', separator: false, grayed: false, isDefault: false },
         { label: 'Factory reset…', separator: false, grayed: false, isDefault: false },
-        { label: 'Quit GameSlate', separator: false, grayed: false, isDefault: false },
+        { label: 'Quit Mabel', separator: false, grayed: false, isDefault: false },
     ];
     if (status === undefined) want[0].label = items[0]?.label;
     const rest = list => JSON.stringify(list.slice(1));
@@ -259,11 +257,11 @@ async function visibleIconRect(u, hwnd) {
     if (shown) return { icon: shown, overflow: false };
     if (!u.clickOverflowButton()) {
         throw new Error(
-            "Explorer has no rectangle for GameSlate's icon, and the taskbar has no ^ button to show it",
+            "Explorer has no rectangle for Mabel's icon, and the taskbar has no ^ button to show it",
         );
     }
     const icon = await waitFor(
-        "Explorer's rectangle for GameSlate's icon under the ^ button",
+        "Explorer's rectangle for Mabel's icon under the ^ button",
         () => u.iconRect(hwnd),
         10_000,
     );
@@ -314,8 +312,8 @@ async function chooseRestartInMenu(u, hwnd) {
         },
         10_000,
     );
-    const at = u.menuItems(menu).findIndex(i => i.label === 'Restart GameSlate');
-    if (at < 0) throw new Error('the menu has no Restart GameSlate');
+    const at = u.menuItems(menu).findIndex(i => i.label === 'Restart Mabel');
+    if (at < 0) throw new Error('the menu has no Restart Mabel');
     /* the first Down lights the first line, and Down passes over the separator, as a player's
      * arrow keys do (measured on Windows 11) */
     for (let i = 0; i < at; i++) u.post(menu, WM_KEYDOWN, BigInt(VK_DOWN), 0n);
@@ -331,7 +329,7 @@ async function checkRestart({ u, title, port }, hwnd, how) {
         return h !== 0n && u.pidOf(h).pid !== before ? h : null;
     });
     const after = u.pidOf(next).pid;
-    const listening = await waitFor(`GameSlate listening on ${port} again`, () => {
+    const listening = await waitFor(`Mabel listening on ${port} again`, () => {
         const l = listenersOn(port);
         return l.length ? l : null;
     });
@@ -375,11 +373,11 @@ async function runStep(on, o, step, hwnd) {
         case 'menu-restart':
             return checkRestart(on, hwnd, 'menu');
         case 'factory-reset':
-            await checkResetPairing(on.u, hwnd, path.resolve(o.start, 'GameSlate.log'), waitFor);
+            await checkResetPairing(on.u, hwnd, path.resolve(o.start, 'Mabel.log'), waitFor);
             await checkResetPairingFails(
                 on.u,
                 hwnd,
-                { log: path.resolve(o.start, 'GameSlate.log'), home: path.resolve(o.home) },
+                { log: path.resolve(o.start, 'Mabel.log'), home: path.resolve(o.home) },
                 waitFor,
             );
             return hwnd;
@@ -404,14 +402,14 @@ async function main() {
     const o = parseArgs(process.argv.slice(2));
     if (o.port === 'auto') o.port = await freePort();
     const u = bindUser32(path.resolve(o.koffi));
-    const title = `GameSlate on port ${o.port}`;
+    const title = `Mabel on port ${o.port}`;
     if (o.steps.includes('factory-reset') && !o.start) {
-        throw new Error('factory-reset needs --start (it reads its GameSlate.log)');
+        throw new Error('factory-reset needs --start (it reads its Mabel.log)');
     }
     if (o.start) {
         if (!o.home) throw new Error('--start needs --home <folder>');
-        await startGameSlate(path.resolve(o.start), o.port, path.resolve(o.home));
-        console.log('ok   TRAY-01: GameSlate.cmd returned, leaving GameSlate running hidden');
+        await startMabel(path.resolve(o.start), o.port, path.resolve(o.home));
+        console.log('ok   TRAY-01: Mabel.cmd returned, leaving Mabel running hidden');
     }
     if (!o.start && o.steps.length > 0 && o.steps.every(step => step === 'exit')) {
         checkExit(path.resolve(o.dir), path.resolve(o.koffi));
@@ -425,12 +423,12 @@ async function main() {
     console.log(`ok   TRAY-02: the tray window is there (process ${u.pidOf(hwnd).pid})`);
     if (o.start) {
         /* the icon itself: Shell_NotifyIconW's own answer, which the daemon logs */
-        const log = path.join(path.resolve(o.start), 'GameSlate.log');
-        await waitFor('"[tray] GameSlate is in the tray" in GameSlate.log', () =>
-            fs.readFileSync(log, 'utf8').includes('[tray] GameSlate is in the tray'),
+        const log = path.join(path.resolve(o.start), 'Mabel.log');
+        await waitFor('"[tray] Mabel is in the tray" in Mabel.log', () =>
+            fs.readFileSync(log, 'utf8').includes('[tray] Mabel is in the tray'),
         );
-        console.log('ok   TRAY-02: Windows put the icon in the tray (GameSlate.log)');
-        checkOwnExe(u.pidOf(hwnd).pid, path.join(path.resolve(o.start), 'app', 'GameSlate.exe'));
+        console.log('ok   TRAY-02: Windows put the icon in the tray (Mabel.log)');
+        checkOwnExe(u.pidOf(hwnd).pid, path.join(path.resolve(o.start), 'app', 'Mabel.exe'));
     }
     const on = { u, title, port: o.port };
     for (const step of o.steps) hwnd = await runStep(on, o, step, hwnd);

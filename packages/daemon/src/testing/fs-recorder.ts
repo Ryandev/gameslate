@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { vi } from 'vitest';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import { InstallStateSchema } from '../install/install-state.js';
 
 /*

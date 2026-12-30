@@ -1,28 +1,54 @@
 # Nightly mutation testing
 
 The maintainer, 2026-12-21 (#178): mutation checks run nightly in GitHub Actions, not locally.
-Why: "falsifiable" is the property GameSlate checked only by hand (`testing.md`: break the code,
+Why: "falsifiable" is the property Mabel checked only by hand (`testing.md`: break the code,
 watch the test fail); on 2026-12-20 the #137 check passed without its fix three times before that
 was caught. The dev machine has 11 GB, and the last local run (2026-12-06 to 07) ended with a
 runaway watchdog killing about 650 test runs (`unattended-work.md`).
 
 - **MUTATION-01** A scheduled GitHub Actions workflow, nightly and by hand, runs Stryker (the
-  vitest runner) on the sdk, the daemon and the web app, each its own job with a time limit, and
-  never two runs of one branch at once.
-- **MUTATION-02** Each job uploads Stryker's HTML and JSON report as an artifact and writes the
-  score and the surviving mutants to the job summary.
+  vitest runner) on the sdk, the daemon and the web app, each split into parts
+  (`tools/mutation-scopes.mjs`), a job with a time limit per part, and never two runs of one
+  branch at once.
+- **MUTATION-02** Each part uploads Stryker's HTML and JSON report as an artifact; the job that
+  judges them writes each scope's score, its surviving mutants and how many mutants were left out
+  (static, errored) to the job summary.
 - **MUTATION-03** A scope's score below its floor in `mutation-score-floor.json` fails that
   night's run; it blocks no pull request and no commit.
 - **MUTATION-04** A floor only rises: updating it from a run raises it to the score, and leaves
   it alone when the score is lower.
 - **MUTATION-05** The score is Stryker's own: mutants killed or timed out, over those and the
-  ones that survived or no test reached; compile errors and ignored mutants don't count. The
+  ones that survived or no test reached; compile and run-time errors and ignored mutants don't
+  count. The
   score is compared with its floor unrounded (79.96 is below a floor of 80); a floor is stored cut
   down to 2 decimals, never up.
 - **MUTATION-06** A workflow file GitHub would reject (a bad expression, a context a key can't
   read) fails the pull request's CI: every file in `.github/workflows/` is linted with actionlint,
   pinned by version and by the sha256 of its download. Why: #195's first version held a job `if`
   reading `matrix`, which no run would have started with (found by review, 2026-12-21).
+- **MUTATION-07** A scope is scored on all its parts together, against its one floor; with a part's
+  report missing, a part with no mutant that counts, or no mutant killed or timed out in the whole
+  scope, it has no score and the run fails: that night tested nothing. Each part's verdicts are saved for the next
+  night, which re-runs only the mutants whose code or tests changed.
+- **MUTATION-08** A red night opens one issue, "mutation: the nightly run is red", or updates it,
+  and the next green one closes it. Only whole runs on `main` do. Why (#1121): the run failed every
+  night from its first, 2026-12-22, to 2026-12-29, and nobody was told.
+- **MUTATION-09** A test file that can't pass on code Stryker has rewritten is left out of the
+  mutation run by name, with its reason (`LEFT_OUT` in `vitest.mutation.config.ts`), and still
+  runs in every `yarn test`.
+- **MUTATION-10** No test can signal its own process group or everything: in the test's own process
+  `process.kill` takes a named process or group and refuses 0, 1, -1 and what is no whole number
+  (`tests/safe-kill.ts`). A program a test starts isn't covered. Why: a mutant that never started
+  the wrapped game left a test without its child's pid, and its `?? 0` stopped the whole GitHub
+  runner (2026-12-29); an ordinary failure of that test would have stopped the session it ran in.
+- **MUTATION-11** In the mutation run a test that reads a package's source file as text with
+  `readFileSync` reads the original, not Stryker's rewritten copy (`tests/mutation-originals.ts`),
+  and a package can be compiled (`disableTypeChecks`), so neither kind of test stops the night. The
+  mutated packages' tests use no other file read (`readFile`, `?raw`), which would get the copy.
+- **MUTATION-12** Sunday's night is a full one: every mutant is tested again, with no saved verdict
+  reused, and so is a manual run started with `force`. Why: Stryker reuses a kill while the mutant's
+  code and the killing test's own lines are unchanged, so on the other nights a weakened helper,
+  fixture, `testing/` fake, `packages/sources`, `yarn.lock` or config doesn't show.
 
 ## Design calls made while building (2026-12-21, for the maintainer's review)
 
@@ -33,6 +59,13 @@ runaway watchdog killing about 650 test runs (`unattended-work.md`).
   suite green, and the whole repo's holds tests that read the machine (tests that need a built
   demo or Windows) and have nothing to say about a mutant.
 - **Incremental mode, kept in the Actions cache** (`stryker.config.mjs`): only mutants whose code
-  or tests changed since the last night are re-run, so the daemon and the web app fit the limit
-  after their first, long run.
+  or tests changed since the last night are re-run. Its limit, and the weekly full night that
+  answers it: MUTATION-12.
+- **What the score leaves out (2026-12-30, #1121).** Mutants in code that runs once, as its file
+  loads (schemas, tables): no one test owns them, so each would run every test, and on the web they
+  were 8% of the mutants and three quarters of the time. And what only the two files in `LEFT_OUT`
+  would notice shows as a survivor. Mutants that broke the run itself (errored) aren't counted
+  either: no test judged them. On 2026-12-30 that was 4,792 static and 34 errored.
+- **First scores (2026-12-30):** sdk 66.62%, daemon 79.17%, web 76.24%. The floors are still 0: raising
+  them is a change of its own.
 - **The plugin repos** (n64, ps1 first, through the sdk template) are a later change.

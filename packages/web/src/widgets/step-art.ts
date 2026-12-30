@@ -1,9 +1,31 @@
-import type { SpoilerLevel } from '@gameslate/sdk';
+import type { CellView, GameState, MapLayer, SpoilerLevel } from '@mabelguide/sdk';
+import type { ParsedVectorFloorplan } from '../map/floorplan.js';
 
 /*
  * The picture of a walkthrough step (MISSIONS-42 to 44): the piece of its place's own map around
  * its pin, and who or what it is about in front. Pure, so what may be drawn is tested apart.
  */
+
+/** What a floor that names cells needs for the Map's own cut of its picture (SPOILERS-85). */
+export interface PlaceCells {
+    layer: MapLayer;
+    /** the floor's drawing, whose shapes tag the cells */
+    planUrl: string;
+    viewBox: readonly [number, number];
+    state: GameState | null;
+    /** the cell the step's pin is in, drawn once its directions are open */
+    pinCell?: string;
+    /** the level to cut by when it isn't the page's: a revealed row is drawn as "Everything" does */
+    level?: SpoilerLevel;
+}
+
+/** The picture cut to the cells the Map draws now: the drawing and which cells are shown. */
+export interface PlaceCut {
+    plan: ParsedVectorFloorplan;
+    cellView: CellView;
+    layer: MapLayer;
+    viewBox: readonly [number, number];
+}
 
 export interface PlacePicture {
     /** the built Render picture of a floor */
@@ -11,6 +33,10 @@ export interface PlacePicture {
     /** where the step's pin is in it, as a fraction of its width and height; none: the whole
      * place's picture, the step having no pin */
     at: { fu: number; fv: number } | null;
+    /** set where the floor names cells: the picture is then cut by `useCutArt` (SPOILERS-85) */
+    cells?: PlaceCells;
+    /** set by `useCutArt`: what to draw instead of the whole picture */
+    cut?: PlaceCut;
 }
 
 export interface StepArt {

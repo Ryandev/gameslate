@@ -1,4 +1,4 @@
-import type { MapLandmark } from '@gameslate/sdk';
+import type { MapLandmark } from '@mabelguide/sdk';
 import { categoryOfferedFor, type CategoryShown } from '../map/pinVisibility.js';
 import { mapOptionsFromSaved } from '../settings/prefs.js';
 import { packData } from './fixtures.js';

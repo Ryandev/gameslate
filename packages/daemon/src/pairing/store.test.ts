@@ -197,7 +197,7 @@ describe('Remove and Reset', () => {
         expect(s.store.spendCode(code, PHONE, IPAD).kind).toBe('paired');
     });
 
-    it("PAIRING-62: a factory reset whose file can't be written changes nothing: the main device and the others stay", () => {
+    it("PAIRING-62: a factory reset whose file can't be written changes nothing: the primary device and the others stay", () => {
         const s = storeIn();
         const other = pairOne(s);
         const claim = s.store.claimForDevice(IPAD, null);
@@ -234,11 +234,11 @@ describe('Remove and Reset', () => {
     });
 });
 
-describe('the first device to load claims GameSlate (PAIRING-59, 60)', () => {
+describe('the first device to load claims Mabel (PAIRING-59, 60)', () => {
     const fileOf = (s: ReturnType<typeof storeIn>) =>
         fs.readFileSync(path.join(s.configDir, 'pairing.json'), 'utf8');
 
-    it('PAIRING-59: GameSlate has no main device until one claims, and a fresh folder is fresh', () => {
+    it('PAIRING-59: Mabel has no primary device until one claims, and a fresh folder is fresh', () => {
         const s = storeIn();
         expect(s.store.main()).toEqual({ kind: 'none' });
         expect(fs.existsSync(path.join(s.configDir, 'pairing.json'))).toBe(false);
@@ -304,7 +304,7 @@ describe('the first device to load claims GameSlate (PAIRING-59, 60)', () => {
         expect(s.store.claimForPc().kind).toBe('claimed');
     });
 
-    it('PAIRING-59: a hostile User-Agent names the main device only by the core’s own words', () => {
+    it('PAIRING-59: a hostile User-Agent names the primary device only by the core’s own words', () => {
         const s = storeIn();
         const hostile = `<img src=x onerror=alert(1)> ${'A'.repeat(50_000)}`;
         const claim = s.store.claimForDevice(hostile, null);
@@ -345,7 +345,7 @@ describe('the first device to load claims GameSlate (PAIRING-59, 60)', () => {
         expect(s.store.deviceFor(paired.secret)?.main).toBe(true);
     });
 
-    it('PAIRING-60: the main device is marked in the list, and Remove refuses it', () => {
+    it('PAIRING-60: the primary device is marked in the list, and Remove refuses it', () => {
         const s = storeIn();
         const other = pairOne(s);
         const claim = s.store.claimForDevice(IPAD, null);
@@ -363,7 +363,7 @@ describe('the first device to load claims GameSlate (PAIRING-59, 60)', () => {
         expect(s.store.main()).toEqual({ kind: 'device', id: mainId });
     });
 
-    it('PAIRING-18, 62: a reset of everything, as the PC asks it, takes the main device too', () => {
+    it('PAIRING-18, 62: a reset of everything, as the PC asks it, takes the primary device too', () => {
         for (const claim of ['pc', 'device'] as const) {
             const s = storeIn();
             pairOne(s);
@@ -378,14 +378,14 @@ describe('the first device to load claims GameSlate (PAIRING-59, 60)', () => {
         }
     });
 
-    it('PAIRING-59: the main device never ages out, whatever the clock does, and GameSlate never reopens its claim', () => {
+    it('PAIRING-59: the primary device never ages out, whatever the clock does, and Mabel never reopens its claim', () => {
         const s = storeIn();
         const claim = s.store.claimForDevice(IPAD, null);
         if (claim.kind !== 'claimed' || claim.device === null || claim.secret === null)
             throw new Error('not claimed');
         const other = pairOne(s);
         s.clock.wall += DEVICE_LIFETIME_MS + 1;
-        /* the others age out; the main device stays, listed, known by its key and claimed */
+        /* the others age out; the primary device stays, listed, known by its key and claimed */
         expect(s.store.devices().map(d => d.id)).toEqual([claim.device.id]);
         expect(s.store.deviceFor(other.secret)).toBeNull();
         expect(s.store.deviceFor(claim.secret)?.main).toBe(true);
@@ -404,7 +404,7 @@ describe('the first device to load claims GameSlate (PAIRING-59, 60)', () => {
         expect(later.claimForPc()).toEqual({ kind: 'taken' });
     });
 
-    it('fails loud on a main device the file does not list, never taking it as none', () => {
+    it('fails loud on a primary device the file does not list, never taking it as none', () => {
         const s = storeIn();
         fs.writeFileSync(
             path.join(s.configDir, 'pairing.json'),
@@ -413,11 +413,11 @@ describe('the first device to load claims GameSlate (PAIRING-59, 60)', () => {
                 primary: { kind: 'device', id: 'a'.repeat(16), claimedAt: 0 },
             }),
         );
-        expect(() => storeIn(s.configDir)).toThrow(/main device that isn't listed/);
+        expect(() => storeIn(s.configDir)).toThrow(/primary device that isn't listed/);
     });
 });
 
-describe('a GameSlate paired before the main device existed (PAIRING-66)', () => {
+describe('a Mabel paired before the primary device existed (PAIRING-66)', () => {
     /* what a build from before the mark left: the same file without it, read again */
     function asBuiltBefore(s: ReturnType<typeof storeIn>) {
         const file = path.join(s.configDir, 'pairing.json');
@@ -427,7 +427,7 @@ describe('a GameSlate paired before the main device existed (PAIRING-66)', () =>
         return storeIn(s.configDir);
     }
 
-    it('PAIRING-66: devices and no main device are removed once, with their pending codes, and no main device results', () => {
+    it('PAIRING-66: devices and no primary device are removed once, with their pending codes, and no primary device results', () => {
         const s = storeIn();
         pairOne(s);
         pairOne(s);
@@ -449,7 +449,7 @@ describe('a GameSlate paired before the main device existed (PAIRING-66)', () =>
         expect(fs.existsSync(path.join(s.configDir, 'pairing.json'))).toBe(false);
     });
 
-    it('PAIRING-66: a GameSlate with a main device keeps every device', () => {
+    it('PAIRING-66: a Mabel with a primary device keeps every device', () => {
         for (const claim of ['pc', 'device'] as const) {
             const s = storeIn();
             pairOne(s);
@@ -475,11 +475,11 @@ describe('a GameSlate paired before the main device existed (PAIRING-66)', () =>
         expect(again.store.devices()).toHaveLength(1);
     });
 
-    it('PAIRING-66: devices left with no main device by anything else are kept: the file says it is done', () => {
+    it('PAIRING-66: devices left with no primary device by anything else are kept: the file says it is done', () => {
         const s = storeIn();
         pairOne(s);
         s.store.claimForPc();
-        /* the main device gone, others remain: as a file edited by hand or an older build leaves it */
+        /* the primary device gone, others remain: as a file edited by hand or an older build leaves it */
         const file = path.join(s.configDir, 'pairing.json');
         const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
         delete stored.primary;

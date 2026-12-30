@@ -1,0 +1,179 @@
+/* Settings → Chat AI's steps (SETTINGS-835 to 842), and the busy model's card, which Chat shows too:
+ * the card takes its colours from whichever page it is on. */
+
+.ai-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+.ai-step {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+/* CHAT-28 */
+.ai-sends {
+    margin: 12px 0;
+    font-size: 15px;
+    line-height: 1.45;
+    color: var(--muted);
+}
+.ai-step.is-done {
+    gap: 4px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+}
+/* finished lines sit close together, as a list */
+.ai-step.is-done + .ai-step.is-done {
+    margin-top: -12px;
+}
+.ai-step-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+}
+.ai-step-head h3 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink-strong);
+}
+.ai-step-head .text-link-btn {
+    flex: none;
+    font-size: 15px;
+}
+.ai-step-mark {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--ink-on-accent);
+    font-size: 13px;
+    font-weight: 700;
+}
+.ai-step-chosen {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow-wrap: anywhere;
+}
+.ai-step-label {
+    font-size: 12px;
+    color: var(--muted);
+}
+.ai-step-value {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink-strong);
+}
+/* under the words, clear of the mark */
+.ai-step-note {
+    padding-left: 36px;
+}
+
+.ai-small {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+.ai-check {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.4;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+}
+.ai-check.is-error {
+    color: var(--danger-text);
+}
+.ai-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 16px;
+}
+.ai-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--accent-text);
+    font-size: 15px;
+    text-decoration: underline;
+}
+.ai-steps .text-link-btn {
+    align-self: flex-start;
+    padding: 0;
+    font-size: 15px;
+}
+.ai-step-head .text-link-btn {
+    align-self: center;
+}
+/* a provider may list hundreds: they scroll in a box of their own, so the next step stays near */
+.ai-all-models {
+    max-height: 340px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.ai-start-block {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.ai-wide-btn {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.ai-wide-btn.is-main {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--ink-on-accent);
+}
+.ai-wide-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.ai-busy {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--ink);
+}
+.ai-busy p {
+    margin: 0;
+}
+.ai-busy-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink-strong);
+}
+.ai-busy-words {
+    font-size: 14px;
+    line-height: 1.4;
+}

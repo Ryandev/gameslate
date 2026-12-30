@@ -1,5 +1,5 @@
 import { useEffect, useRef, type MutableRefObject } from 'react';
-import { layerViewBox, type MapLayer } from '@gameslate/sdk';
+import { layerViewBox, type MapLayer } from '@mabelguide/sdk';
 import type { FocusPoint } from '../map/map-focus.js';
 import { findProjectWorldToMap3D, type Camera3DAngles } from '../map/map-projection.js';
 import type { useMapCamera } from './useMapCamera.js';
@@ -29,7 +29,7 @@ export function useCentreOnWorld(o: {
         // eslint-disable-next-line react-hooks/exhaustive-deps -- once the floor and its canvas show
     }, [activeLayer.id, vbW, vbH]);
 
-    return ({ world, layer }: FocusPoint, minZoom: number) => {
+    return ({ world, layer, floorUnknown }: FocusPoint, minZoom: number) => {
         const [tw, th] = layerViewBox({ viewBox: o.placeViewBox ?? [vbW, vbH] }, layer);
         const view = {
             layer,
@@ -41,7 +41,10 @@ export function useCentreOnWorld(o: {
         const [x, y, z] = world;
         const uv = findProjectWorldToMap3D(view, { x, y, z, headingDeg: 0 });
         const switching = layer.id !== activeLayer.id;
-        if (switching) o.setManualLayerId(layer.id);
+        /* also for the floor shown: a Map just opened shows its first floor until it finds the
+         * player's. A pick of the player's own is dropped again (useMapLayer). A point whose floor
+         * nothing says picks none: the shown one may be that first guess. */
+        if (!floorUnknown) o.setManualLayerId(layer.id);
         /* behind a camera floor's camera there is nowhere on its picture to centre on (MAP-549):
          * the floor still shows, where it was */
         if (!uv) return;

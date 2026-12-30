@@ -7,7 +7,7 @@
  *   node tools/build-koffi.mjs <out.node>
  * MSVC, as Node itself is built: the runner's MinGW, first on PATH, can't link Node's import
  * library. node.exe is delay-loaded, so cnoke's own hook hands the addon the program that loads
- * it: GameSlate.exe, which is Node under another name (docs/specs/windows.md, WINDOWS-27). cnoke
+ * it: Mabel.exe, which is Node under another name (docs/specs/windows.md, WINDOWS-27). cnoke
  * compiles that hook but never asks the linker for it, so the file imported NODE.EXE by name and
  * couldn't load in any program not called node.exe (WINMEM-13). The result must load, call
  * kernel32 (in this Node and in a copy of it under another name), and differ from koffi's own
@@ -57,14 +57,14 @@ function msvcEnvironment() {
 /* the linker's options for cnoke's hook: node.exe delay-loaded, through MSVC's delay-load helper */
 const DELAY_LOAD_NODE = 'NODE_JS_LINK_FLAGS=/DELAYLOAD:node.exe;delayimp.lib';
 
-/* Loads `koffiFile` in a copy of this Node named GameSlate-koffi-check.exe, which calls
+/* Loads `koffiFile` in a copy of this Node named Mabel-koffi-check.exe, which calls
  * GetCurrentProcessId through it. A file importing NODE.EXE by name fails here with "The
  * specified module could not be found", or, with a node.exe on the PATH, would load that one as
  * a second Node (WINMEM-13). */
 function checkLoadsInRenamedNode(koffiFile) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-koffi-check-'));
     try {
-        const exe = path.join(dir, 'GameSlate-koffi-check.exe');
+        const exe = path.join(dir, 'Mabel-koffi-check.exe');
         fs.copyFileSync(process.execPath, exe);
         const script = [
             `const koffi = require(${JSON.stringify(koffiFile)});`,

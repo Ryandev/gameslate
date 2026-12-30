@@ -6,7 +6,7 @@ import type { ViewedArea } from './useViewedArea.js';
  * (the page reloading itself for a new web app, or a hand reload), as the open page and Settings
  * already do. Per tab, so another tab or a later visit starts from the player's own place. */
 
-export const VIEWED_AREA_KEY = 'gameslate.viewedArea';
+export const VIEWED_AREA_KEY = 'mabel.viewedArea';
 
 const SavedAreaSchema = z.object({
     gameId: z.string().nullable(),

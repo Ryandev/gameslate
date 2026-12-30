@@ -16,7 +16,7 @@ Before writing code, decide how it will be tested. If a function is hard to test
 - Co-located: `foo.ts` → `foo.test.ts`, `Widget.tsx` → `Widget.test.tsx`. Never both `x.test.ts` and
   `x.test.tsx`: the pair fails lint.
 - Plugin repos too: a game's tests sit in `plugin/<game-id>/` beside its code, not in a `test/`
-  folder. Why: until 2026-12-04 gameslate-n64 kept all 37 test files in `test/`, so a pack's
+  folder. Why: until 2026-12-04 mabelguide-n64 kept all 37 test files in `test/`, so a pack's
   folder didn't show what it tested. The bundle takes only what `live.ts` imports, so tests in
   `plugin/` never ship (`template.test.ts` checks it).
 - Cross-package integration tests (daemon + plugins + registry) live in `tests/`.
@@ -57,7 +57,7 @@ Before writing code, decide how it will be tested. If a function is hard to test
   twist); the pin went in through `check-and-commit`, which runs no demo, and `yarn ui:demo`
   failed on main until `75918c9`.
   **A plugin change to what a page lists is demoed before its tag too**: build the plugin, then
-  `GAMESLATE_LOCAL_PLUGINS=<its dist/<id>> yarn ui:demo --remote` from a core checkout (up to three at
+  `MABEL_LOCAL_PLUGINS=<its dist/<id>> yarn ui:demo --remote` from a core checkout (up to three at
   once on the PC; it never writes the pins' stamp). On the laptop, or for idtech1, run `yarn build`
   with the same variable first. Why: Zelda 0.8.30 was released, then the demo on its
   pin showed every medallion twice where a state lacks a flag; all its pictures had come from real
@@ -83,17 +83,35 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
 - A visual fix gets an offline check (`tools/ui-check-specs.mjs`, `ui-check-slots.mjs`) or an
   approved screenshot (`tools/ui-baselines.mjs`), proved to fail without it, as a logic fix gets
   a unit test. Prove a CSS check by appending the breakage to the built CSS for one run,
-  in the file that check's page really loads (2026-12-27).
+  in the file that check's page really loads (2026-12-27). Look at its picture at every size the
+  CSS names, a TV's included, and have the check measure that nothing leaves its box: at 1920 x 1080
+  a code's digits stood outside theirs with every check green (2026-12-29).
+- **A check that presses a controller waits 700 ms after the page loads** and after a question opens:
+  a press in the first half second is ignored on purpose (STEAMENTRY-04), which reads as a control
+  that can't be reached (2026-12-29).
+  The same holds for a press right after the page places the focus on a row or switch: it ignores a press
+  for 300 ms then too (STEAMENTRY-28), so a check waits 450 ms after focus lands before the press that opens
+  or changes it. A new guard that ignores input is searched for in `tools/ui-check-*` and `tests/` by the
+  key it ignores before the demo is run. Why: #1148 (2026-12-30) took three demo rounds, each failing only
+  "the check never met its subject", because `ui-check-steam-settings`, `ui-check-steam-sound` and
+  `ui-check-add-device` pressed 27 to 200 ms after the page placed focus; the page console showed it at once.
 - `yarn ui:demo` also runs in WebKit (Safari's engine) at iPad size: install it once with
   `yarn playwright install webkit` (its system libraries need root:
   `sudo <node> node_modules/playwright-core/cli.js install-deps webkit`, node by its full path).
+- **What a page fetches is tested with each request failing once**, and the page then draws: a picture
+  whose one request was lost stayed blank for good, in every mode, with no word (MAP-585, 2026-12-29).
+  A saved choice (Outline) is tried on each new kind of map too: a paper sheet's was a grey box.
+  An old iPad (iPadOS 16) is Playwright 1.35's WebKit 16.4, in a folder of its own, not the current one.
+  A picture drawn on the 3D card is also tried with the card refusing it: no context, the picture thrown
+  back, an error only flagged, nothing drawn and nothing said. The last left an empty Map that no
+  lost request explained, and the first fix cured only the requests (2026-12-30).
 - A core UI change is looked at on a real game's data too, on a phone and an iPad: the area name lay
   over the boss's name on the Map, found only in pictures of Castlevania (#469, 2026-12-24).
   One drawn for a single game is looked at on a second before it is shared: Castlevania's moon was on
   Zelda's pages (2026-12-26). A drawn thing with a real shape is compared with the real one's outline.
 - A before and after picture is taken on current `main`, at the spoiler level a new player has. One
   from an older build showed text that "Show how" already hid (2026-12-28).
-- A deliberate change to an approved screen: `GAMESLATE_APPROVE_BASELINES=1 yarn ui:demo`, look at
+- A deliberate change to an approved screen: `MABEL_APPROVE_BASELINES=1 yarn ui:demo`, look at
   `tests/ui-baselines/`, and commit the images with the change.
 
 ## Test if meaningful
@@ -116,31 +134,33 @@ A commit waits for `yarn check` to **exit 0**. Never decide from grepped output:
 commit went in on `grep -E "Tests |error"`, which matched the lint-caps lines and hid a failing
 test. Run it as `yarn check > log 2>&1; echo "exit $?"`, then read the log. In one command line, chain the commit
 with `&&`, never `;`: on 2026-12-01 `yarn check > log; echo "exit $?"; git commit … && git push`
-pushed a failing typecheck. In plugin repos run `yarn run check`: under Yarn 1 (a CI runner
+pushed a failing typecheck. Read it before telling anyone it passed, too: another agent was told "go" on a
+failed check (2026-12-30). In plugin repos run `yarn run check`: under Yarn 1 (a CI runner
 without the `packageManager` pin) plain `yarn check` is a built-in lockfile check that runs no
-tests, which kept gameslate-n64's CI green on nothing until 2026-12-01.
+tests, which kept mabelguide-n64's CI green on nothing until 2026-12-01.
 
 Commit with `yarn check-and-commit -m "<message>" <path>...` (`tools/check-and-commit.mjs`): it
 runs `yarn run check` and commits only the named paths in one process, so a commit can't follow
 anything but an exit 0. Each plugin repo carries a copy from the sdk template; the template test
 keeps new scaffolds identical to the core's, but an existing plugin repo is updated by hand.
 Why: on 2026-12-06 a commit was chained after `cat` while the check had died with 129; the rule
-above already forbade it, a tool stops it. The same evening a gameslate-n64 commit followed a
+above already forbade it, a tool stops it. The same evening a mabelguide-n64 commit followed a
 check killed with 129 through a `;`, so the plugin repos got the tool too.
 Its children get no stdin (a background shell's SIGHUP killed the check through it, 129), and it
-hands the pre-commit hook the tree it checked (`GAMESLATE_CHECKED_TREE`), so a plugin hook skips
+hands the pre-commit hook the tree it checked (`MABEL_CHECKED_TREE`), so a plugin hook skips
 its second full check for exactly that tree; a plain `git commit` still runs the whole hook.
-It also hands the check the paths it's committing (`GAMESLATE_COMMIT_PATHS`): a plugin repo's
+It also hands the check the paths it's committing (`MABEL_COMMIT_PATHS`): a plugin repo's
 `lint:caps` lints only tracked files, so a new file went in unlinted until 2026-12-12, when
-gameslate-shipofharkinian's `187a239` carried a lint error the next check caught. Plugin repos
+mabelguide-shipofharkinian's `187a239` carried a lint error the next check caught. Plugin repos
 pick this up from the template by hand, like the tool itself.
 It refuses to commit when the named files changed while the check ran: the core's hook doesn't
-check again, so on 2026-12-15 an edit made during a check went into `9165325` unchecked.
+check again, so on 2026-12-15 an edit made during a check went into `9165325` unchecked. To go on
+meanwhile, work on files it doesn't name, or commit from a second worktree.
 It refuses too when only HEAD moved (another agent committed during the check), and says so: the
 named files are as checked, but on the new HEAD they make a tree no check saw. Run it again. Why
 (2026-12-17): it used to blame "the named files" for that, which sent agents looking for edits.
 
-`yarn check-and-commit --remote …` (or `GAMESLATE_CHECK_REMOTE=1`) runs the check on the gaming
+`yarn check-and-commit --remote …` (or `MABEL_CHECK_REMOTE=1`) runs the check on the gaming
 PC instead (`docs/remote-check.md`): it sends exactly the tree it would commit, commits here only
 on a pass the PC records for that tree, and checks here, saying so, when the PC can't be reached.
 It doesn't wait for the laptop's slot. Gated tests on local files don't run there: check a change
@@ -177,7 +197,7 @@ A test that passes on broken code holds nothing. Before calling one done, ask wh
 see if the code were wrong.
 
 - **Failed reads abort.** Block each address a decode reads, one at a time, and check every
-  failure aborts the sample (gameslate-ps1's `readsThatDontAbort` lists the ones that don't;
+  failure aborts the sample (mabelguide-ps1's `readsThatDontAbort` lists the ones that don't;
   assert the list is empty and that it read the address under test; Zelda's `failReadsInTurn` also
   checks the next sample is whole).
 - **Seed the sources apart.** Where a decoder could read one of two places (a party record and a
@@ -192,7 +212,9 @@ see if the code were wrong.
 - **An injected clock leaves the real default untested:** one more test steps `Date.now` and passes no
   clock (#637, 2026-12-26).
 - **Test the wiring, not only the function:** one test goes through the caller that should use it, or it
-  passes with nothing calling it (floor signs, 2026-12-27).
+  passes with nothing calling it (floor signs, 2026-12-27). Before a signal is ignored as an echo, start the
+  action from every page that has it in the real app: "Show on map" relied on the echo to change floor, and
+  every unit test passed (#1183, 2026-12-30).
 - **A check that a page quotes the app leaves out words only a screen reader gets** (`.visually-hidden`): nobody
   sees them on the screen being quoted (2026-12-27).
 - **A new kind of file in the web build has its content type and caching tested in the daemon**
@@ -211,7 +233,7 @@ see if the code were wrong.
 - **A page that shows what the daemon holds is tested with it changing under an open page:** two tabs and one
   real daemon. A card with a fixed state in its tests said the network was off while it was on (#738).
 - **A process is matched by a name recorded from the real program.** The notice for a console game
-  started without GameSlate passed its tests and never showed for RPCS3, whose process is `rpcs3.AppImage`
+  started without Mabel passed its tests and never showed for RPCS3, whose process is `rpcs3.AppImage`
   (#888, 2026-12-28).
 - **What a browser does is read in that browser's source, or seen on the device,** never taken from a fake
   that agrees with the code. Keep the screen awake passed its tests and failed twice on the maintainer's iPad:
@@ -237,17 +259,27 @@ see if the code were wrong.
   (#1039, 2026-12-29). Key it by the run's identity (build, start) and clear it on every exit.
 - **A test that mounts a page with `createRoot` unmounts it in `afterEach`.** A mounted hook that polls
   (the pad's) went on pressing Escape into later tests (#1029, 2026-12-29).
+- **A test of a page that places focus mounts it attached to the document** (`render(..., { attached: true })`,
+  `packages/web/src/testing/render.tsx`): in a detached tree focus lands nowhere, and the test passes on
+  nothing. Prove it: break the code and see it fail. Why: #1148's first test for a redraw inside the quiet
+  time passed vacuously on the old code (2026-12-30).
 - **A changed criterion is looked for by id in `tools/` and `tests/`** (`git grep MAP-578 tools tests`): the
-  demo check that holds the old wording is changed with it, not found by the demo.
+  demo check that holds the old wording is changed with it, not found by the demo. A component's new prop is
+  looked for there by the component's name, and a layout change by the box it moves: `tools/` mounts components
+  by hand and measures boxes, and the typecheck sees neither (#1183, 2026-12-30).
 - **Words built from another part's string are tested with that part's real string,** never one made up for
   the test: a reason that already ended in a full stop got a second one (#942, #1023, 2026-12-29).
+- **A page that polls and changes things is tested with its answers late, lost and out of order**
+  (`packages/web/src/testing/heldPc.ts` holds each until the test lets it in): a lost read, an older
+  read answered after a change, a second press before the first is answered, an answer after the page
+  was left. Why: Share's tests answered at once, and a lost poll threw away a half-typed name (2026-12-29).
 - **Omitted means omitted with everything on.** A test of what a decoder leaves out decodes with
   every source or group on; one that decodes the shipped set passes while that set is empty.
 - **A gated test sweeps the run.** A test on a real run's snapshots decodes every snapshot, not
   only the frames it names, and takes its expectations from the input at test time: no position,
   count or total traced from the game written into the test.
 
-Why: the gameslate-ps1 v0.3.1 review (2026-12-14) found tests that passed with the read they
+Why: the mabelguide-ps1 v0.3.1 review (2026-12-14) found tests that passed with the read they
 checked removed, a `null` state or an empty tracked set.
 
 ## Policy scans
@@ -262,7 +294,7 @@ variable (`outsideGit`), which a pre-commit hook sets to the outer repo. A new f
 own git repo (a clone left in the tree) is listed as `name/` and not searched: ignore it.
 Why: on 2026-12-16 `602cbf8` added `deploy/windows/README-tester.txt` (`tracked-documents`) and
 `c6cbe34` added tests naming a home folder (`machine-paths`); both passed `check-and-commit` and
-failed on CI. New files rather than `GAMESLATE_COMMIT_PATHS` alone, so a plain `yarn check` sees
+failed on CI. New files rather than `MABEL_COMMIT_PATHS` alone, so a plain `yarn check` sees
 them too (`spec-trace` already did). The cost: another agent's new file in a shared tree can fail
 your check; commit from a worktree then (`unattended-work.md`). `lint:caps` lints new files
 too.
@@ -298,7 +330,7 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
   (`performance.now()`), never `Date.now()`: WSL steps the wall clock about 3.6 s every 36 s
   (measured 2026-12-17), which spent a 1 s budget in a sample that had run 63 ms (NETCMD-07,
   2026-12-16 and 17). Its test steps `Date.now` and checks the budget held.
-- In the core's sources, daemon and drive, time goes through `@gameslate/sources`' `clock.ts`:
+- In the core's sources, daemon and drive, time goes through `@mabelguide/sources`' `clock.ts`:
   `monotonicMs` and `deadlineIn` for a duration, `wallClockMs` for a time of day (a timestamp
   shown or stored). ESLint refuses `Date.now` anywhere else there.
 - A test waits for a process it started to be running (the exec done, the child there),
@@ -313,7 +345,7 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
 - Test files run in parallel. A daemon a test starts takes port 0 and connects to the port it
   was given (`daemon.port`); `tests/test-ports.test.ts` fails on a random port draw. Why: on
   2026-12-10 two files' overlapping ranges killed a commit's check with EADDRINUSE.
-  `yarn ui:demo` asks the system for a free port too (`GAMESLATE_DEMO_PORT` overrides): with a
+  `yarn ui:demo` asks the system for a free port too (`MABEL_DEMO_PORT` overrides): with a
   fixed one, two runs at once (a worktree beside the main tree) shared a demo daemon and failed
   on each other's notes and pins (2026-12-12).
 - **A `ui:demo` check shares its process with the other games' checks, which run beside it** (DEMO-69):
@@ -334,9 +366,12 @@ The report (an artifact) and the job summary name each one, with its file and li
 
 - **Kill it with a test**: one that fails on the mutant and passes on the code (break the code by
   hand as above, watch it fail). Never lower `mutation-score-floor.json` to make a night green.
-- The floor per scope only rises: after a better run, `yarn mutation:floor <scope> --update` on
-  that run's downloaded `mutation.json` (in `reports/mutation/<scope>/`) raises it, never lowers it.
-- Spec: `docs/specs/mutation.md` (MUTATION-01 to 05).
+- The floor per scope only rises: after a better run, `gh run download <run> -D reports/mutation`,
+  then `yarn mutation:floor <scope> --update` raises it, never lowers it.
+- A red night opens the issue "mutation: the nightly run is red"; the next green one closes it. A new
+  scheduled job tells someone when it fails, in the change that adds it. Why: this one failed every
+  night for its first eight and nobody knew (#1121).
+- Spec: `docs/specs/mutation.md` (MUTATION-01 to 12).
 
 ## Coverage
 
@@ -379,6 +414,12 @@ in place of one that catches nothing. Why: on 2026-12-25 one evening's test of M
 Castlevania found six such faults, every one visible on the screen, after all checks had passed. The
 first pass, that night, took two minutes a game to judge, and both judges put the same fault at or near the
 top: an enemy's card that never says how to beat it.
+
+**Try it the way the maintainer will, before asking.** The shortcut's own command, the installed version, the
+save already loaded, and Mabel on the kind of device they hold (their iPad runs an old Safari), with the Map
+seen drawing. Offer nothing until every part is in place, and ask for one short thing. Why: on 2026-12-29 they
+were sent to Silent Hill, whose Map had only been seen in a laptop's browser and was empty on their iPad, and to
+four games whose saves weren't there yet. "I'm not faffing around with this. I'll test it, if its a quick test only."
 
 Name only what you've found in `packages/web/src`, with the file, and say how to make it show
 (the state it needs). On 2026-11-29 a "check the magic bar's percentage" went to the maintainer for a bar

@@ -91,6 +91,8 @@ export async function checkGuides(page, game, expect) {
             const add = document.querySelector('[data-add-guide]');
             const cog = document.querySelector('[data-panel-tab="settings"]');
             const logo = document.querySelector('.fm-topbar-logo');
+            /* the demo has no game art: something to hold, or its place is the tabs' (SHELL-74) */
+            logo?.append(document.createElement('i'));
             return {
                 guides: tabs.length,
                 tabs: tabs.map(box),
@@ -127,7 +129,7 @@ export async function checkGuides(page, game, expect) {
         expect(
             game,
             framed.sandbox !== null && !framed.sandbox.includes('allow-top-navigation'),
-            'the guide frame may navigate GameSlate',
+            'the guide frame may navigate Mabel',
         );
         expect(game, framed.width >= framed.viewport[0] - 2, `the frame is ${framed.width}px wide`);
         expect(

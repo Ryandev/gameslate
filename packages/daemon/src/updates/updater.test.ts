@@ -1,13 +1,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeFetch, type FakeRoute } from '../testing/plugin-release.js';
 import {
     manifestBytes,
     newKey,
-    presetManifest,
     publishRelease,
     signed,
     statementFile,
@@ -15,7 +13,6 @@ import {
     type TestKey,
     type TesterRelease,
 } from '../testing/tester-release.js';
-import { UNREADABLE_ASK } from './staged-build.js';
 import { FIRST_STATE, writeUpdateState } from './update-state.js';
 import { CHECK_EVERY_MS, FIRST_CHECK_AFTER_MS, RETRY_FAILED_AFTER_MS, Updater } from './updater.js';
 
@@ -27,20 +24,15 @@ afterEach(() => fs.rmSync(appDir, { recursive: true, force: true }));
 
 const START = Date.parse('2026-12-17T12:00:00Z');
 const MANIFEST =
-    'https://github.com/Ryandev/gameslate/releases/latest/download/update-manifest.json';
+    'https://github.com/mabelguide/mabelguide/releases/latest/download/update-manifest.json';
 const isZip = (url: string) => url.endsWith('-windows.zip?sig=x');
 
-/* The tester's folder with build 2.3.0 running (its plugin `demo` 1.0.0), a fake GitHub, and an
+/* The tester's folder with build 2.3.0 running, a fake GitHub, and an
  * updater over them; `publish` signs and serves a release with throwaway keys. */
 function setup(opts: { installed?: string; rootKey?: 'none' } = {}) {
     const updateDir = path.join(appDir, 'update');
-    const appPluginsDir = path.join(appDir, 'app', 'plugins');
-    fs.mkdirSync(path.join(appPluginsDir, 'demo'), { recursive: true });
-    fs.writeFileSync(
-        path.join(appPluginsDir, 'demo', 'manifest.json'),
-        JSON.stringify(presetManifest('demo', '1.0.0')),
-    );
-    fs.writeFileSync(path.join(appDir, 'app', 'gameslate.mjs'), '/* 2.3.0 */\n');
+    fs.mkdirSync(path.join(appDir, 'app'), { recursive: true });
+    fs.writeFileSync(path.join(appDir, 'app', 'mabel.mjs'), '/* 2.3.0 */\n');
     const root = newKey();
     const release = newKey();
     const routes = new Map<string, FakeRoute>();
@@ -55,7 +47,6 @@ function setup(opts: { installed?: string; rootKey?: 'none' } = {}) {
     const make = () =>
         new Updater({
             updateDir,
-            appPluginsDir,
             installed: opts.installed ?? '2.3.0',
             rootKey: opts.rootKey === 'none' ? null : root.publicKey,
             fetch: net.fetch,
@@ -79,7 +70,7 @@ function setup(opts: { installed?: string; rootKey?: 'none' } = {}) {
             manifestSig: signed('manifest', r.manifest, o.manifestKey ?? release),
         });
     };
-    const staged = () => fs.existsSync(path.join(updateDir, 'next', 'gameslate.mjs'));
+    const staged = () => fs.existsSync(path.join(updateDir, 'next', 'mabel.mjs'));
     return {
         updateDir,
         root,
@@ -254,13 +245,13 @@ describe('Updater: the checks, in order', () => {
             version: '2.4.0',
             notes: 'What changed in 2.4.0.',
         });
-        expect(fs.readFileSync(path.join(s.updateDir, 'next', 'gameslate.mjs'), 'utf8')).toBe(
-            '/* GameSlate 2.4.0 */\n',
+        expect(fs.readFileSync(path.join(s.updateDir, 'next', 'mabel.mjs'), 'utf8')).toBe(
+            '/* Mabel 2.4.0 */\n',
         );
         /* only the zip's app/ is staged; the launcher outside it is never replaced */
-        expect(fs.existsSync(path.join(s.updateDir, 'next', 'GameSlate.cmd'))).toBe(false);
+        expect(fs.existsSync(path.join(s.updateDir, 'next', 'Mabel.cmd'))).toBe(false);
         /* UPDATES-16: the running build's files are never written */
-        expect(fs.readFileSync(path.join(appDir, 'app', 'gameslate.mjs'), 'utf8')).toBe(
+        expect(fs.readFileSync(path.join(appDir, 'app', 'mabel.mjs'), 'utf8')).toBe(
             '/* 2.3.0 */\n',
         );
         expect(fs.readdirSync(s.updateDir).sort()).toEqual(['next', 'state.json']);
@@ -318,7 +309,6 @@ describe('Updater: the checks, in order', () => {
         let sigFetches = 0;
         const counting = new Updater({
             updateDir: s.updateDir,
-            appPluginsDir: path.join(appDir, 'app', 'plugins'),
             installed: '2.3.0',
             rootKey: s.root.publicKey,
             fetch: url => {
@@ -423,9 +413,9 @@ describe('Updater: the checks, in order', () => {
         expect(updater.view().status).toEqual({ kind: 'refused', reason: 'manifest-invalid' });
     });
 
-    it('UPDATES-11: plugins that aren’t the manifest’s lock are refused', async () => {
+    it('PLUGINS-71: a manifest that names plugins is refused, and the zip is never fetched', async () => {
         const s = setup();
-        const r = testerRelease('2.4.0', { plugins: [presetManifest('demo', '1.0.1')] });
+        const r = testerRelease('2.4.0');
         const fields = {
             ...r.fields,
             plugins: [{ id: 'demo', version: '1.0.0', sha256: 'b'.repeat(64) }],
@@ -434,24 +424,8 @@ describe('Updater: the checks, in order', () => {
         const updater = s.make();
         updater.setOn(true);
         await updater.checkNow();
-        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'plugins-mismatch' });
-    });
-
-    it('UPDATES-11: a plugin the lock pins but the zip lacks is refused', async () => {
-        const s = setup();
-        const r = testerRelease('2.4.0');
-        const fields = {
-            ...r.fields,
-            plugins: [
-                { id: 'demo', version: '1.0.0', sha256: 'b'.repeat(64) },
-                { id: 'gone', version: '1.0.0', sha256: 'c'.repeat(64) },
-            ],
-        };
-        s.publish({ ...r, manifest: manifestBytes(fields) });
-        const updater = s.make();
-        updater.setOn(true);
-        await updater.checkNow();
-        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'plugins-mismatch' });
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'manifest-invalid' });
+        expect(s.zipFetches).toEqual([]);
     });
 
     it('UPDATES-11: a staged build is replaced only by a newer one, and the same one isn’t downloaded again', async () => {
@@ -468,8 +442,8 @@ describe('Updater: the checks, in order', () => {
         s.publish(testerRelease('2.5.0'));
         await updater.checkNow();
         expect(updater.view().status).toMatchObject({ kind: 'ready', version: '2.5.0' });
-        expect(fs.readFileSync(path.join(s.updateDir, 'next', 'gameslate.mjs'), 'utf8')).toBe(
-            '/* GameSlate 2.5.0 */\n',
+        expect(fs.readFileSync(path.join(s.updateDir, 'next', 'mabel.mjs'), 'utf8')).toBe(
+            '/* Mabel 2.5.0 */\n',
         );
     });
 
@@ -481,8 +455,8 @@ describe('Updater: the checks, in order', () => {
     });
 });
 
-const OLD_RELEASES = 'https://github.com/Ryandev/gameslate/releases/';
-const MOVED_RELEASES = 'https://github.com/NewOrg/gameslate/releases/';
+const OLD_RELEASES = 'https://github.com/mabelguide/mabelguide/releases/';
+const MOVED_RELEASES = 'https://github.com/NewOrg/mabel/releases/';
 /* a redirect inside GitHub gives the path alone */
 const OLD_PATH = new URL(OLD_RELEASES).pathname;
 const MOVED_PATH = new URL(MOVED_RELEASES).pathname;
@@ -562,7 +536,6 @@ describe('Updater: versions and statements', () => {
         expect(s.staged()).toBe(true);
         const restarted = new Updater({
             updateDir: s.updateDir,
-            appPluginsDir: path.join(appDir, 'app', 'plugins'),
             installed: '2.4.0',
             rootKey: s.root.publicKey,
             fetch: s.net.fetch,
@@ -623,96 +596,18 @@ describe('Updater: versions and statements', () => {
     });
 });
 
-describe('Updater: permissions', () => {
-    it('UPDATES-14: a plugin asking for more waits for a yes, lists what it asks, and stages nothing', async () => {
+describe('Updater: a build holds no plugin (PLUGINS-71)', () => {
+    it('PLUGINS-71: a release stages with no yes and no question, whatever plugins the installed build had', async () => {
         const s = setup();
-        s.publish(
-            testerRelease('2.4.0', {
-                plugins: [presetManifest('demo', '1.0.1', ['aaaa', 'bbbb'])],
-            }),
-        );
-        const updater = s.make();
-        updater.setOn(true);
-        await checkAfterStart(s, updater);
-        const status = updater.view().status;
-        expect(status).toMatchObject({
-            kind: 'needs-yes',
-            version: '2.4.0',
-            plugins: [
-                { id: 'demo', name: 'Plugin demo', wants: [expect.stringMatching(/build bbbb/)] },
-            ],
-        });
-        expect(s.staged()).toBe(false);
-        expect(s.restarts).toEqual([]);
-        await updater.accept('f'.repeat(64));
-        expect(s.staged()).toBe(false);
-        if (status.kind !== 'needs-yes') throw new Error('expected needs-yes');
-        await updater.accept(status.manifestSha256);
-        expect(s.staged()).toBe(true);
-        expect(s.restarts).toHaveLength(1);
-    });
-
-    it('UPDATES-14: a new plugin, or one whose manifest this GameSlate can’t read in full, asks', async () => {
-        const s = setup();
-        s.publish(
-            testerRelease('2.4.0', {
-                plugins: [
-                    { ...presetManifest('demo', '1.0.1'), newField: { reads: 'everything' } },
-                    presetManifest('extra', '0.1.0'),
-                ],
-            }),
-        );
-        const updater = s.make();
-        updater.setOn(true);
-        await updater.checkNow();
-        expect(updater.view().status).toMatchObject({
-            kind: 'needs-yes',
-            plugins: [
-                { id: 'demo', name: 'demo', wants: [UNREADABLE_ASK] },
-                { id: 'extra', wants: [expect.stringMatching(/Read the memory/)] },
-            ],
-        });
-    });
-
-    it('FILES-10: a built-in plugin pairing a new folder and pattern lists only that line', async () => {
-        const s = setup();
-        const reading = (version: string, files: string[]) => ({
-            ...presetManifest('demo', version),
-            minSdk: '0.15.0',
-            assets: { file: 'assets.js', sha256: 'b'.repeat(64) },
-            games: [
-                {
-                    ...presetManifest('demo', version).games[0],
-                    inputs: [{ label: 'Game', folders: ['~/Games/Demo'], files }],
-                },
-            ],
-        });
-        fs.writeFileSync(
-            path.join(appDir, 'app', 'plugins', 'demo', 'manifest.json'),
-            JSON.stringify(reading('1.0.0', ['*.wad', 'old.cfg'])),
-        );
-        s.publish(testerRelease('2.4.0', { plugins: [reading('1.0.1', ['*.wad', 'mods/*.pk3'])] }));
-        const updater = s.make();
-        updater.setOn(true);
-        await updater.checkNow();
-        expect(updater.view().status).toMatchObject({
-            kind: 'needs-yes',
-            plugins: [
-                {
-                    id: 'demo',
-                    wants: ['Read every .pk3 file in ~/Games/Demo/mods to build maps'],
-                },
-            ],
-        });
-    });
-
-    it('UPDATES-14: the same permissions in a new plugin version install without asking', async () => {
-        const s = setup();
-        s.publish(testerRelease('2.4.0', { plugins: [presetManifest('demo', '1.0.1')] }));
+        /* a folder an older build left in app/: the check no longer reads it */
+        fs.mkdirSync(path.join(appDir, 'app', 'plugins', 'demo'), { recursive: true });
+        fs.writeFileSync(path.join(appDir, 'app', 'plugins', 'demo', 'manifest.json'), '{');
+        s.publish(testerRelease('2.4.0'));
         const updater = s.make();
         updater.setOn(true);
         await updater.checkNow();
         expect(updater.view().status).toMatchObject({ kind: 'ready', version: '2.4.0' });
+        expect(s.staged()).toBe(true);
     });
 });
 
@@ -739,7 +634,7 @@ describe('Updater: installing', () => {
         const updater = s.make();
         updater.setOn(true);
         fs.mkdirSync(path.join(s.updateDir, 'next'), { recursive: true });
-        fs.writeFileSync(path.join(s.updateDir, 'next', 'gameslate.mjs'), '/* 2.4.0 */\n');
+        fs.writeFileSync(path.join(s.updateDir, 'next', 'mabel.mjs'), '/* 2.4.0 */\n');
         updater.setOn(false);
         expect(s.staged()).toBe(false);
         expect(updater.view()).toMatchObject({ on: false, status: { kind: 'not-checked' } });
@@ -921,7 +816,6 @@ describe('Updater: installing', () => {
         s.make();
         const back = new Updater({
             updateDir: s.updateDir,
-            appPluginsDir: path.join(appDir, 'app', 'plugins'),
             installed: '2.3.0',
             rootKey: s.root.publicKey,
             fetch: s.net.fetch,
@@ -961,20 +855,6 @@ describe('Updater: going back, and checks that overlap', () => {
         expect(s.staged()).toBe(true);
     });
 
-    it('UPDATES-14: a yes given while the daily check runs is not lost to it', async () => {
-        const s = setup();
-        const r = testerRelease('2.4.0', {
-            plugins: [presetManifest('demo', '1.0.1', ['aaaa', 'bbbb'])],
-        });
-        s.publish(r);
-        const updater = s.make();
-        updater.setOn(true);
-        const sha = createHash('sha256').update(r.manifest).digest('hex');
-        await Promise.all([updater.checkNow(), updater.accept(sha)]);
-        expect(s.staged()).toBe(true);
-        expect(s.restarts).toHaveLength(1);
-    });
-
     it('UPDATES-08: a staged build is still shown after a later check fails', async () => {
         const s = setup();
         const updater = switchedOn(s);
@@ -988,10 +868,12 @@ describe('Updater: going back, and checks that overlap', () => {
         });
     });
 
-    it('UPDATES-19: a check that fails inside GameSlate says so, not "the disk"', async () => {
+    it('UPDATES-19: a check that fails inside Mabel says so, not "the disk"', async () => {
         const s = setup();
         const updater = switchedOn(s);
-        fs.writeFileSync(path.join(appDir, 'app', 'plugins', 'demo', 'manifest.json'), '{');
+        s.onZip.run = () => {
+            throw new TypeError('a bug inside Mabel');
+        };
         await updater.checkNow();
         expect(updater.view().status).toEqual({ kind: 'failed', reason: 'internal' });
     });
@@ -1051,7 +933,7 @@ describe('Updater: its saved state', () => {
         expect(updater.view().status).toEqual({ kind: 'failed', reason: 'disk' });
     });
 
-    it('UPDATES-20: a disk that refuses the record at the start leaves GameSlate starting, the failure said', () => {
+    it('UPDATES-20: a disk that refuses the record at the start leaves Mabel starting, the failure said', () => {
         const s = setup();
         s.make();
         fs.chmodSync(s.updateDir, 0o500);
@@ -1079,11 +961,11 @@ describe('Updater: its saved state', () => {
 });
 
 describe('Updater: a build the launcher put back (UPDATES-25, 26)', () => {
-    /* what GameSlate.cmd leaves after putting back the build it swapped in (UPDATES-21) */
+    /* what Mabel.cmd leaves after putting back the build it swapped in (UPDATES-21) */
     function launcherPutBack(s: World) {
         fs.rmSync(path.join(s.updateDir, 'next'), { recursive: true, force: true });
         fs.mkdirSync(path.join(s.updateDir, 'failed'));
-        fs.writeFileSync(path.join(s.updateDir, 'failed', 'gameslate.mjs'), '/* 2.4.0 */\n');
+        fs.writeFileSync(path.join(s.updateDir, 'failed', 'mabel.mjs'), '/* 2.4.0 */\n');
         fs.writeFileSync(path.join(s.updateDir, 'put-back'), '');
     }
     const left = (s: World) =>
@@ -1123,7 +1005,6 @@ describe('Updater: a build the launcher put back (UPDATES-25, 26)', () => {
         launcherPutBack(s);
         const back = new Updater({
             updateDir: s.updateDir,
-            appPluginsDir: path.join(appDir, 'app', 'plugins'),
             installed: '2.3.0',
             rootKey: s.root.publicKey,
             fetch: s.net.fetch,
@@ -1144,7 +1025,7 @@ describe('Updater: a build the launcher put back (UPDATES-25, 26)', () => {
     it('UPDATES-25: one the launcher swapped in at a start, never handed over, is held too', async () => {
         const s = setup();
         const updater = switchedOn(s);
-        /* staged while a game was read, then GameSlate quit: the next start swaps it in */
+        /* staged while a game was read, then Mabel quit: the next start swaps it in */
         s.game.read = true;
         await checkAfterStart(s, updater);
         expect(s.restarts).toEqual([]);
@@ -1303,7 +1184,7 @@ describe('Updater: a build the launcher put back (UPDATES-25, 26)', () => {
         const s = setup();
         recordWithNote(s, { on: true });
         fs.mkdirSync(path.join(s.updateDir, 'next'));
-        fs.writeFileSync(path.join(s.updateDir, 'next', 'gameslate.mjs'), '/* unrecorded */\n');
+        fs.writeFileSync(path.join(s.updateDir, 'next', 'mabel.mjs'), '/* unrecorded */\n');
         const error = vi.spyOn(console, 'error').mockImplementation(() => {});
         try {
             const back = s.make();

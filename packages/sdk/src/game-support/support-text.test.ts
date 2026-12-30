@@ -330,7 +330,7 @@ describe('SUPPORT-27: the spec prefixes the check knows are the specs’ own', (
         for (const file of fs.readdirSync(dir).filter(f => f.endsWith('.md')))
             for (const m of fs
                 .readFileSync(path.join(dir, file), 'utf8')
-                .matchAll(/^- \*\*([A-Z]+)-\d+\*\*/gm))
+                .matchAll(/^- \*\*([A-Z][A-Z0-9]*)-\d+\*\*/gm))
                 found.add(m[1] ?? '');
         expect([...SPEC_PREFIXES].sort()).toEqual([...found].sort());
     });

@@ -50,7 +50,7 @@ Each can be reproduced with `yarn build && yarn ui:demo`; the screenshot named s
    automap's own abbreviation; a newcomer reads it as noise. Spell out "Kills", "Items",
    "Secrets" where the width allows.
    **Core side fixed, pack side open.** The text is the idtech1 pack's own `ui.statusStrip`
-   (`gameslate-idtech1/src/pack.ts`, `detail: "K … · I … · S …"`), so the core can't spell it out.
+   (`mabelguide-idtech1/src/pack.ts`, `detail: "K … · I … · S …"`), so the core can't spell it out.
    The contract gained `StatusStripView.detailShort` (a25d844): a pack sends `detail` spelled out
    and `detailShort` as the shorthand, and the strip shows the shorthand only when it's under
    440 px wide (a container query). Left to do in the idtech1 repo, once an sdk with
@@ -60,7 +60,7 @@ Each can be reproduced with `yarn build && yarn ui:demo`; the screenshot named s
    doesn't say whether the bag is missing or the value isn't read (`fail-loud.md`: unknown is
    not false). Say "none" or "not tracked".
    **Fixed in the core, one pack-side change left.** This dash is pack data: the Zelda packs map
-   tier 0 to `'—'` (`gameslate-shipofharkinian`, `2ship2harkinian/catalogue.ts` and
+   tier 0 to `'—'` (`mabelguide-shipofharkinian`, `2ship2harkinian/catalogue.ts` and
    `ship-of-harkinian/catalogue/items.ts`, Quiver, Bomb Bag and OoT's Seed Bag `display`), and the
    state does say tier 0, so the honest word is "None": change those `'0'` entries there. The
    core's own dashes are gone (a25d844): an unread counter card says "Not tracked" (it showed
@@ -69,7 +69,7 @@ Each can be reproduced with `yarn build && yarn ui:demo`; the screenshot named s
    duration that isn't whole milliseconds, a percent of a negative max) reads "Pack error" with
    the reason, not "Not tracked" (`readCounterView`, sdk 0.3.38).
 
-## Selling GameSlate: what the showcase doc assumes and what's there
+## Selling Mabel: what the showcase doc assumes and what's there
 
 `docs/adoption-and-showcase.md` (2026-12-06) is the plan. Checked against the repo tonight:
 
@@ -79,7 +79,7 @@ Each can be reproduced with `yarn build && yarn ui:demo`; the screenshot named s
 | GitHub Pages workflow | Not started: `.github/workflows` has only `ci.yml` and `release.yml`. |
 | README screenshots and a demo link | None: the README has no image. The `ui:demo` screenshots above are ready-made candidates once items 1, 3 and 4 are fixed. |
 | One-line installer | Not started: the README's install is still the five manual steps (and says Node 22, while the repo develops on Node 24). |
-| `gameslate enable` (wrap Steam shortcuts) | Not started. |
+| `mabel enable` (wrap Steam shortcuts) | Not started. |
 | Wake-lock field test | Not recorded anywhere. |
 
 Suggested first steps, smallest first: ~~fix rough edges 1, 3 and 4~~ (done 2026-12-08); put three `ui:demo` screenshots (Doom map, OoT missions, MM inventory) at the top of

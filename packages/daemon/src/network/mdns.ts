@@ -1,6 +1,9 @@
 import dgram from 'node:dgram';
 import os from 'node:os';
-import { currentOs, type OsNetwork } from '@gameslate/sources';
+import createDebug from 'debug';
+import { currentOs, type DefaultRoute, type OsNetwork } from '@mabelguide/sources';
+
+const debug = createDebug('mabel:network');
 
 type Nets = Readonly<
     Record<
@@ -9,20 +12,48 @@ type Nets = Readonly<
     >
 >;
 
-/** The address a phone on the same network opens: the first outside IPv4 address of an adapter
- * the OS says a phone can reach (`Os.network`). */
-export function primaryLanIp(nets: Nets, network: OsNetwork): string | null {
-    for (const [name, addrs] of Object.entries(nets)) {
-        for (const addr of addrs ?? []) {
-            if (addr.family !== 'IPv4' || addr.internal) continue;
-            if (network.isLanAddress(name, addr.address)) return addr.address;
-        }
+/** The address a phone on the same network opens: an outside IPv4 address of an adapter the OS says
+ * a phone can reach (`Os.network`). Of several, the one this PC reaches its router through
+ * (`routes`, best first; OSNET-07), else the first. */
+export function primaryLanIp(
+    nets: Nets,
+    network: Pick<OsNetwork, 'isLanAddress'>,
+    routes: readonly DefaultRoute[] = [],
+): string | null {
+    const reachable = Object.entries(nets).flatMap(([adapter, addrs]) =>
+        (addrs ?? [])
+            .filter(a => a.family === 'IPv4' && !a.internal)
+            .filter(a => network.isLanAddress(adapter, a.address))
+            .map(a => ({ adapter, address: a.address })),
+    );
+    for (const route of routes) {
+        const held = reachable.find(r =>
+            route.by === 'adapter' ? r.adapter === route.name : r.address === route.address,
+        );
+        if (held !== undefined) return held.address;
     }
-    return null;
+    return reachable[0]?.address ?? null;
 }
 
+/* the default routes as last read: mDNS answers a query at once, and must name the same address the
+ * QR code does */
+let lastRoutes: readonly DefaultRoute[] = [];
+
+/** The PC's address by the routes last read. */
 export function getPrimaryLanIp(): string | null {
-    return primaryLanIp(os.networkInterfaces(), currentOs().network);
+    return primaryLanIp(os.networkInterfaces(), currentOs().network, lastRoutes);
+}
+
+/** The PC's address by its routes now. */
+export async function findPrimaryLanIp(): Promise<string | null> {
+    try {
+        lastRoutes = await currentOs().network.defaultRoutes();
+    } catch (e) {
+        /* Recovered: the routes last read stand, and with none the first adapter's address is given, as
+         * it was before routes were read */
+        debug('the default routes: %s', e instanceof Error ? e.message : String(e));
+    }
+    return getPrimaryLanIp();
 }
 
 const MDNS_GROUP = '224.0.0.251';
@@ -146,7 +177,7 @@ export function mdnsReplyTo(from: { address: string; port: number }): {
 
 /**
  * Minimal zero-dependency mDNS responder answering IPv4 `A` queries
- * for `gameslate-<hostname>.local` on UDP 224.0.0.251:5353 (C2).
+ * for `mabel-<hostname>.local` on UDP 224.0.0.251:5353 (C2).
  */
 export function startMdnsResponder(fqdn: string, getIp: () => string | null): () => void {
     const targetName = fqdn.toLowerCase().replace(/\.$/, '');
@@ -172,7 +203,7 @@ export function startMdnsResponder(fqdn: string, getIp: () => string | null): ()
                 /* Recovered: no multicast membership means mDNS is off, said in the log; the LAN
                  * URL still works */
                 console.warn(
-                    `[gameslate] mDNS off (${e instanceof Error ? e.message : String(e)}); use the LAN URL.`,
+                    `[mabel] mDNS off (${e instanceof Error ? e.message : String(e)}); use the LAN URL.`,
                 );
             }
         });

@@ -10,13 +10,13 @@ import {
     type PluginManifest,
     type PluginsResponse,
     type PluginView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { PinnedSource } from '../config/build-pins.js';
 import { downloadInputs, type DownloadCache } from '../assets/downloads.js';
 import { mapsShown, readMapsBuilt } from '../assets/build-record.js';
 import type { AssetJob, JobEvent } from '../assets/job.js';
 import { announcesAssets, hasMaps } from '../assets/job-format.js';
-import { applyJobEvent, endStatus, jobFailureWords } from './job-status.js';
+import { applyJobEvent, endStatus, jobFailureWords, sayLeftOut } from './job-status.js';
 import { startAssetJob } from '../assets/job-worker.js';
 import { DeleteClaims } from './delete-claims.js';
 import type { ActiveJob } from './active-job.js';
@@ -26,8 +26,9 @@ import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
 import type { RunningFolders } from '../game-folders/running-folders.js';
 import { jobInputsFor } from '../game-folders/agreed-folders.js';
-import { pluginsListing } from './plugins-listing.js';
-import { FolderChecks, type FolderChecksAt } from '../game-folders/folder-checks.js';
+import { askOf, listingRoute, pluginsListing } from './plugins-listing.js';
+import { listedFrom, lookForListing, type ListingLook } from './listing-look.js';
+import { diskOnThisThread, ListingLooks, type ListingDisk } from './listing-looks.js';
 import { REVIEW_FIRST, type FileGrants } from './file-grants.js';
 import type { InstallRoutes } from '../install/install-routes.js';
 import type { PluginInstaller } from '../install/installer.js';
@@ -40,6 +41,7 @@ import { pluginViewOf } from './plugin-view.js';
 import { blockPosts } from '../attach/block-posts.js';
 import { SourceGate } from '../attach/source-gate.js';
 import type { ReadingSource } from '../attach/reading-view.js';
+import { replyNoStore } from '../http/reply-no-store.js';
 import type { Route } from '../http/routes.js';
 import { sendNotices } from './notices.js';
 import type { ConsentDesk } from '../attach/consent-desk.js';
@@ -102,7 +104,7 @@ export interface PluginControlOptions {
     fileGrants: FileGrants;
     /** what the readers are reading now, and the game whose state is arriving (SETTINGS-71) */
     reading: () => ReadingSource;
-    /** what the player blocked GameSlate from reading (SETTINGS-73..79) */
+    /** what the player blocked Mabel from reading (SETTINGS-73..79) */
     blocks: ReadingBlocks;
     /** the first-time read prompt (SETTINGS-107..113); absent: no answer route, nothing asked */
     consent?: ConsentDesk;
@@ -116,8 +118,11 @@ export interface PluginControlOptions {
     buildQuestion?: BuildQuestion;
     /** plugins added by URL, and their routes (absent: the cog can't add plugins) */
     install?: { installer: PluginInstaller; routes: InstallRoutes };
-    /** the kept folder checks (SETTINGS-642); tests pass one with a clock of their own */
-    folderChecks?: FolderChecks;
+    /** who looks at the disk for the plugin list (SETTINGS-851): the daemon's looks on a thread of
+     * its own; absent, on this one, which only a test or a command with no pages may do */
+    listingDisk?: ListingDisk;
+    /** the clock the looks are kept by; tests pass one of their own */
+    listingClock?: () => number;
 }
 
 import type { BuildQuestion } from './build-question.js';
@@ -127,11 +132,6 @@ export { assetJobFor, registryInputsFor } from '../assets/job-spec.js';
 
 const unkeptKey = (gameId: string, sha256: string) => `${gameId}\n${sha256}`;
 
-function replyNoStore(res: http.ServerResponse, status: number, body: unknown): void {
-    res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify(body));
-}
-
 export class PluginControl {
     private job: ActiveJob | null = null;
     private nextJobId = 1;
@@ -139,20 +139,21 @@ export class PluginControl {
     /** told whenever a job has ended, whatever its outcome (the one game waiting for it, MAP-86) */
     onJobEnd: (() => void) | null = null;
     /* games whose cancelled or failed end could not be written to disk (a read-only maps folder),
-     * by asset code: still the player's no until GameSlate next runs (MAP-105) */
+     * by asset code: still the player's no until Mabel next runs (MAP-105) */
     private readonly unkeptOutcomes = new Set<string>();
     /** the games whose maps are being deleted: `startJob` refuses them (SETTINGS-714) */
-    readonly deleting = new DeleteClaims();
-    /* what the disk said about each game's folders, for the lists a busy page asks for
-     * (SETTINGS-642); forgotten at each change that could alter it (SETTINGS-643) */
-    private readonly folderChecks: FolderChecks;
+    readonly deleting = new DeleteClaims(() => this.looks.invalidate());
+    /* what the disk said for the plugin list, shared by the pages that ask (SETTINGS-642);
+     * forgotten at each change that could alter it (SETTINGS-643) */
+    readonly looks: ListingLooks;
 
     /** The one way a permission changes (SETTINGS-260): every route ends in it. */
     readonly permissions: PermissionWriter;
 
     constructor(readonly opts: PluginControlOptions) {
         this.loaded = opts.loaded;
-        this.folderChecks = opts.folderChecks ?? new FolderChecks();
+        const disk = opts.listingDisk ?? diskOnThisThread(opts.gameFolders, opts.log);
+        this.looks = new ListingLooks(disk, opts.listingClock);
         opts.buildQuestion?.offeredBy(e => this.ownerOf(e.gameId)?.id === e.pluginId);
         this.permissions = new PermissionWriter(perm.permissionHostOf(this));
         perm.reconcilePermissions(this);
@@ -164,7 +165,7 @@ export class PluginControl {
     /** The plugins loaded again (an install, update or removal). */
     setLoaded(loaded: LoadedPlugins): void {
         this.loaded = loaded;
-        this.folderChecks.invalidate();
+        this.looks.invalidate();
         perm.reconcilePermissions(this);
         this.opts.consent?.refresh();
         this.opts.onLiveSources(this.liveSources(), this.blockedSources());
@@ -206,20 +207,20 @@ export class PluginControl {
         return new SourceGate(this.loaded, this.opts.blocks, () => perm.damagedFileOf(this));
     }
 
-    list(
-        pc: PcGameFolders = this.opts.gameFolders(),
-        paired = false,
-        checks: FolderChecksAt = this.folderChecks.at(pc),
-    ): PluginView[] {
-        const view = {
-            ...this.opts,
-            loaded: this.loaded,
-            blocks: this.opts.blocks.now(),
-            mapsBuilt: (gameId: string) => this.mapsBuilt(gameId),
-            control: this,
-            checks,
-        };
-        return this.loaded.plugins.map(entry => pluginViewOf(view, entry, pc, paired));
+    /** The plugins as the list shows them, the disk looked at now, on this thread: never for a
+     * page (its list waits for `looks`, SETTINGS-851). */
+    list(pc: PcGameFolders = this.opts.gameFolders(), paired = false): PluginView[] {
+        return this.listed(this.lookNow(pc), paired);
+    }
+
+    private lookNow(pc: PcGameFolders): ListingLook {
+        return listedFrom(lookForListing(pc, askOf(this), this.opts.log), pc);
+    }
+
+    /** The plugins, from a look at the disk already made. */
+    listed(look: ListingLook, paired: boolean, blocks = this.opts.blocks.now()): PluginView[] {
+        const view = { ...this.opts, loaded: this.loaded, blocks, control: this, look };
+        return this.loaded.plugins.map(entry => pluginViewOf(view, entry, paired));
     }
 
     /* whether the game's maps are built, and by its plugin's asset code as installed now */
@@ -286,11 +287,19 @@ export class PluginControl {
         const game = owner.games.find(g => g.id === gameId);
         if (!game) return `nothing extracts assets for ${gameId}`;
         if (pc.buildFoldersProblem !== null) return pc.buildFoldersProblem;
-        const read = jobInputsFor(game, folder, pc, owner.id);
+        const all = jobInputsFor(game, folder, pc, owner.id);
+        if (typeof all === 'string') return all;
+        /* the files in a folder switched off inside this one are not handed over (FILES-43) */
+        const read = this.opts.blocks.withoutOff(all, pc);
         if (typeof read === 'string') return read;
         const { location, dir, inputs, checkedDirs } = read;
         const status = startedStatus(this.nextJobId++, gameId, folder);
-        const job: ActiveJob = { status, running: null, cancelled: false };
+        const job: ActiveJob = {
+            status,
+            running: null,
+            cancelled: false,
+            leftOut: read.leftOut,
+        };
         this.job = job;
         const spec = assetJobFor({
             coreVersion: this.opts.coreVersion,
@@ -320,8 +329,11 @@ export class PluginControl {
                 status.error = jobFailureWords(e, game.title);
             })
             .finally(() => {
+                if (job.leftOut) sayLeftOut(status, game.title);
                 if (keepOutcome(spec, status.state, this.opts.log) === 'not kept')
                     this.unkeptOutcomes.add(unkeptKey(gameId, spec.assetCode.sha256));
+                /* the finished build shows in the next list (SETTINGS-643) */
+                this.looks.invalidate();
                 this.onJobEnd?.();
             });
         return null;
@@ -404,12 +416,7 @@ export class PluginControl {
             },
         };
         return [
-            {
-                method: 'GET',
-                path: '/api/plugins',
-                who: 'paired',
-                handle: (req, res) => replyNoStore(res, 200, this.listing(isPaired(req))),
-            },
+            listingRoute(this, isPaired),
             ...consentRoutes(this.opts.consent),
             ...perm.permissionRoutesOf(this),
             {
@@ -473,20 +480,10 @@ export class PluginControl {
         sendNotices(res, entry?.dir ?? null);
     }
 
-    /** The whole answer of GET /api/plugins. */
+    /** The whole answer of GET /api/plugins with the disk looked at now, on this thread; the route
+     * answers through `answerListing`. */
     listing(paired = false): PluginsResponse {
-        const pc = this.folderChecks.pc(() => this.opts.gameFolders());
-        const checks = this.folderChecks.at(pc);
-        /* no answer yet, or a failed one: asked again, for the cog's next look (FILES-19); what
-         * was kept is forgotten once it has answered, so the next look sees it */
-        if (pc.buildFoldersProblem !== null) {
-            /* the refresh's own failure is its to say: the list is the same either way */
-            /* only the PC's own folders are made again: what was kept for the games stays while the
-             * problem lasts, since every request asks again and must not empty it (SETTINGS-642); a
-             * changed word shows in the stamp the kept checks are judged by */
-            void this.opts.refreshFolders().then(() => this.folderChecks.forgetRoots());
-        }
-        return pluginsListing(this, { pc, checks, paired });
+        return pluginsListing(this, { look: this.lookNow(this.opts.gameFolders()), paired });
     }
 
     private answerPost(

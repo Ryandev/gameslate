@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { codeHits } from './code-search.js';
 import type { BootCodeHit, MemoryRegion, ProcessMemory } from './console-memory.js';
 import { monotonicMs } from '../../clock.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * Searching an emulator's memory for the game's code without stalling the daemon: an emulator
@@ -35,6 +35,9 @@ interface FileJob {
     /** page addresses (decimal) the worker treats as refused by the kernel: for tests, as a
      * plain file has no page it won't read */
     unreadablePages?: string[];
+    /** the process's list of mappings (`/proc/<pid>/maps`), when a region with nothing left in it by
+     * the time it's read is to be left out of the search rather than fail it (WINMEM-17) */
+    mapsPath?: string;
 }
 
 /** A search through a process's own reads (`ProcessMemory`), for one with no memory file. */
@@ -67,7 +70,7 @@ const { parentPort, workerData } = require('node:worker_threads');
 const fs = require('node:fs');
 const CHUNK = 16 * 1024 * 1024;
 const PAGE = 4096;
-const { memPath, regions, needle, maxHits, unreadablePages } = workerData;
+const { memPath, regions, needle, maxHits, unreadablePages, mapsPath } = workerData;
 const pattern = Buffer.from(needle);
 const buf = Buffer.allocUnsafe(CHUNK + pattern.length);
 const fd = fs.openSync(memPath, 'r');
@@ -98,6 +101,16 @@ function unreadableOffsets(r, at, want) {
         bad.push(off);
     }
     return bad;
+}
+/* whether nothing readable is left where a region was: freed while the search ran, so it can't hold
+ * the game's RAM (WINMEM-17, the memory job's regionGone). One that only shrank or split is still
+ * there: what is left of it could hold a second copy, so it isn't skipped. */
+function regionGone(r) {
+    if (mapsPath === undefined) return false;
+    return !fs.readFileSync(mapsPath, 'utf8').split('\\n').some(line => {
+        const m = /^([0-9a-f]+)-([0-9a-f]+) r/.exec(line);
+        return m && BigInt('0x' + m[1]) < BigInt(r.end) && BigInt('0x' + m[2]) > BigInt(r.start);
+    });
 }
 function scan(r, at, from, to) {
     const view = buf.subarray(from, to);
@@ -134,7 +147,14 @@ try {
                 continue;
             }
             let from = 0;
-            for (const off of unreadableOffsets(r, at, want)) {
+            let bad;
+            try {
+                bad = unreadableOffsets(r, at, want);
+            } catch (e) {
+                if (regionGone(r)) break;
+                throw e;
+            }
+            for (const off of bad) {
                 scan(r, at, from, off);
                 from = off + PAGE;
             }
@@ -147,7 +167,7 @@ try {
 }
 `;
 
-const log = createDebug('gameslate:sources:ram-search');
+const log = createDebug('mabel:sources:ram-search');
 
 const Decimal = z.string().regex(/^\d+$/).transform(BigInt);
 
@@ -192,7 +212,7 @@ export class MemorySearches {
         const known = this.searches.get(key);
         if (known?.state === 'running') return 'pending';
         if (known && this.now() - known.finishedAt < RETRY_MS) {
-            /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed job's own error; a guard() closure can't narrow it */
+            /* eslint-disable-next-line mabel/no-manual-guard -- the message is the narrowed job's own error; a guard() closure can't narrow it */
             if (known.state === 'failed') throw new Error(known.error);
             return known.hits;
         }
@@ -292,7 +312,7 @@ export function searchJob(
     memPath: string,
     regions: readonly MemoryRegion[],
     needle: Uint8Array,
-    options: { unreadablePages?: bigint[] } = {},
+    options: { unreadablePages?: bigint[]; mapsPath?: string } = {},
 ): FileJob {
     return {
         kind: 'file',
@@ -310,6 +330,7 @@ export function searchJob(
         ...(options.unreadablePages
             ? { unreadablePages: options.unreadablePages.map(String) }
             : {}),
+        ...(options.mapsPath === undefined ? {} : { mapsPath: options.mapsPath }),
     };
 }
 
@@ -323,12 +344,12 @@ export function memoryJob(
     return { kind: 'memory', mem, regions: [...regions], needle, maxHits: MAX_SEARCH_HITS };
 }
 
-/* Whether `region` is no longer one of the process's readable regions: freed, or its pages made
- * unreadable, while the search ran. It can't hold the game's RAM then, so its unread rest is
- * skipped; a region still there that can't be read fails the search, as the worker's does. */
+/* Whether nothing readable is left where `region` was: freed, or its pages made unreadable, while
+ * the search ran. It can't hold the game's RAM then, so its unread rest is skipped (WINMEM-17). A
+ * region still there, whole or in part, that can't be read fails the search, as the worker's does. */
 function regionGone(mem: ProcessMemory, region: MemoryRegion): boolean {
     mem.refreshMappings?.();
-    return !mem.regions().some(r => r.start <= region.start && r.end >= region.end);
+    return !mem.regions().some(r => r.start < region.end && r.end > region.start);
 }
 
 /* The worker's search, read through `mem` in slices: the same hits, word-aligned and bounded. */

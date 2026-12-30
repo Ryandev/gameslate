@@ -5,7 +5,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ProblemMessagesResponseSchema, ProblemsResponseSchema } from '@gameslate/sdk';
+import {
+    PageProblemBodySchema,
+    ProblemMessagesResponseSchema,
+    ProblemRecordSchema,
+    ProblemsResponseSchema,
+} from '@mabelguide/sdk';
 import { CROSS_ORIGIN } from '../network/access.js';
 import { ONLY_PC } from '../pairing/pairing.js';
 import { handleHttp, type HttpContext } from '../http/http-routes.js';
@@ -81,7 +86,7 @@ beforeAll(async () => {
     });
     const webDistDir = path.join(tmp, 'web');
     const ctx: HttpContext = {
-        policy: { hostname: 'testhost', mdnsFqdn: 'gameslate-testhost.local', extraHosts: [] },
+        policy: { hostname: 'testhost', mdnsFqdn: 'mabel-testhost.local', extraHosts: [] },
         webDistDir,
         localAssetsDir: undefined,
         packs: new PackCatalog([], [], NO_MISSION_LABELS, new Map()),
@@ -211,6 +216,19 @@ describe("a problem log that can't be read", () => {
 
 describe("the page's record", () => {
     const web = () => path.join(tmp, 'web');
+
+    it('REPORTS-56: a Map not drawn keeps the reason, and nothing else is taken with it', () => {
+        const body = { kind: 'map-not-drawn', reason: 'gl-error' } as const;
+        const record = { source: 'page', ...body };
+        expect(pageRecord(PageProblemBodySchema.parse(body), web())).toEqual(record);
+        expect(ProblemRecordSchema.parse(record)).toEqual(record);
+        for (const more of [{ reason: 'Steam ticket' }, { message: 'x' }, { script: 'a.js' }])
+            expect(PageProblemBodySchema.safeParse({ ...body, ...more }).success).toBe(false);
+        expect(PageProblemBodySchema.safeParse({ kind: 'map-not-drawn' }).success).toBe(false);
+        expect(
+            PageProblemBodySchema.safeParse({ kind: 'uncaught-error', reason: 'gl-error' }).success,
+        ).toBe(false);
+    });
 
     it('REPORTS-18: keeps only the source file and line the current build maps a position to', () => {
         expect(

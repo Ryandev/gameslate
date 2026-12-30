@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { OsDirs } from '@gameslate/sources';
+import type { OsDirs } from '@mabelguide/sources';
 import { socketPathProblem } from '../ipc-server.js';
 import { PLUGINS_SUBDIR } from '../install/installer.js';
 import { WANTED_FILE } from '../install/wanted-file.js';
 
-/** Where the daemon (and `gameslate run`, the launch wrapper) finds and keeps its files. */
+/** Where the daemon (and `mabel run`, the launch wrapper) finds and keeps its files. */
 export interface DaemonPathsFrom {
     env: NodeJS.ProcessEnv;
     home: string;
@@ -22,32 +22,34 @@ export type DaemonPaths = ReturnType<typeof daemonPaths>;
 /**
  * The daemon's folders. Every one it writes is in the systemd unit's ReadWritePaths, and the
  * socket is in its RuntimeDirectory: the unit's sandbox makes the rest read-only and hides the
- * rest of the runtime folder (deploy/gameslate.service, daemon-paths.test.ts).
+ * rest of the runtime folder (deploy/mabel.service, daemon-paths.test.ts).
  */
 export function daemonPaths({ env, home, uid, dirs, here }: DaemonPathsFrom) {
     /* the runtime folder (systemd's /run/user/<uid>) and the socket in it are the OS's to name:
      * the daemon names no OS (docs/specs/os-dirs.md) */
     const ipcEndpoint = dirs.ipcEndpoint(dirs.runtimeDir(env, uid), env);
     const configDir = dirs.configDir(home);
-    /* Outside the systemd unit (e.g. `gameslate extract-assets` run by hand) the env vars are
-     * unset: prefer a source checkout (the dist/gameslate.mjs bundle),
-     * else the installed ~/.local/share/gameslate layout. */
+    /* Outside the systemd unit (e.g. `mabel extract-assets` run by hand) the env vars are
+     * unset: prefer a source checkout (the dist/mabel.mjs bundle),
+     * else the installed ~/.local/share/mabel layout. */
     const installRoot = dirs.dataDir(home);
     const firstExisting = (first: string, ...more: string[]) =>
         [first, ...more].find(c => fs.existsSync(c)) ?? first;
     const webDistDir =
-        env.GAMESLATE_WEB_DIR ??
+        env.MABEL_WEB_DIR ??
         firstExisting(path.resolve(here, '../packages/web/dist'), path.join(installRoot, 'web'));
     /* plugins the player added by URL (install/installer.ts) */
-    const installedRoot = env.GAMESLATE_INSTALLED_DIR ?? path.join(installRoot, 'installed');
-    /* presets built with the core, then the player's own installs (later folders win) */
+    const installedRoot = env.MABEL_INSTALLED_DIR ?? path.join(installRoot, 'installed');
+    /* the data folder's plugins (a developer's deploy, or an older install's), then the player's
+     * own installs (later folders win). The bundle holds none (PLUGINS-70): a developer running
+     * `dist/` sets MABEL_PLUGINS_DIR. */
+    const keptPluginsDir = path.join(installRoot, 'plugins');
     const pluginDirs = [
-        path.resolve(here, 'plugins'),
-        path.join(installRoot, 'plugins'),
+        keptPluginsDir,
         path.join(installedRoot, PLUGINS_SUBDIR),
-        ...(env.GAMESLATE_PLUGINS_DIR ? [env.GAMESLATE_PLUGINS_DIR] : []),
+        ...(env.MABEL_PLUGINS_DIR ? [env.MABEL_PLUGINS_DIR] : []),
     ].filter((d, i, all) => all.indexOf(d) === i);
-    const localAssetsDir = env.GAMESLATE_LOCAL_ASSETS_DIR ?? path.join(installRoot, 'local-assets');
+    const localAssetsDir = env.MABEL_LOCAL_ASSETS_DIR ?? path.join(installRoot, 'local-assets');
     /* files plugins declare as downloads, fetched for asset jobs, named by their sha256 */
     const downloadsDir = path.join(installRoot, 'downloads');
     /* the sha1s of game images emulators ran, so a relaunch doesn't hash them again: a cache,
@@ -55,7 +57,7 @@ export function daemonPaths({ env, home, uid, dirs, here }: DaemonPathsFrom) {
     const imageHashesFile = path.join(dirs.cacheDir(home), 'image-hashes.json');
     return {
         imageHashesFile,
-        port: Number(env.GAMESLATE_PORT ?? 4310),
+        port: Number(env.MABEL_PORT ?? 4310),
         configDir,
         ipcEndpoint,
         /* why the socket can't be listened on (a path past the OS's limit), or null: said at start */
@@ -69,10 +71,14 @@ export function daemonPaths({ env, home, uid, dirs, here }: DaemonPathsFrom) {
         localAssetsDir,
         downloadsDir,
         pluginDirs,
+        /* the data folder's plugins, read-only under the unit: what an update keeps (PLUGINS-92) */
+        keptPluginsDir,
+        /* what the plugin installer is given: its own folder and the kept one beside the data's */
+        installerFolders: { root: installedRoot, keptDir: keptPluginsDir },
         installedRoot,
         /* the installer's choice of plugins (PLUGINS-05, 61): beside the install's top folder, which
          * the Windows launcher names (outside app\, which an update replaces); in the data folder
          * on Linux (PLUGINS-80) */
-        wantedFile: path.join(env.GAMESLATE_APP_DIR ?? installRoot, WANTED_FILE),
+        wantedFile: path.join(env.MABEL_APP_DIR ?? installRoot, WANTED_FILE),
     };
 }

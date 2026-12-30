@@ -1,4 +1,4 @@
-import { joinLevels, levelAbove, ownLevel } from '@gameslate/sdk';
+import { joinLevels, levelAbove, ownLevel } from '@mabelguide/sdk';
 
 /* What a floor button says: its own level where the pack gives levels (MAP-37), else its name
  * without the place's, which the caption under the buttons already shows (MAP-15). */

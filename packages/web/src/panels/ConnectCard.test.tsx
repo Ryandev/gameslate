@@ -1,6 +1,6 @@
 import { act, type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { NetworkAccessResponse, PairingView } from '@gameslate/sdk';
+import type { NetworkAccessResponse, PairingView } from '@mabelguide/sdk';
 import { render } from '../testing/render.js';
 import { ShellBanners } from '../banners/ShellBanners.js';
 import type { AppModel } from '../hooks/useAppModel.js';
@@ -37,7 +37,7 @@ const OFF: NetworkAccessResponse = {
 const ON: NetworkAccessResponse = {
     lan: true,
     fixed: false,
-    link: 'https://gamingpc.local:4310/',
+    link: 'http://gamingpc.local:4310/',
     addressLink: 'http://192.168.1.20:4310/',
     secureLink: 'https://gamingpc.local:4310/',
     authority: null,
@@ -47,7 +47,7 @@ const ON: NetworkAccessResponse = {
     problem: null,
 };
 const PUBLIC_LINE =
-    'On public Wi-Fi (a café, a hotel, a train), anyone on that network could open GameSlate: turn this off there.';
+    'On public Wi-Fi (a café, a hotel, a train), anyone on that network could open Mabel: turn this off there.';
 
 interface Pc {
     network: NetworkAccessResponse;
@@ -118,7 +118,7 @@ describe('the button, before the press', () => {
         const { r } = await card({ network: OFF, calls: [] });
         expect(said(r)).toContain(CONNECT_BEFORE);
         expect(said(r)).toContain(PUBLIC_LINE.replace(/'/g, '’'));
-        expect(said(r)).toContain('Windows may ask whether to allow GameSlate');
+        expect(said(r)).toContain('Windows may ask whether to allow Mabel');
         expect(said(r)).toContain('turn this off in Settings, under Share with another device');
         expect(r.container.querySelectorAll('button')).toHaveLength(1);
         expect(r.container.querySelector('.share-qr')).toBeNull();
@@ -153,7 +153,9 @@ describe('the press and the code card', () => {
         ]);
         expect(said(r)).toContain(CONNECT_AFTER.replace(/'/g, '’'));
         expect(r.container.querySelector('.share-qr')).not.toBeNull();
-        expect(r.container.querySelector('.share-url')?.textContent).toBe(ON.link);
+        expect(r.container.querySelector('.add-address')?.textContent).toBe(
+            'http://192.168.1.20:4310',
+        );
         expect(r.button('Turn off')).toBeDefined();
         r.click(r.button('Turn off'));
         await settle();
@@ -347,7 +349,7 @@ describe('where the page shows it', () => {
     const shell = (streaming: boolean, pairing: PairingView | undefined = PC) =>
         render(shellOf(streaming ? 'streaming' : 'not-streaming', pairing));
 
-    it('FIRSTRUN-03, 04: with a game showing, the card comes up over it only when the PC says it just asked, and can be closed', async () => {
+    it('FIRSTRUN-03, FIRSTRUN-04: with a game showing, the card comes up over it only when the PC says it just asked, and can be closed', async () => {
         const asked: Pc = { network: ON, asked: true, calls: [] };
         stubPc(asked);
         const r = shell(true);
@@ -453,22 +455,33 @@ describe('the card’s other looks', () => {
         const { r } = await card({ network: ON, calls: [] });
         expect(said(r)).toContain('Scan this with your phone’s camera');
         const side = r.container.querySelector('.connect-code .connect-side');
-        expect(side?.querySelector('.share-url')?.textContent).toBe(ON.link);
+        expect(side?.querySelector('.add-address')?.textContent).toBe('http://192.168.1.20:4310');
         expect(side?.querySelector('button')?.textContent).toBe('Turn off');
         const about = r.container.querySelector('details.connect-about');
         expect(about?.hasAttribute('open')).toBe(false);
         expect(about?.querySelector('summary')?.textContent).toBe('About this connection');
-        /* the long text (the security note, the address by number) is inside it, nothing of it outside */
+        /* the long text (what the connection means) is inside it, nothing of it outside */
         expect(about?.textContent).toContain(CONNECT_AFTER.replace(/'/g, '’'));
         expect(
             r.container.querySelector('.connect-card > .qr-help, .connect-card > .security-note'),
         ).toBeNull();
     });
 
-    it('FIRSTRUN-03, 01: the code screen says the public Wi-Fi line and Windows’ own question, in one short line', async () => {
+    it('FIRSTRUN-103: the QR code is the PC’s address, with the name to try under it; with no address it is the name alone', async () => {
+        const qr = (r: ReturnType<typeof render>) =>
+            r.container.querySelector('.share-qr')?.getAttribute('aria-label');
+        const { r } = await card({ network: ON, calls: [] });
+        expect(qr(r)).toBe('QR code for http://192.168.1.20:4310/');
+        expect(said(r)).toContain('Doesn’t open? Try http://gamingpc.local:4310');
+        const none = await card({ network: { ...ON, addressLink: null }, calls: [] });
+        expect(qr(none.r)).toBe('QR code for http://gamingpc.local:4310/');
+        expect(said(none.r)).not.toContain('Doesn’t open?');
+    });
+
+    it('FIRSTRUN-03, FIRSTRUN-01: the code screen says the public Wi-Fi line and Windows’ own question, in one short line', async () => {
         const { r } = await card({ network: ON, calls: [] });
         expect(r.container.querySelector('.connect-wifi')?.textContent).toBe(
-            'On public Wi-Fi, turn this off. Windows may ask whether to allow GameSlate: choose Allow.',
+            'On public Wi-Fi, turn this off. Windows may ask whether to allow Mabel: choose Allow.',
         );
         const other = await card({ network: { ...ON, pcOs: 'other' }, calls: [] });
         expect(other.r.container.querySelector('.connect-wifi')?.textContent).toBe(
@@ -518,12 +531,12 @@ describe('the card’s other looks', () => {
         }
     });
 
-    it('FIRSTRUN-04: a press the PC refuses for want of a main device (its code) reads who the page is again, so a reset under an open page is claimed', async () => {
+    it('FIRSTRUN-04: a press the PC refuses for want of a primary device (its code) reads who the page is again, so a reset under an open page is claimed', async () => {
         const recheck = vi.fn();
         const pc: Pc = {
             network: OFF,
-            refuse: 'GameSlate has no main device yet',
-            refuseCode: 'no-main-device',
+            refuse: 'Mabel has no primary device yet',
+            refuseCode: 'no-primary-device',
             calls: [],
         };
         stubPc(pc);
@@ -539,7 +552,7 @@ describe('the card’s other looks', () => {
         const recheck = vi.fn();
         const pc: Pc = {
             network: OFF,
-            refuse: 'GameSlate has no main device yet',
+            refuse: 'Mabel has no primary device yet',
             calls: [],
         };
         stubPc(pc);
@@ -556,7 +569,7 @@ describe('the card’s other looks', () => {
         stubPc({ network: OFF, unreadable: true, calls: [] });
         render(<ConnectCard pairing={PHONE} away={0} recheck={recheck} />);
         await settle();
-        stubPc({ network: OFF, refuse: 'x', refuseCode: 'no-main-device', calls: [] });
+        stubPc({ network: OFF, refuse: 'x', refuseCode: 'no-primary-device', calls: [] });
         const phone = render(<ConnectCard pairing={PHONE} away={0} recheck={recheck} />);
         await settle();
         phone.unmount();
@@ -576,7 +589,7 @@ describe('the card’s other looks', () => {
         stubPc({
             network: OFF,
             asked: true,
-            askProblem: 'GameSlate couldn’t make its https certificate',
+            askProblem: 'Mabel couldn’t make its https certificate',
             calls: [],
         });
         const told = render(
@@ -587,13 +600,13 @@ describe('the card’s other looks', () => {
         await settle();
         expect(told.container.querySelector('.connect-small')).toBeNull();
         expect(told.container.querySelector('.connect-card [role="alert"]')?.textContent).toBe(
-            'GameSlate couldn’t make its https certificate',
+            'Mabel couldn’t make its https certificate',
         );
     });
 });
 
 describe('the tray’s refusal goes stale (FIRSTRUN-04)', () => {
-    const TOLD = 'GameSlate couldn’t make its https certificate';
+    const TOLD = 'Mabel couldn’t make its https certificate';
 
     it('FIRSTRUN-04: what the tray met shows while the network is off, and not once a later press worked', async () => {
         stubPc({ network: OFF, calls: [] });
@@ -740,13 +753,13 @@ describe('the ask is spent (FIRSTRUN-04)', () => {
         stubPc({
             network: OFF,
             asked: true,
-            askProblem: 'GameSlate couldn’t make its https certificate',
+            askProblem: 'Mabel couldn’t make its https certificate',
             calls: [],
         });
         const r = render(shellOf2('streaming'));
         await settle();
         expect(r.container.querySelector('.connect-modal [role="alert"]')?.textContent).toBe(
-            'GameSlate couldn’t make its https certificate',
+            'Mabel couldn’t make its https certificate',
         );
     });
 });

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { ProblemsResponse, ProblemView } from '@gameslate/sdk';
-import { buildReport, ISSUE_URL, issueLink, MAX_LINK_CHARS, reportable } from './problem-report.js';
+import type { ProblemsResponse, ProblemView } from '@mabelguide/sdk';
+import {
+    buildReport,
+    ISSUE_URL,
+    issueLink,
+    MAX_LINK_CHARS,
+    problemWords,
+    reportable,
+} from './problem-report.js';
 
 const pluginView = (
     id: number,
@@ -34,7 +41,7 @@ const pc = (problems: ProblemView[]): ProblemsResponse => ({
 });
 
 describe('the problem report', () => {
-    it("REPORTS-02: the link is GameSlate's own new-issue page, its body the shown text byte for byte", () => {
+    it("REPORTS-02: the link is Mabel's own new-issue page, its body the shown text byte for byte", () => {
         const report = buildReport(
             pc([pluginView(1, 40), pageView(2)]),
             'Map froze & ?title=x',
@@ -42,10 +49,10 @@ describe('the problem report', () => {
         );
         const link = issueLink(report);
         expect(link?.startsWith(`${ISSUE_URL}?`)).toBe(true);
-        expect(ISSUE_URL).toBe('https://github.com/Ryandev/gameslate/issues/new');
+        expect(ISSUE_URL).toBe('https://github.com/mabelguide/mabelguide/issues/new');
         const params = new URL(link ?? '').searchParams;
         expect(params.get('body')).toBe(report.text);
-        expect(params.get('title')).toBe('Problem report from GameSlate 2.3.0');
+        expect(params.get('title')).toBe('Problem report from Mabel 2.3.0');
         /* the note can't add GitHub's own parameters */
         expect([...params.keys()].sort()).toEqual(['body', 'title']);
         expect(report.text).toContain('Map froze & ?title=x');
@@ -95,5 +102,13 @@ describe('the problem report', () => {
         const text = buildReport(pc([pluginView(1, 40)]), '', '2.3.0').text;
         expect(text).toContain('live.js line 40');
         expect(text).not.toMatch(/once|several|2026-/);
+    });
+});
+
+describe('a Map the device could not draw, in a report', () => {
+    it('REPORTS-56: says what the device refused, in words', () => {
+        expect(
+            problemWords({ source: 'page', kind: 'map-not-drawn', reason: 'upload-refused' }),
+        ).toBe("The Map couldn't be drawn: the device refused the Map's picture");
     });
 });

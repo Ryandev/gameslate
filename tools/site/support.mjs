@@ -15,8 +15,8 @@ export const SEEN_HOW = {
     shared_save: 'A saved game shared online was loaded',
 };
 
-/** The support data; `GAMESLATE_SITE_SUPPORT` names another file, for a look on this machine only:
+/** The support data; `MABEL_SITE_SUPPORT` names another file, for a look on this machine only:
  * tools/site/ready.mjs refuses to publish while it is set. */
 export function readSupport(env = process.env) {
-    return JSON.parse(fs.readFileSync(env.GAMESLATE_SITE_SUPPORT || SUPPORT_JSON, 'utf8'));
+    return JSON.parse(fs.readFileSync(env.MABEL_SITE_SUPPORT || SUPPORT_JSON, 'utf8'));
 }

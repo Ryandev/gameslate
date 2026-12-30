@@ -9,7 +9,7 @@ italic (`docs/specs/README.md`). Ids are `PLUGINS-01` onward.
 
 - "**One system, one system for updates.** Any one plugin can be updated in isolation, Doom for
   example."
-- "**Our plugins aren't bundled.** The installer has GameSlate download them, separately from the
+- "**Our plugins aren't bundled.** The installer has Mabel download them, separately from the
   core, and they are treated like any other plugin." (This returns to the decision of 2026-12-15
   in #36.)
 - "**Recommended installs them all.** Advanced can turn each one off, down to a barebones install,
@@ -19,7 +19,7 @@ italic (`docs/specs/README.md`). Ids are `PLUGINS-01` onward.
 - "**A 'Check now' button** for plugins too."
 - Proposed in the ticket, and taken into this design by the review of 2026-12-28 (not yet the
   maintainer's own words): "our updates come from a list we
-  sign, separate from the GameSlate release", "new permissions always wait for a yes", "no update
+  sign, separate from the Mabel release", "new permissions always wait for a yes", "no update
   installs while its game runs", and "a new version that won't load is dropped and the working one
   kept, automatically, with no button".
 
@@ -63,7 +63,7 @@ migration is built.
   file by file (UPDATES-05: "the zip's plugin folders are exactly the lock's ids at the lock's
   versions").
 - The daemon reads plugin folders in this order, later folders winning: `<bundle>/plugins`,
-  `<dataDir>/plugins`, the install folder `<installed>/plugins`, then `GAMESLATE_PLUGINS_DIR`
+  `<dataDir>/plugins`, the install folder `<installed>/plugins`, then `MABEL_PLUGINS_DIR`
   (`config/daemon-paths.ts:41-48`). A folder from the first two is a "preset"; a preset can be
   hidden, not removed (`installer.ts:272-282`, `plugins/loader.ts:87, 300`).
 - An update replaces `app/` whole (UPDATES-16), so presets in `app/plugins` move with the build; the
@@ -74,9 +74,9 @@ migration is built.
   `was.url === source.url` (`installer.ts` `previous:` in `activate`).
 - The maintainer's gaming PC has presets in `<dataDir>/plugins`, put there by
   `tools/deploy-chimeraos.mjs:44` and `tools/deploy-plugins.mjs`, including unreleased builds
-  (`GAMESLATE_LOCAL_PLUGINS`, `tools/local-plugins.mjs`).
-- The installer is `deploy/windows/GameSlate.iss`: Install, or Advanced install (location and a
-  desktop icon, INSTALLER-02, 03); its `[Files]` takes the whole zip folder (`GameSlate.iss:58-62`).
+  (`MABEL_LOCAL_PLUGINS`, `tools/local-plugins.mjs`).
+- The installer is `deploy/windows/Mabel.iss`: Install, or Advanced install (location and a
+  desktop icon, INSTALLER-02, 03); its `[Files]` takes the whole zip folder (`Mabel.iss:58-62`).
 
 ## Security design (`.claude/rules/security-design.md`)
 
@@ -90,10 +90,10 @@ file was downloaded, not by whom.
 | The installer's choice: plugin ids, in `plugins-wanted.json` beside the install (never sent) | the player, on the installer's Plugins page, the one-line command's list, and the core's list of ids | the daemon on the same PC, read from disk; an id the index does not hold is refused (PLUGINS-27); nothing leaves |
 | The installers' own requests | none new: the installers fetch no plugin and run no plugin code (PLUGINS-04); the Linux stub's own requests are `linux-install.md`'s | nobody |
 | A plugin zip request: a GET of `https://github.com/<repo>/releases/download/v<version>/<id>-<version>.zip` with no query, cookie, referrer or body, once per plugin installed or updated, repeated at most five times after a network failure (PLUGINS-25) | the core: the URL is read from its own index or from the verified list (same shape, SETTINGS-87); the player's choice decides which | github.com over https; its redirects (5 at most, each https, github.com, `objects.githubusercontent.com` or `release-assets.githubusercontent.com` only) go on to a signed CDN address (`fetch-plugin.ts:246-252, 256`; SETTINGS-91) |
-| **The plugin list request:** GETs of `https://github.com/Ryandev/gameslate/releases/download/plugin-list/plugin-list.json`, its `.sig`, and the statement `release-key.json` and its `.sig` from the same release; no query, cookie, referrer or body. At most once a day automatically (the daemon's start, Settings → Plugins opening, in the tester's build GameSlate's own check), never with no index plugin installed, once at the first start for a wanted install, and on Check now (PLUGINS-21) | the core: four fixed URLs; the player's asking and the switch decide when | github.com, redirects as above; the repository's owner sees how many times the files were downloaded, not by whom |
+| **The plugin list request:** GETs of `https://github.com/mabelguide/mabelguide/releases/download/plugin-list/plugin-list.json`, its `.sig`, and the statement `release-key.json` and its `.sig` from the same release; no query, cookie, referrer or body. At most once a day automatically (the daemon's start, Settings → Plugins opening, in the tester's build Mabel's own check), never with no index plugin installed, once at the first start for a wanted install, and on Check now (PLUGINS-21) | the core: four fixed URLs; the player's asking and the switch decide when | github.com, redirects as above; the repository's owner sees how many times the files were downloaded, not by whom |
 | The request's headers | the core: none are set (`install/public-host.ts:114` passes only the redirect mode and a timeout), so Node's own defaults go out | the same |
 | The PC's IP address, the time, TLS client details, the DNS question for the host | the network and the PC | the same, and the resolver |
-| That a GameSlate was installed, or asked for a list (a download count rises) | the player's choice and asking | the repository's owner, as a number; for a plugin zip that is the plugin's author, who learns that a copy was fetched and when, not by whom |
+| That a Mabel was installed, or asked for a list (a download count rises) | the player's choice and asking | the repository's owner, as a number; for a plugin zip that is the plugin's author, who learns that a copy was fetched and when, not by whom |
 | What the list says, as it reaches the PC: ids, versions, URLs, sha256, sizes, and each plugin's manifest copy (its name, its games' names, its permission keys and labels) | the maintainer, through the signing job; the **manifest copy's words are the plugin's** (hostile text) | the daemon, which checks them (PLUGINS-15), and then the player, as plain text of at most 120 characters, never as markup |
 | The reason a plugin or the list was not used (a closed list of outcomes in the core's words, PLUGINS-22, around the network's own words) | the core | the screens that may see Settings (a paired device or the PC), at the plugin or at the list |
 | `installed.json` (`kind: 'index'`, URL, sha256, accepted permissions, the choice, PLUGINS-26) and `plugin-list-state.json` (the highest `sequence` seen, its sha256, the statement's serial, the time it was fetched) and the last verified `plugin-list.json` | the daemon | itself; never sent anywhere |
@@ -130,7 +130,7 @@ that fails a check is used, and a failed list never lowers what the core's own i
 
 - _PLUGINS-03 (not built: #547) Install (the default button, INSTALLER-02) adds every plugin the
   index holds, with no question, and the welcome page says so in one line: "Install also adds
-  GameSlate's game plugins; Advanced install lets you leave some out, and you can see what each may
+  Mabel's game plugins; Advanced install lets you leave some out, and you can see what each may
   do in Settings → Plugins." **The click is not a yes to any plugin's files.** A plugin brought by
   the installer asks exactly what a bundled plugin asks today and no more: "Read this game?" (the
   first time a game of it runs) and the build question's file lines at the first build (FILES-09);
@@ -158,7 +158,7 @@ that fails a check is used, and a failed list never lowers what the core's own i
   (INSTALLER-07). (the maintainer, 2026-12-25, #547)_
 - **PLUGINS-27** On Linux the one-line command takes the same choice, with the default
   still all and no question: `... | sh -s -- --plugins n64,idtech1` for a named list, `--plugins
-  none` for a barebones install (or the environment variable `GAMESLATE_PLUGINS`, `none` or a
+  none` for a barebones install (or the environment variable `MABEL_PLUGINS`, `none` or a
   comma-separated list, read by the stub). It writes `<dataDir>/plugins-wanted.json` as PLUGINS-05
   does: on a first install, or when a list or `none` was given. **Running the line again with no
   option never writes "all" over an earlier choice.** Every id is checked against the index's ids
@@ -167,7 +167,7 @@ that fails a check is used, and a failed list never lowers what the core's own i
   own copy of the index (`packages/daemon/src/install/known-plugins.json`) and checks their shape
   (PLUGINS-05's rule) before it downloads anything; a run with no option on a first install records
   every id of that index, and on an install already there records nothing. The same list given
-  again is a new choice (a new `installId`), and GameSlate is restarted so the daemon reads it
+  again is a new choice (a new `installId`), and Mabel is restarted so the daemon reads it
   (the file is read only at its start). The installer inside the tarball takes `--plugins` too (for
   a run by hand) and checks only the ids' shape. (the maintainer, 2026-12-25, #547)
 - **PLUGINS-86** On Linux the file is written with the swap, not before it: it is made beside its
@@ -176,17 +176,19 @@ that fails a check is used, and a failed list never lowers what the core's own i
   "the old install is put back" is true of the choice as well. Held for a failed copy, a failed move
   and a restart that fails, each with a choice given. (the lead, #1090, 2026-12-29)
 - **PLUGINS-87** A folder at `plugins-wanted.json`, or a link to one, stops the Linux install before
-  anything is written, saying so and that nothing was changed (as for the command and the unit).
-  (the lead, #1090, 2026-12-29)
+  anything is written, saying so and that nothing was changed (as for the command and the unit):
+  with a choice to write or without one (a plain run says nothing of "your plugin choice is kept"),
+  and before the data folder's own folders are made, so "nothing was changed" is true on a home
+  with no install. (the lead, #1090, 2026-12-29; #1105)
 - **PLUGINS-88** The Linux default "all" is marked `"byDefault": true` (PLUGINS-81, 83) and is written
-  only on a first install, which is all of these: no version record, no `gameslate.mjs`, no
+  only on a first install, which is all of these: no version record, no `mabel.mjs`, no
   `plugins-wanted.json` and no `installed/installed.json` (a daemon that has run has recorded what it
   holds, so removed plugins are not wanted again). Each of the four alone stops it, and a list or
   `none` the player gave has no mark. (the lead, #1090, 2026-12-29)
 - **PLUGINS-89** A list or `none` given on Linux says, in its own lines, that until the zip stops
-  holding the plugins (PLUGINS-01) GameSlate still loads every plugin that came with the release, and
+  holding the plugins (PLUGINS-01) Mabel still loads every plugin that came with the release, and
   that nothing already installed is removed. (as PLUGINS-82; the lead, #1090, 2026-12-29)
-- **PLUGINS-90** `GAMESLATE_PLUGINS` set to nothing is refused in the same words as `--plugins=`: a
+- **PLUGINS-90** `MABEL_PLUGINS` set to nothing is refused in the same words as `--plugins=`: a
   choice that is empty is never read as "all". (the lead, #1090, 2026-12-29)
 
 ### First start and the player's choice
@@ -209,11 +211,11 @@ that fails a check is used, and a failed list never lowers what the core's own i
 - _PLUGINS-25 (not built: #547) A PC often starts before its Wi-Fi is up, so a first start that
   finds no network is not final: while the daemon runs, a wanted plugin that failed on the network is
   tried again after 15 seconds, then 1, 5 and 15 minutes, then 1 hour, and no more (five retries; a
-  later GameSlate start begins again), each wait counted on the monotonic clock
-  (`@gameslate/sources`' `monotonicMs`), never the wall clock. A failed plugin shows "Try again",
+  later Mabel start begins again), each wait counted on the monotonic clock
+  (`@mabelguide/sources`' `monotonicMs`), never the wall clock. A failed plugin shows "Try again",
   which tries it at once and starts its waits over. These retries finish an install the player
   chose; they are not a check for updates and add no timer to the tester's build (UPDATES-17). While
-  any wanted plugin is not installed yet, the first-run page says "GameSlate's game plugins are on
+  any wanted plugin is not installed yet, the first-run page says "Mabel's game plugins are on
   their way" where it would say "No game streaming", and the Plugins page says which are waiting
   and why. (the maintainer, 2026-12-25, #547)_
 - _PLUGINS-26 (not built: #547) One record tells "the player chose none" from "the file is gone".
@@ -236,7 +238,7 @@ that fails a check is used, and a failed list never lowers what the core's own i
 - _PLUGINS-08 (not built: #547) The daemon makes no request for a plugin the player did not
   choose, and none while no plugin is wanted: a PC where every box was unticked makes no plugin
   request until the player presses Install on a Known plugin (a list check, PLUGINS-21, is a
-  different request and follows its own rule). An update of GameSlate keeps the choice and never
+  different request and follows its own rule). An update of Mabel keeps the choice and never
   puts back a plugin the player left out or removed. (the maintainer, 2026-12-25, #547)_
 - _PLUGINS-10 (not built: #547) Remove deletes an index install's files, record and permissions
   and returns it to Known plugins (SETTINGS-96), also for a plugin the installer put in. A removed
@@ -249,7 +251,7 @@ that fails a check is used, and a failed list never lowers what the core's own i
 The criteria above that name the first run's page, the Plugins page, the cog's busy bar and the
 signed list (PLUGINS-06's list request, PLUGINS-07, the page lines of PLUGINS-25) stay italic until
 their screens are built. What the daemon does alone is held here, in narrower criteria that cite
-the ones they build on. The Windows installer (PLUGINS-80 to 84) and the Linux stub (PLUGINS-27, 86 to 90) write `plugins-wanted.json`; the zip's own file (PLUGINS-85) is not built. A
+the ones they build on. The Windows installer (PLUGINS-80 to 84), the zip's own file (PLUGINS-85) and the Linux stub (PLUGINS-27, 86 to 90) write `plugins-wanted.json`. A
 wanted plugin's `permissions` are read from the daemon's own index when the file is read, so
 "it asks for more than you were shown" (PLUGINS-67) cannot catch a gap between the installer's
 screen and the daemon until the shown list is put in the file.
@@ -310,7 +312,7 @@ the page leaves out is still there, and the welcome page's line is true of what 
 once that is built. What the installer and the daemon do with the file is held here.
 
 - **PLUGINS-80** The daemon looks for `plugins-wanted.json` beside the install's top folder when the
-  launcher names it (`GAMESLATE_APP_DIR`: outside `app\`, which an update replaces), and in the data
+  launcher names it (`MABEL_APP_DIR`: outside `app\`, which an update replaces), and in the data
   folder otherwise (Linux). (PLUGINS-05, 61)
 - **PLUGINS-81** The file the hand-unpacked zip carries says so (`"fromZip": true`, nothing else
   than `true` is read), and **a zip's file never replaces a choice already recorded**: with a
@@ -336,12 +338,80 @@ once that is built. What the installer and the daemon do with the file is held h
   written, with exit status 1, and names the ids it holds (a silent install shows no box and does
   not wait). The uninstaller removes the file, and the zip's own file is never copied
   over the installer's. (PLUGINS-05, 27)
-- **PLUGINS-84** `gameslate installer-offer` prints the index's plugins as JSON (id, name, games,
+- **PLUGINS-84** `mabel installer-offer` prints the index's plugins as JSON (id, name, games,
   permission lines as Windows says them, the same lines SETTINGS-90 shows). The installer's build
   runs it from the unpacked build, checks it (plugin ids, no id twice, no text that could break
   out of the script) and makes the page from it. (PLUGINS-04)
-- _PLUGINS-85 (not built: #547) The zip a tester unpacks by hand carries `plugins-wanted.json`
-  with `"fromZip": true` and every id of the index it was built from (PLUGINS-05, 81)._
+- **PLUGINS-85** The zip a tester unpacks by hand carries `plugins-wanted.json` beside `app/`, with
+  `"fromZip": true`, an `installId` made from the ids (the same ids give the same file) and every id
+  of the index it was built from (PLUGINS-05, 81). The installer never copies it (PLUGINS-83).
+- **PLUGINS-91** A recorded choice is wanted again when its plugins are not here. A choice read by a
+  build that held plugins left `wanted` empty because they were loaded; a build without them reads
+  the same `installId` and fetched nothing. So at each start every id of the recorded choice that
+  the index holds is wanted when it is not installed, not loaded, not hidden, not wanted already,
+  and **not removed by the player**: removing a chosen plugin is recorded (`removed` in
+  `installed.json`) and a new `installId` clears it (PLUGINS-05). An unreadable file does this for
+  nothing. Decided (the lead, 2026-12-29, #1104): the fetch stays automatic although the permissions
+  the player was shown are not recorded; a wanted entry keeps the pin's permissions as they were when it
+  was wanted, and a later pin that asks for more still waits for a yes (PLUGINS-67). The installer page
+  and the index come from one build, so what was shown and what is fetched differ only when a later
+  Mabel finds a chosen plugin still missing, and "Read this game?" asks for each build before
+  anything is read. The shown list is not put in `plugins-wanted.json`. (PLUGINS-26, 67; the lead, #1093, 2026-12-29)
+- **PLUGINS-92** A plugin kept by a Linux update, a bare folder in `<dataDir>/plugins` with no
+  install record (PLUGINS-72), is offered the core's newer pin like an index install: its card says
+  "Update to <version>", Install over it works, and it can be removed. A copy as new as the pin gets
+  no offer. The data folder is read-only to the daemon (the unit's sandbox), so Install writes the
+  new copy under `installed/plugins`, which wins, and Remove deletes that copy and hides the kept
+  one (PLUGINS-67): neither comes back after a restart. Held with the folders `daemonPaths` gives.
+  (SETTINGS-95; the lead, #1093, 2026-12-29)
+- **PLUGINS-93** Every artifact we package either holds plugins or has a writer of
+  `plugins-wanted.json`: the zip's packer, the installer script, the Linux installer. A new
+  `tools/package-*.mjs` fails a test until it is listed with its writer. (PLUGINS-01, 85)
+- **PLUGINS-94** With no plugin installed (the PC's plugin list empty, nothing hidden) the front
+  page says "No game plugins are installed. Add them in Settings → Plugins." in place of "No game
+  streaming", and the words Settings → Plugins open Settings at Plugins; until the list has come it
+  says nothing of plugins. (PLUGINS-25; the lead, #1093, 2026-12-29)
+- **PLUGINS-95** The front page tells three states apart from the PC's own record (PLUGINS-26: the
+  chosen plugins not installed yet) and its plugin list, where it would say "No game streaming":
+  - nothing installed and nothing wanted: PLUGINS-94's words;
+  - chosen plugins not installed yet and any of them has not failed: "Mabel's game plugins are
+    on their way." (PLUGINS-25's words for the first-run page), with no prompt to add any;
+  - the chosen ones all failed, or plugins were found and every one refused: "No game plugins could
+    be installed. See Settings → Plugins.", the last two words opening Settings at Plugins.
+
+  The PC tells the page one word, `chosen` (`coming`, `failed` or none), worked out on the PC (the
+  refused half is the page's, from the list it already has): never an id or a plugin's or a failure's
+  words (SETTINGS-257). On a phone the sentence's last words and its
+  full stop stay together. (PLUGINS-25, 26, 94; the lead, #1104)
+
+### Stop bundling, the build's side (step 6 of the build order)
+
+PLUGINS-01 stays italic until the Windows installer's own files (`Mabel.iss`,
+`package-windows-installer.mjs`, the installer's tests, #1087) say the same; these hold the rest.
+Built in step 6 of the build order: the zip, the tarball, the loader, the manifest and the updater.
+Not built here: the installer's files, and the Settings page's "Allow and install" for an update
+(the web's `needs-yes` and the `/api/updates/accept` route, now never produced), the sdk's
+`plugins-mismatch` refusal reason and its `needs-yes` status: a follow-up for a core session.
+
+- **PLUGINS-69** The Windows zip and the Linux tarball hold no plugin folder: `TESTER_FILES` and
+  `RELEASE_FILES` name no `dist/plugins`, and a build that has no `dist/plugins` still packs.
+  `yarn build` still unpacks the pinned plugins into `dist/plugins` for `yarn ui:demo` and
+  `yarn deploy:chimeraos`, which name that folder themselves; a package never reads it. (PLUGINS-01;
+  the maintainer, 2026-12-25 and 2026-12-28, #547)
+- **PLUGINS-70** The loader's folders are `<dataDir>/plugins`, the player's installs and
+  `MABEL_PLUGINS_DIR`: the folder beside the bundle (`<bundle>/plugins`) is not read, so a
+  `plugins` folder next to `mabel.mjs` presents no preset. A developer who runs the bundle from
+  `dist/` sets `MABEL_PLUGINS_DIR` to `dist/plugins` (`yarn ui:demo` does). (PLUGINS-01)
+- **PLUGINS-71** `update-manifest.json` names no plugin: no `plugins` line, and the builder does not
+  compare the zip's plugin folders with the lock (UPDATES-05); the checker that signs refuses a
+  manifest carrying one; the updater reads none, so a staged build is never held for "a plugin asks
+  for a permission" or "the build adds a plugin" (UPDATES-11 step 6 and UPDATES-14 go). (PLUGINS-01)
+- **PLUGINS-72** An install made before the choice file existed keeps its plugins. A missing
+  `plugins-wanted.json` with no recorded choice wants nothing and **fetches nothing, and removes,
+  hides and unloads nothing**: a plugin already in `<dataDir>/plugins` or installed by the player
+  stays loaded and listed as it was. The Linux installer replaces only the program's own files and
+  `web/`, never `plugins/`, so an update from a tarball that held plugins keeps those folders in
+  `<dataDir>/plugins`. (PLUGINS-26; the lead, 2026-12-29, on #1087 finding 5)
 
 ### A plugin that won't load, and no going back
 
@@ -350,7 +420,7 @@ once that is built. What the installer and the daemon do with the file is held h
   that doesn't pass its checks or won't load is dropped by itself and the working one stays: the
   player sees at the plugin "<version> couldn't be installed: <the reason>, <the working version> is
   still in use". The reason is one of three fixed phrasings of the core's own ("the download isn't a
-  readable plugin", "it didn't pass GameSlate's checks", "it didn't load"): what a check or the
+  readable plugin", "it didn't pass Mabel's checks", "it didn't load"): what a check or the
   plugin said goes to the PC's log and never to the screen (`security-design.md`). **The working copy
   is kept until the new one has loaded**, in `working/<id>/`, with a mark in `installed.json` (the
   id, the working version, the new one) that a restart finds: a crash while loading ends with the
@@ -385,8 +455,8 @@ once that is built. What the installer and the daemon do with the file is held h
   same one) settles it first; if it can't, it is refused, naming the plugin. Held by
   `install-settle.test.ts`.
 - **PLUGINS-34** At the daemon's start the mark is settled before any plugin loads, guarded: a
-  damaged record touches no folder and GameSlate still starts; a folder in use is logged and
-  GameSlate starts without loading that plugin that time; a start that finds another GameSlate on
+  damaged record touches no folder and Mabel still starts; a folder in use is logged and
+  Mabel starts without loading that plugin that time; a start that finds another Mabel on
   the port settles nothing. Held by `install-settle.test.ts`.
 - **PLUGINS-35** Checking a zip's plugin can throw (its code is run): a throw is a `checks`
   rejection, with the fixed words, the cause in the log only, and the zip recorded, so it isn't
@@ -435,7 +505,7 @@ once that is built. What the installer and the daemon do with the file is held h
 
 ### The signed plugin list: any one plugin updates alone
 
-"One system for updates": a plugin of ours updates like one added by link, alone, between GameSlate
+"One system for updates": a plugin of ours updates like one added by link, alone, between Mabel
 releases, from a list the maintainer signs. The core's own index (PLUGINS-02) stays the floor: with
 no list, or a list that fails a check, nothing changes and every install works as before.
 
@@ -446,7 +516,7 @@ no list, or a list that fails a check, nothing changes and every install works a
   `tests/koffi-release.test.ts` does for `koffi-release.yml` (WINMEM-10). Why: the updater's
   `releases/latest/download/` (UPDATES-10) and the Linux install line (`deploy/linux/install.sh:99`,
   `releases/latest`) would otherwise land on a list and every core update would stop. It is signed
-  by the **existing release key**, under its own label `gameslate-plugin-list-v1` (a new line in
+  by the **existing release key**, under its own label `mabel-plugin-list-v1` (a new line in
   UPDATES-02's list, so a list's signature never verifies as a statement's or a manifest's, nor the
   other way round). The statement that names the release key (`release-key.json` and its `.sig`) is
   attached to the same release by the same job from the tagged commit, and is checked against the
@@ -456,13 +526,13 @@ no list, or a list that fails a check, nothing changes and every install works a
   `deploy/update-keys/release-key.json` is the floor. So a revoked key can't sign a list on a PC
   that has already seen the revocation by either road. The `plugin-list` releases are named in
   `docs/signing.md`'s leak and expiry steps. (the maintainer, 2026-12-25, #547)_
-- _PLUGINS-15 (not built: #547) The list holds: `product` (`gameslate-plugin-list`), `sequence` (a
+- _PLUGINS-15 (not built: #547) The list holds: `product` (`mabel-plugin-list`), `sequence` (a
   whole number, PLUGINS-18), `issuedAt`, `expires`, and `plugins`: for each **id the core's index
   already holds** the same entry the index has: `id`, `repo`, `version`, `url` (SETTINGS-87's
   shape), `sha256`, `size` and the plugin's `manifest` copy, validated by the index's own schema. It
   is at most 1 MiB (the index is about 110 KB for ten plugins). There is no `minCore`: an entry
   whose manifest needs a newer sdk than this core ships (`minSdk`, SETTINGS-65) says so for that
-  plugin, "needs a newer GameSlate", pointing at that update. An id the core doesn't know, a URL of
+  plugin, "needs a newer Mabel", pointing at that update. An id the core doesn't know, a URL of
   another shape or a list over its size refuses the entry or the list as said in PLUGINS-20. A new
   plugin is added by a core release, not by a list. (the maintainer, 2026-12-25, #547)_
 - _PLUGINS-16 (not built: #547) Order of checks, none used before the one before it passes: the
@@ -495,7 +565,7 @@ no list, or a list that fails a check, nothing changes and every install works a
   statement starts a new count. UPDATES-03 applies to this workflow: the build job reads the tag and
   the lock from the tagged commit (which must be on `main`) and builds the list; a vouch job reads
   nothing from the repo's code and writes the summary of PLUGINS-19; the signing job runs in the
-  `release` environment, is the only job that names `GAMESLATE_RELEASE_KEY`, in one step that runs
+  `release` environment, is the only job that names `MABEL_RELEASE_KEY`, in one step that runs
   only the signer on the downloaded file, installs nothing and uses only first-party pinned
   actions; a separate job publishes. A rehearsal never asks for the environment, and an approval
   request for a run that isn't a `v*` or `plugin-list-*` tag's is a fault: reject it (the line in
@@ -504,7 +574,7 @@ no list, or a list that fails a check, nothing changes and every install works a
   the lock holds a plugin the index doesn't. (design, #547)_
 - _PLUGINS-19 (not built: #547) What one plugin update costs the maintainer: `yarn release-plugins`
   as today (release the plugin, pin it), merge the pin PR, push the tag `plugin-list-<n>`, and read
-  and approve the `release` environment run once. No GameSlate release and no new zip of the core.
+  and approve the `release` environment run once. No Mabel release and no new zip of the core.
   **An approval nobody can read is no approval:** before the signing job is asked for, a job that
   holds no key writes to the run's summary, for each plugin the list changes, its old and new
   version, its new sha256 and the permissions that changed (new ones first), and the sequence, the
@@ -517,7 +587,7 @@ no list, or a list that fails a check, nothing changes and every install works a
   plugin list (<the network's words>)", and nothing changes; **old** (the pair is lower): nothing to
   report on a plain check, and "no newer plugin list" on Check now; **altered** (a signature,
   statement, product or shape that fails): "the plugin list didn't verify; nothing was changed";
-  **expired**: "the plugin list has expired; plugins stay as they are and update with GameSlate".
+  **expired**: "the plugin list has expired; plugins stay as they are and update with Mabel".
   In every case the installed plugins keep working, the core's own index still offers its pins
   (SETTINGS-95), and no request but the four of the list was made. **Settings → Plugins shows when
   the list was last checked** and how it went ("Plugin list checked 3 hours ago"), so a list that is
@@ -525,7 +595,7 @@ no list, or a list that fails a check, nothing changes and every install works a
 - _PLUGINS-21 (not built: #547) When the list is asked for, with no new timer and one switch on both
   systems. Automatically it is asked for **at most once a day**: at the daemon's start and when
   Settings → Plugins opens, each only when the last check is older than a day, and in the tester's
-  build also with GameSlate's own daily check (UPDATES-09). It is **not asked for at all while no
+  build also with Mabel's own daily check (UPDATES-09). It is **not asked for at all while no
   plugin of the index is installed** (a barebones install makes no list request), except once at
   the first start for a wanted install (PLUGINS-06) and on **Check now**, which always asks once.
   One switch, "Check for plugin updates", in Settings → Plugins, on by default, turns the
@@ -563,13 +633,13 @@ no list, or a list that fails a check, nothing changes and every install works a
   job's trigger and `UPDATES-03`'s shape. A restart in the middle of a swap finds the mark and puts
   the working copy back. A game that starts between the check and the swap stops the swap. (design,
   #547)_
-- **PLUGINS-60** `gameslate-plugin validate` refuses a plugin with a pack whose game says it has a
+- **PLUGINS-60** `mabel-plugin validate` refuses a plugin with a pack whose game says it has a
   map (its `panels.map` is not `false`) yet has neither `registry/games/<id>/manifest.json` nor
   asset code that builds that game's maps from the player's own files: the problem is labelled
   `map:` and names the missing file, so the author learns why the app would show no map. A pack with
   `panels: { map: false }`, one with a registry manifest, and one whose asset code serves its game,
   pass. _(#997 item 1)_
-- **PLUGINS-68** `gameslate-plugin validate` warns (a `warning:` line, exit 0) of a game whose
+- **PLUGINS-68** `mabel-plugin validate` warns (a `warning:` line, exit 0) of a game whose
   source names program files for one system only: every name ends `.exe` (Windows only), or none
   does (Linux only). The warning names the game and the system it lacks, and says to name the
   program the other version ships under too, so that version is told "this version isn't
@@ -618,9 +688,9 @@ What changes, with the first place to look (each is a place to grep again when b
 | `tools/package-windows-tester.mjs:32`; `tools/package-release.mjs:20` | the zip and tarball hold `app/plugins`, `plugins` | drop the entries (PLUGINS-01) |
 | `tools/release-manifest.mjs:83, 168`; UPDATES-04, 05, 11 step 6, 14 | the manifest names the lock's plugins and the zip's plugin folders | drop the plugin lines; the lock stays a build input of the index |
 | `packages/daemon/src/updates/updater.ts:414`; `tester-updater.ts:39` (`appPluginsDir`) | compares installed and incoming plugins' permissions | drop; the permission step moves to "Update to" (SETTINGS-95) |
-| `packages/daemon/src/config/daemon-paths.ts:41-48` | the first folder is the bundle's | keep `<dataDir>/plugins` and `GAMESLATE_PLUGINS_DIR` as the developer's folders; drop `here/plugins` |
-| `deploy/windows/GameSlate.iss`; `tools/package-windows-installer.mjs`; INSTALLER-01 to 05; `tests/windows-installer.test.ts` | the installer unpacks the zip's folder | the Plugins page, the wanted file, the welcome line |
-| `deploy/windows/Setup-GameSlate.ps1`, `README-tester.md` | the zip's setup and notes say plugins come with it | say they are added at the first start |
+| `packages/daemon/src/config/daemon-paths.ts:41-48` | the first folder is the bundle's | keep `<dataDir>/plugins` and `MABEL_PLUGINS_DIR` as the developer's folders; drop `here/plugins` |
+| `deploy/windows/Mabel.iss`; `tools/package-windows-installer.mjs`; INSTALLER-01 to 05; `tests/windows-installer.test.ts` | the installer unpacks the zip's folder | the Plugins page, the wanted file, the welcome line |
+| `deploy/windows/Setup-Mabel.ps1`, `README-tester.md` | the zip's setup and notes say plugins come with it | say they are added at the first start |
 | `tools/deploy-chimeraos.mjs:44`; `tools/deploy-plugins.mjs`; `tools/pc.mjs:31` | the gaming PC is fed `dist/plugins` | stays for development; the PC's own copies are cleared by hand once (PLUGINS-01) |
 | `tools/ui-demo.mjs:58, 102`; `tools/demo-session.mjs:77`; `tools/demo-stamp.mjs:5, 25`; `tools/build-demo-preflight.mjs:15`; `tools/site-shots.mjs:44`; `tools/build-demo.mjs:22` | the UI demo, the site's demo and the pre-commit stamp read built `dist/plugins` | none while `dist/plugins` stays a development folder; `ui:demo` needs no installer |
 | `packages/daemon/src/assets/built-plugin.ts:10-29` and its tests; `tools/freedoom-extractor-check.mjs:28`; `tools/ui-check-reading-stopped.mjs:51` | tests read `dist/plugins` | none (development folder) |
@@ -645,9 +715,9 @@ test), the installers' choice pages, and the retries.
    a reader of `plugins-wanted.json` with `chosen`/`wanted` in `installed.json`, the
    `first-start` kind of install that records no file line, a loop over `installKnown` with bounded
    retries on an injected clock, "Try again", the first-run page's line. Nothing writes the file yet.
-3. **The installers' choice** (PLUGINS-03 to 05, 27): `GameSlate.iss`,
+3. **The installers' choice** (PLUGINS-03 to 05, 27): `Mabel.iss`,
    `package-windows-installer.mjs`, INSTALLER-01 to 05 and their test; the Linux stub's `--plugins`
-   and `GAMESLATE_PLUGINS` (`linux-install.md`, `tests/linux-install.test.ts`); the hand-unpacked
+   and `MABEL_PLUGINS` (`linux-install.md`, `tests/linux-install.test.ts`); the hand-unpacked
    zip's file; the CI's installer job (INSTALLER-11) installs with all, with none, with a list and
    silently.
 4. **The signed plugin list, signing side** (PLUGINS-14, 15, 18, 19): the `plugin-list-*` tag

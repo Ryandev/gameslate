@@ -1,6 +1,6 @@
 import { MapRouteLine } from './MapRouteLine.js';
 import { type CSSProperties, type ReactNode, type RefObject } from 'react';
-import type { CellView, MapLandmark, MapTrail } from '@gameslate/sdk';
+import type { CellView, MapLandmark, MapNotDrawn, MapTrail } from '@mabelguide/sdk';
 import {
     findContainingOrNearestPolygon,
     type ParsedPolygon,
@@ -8,6 +8,8 @@ import {
     type VectorShape,
 } from './floorplan.js';
 import { Map3DCanvas } from './Map3DCanvas.js';
+import type { FlatSheet } from './flat-sheet.js';
+import { MapFlatSheet, SheetCentre } from './MapFlatSheet.js';
 import type { BaseMapKind } from './base-map-kind.js';
 import { HybridOverlay, linesAlone, linesOverKind } from './MapHybridLines.js';
 import { RenderedCells } from './MapRenderedCells.js';
@@ -167,7 +169,7 @@ export function BaseMap(props: BaseMapProps) {
     if (lines && linesAlone(kind)) return lines;
     return (
         <>
-            <BaseMapPicture {...props} />
+            <GroundPicture {...props} />
             {lines && linesOverKind(kind) && lines}
         </>
     );
@@ -194,6 +196,14 @@ export type BaseMapProps = {
     /** a flat textured mesh with no picture of its own, in Render or Hybrid: lighter and sharp (MAP-216) */
     lifted?: boolean;
     onCenterYLoaded: (y: number) => void;
+    /** the device can't draw the mesh (MAP-587) */
+    onNoGraphics?: (why: MapNotDrawn) => void;
+    /** the floor's mesh where it is a flat picture, drawn as one (MAP-598) */
+    sheet?: FlatSheet | null;
+    /** the mesh is still being read: whether it is a flat picture isn't known yet */
+    meshPending?: boolean;
+    /** the mesh didn't come, or can't be read: the Map says so, and it isn't known to be flat or not */
+    meshUnread?: boolean;
 };
 
 /**
@@ -210,6 +220,20 @@ function GroundStandIn({ stand, children }: { stand: ReactNode; children: ReactN
                 {stand}
             </div>
         </div>
+    );
+}
+
+/** The ground's picture; none until its mesh is read, for no 3D canvas is made for what may be a flat sheet (MAP-598). */
+function GroundPicture(props: BaseMapProps) {
+    const { kind, sheet } = props;
+    if (kind === 'mesh' && (props.meshPending || props.meshUnread)) return null;
+    if (kind !== 'sheet' || !sheet) return <BaseMapPicture {...props} />;
+    const drawn = <MapFlatSheet sheet={sheet} view={props.view} cellView={props.cellView} />;
+    return (
+        <GroundStandIn stand={drawn}>
+            <SheetCentre sheet={sheet} onCenterYLoaded={props.onCenterYLoaded} />
+            {drawn}
+        </GroundStandIn>
     );
 }
 
@@ -231,6 +255,7 @@ function BaseMapPicture(props: BaseMapProps) {
                 lifted={props.lifted}
                 cellView={props.cellView}
                 onCenterYLoaded={props.onCenterYLoaded}
+                onNoGraphics={props.onNoGraphics}
             />
         );
     }

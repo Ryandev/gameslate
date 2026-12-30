@@ -1,6 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { PADS, PAD_IDS, padTapTargets, type PadHit, type PadId, type PadUse } from '@gameslate/sdk';
+import {
+    PADS,
+    PAD_IDS,
+    padTapTargets,
+    type PadHit,
+    type PadId,
+    type PadUse,
+} from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { labelName, padLabels } from './padLabels.js';
 import { WIDE_MIN, figureWidth, padLayout, type Box, type Pt } from './padLayout.js';

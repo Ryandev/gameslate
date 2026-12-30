@@ -1,4 +1,4 @@
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 /**
  * `fn`, with a file system error (anywhere in the error's cause chain: a platform wraps the one
  * it met) cut to its code, since its message names the file. A disc, like a BIOS, is named by

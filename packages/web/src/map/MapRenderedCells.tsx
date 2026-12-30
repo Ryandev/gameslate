@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import type { CellView } from '@gameslate/sdk';
+import { layerNamesCell, type CellView, type MapLayer } from '@mabelguide/sdk';
 import type { ParsedVectorFloorplan, VectorShape } from './floorplan.js';
 import type { MapView3D } from './map-projection.js';
 import { UnexploredFog, VectorShapeEl } from './MapVectorShapes.js';
@@ -8,9 +8,35 @@ import { UnexploredFog, VectorShapeEl } from './MapVectorShapes.js';
 const CLIP_KINDS = new Set<VectorShape['kind']>(['rect', 'polygon', 'path', 'circle']);
 
 /**
+ * MAP-590: the shapes the picture and its fog are cut to. A cell with an area of its own in the
+ * drawing is that, not what the plan draws of it, but only where the layer says when the cell is
+ * drawn: an area may be there only to mark a cell of a list (MAP-29), and would uncover its room.
+ */
+function cutShapes(plan: ParsedVectorFloorplan, layer: MapLayer): VectorShape[] {
+    const areas = plan.cellAreas.filter(s => s.cell !== undefined && layerNamesCell(layer, s.cell));
+    const withArea = new Set(areas.map(s => s.cell));
+    /* an area is never drawn, so it has no paint: its fog is the whole of it */
+    const filled = areas.map(s => ({ ...s, paint: { stroke: 'none' } }));
+    return [...plan.shapes.filter(s => !withArea.has(s.cell)), ...filled];
+}
+
+/** The shapes the picture is cut to: what `RenderedCells` draws of the picture, and so the one
+ * answer to "is anything of this floor drawn" (SPOILERS-85). */
+export function shownClipShapes(
+    plan: ParsedVectorFloorplan,
+    layer: MapLayer,
+    cellView: CellView,
+): VectorShape[] {
+    return cutShapes(plan, layer).filter(
+        s => s.cell !== undefined && CLIP_KINDS.has(s.kind) && cellView(s.cell) === 'shown',
+    );
+}
+
+/**
  * MAP-27: the render, cut to the shapes of the cells the level draws whole; a cell not explored
- * at level 2 is the fog the vector plan draws it as (MAP-19); a withheld cell is nothing. A shape naming no cell is drawn as the plan draws it and cuts nothing: it claims no
- * room, so it can't uncover the picture of one.
+ * at level 2 is the fog the vector plan draws it as (MAP-19); a withheld cell is nothing. A shape
+ * naming no cell is drawn as the plan draws it and cuts nothing: it claims no room, so it can't
+ * uncover the picture of one.
  */
 export function RenderedCells({
     url,
@@ -18,6 +44,7 @@ export function RenderedCells({
     view,
     cellView,
     pictureOnly = false,
+    fit = 'none',
 }: {
     url: string;
     plan: ParsedVectorFloorplan;
@@ -25,18 +52,20 @@ export function RenderedCells({
     cellView: CellView;
     /** only the cut picture: the zoom's stand-in (MAP-564) draws no fog or shapes of its own */
     pictureOnly?: boolean;
+    /** how the drawing sits in its box: stretched to it (the Map's), or covering it and cropped
+     * (a square card's whole picture of a floor that isn't square) */
+    fit?: 'none' | 'xMidYMid slice';
 }) {
     const clipId = `map-cells-${useId().replace(/:/g, '')}`;
-    const shown = plan.shapes.filter(
-        s => s.cell !== undefined && CLIP_KINDS.has(s.kind) && cellView(s.cell) === 'shown',
-    );
+    const cut = cutShapes(plan, view.layer);
+    const shown = shownClipShapes(plan, view.layer, cellView);
     const untagged = pictureOnly ? [] : plan.shapes.filter(s => s.cell === undefined);
-    const fog = pictureOnly ? [] : plan.shapes.filter(s => cellView(s.cell) === 'masked');
+    const fog = pictureOnly ? [] : cut.filter(s => cellView(s.cell) === 'masked');
     return (
         <svg
             className="map-vector-svg map-rendered-cells"
             viewBox={`0 0 ${view.vbW} ${view.vbH}`}
-            preserveAspectRatio="none"
+            preserveAspectRatio={fit}
         >
             {untagged.map((s, idx) => (
                 <VectorShapeEl key={`u${idx}`} shape={s} unexplored={false} />

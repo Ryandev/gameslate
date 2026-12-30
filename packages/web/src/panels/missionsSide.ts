@@ -4,7 +4,7 @@ import type {
     GameState,
     PackData,
     TimelineView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { hiddenByWhen, isSideTimeline } from '../widgets/MissionList.js';
 
 /** Whether the Side Quests tab has anything: the pack's timelines or side missions, or notes. */

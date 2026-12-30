@@ -25,6 +25,8 @@ export function mapsDeleteDepsOf(control: PluginControl): MapsDeleteRouteDeps {
         installedCode: gameId => control.loadedPlugins().assets.get(gameId)?.assetCode ?? null,
         onDeleted: gameId => {
             forgetStorage();
+            /* before it is announced: a screen asks for the list at once (SETTINGS-853) */
+            control.looks.invalidate();
             control.opts.onAssetsUpdated(gameId);
         },
         log: control.opts.log,
@@ -39,7 +41,7 @@ const REFUSALS = {
     'nothing-built': [404, 'no maps are built for that game'],
     building: [409, 'the maps for that game are being built'],
     deleting: [409, 'the maps for that game are already being deleted'],
-    'not-a-folder': [409, "that game's maps folder isn't a plain folder, so GameSlate leaves it"],
+    'not-a-folder': [409, "that game's maps folder isn't a plain folder, so Mabel leaves it"],
 } as const;
 
 function reply(res: http.ServerResponse, status: number, body: unknown): void {

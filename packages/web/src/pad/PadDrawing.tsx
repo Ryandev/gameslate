@@ -1,4 +1,4 @@
-import { PADS, type PadId, type PadShape } from '@gameslate/sdk';
+import { PADS, type PadId, type PadShape } from '@mabelguide/sdk';
 import { useId } from 'react';
 import { PadShapeEl } from './PadShapes.js';
 import type { PadLayout } from './padLayout.js';

@@ -1,5 +1,5 @@
 ---
-description: How to write commit messages and the release notes a tester reads (the release tag's message)
+description: How to write commit messages, and the release notes a player reads (a release's page, and the core's tag message)
 ---
 
 # Commits and releases
@@ -20,7 +20,7 @@ Co-Authored-By: <the session's co-author line>
 
 - **Subject:** `type(scope): what changes`, in plain words, lower case after the colon, no
   full stop. Say what someone notices, not which function moved: "the Map says no game is live
-  when …", not "add isLive prop to MapSlot".
+  when …", not "add isLive prop to MapSlot". It names no story secret ("Release notes").
 - **Type:** one of
   - `feat`: a new behaviour;
   - `fix`: a wrong behaviour corrected;
@@ -55,7 +55,9 @@ noreply one in `.mailmap` (`Ryan Powell`), with the session's co-author line as 
 other name or address: not a work or personal address, not a machine's name (`Claude (thinkpad)`).
 A second machine (the thinkpad, a plugin repo's clone, a runner) sets it once, in each clone:
 `git config user.name` and `git config user.email` to the `.mailmap` pair, and checks with
-`git var GIT_AUTHOR_IDENT` before its first commit. A branch brought back from such a machine is
+`git var GIT_AUTHOR_IDENT` before its first commit. An annotated tag carries an identity too, and the
+hook sees only commits: in a fresh clone read `git var GIT_COMMITTER_IDENT` before `git tag -a`
+(2026-12-30). A branch brought back from such a machine is
 checked over its range (`node tools/identity-check.mjs range origin/main..HEAD`) before it is
 pushed; a commit with another author is re-authored first (`git commit --amend --reset-author`),
 never pushed. A branch already pushed with one is rewritten author-only on its own branch, same
@@ -64,47 +66,79 @@ Why: on 2026-12-23 the thinkpad's git held a work-domain address, and its commit
 4 commits on `main` (which can't be changed) and 10 open PR branches before the maintainer said to
 use the same author as the rest and rewrite them.
 
-## Release notes (the `v*` tag's message)
+## Release notes
 
-A tester build's release notes are the annotated tag's message: `git tag -a v2.4.0` on `main`.
-The signed manifest carries them, and the tester's Settings shows them when an update is
-offered (`docs/signing.md`, `docs/specs/updates.md`). They are written **for the tester**, not
-for us.
+What a player reads on a release's page on GitHub, every plugin's and the core's. **Decided (the maintainer,
+2026-12-30):** "can we have a series of bullet points per game? if nothing changed for that game, just dont
+show the game". Until then each page was a "Full Changelog" link. Pages already out stay as they are.
 
-- **Plain text only.** No Markdown, links, ids, ticket numbers, file names or commit types:
-  Settings shows the text as written (UPDATES-19), so `**Map**` shows its asterisks.
-- **Line 1, the subject:** one sentence on what this build is for. For example: "Map fixes, and
-  your own guide in a tab." Then a blank line.
-- **The body:** short lines, each saying what the tester will notice, in the app's own words
-  ("the Map", "Settings → Plugins"):
-  - what's new;
-  - what's fixed;
-  - anything they must do themselves (unpack a new zip by hand, set up the device again),
-    first and plainly.
+- **Written before the tag, in one place:** `release-notes/<version>.md` in the repo released. The page is
+  made from it; nobody writes it twice. With none, or one that doesn't fit what changed, the release stops.
+- **Drafted, then checked:** `node tools/release-page.mjs gather <version> --out <new file>` writes the log
+  and the changed games to a file and prints a prompt; give both to Haiku. Then check each line of the draft
+  against the changes themselves: a small model miscounts and adds what the log doesn't say. No workflow
+  calls a model, and nothing goes out that nobody read.
+- `node tools/release-page.mjs check <version>` says all that would stop it. A release tagged by hand runs it
+  first; `yarn release-plugins` runs it itself. It says which release it counts from and what the page leaves out:
+  read both.
+- **A release that failed after its tag** reached nobody: put that tag in `release-notes/never-released.json`,
+  with why (`{ "v2.4.0": "…" }`), in the change that follows it, so the next page tells its changes and its maps too. Why: core
+  v2.4.0 and v2.4.1 and three PlayStation tags were never published (found 2026-12-30).
 
-  Leave out what they won't notice.
-- **At most 4,000 characters.** A lightweight tag, or an empty message, fails the release
-  (UPDATES-05, `tools/release-manifest.mjs`).
-- **Who writes them:** the maintainer, or an agent the maintainer has asked to (2026-12-19:
-  "you can write them"). The maintainer approves every release on GitHub, and reads the notes
+The file, in this order, each part only when there is something to say:
+
+```
+# Pictures of the Gears
+
+Do this first: Build the maps of Xenogears again from the cog.
+
+## Xenogears
+
+- Each of the 15 Gears has its picture.
+
+Left out: plugin/psx-gpu.ts: only Xenogears draws with it
+Lessons: tests.md
+```
+
+- **The title** is what's new, in one line. The page puts the plugin's name and the version before it.
+- **"Do this first"** only when the player must do something: build a game's maps again (name each game
+  whose `mapsSince` moved), unpack a zip by hand.
+- **A heading for each game that changed**, its full name, with 1 to 5 bullets, each one thing a player
+  notices, in the app's own words ("the Map", "Settings → Plugins"). A game with no change isn't there. What
+  every game gets goes under "All games". The core has areas in place of games (`release-notes/areas.json`),
+  and "Everywhere in Mabel" for a change outside them all.
+- **Nobody notices a change?** "Left out: <the game's id or the file's path>: <why>" stays off the page. When
+  the whole release is like that, "Nothing you'll notice: <why>" goes on the page in place of the headings.
+- **Plain words:** only what is true of this release, no judgement words, no story secrets, nothing about
+  what did not change, no id, ticket, file name, commit type, link or Markdown. Count carefully: "one job a
+  step" is not "one step".
+- **A commit's subject names no story secret:** the page lists every subject under "Every change since", for anyone to
+  read. Say "the castle's last fight", not who it is; the names go in the body. Why: GameCube 0.9.1's bullets kept a
+  secret its log told (2026-12-30).
+- **`Lessons:`** goes into the release commit, never on the page.
+
+## The core's tag (`v*`)
+
+The tag's message is what Settings shows a tester when an update is offered: the signed manifest carries it
+(`docs/signing.md`, `docs/specs/updates.md`). It is the same notes as plain text, made by the tool:
+
+```
+node tools/release-page.mjs tag-message 2.5.0 > <new file> && git tag -a v2.5.0 -F <that file>
+```
+
+- **Never typed by hand:** the release is refused when the tag says anything the notes don't (RELPAGE-11), is
+  a lightweight tag, or is over 4,000 characters (UPDATES-05). Settings shows it as written (UPDATES-19), which
+  is why the notes hold no Markdown.
+- **Who writes the notes:** the maintainer, or an agent the maintainer has asked to (2026-12-19:
+  "you can write them"). The maintainer approves every core release on GitHub, and reads the notes
   then.
 - **The version:**
   - patch (`2.4.1`) for fixes only;
   - minor (`2.5.0`) when anything is new;
   - major only when the maintainer says so.
 
-  Bump `package.json` in its own `chore(release)` commit, and tag that commit once its CI has
+  Bump `package.json` in its own `chore(release)` commit, with the notes, and tag that commit once its CI has
   passed.
-
-Example:
-
-```
-First test build: Castlevania: Symphony of the Night.
-
-Open GameSlate on your phone or tablet while you play: the Map follows you room by room.
-Add your own guide with the + beside the cog.
-Unpack this zip by hand; later builds update themselves from Settings.
-```
 
 Why: on 2026-12-19, the first signed release needed notes, and nothing said what a tester
 reads or how a commit is worded, beyond CLAUDE.md's one line.

@@ -1,5 +1,5 @@
 import type { AppModel } from '../hooks/useAppModel.js';
-import type { MapLandmark } from '@gameslate/sdk';
+import type { MapLandmark } from '@mabelguide/sdk';
 import { floorOfWayBack, type CameFrom } from './exitTap.js';
 import type { MapPanelProps } from './map-types.js';
 import { openPlaceMap } from '../hooks/useViewedArea.js';

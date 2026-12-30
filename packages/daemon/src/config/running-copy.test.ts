@@ -1,4 +1,4 @@
-import type * as Sources from '@gameslate/sources';
+import type * as Sources from '@mabelguide/sources';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -13,11 +13,11 @@ import {
     OPEN_EXIT,
     type PortHolder,
 } from './running-copy.js';
-import { GameSlateDaemon } from '../server.js';
+import { MabelDaemon } from '../server.js';
 
 /* the daemon asks the current OS about the desktop: pinned to the OS the tests run on, or Linux
- * where there is none (a Mac, which GameSlate doesn't support) */
-vi.mock('@gameslate/sources', async importOriginal => {
+ * where there is none (a Mac, which Mabel doesn't support) */
+vi.mock('@mabelguide/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     return {
         ...actual,
@@ -43,7 +43,7 @@ const closing = (server: net.Server) => new Promise<void>(r => server.close(() =
 
 describe('findPortHolder (TRAY-14)', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-running-copy-'));
-    const daemon = new GameSlateDaemon({
+    const daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         configDir: tmp,
@@ -56,16 +56,16 @@ describe('findPortHolder (TRAY-14)', () => {
         fs.rmSync(tmp, { recursive: true, force: true });
     });
 
-    it('TRAY-14: a running GameSlate daemon is told by its own answer', async () => {
-        expect(await findPortHolder(daemon.port, OWN_NAMES)).toEqual({ kind: 'gameslate' });
+    it('TRAY-14: a running Mabel daemon is told by its own answer', async () => {
+        expect(await findPortHolder(daemon.port, OWN_NAMES)).toEqual({ kind: 'mabel' });
     });
 
-    it('TRAY-14: a GameSlate answering for other names is not taken for this one', async () => {
-        const holder = await findPortHolder(daemon.port, ['other.local', 'gameslate-other.local']);
+    it('TRAY-14: a Mabel answering for other names is not taken for this one', async () => {
+        const holder = await findPortHolder(daemon.port, ['other.local', 'mabel-other.local']);
         expect(holder.kind).toBe('other');
     });
 
-    it('TRAY-14: a free port is nothing, so GameSlate starts', async () => {
+    it('TRAY-14: a free port is nothing, so Mabel starts', async () => {
         const server = await listening(net.createServer());
         const port = portOf(server);
         await closing(server);
@@ -79,7 +79,7 @@ describe('findPortHolder (TRAY-14)', () => {
                 res.writeHead(404);
                 res.end('not here');
             },
-            /web server that isn't GameSlate: it answered \/api\/hostnames with HTTP 404/,
+            /web server that isn't Mabel: it answered \/api\/hostnames with HTTP 404/,
         ],
         [
             'a server answering with something other than JSON',
@@ -106,7 +106,7 @@ describe('findPortHolder (TRAY-14)', () => {
             /for other names \(elsewhere\.local\)/,
         ],
         [
-            'a server sending more than GameSlate ever would',
+            'a server sending more than Mabel ever would',
             (_req: http.IncomingMessage, res: http.ServerResponse) => {
                 res.writeHead(200);
                 res.end(JSON.stringify({ names: [...OWN_NAMES, 'x'.repeat(64 * 1024)] }));
@@ -155,7 +155,7 @@ describe('findPortHolder (TRAY-14)', () => {
             await closing(server);
         }
     });
-    it('TRAY-14: a holder that drops the connection (a GameSlate restarting) is unanswered, not another program', async () => {
+    it('TRAY-14: a holder that drops the connection (a Mabel restarting) is unanswered, not another program', async () => {
         const server = await listening(net.createServer(socket => socket.destroy()));
         try {
             const holder = await findPortHolder(portOf(server), OWN_NAMES, 4000);
@@ -218,29 +218,29 @@ describe('actOnPortHolder (TRAY-14)', () => {
         return { code, openPage, said, logged };
     }
 
-    it('TRAY-14: a GameSlate on the port is opened in the browser, exiting 0 (never 75, a restart)', async () => {
-        const r = await act({ kind: 'gameslate' });
+    it('TRAY-14: a Mabel on the port is opened in the browser, exiting 0 (never 75, a restart)', async () => {
+        const r = await act({ kind: 'mabel' });
         expect(r.openPage).toHaveBeenCalledExactlyOnceWith(page);
         expect(r.code).toBe(0);
         expect(OPEN_EXIT.opened).toBe(0);
         expect(r.logged).toEqual([]);
     });
 
-    it("TRAY-14: a browser that won't start ends with 13, so GameSlate.cmd's window stops on it", async () => {
-        const r = await act({ kind: 'gameslate' }, true, false);
+    it("TRAY-14: a browser that won't start ends with 13, so Mabel.cmd's window stops on it", async () => {
+        const r = await act({ kind: 'mabel' }, true, false);
         expect(r.openPage).toHaveBeenCalledOnce();
         expect(r.code).toBe(13);
         expect(OPEN_EXIT.notOpened).toBe(13);
     });
 
-    it('TRAY-14: with GAMESLATE_OPEN_PAGE=0 (CI), the page is named, not opened', async () => {
-        const r = await act({ kind: 'gameslate' }, false);
+    it('TRAY-14: with MABEL_OPEN_PAGE=0 (CI), the page is named, not opened', async () => {
+        const r = await act({ kind: 'mabel' }, false);
         expect(r.openPage).not.toHaveBeenCalled();
         expect(r.code).toBe(OPEN_EXIT.opened);
         expect(r.said.join('\n')).toContain(page.url);
     });
 
-    it('TRAY-14: a free port starts GameSlate (10), opening nothing', async () => {
+    it('TRAY-14: a free port starts Mabel (10), opening nothing', async () => {
         const r = await act({ kind: 'nothing' });
         expect(r.code).toBe(10);
         expect(r.openPage).not.toHaveBeenCalled();
@@ -249,7 +249,7 @@ describe('actOnPortHolder (TRAY-14)', () => {
     it('TRAY-14: another program on the port is said, with the port and what answered, in the log too (11)', async () => {
         const r = await act({
             kind: 'other',
-            found: 'a web server that isn’t GameSlate: it answered HTTP 404',
+            found: 'a web server that isn’t Mabel: it answered HTTP 404',
         });
         expect(r.code).toBe(11);
         expect(r.openPage).not.toHaveBeenCalled();
@@ -259,7 +259,7 @@ describe('actOnPortHolder (TRAY-14)', () => {
 });
 
 describe('actOnPortHolder, no answer (TRAY-14)', () => {
-    it("TRAY-14: no answer is said as no answer, with GameSlate's tray named, never as another program (12)", async () => {
+    it("TRAY-14: no answer is said as no answer, with Mabel's tray named, never as another program (12)", async () => {
         const logged: string[] = [];
         const openPage = vi.fn(() => Promise.resolve(true));
         const code = await actOnPortHolder(
@@ -277,7 +277,7 @@ describe('actOnPortHolder, no answer (TRAY-14)', () => {
         expect(openPage).not.toHaveBeenCalled();
         const said = logged.join('\n');
         expect(said).toMatch(/can't tell what holds its port, 4310: no answer in 10 s/);
-        expect(said).toMatch(/GameSlate's icon is in the tray/);
+        expect(said).toMatch(/Mabel's icon is in the tray/);
         expect(said).not.toMatch(/another program holds its port/);
     });
 });
@@ -286,19 +286,19 @@ describe('appendOrSay (TRAY-14)', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-running-log-'));
     afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-    it("TRAY-14: appends the lines to GameSlate.log in Windows' line ends", () => {
-        const log = path.join(tmp, 'GameSlate.log');
-        fs.writeFileSync(log, 'GameSlate is starting.\r\n');
+    it("TRAY-14: appends the lines to Mabel.log in Windows' line ends", () => {
+        const log = path.join(tmp, 'Mabel.log');
+        fs.writeFileSync(log, 'Mabel is starting.\r\n');
         const said: string[] = [];
         appendOrSay(log, ['held', '  found'], l => said.push(l));
-        expect(fs.readFileSync(log, 'utf8')).toBe('GameSlate is starting.\r\nheld\r\n  found\r\n');
+        expect(fs.readFileSync(log, 'utf8')).toBe('Mabel is starting.\r\nheld\r\n  found\r\n');
         expect(said).toEqual([]);
     });
 
-    it('TRAY-14: a log that refuses the lines (held open by a running GameSlate) is said in the window, not a crash', () => {
+    it('TRAY-14: a log that refuses the lines (held open by a running Mabel) is said in the window, not a crash', () => {
         const said: string[] = [];
         /* a folder in the log's place refuses an append, as a log another writer holds does */
         appendOrSay(tmp, ['held', '  found'], l => said.push(l));
-        expect(said).toEqual([expect.stringMatching(/^ {2}\(not written to GameSlate\.log: /)]);
+        expect(said).toEqual([expect.stringMatching(/^ {2}\(not written to Mabel\.log: /)]);
     });
 });

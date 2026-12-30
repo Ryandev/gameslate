@@ -88,6 +88,27 @@ describe('spec-next-id', () => {
         expect(run(clone, 'NEW').stdout.trim()).toBe('NEW-01');
     });
 
+    it('SPECID-01: a prefix may hold digits after its first letter, built and promised', () => {
+        const clone = repo();
+        pushBranch(
+            clone,
+            'other',
+            '- **RE4-02** Built.',
+            '- _RE4-03 (not built: later) Promised._',
+        );
+        git(clone, 'checkout', '-q', '-B', 'mine', 'origin/main');
+        git(clone, 'fetch', '-q', 'origin');
+        const run = (prefix: string) =>
+            spawnSync(process.execPath, [TOOL, prefix], {
+                cwd: clone,
+                encoding: 'utf8',
+                env: outsideGit,
+            });
+        expect(run('RE4').stdout.trim()).toBe('RE4-04');
+        expect(run('4RE').status).toBe(2);
+        expect(run('re4').status).toBe(2);
+    });
+
     it('SPECID-02: --check names an added id another branch defines', () => {
         const clone = repo();
         pushBranch(clone, 'other', '- **ITEMS-02** Their two.');

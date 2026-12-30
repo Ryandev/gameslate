@@ -1,4 +1,4 @@
-import type { GameState } from '@gameslate/sdk';
+import type { GameState } from '@mabelguide/sdk';
 import {
     OsUnsupportedError,
     osFor,
@@ -13,7 +13,7 @@ import {
     type Platform,
     type ProcessEntry,
     type RamSearch,
-} from '@gameslate/sources';
+} from '@mabelguide/sources';
 import { describe, expect, it, vi } from 'vitest';
 import { allowingDesk } from '../testing/consent.js';
 import { switchedOffSource } from '../testing/switched-off-source.js';
@@ -180,13 +180,11 @@ describe('the process reader', () => {
         const { platform, calls } = platformFor(new Map([[40, [consoleMemory]]]));
         const { access, opened } = emulatorsOf([RETROARCH]);
         let found: { path: string } | { notice: string } = {
-            notice: "GameSlate didn't find a game disc.",
+            notice: "Mabel didn't find a game disc.",
         };
         const { daemon, tick } = attachWith(platform, access, undefined, () => found);
         tick();
-        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(
-            "GameSlate didn't find a game disc.",
-        );
+        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith("Mabel didn't find a game disc.");
         expect(opened).toEqual([]);
         expect(calls).toEqual([]);
         found = { path: DISC };
@@ -197,7 +195,7 @@ describe('the process reader', () => {
         /* a disc taken away, or a second one copied in, while the game runs doesn't cut it off:
          * the emulator still holds the game; the search's answer counts at the next look */
         const streamed = vi.mocked(daemon.ingestGameState).mock.calls.length;
-        found = { notice: 'GameSlate found more than one game disc: a.cue, b.cue.' };
+        found = { notice: 'Mabel found more than one game disc: a.cue, b.cue.' };
         tick();
         expect(opened.map(e => [e.pid, e.closed])).toEqual([[40, false]]);
         expect(vi.mocked(daemon.ingestGameState).mock.calls.length).toBeGreaterThan(streamed);
@@ -342,8 +340,8 @@ describe('the process reader', () => {
         /* a refusal the player can fix is no reader failure to report */
         expect(onProblem).not.toHaveBeenCalled();
         expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(
-            /* never "start GameSlate as administrator": it and its plugins would get those rights */
-            `g: retroarch.exe runs as administrator, so GameSlate can't read it. Start it as yourself (not "Run as administrator").`,
+            /* never "start Mabel as administrator": it and its plugins would get those rights */
+            `g: retroarch.exe runs as administrator, so Mabel can't read it. Start it as yourself (not "Run as administrator").`,
         );
     });
 
@@ -439,6 +437,31 @@ describe('the process reader', () => {
         tick();
         expect(daemon.ingestGameStopped).toHaveBeenCalledWith('g');
         expect(log).toHaveBeenCalledWith('Reading g in retroarch.exe failed: torn');
+    });
+
+    it('SETTINGS-856: a console whose RAM is gone stops the game, and is looked for again', () => {
+        let gone = false;
+        const lost: ConsoleMemory = { ...consoleMemory, isGone: () => gone };
+        const { platform, calls } = platformFor(new Map([[40, [lost, consoleMemory]]]));
+        const { access, opened } = emulatorsOf([RETROARCH]);
+        const { daemon, tick } = attachWith(
+            platform,
+            access,
+            pluginPolling([state('a'), state('b'), state('c')]),
+        );
+        tick();
+        tick();
+        expect(daemon.ingestGameState).toHaveBeenCalledTimes(1);
+        gone = true;
+        tick();
+        /* what was read as it went is not sent */
+        expect(daemon.ingestGameState).toHaveBeenCalledTimes(1);
+        expect(daemon.ingestGameStopped).toHaveBeenCalledWith('g');
+        expect(opened.map(e => e.closed)).toEqual([true]);
+        tick();
+        tick();
+        expect(calls).toHaveLength(2);
+        expect(daemon.ingestGameState).toHaveBeenCalledTimes(2);
     });
 
     it('WINMEM-06: hands the game over to a launch wrapper, telling no screen it stopped', () => {
@@ -666,7 +689,7 @@ describe("the Windows reader's emulators come from the OS's process view", () =>
     });
 
     it('OSPROC-07: a koffi.node that is not there stops the reader as it starts, naming the file', () => {
-        const where = '/home/user/GameSlate/app/koffi.node';
+        const where = '/home/user/Mabel/app/koffi.node';
         expect(() => osEmulators(osFor('win32', { koffiPath: where }))).toThrow(
             /app\/koffi\.node isn't there/,
         );

@@ -125,6 +125,7 @@ function rig(
         ],
         resolveFolder: f => opts.links?.[f] ?? f,
         nameOnScreen: d => d,
+        linkTarget: f => opts.links?.[f] ?? null,
         foldersKnown: () => opts.foldersKnown ?? true,
         forgetFolders: id => {
             if (opts.forgetFoldersThrows) throw new Error('the folders record broke');
@@ -866,7 +867,7 @@ describe('the old plugin-wide switches, once their plugin loads (SETTINGS-267, 2
         expect(mapsHeldFor(now, 'demo', 'g')).toBe(false);
     });
 
-    it('SETTINGS-673: a game’s hold also puts its plugin’s maps switch off for an older GameSlate, which no change turns on', () => {
+    it('SETTINGS-673: a game’s hold also puts its plugin’s maps switch off for an older Mabel, which no change turns on', () => {
         const { writer } = twoGames();
         expect(writer.setFolder('g', '~/Games/g', false)).toBeNull();
         const off = JSON.parse(fs.readFileSync(file('plugins.json'), 'utf8')).off;
@@ -1052,7 +1053,7 @@ describe('a file that cannot even be copied first (SETTINGS-284)', () => {
     });
 });
 
-describe('going back to an older GameSlate (SETTINGS-295)', () => {
+describe('going back to an older Mabel (SETTINGS-295)', () => {
     /* what an older build reads: its block list, and the features it has off for each plugin */
     const olderReads = () => {
         const blocks = fs.existsSync(file('reading-blocks.json'))
@@ -1153,7 +1154,7 @@ describe('going back to an older GameSlate (SETTINGS-295)', () => {
         /* the old file can be read but not replaced: its temporary copy is in the way */
         fs.mkdirSync(file('plugins.json.tmp'));
         const { writer } = rig();
-        expect(writer.setLive('g', false)).toMatch(/older GameSlate/);
+        expect(writer.setLive('g', false)).toMatch(/older Mabel/);
         expect(fs.readFileSync(file('permissions.json'), 'utf8')).toBe(before);
         expect(sentCalls()).toEqual([]);
     });
@@ -1168,6 +1169,7 @@ function hostOf(blocks: ReadingBlocks, changed: () => void): PermissionHost {
         foldersOf: () => [],
         resolveFolder: f => f,
         nameOnScreen: d => d,
+        linkTarget: () => null,
         loadedGames: () => [],
         foldersKnown: () => true,
         forgetFolders: undefined,

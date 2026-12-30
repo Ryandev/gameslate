@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { SessionEvent } from '@gameslate/sdk';
+import type { SessionEvent } from '@mabelguide/sdk';
 import { z } from 'zod';
 import { loadJson } from '../settings/appConfig.js';
 
@@ -11,7 +11,7 @@ import { loadJson } from '../settings/appConfig.js';
  * level or a boot screen's place is no area visited (SPOILERS-30).
  */
 
-export const visitedKeyForGame = (gameId: string) => `gameslate.visited.${gameId}`;
+export const visitedKeyForGame = (gameId: string) => `mabel.visited.${gameId}`;
 
 /*
  * The place ids come from the plugin's decoder, so a plugin could send endless new ones and fill

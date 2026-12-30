@@ -9,42 +9,49 @@ import { demoPort } from './demo-daemon.mjs';
 
 /*
  * The tester's zip, unpacked, starts and serves its page (docs/specs/windows.md, WINDOWS-24): its
- * own app\GameSlate.exe runs app\gameslate.mjs as GameSlate.cmd does (the build in app\, which
+ * own app\Mabel.exe runs app\mabel.mjs as Mabel.cmd does (the build in app\, which
  * an update replaces whole: docs/specs/updates.md, UPDATES-16), on a port the system says is free, with
  * a home folder of its own (nothing of the machine's account read or written), and GET / answers
- * 200; and Windows reads GameSlate.exe's description as GameSlate (WINDOWS-27). Run by the
+ * 200; and Windows reads Mabel.exe's description as Mabel (WINDOWS-27). Run by the
  * Windows CI job on the zip `yarn package:windows` made:
- *   node tools/windows-smoke.mjs <unpacked GameSlate-<version> folder>
+ *   node tools/windows-smoke.mjs <unpacked Mabel-<version> folder>
  */
 
 /* room for a loaded runner: a cold start loads every plugin into its sandbox */
 const START_BUDGET_MS = 90_000;
 const POLL_MS = 250;
 
-/** Starts the unpacked folder's GameSlate (`start`: its app\GameSlate.exe, which runs the bundle
+/** Starts the unpacked folder's Mabel (`start`: its app\Mabel.exe, which runs the bundle
  * beside it), checks GET / is 200 with a page, and stops it. Throws naming what went wrong, with
  * the daemon's output. */
 export async function smokeTest(
     dir,
-    { start = [path.join(dir, 'app', 'GameSlate.exe')], port, budgetMs = START_BUDGET_MS } = {},
+    { start = [path.join(dir, 'app', 'Mabel.exe')], port, budgetMs = START_BUDGET_MS } = {},
 ) {
     const listenOn = port ?? (await demoPort());
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-smoke-home-'));
     const app = path.join(dir, 'app');
+    /* The zip's own choice is "all" (PLUGINS-85): left there, each CI run would download every
+     * plugin before the page answered. A choice of none, in this unpacked copy, fetches nothing
+     * (PLUGINS-26, 61); the zip itself is not touched. */
+    fs.writeFileSync(
+        path.join(dir, 'plugins-wanted.json'),
+        JSON.stringify({ installId: 'smoke-test', ids: [] }),
+    );
     const [command, ...args] = start;
     const child = spawn(command, args, {
         cwd: dir,
         env: {
             ...process.env,
-            GAMESLATE_PORT: String(listenOn),
-            GAMESLATE_WEB_DIR: path.join(app, 'web'),
-            GAMESLATE_APP_DIR: dir,
+            MABEL_PORT: String(listenOn),
+            MABEL_WEB_DIR: path.join(app, 'web'),
+            MABEL_APP_DIR: dir,
             USERPROFILE: home,
             HOME: home,
             /* a disc named starts the emulator-memory reader, which loads koffi.node from beside
              * the bundle: a zip without it, or with one that isn't koffi, fails here
              * (docs/specs/windows-memory.md, WINMEM-09). No such disc: nothing is read. */
-            GAMESLATE_NETCMD_DISC: path.join(home, 'no-disc.cue'),
+            MABEL_NETCMD_DISC: path.join(home, 'no-disc.cue'),
         },
         stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -58,7 +65,7 @@ export async function smokeTest(
         while (performance.now() - started < budgetMs) {
             if (child.exitCode !== null) {
                 await exited;
-                throw new Error(`GameSlate exited (${child.exitCode})`);
+                throw new Error(`Mabel exited (${child.exitCode})`);
             }
             const left = Math.max(1, Math.ceil(budgetMs - (performance.now() - started)));
             const res = await fetch(`http://127.0.0.1:${listenOn}/`, {
@@ -72,7 +79,7 @@ export async function smokeTest(
             }
             await new Promise(r => setTimeout(r, POLL_MS));
         }
-        throw new Error(`GameSlate didn't answer on ${listenOn} in ${budgetMs / 1000} s`);
+        throw new Error(`Mabel didn't answer on ${listenOn} in ${budgetMs / 1000} s`);
     } catch (e) {
         throw new Error(
             `${e instanceof Error ? e.message : String(e)}\n--- its output ---\n${output}`,
@@ -86,13 +93,13 @@ export async function smokeTest(
 
 async function main() {
     const dir = process.argv[2];
-    if (!dir) throw new Error('usage: node tools/windows-smoke.mjs <unpacked GameSlate folder>');
+    if (!dir) throw new Error('usage: node tools/windows-smoke.mjs <unpacked Mabel folder>');
     const { port } = await smokeTest(path.resolve(dir));
-    console.log(`GameSlate answered GET / with 200 on ${port}, and stopped`);
-    const said = exeDescription(path.join(path.resolve(dir), 'app', 'GameSlate.exe'));
-    if (said !== 'GameSlate')
-        throw new Error(`Windows reads GameSlate.exe's description as "${said}", not GameSlate`);
-    console.log('Windows reads GameSlate.exe as GameSlate');
+    console.log(`Mabel answered GET / with 200 on ${port}, and stopped`);
+    const said = exeDescription(path.join(path.resolve(dir), 'app', 'Mabel.exe'));
+    if (said !== 'Mabel')
+        throw new Error(`Windows reads Mabel.exe's description as "${said}", not Mabel`);
+    console.log('Windows reads Mabel.exe as Mabel');
 }
 
 /** A running process's image and the description Windows shows for it (Task Manager). */
@@ -108,16 +115,14 @@ export function processExe(pid) {
     return { image, description };
 }
 
-/** The tray's process is the folder's own GameSlate.exe, described as GameSlate (WINDOWS-27). */
+/** The tray's process is the folder's own Mabel.exe, described as Mabel (WINDOWS-27). */
 export function checkOwnExe(pid, exe) {
     const { image, description } = processExe(pid);
     if (image.toLowerCase() !== exe.toLowerCase())
         throw new Error(`the tray's process ${pid} is ${image}, not ${exe}`);
-    if (description !== 'GameSlate')
-        throw new Error(`Windows describes the tray's process as "${description}", not GameSlate`);
-    console.log(
-        `ok   WINDOWS-27: the tray's process is app\\GameSlate.exe, described as GameSlate`,
-    );
+    if (description !== 'Mabel')
+        throw new Error(`Windows describes the tray's process as "${description}", not Mabel`);
+    console.log(`ok   WINDOWS-27: the tray's process is app\\Mabel.exe, described as Mabel`);
 }
 
 /** The description Windows shows for an exe (Task Manager, the firewall's prompt). */

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { zipEntries } from '../../../sdk/build/zip.mjs';
 import { insideFolder, readZip, topFolder, unsafeEntryName } from './zip.js';
 
-/* Zips made by the sdk's release writer (what `gameslate-plugin build --release` uploads), then
+/* Zips made by the sdk's release writer (what `mabel-plugin build --release` uploads), then
  * bent one way each: the reader is the boundary for zips from any URL. */
 const text = (s: string) => Buffer.from(s, 'utf8');
 const SYMLINK_MODE = 0o120777;

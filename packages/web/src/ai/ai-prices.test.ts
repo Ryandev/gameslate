@@ -85,6 +85,14 @@ describe('the price table', () => {
     });
 
     it("SETTINGS-37: a model not in the table, or another type's, has no price", () => {
+        expect(findTablePrice('anthropic', 'claude-opus-5-6', PRICES_READ)).toEqual({
+            inputPerMTok: 4,
+            outputPerMTok: 20,
+        });
+        expect(findTablePrice('anthropic', 'claude-sonnet-5-6', PRICES_READ)).toEqual({
+            inputPerMTok: 2,
+            outputPerMTok: 10,
+        });
         expect(findTablePrice('anthropic', 'claude-sonnet-9', PRICES_READ)).toBeNull();
         expect(findTablePrice('openrouter', 'claude-sonnet-5-5', PRICES_READ)).toBeNull();
         expect(findTablePrice('gemini', 'claude-sonnet-5-5', PRICES_READ)).toBeNull();

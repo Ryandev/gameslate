@@ -5,7 +5,7 @@ import {
     type MapLandmark,
     type PinDoneWord,
     type PlacedActor,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { IconCheck } from '../icons.js';
 import { NextWords, OpensMapBadge, PinName } from './MapPinWords.js';
 import { OPENS_MAP_CLASS } from './exit-pins.js';

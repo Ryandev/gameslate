@@ -1,4 +1,4 @@
-import type { GameState } from '@gameslate/sdk';
+import type { GameState } from '@mabelguide/sdk';
 
 /*
  * A pack that gives up on a torn actor-list read leaves `enemies`/`npcs` out for that poll: an

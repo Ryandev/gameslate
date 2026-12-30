@@ -45,7 +45,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   - two patterns naming one subfolder in different letter case (`mods/…`, `Mods/…`) are
     refused: Windows would open it twice.
 
-  A manifest breaking this is refused when it's built (`gameslate-plugin validate`), installed
+  A manifest breaking this is refused when it's built (`mabel-plugin validate`), installed
   and loaded, saying which pattern and why. (the safe subset, chosen here: one level and `*`
   alone keep a pattern readable in plain words, FILES-06)
 - **FILES-03** A file matches a pattern by its whole name, in any letter case of A
@@ -56,7 +56,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   top of its `mods` folder. A file whose name starts with `.` is never handed over, whatever
   the patterns say; on Windows a file's hidden attribute isn't read, so only this rule applies
   there. The limits of SETTINGS-52 count only the files that match. The larger file limit (64 GiB) is for a location none of whose patterns ends in `*` (`*`, `mods/*`, `game*`, `*.*`): a pattern that ends in a type or a name says which files it wants, as `extensions` did.
-- **FILES-04** `gameslate extract-assets --input-dir` hands over only the files there that
+- **FILES-04** `mabel extract-assets --input-dir` hands over only the files there that
   match a pattern of any of the game's locations, with the larger limit only when none of
   those ends in `*`. A file named with `--input` is matched by its own name against the name
   part of every pattern (it's in no picked folder); one that matches none is refused, naming
@@ -71,7 +71,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
 
 ### What the player sees (`packages/sdk/src/plugin-package/files.ts`, `packages/daemon/src/install/`, `packages/web/src/panels/`)
 
-- **FILES-06** The files a plugin reads are said in GameSlate's own words, one
+- **FILES-06** The files a plugin reads are said in Mabel's own words, one
   line per folder its manifest names (whether or not that folder is on this PC), built from
   the declaration and nothing else of the plugin's: the folder in an element of its own, then
   the files: "~/Games/ShipOfHarkinan: shipofharkinian.json, every .o2r file, every .otr file;
@@ -80,11 +80,11 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   pattern reads "files named like <pattern>". Lines reading "every file" come first, then
   lines naming a file by its name, then the rest, so a broad grant isn't buried. Under the
   lines, one sentence says what they're for: "Read, to build maps, from these folders:".
-  The plugin's own `label` for a location isn't part of them. `gameslate extract-assets` prints
+  The plugin's own `label` for a location isn't part of them. `mabel extract-assets` prints
   the same lines before it builds.
 - **FILES-07** A grant is one folder and one pattern a plugin's manifest pairs:
   `~/Games/ShipOfHarkinan` with `mods/*.o2r`. The grants the player accepted are kept per
-  plugin in one place, GameSlate's own config folder (never readable, SETTINGS-41 and
+  plugin in one place, Mabel's own config folder (never readable, SETTINGS-41 and
   WINDOWS-07), whatever version they were accepted for, until the plugin goes (FILES-22), and
   that is the only record of them:
   installing, an update's "Allow and update", "Review files" (FILES-09) and turning map
@@ -94,23 +94,23 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   <reason>" with the reason from a fixed list (can't be read, damaged; the path to the log
   only), until it's fixed or removed; it is never taken as all accepted or none, and an accept
   doesn't overwrite it.
-- **FILES-08** Every accept carries the grants the page showed, and GameSlate
+- **FILES-08** Every accept carries the grants the page showed, and Mabel
   records only those the installed manifest still pairs. If the plugin changed since the page
   drew them (an update), the accept is refused with "This plugin changed: look at
   its files again" and nothing is recorded. Accepting is a POST under `/api/plugins/`, so only
   the PC or a device it paired can do it (PAIRING-16, since 2026-12-18).
-- **FILES-09** No map build reads a file the player hasn't been shown. GameSlate
+- **FILES-09** No map build reads a file the player hasn't been shown. Mabel
   refuses to start a build for a plugin while any grant of its manifest (every folder it names
   with every pattern, whether or not the folder is on this PC) isn't accepted, and says why.
   In the cog the game's build button then reads "Review files", which shows the plugin's
   FILES-06 lines with "Allow and build" and "Cancel"; Allow accepts them (FILES-08) and starts
   the build. This holds for every plugin, built-in or added by URL, so a built-in plugin asks
-  on its first build in a new GameSlate. The refusal is the daemon's, not only the page's: a
+  on its first build in a new Mabel. The refusal is the daemon's, not only the page's: a
   `POST /api/jobs/start` for that plugin is refused the same way.
 - **FILES-10** An update or a new version "asks for more" when its manifest
   pairs a folder and a pattern the player hasn't accepted, word for word. Removing a pattern
   or a folder never asks. A pattern rewritten to match fewer files (`*.json` to
-  `shipofharkinian.json`) asks too: GameSlate doesn't compare what two patterns match, so it
+  `shipofharkinian.json`) asks too: Mabel doesn't compare what two patterns match, so it
   never takes a new one as covered by an old one. Then:
   - installing a plugin by URL shows its FILES-06 lines with the rest of what it may do,
     before Install; Install accepts them;
@@ -118,15 +118,15 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
     file in ~/Games/soh/mods to build maps"), under "Update available …, wants:" and waits for
     "Allow and update", even with automatic updates on (as today for any added permission);
     "Allow and update" accepts its grants, and an update installing itself accepts nothing;
-  - a GameSlate update whose built-in plugin pairs a grant its installed copy didn't lists
+  - a Mabel update whose built-in plugin pairs a grant its installed copy didn't lists
     that grant the same way with its other new permissions (UPDATES-14); the yes to a
-    GameSlate update records no grant, so that plugin's next build still asks (FILES-09);
-  - a version on the PC whose grants weren't all accepted (one a GameSlate update installed) is
+    Mabel update records no grant, so that plugin's next build still asks (FILES-09);
+  - a version on the PC whose grants weren't all accepted (one a Mabel update installed) is
     held by FILES-09 at its next build.
-- **FILES-11** A game's permissions page lists its plugin's FILES-06 lines under "Exact details"
-  (SETTINGS-592) whenever the plugin has files to read, so what it reads can be looked at any time
-  (a plugin of several games says it is for all of them). Showing a hidden built-in plugin again, or
-  pressing Build, while any of its grants isn't accepted shows the lines with "Allow" first
+- **FILES-11** A game's permissions page lists the files its maps are built from and every folder they
+  are read from (FILES-34, SETTINGS-857), whenever its plugin has files to read, so what is read can be
+  looked at any time. Showing a hidden built-in plugin again, or
+  pressing Build, while any of its grants isn't accepted shows everything the plugin reads with "Allow" first
   ("Review files", SETTINGS-377); "Cancel" leaves the plugin hidden, or builds nothing.
 
 - **FILES-22** A yes belongs to the plugin it was given to. Removing a plugin added by URL
@@ -143,18 +143,107 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   from the security audit's Note 1: the yes was kept per id, so a plugin from another URL under
   a removed plugin's id could add that plugin's lines in an update that installed itself.)
 
+### The files and folders, written out (the maintainer, 2026-12-29)
+
+A game's permissions page and the question before a build show what is read as FILES-34 to 38 say. The
+lines of FILES-06 stay for the terminal, an install's preview and a game's page.
+
+- **FILES-34** What a plugin reads is drawn as the kinds of file, then the folders they are read from:
+  "Reads .bin, .cue, .iso and .img files from:" with a bullet for each folder. Every kind, every named
+  file and every folder is on the page: none is counted ("8 more"), folded behind a press or cut. The
+  words are built by one rule from the manifest's patterns and fixed words, never written for a
+  folder, so the same patterns always read the same: `*.ext` is ".ext files", a bare `*` is "every
+  file", a name is itself, and any other pattern is "files named like <pattern>". Kinds of
+  file read from exactly the same folders share one heading. What takes files of any type is never below what
+  names its type: a heading of every file comes first, then one with a pattern ending in `*` (`*.*`, `level*`),
+  and inside a heading they are said first too. ("do not
+  hide file extensions under '8 more' here, these could be serious!")
+- **FILES-35** A pattern in a subfolder is drawn as that folder's own full path
+  (`mods/*.o2r` in `~/Games/X` is a bullet ending `/Games/X/mods`), and one in any subfolder (`*/*.gdi`,
+  FILES-24) as "Each folder inside <path>": never a star.
+- **FILES-36** Where a plugin names several folders beside each other that are read for different
+  files (a disc's `map`, `chr`, `menu`), and names the same set in other places, the set is written
+  out in full once for every place where any of it is on this PC (for the first place, when it is
+  nowhere), and each other place is one bullet under "Reads the same folders and files as in <the first written-out
+  place>, from:". So the page says all of it, and says it once.
+- **FILES-37** A folder is marked "Found on this PC" or "Not found on this PC" by the PC's own look at
+  that very folder, a named subfolder (`mods`) included, and is drawn dimmer when it is not found.
+  A bullet that stands
+  for several folders (FILES-36) says "None of these found on this PC", and only when that is so.
+  Nothing is claimed where the PC has not looked: while it can't say where it looks (FILES-19), or
+  inside a folder still to be agreed to (GAMEDIR-07).
+- **FILES-38** The folders are drawn in full, never with `~`. The PC names its home folder once, in
+  `GET /api/plugins` (`home`), to a paired screen only, and only the element that draws a folder's
+  path puts it in place of the `~`. Agreements, blocks, the log, problem reports, the AI's prompt and
+  the demo's recording keep `~/…`: none of them carries the home folder's name. A folder outside
+  the home folder is still named by its last part (WINDOWS-08).
+- **FILES-39** A folder that is on the PC and that no map is built from says so on its bullet, with no tick:
+  "Found on this PC, but Mabel found nothing to read in it" when the PC looked and found none of the
+  files the plugin reads there that it may read (a link of the name, or a hidden file, is not one, so the
+  page does not say the files aren't there), else "Found on this PC, but not read" (the folder rule refuses
+  it, or it can't be opened). The reason is "not read" too where the plugin's games differ in why. So a found folder with no switch never looks like one that is read. When one of the files is
+  put in it, it is offered, with its switch. (The lead's review of the built page, 2026-12-29.)
+  One exception: the folders of a hidden plugin, and of a game no map is built for, never say whether they
+  hold anything to read; a folder or game switched off is still said (FILES-41). The PC looks no further into them:
+  a full look at every hidden plugin's folders would be made for each list, for a question that is
+  seldom opened (SETTINGS-655). Once a hidden plugin is shown, its page says the rest.
+- **FILES-40** One folder with two names is one folder. A folder the player agreed to that a folder of the
+  manifest leads to (a link), and that the manifest's own name offers, is listed once, by the manifest's
+  name and with its switch; no folder is said to be found but not read, or not offered, while the maps
+  are built from it under another name. A folder agreed to before and asked about again (GAMEDIR-46) is
+  listed once in the question, as read, whether its old files are still there or gone: the PC names both
+  the same and joins them.
+- **FILES-41** The PC says of each folder what of the player's answers keeps it from being read, on the PC or
+  not (`blocked`, with the `places` of `GET /api/plugins`): the `folder` is switched off, by any name
+  it has or by the game's maps held (SETTINGS-670), or only the `game` is blocked. They are read as the
+  list is made, never with the look at the disk (SETTINGS-644). A missing folder that is switched off says
+  "Not found on this PC, and switched off"; where only its game is blocked, "Not found on this PC" and no
+  more. A found one with no switch on its bullet (a question draws none) has no tick: "Found on this PC, and
+  switched off", or, with its game blocked, "Found on this PC, but not read".
+  "Folders not found on this PC are allowed too, if they appear later." is said only while some missing
+  folder is not off and is not a subfolder of one that is refused (FILES-39).
+  In a plugin's whole list a folder is off when it is for every game that reads it.
+  What stands beside a yes is true once it is given: where that yes ends a hold (SETTINGS-671), the
+  question says of each folder what will be so then. A folder switched off by its own name stays off
+  and says so; one that was only held and isn't here is on when it appears, and nothing is said of it.
+- **FILES-43** A file whose real place is inside a folder the player switched off is never read for maps
+  through a folder around it: `~/Games/x` with `mods/*.bin` reads nothing in `~/Games/x/mods` while that is off,
+  nor does a `*` that reaches it, nor a subfolder that is a link into it. It is left out of what a build
+  is handed, in the app and in `extract-assets`, and of what the list says is read. The bullet of a named
+  subfolder that is off carries its own switch, or, where this game has none for it, no switch and
+  "Found on this PC, and switched off", never the switch of the folder around it, which is on; a folder
+  read both by its own name and through the one around it is one bullet, with its own switch;
+  that of "Each folder inside" adds
+  "Folders inside it that are switched off are not read". A folder whose every file is in switched-off
+  ones counts as off: no build is offered from it, and the game's maps are said to be paused, never that
+  its files are not found. A build that ends badly after files were left out says "Files in a folder you
+  switched off were not read. If the maps need them, switch it on in Permissions.", in place of
+  "isn't a file of the game". A folder the player names to `extract-assets --input-dir` is theirs and isn't
+  filtered (SETTINGS-76). A folder that is off only because another game's folders are all held
+  (SETTINGS-670) is still read for this one until the plugins are next loaded, which switches it off by name.
+- **FILES-44** The other way round, a folder with a switch of its own follows its own, whatever the folder
+  around it says, as the page shows: with `~/Games/x` off and `~/Games/x/mods` on, maps are still built
+  from `mods`, and only as that folder itself, never through `x`; a link in `mods` that leads back into
+  the rest of `x` is not read.
+- **FILES-42** A folder in a manifest holds no character that a screen draws as nothing (Unicode's
+  default-ignorable ones: a filler, a joiner, a variation selector), as FILES-27 refuses them in a folder a
+  `*` reaches, so no folder looks like another. Where a folder is drawn, every space in it shows, and
+  none of its characters reorders the words around it.
+
+  _(FILES-40 to 42, and every sentence true or not drawn: the security review of the built page, 2026-12-29)_
+
 ### Plugins already out there (`packages/sdk/src/plugin-package/manifest.ts`)
 
 - **FILES-12** A location without `files` keeps working through the current
   contract (5): its declaration is what its `subfolders` and `extensions` already say, `*.z64`
   for each type at the folder's top and `<sub>/*.z64` in each named subfolder, or `*` and
-  `<sub>/*` when it names no types. Everywhere GameSlate reads a declaration (handing files
+  `<sub>/*` when it names no types. Everywhere Mabel reads a declaration (handing files
   over, the disc search, and the lines the player is shown once FILES-06 is built) it is read
   as if it had written those patterns, except that hidden files are left out (FILES-03; no pinned plugin reads one)
   and the cap of 20 applies only to `files` as written. A location giving `files` together
   with `subfolders` or `extensions` is refused. A plugin using `files` declares `minSdk` 0.15.0
   for the record; what refuses it on an older core is that core's strict schema (SETTINGS-65).
-- **FILES-13** The first GameSlate with these criteria asks once for every plugin:
+- **FILES-13** The first Mabel with these criteria asks once for every plugin:
   no grant is recorded yet, so each plugin's next build asks (FILES-09), and a plugin added by
   URL lists its file lines at its next update. That's the point of it: each player sees the
   lists once.
@@ -171,7 +260,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   and a refused folder stays refused whatever the patterns say or the player accepted. A Wine
   prefix's registry files are left out as SETTINGS-41 says even when a pattern matches them,
   and hidden files as FILES-03 says.
-- **FILES-16** GameSlate's own disc search (DISC-01) looks only among the files a location
+- **FILES-16** Mabel's own disc search (DISC-01) looks only among the files a location
   declares: its patterns ending in a disc's type (`.cue`, `.bin`, `.iso`, `.img`), a bare `*`
   taken as each of those types in its folder, and any other pattern ending in `*` with what it
   matches kept to those types.
@@ -188,7 +277,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   list never shrinks. A plugin asking for a folder in or above one is refused as for any
   never-readable place (SETTINGS-43); so is a game folder leading to a drive whose root holds
   one (`D:\` when Downloads is `D:\Downloads`, as WINDOWS-07 already refuses a drive's root).
-- **FILES-18** GameSlate asks Windows through Windows' own PowerShell:
+- **FILES-18** Mabel asks Windows through Windows' own PowerShell:
   - the program is `<SystemRoot>\System32\WindowsPowerShell\v1.0\powershell.exe` by its full
     path (never a `PATH` search, which on Windows looks in the working folder first), with
     `-NoProfile -NonInteractive -NoLogo`, no input, and a fixed command passed as
@@ -210,25 +299,25 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
     may lead back to this PC's own disks (`\\?\UNC\…`, `\\localhost\D$\…`,
     `\\127.0.0.1\…`), which fails the lookup, as any other value that isn't a drive path
     does.
-- **FILES-19** The lookup runs when GameSlate starts and before each map build,
+- **FILES-19** The lookup runs when Mabel starts and before each map build,
   with a 30-second limit; the build waits for it and the cog's lists use the last answer. The
   limit has room for Windows PowerShell's first start after boot on a slow or busy laptop (a
   warm start answers in under half a second; a cold one on GitHub's Windows runners took 2-6 s,
-  and once over 10 s, #77). A failed lookup is asked again (below), but a timeout at GameSlate's
+  and once over 10 s, #77). A failed lookup is asked again (below), but a timeout at Mabel's
   first start leaves the cog saying "it took too long" until then, which a cold start shouldn't.
-  The cost falls only on a PowerShell that hangs: the lookup holds GameSlate's start (before it
+  The cost falls only on a PowerShell that hangs: the lookup holds Mabel's start (before it
   listens and its icon shows) and a map build for up to 30 seconds, then fails closed.
   Until a first answer, and whenever the last one failed, no folder is offered to any plugin
   for map builds, the disc search (FILES-16) looks nowhere and its line says the same reason, and the cog says once under Plugins "Can't tell where Windows keeps your own
   files, so no folder is offered for map builds: <reason>". The reason comes from a fixed list
   (it hasn't answered yet, PowerShell didn't start, it took too long, it was blocked by a
   policy, it ended with code N, its answer couldn't be read, it named a place that isn't a
-  folder path, GameSlate's own check failed); PowerShell's own
+  folder path, Mabel's own check failed); PowerShell's own
   text and every path go to the log only. Plugins still load and read live games; no plugin
   is refused for it. The next start or build tries again, and so does the cog's Plugins list
   while there's no answer, so a slow first start doesn't keep the cog from offering folders
-  until GameSlate restarts; the cog says nothing else about the game's folders meanwhile (no
-  "No game files found"). `gameslate run`, the launch wrapper, doesn't wait for it. On Linux
+  until Mabel restarts; the cog says nothing else about the game's folders meanwhile (no
+  "No game files found"). `mabel run`, the launch wrapper, doesn't wait for it. On Linux
   and macOS no lookup runs.
 
 ### Steam wherever it is (`packages/daemon/src/game-folders/windows-rule.ts`, `game-folders/game-folders.ts`)
@@ -258,8 +347,8 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   under `~/Games`.
 - **FILES-23** A `config` folder that can't be listed counts as a Steam install's (the
   stricter verdict: only its games stay readable), so a check FILES-21 can't make there doesn't
-  refuse a game in its library. GameSlate's own service on Linux makes Steam's `config`
-  inaccessible (`deploy/gameslate.service`, `InaccessiblePaths`), and on 2026-12-19 the first
+  refuse a game in its library. Mabel's own service on Linux makes Steam's `config`
+  inaccessible (`deploy/mabel.service`, `InaccessiblePaths`), and on 2026-12-19 the first
   deploy with FILES-21 refused Doom's and TimeSplitters 2's plugins ("can't be read:
   ~/.local/share/Steam/config (EACCES)"). A folder above that can't be listed still refuses.
 
@@ -283,8 +372,8 @@ form:** one wildcard, `*` as the whole folder part, one level, and nothing else 
   a pattern names that is a link gets only the patterns naming it, never a `*` one. A `*`
   folder is recorded as checked at the real path the folder rule judged, and one that no longer
   leads there when listed is left out. The folder each file was listed from is checked again when it is opened, as now.
-- **FILES-26** The player is shown it in FILES-06's words: "in each folder inside it: every
-  .gdi file, every .bin file". The grant is the folder and the pattern word for word (FILES-07,
+- **FILES-26** In FILES-06's lines it reads "in each folder inside it: every
+  .gdi file, every .bin file" (on the pages, FILES-35's words). The grant is the folder and the pattern word for word (FILES-07,
   10), so a plugin gaining `*/*.gdi` asks like any new pattern.
 
 ### A disc folder named the way a disc is named (#551)
@@ -332,7 +421,7 @@ first form left out. The pattern's text is unchanged; the folders it reaches are
   of its own (not the one of the card's FILES-06 list, which is drawn once per folder); the file names and folders come from the plugin's data, never a game id in shared
   code. It is not said while the PC can't tell where it may look (FILES-19) or while a running
   game's folder is offered (GAMEDIR-07). The command line for building on the PC follows it.
-- **FILES-33** The game's page says, when there is no folder to build from, that the game can build maps (the daemon sends `lookedFor` for it) and where it looked, so that "Build" then "Allow" never ends on a screen with no button and no words. A game that can't build maps says "GameSlate builds no maps for this game", not that no files were found (SETTINGS-596).
+- **FILES-33** The game's page says, when there is no folder to build from, that the game can build maps (the daemon sends `lookedFor` for it) and where it looked, so that "Build" then "Allow" never ends on a screen with no button and no words. A game that can't build maps says "Mabel builds no maps for this game", not that no files were found (SETTINGS-596).
 
 ## Tests
 
@@ -413,10 +502,10 @@ Nothing new leaves the PC. What moves, who controls it, and where it goes:
 
 | What | Controlled by | Goes to, through |
 |---|---|---|
-| A location's folders and `files` patterns | the plugin (hostile) | the player's screen (Settings → Plugins on any device that can open it; only the PC and paired devices can accept, PAIRING-16), the folder in its own element and the patterns inside GameSlate's own words (FILES-06); the log. Patterns are restricted (FILES-02) and folders carry no control, format or separator character (FILES-05), but a folder's text is still the plugin's choice within the home's game folders |
-| The names and contents of the files that match | the player's disk, and any app writing there (an emulator keeping its settings in a game folder) | the plugin's asset code, so whatever it builds: `/local-assets` to every device that can open GameSlate, pin text to the AI provider, a few bits of its choosing in a crash report (#27) |
+| A location's folders and `files` patterns | the plugin (hostile) | the player's screen (Settings → Plugins on any device that can open it; only the PC and paired devices can accept, PAIRING-16), the folder in its own element and the patterns inside Mabel's own words (FILES-06); the log. Patterns are restricted (FILES-02) and folders carry no control, format or separator character (FILES-05), but a folder's text is still the plugin's choice within the home's game folders |
+| The names and contents of the files that match | the player's disk, and any app writing there (an emulator keeping its settings in a game folder) | the plugin's asset code, so whatever it builds: `/local-assets` to every device that can open Mabel, pin text to the AI provider, a few bits of its choosing in a crash report (#27) |
 | Files that don't match, hidden files, links, a prefix's registry files | the player's disk | nobody: never handed to asset code |
-| The grants the player accepted | the player, through a POST under `/api/plugins/` carrying the grants shown (FILES-08) | GameSlate's config folder; each plugin's accepted-or-not state to every device that can open Settings (the card, FILES-11); never in a report or a link |
+| The grants the player accepted | the player, through a POST under `/api/plugins/` carrying the grants shown (FILES-08) | Mabel's config folder; each plugin's accepted-or-not state to every device that can open Settings (the card, FILES-11); never in a report or a link |
 | The lookup's command | the core (fixed text, `-EncodedCommand`, .NET calls only) | Windows' PowerShell by its full path, no input |
 | Known-folder paths, `SteamPath`, `InstallPath` | Windows and Steam; any program running as the player can change the player's registry | more never-readable places only, the defaults kept; full paths to the log only, screens name them as WINDOWS-08 says, failure reasons from a fixed list (FILES-19) |
 | A registry-found Steam's `libraryfolders.vdf` | Steam, the player | more game folders, bounded to `steamapps/common/<game>`: a forged `SteamPath` gains no more than that |
@@ -445,6 +534,11 @@ Nothing new leaves the PC. What moves, who controls it, and where it goes:
   a hard link the player makes (SETTINGS-52); a Windows file hidden by its attribute rather
   than its name is handed over when a pattern matches it; Linux's moved folders (XDG's
   `user-dirs.dirs`) aren't on the never-readable list (follow-up below).
+
+**The home folder's path (FILES-38).** One field goes out, `home`: the PC's own word, no plugin's and
+no player's text. It often holds the player's name. It goes to paired screens and the PC's own page
+only, over the answer that already lists the folders, and is drawn as text. It isn't in any POST the
+page sends, so an agreement can't carry it, and the demo's recorder drops it.
 
 ## Decided here (2026-12-18, writing the spec, for review)
 
@@ -480,12 +574,12 @@ Where the decision left a choice open, the simplest was taken:
 ## Not in this spec
 
 - **The plugin repos' declarations.** Each plugin with asset code should move to `files` once a
-  GameSlate with sdk 0.15.0 has shipped to the players, one release after it: an older
-  GameSlate judging a core update that carries a plugin using `files` can't read its manifest
+  Mabel with sdk 0.15.0 has shipped to the players, one release after it: an older
+  Mabel judging a core update that carries a plugin using `files` can't read its manifest
   (its schema is strict) and shows only "can't read its manifest" (UPDATES-14), not the file
-  lines. Each should then use the narrowest patterns that build its maps: gameslate-idtech1
-  (Doom's rerelease folder, every file today), gameslate-timesplitters2 (`Bin64`, every file today),
-  gameslate-shipofharkinian (`*.json` today; `shipofharkinian.json` and `2ship2harkinian.json`
+  lines. Each should then use the narrowest patterns that build its maps: mabelguide-idtech1
+  (Doom's rerelease folder, every file today), mabelguide-timesplitters2 (`Bin64`, every file today),
+  mabelguide-shipofharkinian (`*.json` today; `shipofharkinian.json` and `2ship2harkinian.json`
   would do), and the N64, PS1 and GameCube plugins (their `extensions` already say it). Not
   changed here; follow-ups for each repo.
 - **Linux's moved folders** (XDG's `user-dirs.dirs`): #38's design comment's D4, not decided.

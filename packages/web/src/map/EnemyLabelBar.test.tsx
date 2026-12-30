@@ -1,4 +1,9 @@
-import { guardNotNull, type EnemyActor, type PlacedActor, type SpoilerLevel } from '@gameslate/sdk';
+import {
+    guardNotNull,
+    type EnemyActor,
+    type PlacedActor,
+    type SpoilerLevel,
+} from '@mabelguide/sdk';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { cellMap, oneLayerMap, packData, pin, state } from '../testing/fixtures.js';

@@ -4,9 +4,9 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import dgram from 'node:dgram';
 import { describe, expect, it, vi } from 'vitest';
-import { Bytes } from '@gameslate/sdk';
-import { encodePng, type ConsoleMemory } from '@gameslate/sources';
-import { PSX_RAM_BYTES } from '@gameslate/sources/consoles/psx';
+import { Bytes } from '@mabelguide/sdk';
+import { encodePng, type ConsoleMemory } from '@mabelguide/sources';
+import { PSX_RAM_BYTES } from '@mabelguide/sources/consoles/psx';
 import {
     commandPortFromLog,
     coreStart,
@@ -77,7 +77,7 @@ describe('runPsxAttract refuses before it launches anything', () => {
     });
 
     it("a file that isn't a PlayStation disc", async () => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-psx-ra-'));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-psx-ra-'));
         try {
             const notADisc = path.join(dir, 'notes.txt');
             fs.writeFileSync(notADisc, 'hello');
@@ -123,7 +123,7 @@ describe("the console's RAM as the run reads it", () => {
 
 describe("the disc's data track", () => {
     it('is hashed whole, past the first chunk', () => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-sha1-'));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-sha1-'));
         try {
             const file = path.join(dir, 'track.bin');
             fs.writeFileSync(file, Buffer.alloc(3 * 1024 * 1024 + 5, 0x41));

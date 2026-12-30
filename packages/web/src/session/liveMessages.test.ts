@@ -1,4 +1,4 @@
-import type { CustomMapPin, GameState, ServerWsMessage, SessionEvent } from '@gameslate/sdk';
+import type { CustomMapPin, GameState, ServerWsMessage, SessionEvent } from '@mabelguide/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { pos, state } from '../testing/fixtures.js';
 import type { ConnCursor, LiveSink } from './liveMessages.js';

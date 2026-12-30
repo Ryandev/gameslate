@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { readProcStat, wrapperOf, type KnownWrapper, type ProcStat } from './launch-descent.js';
-import type * as Sources from '@gameslate/sources';
+import type * as Sources from '@mabelguide/sources';
 
 /* these tests drive the Linux code paths (a fake or the real /proc): the barrel's currentOs is
  * pinned to Linux, so the daemon's own calls do; code inside sources that reads os/current
  * directly is passed its OS where a test needs one */
-vi.mock('@gameslate/sources', async importOriginal => {
+vi.mock('@mabelguide/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     return { ...actual, currentOs: () => actual.osFor('linux') };
 });

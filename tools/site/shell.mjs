@@ -7,8 +7,8 @@ import { PRODUCT_NAME } from '../brand.mjs';
 import { icon } from './icons.mjs';
 
 /** The product's name on every page (SITE-23): the app's own (tools/brand.mjs), so the rename is one
- * line. `GAMESLATE_SITE_NAME` shows the site under another name, for a look before that day. */
-export const NAME = process.env.GAMESLATE_SITE_NAME || PRODUCT_NAME;
+ * line. `MABEL_SITE_NAME` shows the site under another name, for a look before that day. */
+export const NAME = process.env.MABEL_SITE_NAME || PRODUCT_NAME;
 
 export const DEMO_PATH = 'demo/';
 /** The questions, each opened by its own link (`faq/#<id>`). */
@@ -16,7 +16,7 @@ export const FAQ_PATH = 'faq/';
 export const WARNING_PATH = 'warning.html';
 /** The page for Ship of Harkinian. */
 export const SOH_PATH = 'shipofharkinian/';
-export const REPO_URL = 'https://github.com/Ryandev/gameslate';
+export const REPO_URL = 'https://github.com/mabelguide/mabelguide';
 export const RELEASES_URL = `${REPO_URL}/releases/latest`;
 export const ISSUES_URL = `${REPO_URL}/issues`;
 export const REPORT_URL = `${ISSUES_URL}/new?template=bug_report.yml`;

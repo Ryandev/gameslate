@@ -5,8 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import WebSocket from 'ws';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { wallClockMs } from '@gameslate/sources';
-import { GameSlateDaemon } from '../server.js';
+import { wallClockMs } from '@mabelguide/sources';
+import { MabelDaemon } from '../server.js';
 import { runPairing } from './cli.js';
 import { runStatus } from '../cli/status.js';
 import { CROSS_ORIGIN } from '../network/access.js';
@@ -14,7 +14,7 @@ import { ALREADY_CLAIMED, ONLY_PAIRED, ONLY_PRIMARY } from './pairing.js';
 import { RESET_PAGE_PATH } from './reset-page.js';
 
 /*
- * The first device to load GameSlate claims the primary (PAIRING-59..61, 63, 64), against a
+ * The first device to load Mabel claims the primary (PAIRING-59..61, 63, 64), against a
  * running daemon with other devices let in. A connection to this machine's own network address
  * comes from that address, not loopback: the test's stand-in for a phone. A claim can't be
  * undone but by the factory reset, so each describe has a daemon of its own and its tests run in
@@ -66,7 +66,7 @@ function collect(resolve: (a: Answer) => void) {
 async function startDaemon() {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-claim-'));
     fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><p>the app</p>');
-    const daemon = new GameSlateDaemon({
+    const daemon = new MabelDaemon({
         port: 0,
         webDistDir: dir,
         configDir: dir,
@@ -159,7 +159,7 @@ type Running = Awaited<ReturnType<typeof startDaemon>>;
 const CLAIM: Ask = { path: '/api/pairing/claim', body: {} };
 const cookieOf = (a: Answer) => a.headers['set-cookie']?.[0]?.split(';')[0] ?? '';
 
-/** What the PC's own page reads of who the main device is. */
+/** What the PC's own page reads of who the primary device is. */
 const mainSeenByPc = async (s: Running) =>
     (json(await s.fromPc({ path: '/api/pairing' })) as { main: string }).main;
 
@@ -180,7 +180,7 @@ describe('a device claims, over https (PAIRING-59)', () => {
         vi.restoreAllMocks();
     });
 
-    it('PAIRING-59, 61: a fresh GameSlate has no main device, and the PC and a device are both told so', async () => {
+    it('PAIRING-59, 61: a fresh Mabel has no primary device, and the PC and a device are both told so', async () => {
         expect(await mainSeenByPc(s)).toBe('none');
         expect(json(await s.fromDevice({ path: '/api/pairing' }))).toEqual({
             asker: 'unpaired',
@@ -196,13 +196,13 @@ describe('a device claims, over https (PAIRING-59)', () => {
             'the landing page’s check of the https address',
             () => s.fromDevice({ path: '/tls-probe.png' }),
         ],
-        ['the certificate’s download over https', () => s.fromDevice({ path: '/gameslate.crt' })],
-        ['the certificate’s download over http', () => s.overHttp({ path: '/gameslate.crt' })],
+        ['the certificate’s download over https', () => s.fromDevice({ path: '/mabel.crt' })],
+        ['the certificate’s download over http', () => s.overHttp({ path: '/mabel.crt' })],
         ['the landing page over http', () => s.overHttp({ path: '/' })],
         ['/healthz', () => s.fromDevice({ path: '/healthz' })],
         ['the port probe: a HEAD of the app', () => s.fromDevice({ path: '/', method: 'HEAD' })],
         [
-            'gameslate status',
+            'mabel status',
             async () => {
                 const lines: string[] = [];
                 await runStatus(s.port, { fetch, say: l => void lines.push(l) });
@@ -210,7 +210,7 @@ describe('a device claims, over https (PAIRING-59)', () => {
             },
         ],
         [
-            'gameslate pairing (Add a device)',
+            'mabel pairing (Add a device)',
             async () => {
                 const lines: string[] = [];
                 await runPairing([], s.port, {
@@ -274,7 +274,7 @@ describe('a device claims, over https (PAIRING-59)', () => {
         try {
             const res = await s.fromDevice(CLAIM);
             expect(res.status).toBe(500);
-            expect(json(res)).toEqual({ error: "GameSlate couldn't save its paired devices." });
+            expect(json(res)).toEqual({ error: "Mabel couldn't save its paired devices." });
             expect(res.headers['set-cookie']).toBeUndefined();
         } finally {
             fs.chmodSync(s.dir, 0o700);
@@ -304,7 +304,7 @@ describe('a device claims, over https (PAIRING-59)', () => {
     });
 });
 
-describe('the main device, as a phone (PAIRING-59, 60, 63, 64)', () => {
+describe('the primary device, as a phone (PAIRING-59, 60, 63, 64)', () => {
     let s: Running;
     let cookie = '';
     beforeAll(async () => {
@@ -319,10 +319,10 @@ describe('the main device, as a phone (PAIRING-59, 60, 63, 64)', () => {
         vi.restoreAllMocks();
     });
 
-    it('PAIRING-59: the claim sets the device cookie as a pairing does, and the answer is the main device’s view', async () => {
+    it('PAIRING-59: the claim sets the device cookie as a pairing does, and the answer is the primary device’s view', async () => {
         const again = await s.fromDevice({ path: '/api/pairing' }, cookie);
         expect(again.headers['set-cookie']?.[0]).toMatch(
-            /^__Host-gameslate-device=[A-Za-z0-9_-]{43}; Secure; HttpOnly; SameSite=Strict; Path=\/; Max-Age=34560000$/,
+            /^__Host-mabel-device=[A-Za-z0-9_-]{43}; Secure; HttpOnly; SameSite=Strict; Path=\/; Max-Age=34560000$/,
         );
         expect(json(again)).toMatchObject({
             asker: 'primary',
@@ -342,13 +342,13 @@ describe('the main device, as a phone (PAIRING-59, 60, 63, 64)', () => {
     it('PAIRING-59: every later claim is refused: from another device, from the same one, and from the PC', async () => {
         const other = await s.fromDevice(CLAIM, undefined, ANDROID);
         expect(other.status).toBe(409);
-        expect(json(other)).toEqual({ error: 'GameSlate already has a main device.' });
+        expect(json(other)).toEqual({ error: 'Mabel already has a primary device.' });
         expect((await s.fromDevice(CLAIM, cookie)).status).toBe(409);
         expect((await s.fromPc(CLAIM)).status).toBe(409);
         expect(await mainSeenByPc(s)).toBe('device');
     });
 
-    it('PAIRING-59, 64: a device that did not claim is told GameSlate has a main device', async () => {
+    it('PAIRING-59, 64: a device that did not claim is told Mabel has a primary device', async () => {
         expect(json(await s.fromDevice({ path: '/api/pairing' }, undefined, ANDROID))).toEqual({
             asker: 'unpaired',
             hasMain: true,
@@ -362,10 +362,10 @@ describe('the main device, as a phone (PAIRING-59, 60, 63, 64)', () => {
         { path: '/api/pairing/reset', body: {} },
     ];
 
-    /* the reset takes the main device too, from either: the describe of resets says so, and each
+    /* the reset takes the primary device too, from either: the describe of resets says so, and each
      * has a daemon of its own there */
     it.each(managing.filter(ask => ask.path !== '/api/pairing/reset'))(
-        'PAIRING-27, 60: $path is taken from the main device and from the PC',
+        'PAIRING-27, 60: $path is taken from the primary device and from the PC',
         async ask => {
             expect((await s.fromDevice(ask, cookie)).status).toBe(200);
             expect((await s.fromPc(ask)).status).toBe(200);
@@ -373,7 +373,7 @@ describe('the main device, as a phone (PAIRING-59, 60, 63, 64)', () => {
     );
 
     it.each(managing)(
-        'PAIRING-27, 60: $path is refused to an unpaired device and to a paired one that is not the main device',
+        'PAIRING-27, 60: $path is refused to an unpaired device and to a paired one that is not the primary device',
         async ask => {
             const code = (
                 json(await s.fromPc({ path: '/api/pairing/add', body: {} })) as { link: string }
@@ -397,7 +397,7 @@ describe('the main device, as a phone (PAIRING-59, 60, 63, 64)', () => {
         },
     );
 
-    it('PAIRING-60: the main device adds a device, lists it, and removes it', async () => {
+    it('PAIRING-60: the primary device adds a device, lists it, and removes it', async () => {
         const made = await s.fromDevice({ path: '/api/pairing/add', body: {} }, cookie);
         expect(made.status).toBe(200);
         const code = (json(made) as { link: string }).link.split('#pair=')[1];
@@ -422,7 +422,7 @@ describe('the main device, as a phone (PAIRING-59, 60, 63, 64)', () => {
         expect(left).toContain(view.devices.find(d => d.main)?.id);
     });
 
-    it('PAIRING-60: Remove of the main device is refused, so one tap cannot lock it out', async () => {
+    it('PAIRING-60: Remove of the primary device is refused, so one tap cannot lock it out', async () => {
         const view = json(await s.fromDevice({ path: '/api/pairing' }, cookie)) as {
             devices: { id: string; main: boolean }[];
         };
@@ -439,7 +439,7 @@ describe('the main device, as a phone (PAIRING-59, 60, 63, 64)', () => {
         });
     });
 
-    it('PAIRING-60: the main device does what a paired device does', async () => {
+    it('PAIRING-60: the primary device does what a paired device does', async () => {
         const res = await s.fromDevice({ path: '/api/jobs/cancel', body: {} }, cookie);
         /* what it asked for may not exist in this daemon, but its level is not the refusal */
         expect(res.body).not.toContain(ONLY_PAIRED);
@@ -465,19 +465,19 @@ describe('the main device, as a phone (PAIRING-59, 60, 63, 64)', () => {
         expect(res.status).not.toBe(200);
     });
 
-    /* PAIRING-63: nothing of what only the PC may do is gained by being the main device */
+    /* PAIRING-63: nothing of what only the PC may do is gained by being the primary device */
     it.each<[string, Ask]>([
         ['uninstalling', { path: '/api/uninstall', body: {} }],
         ['remaking the certificate', { path: '/api/certificate/reset', body: {} }],
         ['turning the network switch on', { path: '/api/network', body: { lan: true } }],
         ["the Steam shortcut's Reset page", { path: RESET_PAGE_PATH }],
-    ])('PAIRING-63: the main device cannot do what only the PC can: %s', async (_what, ask) => {
+    ])('PAIRING-63: the primary device cannot do what only the PC can: %s', async (_what, ask) => {
         const res = await s.fromDevice(ask, cookie);
         expect(res.status).toBe(403);
         expect(res.body).not.toContain('"link"');
     });
 
-    it('PAIRING-63: the main device is told it is not the PC: no fingerprint, and uninstalling is for the PC', async () => {
+    it('PAIRING-63: the primary device is told it is not the PC: no fingerprint, and uninstalling is for the PC', async () => {
         const network = json(await s.fromDevice({ path: '/api/network' }, cookie)) as {
             here: boolean;
             authority: unknown;
@@ -490,12 +490,12 @@ describe('the main device, as a phone (PAIRING-59, 60, 63, 64)', () => {
         expect(json(await s.fromPc({ path: '/api/network' }))).toMatchObject({ here: true });
     });
 
-    it('PAIRING-64: the PC’s own view names the main device, and `gameslate status` prints it', async () => {
+    it('PAIRING-64: the PC’s own view names the primary device, and `mabel status` prints it', async () => {
         expect(await mainSeenByPc(s)).toBe('device');
         const lines: string[] = [];
         expect(await runStatus(s.port, { fetch, say: l => void lines.push(l) })).toBe(0);
-        expect(lines).toContain('  Main device: iPad · Safari');
-        expect(lines.join('\n')).not.toContain('No main device yet');
+        expect(lines).toContain('  Primary device: iPad · Safari');
+        expect(lines.join('\n')).not.toContain('No primary device yet');
     });
 
     it('PAIRING-64: the start-up lines say the same, from the daemon’s own standing', () => {
@@ -506,7 +506,7 @@ describe('the main device, as a phone (PAIRING-59, 60, 63, 64)', () => {
     });
 });
 
-describe('the main device, as the PC’s own page (PAIRING-59, 60, 64)', () => {
+describe('the primary device, as the PC’s own page (PAIRING-59, 60, 64)', () => {
     let s: Running;
     beforeAll(async () => {
         quiet();
@@ -539,13 +539,13 @@ describe('the main device, as the PC’s own page (PAIRING-59, 60, 64)', () => {
         expect((await s.fromPc(CLAIM)).status).toBe(409);
     });
 
-    it("PAIRING-64: the PC's own page is the main device in `gameslate status`", async () => {
+    it("PAIRING-64: the PC's own page is the primary device in `mabel status`", async () => {
         const lines: string[] = [];
         expect(await runStatus(s.port, { fetch, say: l => void lines.push(l) })).toBe(0);
-        expect(lines).toContain("  Main device: this PC's own browser");
+        expect(lines).toContain("  Primary device: this PC's own browser");
     });
 
-    it('PAIRING-60: an unpaired device cannot manage devices, though the PC is the main device', async () => {
+    it('PAIRING-60: an unpaired device cannot manage devices, though the PC is the primary device', async () => {
         const res = await s.fromDevice({ path: '/api/pairing/add', body: {} });
         expect(res.status).toBe(403);
         expect(json(res)).toEqual({ error: ONLY_PRIMARY });
@@ -563,11 +563,11 @@ describe('a claim only a load makes (PAIRING-59, 61)', () => {
         vi.restoreAllMocks();
     });
 
-    /* Held here: the daemon's start and restart, `gameslate status` and `gameslate pairing`. The
+    /* Held here: the daemon's start and restart, `mabel status` and `mabel pairing`. The
      * install's opening of the page (PR #221), an update, the tray's Open and
-     * `gameslate open` have no code that claims: they open a page or touch nothing of pairing,
+     * `mabel open` have no code that claims: they open a page or touch nothing of pairing,
      * so there is nothing for a test to run until the page loads. */
-    it('PAIRING-61: a start, a restart and the commands the player runs leave GameSlate with no main device', async () => {
+    it('PAIRING-61: a start, a restart and the commands the player runs leave Mabel with no primary device', async () => {
         expect(s.daemon.pairing.viewFor({ kind: 'pc' })).toMatchObject({
             asker: 'pc',
             main: 'none',
@@ -580,10 +580,10 @@ describe('a claim only a load makes (PAIRING-59, 61)', () => {
             say: l => void said.push(l),
             afterReset: () => Promise.resolve(),
         });
-        expect(said.join('\n')).toContain('No main device yet');
+        expect(said.join('\n')).toContain('No primary device yet');
         /* a restart over the same folder: the daemon starts again, still with none */
         await s.daemon.stop();
-        const again = new GameSlateDaemon({
+        const again = new MabelDaemon({
             port: 0,
             webDistDir: s.dir,
             configDir: s.dir,
@@ -602,7 +602,7 @@ describe('a claim only a load makes (PAIRING-59, 61)', () => {
     });
 });
 
-describe('the start of a GameSlate paired before the main device (PAIRING-66)', () => {
+describe('the start of a Mabel paired before the primary device (PAIRING-66)', () => {
     const OLD_DEVICE = {
         id: '0123456789abcdef',
         secretHash: 'a'.repeat(64),
@@ -611,7 +611,7 @@ describe('the start of a GameSlate paired before the main device (PAIRING-66)', 
         lastSeen: wallClockMs(),
     };
     const newDaemon = (dir: string) =>
-        new GameSlateDaemon({
+        new MabelDaemon({
             port: 0,
             webDistDir: dir,
             configDir: dir,
@@ -663,7 +663,7 @@ describe('the start of a GameSlate paired before the main device (PAIRING-66)', 
         fs.rmSync(dir, { recursive: true, force: true });
     });
 
-    it('PAIRING-66: a fresh install and an install with a main device are untouched and silent', async () => {
+    it('PAIRING-66: a fresh install and an install with a primary device are untouched and silent', async () => {
         const fresh = folder([]);
         fs.rmSync(path.join(fresh, 'pairing.json'));
         const withMain = folder([OLD_DEVICE], { primary: { kind: 'pc', claimedAt: 1 } });
@@ -764,7 +764,7 @@ describe('a reset by who asks it (PAIRING-18, 62)', () => {
             () => s.fromPc({ path: '/api/pairing/reset', body: {} }),
         ],
         [
-            '`gameslate pairing reset`',
+            '`mabel pairing reset`',
             () =>
                 runPairing(['reset', '--yes'], s.port, {
                     fetch,
@@ -775,7 +775,7 @@ describe('a reset by who asks it (PAIRING-18, 62)', () => {
         ],
         ["the tray's reset", () => Promise.resolve(s.daemon.pairing.reset())],
     ])(
-        'PAIRING-18, 62: a reset from %s removes the main device too, and the next device claims',
+        'PAIRING-18, 62: a reset from %s removes the primary device too, and the next device claims',
         async (_way, reset) => {
             const cookie = await claimAsPhone();
             const other = await pairAndroid();
@@ -792,7 +792,7 @@ describe('a reset by who asks it (PAIRING-18, 62)', () => {
         },
     );
 
-    it("PAIRING-18, 62: a reset from the main device's own page takes the main device too, answers it as an unpaired device and closes its connection", async () => {
+    it("PAIRING-18, 62: a reset from the primary device's own page takes the primary device too, answers it as an unpaired device and closes its connection", async () => {
         const cookie = await claimAsPhone();
         const other = await pairAndroid();
         const ws = await openLiveOf(s, cookie);
@@ -807,7 +807,7 @@ describe('a reset by who asks it (PAIRING-18, 62)', () => {
             devices: [],
             migrated: true,
         });
-        /* the old main device finds itself unpaired, and its next socket is refused (PAIRING-74) */
+        /* the old primary device finds itself unpaired, and its next socket is refused (PAIRING-74) */
         expect(json(await s.fromDevice({ path: '/api/pairing' }, cookie))).toEqual(NONE);
         await expect(openLiveOf(s, cookie)).rejects.toThrow('403');
         expect((await s.fromDevice({ path: '/api/pairing/add', body: {} }, cookie)).status).toBe(
@@ -815,7 +815,7 @@ describe('a reset by who asks it (PAIRING-18, 62)', () => {
         );
     });
 
-    it('PAIRING-62: after a reset the first of two claims wins, the removed main device may claim like any other', async () => {
+    it('PAIRING-62: after a reset the first of two claims wins, the removed primary device may claim like any other', async () => {
         const cookie = await claimAsPhone();
         await s.fromDevice({ path: '/api/pairing/reset', body: {} }, cookie);
         const [old, other] = await Promise.all([
@@ -839,18 +839,18 @@ describe('a reset by who asks it (PAIRING-18, 62)', () => {
         await s.fromPc({ path: '/api/pairing/reset', body: {} });
     });
 
-    it("PAIRING-19, 62: the Steam page asks when the PC's own browser is the main device, though no device is paired, and says nothing to reset when no one is", async () => {
+    it("PAIRING-19, 62: the Steam page asks when the PC's own browser is the primary device, though no device is paired, and says nothing to reset when no one is", async () => {
         expect((await s.fromPc(CLAIM)).status).toBe(200);
         const asking = await s.fromPc({ path: RESET_PAGE_PATH });
         expect(asking.status).toBe(200);
         expect(asking.body).toContain('id="remove"');
-        expect(asking.body).toContain("This PC's own browser is the main device.");
+        expect(asking.body).toContain("This PC's own browser is the primary device.");
         await s.fromPc({ path: '/api/pairing/reset', body: {} });
         const nothing = await s.fromPc({ path: RESET_PAGE_PATH });
         expect(nothing.body).not.toContain('id="remove"');
     });
 
-    it('PAIRING-62: a reset with no main device page open resets from the PC alone, and one with nothing paired still works', async () => {
+    it('PAIRING-62: a reset with no primary device page open resets from the PC alone, and one with nothing paired still works', async () => {
         expect((await s.fromPc({ path: '/api/pairing/reset', body: {} })).status).toBe(200);
         expect(await mainSeenByPc(s)).toBe('none');
     });
@@ -871,7 +871,7 @@ describe('a device that claims or pairs reconnects at its new level (PAIRING-59)
 
     /* an unpaired device's socket is refused at the upgrade (PAIRING-69), so none stays open to be
      * closed when its device claims or pairs: the next socket, with the new cookie, is let in */
-    it('PAIRING-59, 69: a phone whose socket was refused claims, and its next socket is the main device', async () => {
+    it('PAIRING-59, 69: a phone whose socket was refused claims, and its next socket is the primary device', async () => {
         const asked: string[] = [];
         const real = s.daemon.pairing.askerOf.bind(s.daemon.pairing);
         vi.spyOn(s.daemon.pairing, 'askerOf').mockImplementation(req => {

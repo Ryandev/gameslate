@@ -29,7 +29,7 @@ import {
     measurePhrases,
 } from './ui-check-unpaired-layout.mjs';
 
-const HOST = 'gameslate-check.local';
+const HOST = 'mabel-check.local';
 const SIZES = [
     { name: 'phone', width: 390, height: 780 },
     { name: 'small-phone', width: 360, height: 640 },
@@ -240,7 +240,7 @@ const checkPlainHttp = at =>
         { scheme: 'http' },
     );
 
-/* reset under an open page: opened with no main device, the app would be let in */
+/* reset under an open page: opened with no primary device, the app would be let in */
 async function checkReset(at) {
     let view = UNPAIRED;
     const look = async page => {

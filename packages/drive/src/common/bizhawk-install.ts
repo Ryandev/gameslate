@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { bizhawkZipSha256, windowsAsset } from './bizhawk.js';
 import type { BizhawkHost } from './bizhawk-run.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
-/* BizHawk's own install for `drive` (%LOCALAPPDATA%\GameSlate\emulators), set up for unattended runs */
+/* BizHawk's own install for `drive` (%LOCALAPPDATA%\Mabel\emulators), set up for unattended runs */
 
 /*
  * BizHawk's config for an unattended run: GDI+ display (its Direct3D and OpenGL paths failed to
@@ -86,7 +86,7 @@ export function ensureBizhawk(
     version: string,
     consoleConfig?: (bizhawkDir: string) => Record<string, unknown>,
 ): string {
-    const dir = path.join(host.gameslateDir(), 'emulators', `BizHawk-${version}`);
+    const dir = path.join(host.mabelDir(), 'emulators', `BizHawk-${version}`);
     /* a remote host's BizHawk is installed there by hand, and checked as the run starts
      * (common/pc-host.ts); its config is written here and copied over with the run */
     if (host.remote) fs.mkdirSync(dir, { recursive: true });
