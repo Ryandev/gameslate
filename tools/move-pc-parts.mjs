@@ -188,15 +188,29 @@ export function rewrittenStep(pc, { what, file, make, done, fresh, kept, mayGo =
 /* `files`: kept name → where it is while GameSlate has it; the ones not there are none of its */
 export function copiedStep(pc, { what, files, needs }) {
     const build = `${ASIDE}/build`;
+    /* its name while it is put back: no longer whole, so never taken for a copy */
+    const leaving = `${build}-leaving`;
+    /* whatever is there now steps aside first: a deploy may have written over it */
+    const putBack = () => {
+        for (const [name, file] of Object.entries(files)) {
+            if (!pc.isThere(`${leaving}/${name}`)) continue;
+            if (pc.isThere(file)) pc.move(file, pc.freeName(`${asideOf(name)}.replaced-`));
+            pc.move(`${leaving}/${name}`, file);
+        }
+        pc.move(leaving, pc.freeName(`${build}.put-back-`));
+    };
     return {
         what,
+        /* a way back stopped here: a move finishes it, then copies afresh */
+        isPartway: () => pc.isThere(leaving),
         state: () => {
-            if (pc.isThere(build)) return 'after';
+            if (pc.isThere(build) || pc.isThere(leaving)) return 'after';
             const missing = needs.find(n => !pc.isThere(files[n]));
             if (missing === undefined) return 'before';
             return `~/${files[missing]} isn't there → deploy the last GameSlate build, ${AGAIN}`;
         },
         go: () => {
+            if (pc.isThere(leaving)) putBack();
             const part = `${UNFINISHED}-build`;
             /* a stopped run's, which may be of an older build */
             if (pc.isThere(part)) pc.move(part, pc.freeName(`${part}-`));
@@ -205,14 +219,9 @@ export function copiedStep(pc, { what, files, needs }) {
                 if (pc.isThere(file)) pc.disk.copy(pc.abs(file), pc.abs(`${part}/${name}`));
             pc.move(part, build);
         },
-        /* whatever is there now steps aside first: a deploy may have written over it */
         back: () => {
-            for (const [name, file] of Object.entries(files)) {
-                if (!pc.isThere(`${build}/${name}`)) continue;
-                if (pc.isThere(file)) pc.move(file, pc.freeName(`${asideOf(name)}.replaced-`));
-                pc.move(`${build}/${name}`, file);
-            }
-            pc.move(build, pc.freeName(`${build}.put-back-`));
+            if (!pc.isThere(leaving)) pc.move(build, leaving);
+            putBack();
         },
     };
 }

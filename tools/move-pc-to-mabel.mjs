@@ -296,7 +296,7 @@ function otherPlaces(pc) {
     const own = `${UNITS}/gameslate.service.d`;
     if (pc.isThere(own))
         stops.push(
-            `~/${own} has more settings of the service, which this leaves → move it to ~/${mabel(own)} by hand (its files may name the old folders), then run this again`,
+            `~/${own} has more settings of the service, which this leaves → move it to ~/${mabel(own)} by hand (old folders in its files, and GAMESLATE_ settings become MABEL_ ones; move it back after a --back), then run this again`,
         );
     const units = list(UNITS).filter(
         f => f.endsWith('.service') && !/\/(gameslate|mabel)\.service$/.test(f),
@@ -359,7 +359,7 @@ function goOn(pc, { steps, begun, say }) {
         pc.put(RECORD, `${JSON.stringify(record)}\n`, 0o600);
     }
     for (const s of steps) {
-        if (s.state() === 'after') continue;
+        if (s.state() === 'after' && !s.isPartway?.()) continue;
         s.go();
         say(`done: ${s.what}`);
     }

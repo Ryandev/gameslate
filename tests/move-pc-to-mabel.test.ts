@@ -28,11 +28,20 @@ const N64_ENTRIES = `${SHORTCUTS}/chimera.n64.yaml`;
 
 /* what a deploy writes over, as Mabel's has the same names there */
 const BUILT = [
-    ...['plugins/doom/live.js', 'web/index.html', 'quickjs.wasm', 'webp_enc.wasm'].map(
-        f => `.local/share/gameslate/${f}`,
-    ),
-    '.local/bin/gs-game',
-    '.local/bin/gs-steam-entry',
+    ...[
+        'plugins/doom/live.js',
+        'web/index.html',
+        'quickjs.wasm',
+        'webp_enc.wasm',
+        'webp_enc.LICENSE',
+    ].map(f => `.local/share/gameslate/${f}`),
+    ...[
+        'gs-game',
+        'gs-shortcuts.mjs',
+        'gs-steam-entry',
+        'gs-steam-entry.mjs',
+        'gs-reset-pairing',
+    ].map(f => `.local/bin/${f}`),
 ];
 
 let home = '';
@@ -384,7 +393,7 @@ describe('BRAND-11: it changes nothing when something isn’t as it expects', ()
         [
             'the service has settings of its own in a folder',
             () => put(`${UNITS}/gameslate.service.d/port.conf`, ''),
-            'gameslate.service.d',
+            'GAMESLATE_ settings become MABEL_ ones',
         ],
         [
             'a shortcut names the old folders, which no link covers',
@@ -599,6 +608,33 @@ describe('BRAND-12: the way back', () => {
 });
 
 describe('BRAND-13: stopped half-way', () => {
+    it('while the build is put back: a new move, never undone, keeps a whole copy again', async () => {
+        await run({ go: true });
+        deploy();
+        const whole = stopping(0, 'before');
+        const start = `${home}-moved`;
+        fs.cpSync(home, start, { recursive: true, verbatimSymlinks: true });
+        const services = [...running];
+        await run({ back: true, ...whole.how });
+        const asItWas = picture();
+        const odd: number[] = [];
+        for (let nth = 1; nth <= whole.count.made; nth++) {
+            fs.rmSync(home, { recursive: true });
+            fs.cpSync(start, home, { recursive: true, verbatimSymlinks: true });
+            running = new Set(services);
+            await expect(run({ back: true, ...stopping(nth, 'after').how })).rejects.toThrow();
+            if (isThere(`${ASIDE}/record.json`)) {
+                await run({ go: true });
+                deploy();
+                await run({ back: true });
+            }
+            const now = picture();
+            if (BUILT.some(file => now[file] !== asItWas[file])) odd.push(nth);
+        }
+        fs.rmSync(start, { recursive: true });
+        expect(odd).toEqual([]);
+    }, 240_000);
+
     it('says that it is half-moved, that GameSlate is off, and what to run', async () => {
         const HALF = /stopped[\s\S]*half-way[\s\S]*GameSlate is off[\s\S]*--go[\s\S]*--back/i;
         await expect(run({ go: true, ...stopping(12, 'after').how })).rejects.toThrow(HALF);
