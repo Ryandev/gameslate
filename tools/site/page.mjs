@@ -104,7 +104,7 @@ export const TABS = [
         id: 'plugins',
         label: 'Plugins',
         title: 'Don’t wait for us',
-        text: `Every game is a plugin, and you can add one at any time without waiting for a new version of ${NAME}. Use one somebody has shared, or build your own.`,
+        text: `Any game can be added. Each one is a plugin, so there’s no waiting for a new version of ${NAME}. Use one somebody has shared, or build your own.`,
         drawn: () =>
             `<figure><div class="scr"><div class="ref code"><b>Bring a plugin</b><div class="add"><span>Paste a plugin’s link</span><em>Add plugin</em></div><b>Build a plugin</b><pre>${esc(PLUGIN_COMMAND)}</pre></div></div><figcaption class="about"><p>You teach it to read the game. ${esc(NAME)} brings the map, items and missions screens. <a ${to(PLUGIN_GUIDE_URL)}>Developer guide</a></p><p>Every plugin runs boxed in, and can only read.</p></figcaption></figure>`,
     },

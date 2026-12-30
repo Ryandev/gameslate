@@ -74,6 +74,7 @@ Each was true when written, or nearly. The page has the second column.
 | PlayStation games so far (Windows) | PlayStation games, 2 Ship 2 Harkinian and Ship of Harkinian so far | Both ports are read there since plugin 0.8.50 |
 | mabel-plugin init | mabel-plugin init mabelguide-mygame --id mygame --name "My Game" | The command needs all three |
 | 39 games supported | Counted from the records: every game the release carries, once each, tested or not (51 in 2.5.0) | SITE-10 |
+| Every game is a plugin, and you can add one at any time without waiting for a new version of Mabel. | Any game can be added. Each one is a plugin, so there’s no waiting for a new version of Mabel. | The maintainer, 2026-12-30 |
 
 ## Before the site is published
 
