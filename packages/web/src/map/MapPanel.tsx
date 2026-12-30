@@ -13,6 +13,7 @@ import { useMapRouting, type MapElements } from '../hooks/useMapRouting.js';
 import { useFocusOnArrival, useMapView } from '../hooks/useMapView.js';
 import { useMapCellFocus } from '../hooks/useCellFocus.js';
 import { useVisiblePins } from '../hooks/useVisiblePins.js';
+import { useBaseMap } from './useBaseMap.js';
 import { MapBottomBar } from './MapBottomBar.js';
 import { MapChromeLayer, MapPopoverLayer, MapViewport } from './MapPanelParts.js';
 import { nextOf } from './nextOf.js';
@@ -195,7 +196,8 @@ export function MapPanel(props: MapPanelProps) {
             pop.showSpotHint(p.getSpotHint(pins.destination()));
         }
     };
-    const parts = { p, activeLayer, playerLayer, v, pins, pop, el };
+    const baseMap = useBaseMap(p, v, activeLayer, playerLayer);
+    const parts = { p, activeLayer, playerLayer, v, pins, pop, el, baseMap };
     const zoomKeys = useZoomKeysA11y();
     const floorTags = useFloorTags(p, { layer, routing, v });
 
@@ -219,7 +221,6 @@ export function MapPanel(props: MapPanelProps) {
                     wayfinding={routeDest !== null}
                     onCenter={centerOnRouteDestination}
                     navProblem={routing.navProblem}
-                    mapsBuild={p.mapsBuild}
                 />
             </div>
         </div>
