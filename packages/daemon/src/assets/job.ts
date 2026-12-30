@@ -352,12 +352,12 @@ function replacesIndex(run: Run): boolean {
 /* A partial run adds to the maps earlier ones left, so it replaces none of them; but a retry that
  * kept parts (up to date: stamped with this run's key, so by this code), whose stamps all carry
  * that key and cover every map the manifest now lists, holds only maps this code built or kept
- * (SETTINGS-190). A run that kept nothing is left as SETTINGS-46 has it. A cancelled run's stamps
- * are only those of the parts it got to. */
+ * (SETTINGS-190). So does a partial run that rebuilt every part, where the stamps say what each
+ * earlier part listed. A cancelled run's stamps are only those of the parts it got to. */
 function keptOnlyThisCodesParts(run: Run, written: LocalManifest): boolean {
     return (
         !run.result.cancelled &&
-        run.result.upToDate > 0 &&
+        run.stamps.knowIndex &&
         run.stamps.allMatchKey() &&
         run.stamps.coversLocations(Object.keys(written.locations))
     );
