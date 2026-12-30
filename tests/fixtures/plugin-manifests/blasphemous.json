@@ -2,7 +2,7 @@
     "id": "blasphemous",
     "name": "Blasphemous",
     "author": "Ryandev",
-    "version": "0.4.0",
+    "version": "0.4.1",
     "sdkApi": 5,
     "minSdk": "0.54.0",
     "credits": [],
@@ -50,10 +50,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "4a5173c3fa45778e6161a2e59318ef3d66d62706e5f53707c7ec14674b3cedcc"
+        "sha256": "94c9c073d81fd684b4cc876732af7bfae24bb25757501a8d01e6ffcbbd4ae1dd"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "2977e582f68742186a945a37d8ed2b3c46ef5f23c73d71891a272cfea6e4c447"
+        "sha256": "3b50e839ce159470ba863e313836bc7ff498782df4d8c0bb4b73813094f5cebe"
     }
 }

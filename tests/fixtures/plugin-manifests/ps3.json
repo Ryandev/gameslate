@@ -2,7 +2,7 @@
     "id": "ps3",
     "name": "PlayStation 3",
     "author": "Ryandev",
-    "version": "0.3.5",
+    "version": "0.3.6",
     "sdkApi": 5,
     "minSdk": "0.49.0",
     "credits": [
@@ -150,10 +150,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "d96f7f3aee4479390eef681814d12df34ee9d9842a056df5427765da1a46d9b8"
+        "sha256": "9db7d3d40ec70bd03a4e85901552fb436bfe3b4b51fd9a30f344b30fb830b0c6"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "4f2c32c51b22c593764f2dc38a4a5fbab6882c54fa669b26b35325d628fc0752"
+        "sha256": "c63c3bafc2d3e6dcb985a5859fcec98ce45706710748535198f7da54d34124c7"
     }
 }

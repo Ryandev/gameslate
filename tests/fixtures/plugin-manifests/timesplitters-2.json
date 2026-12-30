@@ -2,7 +2,7 @@
     "id": "timesplitters-2",
     "name": "TimeSplitters 2",
     "author": "Ryandev",
-    "version": "0.4.13",
+    "version": "0.4.16",
     "sdkApi": 5,
     "minSdk": "0.36.0",
     "games": [
@@ -15,8 +15,10 @@
                     "folders": [
                         "~/.local/share/Steam/steamapps/common/Homefront_The_Revolution"
                     ],
-                    "subfolders": [
-                        "Bin64"
+                    "files": [
+                        "*.pak",
+                        "Bin64/*.pak",
+                        "Bin64/TimeSplitters2.exe"
                     ]
                 }
             ],
@@ -55,10 +57,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "a335e0f0fbd85442d7c6e253e85723ca59305d6d8a336b48a115c8d0ce587bf0"
+        "sha256": "500c0ab9b034c427d3b967f9069b7ad52f0bad4af0ddbde0d85b08be58b22886"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "85359ca0396d1b7ddad7deda3696e7e0f0ab4eafdd3e7193665c4d4ded0811ae"
+        "sha256": "8e47c4aaf9f571d4ee1351c9d50ff32b4b8cc567347ca964545f1a54a292ffbe"
     }
 }
