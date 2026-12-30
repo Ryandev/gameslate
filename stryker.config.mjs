@@ -39,9 +39,10 @@ export default {
      * sandbox's stack then meets another error */
     vitest: { configFile: 'vitest.mutation.config.ts', pool: 'forks' },
     mutate,
-    /* no `// @ts-nocheck` written into the copied files: nothing type-checks here, and the plugin
-     * template's own lint, which a test runs, refuses the comment */
-    disableTypeChecks: false,
+    /* `// @ts-nocheck` goes into the sources, since a test compiles the sdk and rewritten code
+     * doesn't type-check; not into the tests, whose lines it would move, nor the plugin template,
+     * whose own lint, which a test runs, refuses the comment */
+    disableTypeChecks: 'packages/*/src/**/!(*.test).{ts,tsx}',
     /* each mutant runs only the tests that cover it */
     coverageAnalysis: 'perTest',
     /* code that runs once, as its file loads (a schema, a table), belongs to no test, so a mutant

@@ -186,6 +186,7 @@ describe('the parts a scope is run in', () => {
     const Config = z.object({
         mutate: z.array(z.string()),
         incrementalFile: z.string(),
+        disableTypeChecks: z.string(),
         jsonReporter: z.object({ fileName: z.string() }),
     });
     /* Stryker's settings for one part, read as Stryker reads them: in a process of their own */
@@ -221,6 +222,15 @@ describe('the parts a scope is run in', () => {
         expect(all[1]?.incrementalFile).toBe(
             `reports/mutation/${partName('sdk', 2)}/incremental.json`,
         );
+    });
+
+    it('MUTATION-11: the sources compile once rewritten, and the tests and the plugin template stay as they are', () => {
+        const pattern = config('sdk', 1).disableTypeChecks;
+        const unchecked = (file: string) => path.matchesGlob(file, pattern);
+        expect(unchecked('packages/sdk/src/condition.ts')).toBe(true);
+        expect(unchecked('packages/web/src/map/MapMarkers.tsx')).toBe(true);
+        expect(unchecked('packages/sdk/src/condition.test.ts')).toBe(false);
+        expect(unchecked('packages/sdk/template/plugin/live.ts')).toBe(false);
     });
 
     it('MUTATION-01: the night runs every part of every scope, a manual run one scope', () => {
