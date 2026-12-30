@@ -50,6 +50,17 @@ describe('mergedPlaces (FILES-37)', () => {
         expect(merged[0]?.here).toBe(both);
     });
 
+    it('FILES-43: a folder inside it is off for every copy when it is for one', () => {
+        const off = { ...at(true), sub: '*', offInside: true as const };
+        const on = { ...at(true), sub: '*' };
+        for (const copies of [
+            [off, on],
+            [on, off],
+        ])
+            expect(mergedPlaces(copies)).toEqual([off]);
+        expect(mergedPlaces([on, on])).toEqual([on]);
+    });
+
     it.each([
         ['empty', 'empty', 'empty'],
         ['empty', 'other', 'other'],

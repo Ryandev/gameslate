@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type { PluginManifest, ReadPlace } from '@gameslate/sdk';
 import {
     gameFolderChoices,
@@ -8,7 +9,7 @@ import {
 } from './agreed-folders.js';
 import { askedOnce, diskOnce } from './folder-disk.js';
 import { resolvedFolder, type PcGameFolders } from './game-folders.js';
-import { judgeOffered, readableInputs } from './input-folders.js';
+import { judgeOffered, readableInputs, type ReadableInputs } from './input-folders.js';
 
 /*
  * What looking at a game's folders on the disk finds (docs/specs/settings.md, SETTINGS-642 to 644).
@@ -30,6 +31,9 @@ export interface FolderChecked {
     /** the offered folders a build could read all the maps from, as the disk holds them, in the
      * order they are offered; the ones the player blocked are not taken out here */
     buildable: string[];
+    /** the real folders the files of each offered folder are in, for the list to know when all of them
+     * are switched off (FILES-43); none for a folder that holds none, or can't be read */
+    readFrom: Array<[string, string[]]>;
     /** every folder the game's maps are built from, and whether each is there (FIRSTRUN-95) */
     places: ReadPlace[];
 }
@@ -39,12 +43,14 @@ export interface FolderChecked {
  * would record the game as built (MAP-88). */
 export function lookAtFolders(game: Game, pc: PcGameFolders, owner: Owner): FolderChecked {
     const { offerDir, ...choices } = gameFolderChoices(game, pc, owner);
-    const buildable = choices.sources.flatMap(s => {
-        const location = inputLocationFor(game, s.folder, pc, owner.pluginId);
-        if (!location || location.partial === true) return [];
-        const readable = readableInputs(s.folder, location, pc);
-        return typeof readable !== 'string' && readable.inputs.length > 0 ? [s.folder] : [];
+    const held = choices.sources.map(({ folder }) => {
+        const location = inputLocationFor(game, folder, pc, owner.pluginId);
+        const readable = location ? readableInputs(folder, location, pc) : '';
+        const dirs = typeof readable === 'string' ? [] : inputDirs(readable);
+        return { folder, dirs, whole: location?.partial !== true };
     });
+    const buildable = held.filter(h => h.whole && h.dirs.length > 0).map(h => h.folder);
+    const readFrom = held.map((h): [string, string[]] => [h.folder, h.dirs]);
     /* by where they lead: an offered folder may be listed under a second name (FILES-40) */
     const read = new Set(choices.sources.map(s => resolvedFolder(s.folder, pc)));
     const places = placesOfGame(game, pc, owner).map(place => {
@@ -55,8 +61,13 @@ export function lookAtFolders(game: Game, pc: PcGameFolders, owner: Owner): Fold
             ? { ...place, unused: 'other' as const }
             : place;
     });
-    return { choices, offerDir, buildable, places };
+    return { choices, offerDir, buildable, readFrom, places };
 }
+
+/* the real folders a folder's files are in */
+const inputDirs = (read: ReadableInputs): string[] => [
+    ...new Set(read.inputs.map(f => path.dirname(f)).map(d => read.checkedDirs[d] ?? d)),
+];
 
 /* whether a folder that is on the PC is one nothing may be read from, whatever it holds */
 function isRefused(game: Game, folder: string, pc: PcGameFolders): boolean {

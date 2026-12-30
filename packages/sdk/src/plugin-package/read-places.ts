@@ -24,6 +24,8 @@ export const ReadPlaceSchema = z.object({
     /** why the player's answers keep maps from being built from it, now or when it appears (FILES-41):
      * its `folder` is switched off (by any name, or the game's maps held), or only the `game` is */
     blocked: z.enum(['folder', 'game']).optional(),
+    /** a folder that `*` reaches inside this one is switched off, and isn't read (FILES-43) */
+    offInside: z.literal(true).optional(),
     /** why no map is built from a folder that is here (FILES-39): the PC found nothing in it to
      * read, or `other` (refused by the folder rule, or it can't be opened). On a subfolder that is
      * not here, `other`: the folder it would be in is refused, so it isn't read when it appears */
@@ -54,6 +56,7 @@ export function mergedPlaces(places: readonly ReadPlace[]): ReadPlace[] {
             ...(blocked !== undefined && place.blocked !== undefined
                 ? { blocked: blocked === place.blocked ? blocked : ('game' as const) }
                 : {}),
+            ...(place.offInside ? { offInside: place.offInside } : {}),
             files: [...new Set([...had.files, ...place.files])],
             ...(here === undefined ? {} : { here }),
         });

@@ -37,13 +37,16 @@ function FolderPath({ path, home }: { path: string; home: string | undefined }) 
     );
 }
 
+/** Said where a bullet stands for each folder inside one, and some of those are off (FILES-43). */
+export const OFF_INSIDE = 'Folders inside it that are switched off are not read';
+
 /* why nothing is read from a folder that is here (FILES-39, 41), or null: one with a switch on its
  * bullet has its answer there */
-function whyNotRead(row: ReadRow, hasSwitch: boolean): string | null {
+function whyNotRead(row: ReadRow, of: FolderSwitch | undefined): string | null {
     if (row.unused === 'empty')
         return 'Found on this PC, but GameSlate found nothing to read in it';
     if (row.unused === 'other') return 'Found on this PC, but not read';
-    if (hasSwitch || row.blocked === undefined) return null;
+    if (of || row.blocked === undefined) return null;
     return row.blocked === 'folder'
         ? 'Found on this PC, and switched off'
         : 'Found on this PC, but not read';
@@ -70,7 +73,7 @@ function Mark({ row, why }: { row: ReadRow; why: string | null }) {
 function Row(props: { row: ReadRow; home: string | undefined; of: FolderSwitch | undefined }) {
     const { row, home, of } = props;
     const line = of?.saving ? 'Saving…' : of?.shared;
-    const why = whyNotRead(row, of !== undefined);
+    const why = whyNotRead(row, of);
     return (
         <li className={row.here === false || (row.here && why !== null) ? 'is-missing' : undefined}>
             <span className="file-group-text">
@@ -79,6 +82,9 @@ function Row(props: { row: ReadRow; home: string | undefined; of: FolderSwitch |
                     <FolderPath path={row.path} home={home} />
                 </span>
                 <Mark row={row} why={why} />
+                {row.here && row.offInside && why === null && of?.on !== false && (
+                    <span className="file-group-also">{OFF_INSIDE}</span>
+                )}
                 {line !== undefined && <span className="file-group-also">{line}</span>}
             </span>
             {of && (
@@ -130,6 +136,12 @@ export function FileGroups(props: {
 }) {
     const { places, home, switches = [], top } = props;
     const switchOf = (folder: string | null) => switches.find(s => s.folder === folder);
+    /* the switch that decides a bullet: a subfolder that is off while the folder around it is on has
+     * its own, where this game has one for it (FILES-43) */
+    const decides = (row: ReadRow) => {
+        const around = switchOf(row.folder);
+        return around?.on && row.blocked === 'folder' ? switchOf(row.path) : around;
+    };
     const groups = readGroups(places, {
         byItself: folder => switchOf(folder) !== undefined,
         ...(top ? { top } : {}),
@@ -148,7 +160,7 @@ export function FileGroups(props: {
                                 key={`${row.folder ?? ''} ${row.each} ${row.path}`}
                                 row={row}
                                 home={home}
-                                of={switchOf(row.folder)}
+                                of={decides(row)}
                             />
                         ))}
                     </ul>

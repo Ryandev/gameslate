@@ -56,6 +56,51 @@ describe('FileGroups', () => {
         );
     });
 
+    const MODS: ReadPlace = { folder: '~/Games/X', sub: 'mods', files: ['*.o2r'], here: true };
+    const OWN: ReadPlace = { folder: '~/Games/X/mods', sub: null, files: ['*.o2r'], here: true };
+
+    it('FILES-43: a subfolder that is off while the folder around it is on has its own switch, or none, never the other’s', () => {
+        const off: ReadPlace = { ...MODS, blocked: 'folder' };
+        const onPress = vi.fn();
+        const own = sw({ folder: '~/Games/X/mods', on: false, onPress });
+        const withOwn = draw({ places: [off], switches: [sw(), own] });
+        expect(rows(withOwn)).toEqual(['/home/user/Games/X/mods Found on this PC']);
+        const [shown] = switches(withOwn);
+        expect(shown?.getAttribute('aria-checked')).toBe('false');
+        shown?.click();
+        expect(onPress).toHaveBeenCalledTimes(1);
+        const without = draw({ places: [off], switches: [sw()] });
+        expect(rows(without)).toEqual([
+            '/home/user/Games/X/modsFound on this PC, and switched off',
+        ]);
+        expect(switches(without)).toEqual([]);
+        /* the folder around it off: that is the switch that decides what is read through it */
+        const around = draw({
+            places: [off],
+            switches: [sw({ on: false }), sw({ folder: own.folder })],
+        });
+        expect(switches(around)[0]?.getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('FILES-43, 44: a folder read by its own name and through the one around it is one bullet, with its own switch', () => {
+        const r = draw({
+            places: [{ ...MODS, blocked: 'folder' }, OWN],
+            switches: [sw({ on: false }), sw({ folder: '~/Games/X/mods' })],
+        });
+        expect(rows(r)).toEqual(['/home/user/Games/X/mods Found on this PC']);
+        expect(switches(r)[0]?.getAttribute('aria-checked')).toBe('true');
+    });
+
+    it('FILES-43: "Each folder inside" says some of them are off, while its own switch is on', () => {
+        const each: ReadPlace = { ...MODS, sub: '*', offInside: true };
+        const said = (on?: boolean) =>
+            rows(draw({ places: [each], switches: on === undefined ? [] : [sw({ on })] }))[0];
+        const line = 'Folders inside it that are switched off are not read';
+        expect(said(true)).toContain(line);
+        expect(said()).toContain(line);
+        expect(said(false)).not.toContain(line);
+    });
+
     it('FILES-39: a found folder no map is built from says so, with no tick, after those that are', () => {
         const at = (name: string, unused?: 'empty' | 'other'): ReadPlace => ({
             folder: `~/${name}`,

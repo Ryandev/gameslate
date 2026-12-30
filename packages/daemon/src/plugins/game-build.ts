@@ -1,10 +1,11 @@
 import path from 'node:path';
 import type { BuildAsk, PluginManifest } from '@gameslate/sdk';
 import { lookEveryTime, type FolderChecksAt } from '../game-folders/folder-checks.js';
-import { folderResolver, type PcGameFolders } from '../game-folders/game-folders.js';
+import type { PcGameFolders } from '../game-folders/game-folders.js';
 import { lastRunOf } from '../assets/build-record.js';
-import { folderIsBlocked, mapsHeldFor, type BlocksNow } from '../attach/reading-blocks.js';
+import { mapsHeldFor, type BlocksNow } from '../attach/reading-blocks.js';
 import type { PluginControl } from './control.js';
+import { nothingReadFrom } from './listed-places.js';
 import type { ListingLook } from './listing-look.js';
 
 type Game = PluginManifest['games'][number];
@@ -42,8 +43,8 @@ export function buildFolder(control: PluginControl, game: Game, at: AskedOf): st
     /* a game held from building maps has no folder, one that appears while the daemon runs too
      * (SETTINGS-670): the Map must not ask for a build the PC refuses */
     if (mapsHeldFor(blocks, at.pluginId, game.id)) return undefined;
-    const { buildable } = checksOf(at).of(game, at);
-    return buildable.find(folder => !folderIsBlocked(blocks.folders, folder, folderResolver(pc)));
+    const { buildable, readFrom } = checksOf(at).of(game, at);
+    return buildable.find(folder => !nothingReadFrom({ look: { pc }, blocks }, folder, readFrom));
 }
 
 /** How the last run of this asset code ended when it was the player's no: a cancel or a failure

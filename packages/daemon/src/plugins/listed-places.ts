@@ -5,7 +5,8 @@ import {
     type BlocksNow,
     type FolderResolver,
 } from '../attach/reading-blocks.js';
-import { folderResolver } from '../game-folders/game-folders.js';
+import { folderResolver, writtenPath, type PcGameFolders } from '../game-folders/game-folders.js';
+import { isInsideOff, offDirs, withOffInside } from '../game-folders/switched-off.js';
 import type { ListingLook } from './listing-look.js';
 
 /*
@@ -32,16 +33,38 @@ const withOff = (place: ReadPlace, blocked: Off): ReadPlace =>
 
 /** Each game's folders as the list says them: off where the player blocked the folder or the game, the
  * game's maps are held (SETTINGS-672), or what was blocked can't be read. */
-export const listedPlaces =
-    ({ look, blocks }: At, of: { pluginId: string; paired: boolean }) =>
-    (game: Game): ReadPlace[] =>
+export const listedPlaces = ({ look, blocks }: At, of: { pluginId: string; paired: boolean }) => {
+    const resolve = folderResolver(look.pc);
+    const off = blocks.kind === 'ok' ? offDirs(blocks.folders, look.pc) : [];
+    return (game: Game): ReadPlace[] =>
         look.checks.places(game, of).map(place => {
             if (blocks.kind === 'problem') return withOff(place, 'game');
             const folder =
                 mapsHeldFor(blocks, of.pluginId, game.id) ||
-                folderIsBlocked(blocks.folders, place.folder, folderResolver(look.pc));
-            return withOff(place, offFor({ folder, game: blocks.games.has(game.id) }));
+                folderIsBlocked(blocks.folders, place.folder, resolve);
+            const own = offFor({ folder, game: blocks.games.has(game.id) });
+            const from = writtenPath(resolve(place.folder), look.pc.homePath);
+            return own === 'folder'
+                ? withOff(place, own)
+                : withOffInside(withOff(place, own), from, off, look.pc);
         });
+};
+
+/** Whether nothing is read from a folder a game is offered: it is switched off, or each of its files is
+ * in one that is (FILES-43). */
+export function nothingReadFrom(
+    { look, blocks }: { look: Pick<ListingLook, 'pc'>; blocks: BlocksNow },
+    folder: string,
+    readFrom: ReadonlyArray<readonly [string, readonly string[]]>,
+): boolean {
+    if (blocks.kind === 'problem') return true;
+    const resolve = folderResolver(look.pc);
+    if (folderIsBlocked(blocks.folders, folder, resolve)) return true;
+    const dirs = readFrom.find(([name]) => name === folder)?.[1] ?? [];
+    const off = offDirs(blocks.folders, look.pc);
+    const from = resolve(folder);
+    return dirs.length > 0 && dirs.every(dir => isInsideOff({ dir, from }, off, look.pc));
+}
 
 /** One game's found folder, and the folders the plugin's games are offered. */
 interface FoundOf {
@@ -53,7 +76,11 @@ interface FoundOf {
 /* Which folders are off once the player said yes to the folder found for a game, as the permission
  * writer leaves them (SETTINGS-286, 670, 671): a hold on the game's maps ends, the found folder is on,
  * and the other folders offered now are switched off one by one. Without a hold nothing changes. */
-function offAfterYes(blocks: Held, of: FoundOf, at: { dir: string; resolve: FolderResolver }) {
+function offAfterYes(
+    blocks: Held,
+    of: FoundOf,
+    at: { dir: string; resolve: FolderResolver; pc: PcGameFolders },
+) {
     const { pluginId, game, offered } = of;
     const isFound = (folder: string) => at.resolve(folder) === at.dir;
     const held = mapsHeldFor(blocks, pluginId, game.id);
@@ -72,11 +99,21 @@ function offAfterYes(blocks: Held, of: FoundOf, at: { dir: string; resolve: Fold
             (mapsHeldFor(blocks, pluginId, gameId) && !ended(gameId))
         );
     };
-    return (gameId: string, place: ReadPlace): ReadPlace =>
-        withOff(
-            place,
-            offFor({ folder: isOff(gameId, place.folder), game: blocks.games.has(gameId) }),
-        );
+    const found = at.pc.host.ruleForm(at.dir);
+    const off = [
+        ...offDirs(blocks.folders, at.pc),
+        ...(held ? [...keptOff].map(dir => at.pc.host.ruleForm(dir)) : []),
+    ].filter(dir => !held || dir !== found);
+    return (gameId: string, place: ReadPlace): ReadPlace => {
+        const own = offFor({
+            folder: isOff(gameId, place.folder),
+            game: blocks.games.has(gameId),
+        });
+        const from = writtenPath(at.resolve(place.folder), at.pc.homePath);
+        return own === 'folder'
+            ? withOff(place, own)
+            : withOffInside(withOff(place, own), from, off, at.pc);
+    };
 }
 
 /** The folder found for a game, with everything a build's question lists beside it, each folder once,
@@ -99,7 +136,11 @@ export const foundAsAsked =
         const after =
             blocks.kind === 'problem'
                 ? (_gameId: string, place: ReadPlace) => withOff(place, 'game')
-                : offAfterYes(blocks, { pluginId, game, offered }, { dir: offerDir, resolve });
+                : offAfterYes(
+                      blocks,
+                      { pluginId, game, offered },
+                      { dir: offerDir, resolve, pc: look.pc },
+                  );
         const places = found.places.map(p => after(game.id, p));
         const listed = manifest.games.flatMap(g =>
             look.checks.places(g, owner).map(p => after(g.id, p)),
