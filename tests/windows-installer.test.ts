@@ -433,7 +433,7 @@ describe('the build tool', () => {
         expect(installer).toMatch(/node tools\/package-windows-installer\.mjs/);
         expect(installer).not.toMatch(/yarn install|secrets\.|contents: write/);
         const publish = RELEASE.slice(RELEASE.indexOf('\n  publish:\n'));
-        expect(publish).toMatch(/needs: \[build, installer, sign\]/);
+        expect(publish).toMatch(/needs: \[page, build, installer, sign\]/);
         expect(publish).toMatch(/"GameSlate-\$v-Setup\.exe" "GameSlate-\$v-Setup\.exe\.sha256"/);
     });
 });

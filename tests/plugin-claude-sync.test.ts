@@ -154,7 +154,7 @@ describe('plugin-claude-sync', () => {
             { file: 'CLAUDE.plugin.md', state: 'same' },
             { file: 'GEMINI.plugin.md', state: 'missing' },
         ]);
-        applyPlan(tpl, repo, plan, targetOf);
+        applyPlan(tpl, repo, plan, { targetOf });
         const read = (f: string) => fs.readFileSync(path.join(repo, f), 'utf8');
         expect([read('AGENTS.md'), read('GEMINI.md')]).toEqual(['agents2', 'gemini1']);
         expect(fs.readdirSync(repo).sort()).toEqual(['AGENTS.md', 'CLAUDE.md', 'GEMINI.md']);

@@ -6,18 +6,23 @@ export function classify(
     copy: string | undefined,
     earlier: readonly string[],
 ): CopyState;
+/* a template file's name in the repo, and its text as the repo holds it */
+interface Placing {
+    targetOf?: (file: string) => string;
+    fill?: (text: string, repoDir: string) => string;
+}
 export function planRepo(
     templateDir: string,
     repoDir: string,
     earlierOf: (file: string) => readonly string[],
-    options?: { files?: readonly string[]; targetOf?: (file: string) => string },
+    options?: { files?: readonly string[] } & Placing,
 ): { file: string; state: CopyState }[];
 export function withoutSkipped(repos: readonly string[], skipped: ReadonlySet<string>): string[];
 export function applyPlan(
     templateDir: string,
     repoDir: string,
     plan: readonly { file: string; state: CopyState }[],
-    targetOf?: (file: string) => string,
+    options?: Placing,
 ): string[];
 export function pluginReposIn(parent: string): string[];
 export type Committer = (repo: string, paths: string[], message: string, logFd: number) => number;
@@ -31,7 +36,9 @@ export interface SyncPart {
     /* a part read from elsewhere than the template: the core's own copies */
     base?: string;
     earlierOf?: (file: string) => readonly string[];
+    fill?: (text: string, repoDir: string) => string;
 }
+export function filledPart(copies: ReadonlyArray<readonly [string, string]>): SyncPart;
 export function copiesPart(options: {
     base: string;
     copies: ReadonlyArray<readonly [string, string]>;
