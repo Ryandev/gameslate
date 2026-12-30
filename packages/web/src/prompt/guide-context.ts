@@ -86,6 +86,7 @@ export function guideContext(deps: GuideContextDeps): GuideContext {
         iconFor: id => iconSrc(items.get(id)?.icon),
         iconSrc,
         mapOf: id => (id === here ? deps.locMap : deps.locationNames?.[id ?? '']?.map),
+        state: deps.gameState ?? null,
     });
     const stepArt = (step: WalkthroughStep, chapterLocationId: string | undefined) => {
         const here = deps.gameState?.locationId;
