@@ -1886,6 +1886,58 @@ describe('the console launchers', () => {
         expect(recordLines(pc)).toHaveLength(names.length - 1);
     });
 
+    it('LINUXINSTALL-46: a launcher copied by hand that equals the release is taken over: recorded, nothing written, nothing beside it', async () => {
+        server.publish(build(VERSION));
+        const pc = newPc(server);
+        const [firstFrom] = LAUNCHERS[0] ?? [];
+        const text = read(REPO, firstFrom ?? 'missing');
+        write(binOf(pc, first), text, 0o755);
+        const before = fs.statSync(binOf(pc, first)).mtimeMs;
+        const run = await pc.run();
+        expect(run.code, run.err).toBe(0);
+        expect(fs.statSync(binOf(pc, first)).mtimeMs).toBe(before);
+        expect(fs.existsSync(binOf(pc, `${first}.new`))).toBe(false);
+        expect(recordLines(pc)).toContain(lineOf(first, text));
+        expect(recordLines(pc)).toHaveLength(names.length);
+        expect(run.out).not.toContain('you changed');
+        /* a rerun changes nothing */
+        const again = await pc.run();
+        expect(again.out).toContain('Nothing to change');
+    });
+
+    it('LINUXINSTALL-47: a launcher name that is a link or not a plain file is left alone and named, with nothing beside it', async () => {
+        server.publish(build(VERSION));
+        const pc = newPc(server);
+        const target = path.join(pc.home, 'elsewhere');
+        const [firstFrom] = LAUNCHERS[0] ?? [];
+        /* one link to a file equal to the release's, one to a different file, one a folder */
+        write(target, read(REPO, firstFrom ?? 'missing'), 0o755);
+        fs.mkdirSync(binOf(pc), { recursive: true });
+        fs.symlinkSync(target, binOf(pc, first));
+        const other = path.join(pc.home, 'other-target');
+        write(other, 'mine\n', 0o755);
+        fs.symlinkSync(other, binOf(pc, second));
+        const third = names[2] ?? 'no-launcher';
+        fs.mkdirSync(binOf(pc, third));
+        const run = await pc.run();
+        expect(run.code, run.err).toBe(0);
+        for (const name of [first, second]) {
+            expect(fs.lstatSync(binOf(pc, name)).isSymbolicLink(), name).toBe(true);
+            expect(fs.existsSync(binOf(pc, `${name}.new`)), name).toBe(false);
+        }
+        expect(read(target).equals(read(REPO, firstFrom ?? 'missing'))).toBe(true);
+        expect(read(other).toString()).toBe('mine\n');
+        expect(fs.statSync(binOf(pc, third)).isDirectory()).toBe(true);
+        expect(fs.existsSync(binOf(pc, `${third}.new`))).toBe(false);
+        expect(run.out).toContain(`left ${first} in`);
+        expect(run.out).toContain('it is a link');
+        expect(run.out).toContain(`left ${second} in`);
+        expect(run.out).toContain(`left ${third} in`);
+        expect(run.out).toContain('it is not a plain file');
+        const recorded = recordLines(pc).map(l => l.split('  ')[1]);
+        for (const name of [first, second, third]) expect(recorded).not.toContain(name);
+    });
+
     it('LINUXINSTALL-43: an update that does not start puts the launchers and their record back', async () => {
         server.publish(build('1.2.3'));
         const pc = newPc(server);

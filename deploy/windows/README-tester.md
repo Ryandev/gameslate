@@ -104,7 +104,7 @@ Playing
    disc, and play. Your phone follows the game.
    For Ship of Harkinian or 2 Ship 2 Harkinian, start the game as you always do. The first time,
    Mabel asks whether it may read it: press Allow. Its maps are drawn from your own files: open
-   Settings (the cog), Games, the game, then "Review files" and "Allow and build". All of them took
+   Settings (the cog), Supported games, the game, then "Review files" and "Allow and build". All of them took
    11 to 18 minutes on a Windows 11 laptop with the game closed, and much longer with it running.
    Enemies have health bars there too, but one going down hasn't been watched on Windows yet. Mods
    aren't checked: a modded game may show wrong things.

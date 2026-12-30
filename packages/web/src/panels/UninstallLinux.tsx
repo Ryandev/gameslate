@@ -9,7 +9,7 @@ export const LINUX_UNINSTALL_SAYS =
 export const LINUX_UNINSTALL_COMMANDS = [
     'systemctl --user disable --now mabel.service',
     'rm -f ~/.config/systemd/user/mabel.service ~/.local/bin/mabel',
-    '(cd ~/.local/bin && while read -r h n; do [ -e "$n" ] || continue; echo "$h  $n" | sha256sum -c --status && rm "$n" || echo "left ~/.local/bin/$n"; done) < ~/.local/share/mabel/launchers.sha256',
+    '(cd ~/.local/bin && while read -r h n; do [ -e "$n" ] || [ -L "$n" ] || continue; [ ! -L "$n" ] && [ -f "$n" ] && echo "$h  $n" | sha256sum -c --status && rm "$n" || echo "left ~/.local/bin/$n"; done) < ~/.local/share/mabel/launchers.sha256',
     'systemctl --user daemon-reload',
     '~/.local/share/mabel/gs-steam-entry shortcut remove && rm -rf ~/.local/share/mabel',
 ].join('\n');

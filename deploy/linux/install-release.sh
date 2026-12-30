@@ -312,6 +312,7 @@ fi
 # other is the player's: it stays, and the release's copy is put beside it as <name>.new.
 LAUNCHERS=''
 LAUNCH_KEPT=''
+LAUNCH_SKIPPED=''
 # launcher_recorded <name>: the sha256 the install recorded for it, or nothing
 launcher_recorded() {
   [ -f "$LAUNCHER_RECORD" ] || return 0
@@ -325,6 +326,11 @@ for src in "$HERE"/bin/*; do
   name="${src##*/}"
   [ "$name" != "$(basename "$BIN/mabel")" ] || continue
   LAUNCHERS="$LAUNCHERS $name"
+  # a link, a folder or any other non-plain file is never written through or beside (LINUXINSTALL-47)
+  if [ -L "$BIN/$name" ] || { [ -e "$BIN/$name" ] && [ ! -f "$BIN/$name" ]; }; then
+    LAUNCH_SKIPPED="$LAUNCH_SKIPPED $name"
+    continue
+  fi
   same_file "$src" "$BIN/$name" && continue
   put="$name"
   if [ -e "$BIN/$name" ] || [ -L "$BIN/$name" ]; then
@@ -347,6 +353,7 @@ make_launcher_record() {
     done < "$LAUNCHER_RECORD"
   fi
   for name in $LAUNCHERS; do
+    case " $LAUNCH_SKIPPED " in *" $name "*) continue ;; esac
     if same_file "$HERE/bin/$name" "$BIN/$name" || case " $LAUNCH_PUT " in *" $name "*) true ;; *) false ;; esac; then
       printf '%s  %s\n' "$(sha256_of "$HERE/bin/$name")" "$name"
     else
@@ -557,7 +564,11 @@ if [ -n "$NEW_PROGRAM" ]; then did "installed Mabel $VERSION"; else unchanged "M
 if [ -n "$NEW_NODE" ]; then did "installed Node $("$DATA/node/bin/node" --version), which only Mabel uses"; else unchanged "Node $("$DATA/node/bin/node" --version) is installed"; fi
 if [ -n "$NEW_CMD" ]; then did "put the mabel command in $BIN"; else unchanged "the mabel command is in $BIN"; fi
 if [ -n "$LAUNCHERS" ]; then
-  if [ -n "$LAUNCH_PUT" ]; then did "put the console launchers in $BIN:$LAUNCH_PUT"; elif [ -z "$LAUNCH_KEPT" ]; then unchanged "the console launchers are in $BIN"; fi
+  if [ -n "$LAUNCH_PUT" ]; then did "put the console launchers in $BIN:$LAUNCH_PUT"; elif [ -z "$LAUNCH_KEPT$LAUNCH_SKIPPED" ]; then unchanged "the console launchers are in $BIN"; fi
+  for left in $LAUNCH_SKIPPED; do
+    if [ -L "$BIN/$left" ]; then why='a link'; else why='not a plain file'; fi
+    echo "  left $left in $BIN: it is $why"
+  done
   for kept in $LAUNCH_KEPT; do echo "  kept your $kept in $BIN, which you changed: this release's is beside it as $kept.new"; done
 fi
 if [ -n "$NEW_UNIT" ]; then did "wrote the $SERVICE user service"; else unchanged "the $SERVICE user service is set up"; fi

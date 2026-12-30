@@ -53,22 +53,25 @@ on the same network.
    `xbox360-mabel <disc image>` runs EmuDeck's Xenia (under Proton) on an Xbox 360 game. A game Mabel knows
    but you started another way isn't read: the app says "Launch <game> through Mabel to read it",
    with that launch option.
-6. The release has the plugins listed in the README's Supported games section built in. To add another, open the settings (the
-   cog) on your phone, paste the plugin's manifest URL under "Add plugin" (for a GitHub release,
+6. The release holds no plugins: Mabel downloads the ones named in `plugins-wanted.json` (step 1) the
+   first time it starts, so a hand install that made no such file has none, and no game is supported
+   until you add them. Either make that file as step 1 says and start Mabel again after changing its
+   `installId`, or open the settings (the cog) on your phone, paste the plugin's manifest URL under
+   "Add plugin" (for a GitHub release,
    `https://github.com/<owner>/<repo>/releases/latest/download/manifest.json`), check the games and
-   permissions it shows, and confirm. Added plugins live in `~/.local/share/mabel/installed/`.
+   permissions it shows, and confirm. Plugins live in `~/.local/share/mabel/installed/`.
 7. To uninstall (the one-line install, or these steps), close Steam, then run in a terminal on the PC:
    ```
    systemctl --user disable --now mabel.service
    rm -f ~/.config/systemd/user/mabel.service ~/.local/bin/mabel
-   (cd ~/.local/bin && while read -r h n; do [ -e "$n" ] || continue; echo "$h  $n" | sha256sum -c --status && rm "$n" || echo "left ~/.local/bin/$n"; done) < ~/.local/share/mabel/launchers.sha256
+   (cd ~/.local/bin && while read -r h n; do [ -e "$n" ] || [ -L "$n" ] || continue; [ ! -L "$n" ] && [ -f "$n" ] && echo "$h  $n" | sha256sum -c --status && rm "$n" || echo "left ~/.local/bin/$n"; done) < ~/.local/share/mabel/launchers.sha256
    systemctl --user daemon-reload
    ~/.local/share/mabel/gs-steam-entry shortcut remove && rm -rf ~/.local/share/mabel
    ```
    The first stops the service and takes it out of your login; the second removes the unit and the
    `mabel` command; the third removes the console launchers (`n64-mabel` and the like) the
    one-line install put in `~/.local/bin`, each only if it is still the file the install recorded
-   (one you changed, or copied there by hand, stays and its name is printed, as does any
+   (one you changed, copied there by hand, or that is now a link, stays and its name is printed, as does any
    `<name>.new` the install left beside it: delete those yourself; with a hand install there is
    no record, so it prints an error and removes none); the last takes Mabel out of Steam, if you
    added it there (Steam has to be closed, or it says so and stops), then removes the program folder, which also holds the

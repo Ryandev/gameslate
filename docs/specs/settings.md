@@ -1964,7 +1964,7 @@ Permissions page (a separate job).
   matches." and draws no group. Typing never changes the address.
 - **SETTINGS-374** A game's page has its own address, `#settings/games/<id>`; the id is matched
   against the games the PC lists and is never used to build a path or markup, so an id it doesn't
-  list opens the list. Breadcrumbs read Settings, Games, the game's title. Back from the game
+  list opens the list. Breadcrumbs read Settings, Supported games, the game's title. Back from the game
   returns to the same place in the list.
 - **SETTINGS-375** The game's page has a
   "Provided by" row, "<plugin name>" with its version, that opens that plugin's page

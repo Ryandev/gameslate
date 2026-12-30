@@ -1,6 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import {
+    existsSync,
+    lstatSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    symlinkSync,
+    writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -51,6 +60,37 @@ describe('the Linux uninstall commands', () => {
             expect(out).toContain('left ~/.local/bin/two-launcher');
             expect(out).not.toContain('one-launcher');
             expect(out).not.toContain('three-launcher');
+        } finally {
+            rmSync(home, { recursive: true, force: true });
+        }
+    });
+
+    it('UNINSTALL-12: a launcher name that is a link stays, even when what it points at matches the record, and is named', () => {
+        const line = LINUX_UNINSTALL_COMMANDS.split('\n').find(l => l.includes('launchers.sha256'));
+        const home = mkdtempSync(join(tmpdir(), 'gs-uninstall-'));
+        try {
+            const bin = join(home, '.local/bin');
+            mkdirSync(bin, { recursive: true });
+            mkdirSync(join(home, '.local/share/mabel'), { recursive: true });
+            const sha = (text: string): string => createHash('sha256').update(text).digest('hex');
+            writeFileSync(join(home, 'target'), 'as installed\n');
+            symlinkSync(join(home, 'target'), join(bin, 'one-launcher'));
+            writeFileSync(
+                join(home, '.local/share/mabel/launchers.sha256'),
+                `${sha('as installed\n')}  one-launcher\n`,
+            );
+            const shim = join(home, 'shim');
+            mkdirSync(shim);
+            writeFileSync(join(shim, 'sha256sum'), '#!/bin/sh\nexec shasum -a 256 "$@"\n', {
+                mode: 0o755,
+            });
+            const out = execFileSync('sh', ['-c', line ?? 'false'], {
+                env: { PATH: `${process.env.PATH ?? ''}:${shim}`, HOME: home },
+                encoding: 'utf8',
+            });
+            expect(lstatSync(join(bin, 'one-launcher')).isSymbolicLink()).toBe(true);
+            expect(existsSync(join(home, 'target'))).toBe(true);
+            expect(out).toContain('left ~/.local/bin/one-launcher');
         } finally {
             rmSync(home, { recursive: true, force: true });
         }

@@ -248,6 +248,9 @@ No plugin text, path or URL is in any of it, and no route takes a path.
   which removes the record with the data folder and must stay last (SETTINGS-771). A
   `<name>.new` the install made beside a changed launcher is the player's to delete.
   (the lead, #1120)
+- **UNINSTALL-12** The same line removes only a plain file that is not a link: a launcher name that
+  is now a link, or not a plain file, stays whatever it points at, and the line prints "left <path>"
+  for it as it does for a changed one. (the lead, #1120)
 
 ## Not in this slice
 

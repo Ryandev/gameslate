@@ -319,6 +319,15 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   launcher, such as one it installed, with the game; and where that is written
   (`docs/install-linux-manual.md`, step 5). It says nothing of consoles when the release holds no
   launcher. It comes before the Steam question, so `install-open` is still the last thing it does.
+- **LINUXINSTALL-46** A launcher already in `~/.local/bin` that no install recorded and that equals
+  the release's (copied there by hand, `docs/install-linux-manual.md` step 3) is taken over: the
+  install records it, writes nothing, puts no `<name>.new` and says nothing but "unchanged". One that
+  differs and has no record is treated as the player's change (LINUXINSTALL-44). (the lead, #1120)
+- **LINUXINSTALL-47** A launcher's name that is a link, or is not a plain file (a folder, a pipe),
+  is left alone whatever it holds or points at: nothing is written through it or beside it (no
+  `<name>.new`: that copy is only for a changed plain file), it gets no line in the record, and the
+  output names it and says why ("left <name> in <folder>: it is a link" or "... it is not a plain
+  file"). (the lead, #1120)
 - _LINUXINSTALL-21 (not built: needs the updater, `updates.md` UPDATES-08 builds it in the Windows
   tester's build only) Automatic updates on Linux, with Settings' switch, from the same signed
   manifest. Until then re-running the install line updates._
