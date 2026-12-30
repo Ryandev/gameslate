@@ -1,3 +1,4 @@
+import type { CloseUpImage } from './map/close-up.js';
 import { isValidAssetOutput, type AssetOutput, type AssetOutputWire } from './assets.js';
 
 /*
@@ -50,6 +51,13 @@ export function builtAssetProblems(assets: readonly AssetBuild[]): string[] {
             a.outputs.flatMap(o => (o.kind === 'floorplan' ? [floorplanFile(o.id)] : [])),
         ),
     );
+    const pictures = new Map(
+        assets.flatMap(a =>
+            a.outputs.flatMap(o =>
+                o.kind === 'image' && o.purpose === 'map' ? [[o.id, o] as const] : [],
+            ),
+        ),
+    );
     return assets.flatMap(({ id, outputs }) => [
         ...outputs.flatMap(o =>
             isValidAssetOutput(o) ? [] : [`${id}: its ${o.kind} ${o.id} isn't one the core takes`],
@@ -57,5 +65,28 @@ export function builtAssetProblems(assets: readonly AssetBuild[]): string[] {
         ...floorplansFromOtherAssets(outputs).flatMap(svg =>
             built.has(svg) ? [] : [`${id}: a map layer draws ${svg}, which no asset builds`],
         ),
+        ...closeUpImagesOf(outputs).flatMap(image => {
+            const made = pictures.get(image.id);
+            if (!made) return [`${id}: a close picture is ${image.id}, which no asset builds`];
+            return made.width === image.width && made.height === image.height
+                ? []
+                : [
+                      `${id}: a close picture says ${image.id} is ${image.width}x${image.height}, built ${made.width}x${made.height}`,
+                  ];
+        }),
     ]);
+}
+
+/* every close picture image one asset's location and shared layers name (MAP-605) */
+function closeUpImagesOf(outputs: readonly AssetOutput[]): CloseUpImage[] {
+    const layers = outputs.flatMap(o =>
+        o.kind === 'location'
+            ? (o.location.map?.layers ?? [])
+            : o.kind === 'sharedLayers'
+              ? o.layers
+              : [],
+    );
+    return layers.flatMap(layer =>
+        Object.values(layer.closeUp?.cells ?? {}).flatMap(cell => cell.images),
+    );
 }

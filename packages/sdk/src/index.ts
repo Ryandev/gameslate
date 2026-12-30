@@ -7,6 +7,7 @@ export * from './registry.js';
 export * from './map/levels.js';
 export * from './map/camera-projection.js';
 export * from './map/goal-pins.js';
+export * from './map/close-up.js';
 export * from './map/place-links.js';
 export * from './map/room-things.js';
 export * from './logic.js';

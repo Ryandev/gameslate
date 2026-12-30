@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CELL_ID_PATTERN } from './cell-id.js';
 import { ConditionSchema } from './condition.js';
+import { CloseUpSchema, closeUpBoxProblems } from './map/close-up.js';
 import { CameraSchema } from './map/camera-schema.js';
 import { levelProblems } from './map/levels.js';
 import { RoomThingSchema } from './map/room-things.js';
@@ -189,6 +190,9 @@ export const MapLayerSchema = z.object({
     /** the things to use in its rooms, by the catalogue's `roomThings` kinds: never drawn, told to
      * the player's AI when they ask from that room (CHAT-20, sdk 0.58.0) */
     things: z.array(RoomThingSchema).max(2000).optional(),
+    /** a close picture of each cell, drawn in the place of its flat drawing once the Map is zoomed
+     * in (MAP-603, MAP-604, sdk NEXT); an older core drops it and draws as before */
+    closeUp: CloseUpSchema.optional(),
 });
 export type MapLayer = z.infer<typeof MapLayerSchema>;
 
@@ -296,7 +300,30 @@ export const GameManifestSchema = GameManifestObjectSchema.superRefine((m, ctx) 
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['locations'], message });
     for (const message of placeLinkProblems(m))
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['locations'], message });
+    for (const message of manifestCloseUpProblems(m))
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['locations'], message });
 });
+
+/* MAP-604: a close picture's box lies inside its floor's canvas (a floor's own, else its place's);
+ * a shared floor with no canvas of its own has no place's to hold it to here */
+function manifestCloseUpProblems(
+    m: Pick<z.infer<typeof GameManifestObjectSchema>, 'locations' | 'sharedLayers'>,
+): string[] {
+    const own = Object.entries(m.locations).flatMap(([placeId, loc]) =>
+        (loc.map?.layers ?? []).flatMap(layer => {
+            const viewBox = layer.viewBox ?? loc.map?.viewBox;
+            return layer.closeUp && viewBox
+                ? closeUpBoxProblems(layer.closeUp, viewBox, `${placeId} ${layer.id}`)
+                : [];
+        }),
+    );
+    const shared = (m.sharedLayers ?? []).flatMap(layer =>
+        layer.closeUp && layer.viewBox
+            ? closeUpBoxProblems(layer.closeUp, layer.viewBox, `shared ${layer.id}`)
+            : [],
+    );
+    return [...own, ...shared];
+}
 export type GameManifest = z.infer<typeof GameManifestSchema>;
 
 export const HintNodeSchema = z.object({

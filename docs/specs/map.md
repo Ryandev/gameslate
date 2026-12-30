@@ -1903,3 +1903,39 @@ outline would lose its lines, and in places it lies apart from where the player 
   banner's tap goes to it. The screen that asked moves as before (MAP-13), and the PC telling it of its
   own route changes nothing on it. _(2026-12-30: "Show on map" on a phone moved the iPad beside it to a
   floor the player wasn't on; ITEMS-51 already said it keeps the player's floor)_
+
+### Close pictures of a floor's rooms (Hollow Knight's real rooms, zoomed in; #1152)
+
+A layer may give each of its cells a close picture, drawn in the place of the cell's flat drawing once
+the Map is zoomed in. One picture of a floor would be hundreds of megabytes decoded, so there is one
+for each room, loaded as it comes into view and held to a budget. Part 1 is the sdk's field and the
+one pure choice of what to draw, load and drop; the drawing of it on the Map is not built yet.
+
+- **MAP-603** A map layer may carry `closeUp`: `from` (the Map's zoom from which the pictures are drawn) and
+  `cells`, a record by cell id of a `box` (x, y, width, height in the floor's viewBox units) and 1 to 3
+  `images` (`id`, own `width` and `height` in pixels). A layer without it reads and is drawn as before,
+  and a shared floor may carry it. _(sdk NEXT: an older core drops the field)_
+- **MAP-604** The registry refuses a `closeUp` whose `from` is not over 1 or is over 6, a cell id that is not
+  one, a cell with no image or more than 3, images not in rising size, a box with no width or height, and
+  a box outside its floor's viewBox (the floor's own, else its place's).
+- **MAP-605** `builtAssetProblems` names a close picture's id that no asset of the game builds as an image
+  for the map, and one built at another size than the layer says; a picture not built yet is never a
+  fault of the writer.
+- **MAP-606** The choice of what to draw is one pure function (`closeUpPlan`). A picture is drawn when the
+  zoom is `from` or more, and stays drawn until it is under 0.9 x `from`. In Outline, and on a map
+  tilted or turned, nothing is drawn, loaded or held.
+- **MAP-607** Only a cell the cell view says is `shown` is in any list of the plan, the load list too:
+  a cell in fog, held back, secret or not drawn is never asked for.
+- **MAP-608** Only the pictures whose box touches the part on the screen, or half a screen round it, are
+  loaded, the nearest to the middle first, at most 4 at a time.
+- **MAP-609** The size is the smallest image with at least 0.75 of the device pixels the box covers, else
+  the biggest. A zoom that settles on another size loads that one and keeps what is drawn until it is
+  decoded.
+- **MAP-610** What is held, on the screen or not, never passes 64 MB (width x height x 4). Before loading
+  past it, those furthest out of view go first; when those in view do not fit alone, the biggest take
+  their smaller image, and a room that still does not fit keeps its flat drawing.
+- **MAP-611** A zoom back out under the line, a change of floor, or a mode that draws none drops all.
+- **MAP-612** While zooming the plan loads nothing and changes no size: what is held stays.
+- **MAP-613** An id the build has not listed is not asked for. One that is listed and failed is asked for
+  again at MAP-585's pace (`retryDelayMs`), never sooner.
+- _MAP-614 (not built: part 2): the Map draws the plan: the flat drawing of a cell stays until its close picture is decoded, a fade of about 150 ms (none with reduced motion), dropped pictures are out of the page with `src` cleared, and everything else on the Map is as before._
