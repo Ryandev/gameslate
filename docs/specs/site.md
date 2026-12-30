@@ -29,7 +29,7 @@ one wins). `tools/build-site.mjs` writes it all from `tools/site/`.
 - **A game's window is that game's page.** The script fetches `games/<game>/` and shows its article,
   so there is one text, and a game has an address to share.
 - **The demo in place is the demo.** Its app shows no cog, as nothing there can be set, and nothing of
-  the frame shows until its page is clear. "Play it now" puts `demo/?stage` in a frame over the drawn
+  the frame shows until its page is clear. "Try it" puts `demo/?stage` in a frame over the drawn
   television and tablet: the demo page with all but the game's screen and the app hidden. Nothing
   of its 31 MB is fetched before the press. A phone or a small window gets a link to the demo instead.
 - **What is worked out, and what is kept by hand.** The games, stars, feature lists and "Verified"
@@ -76,6 +76,9 @@ Each was true when written, or nearly. The page has the second column.
 | 39 games supported | Counted from the records: every game the release carries, once each, tested or not (51 in 2.5.0) | SITE-10 |
 | Every game is a plugin, and you can add one at any time without waiting for a new version of Mabel. | Any game can be added. Each one is a plugin, so there’s no waiting for a new version of Mabel. | The maintainer, 2026-12-30 |
 | … your phone, your tablet or a spare monitor can show it. | … your phone, tablet or spare monitor can show it, or all of them at once. | The maintainer, 2026-12-30 |
+| Know where to go and what you’ve missed, without spoilers. Live on your phone, tablet or any second screen, while you play on your PC. | Your missing game guide. See where to go and what you’ve missed, without spoilers, as you play along. | The maintainer, 2026-12-30: say what it is |
+| Your game · Your own second screen | Mabel on your second screen, under the tablet alone | The maintainer, 2026-12-30 |
+| Play it now · A real game, live in your browser. No install, no sign-up, about 31 MB. | Try it* · *A real game, live in your browser. No install, no sign-up, ~31 MB. | The maintainer, 2026-12-30: the line reads as the button’s |
 
 ## Before the site is published
 
@@ -85,8 +88,9 @@ A merge to `main` publishes the site and shows the README, so these come before 
   failed every night by 2026-12-29; a run by hand passed on 2026-12-30. The line that was approved,
   "Nightly mutation tests, which look for weak tests.", goes back once a night has.
 - [ ] The nightly audit's last run passed.
-- [ ] The maintainer has seen the tabs' pictures, and the build on `main` is given them (SITE-07): until
-  it is, `ready.mjs` stops the publishing (SITE-28).
+- [x] The maintainer has seen the tabs' pictures (2026-12-30).
+- [ ] They are in `mabelguide/site-pictures`, and `COMMIT` in `tools/site/fetch-tab-pictures.mjs` is
+  its commit (SITE-38): until it is, the workflow stops before it builds.
 
 ## Fields that leave the browser
 
@@ -96,10 +100,14 @@ None. No page has a form, stores anything or loads anything from another address
 
 - **SITE-01** The site's root is the front page and the live demo is at `demo/`. The first button of the
   front page plays or opens the demo and is in the first screen at 1440 and 820 px wide (on a phone it
-  comes under the two pictures, as approved): "Play it now" where the page can play it in place
-  (SITE-25), else a link, "Try the demo", which on a touch screen reads "Watch the demo". Under it the page says how much is downloaded. The demo's header links
+  comes under the two pictures, as approved): "Try it" where the page can play it in place
+  (SITE-25), else a link, "Try the demo", which on a touch screen reads "Watch the demo". Under it the page says how much is downloaded; an
+  asterisk after the label leads to that line, and a screen reader gets the line as the button's description
+  and no asterisk. The demo's header links
   back to the front page (44 px tall, the way back on a phone, and "About Mabel" on a wider screen).
-- **SITE-02** The front page names what ships, a feature a tab (SITE-07), read-only by design, and
+- **SITE-02** Under the headline, on one line where there is room and with no word left alone where there isn't, the opening says
+  "Your missing game guide. See where to go and what you've missed, without spoilers, as you play along." The tablet
+  is captioned "Mabel on your second screen", and the television has no caption. The front page names what ships, a feature a tab (SITE-07), read-only by design, and
   Windows and Linux. macOS is named only to say no, with the reason, and that a Mac can be the second
   screen. No sentence says nothing leaves the PC without naming Chat.
 - **SITE-03** It says how to get the app on Windows and on Linux: the Windows button opens the latest
@@ -119,7 +127,7 @@ None. No page has a form, stores anything or loads anything from another address
   Plugins has the command that starts one in it; each other shows the app beside a different game, never
   Freedoom, with that game's credit under it: a tablet's screen, or a phone's on a phone where the
   tablet's words are too small to read. The pictures come from the folder `MABEL_SITE_PICTURES`
-  names, not the repository (`tab-pictures.mjs`). With a folder that lacks one the build stops; with no
+  names, not the repository (`tab-pictures.mjs`; SITE-38 says where the published ones come from). With a folder that lacks one the build stops; with no
   folder it says so, and the frame holds the picture's words. _(the maintainer, 2026-12-29: "a nice mix
   of screenshots different ones across all the tabs, not all freedoom (infact no freedoom here)")_
 - **SITE-08** A picture of Doom's Map shows the whole level, drawn, flat and not following: the picture
@@ -203,7 +211,7 @@ None. No page has a form, stores anything or loads anything from another address
   button, Escape or a press outside it, and the focus goes back to the game's name. Under the title
   there is a line only where the title doesn't say which game it is: a port's, "The PC version of The
   Legend of Zelda: Majora's Mask". What the buttons under it already say isn't said there again.
-- **SITE-25** "Play it now" plays the demo on the opening's own screens: the television and the tablet
+- **SITE-25** "Try it" plays the demo on the opening's own screens: the television and the tablet
   come up over the page, each says how its loading goes (in MB, of the 31 the page names), and the real
   game and the real app take their places. The game has the keyboard at once, the screen in use is
   outlined, and the keys for it are written under it. "Exit the game" puts the page back and takes the
@@ -254,3 +262,9 @@ None. No page has a form, stores anything or loads anything from another address
   frame as it was. _(the maintainer, 2026-12-29: "they start with no height & then grow (looks weird)";
   checked in Chromium and WebKit, at 390 and 1280 px, by `node tools/ui-check-frames.mjs`; the demo
   page's check runs its Chromium half)_
+- **SITE-38** The published site's tab pictures come from the public repository `mabelguide/site-pictures`,
+  which holds nothing else: the 8 files by name, at one commit named here, each held to the sha256 kept here
+  (`tools/site/fetch-tab-pictures.mjs`). A file that differs or is missing stops the publishing, with
+  nothing written. Nothing there is run, and no key is needed, so a pull request's page has them too. Only the
+  tabs' pictures were agreed: with no list of games' own (`pictures.json`) no game but Doom has a
+  gallery (SITE-26). _(the maintainer, 2026-12-30)_

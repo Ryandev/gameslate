@@ -37,17 +37,17 @@ export const DEMO_MB = 31;
 const opening = () => `<div class="screen first">
 ${siteHeader('')}
 <section class="w hero" aria-labelledby="top"><h1 id="top">Finally finish that game</h1>
-<p class="soft">Know where to go and what you’ve missed, without spoilers. Live on your phone, tablet or any second screen, while you play on your PC.</p>
+<p class="soft">Your missing game guide. See where to go and what you’ve missed, without spoilers, as you play along.</p>
 <div class="hold" data-name="${esc(NAME)}"><div class="zoom"><div class="stage">
-<div class="left"><div class="tv"><div class="scrn"><video src="assets/both.mp4" poster="assets/both.jpg" muted loop playsinline preload="none" aria-label="A game being played"></video><div class="ov" data-ov="game"><p role="status"></p><i aria-hidden="true"></i></div></div></div><div class="stand" aria-hidden="true"></div><p class="cap">Your game</p></div>
-<div class="right"><div class="tab"><div class="abar" aria-hidden="true">${['map', 'items', 'missions', 'manual', 'chat'].map(i => `<span>${icon(i)}</span>`).join('')}</div><div class="scrn"><canvas width="580" height="464" role="img" aria-label="The same moment on the ${esc(NAME)} map"></canvas><div class="ov" data-ov="app"><p role="status"></p><i aria-hidden="true"></i></div></div></div><p class="cap">Your own second screen</p></div>
+<div class="left"><div class="tv"><div class="scrn"><video src="assets/both.mp4" poster="assets/both.jpg" muted loop playsinline preload="none" aria-label="A game being played"></video><div class="ov" data-ov="game"><p role="status"></p><i aria-hidden="true"></i></div></div></div><div class="stand" aria-hidden="true"></div></div>
+<div class="right"><div class="tab"><div class="abar" aria-hidden="true">${['map', 'items', 'missions', 'manual', 'chat'].map(i => `<span>${icon(i)}</span>`).join('')}</div><div class="scrn"><canvas width="580" height="464" role="img" aria-label="The same moment on the ${esc(NAME)} map"></canvas><div class="ov" data-ov="app"><p role="status"></p><i aria-hidden="true"></i></div></div></div><p class="cap">${esc(NAME)} on your second screen</p></div>
 </div>
 <div class="pctl" data-on="game"><p class="k kg"><span><kbd>WASD</kbd>or arrows to move</span><span><kbd>Space</kbd>to fire</span><span><kbd>E</kbd>to open doors</span></p><p class="k km"><span><kbd>Drag</kbd>to move the map</span><span><kbd>Scroll</kbd>to zoom</span><span>Click the game to play on</span></p><button type="button" class="btn" data-exit>Exit the game</button></div>
 <div class="legal"><p>You’re playing <a ${to('https://freedoom.github.io/')} target="_blank">Freedoom</a>, a free Doom-style shooter. Contains violence. It runs in your browser, and nothing leaves this page.</p><p>Freedoom: <a href="${DEMO_PATH}licences/COPYING-freedoom.txt" target="_blank">licence</a>, <a href="${DEMO_PATH}licences/freedoom-CREDITS.txt" target="_blank">credits</a>. Engine: <a ${to('https://github.com/cloudflare/doom-wasm')} target="_blank">Chocolate Doom for the web</a>, <a href="${DEMO_PATH}licences/GPL-2.0.txt" target="_blank">GPL-2 licence</a>, <a href="${DEMO_PATH}licences/SOURCE-OFFER.txt" target="_blank">source code</a>. <a href="${DEMO_PATH}" target="_blank">Other notices</a>. Not made or endorsed by the makers of Doom.</p></div>
 </div></div>
-<div class="go"><button type="button" class="btn only-wide" data-play hidden>${icon('play')}Play it now</button><a class="btn only-small" href="${DEMO_PATH}" data-testid="try-demo"><span class="mouse">Try the demo</span><span class="touch">Watch the demo</span></a><a class="btn line" href="#install">Install, free</a></div>
+<div class="go"><button type="button" class="btn only-wide" data-play aria-describedby="demo-is" hidden>${icon('play')}Try it<span aria-hidden="true">*</span></button><a class="btn only-small" href="${DEMO_PATH}" data-testid="try-demo" aria-describedby="demo-is"><span class="mouse">Try the demo<span aria-hidden="true">*</span></span><span class="touch">Watch the demo</span></a><a class="btn line" href="#install">Install, free</a></div>
 <p class="touch soft">The demo uses about ${DEMO_MB} MB of data. To play it yourself, open this page on a computer.</p>
-<p class="easy wideline">A real game, live in your browser. No install, no sign-up, about ${DEMO_MB} MB.</p></section>
+<p class="easy mouse" id="demo-is"><span aria-hidden="true">*</span>A real game, live in your browser. No install, no sign-up, ~${DEMO_MB} MB.</p></section>
 </div>`;
 
 const tabPicture = (id, missing) => {
@@ -297,7 +297,7 @@ const worksTab = windows => ({
                 'Linux',
                 'including Arch Linux, Ubuntu and Linux Mint',
                 'yes',
-                'Every game on the list. Tap one to see how it was tested. We play on Arch; the others should work the same.',
+                'Every game on the list. We play on Arch; the others should work the same.',
             ),
             works('Windows', 'Windows 10 and Windows 11', 'part', `${esc(windows)} so far.`),
             works('Steam Deck', '', 'not', 'It runs Linux, so it may work.'),

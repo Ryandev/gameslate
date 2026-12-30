@@ -2,7 +2,8 @@
  * The pictures in a game's gallery (docs/specs/site.md, SITE-26). Doom's are Freedoom, taken from the
  * demo at build. Any other game's come from a folder with a `pictures.json`, which is not in the
  * repository: `MABEL_SITE_PICTURES` names it for a look on this machine. A view with no
- * picture gets no page, and a game with none gets no gallery.
+ * picture gets no page, and a game with none gets no gallery. The folder the published site is built
+ * with holds the tabs' pictures alone (SITE-38), so no list, and no gallery but Doom's.
  *
  *   { "<gameId>": { "credit": "…", "game": { "file": "x.webp", "alt": "…" },
  *       "map": { "tablet": { "file", "alt" }, "phone": { "file", "alt" } }, "items": …, … } }
@@ -55,7 +56,9 @@ export const picturesFolder = (env = process.env) => env.MABEL_SITE_PICTURES || 
 /** Every game's pictures, by game id; each `src` is from the site's root. */
 export function readPictures(folder = picturesFolder()) {
     if (!folder) return FREEDOOM;
-    const listed = JSON.parse(fs.readFileSync(path.join(folder, 'pictures.json'), 'utf8'));
+    const list = path.join(folder, 'pictures.json');
+    if (!fs.existsSync(list)) return FREEDOOM;
+    const listed = JSON.parse(fs.readFileSync(list, 'utf8'));
     const picture = p => {
         if (!p) return undefined;
         if (!/^[A-Za-z0-9._-]+\.(?:png|jpe?g|webp)$/.test(p.file ?? '') || !p.alt)

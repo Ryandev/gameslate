@@ -133,7 +133,7 @@ function startGame(frame: HTMLIFrameElement | null): void {
     frame?.contentWindow?.focus();
 }
 
-/** On the front page's screens (SITE-25) "Play it now" was the visitor's Start, and the page around
+/** On the front page's screens (SITE-25) "Try it" was the visitor's Start, and the page around
  * this one is told when the game has the keyboard. */
 function useStage(
     onStage: boolean,

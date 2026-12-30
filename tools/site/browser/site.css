@@ -241,9 +241,10 @@ footer p {
     text-transform: uppercase;
 }
 .hero > .soft {
-    max-width: 620px;
     margin: 16px auto 0;
     font-size: 21px;
+    /* one line where there is room, and no word left alone where there isn't */
+    text-wrap: balance;
 }
 .hold,
 .stage {
@@ -358,10 +359,11 @@ footer p {
     stroke: none;
     vertical-align: -3px;
 }
+/* what the demo is; its asterisk is the button's */
 .easy {
     margin-top: 10px;
     color: var(--soft);
-    font-size: 21px;
+    font-size: 17px;
 }
 .touch,
 .only-wide,
@@ -392,18 +394,10 @@ footer p {
         display: none;
     }
 }
-@media (max-width: 900px), (hover: none) {
-    .wideline {
-        display: none;
-    }
-}
 @media (min-width: 1100px) {
     .hero h1 {
         font-size: clamp(60px, 5.7vw, 78px);
         white-space: nowrap;
-    }
-    .left .cap {
-        display: none;
     }
     .right {
         display: flex;

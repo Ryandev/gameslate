@@ -1,7 +1,7 @@
 /*
  * The pictures of the front page's tabs (docs/specs/site.md, SITE-07): the app beside a different game
- * in each. They hold game art, so they are not in the repository: they come from the folder the
- * games' own pictures do (`MABEL_SITE_PICTURES`), by the names below. A tab with no picture shows its
+ * in each. They hold game art, so they are not in the repository: they come from the folder
+ * `MABEL_SITE_PICTURES` names, which fetch-tab-pictures.mjs fills, by the names below. A tab with no picture shows its
  * words in the frame, never another game's picture, and the site is not published so (SITE-28).
  */
 import fs from 'node:fs';
@@ -19,7 +19,7 @@ export const TAB_PICTURES = {
     map: picture(
         'map',
         'Silent Hill © Konami',
-        'The Map in Silent Hill: the town’s own paper map with its red pen marks, and an arrow for Harry',
+        'The Map in Silent Hill, tilted: the hospital’s rooms seen from above, and an arrow for Harry',
     ),
     items: picture(
         'items',

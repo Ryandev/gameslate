@@ -58,17 +58,38 @@ describe("the site's front page", () => {
         expect(BROWSERS).toMatch(/Firefox may work, but we haven’t tested it/);
     });
 
-    it('SITE-01: its first button plays the demo or opens it, and the page says what it downloads', () => {
+    it('SITE-01: its first button plays the demo or opens it, and the line its asterisk leads to says what it downloads', () => {
         const [play, link] = doc.querySelectorAll('.go .btn');
-        expect(words(play)).toBe('Play it now');
+        expect(words(play)).toBe('Try it*');
         /* shown only by the script that can play it */
         expect(play?.hasAttribute('hidden')).toBe(true);
         expect(link?.getAttribute('href')).toBe(shell.DEMO_PATH);
         expect(shell.DEMO_PATH).toBe('demo/');
-        expect(words(link?.querySelector('.mouse'))).toBe('Try the demo');
+        expect(words(link?.querySelector('.mouse'))).toBe('Try the demo*');
         expect(words(link?.querySelector('.touch'))).toBe('Watch the demo');
-        expect(text).toContain(`about ${DEMO_MB} MB`);
+        /* the line is the button's by its asterisk, and by aria for a reader, which hears no asterisk */
+        const line = doc.getElementById('demo-is');
+        expect(words(line)).toBe(
+            `*A real game, live in your browser. No install, no sign-up, ~${DEMO_MB} MB.`,
+        );
+        for (const b of [play, link]) expect(b?.getAttribute('aria-describedby')).toBe('demo-is');
+        for (const e of [play, link?.querySelector('.mouse'), line])
+            expect([...(e?.querySelectorAll('[aria-hidden="true"]') ?? [])].map(words)).toContain(
+                '*',
+            );
+        /* a touch screen shows the data line in its place, so its label has no asterisk */
+        expect(line?.classList.contains('mouse')).toBe(true);
         expect(text).toContain(`uses about ${DEMO_MB} MB of data`);
+    });
+
+    it('SITE-02: the opening says what it is, and names the second screen alone', () => {
+        const hero = doc.querySelector('.hero');
+        expect(words(hero?.querySelector('h1 + p'))).toBe(
+            'Your missing game guide. See where to go and what you’ve missed, without spoilers, as you play along.',
+        );
+        expect([...doc.querySelectorAll('.hero .cap')].map(c => words(c))).toEqual([
+            `${PRODUCT_NAME} on your second screen`,
+        ]);
     });
 
     it('SITE-02: names macOS only to say no and why, and never claims nothing leaves without naming Chat', () => {

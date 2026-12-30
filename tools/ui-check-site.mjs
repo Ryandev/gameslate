@@ -3,6 +3,7 @@
  * place. Requests and console errors are gathered by the check's own `openAt`. */
 import { contrast } from './css-colour.mjs';
 import { TABS } from './site/page.mjs';
+import { checkOpening } from './ui-check-site-opening.mjs';
 
 /* WCAG's minimum for body text */
 const BODY_CONTRAST = 4.5;
@@ -97,16 +98,7 @@ export async function checkSite(page, width, expect) {
             `SITE-22: unseen, the number of games reads ${said.shown}`,
         );
     }
-    const first = page.locator('.go .btn:visible').first();
-    const button = await first.boundingBox();
-    const says = ((await first.innerText()) ?? '').trim();
-    expect(
-        (wide ? says === 'Play it now' : /^(Try|Watch) the demo$/.test(says)) &&
-            button !== null &&
-            /* on a phone the two pictures come first, one under the other */
-            (width < TABLET_PX || button.y + button.height <= page.viewportSize().height),
-        `SITE-01: at ${width}px the first button is "${says}", at ${JSON.stringify(button)}`,
-    );
+    await checkOpening(page, width, { wide, tablet: width >= TABLET_PX }, expect);
     await checkPage(page, width, 'the front page', expect);
     await checkTabs(page, width, expect);
     await checkHelp(page, width, expect);
@@ -343,7 +335,7 @@ const playing = (page, mapMs) =>
         /* Recovered: the words over the two screens say how far it came */
         .catch(() => false);
 
-/* the page as it was before "Play it now" */
+/* the page as it was before "Try it" */
 const demoGone = page =>
     comes(
         page,

@@ -1,5 +1,5 @@
 /*
- * "Play it now" (docs/specs/site.md, SITE-25): the opening's television and tablet come up over the page,
+ * "Try it" (docs/specs/site.md, SITE-25): the opening's television and tablet come up over the page,
  * and the demo, in a frame laid over them, puts the real game and the real app on their screens
  * (`demo/?stage`, packages/web/src/demo/stage.ts). Nothing of the demo is fetched before the press, and
  * leaving takes the frame away.
