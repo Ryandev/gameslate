@@ -27,7 +27,7 @@ export interface GameEntry {
     windows: 'In testing' | 'Missing';
 }
 export const SYSTEMS: readonly string[];
-export const LISTED: readonly string[];
+export const CHECKED_ON_SCREEN: readonly string[];
 export function siteGames(
     support: SupportData,
     app: AppReads,

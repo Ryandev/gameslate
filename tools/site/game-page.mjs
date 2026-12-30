@@ -87,6 +87,10 @@ const verified = entry => {
     const ok = r => r.level === 'ok';
     const all = entry.rows.every(ok);
     const said = all ? 'everywhere' : entry.rows.some(ok) ? 'on some of them' : 'in part';
+    /* nothing of it was run: the button says so, and never "Verified" */
+    const label = entry.rows.every(r => r.level === 'off')
+        ? 'Untested'
+        : `Verified<span class="vh"> ${said}</span>`;
     const cell = r => (r.tested === 'Missing' ? '<i>Missing</i>' : esc(r.tested));
     const rows = entry.rows
         .map(
@@ -94,7 +98,7 @@ const verified = entry => {
                 `<tr class="v-${r.level}"><td>${esc(r.version)}</td><td>${esc(r.system)}</td><td>${esc(r.runsIn)}</td><td>${cell(r)}</td></tr>`,
         )
         .join('');
-    return `<details class="ver"><summary><span class="vi ${all ? 'g' : 'a'}" aria-hidden="true"></span>Verified<span class="vh"> ${said}</span>${icon('chev', 'cv')}</summary><div class="vm"><table><thead><tr><th scope="col">Version</th><th scope="col">System</th><th scope="col">Runs in</th><th scope="col">Tested</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+    return `<details class="ver"><summary><span class="vi ${all ? 'g' : 'a'}" aria-hidden="true"></span>${label}${icon('chev', 'cv')}</summary><div class="vm"><table><thead><tr><th scope="col">Version</th><th scope="col">System</th><th scope="col">Runs in</th><th scope="col">Tested</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
 };
 
 const chips = entry => {

@@ -92,8 +92,9 @@ const TESTED = {
     attract_only: ['mid', 'AI tested, in part'],
     unit_only: ['off', 'Untested'],
 };
-/** The verifications that put a game on the list: a run of it was checked against its screen. */
-export const LISTED = ['live_played', 'live_route', 'tas_verified', 'shared_save'];
+/** The verifications that mean a run of the build was checked against its screen: what a Windows mark
+ * rests on. Every game a release carries is on the list, checked or not (SITE-10). */
+export const CHECKED_ON_SCREEN = ['live_played', 'live_route', 'tas_verified', 'shared_save'];
 
 /* how the records write where a build runs: "(Linux x64)", or ", Windows (not run)" */
 const IN_EMULATOR = /(?: in emulator|, in RetroArch's \w+ core(?: \([^)]*\))?)$/;
@@ -103,7 +104,8 @@ const systemOf = build => {
     return on?.[1] ?? on?.[2] ?? 'Linux';
 };
 /* the app opens a program on Windows only when it was run and checked there */
-const runsOnWindows = build => systemOf(build) === 'Windows' && LISTED.includes(build.verification);
+const runsOnWindows = build =>
+    systemOf(build) === 'Windows' && CHECKED_ON_SCREEN.includes(build.verification);
 
 /* a build as the table shows it: its version without the system in brackets, or a checksum */
 const buildRow = (build, runsIn) => {
@@ -185,7 +187,6 @@ function entryOf(game, { system, runsIn, title, builds, links }, readsEmulators)
 /* a plugin's game as the list has it: once, or, for a PC port that also reads the cartridge, once
  * for each system */
 function entriesOf(plugin, game, readsEmulators) {
-    if (!game.builds.some(b => LISTED.includes(b.verification))) return [];
     const name = game.displayName ?? game.title;
     const pc = PC_GAME[game.gameId];
     if (!pc) {

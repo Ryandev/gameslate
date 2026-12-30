@@ -71,26 +71,43 @@ describe("the front page's games", () => {
         })),
     }));
 
-    it('SITE-10: lists each game with a build seen working, and no other, and counts each once', () => {
+    it('SITE-10: lists every game the release carries, and no other, and counts each once', () => {
         /* worked out here from the file, not through the page's own code */
-        const SEEN = ['live_played', 'live_route', 'tas_verified', 'shared_save'];
         const games = support.plugins.flatMap(p => p.games);
-        const seen = games.filter(g => g.builds.some(b => SEEN.includes(b.verification)));
-        expect(seen.length).toBeGreaterThan(30);
-        expect(seen.length).toBeLessThan(games.length);
-        expect(new Set(entries.map(e => e.gameId))).toEqual(new Set(seen.map(g => g.gameId)));
-        expect(count).toBe(seen.length);
-        expect(words(doc.querySelector('#count'))).toBe(String(seen.length));
+        expect(games.length).toBeGreaterThan(50);
+        expect(new Set(entries.map(e => e.gameId))).toEqual(new Set(games.map(g => g.gameId)));
+        expect(count).toBe(games.length);
+        expect(words(doc.querySelector('#count'))).toBe(String(games.length));
         expect(doc.querySelector('#games h2')?.getAttribute('aria-label')).toBe(
-            `${seen.length} games supported`,
+            `${games.length} games supported`,
         );
         expect(rows.flatMap(r => r.games)).toHaveLength(entries.length);
         for (const r of rows) expect(r.count).toBe(String(r.games.length));
-        /* a build only run in attract mode or only tested puts no game on it */
+        /* however it was tested: the game's own page says how */
         const only = (verification: string) =>
             siteGames(made({ builds: [{ id: 'a', label: 'US ROM', verification }] }), READS).count;
-        expect(['attract_only', 'unit_only'].map(only)).toEqual([0, 0]);
-        expect(SEEN.map(only)).toEqual([1, 1, 1, 1]);
+        const all = [
+            'live_played',
+            'live_route',
+            'tas_verified',
+            'shared_save',
+            'attract_only',
+            'unit_only',
+        ];
+        expect(all.map(only)).toEqual(all.map(() => 1));
+    });
+
+    it('SITE-10: every game of the support data has its row and its page, under its own name', () => {
+        const titles = rows.flatMap(r => r.games.map(g => g.title));
+        for (const g of support.plugins.flatMap(p => p.games)) {
+            const mine = entries.filter(e => e.gameId === g.gameId);
+            expect(mine.length, g.gameId).toBeGreaterThan(0);
+            for (const e of mine) {
+                expect(titles).toContain(e.title);
+                expect(words(pageOf(e).querySelector('#game-title'))).toBe(e.title);
+                expect(e.links.length, e.title).toBeGreaterThan(0);
+            }
+        }
     });
 
     it('SITE-10: a port that also reads the cartridge is under both systems, with each one’s builds', () => {
@@ -229,6 +246,9 @@ describe('what the site says of Windows', () => {
         ]);
         expect(e.windows).toBe('Missing');
         expect(windowsPcGames(game('unit_only'))).toEqual([]);
+        /* on the list isn't checked: a build seen only in the game's own demo gets no Windows mark */
+        expect(siteGames(game('attract_only'), READS).entries[0].windows).toBe('Missing');
+        expect(windowsPcGames(game('attract_only'))).toEqual([]);
         /* the control: the same build, once it was run */
         expect(siteGames(game('live_route'), READS).entries[0].windows).toBe('In testing');
         expect(windowsPcGames(game('live_route'))[0].versions).toEqual(['2.0.4']);
@@ -258,13 +278,26 @@ describe("a game's page", () => {
         );
         for (const [gameId, list] of builds) {
             const mine = entries.filter(e => e.gameId === gameId);
-            if (mine.length === 0) continue;
             const tested = mine
                 .flatMap(e => [...pageOf(e).querySelectorAll('.vm tbody tr')])
                 .filter(r => words(r.querySelector('td')) !== 'Any')
                 .map(r => words(r.querySelector('td:last-child')));
             expect(tested.sort(), gameId).toEqual(list.map(b => WORD[b.verification]).sort());
         }
+    });
+
+    it('SITE-24: a game no build of which was run says "Untested", never "Verified"', () => {
+        const button = (verification: string) =>
+            words(
+                pageOf(
+                    siteGames(made({ builds: [{ id: 'a', label: 'US ROM', verification }] }), READS)
+                        .entries[0],
+                ).querySelector('.ver summary'),
+            );
+        expect(button('unit_only')).toBe('Untested');
+        for (const v of ['attract_only', 'shared_save', 'tas_verified'])
+            expect(button(v)).toBe('Verified in part');
+        expect(button('live_route')).toBe('Verified on some of them');
     });
 
     it('SITE-24: "Human tested" only where a record says a person played it', () => {

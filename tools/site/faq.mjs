@@ -106,7 +106,7 @@ const games = ({ count, systems }) => ({
     id: 'games',
     q: 'Which games work?',
     a: `${p(`${count} so far, for ${esc(inWords(systems.map(s => s.system)))}. ${link('../#games', 'See the list')}.`)}
-${p('Tap a game there to see what you get, and which version you need. Other versions may not work.')}
+${p('Tap a game there to see what you get, which version you need and how it was tested. Other versions may not work.')}
 ${p(`Yours isn’t there? ${link(DISCORD_URL, 'Vote for it on Discord')}.`)}`,
 });
 

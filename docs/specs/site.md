@@ -73,7 +73,7 @@ Each was true when written, or nearly. The page has the second column.
 | Tap **Games**, then your game, then **Build**. | Tap **Supported games**, then your game, then **Build** or **Review files**. | The row’s name in the app, and its button before the files are agreed to |
 | PlayStation games so far (Windows) | PlayStation games, 2 Ship 2 Harkinian and Ship of Harkinian so far | Both ports are read there since plugin 0.8.50 |
 | mabel-plugin init | mabel-plugin init mabelguide-mygame --id mygame --name "My Game" | The command needs all three |
-| 39 games supported | Counted from the records (43 on 2026-12-30) | SITE-10 |
+| 39 games supported | Counted from the records: every game the release carries, once each, tested or not (51 in 2.5.0) | SITE-10 |
 
 ## Before the site is published
 
@@ -125,10 +125,12 @@ None. No page has a form, stores anything or loads anything from another address
   2026-12-29 the Map tab's picture was the demo's, tilted; #95)_
 - **SITE-09** What a picture taken from the demo must show is on it before it is taken: Missions' "Reach
   the exit" and "On Map"; words only a screen reader gets don't count. _(#95)_
-- **SITE-10** The games' list holds every game with a build verified `live_played`, `live_route`,
-  `tas_verified` or `shared_save` in `tools/site/support.json`, and no other, under the system it runs on,
+- **SITE-10** The games' list holds every game in `tools/site/support.json`, which is every game the release
+  carries, and no other, under the system it runs on,
   most stars first; a port that also reads the cartridge or the disc is under both. The heading counts each game
-  once. The stars are the sdk's `supportStars`.
+  once. The stars are the sdk's `supportStars`. How a game was tested is on its own page (SITE-24). _(Until
+  2026-12-30 a game no run of which was checked against its screen was left out, which hid 8 games 2.5.0
+  carries; the maintainer asked for the list to be brought up to date.)_
 - **SITE-11** What the site says Windows reads is what the app reads there: PlayStation games while the
   app's consent desk takes the first-time question from the emulator reader (`fromEmulator`) and not while it
   doesn't, and the PC games whose records have a
@@ -195,7 +197,7 @@ None. No page has a form, stores anything or loads anything from another address
   Windows does, where to get what it runs in, the "Verified" table (each version, its system, what it
   runs in, how it was tested), its pictures (SITE-26) and its features, a group a tab, every group open.
   What the game doesn't have is left out, "partly" opens its reason, and what isn't built says "not
-  yet". "Human tested" is said only where a record says a person played it. The window closes by its
+  yet". "Human tested" is said only where a record says a person played it, and a game no build of which was run says "Untested" where the others say "Verified". The window closes by its
   button, Escape or a press outside it, and the focus goes back to the game's name. Under the title
   there is a line only where the title doesn't say which game it is: a port's, "The PC version of The
   Legend of Zelda: Majora's Mask". What the buttons under it already say isn't said there again.
