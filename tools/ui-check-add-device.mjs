@@ -20,6 +20,8 @@ import { openSettingsPage } from './ui-check-nav.mjs';
 
 const STEP_MS = 10_000;
 const SETTLED_MS = 700;
+/* longer than the 300 ms the page ignores a press after it places the focus (STEAMENTRY-28) */
+const QUIET_MS = 450;
 const ALL_PARTS = ['the QR code', 'the digits', 'Done'];
 const SIZES = [
     { name: 'phone', width: 390, height: 780, whole: ['the QR code'] },
@@ -294,6 +296,7 @@ async function byHand(page, pc, size, hand) {
     const lands = async (what, wanted) =>
         problems.push(...focusProblems(what, wanted, await page.evaluate(focused)));
     const opens = async (what, selector) => {
+        await page.waitForTimeout(QUIET_MS);
         await act('press');
         await reach(what, () => see(page, selector));
         await page.waitForTimeout(200);

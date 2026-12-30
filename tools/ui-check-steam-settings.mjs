@@ -26,6 +26,8 @@ const MODES = [
     { name: 'the Steam entry', search: '?steam', hash: '#settings' },
 ];
 const STEP_MS = 10_000;
+/* longer than the 300 ms the page ignores a press after it places the focus (STEAMENTRY-28) */
+const QUIET_MS = 450;
 const MOST_PAGES = 5;
 const SWITCH = 'Let other devices on this network connect';
 const MAX_KEYS = 150;
@@ -291,6 +293,9 @@ async function measurePages(page) {
  * the focus is on a switch of the same words. It is put back as it was found. */
 async function pressPermissionSwitch(page) {
     const sw = page.locator('.settings-card-body [role="switch"]').first();
+    /* the page puts this switch in focus when its list has come: a press inside the quiet time after that is held */
+    await sw.waitFor({ timeout: STEP_MS }).catch(() => null);
+    await page.waitForTimeout(QUIET_MS);
     if ((await sw.count()) === 0) return { pressed: false, kept: false };
     const name = ((await sw.textContent()) ?? '').trim();
     const was = await sw.getAttribute('aria-checked');
@@ -344,6 +349,8 @@ async function measureInner(page) {
         .catch(() => false);
     if (!found) return { found, focus: 'none', pressed: false, kept: false, left: true };
     await game.focus();
+    /* the list has just put this row in focus: a press inside the quiet time after that is held */
+    await page.waitForTimeout(QUIET_MS);
     await page.keyboard.press('Enter');
     await page.waitForTimeout(900);
     const { focus } = await page.evaluate(readControls);
@@ -363,6 +370,8 @@ async function measureSwitch(page) {
     const was = await toggle.getAttribute('aria-checked');
     const handle = await toggle.elementHandle();
     await toggle.focus();
+    /* the page placed focus on a row it drew just now: a press inside the quiet time after that is held */
+    await page.waitForTimeout(QUIET_MS);
     const press = async () => {
         await page.keyboard.press('Enter');
         /* the PC's answer, and the page drawn again from it */

@@ -547,6 +547,8 @@ and a common word that is also an item's name ("Cucco") holds back whoever has i
   `when: { variant }` (as does a chapter; `minSdk` the version with MISSIONS-67), never a `done` that another story meets: that ticks what the
   player never did. Unread, nobody's steps show, so the decoder gives the variant as soon as a game is loaded. Test each story apart,
   `playAsNext(catalogue, { variant })`. What a story can go on without goes in `optional` chapters: a skipped step in a main one holds Next there.
+  Hold it with `playOutOfOrder` (`@gameslate/sdk/testing`): list the needed steps and what each waits for, from the scripts. A chapter ends on a
+  step the story needs, and one that can't be done before the chapter's others: else Next goes past them for good (2026-12-30).
 - **Compare a mark with its script by the item as well as the number:** games use one number for different things in different stories.
 - **A guide may tie a prize to a place the game doesn't** (Twilight Princess, 2026-12-29): both ours gave each howling
   stone its own skill, but the code teaches the next of one list, whichever is met. Read who gives it before a row says where.
