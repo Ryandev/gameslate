@@ -1,4 +1,4 @@
-import type { JobStatus, PluginView } from '@gameslate/sdk';
+import type { JobStatus, PluginView } from '@mabelguide/sdk';
 import { busyOf, busyWords } from '../settings/busy.js';
 import { BusyBar } from './BusyRow.js';
 import { jobSummary } from './PluginGameMaps.js';

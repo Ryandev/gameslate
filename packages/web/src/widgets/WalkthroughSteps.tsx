@@ -3,8 +3,8 @@ import type {
     GameState,
     WalkthroughChapter,
     WalkthroughStep,
-} from '@gameslate/sdk';
-import { getStepStatus, spoilerKey } from '@gameslate/sdk';
+} from '@mabelguide/sdk';
+import { getStepStatus, spoilerKey } from '@mabelguide/sdk';
 import { useState } from 'react';
 import { useWide } from '../hooks/useWide.js';
 import type { GuideContext } from '../prompt/guide-context.js';

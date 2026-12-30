@@ -4,7 +4,7 @@ import {
     type PinCategory,
     type PinRule,
     type SpoilerLevel,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 import { REGISTRY_URL } from '../settings/appConfig.js';
 import { useCheckNotes } from '../notes/checkNotes.js';

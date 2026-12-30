@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { PluginView, StorageResponse } from '@gameslate/sdk';
+import type { PluginView, StorageResponse } from '@mabelguide/sdk';
 import { useStorage } from '../hooks/useStorage.js';
 import { PLUGIN_GONE } from '../settings/delete-maps-words.js';
 import { storageRows } from '../settings/storage-view.js';
@@ -7,7 +7,7 @@ import { MapsDeletePopup } from './MapsDeletePopup.js';
 import { SettingsButton } from './SettingsButton.js';
 import { formatBytes } from './UninstallSection.js';
 
-/* Settings → Storage (docs/specs/settings.md, SETTINGS-410 to 414): the disk space GameSlate
+/* Settings → Storage (docs/specs/settings.md, SETTINGS-410 to 414): the disk space Mabel
  * uses on the PC, and each game's built maps from largest to smallest. A row whose plugin isn't
  * installed offers Delete (SETTINGS-698). */
 
@@ -35,8 +35,7 @@ export function StorageBody(props: {
                 </p>
             )}
             <p className="storage-total">
-                GameSlate uses {formatBytes(data.totalBytes)} on your PC. Your own games aren’t
-                counted.
+                Mabel uses {formatBytes(data.totalBytes)} on your PC. Your own games aren’t counted.
             </p>
             <section aria-labelledby="storage-maps-title" className="settings-group">
                 <h3 className="settings-group-title" id="storage-maps-title">

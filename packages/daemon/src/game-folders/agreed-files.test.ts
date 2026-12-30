@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { guard, guardNotNull, PluginManifestSchema, type PluginManifest } from '@gameslate/sdk';
+import { guard, guardNotNull, PluginManifestSchema, type PluginManifest } from '@mabelguide/sdk';
 import { PRODUCT_NAME } from '../brand.js';
 import { agreedLines, askableFolder, gameFolderChoices, jobInputsFor } from './agreed-folders.js';
 import { lookAtFolders } from './folder-checks.js';

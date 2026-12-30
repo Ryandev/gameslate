@@ -7,7 +7,7 @@ import {
     type RowPin,
     worldToMapPoint,
     type WalkthroughStep,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { LocationMap } from '../chat/nudge.js';
 import { findPinOnMap } from '../chat/nudge.js';
 import { projectOnCameraFloor } from '../map/camera-view.js';

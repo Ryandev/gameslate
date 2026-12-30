@@ -1,5 +1,5 @@
 import { WebSocketServer } from 'ws';
-import { monotonicMs } from '@gameslate/sources';
+import { monotonicMs } from '@mabelguide/sources';
 import type { Asker } from '../pairing/pairing.js';
 
 /*
@@ -193,7 +193,7 @@ export class SocketCounts {
         if (this.lastNoticeMs !== null && nowMs - this.lastNoticeMs < REFUSAL_NOTICE_EVERY_MS)
             return;
         this.lastNoticeMs = nowMs;
-        this.refusals.warn(`[gameslate] a screen was refused: ${REFUSED_SAYS[admission]}`);
+        this.refusals.warn(`[mabel] a screen was refused: ${REFUSED_SAYS[admission]}`);
     }
 }
 

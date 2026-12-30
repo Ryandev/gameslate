@@ -1,4 +1,4 @@
-import type { PluginManifest } from '@gameslate/sdk';
+import type { PluginManifest } from '@mabelguide/sdk';
 import type { ConsentAnswers } from './consent-messages.js';
 import type { ConsentsNow } from './reading-consents.js';
 import { shownText } from './consent-facts.js';

@@ -1,7 +1,7 @@
 import { act } from 'react';
 import type * as ReactDomClient from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { ServerWsMessageSchema } from '@gameslate/sdk';
+import { ServerWsMessageSchema } from '@mabelguide/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useChatOff } from '../chat/chatOff.js';
 import type { DemoData } from './demoData.js';

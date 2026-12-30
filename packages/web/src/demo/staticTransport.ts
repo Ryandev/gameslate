@@ -1,4 +1,4 @@
-import { guard, type ServerWsMessage } from '@gameslate/sdk';
+import { guard, type ServerWsMessage } from '@mabelguide/sdk';
 import type { LiveTransport, LiveTransportFactory } from '../session/liveSocket.js';
 import { TRANSPORT_OPEN } from '../session/liveSocket.js';
 import type { DemoLine } from './demoLine.js';

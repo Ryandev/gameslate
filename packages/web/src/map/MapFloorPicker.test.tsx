@@ -1,5 +1,5 @@
 import { act } from 'react';
-import type { MapLayer } from '@gameslate/sdk';
+import type { MapLayer } from '@mabelguide/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MapFloorPicker } from './MapFloorPicker.js';
 import { watchFloorsFitByLayout, type FloorsFitWatcher } from '../hooks/useFloorsFit.js';

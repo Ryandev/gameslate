@@ -1,11 +1,11 @@
-# Game skins: making GameSlate look like the game's own menu
+# Game skins: making Mabel look like the game's own menu
 
 Status: agreed (2026-12-09), being built in the order below. No earlier decision on theming is recorded.
 
 ## Where we are
 
 A pack's `theme` (sdk `theme.ts`) recolours the shell, picks a bundled heading font, trims the
-cards and puts the game's logo and icons in the header. That is GameSlate with the game's colours:
+cards and puts the game's logo and icons in the header. That is Mabel with the game's colours:
 the layout (tab bar, stacked cards, pills), the frames, the type and the selection marks are all
 ours. Nothing on screen is drawn the way the game draws its menu.
 
@@ -82,7 +82,7 @@ only from the extractor.
 - **No swipe between pages.** It can't work on the Map page, where a drag pans the map.
 - **Replaced (the maintainer, 2026-12-25, #546): "Two levels, no sub-pages", and Settings taking
   the game's colours.** Settings is now a list of pages, each with breadcrumbs and its own `#`
-  address, and always wears GameSlate's own look (below). It was a gold card per section, items
+  address, and always wears Mabel's own look (below). It was a gold card per section, items
   on dark cards opening in place; a plugin page with its own back button was the only sub-page.
 - **Pop-ups only for a long list** (a checklist) **or a short task** (confirming a removal).
   In Settings a popup is for one short question or answer, by the rules below.
@@ -93,7 +93,7 @@ Covers Settings only; the Map's icon-and-word buttons (MAP-10) stay as they are.
 `docs/specs/settings.md`, SETTINGS-155 to 166.
 
 **Look**
-- Settings always wears GameSlate's own look, whatever game is playing: charcoal, white, and the
+- Settings always wears Mabel's own look, whatever game is playing: charcoal, white, and the
   icon's red (`--brand-red`, the icon's, named once). Never the game's colours or heading font.
 - One column on every screen, the phone's layout. The cog stays on the right, apart from the
   centred tabs (SHELL-01 to 06).
@@ -147,7 +147,7 @@ Proposal, for the maintainer to agree:
 A mockup or UI change passes these before it is shown (the `review-ui` lens runs them):
 
 0. **Settings follows its own shell rules** (above), not items 1 and 2 (#546): pages with
-   breadcrumbs in GameSlate's own look. Items 3 and 4 hold there too.
+   breadcrumbs in Mabel's own look. Items 3 and 4 hold there too.
 1. **Two levels at most.** Section, then item. No accordion in an item, no sub-pages. One scoped
    exception: a plugin card's Credits dropdown (SETTINGS-53, the maintainer, 2026-12-14, #32).
 2. **A level looks like itself.** Section titles sit on the gold; items are dark cards. Nothing at
@@ -180,7 +180,7 @@ A mockup or UI change passes these before it is shown (the `review-ui` lens runs
     it. No dropdown (the maintainer, 2026-12-27, #833). The Map's floors and places stay tabs, a
     dropdown only where they don't fit (2026-12-25).
 14. **A notice goes in one of five places** (the maintainer, 2026-12-27, #818; `docs/specs/notices.md`):
-    GameSlate is busy: the bar in the cog's button and the row at the top of Settings, no box, no
+    Mabel is busy: the bar in the cog's button and the row at the top of Settings, no box, no
     other bar. Something waits on you and the game goes on: the number on the cog and Needs you,
     never a line on a page. The page can't show your game: one line under the tabs, the most
     serious only, with its way out. You just did something: one short message at the bottom. Something
@@ -228,7 +228,7 @@ SETTINGS-63.
    fails on any other dashed border). Why: the
    maintainer approved solid to-do rings on 2026-12-15, so the dashed unknown mark and the to-do
    ring stop looking alike.
-9. **The marks are explained in one place**: Settings → "How to read GameSlate", drawn with the
+9. **The marks are explained in one place**: Settings → "How to read Mabel", drawn with the
    app's own marks, never a tappable "?" beside them. Why (the maintainer, 2026-12-15): "I'd drop
    that (?) tappable & instead we should put something under settings describing how to read the
    UI"; "we just need to express them in a single place". A new mark is added to that card in
@@ -274,7 +274,7 @@ SETTINGS-63.
     missing is a count, an area or a "?", never a name the player hasn't seen). A pack says which
     checklist a counter opens (`opens`, or a set's `counter`); a quantity held (hearts, ammo,
     money, a level) is an `amount` and opens nothing. `progressCountProblems` lists a count
-    toward a whole that opens nothing: a warning in `gameslate-plugin validate`, and a new
+    toward a whole that opens nothing: a warning in `mabel-plugin validate`, and a new
     plugin's pack test asserts none. Why (the maintainer, 2026-12-17, in a live review of
     Symphony of the Night): "The 'Rooms Explored' would be handy if you could tap this & it tell
     you what rooms have not been explored? (Last one, goes toward that 100% completionist gamer,
@@ -293,7 +293,7 @@ be extracted keeps a colour theme.
 
 ### N64 icons from the ROM (2026-12-10)
 
-Every N64 game has a theme (gameslate-n64 0.136.0). Icons come from the game's own HUD or menu
+Every N64 game has a theme (mabelguide-n64 0.136.0). Icons come from the game's own HUD or menu
 pictures, decoded on the player's PC from their ROM, where a decomp says where each sits:
 
 | Game | Icons (release) | Not drawn, and why |
@@ -316,10 +316,10 @@ pictures, decoded on the player's PC from their ROM, where a decomp says where e
 | Body Harvest, Bomberman Hero, Mario Party 3 | none | the same: their decomps carry no licence, and each plugin takes facts only (its README's Licence line) |
 | Castlevania: Legacy of Darkness, Mario Tennis | none | no decomp maps their art: Legacy of Darkness has none (its addresses come from Castlevania 64's), and Mario Tennis's only covers the boot chain |
 | Space Station Silicon Valley | none yet | its decomp (mkst/sssv) is CC0 but names no HUD picture: the art sits unnamed in its overlays, so a power cell's picture would need a search like Kirby 64's (2026-12-11) |
-| Doom 64 | the eight weapon pickups and six keys, from the ROM's WAD (gameslate-n64 e4a9f92, next release) | the fist and pistol have no pickup; the sprites' packing and layout are known only from the GPL DOOM64-RE, so the reader was built in a clean room, as the map decompressor was |
+| Doom 64 | the eight weapon pickups and six keys, from the ROM's WAD (mabelguide-n64 e4a9f92, next release) | the fist and pistol have no pickup; the sprites' packing and layout are known only from the GPL DOOM64-RE, so the reader was built in a clean room, as the map decompressor was |
 | Pokémon Puzzle League | none | no counter or slot the game draws a picture for |
 | Conker's Bad Fur Day | none | its counters are drawn as 3D models: the chocolate (`hud_drawBlocks`, one block a point of energy) and the cash (`hud_drawModel`) |
-| Perfect Dark (gameslate-perfectdark) | none; its theme is its blue menu palette, `g_MenuColours[1]` (0.4.0) | its weapons and gadgets are 3D models; the menus' only pictures are the mission-select thumbnail of each stage and the completion stars (`g_TexGeneralConfigs` 13–36, `mainmenu.c`), and a stage picture would need a new place in the app |
+| Perfect Dark (mabelguide-perfectdark) | none; its theme is its blue menu palette, `g_MenuColours[1]` (0.4.0) | its weapons and gadgets are 3D models; the menus' only pictures are the mission-select thumbnail of each stage and the completion stars (`g_TexGeneralConfigs` 13–36, `mainmenu.c`), and a stage picture would need a new place in the app |
 
 The others keep the app's icons with their theme until someone maps their art. A tint is applied
 only where the game's drawing code sets it; never guessed.

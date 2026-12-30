@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { GameState } from '@gameslate/sdk';
+import type { GameState } from '@mabelguide/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildOnLaunch } from './plugins/launch-build.js';
-import { GameSlateDaemon } from './server.js';
+import { MabelDaemon } from './server.js';
 import { emptyPluginControl } from './testing/plugin-control.js';
 
 vi.mock('./plugins/launch-build.js', () => ({ buildOnLaunch: vi.fn(() => Promise.resolve()) }));
@@ -27,7 +27,7 @@ afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 describe('MAP-80: a game seen', () => {
     it('is told once when its state first arrives, not for each place or sample after', () => {
         tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-seen-'));
-        const daemon = new GameSlateDaemon({
+        const daemon = new MabelDaemon({
             port: 0,
             webDistDir: tmp,
             configDir: tmp,
@@ -46,7 +46,7 @@ describe('MAP-80: a game seen', () => {
 
     it('MAP-332: tells the control of each place entered after the first, not of the first or of a repeat', () => {
         tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-seen-'));
-        const daemon = new GameSlateDaemon({
+        const daemon = new MabelDaemon({
             port: 0,
             webDistDir: tmp,
             configDir: tmp,
@@ -65,7 +65,7 @@ describe('MAP-80: a game seen', () => {
 
     it('MAP-480: tells the control which game stopped', () => {
         tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-seen-'));
-        const daemon = new GameSlateDaemon({
+        const daemon = new MabelDaemon({
             port: 0,
             webDistDir: tmp,
             configDir: tmp,

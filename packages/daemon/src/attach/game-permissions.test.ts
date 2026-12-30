@@ -168,7 +168,7 @@ describe('a hand-made key is never written where the store cannot read it back (
         expect(read(store()).stored).toBe(true);
     });
 
-    it('SETTINGS-303: a key an older GameSlate adds to plugins.json that is no plugin id is not absorbed', () => {
+    it('SETTINGS-303: a key an older Mabel adds to plugins.json that is no plugin id is not absorbed', () => {
         const s = store();
         expect(s.write(content([]))).toBeNull();
         expect(s.rememberLegacy()).toBeNull();

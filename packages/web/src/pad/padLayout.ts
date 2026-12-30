@@ -1,4 +1,4 @@
-import { PADS, guardNotNull, type PadHit, type PadId } from '@gameslate/sdk';
+import { PADS, guardNotNull, type PadHit, type PadId } from '@mabelguide/sdk';
 import type { PadLabel } from './padLabels.js';
 
 /*

@@ -1,7 +1,7 @@
 # A dropped result
 
 The maintainer, 2026-12-22 (#235, part 6): a call whose result is dropped is reported by the lint
-rule `gameslate/no-ignored-result` (`tools/eslint-plugin-gameslate.mjs`), so a returned failure
+rule `mabel/no-ignored-result` (`tools/eslint-plugin-mabel.mjs`), so a returned failure
 isn't lost. Decided: every `void f()` drop carries a comment on the line above saying why the
 result is safe to ignore, as `catch-recovers` asks of a `catch`, and a `void` with no comment is reported (a warning
 under the lint caps, which only go down). Why: a Result that is returned, not thrown (RESULT-, part 4), is only as good as the

@@ -1,10 +1,10 @@
 /*
- * The few DER types one X.509 certificate needs (X.690), written by hand so GameSlate makes its
+ * The few DER types one X.509 certificate needs (X.690), written by hand so Mabel makes its
  * certificate with no dependency (docs/specs/pairing.md, "Making the certificates"). Only what
  * certificate.ts writes is here: no parser, no other types.
  */
 import { isIPv4, isIPv6 } from 'node:net';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 const TAG = {
     boolean: 0x01,

@@ -8,7 +8,7 @@ import {
     type Guide,
     type GuidePage,
 } from '../guides/guides.js';
-import type { GamePhase, JobStatus, ServedPackData } from '@gameslate/sdk';
+import type { GamePhase, JobStatus, ServedPackData } from '@mabelguide/sdk';
 import { PRODUCT_NAME } from '../brand.js';
 import type { PanelId } from '../settings/appConfig.js';
 import {
@@ -63,7 +63,7 @@ interface TopBarProps {
     onOpenSettings: () => void;
     /** how many items Settings' "Needs you" lists now: the number on the cog, none when 0 (SETTINGS-200) */
     needsCount: number;
-    /** what GameSlate is busy with: a bar inside the cog's button (NOTICE-01) */
+    /** what Mabel is busy with: a bar inside the cog's button (NOTICE-01) */
     busy?: Busy | null;
     /** what a screen reader is told of the start and the end of a job (NOTICE-10) */
     said?: BusySaid;

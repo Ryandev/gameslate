@@ -1,4 +1,4 @@
-import type { MapLayer, SpoilerLevel, Walkthrough as WalkthroughData } from '@gameslate/sdk';
+import type { MapLayer, SpoilerLevel, Walkthrough as WalkthroughData } from '@mabelguide/sdk';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cellMap, state } from '../testing/fixtures.js';

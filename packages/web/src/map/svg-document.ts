@@ -1,11 +1,11 @@
 /*
  * The one place the web app turns a string into a document: a floor plan's SVG, parsed by
  * `DOMParser.parseFromString`, which Chrome and Android treat as a Trusted Types sink for every
- * type, XML included. The page's CSP names one policy (`trusted-types gameslate-svg`, CSP-01), made
+ * type, XML included. The page's CSP names one policy (`trusted-types mabel-svg`, CSP-01), made
  * here and used for nothing else, so a script that got into the page can't make a policy of its own.
  * Safari (the iPad) and jsdom have no `trustedTypes`: the string is parsed as it is.
  */
-import { guard, SVG_TRUSTED_TYPES_POLICY } from '@gameslate/sdk';
+import { guard, SVG_TRUSTED_TYPES_POLICY } from '@mabelguide/sdk';
 
 /** What the policy and the parser's caller both refuse: script, foreignObject, event handlers. */
 export const UNSAFE_SVG = /<script|<foreignObject|on[a-z]+\s*=|javascript:/i;

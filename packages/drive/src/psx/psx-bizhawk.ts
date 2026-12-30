@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { PSX_RAM_BYTES } from '@gameslate/sources/consoles/psx';
+import { PSX_RAM_BYTES } from '@mabelguide/sources/consoles/psx';
 import { type LuaRam, type Resume, bizhawkSnapshotLua, snapshotName } from '../common/bizhawk.js';
 import type { BizhawkConsole, FiledSnapshot } from '../common/bizhawk-run.js';
 import {
@@ -16,7 +16,7 @@ import { withoutPath } from '../common/without-path.js';
 import { type PsxBios, PSX_BIOS_BYTES, sha1Of } from './psx-bios.js';
 import { type PsxButton, isPsxButton } from './psx-bk2.js';
 import type { PsxWatch } from './psx-attract.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * The PlayStation's side of a BizHawk replay (common/bizhawk-run.ts runs BizHawk): the 2 MB main

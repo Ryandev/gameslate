@@ -1,11 +1,11 @@
-import { currentOs, type PortExposure } from '@gameslate/sources';
+import { currentOs, type PortExposure } from '@mabelguide/sources';
 
 export type { PortExposure };
 
 /*
  * Whether RetroArch's command port is open to the network (NETCMD-18). RetroArch 1.22.2 binds it
  * to every interface with no authentication, so anyone on the Wi-Fi could run code through it
- * (docs/adversarial-review.md M11). GameSlate doesn't open it, but reads through it, so it says so.
+ * (docs/adversarial-review.md M11). Mabel doesn't open it, but reads through it, so it says so.
  */
 
 /** Where the port is bound on this machine now, by the OS's own way of asking. */

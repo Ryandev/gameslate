@@ -1,4 +1,4 @@
-import type { GameState, ReferenceSection, SpoilerLevel } from '@gameslate/sdk';
+import type { GameState, ReferenceSection, SpoilerLevel } from '@mabelguide/sdk';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { describe, expect, it } from 'vitest';
 import type { GuideContext } from '../prompt/guide-context.js';

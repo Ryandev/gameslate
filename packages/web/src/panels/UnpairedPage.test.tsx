@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { guardNotNull } from '@gameslate/sdk';
+import { guardNotNull } from '@mabelguide/sdk';
 import { CODE_REFUSED_WORDS, LINK_REFUSED_WORDS } from '../connection/pairing-link.js';
 import type * as SecurePage from '../connection/secure-page.js';
 import { render } from '../testing/render.js';
@@ -10,7 +10,7 @@ import { render } from '../testing/render.js';
  * that decides it (PairingGate over the real hooks), with a stand-in for the app behind it.
  */
 
-const secure = vi.hoisted(() => ({ origin: 'https://gameslate.local' }));
+const secure = vi.hoisted(() => ({ origin: 'https://mabel.local' }));
 vi.mock('../connection/secure-page.js', async importOriginal => ({
     ...(await importOriginal<typeof SecurePage>()),
     pageOriginNow: () => secure.origin,
@@ -121,7 +121,7 @@ const door = () =>
     );
 
 beforeEach(() => {
-    secure.origin = 'https://gameslate.local';
+    secure.origin = 'https://mabel.local';
     reload.count = 0;
     vi.useFakeTimers();
 });
@@ -151,7 +151,7 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         const head = r.container.querySelector('main > div')?.firstElementChild;
         expect(head?.tagName).toBe('HEADER');
         expect(head?.querySelector('img')?.getAttribute('src')).toBe('/icon.svg');
-        expect(head?.textContent).toContain('GameSlate');
+        expect(head?.textContent).toContain('Mabel');
         expect(head?.querySelector('h1')?.textContent).toBe('Pair this device');
         r.unmount();
         stubPc(() => RESET);
@@ -322,7 +322,7 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
     });
 
     it('PAIRING-134: under the form is the help, all closed; one answer opens at a time, in these words', async () => {
-        secure.origin = 'https://gameslate.local:4310';
+        secure.origin = 'https://mabel.local:4310';
         const pc = stubPc(() => UNPAIRED);
         const r = door();
         await settle();
@@ -337,7 +337,7 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         r.click(questions[0]);
         expect(opened()).toEqual([true, false, false]);
         const steps = [
-            'On your PC, open GameSlate',
+            'On your PC, open Mabel',
             'Go to Settings→Share',
             'Press Add a device',
             'Type the code here and press Pair',
@@ -347,7 +347,7 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         r.click(questions[1]);
         expect(opened()).toEqual([false, true, false]);
         expect(answers()).toEqual([
-            'Only devices you’ve paired can open GameSlate. This one is new to your PC, or was removed from it. A Home Screen icon you deleted and added again counts as new.',
+            'Only devices you’ve paired can open Mabel. This one is new to your PC, or was removed from it. A Home Screen icon you deleted and added again counts as new.',
         ]);
         r.click(questions[2]);
         expect(opened()).toEqual([false, false, true]);
@@ -381,7 +381,7 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
     });
 
     it('PAIRING-72: its help says the PC itself opens http://localhost:<port>, with the port the page was opened on', async () => {
-        secure.origin = 'https://gameslate.local:4310';
+        secure.origin = 'https://mabel.local:4310';
         stubPc(() => UNPAIRED);
         const r = door();
         await settle();
@@ -393,14 +393,14 @@ describe('PAIRING-72: the page an unpaired device is shown', () => {
         const https = door();
         await settle();
         expect(answerTo(https, STOP)).toContain('Open http://localhost:443 there');
-        secure.origin = 'http://gameslate.local';
+        secure.origin = 'http://mabel.local';
         const http = door();
         await settle();
         expect(answerTo(http, STOP)).toContain('Open http://localhost:80 there');
     });
 
     it('PAIRING-72: on plain http the field is not drawn and its reason is said in its place', async () => {
-        secure.origin = 'http://gameslate.local:4310';
+        secure.origin = 'http://mabel.local:4310';
         stubPc(() => UNPAIRED);
         const r = door();
         await settle();

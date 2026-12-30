@@ -1,4 +1,4 @@
-import { ServerWsMessageSchema, type ServerWsMessage } from '@gameslate/sdk';
+import { ServerWsMessageSchema, type ServerWsMessage } from '@mabelguide/sdk';
 import { CONSENT_MESSAGE_TYPE, ConsentStateSchema, type ConsentState } from './consent-messages.js';
 import type { ConnCursor, LiveSink } from './liveMessages.js';
 import { handleServerMessage, INITIAL_BACKOFF_MS } from './liveMessages.js';
@@ -45,14 +45,14 @@ export interface LiveSocketOptions {
     onSocket: (ws: LiveTransport | null) => void;
     /** The connection dropped. */
     onDisconnected: () => void;
-    /** The daemon sent messages this page can't take: it's older than the PC's GameSlate. */
+    /** The daemon sent messages this page can't take: it's older than the PC's Mabel. */
     onIncompatible: () => void;
     /** The daemon's first-time read prompt, as it stands now (SETTINGS-107). */
     onConsent?: (state: ConsentState) => void;
     /** The page woke, or its link came back after it dropped: the PC may serve another web app
      * now (SHELL-62, 63). Absent on the demo page, which has no PC (SHELL-68). */
     onAppMayHaveChanged?: () => void;
-    /** Where a rejected message is logged (default: `debug('gameslate:live')`). */
+    /** Where a rejected message is logged (default: `debug('mabel:live')`). */
     log?: (...args: unknown[]) => void;
 }
 
@@ -81,7 +81,7 @@ export function webSocketTransport(url: string = socketUrl()): LiveTransport {
 }
 
 /** Tells the page the link dropped, and that it opened again after dropping (an install restarts
- * the PC's GameSlate: SHELL-63); a page's first opening is not a return. */
+ * the PC's Mabel: SHELL-63); a page's first opening is not a return. */
 function linkEvents(opts: Pick<LiveSocketOptions, 'onDisconnected' | 'onAppMayHaveChanged'>) {
     let everOpened = false;
     let dropped = false;

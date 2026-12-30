@@ -1,4 +1,4 @@
-import type * as Sources from '@gameslate/sources';
+import type * as Sources from '@mabelguide/sources';
 import { X509Certificate } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -10,13 +10,13 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { CROSS_ORIGIN } from '../network/access.js';
 import { hostIdentity } from '../network/host-names.js';
-import { GameSlateDaemon } from '../server.js';
+import { MabelDaemon } from '../server.js';
 import { isHomeAddress } from './certificate.js';
 import { oneNameLocation, secureAddressFor } from './landing-routes.js';
 
 /* the daemon asks the current OS about the network: pinned to the OS the tests run on, or Linux
- * where there is none (a Mac, which GameSlate doesn't support) */
-vi.mock('@gameslate/sources', async importOriginal => {
+ * where there is none (a Mac, which Mabel doesn't support) */
+vi.mock('@mabelguide/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     return {
         ...actual,
@@ -25,7 +25,7 @@ vi.mock('@gameslate/sources', async importOriginal => {
 });
 
 /*
- * https on GameSlate's port (PAIRING-01, 03, 05, 25, 30), against a running daemon with other
+ * https on Mabel's port (PAIRING-01, 03, 05, 25, 30), against a running daemon with other
  * devices let in. A connection to this machine's own network address comes from that address,
  * not loopback: the test's stand-in for a phone.
  */
@@ -46,7 +46,7 @@ const HTTPS_NAME = 'gamingpc.local';
 const { mdnsFqdn } = hostIdentity(os.hostname());
 const APP_PAGE = '<!doctype html><head></head><p>the app</p>';
 
-let daemon: GameSlateDaemon;
+let daemon: MabelDaemon;
 let tmp: string;
 let port: number;
 let authorityPem: string;
@@ -54,7 +54,7 @@ let authorityPem: string;
 beforeAll(async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-https-'));
     fs.writeFileSync(path.join(tmp, 'index.html'), APP_PAGE);
-    daemon = new GameSlateDaemon({
+    daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         configDir: tmp,
@@ -115,7 +115,7 @@ function plain(address: string, ask: Ask): Promise<Answer> {
     });
 }
 
-/** https to the network address by `name`, trusting only GameSlate's certificate. */
+/** https to the network address by `name`, trusting only Mabel's certificate. */
 function secure(name: string, ask: Ask, host = `${name}:${port}`): Promise<Answer> {
     return new Promise((resolve, reject) => {
         https
@@ -174,7 +174,7 @@ function handshake(options: tls.ConnectionOptions): Promise<string> {
 }
 
 describe('https on the network', () => {
-    it("PAIRING-01: a client trusting only GameSlate's certificate gets the app by each name", async () => {
+    it("PAIRING-01: a client trusting only Mabel's certificate gets the app by each name", async () => {
         for (const name of [HTTPS_NAME, mdnsFqdn]) {
             const res = await secure(name, { path: '/' }, `${HTTPS_NAME}:${port}`);
             expect(res.status, name).toBe(200);
@@ -189,7 +189,7 @@ describe('https on the network', () => {
         expect((await secure(HTTPS_NAME, { path: '/api/ping' })).status).toBe(200);
     });
 
-    it("PAIRING-01: sends the server certificate alone, never GameSlate's with it", async () => {
+    it("PAIRING-01: sends the server certificate alone, never Mabel's with it", async () => {
         /* a client that checks nothing sees only what the server sent */
         const chain = await new Promise<tls.DetailedPeerCertificate>((resolve, reject) => {
             const socket = tls.connect({ host: LAN, port, rejectUnauthorized: false });
@@ -260,7 +260,7 @@ describe('plain http from the network', () => {
     it('PAIRING-36: opened by address, tries the one name first and tells an iPhone or iPad to use it', async () => {
         const byAddress = (await plain(LAN, { path: '/' })).body.toString();
         expect(byAddress).toContain(`data-named="https://${HTTPS_NAME}:${port}/"`);
-        expect(byAddress).toContain('iPhone and iPad open GameSlate by its name');
+        expect(byAddress).toContain('iPhone and iPad open Mabel by its name');
         expect(byAddress).toContain(`href="http://${HTTPS_NAME}:${port}/"`);
         const byName = (
             await plain(LAN, { path: '/', headers: { host: `${HTTPS_NAME}:${port}` } })
@@ -341,16 +341,16 @@ describe('plain http from the network', () => {
     });
 });
 
-describe("GameSlate's certificate", () => {
+describe("Mabel's certificate", () => {
     it('PAIRING-30: is served over http and https as DER, and only it', async () => {
         for (const res of [
-            await plain(LAN, { path: '/gameslate.crt' }),
-            await secure(HTTPS_NAME, { path: '/gameslate.crt' }),
+            await plain(LAN, { path: '/mabel.crt' }),
+            await secure(HTTPS_NAME, { path: '/mabel.crt' }),
         ]) {
             expect(res.status).toBe(200);
             expect(res.headers['content-type']).toBe('application/x-x509-ca-cert');
             expect(res.headers['content-disposition']).toBe(
-                `attachment; filename="gameslate-${hostIdentity(os.hostname()).hostname}.crt"`,
+                `attachment; filename="mabel-${hostIdentity(os.hostname()).hostname}.crt"`,
             );
             expect(res.headers['cache-control']).toBe('no-store');
             expect(res.body.toString('latin1')).not.toMatch(/PRIVATE KEY|BEGIN/);
@@ -361,7 +361,7 @@ describe("GameSlate's certificate", () => {
     });
 
     it('PAIRING-30: is the one that signed the server certificate', async () => {
-        const served = new X509Certificate((await plain(LAN, { path: '/gameslate.crt' })).body);
+        const served = new X509Certificate((await plain(LAN, { path: '/mabel.crt' })).body);
         const leaf = await new Promise<X509Certificate>((resolve, reject) => {
             const socket = tls.connect({
                 host: LAN,
@@ -443,17 +443,17 @@ describe('where the landing page and TLS send a device', () => {
     it.each([
         [
             'the other .local name',
-            'gameslate-chimeraos.local:4310',
+            'mabel-chimeraos.local:4310',
             'https://chimeraos.local:4310/map?x=1',
         ],
         [
             'the other .local name, no port',
-            'gameslate-chimeraos.local',
+            'mabel-chimeraos.local',
             'https://chimeraos.local/map?x=1',
         ],
         ['the one name', 'chimeraos.local:4310', null],
         ['an address', '192.168.1.250:4310', null],
-        ['a name the player added (GAMESLATE_ALLOWED_HOSTS)', 'pc.lan:4310', null],
+        ['a name the player added (MABEL_ALLOWED_HOSTS)', 'pc.lan:4310', null],
         ['no Host', undefined, null],
     ])('PAIRING-05: TLS on %s goes to %s', (_, host, location) => {
         expect(oneNameLocation(facts, asked(host))).toBe(location);

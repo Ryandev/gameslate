@@ -36,9 +36,9 @@ export function HostSwitchToast({
             return (
                 <div className={box} role="region" aria-label="Open by name">
                     <p>
-                        Open GameSlate at <strong>{state.names[0]}</strong>? It keeps working if the
-                        IP address changes. Your browser may ask for permission to find devices on
-                        your network.
+                        Open Mabel at <strong>{state.names[0]}</strong>? It keeps working if the IP
+                        address changes. Your browser may ask for permission to find devices on your
+                        network.
                     </p>
                     <button type="button" className="host-switch-check" onClick={onCheck}>
                         Check

@@ -4,7 +4,7 @@ import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { GameSlateDaemon } from '../server.js';
+import { MabelDaemon } from '../server.js';
 
 /*
  * `touch`, the one boolean a device adds to the claim and to the code it spends (PAIRING-120 to
@@ -30,7 +30,7 @@ const MAC =
 const ANDROID =
     'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
 
-let daemon: GameSlateDaemon;
+let daemon: MabelDaemon;
 let tmp: string;
 let port: number;
 let authorityPem: string;
@@ -38,7 +38,7 @@ let authorityPem: string;
 beforeAll(async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-touch-'));
     fs.writeFileSync(path.join(tmp, 'index.html'), '<!doctype html><p>the app</p>');
-    daemon = new GameSlateDaemon({
+    daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         configDir: tmp,

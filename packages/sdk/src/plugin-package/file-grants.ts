@@ -10,7 +10,7 @@ import type { PluginPermission } from './permissions.js';
 import { ReadPlaceSchema } from './read-places.js';
 
 /*
- * What a plugin reads, in GameSlate's own words (FILES-06..10, docs/specs/plugin-files.md): each
+ * What a plugin reads, in Mabel's own words (FILES-06..10, docs/specs/plugin-files.md): each
  * folder its manifest names with every pattern it pairs there (a grant), and one line per folder
  * for the player. Built from the declaration alone: a location's `label` is the plugin's text and
  * never part of them.
@@ -135,7 +135,7 @@ export type PluginFiles = z.infer<typeof PluginFilesSchema>;
 export const FILE_LINES_INTRO = 'Read, to build maps, from these folders:';
 
 /** One permission per grant, for screens that list permissions one a line (an update's
- * "wants", a GameSlate update's asks, FILES-10), keyed by the grant. */
+ * "wants", a Mabel update's asks, FILES-10), keyed by the grant. */
 export const FILE_GRANT_KEY_PREFIX = 'files:';
 
 export function fileGrantPermissions(grants: readonly FileGrant[]): PluginPermission[] {

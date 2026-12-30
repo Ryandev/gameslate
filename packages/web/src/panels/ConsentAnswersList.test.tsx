@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { guardNotNull } from '@gameslate/sdk';
+import { guardNotNull } from '@mabelguide/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { pluginsData, pluginView } from '../testing/plugins.js';
 import { useConsentAnswers } from '../hooks/useConsentAnswers.js';
@@ -164,7 +164,7 @@ describe('what the list says and keeps (SETTINGS-119)', () => {
                 api={{
                     answers: [row({ answer: 'some' })],
                     problem:
-                        "Can't read what you allowed GameSlate to read: reading-consents.json is damaged",
+                        "Can't read what you allowed Mabel to read: reading-consents.json is damaged",
                     error: null,
                     forget: vi.fn(),
                 }}
@@ -221,7 +221,7 @@ describe('what the list says and keeps (SETTINGS-119)', () => {
         try {
             const { calls } = stub(url =>
                 url === '/api/plugins/consent-forget'
-                    ? json({ error: "Can't save what you allowed GameSlate to read" }, 409)
+                    ? json({ error: "Can't save what you allowed Mabel to read" }, 409)
                     : json({ problem: null, answers: [row()] }),
             );
             const seen = await mount();
@@ -230,7 +230,7 @@ describe('what the list says and keeps (SETTINGS-119)', () => {
             await act(async () => {
                 await vi.advanceTimersByTimeAsync(5000);
             });
-            expect(seen.latest?.error).toBe("Can't save what you allowed GameSlate to read");
+            expect(seen.latest?.error).toBe("Can't save what you allowed Mabel to read");
         } finally {
             vi.useRealTimers();
         }

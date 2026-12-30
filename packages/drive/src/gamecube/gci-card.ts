@@ -11,7 +11,7 @@
  * CARDCheck.c, CC0): a card that fails them is refused, and the card written passes them.
  */
 
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 export const CARD_BLOCK = 0x2000;
 const SYSTEM_BLOCKS = 5;

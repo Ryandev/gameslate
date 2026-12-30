@@ -1,4 +1,4 @@
-import type { Condition, GameManifest, MapLandmark, PinRule, SpoilerLevel } from '@gameslate/sdk';
+import type { Condition, GameManifest, MapLandmark, PinRule, SpoilerLevel } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { cellMap, pin, state } from '../testing/fixtures.js';
 import { scopeAt } from '../testing/spoilers.js';

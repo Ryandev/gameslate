@@ -8,7 +8,7 @@ import {
     type GameState,
     type MapLayer,
     type SpoilerLevel,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { parseVectorFloorplan } from './floorplan.js';
 import { groundShading, medianHeightWithin, shownCells, stableCells } from './height-shade.js';
 import {

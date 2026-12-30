@@ -13,7 +13,7 @@ import { usePlugins } from '../hooks/usePlugins.js';
 import { BuildQuestion, questionKey, type AskFacts } from './BuildQuestion.js';
 import { useHeldPress, type Held, type HeldPress } from './useHeldPress.js';
 import { questionFor } from './buildQuestionRules.js';
-import type { PluginsResponse } from '@gameslate/sdk';
+import type { PluginsResponse } from '@mabelguide/sdk';
 
 /* Which of the two first-run pop-ups (the read question, the build question) is up now, and whether
  * the PC has said if it asks to build, told to what must not be beside them: the tray's Connect

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type MutableRefObject } from 'react';
-import type { MapLayer } from '@gameslate/sdk';
+import type { MapLayer } from '@mabelguide/sdk';
 import { isSharedFloor } from '../session/sharedLayers.js';
 import { showOwnFloor } from '../map/followOwn.js';
 

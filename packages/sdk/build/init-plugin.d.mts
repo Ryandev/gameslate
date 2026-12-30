@@ -7,7 +7,7 @@ export interface InitPluginOptions {
     name: string;
     sdkApi: number;
     sdkVersion: string;
-    /** the GameSlate version it's built and tested for */
+    /** the Mabel version it's built and tested for */
     coreVersion: string;
     /** dates the audit allowlist's entries the template carries; default now */
     today?: Date;

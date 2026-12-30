@@ -10,7 +10,7 @@
     "antiCheat": "none",
     "loadsSteamClient": false,
     "checked": {
-      "source": "Started directly, not from Steam. Read by a build of the plugin's commit 9ea520a (0.8.50 changes only the version) in a trial GameSlate package. Maps drawn: 5 places, Kakariko to the Forest Temple. No anti-cheat found. Online: Anchor, off by default; its rooms allow PvP. 0.8.52: one Ref sentence.",
+      "source": "Started directly, not from Steam. Read by a build of the plugin's commit 9ea520a (0.8.50 changes only the version) in a trial Mabel package. Maps drawn: 5 places, Kakariko to the Forest Temple. No anti-cheat found. Online: Anchor, off by default; its rooms allow PvP. 0.8.52: one Ref sentence.",
       "date": "2026-12-28"
     }
   },
@@ -25,7 +25,7 @@
     "antiCheat": "none",
     "loadsSteamClient": false,
     "checked": {
-      "source": "Started directly, not from Steam. Read by a build of the plugin's commit 9ea520a (0.8.50 changes only the version) in a trial GameSlate package. Maps drawn: South Clock Town, Woodfall Temple, Odolwa's Lair. No anti-cheat found. No online features found. 0.8.52: one Ref sentence.",
+      "source": "Started directly, not from Steam. Read by a build of the plugin's commit 9ea520a (0.8.50 changes only the version) in a trial Mabel package. Maps drawn: South Clock Town, Woodfall Temple, Odolwa's Lair. No anti-cheat found. No online features found. 0.8.52: one Ref sentence.",
       "date": "2026-12-28"
     }
   },
@@ -40,7 +40,7 @@
     "antiCheat": "none",
     "loadsSteamClient": false,
     "checked": {
-      "source": "Started directly, not from Steam. Read by a build of the plugin's commit 9ea520a (0.8.50 changes only the version) in a trial GameSlate package. Maps drawn: South Clock Town, Woodfall Temple, Odolwa's Lair. No anti-cheat found. No online features found. 0.8.52: one Ref sentence.",
+      "source": "Started directly, not from Steam. Read by a build of the plugin's commit 9ea520a (0.8.50 changes only the version) in a trial Mabel package. Maps drawn: South Clock Town, Woodfall Temple, Odolwa's Lair. No anti-cheat found. No online features found. 0.8.52: one Ref sentence.",
       "date": "2026-12-28"
     }
   }

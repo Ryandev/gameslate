@@ -7,7 +7,7 @@ import type {
     EvaluationContext,
     GameState,
     ReferenceEntry,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { AskOnly } from '../chat/canAsk.js';
 import { AskGuideButton } from './AskGuideButton.js';
 import {
@@ -19,7 +19,7 @@ import {
     readCounterView,
     referenceNow,
     spoilerKey,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { UnseenRow, useSpoilers } from './Spoilers.js';
 import {
     counterLayoutSpoilerView,

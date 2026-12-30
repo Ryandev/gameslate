@@ -1,10 +1,10 @@
 import debug from 'debug';
-import type { MapLayer } from '@gameslate/sdk';
+import type { MapLayer } from '@mabelguide/sdk';
 import type { Camera3DAngles } from './map-projection.js';
 import { gammaFor, magFilterFor } from './mesh-look.js';
 import { compileProgram, withoutIndices, type ParsedMeshData } from './mesh-gl.js';
 
-const log = debug('gameslate:map');
+const log = debug('mabel:map');
 
 /*
  * Drawing a local-assets room mesh with WebGL: the GL objects for one canvas, uploading a layer's

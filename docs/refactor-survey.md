@@ -52,11 +52,11 @@ Status: proposal for the maintainer, 2026-12-07, approved 2026-12-08. Ranked by 
    checks and its helpers in one module. Split the zod schemas from `checkCatalogue` and the
    lookups; plugin authors read this file most.
 6. **`drive/` in the daemon.** Done 2026-12-08: emulator driving is its own package,
-   `packages/drive` (`@gameslate/drive`, moved with `git mv`; it depends on sdk and sources). The
+   `packages/drive` (`@mabelguide/drive`, moved with `git mv`; it depends on sdk and sources). The
    daemon's server never imported it: only `cli.ts` did, for the `drive` subcommand, and it still
-   does, so `node dist/gameslate.mjs drive …` and the skills' `gameslate drive …` are unchanged.
-   It stays in the one bundle because the published sdk's `gameslate-plugin verify` runs a spec's
-   steps as `<spec.gameslate> drive …`, `spec.gameslate` being that same `dist/gameslate.mjs`
+   does, so `node dist/mabel.mjs drive …` and the skills' `mabel drive …` are unchanged.
+   It stays in the one bundle because the published sdk's `mabel-plugin verify` runs a spec's
+   steps as `<spec.mabel> drive …`, `spec.mabel` being that same `dist/mabel.mjs`
    (`sdk/src/host/verify.ts`, `sdk/build/verify-effects.mjs`); a dev-only entry would need an sdk
    release and every plugin's `verify.json` changed. Nothing on the PC uses it (`drive peek` there
    can't attach: ptrace scope admits only the launch wrapper), so the bundle still carries about
@@ -93,5 +93,5 @@ lands alone, through check and `ui:demo`, with no change in behaviour except con
 - Is this the refactor you had in mind, or something else (performance, the plugin sandbox, the
   build)? `docs/` records no refactor plan beyond contract 4 and splitting `MapPanel` (done: it is
   136 lines now).
-- Contract 4 bumps the plugin contract: plugin releases (gameslate-shipofharkinian first) go out
+- Contract 4 bumps the plugin contract: plugin releases (mabelguide-shipofharkinian first) go out
   with it. OK to do that?

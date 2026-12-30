@@ -10,7 +10,7 @@ import {
     PluginPermissionSchema,
     PluginVersionSchema,
     Sha256Schema,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { replaceFile } from '../config/replace-file.js';
 import { ChoiceSchema } from './wanted-file.js';
 
@@ -20,7 +20,7 @@ import { ChoiceSchema } from './wanted-file.js';
  * found but not installed yet. Also the presets the player hid, and the mark of a load in progress.
  */
 
-const debug = createDebug('gameslate:install');
+const debug = createDebug('mabel:install');
 
 const PendingSchema = z.object({
     manifest: PluginManifestSchema,

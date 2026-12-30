@@ -1,4 +1,4 @@
-import { type ActorFilter } from '@gameslate/sdk';
+import { type ActorFilter } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import type { ActorNotes } from '../notes/actorNotes.js';
 import { state } from '../testing/fixtures.js';

@@ -1,4 +1,4 @@
-import type { EnemyActor } from '@gameslate/sdk';
+import type { EnemyActor } from '@mabelguide/sdk';
 import { formatAmount } from '../levelProgress.js';
 
 /* What a live enemy's health says on the Map: the bar under its name and in its card (MAP-301, MAP-303). */

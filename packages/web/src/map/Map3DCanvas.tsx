@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import type { CellView, MapLayer, MapNotDrawn } from '@gameslate/sdk';
+import type { CellView, MapLayer, MapNotDrawn } from '@mabelguide/sdk';
 import type { Camera3DAngles } from './map-projection.js';
 import { meshDrawn, meshDrawnKey, type ParsedMeshData } from './mesh-gl.js';
 import { keepLoadingMesh } from './mesh-load.js';

@@ -1,6 +1,6 @@
 import { fileSha1, type Sha1Transform } from '../common/file-sha1.js';
 import { romWordOrder, wordsToBigEndian } from './n64.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * An N64 ROM's sha1 as plugins pin it (SETTINGS-49): of its big-endian (.z64) bytes, whichever

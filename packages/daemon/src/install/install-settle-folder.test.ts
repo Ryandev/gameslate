@@ -20,7 +20,7 @@ const pin = (version: string) => {
     const release = makeRelease({ id: 'demo', version });
     const entry: KnownEntry = {
         id: 'demo',
-        repo: 'o/gameslate-demo',
+        repo: 'o/mabel-demo',
         version,
         url: `${BASE}/download/v${version}/demo-${version}.zip`,
         sha256: createHash('sha256').update(release.zip).digest('hex'),

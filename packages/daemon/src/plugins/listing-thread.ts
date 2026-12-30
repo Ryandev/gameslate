@@ -1,5 +1,5 @@
 import { parentPort, Worker } from 'node:worker_threads';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import { gameFolderRoots, hostFolders } from '../game-folders/game-folders.js';
 import { RunningFolders, type RunningFoldersSeed } from '../game-folders/running-folders.js';
 import {
@@ -17,7 +17,7 @@ import type { ListingDisk } from './listing-looks.js';
  * needs comes with each.
  */
 
-const LOOK_KIND = 'gameslate-listing-look';
+const LOOK_KIND = 'mabel-listing-look';
 
 /** The thread is let go when no list was asked for this long: Settings was closed. */
 export const LOOK_THREAD_IDLE_MS = 60_000;

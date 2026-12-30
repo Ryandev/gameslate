@@ -1,4 +1,4 @@
-import { placeToOpen } from '@gameslate/sdk';
+import { placeToOpen } from '@mabelguide/sdk';
 import type { useVisiblePins } from '../hooks/useVisiblePins.js';
 import type { MapPopovers } from '../hooks/useMapPopovers.js';
 import type { MapPanelProps } from './map-types.js';

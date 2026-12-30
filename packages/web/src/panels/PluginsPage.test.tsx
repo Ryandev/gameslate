@@ -70,7 +70,7 @@ describe('SETTINGS-310: the installed plugins, one row each', () => {
 
     it('SETTINGS-177: says every plugin reads as off while plugins.json is damaged, and nothing when it is not', () => {
         const why =
-            "Your plugin switches can't be read, so every plugin is off. Fix or remove plugins.json in GameSlate's config folder.";
+            "Your plugin switches can't be read, so every plugin is off. Fix or remove plugins.json in Mabel's config folder.";
         const r = page(pluginsApi({ switchesProblem: why }));
         expect(r.text()).toContain(why);
         expect(r.container.querySelector('[role="alert"]')?.textContent).toBe(why);
@@ -227,11 +227,11 @@ describe('SETTINGS-318: installing a known plugin asks first, on its page', () =
         const b = page(
             pluginsApi({
                 plugins: [],
-                known: [knownPlugin({ blocked: 'needs a newer GameSlate' })],
+                known: [knownPlugin({ blocked: 'needs a newer Mabel' })],
             }),
         );
         b.click(rowOf(b, 'Sonic'));
-        expect(b.text()).toContain('needs a newer GameSlate');
+        expect(b.text()).toContain('needs a newer Mabel');
         expect(b.button('Install')).toBeUndefined();
     });
 });

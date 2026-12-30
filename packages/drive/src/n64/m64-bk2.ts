@@ -1,7 +1,7 @@
 import { storedZip } from '../common/zip.js';
 import type { N64Button, N64Pad } from './bk2.js';
 import { M64_BUTTON_BITS, type M64Movie, type M64Sample } from './m64.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * `.m64` → `.bk2`. A `.m64` holds one sample per controller read, a `.bk2` one input per frame,
@@ -191,7 +191,7 @@ export function m64ToBk2(m: {
     gameName: string;
     source: string;
 }): Buffer {
-    const comment = `converted from ${m.source} by gameslate drive m64: ${m.movie.description}`;
+    const comment = `converted from ${m.source} by mabel drive m64: ${m.movie.description}`;
     return storedZip([
         ['Header.txt', Buffer.from(bk2Header(m))],
         ['Comments.txt', Buffer.from(`${comment}${CRLF}`)],

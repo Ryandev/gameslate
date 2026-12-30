@@ -2,7 +2,7 @@
  * then, when the primary device was another paired device, an offer to Remove it, since a lost device
  * is the reason for moving the primary one. */
 import { useEffect, useState } from 'react';
-import type { PairedDeviceView } from '@gameslate/sdk';
+import type { PairedDeviceView } from '@mabelguide/sdk';
 import type { PairingApi } from '../hooks/usePairing.js';
 import { listedDevice, type ListedDevice } from './device-names.js';
 import { SettingsPopup } from './SettingsPopup.js';
@@ -43,7 +43,7 @@ function consequences(old: ListedDevice | undefined, pcIsMain: boolean) {
             stays: 'Every paired device stays paired.',
         };
     return {
-        goes: 'Nothing: GameSlate has no primary device yet, so this one becomes it.',
+        goes: 'Nothing: Mabel has no primary device yet, so this one becomes it.',
         stays: 'Every paired device stays paired.',
     };
 }

@@ -7,7 +7,7 @@ import { PRODUCT_NAME } from '../brand.js';
 /*
  * The daemon's side of the Windows tray icon (docs/specs/windows-tray.md): starts the tray's
  * thread, keeps its status line current, runs the commands it posts, and closes it on shutdown.
- * A tray that can't be made is logged and GameSlate runs on (TRAY-09).
+ * A tray that can't be made is logged and Mabel runs on (TRAY-09).
  */
 
 /* how often the status line is refreshed: a menu opened just after a game starts may lag by this */
@@ -45,7 +45,7 @@ export interface Tray {
     stop(): Promise<void>;
 }
 
-/** The hidden window's title: the port tells two GameSlates' windows apart (a check finds it). */
+/** The hidden window's title: the port tells two Mabels' windows apart (a check finds it). */
 export const trayWindowTitle = (port: number) => `${PRODUCT_NAME} on port ${port}`;
 
 const newWorker = (entryFile: string, data: TrayWorkerData): TrayThread =>

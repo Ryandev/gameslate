@@ -1,5 +1,5 @@
 /*
- * `@gameslate/sdk/host` (Node only): the plugin sandbox exactly as the GameSlate core runs it. The
+ * `@mabelguide/sdk/host` (Node only): the plugin sandbox exactly as the Mabel core runs it. The
  * core loads plugins through it; plugin repos use it to test their bundles the way the core will.
  */
 export * from './quickjs-guest.js';

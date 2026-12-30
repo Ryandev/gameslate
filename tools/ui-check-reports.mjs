@@ -44,7 +44,7 @@ export async function checkReportSheet(page, game, expect) {
         return {
             textHeight: text ? height(text) : 0,
             readOnly: text?.readOnly ?? false,
-            holdsReport: text?.value.includes('**GameSlate**') ?? false,
+            holdsReport: text?.value.includes('**Mabel**') ?? false,
             actions: [...el.querySelectorAll('.qr-actions-row .tool-btn')].map(b => ({
                 label: b.textContent?.trim() ?? '',
                 height: height(b),

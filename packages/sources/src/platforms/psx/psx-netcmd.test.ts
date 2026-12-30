@@ -72,7 +72,7 @@ describe('the PlayStation over network commands', () => {
         if (!disc) throw new Error('the fake disc did not read');
         const open = await retroArch(ramRunning(), { memoryBase: null, coreRam: false });
         await expect(psxNetcmdMemory(open, disc)).rejects.toThrow(
-            "RetroArch's core gives GameSlate no PlayStation RAM",
+            "RetroArch's core gives Mabel no PlayStation RAM",
         );
     });
 });

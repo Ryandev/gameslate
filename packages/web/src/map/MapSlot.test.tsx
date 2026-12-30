@@ -1,4 +1,4 @@
-import type { BuildAsk } from '@gameslate/sdk';
+import type { BuildAsk } from '@mabelguide/sdk';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppModel } from '../hooks/useAppModel.js';

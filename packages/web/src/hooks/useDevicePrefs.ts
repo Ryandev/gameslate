@@ -22,7 +22,7 @@ import {
     type SpoilerPrefs,
 } from '../spoilers/spoiler-prefs.js';
 
-const REF_OPEN_KEY = 'gameslate.refOpen';
+const REF_OPEN_KEY = 'mabel.refOpen';
 
 /** State saved as JSON under `key` whenever it's set. */
 function useSavedJson<T>(key: string, init: () => T): [T, (next: T) => void] {

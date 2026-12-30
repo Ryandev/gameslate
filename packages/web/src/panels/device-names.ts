@@ -1,4 +1,4 @@
-import { deviceLabel, type PairedDeviceView } from '@gameslate/sdk';
+import { deviceLabel, type PairedDeviceView } from '@mabelguide/sdk';
 
 /** A device as the list and its questions name it. */
 export type ListedDevice = PairedDeviceView & {

@@ -1,4 +1,4 @@
-import type * as Sources from '@gameslate/sources';
+import type * as Sources from '@mabelguide/sources';
 import { X509Certificate } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -8,12 +8,12 @@ import path from 'node:path';
 import tls from 'node:tls';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { runCertificate } from '../cli/certificate.js';
-import { GameSlateDaemon } from '../server.js';
+import { MabelDaemon } from '../server.js';
 import { CertificateResetSchema, certificateResetRoutes } from './certificate-reset.js';
 
 /* the daemon asks the current OS about the network: pinned to the OS the tests run on, or Linux
- * where there is none (a Mac, which GameSlate doesn't support) */
-vi.mock('@gameslate/sources', async importOriginal => {
+ * where there is none (a Mac, which Mabel doesn't support) */
+vi.mock('@mabelguide/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     return {
         ...actual,
@@ -22,7 +22,7 @@ vi.mock('@gameslate/sources', async importOriginal => {
 });
 
 /*
- * `gameslate certificate reset` against a running daemon with other devices let in
+ * `mabel certificate reset` against a running daemon with other devices let in
  * (PAIRING-35). A connection to this machine's own network address comes from that address, not
  * loopback: the test's stand-in for a phone.
  */
@@ -41,14 +41,14 @@ function networkAddress(): string {
 }
 const LAN = networkAddress();
 
-let daemon: GameSlateDaemon;
+let daemon: MabelDaemon;
 let tmp: string;
 let port: number;
 
 beforeAll(async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-cert-reset-'));
     fs.writeFileSync(path.join(tmp, 'index.html'), '<!doctype html><p>the app</p>');
-    daemon = new GameSlateDaemon({
+    daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         configDir: tmp,
@@ -83,7 +83,7 @@ function collect(resolve: (a: Answer) => void) {
     };
 }
 
-/** A POST as GameSlate on this computer sends it: loopback, Host localhost, no Origin. */
+/** A POST as Mabel on this computer sends it: loopback, Host localhost, no Origin. */
 function postHere(
     route: string,
     headers: Record<string, string> = {},
@@ -166,7 +166,7 @@ function openConnection(ca: string): Promise<{ ask: () => Promise<string> }> {
     });
 }
 
-describe('gameslate certificate reset, against the running GameSlate (PAIRING-35)', () => {
+describe('mabel certificate reset, against the running Mabel (PAIRING-35)', () => {
     it(
         'PAIRING-35: a device on the network, over http or https, can never reset',
         async () => {
@@ -228,7 +228,7 @@ describe('gameslate certificate reset, against the running GameSlate (PAIRING-35
             const cert = new X509Certificate(newCa);
             const fingerprint = cert.fingerprint256.replaceAll(':', '').match(/.{4}/g)?.join(' ');
             expect(lines[1]).toBe(
-                `  GameSlate's certificate: SHA-256 ${fingerprint}, valid until ${cert.validToDate.toISOString().slice(0, 10)}`,
+                `  Mabel's certificate: SHA-256 ${fingerprint}, valid until ${cert.validToDate.toISOString().slice(0, 10)}`,
             );
             expect(lines.join('\n')).toContain(`open http://${HTTPS_NAME}:${port}/ on it`);
             /* the PC's own page and the landing page's download give the new one too */
@@ -249,19 +249,19 @@ describe('gameslate certificate reset, against the running GameSlate (PAIRING-35
             expect(res.status).toBe(200);
             const answer = CertificateResetSchema.parse(JSON.parse(res.body));
             expect(answer.replaced).toEqual({ kind: 'named', name: oldName });
-            expect(answer.made.name).toMatch(/^GameSlate on .+ \d{4}-\d{2}-\d{2}$/);
+            expect(answer.made.name).toMatch(/^Mabel on .+ \d{4}-\d{2}-\d{2}$/);
             expect(res.body).not.toContain('PRIVATE KEY');
         },
         KEYGEN_TIMEOUT_MS,
     );
 });
 
-describe("gameslate certificate reset while other devices can't connect (PAIRING-35)", () => {
+describe("mabel certificate reset while other devices can't connect (PAIRING-35)", () => {
     it(
-        "PAIRING-35: makes GameSlate's certificate alone, gives no landing link, and says there was none before",
+        "PAIRING-35: makes Mabel's certificate alone, gives no landing link, and says there was none before",
         async () => {
             const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-cert-reset-off-'));
-            const off = new GameSlateDaemon({
+            const off = new MabelDaemon({
                 port: 0,
                 webDistDir: dir,
                 configDir: dir,
@@ -299,7 +299,7 @@ describe('a reset that fails (PAIRING-35)', () => {
         const server = http.createServer((req, res) => {
             const [route] = certificateResetRoutes(() => {
                 throw new Error(
-                    "GameSlate couldn't write its new certificate, so the old one stays: EROFS",
+                    "Mabel couldn't write its new certificate, so the old one stays: EROFS",
                 );
             });
             route?.handle(req, res, '');
@@ -316,7 +316,7 @@ describe('a reset that fails (PAIRING-35)', () => {
             });
             expect(exit).toBe(1);
             expect(lines).toEqual([
-                "GameSlate couldn't write its new certificate, so the old one stays: EROFS",
+                "Mabel couldn't write its new certificate, so the old one stays: EROFS",
             ]);
         } finally {
             server.close();

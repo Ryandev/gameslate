@@ -50,7 +50,7 @@ const plugin = { id: 'soh', name: 'Ship of Harkinian', version: '1.0.0', unteste
 const consent = { type: 'consent:state', problem: null, paused: [], blockedAllowed: [], waiting: [],
     prompts: [{ promptId: 'q1', kind: 'first', game: { id: 'oot', name: 'Ocarina of Time' },
         plugin: { id: 'soh', name: 'Ship of Harkinian', version: '1.0.0' }, program: { name: null, pid: null },
-        file: null, build: null, started: 'through-gameslate', warnings: [], builds: [], canAnswer: true }] };
+        file: null, build: null, started: 'through-mabel', warnings: [], builds: [], canAnswer: true }] };
 window.mountNeeds = () => {
     localStorage.clear();
     window.location.hash = '#settings/needs';
@@ -87,7 +87,7 @@ async function script() {
         jsx: 'automatic',
         define: {
             'process.env.NODE_ENV': '"production"',
-            __GAMESLATE_VERSION__: '"check"',
+            __MABEL_VERSION__: '"check"',
             'import.meta.env.BASE_URL': '"/"',
         },
         loader: { '.svg': 'dataurl', '.png': 'dataurl' },

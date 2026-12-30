@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { layerNamesCell, type CellView, type MapLayer } from '@gameslate/sdk';
+import { layerNamesCell, type CellView, type MapLayer } from '@mabelguide/sdk';
 import type { ParsedVectorFloorplan, VectorShape } from './floorplan.js';
 import type { MapView3D } from './map-projection.js';
 import { UnexploredFog, VectorShapeEl } from './MapVectorShapes.js';

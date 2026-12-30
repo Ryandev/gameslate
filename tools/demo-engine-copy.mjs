@@ -17,7 +17,7 @@ import zlib from 'node:zlib';
 /* the files the job's source/ folder holds that this checkout has too (build.sh copies them): taken
  * from here, never from the job */
 export const CHECKOUT_SOURCE = [
-    'gameslate.patch',
+    'mabel.patch',
     'build.sh',
     'ci-build.sh',
     'build-twice.sh',

@@ -6,7 +6,7 @@ import {
     type CellView,
     type MapLandmark,
     type MapLayer,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { getLandmarkDoneState } from '../ai/llm.js';
 import { foughtBossPins } from '../map/bossPins.js';
 import { destinationLandmark, isSpotlit, noteLayer } from '../map/map-focus.js';

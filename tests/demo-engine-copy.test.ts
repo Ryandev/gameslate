@@ -91,7 +91,7 @@ describe('the engine step of the demo build', () => {
         f.run();
         expect(text(path.join(f.to, 'index.html'))).toBe('checkout shell.template');
         expect(text(path.join(f.to, 'shell.js'))).toBe('checkout shell.js');
-        expect(text(path.join(f.to, 'source/gameslate.patch'))).toBe('checkout gameslate.patch');
+        expect(text(path.join(f.to, 'source/mabel.patch'))).toBe('checkout mabel.patch');
     });
 
     it('DEMO-04: an engine.json that is not the pinned file is refused, even when it names the pinned hashes', () => {

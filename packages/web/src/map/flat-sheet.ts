@@ -1,4 +1,4 @@
-import { GS3D_VERTEX_BYTES } from '@gameslate/sdk';
+import { GS3D_VERTEX_BYTES } from '@mabelguide/sdk';
 import type { ParsedMeshData } from './mesh-gl.js';
 
 /*

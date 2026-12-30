@@ -1,9 +1,9 @@
-# GameSlate v3: Game-Pack Architecture
+# Mabel v3: Game-Pack Architecture
 
-> **Since 2026-12-05:** every game lives in a plugin repo (`gameslate-n64`, `-idtech1`,
+> **Since 2026-12-05:** every game lives in a plugin repo (`mabelguide-n64`, `-idtech1`,
 > `-perfectdark`, `-timesplitters2`, `-shipofharkinian`), and each plugin carries its registry data
 > (`plugin/registry/games/<id>/`), which the daemon serves at `/registry/games/<id>/`. The
-> `gameslate-registry` repo and the in-core `games/` folder are retired; see
+> `mabelguide-registry` repo and the in-core `games/` folder are retired; see
 > `docs/plugin-architecture.md` (Migration). Where this document says otherwise, it describes
 > the design at the time.
 
@@ -82,7 +82,7 @@ and `chest:93: number` holds one scene's chest word. A Gold Skulltula is
 `{ bit: { set: "gs", index: 12, mask: 2 } }`, a chest is `{ bit: { set: "chest:85", ... } }`, and a
 Doom secret is `{ bit: { set: "secrets", ... } }`. One code path covers every game.
 
-## State v2 (`@gameslate/sdk`)
+## State v2 (`@mabelguide/sdk`)
 
 The existing fields stay: `phase`, `locationId`, `position`, `enemies`, `npcs`, `inventory`,
 `equipped` and `objectives`. Added, with every field typed:
@@ -153,7 +153,7 @@ outside `games/` and tests, so the boundary can't silently erode.
   `recommendedTypeChecked`, complexity/size limits as **warnings with caps that only go down**,
   Prettier, co-located `*.test.ts(x)`, vitest coverage floors per package, `yarn check` as the
   one aggregate gate. Playwright stays for real user flows (`yarn ui:demo`).
-- **Debug logging** via `debug` (namespaced `gameslate:*`) in libraries, not `console.log`.
+- **Debug logging** via `debug` (namespaced `mabel:*`) in libraries, not `console.log`.
 
 ## Testing
 

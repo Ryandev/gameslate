@@ -31,12 +31,12 @@ const realDay = (text: string): boolean => {
     );
 };
 
-/** GameSlate had no player before this day, so no playthrough is dated earlier. */
+/** Mabel had no player before this day, so no playthrough is dated earlier. */
 export const FIRST_PLAYTHROUGH_DAY = '2020-01-01';
 
 const PlaythroughSchema = z
     .object({
-        /** the day a person finished the game with GameSlate beside them (YYYY-MM-DD) */
+        /** the day a person finished the game with Mabel beside them (YYYY-MM-DD) */
         date: z
             .string()
             .refine(realDay, 'must be a real day written YYYY-MM-DD')

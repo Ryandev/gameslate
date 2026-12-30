@@ -3,7 +3,7 @@ import {
     pinStandsOn,
     placePinMarked,
     type MapLandmark,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import type { PlaceMarks } from './MapMarkers.js';
 

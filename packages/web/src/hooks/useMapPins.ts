@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { CustomMapPin, MapLandmark } from '@gameslate/sdk';
+import type { CustomMapPin, MapLandmark } from '@mabelguide/sdk';
 import { makePinKey } from '../ai/llm.js';
 import { deleteCustomPin, resetGamePins, setPinDone, upsertCustomPin } from '../map/pinState.js';
 import { nextSavedAt } from '../session/liveMessages.js';

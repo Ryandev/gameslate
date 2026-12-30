@@ -7,10 +7,10 @@ import type {
     MapTrail,
     PinRule,
     Position3D,
-} from '@gameslate/sdk';
-import type { getActiveObjectivesForDifficulty } from '@gameslate/sdk';
-import { effectiveLandmarkKind, getObjectiveStatus } from '@gameslate/sdk';
-import type { PinCategory } from '@gameslate/sdk';
+} from '@mabelguide/sdk';
+import type { getActiveObjectivesForDifficulty } from '@mabelguide/sdk';
+import { effectiveLandmarkKind, getObjectiveStatus } from '@mabelguide/sdk';
+import type { PinCategory } from '@mabelguide/sdk';
 import type { DisplayTurn } from '../settings/appConfig.js';
 import { pinMatchesEntry } from '../widgets/pins.js';
 import type { ReplyAction } from '../ai/llm.js';

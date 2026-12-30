@@ -2,7 +2,7 @@
  * The licence texts of the packages a plugin bundle includes. live.js and assets.js inline npm
  * packages (zod, earcut, this sdk), and MIT, ISC and BSD all require their notice to travel with
  * the copy, so each built plugin ships a THIRD_PARTY_LICENSES.txt made from the modules esbuild
- * actually used. The same logic as the GameSlate core's tools/third-party-licences.mjs; the sdk
+ * actually used. The same logic as the Mabel core's tools/third-party-licences.mjs; the sdk
  * ships on its own, so it keeps its own copy.
  */
 import fs from 'node:fs';

@@ -6,7 +6,7 @@ import { rejectionText } from './install-rejected.js';
 import { readInstallState, writeInstallState } from './install-state.js';
 import { currentDir, WORKING_SUBDIR, workingDir } from './install-files.js';
 
-const log = createDebug('gameslate:install');
+const log = createDebug('mabel:install');
 
 /* the folder an older core kept the version before an update in, for a rollback that is gone */
 const LEGACY_KEPT_SUBDIR = 'previous';
@@ -69,7 +69,7 @@ export function settleInstall(root: string, how: { recordFailure: boolean }): vo
 /**
  * Run as the daemon starts, before any plugin loads (PLUGINS-34). It never stops the start: a
  * damaged record touches no folder, and a plugin that couldn't be settled is returned in
- * `unsettled`, so it isn't loaded this time. A start that finds another GameSlate on the port
+ * `unsettled`, so it isn't loaded this time. A start that finds another Mabel on the port
  * (`portFree: false`) settles nothing, for that one may be mid-install. With no mark left, any
  * working copy from an install that finished is deleted, and the folder an older core kept.
  */
@@ -79,7 +79,7 @@ export function settleAtStart(
 ): { unsettled: ReadonlySet<string> } {
     const unsettled = new Set<string>();
     if (!where.portFree) {
-        log('another GameSlate holds the port: no install is settled');
+        log('another Mabel holds the port: no install is settled');
         return { unsettled };
     }
     let marked: string | null = null;
@@ -90,7 +90,7 @@ export function settleAtStart(
         fs.rmSync(path.join(root, LEGACY_KEPT_SUBDIR), { recursive: true, force: true });
         fs.rmSync(path.join(root, WORKING_SUBDIR), { recursive: true, force: true });
     } catch (e) {
-        /* Recovered: GameSlate starts without it. A damaged record is said by the installer and
+        /* Recovered: Mabel starts without it. A damaged record is said by the installer and
          * touches no folder; a plugin whose folder is in use isn't loaded this time, and the next
          * start settles it again */
         log('settling an install failed: %s', e instanceof Error ? e.message : String(e));

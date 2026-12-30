@@ -1,4 +1,4 @@
-import type { CellView, GameState, MapLayer, SpoilerLevel } from '@gameslate/sdk';
+import type { CellView, GameState, MapLayer, SpoilerLevel } from '@mabelguide/sdk';
 import type { ParsedVectorFloorplan } from '../map/floorplan.js';
 
 /*

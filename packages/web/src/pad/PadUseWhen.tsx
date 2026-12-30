@@ -1,4 +1,4 @@
-import { PADS, type PadId, type PadUse } from '@gameslate/sdk';
+import { PADS, type PadId, type PadUse } from '@mabelguide/sdk';
 import { Fragment } from 'react';
 import { Sequence } from '../widgets/EntryDetails.js';
 import { PadGlyph } from './PadShapes.js';

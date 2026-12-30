@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PluginManifest } from '@gameslate/sdk';
+import type { PluginManifest } from '@mabelguide/sdk';
 import type { WindowsProgram } from '../attach/windows-programs.js';
 import { readsOnWindows, worksWhere } from './plugin-view.js';
 

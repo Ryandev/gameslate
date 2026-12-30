@@ -13,7 +13,7 @@ import {
     type UpdateSwitchBodySchema,
     type UpdaterView,
     type UpdatesResponse,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { isWarning, statusWords, updatesUsable } from '../connection/updates.js';
 import { CORE_VERSION } from '../connection/version.js';
 import { OptionToggle } from './PanelChrome.js';
@@ -118,13 +118,13 @@ export function UpdatesSection(props: {
             {/* text sits on a dark plate, never on the gold page */}
             <div className="settings-plate update-lines">
                 <p>
-                    This PC runs GameSlate {view.installed}; this page runs {CORE_VERSION}.
+                    This PC runs Mabel {view.installed}; this page runs {CORE_VERSION}.
                 </p>
                 <p className={isWarning(status) ? 'update-warning' : undefined}>
                     {statusWords(status)}
                 </p>
                 {stagedLine && (
-                    <p>GameSlate {staged.version} is ready and installs at the next start.</p>
+                    <p>Mabel {staged.version} is ready and installs at the next start.</p>
                 )}
                 {props.error && <p className="update-warning">{props.error}</p>}
                 {status.kind !== 'state-unreadable' && (

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /*
  * Sets up (or updates) the gaming PC as a check runner for `check-and-commit --remote`
- * (docs/remote-check.md): copies the runner's files to `~/gameslate-runner/incoming` on the PC,
+ * (docs/remote-check.md): copies the runner's files to `~/mabel-runner/incoming` on the PC,
  * then runs `deploy/gs-runner-install.sh` there, which puts Node, yarn and the files in place,
- * all inside `~/gameslate-runner`. Run it again after changing a runner file, or Playwright.
+ * all inside `~/mabel-runner`. Run it again after changing a runner file, or Playwright.
  *
  * The remote demo's Chromium is installed by this laptop's Playwright (node_modules/playwright-core,
  * copied across), never by a tree's: a check's code runs in the sandbox, offline, and finds the
@@ -95,7 +95,7 @@ function main() {
             break;
         case 'unlanded':
             console.error(
-                `runner-setup: these differ from origin/main, and every agent's checks use the PC's runner: ${unlanded.files.join(', ')}. Land them first (git fetch, if they have), or try them in a runner of your own: ${RUNNER_DIR_ENV}=gameslate-runner-<name>.`,
+                `runner-setup: these differ from origin/main, and every agent's checks use the PC's runner: ${unlanded.files.join(', ')}. Land them first (git fetch, if they have), or try them in a runner of your own: ${RUNNER_DIR_ENV}=mabel-runner-<name>.`,
             );
             process.exit(1);
             break;
@@ -106,7 +106,7 @@ function main() {
         default:
             throw new Error(`unknown kind ${JSON.stringify(unlanded)}`);
     }
-    const pc = requireLocalEnv('GAMESLATE_PC', 'the gaming PC, as an ssh target');
+    const pc = requireLocalEnv('MABEL_PC', 'the gaming PC, as an ssh target');
     run('ssh', [...SSH_OPTS, pc, `mkdir -p ${dir}/incoming`]);
     run('scp', [
         '-q',

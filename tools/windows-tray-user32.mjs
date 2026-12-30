@@ -1,6 +1,6 @@
 /*
  * The user32 and shell32 calls tools/windows-tray-check.mjs makes, through koffi's native file:
- * finding GameSlate's tray window, reading its menu and where it opened, and the processes on a
+ * finding Mabel's tray window, reading its menu and where it opened, and the processes on a
  * port. Windows only.
  */
 import { execFileSync } from 'node:child_process';

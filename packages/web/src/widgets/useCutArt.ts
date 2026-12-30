@@ -4,7 +4,7 @@ import {
     layerNamesCell,
     type CellView,
     type SpoilerLevel,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { useVectorFloorplan } from '../hooks/useVectorFloorplan.js';
 import { shownClipShapes } from '../map/MapRenderedCells.js';
 import { useSpoilers } from './Spoilers.js';

@@ -1,5 +1,5 @@
-import type { ManualSection, ReferenceEntry, ReferenceRow } from '@gameslate/sdk';
-import { spoilerKey } from '@gameslate/sdk';
+import type { ManualSection, ReferenceEntry, ReferenceRow } from '@mabelguide/sdk';
+import { spoilerKey } from '@mabelguide/sdk';
 import { PadPanel } from '../pad/PadPanel.js';
 import { padNeedName, padRowView } from '../pad/padSpoilers.js';
 import { listedViews, sectionViews } from '../widgets/ReferenceSections.js';

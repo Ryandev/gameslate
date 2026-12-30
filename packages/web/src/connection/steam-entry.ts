@@ -1,5 +1,5 @@
 /*
- * The app opened by GameSlate's entry in Steam (docs/specs/steam-entry.md, STEAMENTRY-02): a browser
+ * The app opened by Mabel's entry in Steam (docs/specs/steam-entry.md, STEAMENTRY-02): a browser
  * with no bars, worked by a controller. A second window there covers the app and nothing on the pad
  * closes it, so a link that leaves the app isn't followed: the page says where it leads instead.
  */
@@ -21,6 +21,6 @@ export function leavingWords(link: HTMLAnchorElement, loc: Location): string | n
     /* the PC's own address opens nothing from another device, and nobody types a query (a problem
      * report is all in its query) */
     if (url.origin === loc.origin || url.search !== '')
-        return 'Open this in GameSlate on your phone or computer.';
+        return 'Open this in Mabel on your phone or computer.';
     return `Open this on your phone or computer: ${typedAddress(url)}`;
 }

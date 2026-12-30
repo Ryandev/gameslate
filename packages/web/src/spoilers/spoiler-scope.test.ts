@@ -1,4 +1,4 @@
-import { spoilerKey, type Condition, type GameManifest } from '@gameslate/sdk';
+import { spoilerKey, type Condition, type GameManifest } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { packData, state } from '../testing/fixtures.js';
 import { scopeAt } from '../testing/spoilers.js';

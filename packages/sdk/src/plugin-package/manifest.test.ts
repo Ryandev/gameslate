@@ -20,7 +20,7 @@ import { compareVersions } from './permissions.js';
 import { homeFolderProblem } from '../game-folders.js';
 
 /* Review fix: a sandboxed plugin can read every file in a folder it offers and show it in what it
- * builds, so a manifest offering ~/.ssh or GameSlate's own folder would leak them. Since
+ * builds, so a manifest offering ~/.ssh or Mabel's own folder would leak them. Since
  * 2026-12-12 (#17) only game folders may be offered at all. */
 describe('homeFolderProblem', () => {
     it.each([
@@ -54,8 +54,8 @@ describe('homeFolderProblem', () => {
         ['~/.local/share/applications', /not a game folder/],
         ['~/.ssh/steamapps/common/x', /SSH keys/],
         ['~/.ssh', /SSH keys/],
-        ['~/.config/gameslate', /GameSlate's own/],
-        ['~/.local/share/gameslate/local-assets', /GameSlate's own/],
+        ['~/.config/mabel', /Mabel's own/],
+        ['~/.local/share/mabel/local-assets', /Mabel's own/],
         ['~/.local/share/Steam/userdata/steamapps/common/x', /Steam's settings/],
     ])('SETTINGS-40, SETTINGS-41: refuses %s', (folder, problem) => {
         expect(homeFolderProblem(folder)).toMatch(problem);

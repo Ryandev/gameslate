@@ -7,7 +7,7 @@ import {
     ProblemsResponseSchema,
     guard,
     type ProblemsResponse,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { IconClose, IconCopy } from '../icons.js';
 import { keepFocusIn, useRestoreFocus } from './useModalFocus.js';
 import {
@@ -32,7 +32,7 @@ const STATUS_WORDS = {
  * console (an HTTP status or a schema dump means nothing to a tester) */
 const UNREACHED = "The PC's problem list couldn't be read.";
 const LOG_UNREADABLE =
-    "The PC's problem log can't be read: delete problems.json in GameSlate's settings folder on the PC.";
+    "The PC's problem log can't be read: delete problems.json in Mabel's settings folder on the PC.";
 
 /* the error sentence for a failed answer, its detail kept for the console */
 async function failure(r: Response): Promise<Error> {
@@ -201,7 +201,7 @@ export function ProblemsBlock(props: {
                             )}
                             {/* the plugin's text, hostile: a text node only, never markup or a
                              * link; its label muted like the row's other details, its words in
-                             * quotes so they can't run on as GameSlate's, and above the status,
+                             * quotes so they can't run on as Mabel's, and above the status,
                              * which is about the record, not the words (REPORTS-26) */}
                             {p.record.source === 'plugin' && props.words.has(p.id) && (
                                 <span className="problem-said">
@@ -232,7 +232,7 @@ type CopyResult = 'copied' | 'select';
 
 /* what the tester does with a copied report: names no service, as the person who asked them to
  * test chose how they hear back (REPORTS-27) */
-const PASTE_WHERE = 'in a message to the person who asked you to test GameSlate.';
+const PASTE_WHERE = 'in a message to the person who asked you to test Mabel.';
 
 /* the clipboard API where there is one; on plain http (the usual case) the selected text through
  * the browser's copy command, within the tap (REPORTS-04) */
@@ -311,9 +311,9 @@ export function ReportSheet(props: {
                     />
                 </label>
                 <p className="problem-help">
-                    This is the whole report. It holds versions, ids and places in GameSlate's code;
-                    no error text, attachments, personal names or game data. Nothing is sent until
-                    you tap a button below.
+                    This is the whole report. It holds versions, ids and places in Mabel's code; no
+                    error text, attachments, personal names or game data. Nothing is sent until you
+                    tap a button below.
                 </p>
                 <textarea
                     ref={box}

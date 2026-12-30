@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ManualSection } from '@gameslate/sdk';
+import type { ManualSection } from '@mabelguide/sdk';
 
 export interface ManualBarProps {
     sections: readonly ManualSection[];

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
- * Packs a built tree (`yarn build`) into release/gameslate-<version>.tar.gz and its .sha256: the
- * daemon, the web app (no plugin, PLUGINS-69), the gameslate command and the console launch wrappers, the user
+ * Packs a built tree (`yarn build`) into release/mabel-<version>.tar.gz and its .sha256: the
+ * daemon, the web app (no plugin, PLUGINS-69), the mabel command and the console launch wrappers, the user
  * service, the Linux installer (deploy/linux), and the licences of everything bundled. The release workflow runs it after `yarn verify`.
  */
 import crypto from 'node:crypto';
@@ -10,22 +10,22 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { packReproducibleTarGz } from './reproducible-tar.mjs';
 
-/** What goes in the archive: repo-relative source → path inside `gameslate-<version>/`. */
+/** What goes in the archive: repo-relative source → path inside `mabel-<version>/`. */
 export const RELEASE_FILES = [
-    ['dist/gameslate.mjs', 'gameslate.mjs'],
+    ['dist/mabel.mjs', 'mabel.mjs'],
     ['dist/quickjs.wasm', 'quickjs.wasm'],
     ['dist/webp_enc.wasm', 'webp_enc.wasm'],
     ['dist/webp_enc.LICENSE', 'webp_enc.LICENSE'],
     ['dist/THIRD_PARTY_LICENSES.txt', 'THIRD_PARTY_LICENSES.txt'],
     ['packages/web/dist', 'web'],
-    ['deploy/gameslate', 'bin/gameslate'],
-    ['deploy/n64-gameslate', 'bin/n64-gameslate'],
-    ['deploy/ps1-gameslate', 'bin/ps1-gameslate'],
-    ['deploy/ngc-gameslate', 'bin/ngc-gameslate'],
-    ['deploy/dreamcast-gameslate', 'bin/dreamcast-gameslate'],
-    ['deploy/ps3-gameslate', 'bin/ps3-gameslate'],
-    ['deploy/xbox360-gameslate', 'bin/xbox360-gameslate'],
-    ['deploy/gameslate.service', 'gameslate.service'],
+    ['deploy/mabel', 'bin/mabel'],
+    ['deploy/n64-mabel', 'bin/n64-mabel'],
+    ['deploy/ps1-mabel', 'bin/ps1-mabel'],
+    ['deploy/ngc-mabel', 'bin/ngc-mabel'],
+    ['deploy/dreamcast-mabel', 'bin/dreamcast-mabel'],
+    ['deploy/ps3-mabel', 'bin/ps3-mabel'],
+    ['deploy/xbox360-mabel', 'bin/xbox360-mabel'],
+    ['deploy/mabel.service', 'mabel.service'],
     /* the installer install.sh runs after checking the release, and the QR it ends with
      * (docs/specs/linux-install.md): deploy/linux/verify-release.mjs checks both against the tag */
     ['deploy/linux/install-release.sh', 'install-release.sh'],
@@ -57,7 +57,7 @@ export function stageRelease(repoRoot, stageDir) {
 function main() {
     const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
     const { version } = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
-    const name = `gameslate-${version}`;
+    const name = `mabel-${version}`;
     const outDir = path.join(repoRoot, 'release');
     fs.rmSync(outDir, { recursive: true, force: true });
     stageRelease(repoRoot, path.join(outDir, name));

@@ -139,11 +139,11 @@ describe('release.yml', () => {
     });
 
     it('UPDATES-03: only the sign job, in the release environment, sees the key, in one step that runs the signer', () => {
-        expect(TEXT.match(/secrets\.GAMESLATE_RELEASE_KEY/g)).toHaveLength(1);
+        expect(TEXT.match(/secrets\.MABEL_RELEASE_KEY/g)).toHaveLength(1);
         const sign = job('sign');
         expect(sign).toMatch(/^ {4}environment: release$/m);
         expect(sign).toContain('git merge-base --is-ancestor "$GITHUB_SHA" origin/main');
-        const withKey = steps(sign).filter(s => s.includes('GAMESLATE_RELEASE_KEY'));
+        const withKey = steps(sign).filter(s => s.includes('MABEL_RELEASE_KEY'));
         expect(withKey).toHaveLength(1);
         expect(withKey[0]).not.toMatch(/uses:/);
         expect(withKey[0]).toMatch(
@@ -158,7 +158,7 @@ describe('release.yml', () => {
         /* the build job's files are data, outside the checkout */
         expect(sign).toMatch(/path: \$\{\{ runner\.temp \}\}\/release/);
         /* the step order: the main check before the key */
-        expect(sign.indexOf('merge-base')).toBeLessThan(sign.indexOf('GAMESLATE_RELEASE_KEY'));
+        expect(sign.indexOf('merge-base')).toBeLessThan(sign.indexOf('MABEL_RELEASE_KEY'));
     });
 
     it('LINUXINSTALL-20: the build hands the Linux entry on, the signed files carry its signature, and no key, secret or permission is added', () => {
@@ -175,10 +175,10 @@ describe('release.yml', () => {
         /* and the installer, from the zip (INSTALLER-11) */
         expect(publish).toMatch(/needs: \[page, build, installer, sign\]/);
         for (const file of [
-            '"gameslate-$v.tar.gz"',
-            '"gameslate-$v.tar.gz.sha256"',
-            '"GameSlate-$v-windows.zip"',
-            '"GameSlate-$v-windows.zip.sha256"',
+            '"mabel-$v.tar.gz"',
+            '"mabel-$v.tar.gz.sha256"',
+            '"Mabel-$v-windows.zip"',
+            '"Mabel-$v-windows.zip.sha256"',
             'update-manifest.json',
             'update-manifest.json.sig',
             'linux-manifest.json',
@@ -554,18 +554,18 @@ describe('release.yml’s scripts, run (UPDATES-03, 28)', () => {
             JSON.stringify({
                 version,
                 zip: {
-                    name: `GameSlate-${version}-windows.zip`,
+                    name: `Mabel-${version}-windows.zip`,
                     size,
                     sha256: crypto.createHash('sha256').update(zip).digest('hex'),
                 },
             });
-        fs.writeFileSync(path.join(tmp, 'GameSlate-2.4.0-windows.zip'), zip);
+        fs.writeFileSync(path.join(tmp, 'Mabel-2.4.0-windows.zip'), zip);
         const tar = Buffer.from('a tarball');
-        fs.writeFileSync(path.join(tmp, 'gameslate-2.4.0.tar.gz'), tar);
+        fs.writeFileSync(path.join(tmp, 'mabel-2.4.0.tar.gz'), tar);
         const linux = (
             size = tar.length,
             sha = crypto.createHash('sha256').update(tar).digest('hex'),
-        ) => JSON.stringify({ tarball: { name: 'gameslate-2.4.0.tar.gz', size, sha256: sha } });
+        ) => JSON.stringify({ tarball: { name: 'mabel-2.4.0.tar.gz', size, sha256: sha } });
         fs.writeFileSync(path.join(tmp, 'linux-manifest.json'), linux());
         const summary = path.join(tmp, 'summary.md');
         const vouch = (release: string, ref: string) => {
@@ -580,7 +580,7 @@ describe('release.yml’s scripts, run (UPDATES-03, 28)', () => {
         fs.writeFileSync(path.join(tmp, 'update-manifest.json'), manifest('2.4.0'));
         const release = vouch('true', 'v2.4.0');
         expect(release.status).toBe(0);
-        expect(release.summary).toContain('GameSlate-2.4.0-windows.zip');
+        expect(release.summary).toContain('Mabel-2.4.0-windows.zip');
         expect(release.summary).not.toContain('Rehearsal');
         /* a release whose tag isn't the manifest's version fails */
         expect(vouch('true', 'v2.4.1').status).not.toBe(0);
@@ -599,7 +599,7 @@ describe('release.yml’s scripts, run (UPDATES-03, 28)', () => {
         expect(vouch('true', 'v2.4.0').status).not.toBe(0);
         fs.writeFileSync(
             path.join(tmp, 'linux-manifest.json'),
-            linux().replace('gameslate-2.4.0.tar.gz', 'gameslate-2.4.1.tar.gz'),
+            linux().replace('mabel-2.4.0.tar.gz', 'mabel-2.4.1.tar.gz'),
         );
         expect(vouch('true', 'v2.4.0').status).not.toBe(0);
     });

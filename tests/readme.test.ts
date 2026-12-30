@@ -29,7 +29,7 @@ const section = (heading: string): string => {
 describe('the README', () => {
     it('README-01: has its sections in the ticket order', () => {
         const at = [
-            '# GameSlate',
+            '# Mabel',
             '![',
             '## Supported games and systems',
             '## Install',
@@ -44,7 +44,7 @@ describe('the README', () => {
     });
 
     it('README-02: has no games table and no plugin version, and links every pinned plugin repository by name', () => {
-        expect(readme).not.toContain('gameslate:games-table');
+        expect(readme).not.toContain('mabel:games-table');
         expect(readme).not.toMatch(/^\| Game \|/m);
         const lockFull: { plugins: Array<{ id: string; repo: string; version: string }> } =
             JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins.lock.json'), 'utf8'));
@@ -55,7 +55,7 @@ describe('the README', () => {
             );
             expect(readme, `${id} ${version} is a churning number`).not.toContain(version);
         }
-        expect(readme).not.toMatch(/gameslate-[a-z0-9]+\]\([^)]*\)\s+v?\d+\.\d+\.\d+/);
+        expect(readme).not.toMatch(/mabelguide-[a-z0-9]+\]\([^)]*\)\s+v?\d+\.\d+\.\d+/);
     });
 
     it('README-02: every pinned plugin lists the games it supports in its manifest copy, so the plugin repository is where a player finds them', () => {
@@ -80,7 +80,7 @@ describe('the README', () => {
 
     it('README-04: names Windows and Linux, and claims no one-step Linux install', () => {
         const install = section('Install');
-        expect(install).toContain('GameSlate-<version>-Setup.exe');
+        expect(install).toContain('Mabel-<version>-Setup.exe');
         expect(install).toContain('**Linux.**');
         expect(install).toMatch(/one-step installer is being\s+built \(#23\) and is not finished/);
         expect(install).not.toMatch(/curl[^\n]*\| *sh/);
@@ -113,7 +113,7 @@ describe('the README', () => {
         const disclaimer = section('Disclaimer');
         expect(disclaimer).toContain('not made, endorsed or sponsored by, or');
         expect(disclaimer).toContain('contains no games, ROMs, or artwork or audio');
-        expect(disclaimer).toContain('https://github.com/Ryandev/gameslate/issues/new');
+        expect(disclaimer).toContain('https://github.com/mabelguide/mabelguide/issues/new');
         expect(readme).not.toMatch(/[\w.+-]+@[\w-]+\.[a-z]{2,}/i);
     });
 
@@ -122,7 +122,7 @@ describe('the README', () => {
             path.join(ROOT, '.github/ISSUE_TEMPLATE/bug_report.yml'),
             'utf8',
         );
-        for (const id of ['what-happened', 'game', 'os', 'gameslate-version']) {
+        for (const id of ['what-happened', 'game', 'os', 'mabel-version']) {
             expect(form).toContain(`id: ${id}`);
         }
         expect(readme).toContain('issues/new?template=bug_report.yml');

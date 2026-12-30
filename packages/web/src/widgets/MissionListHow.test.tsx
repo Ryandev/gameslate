@@ -1,5 +1,5 @@
-import type { CatalogueMission, SpoilerLevel } from '@gameslate/sdk';
-import { createEvaluationContext } from '@gameslate/sdk';
+import type { CatalogueMission, SpoilerLevel } from '@mabelguide/sdk';
+import { createEvaluationContext } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { packData, state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';

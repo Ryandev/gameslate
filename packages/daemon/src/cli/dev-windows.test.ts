@@ -14,7 +14,7 @@ const dev: DevWindows = {
 };
 
 const shipped = {
-    configDir: '/user-config/gameslate',
+    configDir: '/user-config/mabel',
     pluginDirs: ['/app/plugins', '/user-plugins'],
 } as DaemonPaths;
 

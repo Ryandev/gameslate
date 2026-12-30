@@ -1,10 +1,10 @@
 # Remote checks on the gaming PC
 
-`yarn check-and-commit --remote -m "<message>" <path>...` (or `GAMESLATE_CHECK_REMOTE=1`) runs
+`yarn check-and-commit --remote -m "<message>" <path>...` (or `MABEL_CHECK_REMOTE=1`) runs
 the full check on the gaming PC and commits here, as the local one does, only on its pass
 (`tools/remote-check.mjs` here, `tools/remote-check-runner.mjs` on the PC; the runbook is
 `docs/remote-check.md`). Decided by the maintainer, 2026-12-23: "yes", to a runner in
-`~/gameslate-runner` on the PC with Node installed there, and checks pausing whenever a game runs.
+`~/mabel-runner` on the PC with Node installed there, and checks pausing whenever a game runs.
 Why: the laptop runs one full check at a time, which held the team to about four agents.
 
 - **REMOTE-01** The tree checked on the PC is the tree the commit will have: HEAD plus the named
@@ -107,7 +107,7 @@ Why: the laptop runs one full check at a time, which held the team to about four
 
 ## The demo on the PC (#254)
 
-`yarn ui:demo --remote` (or `GAMESLATE_CHECK_REMOTE=1`; `yarn verify --remote` and
+`yarn ui:demo --remote` (or `MABEL_CHECK_REMOTE=1`; `yarn verify --remote` and
 `yarn release-plugins --remote` pass it on) builds and runs the whole offline demo on the PC's
 runner (`tools/remote-demo.mjs` here, the runner's demo job on the PC). Chromium runs on the PC;
 WebKit, whose software rendering finds no EGL driver there, runs on the laptop and is driven
@@ -155,13 +155,13 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   not the other, the demo fails rather than launching WebKit on the PC.
   A check that is a script of its own (DEMO-58) can't be a second client: in a remote demo it leaves
   WebKit to the demo's own browser (the place plate, MAP-210, is measured there).
-- **REMOTE-13** The demo runs on the PC with `--remote` or `GAMESLATE_CHECK_REMOTE=1`, and here,
-  saying why, when it picks some games (`GAMESLATE_DEMO_GAMES`) or approves screenshots
-  (`GAMESLATE_APPROVE_BASELINES`, which writes into this checkout), local plugin builds or not: the
+- **REMOTE-13** The demo runs on the PC with `--remote` or `MABEL_CHECK_REMOTE=1`, and here,
+  saying why, when it picks some games (`MABEL_DEMO_GAMES`) or approves screenshots
+  (`MABEL_APPROVE_BASELINES`, which writes into this checkout), local plugin builds or not: the
   PC runs only the full demo, and compares. When the PC can't be
   reached, before anything is sent, it runs here and says so. `verify --remote` and
   `release-plugins --remote` pass `--remote` to their demo.
-- **REMOTE-32** A remote demo over unreleased plugin builds (`GAMESLATE_LOCAL_PLUGINS`) sends, with
+- **REMOTE-32** A remote demo over unreleased plugin builds (`MABEL_LOCAL_PLUGINS`) sends, with
   the tree, the files of each folder it names and nothing beside them. A folder is sent only when
   it is a `dist/<id>` (its real path: the folder itself may be a link) whose manifest names that id
   and it holds no symlink; a file or folder whose
@@ -172,7 +172,7 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   memory until the run's turn, and written into that run's own releases folder
   (`run-presets/<run>/local/<id>`), which its sandbox already sees read-only and which goes with
   the run; the sandbox gets no new path and no network. Only the demo step is told of them, by
-  `GAMESLATE_LOCAL_PLUGINS`, so the build installs them over the pins as on the laptop. Demos at
+  `MABEL_LOCAL_PLUGINS`, so the build installs them over the pins as on the laptop. Demos at
   once see only their own (two first runs at once on a new runner make one mirror, and a half-made one is finished), and wait for games and slots like any other (REMOTE-05, 07, 14).
 - **REMOTE-34** A demo over unreleased builds is a job of its own (`demo-local`) and never writes
   the pins' demo stamp, whatever the PC's record says it stamped; it says so. A record of a demo on
@@ -180,7 +180,7 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   those the build on the PC says it installed. A runner from before this refuses the job rather than
   demo the pins, and the laptop says first to run `yarn runner:setup`. It is no proof for a deploy,
   which ships the `dist/` here: over unreleased builds `yarn verify` runs its demo here, whatever
-  `--remote` or `GAMESLATE_CHECK_REMOTE` says, and says why.
+  `--remote` or `MABEL_CHECK_REMOTE` says, and says why.
 - **REMOTE-35** Its screenshots come back into `.harness/local-<id>+<id>/`, so two at once from one
   checkout keep apart. It doesn't wait for the laptop: the Doom extractor's check (DEMO-57), which
   gates a pin, runs here first only when the extractor's plugin is among the builds, or when the demo
@@ -196,7 +196,7 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   by `yarn verify` for the whole run, so a check paused for an evening of play kept every other
   full check on the laptop waiting. `verify --remote`'s check step reads the runner's own
   "paused" and "resumed" lines as they stream back; on "paused" it removes the marker of the
-  holder above it (`GAMESLATE_QUIET_HOLDER`), on "resumed", or when the run ends, it writes it
+  holder above it (`MABEL_QUIET_HOLDER`), on "resumed", or when the run ends, it writes it
   back, stamped with the time it was taken again. With no holder above, or a holder whose marker
   isn't there, it changes nothing. Every line still reaches the screen, and the run's exit status
   is the ssh's.

@@ -10,7 +10,7 @@ import {
     type ProblemRecord,
     type ProblemStatus,
     type ProblemView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { readPersistedJson } from '../config/boundaries.js';
 import { replaceFile } from '../config/replace-file.js';
 

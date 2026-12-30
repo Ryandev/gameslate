@@ -1,4 +1,4 @@
-import type { PluginsResponse, PluginView } from '@gameslate/sdk';
+import type { PluginsResponse, PluginView } from '@mabelguide/sdk';
 
 /* A plugin that builds maps for one game with none built, as the PC lists it (FIRSTRUN-10). */
 

@@ -2,14 +2,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type * as Sources from '@gameslate/sources';
-import type { GameSlateDaemon } from '../server.js';
+import type * as Sources from '@mabelguide/sources';
+import type { MabelDaemon } from '../server.js';
 import { attachProblems, problemsFor } from './daemon-problems.js';
 import type { ProblemRoutes } from './problem-routes.js';
 
 /* the OS the daemon asks what the PC is: pinned, so the test says which one it got */
 const pinned = vi.hoisted<{ platform: 'linux' | 'win32' }>(() => ({ platform: 'linux' }));
-vi.mock('@gameslate/sources', async importOriginal => {
+vi.mock('@mabelguide/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     return { ...actual, currentOs: () => actual.osFor(pinned.platform) };
 });
@@ -28,7 +28,7 @@ function attached(): ProblemRoutes {
     const daemon = {
         setProblems: (p: { routes: ProblemRoutes }) => given.push(p.routes),
         reading: { failed: () => undefined },
-    } as unknown as GameSlateDaemon;
+    } as unknown as MabelDaemon;
     const problems = problemsFor('daemon', { configDir: dir }, '2.3.0', () => {});
     attachProblems(daemon, problems, dir, '2.3.0');
     const [routes] = given;

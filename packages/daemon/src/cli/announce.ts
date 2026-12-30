@@ -1,6 +1,6 @@
-import { currentOs } from '@gameslate/sources';
+import { currentOs } from '@mabelguide/sources';
 import type { LoadedPlugins } from '../plugins/loader.js';
-import type { GameSlateDaemon } from '../server.js';
+import type { MabelDaemon } from '../server.js';
 import { openPage } from '../tray/windows-tray.js';
 import { pageToOpen, startupNotices, statusLines } from './commands.js';
 import { PRODUCT_NAME } from '../brand.js';
@@ -9,7 +9,7 @@ import { PRODUCT_NAME } from '../brand.js';
 export function announceStart(
     start: {
         port: number;
-        daemon: GameSlateDaemon;
+        daemon: MabelDaemon;
         plugins: LoadedPlugins;
         firstRun: boolean;
     },

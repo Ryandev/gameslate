@@ -1,4 +1,4 @@
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import { z } from 'zod';
 import type { FetchFn } from '../ai/llm-stream.js';
 

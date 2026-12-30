@@ -7,8 +7,8 @@ import { z } from 'zod';
 /*
  * Every emulated image a game pins (`kind: "image"`, matched by its `sha1`) says where the sha1
  * came from: the game's README names the full 40-hex sha1 on a line that also says
- * `drive sha1` (`gameslate drive sha1 <rom|disc.cue>`) or `run.json` (a run's `dataTrackSha1`),
- * as in "US 1.1 ROM (sha1 09f0d105…7b7a, from `gameslate drive sha1` on the ROM, 2026-12-13)".
+ * `drive sha1` (`mabel drive sha1 <rom|disc.cue>`) or `run.json` (a run's `dataTrackSha1`),
+ * as in "US 1.1 ROM (sha1 09f0d105…7b7a, from `mabel drive sha1` on the ROM, 2026-12-13)".
  * The README is the one in the game's folder: its `support.json` names the game, or the README's own
  * frontmatter does where the record hasn't moved there yet. Why: on 2026-12-13 a plugin
  * release pinned disc sha1s no one could trace to an image, so nothing said they were the discs
@@ -91,7 +91,7 @@ describe('image pin provenance', () => {
         [
             'named with drive sha1',
             pin(SHA),
-            `- US 1.1 (sha1 \`${SHA}\`, from \`gameslate drive sha1\`)`,
+            `- US 1.1 (sha1 \`${SHA}\`, from \`mabel drive sha1\`)`,
             [],
         ],
         [
@@ -109,13 +109,13 @@ describe('image pin provenance', () => {
         [
             'source on another line',
             pin(SHA),
-            `sha1 ${SHA}\nfrom gameslate drive sha1`,
+            `sha1 ${SHA}\nfrom mabel drive sha1`,
             ['g NFXE.1: sha1 ' + SHA + ' has no line saying where it came from'],
         ],
         [
             'shortened sha1',
             pin(SHA),
-            '- sha1 09f0d105… from `gameslate drive sha1`',
+            '- sha1 09f0d105… from `mabel drive sha1`',
             ['g NFXE.1: sha1 ' + SHA + ' has no line saying where it came from'],
         ],
         ['no sha1 pinned', pin(), 'anything', ['g NFXE.1: no full sha1']],
@@ -129,7 +129,7 @@ describe('image pin provenance', () => {
         const several: Manifest = {
             games: [{ id: 'g', builds: [{ id: 'NFXE.1', kind: 'image', sha1s: [SHA, OTHER] }] }],
         };
-        const text = `- ours (sha1 ${SHA}, from \`gameslate drive sha1\`)\n- the published one: ${OTHER}`;
+        const text = `- ours (sha1 ${SHA}, from \`mabel drive sha1\`)\n- the published one: ${OTHER}`;
         expect(untracedPins(several, [{ gameId: 'g', text }])).toEqual([
             `g NFXE.1: sha1 ${OTHER} has no line saying where it came from`,
         ]);

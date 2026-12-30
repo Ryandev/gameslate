@@ -24,7 +24,7 @@ afterEach(() => fs.rmSync(appDir, { recursive: true, force: true }));
 
 const START = Date.parse('2026-12-17T12:00:00Z');
 const MANIFEST =
-    'https://github.com/Ryandev/gameslate/releases/latest/download/update-manifest.json';
+    'https://github.com/mabelguide/mabelguide/releases/latest/download/update-manifest.json';
 const isZip = (url: string) => url.endsWith('-windows.zip?sig=x');
 
 /* The tester's folder with build 2.3.0 running, a fake GitHub, and an
@@ -32,7 +32,7 @@ const isZip = (url: string) => url.endsWith('-windows.zip?sig=x');
 function setup(opts: { installed?: string; rootKey?: 'none' } = {}) {
     const updateDir = path.join(appDir, 'update');
     fs.mkdirSync(path.join(appDir, 'app'), { recursive: true });
-    fs.writeFileSync(path.join(appDir, 'app', 'gameslate.mjs'), '/* 2.3.0 */\n');
+    fs.writeFileSync(path.join(appDir, 'app', 'mabel.mjs'), '/* 2.3.0 */\n');
     const root = newKey();
     const release = newKey();
     const routes = new Map<string, FakeRoute>();
@@ -70,7 +70,7 @@ function setup(opts: { installed?: string; rootKey?: 'none' } = {}) {
             manifestSig: signed('manifest', r.manifest, o.manifestKey ?? release),
         });
     };
-    const staged = () => fs.existsSync(path.join(updateDir, 'next', 'gameslate.mjs'));
+    const staged = () => fs.existsSync(path.join(updateDir, 'next', 'mabel.mjs'));
     return {
         updateDir,
         root,
@@ -245,13 +245,13 @@ describe('Updater: the checks, in order', () => {
             version: '2.4.0',
             notes: 'What changed in 2.4.0.',
         });
-        expect(fs.readFileSync(path.join(s.updateDir, 'next', 'gameslate.mjs'), 'utf8')).toBe(
-            '/* GameSlate 2.4.0 */\n',
+        expect(fs.readFileSync(path.join(s.updateDir, 'next', 'mabel.mjs'), 'utf8')).toBe(
+            '/* Mabel 2.4.0 */\n',
         );
         /* only the zip's app/ is staged; the launcher outside it is never replaced */
-        expect(fs.existsSync(path.join(s.updateDir, 'next', 'GameSlate.cmd'))).toBe(false);
+        expect(fs.existsSync(path.join(s.updateDir, 'next', 'Mabel.cmd'))).toBe(false);
         /* UPDATES-16: the running build's files are never written */
-        expect(fs.readFileSync(path.join(appDir, 'app', 'gameslate.mjs'), 'utf8')).toBe(
+        expect(fs.readFileSync(path.join(appDir, 'app', 'mabel.mjs'), 'utf8')).toBe(
             '/* 2.3.0 */\n',
         );
         expect(fs.readdirSync(s.updateDir).sort()).toEqual(['next', 'state.json']);
@@ -442,8 +442,8 @@ describe('Updater: the checks, in order', () => {
         s.publish(testerRelease('2.5.0'));
         await updater.checkNow();
         expect(updater.view().status).toMatchObject({ kind: 'ready', version: '2.5.0' });
-        expect(fs.readFileSync(path.join(s.updateDir, 'next', 'gameslate.mjs'), 'utf8')).toBe(
-            '/* GameSlate 2.5.0 */\n',
+        expect(fs.readFileSync(path.join(s.updateDir, 'next', 'mabel.mjs'), 'utf8')).toBe(
+            '/* Mabel 2.5.0 */\n',
         );
     });
 
@@ -455,8 +455,8 @@ describe('Updater: the checks, in order', () => {
     });
 });
 
-const OLD_RELEASES = 'https://github.com/Ryandev/gameslate/releases/';
-const MOVED_RELEASES = 'https://github.com/NewOrg/gameslate/releases/';
+const OLD_RELEASES = 'https://github.com/mabelguide/mabelguide/releases/';
+const MOVED_RELEASES = 'https://github.com/NewOrg/mabel/releases/';
 /* a redirect inside GitHub gives the path alone */
 const OLD_PATH = new URL(OLD_RELEASES).pathname;
 const MOVED_PATH = new URL(MOVED_RELEASES).pathname;
@@ -634,7 +634,7 @@ describe('Updater: installing', () => {
         const updater = s.make();
         updater.setOn(true);
         fs.mkdirSync(path.join(s.updateDir, 'next'), { recursive: true });
-        fs.writeFileSync(path.join(s.updateDir, 'next', 'gameslate.mjs'), '/* 2.4.0 */\n');
+        fs.writeFileSync(path.join(s.updateDir, 'next', 'mabel.mjs'), '/* 2.4.0 */\n');
         updater.setOn(false);
         expect(s.staged()).toBe(false);
         expect(updater.view()).toMatchObject({ on: false, status: { kind: 'not-checked' } });
@@ -868,11 +868,11 @@ describe('Updater: going back, and checks that overlap', () => {
         });
     });
 
-    it('UPDATES-19: a check that fails inside GameSlate says so, not "the disk"', async () => {
+    it('UPDATES-19: a check that fails inside Mabel says so, not "the disk"', async () => {
         const s = setup();
         const updater = switchedOn(s);
         s.onZip.run = () => {
-            throw new TypeError('a bug inside GameSlate');
+            throw new TypeError('a bug inside Mabel');
         };
         await updater.checkNow();
         expect(updater.view().status).toEqual({ kind: 'failed', reason: 'internal' });
@@ -933,7 +933,7 @@ describe('Updater: its saved state', () => {
         expect(updater.view().status).toEqual({ kind: 'failed', reason: 'disk' });
     });
 
-    it('UPDATES-20: a disk that refuses the record at the start leaves GameSlate starting, the failure said', () => {
+    it('UPDATES-20: a disk that refuses the record at the start leaves Mabel starting, the failure said', () => {
         const s = setup();
         s.make();
         fs.chmodSync(s.updateDir, 0o500);
@@ -961,11 +961,11 @@ describe('Updater: its saved state', () => {
 });
 
 describe('Updater: a build the launcher put back (UPDATES-25, 26)', () => {
-    /* what GameSlate.cmd leaves after putting back the build it swapped in (UPDATES-21) */
+    /* what Mabel.cmd leaves after putting back the build it swapped in (UPDATES-21) */
     function launcherPutBack(s: World) {
         fs.rmSync(path.join(s.updateDir, 'next'), { recursive: true, force: true });
         fs.mkdirSync(path.join(s.updateDir, 'failed'));
-        fs.writeFileSync(path.join(s.updateDir, 'failed', 'gameslate.mjs'), '/* 2.4.0 */\n');
+        fs.writeFileSync(path.join(s.updateDir, 'failed', 'mabel.mjs'), '/* 2.4.0 */\n');
         fs.writeFileSync(path.join(s.updateDir, 'put-back'), '');
     }
     const left = (s: World) =>
@@ -1025,7 +1025,7 @@ describe('Updater: a build the launcher put back (UPDATES-25, 26)', () => {
     it('UPDATES-25: one the launcher swapped in at a start, never handed over, is held too', async () => {
         const s = setup();
         const updater = switchedOn(s);
-        /* staged while a game was read, then GameSlate quit: the next start swaps it in */
+        /* staged while a game was read, then Mabel quit: the next start swaps it in */
         s.game.read = true;
         await checkAfterStart(s, updater);
         expect(s.restarts).toEqual([]);
@@ -1184,7 +1184,7 @@ describe('Updater: a build the launcher put back (UPDATES-25, 26)', () => {
         const s = setup();
         recordWithNote(s, { on: true });
         fs.mkdirSync(path.join(s.updateDir, 'next'));
-        fs.writeFileSync(path.join(s.updateDir, 'next', 'gameslate.mjs'), '/* unrecorded */\n');
+        fs.writeFileSync(path.join(s.updateDir, 'next', 'mabel.mjs'), '/* unrecorded */\n');
         const error = vi.spyOn(console, 'error').mockImplementation(() => {});
         try {
             const back = s.make();

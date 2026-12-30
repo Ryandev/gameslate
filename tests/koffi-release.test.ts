@@ -32,11 +32,11 @@ describe("koffi's native file", () => {
         expect(tool).toContain('GetCurrentProcessId');
     });
 
-    it('WINMEM-13: delay-loads node.exe, so it loads in GameSlate.exe, and is checked in a Node of another name', () => {
+    it('WINMEM-13: delay-loads node.exe, so it loads in Mabel.exe, and is checked in a Node of another name', () => {
         const tool = read('tools/build-koffi.mjs');
         expect(tool).toContain("'NODE_JS_LINK_FLAGS=/DELAYLOAD:node.exe;delayimp.lib'");
         expect(tool).toContain("'--release', '-d', DELAY_LOAD_NODE]");
-        expect(tool).toContain("'GameSlate-koffi-check.exe'");
+        expect(tool).toContain("'Mabel-koffi-check.exe'");
         expect(tool).toContain('checkLoadsInRenamedNode(BUILT)');
         /* with no node.exe on its PATH, which Windows would load as the missing NODE.EXE */
         expect(tool).toMatch(
@@ -102,7 +102,7 @@ describe("koffi's native file", () => {
         const job = ci.slice(ci.indexOf('\n  windows:\n'));
         const order = [
             'node tools/build-koffi.mjs',
-            'GAMESLATE_KOFFI_NODE="$RUNNER_TEMP/koffi-ci/koffi.node" yarn vitest run packages/sources/src/os/windows/windows-kernel32.test.ts',
+            'MABEL_KOFFI_NODE="$RUNNER_TEMP/koffi-ci/koffi.node" yarn vitest run packages/sources/src/os/windows/windows-kernel32.test.ts',
             'yarn package:windows',
             'node tools/windows-smoke.mjs',
             '$app/koffi.node")" yarn vitest run packages/sources/src/os/windows/windows-kernel32.test.ts',

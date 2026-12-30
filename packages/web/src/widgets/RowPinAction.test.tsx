@@ -1,5 +1,5 @@
-import type { MapLandmark, RowPin, SpoilerLevel, TimelineView } from '@gameslate/sdk';
-import { createEvaluationContext } from '@gameslate/sdk';
+import type { MapLandmark, RowPin, SpoilerLevel, TimelineView } from '@mabelguide/sdk';
+import { createEvaluationContext } from '@mabelguide/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { packData, pin, state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';

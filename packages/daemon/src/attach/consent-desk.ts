@@ -1,4 +1,4 @@
-import type { PluginManifest } from '@gameslate/sdk';
+import type { PluginManifest } from '@mabelguide/sdk';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
 import { answerRows, answersFor } from './consent-answers.js';
 import {
@@ -146,7 +146,7 @@ export class ConsentDesk {
             exe: null,
             facts: null,
             promptId: null,
-            notNowFirst: attach.started === 'through-gameslate' && handed === attach.buildId,
+            notNowFirst: attach.started === 'through-mabel' && handed === attach.buildId,
             answeredNoBuild: false,
             journaled: false,
             last: null,
@@ -195,7 +195,7 @@ export class ConsentDesk {
 
     /** A launch wrapper opened a game (`bridge:reading`): the program is asked about. */
     fromWrapper(msg: { gameId: string; program: string; pid: number; buildId: string | null }) {
-        return this.attached({ ...msg, started: 'through-gameslate' });
+        return this.attached({ ...msg, started: 'through-mabel' });
     }
 
     /** A PC game was found running on Windows and identified (WINGAME-05): asked about as a
@@ -301,7 +301,7 @@ export class ConsentDesk {
                 program: opened?.program ?? null,
                 pid: opened?.pid ?? null,
                 buildId: opened?.buildId ?? null,
-                started: 'through-gameslate',
+                started: 'through-mabel',
             });
             session = this.sessions.get(gameId);
         }

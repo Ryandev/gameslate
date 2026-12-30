@@ -12,7 +12,7 @@ import {
     type SpoilerFacts,
     type SpoilerLevel,
     type SpoilerView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /*
  * One game's spoiler level, its reveals and the names it keeps back, as every page, the map and

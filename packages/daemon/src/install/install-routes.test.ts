@@ -4,8 +4,8 @@ import type http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PluginPreviewSchema } from '@gameslate/sdk';
-import { readPluginManifest } from '@gameslate/sdk/host';
+import { PluginPreviewSchema } from '@mabelguide/sdk';
+import { readPluginManifest } from '@mabelguide/sdk/host';
 import { fakeFetch, makeRelease, serve, type FakeRoute } from '../testing/plugin-release.js';
 import { routeServer } from '../testing/route-server.js';
 import { CROSS_ORIGIN } from '../network/access.js';
@@ -53,7 +53,7 @@ async function start(opts: { clock?: 'default' } = {}) {
         opts.clock === 'default'
             ? new InstallRoutes(installer)
             : new InstallRoutes(installer, () => clock.now);
-    /* the page a request comes from: GameSlate's own (no Origin, as a tool sends) or another site */
+    /* the page a request comes from: Mabel's own (no Origin, as a tool sends) or another site */
     const from = { origin: '' };
     server = routeServer(handler.routes());
     await new Promise<void>(r => server?.listen(0, '127.0.0.1', r));

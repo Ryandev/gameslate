@@ -23,7 +23,7 @@ import ts from 'typescript';
 
 const MARKER = /^\/\*\s*spread-ok\b:?\s*(.*?)\s*\*\/$/s;
 const LIMIT =
-    "the sandbox refuses a call of more than 65535 arguments: fold or append by loop (extent, append from '@gameslate/sdk'), or mark a statement whose spread stays small with /* spread-ok: <why> */ on the line directly above";
+    "the sandbox refuses a call of more than 65535 arguments: fold or append by loop (extent, append from '@mabelguide/sdk'), or mark a statement whose spread stays small with /* spread-ok: <why> */ on the line directly above";
 
 const lineAt = (source, pos) => source.getLineAndCharacterOfPosition(pos).line + 1;
 const lineOf = (source, node) => lineAt(source, node.getStart(source));

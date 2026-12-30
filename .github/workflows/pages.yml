@@ -43,7 +43,7 @@ jobs:
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout gameslate
+      - name: Checkout mabel
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -106,7 +106,7 @@ jobs:
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout gameslate
+      - name: Checkout mabel
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -136,7 +136,7 @@ jobs:
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout gameslate
+      - name: Checkout mabel
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -185,8 +185,8 @@ jobs:
       - name: Build the demo page
         run: yarn build:demo
         env:
-          GAMESLATE_ENGINE_DIR: ${{ runner.temp }}/engine-out
-          GAMESLATE_DEMO_PLUGIN_DIR: ${{ runner.temp }}/plugin-out/idtech1
+          MABEL_ENGINE_DIR: ${{ runner.temp }}/engine-out
+          MABEL_DEMO_PLUGIN_DIR: ${{ runner.temp }}/plugin-out/idtech1
 
       # the built page crosses to the next jobs as a plain artifact: the page, the web app's own
       # index.html (the check compares the demo's to it) and the released plugin's asset code (the
@@ -211,7 +211,7 @@ jobs:
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout gameslate
+      - name: Checkout mabel
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -251,9 +251,9 @@ jobs:
       - name: Check the demo page and the front page
         run: node tools/ui-check-demo-page.mjs
         env:
-          GAMESLATE_CHECK_OUT: ${{ runner.temp }}/demo-check-out
+          MABEL_CHECK_OUT: ${{ runner.temp }}/demo-check-out
           # a pull request waits for the four-minute co-op reel once, not again on the phone
-          GAMESLATE_CHECK_REELS_ONCE: ${{ github.event_name == 'pull_request' && '1' || '' }}
+          MABEL_CHECK_REELS_ONCE: ${{ github.event_name == 'pull_request' && '1' || '' }}
 
       # what the page showed when the check failed: a picture, and its console, errors and Workers
       - name: Keep what the page showed

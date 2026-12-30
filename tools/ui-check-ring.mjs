@@ -180,7 +180,7 @@ async function measureEngine(browser, { port, game }) {
         await reach(bare, 'the no-game page', () => bare.waitForSelector('.no-game a'));
         await reach(bare, 'Settings home (no game)', () => openSettingsHome(bare));
         const bar = await measurePage(bare, 'Settings home (no game)', null);
-        if (!bar.some(m => m.name.includes('How to set up GameSlate')))
+        if (!bar.some(m => m.name.includes('How to set up Mabel')))
             throw new Error(
                 "the ring check never met its subject: the yellow bar's link was not measured",
             );

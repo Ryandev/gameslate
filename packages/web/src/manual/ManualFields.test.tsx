@@ -1,7 +1,7 @@
 import { mostlyPictures } from './EntryGrid.js';
 import type { EntryView } from '../widgets/ReferenceSections.js';
 import { describe, expect, it } from 'vitest';
-import { ReferenceEntrySchema, type ManualSection, type PackData } from '@gameslate/sdk';
+import { ReferenceEntrySchema, type ManualSection, type PackData } from '@mabelguide/sdk';
 import { AiReadyContext } from '../chat/canAsk.js';
 import { ReferencePanel } from '../panels/ReferencePanel.js';
 import { packData, state } from '../testing/fixtures.js';

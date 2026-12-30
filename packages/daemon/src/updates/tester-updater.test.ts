@@ -3,7 +3,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GameSlateDaemon } from '../server.js';
+import type { MabelDaemon } from '../server.js';
 import { fakeFetch, type FakeRoute } from '../testing/plugin-release.js';
 import {
     newKey,
@@ -33,7 +33,7 @@ afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 function fakeDaemon(game: { id: string | null } = { id: null }, port = 0) {
     const daemon = { updates: new UpdateRoutes(null), activeGame: () => game.id, port };
     /* a test double: only these members are read */
-    return daemon as unknown as GameSlateDaemon;
+    return daemon as unknown as MabelDaemon;
 }
 
 describe('startTesterUpdates', () => {
@@ -44,7 +44,7 @@ describe('startTesterUpdates', () => {
     };
     const shutdown = () => Promise.resolve();
 
-    it('UPDATES-08: no updater unless GameSlate.cmd named the folder', () => {
+    it('UPDATES-08: no updater unless Mabel.cmd named the folder', () => {
         const daemon = fakeDaemon();
         expect(
             startTesterUpdates(
@@ -81,7 +81,7 @@ describe('startTesterUpdates', () => {
                 fetchFor,
                 shutdown,
             ),
-        ).toThrow(/GAMESLATE_APP_DIR must be/);
+        ).toThrow(/MABEL_APP_DIR must be/);
         expect(() =>
             startTesterUpdates({ appDir: tmp, installed: 'dev' }, fakeDaemon(), fetchFor, shutdown),
         ).toThrow(/needs a release version, not "dev"/);

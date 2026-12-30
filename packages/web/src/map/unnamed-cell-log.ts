@@ -1,7 +1,7 @@
 import debug from 'debug';
-import { unnamedActorCells, type EnemyActor, type MapLayer } from '@gameslate/sdk';
+import { unnamedActorCells, type EnemyActor, type MapLayer } from '@mabelguide/sdk';
 
-const log = debug('gameslate:map');
+const log = debug('mabel:map');
 const logged = new Set<string>();
 
 /** MAP-153: say once per cell, on the PC, that an actor's cell is named by no layer that hides cells. */

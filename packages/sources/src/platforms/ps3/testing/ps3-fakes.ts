@@ -1,4 +1,4 @@
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import type { MemoryRegion, ProcessMemory } from '../../common/console-memory.js';
 import { PS3_ELF_ADDRESS, PS3_ELF_HEADER, PS3_RESERVATION_BYTES } from '../ps3-memory.js';
 

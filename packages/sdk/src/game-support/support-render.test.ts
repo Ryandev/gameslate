@@ -94,7 +94,7 @@ describe("a game's README block, generated from its record", () => {
 
     it('SUPPORT-08: refuses a README with no markers, naming them', () => {
         expect(() => spliceGameSupportBlock('# Sample\n', full())).toThrow(
-            /missing <!-- gameslate:game-support:start --> \.\.\. <!-- gameslate:game-support:end --> markers/,
+            /missing <!-- mabel:game-support:start --> \.\.\. <!-- mabel:game-support:end --> markers/,
         );
     });
 

@@ -1,4 +1,4 @@
-import type { PluginsResponse, PluginView, UpdatesResponse } from '@gameslate/sdk';
+import type { PluginsResponse, PluginView, UpdatesResponse } from '@mabelguide/sdk';
 import type { ConsentState } from '../session/consent-messages.js';
 import { needsOf, type NeedItem } from './settings-needs.js';
 
@@ -21,34 +21,34 @@ function readQuestions(consent: ConsentState | null | undefined): NeedItem[] {
                 p.kind === 'first'
                     ? `Allow ${p.plugin.name} to read ${p.game.name}?`
                     : `Review what ${p.plugin.name} now reads for ${p.game.name}`,
-            why: 'GameSlate asks before it reads a game',
+            why: 'Mabel asks before it reads a game',
             page: 'plugins',
             /* the word of the title's action, as the plugins page says it */
             action: p.kind === 'first' ? 'Answer' : 'Review',
         }));
 }
 
-/* the statuses of GameSlate's own update that wait on the player; the rest (still being fetched,
+/* the statuses of Mabel's own update that wait on the player; the rest (still being fetched,
  * off, refused, discarded, put back) wait on nothing */
 const APP_WAITS = {
     ready: {
-        title: (v: string) => `GameSlate ${v} is ready`,
+        title: (v: string) => `Mabel ${v} is ready`,
         why: 'It installs when no game is being read, or now',
         action: 'Install',
     },
     'needs-yes': {
-        title: (v: string) => `Review GameSlate ${v}`,
+        title: (v: string) => `Review Mabel ${v}`,
         why: 'Its plugins ask to read more',
         action: 'Review',
     },
     'install-failed': {
-        title: (v: string) => `GameSlate ${v} didn’t install`,
+        title: (v: string) => `Mabel ${v} didn’t install`,
         why: 'This PC still runs the version before it',
         action: 'Try again',
     },
 } as const;
 
-/** GameSlate's own update when it waits on the player. */
+/** Mabel's own update when it waits on the player. */
 function appUpdate(updates: UpdatesResponse | null | undefined): NeedItem[] {
     if (!updates?.updater) return [];
     const s = updates.status;

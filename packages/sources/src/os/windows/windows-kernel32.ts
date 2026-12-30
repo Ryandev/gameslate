@@ -3,11 +3,11 @@ import { createRequire } from 'node:module';
 import type * as Koffi from 'koffi';
 import type { ProcessEntry } from '../os.js';
 import type { Kernel32, RegionInfo } from './windows-memory.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * kernel32's calls bound through koffi (docs/specs/windows-memory.md). koffi's native file is
- * built by GameSlate's own CI from koffi's source (never its prebuilt binaries) and sits beside the
+ * built by Mabel's own CI from koffi's source (never its prebuilt binaries) and sits beside the
  * daemon's bundle; it is loaded by path, without koffi's JS loader, whose search paths assume
  * npm's layout (WINMEM-09). Every value koffi hands back is checked here, so windows-memory.ts
  * works with plain types. Run only on Windows: the live test (windows-kernel32.test.ts) calls it.
@@ -57,12 +57,12 @@ const PROCESSENTRY32W_BYTES = 568;
 
 /**
  * koffi's native file at `koffiPath` (beside the bundle in the tester's zip), checked to be koffi.
- * `usedFor` says what GameSlate needs it for, in the error when it's missing.
+ * `usedFor` says what Mabel needs it for, in the error when it's missing.
  */
 export function loadKoffi(koffiPath: string, usedFor: string): KoffiModule {
     guard(
         fs.existsSync(koffiPath),
-        `${koffiPath} isn't there: GameSlate ${usedFor} on Windows through it (it comes in the Windows zip, beside gameslate.mjs)`,
+        `${koffiPath} isn't there: Mabel ${usedFor} on Windows through it (it comes in the Windows zip, beside mabel.mjs)`,
     );
     const koffi: unknown = createRequire(import.meta.url)(koffiPath);
     guard(isKoffi(koffi), `${koffiPath} isn't koffi's native module`);
@@ -109,7 +109,7 @@ function declareCalls(koffi: KoffiModule) {
     const k32 = koffi.load('kernel32.dll');
     guard(
         typeof Reflect.get(k32, 'func') === 'function',
-        "koffi.node isn't the koffi GameSlate was built with: its library has no func",
+        "koffi.node isn't the koffi Mabel was built with: its library has no func",
     );
     return {
         snapshot: k32.func(

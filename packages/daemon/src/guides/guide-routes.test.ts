@@ -97,7 +97,7 @@ function mount(checkFetch: FetchFn | null = fakeFetch): void {
     );
     const webDistDir = path.join(tmp, 'web');
     const ctx: HttpContext = {
-        policy: { hostname: 'testhost', mdnsFqdn: 'gameslate-testhost.local', extraHosts: [] },
+        policy: { hostname: 'testhost', mdnsFqdn: 'mabel-testhost.local', extraHosts: [] },
         webDistDir,
         localAssetsDir: undefined,
         packs: new PackCatalog([], [], NO_MISSION_LABELS, new Map()),

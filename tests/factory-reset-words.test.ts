@@ -8,7 +8,7 @@ import { FACTORY_ASKS, FACTORY_GOES } from '../packages/web/src/panels/DangerZon
 describe('the Factory reset question', () => {
     it("PAIRING-62: the app's popup asks the daemon's question, and says who is primary next, in its words", () => {
         const next = FACTORY_RESET_QUESTION.split('. ').at(-1) ?? '';
-        expect(next).toBe('The next device to open GameSlate becomes the primary device.');
+        expect(next).toBe('The next device to open Mabel becomes the primary device.');
         expect(FACTORY_RESET_QUESTION.startsWith(FACTORY_ASKS)).toBe(true);
         expect(FACTORY_GOES.endsWith(next)).toBe(true);
     });

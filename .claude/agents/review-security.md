@@ -9,7 +9,7 @@ information off the player's machine or home network? Read `.claude/skills/secur
 first: its checklist names the boundaries and where they live. Apply the parts the diff touches.
 
 The threat model (`docs/architecture.md`, `docs/specs/pairing.md`, decided 2026-12-18): the PC's
-own page (loopback http) may do anything; over the network, GameSlate is https, any device may
+own page (loopback http) may do anything; over the network, Mabel is https, any device may
 view and change pins and notes, and only a device the PC paired may change plugins, builds and
 updates (PAIRING-16). No device on the network manages devices (PAIRING-27). Look hard at a new
 route or WebSocket message: is its `who` (`Route.who` in `routes.ts`, `WS_MESSAGE_WHO` in

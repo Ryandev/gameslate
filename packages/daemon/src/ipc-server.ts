@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
-import { STATE_LIMITS } from '@gameslate/sdk';
+import { STATE_LIMITS } from '@mabelguide/sdk';
 import {
     IpcMessageSchema,
     reportHandlerError,
@@ -31,7 +31,7 @@ export interface IpcHandlers {
 }
 
 /**
- * The Unix socket `gameslate run` launch wrappers stream game state over (C5): one JSON message
+ * The Unix socket `mabel run` launch wrappers stream game state over (C5): one JSON message
  * per line, owner-only (the directory is 0700, the socket 0600).
  */
 /** The longest line a wrapper may send: one poll's state at its limit, plus room for the message's
@@ -43,7 +43,7 @@ export const MAX_IPC_LINE_CHARS = STATE_LIMITS.stateJsonChars + 64 * 1024;
 export function socketPathProblem(socketPath: string, maxBytes: number): string | null {
     const bytes = Buffer.byteLength(socketPath);
     if (bytes < maxBytes) return null;
-    return `the socket path is ${bytes} bytes, past the ${maxBytes - 1} a unix socket may have here: ${socketPath} (set GAMESLATE_SOCK to a shorter one)`;
+    return `the socket path is ${bytes} bytes, past the ${maxBytes - 1} a unix socket may have here: ${socketPath} (set MABEL_SOCK to a shorter one)`;
 }
 
 export class LaunchWrapperIpc {
@@ -143,7 +143,7 @@ export class LaunchWrapperIpc {
                 if (!warned) {
                     warned = true;
                     console.warn(
-                        `[gameslate] Ignoring malformed launch-wrapper message: ${parsed.error.issues[0]?.message ?? 'invalid'}`,
+                        `[mabel] Ignoring malformed launch-wrapper message: ${parsed.error.issues[0]?.message ?? 'invalid'}`,
                     );
                 }
                 return;
@@ -156,7 +156,7 @@ export class LaunchWrapperIpc {
                 if (!warned) {
                     warned = true;
                     console.warn(
-                        '[gameslate] Ignoring a stopped-reading message from a connection that is no known launch wrapper',
+                        '[mabel] Ignoring a stopped-reading message from a connection that is no known launch wrapper',
                     );
                 }
                 return;
@@ -177,7 +177,7 @@ export class LaunchWrapperIpc {
                 !buffer.slice(0, MAX_IPC_LINE_CHARS + 1).includes('\n')
             ) {
                 console.warn(
-                    `[gameslate] Closing a launch-wrapper connection: a line longer than any state (over ${MAX_IPC_LINE_CHARS} characters)`,
+                    `[mabel] Closing a launch-wrapper connection: a line longer than any state (over ${MAX_IPC_LINE_CHARS} characters)`,
                 );
                 conn.destroy();
                 return;

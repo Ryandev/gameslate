@@ -1,4 +1,4 @@
-import { guardNotNull, type EnemyActor } from '@gameslate/sdk';
+import { guardNotNull, type EnemyActor } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { oneLayerMap, packData, state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';

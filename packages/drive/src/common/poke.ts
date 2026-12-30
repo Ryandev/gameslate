@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { LuaRam } from './bizhawk.js';
 import { pressHold, quietSchema, type Press, type Quiet } from './steps.js';
 import { frameDir } from './snapshot-series.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * `--poke`: writes a value into the console's RAM at a set frame of a BizHawk run, so the screen

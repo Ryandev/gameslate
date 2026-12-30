@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { KnownPlugin, PluginView } from '@gameslate/sdk';
+import type { KnownPlugin, PluginView } from '@mabelguide/sdk';
 import { hashOfPluginPlace } from '../settings/plugin-hash.js';
 import type { PluginPlace } from '../settings/settings-route.js';
 import { authorLine, stateOf } from '../settings/plugin-state.js';

@@ -7,7 +7,7 @@ import { guard } from '../guard.js';
  * snapshot (an rdram.bin) or blank for a test to write into. The address rules are the core's
  * readers' (packages/sources/src/platforms/{n64,psx}, held equal by a test there): guest addresses
  * in KSEG0 (0x80000000) or KSEG1 (0xA0000000), or their sign-extended 64-bit forms; anything else,
- * a null pointer included, reads null rather than low RAM. Why: gameslate-n64's own fake masked
+ * a null pointer included, reads null rather than low RAM. Why: mabelguide-n64's own fake masked
  * every address, so a null pointer read RAM byte 0 in tests while the core read null (2026-12-07).
  */
 

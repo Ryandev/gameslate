@@ -8,7 +8,7 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 dir="${1:?usage: verify-engine.sh <engine folder>}"
-pinned="${GAMESLATE_ENGINE_PINNED:-$here/PINNED}"
+pinned="${MABEL_ENGINE_PINNED:-$here/PINNED}"
 
 for kind in wasm js; do
   f="$dir/websockets-doom.$kind"

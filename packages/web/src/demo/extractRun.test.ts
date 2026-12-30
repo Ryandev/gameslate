@@ -1,4 +1,4 @@
-import { loadQuickJs } from '@gameslate/sdk/host';
+import { loadQuickJs } from '@mabelguide/sdk/host';
 import { describe, expect, it } from 'vitest';
 import { createRunner, type JobDeps } from './extractRun.js';
 

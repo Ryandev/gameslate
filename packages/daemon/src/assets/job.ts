@@ -6,16 +6,16 @@ import {
     type DeclaredPinCategories,
     type InputPick,
     type LocalManifest,
-} from '@gameslate/sdk';
-import { errorText, type BuiltAsset, type WasmFile } from '@gameslate/sdk/host';
-import { monotonicMs } from '@gameslate/sources';
+} from '@mabelguide/sdk';
+import { errorText, type BuiltAsset, type WasmFile } from '@mabelguide/sdk/host';
+import { monotonicMs } from '@mabelguide/sources';
 import { recordEnded, recordRun, recordStarted, type AssetCode } from './build-record.js';
 import {
     currentLocationFirst,
     heldFailure,
     waitsForParts,
     type Held,
-} from '@gameslate/sdk/assets-core';
+} from '@mabelguide/sdk/assets-core';
 import { bringForward } from './job-priority.js';
 import { rest, restMs, restPacer } from './job-rest.js';
 import { builtEvent, failureLine, hasMaps, partsToRedo } from './job-format.js';
@@ -26,7 +26,7 @@ import type { WebpEncoder } from './webp.js';
 import { AssetWriter } from './writer.js';
 
 export { rest, restMs };
-const debug = createDebug('gameslate:assets');
+const debug = createDebug('mabel:assets');
 
 /*
  * One extraction run (docs/plugin-architecture.md § Asset extraction): open the player's files,

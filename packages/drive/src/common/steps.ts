@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * A boot recipe (`--steps`, `--steps-file`): the menu path from power-on to a loaded save, written

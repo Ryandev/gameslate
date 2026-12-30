@@ -10,7 +10,7 @@
  * when the guard fails.
  */
 export function guard(condition: unknown, message: string | (() => string)): asserts condition {
-    /* eslint-disable-next-line gameslate/no-manual-guard -- the guard itself */
+    /* eslint-disable-next-line mabel/no-manual-guard -- the guard itself */
     if (!condition) throw new Error(typeof message === 'function' ? message() : message);
 }
 
@@ -19,7 +19,7 @@ export function guardNotNull<T>(
     value: T,
     message: string | (() => string),
 ): asserts value is NonNullable<T> {
-    /* eslint-disable-next-line gameslate/no-manual-guard -- the guard itself */
+    /* eslint-disable-next-line mabel/no-manual-guard -- the guard itself */
     if (value === null || value === undefined)
         throw new Error(typeof message === 'function' ? message() : message);
 }

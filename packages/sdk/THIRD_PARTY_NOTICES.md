@@ -1,6 +1,6 @@
 # Third-party notices
 
-`@gameslate/sdk` is under the MIT licence (`LICENSE`), but for the work below, which keeps its own.
+`@mabelguide/sdk` is under the MIT licence (`LICENSE`), but for the work below, which keeps its own.
 It goes into every plugin's bundle with the sdk, under the `/*! Derived from … */` comment the
 bundler keeps. The npm package holds `packages/sdk/src/` built, as `lib/`.
 

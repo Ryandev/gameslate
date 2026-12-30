@@ -1,13 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { currentOs, parsePeFile, PLATFORMS, processesOf } from '@gameslate/sources';
+import { currentOs, parsePeFile, PLATFORMS, processesOf } from '@mabelguide/sources';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { gameCodeBeside } from './game-code.js';
 import { matchPeImages, type NoticeGame } from './process-match.js';
 
 /*
- * A Windows game Steam started under Proton without GameSlate's launch option (SHELL-73). Under the
+ * A Windows game Steam started under Proton without Mabel's launch option (SHELL-73). Under the
  * installed service its `exe` and `maps` are refused, so the PE mapped into it can't be found; its
  * command line is readable, and Wine writes the game's own Windows path at its start.
  */

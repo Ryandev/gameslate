@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PLATFORMS } from '@gameslate/sources';
-import type * as Sources from '@gameslate/sources';
+import { PLATFORMS } from '@mabelguide/sources';
+import type * as Sources from '@mabelguide/sources';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakePe } from '../../../sources/src/testing/fake-pe.js';
 import type { PinnedSource } from '../config/build-pins.js';
@@ -12,7 +12,7 @@ import { ImageHashes } from '../pack/image-hashes.js';
 import { IMAGE_SHA1, KnownImageHashes } from '../testing/known-image-hashes.js';
 
 /*
- * SHELL-73: a Windows game Steam started under Proton without GameSlate's launch option, as the
+ * SHELL-73: a Windows game Steam started under Proton without Mabel's launch option, as the
  * installed service sees it: `exe`, `cwd`, `maps` and `environ` refused, `cmdline` readable. The
  * process tree, the Windows paths and the S: drive are Proton 11's, as the gaming PC has them.
  */
@@ -23,7 +23,7 @@ const refused = (): never => {
     throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
 };
 
-vi.mock('@gameslate/sources', async importOriginal => {
+vi.mock('@mabelguide/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     const real = actual.processesOf(actual.osFor('linux'));
     return {
@@ -49,7 +49,7 @@ vi.mock('@gameslate/sources', async importOriginal => {
     };
 });
 
-const { DirectAttach, launchThroughGameSlate } = await import('./direct-attach.js');
+const { DirectAttach, launchThroughMabel } = await import('./direct-attach.js');
 const { windowsGameOnCommandLine } = await import('./windows-command-line.js');
 
 const KNIGHT_BUILD = 'aa'.repeat(16);
@@ -179,7 +179,7 @@ const installKnight = () =>
 const installPenitent = () =>
     install('Blasphemous', 'Blasphemous', fakePe(PENITENT_BUILD), codeOf('penitent'));
 
-describe('a Windows game Steam started without GameSlate, under the installed service', () => {
+describe('a Windows game Steam started without Mabel, under the installed service', () => {
     it.each([
         ['on Proton’s S: drive, the Steam library', onS],
         ['on Z:, the whole disk', onZ],
@@ -190,14 +190,14 @@ describe('a Windows game Steam started without GameSlate, under the installed se
     ])('SHELL-73: Hollow Knight is named, never opened, %s', async (_, windowsPath) => {
         const file = installKnight();
         steamStarts(file, windowsPath(file));
-        expect(await noticeOf([penitent, knight])).toBe(launchThroughGameSlate('Hollow Knight'));
+        expect(await noticeOf([penitent, knight])).toBe(launchThroughMabel('Hollow Knight'));
         expect(memoryOpened).toEqual([]);
     });
 
     it("SHELL-73: Blasphemous's Windows version is named", async () => {
         const file = installPenitent();
         steamStarts(file, onS(file));
-        expect(await noticeOf([knight, penitent])).toBe(launchThroughGameSlate('Blasphemous'));
+        expect(await noticeOf([knight, penitent])).toBe(launchThroughMabel('Blasphemous'));
         expect(memoryOpened).toEqual([]);
     });
 
@@ -223,7 +223,7 @@ describe('a Windows game Steam started without GameSlate, under the installed se
         table.set(7, ['/usr/bin/retroarch', '-L', '/cores/mupen64plus_next.so', rom]);
         const hint = PLATFORMS.find(p => p.id === 'n64')?.launcherHint;
         expect(hint).toBeTypeOf('string');
-        expect(await noticeOf([cartridge])).toBe(launchThroughGameSlate('Hollow Knight', hint));
+        expect(await noticeOf([cartridge])).toBe(launchThroughMabel('Hollow Knight', hint));
         expect(memoryOpened).toEqual([]);
     });
 });

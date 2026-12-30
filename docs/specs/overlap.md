@@ -1,6 +1,6 @@
 # overlap
 
-`gameslate-plugin overlap <sourcesDir> <file>...` (`packages/sdk/src/host/overlap.ts`) checks guide
+`mabel-plugin overlap <sourcesDir> <file>...` (`packages/sdk/src/host/overlap.ts`) checks guide
 text against the sources it was written from. The default mode lists runs of 6 or more shared
 words; `--paraphrase` lists sentences that follow a source sentence (#209).
 
@@ -44,9 +44,9 @@ words; `--paraphrase` lists sentences that follow a source sentence (#209).
   one sentence, and its line number is where it starts (#305).
 - **OVERLAP-07** `--paraphrase` reads a line-end hyphen both ways too, so a wrapped "well-\nknown"
   counts as the shared word "well-known" and not as one word no source has (#305).
-- **OVERLAP-12** A file given to `gameslate-plugin overlap` that cannot be read is named, one line each (`overlap: no such file: <path>`, or `overlap: not a readable file: <path>` for a directory or a file without permission), before any file is checked: nothing is read or printed, there is no stack trace, and the exit is 2, so a check never passes text it did not read, as `git diff --name-only` handing it a deleted file once made it crash (#633).
+- **OVERLAP-12** A file given to `mabel-plugin overlap` that cannot be read is named, one line each (`overlap: no such file: <path>`, or `overlap: not a readable file: <path>` for a directory or a file without permission), before any file is checked: nothing is read or printed, there is no stack trace, and the exit is 2, so a check never passes text it did not read, as `git diff --name-only` handing it a deleted file once made it crash (#633).
 - **OVERLAP-13** `overlap --order` lists a passage of ours (a paragraph of a text file, one string of a code file) whose stemmed content words, without stop words, appear in the same order as in a source passage of like length: the longest common subsequence of content words is at least 0.6 of the shorter passage's, and at least 5 words. A retelling with synonyms swapped but the points in the same order is listed (#815). Why: a retelling in the source's order shares few 6-word runs and few words per sentence, so neither other mode sees it.
 - **OVERLAP-14** The same points in another order are not listed, and a passage is compared only with a source passage whose content-word count is within half to double its own: a short passage against a long one is never compared.
 - **OVERLAP-15** Each listed passage prints its file and line, the share and count, and both passages cut to eight words, with the source's file and line; the list is ranked by share, then by words. `--order` is a list to read, not a gate: it exits 0 whatever it lists. Its last line says what it misses: a retelling in synonyms alone, with no word in common, and that a fight often has one natural order.
 - **OVERLAP-16** A source with very few whole sentences (60 or more words per sentence, from 60 words up) is named in a warning on its own line, since a saved scan with its columns mixed together proves nothing in any mode.
-- **OVERLAP-17** `gameslate-plugin overlap … --order` runs through the CLI and is documented in the sdk README and the usage line.
+- **OVERLAP-17** `mabel-plugin overlap … --order` runs through the CLI and is documented in the sdk README and the usage line.

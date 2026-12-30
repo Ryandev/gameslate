@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /*
  * `yarn ui:demo [--remote]`: the offline demo (ui-check-demo.mjs), here once the machine is
- * quiet (wait-for-quiet.mjs), or, with --remote or GAMESLATE_CHECK_REMOTE=1, on the gaming PC's
+ * quiet (wait-for-quiet.mjs), or, with --remote or MABEL_CHECK_REMOTE=1, on the gaming PC's
  * runner (remote-demo.mjs), which falls back to here when the PC can't be reached. Unreleased
- * plugin builds (GAMESLATE_LOCAL_PLUGINS) go with it (REMOTE-32). A run over some games
- * (GAMESLATE_DEMO_GAMES) stays here: the PC's demo is the full one. So does one that approves
- * screenshots (GAMESLATE_APPROVE_BASELINES): they're written into this checkout.
+ * plugin builds (MABEL_LOCAL_PLUGINS) go with it (REMOTE-32). A run over some games
+ * (MABEL_DEMO_GAMES) stays here: the PC's demo is the full one. So does one that approves
+ * screenshots (MABEL_APPROVE_BASELINES): they're written into this checkout.
  */
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
@@ -19,7 +19,7 @@ import { remoteDemoFromEnv } from './remote-demo.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const REMOTE_FLAG = '--remote';
-/* here whatever GAMESLATE_CHECK_REMOTE says: yarn verify's, over unreleased builds */
+/* here whatever MABEL_CHECK_REMOTE says: yarn verify's, over unreleased builds */
 export const HERE_FLAG = '--here';
 
 /**
@@ -27,15 +27,14 @@ export const HERE_FLAG = '--here';
  * it runs over (none: the pins), and `why`, when it was asked for on the PC but runs here.
  */
 export function demoPlace(argv, env, localEnv = name => findLocalEnv(name, env, LOCAL_ENV_FILE)) {
-    const localPlugins = localPluginDirs(localEnv('GAMESLATE_LOCAL_PLUGINS'));
+    const localPlugins = localPluginDirs(localEnv('MABEL_LOCAL_PLUGINS'));
     const here = why => ({ where: 'here', localPlugins, ...(why === undefined ? {} : { why }) });
     const asked = argv.includes(REMOTE_FLAG) || env[REMOTE_ENV] === '1';
     if (!asked || argv.includes(HERE_FLAG)) return here();
     /* approving baselines writes tests/ui-baselines/ in the checkout: only a demo here can */
-    if (env.GAMESLATE_APPROVE_BASELINES === '1')
-        return here('GAMESLATE_APPROVE_BASELINES approves screenshots in this checkout');
-    if (env.GAMESLATE_DEMO_GAMES !== undefined)
-        return here('GAMESLATE_DEMO_GAMES picks some games');
+    if (env.MABEL_APPROVE_BASELINES === '1')
+        return here('MABEL_APPROVE_BASELINES approves screenshots in this checkout');
+    if (env.MABEL_DEMO_GAMES !== undefined) return here('MABEL_DEMO_GAMES picks some games');
     return { where: 'pc', localPlugins };
 }
 

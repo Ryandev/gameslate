@@ -96,7 +96,7 @@ export function GuidePage(props: {
             ) : (
                 <div className="guide-refused">
                     {props.needsReload ? (
-                        <p>Reload GameSlate to show this guide here.</p>
+                        <p>Reload Mabel to show this guide here.</p>
                     ) : (
                         <p>This site doesn’t let other apps show it.</p>
                     )}

@@ -8,7 +8,7 @@ import WebSocket from 'ws';
 import { CROSS_ORIGIN } from './network/access.js';
 import { PluginControl } from './plugins/control.js';
 import { ReadingBlocks } from './attach/reading-blocks.js';
-import { GameSlateDaemon } from './server.js';
+import { MabelDaemon } from './server.js';
 import { PackCatalog } from './pack/pack-views.js';
 import { MAX_CLIENT_FRAME_BYTES } from './http/ws-limits.js';
 import { posixHost } from './game-folders/folder-host.js';
@@ -122,7 +122,7 @@ function startDaemon() {
     /* pins may name only a game a pack provides (NETWORK-24): these tests mark pins in 'g' */
     vi.spyOn(PackCatalog.prototype, 'provides').mockImplementation(id => id === 'g');
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-access-'));
-    const daemon = new GameSlateDaemon({
+    const daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         configDir: tmp,
@@ -247,7 +247,7 @@ describe('a page from another site', () => {
         expect(await wsOpens(d.port, host, 'not a url')).toBe(false);
     });
 
-    it("while GameSlate's own page may", async () => {
+    it("while Mabel's own page may", async () => {
         const own = `http://127.0.0.1:${d.port}`;
         const res = await request(d.port, {
             method: 'POST',
@@ -308,7 +308,7 @@ describe('the Host allowlist', () => {
     it('refuses a name that is not this machine, over HTTP and WebSocket', async () => {
         const res = await request(d.port, { path: '/api/plugins', host: `evil.example:${d.port}` });
         expect(res.status).toBe(403);
-        expect(res.body).toMatch(/GAMESLATE_ALLOWED_HOSTS/);
+        expect(res.body).toMatch(/MABEL_ALLOWED_HOSTS/);
         expect(await wsOpens(d.port, `evil.example:${d.port}`)).toBe(false);
     });
 
@@ -317,7 +317,7 @@ describe('the Host allowlist', () => {
         ['127.0.0.1'],
         [machine],
         [`${machine}.local`],
-        [`gameslate-${machine}.local`],
+        [`mabel-${machine}.local`],
         ['pc.lan'],
     ])('answers to %s', async host => {
         /* /api/ping is open to any device; the live socket only to the PC, whose Host is a

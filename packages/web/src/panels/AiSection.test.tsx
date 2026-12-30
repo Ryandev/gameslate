@@ -161,7 +161,7 @@ describe('the Chat AI section', () => {
     describe('PAIRING-38: on a secure (https) page', () => {
         afterEach(() => vi.unstubAllGlobals());
         const SAYS =
-            "This device opens GameSlate securely (https), so it can't reach an AI server at an http:// address. Chat with this server from GameSlate in the PC's own browser.";
+            "This device opens Mabel securely (https), so it can't reach an AI server at an http:// address. Chat with this server from Mabel in the PC's own browser.";
         const own = { ...settingsForKind('litellm', HOST), baseUrl: 'http://192.168.1.9:4000/v1' };
 
         it("a plain-http address says why it can't be reached, once, and sends nothing", async () => {
@@ -298,7 +298,7 @@ describe('the Chat AI section', () => {
         /* the paid-only APIs are never called free (CHAT-07) */
         expect(line('anthropic')).toBeUndefined();
         expect(line('openai')).toBeUndefined();
-        expect(r.text()).toContain('Not sponsored: GameSlate gets nothing from these links.');
+        expect(r.text()).toContain('Not sponsored: Mabel gets nothing from these links.');
         r.click(r.button('How to choose'));
         expect(r.container.querySelector('.ai-help-sheet')).not.toBeNull();
     });
@@ -748,7 +748,7 @@ describe('the usage limit a paid AI needs', () => {
         ownLimit(r);
         type(r.field('Daily limit (tokens)'), '200,000');
         expect(noteBy(r, 'Daily limit (tokens)')).toBe(
-            "About $0.56 a day at claude-sonnet-5-5's prices: an estimate, assuming 9 in 10 tokens are input, as GameSlate's chats mostly are.",
+            "About $0.56 a day at claude-sonnet-5-5's prices: an estimate, assuming 9 in 10 tokens are input, as Mabel's chats mostly are.",
         );
         expect(noteBy(r, 'Monthly limit (tokens)')).toBeNull();
     });

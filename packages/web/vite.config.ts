@@ -8,7 +8,7 @@ import { renderLicences } from '../../tools/third-party-licences.mjs';
 /* MIT and friends ask that their notice travel with the code: list what the bundle includes */
 function thirdPartyLicences(): Plugin {
     return {
-        name: 'gameslate-third-party-licences',
+        name: 'mabel-third-party-licences',
         apply: 'build',
         generateBundle(_options, bundle) {
             const modules = Object.values(bundle).flatMap(chunk =>
@@ -18,13 +18,13 @@ function thirdPartyLicences(): Plugin {
             void this.emitFile({
                 type: 'asset',
                 fileName: 'THIRD_PARTY_LICENSES.txt',
-                source: renderLicences('Packages bundled into the GameSlate web app.', modules),
+                source: renderLicences('Packages bundled into the Mabel web app.', modules),
             });
         },
     };
 }
 
-/* GameSlate's own licence, and the notices of the work in it that is others', go with the app
+/* Mabel's own licence, and the notices of the work in it that is others', go with the app
  * (LICENCE-04, LICENCE-08): Settings → About links it, the demo site
  * serves it, and an update on Windows, which replaces only app/, brings it to a PC whose top folder
  * still holds the MIT one. Our .md goes as .txt, which a browser shows. */
@@ -36,7 +36,7 @@ const OWN_LICENCE = [
 
 function ownLicence(): Plugin {
     return {
-        name: 'gameslate-own-licence',
+        name: 'mabel-own-licence',
         apply: 'build',
         generateBundle() {
             for (const [from, fileName] of OWN_LICENCE) {
@@ -81,7 +81,7 @@ const DEMO_SHELL = `<div id="demo-shell">
 <div id="engine-pane"></div>
 <section class="demo-companion" id="companion" aria-labelledby="companion-title">
 <div class="demo-col-head">
-<h2 id="companion-title" class="demo-h2">The GameSlate app</h2>
+<h2 id="companion-title" class="demo-h2">The Mabel app</h2>
 <p class="demo-cap">Reading the game live, as it would on a phone or tablet beside your PC. It sends nothing anywhere.</p>
 </div>
 <div class="demo-device"><div class="demo-screen"><div id="app"></div></div></div>
@@ -92,7 +92,7 @@ const DEMO_SHELL = `<div id="demo-shell">
 
 function demoPage(): Plugin {
     return {
-        name: 'gameslate-demo-page',
+        name: 'mabel-demo-page',
         apply: 'build',
         transformIndexHtml: {
             order: 'pre',
@@ -129,7 +129,7 @@ export default defineConfig(({ mode }) => ({
     /* the demo's extraction Worker is a module (it imports the sdk's core) */
     worker: { format: 'es' },
     /* the core's version, shown in Settings → About (src/connection/version.ts) */
-    define: { __GAMESLATE_VERSION__: JSON.stringify(coreVersion()) },
+    define: { __MABEL_VERSION__: JSON.stringify(coreVersion()) },
     build: {
         outDir: mode === 'demo' ? DEMO_BUILD.outDir : 'dist',
         emptyOutDir: true,

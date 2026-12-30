@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { JobStatus } from '@gameslate/sdk';
+import type { JobStatus } from '@mabelguide/sdk';
 import { pluginsData } from '../testing/plugins.js';
 import { render } from '../testing/render.js';
 import { RebuildWhileIdle } from './RebuildWhileIdle.js';

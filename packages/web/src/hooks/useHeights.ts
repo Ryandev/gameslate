@@ -5,10 +5,10 @@ import {
     decodeHeights,
     heightsProblem,
     type HeightsData,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { heightsUrlOf } from '../map/height-shade.js';
 
-const log = debug('gameslate:map-heights');
+const log = debug('mabel:map-heights');
 
 /**
  * A drawing's heights file, fetched and checked again (MAP-77): the file is the plugin's, so its

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { PluginManifest } from '@gameslate/sdk';
+import type { PluginManifest } from '@mabelguide/sdk';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { posixHost } from '../game-folders/folder-host.js';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
@@ -93,7 +93,7 @@ const IMAGE: Attach = {
     program: 'zelda.z64',
     pid: 50,
     buildId: 'n64rom',
-    started: 'through-gameslate',
+    started: 'through-mabel',
 };
 const withLinux = (): PluginManifest =>
     manifestOf({

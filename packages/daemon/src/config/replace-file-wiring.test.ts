@@ -22,11 +22,11 @@ const LEFT_AS_THEY_WERE: Record<string, { store: string; why: string }> = {
     },
     'attach/legacy-mirror.ts': {
         store: "a copy of the player's yes and no",
-        why: 'This copy is kept for an older GameSlate and is never sent to a page.',
+        why: 'This copy is kept for an older Mabel and is never sent to a page.',
     },
     'attach/file-snapshot.ts': {
         store: "a file of the game's own",
-        why: 'It puts back a file of the game itself, which GameSlate never sends to a page.',
+        why: 'It puts back a file of the game itself, which Mabel never sends to a page.',
     },
     'game-folders/running-folders.ts': {
         store: "the player's yes to a running game's folder",

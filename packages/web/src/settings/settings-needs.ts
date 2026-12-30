@@ -1,4 +1,4 @@
-import type { PluginView } from '@gameslate/sdk';
+import type { PluginView } from '@mabelguide/sdk';
 
 /* What waits on the player in Settings' list ("Needs you", SETTINGS-168): only what the PC says
  * now, from the plugins it lists. Nothing here is made up: with no update, there is no item. */
@@ -61,7 +61,7 @@ export function needsOf(plugins: readonly PluginView[] | undefined): NeedItem[] 
 
 /* the key the Settings list has always kept them under (SETTINGS-345): a dismissal made before the
  * page was there stays one */
-const STORE = 'gameslate.settings.dismissed';
+const STORE = 'mabel.settings.dismissed';
 
 /* the keys storage refused: kept here so a dismissal lasts until the page reloads */
 let unsaved: ReadonlySet<string> = new Set();

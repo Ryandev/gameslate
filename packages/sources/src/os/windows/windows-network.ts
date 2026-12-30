@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import type { DefaultRoute, OsNetwork, PortExposure } from '../os.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /* Windows names its virtual and tunnel adapters, which a phone on the Wi-Fi can't reach: Hyper-V
  * and WSL (vEthernet), VirtualBox, VMware, VPNs */

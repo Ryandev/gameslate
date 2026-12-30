@@ -11,7 +11,7 @@ import {
     sha1,
     snapshotRoot,
 } from './tas-run.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /* `drive tas --retroarch` and `drive attract --retroarch`: a movie replayed in RetroArch (tas-run.ts) */
 

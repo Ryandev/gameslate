@@ -31,7 +31,7 @@ export const WORDS = {
               ? 'matched by its game image'
               : null,
     started: {
-        'through-gameslate': 'through GameSlate',
+        'through-mabel': 'through Mabel',
         'found-running': 'found running',
     },
     listed: (build: string, asksAtStart = false) =>
@@ -54,13 +54,13 @@ export const WORDS = {
             case 'hidden-in-home':
                 return 'This file is in a hidden folder in your home folder.';
             case 'path-unseen':
-                return "GameSlate can't see which file this is, so it can't tell whether it is in your game folders.";
+                return "Mabel can't see which file this is, so it can't tell whether it is in your game folders.";
             case 'folder-unchecked':
-                return "GameSlate couldn't check whether this file is in your game folders.";
+                return "Mabel couldn't check whether this file is in your game folders.";
             case 'also-wanted':
                 return `${w.plugin} also wants to read this program.`;
             case 'found-running':
-                return "This program was already running; GameSlate didn't start it.";
+                return "This program was already running; Mabel didn't start it.";
         }
     },
     toast: (plugin: string, game: string) =>

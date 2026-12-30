@@ -1,9 +1,9 @@
 import createDebug from 'debug';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import { AssetSandbox, InputSet, PluginFault } from '@gameslate/sdk/host';
+import { AssetSandbox, InputSet, PluginFault } from '@mabelguide/sdk/host';
 import type { AssetJob } from './job.js';
 
-const debug = createDebug('gameslate:assets');
+const debug = createDebug('mabel:assets');
 
 /** The words of a job that failed because the plugin's listing step threw (a file it couldn't read
  * as the game's). The plugin's own words stay in the log: they are its text, and the player is told

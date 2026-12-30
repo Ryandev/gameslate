@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { guard, STATE_LIMITS, type LocationNames } from '@gameslate/sdk';
+import { guard, STATE_LIMITS, type LocationNames } from '@mabelguide/sdk';
 
 /*
  * The names of a game's locations as the player's build gave them (`local-assets/<game>/

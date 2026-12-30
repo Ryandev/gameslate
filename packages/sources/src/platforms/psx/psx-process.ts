@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { N64RamAnchor } from '@gameslate/sdk/plugin';
+import type { N64RamAnchor } from '@mabelguide/sdk/plugin';
 import {
     SIGNATURE_BYTES,
     type ConsoleMemory,
@@ -18,7 +18,7 @@ import {
     type ReadDiscSlice,
 } from './psx-disc.js';
 import { livePsxRamBases, psxBootAnchors, PsxMemory, psxSearchableRegions } from './psx.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * Attaching to an emulator running a PlayStation (PSX) game: which game comes from the disc image

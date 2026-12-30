@@ -1,5 +1,5 @@
-import type { Walkthrough as WalkthroughData } from '@gameslate/sdk';
-import { findNextStep, walkthroughUnread, type WalkthroughReach } from '@gameslate/sdk';
+import type { Walkthrough as WalkthroughData } from '@mabelguide/sdk';
+import { findNextStep, walkthroughUnread, type WalkthroughReach } from '@mabelguide/sdk';
 import { useRef, useState } from 'react';
 import { prefersReducedMotion } from '../hooks/prefersReducedMotion.js';
 import { scroller } from './keepInPlace.js';

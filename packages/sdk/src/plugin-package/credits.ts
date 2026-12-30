@@ -24,7 +24,7 @@ export const CREDITS_MAX = 40;
 
 /* control, format (bidi and zero-width included), line and paragraph separators */
 /** A control, format (bidi, zero-width), line- or paragraph-separator character: never in text
- * GameSlate shows the player as one plain line. */
+ * Mabel shows the player as one plain line. */
 export const NOT_PLAIN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
 
 /** Why `text` isn't one plain line of at most `max` characters, or null: trimmed, non-empty,

@@ -1,5 +1,5 @@
-import type { GameState } from '@gameslate/sdk';
-import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
+import type { GameState } from '@mabelguide/sdk';
+import type { GameMemory, GamePlugin } from '@mabelguide/sdk/plugin';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NetcmdTry, NETCMD_READ_MAX_BYTES, type NetcmdRam } from './netcmd-link.js';
 import {
@@ -267,7 +267,7 @@ describe('where RAM answers', () => {
     it('NETCMD-09: a core that answers neither is said, naming the console', async () => {
         const { open } = await started(gameRam(), { memoryBase: null, coreRam: false });
         await expect(findNetcmdRam(open, CONSOLE)).rejects.toThrow(
-            "RetroArch's core gives GameSlate no Test console RAM",
+            "RetroArch's core gives Mabel no Test console RAM",
         );
     });
 

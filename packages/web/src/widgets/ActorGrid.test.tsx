@@ -1,4 +1,4 @@
-import { actorLabelToSlug, guardNotNull } from '@gameslate/sdk';
+import { actorLabelToSlug, guardNotNull } from '@mabelguide/sdk';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeActorPictureSrc, type ActorNotes } from '../notes/actorNotes.js';

@@ -5,7 +5,7 @@ import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { DiscResponseSchema, type DiscStatus } from '@gameslate/sdk';
+import { DiscResponseSchema, type DiscStatus } from '@mabelguide/sdk';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { daemonLoop } from '../loop-watch.js';
 import type { AccessPolicy } from '../network/access.js';
@@ -74,7 +74,7 @@ function write(rel: string, text: string): void {
 
 const policy = (): AccessPolicy => ({
     hostname: 'testhost',
-    mdnsFqdn: 'gameslate-testhost.local',
+    mdnsFqdn: 'mabel-testhost.local',
     extraHosts: [],
 });
 
@@ -134,7 +134,7 @@ describe('every answer', () => {
         expect(res.status).toBe(403);
         expect(res.headers['content-type']).toBe('text/plain; charset=utf-8');
         expect(res.headers['x-content-type-options']).toBe('nosniff');
-        expect(res.body).toMatch(/GAMESLATE_ALLOWED_HOSTS/);
+        expect(res.body).toMatch(/MABEL_ALLOWED_HOSTS/);
     });
 });
 
@@ -459,7 +459,7 @@ describe('the host routes', () => {
     it('name this machine and answer a ping from any origin', async () => {
         const names = await request('/api/hostnames');
         expect(JSON.parse(names.body)).toEqual({
-            names: ['testhost.local', 'gameslate-testhost.local'],
+            names: ['testhost.local', 'mabel-testhost.local'],
         });
         expect(names.headers['cache-control']).toBe('no-store');
         expect((await request('/api/ping', { method: 'OPTIONS' })).status).toBe(204);

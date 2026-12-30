@@ -6,7 +6,7 @@ import { writePrivateJson } from './private-file.js';
 
 /*
  * The names typed for paired devices, by device id (docs/specs/pairing.md, PAIRING-139), in a file of
- * their own: `pairing.json` is read strictly, so a GameSlate from before typed names would refuse to
+ * their own: `pairing.json` is read strictly, so a Mabel from before typed names would refuse to
  * start over a field it doesn't know. That one never opens this file.
  */
 
@@ -21,7 +21,7 @@ function readNames(file: string): Map<string, string> {
         json = JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch (e) {
         /* Recovered: no file is no name typed yet; any other failure is said, and the devices read as
-         * GameSlate guessed them */
+         * Mabel guessed them */
         if (!(e instanceof Error && 'code' in e && e.code === 'ENOENT')) sayUnreadable();
         return new Map();
     }
@@ -38,7 +38,7 @@ function readNames(file: string): Map<string, string> {
 }
 
 const sayUnreadable = () =>
-    console.warn(`pairing: ${FILE} can't be read, so devices show as GameSlate guessed them.`);
+    console.warn(`pairing: ${FILE} can't be read, so devices show as Mabel guessed them.`);
 
 export class DeviceNames {
     private names: Map<string, string>;

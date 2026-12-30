@@ -4,10 +4,10 @@ import { GameStateSchema, type GameState } from '../types.js';
 import { guard } from '../guard.js';
 
 /*
- * `gameslate-plugin verify`: run a game to a known moment, read what the plugin reports through
- * a local GameSlate daemon, and check it against what the moment shows (`verify.json`). For an
+ * `mabel-plugin verify`: run a game to a known moment, read what the plugin reports through
+ * a local Mabel daemon, and check it against what the moment shows (`verify.json`). For an
  * emulated console the emulator's own memory reads are a second opinion on the plugin's: RetroArch
- * answers READ_CORE_RAM with RetroAchievements' addressing, independent of GameSlate's.
+ * answers READ_CORE_RAM with RetroAchievements' addressing, independent of Mabel's.
  * The steps take their effects as parameters (verify-effects.ts has the real ones).
  */
 
@@ -56,7 +56,7 @@ const Times = { times: z.number().int().min(1).default(1) };
 const WaitCheck = z.union([PeekCheck.extend(Times), StateCheck.extend(Times)]);
 type WaitCheck = z.infer<typeof WaitCheck>;
 
-/* One step of driving the game to its moment, run through `gameslate drive`. */
+/* One step of driving the game to its moment, run through `mabel drive`. */
 const StepSchema = z.union([
     z.object({
         /** a key (X keysym name) to press, once, or until a value matches; several keys take
@@ -92,8 +92,8 @@ export const VerifySpecSchema = z.object({
             core: z.string(),
             rom: z.string(),
             stateSlot: z.number().int().min(0).max(999),
-            /** run RetroArch through this; by default GameSlate's launch wrapper (`gameslate`
-             * `run --`), since GameSlate reads only games launched through it */
+            /** run RetroArch through this; by default Mabel's launch wrapper (`mabel`
+             * `run --`), since Mabel reads only games launched through it */
             launchPrefix: z.array(z.string()).default([]),
             /** a config appended to RetroArch's, which must turn network commands on */
             config: z.string().optional(),
@@ -104,16 +104,16 @@ export const VerifySpecSchema = z.object({
     emulator: z
         .object({
             command: z.array(z.string()).min(1),
-            /** as for RetroArch: by default through GameSlate's launch wrapper */
+            /** as for RetroArch: by default through Mabel's launch wrapper */
             launchPrefix: z.array(z.string()).default([]),
         })
         .optional(),
-    /** GameSlate's `dist/gameslate.mjs`, whose `drive` commands run the steps */
-    gameslate: z.string().optional(),
+    /** Mabel's `dist/mabel.mjs`, whose `drive` commands run the steps */
+    mabel: z.string().optional(),
     /** how to get to the moment: keys, waits on values, screenshots (docs/emulator-driving.md) */
     steps: z.array(StepSchema).default([]),
     daemon: z.object({ url: z.string().default('ws://localhost:4310/ws') }).default({}),
-    /** the GameSlate page to screenshot beside the game: a URL, or the URL and
+    /** the Mabel page to screenshot beside the game: a URL, or the URL and
      * the tabs to open and screenshot one by one at the moment */
     ui: z
         .union([
@@ -145,21 +145,21 @@ export type VerifySpec = z.infer<typeof VerifySpecSchema>;
 type MemoryCheck = VerifySpec['memory'][number];
 
 /**
- * What the emulator is started through: the spec's own prefix, else GameSlate's launch wrapper
- * (`node <gameslate> run --`). GameSlate reads memory only from games launched through it
+ * What the emulator is started through: the spec's own prefix, else Mabel's launch wrapper
+ * (`node <mabel> run --`). Mabel reads memory only from games launched through it
  * ("Closing the sandbox" item 4), so an emulator started bare would never be read.
  */
 export function launchPrefixFor(
     launchPrefix: readonly string[],
-    gameslate: string | undefined,
+    mabel: string | undefined,
     nodePath: string,
 ): string[] {
     if (launchPrefix.length > 0) return [...launchPrefix];
     guard(
-        gameslate !== undefined,
-        'GameSlate reads only games launched through it: give "gameslate" (its dist/gameslate.mjs) or a "launchPrefix"',
+        mabel !== undefined,
+        'Mabel reads only games launched through it: give "mabel" (its dist/mabel.mjs) or a "launchPrefix"',
     );
-    return [nodePath, gameslate, 'run', '--'];
+    return [nodePath, mabel, 'run', '--'];
 }
 
 /**
@@ -268,7 +268,7 @@ export function valueFromReply(
 export interface VerifyEffects {
     /** starts the game; resolves once it's running, with the emulator's pid when it started one */
     launch(spec: VerifySpec): Promise<{ pid?: number; stop(): void }>;
-    /** a `gameslate drive` command's output */
+    /** a `mabel drive` command's output */
     drive(spec: VerifySpec, args: string[]): Promise<string>;
     wait(ms: number): Promise<void>;
     /** the daemon's next full state for `game` */
@@ -315,7 +315,7 @@ interface Driving {
     pid: number;
 }
 
-/* A watched value (through `gameslate drive peek`) or the plugin's state (from the daemon). */
+/* A watched value (through `mabel drive peek`) or the plugin's state (from the daemon). */
 async function checkMatches(d: Driving, check: WaitCheck): Promise<boolean> {
     if ('state' in check) {
         const parsed = GameStateSchema.safeParse(await d.effects.state(d.spec));

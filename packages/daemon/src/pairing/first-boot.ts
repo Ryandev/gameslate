@@ -12,7 +12,7 @@ export class FirstBoot {
         this.marked = true;
     }
 
-    /** Whether the PC's page should say GameSlate was reset; reading it clears it. */
+    /** Whether the PC's page should say Mabel was reset; reading it clears it. */
     take(): boolean {
         const was = this.marked;
         this.marked = false;

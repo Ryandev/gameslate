@@ -1,4 +1,4 @@
-import { evaluate, resolveNamedConditions, type Catalogue, type GameState } from '@gameslate/sdk';
+import { evaluate, resolveNamedConditions, type Catalogue, type GameState } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import plugin from './live.js';
 

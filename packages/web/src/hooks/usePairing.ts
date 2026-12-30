@@ -5,7 +5,7 @@ import {
     type MakeMainAnswer,
     type PairingCode,
     type PairingView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { hasTouchScreen } from '../connection/pairing-link.js';
 import type { ConnStatus } from '../session/liveMessages.js';
 import {
@@ -26,7 +26,7 @@ import { usePlugins, type PluginsApi } from './usePlugins.js';
 /*
  * Pairing as Settings sees it (docs/specs/pairing.md): who this page is to the PC, and on the
  * PC's own page, or the primary device's, its devices, pending codes and the code just made. The page
- * that finds GameSlate has no primary device claims it, once, when it opens (PAIRING-59): the app
+ * that finds Mabel has no primary device claims it, once, when it opens (PAIRING-59): the app
  * shell mounts this for every page, not only Settings (#259).
  */
 
@@ -67,7 +67,7 @@ export interface PairingApi {
     rename: (id: string | null, name: string) => Promise<string | null>;
     /** resolves null once the PC has reset, else why it didn't (also in `error`) */
     reset: () => Promise<string | null>;
-    /** reads who this page is again, and claims if GameSlate has since lost its primary device (a
+    /** reads who this page is again, and claims if Mabel has since lost its primary device (a
      * reset under an open page) */
     recheck: () => void;
 }
@@ -79,7 +79,7 @@ export type ManagingView = Extract<PairingView, { asker: 'pc' | 'primary' }>;
 export const managesDevices = (view: PairingView | undefined): view is ManagingView =>
     view?.asker === 'pc' || view?.asker === 'primary';
 
-/* GameSlate has no primary device, so this page's opening claims it (PAIRING-59) */
+/* Mabel has no primary device, so this page's opening claims it (PAIRING-59) */
 const mayClaim = (view: PairingView, gateSawNoMain: boolean): boolean => {
     switch (view.asker) {
         case 'pc':
@@ -95,7 +95,7 @@ const mayClaim = (view: PairingView, gateSawNoMain: boolean): boolean => {
 };
 
 /** What the door gives the app (PAIRING-72): where to go when the PC says the device is unpaired,
- * and whether the door's own opening read saw GameSlate with no primary device. */
+ * and whether the door's own opening read saw Mabel with no primary device. */
 export interface PairingDoor {
     onUnpaired: (hasMain: boolean) => void;
     mayClaim: boolean;
@@ -283,7 +283,7 @@ export function usePairing(
                     return claim();
                 const next = show(json);
                 /* never a claim of its own: an unpaired page is shown the unpaired page, which
-                 * says GameSlate was reset and waits for a reload (PAIRING-72) */
+                 * says Mabel was reset and waits for a reload (PAIRING-72) */
                 if (next.asker === 'unpaired') leave.current?.(next.hasMain);
                 return undefined;
             })

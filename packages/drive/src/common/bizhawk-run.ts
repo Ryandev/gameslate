@@ -23,21 +23,21 @@ import {
     pullOrLost,
     stopHintFor,
 } from './remote-run.js';
-import { wallClockMs } from '@gameslate/sources';
-import { guard } from '@gameslate/sdk';
+import { wallClockMs } from '@mabelguide/sources';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * `drive tas --emulator bizhawk` for any console: one BizHawk run plays the movie and leaves its
  * outputs in a folder on Windows; they're then filed as snapshots. BizHawk lives in
- * %LOCALAPPDATA%\GameSlate\emulators\BizHawk-<v>. What differs between consoles (the script's
+ * %LOCALAPPDATA%\Mabel\emulators\BizHawk-<v>. What differs between consoles (the script's
  * RAM, how a frame is filed, how the game is copied, the core's settings) comes in a
  * `BizhawkConsole` from the console's folder.
  */
 
 /** What the run needs from the host; tests swap in fakes. */
 export interface BizhawkHost {
-    /** a folder Windows can write and WSL can read (under %LOCALAPPDATA%\GameSlate) */
-    gameslateDir: () => string;
+    /** a folder Windows can write and WSL can read (under %LOCALAPPDATA%\Mabel) */
+    mabelDir: () => string;
     windowsPath: (linuxPath: string) => string;
     /** TASEmulators/BizHawk's release for a tag, as GitHub's API returns it */
     release: (tag: string) => unknown;
@@ -377,7 +377,7 @@ function startRun(
     const { host } = opts;
     const bizhawk = ensureBizhawk(host, version, opts.console.config);
     const id = `${wallClockMs()}`;
-    const outDir = path.join(host.gameslateDir(), 'runs', id);
+    const outDir = path.join(host.mabelDir(), 'runs', id);
     fs.mkdirSync(outDir, { recursive: true });
     const resume = kept && copyKept(kept, outDir);
     /*

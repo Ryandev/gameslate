@@ -1,6 +1,6 @@
 import { placesOf } from './readGroups.js';
 import { useContext, useEffect, useState } from 'react';
-import type { JobStatus } from '@gameslate/sdk';
+import type { JobStatus } from '@mabelguide/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { mapsHeadline, systemLineOf, type GameEntry } from '../settings/games-list.js';
 import { worksWithLine } from '../settings/game-where.js';
