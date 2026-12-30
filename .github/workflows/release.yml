@@ -4,10 +4,10 @@ name: Release
 # Windows tester's zip and its signed update manifest (docs/specs/updates.md, UPDATES-03..06), the
 # tarball's own signed entry (linux-manifest.json, LINUXINSTALL-20), and
 # the Windows installer built from that zip (docs/specs/windows-installer.md, INSTALLER-11).
-# Its page on GitHub is made from release-notes/X.Y.Z.md (docs/specs/release-page.md, RELPAGE-10).
+# Its page on GitHub is made from release-notes/X.Y.Z.md (docs/specs/release-page.md, RELPAGE-12).
 #
 # Any other run is a rehearsal (UPDATES-28): a pull request or push to main that changes the
-# release tooling, or a manual run, runs the same build, installer and vouch jobs with the
+# release tooling, or a manual run, runs the same page, build, installer and vouch jobs with the
 # package's version and stand-in notes, keeps the build's files a day under a rehearsal-* name (the installer's not at all), and
 # never reaches the sign or publish job. Only a pushed tag runs those (`if:` below), so the release
 # environment, and its key, is never asked for. Why: v2.4.0 and v2.4.1 failed in jobs that had
@@ -25,6 +25,7 @@ on:
       - tools/release-draft.mjs
       - tools/release-notes.mjs
       - tools/release-page.mjs
+      - tools/release-private.mjs
       - tools/secret-patterns.ere
       - release-notes/**
       - tools/remove-after-exit.mjs
@@ -40,7 +41,8 @@ on:
     paths: *release-tooling
   workflow_dispatch:
 
-# Four jobs (security audit 2026-12-12, L8; docs/specs/updates.md): `build` installs and runs every
+# The jobs (security audit 2026-12-12, L8; docs/specs/updates.md): `page` makes the page with nothing
+# installed; `build` installs and runs every
 # dependency with a read-only token; `vouch` hashes what it made, apart from it; `sign` holds the release key and runs only the repo's own
 # signer, with no install; only `publish`, which installs and runs nothing of the repo's, may write.
 permissions:
@@ -54,7 +56,35 @@ env:
   RELEASE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
 
 jobs:
+  # The release's page on GitHub, first and in a job of its own: the repo's own tool, Node built-ins
+  # only, no install, so no dependency has run before it. Notes that don't fit stop the release here.
+  page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # every tag and commit: the page says what changed since the release before
+          fetch-depth: 0
+      - name: The page, from the release's notes
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        run: node tools/release-page.mjs page --tag "$GITHUB_REF_NAME" --out page
+      # the next release's notes once they are in with its version, stand-in words until then
+      - name: The page, for a rehearsal
+        if: ${{ !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) }}
+        run: node tools/release-page.mjs page --rehearsal --out page
+      # apart from the release's files, which publish uploads whole; a rehearsal's page is only made
+      - if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: page
+          path: |
+            page/title.txt
+            page/body.md
+          if-no-files-found: error
+
   build:
+    needs: page
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -89,22 +119,6 @@ jobs:
       - name: The manifest, with a rehearsal's stand-in notes
         if: ${{ !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) }}
         run: node tools/release-manifest.mjs build --rehearsal
-      - name: The page, from the release's notes
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-        run: node tools/release-page.mjs page --tag "$GITHUB_REF_NAME" --out page
-      # the next release's notes once they are in with its version, stand-in words until then
-      - name: The page, for a rehearsal
-        if: ${{ !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) }}
-        run: node tools/release-page.mjs page --rehearsal --out page
-      # apart from the release's files, which publish uploads whole; a rehearsal's page is only made
-      - if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: page
-          path: |
-            page/title.txt
-            page/body.md
-          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && 'release' || 'rehearsal-not-a-release' }}
@@ -219,7 +233,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [build, installer, sign]
+    needs: [page, build, installer, sign]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:

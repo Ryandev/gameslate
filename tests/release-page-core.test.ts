@@ -118,8 +118,28 @@ describe("the core's notes", () => {
         expect(run('check', '2.5.0').stderr).toBe('');
         fs.writeFileSync(file, NOTES.replace(/## Chat[^#]*(?=Lessons)/, ''));
         expect(run('check', '2.5.0').stderr).toContain("Chat changed since 2.4.2 and isn't in");
+        /* a change outside every area may be named, and needn't be: here packages/sources */
+        const everywhere = NOTES.replace('Lessons', '## Everywhere in Mabel\n\n- x\n\nLessons');
+        fs.writeFileSync(file, everywhere);
+        expect(run('check', '2.5.0').stderr).toBe('');
+        git('tag', 'v2.4.3');
+        commit('fix(web): only areas, tests and docs', {
+            'packages/web/src/map/a.ts': 'y',
+            'packages/web/src/chat/a.ts': 'y',
+            'packages/web/src/banners/a.test.ts': 'y',
+            'packages/sdk/template/tools/x.mjs': 'y',
+            'packages/drive/src/a.ts': 'y',
+            'tools/x.mjs': 'y',
+        });
+        fs.writeFileSync(file, everywhere);
+        expect(run('check', '2.5.0').stderr).toContain('"Everywhere in Mabel" is no area here');
+        fs.writeFileSync(file, NOTES);
+        expect(run('check', '2.5.0').stderr).toBe('');
+        git('tag', '-d', 'v2.4.3');
         fs.writeFileSync(file, NOTES.replace('## Chat', '## All games'));
-        expect(run('check', '2.5.0').stderr).toContain('"All games" is no area here: The Map,');
+        expect(run('check', '2.5.0').stderr).toContain(
+            '"All games" is no area here: Everywhere in Mabel, The Map,',
+        );
     });
 
     it('RELPAGE-11: the tag’s message is made from the notes, and the release refuses a tag that says otherwise', () => {
@@ -177,6 +197,16 @@ describe("the core's notes", () => {
     });
 });
 
+describe('the release workflows', () => {
+    it('RELPAGE-12: every workflow here that makes a release has the page, but the build dependency’s', () => {
+        const dir = path.join(ROOT, '.github/workflows');
+        const releasing = fs
+            .readdirSync(dir)
+            .filter(f => fs.readFileSync(path.join(dir, f), 'utf8').includes('gh release create'));
+        expect(releasing.sort()).toEqual(['koffi-release.yml', 'release.yml']);
+    });
+});
+
 interface Step {
     name?: string;
     run?: string;
@@ -191,17 +221,28 @@ const workflows: [string, string][] = [
 
 describe.each(workflows)('%s’s release workflow', (_what, file) => {
     const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
-    const jobs: Record<string, { steps: Step[] }> = parse(text).jobs;
+    const jobs: Record<string, { needs?: string | string[]; steps: Step[] }> = parse(text).jobs;
     const publish = jobs['publish']?.steps ?? [];
     const release = publish.find(s => s.name === 'Publish the release');
 
-    it('RELPAGE-12: the build job makes the page with the whole history; publish only uploads it', () => {
-        const build = jobs['build']?.steps ?? [];
-        expect(build[0]?.with).toMatchObject({ 'fetch-depth': 0 });
-        expect(build.map(s => s.run)).toContain(
+    it('RELPAGE-12: a job of its own makes the page, with the whole history and nothing installed, before any dependency runs; publish only uploads it', () => {
+        const page = jobs['page']?.steps ?? [];
+        expect(page.map(s => s.uses?.split('@')[0]).filter(Boolean)).toEqual([
+            'actions/checkout',
+            'actions/upload-artifact',
+        ]);
+        expect(page[0]?.with).toMatchObject({ 'fetch-depth': 0, 'persist-credentials': false });
+        expect(JSON.stringify(page)).not.toMatch(/yarn|npm|npx|corepack|secrets/);
+        expect(page.map(s => s.run)).toContain(
             'node tools/release-page.mjs page --tag "$GITHUB_REF_NAME" --out page',
         );
-        const upload = build.find(s => s.with?.['name'] === 'page');
+        expect(jobs['page']).not.toHaveProperty('needs');
+        expect(jobs['page']).not.toHaveProperty('permissions');
+        /* a release whose notes don't fit stops before the build, and so before the sign job asks */
+        expect(jobs['build']?.needs).toBe('page');
+        expect(JSON.stringify(jobs['build'])).not.toContain('release-page');
+        expect([jobs['publish']?.needs].flat()).toContain('page');
+        const upload = page.find(s => s.with?.['name'] === 'page');
         expect(upload?.with).toMatchObject({ 'if-no-files-found': 'error' });
         expect(publish.filter(s => s.uses).map(s => s.uses?.split('@')[0])).toEqual(
             publish.filter(s => s.uses).map(() => 'actions/download-artifact'),

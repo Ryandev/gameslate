@@ -20,7 +20,11 @@ show the game". Until then each page was a "Full Changelog" link. Pages already 
   against the changes themselves: a small model miscounts and adds what the log doesn't say. No workflow
   calls a model, and nothing goes out that nobody read.
 - `node tools/release-page.mjs check <version>` says all that would stop it. A release tagged by hand runs it
-  first; `yarn release-plugins` runs it itself.
+  first; `yarn release-plugins` runs it itself. It says which release it counts from and what the page leaves out:
+  read both.
+- **A release that failed after its tag** reached nobody: put that tag in `release-notes/never-released.json`,
+  with why (`{ "v2.4.0": "…" }`), in the change that follows it, so the next page tells its changes and its maps too. Why: core
+  v2.4.0 and v2.4.1 and three PlayStation tags were never published (found 2026-12-30).
 
 The file, in this order, each part only when there is something to say:
 
@@ -42,7 +46,8 @@ Lessons: tests.md
   whose `mapsSince` moved), unpack a zip by hand.
 - **A heading for each game that changed**, its full name, with 1 to 5 bullets, each one thing a player
   notices, in the app's own words ("the Map", "Settings → Plugins"). A game with no change isn't there. What
-  every game gets goes under "All games". The core has areas in place of games (`release-notes/areas.json`).
+  every game gets goes under "All games". The core has areas in place of games (`release-notes/areas.json`),
+  and "Everywhere in Mabel" for a change outside them all.
 - **Nobody notices a change?** "Left out: <the game's id or the file's path>: <why>" stays off the page. When
   the whole release is like that, "Nothing you'll notice: <why>" goes on the page in place of the headings.
 - **Plain words:** only what is true of this release, no judgement words, no story secrets, nothing about

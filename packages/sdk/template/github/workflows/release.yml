@@ -11,22 +11,41 @@ on:
   push:
     tags: ['v*']
 
-# Two jobs (security audit 2026-12-12, L8): `build` installs and runs every dependency with a
+# Three jobs (security audit 2026-12-12, L8): `page` makes the release's page; `build` installs and runs every dependency with a
 # read-only token; only `publish`, which installs and runs nothing of the repo's, may write, and
-# it uploads exactly the files `build` made.
+# it uploads exactly the files the other two made.
 permissions:
   contents: read
 
 jobs:
+  # first and apart: Node built-ins only and no install, so no dependency has run before it, and
+  # notes that don't fit stop the release here
+  page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # every tag and commit: the page says what changed since the release before
+          fetch-depth: 0
+      - name: Make the release's page from its notes
+        run: node tools/release-page.mjs page --tag "$GITHUB_REF_NAME" --out page
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: page
+          path: |
+            page/title.txt
+            page/body.md
+          if-no-files-found: error
+
   build:
+    needs: page
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # the job's token stays out of .git/config, where any install script could read it
           persist-credentials: false
-          # every tag and commit: the page says what changed since the release before
-          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
@@ -44,16 +63,6 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           test "$(node -p "require('./plugin/manifest.json').version")" = "$v"
           test "$(node -p "require('./package.json').version")" = "$v"
-      # before the build, so notes that don't fit stop the release early
-      - name: Make the release's page from its notes
-        run: node tools/release-page.mjs page --tag "$GITHUB_REF_NAME" --out page
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: page
-          path: |
-            page/title.txt
-            page/body.md
-          if-no-files-found: error
       - run: yarn build --release release && yarn validate
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -65,7 +74,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: build
+    needs: [page, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -46,7 +46,8 @@ releases plugin repos and pins them, each with the notes its own repo holds. It 
 - **RELPLUG-09** `tools/pin-plugin.mjs`, refusing an id that is a repo's name without its prefix,
   names the lock's id and that repo, whichever prefix the repo has. _(the rename, 2026-12-28)_
 - **RELPLUG-10** Each release takes its notes from its own repo, `release-notes/<the next patch version>.md`
-  (docs/specs/release-page.md). Every named repo is pulled and its notes checked, with the maps `--maps` says
+  (docs/specs/release-page.md). Every named repo is pulled, refused if its versions or its
+  `never-released.json` have uncommitted changes, and its notes checked, with the maps `--maps` says
   changed, before the first plugin is released; one that doesn't fit stops the run with nothing released. The
   release commit holds the notes, its subject is their title, and their `Lessons:` line goes in its body. A
   note on the command line, as until 2026-12-30, is refused, saying where it goes.

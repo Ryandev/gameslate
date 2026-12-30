@@ -420,9 +420,11 @@ describe('release-plugins', () => {
         const pull = (id: string) => `gameslate-${id}: git ${auth} pull -q --ff-only`;
         const check = (id: string, v: string) =>
             `gameslate: node tools/release-page.mjs check ${v} --repo /home/user/src/gameslate-${id}`;
+        const status = (id: string) =>
+            `gameslate-${id}: git status --porcelain -- package.json plugin/manifest.json release-notes/never-released.json`;
         const release = (id: string, v: string, note: string) => [
             pull(id),
-            `gameslate-${id}: git status --porcelain -- package.json plugin/manifest.json`,
+            status(id),
             `gameslate-${id}: yarn install`,
             check(id, v),
             `gameslate-${id}: yarn run check-and-commit -m ${message(`chore(release): ${v}: ${note}`)} package.json plugin/manifest.json release-notes/${v}.md`,
@@ -438,8 +440,10 @@ describe('release-plugins', () => {
             syncReport,
             /* RELPLUG-10: every release's notes are checked before the first release */
             pull('gamecube'),
+            status('gamecube'),
             check('gamecube', '0.8.19'),
             pull('ps1'),
+            status('ps1'),
             check('ps1', '0.4.3'),
             ...release('gamecube', '0.8.19', 'The guide states amounts\n\nLessons: tests.md'),
             gh('gamecube'),
@@ -669,6 +673,8 @@ describe('release-plugins', () => {
         );
         await expect(releasePlugins(args, dirty.deps)).rejects.toThrow(/uncommitted changes/);
         expect(dirty.calls.some(c => c.args.includes('install'))).toBe(false);
+        /* before its notes are held to a HEAD without those changes (RELPLUG-10) */
+        expect(dirty.calls.some(isNotesCheck)).toBe(false);
 
         const split = world();
         split.files.set(

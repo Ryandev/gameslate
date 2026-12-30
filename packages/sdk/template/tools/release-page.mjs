@@ -4,7 +4,8 @@
  * 12, `docs/specs/release-page.md` (in the core repo)). What the notes may hold and how they are
  * written out is `release-notes.mjs`; this reads what changed, and is the command:
  *
- *   gather <version> --out <file>   before writing: the log and the changed games into a new
+ *   gather <version> --out <file> [--maps-changed <game id>]...
+ *                                   before writing: the log and the changed games into a new
  *                                   file, and a prompt for the model that drafts the notes
  *   check <version> [--maps-changed <game id>]...
  *                                   before tagging: every reason the release would be refused
@@ -12,8 +13,8 @@
  *   page --rehearsal --out <dir>    the core's rehearsal: the same with no tag (UPDATES-28)
  *   tag-message <version>           the core's tag message (git tag -a <tag> -F <file>)
  *
- * Each takes --repo <dir> (this repo), --at <ref> (HEAD: the release's commit) and --notes <file>
- * (the repo's own). It calls no model and nothing on the network.
+ * Each takes --repo <dir> (this repo) and, but for a rehearsal, --at <ref> (HEAD: the release's
+ * commit); check, page --tag and tag-message take --notes <file> (the repo's own). It calls no model and nothing on the network.
  *
  * The same file is the core's `tools/release-page.mjs` and the plugin template's; the template
  * test fails when they differ. Node built-ins only.
@@ -23,7 +24,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { notesProblems, pageBody, pageTitle, parseNotes, plainText } from './release-notes.mjs';
+import {
+    EVERY_GAME,
+    notesProblems,
+    pageBody,
+    pageTitle,
+    parseNotes,
+    plainText,
+} from './release-notes.mjs';
 import { draftPrompt, gatheredText } from './release-draft.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -31,6 +39,8 @@ const TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
 /** The core's areas and its name on the page: a plugin has its manifest instead. */
 export const AREAS_FILE = 'release-notes/areas.json';
 const MANIFEST = 'plugin/manifest.json';
+/** Tags whose release failed, so nobody got them, each with why: `{ "v1.2.3": "…" }` (RELPAGE-13). */
+export const NEVER_RELEASED = 'release-notes/never-released.json';
 const REHEARSAL = parseNotes("# Rehearsal, not a release\n\nNothing you'll notice: a rehearsal.\n");
 
 export const notesFile = version => `release-notes/${version}.md`;
@@ -54,11 +64,25 @@ function byVersion(a, b) {
     return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 }
 
-/** The release before `version`: the highest vX.Y.Z tag below it that `at` holds, or undefined. */
+/* as committed at `at`, which is what the release's own run reads */
+function neverReleased(repo, at) {
+    /* expected: a repo whose every tag was released has no list */
+    const tags = Object.keys(JSON.parse(fileAt(repo, at, NEVER_RELEASED) ?? '{}'));
+    for (const tag of tags) {
+        if (!TAG.test(tag)) throw new Error(`${NEVER_RELEASED}: "${tag}" is no vX.Y.Z tag`);
+        if (!git(repo, 'tag', '--list', tag).trim())
+            throw new Error(`${NEVER_RELEASED} names ${tag}, which this repo has no tag for`);
+    }
+    return tags;
+}
+
+/** The release before `version`: the highest vX.Y.Z tag below it that `at` holds and players
+ * got, or undefined. */
 export function previousTag(repo, version, at) {
+    const failed = neverReleased(repo, at);
     return git(repo, 'tag', '--merged', at, '--list', 'v*')
         .split('\n')
-        .filter(t => TAG.test(t) && byVersion(t, `v${version}`) < 0)
+        .filter(t => TAG.test(t) && byVersion(t, `v${version}`) < 0 && !failed.includes(t))
         .sort(byVersion)
         .at(-1);
 }
@@ -98,6 +122,7 @@ function manifestChanges(before, after) {
         mapsMoved: after.games
             .filter(g => of(before, g.id) && of(before, g.id).mapsSince !== g.mapsSince)
             .map(g => g.id),
+        newGames: after.games.filter(g => !of(before, g.id)).map(g => g.id),
         everyGame: !same(rest(before), rest(after)),
     };
 }
@@ -109,7 +134,7 @@ const dependenciesAt = (repo, ref) =>
 function pluginChanges({ repo, at, previous, files }) {
     const manifest = JSON.parse(fileAt(repo, at, MANIFEST));
     const was = previous && fileAt(repo, previous, MANIFEST);
-    const { games, changed, mapsMoved, everyGame } = manifestChanges(
+    const { games, changed, mapsMoved, newGames, everyGame } = manifestChanges(
         was ? JSON.parse(was) : { games: [] },
         manifest,
     );
@@ -130,22 +155,30 @@ function pluginChanges({ repo, at, previous, files }) {
     return {
         name: manifest.name,
         noun: 'game',
-        every: !single,
+        every: single ? undefined : EVERY_GAME,
         games,
         changed: [...ids],
         shared: single ? [] : shared,
         mapsMoved,
+        newGames,
     };
 }
 
-/* what a core release changed: its areas by the folders each names; other files ask for nothing */
+/* what a player's copy of the core is made of: not the developer tools, nor a new plugin's files */
+const inCore = file =>
+    /^(?:packages\/(?!drive\/|sdk\/template\/)|deploy\/)/.test(file) &&
+    !NOT_SHIPPED.some(shape => shape.test(file));
+
+/* what a core release changed: its areas by the folders each names. A file outside them all lets
+ * the general heading be there, and never asks for it */
 function coreChanges({ repo, files }) {
     const { name, areas } = JSON.parse(fs.readFileSync(path.join(repo, AREAS_FILE), 'utf8'));
-    const counts = files.filter(f => !NOT_SHIPPED.some(shape => shape.test(f)));
+    const counts = files.filter(inCore);
+    const inArea = file => areas.some(a => a.paths.some(p => file.startsWith(p)));
     return {
         name,
         noun: 'area',
-        every: false,
+        every: counts.every(inArea) ? undefined : `Everywhere in ${name}`,
         maxTagChars: MAX_TAG_CHARS,
         games: areas.map(({ id, title }) => ({ id, title })),
         changed: areas
@@ -153,6 +186,7 @@ function coreChanges({ repo, files }) {
             .map(a => a.id),
         shared: [],
         mapsMoved: [],
+        newGames: [],
     };
 }
 
@@ -164,7 +198,8 @@ export const secretPatterns = () =>
         .filter(Boolean)
         .map(line => new RegExp(line));
 
-/* the prefixes of the ids this repo's criteria and commit subjects use */
+/* the prefixes of the ids this repo's criteria and commit subjects use; a release's own subject
+ * holds its notes' title, whose words aren't ids */
 function idPrefixes(repo, subjects) {
     const dir = path.join(repo, 'docs/specs');
     /* expected: a plugin repo may have no specs of its own yet */
@@ -176,7 +211,9 @@ function idPrefixes(repo, subjects) {
         : [];
     const ids = [
         ...specs.flatMap(text => [...text.matchAll(/\*\*([A-Z][A-Z0-9]+)-\d+\*\*/g)]),
-        ...subjects.flatMap(s => [...s.matchAll(/[(,] ?([A-Z][A-Z0-9]+)-\d+(?=[),]| to )/g)]),
+        ...subjects
+            .filter(s => !s.startsWith('chore(release)'))
+            .flatMap(s => [...s.matchAll(/[(,] ?([A-Z][A-Z0-9]+)-\d+(?=[),]| to )/g)]),
     ];
     return [...new Set(ids.map(m => m[1]))];
 }
@@ -199,8 +236,22 @@ function commitsOf(repo, range) {
 /* the tree of no files, so a first release's changes are all its files */
 const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 
+/* maps the release command is about to say changed: its commit isn't made yet (RELPLUG-05) */
+function withMapsChanged(release, ids) {
+    const { games, newGames, changed, mapsMoved } = release;
+    const none = ids.find(id => !games.some(g => g.id === id));
+    if (none !== undefined) throw new Error(`--maps-changed: "${none}" is no ${release.noun} here`);
+    /* nobody has built a new game's maps */
+    const moved = ids.filter(id => !newGames.includes(id));
+    return {
+        ...release,
+        changed: [...new Set([...changed, ...ids])],
+        mapsMoved: [...new Set([...mapsMoved, ...moved])],
+    };
+}
+
 /** Everything a release changed, as `notesProblems` and `pageBody` take it, read at `at`. */
-export function readRelease({ repo, version, at = 'HEAD' }) {
+export function readRelease({ repo, version, at = 'HEAD', mapsChanged = [] }) {
     if (!TAG.test(`v${version}`)) throw new Error(`"${version}" is not a X.Y.Z version`);
     const previous = previousTag(repo, version, at);
     const files = git(
@@ -212,7 +263,7 @@ export function readRelease({ repo, version, at = 'HEAD' }) {
     const commits = commitsOf(repo, previous ? `${previous}..${at}` : at);
     const subjects = commits.map(c => c.subject);
     const isPlugin = fileAt(repo, at, MANIFEST) !== undefined;
-    return {
+    const release = {
         version,
         previous: previous?.slice(1),
         commits,
@@ -221,6 +272,7 @@ export function readRelease({ repo, version, at = 'HEAD' }) {
         idPrefixes: idPrefixes(repo, subjects),
         ...(isPlugin ? pluginChanges({ repo, at, previous, files }) : coreChanges({ repo, files })),
     };
+    return withMapsChanged(release, mapsChanged);
 }
 
 /* `owner/name`, from the clone's origin, which a workflow's checkout sets too */
@@ -253,14 +305,9 @@ function readNotes(repo, version, file = path.join(repo, notesFile(version))) {
 }
 
 /** The notes of a release and what it changed; throws every reason they don't fit, at once. */
-export function checkedRelease({ repo, version, at, notes: file, mapsChanged = [] }) {
+export function checkedRelease({ repo, version, at, notes: file, mapsChanged }) {
     const notes = readNotes(repo, version, file);
-    const release = readRelease({ repo, version, at });
-    /* maps the release command is about to say changed: its commit isn't made yet (RELPLUG-05) */
-    for (const id of mapsChanged) {
-        if (!release.mapsMoved.includes(id)) release.mapsMoved.push(id);
-        if (!release.changed.includes(id)) release.changed.push(id);
-    }
+    const release = readRelease({ repo, version, at, mapsChanged });
     const problems = notesProblems(notes, release);
     if (problems.length)
         throw new Error(`the notes for ${version} don't fit it:\n- ${problems.join('\n- ')}`);
@@ -293,17 +340,33 @@ function writePage(repo, options) {
     console.log(`${title}\n\n${body}`);
 }
 
-function gather(repo, version, options) {
+function gather(options) {
     if (!options.out) throw new Error(USAGE);
-    const release = readRelease({ repo, version, at: options.at });
+    const release = readRelease(options);
     /* a new file: the one there may be another agent's */
     fs.writeFileSync(options.out, gatheredText(release), { flag: 'wx' });
     console.log(draftPrompt(release, path.resolve(options.out)));
 }
 
 const USAGE =
-    'usage: release-page.mjs gather <version> --out <new file> | check <version> [--maps-changed <game id>]... | ' +
+    'usage: release-page.mjs gather <version> --out <new file> [--maps-changed <game id>]... | check <version> [--maps-changed <game id>]... | ' +
     'page (--tag <vX.Y.Z> | --rehearsal) --out <dir> | tag-message <version>  [--repo <dir>] [--at <ref>] [--notes <file>]';
+
+/* an option a command ignored would read as heard */
+const TAKES = {
+    gather: ['at', 'out', 'maps-changed'],
+    check: ['at', 'notes', 'maps-changed'],
+    'page --tag': ['at', 'notes', 'tag', 'out'],
+    'page --rehearsal': ['rehearsal', 'out'],
+    'tag-message': ['at', 'notes'],
+};
+function refuseUnused(command, values) {
+    const name = command === 'page' ? `page --${values.rehearsal ? 'rehearsal' : 'tag'}` : command;
+    const takes = TAKES[name];
+    if (!takes) throw new Error(USAGE);
+    const unused = Object.keys(values).find(o => o !== 'repo' && !takes.includes(o));
+    if (unused) throw new Error(`${name} takes no --${unused}. ${USAGE}`);
+}
 
 function main(argv) {
     const value = { type: 'string' };
@@ -322,13 +385,18 @@ function main(argv) {
     });
     const repo = path.resolve(values.repo ?? path.join(HERE, '..'));
     const [command, version] = positionals;
+    refuseUnused(command, values);
     if (command === 'page' && !version) return writePage(repo, values);
     if (!version || positionals.length !== 2) throw new Error(USAGE);
     const options = { ...values, repo, version, mapsChanged: values['maps-changed'] };
-    if (command === 'gather') return gather(repo, version, values);
+    if (command === 'gather') return gather(options);
     if (command === 'check') {
-        checkedRelease(options);
-        return console.log(`the notes for ${version} fit what it changed`);
+        const { notes, release } = checkedRelease(options);
+        const since = release.previous ? `since v${release.previous}` : 'in a first release';
+        console.log(`the notes for ${version} fit what changed ${since}`);
+        for (const { names, why } of notes.leftOut)
+            console.log(`not on the page: ${names.join(', ')}: ${why}`);
+        return undefined;
     }
     if (command === 'tag-message')
         return process.stdout.write(plainText(checkedRelease(options).notes));

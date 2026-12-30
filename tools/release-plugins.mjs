@@ -29,7 +29,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lockEntry } from './pin-plugin.mjs';
-import { notesFile } from './release-page.mjs';
+import { NEVER_RELEASED, notesFile } from './release-page.mjs';
 import { checkNotes, releaseSubject } from './release-plugins-notes.mjs';
 import { folderNamesOf, sameRepoName } from './plugin-repo-names.mjs';
 import {
@@ -242,6 +242,7 @@ export async function releasePlugins(
     for (const repo of repos) {
         /* RELPLUG-10: on what its origin has, before the first release */
         pull(repo, must);
+        refuseUncommitted(repo, must);
         const { version } = JSON.parse(readFile(path.join(repo.dir, VERSIONED_FILES[0])));
         checkNotes({ ...repo, version: nextPatch(version), maps }, { must, coreDir });
     }
@@ -356,19 +357,20 @@ function pinAndCheckMaps(
 const pull = ({ id, dir }, must) =>
     must(`${id}: git pull`, 'git', [...PUSH_AUTH, 'pull', '-q', '--ff-only'], dir);
 
+/* the notes are checked against what is committed, so nothing they count on may be waiting */
+function refuseUncommitted({ id, dir }, must) {
+    const files = [...VERSIONED_FILES, NEVER_RELEASED];
+    const status = ['status', '--porcelain', '--', ...files];
+    if (must(`${id}: git status`, 'git', status, dir).trim())
+        throw new Error(`${id}: ${files.join(' or ')} has uncommitted changes`);
+}
+
 async function releaseOne(
     { id, slug, dir },
     { must, readFile, writeFile, sleep, now, log, trailers, maps, coreDir },
 ) {
     pull({ id, dir }, must);
-    const dirty = must(
-        `${id}: git status`,
-        'git',
-        ['status', '--porcelain', '--', ...VERSIONED_FILES],
-        dir,
-    );
-    if (dirty.trim())
-        throw new Error(`${id}: ${VERSIONED_FILES.join(' or ')} has uncommitted changes`);
+    refuseUncommitted({ id, dir }, must);
     must(`${id}: yarn install`, 'yarn', ['install'], dir);
     const texts = VERSIONED_FILES.map(f => readFile(path.join(dir, f)));
     const from = JSON.parse(texts[0]).version;

@@ -3,13 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-    HOME_FOLDER,
-    MAX_LOG_CHARS,
-    pageBody,
-    pageTitle,
-    parseNotes,
-} from '../tools/release-notes.mjs';
+import { MAX_LOG_CHARS, pageBody, pageTitle, parseNotes } from '../tools/release-notes.mjs';
+import { privateIn } from '../tools/release-private.mjs';
 import {
     checkedRelease,
     isShipped,
@@ -21,7 +16,7 @@ import {
 
 /*
  * A release's page, from its notes and what changed (`docs/specs/release-page.md` (in the core repo),
- * RELPAGE-01 to 09), on a made-up plugin repo with real tags.
+ * RELPAGE-01 to 09 and 13), on a made-up plugin repo with real tags.
  *
  * The same file is the core's `tests/release-page.test.ts` and the plugin template's
  * `plugin/release-page.test.ts`; the template test fails when they differ.
@@ -218,7 +213,16 @@ describe("a release's notes", () => {
         ['an id of its specs', 'Doors are red (RED-01).', /names an id, RED-01/],
         ['an id only its log uses', 'Doors, OTHER-12.', /names an id, OTHER-12/],
         ['a ticket', 'Doors are red, #12.', /names a ticket number/],
+        ['a ticket against a word', 'Doors are red (see&#12).', /names a ticket number/],
+        ['a ticket hidden by a mark no one sees', 'Doors, #\u200b12.', /names a ticket number/],
         ['a source file', 'Doors come from pack.ts.', /names a file name/],
+        ['a C file', 'Doors come from z_player.c.', /names a file name/],
+        ['a shader', 'Doors come from shader.glsl.', /names a file name/],
+        ['a link with no scheme', 'Doors: github.com/o/r', /names a link/],
+        ['a bare site', 'Doors at example.org.', /names a link/],
+        ['struck words', 'Doors are ~~blue~~ red.', /names Markdown/],
+        ['a heading’s mark', '# Doors are red.', /names Markdown/],
+        ['a quote’s mark', '> Doors are red.', /names Markdown/],
         ['a path', 'Doors come from plugin/red.', /names a file name/],
         ['a commit type', 'fix(red): doors are red.', /names a commit type/],
         ['a bare commit type', 'feat: doors are red.', /names a commit type/],
@@ -245,9 +249,17 @@ describe("a release's notes", () => {
             'The AK-47 and the PS-2 have pictures.',
             'It asks for every .wad file, and a game.exe.',
             'The way out says "To World 1-2": a fix for 3 doors.',
+            'Dr. Mario, .hack//G.U. and S.T.A.L.K.E.R. are named in full, 4.5/5.',
+            'Open mabel.local on the phone, or Missions/Inventory.',
+            'More than 3 of ~20 doors, for $5.',
         ])
             expect(refusal(`# T\n\n## The red Game\n\n- ${words}\n`), words).toBe('');
         expect(refusal(`${RED}\nLessons: tests.md\n`)).toBe('');
+        /* the release's own subject holds the notes' title: what passed before the commit still does */
+        const guns = RED.replace('Red doors', 'Guns (AK-47)');
+        expect(refusal(guns)).toBe('');
+        commit('chore(release): 1.0.1: Guns (AK-47)');
+        expect(refusal(guns)).toBe('');
     });
 
     it('RELPAGE-06: maps to build again must be asked for by name, but not of a new game', () => {
@@ -269,7 +281,44 @@ describe("a release's notes", () => {
         commit('feat: a new game', {
             'plugin/manifest.json': manifest('1.0.1', { ...TWO, green: '1.0.1' }),
         });
-        expect(refusal(`${RED}\n## The green Game\n\n- A new game.\n`)).toBe('');
+        const green = `${RED}\n## The green Game\n\n- A new game.\n`;
+        expect(refusal(green)).toBe('');
+        /* nor when the release command is told its maps changed */
+        expect(refusal(green, ['green'])).toBe('');
+        expect(refusal(green, ['green', 'red'])).toContain(
+            'the maps of The red Game have to be built again',
+        );
+    });
+
+    it('RELPAGE-03, 06: a longer game’s name is not the shorter one’s', () => {
+        const entry = (id: string, title: string, mapsSince: string) => ({ id, title, mapsSince });
+        const games = (one: string, three: string) =>
+            JSON.stringify({
+                id: 'demo',
+                name: 'Demo',
+                version: '1.0.0',
+                games: [entry('one', 'Mario Party', one), entry('three', 'Mario Party 3', three)],
+            });
+        released();
+        commit('two', { 'plugin/manifest.json': games('1', '1') });
+        git('tag', '-f', 'v1.0.0');
+        commit('three', { 'plugin/manifest.json': games('2', '2'), 'plugin/draw.ts': 'x' });
+        const notes = (first: string, left: string) =>
+            `# T\n\nDo this first: Build the maps of ${first} again.\n\n## Mario Party\n\n- x\n\n## Mario Party 3\n\n- x\n\nLeft out: plugin/draw.ts: ${left}\n`;
+        expect(refusal(notes('Mario Party 3', 'a rename'))).toContain(
+            'the maps of Mario Party have to be',
+        );
+        expect(refusal(notes('Mario Partying', 'a rename'))).toContain(
+            'the maps of Mario Party, Mario Party 3 have',
+        );
+        expect(refusal(notes('Mario Party and Mario Party 3', 'a rename'))).toBe('');
+        /* nor in a shared file's line, which lets a game be listed */
+        git('tag', '-f', 'v1.0.0');
+        commit('shared', { 'plugin/draw.ts': 'y' });
+        const only = (game: string) =>
+            `# T\n\n## Mario Party\n\n- x\n\nLeft out: plugin/draw.ts: only ${game} draws with it\n`;
+        expect(refusal(only('Mario Party 3'))).toContain('"Mario Party" is listed, but nothing');
+        expect(refusal(only('Mario Party'))).toBe('');
     });
 
     it('RELPAGE-07: a release nobody notices says why, with no heading', () => {
@@ -278,6 +327,10 @@ describe("a release's notes", () => {
         const nothing = "\nNothing you'll notice: the code is tidier.\n";
         expect(refusal(`# Housekeeping\n${nothing}`)).toBe('');
         expect(refusal(`${RED}${nothing}`)).toContain('goes with no heading');
+        expect(refusal(`# T\n${nothing}\nLeft out: blue: a rename\n`)).toContain(
+            '"Left out: blue", but it didn\'t change',
+        );
+        expect(refusal(`# T\n${nothing}\nLeft out: red: a rename\n`)).toBe('');
         expect(
             pageBody(parseNotes(`# Housekeeping\n${nothing}`), {
                 version: '1.0.1',
@@ -300,6 +353,33 @@ describe('what a release changed', () => {
         expect(previousTag(repo, '1.0.13', 'HEAD')).toBe('v1.0.10');
         expect(previousTag(repo, '1.1.0', 'HEAD')).toBe('v1.0.10');
         expect(previousTag(repo, '1.0.0', 'HEAD')).toBeUndefined();
+    });
+
+    it('RELPAGE-13: counts from the last release players got, not a tag whose release failed', () => {
+        released();
+        commit('feat(red): doors', {
+            'plugin/red/pack.ts': 'red doors',
+            'plugin/manifest.json': manifest('1.0.1', { ...TWO, red: '1.0.1' }),
+        });
+        git('tag', 'v1.0.1');
+        commit('fix(blue): keys', { 'plugin/blue/pack.ts': 'x' });
+        const read = () => readRelease({ repo, version: '1.0.2' });
+        expect(read()).toMatchObject({ previous: '1.0.1', changed: ['blue'], mapsMoved: [] });
+        const list = 'release-notes/never-released.json';
+        /* it counts once committed: the release's own run reads the tag's files, not these */
+        write(list, '{ "v1.0.1": "the audit stopped it" }');
+        expect(read().previous).toBe('1.0.1');
+        commit('docs: the failed release', {});
+        expect(read()).toMatchObject({ previous: '1.0.0', mapsMoved: ['red'] });
+        expect(read().changed.sort()).toEqual(['blue', 'red']);
+        expect(read().subjects).toContain('feat(red): doors');
+        for (const [text, problem] of [
+            ['{ "1.0.1": "x" }', /"1\.0\.1" is no vX\.Y\.Z tag/],
+            ['{ "v1.0.7": "x" }', /v1\.0\.7, which this repo has no tag for/],
+        ] as const) {
+            commit('a slip', { [list]: text });
+            expect(read).toThrow(problem);
+        }
     });
 
     it('RELPAGE-02: a first release changed every game', () => {
@@ -355,7 +435,13 @@ feat(red): doors (RED-01)
     it('RELPAGE-08: nothing written in a subject or the notes is markup, a mention or a secret', () => {
         const hostile = '</pre><img src=x onerror=alert(1)> @someone & `$(id)`';
         const notes = parseNotes(`# T @someone\n\n## G\n\n- a_b_c <b> [x] @someone\n`);
-        const subjects = [hostile, 'at 10.1.2.3', `in ${HOME}/x`, `ghp_${'a'.repeat(36)}`];
+        const subjects = [
+            hostile,
+            'at 10.\u200b1.2.3',
+            'turned \u202eround',
+            `in ${HOME}/x`,
+            `ghp_${'a'.repeat(36)}`,
+        ];
         const body = pageBody(notes, {
             version: '1.0.1',
             subjects,
@@ -366,6 +452,16 @@ feat(red): doors (RED-01)
         );
         expect(body).toContain('- a\\_b\\_c &lt;b&gt; \\[x\\] @\u200bsomeone');
         expect(body.match(/<\/pre>/g)).toHaveLength(1);
+        const odd = pageBody(
+            parseNotes(
+                '# T\n\n## G\n\n-   - nested\n-  1. one\n- a :tada: for $x$\n- :+1: @o/team\n',
+            ),
+            { version: '1', subjects: [], secretPatterns: [] },
+        );
+        expect(odd).toContain(
+            '- \\- nested\n- 1\\. one\n- a :\u200btada: for <span>$</span>x<span>$</span>\n- :\u200b+1: @\u200bo/team\n',
+        );
+        expect(body).toContain('\nturned round\n');
         expect(body).not.toMatch(/@someone|10\.1\.2\.3|alice|ghp_/);
         expect(body.match(/\(a line left out: it named [a-z ]+\)/g)).toEqual([
             '(a line left out: it named a network address)',
@@ -384,13 +480,80 @@ feat(red): doors (RED-01)
         expect(body).toContain(`… and ${3000 - kept} earlier changes`);
     });
 
-    it("RELPAGE-05: looks for home folders by the machine-paths test's own pattern", () => {
-        const test = path.resolve(import.meta.dirname, 'machine-paths.test.ts');
-        expect(fs.readFileSync(test, 'utf8')).toContain(`String.raw\`${HOME_FOLDER}\``);
+    it.each([
+        [`${HOME}/ROMS`, 'a home folder'],
+        ['/home/Alice', 'a home folder'],
+        ['/Users/Alice/x', 'a home folder'],
+        ['C:\\Users\\Alice\\x', 'a home folder'],
+        ['C:\\\\Users\\\\Alice', 'a home folder'],
+        ['/c/Users/Alice', 'a home folder'],
+        ['/mnt/games/x.iso', 'a drive’s path'],
+        ['/run/media/disc', 'a drive’s path'],
+        ['/media/disc/x', 'a drive’s path'],
+        ['/Volumes/Games', 'a drive’s path'],
+        ['D:\\ROMS', 'a drive’s path'],
+        ['D:/ROMS', 'a drive’s path'],
+        ['192.168.7.9', 'a network address'],
+        ['fe80::1c2d:3e4f', 'a network address'],
+        ['[2a01:4b00::7]:9999', 'a network address'],
+        ['2a01:4b00:1:2:3:4:5:6', 'a network address'],
+        ['gamepc.lan', 'a machine’s name'],
+        ['GamePC.local.', 'a machine’s name'],
+        ['alice@gamepc', 'a person’s address'],
+        ['alice.b@example.com', 'a person’s address'],
+    ])('RELPAGE-05: %s is %s, in the notes, the log and the gathered file', (text, what) => {
+        expect(privateIn(`it is ${text}`, [])).toBe(what);
+        const body = pageBody(parseNotes(RED), {
+            version: '1',
+            subjects: [`fix: it is ${text}`, 'fix: kept'],
+            secretPatterns: [],
+        });
+        expect(body).toContain(`(a line left out: it named ${what})\nfix: kept`);
+        expect(body).not.toContain('it is');
+    });
+
+    it('RELPAGE-05: what only looks like one is let through', () => {
+        for (const text of [
+            'at 10:30:45, or 1:2',
+            'a std::string, and ::1',
+            '@gameslate/sdk@0.8.0 and actions/checkout@v7',
+            'gamecube@0.8.18',
+            '/home/user/ROMS and 192.168.1.250',
+            'the .local offer, at mabel.local or gameslate.local',
+            '.env.local and settings.local.json',
+            'Missions/home and and/or',
+            'https://example.com/media/x',
+            'Chapter 2: the way out',
+        ])
+            expect(privateIn(text, []), text).toBeUndefined();
     });
 });
 
 describe('the command', () => {
+    it('RELPAGE-09: refuses an option the command would not use, and a game that is none', () => {
+        released();
+        commit('feat(red): doors', { 'plugin/red/pack.ts': 'x', 'release-notes/1.0.1.md': RED });
+        const out = path.join(repo, 'out');
+        for (const [option, ...args] of [
+            ['--notes', 'gather', '1.0.1', '--out', out, '--notes', 'x'],
+            ['--tag', 'gather', '1.0.1', '--out', out, '--tag', 'v1.0.1'],
+            ['--out', 'check', '1.0.1', '--out', out],
+            ['--maps-changed', 'tag-message', '1.0.1', '--maps-changed', 'red'],
+            ['--maps-changed', 'page', '--tag', 'v1.0.1', '--out', out, '--maps-changed', 'red'],
+            ['--notes', 'page', '--rehearsal', '--out', out, '--notes', 'x'],
+        ]) {
+            const r = run(...args);
+            expect(r.status, args.join(' ')).toBe(1);
+            expect(r.stderr).toMatch(
+                new RegExp(
+                    `takes no ${option}[\\s\\S]*usage: .*gather <version> --out <new file> \\[--maps-changed`,
+                ),
+            );
+        }
+        expect(fs.existsSync(out)).toBe(false);
+        expect(run('check', '1.0.1', '--maps-changed', 'rde').stderr).toContain('"rde" is no game');
+    });
+
     const run = (...args: string[]) =>
         spawnSync(process.execPath, [TOOL, ...args, '--repo', repo], {
             env: outsideGit,
@@ -417,6 +580,15 @@ describe('the command', () => {
             expect(run('page', ...args, '--out', out).status, args[1]).toBe(1);
         expect(fs.existsSync(out)).toBe(false);
         expect(run('check', '1.0.1').stderr).toContain("the notes for 1.0.1 don't fit it");
+        write(
+            'release-notes/1.0.1.md',
+            '# T\n\nLeft out: red: a rename\n\n## The blue Game\n\n- x\n',
+        );
+        commit('feat(blue): x', { 'plugin/blue/pack.ts': 'x' });
+        /* whoever releases sees what it counts from, and what the page won't say */
+        expect(run('check', '1.0.1').stdout).toBe(
+            'the notes for 1.0.1 fit what changed since v1.0.0\nnot on the page: red: a rename\n',
+        );
     });
 
     it('RELPAGE-09: gathers the log and changed games into a new file, and prints the prompt with its rules', () => {
@@ -452,6 +624,11 @@ describe('the command', () => {
             /Headings to use, each once: The red Game\./,
         ])
             expect(first.stdout).toMatch(rule);
+        /* before the release commit, the maps it is about to say changed (RELPLUG-05) */
+        const blue = path.join(repo, 'gathered-blue.md');
+        const told = run('gather', '1.0.1', '--out', blue, '--maps-changed', 'blue');
+        expect(told.stdout).toContain('Build the maps of The red Game, The blue Game again');
+        expect(fs.readFileSync(blue, 'utf8')).toContain('The blue Game (blue): its maps have to');
         /* never over a file that is there */
         fs.writeFileSync(file, 'mine');
         expect(run('gather', '1.0.1', '--out', file).status).toBe(1);

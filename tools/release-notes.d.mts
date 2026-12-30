@@ -10,8 +10,8 @@ export interface ReleaseNotes {
 export interface ReleaseFacts {
     /* what a heading is: a plugin's 'game', the core's 'area' */
     noun: string;
-    /* whether "All games" may be a heading */
-    every: boolean;
+    /* the heading for what belongs to no one game: "All games", or the core's "Everywhere in …" */
+    every?: string | undefined;
     previous?: string | undefined;
     games: { id: string; title: string }[];
     changed: string[];
@@ -25,9 +25,7 @@ export interface ReleaseFacts {
 export const MAX_BULLETS: number;
 export const MAX_LOG_CHARS: number;
 export const EVERY_GAME: string;
-export const HOME_FOLDER: string;
 export function parseNotes(text: string): ReleaseNotes;
-export function privateIn(text: string, secretPatterns: readonly RegExp[]): string | undefined;
 export function notesProblems(notes: ReleaseNotes, facts: ReleaseFacts): string[];
 export function plainText(notes: ReleaseNotes): string;
 export function pageTitle(notes: ReleaseNotes, release: { name: string; version: string }): string;

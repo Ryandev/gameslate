@@ -173,7 +173,7 @@ describe('release.yml', () => {
     it('UPDATES-06: the release carries the zip, the manifest, the statement, their signatures and the tarball', () => {
         const publish = job('publish');
         /* and the installer, from the zip (INSTALLER-11) */
-        expect(publish).toMatch(/needs: \[build, installer, sign\]/);
+        expect(publish).toMatch(/needs: \[page, build, installer, sign\]/);
         for (const file of [
             '"gameslate-$v.tar.gz"',
             '"gameslate-$v.tar.gz.sha256"',
@@ -360,6 +360,7 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
             'tools/release-draft.mjs',
             'tools/release-notes.mjs',
             'tools/release-page.mjs',
+            'tools/release-private.mjs',
             'tools/secret-patterns.ere',
             'release-notes/**',
             'tools/remove-after-exit.mjs',
@@ -397,7 +398,14 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
 
     it('UPDATES-28: the sign and publish jobs, and the release environment, run only on a pushed v* tag', () => {
         const jobs = WORKFLOW.jobs;
-        expect(Object.keys(jobs)).toEqual(['build', 'installer', 'vouch', 'sign', 'publish']);
+        expect(Object.keys(jobs)).toEqual([
+            'page',
+            'build',
+            'installer',
+            'vouch',
+            'sign',
+            'publish',
+        ]);
         /* the jobs that can reach the key or write: the environment, a secret, a write token */
         const guarded = Object.entries(jobs)
             .filter(
@@ -422,7 +430,7 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
         expect(TEXT).not.toMatch(/pull_request_target|workflow_run|id-token/);
         /* the rehearsal runs the build, the installer and the vouch on every event */
         for (const run of [TAG_PUSH, ...REHEARSALS])
-            for (const name of ['build', 'installer', 'vouch'])
+            for (const name of ['page', 'build', 'installer', 'vouch'])
                 expect(jobRuns(jobs[name] ?? { steps: [] }, run), `${name} on ${run.event}`).toBe(
                     true,
                 );
@@ -431,7 +439,7 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
         expect(TEXT).not.toMatch(/needs\.[\w-]+\.outputs/);
         expect(JSON.stringify(jobs['build'])).not.toMatch(/\benv\.RELEASE\b|\$\{?RELEASE\b/);
         /* and no step or job that could fail lets the run go on */
-        for (const name of ['build', 'installer', 'vouch', 'sign', 'publish']) {
+        for (const name of Object.keys(jobs)) {
             const job = jobs[name];
             if (!job) throw new Error(name);
             expect(job, name).not.toHaveProperty('continue-on-error');
@@ -447,18 +455,25 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
     it('UPDATES-28: a tag runs every tag check; a rehearsal skips only those, with the version and fixed notes for the tag', () => {
         const build = WORKFLOW.jobs['build'];
         if (!build) throw new Error('no build job');
-        const pageUpload = build.steps.find(s => s.with?.['name'] === 'page');
-        if (!pageUpload) throw new Error('no page upload');
         const tagOnly = [
             step('build', 'Fetch the tag itself'),
             step('build', 'Check the tag is vX.Y.Z and matches the version'),
             step('build', "The manifest, with the tag's notes"),
-            step('build', "The page, from the release's notes"),
-            pageUpload,
         ];
         const standIn = step('build', "The manifest, with a rehearsal's stand-in notes");
-        const standInPage = step('build', 'The page, for a rehearsal');
+        /* the page job: the same checkout, the notes' page or a stand-in's, uploaded on a tag alone */
+        const page = WORKFLOW.jobs['page'];
+        if (!page) throw new Error('no page job');
+        const standInPage = step('page', 'The page, for a rehearsal');
         expect(standInPage.run).toBe('node tools/release-page.mjs page --rehearsal --out page');
+        expect(page.steps.filter(s => !stepsRun(page, TAG_PUSH).includes(s))).toEqual([
+            standInPage,
+        ]);
+        for (const run of REHEARSALS)
+            expect(page.steps.filter(s => !stepsRun(page, run).includes(s))).toEqual([
+                step('page', "The page, from the release's notes"),
+                page.steps.find(s => s.with?.['name'] === 'page'),
+            ]);
         expect(tagOnly[2]?.run).toBe(
             'node tools/release-manifest.mjs build --tag "$GITHUB_REF_NAME"',
         );
@@ -466,13 +481,11 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
         const tagSteps = stepsRun(build, TAG_PUSH);
         for (const s of tagOnly) expect(tagSteps).toContain(s);
         expect(tagSteps).not.toContain(standIn);
-        expect(tagSteps).not.toContain(standInPage);
         for (const run of REHEARSALS) {
             const ran = stepsRun(build, run);
             /* every other step is shared, so the rehearsal can't drift from the release */
             expect(build.steps.filter(s => !ran.includes(s))).toEqual(tagOnly);
             expect(ran).toContain(standIn);
-            expect(ran).toContain(standInPage);
         }
         /* the installer and vouch jobs run the same steps either way, but for the installer's
          * upload: a rehearsal's installer is built, never offered */
@@ -494,7 +507,7 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
     it('UPDATES-28: a rehearsal uploads only the build’s files, named as such and kept a day; a release’s are the ones the sign and publish jobs read', () => {
         const jobs = WORKFLOW.jobs;
         const all = (run: Run, action: 'upload' | 'download') =>
-            ['build', 'installer', 'vouch'].flatMap(n =>
+            ['page', 'build', 'installer', 'vouch'].flatMap(n =>
                 artifacts(jobs[n] ?? { steps: [] }, run, action),
             );
         expect(all(TAG_PUSH, 'upload')).toEqual([

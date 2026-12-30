@@ -6,7 +6,8 @@
  * The same file is the core's `tools/release-draft.mjs` and the plugin template's; the template
  * test fails when they differ.
  */
-import { EVERY_GAME, MAX_BULLETS, privateIn } from './release-notes.mjs';
+import { MAX_BULLETS } from './release-notes.mjs';
+import { privateIn, visible } from './release-private.mjs';
 
 const RULES = [
     'Say only what the log says. If the log does not say it, leave it out.',
@@ -24,6 +25,7 @@ const RULES = [
 const clean = (text, secretPatterns) =>
     text
         .split('\n')
+        .map(visible)
         .map(line => (privateIn(line, secretPatterns) ? '(a line left out)' : line))
         .join('\n');
 
@@ -69,9 +71,12 @@ export function draftPrompt(release, file) {
         `- <1 to ${MAX_BULLETS} lines like this under each ${noun}>`,
         '',
         `Headings to use, each once: ${titles.join('; ') || 'none'}.`,
+        ...(every && !shared.length
+            ? [`"## ${every}" may be there too, only for a change players notice outside those.`]
+            : []),
         ...(every && shared.length
             ? [
-                  `"## ${EVERY_GAME}" for what every game gets. If players notice nothing of a shared file, ` +
+                  `"## ${every}" for what every game gets. If players notice nothing of a shared file, ` +
                       'write "Left out: <its path>: <why>" at the end in its place.',
               ]
             : []),

@@ -7,6 +7,7 @@
  * The same file is the core's `tools/release-notes.mjs` and the plugin template's; the template
  * test fails when they differ. Node built-ins only: the core's signing job loads it.
  */
+import { privateIn, visible } from './release-private.mjs';
 
 export const MAX_BULLETS = 5;
 /* GitHub cuts a longer release title */
@@ -29,8 +30,9 @@ function joinedLines(text) {
         .split('\n')
         .forEach((raw, i) => {
             const last = lines.at(-1);
-            if (/^ {2,}\S/.test(raw) && last?.text) last.text += ` ${raw.trim()}`;
-            else lines.push({ text: raw.trimEnd(), at: i + 1 });
+            const line = visible(raw).trimEnd();
+            if (/^ {2,}\S/.test(line) && last?.text) last.text += ` ${line.trim()}`;
+            else lines.push({ text: line, at: i + 1 });
         });
     return lines.filter(l => l.text);
 }
@@ -40,7 +42,8 @@ function readLine(notes, text) {
     const heading = /^## (.+)$/.exec(text);
     if (heading) return notes.sections.push({ name: heading[1].trim(), bullets: [] });
     const bullet = /^- (.+)$/.exec(text);
-    if (bullet && notes.sections.length) return notes.sections.at(-1).bullets.push(bullet[1]);
+    if (bullet && notes.sections.length)
+        return notes.sections.at(-1).bullets.push(bullet[1].trim());
     const left = LEFT_OUT.exec(text);
     if (left) return notes.leftOut.push({ names: left[1].split(', '), why: left[2] });
     return undefined;
@@ -60,7 +63,7 @@ export function parseNotes(text) {
         if (label) {
             const [key, shape] = label;
             if (notes[key] !== undefined) throw new Error(`line ${at} says it twice: ${line}`);
-            notes[key] = shape.exec(line)[1];
+            notes[key] = shape.exec(line)[1].trim();
         } else if (!readLine(notes, line))
             throw new Error(
                 `line ${at} is no part of the notes: "${line}". They hold "# title", "Do this ` +
@@ -79,18 +82,21 @@ const publicTexts = notes => [
 ];
 
 const NOT_FOR_PLAYERS = [
-    ['a ticket number', /(?:^|[^\w&])#\d+|\bGH-\d+/],
+    ['a ticket number', /#\d|\bGH-\d/],
     [
         'a file name',
-        /\b[\w-]+\.(?:[cm]?[jt]sx?|json|md|ya?ml|sh|css|html|py|wasm)\b|\b(?:plugin|packages|tools|docs|src)\/\w/i,
+        /\b[\w-]+\.(?:[cm]?[jt]sx?|json|md|ya?ml|toml|sh|css|html|py|wasm|cpp|hpp|cc|cs|rs|go|lua|java|glsl|hlsl|frag|vert)\b|\b(?:plugin|packages|tools|docs|src)\/\w/,
     ],
+    /* apart: "S.c" could be initials, a source file's name is longer */
+    ['a file name', /\b[\w-]{3,}\.[chs]\b/],
     [
         'a commit type',
         /\b(?:feat|fix|chore|docs|refactor|test|style|ci|build|perf)(?:\([^)]*\)!?:|!?: )/,
     ],
     ['a commit', /\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/],
-    ['a link', /https?:\/\/|\bwww\./i],
-    ['Markdown', /[`*]|\]\(|(?:^|\s)_\w/],
+    /* a site by its ending, or any name with a dot and a path: "mabel.local" is what a player types */
+    ['a link', /:\/\/|\bwww\.|\b[\w-]+\.(?:(?:com|org|net|io|dev|gg)\b|[a-z]{2,}\/\w)/i],
+    ['Markdown', /[`*]|~~|^\s*[#>]|\]\(|(?:^|\s)_\w/],
 ];
 
 /* a criterion's id, by the prefixes this repo's specs and log use: "AK-47" is a gun */
@@ -110,25 +116,23 @@ function wordProblems(text, facts) {
     return problems.map(p => `"${text}" ${p}`);
 }
 
-/* the machine-paths test's own pattern (a test holds the two equal) */
-export const HOME_FOLDER = String.raw`(/home/|/Users/|\\Users\\)(?!user\b)[a-z][a-z0-9_-]*`;
-/* the examples our rules give, and addresses that name no machine */
-const EXAMPLE_ADDRESSES = new Set(['192.168.1.250', '127.0.0.1', '0.0.0.0']);
-
-/** What `text` holds that no page may (never the text itself), or undefined. */
-export function privateIn(text, secretPatterns) {
-    if (secretPatterns.some(p => p.test(text))) return 'something shaped like a token';
-    if (new RegExp(HOME_FOLDER).test(text)) return 'a home folder';
-    const addresses = text.match(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g) ?? [];
-    return addresses.some(a => !EXAMPLE_ADDRESSES.has(a)) ? 'a network address' : undefined;
+/* a whole title: "Mario Party 3" names no "Mario Party", so longer titles come out first */
+function namesGame(text, title, games) {
+    const longer = games
+        .map(g => g.title)
+        .filter(t => t !== title && t.includes(title))
+        .sort((a, b) => b.length - a.length);
+    const rest = longer.reduce((left, t) => left.replaceAll(t, '\n'), text);
+    const whole = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?<![\\p{L}\\p{N}])${whole}(?![\\p{L}\\p{N}])`, 'u').test(rest);
 }
 
 /* "plugin/zelda/" covers what is under it; anything else is the path or id itself */
 const covers = (name, thing) => name === thing || (name.endsWith('/') && thing.startsWith(name));
 
 function sectionProblems(notes, facts) {
-    const known = [EVERY_GAME, ...facts.games.map(g => g.title)];
     const { every, noun } = facts;
+    const known = [...(every ? [every] : []), ...facts.games.map(g => g.title)];
     return notes.sections.flatMap(({ name, bullets }, i) => {
         const problems = [];
         if (notes.sections.findIndex(s => s.name === name) !== i)
@@ -136,8 +140,8 @@ function sectionProblems(notes, facts) {
         if (bullets.length < 1 || bullets.length > MAX_BULLETS)
             problems.push(`"${name}" has ${bullets.length} bullets, not 1 to ${MAX_BULLETS}`);
         const game = facts.games.find(g => g.title === name);
-        if (!game && !(every && name === EVERY_GAME))
-            problems.push(`"${name}" is no ${noun} here: ${known.slice(every ? 0 : 1).join(', ')}`);
+        if (!game && name !== every)
+            problems.push(`"${name}" is no ${noun} here: ${known.join(', ')}`);
         else if (game && !facts.changed.includes(game.id) && !namedForShared(notes, facts, game))
             problems.push(
                 `"${name}" is listed, but nothing it ships changed since ${facts.previous}. If a shared ` +
@@ -148,15 +152,19 @@ function sectionProblems(notes, facts) {
 }
 
 /* a shared file's own line may say it is this game's: "Left out: plugin/gpu.ts: only Xenogears …" */
-const namedForShared = (notes, { shared }, game) =>
+const namedForShared = (notes, { shared, games }, game) =>
     notes.leftOut.some(
-        l => l.why.includes(game.title) && l.names.some(n => shared.some(f => covers(n, f))),
+        l =>
+            namesGame(l.why, game.title, games) &&
+            l.names.some(n => shared.some(f => covers(n, f))),
     );
+
+const leftNames = notes => notes.leftOut.flatMap(l => l.names);
 
 /* every changed game and shared file is on the page, or left out with a reason */
 function coverageProblems(notes, facts) {
     const listed = name => notes.sections.some(s => s.name === name);
-    const left = notes.leftOut.flatMap(l => l.names);
+    const left = leftNames(notes);
     const isLeft = thing => left.some(n => covers(n, thing));
     const missing = facts.games
         .filter(g => facts.changed.includes(g.id) && !listed(g.title) && !isLeft(g.id))
@@ -165,15 +173,21 @@ function coverageProblems(notes, facts) {
                 `${g.title} changed since ${facts.previous} and isn't in the notes: add "## ${g.title}", ` +
                 `or "Left out: ${g.id}: <why no player notices>"`,
         );
-    const shared = listed(EVERY_GAME) ? [] : facts.shared.filter(f => !isLeft(f));
+    const shared = listed(facts.every) ? [] : facts.shared.filter(f => !isLeft(f));
     if (shared.length)
         missing.push(
-            `files every game shares changed (${shared.join(', ')}): add "## ${EVERY_GAME}", or ` +
+            `files every game shares changed (${shared.join(', ')}): add "## ${facts.every}", or ` +
                 `"Left out: ${shared.join(', ')}: <why no player notices>"`,
         );
+    return missing;
+}
+
+/* whatever else the notes say: a line about what didn't change is a slip */
+function staleProblems(notes, facts) {
     const real = [...facts.changed, ...facts.shared];
-    const stale = left.filter(n => !real.some(thing => covers(n, thing)));
-    return [...missing, ...stale.map(n => `"Left out: ${n}", but it didn't change`)];
+    return leftNames(notes)
+        .filter(n => !real.some(thing => covers(n, thing)))
+        .map(n => `"Left out: ${n}", but it didn't change`);
 }
 
 function mapsProblems(notes, facts) {
@@ -181,7 +195,9 @@ function mapsProblems(notes, facts) {
     const said = notes.doFirst ?? '';
     /* a plugin's one game needs no name: "the maps" are its maps */
     const unsaid = moved.filter(
-        g => !/\bmaps\b/i.test(said) || (facts.games.length > 1 && !said.includes(g.title)),
+        g =>
+            !/\bmaps\b/i.test(said) ||
+            (facts.games.length > 1 && !namesGame(said, g.title, facts.games)),
     );
     return unsaid.length
         ? [
@@ -193,8 +209,9 @@ function mapsProblems(notes, facts) {
 
 /**
  * Everything wrong with a release's notes, one line each. `facts` is what the release changed:
- * `{ noun, every, previous, games: [{ id, title }], changed: [id], shared: [path], mapsMoved:
- * [id], maxTagChars?, idPrefixes, secretPatterns }` (`release-page.mjs` reads them from git).
+ * `{ noun, every?, previous, games: [{ id, title }], changed: [id], shared: [path], mapsMoved:
+ * [id], maxTagChars?, idPrefixes, secretPatterns }` (`release-page.mjs` reads them from git); `every` is the heading for
+ * what belongs to no one game.
  */
 export function notesProblems(notes, facts) {
     const problems = publicTexts(notes).flatMap(t => wordProblems(t, facts));
@@ -210,7 +227,7 @@ export function notesProblems(notes, facts) {
             `the notes name no ${facts.noun}: add one, or "Nothing you'll notice: <why>"`,
         );
     else problems.push(...sectionProblems(notes, facts), ...coverageProblems(notes, facts));
-    return [...problems, ...mapsProblems(notes, facts)];
+    return [...problems, ...staleProblems(notes, facts), ...mapsProblems(notes, facts)];
 }
 
 const sorted = sections =>
@@ -226,14 +243,11 @@ export function plainText(notes) {
     return `${parts.join('\n\n')}\n`;
 }
 
-/* a zero-width space after the @: GitHub links and tells nobody */
-const noMention = text => text.replace(/@/g, '@\u200b');
+/* a zero-width space after the @, so GitHub links and tells nobody, and in ":word:", so it draws no
+ * picture */
+const inert = text => visible(text).replace(/@|:(?=[\w+-]+:)/g, '$&\u200b');
 const asHtml = text =>
-    noMention(text)
-        .replace(/\p{Cc}/gu, '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+    inert(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /* text as text in Markdown, whatever it holds */
 const asMarkdown = text =>
     asHtml(
@@ -241,11 +255,12 @@ const asMarkdown = text =>
             .replace(/[\\`*_[\]#~|]/g, c => `\\${c}`)
             /* a list marker at the start of a line */
             .replace(/^(\d*)([-+.)])/, '$1\\$2'),
-    );
+        /* GitHub's own way to say a dollar that opens no maths */
+    ).replaceAll('$', '<span>$$</span>');
 
 /** The page's title: "PlayStation 0.9.0: <what is new>". */
 export const pageTitle = (notes, { name, version }) =>
-    noMention(`${name} ${version}: ${notes.title.replace(/\.$/, '')}`);
+    inert(`${name} ${version}: ${notes.title.replace(/\.$/, '')}`);
 
 /* GitHub refuses a release body over 125,000 characters; the core had 2,049 changes waiting for
  * its next release (224,000 characters) on 2026-12-30 */
@@ -254,7 +269,7 @@ export const MAX_LOG_CHARS = 90_000;
 function changeLog({ subjects, secretPatterns }) {
     const lines = [];
     let room = MAX_LOG_CHARS;
-    for (const subject of subjects) {
+    for (const subject of subjects.map(visible)) {
         const found = privateIn(subject, secretPatterns);
         const line = found ? `(a line left out: it named ${found})` : asHtml(subject);
         room -= line.length + 1;

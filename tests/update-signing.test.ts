@@ -297,9 +297,16 @@ const NODE_PIN = {
     linux: { file: 'node-v24.5.0-linux-x64.tar.gz', sha256: 'd'.repeat(64) },
 };
 
+/* the notes signed below, and the file they are made from (RELPAGE-11) */
+const NOTES = "Fixes the map.\n\nNothing you'll notice: a rename.";
 /* the repo's files the build step reads, for `version` */
 function builtRepo(version: string, zip = testerZip(version)) {
     fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ version }));
+    fs.mkdirSync(path.join(repo, 'release-notes'), { recursive: true });
+    fs.writeFileSync(
+        path.join(repo, `release-notes/${version}.md`),
+        "# Fixes the map\n\nNothing you'll notice: a rename.\n",
+    );
     fs.mkdirSync(path.join(repo, 'deploy/windows'), { recursive: true });
     fs.writeFileSync(path.join(repo, 'deploy/windows/node.json'), JSON.stringify(NODE_PIN));
     fs.mkdirSync(path.join(repo, 'release'), { recursive: true });
@@ -390,7 +397,7 @@ describe('release-manifest.mjs build', () => {
         git('commit', '-q', '--allow-empty', '-m', 'the commit message');
         git('tag', '-a', 'v2.4.0', '-m', message);
         /* the notes the tag's message was made from (RELPAGE-11) */
-        fs.mkdirSync(path.join(repo, 'release-notes'));
+        fs.mkdirSync(path.join(repo, 'release-notes'), { recursive: true });
         fs.writeFileSync(
             path.join(repo, 'release-notes/2.4.0.md'),
             "# Fixes the map\n\nNothing you'll notice: a rename.\n",
@@ -417,8 +424,8 @@ describe('release-manifest.mjs sign', () => {
     async function signedRepo(o: Parameters<typeof maintainerKeys>[0] = {}) {
         const made = await maintainerKeys(o);
         builtRepo('2.4.0');
-        buildManifest(repo, 'Fixes the map.');
-        buildLinuxManifest(repo, 'Fixes the map.');
+        buildManifest(repo, NOTES);
+        buildLinuxManifest(repo, NOTES);
         const dir = path.join(tmp, 'artifact');
         fs.mkdirSync(dir);
         for (const name of ['update-manifest.json', 'linux-manifest.json'])
@@ -548,6 +555,25 @@ describe('release-manifest.mjs sign', () => {
         expect(fs.existsSync(`${file}.sig`)).toBe(false);
     });
 
+    it('RELPAGE-11, UPDATES-04: signs neither manifest unless its notes are the checked-out notes', async () => {
+        const { releasePem, dir } = await signedRepo();
+        const env = { GAMESLATE_RELEASE_KEY: releasePem };
+        for (const name of ['update-manifest.json', 'linux-manifest.json']) {
+            const file = path.join(dir, name);
+            const good = fs.readFileSync(file, 'utf8');
+            for (const notes of [`${NOTES} Get it at example.com.`, '', undefined]) {
+                fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(good), notes }));
+                expect(failure(dir, env)).toContain(
+                    `${name}'s notes aren't what release-notes/2.4.0.md says: not signing it`,
+                );
+            }
+            fs.writeFileSync(file, good);
+        }
+        expect(fs.readdirSync(dir).filter(f => f.endsWith('.sig'))).toEqual([]);
+        fs.rmSync(path.join(repo, 'release-notes/2.4.0.md'));
+        expect(failure(dir, env)).toMatch(/v2\.4\.0 has no release-notes\/2\.4\.0\.md/);
+    });
+
     it('UPDATES-04: fails with no root key, a statement the root key didn’t sign, or one naming no key', async () => {
         const { releasePem, dir } = await signedRepo();
         const env = { GAMESLATE_RELEASE_KEY: releasePem };
@@ -594,7 +620,7 @@ describe('the Linux entry (LINUXINSTALL-20)', () => {
             notes: 'Fixes the map.',
         });
         /* its own file: the Windows manifest holds none of it */
-        buildManifest(repo, 'Fixes the map.');
+        buildManifest(repo, NOTES);
         expect(JSON.parse(read('release/update-manifest.json').toString())).not.toHaveProperty(
             'tarball',
         );
@@ -644,8 +670,8 @@ describe('the Linux entry (LINUXINSTALL-20)', () => {
     it('LINUXINSTALL-20: is signed by the release key as its own kind, which the daemon’s updater and the Windows kind both refuse', async () => {
         const { releasePublic, releasePem } = await maintainerKeys();
         builtRepo('2.4.0');
-        buildManifest(repo, 'Fixes the map.');
-        buildLinuxManifest(repo, 'Fixes the map.');
+        buildManifest(repo, NOTES);
+        buildLinuxManifest(repo, NOTES);
         const dir = path.join(tmp, 'artifact');
         fs.mkdirSync(dir);
         for (const name of ['update-manifest.json', 'linux-manifest.json'])
@@ -677,8 +703,8 @@ describe('the Linux entry (LINUXINSTALL-20)', () => {
     it('LINUXINSTALL-20: the signer signs only this checkout’s entry: tag, product, version, serial, name and address, never a rehearsal’s or a missing one', async () => {
         const { releasePem } = await maintainerKeys();
         builtRepo('2.4.0');
-        buildManifest(repo, 'Fixes the map.');
-        buildLinuxManifest(repo, 'Fixes the map.');
+        buildManifest(repo, NOTES);
+        buildLinuxManifest(repo, NOTES);
         const dir = path.join(tmp, 'artifact');
         fs.mkdirSync(dir);
         fs.copyFileSync(
