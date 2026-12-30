@@ -1,6 +1,9 @@
+import { guardNotNull } from '@mabelguide/sdk';
 import { retryDelayMs } from '../session/retryDelay.js';
 import {
+    CLOSE_UP_BUDGET_BYTES,
     closeUpPlan,
+    imageBytes,
     type CloseUpHeld,
     type CloseUpInput,
     type CloseUpPick,
@@ -35,15 +38,22 @@ export interface CloseUpPicture extends CloseUpPick {
 
 interface Entry extends CloseUpHeld {
     image: HTMLImageElement;
-    drawnAtMs: number;
+    bytes: number;
+    /** set by the fade's own timer, never worked out from a clock the timer may beat */
+    covering: boolean;
 }
 
+/* An image id is unique in its game, and a loader belongs to one game, so cell + image id needs no
+ * floor: `floorKey` is on the entry, and what a floor held is dropped when the floor changes. */
 const keyOf = (pick: CloseUpPick): string => `${pick.cell}\n${pick.imageId}`;
 
 export class CloseUpLoader {
     private readonly entries = new Map<string, Entry>();
     private readonly failed: Record<string, { failures: number; atMs: number }> = {};
     private readonly timers = new Set<unknown>();
+    /* Released pictures still in the page: the flat drawing comes back when React commits, and only
+     * then do they leave (`flush`), so no frame has neither. Their bytes still count in the budget. */
+    private queued: Entry[] = [];
     private frame: CloseUpFrame | null = null;
     private drawList: readonly CloseUpPick[] = [];
     private wasActive = false;
@@ -60,21 +70,36 @@ export class CloseUpLoader {
         this.run();
     }
 
+    /** A new floor is on its way: a late decode is not judged against the old floor's frame. */
+    floorChanged(): void {
+        this.frame = null;
+    }
+
     /** The decoded pictures the plan says to draw. */
     pictures(): CloseUpPicture[] {
-        const now = this.env.nowMs();
         return this.drawList.flatMap(pick => {
             const entry = this.entries.get(keyOf(pick));
             if (!entry || entry.state !== 'drawn') return [];
-            const covering = now - entry.drawnAtMs >= this.env.fadeMs;
-            return [{ cell: pick.cell, imageId: pick.imageId, image: entry.image, covering }];
+            const { cell, imageId, image, covering } = entry;
+            return [{ cell, imageId, image, covering }];
         });
+    }
+
+    /** Call after the commit that drew `pictures()`: the pictures released since leave the page now,
+     * and a load that waited for their memory is planned again. */
+    flush(): void {
+        if (this.queued.length === 0) return;
+        for (const entry of this.queued) this.remove(entry);
+        this.queued = [];
+        this.run();
     }
 
     /** The Map is gone: everything is let go, no timer is left and nobody is told after. */
     dispose(): void {
         this.disposed = true;
-        for (const entry of [...this.entries.values()]) this.release(entry);
+        for (const entry of [...this.entries.values(), ...this.queued]) this.remove(entry);
+        this.entries.clear();
+        this.queued = [];
         for (const handle of this.timers) this.env.cancel(handle);
         this.timers.clear();
         this.drawList = [];
@@ -105,27 +130,51 @@ export class CloseUpLoader {
             if (entry) this.release(entry);
         }
         this.drawList = plan.draw;
-        for (const pick of plan.load) if (frame) this.start(pick, frame.floorKey);
-        changed = changed || plan.load.length > 0;
+        if (frame) for (const pick of plan.load) changed = this.start(pick, frame) || changed;
         if (changed) this.onChange();
     }
 
+    /* A drawn picture may be what the page shows in place of a cut flat drawing: it stays until the
+     * commit that restores the flat one (`flush`). One never drawn leaves at once. */
     private release(entry: Entry): void {
         this.entries.delete(keyOf(entry));
+        if (entry.state === 'drawn') this.queued.push(entry);
+        else this.remove(entry);
+    }
+
+    private remove(entry: Entry): void {
         entry.image.src = '';
         entry.image.removeAttribute('src');
         entry.image.remove();
     }
 
-    private start(pick: CloseUpPick, floorKey: string): void {
+    private heldBytes(): number {
+        return [...this.entries.values(), ...this.queued].reduce((n, e) => n + e.bytes, 0);
+    }
+
+    /** Whether a load began: one that must wait for a queued picture's memory does not, and is
+     * planned again by `flush`. */
+    private start(pick: CloseUpPick, frame: CloseUpFrame): boolean {
+        const size = frame.closeUp.cells[pick.cell]?.images.find(i => i.id === pick.imageId);
+        guardNotNull(size, `the plan named a picture the layer does not list: ${pick.imageId}`);
+        const bytes = imageBytes(size);
+        if (this.heldBytes() + bytes > (frame.budgetBytes ?? CLOSE_UP_BUDGET_BYTES)) return false;
         const image = this.env.makeImage();
-        const entry: Entry = { ...pick, floorKey, state: 'decoding', image, drawnAtMs: 0 };
+        const entry: Entry = {
+            ...pick,
+            floorKey: frame.floorKey,
+            state: 'decoding',
+            image,
+            bytes,
+            covering: false,
+        };
         this.entries.set(keyOf(pick), entry);
         image.src = this.env.urlOf(pick.imageId, this.failed[pick.imageId]?.failures ?? 0);
         image.decode().then(
             () => this.decoded(entry),
             () => this.didNotCome(entry),
         );
+        return true;
     }
 
     private current(entry: Entry): boolean {
@@ -135,10 +184,14 @@ export class CloseUpLoader {
     private decoded(entry: Entry): void {
         if (!this.current(entry)) return;
         entry.state = 'drawn';
-        entry.drawnAtMs = this.env.nowMs();
+        entry.covering = this.env.fadeMs <= 0;
         delete this.failed[entry.imageId];
         /* the flat drawing is cut when the fade has ended */
-        this.after(this.env.fadeMs, () => this.onChange());
+        this.after(this.env.fadeMs, () => {
+            if (!this.current(entry)) return;
+            entry.covering = true;
+            this.onChange();
+        });
         this.run();
         this.onChange();
     }

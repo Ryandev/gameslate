@@ -159,6 +159,9 @@ describe('MAP-616: dropped pictures leave the page', () => {
         const image = run.asked[0]?.image;
         run.loader.update(frameOf({ zoom: 1.5 }));
         expect(run.loader.pictures()).toEqual([]);
+        /* it leaves the page after the commit that brings the flat drawing back, not before */
+        expect(image?.hasAttribute('src')).toBe(true);
+        run.loader.flush();
         expect(image?.hasAttribute('src')).toBe(false);
     });
 
@@ -166,6 +169,7 @@ describe('MAP-616: dropped pictures leave the page', () => {
         const run = await drawnRun();
         run.loader.update(frameOf({ floorKey: 'f2', mode: 'outline' }));
         expect(run.loader.pictures()).toEqual([]);
+        run.loader.flush();
         expect(run.asked[0]?.image.hasAttribute('src')).toBe(false);
     });
 

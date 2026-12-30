@@ -20,7 +20,7 @@ describe('MAP-620: the demo floor of made-up rooms has close pictures', () => {
         expect(CloseUpSchema.safeParse(closeUp).success).toBe(true);
         expect(closeUp.from).toBe(2);
         for (const cell of Object.values(closeUp.cells)) {
-            expect(cell.images.map(i => i.width)).toEqual([256, 512]);
+            expect(cell.images.map(i => i.width)).toEqual([2048, 2560]);
         }
     });
 

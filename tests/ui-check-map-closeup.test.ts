@@ -4,6 +4,7 @@ import {
     DROP_WITHIN_MS,
     SIZES,
     judgeCloseUp,
+    judgeControl,
     mapCloseUpUnreached,
     roomOfPicture,
     type CloseUpRun,
@@ -16,6 +17,8 @@ const good: CloseUpRun = {
     drawnFar: ['hall_se'],
     neither: [],
     maxBytes: 300_000,
+    ringed: ['hall_mid', 'hall_unbuilt'],
+    ringBytesMax: BUDGET_BYTES + 1,
     droppedMs: 200,
     outline: { drawn: 0, requests: 0 },
 };
@@ -46,6 +49,8 @@ describe('MAP-620: the close-picture check judges what the Map did', () => {
         ['no picture at the far side', { drawnFar: [] }, 'MAP-608'],
         ['a frame with a room with neither drawing', { neither: ['hall_mid'] }, 'MAP-614'],
         ['pictures over the budget', { maxBytes: BUDGET_BYTES + 1 }, 'MAP-610'],
+        ['an unlisted room never inside the ring', { ringed: ['hall_mid'] }, 'MAP-615'],
+        ['a budget that never had to act', { ringBytesMax: BUDGET_BYTES }, 'MAP-610'],
         ['pictures never dropped', { droppedMs: null }, 'MAP-611'],
         ['pictures dropped late', { droppedMs: DROP_WITHIN_MS + 1 }, 'MAP-611'],
         ['Outline drawing one', { outline: { drawn: 1, requests: 0 } }, 'MAP-618'],
@@ -54,6 +59,19 @@ describe('MAP-620: the close-picture check judges what the Map did', () => {
         const out = said(run);
         expect(out).toHaveLength(1);
         expect(out[0]).toContain(id);
+    });
+
+    it('MAP-620: the control run fails when the held-back room is never asked for at the level that shows it', () => {
+        const said = (requests: string[]) => {
+            const out: string[] = [];
+            judgeControl('x', requests, (ok, msg) => void (ok || out.push(msg)));
+            return out;
+        };
+        expect(said(['close-hall-mid-s', 'close-hall-held-s'])).toEqual([]);
+        expect(said(['close-hall-mid-s'])).toEqual([expect.stringContaining('MAP-615')]);
+        expect(said(['close-hall-held-s', 'close-hall-unbuilt-s'])).toEqual([
+            expect.stringContaining('MAP-615'),
+        ]);
     });
 
     it('MAP-620: a picture file is named for its room', () => {

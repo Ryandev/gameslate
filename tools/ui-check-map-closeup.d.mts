@@ -5,6 +5,8 @@ export interface CloseUpRun {
     drawnFar: string[];
     neither: string[];
     maxBytes: number;
+    ringed: string[];
+    ringBytesMax: number;
     droppedMs: number | null;
     outline: { drawn: number; requests: number };
 }
@@ -16,6 +18,11 @@ export function roomOfPicture(id: string): string;
 export function judgeCloseUp(
     at: string,
     run: CloseUpRun,
+    expect: (ok: boolean, message: string) => void,
+): void;
+export function judgeControl(
+    at: string,
+    requests: string[],
     expect: (ok: boolean, message: string) => void,
 ): void;
 export function mapCloseUpUnreached(onlyGames?: string, reached?: Set<string>): string[];

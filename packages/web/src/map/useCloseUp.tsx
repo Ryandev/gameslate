@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { guardNotNull, type CellView, type CloseUp } from '@mabelguide/sdk';
 import { CloseUpLoader, type CloseUpEnv, type CloseUpPicture } from './closeUpLoader.js';
 import type { MapMode } from './map-mode.js';
@@ -61,7 +61,19 @@ export function useCloseUp(feed: CloseUpFeed | null): CloseUpPicture[] {
     const latest = useRef(feed);
     latest.current = feed;
     const evaluateRef = useRef<() => void>(() => undefined);
+    const loaderRef = useRef<CloseUpLoader | null>(null);
     const camera = feed?.camera;
+
+    /* a new floor: a picture decoding late is not judged against the old floor's frame */
+    useLayoutEffect(() => {
+        loaderRef.current?.floorChanged();
+    }, [feed?.floorKey]);
+
+    /* after the commit that draws the pictures (and brings back the flat drawing of a room whose
+     * picture went), the released pictures leave the page: no frame is left with neither */
+    useLayoutEffect(() => {
+        loaderRef.current?.flush();
+    }, [pictures]);
 
     useEffect(() => {
         const loader = new CloseUpLoader(
@@ -72,6 +84,7 @@ export function useCloseUp(feed: CloseUpFeed | null): CloseUpPicture[] {
             }),
             () => setPictures(loader.pictures()),
         );
+        loaderRef.current = loader;
         let lastZoom: number | null = null;
         let zooming = false;
         let quiet: number | undefined;
@@ -118,6 +131,7 @@ export function useCloseUp(feed: CloseUpFeed | null): CloseUpPicture[] {
             window.cancelAnimationFrame(frame);
             window.clearTimeout(quiet);
             loader.dispose();
+            loaderRef.current = null;
             evaluateRef.current = () => undefined;
         };
     }, [camera]);
@@ -125,7 +139,8 @@ export function useCloseUp(feed: CloseUpFeed | null): CloseUpPicture[] {
     useEffect(() => {
         evaluateRef.current();
     }, [feed?.closeUp, feed?.floorKey, feed?.cellView, feed?.mode, feed?.tilted, feed?.built]);
-    return pictures;
+    /* the state lags the spoiler level by an effect: a cell no longer shown has no picture here */
+    return pictures.filter(p => feed?.cellView(p.cell) === 'shown');
 }
 
 /** The decoded pictures, each over its box of the floor; they fade in as they are put in (CSS). */

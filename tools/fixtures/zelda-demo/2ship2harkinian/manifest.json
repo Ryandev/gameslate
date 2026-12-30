@@ -353,13 +353,13 @@
             "closeUp": {
               "from": 2,
               "cells": {
-                "hall_nw": { "box": [100, 100, 120, 120], "images": [{ "id": "close-hall-nw-s", "width": 256, "height": 256 }, { "id": "close-hall-nw-l", "width": 512, "height": 512 }] },
-                "hall_ne": { "box": [780, 100, 120, 120], "images": [{ "id": "close-hall-ne-s", "width": 256, "height": 256 }, { "id": "close-hall-ne-l", "width": 512, "height": 512 }] },
-                "hall_sw": { "box": [100, 780, 120, 120], "images": [{ "id": "close-hall-sw-s", "width": 256, "height": 256 }, { "id": "close-hall-sw-l", "width": 512, "height": 512 }] },
-                "hall_se": { "box": [780, 780, 120, 120], "images": [{ "id": "close-hall-se-s", "width": 256, "height": 256 }, { "id": "close-hall-se-l", "width": 512, "height": 512 }] },
-                "hall_mid": { "box": [440, 440, 120, 120], "images": [{ "id": "close-hall-mid-s", "width": 256, "height": 256 }, { "id": "close-hall-mid-l", "width": 512, "height": 512 }] },
-                "hall_held": { "box": [440, 100, 120, 120], "images": [{ "id": "close-hall-held-s", "width": 256, "height": 256 }, { "id": "close-hall-held-l", "width": 512, "height": 512 }] },
-                "hall_unbuilt": { "box": [780, 440, 120, 120], "images": [{ "id": "close-hall-unbuilt-s", "width": 256, "height": 256 }, { "id": "close-hall-unbuilt-l", "width": 512, "height": 512 }] }
+                "hall_nw": { "box": [100, 100, 120, 120], "images": [{ "id": "close-hall-nw-s", "width": 2048, "height": 2048 }, { "id": "close-hall-nw-l", "width": 2560, "height": 2560 }] },
+                "hall_ne": { "box": [780, 100, 120, 120], "images": [{ "id": "close-hall-ne-s", "width": 2048, "height": 2048 }, { "id": "close-hall-ne-l", "width": 2560, "height": 2560 }] },
+                "hall_sw": { "box": [100, 780, 120, 120], "images": [{ "id": "close-hall-sw-s", "width": 2048, "height": 2048 }, { "id": "close-hall-sw-l", "width": 2560, "height": 2560 }] },
+                "hall_se": { "box": [780, 780, 120, 120], "images": [{ "id": "close-hall-se-s", "width": 2048, "height": 2048 }, { "id": "close-hall-se-l", "width": 2560, "height": 2560 }] },
+                "hall_mid": { "box": [440, 440, 120, 120], "images": [{ "id": "close-hall-mid-s", "width": 2048, "height": 2048 }, { "id": "close-hall-mid-l", "width": 2560, "height": 2560 }] },
+                "hall_held": { "box": [440, 100, 120, 120], "images": [{ "id": "close-hall-held-s", "width": 2048, "height": 2048 }, { "id": "close-hall-held-l", "width": 2560, "height": 2560 }] },
+                "hall_unbuilt": { "box": [780, 440, 120, 120], "images": [{ "id": "close-hall-unbuilt-s", "width": 2048, "height": 2048 }, { "id": "close-hall-unbuilt-l", "width": 2560, "height": 2560 }] }
               }
             },
             "landmarks": [

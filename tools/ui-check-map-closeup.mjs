@@ -15,6 +15,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { seedSpoilers, spoilerPrefs } from './demo-spoilers.mjs';
+import { demoCloseUp } from './make-demo-closeups.mjs';
 import { MODE_BUTTON } from './ui-check-map-tools.mjs';
 import { settledWidth, viewportWidth, zoomByKeys } from './ui-check-map-zoom.mjs';
 import { openPanel } from './ui-check-nav.mjs';
@@ -76,6 +77,16 @@ export function judgeCloseUp(at, r, expect) {
         asked.length === 0 && shown.length === 0,
         `${at}: the room held back by the spoiler level or the one the build has not listed was asked for or drawn: ${[...new Set([...asked, ...shown])].join(', ')} (MAP-615)`,
     );
+    /* "none asked" proves something only for a room that could have been: inside the ring */
+    expect(
+        r.ringed.includes('hall_unbuilt'),
+        `${at}: the unlisted room's box was never inside the load ring, so "never asked for" proves nothing (MAP-615)`,
+    );
+    /* the pictures the ring names would not all fit, so the budget had to choose */
+    expect(
+        r.ringBytesMax > BUDGET_BYTES,
+        `${at}: the ring's pictures never added up past the budget (${r.ringBytesMax} of ${BUDGET_BYTES} bytes), so the budget never had to act (MAP-610)`,
+    );
     expect(
         r.drawnAtZoom.includes('hall_mid'),
         `${at}: the room in the middle of the screen had no close picture once zoomed in (MAP-614)`,
@@ -102,31 +113,102 @@ export function judgeCloseUp(at, r, expect) {
     );
 }
 
+/**
+ * The control run, at the spoiler level that shows the held-back room: that room is asked for
+ * (so its absence at the other level is the level's doing, not the ring's), the unlisted one never.
+ */
+export function judgeControl(at, requests, expect) {
+    const rooms = requests.map(roomOfPicture);
+    expect(
+        rooms.includes('hall_held'),
+        `${at}: at the level that shows the held-back room it was never asked for, so "not asked for" at the other level proves nothing (MAP-615)`,
+    );
+    expect(
+        !rooms.includes('hall_unbuilt'),
+        `${at}: the room the build has not listed was asked for at the level that shows every room (MAP-615)`,
+    );
+}
+
+/* what the demo's rooms declare: each picture's bytes by id, and the smallest picture's by room */
+function declaredPictures() {
+    const bytes = {};
+    const smallest = {};
+    for (const [cell, { images }] of Object.entries(demoCloseUp().cells)) {
+        for (const i of images) bytes[i.id] = i.width * i.height * 4;
+        const [first] = images;
+        if (first && cell !== 'hall_unbuilt' && cell !== 'hall_held')
+            smallest[cell] = bytes[first.id];
+    }
+    return { bytes, smallest };
+}
+
 /* in the page: looks at every frame, from now until `closeUpSampler.stop` */
-function installSampler({ shown }) {
-    const state = { neither: {}, maxBytes: 0, stopped: false };
+function installSampler({ shown, declared }) {
+    const state = { neither: {}, maxBytes: 0, ringed: {}, ringBytesMax: 0, stopped: false };
+    /* every picture the page makes, so one still decoding is counted as held too */
+    const made = [];
+    const Native = window.Image;
+    window.Image = class extends Native {
+        constructor(...args) {
+            super(...args);
+            made.push(this);
+        }
+    };
+    /* the layer's load ring is the screen and half a screen round it: which rooms touch it, and
+     * what the smallest pictures of those would add up to */
+    const lookRing = (svg, stage) => {
+        const ring = {
+            left: stage.left - stage.width / 2,
+            right: stage.right + stage.width / 2,
+            top: stage.top - stage.height / 2,
+            bottom: stage.bottom + stage.height / 2,
+        };
+        const touchesRing = r =>
+            r !== undefined &&
+            r.right >= ring.left &&
+            r.left <= ring.right &&
+            r.bottom >= ring.top &&
+            r.top <= ring.bottom;
+        let ringBytes = 0;
+        for (const cell of shown) {
+            const el = [...svg.querySelectorAll(`[data-cell="${cell}"]`)].find(
+                e => !e.closest('clipPath'),
+            );
+            if (!touchesRing(el?.getBoundingClientRect())) continue;
+            state.ringed[cell] = true;
+            ringBytes += declared.smallest[cell] ?? 0;
+        }
+        state.ringBytesMax = Math.max(state.ringBytesMax, ringBytes);
+    };
+    const idOfSrc = img => /\/maps\/(close-[\w.-]+)\.\w+/.exec(img.getAttribute('src') ?? '')?.[1];
+    const lookHeld = () => {
+        const held = made.reduce((n, img) => n + (declared.bytes[idOfSrc(img)] ?? 0), 0);
+        state.maxBytes = Math.max(state.maxBytes, held);
+    };
+    const lookFlat = svg => {
+        const flat = new Set(
+            [...svg.querySelectorAll('clipPath [data-cell]')].map(el =>
+                el.getAttribute('data-cell'),
+            ),
+        );
+        const done = new Set();
+        for (const room of document.querySelectorAll(
+            '.map-ground > .map-closeup [data-close-cell]',
+        )) {
+            const img = room.querySelector('img');
+            if (img && img.complete && img.naturalWidth > 0)
+                done.add(room.getAttribute('data-close-cell'));
+        }
+        for (const cell of shown)
+            if (!flat.has(cell) && !done.has(cell)) state.neither[cell] = true;
+    };
     const tick = () => {
         const svg = document.querySelector('.map-ground > svg.map-rendered-cells');
-        if (svg) {
-            const flat = new Set(
-                [...svg.querySelectorAll('clipPath [data-cell]')].map(el =>
-                    el.getAttribute('data-cell'),
-                ),
-            );
-            const done = new Set();
-            let bytes = 0;
-            for (const room of document.querySelectorAll(
-                '.map-ground > .map-closeup [data-close-cell]',
-            )) {
-                const img = room.querySelector('img');
-                if (img && img.complete && img.naturalWidth > 0) {
-                    done.add(room.getAttribute('data-close-cell'));
-                    bytes += img.naturalWidth * img.naturalHeight * 4;
-                }
-            }
-            state.maxBytes = Math.max(state.maxBytes, bytes);
-            for (const cell of shown)
-                if (!flat.has(cell) && !done.has(cell)) state.neither[cell] = true;
+        const stage = document.querySelector('.map-stage')?.getBoundingClientRect();
+        if (svg && stage) {
+            lookRing(svg, stage);
+            lookHeld();
+            lookFlat(svg);
         }
         if (!state.stopped) window.requestAnimationFrame(tick);
     };
@@ -192,7 +274,7 @@ async function runAt(page, requests) {
     await showCloseRooms(page);
     await page.waitForLoadState('networkidle', { timeout: PICTURE_WAIT_MS }).catch(() => undefined);
     const fitted = await settledWidth(page);
-    await page.evaluate(installSampler, { shown: SHOWN_CELLS });
+    await page.evaluate(installSampler, { shown: SHOWN_CELLS, declared: declaredPictures() });
     const requestsBeforeZoom = requests.length;
 
     await zoomTo(page, fitted, ZOOMED_IN);
@@ -240,14 +322,48 @@ async function runAt(page, requests) {
         drawnFar,
         neither: Object.keys(seen.neither),
         maxBytes: seen.maxBytes,
+        ringed: Object.keys(seen.ringed),
+        ringBytesMax: seen.ringBytesMax,
         droppedMs,
         outline,
     };
 }
 
+/* The control: at the level that shows every room, zoomed in, the held-back room is asked for. */
+async function controlRequests(browser, game, url, viewport) {
+    const ctx = await (browser.raw ?? browser).newContext({ viewport });
+    try {
+        await seedSpoilers(ctx, spoilerPrefs([game], 'all'));
+        const page = await ctx.newPage();
+        const requests = [];
+        page.on('request', r => {
+            const id = /\/maps\/(close-[\w.-]+)\.\w+/.exec(r.url())?.[1];
+            if (id) requests.push(id);
+        });
+        await page.goto(url);
+        await page.waitForFunction(g => localStorage.getItem('mabel.lastGameId') === g, game);
+        await openPanel(page, 'Map');
+        await showCloseRooms(page);
+        await page
+            .waitForLoadState('networkidle', { timeout: PICTURE_WAIT_MS })
+            .catch(() => undefined);
+        await zoomTo(page, await settledWidth(page), ZOOMED_IN);
+        await waitFor(page, async () => requests.map(roomOfPicture).includes('hall_held'), 8000);
+        return requests;
+    } finally {
+        await ctx.close();
+    }
+}
+
 /** Zooms the demo's close-room floor in and out at each size and judges what the Map drew. */
 export async function checkMapCloseUp({ browser, engine, game, url, expect }) {
     if (game !== CLOSEUP_GAME) return;
+    const [[firstSize, firstViewport]] = SIZES;
+    judgeControl(
+        `[${game}] the Map's close pictures at the level that shows every room, ${engine}, ${firstSize}`,
+        await controlRequests(browser, game, url, firstViewport),
+        (ok, msg) => expect(game, ok, msg),
+    );
     for (const [size, viewport] of SIZES) {
         const ctx = await (browser.raw ?? browser).newContext({ viewport });
         try {
