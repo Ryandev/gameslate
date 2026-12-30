@@ -72,11 +72,18 @@ Those two on Windows, beside Linux:
 - They have been checked place by place, not played through: later dungeons' items, other forms and
   randomizer files haven't been watched on Windows.
 
-**Linux.** Download `mabel-<version>.tar.gz` from the
+**Linux.** On Linux, one line installs it. Run this in a terminal on the PC:
+
+```
+curl -fsSL https://raw.githubusercontent.com/mabelguide/mabelguide/v2.5.0/deploy/linux/install.sh | sh
+```
+
+The one-line install checks the release before it runs anything, puts Mabel and its console launchers (`n64-mabel` and the like)
+in your home folder, and starts it. It doesn't update itself: run the line again to update. To do
+it by hand, download `mabel-<version>.tar.gz` from the
 latest release and follow the
 [manual install steps](docs/install-linux-manual.md): unpack it, add Node.js, start
-`mabel daemon`, and launch your games through `mabel run`. A one-step installer is being
-built (#23) and is not finished.
+`mabel daemon`, and launch your games through `mabel run`.
 
 Then, on either system, open Mabel in a browser on the PC, press "Connect a phone or tablet"
 (on Linux without a tray, `mabel connect` opens the same page), or turn on "Let other devices on

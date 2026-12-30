@@ -101,6 +101,11 @@ NEW="$DATA/.new-$$"
 OLD="$DATA/.old-$$"
 CMD_NEW="$BIN/.mabel.new-$$"
 UNIT_NEW="$UNIT_DIR/.$SERVICE.new-$$"
+# the console launchers in the download's bin/ (LINUXINSTALL-42): what the install put in $BIN, and the
+# record of its sha256s that tells the player's own changes from an older release's copy (LINUXINSTALL-44)
+LAUNCHER_RECORD="$DATA/launchers.sha256"
+LAUNCHER_RECORD_NEW="$DATA/.new-launchers-$$"
+LAUNCH_PUT=''
 STATUS=''
 WANTED_NEW=''
 UNIT_CHECK=''
@@ -118,7 +123,8 @@ leave() {
     back_out
     echo "Mabel install: it ended before it was done. $BACK_NOTE" >&2
   fi
-  rm -f "$CMD_NEW" "$UNIT_NEW" "$UNIT_CHECK" "$WANTED_NEW"
+  rm -f "$CMD_NEW" "$UNIT_NEW" "$UNIT_CHECK" "$WANTED_NEW" "$LAUNCHER_RECORD_NEW"
+  for left in $LAUNCH_PUT; do rm -f "$BIN/.launcher-$left.new-$$"; done
   [ -z "$STATUS" ] || rm -f "$STATUS"
   chmod -R u+rwX "$NEW" 2> /dev/null || true
   rm -rf "$NEW"
@@ -222,6 +228,7 @@ elif [ -n "$PLUGINS_DEFAULT" ] && [ -z "$INSTALLED" ] && [ ! -e "$DATA/mabel.mjs
 fi
 if [ -d "$WANTED" ]; then die "$WANTED is a folder: move it away and run this again. Nothing was changed."; fi
 if [ -n "$CHOICE" ] && [ -L "$WANTED" ]; then die "$WANTED is a link: this install would replace it with a file of its own. Move it away and run this again, or edit the file it points to. Nothing was changed."; fi
+if [ -e "$LAUNCHER_RECORD" ] && [ ! -f "$LAUNCHER_RECORD" ]; then die "$LAUNCHER_RECORD is a folder or not a plain file: move it away and run this again. Nothing was changed."; fi
 
 umask 077
 echo "Installing Mabel $VERSION into $DATA"
@@ -264,7 +271,7 @@ remove_stale() {
 }
 # a stale .old-* is not among them: it can be all that is left of the old install, and goes only once
 # this run's new install has answered
-remove_stale "$DATA"/.new-* "$BIN"/.mabel.new-* "$BIN"/mabel.back-* "$UNIT_DIR"/.mabel.service.new-* "$UNIT_DIR"/.mabel.service.desktop-* "$UNIT_DIR"/mabel.service.back-*
+remove_stale "$DATA"/.new-* "$DATA"/.*.back-* "$DATA"/installed/.*.back-* "$BIN"/.mabel.new-* "$BIN"/.launcher-*.new-* "$BIN"/.mabel.back-* "$BIN"/.*-mabel.back-* "$BIN"/.*-mabel.new.back-* "$UNIT_DIR"/.mabel.service.new-* "$UNIT_DIR"/.mabel.service.desktop-* "$UNIT_DIR"/.mabel.service.back-*
 
 # --- the plugin choice (PLUGINS-05, 27, 86 to 88): made ready here, moved in with the swap ------------
 # The daemon reads it once, when it starts. A list or none is written when given; the default (all of
@@ -300,6 +307,103 @@ if same_file "$HERE/bin/mabel" "$BIN/mabel"; then :; else
   ready_file "$HERE/bin/mabel" "$BIN/mabel" "$CMD_NEW" 755
 fi
 
+# --- the console launchers: every other file in the download's bin/, made ready the same way --------
+# The list is what the download holds (LINUXINSTALL-42), never a list here. A launcher that differs
+# from the release's is replaced only while it is what the install recorded (LINUXINSTALL-44); any
+# other is the player's: it stays, and the release's copy is put beside it as <name>.new.
+LAUNCHERS=''
+LAUNCH_KEPT=''
+LAUNCH_SKIPPED=''
+# the kept ones whose <name>.new this run left as it was, and those whose <name>.new is this release's copy
+LAUNCH_NEW_LEFT=''
+LAUNCH_NEW_OURS=''
+# launcher_recorded <name>: the sha256 the install recorded for it, or nothing
+launcher_recorded() {
+  [ -f "$LAUNCHER_RECORD" ] || return 0
+  while read -r rec_sha rec_name; do
+    if [ "$rec_name" = "$1" ]; then echo "$rec_sha"; return 0; fi
+  done < "$LAUNCHER_RECORD"
+  return 0
+}
+for src in "$HERE"/bin/*; do
+  [ -f "$src" ] || continue
+  name="${src##*/}"
+  [ "$name" != "$(basename "$BIN/mabel")" ] || continue
+  LAUNCHERS="$LAUNCHERS $name"
+  # a link, a folder or any other non-plain file is never written through or beside (LINUXINSTALL-47)
+  if [ -L "$BIN/$name" ] || { [ -e "$BIN/$name" ] && [ ! -f "$BIN/$name" ]; }; then
+    LAUNCH_SKIPPED="$LAUNCH_SKIPPED $name"
+    continue
+  fi
+  if same_file "$src" "$BIN/$name"; then
+    # equal but not startable (mode 644): made executable in place, which changes no content
+    if [ ! -x "$BIN/$name" ]; then
+      chmod 755 "$BIN/$name" || die "couldn't make $BIN/$name executable. Nothing of Mabel was changed."
+      did "made $name in $BIN executable"
+    fi
+    continue
+  fi
+  put="$name"
+  if [ -e "$BIN/$name" ]; then
+    recorded="$(launcher_recorded "$name")"
+    if [ -n "$recorded" ] && [ "$(sha256_of "$BIN/$name")" = "$recorded" ]; then :; else
+      LAUNCH_KEPT="$LAUNCH_KEPT $name"
+      put="$name.new"
+      # the copy beside it is replaced only while it is a plain file this install wrote (LINUXINSTALL-49)
+      if [ -L "$BIN/$put" ] || { [ -e "$BIN/$put" ] && [ ! -f "$BIN/$put" ]; }; then
+        LAUNCH_NEW_LEFT="$LAUNCH_NEW_LEFT $name"
+        continue
+      fi
+      if [ -e "$BIN/$put" ]; then
+        if same_file "$src" "$BIN/$put"; then
+          LAUNCH_NEW_OURS="$LAUNCH_NEW_OURS $name"
+          continue
+        fi
+        recorded_new="$(launcher_recorded "$put")"
+        if [ -n "$recorded_new" ] && [ "$(sha256_of "$BIN/$put")" = "$recorded_new" ]; then :; else
+          LAUNCH_NEW_LEFT="$LAUNCH_NEW_LEFT $name"
+          continue
+        fi
+      fi
+      LAUNCH_NEW_OURS="$LAUNCH_NEW_OURS $name"
+    fi
+  fi
+  LAUNCH_PUT="$LAUNCH_PUT $put"
+  ready_file "$src" "$BIN/$put" "$BIN/.launcher-$put.new-$$" 755
+done
+# the record after this run: the old lines of launchers this release no longer holds or the player
+# kept, and a line for each the release's copy is (or is now) in its place
+make_launcher_record() {
+  if [ -f "$LAUNCHER_RECORD" ]; then
+    while read -r rec_sha rec_name; do
+      # a <name>.new of a launcher the release holds is decided below
+      case "$rec_name" in *.new) [ ! -f "$HERE/bin/${rec_name%.new}" ] || continue ;; esac
+      [ -f "$HERE/bin/$rec_name" ] || printf '%s  %s\n' "$rec_sha" "$rec_name"
+    done < "$LAUNCHER_RECORD"
+  fi
+  for name in $LAUNCHERS; do
+    # the copy beside it: this release's when this or an earlier run wrote it, else the line the record
+    # had while the file is still there
+    if case " $LAUNCH_NEW_OURS " in *" $name "*) true ;; *) false ;; esac; then
+      printf '%s  %s\n' "$(sha256_of "$HERE/bin/$name")" "$name.new"
+    elif [ -f "$BIN/$name.new" ] && [ ! -L "$BIN/$name.new" ]; then
+      recorded="$(launcher_recorded "$name.new")"
+      [ -z "$recorded" ] || printf '%s  %s\n' "$recorded" "$name.new"
+    fi
+    case " $LAUNCH_SKIPPED " in *" $name "*) continue ;; esac
+    if same_file "$HERE/bin/$name" "$BIN/$name" || case " $LAUNCH_PUT " in *" $name "*) true ;; *) false ;; esac; then
+      printf '%s  %s\n' "$(sha256_of "$HERE/bin/$name")" "$name"
+    else
+      recorded="$(launcher_recorded "$name")"
+      [ -z "$recorded" ] || printf '%s  %s\n' "$recorded" "$name"
+    fi
+  done
+}
+NEW_RECORD=''
+make_launcher_record > "$LAUNCHER_RECORD_NEW" || die "couldn't write the record of the console launchers (is the disk full?). Nothing was changed."
+# an empty record replaces a full one (every launcher left alone: LINUXINSTALL-51), but none is made where there was none
+if { [ -s "$LAUNCHER_RECORD_NEW" ] || [ -s "$LAUNCHER_RECORD" ]; } && ! same_file "$LAUNCHER_RECORD_NEW" "$LAUNCHER_RECORD"; then NEW_RECORD=yes; else rm -f "$LAUNCHER_RECORD_NEW"; fi
+
 # the desktop's unit is made and checked in the data folder, and only a unit that differs is made ready
 # beside its place, so a run with nothing to change writes nothing in the unit's folder
 UNIT_CHECK="$DATA/.new-unit-$$"
@@ -324,13 +428,18 @@ MOVED=''
 RECORD_OUT=''
 CMD_SWAPPED=''
 UNIT_SWAPPED=''
+LAUNCH_SWAPPED=''
+RECORD_SWAPPED=''
 WANTED_SWAPPED=''
 MARK_MADE=''
 
 # restore_file <saved copy> <its place> [mode]: none saved means there was none before
 restore_file() {
+  # the copy made beside the place has a hidden name only this installer uses (LINUXINSTALL-48): a
+  # player's own <name>.back-<number> is never taken for it
+  restore_tmp="${2%/*}/.${2##*/}.back-$$"
   if [ -e "$1" ]; then
-    { cp "$1" "$2.back-$$" && mv -f "$2.back-$$" "$2" && { [ -z "${3:-}" ] || chmod "$3" "$2"; }; } || { rm -f "$2.back-$$"; return 1; }
+    { cp "$1" "$restore_tmp" && mv -f "$restore_tmp" "$2" && { [ -z "${3:-}" ] || chmod "$3" "$2"; }; } || { rm -f "$restore_tmp"; return 1; }
   else
     rm -f "$2"
   fi
@@ -349,6 +458,8 @@ put_back() {
     if [ -e "$OLD/.mabel-version" ]; then mv "$OLD/.mabel-version" "$DATA/.mabel-version" || put_rc=1; fi
   fi
   if [ -n "$CMD_SWAPPED" ]; then restore_file "$OLD/command" "$BIN/mabel" 755 || put_rc=1; fi
+  for put in $LAUNCH_SWAPPED; do restore_file "$OLD/launchers/$put" "$BIN/$put" 755 || put_rc=1; done
+  if [ -n "$RECORD_SWAPPED" ]; then restore_file "$OLD/launchers.sha256" "$LAUNCHER_RECORD" || put_rc=1; fi
   if [ -n "$UNIT_SWAPPED" ]; then restore_file "$OLD/unit" "$UNIT_DIR/$SERVICE" || put_rc=1; fi
   # the old choice back (or none, for a first install), and the restart mark this run made: the old
   # install it puts back has nothing to be restarted for
@@ -399,7 +510,7 @@ keep_old_note() {
   done
 }
 
-if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$CHOICE" ]; then
+if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$CHOICE$LAUNCH_PUT$NEW_RECORD" ]; then
   clear_stage
   mkdir "$NEW" "$OLD"
   ITEMS=''
@@ -421,6 +532,12 @@ if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$CHOICE" ]; then
   if [ -n "$NEW_CMD" ] && [ -e "$BIN/mabel" ]; then cp "$BIN/mabel" "$OLD/command" || die "couldn't keep the old mabel command (is the disk full?). Nothing was changed."; fi
   if [ -n "$NEW_UNIT" ] && [ -e "$UNIT_DIR/$SERVICE" ]; then cp "$UNIT_DIR/$SERVICE" "$OLD/unit" || die "couldn't keep the old $SERVICE (is the disk full?). Nothing was changed."; fi
   if [ -n "$CHOICE" ] && [ -e "$WANTED" ]; then cp "$WANTED" "$OLD/wanted" || die "couldn't keep the old plugin choice (is the disk full?). Nothing was changed."; fi
+  # the launchers this run replaces and their record, kept like the command until the restart works
+  # (its folder only when there is something to keep: an empty one would say an old install is kept)
+  for put in $LAUNCH_PUT; do
+    if [ -e "$BIN/$put" ]; then mkdir -p "$OLD/launchers" && cp "$BIN/$put" "$OLD/launchers/$put" || die "couldn't keep the old $put (is the disk full?). Nothing was changed."; fi
+  done
+  if [ -n "$NEW_RECORD" ] && [ -f "$LAUNCHER_RECORD" ]; then cp "$LAUNCHER_RECORD" "$OLD/launchers.sha256" || die "couldn't keep the old record of the console launchers (is the disk full?). Nothing was changed."; fi
   # what the daemon recorded of the choice goes with it (LINUXINSTALL-40): the new daemon reads the new
   # file into installed.json, and an old file put back beside that record would be read as another choice
   if [ -n "$CHOICE" ] && [ -f "$RECORD" ]; then cp "$RECORD" "$OLD/record" || die "couldn't keep the old plugin record (is the disk full?). Nothing was changed."; fi
@@ -464,6 +581,14 @@ if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$CHOICE" ]; then
     mv -f "$UNIT_NEW" "$UNIT_DIR/$SERVICE" || swap_failed "put the $SERVICE user service in place"
     UNIT_SWAPPED=yes
   fi
+  for put in $LAUNCH_PUT; do
+    LAUNCH_SWAPPED="$LAUNCH_SWAPPED $put"
+    mv -f "$BIN/.launcher-$put.new-$$" "$BIN/$put" || swap_failed "put $put in place"
+  done
+  if [ -n "$NEW_RECORD" ]; then
+    RECORD_SWAPPED=yes
+    mv -f "$LAUNCHER_RECORD_NEW" "$LAUNCHER_RECORD" || swap_failed "write the record of the console launchers"
+  fi
   if [ -n "$CHOICE" ]; then
     WANTED_SWAPPED=yes
     mv -f "$WANTED_NEW" "$WANTED" || swap_failed "put the plugin choice in place"
@@ -479,6 +604,23 @@ fi
 if [ -n "$NEW_PROGRAM" ]; then did "installed Mabel $VERSION"; else unchanged "Mabel $VERSION is installed"; fi
 if [ -n "$NEW_NODE" ]; then did "installed Node $("$DATA/node/bin/node" --version), which only Mabel uses"; else unchanged "Node $("$DATA/node/bin/node" --version) is installed"; fi
 if [ -n "$NEW_CMD" ]; then did "put the mabel command in $BIN"; else unchanged "the mabel command is in $BIN"; fi
+if [ -n "$LAUNCHERS" ]; then
+  if [ -n "$LAUNCH_PUT" ]; then did "put the console launchers in $BIN:$LAUNCH_PUT"; elif [ -z "$LAUNCH_KEPT$LAUNCH_SKIPPED" ]; then unchanged "the console launchers are in $BIN"; fi
+  for left in $LAUNCH_SKIPPED; do
+    if [ -L "$BIN/$left" ]; then why='a link'; else why='not a plain file'; fi
+    echo "  left $left in $BIN: it is $why"
+  done
+  for kept in $LAUNCH_KEPT; do
+    case " $LAUNCH_NEW_LEFT " in
+      *" $kept "*) echo "  kept your $kept in $BIN: it isn't the one this installer put there" ;;
+      *) echo "  kept your $kept in $BIN: it isn't the one this installer put there. This release's is beside it as $kept.new: compare the two, then delete the .new" ;;
+    esac
+  done
+  for left in $LAUNCH_NEW_LEFT; do
+    if [ -L "$BIN/$left.new" ]; then why='a link'; elif [ ! -f "$BIN/$left.new" ]; then why='not a plain file'; else why="not the file this installer wrote (you changed it, or it is yours)"; fi
+    echo "  left $left.new in $BIN as it is: it is $why, so this release's $left isn't put beside yours"
+  done
+fi
 if [ -n "$NEW_UNIT" ]; then did "wrote the $SERVICE user service"; else unchanged "the $SERVICE user service is set up"; fi
 
 # --- the service: the old install is kept until it has restarted, and put back if it hasn't -----------
@@ -580,6 +722,36 @@ case "$ptrace_scope" in
     echo "This installer leaves that setting alone."
     ;;
 esac
+
+# --- how to start a console game (LINUXINSTALL-45) --------------------------------------------------
+if [ -n "$LAUNCHERS" ]; then
+  manual_url="https://github.com/mabelguide/mabelguide/blob/v$VERSION/docs/install-linux-manual.md"
+  # an example only when its launcher is the release's own copy in place and the program it runs
+  # (the path after "run --" in it) is there: otherwise it would end with 127 and nothing on the screen
+  example=''
+  for name in $LAUNCHERS; do
+    { same_file "$HERE/bin/$name" "$BIN/$name" && [ ! -L "$BIN/$name" ] && [ -x "$BIN/$name" ]; } || continue
+    program=''
+    while IFS= read -r launcher_line || [ -n "$launcher_line" ]; do
+      case "$launcher_line" in
+        *' run -- /'*)
+          program="${launcher_line#*' run -- '}"
+          program="${program%% *}"
+          break
+          ;;
+      esac
+    done < "$BIN/$name"
+    { [ -n "$program" ] && [ -x "$program" ]; } || continue
+    example="$BIN/$name"
+    break
+  done
+  echo
+  if [ -n "$example" ]; then
+    echo "To start a console game, run its launcher with the game, such as $example <game>. Step 5 of $manual_url says which launcher each console uses."
+  else
+    echo "To start a console game, its launcher in $BIN needs the program it starts: ChimeraOS's own launcher for the console (N64, PS1, GameCube or Dreamcast), RPCS3's AppImage for PS3, EmuDeck's Xenia for Xbox 360. Step 5 of $manual_url says which."
+  fi
+fi
 
 # --- the entry in Steam (docs/specs/steam-entry.md, STEAMENTRY-07): asked for, never needed ------------
 # Ctrl-C at the question ends the question, not the install (a trap, not "", which the child would keep)

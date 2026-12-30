@@ -33,7 +33,8 @@ runs no plugin code: what it adds is the tag's own copy of the core's index, rea
    (GNU `tar` runs `gzip` itself). Anything else stops it before a download.
 2. **The tag's files** (the trust anchor): `verify-release.mjs`, `install-release.sh`,
    `print-address.mjs`, `node-pin`, `root.json`, `release-key.json`, `mabel.service`,
-   `mabel`, `LICENSE` and `THIRD_PARTY_NOTICES.md`, each fetched from
+   `mabel`, the console launchers (`bin/<name>-mabel`), `gs-steam-entry`, `gs-steam-entry.mjs`,
+   `known-plugins.json`, `LICENSE` and `THIRD_PARTY_NOTICES.md`, each fetched from
    `raw.githubusercontent.com/mabelguide/mabelguide/refs/tags/<tag>/…` (`refs/tags/`, so a branch
    named like the tag can't stand in) for the release being installed (not necessarily the tag the README's line names).
 3. **Node,** at the version and sha256 `node-pin` names (the Linux build of the pin in
@@ -115,9 +116,9 @@ installs (`updates.md`). The Node override variables below exist for the tests a
 - **LINUXINSTALL-07** Every file of the unpacked tarball is checked: those the manifest vouches for
   (the daemon bundle, its WebAssembly, `web/`) match its sizes and sha256s and none is
   missing; the installer, the QR printer, the command, the unit, the entry in
-  Steam (`gs-steam-entry`, `gs-steam-entry.mjs`), `LICENSE` and `THIRD_PARTY_NOTICES.md` (all of which are installed or run) equal the tag's copies; any other
-  file the installer never reads is `README.md`, `PLUGIN-EXCEPTION.md` or a `bin/<name>-mabel` (the other consoles'
-  wrappers: any name of that form); any other is refused.
+  Steam (`gs-steam-entry`, `gs-steam-entry.mjs`), `LICENSE`, `THIRD_PARTY_NOTICES.md` and every
+  console launcher in `bin/` (`bin/<name>-mabel`: LINUXINSTALL-42) (all of which are installed or run) equal the tag's copies; any other
+  file the installer never reads is `README.md` or `PLUGIN-EXCEPTION.md`; any other is refused.
 - **LINUXINSTALL-08** Only when every check has passed does the installer inside the tarball run,
   with the checked Node folder; its exit code is the install's.
 - **LINUXINSTALL-09** The installer needs no administrator rights and writes only under the home
@@ -296,6 +297,67 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   nothing was changed; a run with no choice to write leaves the link and its target as they are.
   (decided in #1105: refuse, since writing through the link would be neither atomic nor put back by
   a move.)
+- **LINUXINSTALL-42** The install puts every file the download holds in `bin/` but `mabel`
+  itself (the console launchers: `n64-mabel` and the like) in `~/.local/bin` beside the
+  `mabel` command, mode 755. The list is what the download's `bin/` holds when the install runs,
+  never a list in the installer: a launcher added to the release is installed with no change to
+  the script. Each is a tag copy (LINUXINSTALL-07), fetched by the stub like `deploy/mabel`:
+  a test fails when a launcher `tools/package-release.mjs` puts in `bin/` is missing from the
+  verifier's copies or the stub's fetch list. (the lead, #1120)
+- **LINUXINSTALL-43** A launcher is handled with the command's care (LINUXINSTALL-09, 33): made
+  ready beside its place and renamed over it, the old kept until the restart works and put back
+  with the command when the new version doesn't answer or the swap fails (a launcher that wasn't
+  there is removed again), and one already equal to the release's is not written, so a rerun
+  changes nothing and says "already as it should be".
+- **LINUXINSTALL-44** A launcher the player changed is never overwritten. The install records what
+  it put in `~/.local/share/mabel/launchers.sha256` (`sha256sum`'s format: the sha256, two
+  spaces, the file's name). A launcher that differs from the release's replaces the installed one
+  only when it still matches that record; otherwise (changed by the player, copied by hand, or
+  put by no install) it stays as it is, the release's copy is put beside it as `<name>.new` in the
+  same folder, and the output says so, naming both. The record is put back with the launchers.
+  (decided by the lead, #1120)
+- **LINUXINSTALL-45** The end of the install says in one line how to start a console game: run its
+  launcher with the game (the example it names is LINUXINSTALL-50's); and where that is written
+  (`docs/install-linux-manual.md`, step 5). It says nothing of consoles when the release holds no
+  launcher. It comes before the Steam question, so `install-open` is still the last thing it does.
+- **LINUXINSTALL-46** A launcher already in `~/.local/bin` that no install recorded and that equals
+  the release's (copied there by hand, `docs/install-linux-manual.md` step 3) is taken over: the
+  install records it, writes nothing, puts no `<name>.new` and says nothing but "unchanged". One that
+  differs and has no record is treated as the player's change (LINUXINSTALL-44). (the lead, #1120)
+- **LINUXINSTALL-47** A launcher's name that is a link, or is not a plain file (a folder, a pipe),
+  is left alone whatever it holds or points at: nothing is written through it or beside it (no
+  `<name>.new`: that copy is only for a changed plain file), it gets no line in the record, and the
+  output names it and says why ("left <name> in <folder>: it is a link" or "... it is not a plain
+  file"). (the lead, #1120)
+- **LINUXINSTALL-48** What the install makes only to move a file into place (the copy of a
+  launcher or of the command while it is put in place or put back) has a hidden name only the
+  installer uses (`.launcher-<name>.new-<pid>`, `.<name>.back-<pid>`), and the clean-up of an
+  install that was interrupted removes only names of that form whose process is gone. A player's
+  own `<name>.back-<number>`, `mabel.back-<number>` or folder of that kind is never removed. The
+  installer's own leftovers go: those of a killed run at the next run, and those of a run that
+  fails part way at once. (the lead, #1120)
+- **LINUXINSTALL-49** A `<name>.new` is replaced only while it is a plain file the install wrote:
+  the record (LINUXINSTALL-44) holds a line for it with the sha256 it still has. When it is
+  anything else (the player's own merge in it, a link, a folder, a file the record has no line
+  for) it is left as it is, the release's copy is not put anywhere, and the output says so naming
+  the file. A `.new` already equal to the release's copy is recorded and written no more.
+  (the lead, #1120)
+- **LINUXINSTALL-50** The closing line (LINUXINSTALL-45) names a launcher as its example only when
+  that launcher is in `~/.local/bin` as the release's own copy and the program it starts (the
+  path after `run --` in it) is present; it gives the command with its full path and the
+  manual's address on GitHub at the release's tag. When no launcher qualifies it is one line
+  saying what each console launcher needs, naming none as ready. (the lead, #1120)
+- **LINUXINSTALL-51** When every launcher the release holds is left alone (LINUXINSTALL-47), the
+  record loses the old lines of those launchers: a record that would be empty replaces a
+  non-empty one. A release with no launcher and no record writes none (LINUXINSTALL-45).
+  (the lead, #1120)
+- **LINUXINSTALL-52** A launcher already equal to the release's but not executable is made
+  executable and recorded. A folder where the record belongs stops the install before anything is
+  written. A first install that does not answer does not say an old install is kept. A launcher
+  kept as the player's says it isn't the one this installer put there, not that they changed it.
+  (the lead, #1120)
+- **LINUXINSTALL-53** The README and the manual give the install line itself, naming a release's
+  tag, and point at nothing that says the line isn't finished. (the lead, #1120)
 - _LINUXINSTALL-21 (not built: needs the updater, `updates.md` UPDATES-08 builds it in the Windows
   tester's build only) Automatic updates on Linux, with Settings' switch, from the same signed
   manifest. Until then re-running the install line updates._

@@ -1966,7 +1966,7 @@ Permissions page (a separate job).
   matches." and draws no group. Typing never changes the address.
 - **SETTINGS-374** A game's page has its own address, `#settings/games/<id>`; the id is matched
   against the games the PC lists and is never used to build a path or markup, so an id it doesn't
-  list opens the list. Breadcrumbs read Settings, Games, the game's title. Back from the game
+  list opens the list. Breadcrumbs read Settings, Supported games, the game's title. Back from the game
   returns to the same place in the list.
 - **SETTINGS-375** The game's page has a
   "Provided by" row, "<plugin name>" with its version, that opens that plugin's page
@@ -2315,7 +2315,7 @@ no longer a page. _(Restart Mabel is in the ticket's table but is **not built**:
   by: a web test that the commands and Copy are there for `other` and the clipboard gets them on
   the tap, and are not for Windows or an unanswered PC.
 - **SETTINGS-771** The commands are the ones that undo the install: `docs/install-linux-manual.md`
-  step 7 holds the same four lines, and each path in them is one `deploy/linux/install-release.sh`
+  step 7 holds the same lines, and each path in them is one `deploy/linux/install-release.sh`
   makes (its service name, unit folder, command folder and data folder). Proved by:
   `tests/linux-uninstall-commands.test.ts`.
 - **SETTINGS-425** A start the PC refused or lost reopens the Uninstall popup with the reason in

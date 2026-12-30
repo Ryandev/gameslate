@@ -241,6 +241,24 @@ No plugin text, path or URL is in any of it, and no route takes a path.
   or when the uninstaller's `DelTree`s differ from it. The runtime folder (the socket's, in the
   temporary folder) isn't on it: it holds only the socket, and the temporary folder is Windows'
   to clear.
+- **UNINSTALL-11** The commands that undo the Linux install (SETTINGS-770) also remove the console
+  launchers the install put in `~/.local/bin` (LINUXINSTALL-44), each only while it still equals
+  what the install recorded in `launchers.sha256`; one the player changed (or whose record is
+  gone) stays, and the commands print its name ("left <path>"). They run before the last command,
+  which removes the record with the data folder and must stay last (SETTINGS-771). A
+  `<name>.new` the install made beside a changed launcher goes the same way while it is still what
+  the install recorded for it (LINUXINSTALL-49); one the player changed stays.
+  (the lead, #1120)
+- **UNINSTALL-12** The same line removes only a plain file that is not a link: a launcher name that
+  is now a link, or not a plain file, stays whatever it points at, and the line prints "left <path>"
+  for it as it does for a changed one. (the lead, #1120)
+- **UNINSTALL-13** The line removes with `rm -f`, so an `rm` that asks first (an alias) doesn't
+  eat the record's next line and leave the launchers in place without a word. It runs under
+  `sh -c`, so a shell that isn't POSIX (fish) runs it. (the lead, #1120)
+- **UNINSTALL-14** After the loop the line names every `*-mabel` and `*-mabel.new` still in
+  `~/.local/bin`, whether or not the record had a line for it: a differing hand copy, a link, a
+  `.new` the player changed, and all of them when the record is gone (a hand install: no error
+  from a missing file). (the lead, #1120)
 
 ## Not in this slice
 

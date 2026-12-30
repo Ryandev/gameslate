@@ -9,11 +9,12 @@ export const LINUX_UNINSTALL_SAYS =
 export const LINUX_UNINSTALL_COMMANDS = [
     'systemctl --user disable --now mabel.service',
     'rm -f ~/.config/systemd/user/mabel.service ~/.local/bin/mabel',
+    'sh -c \'cd ~/.local/bin && { [ -f ~/.local/share/mabel/launchers.sha256 ] && while read -r h n; do [ ! -L "$n" ] && [ -f "$n" ] && echo "$h  $n" | sha256sum -c --status && rm -f "$n"; done < ~/.local/share/mabel/launchers.sha256; for f in *-mabel *-mabel.new; do if [ -e "$f" ] || [ -L "$f" ]; then echo "left ~/.local/bin/$f"; fi; done; }\'',
     'systemctl --user daemon-reload',
     '~/.local/share/mabel/gs-steam-entry shortcut remove && rm -rf ~/.local/share/mabel',
 ].join('\n');
 export const LINUX_UNINSTALL_STAYS =
-    'Your notes, pins and settings (~/.config/mabel) and cache (~/.cache/mabel) stay: delete those folders too to remove them. The last command also removes the plugins you added, the map builds and the downloads, which are kept inside ~/.local/share/mabel. A launch option you set in Steam stays until you remove it there.';
+    "Your notes, pins and settings (~/.config/mabel) and cache (~/.cache/mabel) stay: delete those folders too to remove them. The last command also removes the plugins you added, the map builds and the downloads, which are kept inside ~/.local/share/mabel. A launch option you set in Steam stays until you remove it there. A console launcher in ~/.local/bin that isn't the one the install put there stays too, and so does a copy of one ending in .new that you changed: the commands print the names of what stays.";
 export function LinuxCommands() {
     return (
         <div className="settings-plate">

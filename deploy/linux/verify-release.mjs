@@ -54,10 +54,13 @@ export const TAG_COPIES = {
     LICENSE: 'LICENSE',
     'THIRD_PARTY_NOTICES.md': 'THIRD_PARTY_NOTICES.md',
 };
-/** Files the installer never reads or runs: the other console wrappers, the README and the plugin
+/** Files the installer never reads or runs: the README and the plugin
  * exception, which it doesn't copy (web/ holds one: packages/web/vite.config.ts). (The two licence
  * files are copied, so they are tag copies.) */
-const INERT = [/^README\.md$/, /^PLUGIN-EXCEPTION\.md$/, /^bin\/[a-z0-9]+-mabel$/];
+const INERT = [/^README\.md$/, /^PLUGIN-EXCEPTION\.md$/];
+/** A console launcher, which the installer puts in the home folder's bin (LINUXINSTALL-42): the
+ * tag's copy of it is `deploy/<its name>`. None is required, but any there must equal that copy. */
+const LAUNCHER = /^bin\/([a-z0-9]+-mabel)$/;
 
 const sha256 = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const refuse = message => {
@@ -251,7 +254,7 @@ function filesUnder(dir, prefix = '') {
 export function classify(rel) {
     if (SIGNED_FILES.includes(rel) || SIGNED_FOLDERS.some(f => rel.startsWith(`${f}/`)))
         return 'signed';
-    if (rel in TAG_COPIES) return 'tag';
+    if (rel in TAG_COPIES || LAUNCHER.test(rel)) return 'tag';
     return INERT.some(re => re.test(rel)) ? 'inert' : null;
 }
 
@@ -274,7 +277,9 @@ export function checkTree({ tree, manifest, rawDir }) {
             if (bytes.length !== want.size || sha256(bytes) !== want.sha256)
                 refuse(`${rel} isn't what the signed manifest says`);
         } else if (how === 'tag') {
-            const copy = fs.readFileSync(path.join(rawDir, TAG_COPIES[rel]));
+            const copyPath = path.join(rawDir, TAG_COPIES[rel] ?? LAUNCHER.exec(rel)?.[1] ?? rel);
+            if (!fs.existsSync(copyPath)) refuse(`the release's tag has no copy of ${rel}`);
+            const copy = fs.readFileSync(copyPath);
             if (!copy.equals(fs.readFileSync(path.join(tree, rel))))
                 refuse(`${rel} isn't the copy in the release's tag`);
         }

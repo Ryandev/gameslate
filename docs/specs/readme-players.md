@@ -18,7 +18,8 @@ maintainer, 2026-12-23: write the wording, including the AI statement, and he re
 - **README-03** The picture is a file in the repo that shows Freedoom or Mabel's own screen,
   never a commercial game's: it is one of the approved Freedoom screens in `tests/ui-baselines/`.
 - **README-04** Install names both Windows and Linux, the Windows installer by the name the release
-  carries, and does not claim a one-step Linux install while #23 is open.
+  carries, and gives the one-line Linux install (`docs/specs/linux-install.md`) beside the manual
+  steps, with no word that it is unfinished.
 - **README-05** Every project the Credits section links is one a pinned plugin's manifest credits,
   by URL; the README says nothing is credited that no plugin uses.
 - **README-06** The README holds the AI statement (how AI is used, who is responsible, how it is

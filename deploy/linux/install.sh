@@ -159,6 +159,8 @@ main() {
   for path in deploy/linux/verify-release.mjs deploy/linux/install-release.sh deploy/linux/print-address.mjs \
     deploy/linux/node-pin deploy/update-keys/root.json deploy/update-keys/release-key.json \
     deploy/mabel.service deploy/mabel LICENSE THIRD_PARTY_NOTICES.md \
+    deploy/n64-mabel deploy/ps1-mabel deploy/ngc-mabel deploy/dreamcast-mabel \
+    deploy/ps3-mabel deploy/xbox360-mabel \
     deploy/gs-steam-entry deploy/gs-steam-entry.mjs packages/daemon/src/install/known-plugins.json; do
     # refs/tags/: a branch that shares the tag's name can't stand in for it
     fetch "$RAW/refs/tags/$TAG/$path" "$WORK/raw/${path##*/}"
