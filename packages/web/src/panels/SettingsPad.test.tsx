@@ -16,8 +16,7 @@ import path from 'node:path';
 
 /** The page, in the document so the focus can be in it. */
 function shown(over: Partial<SettingsPageProps> = {}) {
-    const r = render(<SettingsPage {...settingsProps(over)} />);
-    document.body.append(r.container);
+    const r = render(<SettingsPage {...settingsProps(over)} />, { attached: true });
     return r;
 }
 

@@ -12,9 +12,12 @@ Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
 /* every root still mounted when a test ends is unmounted, so a fetch the component started can't
  * resolve into a render after jsdom is torn down ("window is not defined", which failed a full
  * check on 2026-12-12 from AiSection.test.tsx) */
-const mounted = new Set<Root>();
+const mounted = new Map<Root, HTMLElement>();
 afterEach(() => {
-    for (const root of mounted) act(() => root.unmount());
+    for (const [root, container] of mounted) {
+        act(() => root.unmount());
+        container.remove();
+    }
     mounted.clear();
 });
 
@@ -41,7 +44,15 @@ export function spokenDescription(el: Element, root: ParentNode): string | null 
         .join(' ');
 }
 
-export function render(ui: ReactElement): {
+export function render(
+    ui: ReactElement,
+    options: {
+        /** attach the container to document.body BEFORE the first render, as a browser has a page:
+         * a page that places the focus while it first draws loses it in a detached container,
+         * so every focus test sets this (#1100) */
+        attached?: boolean;
+    } = {},
+): {
     container: HTMLElement;
     /** the button whose text is or matches `name` */
     button: (name: string | RegExp) => HTMLButtonElement | undefined;
@@ -55,8 +66,9 @@ export function render(ui: ReactElement): {
     unmount: () => void;
 } {
     const container = document.createElement('div');
+    if (options.attached === true) document.body.append(container);
     const root = createRoot(container);
-    mounted.add(root);
+    mounted.set(root, container);
     act(() => root.render(ui));
     return {
         container,
@@ -64,6 +76,7 @@ export function render(ui: ReactElement): {
         unmount: () => {
             mounted.delete(root);
             act(() => root.unmount());
+            container.remove();
         },
         button: name =>
             [...container.querySelectorAll('button')].find(b => {
