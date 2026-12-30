@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { CloseUpSchema } from '@mabelguide/sdk';
+import { CloseUpSchema, LocalManifestSchema } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import {
     DEMO_CLOSEUP_GAME_DIR,
@@ -44,5 +44,15 @@ describe('MAP-620: the demo floor of made-up rooms has close pictures', () => {
         expect(assets.maps).toContain(DEMO_CLOSEUP_LAYER);
         const committed = fs.readdirSync(path.join(DEMO_CLOSEUP_GAME_DIR, 'maps'));
         for (const name of demoCloseUpFiles().keys()) expect(committed).not.toContain(name);
+    });
+
+    it("MAP-620: the demo game's whole built-maps file is one the app reads (a floor of one landmark made it unreadable)", () => {
+        const raw: unknown = JSON.parse(
+            fs.readFileSync(path.join(DEMO_CLOSEUP_GAME_DIR, 'manifest.json'), 'utf8'),
+        );
+        const parsed = LocalManifestSchema.safeParse(raw);
+        expect(parsed.error?.issues ?? []).toEqual([]);
+        const layers = parsed.data?.locations.woodfall_temple?.map?.layers ?? [];
+        expect(layers.map(l => l.id)).toContain(DEMO_CLOSEUP_LAYER);
     });
 });

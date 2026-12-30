@@ -369,6 +369,20 @@
                 "world": [0, 0, -430],
                 "kind": "entry",
                 "spoilerFree": true
+              },
+              {
+                "id": "demo_closeup_west",
+                "label": "West door",
+                "world": [-300, 0, 0],
+                "kind": "entry",
+                "spoilerFree": true
+              },
+              {
+                "id": "demo_closeup_east",
+                "label": "East door",
+                "world": [300, 0, 0],
+                "kind": "entry",
+                "spoilerFree": true
               }
             ]
           },
