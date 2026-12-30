@@ -92,7 +92,7 @@ const link = (r: ReturnType<typeof open>, text: string) =>
 /* by key: focus the control, Enter (the keydown first, as a keyboard sends it, then the click it makes) */
 const enter = async (el: HTMLElement | undefined) => {
     expect(el, 'the control to press').toBeDefined();
-    /* a player's next press comes after the page's quiet time (STEAMENTRY-27) */
+    /* a player's next press comes after the page's quiet time (STEAMENTRY-28) */
     skipQuietTime();
     el?.focus();
     key('Enter', el);

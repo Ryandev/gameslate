@@ -8,7 +8,7 @@ import { settingsProps } from '../testing/settingsProps.js';
 import { SettingsPage } from './SettingsPage.js';
 
 /*
- * STEAMENTRY-27 (#1100): a double press on a row that opens a page never presses the control the page
+ * STEAMENTRY-28 (#1100): a double press on a row that opens a page never presses the control the page
  * puts in focus. Through the real SettingsPage, by key, on fake timers: the clock (performance.now
  * too, no clock passed to the code) only moves when a test moves it, so the 300 ms window is stepped,
  * never waited for.
@@ -156,7 +156,7 @@ const ROWS: {
     },
 ];
 
-describe('STEAMENTRY-27: the second press of a double press does nothing', () => {
+describe('STEAMENTRY-28: the second press of a double press does nothing', () => {
     it.each(ROWS)('$name', async ({ via, row, hash, untouched }) => {
         const r = open();
         await reach(r, via);

@@ -396,7 +396,7 @@ describe('STEAMENTRY-22: Settings itself makes the sound', () => {
             );
         const sw = find();
         expect(sw?.getAttribute('aria-checked')).toBe('true');
-        /* the page put this switch in focus just now: a press straight after is a double press's (STEAMENTRY-27) */
+        /* the page put this switch in focus just now: a press straight after is a double press's (STEAMENTRY-28) */
         skipQuietTime();
         heard.push([]);
         act(() => {

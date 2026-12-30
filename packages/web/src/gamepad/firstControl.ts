@@ -5,7 +5,7 @@ import { DIALOGS } from './dialogs.js';
 const WAIT_MS = 5000;
 
 /** How long after the page itself places the focus a press is ignored: a second press of a double
- * press must not land on the control the first one opened (STEAMENTRY-27). */
+ * press must not land on the control the first one opened (STEAMENTRY-28). */
 export const PLACED_QUIET_MS = 300;
 
 /* the last control a wait (or the kept row) put the focus on, and when (monotonic clock) */

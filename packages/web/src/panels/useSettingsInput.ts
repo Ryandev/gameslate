@@ -60,7 +60,7 @@ export function useSettingsInput(
     }, [page]);
     /* a click of the control the page has just put in focus, with no pointer (detail 0: what Enter,
      * Space and a pad's A make), is the second of a double press, not a choice: the first press opened
-     * the page (STEAMENTRY-27). A finger's or a mouse's click has a detail and is never held. */
+     * the page (STEAMENTRY-28). A finger's or a mouse's click has a detail and is never held. */
     useEffect(() => {
         const onClick = (ev: MouseEvent) => {
             if (ev.detail !== 0 || !pressedTooSoon(ev.target)) return;
