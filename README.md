@@ -66,11 +66,13 @@ Those two on Windows, beside Linux:
 - They have been checked place by place, not played through: later dungeons' items, other forms and
   randomizer files haven't been watched on Windows.
 
-**Linux.** Download `gameslate-<version>.tar.gz` from the
+**Linux.** The project's site (linked at the top) gives a one-line install: it checks the release
+before it runs anything, puts GameSlate and its console launchers (`n64-gameslate` and the like)
+in your home folder, and starts it. It doesn't update itself: run the line again to update. To do
+it by hand, download `gameslate-<version>.tar.gz` from the
 [latest release](https://github.com/Ryandev/gameslate/releases/latest) and follow the
 [manual install steps](docs/install-linux-manual.md): unpack it, add Node.js, start
-`gameslate daemon`, and launch your games through `gameslate run`. A one-step installer is being
-built (#23) and is not finished.
+`gameslate daemon`, and launch your games through `gameslate run`.
 
 Then, on either system, open GameSlate in a browser on the PC, press "Connect a phone or tablet"
 (on Linux without a tray, `gameslate connect` opens the same page), or turn on "Let other devices on

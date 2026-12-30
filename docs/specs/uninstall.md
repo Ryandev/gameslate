@@ -241,6 +241,13 @@ No plugin text, path or URL is in any of it, and no route takes a path.
   or when the uninstaller's `DelTree`s differ from it. The runtime folder (the socket's, in the
   temporary folder) isn't on it: it holds only the socket, and the temporary folder is Windows'
   to clear.
+- **UNINSTALL-11** The commands that undo the Linux install (SETTINGS-770) also remove the console
+  launchers the install put in `~/.local/bin` (LINUXINSTALL-44), each only while it still equals
+  what the install recorded in `launchers.sha256`; one the player changed (or whose record is
+  gone) stays, and the commands print its name ("left <path>"). They run before the last command,
+  which removes the record with the data folder and must stay last (SETTINGS-771). A
+  `<name>.new` the install made beside a changed launcher is the player's to delete.
+  (the lead, #1120)
 
 ## Not in this slice
 

@@ -2313,7 +2313,7 @@ no longer a page. _(Restart GameSlate is in the ticket's table but is **not buil
   by: a web test that the commands and Copy are there for `other` and the clipboard gets them on
   the tap, and are not for Windows or an unanswered PC.
 - **SETTINGS-771** The commands are the ones that undo the install: `docs/install-linux-manual.md`
-  step 7 holds the same four lines, and each path in them is one `deploy/linux/install-release.sh`
+  step 7 holds the same lines, and each path in them is one `deploy/linux/install-release.sh`
   makes (its service name, unit folder, command folder and data folder). Proved by:
   `tests/linux-uninstall-commands.test.ts`.
 - **SETTINGS-425** A start the PC refused or lost reopens the Uninstall popup with the reason in

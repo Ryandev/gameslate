@@ -78,12 +78,16 @@ describe('the README', () => {
         expect(readme).toContain('Freedoom');
     });
 
-    it('README-04: names Windows and Linux, and claims no one-step Linux install', () => {
+    it('README-04: names Windows and Linux, and gives the one-line Linux install with no word that it is unfinished', () => {
         const install = section('Install');
         expect(install).toContain('GameSlate-<version>-Setup.exe');
         expect(install).toContain('**Linux.**');
-        expect(install).toMatch(/one-step installer is being\s+built \(#23\) and is not finished/);
+        expect(install).toContain('one-line install');
+        expect(install).toContain('docs/install-linux-manual.md');
+        expect(install).not.toMatch(/is not\s+finished|being\s+built/);
         expect(install).not.toMatch(/curl[^\n]*\| *sh/);
+        const manual = fs.readFileSync(path.join(ROOT, 'docs/install-linux-manual.md'), 'utf8');
+        expect(manual).not.toMatch(/is not\s+finished/);
     });
 
     it('README-05: every credited link is credited by a pinned plugin', () => {

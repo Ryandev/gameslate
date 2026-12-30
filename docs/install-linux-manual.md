@@ -1,8 +1,9 @@
 # Installing GameSlate on Linux by hand
 
 These are the manual steps for a Linux PC (x86-64), moved here from the README when it was
-rewritten for players (#313). The one-step install (`docs/specs/linux-install.md`, #23) is not
-finished, so this is still how it is done. The phone must be on the same network.
+rewritten for players (#313). The one-line install (`docs/specs/linux-install.md`, offered on the
+project's site) does all of this for you; these steps are for doing it by hand. The phone must be
+on the same network.
 
 1. Download `gameslate-<version>.tar.gz` from the
    [releases](https://github.com/Ryandev/gameslate/releases), check it against the `.sha256`
@@ -60,12 +61,16 @@ finished, so this is still how it is done. The phone must be on the same network
    ```
    systemctl --user disable --now gameslate.service
    rm -f ~/.config/systemd/user/gameslate.service ~/.local/bin/gameslate
+   (cd ~/.local/bin && while read -r h n; do [ -e "$n" ] || continue; echo "$h  $n" | sha256sum -c --status && rm "$n" || echo "left ~/.local/bin/$n"; done) < ~/.local/share/gameslate/launchers.sha256
    systemctl --user daemon-reload
    ~/.local/share/gameslate/gs-steam-entry shortcut remove && rm -rf ~/.local/share/gameslate
    ```
    The first stops the service and takes it out of your login; the second removes the unit and the
-   `gameslate` command (a launch wrapper you copied into `~/.local/bin` by hand, such as
-   `n64-gameslate`, is yours to delete); the last takes GameSlate out of Steam, if you
+   `gameslate` command; the third removes the console launchers (`n64-gameslate` and the like) the
+   one-line install put in `~/.local/bin`, each only if it is still the file the install recorded
+   (one you changed, or copied there by hand, stays and its name is printed, as does any
+   `<name>.new` the install left beside it: delete those yourself; with a hand install there is
+   no record, so it prints an error and removes none); the last takes GameSlate out of Steam, if you
    added it there (Steam has to be closed, or it says so and stops), then removes the program folder, which also holds the
    plugins you added (`installed`), map builds (`local-assets`) and `downloads`. Your notes, pins
    and settings (`~/.config/gameslate`) and cache (`~/.cache/gameslate`) stay: delete them too to

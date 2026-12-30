@@ -42,6 +42,10 @@ const VERSION = '1.2.3';
 /* the entry in Steam and its helper (docs/specs/steam-entry.md) */
 const STEAM_ENTRY = ['gs-steam-entry', 'gs-steam-entry.mjs'];
 /* the core's index of plugins, as the tag holds it: made-up ids, so no real plugin is named here */
+/* the console launchers the release puts in bin/, read from the tool that packs it: [repo file, name] */
+const LAUNCHERS = RELEASE_FILES.filter(
+    ([, to]) => to.startsWith('bin/') && to !== 'bin/gameslate',
+).map(([from, to]) => [from, to.slice('bin/'.length)] as const);
 const INDEX_PATH = 'packages/daemon/src/install/known-plugins.json';
 const INDEX_IDS = ['alpha-game', 'beta-game', 'gamma-game'];
 const NODE_VERSION = 'v24.24.0';
@@ -109,7 +113,12 @@ interface Tamper {
     tagStatement?: string;
     /** a Node tarball of other bytes than the one every release in this test pins */
     newNode?: boolean;
+    /** other text for a console launcher, the same in the release and its tag */
+    launchers?: Record<string, string>;
 }
+
+const launcherText = (from: string, name: string, tamper: Tamper): Buffer | string =>
+    tamper.launchers?.[name] ?? read(REPO, from);
 
 interface Built {
     version: string;
@@ -198,7 +207,8 @@ function build(version: string, changes: Tamper = {}): Built {
     write(path.join(folder, 'PLUGIN-EXCEPTION.md'), 'PLUGIN-EXCEPTION.md');
     for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.md'])
         fs.cpSync(path.join(REPO, name), path.join(folder, name));
-    write(path.join(folder, 'bin/n64-gameslate'), '#!/bin/sh\n');
+    for (const [from, name] of LAUNCHERS)
+        write(path.join(folder, 'bin', name), launcherText(from, name, tamper), 0o755);
     fs.cpSync(path.join(REPO, 'deploy/gameslate'), path.join(folder, 'bin/gameslate'));
     for (const name of STEAM_ENTRY)
         fs.cpSync(path.join(REPO, 'deploy', name), path.join(folder, name));
@@ -285,6 +295,9 @@ function build(version: string, changes: Tamper = {}): Built {
         ['deploy/update-keys/root.json', Buffer.from(rootText)],
         ['deploy/gameslate.service', read(REPO, 'deploy/gameslate.service')],
         ['deploy/gameslate', read(REPO, 'deploy/gameslate')],
+        ...LAUNCHERS.map(
+            ([from, name]) => [from, Buffer.from(launcherText(from, name, tamper))] as const,
+        ),
         ...STEAM_ENTRY.map(name => [`deploy/${name}`, read(REPO, 'deploy', name)] as const),
         ...(tamper.steamEntry === undefined
             ? []
@@ -1775,6 +1788,195 @@ describe('updates, reruns and what they leave behind', () => {
         for (const mine of ['.local/bin/gameslate', '.config/systemd/user/gameslate.service'])
             expect(fs.lstatSync(path.join(pc.home, mine)).isFile()).toBe(true);
         expect(fs.statSync(path.join(pc.home, '.local/bin/gameslate')).mode & 0o111).not.toBe(0);
+    });
+});
+
+/* LINUXINSTALL-42 to 45: the console launchers in the download's bin/ (#1120) */
+describe('the console launchers', () => {
+    const dataOf = (pc: Pc): string => path.join(pc.home, '.local/share/gameslate');
+    const binOf = (pc: Pc, ...rest: string[]): string => path.join(pc.home, '.local/bin', ...rest);
+    const names = LAUNCHERS.map(([, name]) => name);
+    const first = names[0] ?? 'no-launcher';
+    const second = names[1] ?? 'no-launcher';
+    const recordLines = (pc: Pc): string[] =>
+        fs
+            .readFileSync(path.join(dataOf(pc), 'launchers.sha256'), 'utf8')
+            .split('\n')
+            .filter(Boolean)
+            .sort();
+    const lineOf = (name: string, text: Buffer | string): string => `${sha256(text)}  ${name}`;
+    /* the installer inside an unpacked release, run by hand against an install that already has Node */
+    const runIn = (pc: Pc, built: Built, extra: Record<string, string> = {}): Promise<Run> => {
+        const sha = read(dataOf(pc), 'node/.gameslate-node-sha256').toString().trim();
+        const installer = path.join(
+            built.dirs.stage,
+            `gameslate-${built.version}/install-release.sh`,
+        );
+        return pc.run(
+            extra,
+            [],
+            `sh "${installer}" --node "${path.join(dataOf(pc), 'node')}" --node-sha256 ${sha} < /dev/null\n`,
+        );
+    };
+    const stageBin = (built: Built, ...rest: string[]): string =>
+        path.join(built.dirs.stage, `gameslate-${built.version}/bin`, ...rest);
+    const changed = (): Record<string, string> => ({
+        [first]: '#!/bin/sh\n# the next first\n',
+        [second]: '#!/bin/sh\n# the next second\n',
+    });
+
+    it('LINUXINSTALL-42, 43, 44: puts every launcher the release packs beside the command, at mode 755, and records them', async () => {
+        expect(names.length).toBeGreaterThan(5);
+        server.publish(build(VERSION));
+        const pc = newPc(server);
+        const run = await pc.run();
+        expect(run.code, run.err).toBe(0);
+        for (const [from, name] of LAUNCHERS) {
+            expect(read(binOf(pc, name)).equals(read(REPO, from)), name).toBe(true);
+            expect(fs.statSync(binOf(pc, name)).mode & 0o777, name).toBe(0o755);
+        }
+        expect(fs.readdirSync(binOf(pc)).sort()).toEqual(['gameslate', ...names].sort());
+        expect(recordLines(pc)).toEqual(
+            LAUNCHERS.map(([from, name]) => lineOf(name, read(REPO, from))).sort(),
+        );
+    });
+
+    it('LINUXINSTALL-43: a rerun writes nothing and says so', async () => {
+        server.publish(build(VERSION));
+        const pc = newPc(server);
+        expect((await pc.run()).code).toBe(0);
+        const files = [...names.map(n => binOf(pc, n)), path.join(dataOf(pc), 'launchers.sha256')];
+        const before = files.map(f => fs.statSync(f).mtimeMs);
+        const run = await pc.run();
+        expect(run.code, run.err).toBe(0);
+        expect(run.out).toContain('Nothing to change');
+        expect(run.out).toContain('the console launchers are in');
+        expect(run.out).toContain('(already as it should be)');
+        expect(files.map(f => fs.statSync(f).mtimeMs)).toEqual(before);
+        expect(fs.readdirSync(binOf(pc)).sort()).toEqual(['gameslate', ...names].sort());
+    });
+
+    it('LINUXINSTALL-44: an update replaces a launcher nobody changed, and keeps one the player changed with the new one beside it', async () => {
+        server.publish(build('1.2.3'));
+        const pc = newPc(server);
+        expect((await pc.run()).code).toBe(0);
+        const original = read(binOf(pc, first));
+        fs.writeFileSync(binOf(pc, first), '#!/bin/sh\n# mine\n', { mode: 0o755 });
+        const next = changed();
+        server.publish(build('1.3.0', { launchers: next }));
+        const run = await pc.run();
+        expect(run.code, run.err).toBe(0);
+        expect(read(binOf(pc, first)).toString()).toBe('#!/bin/sh\n# mine\n');
+        expect(read(binOf(pc, `${first}.new`)).toString()).toBe(next[first]);
+        expect(fs.statSync(binOf(pc, `${first}.new`)).mode & 0o777).toBe(0o755);
+        expect(read(binOf(pc, second)).toString()).toBe(next[second]);
+        expect(fs.existsSync(binOf(pc, `${second}.new`))).toBe(false);
+        expect(run.out).toContain(`${first}.new`);
+        expect(run.out).toContain('you changed');
+        /* the record keeps what the install put in the changed one's place, and has the replaced one's new copy */
+        expect(recordLines(pc)).toContain(lineOf(first, original));
+        expect(recordLines(pc)).toContain(lineOf(second, next[second] ?? ''));
+        /* a rerun leaves both as they are, and still says the player's file was kept */
+        const again = await pc.run();
+        expect(again.code, again.err).toBe(0);
+        expect(read(binOf(pc, first)).toString()).toBe('#!/bin/sh\n# mine\n');
+        expect(read(binOf(pc, `${first}.new`)).toString()).toBe(next[first]);
+        expect(again.out).toContain(`${first}.new`);
+    });
+
+    it('LINUXINSTALL-44: a launcher already there that no install recorded is kept, not overwritten', async () => {
+        server.publish(build(VERSION));
+        const pc = newPc(server);
+        write(binOf(pc, first), '#!/bin/sh\n# copied by hand\n', 0o755);
+        const run = await pc.run();
+        expect(run.code, run.err).toBe(0);
+        expect(read(binOf(pc, first)).toString()).toBe('#!/bin/sh\n# copied by hand\n');
+        expect(fs.existsSync(binOf(pc, `${first}.new`))).toBe(true);
+        expect(recordLines(pc).some(line => line.endsWith(`  ${first}`))).toBe(false);
+        expect(recordLines(pc)).toHaveLength(names.length - 1);
+    });
+
+    it('LINUXINSTALL-43: an update that does not start puts the launchers and their record back', async () => {
+        server.publish(build('1.2.3'));
+        const pc = newPc(server);
+        expect((await pc.run()).code).toBe(0);
+        const oldRecord = recordLines(pc);
+        const oldFirst = read(binOf(pc, first));
+        write(path.join(pc.state, 'restart-fails-once'), '');
+        server.publish(build('1.3.0', { launchers: changed() }));
+        const run = await pc.run();
+        expect(run.code).toBe(1);
+        expect(run.err).toContain('The old install is put back');
+        expect(read(binOf(pc, first)).equals(oldFirst)).toBe(true);
+        expect(recordLines(pc)).toEqual(oldRecord);
+        expect(fs.readdirSync(binOf(pc)).sort()).toEqual(['gameslate', ...names].sort());
+    });
+
+    it('LINUXINSTALL-42, 43: a launcher added to the download is installed with no change to the script, and taken away again when the update is put back', async () => {
+        server.publish(build('1.2.3'));
+        const pc = newPc(server);
+        expect((await pc.run()).code).toBe(0);
+        const installer = read(LINUX, 'install-release.sh').toString();
+        for (const name of names) expect(installer, name).not.toContain(name);
+        const added = 'zz-gameslate';
+        const failing = build('1.3.0');
+        write(stageBin(failing, added), '#!/bin/sh\n# added\n', 0o644);
+        write(path.join(pc.state, 'restart-fails-once'), '');
+        const failed = await runIn(pc, failing);
+        expect(failed.code).toBe(1);
+        expect(fs.existsSync(binOf(pc, added))).toBe(false);
+        const fine = build('1.3.0');
+        write(stageBin(fine, added), '#!/bin/sh\n# added\n', 0o644);
+        const run = await runIn(pc, fine);
+        expect(run.code, run.err).toBe(0);
+        expect(read(binOf(pc, added)).toString()).toBe('#!/bin/sh\n# added\n');
+        expect(fs.statSync(binOf(pc, added)).mode & 0o777).toBe(0o755);
+        expect(recordLines(pc)).toContain(lineOf(added, '#!/bin/sh\n# added\n'));
+    });
+
+    it('LINUXINSTALL-45: the end says how to start a console game, before the Steam question and the page', async () => {
+        server.publish(build(VERSION));
+        const pc = newPc(server);
+        const run = await pc.run();
+        expect(run.code, run.err).toBe(0);
+        const line = run.out.split('\n').find(l => l.includes('console game'));
+        expect(line).toBeDefined();
+        expect(line).toContain('docs/install-linux-manual.md');
+        expect(names.some(n => line?.includes(`such as ${n} <game>`))).toBe(true);
+        expect(run.out.indexOf('console game')).toBeLessThan(run.out.indexOf('FAKE install-open'));
+        expect(run.out.trimEnd().endsWith('FAKE install-open ran')).toBe(true);
+    });
+
+    it('LINUXINSTALL-45: a release with no launcher says nothing of consoles and writes no record', async () => {
+        server.publish(build('1.2.3'));
+        const pc = newPc(server);
+        expect((await pc.run()).code).toBe(0);
+        fs.rmSync(path.join(dataOf(pc), 'launchers.sha256'));
+        const bare = build('1.2.3');
+        for (const name of names) fs.rmSync(stageBin(bare, name));
+        const run = await runIn(pc, bare);
+        expect(run.code, run.err).toBe(0);
+        expect(run.out).not.toContain('console game');
+        expect(fs.existsSync(path.join(dataOf(pc), 'launchers.sha256'))).toBe(false);
+    });
+
+    it("LINUXINSTALL-42: the check knows every launcher the release packs, and refuses one that isn't the tag's", () => {
+        for (const name of names) {
+            expect(classify(`bin/${name}`), name).toBe('tag');
+            expect(STUB, name).toContain(`deploy/${name}`);
+        }
+        expect(classify('bin/not-a-launcher.sh')).toBeNull();
+        const check = (built: Built) =>
+            verifyRelease({
+                ...built.dirs,
+                rootText: built.rootText,
+                tag: `v${VERSION}`,
+                nowMs: NOW,
+            });
+        expect(() => check(build(VERSION, { launchers: { [first]: 'a' } }))).not.toThrow();
+        const tampered = build(VERSION);
+        write(stageBin(tampered, first), '#!/bin/sh\nevil\n');
+        expect(() => check(tampered)).toThrow(`bin/${first} isn't the copy in the release's tag`);
     });
 });
 

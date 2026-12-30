@@ -9,11 +9,12 @@ export const LINUX_UNINSTALL_SAYS =
 export const LINUX_UNINSTALL_COMMANDS = [
     'systemctl --user disable --now gameslate.service',
     'rm -f ~/.config/systemd/user/gameslate.service ~/.local/bin/gameslate',
+    '(cd ~/.local/bin && while read -r h n; do [ -e "$n" ] || continue; echo "$h  $n" | sha256sum -c --status && rm "$n" || echo "left ~/.local/bin/$n"; done) < ~/.local/share/gameslate/launchers.sha256',
     'systemctl --user daemon-reload',
     '~/.local/share/gameslate/gs-steam-entry shortcut remove && rm -rf ~/.local/share/gameslate',
 ].join('\n');
 export const LINUX_UNINSTALL_STAYS =
-    'Your notes, pins and settings (~/.config/gameslate) and cache (~/.cache/gameslate) stay: delete those folders too to remove them. The last command also removes the plugins you added, the map builds and the downloads, which are kept inside ~/.local/share/gameslate. A launch option you set in Steam stays until you remove it there.';
+    "Your notes, pins and settings (~/.config/gameslate) and cache (~/.cache/gameslate) stay: delete those folders too to remove them. The last command also removes the plugins you added, the map builds and the downloads, which are kept inside ~/.local/share/gameslate. A launch option you set in Steam stays until you remove it there. A console launcher in ~/.local/bin that you changed stays too (the commands print its name), with any copy of the release's beside it ending in .new.";
 export function LinuxCommands() {
     return (
         <div className="settings-plate">

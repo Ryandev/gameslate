@@ -101,6 +101,11 @@ NEW="$DATA/.new-$$"
 OLD="$DATA/.old-$$"
 CMD_NEW="$BIN/.gameslate.new-$$"
 UNIT_NEW="$UNIT_DIR/.$SERVICE.new-$$"
+# the console launchers in the download's bin/ (LINUXINSTALL-42): what the install put in $BIN, and the
+# record of its sha256s that tells the player's own changes from an older release's copy (LINUXINSTALL-44)
+LAUNCHER_RECORD="$DATA/launchers.sha256"
+LAUNCHER_RECORD_NEW="$DATA/.new-launchers-$$"
+LAUNCH_PUT=''
 STATUS=''
 WANTED_NEW=''
 UNIT_CHECK=''
@@ -118,7 +123,8 @@ leave() {
     back_out
     echo "GameSlate install: it ended before it was done. $BACK_NOTE" >&2
   fi
-  rm -f "$CMD_NEW" "$UNIT_NEW" "$UNIT_CHECK" "$WANTED_NEW"
+  rm -f "$CMD_NEW" "$UNIT_NEW" "$UNIT_CHECK" "$WANTED_NEW" "$LAUNCHER_RECORD_NEW"
+  for left in $LAUNCH_PUT; do rm -f "$BIN/.gameslate-$left.new-$$"; done
   [ -z "$STATUS" ] || rm -f "$STATUS"
   chmod -R u+rwX "$NEW" 2> /dev/null || true
   rm -rf "$NEW"
@@ -264,7 +270,7 @@ remove_stale() {
 }
 # a stale .old-* is not among them: it can be all that is left of the old install, and goes only once
 # this run's new install has answered
-remove_stale "$DATA"/.new-* "$BIN"/.gameslate.new-* "$BIN"/gameslate.back-* "$UNIT_DIR"/.gameslate.service.new-* "$UNIT_DIR"/.gameslate.service.desktop-* "$UNIT_DIR"/gameslate.service.back-*
+remove_stale "$DATA"/.new-* "$BIN"/.gameslate.new-* "$BIN"/.gameslate-*.new-* "$BIN"/gameslate.back-* "$BIN"/*-gameslate.back-* "$BIN"/*-gameslate.new.back-* "$UNIT_DIR"/.gameslate.service.new-* "$UNIT_DIR"/.gameslate.service.desktop-* "$UNIT_DIR"/gameslate.service.back-*
 
 # --- the plugin choice (PLUGINS-05, 27, 86 to 88): made ready here, moved in with the swap ------------
 # The daemon reads it once, when it starts. A list or none is written when given; the default (all of
@@ -300,6 +306,59 @@ if same_file "$HERE/bin/gameslate" "$BIN/gameslate"; then :; else
   ready_file "$HERE/bin/gameslate" "$BIN/gameslate" "$CMD_NEW" 755
 fi
 
+# --- the console launchers: every other file in the download's bin/, made ready the same way --------
+# The list is what the download holds (LINUXINSTALL-42), never a list here. A launcher that differs
+# from the release's is replaced only while it is what the install recorded (LINUXINSTALL-44); any
+# other is the player's: it stays, and the release's copy is put beside it as <name>.new.
+LAUNCHERS=''
+LAUNCH_KEPT=''
+# launcher_recorded <name>: the sha256 the install recorded for it, or nothing
+launcher_recorded() {
+  [ -f "$LAUNCHER_RECORD" ] || return 0
+  while read -r rec_sha rec_name; do
+    if [ "$rec_name" = "$1" ]; then echo "$rec_sha"; return 0; fi
+  done < "$LAUNCHER_RECORD"
+  return 0
+}
+for src in "$HERE"/bin/*; do
+  [ -f "$src" ] || continue
+  name="${src##*/}"
+  [ "$name" != gameslate ] || continue
+  LAUNCHERS="$LAUNCHERS $name"
+  same_file "$src" "$BIN/$name" && continue
+  put="$name"
+  if [ -e "$BIN/$name" ] || [ -L "$BIN/$name" ]; then
+    recorded="$(launcher_recorded "$name")"
+    if [ -f "$BIN/$name" ] && [ ! -L "$BIN/$name" ] && [ -n "$recorded" ] && [ "$(sha256_of "$BIN/$name")" = "$recorded" ]; then :; else
+      LAUNCH_KEPT="$LAUNCH_KEPT $name"
+      put="$name.new"
+      same_file "$src" "$BIN/$put" && continue
+    fi
+  fi
+  LAUNCH_PUT="$LAUNCH_PUT $put"
+  ready_file "$src" "$BIN/$put" "$BIN/.gameslate-$put.new-$$" 755
+done
+# the record after this run: the old lines of launchers this release no longer holds or the player
+# kept, and a line for each the release's copy is (or is now) in its place
+make_launcher_record() {
+  if [ -f "$LAUNCHER_RECORD" ]; then
+    while read -r rec_sha rec_name; do
+      [ -f "$HERE/bin/$rec_name" ] || printf '%s  %s\n' "$rec_sha" "$rec_name"
+    done < "$LAUNCHER_RECORD"
+  fi
+  for name in $LAUNCHERS; do
+    if same_file "$HERE/bin/$name" "$BIN/$name" || case " $LAUNCH_PUT " in *" $name "*) true ;; *) false ;; esac; then
+      printf '%s  %s\n' "$(sha256_of "$HERE/bin/$name")" "$name"
+    else
+      recorded="$(launcher_recorded "$name")"
+      [ -z "$recorded" ] || printf '%s  %s\n' "$recorded" "$name"
+    fi
+  done
+}
+NEW_RECORD=''
+make_launcher_record > "$LAUNCHER_RECORD_NEW" || die "couldn't write the record of the console launchers (is the disk full?). Nothing was changed."
+if [ -s "$LAUNCHER_RECORD_NEW" ] && ! same_file "$LAUNCHER_RECORD_NEW" "$LAUNCHER_RECORD"; then NEW_RECORD=yes; else rm -f "$LAUNCHER_RECORD_NEW"; fi
+
 # the desktop's unit is made and checked in the data folder, and only a unit that differs is made ready
 # beside its place, so a run with nothing to change writes nothing in the unit's folder
 UNIT_CHECK="$DATA/.new-unit-$$"
@@ -324,6 +383,8 @@ MOVED=''
 RECORD_OUT=''
 CMD_SWAPPED=''
 UNIT_SWAPPED=''
+LAUNCH_SWAPPED=''
+RECORD_SWAPPED=''
 WANTED_SWAPPED=''
 MARK_MADE=''
 
@@ -349,6 +410,8 @@ put_back() {
     if [ -e "$OLD/.gameslate-version" ]; then mv "$OLD/.gameslate-version" "$DATA/.gameslate-version" || put_rc=1; fi
   fi
   if [ -n "$CMD_SWAPPED" ]; then restore_file "$OLD/command" "$BIN/gameslate" 755 || put_rc=1; fi
+  for put in $LAUNCH_SWAPPED; do restore_file "$OLD/launchers/$put" "$BIN/$put" 755 || put_rc=1; done
+  if [ -n "$RECORD_SWAPPED" ]; then restore_file "$OLD/launchers.sha256" "$LAUNCHER_RECORD" || put_rc=1; fi
   if [ -n "$UNIT_SWAPPED" ]; then restore_file "$OLD/unit" "$UNIT_DIR/$SERVICE" || put_rc=1; fi
   # the old choice back (or none, for a first install), and the restart mark this run made: the old
   # install it puts back has nothing to be restarted for
@@ -399,7 +462,7 @@ keep_old_note() {
   done
 }
 
-if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$CHOICE" ]; then
+if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$CHOICE$LAUNCH_PUT$NEW_RECORD" ]; then
   clear_stage
   mkdir "$NEW" "$OLD"
   ITEMS=''
@@ -421,6 +484,12 @@ if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$CHOICE" ]; then
   if [ -n "$NEW_CMD" ] && [ -e "$BIN/gameslate" ]; then cp "$BIN/gameslate" "$OLD/command" || die "couldn't keep the old gameslate command (is the disk full?). Nothing was changed."; fi
   if [ -n "$NEW_UNIT" ] && [ -e "$UNIT_DIR/$SERVICE" ]; then cp "$UNIT_DIR/$SERVICE" "$OLD/unit" || die "couldn't keep the old $SERVICE (is the disk full?). Nothing was changed."; fi
   if [ -n "$CHOICE" ] && [ -e "$WANTED" ]; then cp "$WANTED" "$OLD/wanted" || die "couldn't keep the old plugin choice (is the disk full?). Nothing was changed."; fi
+  # the launchers this run replaces and their record, kept like the command until the restart works
+  mkdir "$OLD/launchers"
+  for put in $LAUNCH_PUT; do
+    if [ -e "$BIN/$put" ]; then cp "$BIN/$put" "$OLD/launchers/$put" || die "couldn't keep the old $put (is the disk full?). Nothing was changed."; fi
+  done
+  if [ -n "$NEW_RECORD" ] && [ -f "$LAUNCHER_RECORD" ]; then cp "$LAUNCHER_RECORD" "$OLD/launchers.sha256" || die "couldn't keep the old record of the console launchers (is the disk full?). Nothing was changed."; fi
   # what the daemon recorded of the choice goes with it (LINUXINSTALL-40): the new daemon reads the new
   # file into installed.json, and an old file put back beside that record would be read as another choice
   if [ -n "$CHOICE" ] && [ -f "$RECORD" ]; then cp "$RECORD" "$OLD/record" || die "couldn't keep the old plugin record (is the disk full?). Nothing was changed."; fi
@@ -464,6 +533,14 @@ if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$CHOICE" ]; then
     mv -f "$UNIT_NEW" "$UNIT_DIR/$SERVICE" || swap_failed "put the $SERVICE user service in place"
     UNIT_SWAPPED=yes
   fi
+  for put in $LAUNCH_PUT; do
+    LAUNCH_SWAPPED="$LAUNCH_SWAPPED $put"
+    mv -f "$BIN/.gameslate-$put.new-$$" "$BIN/$put" || swap_failed "put $put in place"
+  done
+  if [ -n "$NEW_RECORD" ]; then
+    RECORD_SWAPPED=yes
+    mv -f "$LAUNCHER_RECORD_NEW" "$LAUNCHER_RECORD" || swap_failed "write the record of the console launchers"
+  fi
   if [ -n "$CHOICE" ]; then
     WANTED_SWAPPED=yes
     mv -f "$WANTED_NEW" "$WANTED" || swap_failed "put the plugin choice in place"
@@ -479,6 +556,10 @@ fi
 if [ -n "$NEW_PROGRAM" ]; then did "installed GameSlate $VERSION"; else unchanged "GameSlate $VERSION is installed"; fi
 if [ -n "$NEW_NODE" ]; then did "installed Node $("$DATA/node/bin/node" --version), which only GameSlate uses"; else unchanged "Node $("$DATA/node/bin/node" --version) is installed"; fi
 if [ -n "$NEW_CMD" ]; then did "put the gameslate command in $BIN"; else unchanged "the gameslate command is in $BIN"; fi
+if [ -n "$LAUNCHERS" ]; then
+  if [ -n "$LAUNCH_PUT" ]; then did "put the console launchers in $BIN:$LAUNCH_PUT"; elif [ -z "$LAUNCH_KEPT" ]; then unchanged "the console launchers are in $BIN"; fi
+  for kept in $LAUNCH_KEPT; do echo "  kept your $kept in $BIN, which you changed: this release's is beside it as $kept.new"; done
+fi
 if [ -n "$NEW_UNIT" ]; then did "wrote the $SERVICE user service"; else unchanged "the $SERVICE user service is set up"; fi
 
 # --- the service: the old install is kept until it has restarted, and put back if it hasn't -----------
@@ -580,6 +661,13 @@ case "$ptrace_scope" in
     echo "This installer leaves that setting alone."
     ;;
 esac
+
+# --- how to start a console game (LINUXINSTALL-45) --------------------------------------------------
+if [ -n "$LAUNCHERS" ]; then
+  launcher_first="${LAUNCHERS# }"
+  echo
+  echo "To start a console game, run its launcher with the game, such as ${launcher_first%% *} <game>: docs/install-linux-manual.md (step 5) says which."
+fi
 
 # --- the entry in Steam (docs/specs/steam-entry.md, STEAMENTRY-07): asked for, never needed ------------
 # Ctrl-C at the question ends the question, not the install (a trap, not "", which the child would keep)
