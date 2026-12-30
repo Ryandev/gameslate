@@ -133,13 +133,15 @@ export function judgeControl(at, requests, expect) {
 function declaredPictures() {
     const bytes = {};
     const smallest = {};
-    for (const [cell, { images }] of Object.entries(demoCloseUp().cells)) {
+    const boxes = {};
+    for (const [cell, { images, box }] of Object.entries(demoCloseUp().cells)) {
+        boxes[cell] = box;
         for (const i of images) bytes[i.id] = i.width * i.height * 4;
         const [first] = images;
         if (first && cell !== 'hall_unbuilt' && cell !== 'hall_held')
             smallest[cell] = bytes[first.id];
     }
-    return { bytes, smallest };
+    return { bytes, smallest, boxes };
 }
 
 /* in the page: looks at every frame, from now until `closeUpSampler.stop` */
@@ -170,11 +172,19 @@ function installSampler({ shown, declared }) {
             r.bottom >= ring.top &&
             r.top <= ring.bottom;
         let ringBytes = 0;
+        /* a room's cell shape sits inside a clipPath and has no place on the screen: its declared box
+         * is in the floor's own units, laid on the drawing's own rectangle by the drawing's viewBox */
+        const at = svg.getBoundingClientRect();
+        const vb = svg.viewBox.baseVal;
+        const toScreen = ([x, y, w, h]) => ({
+            left: at.left + ((x - vb.x) / vb.width) * at.width,
+            right: at.left + ((x + w - vb.x) / vb.width) * at.width,
+            top: at.top + ((y - vb.y) / vb.height) * at.height,
+            bottom: at.top + ((y + h - vb.y) / vb.height) * at.height,
+        });
         for (const cell of shown) {
-            const el = [...svg.querySelectorAll(`[data-cell="${cell}"]`)].find(
-                e => !e.closest('clipPath'),
-            );
-            if (!touchesRing(el?.getBoundingClientRect())) continue;
+            const box = declared.boxes[cell];
+            if (box === undefined || vb.width === 0 || !touchesRing(toScreen(box))) continue;
             state.ringed[cell] = true;
             ringBytes += declared.smallest[cell] ?? 0;
         }
