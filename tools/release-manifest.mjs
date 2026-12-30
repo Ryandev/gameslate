@@ -4,7 +4,8 @@
  * workflow:
  *   build --tag <vX.Y.Z>   after `yarn package:windows`: writes release/update-manifest.json for
  *                          the zip and release/linux-manifest.json for the tarball (its own
- *                          entry), with the tag's annotation as the release notes
+ *                          entry), with the tag's annotation as the release notes, which must
+ *                          be what release-notes/<X.Y.Z>.md says (RELPAGE-08)
  *   build --rehearsal      the same with no tag (a rehearsal run of the workflow, UPDATES-28):
  *                          package.json's version and REHEARSAL_NOTES, which the signer refuses
  *   sign <dir>             in the signing job: checks the committed release-key statement against
@@ -18,6 +19,7 @@ import { isDeepStrictEqual } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseNotes, plainText } from './release-notes.mjs';
 import { readNodePin } from './package-windows-tester.mjs';
 import {
     LINUX_PRODUCT,
@@ -64,10 +66,27 @@ export function tagNotes(repoRoot, tag) {
     ]);
 }
 
+/* the page's source says what the tag says: `release-page.mjs tag-message` makes the one from the other */
+function checkTagSaysTheNotes(repoRoot, tag, message) {
+    const file = `release-notes/${tag.slice(1)}.md`;
+    if (!fs.existsSync(path.join(repoRoot, file)))
+        throw new Error(`${tag} has no ${file}: the notes go in before the tag`);
+    const wanted = plainText(parseNotes(read(repoRoot, file).toString('utf8')));
+    if (message.trim() !== wanted.trim())
+        throw new Error(
+            `${tag}'s message isn't what ${file} says: tag with the text ` +
+                `node tools/release-page.mjs tag-message ${tag.slice(1)} prints`,
+        );
+}
+
 /** The notes `build`'s arguments name: the tag's (`--tag <vX.Y.Z>`) or a rehearsal's (`--rehearsal`). */
 export function manifestNotes(repoRoot, args) {
     const [flag, tag] = args;
-    if (args.length === 2 && flag === '--tag' && tag) return tagNotes(repoRoot, tag);
+    if (args.length === 2 && flag === '--tag' && tag) {
+        const notes = tagNotes(repoRoot, tag);
+        checkTagSaysTheNotes(repoRoot, tag, notes);
+        return notes;
+    }
     if (args.length === 1 && flag === '--rehearsal') return REHEARSAL_NOTES;
     throw new Error(USAGE);
 }

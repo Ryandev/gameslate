@@ -5,6 +5,8 @@ name: Release
 # the zip and its sha256. Players add the plugin in GameSlate's settings by this URL, and their
 # GameSlate checks it for updates:
 #   https://github.com/<owner>/<repo>/releases/latest/download/manifest.json
+# Its page is made from release-notes/<version>.md, which goes in before the tag (tools/release-page.mjs):
+# with no notes, or notes that don't fit what changed, nothing is released.
 on:
   push:
     tags: ['v*']
@@ -23,6 +25,8 @@ jobs:
         with:
           # the job's token stays out of .git/config, where any install script could read it
           persist-credentials: false
+          # every tag and commit: the page says what changed since the release before
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
@@ -40,6 +44,16 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           test "$(node -p "require('./plugin/manifest.json').version")" = "$v"
           test "$(node -p "require('./package.json').version")" = "$v"
+      # before the build, so notes that don't fit stop the release early
+      - name: Make the release's page from its notes
+        run: node tools/release-page.mjs page --tag "$GITHUB_REF_NAME" --out page
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: page
+          path: |
+            page/title.txt
+            page/body.md
+          if-no-files-found: error
       - run: yarn build --release release && yarn validate
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -60,12 +74,18 @@ jobs:
         with:
           name: release
           path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: page
+          path: page
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           # no checkout here: gh names the repository from this, not from a clone
           GH_REPO: ${{ github.repository }}
-        run: >-
-          gh release create "$GITHUB_REF_NAME"
-          release/{{id}}-*.zip release/{{id}}-*.zip.sha256 release/manifest.json
-          --title "{{id}} $GITHUB_REF_NAME" --generate-notes
+        # the page is text nobody here trusts: read from files, never written into this script
+        run: |
+          title="$(cat page/title.txt)"
+          gh release create "$GITHUB_REF_NAME" \
+            release/{{id}}-*.zip release/{{id}}-*.zip.sha256 release/manifest.json \
+            --title "$title" --notes-file page/body.md

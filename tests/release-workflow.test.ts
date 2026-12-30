@@ -357,6 +357,11 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
             '.github/workflows/release.yml',
             'tools/package-*.mjs',
             'tools/release-manifest.mjs',
+            'tools/release-draft.mjs',
+            'tools/release-notes.mjs',
+            'tools/release-page.mjs',
+            'tools/secret-patterns.ere',
+            'release-notes/**',
             'tools/remove-after-exit.mjs',
             'tools/reproducible-tar.mjs',
             'tools/update-signing.mjs',
@@ -442,12 +447,18 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
     it('UPDATES-28: a tag runs every tag check; a rehearsal skips only those, with the version and fixed notes for the tag', () => {
         const build = WORKFLOW.jobs['build'];
         if (!build) throw new Error('no build job');
+        const pageUpload = build.steps.find(s => s.with?.['name'] === 'page');
+        if (!pageUpload) throw new Error('no page upload');
         const tagOnly = [
             step('build', 'Fetch the tag itself'),
             step('build', 'Check the tag is vX.Y.Z and matches the version'),
             step('build', "The manifest, with the tag's notes"),
+            step('build', "The page, from the release's notes"),
+            pageUpload,
         ];
         const standIn = step('build', "The manifest, with a rehearsal's stand-in notes");
+        const standInPage = step('build', 'The page, for a rehearsal');
+        expect(standInPage.run).toBe('node tools/release-page.mjs page --rehearsal --out page');
         expect(tagOnly[2]?.run).toBe(
             'node tools/release-manifest.mjs build --tag "$GITHUB_REF_NAME"',
         );
@@ -455,11 +466,13 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
         const tagSteps = stepsRun(build, TAG_PUSH);
         for (const s of tagOnly) expect(tagSteps).toContain(s);
         expect(tagSteps).not.toContain(standIn);
+        expect(tagSteps).not.toContain(standInPage);
         for (const run of REHEARSALS) {
             const ran = stepsRun(build, run);
             /* every other step is shared, so the rehearsal can't drift from the release */
             expect(build.steps.filter(s => !ran.includes(s))).toEqual(tagOnly);
             expect(ran).toContain(standIn);
+            expect(ran).toContain(standInPage);
         }
         /* the installer and vouch jobs run the same steps either way, but for the installer's
          * upload: a rehearsal's installer is built, never offered */
@@ -485,6 +498,8 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
                 artifacts(jobs[n] ?? { steps: [] }, run, action),
             );
         expect(all(TAG_PUSH, 'upload')).toEqual([
+            /* the page apart from the release's files, which publish uploads whole (RELPAGE-12) */
+            { name: 'page', days: undefined },
             { name: 'release', days: 0 },
             { name: 'installer', days: undefined },
         ]);
@@ -492,7 +507,7 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
         const read = ['sign', 'publish']
             .flatMap(n => artifacts(jobs[n] ?? { steps: [] }, TAG_PUSH, 'download'))
             .map(a => a.name);
-        expect(read).toEqual(expect.arrayContaining(['release', 'installer']));
+        expect(read).toEqual(expect.arrayContaining(['release', 'installer', 'page']));
         for (const run of REHEARSALS) {
             expect(all(run, 'upload')).toEqual([{ name: 'rehearsal-not-a-release', days: 1 }]);
             expect(all(run, 'download').map(a => a.name)).toEqual([

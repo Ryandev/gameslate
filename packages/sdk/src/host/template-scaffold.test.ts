@@ -449,6 +449,7 @@ describe('the rules a plugin repo gets', () => {
     it('ships the rules the tests and skills cite', () => {
         expect(ruleFiles.sort()).toEqual(
             [
+                'commits-and-releases.md',
                 'data-licensing.md',
                 'fail-loud.md',
                 'memory-offsets.md',

@@ -380,6 +380,7 @@ describe('release-manifest.mjs build', () => {
     });
 
     it('UPDATES-28: build takes the tag’s notes, or with --rehearsal fixed ones; nothing else', () => {
+        const message = "Fixes the map.\n\nNothing you'll notice: a rename.";
         const git = (...args: string[]) =>
             execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
                 cwd: repo,
@@ -387,8 +388,14 @@ describe('release-manifest.mjs build', () => {
             });
         git('init', '-q');
         git('commit', '-q', '--allow-empty', '-m', 'the commit message');
-        git('tag', '-a', 'v2.4.0', '-m', 'Fixes the map.');
-        expect(manifestNotes(repo, ['--tag', 'v2.4.0']).trim()).toBe('Fixes the map.');
+        git('tag', '-a', 'v2.4.0', '-m', message);
+        /* the notes the tag's message was made from (RELPAGE-11) */
+        fs.mkdirSync(path.join(repo, 'release-notes'));
+        fs.writeFileSync(
+            path.join(repo, 'release-notes/2.4.0.md'),
+            "# Fixes the map\n\nNothing you'll notice: a rename.\n",
+        );
+        expect(manifestNotes(repo, ['--tag', 'v2.4.0']).trim()).toBe(message);
         expect(manifestNotes(repo, ['--rehearsal'])).toBe('Rehearsal build: not a release.');
         for (const args of [
             [],

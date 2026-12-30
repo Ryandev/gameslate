@@ -58,8 +58,10 @@ copy it to `.env.local` (git-ignored) and fill in your paths.
 
 ## Release
 
-Bump the version in `package.json` and `plugin/manifest.json`, then push a `vX.Y.Z` tag. The release
-workflow runs the whole check, then uploads `{{id}}-X.Y.Z.zip`, its `.sha256` and `manifest.json`.
+Write `release-notes/<version>.md` (`.claude/rules/commits-and-releases.md`), bump the version in
+`package.json` and `plugin/manifest.json`, and commit. `node tools/release-page.mjs check <version>` says
+whether the notes fit what changed. Then push a `vX.Y.Z` tag. The release workflow runs the whole check,
+makes the release's page from the notes, then uploads `{{id}}-X.Y.Z.zip`, its `.sha256` and `manifest.json`.
 Players add the plugin in GameSlate's settings (the cog, "Add plugin") with
 `https://github.com/<owner>/gameslate-{{id}}/releases/latest/download/manifest.json`, and GameSlate
 checks that URL for updates.

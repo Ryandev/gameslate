@@ -12,7 +12,8 @@
  *   --repo <dir>   (repeatable) sync that plugin repo's folder, a worktree of it too, instead of
  *       every repo beside the core
  * Besides the agent files, the repo's copies of the core's own files (`plugin-core-copies.mjs`:
- * tools, checks, the dependabot file) follow the same older-or-edited rule. The files that must
+ * tools, checks, the dependabot file) follow the same older-or-edited rule, and so does the release
+ * workflow, with the plugin's id filled in. The files that must
  * move with them but differ per repo (.mailmap, the hook, vitest and eslint config, the
  * env-example and sandbox-globals tests) are only named when they lack a line of the template's:
  * never written.
@@ -28,7 +29,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COMPANION_FILES, CORE_COPIES } from './plugin-core-copies.mjs';
+import { COMPANION_FILES, CORE_COPIES, FILLED_COPIES } from './plugin-core-copies.mjs';
 import { pluginNameOf, sameRepoName } from './plugin-repo-names.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -62,29 +63,31 @@ export function classify(template, copy, earlier) {
 /**
  * Each template file's state in one repo; `earlierOf(file)` gives its earlier texts. `files`
  * (default: every file under `templateDir`) are the template's names, `targetOf` their names in
- * the repo (default: the same).
+ * the repo (default: the same), `fill` a template text as the repo holds it (default: as it is).
  */
 export function planRepo(
     templateDir,
     repoDir,
     earlierOf,
-    { files = filesUnder(templateDir), targetOf = f => f } = {},
+    { files = filesUnder(templateDir), targetOf = f => f, fill = t => t } = {},
 ) {
     return files.map(file => {
         const target = path.join(repoDir, targetOf(file));
         const copy = fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : undefined;
-        const template = fs.readFileSync(path.join(templateDir, file), 'utf8');
-        return { file, state: classify(template, copy, earlierOf(file)) };
+        const template = fill(fs.readFileSync(path.join(templateDir, file), 'utf8'), repoDir);
+        const earlier = earlierOf(file).map(text => fill(text, repoDir));
+        return { file, state: classify(template, copy, earlier) };
     });
 }
 
 /** Writes the template's version of every 'older' or 'missing' file; returns what it wrote. */
-export function applyPlan(templateDir, repoDir, plan, targetOf = f => f) {
+export function applyPlan(templateDir, repoDir, plan, { targetOf = f => f, fill = t => t } = {}) {
     const written = plan.filter(p => p.state === 'older' || p.state === 'missing');
     for (const { file } of written) {
         const target = path.join(repoDir, targetOf(file));
         fs.mkdirSync(path.dirname(target), { recursive: true });
-        fs.copyFileSync(path.join(templateDir, file), target);
+        const text = fs.readFileSync(path.join(templateDir, file), 'utf8');
+        fs.writeFileSync(target, fill(text, repoDir));
     }
     return written.map(p => p.file);
 }
@@ -103,6 +106,21 @@ export function copiesPart({ base, copies, earlierOf }) {
         files: [...toPlugin.keys()],
         targetOf: f => toPlugin.get(f) ?? f,
         earlierOf,
+    };
+}
+
+/** The part for the files a repo holds with its own plugin id for `{{id}}` (`FILLED_COPIES`). */
+export function filledPart(copies) {
+    const toPlugin = new Map(copies.map(([plugin, template]) => [template, plugin]));
+    return {
+        from: '',
+        to: '',
+        files: [...toPlugin.keys()],
+        targetOf: f => toPlugin.get(f) ?? f,
+        fill: (text, repo) => {
+            const manifest = fs.readFileSync(path.join(repo, 'plugin/manifest.json'), 'utf8');
+            return text.replaceAll('{{id}}', JSON.parse(manifest).id);
+        },
     };
 }
 
@@ -397,7 +415,7 @@ export function syncRepo({ repo, templateDir, parts, earlierOf, write, commit, c
     const lines = [];
     let stale = 0;
     for (const { part, from, to, plan } of plans) {
-        const written = doWrite ? applyPlan(from, to, plan, part.targetOf) : [];
+        const written = doWrite ? applyPlan(from, to, plan, part) : [];
         for (const { file, state } of plan.filter(p => p.state !== 'same')) {
             const done = written.includes(file) ? ' (updated)' : '';
             if (!done) stale++;
@@ -473,6 +491,7 @@ function main() {
         { from: 'claude', to: '.claude', files: undefined, targetOf: f => f },
         { from: '', to: '', files: [...ENTRY_POINTS.keys()], targetOf: entryTarget },
         copiesPart({ base: ROOT, copies: CORE_COPIES, earlierOf: coreEarlierOf }),
+        filledPart(FILLED_COPIES),
     ];
     let stale = 0;
     for (const repo of withoutSkipped(repos, skipped)) {

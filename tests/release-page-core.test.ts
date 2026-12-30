@@ -1,0 +1,243 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
+import { z } from 'zod';
+import { manifestNotes } from '../tools/release-manifest.mjs';
+import { AREAS_FILE } from '../tools/release-page.mjs';
+
+/* the core's own half of the release's page (docs/specs/release-page.md): its areas, its tag's
+ * message, and the two release workflows */
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const TOOL = path.join(ROOT, 'tools/release-page.mjs');
+const Areas = z.object({
+    name: z.string(),
+    areas: z.array(
+        z.object({ id: z.string(), title: z.string(), paths: z.array(z.string()).min(1) }),
+    ),
+});
+const readAreas = () =>
+    Areas.parse(JSON.parse(fs.readFileSync(path.join(ROOT, AREAS_FILE), 'utf8')));
+
+const outsideGit = Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+);
+
+let repo = '';
+beforeEach(() => {
+    repo = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-release-core-'));
+});
+afterEach(() => fs.rmSync(repo, { recursive: true, force: true }));
+
+const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+        cwd: repo,
+        env: outsideGit,
+        encoding: 'utf8',
+        stdio: 'pipe',
+    });
+const commit = (subject: string, files: Record<string, string>) => {
+    for (const [file, text] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
+        fs.writeFileSync(path.join(repo, file), text);
+    }
+    git('add', '-A');
+    git('commit', '-q', '-m', subject);
+};
+const run = (...args: string[]) =>
+    spawnSync(process.execPath, [TOOL, ...args, '--repo', repo], {
+        env: outsideGit,
+        encoding: 'utf8',
+    });
+
+const NOTES = `# The Map opens faster
+
+Do this first: Unpack the new zip by hand.
+
+## The Map
+
+- It opens at once.
+
+## Chat
+
+- Answers name the room.
+
+Lessons: tests.md
+`;
+const MESSAGE = `The Map opens faster.
+
+Do this first: Unpack the new zip by hand.
+
+Chat:
+- Answers name the room.
+
+The Map:
+- It opens at once.
+`;
+
+/* a core at 2.4.2, then a change to the Map and to Chat */
+function core() {
+    git('init', '-q');
+    git('remote', 'add', 'origin', 'https://github.com/o/r');
+    commit('first', {
+        'package.json': '{"version":"2.4.2"}',
+        [AREAS_FILE]: fs.readFileSync(path.join(ROOT, AREAS_FILE), 'utf8'),
+    });
+    git('tag', '-a', 'v2.4.2', '-m', 'Old notes.');
+    commit('feat(web): the Map', {
+        'packages/web/src/map/a.ts': 'x',
+        'packages/web/src/chat/a.ts': 'x',
+        'packages/web/src/ai/a.test.ts': 'x',
+        'packages/web/src/spoilers/a.test.ts': 'x',
+        'packages/sources/src/a.ts': 'x',
+    });
+}
+
+describe("the core's notes", () => {
+    it('RELPAGE-10: every area names folders or files the repo has', () => {
+        const files = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split(
+            '\n',
+        );
+        const { areas } = readAreas();
+        for (const { title, paths } of areas)
+            for (const p of paths)
+                expect(
+                    files.some(f => f.startsWith(p)),
+                    `${title}: ${p}`,
+                ).toBe(true);
+        expect(new Set(areas.map(a => a.id)).size).toBe(areas.length);
+    });
+
+    it('RELPAGE-10: its headings are areas: a changed one is asked for, a test or a shared folder is not', () => {
+        core();
+        const file = path.join(repo, 'release-notes/2.5.0.md');
+        fs.writeFileSync(file, NOTES);
+        expect(run('check', '2.5.0').stderr).toBe('');
+        fs.writeFileSync(file, NOTES.replace(/## Chat[^#]*(?=Lessons)/, ''));
+        expect(run('check', '2.5.0').stderr).toContain("Chat changed since 2.4.2 and isn't in");
+        fs.writeFileSync(file, NOTES.replace('## Chat', '## All games'));
+        expect(run('check', '2.5.0').stderr).toContain('"All games" is no area here: The Map,');
+    });
+
+    it('RELPAGE-11: the tag’s message is made from the notes, and the release refuses a tag that says otherwise', () => {
+        core();
+        commit('chore(release): 2.5.0', {
+            'package.json': '{"version":"2.5.0"}',
+            'release-notes/2.5.0.md': NOTES,
+        });
+        const message = run('tag-message', '2.5.0');
+        expect(message.stdout).toBe(MESSAGE);
+        const file = path.join(repo, 'message');
+        fs.writeFileSync(file, message.stdout);
+        git('tag', '-a', 'v2.5.0', '-F', file);
+        expect(manifestNotes(repo, ['--tag', 'v2.5.0']).trim()).toBe(MESSAGE.trim());
+        git('tag', '-a', '-f', 'v2.5.0', '-m', 'Something else.');
+        expect(() => manifestNotes(repo, ['--tag', 'v2.5.0'])).toThrow(
+            /v2\.5\.0's message isn't what release-notes\/2\.5\.0\.md says.*tag-message 2\.5\.0/,
+        );
+        git('tag', '-a', 'v2.5.1', '-m', 'No notes.');
+        expect(() => manifestNotes(repo, ['--tag', 'v2.5.1'])).toThrow(
+            /has no release-notes\/2\.5\.1\.md/,
+        );
+    });
+
+    it('RELPAGE-11: a tag message over what Settings takes is refused before the tag', () => {
+        core();
+        const long = NOTES.replace('It opens at once.', `It opens. ${'Yes. '.repeat(900)}`);
+        fs.writeFileSync(path.join(repo, 'release-notes/2.5.0.md'), long);
+        const r = run('tag-message', '2.5.0');
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain('over 4000 characters');
+        expect(run('check', '2.5.0').status).toBe(1);
+    });
+
+    it('RELPAGE-12: a rehearsal makes a page with stand-in words, and with the next release’s once they are in', () => {
+        core();
+        const out = path.join(repo, 'page');
+        const title = () => {
+            const r = run('page', '--rehearsal', '--out', out);
+            expect(r.stderr).toBe('');
+            return fs.readFileSync(path.join(out, 'title.txt'), 'utf8').trim();
+        };
+        expect(title()).toBe('Mabel 2.4.3: Rehearsal, not a release');
+        expect(fs.readFileSync(path.join(out, 'body.md'), 'utf8')).toContain('feat(web): the Map');
+        commit('chore(release): 2.5.0', {
+            'package.json': '{"version":"2.5.0"}',
+            'release-notes/2.5.0.md': NOTES,
+        });
+        expect(title()).toBe('Mabel 2.5.0: The Map opens faster');
+        commit('bad notes', { 'release-notes/2.5.0.md': '# T\n' });
+        expect(run('page', '--rehearsal', '--out', out).status).toBe(1);
+        /* once it is out, later changes are not its notes' to name */
+        git('tag', 'v2.5.0');
+        expect(title()).toBe('Mabel 2.5.1: Rehearsal, not a release');
+    });
+});
+
+interface Step {
+    name?: string;
+    run?: string;
+    uses?: string;
+    env?: Record<string, string>;
+    with?: Record<string, unknown>;
+}
+const workflows: [string, string][] = [
+    ['the core', '.github/workflows/release.yml'],
+    ['the plugin template', 'packages/sdk/template/github/workflows/release.yml'],
+];
+
+describe.each(workflows)('%s’s release workflow', (_what, file) => {
+    const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    const jobs: Record<string, { steps: Step[] }> = parse(text).jobs;
+    const publish = jobs['publish']?.steps ?? [];
+    const release = publish.find(s => s.name === 'Publish the release');
+
+    it('RELPAGE-12: the build job makes the page with the whole history; publish only uploads it', () => {
+        const build = jobs['build']?.steps ?? [];
+        expect(build[0]?.with).toMatchObject({ 'fetch-depth': 0 });
+        expect(build.map(s => s.run)).toContain(
+            'node tools/release-page.mjs page --tag "$GITHUB_REF_NAME" --out page',
+        );
+        const upload = build.find(s => s.with?.['name'] === 'page');
+        expect(upload?.with).toMatchObject({ 'if-no-files-found': 'error' });
+        expect(publish.filter(s => s.uses).map(s => s.uses?.split('@')[0])).toEqual(
+            publish.filter(s => s.uses).map(() => 'actions/download-artifact'),
+        );
+        expect(publish.some(s => s.with?.['name'] === 'page')).toBe(true);
+        expect(JSON.stringify(publish)).not.toMatch(/node |yarn|tools\//);
+        expect(text).not.toContain('--generate-notes');
+    });
+
+    it('RELPAGE-12: a hostile title reaches gh as one argument, and no page stops the release', () => {
+        const bin = path.join(repo, 'bin');
+        fs.mkdirSync(bin);
+        fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\nprintf "%s\\n" "$@" > args\n', {
+            mode: 0o755,
+        });
+        const title = `--draft "; touch owned; $(touch owned) \`touch owned\` 'x`;
+        const go = () =>
+            spawnSync(
+                'bash',
+                ['--noprofile', '--norc', '-eo', 'pipefail', '-c', release?.run ?? ''],
+                {
+                    cwd: repo,
+                    env: { PATH: `${bin}:${process.env['PATH'] ?? ''}`, GITHUB_REF_NAME: 'v1.0.0' },
+                    encoding: 'utf8',
+                },
+            ).status;
+        expect(go()).not.toBe(0);
+        expect(fs.existsSync(path.join(repo, 'args'))).toBe(false);
+        fs.mkdirSync(path.join(repo, 'page'));
+        fs.writeFileSync(path.join(repo, 'page/title.txt'), `${title}\n`);
+        expect(go()).toBe(0);
+        const args = fs.readFileSync(path.join(repo, 'args'), 'utf8').trimEnd().split('\n');
+        expect(args.slice(0, 3)).toEqual(['release', 'create', 'v1.0.0']);
+        expect(args.slice(-4)).toEqual(['--title', title, '--notes-file', 'page/body.md']);
+        expect(fs.existsSync(path.join(repo, 'owned'))).toBe(false);
+        /* nor is any expression pasted into the script */
+        expect(release?.run).not.toContain('${{');
+    });
+});

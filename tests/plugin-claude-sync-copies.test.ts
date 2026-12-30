@@ -2,8 +2,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CORE_COPIES } from '../tools/plugin-core-copies.mjs';
-import { copiesPart, driftLines, syncRepo, targetRepos } from '../tools/plugin-claude-sync.mjs';
+import { CORE_COPIES, FILLED_COPIES } from '../tools/plugin-core-copies.mjs';
+import {
+    copiesPart,
+    driftLines,
+    filledPart,
+    syncRepo,
+    targetRepos,
+} from '../tools/plugin-claude-sync.mjs';
 import { warnIfOutOfStep } from '../tools/release-plugins.mjs';
 
 /* the core's own copies, what moves with them, and which folder (#658) */
@@ -66,6 +72,37 @@ describe('plugin-claude-sync: the core copies', () => {
         expect(read(host, 'template.test.ts')).not.toContain("'tools/identity-check.mjs',");
         expect(CORE_COPIES.length).toBeGreaterThan(20);
         for (const [, core] of CORE_COPIES) expect(fs.existsSync(path.join(ROOT, core))).toBe(true);
+    });
+
+    it("PCSYNC-14: the release workflow follows the same rule, with the plugin's id filled in", () => {
+        const templateDir = mk();
+        write(templateDir, 'w.yml', 'new {{id}} {{id}}');
+        const go = (copy?: string) => {
+            const repo = path.join(mk(), 'gameslate-x');
+            write(repo, 'plugin/manifest.json', '{"id":"demo"}');
+            if (copy !== undefined) write(repo, '.github/w.yml', copy);
+            const { lines } = syncRepo({
+                repo,
+                templateDir,
+                parts: [filledPart([['.github/w.yml', 'w.yml']])],
+                earlierOf: () => ['old {{id}}'],
+                write: true,
+            });
+            return { lines, now: read(repo, '.github/w.yml') };
+        };
+        expect(go()).toEqual({
+            lines: ['gameslate-x: .github/w.yml missing (updated)'],
+            now: 'new demo demo',
+        });
+        expect(go('old demo').now).toBe('new demo demo');
+        expect(go('new demo demo').lines).toEqual([]);
+        expect(go('old demo, and a step of its own')).toEqual({
+            lines: ['gameslate-x: .github/w.yml edited'],
+            now: 'old demo, and a step of its own',
+        });
+        const template = path.join(ROOT, 'packages/sdk/template');
+        for (const [, file] of FILLED_COPIES)
+            expect(read(template, file).match(/\{\{(?!id\}\})\w+/g)).toBeNull();
     });
 
     it("PCSYNC-09: names the template's line a companion lacks, and writes nothing", () => {

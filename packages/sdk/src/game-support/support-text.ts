@@ -80,6 +80,7 @@ export const SPEC_PREFIXES = [
     'QUEST',
     'README',
     'REFMAN',
+    'RELPAGE',
     'RELPLUG',
     'REMOTE',
     'REPORTS',
