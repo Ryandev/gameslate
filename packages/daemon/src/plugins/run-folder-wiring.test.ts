@@ -59,6 +59,7 @@ function rig(inputs: unknown[] = [main, rom]) {
         changed: () => {},
         exePathOf: () => ({ kind: 'gone' }),
     });
+    const blocks = new ReadingBlocks(cfg, () => {});
     const job = {
         done: Promise.resolve({
             built: 1,
@@ -80,7 +81,7 @@ function rig(inputs: unknown[] = [main, rom]) {
             return job;
         }) as never,
         downloads: { fileFor: () => Promise.reject(new Error('no')) },
-        blocks: new ReadingBlocks(cfg, () => {}),
+        blocks,
         reading: () => ({ records: [], activeGame: null }),
         coreVersion: '2.0.0',
         entryFile: '/x',
@@ -131,6 +132,7 @@ function rig(inputs: unknown[] = [main, rom]) {
     };
     return {
         ...{ desk, control: c, put, see, allow, view, yes, lines, starts, addGame },
+        job,
         game,
         gameId: game.id,
     };
@@ -203,6 +205,132 @@ describe('SETTINGS-671: "Use this folder" ends the hold on the game’s maps, th
         expect(r.starts[0]!.inputs).toEqual([path.join(home, 'Apps/soh/oot.o2r')]);
         /* the folder switched off before stays off */
         expect(r.view().sources.find(s => s.folder === '~/Games/g')?.blocked).toBe(true);
+    });
+});
+
+describe('FILES-43, 44: a switched-off folder inside one that is read', () => {
+    const outer = { label: 'x', folders: ['~/Games/x'], files: ['*.o2r', 'mods/*.o2r'] };
+    const inner = { label: 'm', folders: ['~/Games/x/mods'], files: ['*.o2r'] };
+    const X = '~/Games/x';
+    const MODS = '~/Games/x/mods';
+    const world = (inputs: unknown[] = [outer, inner]) => {
+        const r = rig(inputs);
+        r.put('Games/x', 'a.o2r');
+        r.put('Games/x/mods', 'm.o2r');
+        const off = (folder: string) =>
+            expect(r.control.permissions.setFolder(r.gameId, folder, false)).toBeNull();
+        const game = () => r.control.list(undefined, true)[0]!.games[0]!;
+        const places = () => r.control.list(undefined, true)[0]!.files.places ?? [];
+        const reads = async (folder: string) => {
+            const refused = r.control.startJob(r.gameId, folder);
+            if (refused !== null) return refused;
+            await new Promise(x => setTimeout(x, 5));
+            return r.starts.at(-1)!.inputs.map(f => path.relative(home, f));
+        };
+        return { ...r, off, game, places, reads };
+    };
+
+    it('FILES-43: a build from the folder around it is not handed its files, and the list says it is off', async () => {
+        const w = world();
+        expect(await w.reads(X)).toEqual(['Games/x/a.o2r', 'Games/x/mods/m.o2r']);
+        w.off(MODS);
+        expect(await w.reads(X)).toEqual(['Games/x/a.o2r']);
+        const list = w.places();
+        const at = (folder: string, sub: string | null) =>
+            list.find(p => p.folder === folder && p.sub === sub);
+        expect(at(X, null)).toMatchObject({ here: true });
+        expect(at(X, null)).not.toHaveProperty('blocked');
+        expect(at(X, 'mods')).toMatchObject({ here: true, blocked: 'folder' });
+        expect(w.game().build).toMatchObject({ folder: X, missing: false });
+    });
+
+    it('FILES-43: with every file in the switched-off one, the folder counts as off and no build starts from it', async () => {
+        const w = world();
+        fs.rmSync(path.join(home, 'Games/x/a.o2r'));
+        w.off(MODS);
+        expect(w.game().sources.map(s => [s.folder, s.blocked])).toEqual([
+            [X, true],
+            [MODS, true],
+        ]);
+        expect(w.game().build).toMatchObject({ missing: false });
+        expect(w.game().build?.folder).toBeNull();
+        expect(await w.reads(X)).toBe(
+            'every file maps would be built from there is in a folder that is switched off',
+        );
+    });
+
+    it('FILES-43: a * leaves out the folder that is off, and its bullet says some are', async () => {
+        const w = world([{ ...outer, files: ['*/*.o2r'] }, inner]);
+        w.put('Games/x/more', 'n.o2r');
+        w.off(MODS);
+        expect(await w.reads(X)).toEqual(['Games/x/more/n.o2r']);
+        const each = w.places().find(p => p.sub === '*');
+        expect(each).toMatchObject({ offInside: true });
+        expect(each).not.toHaveProperty('blocked');
+    });
+
+    it('FILES-43: a named subfolder that is a link into the one that is off is off too', async () => {
+        const real = { label: 'r', folders: ['~/Games/x/real'], files: ['*.o2r'] };
+        const w = world([{ ...outer, files: ['*.o2r', 'linked/*.o2r'] }, real]);
+        w.put('Games/x/real', 'r.o2r');
+        fs.symlinkSync(path.join(home, 'Games/x/real'), path.join(home, 'Games/x/linked'));
+        expect(await w.reads(X)).toEqual(['Games/x/a.o2r', 'Games/x/linked/r.o2r']);
+        w.off('~/Games/x/real');
+        expect(await w.reads(X)).toEqual(['Games/x/a.o2r']);
+        expect(w.places().find(p => p.sub === 'linked')).toMatchObject({ blocked: 'folder' });
+    });
+
+    it('FILES-44: the folder around it off, one with its own switch on is still read, as itself only', async () => {
+        const w = world();
+        w.off(X);
+        expect(await w.reads(X)).toBe('that folder is blocked in Settings');
+        expect(await w.reads(MODS)).toEqual(['Games/x/mods/m.o2r']);
+        expect(w.game().build).toMatchObject({ folder: MODS });
+    });
+
+    it('FILES-43: the question about a found folder marks it too', () => {
+        const w = world();
+        w.off(MODS);
+        w.put('Apps', 'soh', 'oot.o2r');
+        w.see('Apps/soh');
+        w.allow();
+        const asked = w.game().found!.asked;
+        expect(asked.find(p => p.folder === X && p.sub === 'mods')).toMatchObject({
+            blocked: 'folder',
+        });
+    });
+
+    it('FILES-43: a build that failed after files were left out says so, never that they are no files of the game', async () => {
+        const w = world();
+        w.job.done = Promise.resolve({
+            built: 0,
+            upToDate: 0,
+            failed: 0,
+            cancelled: false,
+            undeclaredPinCategories: [],
+        });
+        await w.reads(X);
+        expect(w.control.currentJob()?.error).toMatch(/^Nothing in that folder is a /);
+        w.off(MODS);
+        await w.reads(X);
+        expect(w.control.currentJob()?.error).toBe(
+            'Files in a folder you switched off were not read. If the maps need them, switch it on in Permissions.',
+        );
+    });
+
+    it('DISC-23: the control says which folders are off, and why nothing can tell', () => {
+        const w = world();
+        w.off(MODS);
+        const pc = w.control.pcFolders();
+        const now = w.control.folderSwitches(pc);
+        expect(now).toMatchObject({ off: [path.join(home, 'Games/x/mods')] });
+        expect('held' in now && now.held(w.gameId)).toBe(false);
+        w.off(X);
+        const held = w.control.folderSwitches(pc);
+        expect('held' in held && held.held(w.gameId)).toBe(true);
+        expect('held' in held && held.held('another')).toBe(false);
+        fs.writeFileSync(path.join(home, 'cfg', 'reading-blocks.json'), '{broken');
+        expect(w.control.folderSwitches(pc)).toEqual({ problem: expect.stringMatching(/blocked/) });
     });
 });
 

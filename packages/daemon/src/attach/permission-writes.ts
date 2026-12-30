@@ -1,3 +1,4 @@
+import { saveLinkTargets } from './link-targets.js';
 import type { ConsentDesk } from './consent-desk.js';
 import { recordOf } from './game-permissions.js';
 import type { LegacyMirror } from './legacy-mirror.js';
@@ -479,6 +480,7 @@ export class PermissionWriter {
         const moved = absorbed.kind === 'absorbed';
         const now = this.host.blocks.now();
         if (now.kind === 'problem') return now.reason;
+        saveLinkTargets(this.host, now.folders);
         const loaded = this.host.loadedGames();
         /* the hold stays; only a plugin with a game not yet written off is moved (SETTINGS-298) */
         const live = loaded.filter(

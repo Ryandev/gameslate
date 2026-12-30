@@ -389,24 +389,35 @@ export const DiscStatusSchema = z.discriminatedUnion('kind', [
         unreadable: z.array(z.string()),
         /** discs of a version of a game a plugin reads, that it doesn't read */
         otherVersions: z.array(z.string()),
+        /** folders not looked in, as the player switched them off (DISC-23) */
+        switchedOff: z.array(z.string()).optional(),
     }),
     z.object({ kind: z.literal('several'), files: z.array(z.string()) }),
     /** no search yet: why GameSlate can't tell which folders it may look in (FILES-19) */
     z.object({ kind: z.literal('cant-tell'), reason: z.string() }),
 ]);
 export type DiscStatus = z.infer<typeof DiscStatusSchema>;
+type NoDisc = Extract<DiscStatus, { kind: 'none' }>;
 
 /** GET /api/disc: null where the PC doesn't look for a disc (anywhere but Windows). */
 export const DiscResponseSchema = z.object({ disc: DiscStatusSchema.nullable() });
 export type DiscResponse = z.infer<typeof DiscResponseSchema>;
 
-function noDiscMessage(folders: readonly string[]): string {
+function noDiscMessage({ folders, switchedOff = [] }: NoDisc): string {
+    const off = `folders switched off in Permissions: ${switchedOff.join(', ')}.`;
+    if (folders.length === 0 && switchedOff.length > 0)
+        return `GameSlate didn't look for a game disc in ${off}`;
+    const none = noDiscWords(folders);
+    return switchedOff.length > 0 ? `${none} It didn't look in ${off}` : none;
+}
+
+function noDiscWords(folders: readonly string[]): string {
     return folders.length > 0
         ? `GameSlate didn't find a game disc. Put your disc's files in ${folders.join(', or ')}, and it finds it by itself.`
         : 'GameSlate has no game folder to look for a disc in: no loaded plugin names one it may read.';
 }
 
-function notReadMessages(status: { unreadable: string[]; otherVersions: string[] }): string[] {
+function notReadMessages(status: NoDisc): string[] {
     return [
         ...(status.otherVersions.length > 0
             ? [
@@ -429,7 +440,7 @@ export function discMessage(status: DiscStatus): string {
                 ? `Game disc: ${status.file} (named by ${status.setting})`
                 : `${status.setting} names ${status.file}, which isn't there: GameSlate reads no disc.`;
         case 'none':
-            return [noDiscMessage(status.folders), ...notReadMessages(status)].join(' ');
+            return [noDiscMessage(status), ...notReadMessages(status)].join(' ');
         case 'several':
             return `GameSlate found more than one game disc: ${status.files.join(', ')}. Keep one in the game folders.`;
         case 'cant-tell':

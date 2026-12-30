@@ -67,6 +67,7 @@ function start() {
             games: () => [],
             pc,
             problem: () => null,
+            switches: () => ({ off: [], held: () => false }),
             programs: [entry],
         },
         windows,

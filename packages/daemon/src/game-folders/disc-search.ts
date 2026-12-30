@@ -18,6 +18,7 @@ import {
     type PcGameFolders,
 } from './game-folders.js';
 import { folderInputs } from './input-folders.js';
+import { isInsideOff, type FolderSwitchesNow } from './switched-off.js';
 
 /*
  * The disc found by itself on Windows (docs/specs/windows-installer.md, DISC-01..06): a browser
@@ -76,7 +77,8 @@ export interface NotRead {
 /** What one search found. */
 export type DiscLook =
     | { kind: 'found'; disc: FoundDisc }
-    | { kind: 'none'; folders: string[]; notRead: NotRead[] }
+    /* `switchedOff`: the folders not looked in, as the player switched them off (DISC-23) */
+    | { kind: 'none'; folders: string[]; notRead: NotRead[]; switchedOff?: string[] }
     | { kind: 'several'; files: string[] }
     /* no search: where the player's own files are isn't known yet (FILES-19) */
     | { kind: 'cant-tell'; reason: string };
@@ -132,6 +134,8 @@ interface SearchInto {
     notRead: NotRead[];
     suggested: Array<{ folder: string; there: boolean }>;
     lines: Set<string>;
+    switches: FolderSwitchesNow;
+    switchedOff: Set<string>;
 }
 
 /* identifications kept: a search runs every few seconds over the same files */
@@ -146,6 +150,8 @@ export class DiscSearch {
         private readonly o: {
             platforms: readonly Platform[];
             log: (line: string) => void;
+            /** the folders the player switched off, or why nothing can tell */
+            switches: (pc: PcGameFolders) => FolderSwitchesNow | { problem: string };
         },
     ) {}
 
@@ -177,10 +183,14 @@ export class DiscSearch {
             lines.add(`Looking for a disc: ${pc.buildFoldersProblem}`);
             return { kind: 'cant-tell', reason: pc.buildFoldersProblem };
         }
-        const look = this.discsOf(games, plugins, pc, lines);
+        const switches = this.o.switches(pc);
+        if ('problem' in switches) return { kind: 'cant-tell', reason: switches.problem };
+        const at = { pc, lines, switches };
+        const look = this.discsOf(games, plugins, at);
         if (look.kind !== 'none' || blocked.length === 0) return look;
-        const other = this.discsOf(games, blocked, pc, lines, true);
-        const saysNothing = look.folders.length === 0 && look.notRead.length === 0;
+        const other = this.discsOf(games, blocked, at, true);
+        const saysNothing =
+            look.folders.length === 0 && look.notRead.length === 0 && !look.switchedOff;
         return other.kind !== 'none' || saysNothing ? other : look;
     }
 
@@ -188,12 +198,17 @@ export class DiscSearch {
     private discsOf(
         games: readonly Game[],
         plugins: readonly PinnedSource[],
-        pc: PcGameFolders,
-        lines: Set<string>,
+        { pc, ...at }: { pc: PcGameFolders } & Pick<SearchInto, 'lines' | 'switches'>,
         /* blocked games' discs: none would be read, so "keep one" is no advice (DISC-22) */
         oneWillDo = false,
     ): DiscLook {
-        const into: SearchInto = { found: new Map(), notRead: [], suggested: [], lines };
+        const into: SearchInto = {
+            ...at,
+            found: new Map(),
+            notRead: [],
+            suggested: [],
+            switchedOff: new Set(),
+        };
         this.searchGames(games, plugins, pc, into);
         const discs = [...into.found.values()];
         const [only] = discs;
@@ -205,6 +220,7 @@ export class DiscSearch {
             kind: 'none',
             folders: suggestedFolders(into.suggested, pc),
             notRead: into.notRead,
+            ...(into.switchedOff.size > 0 ? { switchedOff: [...into.switchedOff] } : {}),
         };
     }
 
@@ -240,6 +256,11 @@ export class DiscSearch {
     ): void {
         const judged = judgeInputFolder(at.folder, patternSubfolders(at.patterns), pc);
         if (judged.verdict !== 'game') return;
+        const { off, held } = into.switches;
+        if (held(at.game.id) || off.includes(pc.host.ruleForm(judged.dir))) {
+            if (fs.existsSync(judged.dir)) into.switchedOff.add(shown(judged.dir, pc.homePath));
+            return;
+        }
         const files = this.filesIn(judged.dir, at.patterns, pc);
         if ('unreadable' in files) {
             into.notRead.push({ name: shown(judged.dir, pc.homePath), why: 'unreadable' });
@@ -249,6 +270,11 @@ export class DiscSearch {
         into.suggested.push({ folder: judged.dir, there: fs.existsSync(judged.dir) });
         const where = { folder: judged.dir, game: at.game, readers: at.readers };
         for (const file of files.files) {
+            const dir = pc.host.realFolder(path.dirname(file));
+            if (isInsideOff({ dir, from: judged.dir }, off, pc)) {
+                into.switchedOff.add(shown(dir, pc.homePath));
+                continue;
+            }
             const why = this.consider(file, where, pc, into.found);
             if (!why) continue;
             into.notRead.push({ name: path.basename(file), why: why.why });
@@ -394,6 +420,7 @@ export function discStatusOf(look: DiscLook, pc: Pick<PcGameFolders, 'homePath'>
                 folders: look.folders,
                 unreadable: look.notRead.filter(n => n.why === 'unreadable').map(n => n.name),
                 otherVersions: look.notRead.filter(n => n.why === 'other-version').map(n => n.name),
+                ...(look.switchedOff ? { switchedOff: look.switchedOff } : {}),
             };
         case 'several':
             return { kind: 'several', files: look.files };

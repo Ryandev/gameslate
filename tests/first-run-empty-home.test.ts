@@ -36,7 +36,11 @@ afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
 describe('FIRSTRUN-30: an empty home folder', () => {
     it("makes no pinned plugin's patterns say a folder could not be read", () => {
         const log: string[] = [];
-        const search = new DiscSearch({ platforms: [], log: line => log.push(line) });
+        const search = new DiscSearch({
+            platforms: [],
+            log: line => log.push(line),
+            switches: () => ({ off: [], held: () => false }),
+        });
         const readers = games.map(
             g => ({ gameId: g.id, supportedBuildIds: new Map() }) as unknown as PinnedSource,
         );

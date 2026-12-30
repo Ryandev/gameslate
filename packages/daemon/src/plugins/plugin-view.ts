@@ -1,3 +1,4 @@
+import type { FolderChecked } from '../game-folders/folder-checks.js';
 import type {
     FileLine,
     BuildAsk,
@@ -21,7 +22,7 @@ import { gameBuildOf } from './game-build.js';
 import type { PluginControl } from './control.js';
 import type { FileGrants } from './file-grants.js';
 import type { PluginInstaller } from '../install/installer.js';
-import { foundAsAsked, listedPlaces } from './listed-places.js';
+import { foundAsAsked, listedPlaces, nothingReadFrom } from './listed-places.js';
 import type { ListingLook } from './listing-look.js';
 import { untestedToSay } from './tested-with.js';
 import type { LoadedPlugins } from './loader.js';
@@ -142,6 +143,12 @@ function offeredFoldersOf(
     );
 }
 
+/* a game no map is built for has no folders to choose from */
+const NOT_BUILT: Pick<FolderChecked, 'choices' | 'readFrom'> = {
+    choices: { sources: [], unoffered: [], found: null },
+    readFrom: [],
+};
+
 /** One plugin as GET /api/plugins lists it: its switches, what it may read, and each game with
  * its folders and blocks (SETTINGS-72, 73, 76). */
 export function pluginViewOf(
@@ -197,9 +204,9 @@ export function pluginViewOf(
         readsOnWindows: readsOnWindows(manifest),
         files: agreedLines(ctx.fileGrants.view(manifest), manifest, pc, { paired, placesOf }),
         games: manifest.games.map(g => {
-            const choices = loaded.assets.has(g.id)
-                ? checks.of(g, { pluginId: manifest.id, paired }).choices
-                : { sources: [], unoffered: [], found: null };
+            const { choices, readFrom } = loaded.assets.has(g.id)
+                ? checks.of(g, { pluginId: manifest.id, paired })
+                : NOT_BUILT;
             return {
                 id: g.id,
                 title: g.title,
@@ -207,7 +214,8 @@ export function pluginViewOf(
                 found: choices.found && foundOf(g),
                 sources: choices.sources.map(f => ({
                     ...f,
-                    blocked: mapsHeld(g.id) || folderBlocked(f.folder),
+                    blocked:
+                        mapsHeld(g.id) || nothingReadFrom({ look, blocks }, f.folder, readFrom),
                 })),
                 blocked: gameBlocked(g.id),
                 ...filesOfGame(g, { builds: loaded.assets.has(g.id), manifest, placesOf }),

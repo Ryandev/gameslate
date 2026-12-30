@@ -1,3 +1,5 @@
+import { mapsHeldFor } from '../attach/reading-blocks.js';
+import { offDirs, type FolderSwitchesNow } from '../game-folders/switched-off.js';
 import type { PluginControl } from './control.js';
 import { gameFolderChoices } from '../game-folders/agreed-folders.js';
 import { seenOnce } from '../game-folders/folder-checks.js';
@@ -265,6 +267,24 @@ export function setPluginFeature(
     return feature === 'live'
         ? control.permissions.setPluginLive(pluginId, gameIds, on)
         : control.permissions.setPluginMaps(pluginId, gameIds, on);
+}
+
+/** What the player switched off now, or why nothing can tell. */
+export function folderSwitches(
+    control: PluginControl,
+    pc: PcGameFolders,
+): FolderSwitchesNow | { problem: string } {
+    const now = control.opts.blocks.now();
+    if (now.kind === 'problem') return { problem: now.reason };
+    const owners = new Map(
+        control
+            .loadedPlugins()
+            .plugins.flatMap(p => p.manifest.games.map(g => [g.id, p.manifest.id] as const)),
+    );
+    return {
+        off: offDirs(now.folders, pc),
+        held: gameId => mapsHeldFor(now, owners.get(gameId) ?? '', gameId),
+    };
 }
 
 /** Moves what the old plugin-wide switches held to each game, as far as it can now; a reason it

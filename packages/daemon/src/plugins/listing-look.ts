@@ -1,4 +1,10 @@
-import { guardNotNull, type MapsBuilt, type PluginManifest, type ReadPlace } from '@gameslate/sdk';
+import {
+    ANY_SUBFOLDER,
+    guardNotNull,
+    type MapsBuilt,
+    type PluginManifest,
+    type ReadPlace,
+} from '@gameslate/sdk';
 import { lastRunOf, readMapsBuilt, type InstalledAssetCode } from '../assets/build-record.js';
 import { placesOfGame } from '../game-folders/agreed-folders.js';
 import {
@@ -8,7 +14,9 @@ import {
     type FolderChecksAt,
 } from '../game-folders/folder-checks.js';
 import { UnreadablePath, type FolderHost } from '../game-folders/folder-host.js';
+import { subfolderPath } from '../game-folders/switched-off.js';
 import {
+    resolvedFolder,
     writtenPath,
     type PcGameFolders,
     type RunningFolderSource,
@@ -62,6 +70,16 @@ export interface LookFound {
 
 const checkKey = (game: Game, of: { pluginId: string; paired: boolean }) =>
     `${of.pluginId}\n${game.id}\n${of.paired}`;
+
+/* the named subfolders of the places, by path: one may be a link into a switched-off folder (FILES-43) */
+const subfoldersOf = (places: LookFound['places'], pc: PcGameFolders): string[] =>
+    places
+        .flatMap(([, of]) => of)
+        .flatMap(({ folder, sub }) => {
+            const from = resolvedFolder(folder, pc);
+            const reached = sub !== null && sub !== ANY_SUBFOLDER && !/^[~@]/.test(from);
+            return reached ? [subfolderPath(from, sub, pc)] : [];
+        });
 
 /* where `names` lead, for the list to tell a blocked folder by any name it has (SETTINGS-76) */
 function realFolders(names: Iterable<string>, pc: PcGameFolders): LookFound['real'] {
@@ -125,7 +143,7 @@ export function lookForListing(
                       ],
             ),
             notices: ask.plugins.filter(p => hasNotices(p.id, p.dir, log)).map(p => p.id),
-            real: realFolders([...named, ...ask.blockedFolders], pc),
+            real: realFolders([...named, ...subfoldersOf(places, pc), ...ask.blockedFolders], pc),
         };
     };
     return pc.running ? pc.running.onOneRead(look) : look();

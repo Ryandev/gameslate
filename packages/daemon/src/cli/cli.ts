@@ -175,10 +175,8 @@ async function runExtractAssets(
     const held = pluginId !== undefined && control.mapsHeld({ pluginId, gameId: game.id });
     for (const line of readsText(game.inputs)) console.log(line);
     const pc = gameFolderRoots(os.homedir(), line => console.error(line));
-    const folderOk = folderCheck(paths.configDir, pc);
-    const inputs = extractInputs(game, args.slice(2), pc, folder =>
-        held ? "this game's folders are off in Permissions" : folderOk(folder),
-    );
+    const switches = folderCheck(paths.configDir, pc, held);
+    const inputs = extractInputs(game, args.slice(2), pc, switches);
     if (typeof inputs === 'string') {
         console.error(inputs);
         return 1;

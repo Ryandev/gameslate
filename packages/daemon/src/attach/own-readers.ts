@@ -7,6 +7,7 @@ import { monotonicMs, PLATFORMS, type Os } from '@gameslate/sources';
 import type { PinnedSource } from '../config/build-pins.js';
 import { DIRECT_POLL_MS } from './direct-attach.js';
 import { DiscSearch, discStatusOf } from '../game-folders/disc-search.js';
+import type { FolderSwitchesNow } from '../game-folders/switched-off.js';
 import { gameFolderRoots, type PcGameFolders } from '../game-folders/game-folders.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import {
@@ -53,6 +54,8 @@ export interface ReaderDeps {
     games: () => ReadonlyArray<PluginManifest['games'][number]>;
     /** this PC's game folders, as the folder rule judges them */
     pc: () => PcGameFolders;
+    /** the folders the player switched off, where the search doesn't look (DISC-23) */
+    switches: (pc: PcGameFolders) => FolderSwitchesNow | { problem: string };
     /** why a file every reader depends on can't be used, or null (SETTINGS-367) */
     problem: () => string | null;
     now?: () => number;
@@ -69,6 +72,7 @@ export function ownReaderDeps({
     control: () => {
         manifests(): ReadonlyArray<{ manifest: PluginManifest }>;
         gate(): Pick<SourceGate, 'problem'>;
+        folderSwitches: ReaderDeps['switches'];
     };
 }): ReaderDeps {
     /* the disc search judges the folders every DISC_SEARCH_MS: a folder left out is said when
@@ -89,6 +93,7 @@ export function ownReaderDeps({
                 .flatMap(p => p.manifest.games),
         pc: judged,
         problem: () => control().gate().problem(),
+        switches: pc => control().folderSwitches(pc),
     };
 }
 
@@ -270,7 +275,14 @@ export function startOwnReaders(daemon: GameSlateDaemon, deps: ReaderDeps, os: O
                 );
             const discs = named
                 ? namedDiscSource(named)
-                : searchedDiscSource(deps, new DiscSearch({ platforms: PLATFORMS, log: deps.log }));
+                : searchedDiscSource(
+                      deps,
+                      new DiscSearch({
+                          platforms: PLATFORMS,
+                          log: deps.log,
+                          switches: deps.switches,
+                      }),
+                  );
             return [
                 newProcessAttach(daemon, discs, deps, os),
                 ...newProgramAttach(daemon, deps, os),

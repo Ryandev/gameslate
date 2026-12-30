@@ -183,10 +183,10 @@ lines of FILES-06 stay for the terminal, an install's preview and a game's page.
   page does not say the files aren't there), else "Found on this PC, but not read" (the folder rule refuses
   it, or it can't be opened). The reason is "not read" too where the plugin's games differ in why. So a found folder with no switch never looks like one that is read. When one of the files is
   put in it, it is offered, with its switch. (The lead's review of the built page, 2026-12-29.)
-  One exception: the folders of a hidden plugin, and of a game no map is built for, say only "Found on
-  this PC", which is so, whether or not they hold anything to read. The PC looks no further into them:
+  One exception: the folders of a hidden plugin, and of a game no map is built for, never say whether they
+  hold anything to read; a folder or game switched off is still said (FILES-41). The PC looks no further into them:
   a full look at every hidden plugin's folders would be made for each list, for a question that is
-  seldom opened (SETTINGS-655), and once the plugin is shown its page says the rest.
+  seldom opened (SETTINGS-655). Once a hidden plugin is shown, its page says the rest.
 - **FILES-40** One folder with two names is one folder. A folder the player agreed to that a folder of the
   manifest leads to (a link), and that the manifest's own name offers, is listed once, by the manifest's
   name and with its switch; no folder is said to be found but not read, or not offered, while the maps
@@ -206,6 +206,23 @@ lines of FILES-06 stay for the terminal, an install's preview and a game's page.
   What stands beside a yes is true once it is given: where that yes ends a hold (SETTINGS-671), the
   question says of each folder what will be so then. A folder switched off by its own name stays off
   and says so; one that was only held and isn't here is on when it appears, and nothing is said of it.
+- **FILES-43** A file whose real place is inside a folder the player switched off is never read through a
+  folder around it: `~/Games/x` with `mods/*.bin` reads nothing in `~/Games/x/mods` while that is off,
+  nor does a `*` that reaches it, nor a subfolder that is a link into it. It is left out of what a build
+  is handed, in the app and in `extract-assets`, of the search for a disc (DISC-23), and of what the
+  list says is read. The bullet of a named
+  subfolder that is off carries its own switch, or, where this game has none for it, no switch and
+  "Found on this PC, and switched off", never the switch of the folder around it, which is on; a folder
+  read both by its own name and through the one around it is one bullet, with its own switch;
+  that of "Each folder inside" adds
+  "Folders inside it that are switched off are not read". A folder whose every file is in switched-off
+  ones counts as off: no build is offered from it, and the game's maps are said to be paused, never that
+  its files are not found. A build that ends badly after files were left out says "Files in a folder you
+  switched off were not read. If the maps need them, switch it on in Permissions.", in place of
+  "isn't a file of the game".
+- **FILES-44** The other way round, a folder with a switch of its own follows its own, whatever the folder
+  around it says, as the page shows: with `~/Games/x` off and `~/Games/x/mods` on, maps are still built
+  from `mods`, and only as that folder itself, never through `x`.
 - **FILES-42** A folder in a manifest holds no character that a screen draws as nothing (Unicode's
   default-ignorable ones: a filler, a joiner, a variation selector), as FILES-27 refuses them in a folder a
   `*` reaches, so no folder looks like another. Where a folder is drawn, every space in it shows, and

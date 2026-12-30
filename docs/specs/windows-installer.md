@@ -223,6 +223,13 @@ commands (`netcmd.md`) still take a named disc.
 - **DISC-22** Two discs that both belong to blocked games are not "more than one game disc, keep
   one": neither would be read, so one of them is given and the reader says why it isn't read
   (SETTINGS-75). "More than one" is said only of discs of games that may be read. _(#1039)_
+- **DISC-23** The search reads nothing in a folder switched off in Permissions, nor through a folder
+  around it (FILES-43, 44), nor in any folder of a game whose folders are all off; it is so from the
+  next look (DISC-01). Such a folder is never suggested, and a disc in it is never said to be missing:
+  with no disc found elsewhere, the message adds "It didn't look in folders switched off in Permissions:
+  `<folder>`.", or, with no folder left to look in, says "GameSlate didn't look for a game disc in
+  folders switched off in Permissions: `<folder>`." While the file that keeps the switches can't be
+  used, nothing is searched and the reason is said (SETTINGS-78).
 
 ## Security design (`.claude/rules/security-design.md`)
 

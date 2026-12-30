@@ -27,6 +27,8 @@ export interface ReadRow {
     unused?: ReadPlace['unused'];
     /** the player's answers keep it from being read (FILES-41) */
     blocked?: ReadPlace['blocked'];
+    /** a folder inside it is switched off, and isn't read (FILES-43) */
+    offInside?: true;
 }
 
 export type ReadGroup =
@@ -82,6 +84,7 @@ const rowOf = (p: ReadPlace): ReadRow => ({
     here: p.here,
     ...(p.unused === undefined ? {} : { unused: p.unused }),
     ...(p.blocked === undefined ? {} : { blocked: p.blocked }),
+    ...(p.offInside ? { offInside: p.offInside } : {}),
 });
 
 /* the folder a manifest's folder is in, and its own name there; null for one with none */
@@ -145,6 +148,16 @@ function sameSets(places: readonly ReadPlace[], byItself: (p: ReadPlace) => bool
     });
 }
 
+/* a folder read by its own name and through the one around it is one bullet, its own: whose switch
+ * decides whether it is read (FILES-43, 44) */
+const oncePerPath = (rows: readonly ReadRow[]): ReadRow[] =>
+    rows.filter(
+        row =>
+            row.each ||
+            row.folder === row.path ||
+            !rows.some(own => !own.each && own.folder === own.path && own.path === row.path),
+    );
+
 /* found, then found but unused, then unknown, then not found; those of `top` before all */
 function hereRank(row: ReadRow): number {
     if (row.here === true) return row.unused === undefined ? 0 : 1;
@@ -187,7 +200,7 @@ export function readGroups(
     }
     const rank = (row: ReadRow) => (row.folder !== null && top(row.folder) ? -1 : hereRank(row));
     const files = [...groups.values()].map(({ names, places: at }) => {
-        const rows = at.map(rowOf).sort((a, b) => rank(a) - rank(b));
+        const rows = oncePerPath(at.map(rowOf)).sort((a, b) => rank(a) - rank(b));
         const best = Math.min(...rows.map(rank));
         return {
             rank: wideRank(names) ?? best,

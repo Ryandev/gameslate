@@ -4,11 +4,29 @@ import { isListingFailed } from '../assets/job-listing.js';
 
 const MAX_FAILURES_SHOWN = 20;
 
+const notItsFile = (title: string) => `This isn't a ${title} file.`;
+const noneItsFile = (title: string) => `Nothing in that folder is a ${title} file.`;
+
 /** What the cog says of a job that ended with `e`: a listing the plugin couldn't make says the
  * file isn't the game's (SETTINGS-149), any other failure its own words. */
 export function jobFailureWords(e: unknown, title: string): string {
-    if (isListingFailed(e)) return `This isn't a ${title} file.`;
+    if (isListingFailed(e)) return notItsFile(title);
     return e instanceof Error ? e.message : String(e);
+}
+
+/** Said of a build that ended badly after files were left out: they may be the ones it needed, so it is
+ * never told they aren't there (FILES-43). */
+export const LEFT_OUT_WORDS =
+    'Files in a folder you switched off were not read. If the maps need them, switch it on in Permissions.';
+
+/** Puts that beside how the build ended: in place of "isn't a file of the game", which it can't know. */
+export function sayLeftOut(status: JobStatus, title: string): void {
+    const endedBadly = status.state === 'failed' || (status.state === 'done' && status.failed > 0);
+    if (!endedBadly) return;
+    const { error } = status;
+    const cantKnow =
+        error === undefined || error === notItsFile(title) || error === noneItsFile(title);
+    status.error = cantKnow ? LEFT_OUT_WORDS : `${error.replace(/[.\s]+$/, '')}. ${LEFT_OUT_WORDS}`;
 }
 
 /** How a finished run ends the status. A listing that found nothing built nothing and kept
@@ -18,7 +36,7 @@ export function endStatus(status: JobStatus, result: JobResult, title: string): 
     status.state = runOutcome(result);
     if (status.state === 'done' && result.built === 0 && result.upToDate === 0) {
         status.state = 'failed';
-        status.error = `Nothing in that folder is a ${title} file.`;
+        status.error = noneItsFile(title);
     }
 }
 

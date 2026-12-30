@@ -75,6 +75,7 @@ function start(platform: 'win32' | 'linux', os: Os = osFor(platform)) {
             games: () => [],
             pc,
             problem: () => null,
+            switches: () => ({ off: [], held: () => false }),
         },
         os,
     );
@@ -162,9 +163,15 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
             hashes: new ImageHashes({ file: null, log: () => {} }),
             problems: { add: vi.fn() } as unknown as ProblemLog,
             log: () => {},
-            control: () => ({ manifests: () => [], gate: () => ({ problem: () => 'damaged' }) }),
+            control: () => ({
+                manifests: () => [],
+                gate: () => ({ problem: () => 'damaged' }),
+                folderSwitches: () => ({ problem: 'the switches are damaged' }),
+            }),
         });
         expect(deps.problem()).toBe('damaged');
+        /* the disc search asks the control's own switches (DISC-23) */
+        expect(deps.switches({} as PcGameFolders)).toEqual({ problem: 'the switches are damaged' });
     });
 
     it("on Linux, RetroArch's network commands, as before; no Windows reader", () => {
@@ -277,6 +284,7 @@ describe('the disc found by itself (searchedDiscSource)', () => {
                 games: () => [],
                 pc: () => ({ homePath: '/home/user' }) as unknown as PcGameFolders,
                 problem: () => null,
+                switches: () => ({ off: [], held: () => false }),
                 now: () => clock,
             },
             { look },
