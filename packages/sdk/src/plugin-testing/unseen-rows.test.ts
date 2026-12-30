@@ -31,7 +31,7 @@ const pack = (done: Condition, extra: Partial<Catalogue> = {}): Catalogue => ({
     ...extra,
 });
 
-describe('TEMPLATE-20: unseenRows', () => {
+describe('TEMPLATE-21: unseenRows', () => {
     it('names a Ref row titled with an item that is not held once everything is done', () => {
         expect(unseenRows(pack(handedOver))).toEqual([
             'reference notes/gil: "Gil Coin" still reads Not seen yet with everything done and held',
@@ -85,7 +85,7 @@ describe('TEMPLATE-20: unseenRows', () => {
     });
 });
 
-describe('TEMPLATE-21: the template runs it', () => {
+describe('TEMPLATE-22: the template runs it', () => {
     it('asserts it is empty for every pack and carries no copy of the play', () => {
         const text = fs.readFileSync(path.join(SDK, 'template/plugin/next-step.test.ts'), 'utf8');
         expect(text).toContain('unseenRows');
