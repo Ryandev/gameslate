@@ -140,6 +140,12 @@ Why: on 2026-12-15 the lead relayed "should a Hero's Shield byte of 0 count as n
 an agent's report. The decomp named the bit (`item_func_shield`), and the GameCube rule already
 said how to confirm it on screen. The maintainer asked "why did you ask me then?"
 
+**A follow-up that reaches a recorded decision stops there and asks.** When a brief or a review finding
+would add an exception to a criterion the maintainer decided, leave that part unbuilt, finish the rest and
+name the decision in the hand-back: neither a lead's brief nor an agent changes it. Why: on 2026-12-30 a
+brief's "every place that reads" took the disc search in too, against SETTINGS-76 (a switched-off folder
+leaves live reading unchanged); it was built with an exception written into the spec, then taken out.
+
 ## One question at a time, with its context
 
 A message to the maintainer carries at most one question, written so it can be answered cold: what
@@ -271,6 +277,9 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   `main`, changed `tools/` files, and the shared git identity and hook path. It put everything
   back within two minutes, and nothing was pushed; another agent's unsaved edits there would
   have been lost.
+- **After a scripted edit, read `git diff --stat` before anything else**, and match both ends of a cut
+  by text that occurs once. Why: a cut in a stylesheet whose end mark was found too late took out
+  3,100 lines, and only the numbers showed it (2026-12-29).
 - **`set -e` typed into an agent's shell tool does nothing**: the tool runs the command inside a list, where
   the shell ignores it, so the lines after a failure still run. Put steps that depend on each other in a
   script file and run it with `bash`, or join them with `&&`. Why: on 2026-12-29 an edit failed and the same

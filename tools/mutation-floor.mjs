@@ -2,11 +2,12 @@
 /**
  * The mutation score floor (the Workspace3 ratchet, as lint-caps.json is for lint).
  *
- *   node tools/mutation-floor.mjs <scope>            fail if the scope's score is BELOW its floor
- *   node tools/mutation-floor.mjs <scope> --update   raise the floor to the score (never lowers it)
+ *   node tools/mutation-floor.mjs <scope|all>            fail if a scope's score is BELOW its floor
+ *   node tools/mutation-floor.mjs <scope|all> --update   raise the floor to the score (never lowers it)
  *
- * <scope> is sdk, daemon or web; the score is read from Stryker's JSON report,
- * `reports/mutation/<scope>/mutation.json` (stryker.config.mjs). Floors live in
+ * <scope> is sdk, daemon or web; the score is the whole scope's, read from every one of its
+ * parts' Stryker reports, `reports/mutation/<scope>-<part>/mutation.json` (stryker.config.mjs;
+ * `gh run download <run> -D reports/mutation` puts a night's there). Floors live in
  * mutation-score-floor.json and only rise: a lower one needs a hand edit with a reason in the
  * commit message, but the answer to a surviving mutant is a test that kills it.
  * The summary of surviving mutants goes to $GITHUB_STEP_SUMMARY when it is set.
@@ -16,10 +17,48 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-import { FLOOR_FILE, SCOPES } from './mutation-scopes.mjs';
+import { FLOOR_FILE, PARTS, SCOPES, partName } from './mutation-scopes.mjs';
 
 export { FLOOR_FILE, SCOPES };
 const SHOWN = 40;
+
+/* The statuses the score counts (MUTATION-05). */
+const COUNTED = ['Killed', 'Timeout', 'Survived', 'NoCoverage'];
+
+const statusesOf = report =>
+    Object.values(report.files ?? {}).flatMap(entry => (entry.mutants ?? []).map(m => m.status));
+
+/**
+ * One scope's report from its parts' (one per entry, `undefined` where a part left none). A part
+ * missing, or with no mutant that counts, is no score at all: the rest would be judged as if it
+ * were the whole. Nor is a scope whose tests noticed no mutant: they ran on nothing.
+ */
+export function wholeReport(scope, reports) {
+    const missing = reports.flatMap((report, i) => (report ? [] : [i + 1]));
+    if (missing.length > 0) {
+        throw new Error(
+            `${scope}: no report from part ${missing.join(', ')} of ${reports.length}, so no score`,
+        );
+    }
+    const counted = reports.map(report => statusesOf(report).filter(s => COUNTED.includes(s)));
+    const empty = counted.flatMap((statuses, i) => (statuses.length === 0 ? [i + 1] : []));
+    if (empty.length > 0) {
+        throw new Error(
+            `${scope}: no mutant that counts in part ${empty.join(', ')} of ${reports.length}, so no score`,
+        );
+    }
+    if (!counted.flat().some(s => s === 'Killed' || s === 'Timeout')) {
+        throw new Error(`${scope}: no mutant was killed or timed out, so its tests tested nothing`);
+    }
+    const files = {};
+    for (const report of reports) {
+        for (const [file, entry] of Object.entries(report.files ?? {})) {
+            if (file in files) throw new Error(`${scope}: two parts both report ${file}`);
+            files[file] = entry;
+        }
+    }
+    return { files };
+}
 
 /** Stryker's own score: killed and timed out, over those and the ones that lived or were never run. */
 export function scoreOf(report) {
@@ -43,12 +82,15 @@ export function scoreOf(report) {
     const detected = counts.Killed + counts.Timeout;
     const total = detected + counts.Survived + counts.NoCoverage;
     if (total === 0) throw new Error('the mutation report holds no mutant that counts');
+    const left = statusesOf(report);
     return {
         score: (detected / total) * 100,
         killed: counts.Killed,
         survived: counts.Survived,
         noCoverage: counts.NoCoverage,
         timeout: counts.Timeout,
+        ignored: left.filter(s => s === 'Ignored').length,
+        errored: left.filter(s => s === 'RuntimeError' || s === 'CompileError').length,
         survivors,
     };
 }
@@ -95,10 +137,10 @@ export function summary(scope, result, floor) {
     const lines = [
         `### Mutation score, ${scope}: ${result.score.toFixed(2)}% (floor ${floor}%)`,
         '',
-        `Killed ${result.killed}, timed out ${result.timeout}, survived ${result.survived}, no coverage ${result.noCoverage}.`,
+        `Killed ${result.killed}, timed out ${result.timeout}, survived ${result.survived}, no coverage ${result.noCoverage}. Left out: ${result.ignored} static, ${result.errored} errored.`,
         '',
     ];
-    if (result.survivors.length === 0) return `${lines.join('\n')}No survivors.\n`;
+    if (result.survivors.length === 0) return `${lines.join('\n')}No survivors.\n\n`;
     lines.push(
         `Surviving mutants (${Math.min(SHOWN, result.survivors.length)} of ${result.survivors.length}); each is a test that can't fail:`,
         '',
@@ -112,33 +154,59 @@ export function summary(scope, result, floor) {
             .slice(0, 60);
         lines.push(`| ${s.file} | ${s.line} | ${s.mutator} | ${s.status} | \`${became}\` |`);
     }
-    return `${lines.join('\n')}\n`;
+    return `${lines.join('\n')}\n\n`;
 }
 
-function main(argv) {
-    const scope = argv.find(a => !a.startsWith('--')) ?? '';
-    if (!(scope in SCOPES)) {
-        console.error(`usage: mutation-floor.mjs <${Object.keys(SCOPES).join('|')}> [--update]`);
-        process.exit(2);
-    }
-    const reportFile = path.join(ROOT, 'reports/mutation', scope, 'mutation.json');
-    const floorFile = path.join(ROOT, FLOOR_FILE);
-    const floors = parseFloors(fs.readFileSync(floorFile, 'utf8'));
-    const result = scoreOf(JSON.parse(fs.readFileSync(reportFile, 'utf8')));
+function readPart(scope, part) {
+    const file = path.join(ROOT, 'reports/mutation', partName(scope, part), 'mutation.json');
+    return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : undefined;
+}
+
+/* One scope's verdict, printed and summarised; the floors it leaves behind, raised on --update. */
+function settle(scope, floors, update) {
+    const parts = Array.from({ length: PARTS[scope] }, (_, i) => readPart(scope, i + 1));
+    const result = scoreOf(wholeReport(scope, parts));
     const verdict = judge(floors, scope, result.score);
     console.log(verdict.message);
     const md = summary(scope, result, verdict.floor);
     if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
     else console.log(md);
-    if (argv.includes('--update')) {
-        const next = raise(floors, scope, result.score);
-        fs.writeFileSync(floorFile, `${JSON.stringify(next, null, 2)}\n`);
-        console.log(
-            `${FLOOR_FILE}: ${scope} ${floors[scope] ?? 'new'} -> ${next[scope]} (raised only).`,
+    if (!update) return { ok: verdict.ok, floors };
+    const next = raise(floors, scope, result.score);
+    console.log(
+        `${FLOOR_FILE}: ${scope} ${floors[scope] ?? 'new'} -> ${next[scope]} (raised only).`,
+    );
+    return { ok: true, floors: next };
+}
+
+function main(argv) {
+    const named = argv.find(a => !a.startsWith('--')) ?? '';
+    if (named !== 'all' && !(named in SCOPES)) {
+        console.error(
+            `usage: mutation-floor.mjs <all|${Object.keys(SCOPES).join('|')}> [--update]`,
         );
-        return;
+        process.exit(2);
     }
-    if (!verdict.ok) process.exit(1);
+    const update = argv.includes('--update');
+    const floorFile = path.join(ROOT, FLOOR_FILE);
+    let floors = parseFloors(fs.readFileSync(floorFile, 'utf8'));
+    let ok = true;
+    for (const scope of named === 'all' ? Object.keys(SCOPES) : [named]) {
+        try {
+            const settled = settle(scope, floors, update);
+            floors = settled.floors;
+            ok &&= settled.ok;
+        } catch (error) {
+            // one scope that can't be scored must not hide the others' scores: said, and red
+            const why = error instanceof Error ? error.message : String(error);
+            console.error(why);
+            if (process.env.GITHUB_STEP_SUMMARY)
+                fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${why}\n\n`);
+            ok = false;
+        }
+    }
+    if (update) fs.writeFileSync(floorFile, `${JSON.stringify(floors, null, 2)}\n`);
+    if (!ok) process.exit(1);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
