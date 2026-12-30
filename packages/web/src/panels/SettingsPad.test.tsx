@@ -244,18 +244,35 @@ describe('Settings by controller, on the real clock (STEAMENTRY-03, 04)', () => 
     });
 
     it('STEAMENTRY-04: the A that opened Settings, still held, and a press in the first half second do nothing', async () => {
-        const r = shown();
-        held.a = true;
-        document.body.focus();
-        controls(r)[0]?.focus();
-        await wait(250);
-        expect(r.container.querySelector('.settings-page-title')).toBeNull();
-        held.a = false;
-        await wait(50);
-        held.a = true;
-        await wait(100);
-        held.a = false;
-        expect(r.container.querySelector('.settings-page-title')).toBeNull();
+        /* stepped time, not the real clock: a loaded machine can't stretch the waits past the half second */
+        vi.useFakeTimers({
+            toFake: ['setTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'],
+        });
+        try {
+            const r = shown();
+            const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+            held.a = true;
+            document.body.focus();
+            controls(r)[0]?.focus();
+            await advance(250);
+            expect(r.container.querySelector('.settings-page-title')).toBeNull();
+            held.a = false;
+            await advance(50);
+            held.a = true;
+            await advance(100);
+            held.a = false;
+            await advance(50);
+            expect(r.container.querySelector('.settings-page-title')).toBeNull();
+            /* past the half second the same press answers, so the test can see a press */
+            await advance(300);
+            held.a = true;
+            await advance(100);
+            held.a = false;
+            await advance(50);
+            expect(r.container.querySelector('.settings-page-title')).not.toBeNull();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('STEAMENTRY-04: a question that opens starts on Cancel, and the A that opened it and one in its first half second answer nothing', async () => {
