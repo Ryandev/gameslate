@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { discMessage, type DiscStatus, type PluginManifest } from '@gameslate/sdk';
-import { monotonicMs, PLATFORMS, type Os } from '@gameslate/sources';
+import { discMessage, type DiscStatus, type PluginManifest } from '@mabelguide/sdk';
+import { monotonicMs, PLATFORMS, type Os } from '@mabelguide/sources';
 import type { PinnedSource } from '../config/build-pins.js';
 import { DIRECT_POLL_MS } from './direct-attach.js';
 import { DiscSearch, discStatusOf } from '../game-folders/disc-search.js';
@@ -25,11 +25,11 @@ import { ProgramAttach } from './program-attach.js';
 import { osEmulators } from './emulator-access.js';
 import { ProcessAttach, runProcessAttach, type DiscAnswer } from './process-attach.js';
 import type { WindowsProgram } from './windows-programs.js';
-import type { GameSlateDaemon } from '../server.js';
+import type { MabelDaemon } from '../server.js';
 
 /*
  * The reader the daemon runs itself: on Windows the emulator's memory, read directly
- * (docs/specs/windows-memory.md, WINMEM-12), for the disc the player named (GAMESLATE_DISC) or
+ * (docs/specs/windows-memory.md, WINMEM-12), for the disc the player named (MABEL_DISC) or
  * the one found by itself in the plugins' game folders (docs/specs/windows-installer.md,
  * DISC-01..04); elsewhere, only when a disc is named, RetroArch's network commands
  * (docs/specs/netcmd.md: macOS's planned route, and on Linux a developer's).
@@ -136,7 +136,7 @@ function noDiscYet(status: DiscStatus): boolean {
 }
 
 /* what the disc search's reader says until the plugins have loaded */
-const LOADING = 'GameSlate is loading its plugins.';
+const LOADING = 'Mabel is loading its plugins.';
 
 /** The disc found by itself, searched for at most every DISC_SEARCH_MS (DISC-01..03), once the
  * plugins are loaded. The reader is handed the data track the search checked, never the cue to
@@ -177,13 +177,13 @@ export function searchedDiscSource(deps: ReaderDeps, search: Pick<DiscSearch, 'l
     };
 }
 
-/** A file beside the bundle (gameslate.mjs) in the Windows zip: koffi's native file (WINMEM-09),
+/** A file beside the bundle (mabel.mjs) in the Windows zip: koffi's native file (WINMEM-09),
  * the tray's icon (TRAY-10). */
 export const besideBundle = (name: string) =>
     path.join(path.dirname(fileURLToPath(import.meta.url)), name);
 
 function newProcessAttach(
-    daemon: GameSlateDaemon,
+    daemon: MabelDaemon,
     discs: DiscSource,
     deps: ReaderDeps,
     os: Os,
@@ -214,7 +214,7 @@ function newProcessAttach(
 
 /* A listed PC game's memory, read only after the player's yes for that run (docs/specs/windows-games.md):
  * none on a system that has no such reader. */
-function newProgramAttach(daemon: GameSlateDaemon, deps: ReaderDeps, os: Os): OwnReader[] {
+function newProgramAttach(daemon: MabelDaemon, deps: ReaderDeps, os: Os): OwnReader[] {
     const access = osPrograms(os, () => ({ pc: deps.pc(), ownNode: process.execPath }));
     if (access === null) return [];
     const attach = new ProgramAttach(daemon, daemon.consent, [], {
@@ -238,7 +238,7 @@ export function ownReaderFor(os: Os): 'process-memory' | 'network-commands' {
 }
 
 function newNetcmdAttach(
-    daemon: GameSlateDaemon,
+    daemon: MabelDaemon,
     settings: NetcmdSettings,
     deps: ReaderDeps,
 ): OwnReader {
@@ -259,10 +259,10 @@ function newNetcmdAttach(
 }
 
 /** The reader for the named disc on this system, started; none when no disc is named. */
-export function startOwnReaders(daemon: GameSlateDaemon, deps: ReaderDeps, os: Os): OwnReader[] {
+export function startOwnReaders(daemon: MabelDaemon, deps: ReaderDeps, os: Os): OwnReader[] {
     switch (ownReaderFor(os)) {
         case 'process-memory': {
-            /* no port here: GAMESLATE_NETCMD_PORT means nothing on Windows (WINMEM-12) */
+            /* no port here: MABEL_NETCMD_PORT means nothing on Windows (WINMEM-12) */
             const named = namedDisc(process.env);
             if (named?.setting === OLD_DISC_SETTING)
                 deps.log(

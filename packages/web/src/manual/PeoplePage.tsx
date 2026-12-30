@@ -1,5 +1,5 @@
-import type { ManualSection } from '@gameslate/sdk';
-import { spoilerKey } from '@gameslate/sdk';
+import type { ManualSection } from '@mabelguide/sdk';
+import { spoilerKey } from '@mabelguide/sdk';
 import { EntryDetails } from '../widgets/EntryDetails.js';
 import { entryIconSrc } from '../prompt/guide-context.js';
 import { listedViews, sectionViews, type EntryView } from '../widgets/ReferenceSections.js';

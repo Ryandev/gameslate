@@ -1,8 +1,8 @@
 /*
  * The page for Ship of Harkinian, at the site's `shipofharkinian/` (docs/specs/site.md, SITE-16):
  * which version works, what it shows, what is not tracked yet and how to report a problem. What it
- * says of the plugin is the plugin's README as the release carries it (gameslate-shipofharkinian
- * v0.8.10 in GameSlate v2.4.2), "Limitations" and "Map" and "Vitals, Inventory, Missions &
+ * says of the plugin is the plugin's README as the release carries it (mabelguide-shipofharkinian
+ * v0.8.10 in Mabel v2.4.2), "Limitations" and "Map" and "Vitals, Inventory, Missions &
  * Reference"; the versions come from the support data, so they cannot say more than it does, but for the ones
  * read on Windows, which support.mjs keeps by hand (SITE-11).
  */
@@ -11,7 +11,7 @@ import { DEMO_PATH, REPO_URL, RELEASES_URL, SOH_REPO_URL, esc, pageShell } from 
 
 /** The game ids of the plugin's two games. */
 export const SOH_GAMES = ['ship-of-harkinian', '2ship2harkinian'];
-/** The version of Ship of Harkinian that is current, and not read by the release the page describes (2.4.2; gameslate-shipofharkinian#6). */
+/** The version of Ship of Harkinian that is current, and not read by the release the page describes (2.4.2; mabelguide-shipofharkinian#6). */
 export const SOH_CURRENT = '9.3.3';
 
 export const SHOWS = [
@@ -48,7 +48,7 @@ export const NOT_TRACKED = [
 ];
 
 export const REPORT_STEPS = [
-    'In GameSlate, open Settings, then About. If something went wrong inside GameSlate, “Report a problem” shows the text it would send, and sends nothing until you choose “Open on GitHub (sends this text to GitHub)”.',
+    'In Mabel, open Settings, then About. If something went wrong inside Mabel, “Report a problem” shows the text it would send, and sends nothing until you choose “Open on GitHub (sends this text to GitHub)”.',
     'For anything else, such as a chest that did not tick or a map that is wrong, open an issue on the plugin’s page and say which game and version you play, what the app showed and what the game showed.',
 ];
 
@@ -77,16 +77,16 @@ export function renderSohPage(support) {
     const main = `<div class="wrap hero hero-text">
 <div>
 <p class="kicker">Ship of Harkinian</p>
-<h1>GameSlate for Ship of Harkinian</h1>
-<p class="lede">The Legend of Zelda: Ocarina of Time on the PC port, with its map, your items and what is left to do on your phone. The plugin also covers Majora’s Mask, read from 2 Ship 2 Harkinian, and the N64 cartridges in an emulator. It is made first for Ocarina of Time, and each GameSlate release reads only certain versions of each port, so check yours.</p>
-<p class="cta"><a class="btn" href="#version">Which version?</a><a class="btn btn-ghost" href="../">Back to GameSlate</a></p>
+<h1>Mabel for Ship of Harkinian</h1>
+<p class="lede">The Legend of Zelda: Ocarina of Time on the PC port, with its map, your items and what is left to do on your phone. The plugin also covers Majora’s Mask, read from 2 Ship 2 Harkinian, and the N64 cartridges in an emulator. It is made first for Ocarina of Time, and each Mabel release reads only certain versions of each port, so check yours.</p>
+<p class="cta"><a class="btn" href="#version">Which version?</a><a class="btn btn-ghost" href="../">Back to Mabel</a></p>
 </div>
 </div>
 <section id="version" class="wrap" aria-labelledby="version-title">
 <h2 id="version-title">Which version works</h2>
-<p class="intro">These are the versions seen working, from the plugin in GameSlate ${esc(support.release.replace(/^v/, ''))}, on Linux. ${esc(WINDOWS_PC_GAMES)}</p>
+<p class="intro">These are the versions seen working, from the plugin in Mabel ${esc(support.release.replace(/^v/, ''))}, on Linux. ${esc(WINDOWS_PC_GAMES)}</p>
 <div class="cards two">${games}</div>
-<p class="note-block">Not supported in that release: any other version of the two ports, Ship of Harkinian ${esc(SOH_CURRENT)}, the current release in December 2026, among them (<a href="${SOH_REPO_URL}/issues/6" rel="noopener noreferrer">gameslate-shipofharkinian#6</a>); the US 1.0 and 1.1 cartridge images; and randomizer files. Releases after it also read Ship of Harkinian ${esc(LINUX_LATER['ship-of-harkinian'].join(', '))} and 2 Ship 2 Harkinian ${esc(LINUX_LATER['2ship2harkinian'].join(', '))} on Linux. GameSlate matches the game’s build id against the versions the plugin lists and does not guess at one it does not list; what the app then says is still rough, and is being made plain (<a href="${REPO_URL}/issues/317" rel="noopener noreferrer">#317</a>, <a href="${SOH_REPO_URL}/issues/6" rel="noopener noreferrer">gameslate-shipofharkinian#6</a>). The N64 ROM builds give the game’s cartridge icons, and the maps still need the port’s own archive (oot.o2r or mm.o2r).</p>
+<p class="note-block">Not supported in that release: any other version of the two ports, Ship of Harkinian ${esc(SOH_CURRENT)}, the current release in December 2026, among them (<a href="${SOH_REPO_URL}/issues/6" rel="noopener noreferrer">mabelguide-shipofharkinian#6</a>); the US 1.0 and 1.1 cartridge images; and randomizer files. Releases after it also read Ship of Harkinian ${esc(LINUX_LATER['ship-of-harkinian'].join(', '))} and 2 Ship 2 Harkinian ${esc(LINUX_LATER['2ship2harkinian'].join(', '))} on Linux. Mabel matches the game’s build id against the versions the plugin lists and does not guess at one it does not list; what the app then says is still rough, and is being made plain (<a href="${REPO_URL}/issues/317" rel="noopener noreferrer">#317</a>, <a href="${SOH_REPO_URL}/issues/6" rel="noopener noreferrer">mabelguide-shipofharkinian#6</a>). The N64 ROM builds give the game’s cartridge icons, and the maps still need the port’s own archive (oot.o2r or mm.o2r).</p>
 </section>
 <section id="shows" class="wrap" aria-labelledby="shows-title">
 <h2 id="shows-title">What it shows</h2>
@@ -100,13 +100,13 @@ ${list(NOT_TRACKED)}
 <section id="report" class="wrap" aria-labelledby="report-title">
 <h2 id="report-title">Report a problem</h2>
 ${list(REPORT_STEPS)}
-<p class="cta"><a class="btn" href="${SOH_REPO_URL}/issues" rel="noopener noreferrer">The plugin’s issues</a><a class="btn btn-ghost" href="${RELEASES_URL}" rel="noopener noreferrer">Get GameSlate</a><a class="btn btn-ghost" href="../${DEMO_PATH}">Try the live demo</a></p>
+<p class="cta"><a class="btn" href="${SOH_REPO_URL}/issues" rel="noopener noreferrer">The plugin’s issues</a><a class="btn btn-ghost" href="${RELEASES_URL}" rel="noopener noreferrer">Get Mabel</a><a class="btn btn-ghost" href="../${DEMO_PATH}">Try the live demo</a></p>
 </section>`;
     return pageShell({
         up: '../',
-        title: 'GameSlate for Ship of Harkinian: which version, what it shows',
+        title: 'Mabel for Ship of Harkinian: which version, what it shows',
         description:
-            'Which version of Ship of Harkinian GameSlate reads, what it shows, what it does not track yet, and how to report a problem.',
+            'Which version of Ship of Harkinian Mabel reads, what it shows, what it does not track yet, and how to report a problem.',
         nav: '<a class="optional" href="#version">Version</a><a class="optional" href="#not-tracked">Not tracked</a><a class="optional" href="#report">Report a problem</a>',
         main,
     });

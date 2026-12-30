@@ -15,7 +15,7 @@ engine/source/ (the build that made this page included an engine; if this page s
 distributed with it):
   - the upstream source itself at that commit (doom-wasm-<commit>.tar.gz), so this offer does not
     depend on the fork's repository,
-  - the changes GameSlate makes to it, all in one patch (gameslate.patch, which dates each change):
+  - the changes Mabel makes to it, all in one patch (mabel.patch, which dates each change):
     `boolean` is an int in every file, so the player's structure has one size everywhere; the
     build flags drop the debug checks (SAFE_HEAP, the stack check) and the source map; and two
     functions say the game's tic count (gs_tics, for the speed readout) and which function marks a
@@ -23,10 +23,10 @@ distributed with it):
   - the build scripts (build.sh, ci-build.sh, build-twice.sh), the engine's page (shell.template,
     shell.js, shell.css), the generated config.h, the pinned hashes of the result (PINNED), and
     the Emscripten version (3.1.74) with the emsdk commit (SOURCE.txt),
-and the same files are published in the GameSlate repository (https://github.com/Ryandev/gameslate)
+and the same files are published in the Mabel repository (https://github.com/mabelguide/mabelguide)
 under tools/demo-engine/.
 
-GameSlate's own code on this page is the app and its sandbox, under the GNU General Public License,
+Mabel's own code on this page is the app and its sandbox, under the GNU General Public License,
 version 3 or later (LICENSE.txt, in the page's own folder; packages/sdk in its source is under the
 MIT licence), and the plugin's two files (plugin/assets.js, which builds the map, and
 plugin/live.js, which reads the game), under the licence in the plugin's source below. All of these
@@ -38,12 +38,12 @@ notice to settle; to the extent it does, the page as a whole is distributed unde
 Public License, version 3 or later, and this is its source offer too. So that the offer stands
 either way, the source of the page's own code is offered the same way as the engine's, in
 engine/source/:
-  - gameslate-source-<commit>.tar.gz: GameSlate (the app, its sandbox and this page's build) at
+  - mabel-source-<commit>.tar.gz: Mabel (the app, its sandbox and this page's build) at
     the commit this page was built from,
   - idtech1-plugin-source-<commit>.tar.gz: the plugin at the commit named in
     tools/demo-plugin/COMMIT,
   - SOURCE-COMMITS.txt: those two commits, and where each repository is.
-The licences of everything bundled into the page's script are in the GameSlate repository's
+The licences of everything bundled into the page's script are in the Mabel repository's
 THIRD_PARTY_NOTICES.md and its dependencies' own licence files (checked with `yarn audit:deps`).
 
 Freedoom, the game data the engine plays, is under the BSD licence (COPYING-freedoom.txt).

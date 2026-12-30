@@ -1,9 +1,9 @@
 import fs from 'node:fs';
-import type { GameState } from '@gameslate/sdk';
+import type { GameState } from '@mabelguide/sdk';
 import type { PinnedSource } from './config/build-pins.js';
 import { IMAGE_SHA1, KnownImageHashes } from './testing/known-image-hashes.js';
-import type * as Consoles from '@gameslate/sources/consoles';
-import type * as Sources from '@gameslate/sources';
+import type * as Consoles from '@mabelguide/sources/consoles';
+import type * as Sources from '@mabelguide/sources';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KnownWrapper, ProcStat } from './attach/launch-descent.js';
 
@@ -57,10 +57,10 @@ vi.mock('./attach/process-match.js', () => ({
     gameOnCommandLine: (pid: number, plugins: readonly PinnedSource[]) =>
         commandLineGame ? commandLineGame(pid, plugins) : null,
 }));
-const actual = await vi.importActual<typeof Consoles>('@gameslate/sources/consoles');
+const actual = await vi.importActual<typeof Consoles>('@mabelguide/sources/consoles');
 const { n64Platform, psxPlatform } = actual;
-const sources = await vi.importActual<typeof Sources>('@gameslate/sources');
-vi.mock('@gameslate/sources', () => ({
+const sources = await vi.importActual<typeof Sources>('@mabelguide/sources');
+vi.mock('@mabelguide/sources', () => ({
     /* the clock the scans are spaced by, as the module has it; the fake timers move it */
     monotonicMs: () => performance.now(),
     /* the real Linux process table over the fake /proc above, but for the arguments and the
@@ -86,7 +86,7 @@ vi.mock('@gameslate/sources', () => ({
     },
 }));
 
-const { DirectAttach, isGameSlateProcess, launchThroughGameSlate } =
+const { DirectAttach, isMabelProcess, launchThroughMabel } =
     await import('./attach/direct-attach.js');
 
 /* a wrapper's state missing npcs, which the daemon's own read fills */
@@ -174,12 +174,12 @@ afterEach(() => {
 });
 
 describe('a game running outside a launch wrapper', () => {
-    it('is never opened, and the player is told how to launch it through GameSlate', () => {
+    it('is never opened, and the player is told how to launch it through Mabel', () => {
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
         direct.pollTick();
         expect(opened).toEqual([]);
         expect(notices).toEqual([
-            'Launch Ocarina of Time through GameSlate to read it: in Steam, set its launch options to ~/.local/bin/gameslate run -- %command%',
+            'Launch Ocarina of Time through Mabel to read it: in Steam, set its launch options to ~/.local/bin/mabel run -- %command%',
         ]);
     });
 
@@ -201,7 +201,7 @@ describe('a game running outside a launch wrapper', () => {
         const { direct, notices, lines } = setup({ bridge: false, wrappers: [], pids: ['50'] });
         direct.pollTick();
         expect(opened).toEqual([]);
-        expect(notices).toEqual(['Not read: firefox is never read by GameSlate.']);
+        expect(notices).toEqual(['Not read: firefox is never read by Mabel.']);
         expect(lines.join('\n')).not.toContain('firefox --');
     });
 
@@ -210,7 +210,7 @@ describe('a game running outside a launch wrapper', () => {
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50', '60'] });
         tree[60] = [1, 600];
         direct.pollTick();
-        expect(notices[0]).toMatch(/^Launch Ocarina of Time through GameSlate/);
+        expect(notices[0]).toMatch(/^Launch Ocarina of Time through Mabel/);
     });
 
     it('SETTINGS-78: with the block file damaged the notice says that, not that the game is blocked', () => {
@@ -220,11 +220,11 @@ describe('a game running outside a launch wrapper', () => {
             wrappers: [],
             pids: ['50'],
             blocked: true,
-            blocksProblem: "Can't read what you blocked GameSlate from reading: damaged",
+            blocksProblem: "Can't read what you blocked Mabel from reading: damaged",
         });
         direct.pollTick();
         expect(notices).toEqual([
-            "Not read: Ocarina of Time. Can't read what you blocked GameSlate from reading: damaged.",
+            "Not read: Ocarina of Time. Can't read what you blocked Mabel from reading: damaged.",
         ]);
     });
 
@@ -232,7 +232,7 @@ describe('a game running outside a launch wrapper', () => {
         match = { plugin, console: { platform: n64Platform } };
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
         direct.pollTick();
-        expect(notices[0]).toMatch(/use ~\/\.local\/bin\/n64-gameslate\)$/);
+        expect(notices[0]).toMatch(/use ~\/\.local\/bin\/n64-mabel\)$/);
     });
 
     it('names the PS1 launcher for an emulated PlayStation game', () => {
@@ -240,7 +240,7 @@ describe('a game running outside a launch wrapper', () => {
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
         direct.pollTick();
         expect(notices[0]).toMatch(
-            /\(for ChimeraOS's PS1 launcher, use ~\/\.local\/bin\/ps1-gameslate\)$/,
+            /\(for ChimeraOS's PS1 launcher, use ~\/\.local\/bin\/ps1-mabel\)$/,
         );
     });
 
@@ -298,9 +298,7 @@ describe('a game running outside a launch wrapper', () => {
         });
         direct.pollTick();
         expect(opened).toEqual([]);
-        expect(notices).toEqual([
-            expect.stringMatching(/^Launch Ocarina of Time through GameSlate/),
-        ]);
+        expect(notices).toEqual([expect.stringMatching(/^Launch Ocarina of Time through Mabel/)]);
     });
 
     it("leaves a connected wrapper's own game, and its reports, to the wrapper", () => {
@@ -346,7 +344,7 @@ describe('a game running outside a launch wrapper', () => {
             throw new Error('EACCES');
         });
         s.direct.pollTick();
-        expect(s.notices).toEqual(["GameSlate couldn't check the running games: EACCES"]);
+        expect(s.notices).toEqual(["Mabel couldn't check the running games: EACCES"]);
     });
 
     it('says nothing while a game streams', () => {
@@ -379,7 +377,7 @@ describe('a process whose path the system refuses (SETTINGS-530 to 535)', () => 
         direct.pollTick();
         expect(opened).toEqual([]);
         expect(notices).toEqual([
-            'Launch Ocarina of Time through GameSlate to read it: in Steam, set its launch options to ~/.local/bin/gameslate run -- %command%',
+            'Launch Ocarina of Time through Mabel to read it: in Steam, set its launch options to ~/.local/bin/mabel run -- %command%',
         ]);
     });
 
@@ -389,7 +387,7 @@ describe('a process whose path the system refuses (SETTINGS-530 to 535)', () => 
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
         direct.pollTick();
         expect(notices).toEqual([
-            `Launch Ocarina of Time through GameSlate to read it: in Steam, set its launch options to ~/.local/bin/gameslate run -- %command% (for ChimeraOS's N64 launcher, use ~/.local/bin/n64-gameslate)`,
+            `Launch Ocarina of Time through Mabel to read it: in Steam, set its launch options to ~/.local/bin/mabel run -- %command% (for ChimeraOS's N64 launcher, use ~/.local/bin/n64-mabel)`,
         ]);
     });
 
@@ -470,7 +468,7 @@ describe("filling a wrapper's state from its own game", () => {
         expect(lines).toEqual(["Attached directly to oot (PID 40) to fill its wrapper's stats"]);
     });
 
-    it("never opens GameSlate's own launch wrapper, which carries the ROM and RAM copies", () => {
+    it("never opens Mabel's own launch wrapper, which carries the ROM and RAM copies", () => {
         setup({ bridge: true, wrappers: [wrapper], pids: ['103', '40'] }).direct.enrich(
             'oot',
             wrapperState,
@@ -526,33 +524,33 @@ describe("filling a wrapper's state from its own game", () => {
     });
 });
 
-describe('launchThroughGameSlate', () => {
-    const steam = 'in Steam, set its launch options to ~/.local/bin/gameslate run -- %command%';
+describe('launchThroughMabel', () => {
+    const steam = 'in Steam, set its launch options to ~/.local/bin/mabel run -- %command%';
     it('shows the Steam launch option', () => {
-        expect(launchThroughGameSlate('Perfect Dark')).toBe(
-            `Launch Perfect Dark through GameSlate to read it: ${steam}`,
+        expect(launchThroughMabel('Perfect Dark')).toBe(
+            `Launch Perfect Dark through Mabel to read it: ${steam}`,
         );
     });
 
     it("names the console's own launcher wrapper for an emulated game", () => {
-        expect(launchThroughGameSlate('Mario Tennis', n64Platform.launcherHint)).toBe(
-            `Launch Mario Tennis through GameSlate to read it: in Steam, set its launch options to ~/.local/bin/gameslate run -- %command% (for ChimeraOS's N64 launcher, use ~/.local/bin/n64-gameslate)`,
+        expect(launchThroughMabel('Mario Tennis', n64Platform.launcherHint)).toBe(
+            `Launch Mario Tennis through Mabel to read it: in Steam, set its launch options to ~/.local/bin/mabel run -- %command% (for ChimeraOS's N64 launcher, use ~/.local/bin/n64-mabel)`,
         );
-        expect(launchThroughGameSlate('Chrono Cross', psxPlatform.launcherHint)).toBe(
-            `Launch Chrono Cross through GameSlate to read it: ${steam} (for ChimeraOS's PS1 launcher, use ~/.local/bin/ps1-gameslate)`,
+        expect(launchThroughMabel('Chrono Cross', psxPlatform.launcherHint)).toBe(
+            `Launch Chrono Cross through Mabel to read it: ${steam} (for ChimeraOS's PS1 launcher, use ~/.local/bin/ps1-mabel)`,
         );
     });
 });
 
-describe('isGameSlateProcess', () => {
+describe('isMabelProcess', () => {
     it.each([
-        ['a launch wrapper', ['node', '/x/gameslate.mjs', 'run', '--', 'emu', 'g.z64'], true],
+        ['a launch wrapper', ['node', '/x/mabel.mjs', 'run', '--', 'emu', 'g.z64'], true],
         ['the emulator', ['emu', 'g.z64'], false],
         ['another node script', ['node', '/y/other.mjs', 'g.z64'], false],
     ])('tells %s apart', (_, args, expected) => {
-        expect(isGameSlateProcess(args, '/x/gameslate.mjs')).toBe(expected);
+        expect(isMabelProcess(args, '/x/mabel.mjs')).toBe(expected);
     });
-    it('knows nothing is GameSlate when its own script is unknown', () => {
-        expect(isGameSlateProcess(['node', '/x/gameslate.mjs'], undefined)).toBe(false);
+    it('knows nothing is Mabel when its own script is unknown', () => {
+        expect(isMabelProcess(['node', '/x/mabel.mjs'], undefined)).toBe(false);
     });
 });

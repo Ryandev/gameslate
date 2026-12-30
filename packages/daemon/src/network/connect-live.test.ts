@@ -4,9 +4,9 @@ import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type * as Sources from '@gameslate/sources';
+import type * as Sources from '@mabelguide/sources';
 import WebSocket from 'ws';
-import { GameSlateDaemon } from '../server.js';
+import { MabelDaemon } from '../server.js';
 import { NO_MAIN_TO_LET_IN } from './network-access.js';
 
 /*
@@ -16,7 +16,7 @@ import { NO_MAIN_TO_LET_IN } from './network-access.js';
  * tells every open page is held here.
  */
 
-vi.mock('@gameslate/sources', async importOriginal => {
+vi.mock('@mabelguide/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     return {
         ...actual,
@@ -35,7 +35,7 @@ const LAN = networkAddress();
 
 const KEYGEN_TIMEOUT_MS = 60_000;
 const dirs: string[] = [];
-const open: Array<{ daemon: GameSlateDaemon }> = [];
+const open: Array<{ daemon: MabelDaemon }> = [];
 afterEach(async () => {
     for (const { daemon } of open.splice(0)) await daemon.stop();
     for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
@@ -44,7 +44,7 @@ afterEach(async () => {
 async function startedDaemon() {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-connect-live-'));
     dirs.push(dir);
-    const daemon = new GameSlateDaemon({
+    const daemon = new MabelDaemon({
         port: 0,
         webDistDir: dir,
         configDir: dir,
@@ -92,7 +92,7 @@ interface Phone {
 }
 
 /** A phone the PC paired: a code made on the PC's page, spent over https, as a phone does. */
-async function pairedPhone(daemon: GameSlateDaemon, dir: string): Promise<Phone> {
+async function pairedPhone(daemon: MabelDaemon, dir: string): Promise<Phone> {
     const { port } = daemon;
     const made: unknown = JSON.parse((await post(port, '/api/pairing/add', {})).body);
     const code = String(

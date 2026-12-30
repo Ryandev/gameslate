@@ -11,7 +11,7 @@ import type {
     ClientWsMessage,
     SessionEvent,
     SpotlightTarget,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 export type ConnStatus = 'connecting' | 'live' | 'offline';
 

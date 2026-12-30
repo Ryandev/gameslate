@@ -1,8 +1,8 @@
 import debug from 'debug';
 import jsQR from 'jsqr';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
-const log = debug('gameslate:plugins');
+const log = debug('mabel:plugins');
 
 /*
  * Reads a QR code out of a photo, on this device: the photo is drawn to an off-screen canvas,

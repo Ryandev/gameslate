@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { HeightsData } from '@gameslate/sdk';
+import type { HeightsData } from '@mabelguide/sdk';
 import { useLatest } from '../hooks/useLatest.js';
 import { easedHeight, type GroundShading } from './height-shade.js';
 import { canvasSizeFor, partToDraw, type PartDrawn } from './heights-part.js';

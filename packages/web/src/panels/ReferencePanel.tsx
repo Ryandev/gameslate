@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { PackData, GameState } from '@gameslate/sdk';
-import { createEvaluationContext, referenceNow } from '@gameslate/sdk';
+import type { PackData, GameState } from '@mabelguide/sdk';
+import { createEvaluationContext, referenceNow } from '@mabelguide/sdk';
 import { packHasReference } from '../widgets/common.js';
 import { ReferenceSections } from '../widgets/ReferenceSections.js';
 import type { GuideContext } from '../prompt/guide-context.js';

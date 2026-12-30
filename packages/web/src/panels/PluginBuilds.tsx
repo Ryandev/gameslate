@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { PluginView, ReadPlace } from '@gameslate/sdk';
+import type { PluginView, ReadPlace } from '@mabelguide/sdk';
 import { FileGroups } from './FileGroups.js';
 import { fullPath } from './readGroups.js';
 
@@ -34,7 +34,7 @@ export function FoundFolder(props: {
                 <span className="plugin-source-folder">{fullPath(found.folder, home)}</span>. Build
                 maps from it?
             </p>
-            <p className="plugin-job-note">GameSlate remembers this folder for {game.title}.</p>
+            <p className="plugin-job-note">Mabel remembers this folder for {game.title}.</p>
             {found.places.length > 0 && <FileGroups places={found.places} home={home} />}
             <div className="plugin-source">
                 <button

@@ -7,8 +7,8 @@
 export const FACTORY_RESET_NAME = 'Factory reset';
 
 export const FACTORY_RESET_QUESTION =
-    'Factory reset GameSlate? Every device is removed, including the primary one. The next device to open GameSlate becomes the primary device.';
+    'Factory reset Mabel? Every device is removed, including the primary one. The next device to open Mabel becomes the primary device.';
 
 /** What is said once the reset is written. */
 export const FACTORY_RESET_DONE =
-    'GameSlate was reset. Every device is removed, including the primary one. The next device to open GameSlate becomes the primary device.';
+    'Mabel was reset. Every device is removed, including the primary one. The next device to open Mabel becomes the primary device.';

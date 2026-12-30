@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { GameSlateDaemon } from '../server.js';
-import type { OsDesktop } from '@gameslate/sources';
+import { MabelDaemon } from '../server.js';
+import type { OsDesktop } from '@mabelguide/sources';
 import {
     installOpening,
     noScreenSentence,
@@ -11,7 +11,7 @@ import {
     type InstallFacts,
 } from './install-open.js';
 
-/* What the install does about opening GameSlate's page (PAIRING-47..49, 52..55, 58). */
+/* What the install does about opening Mabel's page (PAIRING-47..49, 52..55, 58). */
 
 const PORT = 4310;
 const LINK = 'http://chimeraos.local:4310/';
@@ -60,14 +60,14 @@ const printed = (f: InstallFacts) => {
     return r.kind === 'print' ? r.lines.join('\n') : '';
 };
 
-describe('the install opens GameSlate’s own page', () => {
+describe('the install opens Mabel’s own page', () => {
     it('PAIRING-47: on a PC with a screen, a session of the player’s and no primary device, it opens the page once and says so', () => {
         const r = installOpening(facts());
         expect(r).toEqual({
             kind: 'open',
             program: 'xdg-open',
             url: HERE,
-            lines: ['Opening GameSlate in your browser to set up this PC.'],
+            lines: ['Opening Mabel in your browser to set up this PC.'],
         });
     });
 
@@ -100,7 +100,7 @@ describe('the install opens GameSlate’s own page', () => {
             const r = installOpening(facts({ main }));
             expect(r).toEqual({
                 kind: 'print',
-                lines: ['This PC is already set up.', `Open GameSlate: ${HERE}`],
+                lines: ['This PC is already set up.', `Open Mabel: ${HERE}`],
             });
         },
     );
@@ -123,7 +123,7 @@ describe('when the install prints the link instead (PAIRING-52)', () => {
         (_why, over) => {
             const text = printed(facts(over));
             expect(text).toBe(
-                `No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its primary device. On this PC, open ${HERE} in its browser.`,
+                `No screen to open Mabel on from here, so nothing was opened. The first device to open Mabel becomes its primary device. On this PC, open ${HERE} in its browser.`,
             );
         },
     );
@@ -131,7 +131,7 @@ describe('when the install prints the link instead (PAIRING-52)', () => {
     it('PAIRING-52: while other devices may connect, Share’s link is printed too, and only then', () => {
         const text = printed(facts({ env: SSH, shareLink: LINK }));
         expect(text).toBe(
-            `No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its primary device. On this PC, open ${HERE} in its browser; on another device, open ${LINK}.`,
+            `No screen to open Mabel on from here, so nothing was opened. The first device to open Mabel becomes its primary device. On this PC, open ${HERE} in its browser; on another device, open ${LINK}.`,
         );
         expect(printed(facts({ env: SSH }))).not.toContain('another device');
     });
@@ -161,7 +161,7 @@ describe('PAIRING-54: never while a game runs', () => {
     it('opens nothing and prints the lines, naming the game as the reason', () => {
         const text = printed(facts({ gameRunning: true, shareLink: LINK }));
         expect(text).toContain('A game is running, so nothing was opened.');
-        expect(text).toContain('The first device to open GameSlate becomes its primary device.');
+        expect(text).toContain('The first device to open Mabel becomes its primary device.');
         expect(text).toContain(HERE);
         expect(text).toContain(LINK);
     });
@@ -213,12 +213,12 @@ describe("the Steam shortcut's page says PAIRING-52's words (PAIRING-65)", () =>
             expect(noScreenSentence(PORT, shareLink)).toBe(printed(facts({ env: {}, shareLink })));
         }
         expect(noScreenSentence(PORT, LINK)).toBe(
-            `No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its primary device. On this PC, open ${HERE} in its browser; on another device, open ${LINK}.`,
+            `No screen to open Mabel on from here, so nothing was opened. The first device to open Mabel becomes its primary device. On this PC, open ${HERE} in its browser; on another device, open ${LINK}.`,
         );
     });
 });
 
-describe('runInstallOpen asks the running GameSlate and opens through the OS’s opener', () => {
+describe('runInstallOpen asks the running Mabel and opens through the OS’s opener', () => {
     const NETWORK_OFF = { lan: false };
     function copy(
         over: { pairing?: unknown; health?: unknown; network?: unknown; down?: boolean } = {},
@@ -256,7 +256,7 @@ describe('runInstallOpen asks the running GameSlate and opens through the OS’s
         expect(await runInstallOpen(PORT, c.io)).toBe(0);
         expect(c.open).toHaveBeenCalledTimes(1);
         expect(c.open).toHaveBeenCalledWith('xdg-open', HERE);
-        expect(c.lines).toEqual(['Opening GameSlate in your browser to set up this PC.']);
+        expect(c.lines).toEqual(['Opening Mabel in your browser to set up this PC.']);
     });
 
     it('PAIRING-49: a PC with a primary device is asked nothing more and opened nothing', async () => {
@@ -328,7 +328,7 @@ describe('runInstallOpen asks the running GameSlate and opens through the OS’s
         expect(c.open).not.toHaveBeenCalled();
     });
 
-    it('PAIRING-49: answers it cannot read open nothing (a GameSlate of another version, or another program on the port)', async () => {
+    it('PAIRING-49: answers it cannot read open nothing (a Mabel of another version, or another program on the port)', async () => {
         for (const over of [
             { pairing: { asker: 'pc', devices: [], pending: [] } },
             { pairing: { main: 'maybe' } },
@@ -362,7 +362,7 @@ describe('runInstallOpen asks the running GameSlate and opens through the OS’s
         expect(JSON.stringify([c.lines, c.open.mock.calls])).not.toMatch(/token|secret|code=/i);
     });
 
-    it('no GameSlate answering says so and exits 1', async () => {
+    it('no Mabel answering says so and exits 1', async () => {
         const c = copy({ down: true });
         expect(await runInstallOpen(PORT, c.io)).toBe(1);
         expect(c.open).not.toHaveBeenCalled();
@@ -372,7 +372,7 @@ describe('runInstallOpen asks the running GameSlate and opens through the OS’s
 
 describe('PAIRING-47: against a started daemon, with nothing stubbed', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-install-open-'));
-    const daemon = new GameSlateDaemon({
+    const daemon = new MabelDaemon({
         port: 0,
         webDistDir: dir,
         configDir: dir,
@@ -397,7 +397,7 @@ describe('PAIRING-47: against a started daemon, with nothing stubbed', () => {
             uid: 1000,
             settingsOwner: 1000,
         });
-        expect(lines).toEqual(['Opening GameSlate in your browser to set up this PC.']);
+        expect(lines).toEqual(['Opening Mabel in your browser to set up this PC.']);
         expect(open).toHaveBeenCalledWith('xdg-open', `http://localhost:${daemon.port}/`);
         expect(code).toBe(0);
     });

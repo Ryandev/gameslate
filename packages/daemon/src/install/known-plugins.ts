@@ -14,7 +14,7 @@ import {
     type KnownPlugin,
     type PluginManifest,
     type PluginPermission,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
 import { addedHere } from '../config/permissions-here.js';
 import indexFile from './known-plugins.json' with { type: 'json' };

@@ -4,7 +4,7 @@ import {
     takesAnyType,
     type PluginFiles,
     type ReadPlace,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /*
  * What a plugin reads, as a page draws it (docs/specs/plugin-files.md, FILES-34 to 38): the kinds of

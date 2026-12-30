@@ -4,7 +4,7 @@ import {
     type MapLandmark,
     type NextGoal,
     type PlacedActor,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { nextLiveActor } from './nextMark.js';
 import { pinRoom } from './pinVisibility.js';
 

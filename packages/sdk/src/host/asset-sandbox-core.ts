@@ -15,7 +15,7 @@ import { guard } from '../guard.js';
  * A plugin's asset code in its own QuickJS runtime, for one extraction run. Its capabilities:
  * ranged reads of the files the core opened for this run, and handing back output bytes. No
  * paths, no writes: the job's writer validates and stores what comes back. Its WebAssembly
- * modules get one capability, `gameslate.input_read`, which reads an input range straight into
+ * modules get one capability, `mabel.input_read`, which reads an input range straight into
  * the module's memory.
  */
 
@@ -46,7 +46,7 @@ export const ASSET_LIMITS = {
     wasmMemoryBytes: 1024 * 1024 * 1024,
 } as const;
 
-/** What asset code's WebAssembly may import from `gameslate`: an input range read into its
+/** What asset code's WebAssembly may import from `mabel`: an input range read into its
  * memory, `input_read(handle: i32, offset: i64, length: i32, ptr: i32)`. */
 export function assetWasmFunctions(inputs: AssetInputs): WasmHostFunctions {
     return memory => ({

@@ -54,7 +54,7 @@ describe('WINGAME-18: the old words are gone', () => {
         expect(text).not.toMatch(/opens only RetroArch and DuckStation/);
         expect(text).not.toMatch(/never another program/);
         expect(text).toMatch(/and you've said yes to that game/);
-        /* the limited right opens it before the yes; what the yes lets GameSlate do is read */
-        expect(text).toMatch(/reads the memory of a PC game only if it is on GameSlate's own list/);
+        /* the limited right opens it before the yes; what the yes lets Mabel do is read */
+        expect(text).toMatch(/reads the memory of a PC game only if it is on Mabel's own list/);
     });
 });

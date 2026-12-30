@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { loadKoffi } from '@gameslate/sources';
+import { loadKoffi } from '@mabelguide/sources';
 import { bigOf, bindTrayHost, MB_OK_WARNING, MB_YES_NO_QUESTION, numberOf } from './user32.js';
 import { MENU_IDS, type TrayCommand } from './menu.js';
 import { TrayWindow, WM_CLOSE, WM_COMMAND, WM_TRAY } from './window.js';
 
 /*
  * The tray's user32 calls through koffi (docs/specs/windows-tray.md). On Windows, with the
- * koffi.node named by GAMESLATE_KOFFI_NODE (CI's own build, then the zip's), a real hidden window
+ * koffi.node named by MABEL_KOFFI_NODE (CI's own build, then the zip's), a real hidden window
  * is made with the icon added, a menu command and then WM_CLOSE are posted to it, and its message
  * loop runs until the window is gone. The integer checks run everywhere.
  */
 
-const KOFFI = process.env.GAMESLATE_KOFFI_NODE;
+const KOFFI = process.env.MABEL_KOFFI_NODE;
 const LIVE = KOFFI !== undefined && KOFFI !== '';
 
 describe("koffi's integers", () => {
@@ -38,17 +38,17 @@ describe("Factory reset's message boxes", () => {
     });
 });
 
-describe.runIf(LIVE)('the tray through koffi (GAMESLATE_KOFFI_NODE)', () => {
+describe.runIf(LIVE)('the tray through koffi (MABEL_KOFFI_NODE)', () => {
     it('TRAY-12: makes the hidden window, takes a posted menu command, and ends its loop on WM_CLOSE', () => {
         if (process.platform !== 'win32' || !KOFFI) {
-            throw new Error('GAMESLATE_KOFFI_NODE is for Windows: it names a Windows koffi.node');
+            throw new Error('MABEL_KOFFI_NODE is for Windows: it names a Windows koffi.node');
         }
         const koffi = loadKoffi(KOFFI, 'shows its tray icon');
         const host = bindTrayHost(koffi, WM_TRAY);
         const commands: TrayCommand[] = [];
         const logs: string[] = [];
         let tray: TrayWindow | null = null;
-        const hwnd = host.createWindow('GameSlateTrayTest', 'GameSlate tray test', (_h, m, w, l) =>
+        const hwnd = host.createWindow('MabelTrayTest', 'Mabel tray test', (_h, m, w, l) =>
             tray ? tray.handle(m, w, l) : null,
         );
         try {
@@ -58,7 +58,7 @@ describe.runIf(LIVE)('the tray through koffi (GAMESLATE_KOFFI_NODE)', () => {
                 hwnd,
                 /* no icon file here: Windows shows a blank one, which is enough to add */
                 icon: 0n,
-                tip: 'GameSlate tray test',
+                tip: 'Mabel tray test',
                 taskbarCreated: host.registerMessage('TaskbarCreated'),
                 status: () => 'Waiting for a game',
                 onCommand: c => commands.push(c),

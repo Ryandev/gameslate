@@ -7,7 +7,7 @@ import {
     type GameState,
     type ServedPackData,
     type ServerWsMessage,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { NO_LOCATION_NAMES, type LocationNameSource } from './location-names.js';
 import { missionLabelsFor, type MissionLabelSource } from './mission-labels.js';
 

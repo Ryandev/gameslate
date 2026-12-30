@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cloneElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cellViewFor, meshWithCells, type GameState, type MapLayer } from '@gameslate/sdk';
+import { cellViewFor, meshWithCells, type GameState, type MapLayer } from '@mabelguide/sdk';
 import { Map3DCanvas } from './Map3DCanvas.js';
 import { meshBuffers, type ParsedMeshData } from './mesh-gl.js';
 import type * as MeshGl from './mesh-gl.js';

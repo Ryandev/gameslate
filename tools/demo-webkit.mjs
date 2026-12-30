@@ -8,8 +8,8 @@
  */
 import net from 'node:net';
 
-export const WEBKIT_SOCKET_ENV = 'GAMESLATE_DEMO_WEBKIT_SOCKET';
-export const WEBKIT_PATH_ENV = 'GAMESLATE_DEMO_WEBKIT_PATH';
+export const WEBKIT_SOCKET_ENV = 'MABEL_DEMO_WEBKIT_SOCKET';
+export const WEBKIT_PATH_ENV = 'MABEL_DEMO_WEBKIT_PATH';
 
 /** A loopback port that carries each connection to unix socket `socketPath`; `{ port, close }`. */
 export async function relayToSocket(socketPath) {

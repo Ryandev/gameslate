@@ -1,4 +1,4 @@
-import { SPOILER_LEVEL_LABELS, SPOILER_LEVELS, type SpoilerLevel } from '@gameslate/sdk';
+import { SPOILER_LEVEL_LABELS, SPOILER_LEVELS, type SpoilerLevel } from '@mabelguide/sdk';
 import { ChoiceRows, type ChoiceOption } from './ChoiceRows.js';
 
 /*

@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { UpdaterView, UpdateStatus } from '@gameslate/sdk';
-import { UPDATE_REFUSALS } from '@gameslate/sdk';
+import type { UpdaterView, UpdateStatus } from '@mabelguide/sdk';
+import { UPDATE_REFUSALS } from '@mabelguide/sdk';
 import { render } from '../testing/render.js';
 import { renderHook } from '../testing/renderHook.js';
 import { REFUSAL_WORDS, statusWords, updateBadge } from '../connection/updates.js';
@@ -46,7 +46,7 @@ describe('UpdatesSection', () => {
 
     it('UPDATES-08: the switch says what it does and sends the other state; Check now and Install now ask the PC', () => {
         const s = section(view({ kind: 'up-to-date' }, false));
-        expect(s.text()).toContain(`This PC runs GameSlate 2.4.0; this page runs ${CORE_VERSION}.`);
+        expect(s.text()).toContain(`This PC runs Mabel 2.4.0; this page runs ${CORE_VERSION}.`);
         expect(s.text()).toContain('Up to date.');
         expect(s.text()).toContain('Never checked.');
         s.click(s.button(/Check for updates and install them/));
@@ -63,7 +63,7 @@ describe('UpdatesSection', () => {
         const s = section(view({ kind: 'put-back', version: '2.5.0' }));
         const line = s.container.querySelector('.update-warning');
         expect(line?.textContent).toBe(
-            "GameSlate 2.5.0 didn't start, so the version before it was put back. It won't install by itself again: Install now tries it again.",
+            "Mabel 2.5.0 didn't start, so the version before it was put back. It won't install by itself again: Install now tries it again.",
         );
         expect(updateBadge({ kind: 'put-back', version: '2.5.0' })).toBe('Put back');
         s.click(s.button('Install now'));
@@ -92,21 +92,21 @@ describe('UpdatesSection', () => {
 
     it('UPDATES-08: a staged build’s version and notes; still said after a later check failed', () => {
         const ready = section(view({ kind: 'ready', version: '2.5.0', notes: 'Better maps.' }));
-        expect(ready.text()).toContain('GameSlate 2.5.0 is ready.');
+        expect(ready.text()).toContain('Mabel 2.5.0 is ready.');
         expect(ready.text()).toContain('What changed in 2.5.0Better maps.');
         ready.unmount();
         const later = section({
             ...view({ kind: 'failed', reason: 'unreachable' }),
             staged: { version: '2.5.0', notes: 'Better maps.' },
         });
-        expect(later.text()).toContain('GameSlate 2.5.0 is ready and installs at the next start.');
+        expect(later.text()).toContain('Mabel 2.5.0 is ready and installs at the next start.');
         expect(later.text()).toContain('What changed in 2.5.0Better maps.');
     });
 
     it('UPDATES-23: after the switch went off with a build staged, says plainly it was discarded', () => {
         const s = section(view({ kind: 'discarded', version: '2.5.0' }, false));
         expect(s.text()).toContain(
-            'Updates are off, so the downloaded GameSlate 2.5.0 was discarded. Nothing will install.',
+            'Updates are off, so the downloaded Mabel 2.5.0 was discarded. Nothing will install.',
         );
         expect(s.text()).not.toContain('is ready');
         expect(s.container.querySelector('.update-warning')).toBeNull();
@@ -161,7 +161,7 @@ describe('UpdatesSection', () => {
                 ],
             }),
         );
-        expect(s.text()).toContain('GameSlate 2.5.0 needs your yes');
+        expect(s.text()).toContain('Mabel 2.5.0 needs your yes');
         expect(s.text()).toContain('PlayStation');
         expect(s.text()).toContain('read files in its own folder');
         expect(s.text()).toContain('NewcomerA new plugin');

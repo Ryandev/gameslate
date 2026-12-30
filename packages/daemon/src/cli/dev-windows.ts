@@ -3,7 +3,7 @@ import type { KnownEntry } from '../install/known-plugins.js';
 import type { WindowsProgram } from '../attach/windows-programs.js';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { currentOs } from '@gameslate/sources';
+import { currentOs } from '@mabelguide/sources';
 import { daemonPaths, type DaemonPaths } from '../config/daemon-paths.js';
 import type { DaemonOptions } from '../daemon-options.js';
 import type { LoadOptions } from '../plugins/loader.js';
@@ -31,7 +31,7 @@ export interface DevWindows {
 
 /** The paths this start runs on: the shipped ones, or the developer build's (its own config
  * folder, and only its one plugin folder: the presets, the player's installs and
- * `GAMESLATE_PLUGINS_DIR` are left out), saying it is a developer build. */
+ * `MABEL_PLUGINS_DIR` are left out), saying it is a developer build. */
 export function startPaths(dev?: DevWindows): DaemonPaths {
     const shipped = daemonPaths({
         env: process.env,

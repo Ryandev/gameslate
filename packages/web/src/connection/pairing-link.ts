@@ -1,4 +1,4 @@
-import { PairingViewSchema } from '@gameslate/sdk';
+import { PairingViewSchema } from '@mabelguide/sdk';
 
 /*
  * Opening Add a device's link (PAIRING-11, 12): the code is in the link's fragment, which the

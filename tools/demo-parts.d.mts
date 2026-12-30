@@ -1,4 +1,4 @@
-export const PARTS_ENV: 'GAMESLATE_DEMO_PARTS';
+export const PARTS_ENV: 'MABEL_DEMO_PARTS';
 export const MOST_AT_ONCE: number;
 export const THREADS_PER_PART: number;
 export const BYTES_PER_PART: number;

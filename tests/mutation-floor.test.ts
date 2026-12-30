@@ -216,9 +216,9 @@ describe('the parts a scope is run in', () => {
             encoding: 'utf8',
             env: {
                 ...process.env,
-                GAMESLATE_MUTATION_SCOPE: scope,
-                GAMESLATE_MUTATION_PART: String(part),
-                GAMESLATE_MUTATION_FORCE: force,
+                MABEL_MUTATION_SCOPE: scope,
+                MABEL_MUTATION_PART: String(part),
+                MABEL_MUTATION_FORCE: force,
             },
         });
         return Config.parse(JSON.parse(out));
@@ -326,7 +326,7 @@ describe('the nightly workflow', () => {
     it('MUTATION-12: Sunday is a full night and the other six are not, and a manual run may be full', () => {
         const crons = wf.on.schedule.map(s => s.cron);
         expect(crons).toEqual(['17 2 * * 1-6', '17 2 * * 0']);
-        expect(mutate?.env?.['GAMESLATE_MUTATION_FORCE']).toBe(
+        expect(mutate?.env?.['MABEL_MUTATION_FORCE']).toBe(
             `\${{ github.event.schedule == '${crons[1]}' || inputs.force || false }}`,
         );
         expect(wf.on.workflow_dispatch.inputs.force).toEqual({ type: 'boolean', default: false });

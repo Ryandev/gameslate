@@ -1,4 +1,4 @@
-import type { MapLandmark, PinCategory, PinDoneWord } from '@gameslate/sdk';
+import type { MapLandmark, PinCategory, PinDoneWord } from '@mabelguide/sdk';
 
 /* How the map words a pin the game itself marks done: its category's `doneWord`, else "Opened".
  * `collectedBy` only says the game tracks a pin (a chest, a statue, an emblem), so the pack, not

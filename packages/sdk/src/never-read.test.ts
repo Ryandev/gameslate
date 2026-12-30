@@ -53,7 +53,7 @@ describe('the never-readable programs', () => {
             ],
         ],
         ['mail', ['thunderbird']],
-        ['gameslate', ['gameslate']],
+        ['mabel', ['mabel']],
     ])('SETTINGS-104: %s are refused: %j', (id, names) => {
         expect(NEVER_READ.map(k => k.id)).toContain(id);
         for (const name of names) expect(isNeverRead(name), name).toBe(true);
@@ -79,7 +79,7 @@ describe('the never-readable programs', () => {
             'steamer',
             'firefoxy',
             'dsda-doom',
-            'gameslate-plugin',
+            'mabel-plugin',
             '/steam/game',
         ])
             expect(isNeverRead(name), name).toBe(false);
@@ -99,7 +99,7 @@ describe('the never-readable programs', () => {
             "Steam's client",
             'Chat apps',
             'Mail',
-            'GameSlate itself',
+            'Mabel itself',
         ]);
     });
 });

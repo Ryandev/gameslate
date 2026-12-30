@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { GameSlateDaemon } from './server.js';
+import { MabelDaemon } from './server.js';
 import { BUILD_ID, wireAllowed } from './testing/consent.js';
 
 /* WINGAME-08: a reader that holds a program's handle is told in the step the answer goes. */
@@ -15,7 +15,7 @@ afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 describe('WINGAME-08: the daemon tells a reader when the desk takes an answer away', () => {
     it('WINGAME-08: forgetting the answer for a game being read calls every listener with that game', () => {
-        const daemon = new GameSlateDaemon({
+        const daemon = new MabelDaemon({
             port: 0,
             webDistDir: tmp,
             configDir: tmp,

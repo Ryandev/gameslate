@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
-import { guardNotNull, type MapLandmark, type SpoilerLevel } from '@gameslate/sdk';
+import { guardNotNull, type MapLandmark, type SpoilerLevel } from '@mabelguide/sdk';
 import { useVisiblePins } from './useVisiblePins.js';
 import { layoutLandmarks } from '../map/MapMarkers.js';
 import { mapPanelProps } from '../testing/mapPanelProps.js';

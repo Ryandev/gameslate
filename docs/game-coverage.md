@@ -69,305 +69,305 @@ The counts are read from each pack's catalogue as the daemon loads it (in the pl
 - Plugin ps1 0.4.27. Missions: 22 main, 6 side, 23 steps. Ref: 10 pages, 63 entries; item guide 47; walkthrough chapters 15; collectible sets 7.
 - Enemy pages: none. Declares a local actor-notes file (built on the PC, not counted), listed in Ref as its own page.
 - Chat chips: 17.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/castlevania-sotn/README.md](https://github.com/Ryandev/gameslate-ps1/blob/v0.4.27/plugin/castlevania-sotn/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/castlevania-sotn/README.md](https://github.com/mabelguide/mabelguide-ps1/blob/v0.4.27/plugin/castlevania-sotn/README.md).
 
 ### Mario Tennis (`mario-tennis`)
 
 - Plugin n64 0.159.24. Missions: 0 main, 0 side, 0 steps. Ref: 0 pages, 0 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 1.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/mario-tennis/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/mario-tennis/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/mario-tennis/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/mario-tennis/README.md).
 
 ### Demon's Souls (`demons-souls`)
 
 - Plugin ps3 0.2.8. Missions: 0 main, 0 side, 0 steps. Ref: 5 pages, 41 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 0.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/demons-souls/README.md](https://github.com/Ryandev/gameslate-ps3/blob/v0.2.8/plugin/demons-souls/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/demons-souls/README.md](https://github.com/mabelguide/mabelguide-ps3/blob/v0.2.8/plugin/demons-souls/README.md).
 
 ### Mario Golf (`mario-golf`)
 
 - Plugin n64 0.159.24. Missions: 0 main, 0 side, 0 steps. Ref: 1 pages, 1 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 1.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/mario-golf/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/mario-golf/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/mario-golf/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/mario-golf/README.md).
 
 ### Doom 64 (`doom-64`)
 
 - Plugin n64 0.159.24. Missions: 0 main, 0 side, 0 steps. Ref: 1 pages, 1 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 2.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/doom-64/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/doom-64/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/doom-64/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/doom-64/README.md).
 
 ### Dr. Mario 64 (`dr-mario-64`)
 
 - Plugin n64 0.159.24. Missions: 0 main, 0 side, 0 steps. Ref: 1 pages, 2 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 1.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/dr-mario-64/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/dr-mario-64/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/dr-mario-64/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/dr-mario-64/README.md).
 
 ### Pokémon Puzzle League (`pokemon-puzzle-league`)
 
 - Plugin n64 0.159.24. Missions: 0 main, 0 side, 0 steps. Ref: 1 pages, 2 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 1.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/pokemon-puzzle-league/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/pokemon-puzzle-league/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/pokemon-puzzle-league/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/pokemon-puzzle-league/README.md).
 
 ### Yoshi's Story (`yoshis-story`)
 
 - Plugin n64 0.159.24. Missions: 0 main, 0 side, 0 steps. Ref: 2 pages, 2 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 2.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/yoshis-story/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/yoshis-story/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/yoshis-story/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/yoshis-story/README.md).
 
 ### Pokémon Stadium (`pokemon-stadium`)
 
 - Plugin n64 0.159.24. Missions: 0 main, 0 side, 0 steps. Ref: 1 pages, 4 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 2.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/pokemon-stadium/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/pokemon-stadium/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/pokemon-stadium/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/pokemon-stadium/README.md).
 
 ### Mario Party (`mario-party`)
 
 - Plugin n64 0.159.24. Missions: 0 main, 0 side, 0 steps. Ref: 2 pages, 12 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 2.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/mario-party/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/mario-party/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/mario-party/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/mario-party/README.md).
 
 ### TimeSplitters 2 (`timesplitters-2`)
 
 - Plugin timesplitters-2 0.4.6. Missions: 0 main, 0 side, 0 steps. Ref: 3 pages, 11 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 3.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/timesplitters-2/README.md](https://github.com/Ryandev/gameslate-timesplitters2/blob/v0.4.6/plugin/timesplitters-2/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/timesplitters-2/README.md](https://github.com/mabelguide/mabelguide-timesplitters2/blob/v0.4.6/plugin/timesplitters-2/README.md).
 
 ### Castlevania: Legacy of Darkness (`castlevania-legacy-of-darkness`)
 
 - Plugin n64 0.159.24. Missions: 0 main, 0 side, 0 steps. Ref: 4 pages, 17 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 3.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/castlevania-legacy-of-darkness/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/castlevania-legacy-of-darkness/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/castlevania-legacy-of-darkness/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/castlevania-legacy-of-darkness/README.md).
 
 ### Mario Party 3 (`mario-party-3`)
 
 - Plugin n64 0.159.24. Missions: 0 main, 0 side, 0 steps. Ref: 2 pages, 25 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 2.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/mario-party-3/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/mario-party-3/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/mario-party-3/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/mario-party-3/README.md).
 
 ### Wave Race 64 (`wave-race-64`)
 
 - Plugin n64 0.159.24. Missions: 3 main, 0 side, 0 steps. Ref: 2 pages, 3 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 1.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/wave-race-64/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/wave-race-64/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/wave-race-64/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/wave-race-64/README.md).
 
 ### F-Zero X (`f-zero-x`)
 
 - Plugin n64 0.159.24. Missions: 4 main, 0 side, 16 steps. Ref: 2 pages, 5 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 2.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/f-zero-x/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/f-zero-x/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/f-zero-x/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/f-zero-x/README.md).
 
 ### Doom (`doom`)
 
 - Plugin idtech1 0.10.11. Missions: 0 main, 0 side, 0 steps. Ref: 2 pages, 17 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none. Declares a local actor-notes file (built on the PC, not counted), listed in Ref as its own page.
 - Chat chips: 17.
-- README (its Limitations says what is missing), at the pinned tag: [src/README.md](https://github.com/Ryandev/gameslate-idtech1/blob/v0.10.11/src/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [src/README.md](https://github.com/mabelguide/mabelguide-idtech1/blob/v0.10.11/src/README.md).
 
 ### Space Station Silicon Valley (`space-station-silicon-valley`)
 
 - Plugin n64 0.159.24. Missions: 27 main, 4 side, 113 steps. Ref: 1 pages, 1 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 2.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/space-station-silicon-valley/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/space-station-silicon-valley/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/space-station-silicon-valley/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/space-station-silicon-valley/README.md).
 
 ### Mario Kart 64 (`mario-kart-64`)
 
 - Plugin n64 0.159.24. Missions: 16 main, 0 side, 48 steps. Ref: 5 pages, 39 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 2.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/mario-kart-64/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/mario-kart-64/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/mario-kart-64/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/mario-kart-64/README.md).
 
 ### Conker's Bad Fur Day (`conkers-bad-fur-day`)
 
 - Plugin n64 0.159.24. Missions: 9 main, 0 side, 62 steps. Ref: 5 pages, 46 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 4.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/conkers-bad-fur-day/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/conkers-bad-fur-day/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/conkers-bad-fur-day/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/conkers-bad-fur-day/README.md).
 
 ### Harvest Moon 64 (`harvest-moon-64`)
 
 - Plugin n64 0.159.24. Missions: 8 main, 8 side, 0 steps. Ref: 4 pages, 44 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 2.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/harvest-moon-64/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/harvest-moon-64/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/harvest-moon-64/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/harvest-moon-64/README.md).
 
 ### Perfect Dark (`perfect-dark`)
 
 - Plugin perfect-dark 0.5.6. Missions: 0 main, 0 side, 0 steps. Ref: 6 pages, 37 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: Enemies (7).
 - Chat chips: 19.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/perfect-dark/README.md](https://github.com/Ryandev/gameslate-perfectdark/blob/v0.5.6/plugin/perfect-dark/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/perfect-dark/README.md](https://github.com/mabelguide/mabelguide-perfectdark/blob/v0.5.6/plugin/perfect-dark/README.md).
 
 ### Super Smash Bros. (`smash-bros-64`)
 
 - Plugin n64 0.159.24. Missions: 7 main, 36 side, 0 steps. Ref: 3 pages, 24 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 1.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/smash-bros-64/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/smash-bros-64/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/smash-bros-64/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/smash-bros-64/README.md).
 
 ### GoldenEye 007 (`goldeneye-007`)
 
 - Plugin n64 0.159.24. Missions: 20 main, 0 side, 60 steps. Ref: 8 pages, 51 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 1.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/goldeneye-007/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/goldeneye-007/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/goldeneye-007/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/goldeneye-007/README.md).
 
 ### Vagrant Story (`vagrant-story`)
 
 - Plugin ps1 0.4.27. Missions: 11 main, 0 side, 0 steps. Ref: 6 pages, 64 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 2.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/vagrant-story/README.md](https://github.com/Ryandev/gameslate-ps1/blob/v0.4.27/plugin/vagrant-story/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/vagrant-story/README.md](https://github.com/mabelguide/mabelguide-ps1/blob/v0.4.27/plugin/vagrant-story/README.md).
 
 ### The Legend of Zelda: Majora's Mask (2 Ship 2 Harkinian) (`2ship2harkinian`)
 
 - Plugin shipofharkinian 0.8.12. Missions: 6 main, 7 side, 8 steps. Ref: 9 pages, 62 entries; item guide 33; walkthrough chapters 0; collectible sets 1.
 - Enemy pages: none.
 - Chat chips: 3.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/2ship2harkinian/README.md](https://github.com/Ryandev/gameslate-shipofharkinian/blob/v0.8.12/plugin/2ship2harkinian/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/2ship2harkinian/README.md](https://github.com/mabelguide/mabelguide-shipofharkinian/blob/v0.8.12/plugin/2ship2harkinian/README.md).
 
 ### Bomberman Hero (`bomberman-hero`)
 
 - Plugin n64 0.159.24. Missions: 72 main, 0 side, 0 steps. Ref: 3 pages, 5 entries; item guide 0; walkthrough chapters 0; collectible sets 2.
 - Enemy pages: none.
 - Chat chips: 1.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/bomberman-hero/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/bomberman-hero/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/bomberman-hero/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/bomberman-hero/README.md).
 
 ### Chrono Trigger (`chrono-trigger`)
 
 - Plugin ps1 0.4.27. Missions: 26 main, 8 side, 0 steps. Ref: 7 pages, 48 entries; item guide 34; walkthrough chapters 5; collectible sets 3.
 - Enemy pages: none.
 - Chat chips: 3.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/chrono-trigger/README.md](https://github.com/Ryandev/gameslate-ps1/blob/v0.4.27/plugin/chrono-trigger/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/chrono-trigger/README.md](https://github.com/mabelguide/mabelguide-ps1/blob/v0.4.27/plugin/chrono-trigger/README.md).
 
 ### Quest 64 (`quest-64`)
 
 - Plugin n64 0.159.24. Missions: 8 main, 0 side, 0 steps. Ref: 5 pages, 76 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 2.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/quest-64/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/quest-64/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/quest-64/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/quest-64/README.md).
 
 ### Diddy Kong Racing (`diddy-kong-racing`)
 
 - Plugin n64 0.159.24. Missions: 35 main, 27 side, 0 steps. Ref: 5 pages, 43 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 2.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/diddy-kong-racing/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/diddy-kong-racing/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/diddy-kong-racing/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/diddy-kong-racing/README.md).
 
 ### The Legend of Zelda: Ocarina of Time (Ship of Harkinian) (`ship-of-harkinian`)
 
 - Plugin shipofharkinian 0.8.12. Missions: 10 main, 17 side, 23 steps. Ref: 12 pages, 70 entries; item guide 32; walkthrough chapters 13; collectible sets 4.
 - Enemy pages: none.
 - Chat chips: 13.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/ship-of-harkinian/README.md](https://github.com/Ryandev/gameslate-shipofharkinian/blob/v0.8.12/plugin/ship-of-harkinian/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/ship-of-harkinian/README.md](https://github.com/mabelguide/mabelguide-shipofharkinian/blob/v0.8.12/plugin/ship-of-harkinian/README.md).
 
 ### Xenogears (`xenogears`)
 
 - Plugin ps1 0.4.27. Missions: 68 main, 6 side, 0 steps. Ref: 8 pages, 41 entries; item guide 73; walkthrough chapters 6; collectible sets 4.
 - Enemy pages: none.
 - Chat chips: 3.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/xenogears/README.md](https://github.com/Ryandev/gameslate-ps1/blob/v0.4.27/plugin/xenogears/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/xenogears/README.md](https://github.com/mabelguide/mabelguide-ps1/blob/v0.4.27/plugin/xenogears/README.md).
 
 ### Star Fox 64 (`star-fox-64`)
 
 - Plugin n64 0.159.24. Missions: 16 main, 32 side, 128 steps. Ref: 6 pages, 74 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 2.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/star-fox-64/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/star-fox-64/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/star-fox-64/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/star-fox-64/README.md).
 
 ### Final Fantasy Tactics (`final-fantasy-tactics`)
 
 - Plugin ps1 0.4.27. Missions: 19 main, 6 side, 0 steps. Ref: 8 pages, 109 entries; item guide 32; walkthrough chapters 4; collectible sets 3.
 - Enemy pages: none.
 - Chat chips: 3.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/final-fantasy-tactics/README.md](https://github.com/Ryandev/gameslate-ps1/blob/v0.4.27/plugin/final-fantasy-tactics/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/final-fantasy-tactics/README.md](https://github.com/mabelguide/mabelguide-ps1/blob/v0.4.27/plugin/final-fantasy-tactics/README.md).
 
 ### Body Harvest (`body-harvest`)
 
 - Plugin n64 0.159.24. Missions: 116 main, 0 side, 0 steps. Ref: 3 pages, 19 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 3.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/body-harvest/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/body-harvest/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/body-harvest/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/body-harvest/README.md).
 
 ### Legend of Mana (`legend-of-mana`)
 
 - Plugin ps1 0.4.27. Missions: 68 main, 0 side, 0 steps. Ref: 8 pages, 86 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: none.
 - Chat chips: 3.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/legend-of-mana/README.md](https://github.com/Ryandev/gameslate-ps1/blob/v0.4.27/plugin/legend-of-mana/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/legend-of-mana/README.md](https://github.com/mabelguide/mabelguide-ps1/blob/v0.4.27/plugin/legend-of-mana/README.md).
 
 ### Kirby 64: The Crystal Shards (`kirby-64`)
 
 - Plugin n64 0.159.24. Missions: 6 main, 0 side, 22 steps. Ref: 6 pages, 34 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: Bosses (7), Enemies (6).
 - Chat chips: 2.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/kirby-64/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/kirby-64/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/kirby-64/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/kirby-64/README.md).
 
 ### Sonic Unleashed (`sonic-unleashed`)
 
 - Plugin xbox360 0.2.21. Missions: 26 main, 0 side, 0 steps. Ref: 4 pages, 23 entries; item guide 0; walkthrough chapters 0; collectible sets 2.
 - Enemy pages: Enemies (13), Bosses (7).
 - Chat chips: 5.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/sonic-unleashed/README.md](https://github.com/Ryandev/gameslate-xbox360/blob/v0.2.21/plugin/sonic-unleashed/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/sonic-unleashed/README.md](https://github.com/mabelguide/mabelguide-xbox360/blob/v0.2.21/plugin/sonic-unleashed/README.md).
 
 ### Donkey Kong 64 (`donkey-kong-64`)
 
 - Plugin n64 0.159.24. Missions: 10 main, 0 side, 132 steps. Ref: 5 pages, 51 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: Bosses (8), Enemies (8).
 - Chat chips: 10.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/donkey-kong-64/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/donkey-kong-64/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/donkey-kong-64/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/donkey-kong-64/README.md).
 
 ### The Legend of Zelda: The Wind Waker (`wind-waker`)
 
 - Plugin gamecube 0.8.25. Missions: 7 main, 6 side, 28 steps. Ref: 7 pages, 57 entries; item guide 109; walkthrough chapters 17; collectible sets 9.
 - Enemy pages: Enemies (14).
 - Chat chips: 8.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/wind-waker/README.md](https://github.com/Ryandev/gameslate-gamecube/blob/v0.8.25/plugin/wind-waker/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/wind-waker/README.md](https://github.com/mabelguide/mabelguide-gamecube/blob/v0.8.25/plugin/wind-waker/README.md).
 
 ### Sonic Adventure (`sonic-adventure`)
 
 - Plugin dreamcast 0.2.17. Missions: 7 main, 32 side, 133 steps. Ref: 4 pages, 61 entries; item guide 0; walkthrough chapters 0; collectible sets 1.
 - Enemy pages: none. Declares a local actor-notes file (built on the PC, not counted), listed in Ref as its own page.
 - Chat chips: 7.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/sonic-adventure/README.md](https://github.com/Ryandev/gameslate-dreamcast/blob/v0.2.17/plugin/sonic-adventure/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/sonic-adventure/README.md](https://github.com/mabelguide/mabelguide-dreamcast/blob/v0.2.17/plugin/sonic-adventure/README.md).
 
 ### Paper Mario (`paper-mario-64`)
 
 - Plugin n64 0.159.24. Missions: 9 main, 5 side, 12 steps. Ref: 5 pages, 80 entries; item guide 0; walkthrough chapters 0; collectible sets 2.
 - Enemy pages: Bosses (8), Enemies (7).
 - Chat chips: 2.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/paper-mario-64/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/paper-mario-64/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/paper-mario-64/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/paper-mario-64/README.md).
 
 ### Chrono Cross (`chrono-cross`)
 
 - Plugin ps1 0.4.27. Missions: 27 main, 0 side, 0 steps. Ref: 5 pages, 80 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: Bosses (17).
 - Chat chips: 3.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/chrono-cross/README.md](https://github.com/Ryandev/gameslate-ps1/blob/v0.4.27/plugin/chrono-cross/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/chrono-cross/README.md](https://github.com/mabelguide/mabelguide-ps1/blob/v0.4.27/plugin/chrono-cross/README.md).
 
 ### Super Mario 64 (`super-mario-64`)
 
 - Plugin n64 0.159.24. Missions: 105 main, 15 side, 0 steps. Ref: 5 pages, 48 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: Enemies (22).
 - Chat chips: 2.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/super-mario-64/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/super-mario-64/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/super-mario-64/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/super-mario-64/README.md).
 
 ### Banjo-Kazooie (`banjo-kazooie`)
 
 - Plugin n64 0.159.24. Missions: 124 main, 60 side, 23 steps. Ref: 5 pages, 70 entries; item guide 0; walkthrough chapters 0; collectible sets 0.
 - Enemy pages: Enemies (6).
 - Chat chips: 3.
-- README (its Limitations says what is missing), at the pinned tag: [plugin/banjo-kazooie/README.md](https://github.com/Ryandev/gameslate-n64/blob/v0.159.24/plugin/banjo-kazooie/README.md).
+- README (its Limitations says what is missing), at the pinned tag: [plugin/banjo-kazooie/README.md](https://github.com/mabelguide/mabelguide-n64/blob/v0.159.24/plugin/banjo-kazooie/README.md).

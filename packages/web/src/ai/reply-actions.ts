@@ -10,7 +10,7 @@ import {
     type MapLandmark,
     type MapTrail,
     type PinRule,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import {
     ASK_TAG_GLOBAL_RE,
     isLandmarkHidden,

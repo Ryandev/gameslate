@@ -2,7 +2,7 @@ import { readZipEntries, readZipEntry, storedZip } from '../common/zip.js';
 import type { Press, Quiet } from '../common/steps.js';
 import { pressHold } from '../common/steps.js';
 import type { PsxBiosRegion } from './psx-bios.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * BizHawk PlayStation movies (`.bk2`): Header.txt names the core (Octoshock, or Nymashock from

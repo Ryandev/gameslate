@@ -23,7 +23,7 @@ function stubPc(first: { reset: boolean } | null, mains: ('none' | 'pc' | 'devic
                 return Promise.resolve(
                     first === null
                         ? Response.json(
-                              { error: 'Only GameSlate on the PC itself can do this' },
+                              { error: 'Only Mabel on the PC itself can do this' },
                               { status: 403 },
                           )
                         : Response.json(first),
@@ -49,11 +49,9 @@ describe('FirstBootBanner', () => {
         const r = render(<FirstBootBanner />);
         await settle();
         expect(notice(r)?.textContent).toBe(
-            'GameSlate was reset. This device is now the primary device.',
+            'Mabel was reset. This device is now the primary device.',
         );
-        expect(FIRST_BOOT_CLAIMED).toBe(
-            'GameSlate was reset. This device is now the primary device.',
-        );
+        expect(FIRST_BOOT_CLAIMED).toBe('Mabel was reset. This device is now the primary device.');
         expect(calls[0]).toBe('/api/first-boot');
         expect(calls.posts).toEqual(['POST']);
     });
@@ -63,11 +61,9 @@ describe('FirstBootBanner', () => {
         const r = render(<FirstBootBanner />);
         await settle();
         expect(notice(r)?.textContent).toBe(
-            'GameSlate was reset. Another device is now the primary device.',
+            'Mabel was reset. Another device is now the primary device.',
         );
-        expect(FIRST_BOOT_OTHER).toBe(
-            'GameSlate was reset. Another device is now the primary device.',
-        );
+        expect(FIRST_BOOT_OTHER).toBe('Mabel was reset. Another device is now the primary device.');
     });
 
     it('PAIRING-65: until the page has claimed, it says nothing wrong, and says who won when it knows', async () => {

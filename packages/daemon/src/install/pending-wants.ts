@@ -4,7 +4,7 @@ import {
     guardNotNull,
     type FileGrant,
     type PluginPermission,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /* One grant's permission, as the page shows it now and under the key it had before a `*` folder
  * part carried its mark (FILES-29). */

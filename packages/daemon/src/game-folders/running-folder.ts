@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { dataFolderEnvProblem, forbiddenFolderProblem, isWithin } from '@gameslate/sdk';
+import { dataFolderEnvProblem, forbiddenFolderProblem, isWithin } from '@mabelguide/sdk';
 import { codeOf, UnreadablePath } from './folder-host.js';
 import { shown, unreadableText, type PcGameFolders } from './game-folders.js';
 import { steamInstallProblem } from './steam-installs.js';
@@ -155,7 +155,7 @@ function problemOf(rule: string, pc: PcGameFolders): string | null {
     return forbidden ?? host.namedProblem(rule) ?? host.placeProblem(rule, pc.home) ?? null;
 }
 
-/* why `real` is GameSlate's own folder or holds it, wherever the config folder was put
+/* why `real` is Mabel's own folder or holds it, wherever the config folder was put
  * (GAMEDIR-04), or null; a config folder that can't be resolved can't be judged: refused */
 function ownFolderProblem(real: string, pc: PcGameFolders): string | null {
     const own = pc.running?.ownFolder;
@@ -163,11 +163,11 @@ function ownFolderProblem(real: string, pc: PcGameFolders): string | null {
     try {
         const mine = pc.host.ruleForm(pc.host.realFolder(own));
         const there = pc.host.ruleForm(real);
-        return isWithin(there, mine) || isWithin(mine, there) ? "GameSlate's own settings" : null;
+        return isWithin(there, mine) || isWithin(mine, there) ? "Mabel's own settings" : null;
     } catch (e) {
-        /* Recovered: refused, since GameSlate's own folder can't be told apart from this one */
+        /* Recovered: refused, since Mabel's own folder can't be told apart from this one */
         void e;
-        return "GameSlate's own folder can't be checked";
+        return "Mabel's own folder can't be checked";
     }
 }
 

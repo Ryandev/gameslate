@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import { z } from 'zod';
 import { writePrivateFileOrThrow } from '../config/boundaries.js';
 
@@ -43,10 +43,10 @@ export type ConsentAnswer = ConsentEntry['answer'];
 /** Why nothing is allowed while the file can't be used, in fixed words naming it: the path and the
  * parser's text go to the log. */
 export const CONSENTS_UNREADABLE =
-    "Can't read what you allowed GameSlate to read: reading-consents.json can't be read";
+    "Can't read what you allowed Mabel to read: reading-consents.json can't be read";
 export const CONSENTS_DAMAGED =
-    "Can't read what you allowed GameSlate to read: reading-consents.json is damaged";
-export const CONSENTS_UNWRITABLE = "Can't save what you allowed GameSlate to read";
+    "Can't read what you allowed Mabel to read: reading-consents.json is damaged";
+export const CONSENTS_UNWRITABLE = "Can't save what you allowed Mabel to read";
 export const CONSENTS_FULL = `at most ${MAX_CONSENTS} answers are kept: forget one in Settings first`;
 
 type Read =
@@ -130,7 +130,7 @@ export class ReadingConsents {
      */
     record(entry: ConsentEntry, replaceGame: boolean): string | null {
         const checked = EntrySchema.safeParse(entry);
-        if (!checked.success) return 'that answer is not one GameSlate can keep';
+        if (!checked.success) return 'that answer is not one Mabel can keep';
         const loaded = load(this.file);
         const kept = (list: readonly ConsentEntry[]) =>
             list.filter(e => {
@@ -168,7 +168,7 @@ export class ReadingConsents {
      */
     forgetAllows(pluginId: string): 'forgot' | 'had-none' {
         const loaded = load(this.file);
-        /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
+        /* eslint-disable-next-line mabel/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
         if (loaded.kind === 'problem') throw new Error(loaded.reason);
         const kept = loaded.entries.filter(e => e.pluginId !== pluginId || e.answer !== 'allow');
         if (kept.length === loaded.entries.length) return 'had-none';
@@ -185,7 +185,7 @@ export class ReadingConsents {
      */
     forgetGame(gameId: string, which: 'all' | 'nevers'): 'forgot' | 'had-none' {
         const loaded = load(this.file);
-        /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
+        /* eslint-disable-next-line mabel/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
         if (loaded.kind === 'problem') throw new Error(loaded.reason);
         const kept = loaded.entries.filter(
             e => e.gameId !== gameId || (which === 'nevers' && e.answer === 'allow'),

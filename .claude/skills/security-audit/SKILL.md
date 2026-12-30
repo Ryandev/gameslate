@@ -1,11 +1,11 @@
 ---
 name: security-audit
-description: Audit GameSlate for ways it could be used to get information off the player's PC or home network (plugins, daemon routes, web app, memory reader, deploy, supply chain), and report ranked findings with exploit paths
+description: Audit Mabel for ways it could be used to get information off the player's PC or home network (plugins, daemon routes, web app, memory reader, deploy, supply chain), and report ranked findings with exploit paths
 ---
 
 # Security audit
 
-The question this audit answers: **could GameSlate be used to get information off the player's
+The question this audit answers: **could Mabel be used to get information off the player's
 machine or network?** The player installs a daemon that reads other processes' memory, serves a
 web app to every device on the Wi-Fi, runs third-party plugin code and holds AI keys. Each of those
 is a way out for data. Why this skill exists: the maintainer asked for it on 2026-12-12 ("I am
@@ -26,8 +26,8 @@ CSP, memory reader, deploy). For a single diff, `/review` runs the same checklis
    marked *Confidence: medium* at most.
 3. Read-only: don't fix anything during the audit. Write the report, then propose fixes.
 4. Probes that start a daemon use a temporary `HOME`, never the real config, and stop it by its
-   PID: `HOME=$(mktemp -d) GAMESLATE_PORT=0 GAMESLATE_SOCK=/tmp/gs-audit-$$.sock
-   GAMESLATE_PLUGINS_DIR=dist/plugins node dist/gameslate.mjs daemon`. Without its plugins folder
+   PID: `HOME=$(mktemp -d) MABEL_PORT=0 MABEL_SOCK=/tmp/gs-audit-$$.sock
+   MABEL_PLUGINS_DIR=dist/plugins node dist/mabel.mjs daemon`. Without its plugins folder
    named, a daemon may start with none (#1093), and the probe then says nothing about them. The socket needs a short path (a Unix socket path over 108 bytes
    dies with `listen EINVAL`), and with port 0 the banner prints `:0`: read the real port from
    `ss -ltnp | grep <pid>`. Give `curl` `-m 30`: a loaded machine can slow a daemon down.
@@ -37,7 +37,7 @@ CSP, memory reader, deploy). For a single diff, `/review` runs the same checklis
    parsing every node process's symbol tables on the event loop.
    Never point a probe at the gaming PC unless the maintainer asked: the audit doesn't need a
    game running.
-5. Never read `.env.agent`, `.env.local` values, `~/.config/gameslate/` or key files. Check that
+5. Never read `.env.agent`, `.env.local` values, `~/.config/mabel/` or key files. Check that
    they are *protected* (permissions, git-ignore, the hook), not what they hold.
 
 ## Checklist
@@ -82,7 +82,7 @@ Where: `packages/sdk/src/host/quickjs-guest.ts`, `live-sandbox.ts`, `asset-sandb
   `~/retrodeck`, and Ship of Harkinian's own `~/.local/share/soh` (that folder alone, SETTINGS-142..146,
   decided 2026-12-24, #341); never the home folder or anything holding it, Steam's `userdata`/`config` (and
   the Steam folder with its `ssfn` files), `~/.ssh`, `~/.gnupg`, keyrings, browser profiles,
-  GameSlate's own folders, or a Wine/Proton prefix's `drive_c/users` and
+  Mabel's own folders, or a Wine/Proton prefix's `drive_c/users` and
   `drive_c/Program Files…/Steam`, even inside an allowed one. Asset code reads every file in a
   folder it gets, and what it writes is served at `/local-assets/`. Probe the rule where it runs:
   at manifest parse, at install (`inspectForInstall`), at every load (`loadPlugins`), in the
@@ -100,7 +100,7 @@ Where: `packages/sdk/src/host/quickjs-guest.ts`, `live-sandbox.ts`, `asset-sandb
   case-folding disk; a Windows Steam outside Program Files; a full path in a reason sent to a
   screen (only `~/…` or a last part may go). And the
   other way: a link loop at a root, an unreadable vdf, EACCES or ENOTDIR on the way must never
-  throw out of the daemon or `gameslate run` (each is dropped and logged), and a folder linked
+  throw out of the daemon or `mabel run` (each is dropped and logged), and a folder linked
   to an SD card must only be left out of the build folders, not refuse the plugin.
 - **The build pin.** A manifest with no `builds` (`inspect.ts`): what does it match?
 - **Install by URL.** `plugins/control.ts`, `install/`: the PC and any device it paired may
@@ -211,7 +211,7 @@ Where: `packages/sources/src/memory.ts`, `signature-scan.ts`,
 `packages/daemon/src/attach/launch-descent.ts`, `attach/launch-wrapper.ts`, `attach/direct-attach.ts`, `deploy/`
 (the systemd unit and wrapper).
 
-- Which pids may be opened: only descendants of a connected `gameslate run` wrapper, pinned by
+- Which pids may be opened: only descendants of a connected `mabel run` wrapper, pinned by
   start time? What does direct attach (no wrapper) allow?
 - `ptrace_scope` and capabilities: does the deploy grant `CAP_SYS_PTRACE` or run as root? Read the
   unit file. A daemon that can read any process of the user can read the browser.
@@ -232,7 +232,7 @@ line, `packages/daemon/src/cli/cli.ts`.
   line carrying a token (visible in `ps`).
 - Deploy over SSH: no `StrictHostKeyChecking=no`, no password on a command line, files copied
   with modes that don't make the daemon's config world-readable.
-- `debug` logging (`gameslate:*`) never logs an AI key or a full prompt.
+- `debug` logging (`mabel:*`) never logs an AI key or a full prompt.
 
 Probe: the history, not just the tree, by each key's shape (`-G` takes a regex; `-S` finds only
 a literal): `git log --all --oneline -G 'sk-ant-[A-Za-z0-9_-]{20,}'`, and the same for

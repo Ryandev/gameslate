@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { GameSlateDaemon } from './server.js';
+import { MabelDaemon } from './server.js';
 import { BUILD_ID, pluginListing } from './testing/consent.js';
 import { emptyPluginControl } from './testing/plugin-control.js';
 
@@ -10,10 +10,10 @@ import { emptyPluginControl } from './testing/plugin-control.js';
  * list, the start of a game) are one store, not two that agree only after a restart. */
 
 let tmp = '';
-let daemon: GameSlateDaemon;
+let daemon: MabelDaemon;
 beforeEach(async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-bq-wiring-'));
-    daemon = new GameSlateDaemon({
+    daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         configDir: tmp,

@@ -26,7 +26,7 @@ const FILE = 'plugins.json';
 /** Why every switch reads off while the file can't be used: one sentence for both faults. Which
  * fault, the path and the parser's text go to the log. */
 export const SWITCHES_UNUSABLE =
-    "Your plugin switches can't be read, so every plugin is off. Fix or remove plugins.json in GameSlate's config folder.";
+    "Your plugin switches can't be read, so every plugin is off. Fix or remove plugins.json in Mabel's config folder.";
 export const SWITCHES_UNWRITABLE = "Can't save your plugin switches";
 
 type Read =
@@ -73,7 +73,7 @@ export class PluginSettings {
 
     constructor(
         private readonly configDir: string,
-        private readonly log: (line: string) => void = line => console.error(`[gameslate] ${line}`),
+        private readonly log: (line: string) => void = line => console.error(`[mabel] ${line}`),
     ) {
         this.file = path.join(configDir, FILE);
     }

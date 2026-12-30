@@ -9,7 +9,7 @@ import plugin from './live.js';
  * The map offers a toggle only for the categories a pack declares (catalogue.pinCategories), so
  * every category a pack's pin code can emit must be declared, and every declared one needs pins.
  * `validate` checks the registry's pins; this checks the pins an extractor builds on the player's
- * PC, which never reach the built plugin (gameslate-n64's scan, 2026-12-06). A pack's categories
+ * PC, which never reach the built plugin (mabelguide-n64's scan, 2026-12-06). A pack's categories
  * live in its pin-categories.ts (PIN_CATEGORIES), read by both its pins and its pack. This reads the pin code's syntax: a `category:` written as anything but a string
  * literal or PIN_CATEGORIES.<key> fails, since its value can't be checked here. Forwarding a
  * table entry by spread isn't seen; the pack's map test checks the pins it builds.
@@ -129,7 +129,7 @@ describe('reading pin code', () => {
     const pins = (body: string) =>
         scanPinSource(
             'x.ts',
-            `import type { MapLandmark } from '@gameslate/sdk';\nconst pin = ${body};`,
+            `import type { MapLandmark } from '@mabelguide/sdk';\nconst pin = ${body};`,
         );
 
     it.each([
@@ -165,7 +165,7 @@ describe('reading pin code', () => {
     it('counts only the files that import MapLandmark as pin code', () => {
         expect(
             importsMapLandmark(
-                parse('a.ts', "import { type MapLandmark, extent } from '@gameslate/sdk';"),
+                parse('a.ts', "import { type MapLandmark, extent } from '@mabelguide/sdk';"),
             ),
         ).toBe(true);
         expect(

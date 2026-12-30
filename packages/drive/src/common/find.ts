@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
- * `gameslate drive find`: which RAM addresses move in step with an event, across a series of
+ * `mabel drive find`: which RAM addresses move in step with an event, across a series of
  * snapshots (each the console's RAM from guest address 0x80000000, in its own byte order:
  * snapshot-series.ts). Two questions:
  * "this value read 10, 19, 30 at these snapshots" (values), and "it changed between A and B but

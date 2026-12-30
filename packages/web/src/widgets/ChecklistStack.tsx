@@ -1,4 +1,4 @@
-import type { CollectibleEntry } from '@gameslate/sdk';
+import type { CollectibleEntry } from '@mabelguide/sdk';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { ChecklistSheetProps } from './ChecklistSheet.js';
 import { backFrom, openList } from './checklistOpen.js';

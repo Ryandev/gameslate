@@ -1,6 +1,6 @@
 # PlayStation (PSX) support: feasibility
 
-Status: proposal for the maintainer, 2026-12-07. Nothing here is built. It answers "could GameSlate
+Status: proposal for the maintainer, 2026-12-07. Nothing here is built. It answers "could Mabel
 follow PSX games the way it follows N64 games, and where would it start?"
 
 ## Short answer
@@ -8,9 +8,9 @@ follow PSX games the way it follows N64 games, and where would it start?"
 Yes, and most of the N64 machinery carries over. The work is one new source in
 `packages/sources` (find the console's 2 MB of RAM inside the emulator, tell which disc is
 running), a disc reader for build ids and assets, and then packs in a new plugin repo
-(`gameslate-psx`) built the same way as `gameslate-n64`. Two first games stand out:
+(`mabelguide-psx`) built the same way as `mabelguide-n64`. Two first games stand out:
 **Castlevania: Symphony of the Night** (a mature decomp, and an exploration game whose castle map
-is exactly what GameSlate is for) and **Doom (PSX)** (a reverse-engineered source port whose maps
+is exactly what Mabel is for) and **Doom (PSX)** (a reverse-engineered source port whose maps
 the idtech1 plugin already knows how to draw).
 
 ## What the N64 path does, and the PSX equivalent
@@ -20,9 +20,9 @@ the idtech1 plugin already knows how to draw).
 | Which game | the ROM file on the emulator's command line; header code + version is the build id | the disc image on the command line (`.cue`/`.bin`, `.chd`, `.pbp`); the build id is the disc serial (`SLUS-00067`) from `SYSTEM.CNF`'s `BOOT` line, plus the executable's hash when a serial has revisions |
 | Find RAM | scan the emulator process for the game's boot code (`bootAnchors`), pick the live copy (`platforms/common/live-copy.ts`) | scan for the main executable's code: its first bytes sit in RAM at the load address named in its PS-X EXE header (read from the disc), so the same anchor search works; 2 MB, at guest 0x80000000 (KSEG0) |
 | Byte order | big-endian; some cores swap words (`swapWords`) | little-endian, no swap: `GameMemory` reads need an `LE` variant per pack |
-| Attach | the launch wrapper (`gameslate run`) ptraces the emulator, because Yama's ptrace scope 1 lets only an ancestor read it | the same wrapper, unchanged |
+| Attach | the launch wrapper (`mabel run`) ptraces the emulator, because Yama's ptrace scope 1 lets only an ancestor read it | the same wrapper, unchanged |
 | Assets | ROM tables and decompressors per game (`mio0`, `yay0`, inflate) | the disc's ISO 9660 file system, then each game's archives; `.chd` needs a decompressor (libchdr is BSD-3-Clause, so it can be compiled to WebAssembly for the sandbox) |
-| Verify | TAS replays in BizHawk (`gameslate drive tas`), attract demos, saves via boot recipes | BizHawk plays PSX movies too (Nymashock / Octoshock cores), so `drive tas` extends rather than restarts; TASVideos has PSX movies for most candidates |
+| Verify | TAS replays in BizHawk (`mabel drive tas`), attract demos, saves via boot recipes | BizHawk plays PSX movies too (Nymashock / Octoshock cores), so `drive tas` extends rather than restarts; TASVideos has PSX movies for most candidates |
 
 The emulator: ChimeraOS ships RetroArch, so the PSX core (likely Beetle PSX or SwanStation) is
 what the PC would run. DuckStation standalone keeps its RAM in one block (`g_ram` in its
@@ -36,7 +36,7 @@ must build the player's executable, or its facts are only leads). Licences are n
 
 | Game | Source | Why it fits |
 |---|---|---|
-| Castlevania: Symphony of the Night | Xeeynamo/sotn-decomp (WIP, PS1/PSP/Saturn) | exploration with a room grid map, relics, items, bosses and a completion percentage: the panels GameSlate already has |
+| Castlevania: Symphony of the Night | Xeeynamo/sotn-decomp (WIP, PS1/PSP/Saturn) | exploration with a room grid map, relics, items, bosses and a completion percentage: the panels Mabel already has |
 | Doom (PSX) | Erick194/PSXDOOM-RE | the idtech1 plugin's map, secrets and items carry over |
 | Final Fantasy VII | Xeeynamo/ff7-decomp (matching) | party, materia, items, locations; a large audience |
 | Metal Gear Solid | FoxdieTeam/mgs_reversing | items, rations, codec frequencies, areas |
@@ -54,9 +54,9 @@ must build the player's executable, or its facts are only leads). Licences are n
 2. **`packages/sources/src/platforms/psx/`**: disc serial from `SYSTEM.CNF` (ISO 9660 for `.cue`/`.bin`
    first; `.chd` after), RAM found by the executable's code, the `GamePlugin` contract unchanged.
    Unit tests on a hand-made image, as the N64 tests use hand-made ROMs.
-3. **`gameslate drive`**: PSX movies in BizHawk (snapshots: `ram.bin`, `screen.png`), so the TAS
+3. **`mabel drive`**: PSX movies in BizHawk (snapshots: `ram.bin`, `screen.png`), so the TAS
    route and attract demos work as for N64.
-4. **A `gameslate-psx` plugin repo** from the sdk template, first pack Symphony of the Night: room
+4. **A `mabelguide-psx` plugin repo** from the sdk template, first pack Symphony of the Night: room
    and position, relics and items, the castle map from the player's disc, a TAS-checked first cut.
 5. The sdk needs nothing new for the first pack: the catalogue, conditions and map types are
    console-agnostic. A little-endian read helper is the one addition.

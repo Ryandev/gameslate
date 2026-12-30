@@ -4,7 +4,7 @@ import {
     type GameState,
     type MapLayer,
     type SpoilerLevel,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /* MAP-377: a floor whose every cell the level holds back, with the player not on it, has nothing to
  * draw: the Map says so in words. An unread state, an unread position or a drawing not read is not

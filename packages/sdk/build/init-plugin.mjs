@@ -99,7 +99,7 @@ function auditDates(today) {
 /**
  * Writes a new plugin into `dir` (which must not exist, be empty, or hold only a `.git`), makes
  * it a git repository with the hook installed and the files staged. `sdkApi` and `sdkVersion`
- * are this sdk's; `coreVersion` the GameSlate version it's built and tested for. `today` dates
+ * are this sdk's; `coreVersion` the Mabel version it's built and tested for. `today` dates
  * the audit allowlist's entries the template carries (default: now). Returns the identity
  * declared in the new `.mailmap` (the git config's `user.name <user.email>`), or undefined when
  * git has none, in which case the `.mailmap` declares only Claude and says so.

@@ -1,4 +1,4 @@
-import type { StatusStripView } from '@gameslate/sdk';
+import type { StatusStripView } from '@mabelguide/sdk';
 import { IconMoon, IconSun } from '../icons.js';
 
 /** A pack's thin status strip under the tab bar (e.g. MM's clock + Moonfall countdown). */

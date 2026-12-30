@@ -9,7 +9,7 @@ temporary file over it, once, with no retry.
 Waiting for the file (ASSETS-60 to 68) did not fix it. On the same PC, rebuilding the game last
 played with two pages open failed 177 of 391 parts, because the page decides how long a send takes:
 two sends of a manifest took 46 and 47 s, against a wait of about 1.1 s. So a file is no longer
-open while it is sent (ASSETS-69), and the waits are for what is left: GameSlate's own short reads,
+open while it is sent (ASSETS-69), and the waits are for what is left: Mabel's own short reads,
 and other programs' (a virus scanner, a backup).
 
 ## Criteria
@@ -24,7 +24,7 @@ and other programs' (a virus scanner, a backup).
   in plain words naming no folder or file, so what reaches a page or a job's notes holds no path.
   They say what to do, and never to close another screen: a map's say to build the maps again, and
   that what is built is kept. (#918)
-- **ASSETS-65** The waits stop the whole of GameSlate on the PC while they last (the callers cannot
+- **ASSETS-65** The waits stop the whole of Mabel on the PC while they last (the callers cannot
   carry on meanwhile), so one replace waits at most a fifth of a second in all, and the wait really
   lasts the interval it is given. That covers a read of the file, which takes milliseconds; it was
   never enough for a send to a page, and need not be (ASSETS-69). The asset store's own writes (a
@@ -44,7 +44,7 @@ and other programs' (a virus scanner, a backup).
 - **ASSETS-63** The build's manifest files (`manifest.json` and the assets list) are written
   through that replace.
 - **ASSETS-64** Every other place the daemon replaces a file that is sent to a page or stays open
-  while GameSlate runs (the build's stamps and downloads, the problem log, the saved picture hashes, a
+  while Mabel runs (the build's stamps and downloads, the problem log, the saved picture hashes, a
   plugin's install state and its folders) goes through it too; a test lists every other way the
   daemon replaces a file (a rename, a copy over, the promise forms) and, for each, names the store
   and says in a sentence why it is left (the player's yes and no stores,

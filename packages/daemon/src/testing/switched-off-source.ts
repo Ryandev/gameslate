@@ -1,4 +1,4 @@
-import type { GameState } from '@gameslate/sdk';
+import type { GameState } from '@mabelguide/sdk';
 import type { PinnedSource } from '../config/build-pins.js';
 
 /**

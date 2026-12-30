@@ -1,5 +1,5 @@
 import zlib from 'node:zlib';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * Zips as BizHawk's movies (`.bk2`) hold them: reading their files, and writing a stored

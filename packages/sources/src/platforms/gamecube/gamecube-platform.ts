@@ -15,7 +15,7 @@ import { RETROARCH_PROGRAM } from '../common/emulator-programs.js';
 
 /*
  * The GameCube behind the Platform interface, in RetroArch's Dolphin core (ChimeraOS's
- * /usr/bin/ngc, under deploy/ngc-gameslate). Which game: the disc image on the command line, by
+ * /usr/bin/ngc, under deploy/ngc-mabel). Which game: the disc image on the command line, by
  * its header's game id and revision. Its memory: gamecube-memory.ts. Only whole images are read
  * (`.iso`, `.gcm`): Dolphin's compressed forms (`.rvz`, `.gcz`, `.ciso`) would need their own
  * readers for the header and the sha1. Standalone Dolphin (the Flatpak) names its memory object
@@ -23,7 +23,7 @@ import { RETROARCH_PROGRAM } from '../common/emulator-programs.js';
  * 2026-12-27).
  */
 
-const log = createDebug('gameslate:gamecube');
+const log = createDebug('mabel:gamecube');
 
 const DISC_IMAGE = /\.(iso|gcm)$/i;
 
@@ -85,7 +85,7 @@ export function createGameCubePlatform(files: GameCubeFiles = {}): Platform<Game
         id: 'gamecube',
         label: 'GameCube',
         emulatorPrograms: [RETROARCH_PROGRAM, /^dolphin(?:-emu)?(?:-nogui)?(?:\.exe)?$/i],
-        launcherHint: "for ChimeraOS's GameCube launcher, use ~/.local/bin/ngc-gameslate",
+        launcherHint: "for ChimeraOS's GameCube launcher, use ~/.local/bin/ngc-mabel",
         identify: args => {
             for (const arg of args) {
                 if (!DISC_IMAGE.test(arg)) continue;

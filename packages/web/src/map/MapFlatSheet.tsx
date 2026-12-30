@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { CellView } from '@gameslate/sdk';
+import type { CellView } from '@mabelguide/sdk';
 import type { FlatPiece, FlatSheet } from './flat-sheet.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { useLatest } from '../hooks/useLatest.js';

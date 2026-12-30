@@ -1225,85 +1225,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@gameslate/daemon@workspace:packages/daemon":
-  version: 0.0.0-use.local
-  resolution: "@gameslate/daemon@workspace:packages/daemon"
-  dependencies:
-    "@gameslate/drive": "workspace:^"
-    "@gameslate/sdk": "workspace:^"
-    "@gameslate/sources": "workspace:^"
-    "@jitl/quickjs-wasmfile-release-sync": "npm:0.31.0"
-    "@jsquash/webp": "npm:1.5.0"
-    "@types/debug": "npm:^4"
-    debug: "npm:^4"
-    quickjs-emscripten-core: "npm:0.31.0"
-    ws: "npm:^8.18.0"
-    zod: "npm:^3.24.1"
-  bin:
-    gameslate: ./dist/cli/cli.js
-  languageName: unknown
-  linkType: soft
-
-"@gameslate/drive@workspace:^, @gameslate/drive@workspace:packages/drive":
-  version: 0.0.0-use.local
-  resolution: "@gameslate/drive@workspace:packages/drive"
-  dependencies:
-    "@gameslate/sdk": "workspace:^"
-    "@gameslate/sources": "workspace:^"
-    "@types/debug": "npm:^4"
-    debug: "npm:^4"
-    zod: "npm:^3.24.1"
-  languageName: unknown
-  linkType: soft
-
-"@gameslate/sdk@workspace:*, @gameslate/sdk@workspace:^, @gameslate/sdk@workspace:packages/sdk":
-  version: 0.0.0-use.local
-  resolution: "@gameslate/sdk@workspace:packages/sdk"
-  dependencies:
-    "@jitl/quickjs-wasmfile-release-sync": "npm:0.31.0"
-    esbuild: "npm:^0.24.0"
-    quickjs-emscripten-core: "npm:0.31.0"
-    typescript: "npm:^5.7.2"
-    zod: "npm:^3.24.1"
-  bin:
-    gameslate-plugin: ./bin/gameslate-plugin.mjs
-  languageName: unknown
-  linkType: soft
-
-"@gameslate/sources@workspace:^, @gameslate/sources@workspace:packages/sources":
-  version: 0.0.0-use.local
-  resolution: "@gameslate/sources@workspace:packages/sources"
-  dependencies:
-    "@gameslate/sdk": "workspace:^"
-    "@types/debug": "npm:^4"
-    debug: "npm:^4"
-    koffi: "npm:3.5.1"
-    zod: "npm:^3.24.1"
-  languageName: unknown
-  linkType: soft
-
-"@gameslate/web@workspace:packages/web":
-  version: 0.0.0-use.local
-  resolution: "@gameslate/web@workspace:packages/web"
-  dependencies:
-    "@gameslate/sdk": "workspace:*"
-    "@jitl/quickjs-wasmfile-release-sync": "npm:0.31.0"
-    "@types/debug": "npm:^4"
-    "@types/qrcode": "npm:^1.5.6"
-    "@types/react": "npm:^19"
-    "@types/react-dom": "npm:^19"
-    "@vitejs/plugin-react": "npm:^4"
-    debug: "npm:^4"
-    jsqr: "npm:1.4.0"
-    qrcode: "npm:1.5.4"
-    quickjs-emscripten-core: "npm:0.31.0"
-    react: "npm:^19"
-    react-dom: "npm:^19"
-    vite: "npm:^6.4.6"
-    zod: "npm:^3.24.1"
-  languageName: unknown
-  linkType: soft
-
 "@humanfs/core@npm:^0.19.2":
   version: 0.19.2
   resolution: "@humanfs/core@npm:0.19.2"
@@ -1828,6 +1749,85 @@ __metadata:
   conditions: os=win32 & cpu=x64
   languageName: node
   linkType: hard
+
+"@mabelguide/daemon@workspace:packages/daemon":
+  version: 0.0.0-use.local
+  resolution: "@mabelguide/daemon@workspace:packages/daemon"
+  dependencies:
+    "@jitl/quickjs-wasmfile-release-sync": "npm:0.31.0"
+    "@jsquash/webp": "npm:1.5.0"
+    "@mabelguide/drive": "workspace:^"
+    "@mabelguide/sdk": "workspace:^"
+    "@mabelguide/sources": "workspace:^"
+    "@types/debug": "npm:^4"
+    debug: "npm:^4"
+    quickjs-emscripten-core: "npm:0.31.0"
+    ws: "npm:^8.18.0"
+    zod: "npm:^3.24.1"
+  bin:
+    mabel: ./dist/cli/cli.js
+  languageName: unknown
+  linkType: soft
+
+"@mabelguide/drive@workspace:^, @mabelguide/drive@workspace:packages/drive":
+  version: 0.0.0-use.local
+  resolution: "@mabelguide/drive@workspace:packages/drive"
+  dependencies:
+    "@mabelguide/sdk": "workspace:^"
+    "@mabelguide/sources": "workspace:^"
+    "@types/debug": "npm:^4"
+    debug: "npm:^4"
+    zod: "npm:^3.24.1"
+  languageName: unknown
+  linkType: soft
+
+"@mabelguide/sdk@workspace:*, @mabelguide/sdk@workspace:^, @mabelguide/sdk@workspace:packages/sdk":
+  version: 0.0.0-use.local
+  resolution: "@mabelguide/sdk@workspace:packages/sdk"
+  dependencies:
+    "@jitl/quickjs-wasmfile-release-sync": "npm:0.31.0"
+    esbuild: "npm:^0.24.0"
+    quickjs-emscripten-core: "npm:0.31.0"
+    typescript: "npm:^5.7.2"
+    zod: "npm:^3.24.1"
+  bin:
+    mabel-plugin: ./bin/mabel-plugin.mjs
+  languageName: unknown
+  linkType: soft
+
+"@mabelguide/sources@workspace:^, @mabelguide/sources@workspace:packages/sources":
+  version: 0.0.0-use.local
+  resolution: "@mabelguide/sources@workspace:packages/sources"
+  dependencies:
+    "@mabelguide/sdk": "workspace:^"
+    "@types/debug": "npm:^4"
+    debug: "npm:^4"
+    koffi: "npm:3.5.1"
+    zod: "npm:^3.24.1"
+  languageName: unknown
+  linkType: soft
+
+"@mabelguide/web@workspace:packages/web":
+  version: 0.0.0-use.local
+  resolution: "@mabelguide/web@workspace:packages/web"
+  dependencies:
+    "@jitl/quickjs-wasmfile-release-sync": "npm:0.31.0"
+    "@mabelguide/sdk": "workspace:*"
+    "@types/debug": "npm:^4"
+    "@types/qrcode": "npm:^1.5.6"
+    "@types/react": "npm:^19"
+    "@types/react-dom": "npm:^19"
+    "@vitejs/plugin-react": "npm:^4"
+    debug: "npm:^4"
+    jsqr: "npm:1.4.0"
+    qrcode: "npm:1.5.4"
+    quickjs-emscripten-core: "npm:0.31.0"
+    react: "npm:^19"
+    react-dom: "npm:^19"
+    vite: "npm:^6.4.6"
+    zod: "npm:^3.24.1"
+  languageName: unknown
+  linkType: soft
 
 "@rolldown/pluginutils@npm:1.0.0-beta.27":
   version: 1.0.0-beta.27
@@ -3929,39 +3929,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"gameslate-monorepo@workspace:.":
-  version: 0.0.0-use.local
-  resolution: "gameslate-monorepo@workspace:."
-  dependencies:
-    "@eslint/js": "npm:^9"
-    "@stryker-mutator/core": "npm:^10.2.0"
-    "@stryker-mutator/vitest-runner": "npm:^10.2.0"
-    "@testing-library/react": "npm:^16"
-    "@types/debug": "npm:^4"
-    "@types/node": "npm:^22.10.0"
-    "@types/ws": "npm:^8.5.13"
-    "@vitest/coverage-v8": "npm:~5.1.2"
-    "@vitest/eslint-plugin": "npm:^1.6.28"
-    esbuild: "npm:^0.24.0"
-    eslint: "npm:^9"
-    eslint-plugin-import-x: "npm:4.20.3"
-    eslint-plugin-react-hooks: "npm:^5"
-    fast-check: "npm:4.11.1"
-    jsdom: "npm:^25"
-    playwright: "npm:1.63.0"
-    prettier: "npm:^3"
-    resedit: "npm:3.1.1"
-    typescript: "npm:^5.7.2"
-    typescript-eslint: "npm:^8"
-    vite: "npm:^6.4.6"
-    vitest: "npm:~5.1.2"
-    yaml: "npm:^2.9.1"
-  dependenciesMeta:
-    koffi:
-      built: false
-  languageName: unknown
-  linkType: soft
-
 "generator-function@npm:^2.0.0":
   version: 2.0.1
   resolution: "generator-function@npm:2.0.1"
@@ -4534,6 +4501,39 @@ __metadata:
   checksum: 10c0/89b2ef2ef45f543011e38737b8a8622a2f8998cddf0e5437174ef8f1f70a8b9d14a918ab3e232cb3ba343b7abddffa667f0b59075b2b80e6b4d63c3de6127482
   languageName: node
   linkType: hard
+
+"mabel-monorepo@workspace:.":
+  version: 0.0.0-use.local
+  resolution: "mabel-monorepo@workspace:."
+  dependencies:
+    "@eslint/js": "npm:^9"
+    "@stryker-mutator/core": "npm:^10.2.0"
+    "@stryker-mutator/vitest-runner": "npm:^10.2.0"
+    "@testing-library/react": "npm:^16"
+    "@types/debug": "npm:^4"
+    "@types/node": "npm:^22.10.0"
+    "@types/ws": "npm:^8.5.13"
+    "@vitest/coverage-v8": "npm:~5.1.2"
+    "@vitest/eslint-plugin": "npm:^1.6.28"
+    esbuild: "npm:^0.24.0"
+    eslint: "npm:^9"
+    eslint-plugin-import-x: "npm:4.20.3"
+    eslint-plugin-react-hooks: "npm:^5"
+    fast-check: "npm:4.11.1"
+    jsdom: "npm:^25"
+    playwright: "npm:1.63.0"
+    prettier: "npm:^3"
+    resedit: "npm:3.1.1"
+    typescript: "npm:^5.7.2"
+    typescript-eslint: "npm:^8"
+    vite: "npm:^6.4.6"
+    vitest: "npm:~5.1.2"
+    yaml: "npm:^2.9.1"
+  dependenciesMeta:
+    koffi:
+      built: false
+  languageName: unknown
+  linkType: soft
 
 "magic-string@npm:^1.4.5":
   version: 1.4.5

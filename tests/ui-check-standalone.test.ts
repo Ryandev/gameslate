@@ -68,7 +68,7 @@ describe('the checks that are a script of their own (DEMO-58)', () => {
             ran.push('ran');
             return ['ui-check-map-bars.mjs exited 1'];
         };
-        expect(standaloneFailures({ GAMESLATE_DEMO_GAMES: 'doom' }, run)).toEqual([]);
+        expect(standaloneFailures({ MABEL_DEMO_GAMES: 'doom' }, run)).toEqual([]);
         expect(ran).toEqual([]);
         expect(standaloneFailures({}, run)).toEqual(['ui-check-map-bars.mjs exited 1']);
         expect(ran).toEqual(['ran']);

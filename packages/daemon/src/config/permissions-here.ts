@@ -4,7 +4,7 @@ import {
     type GameBuild,
     type PluginManifest,
     type PluginPermission,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { PERMISSION_CONTEXT } from './build-pins.js';
 
 /** A plain Windows program: a build that WRITES `kind: "program"`, is named `*.exe` (any case) and
@@ -19,7 +19,7 @@ const isPlainWindowsProgram = (build: GameBuild): boolean =>
  * on a PC that is not Windows a plain Windows program is left out, as it is only read where
  * programs are found running, and asks for itself at its first start.
  * Every place that says an update wants a new permission goes through here, so none of the four
- * (the installer's self-install, the Plugins list, Settings, a GameSlate update's ask) can
+ * (the installer's self-install, the Plugins list, Settings, a Mabel update's ask) can
  * differ. */
 export function addedHere(
     accepted: readonly PluginPermission[],

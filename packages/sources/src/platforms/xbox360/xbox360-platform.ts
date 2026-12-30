@@ -5,11 +5,11 @@ import type { ConsoleImage, Platform } from '../platform.js';
 import { readXbox360Disc, xbox360BuildId } from './xbox360-disc.js';
 import { xbox360MemoryOf } from './xbox360-memory.js';
 import { xexVersionText, type Xex } from './xex.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * The Xbox 360 behind the Platform interface, in Xenia's Windows build under Wine/Proton
- * (EmuDeck's Xenia Canary, under deploy/xbox360-gameslate). Which process: Xenia itself, whose
+ * (EmuDeck's Xenia Canary, under deploy/xbox360-mabel). Which process: Xenia itself, whose
  * command line starts with its executable; the shells and Proton's launchers above it carry the
  * disc's path too and are never taken for it. Which game: the disc image after it, by its
  * `default.xex`'s header. Its memory: xbox360-memory.ts. Only whole disc images (`.iso`) are read:
@@ -17,7 +17,7 @@ import { guard } from '@gameslate/sdk';
  * readers for the executable and the sha1.
  */
 
-const log = createDebug('gameslate:xbox360');
+const log = createDebug('mabel:xbox360');
 
 const DISC_IMAGE = /\.iso$/i;
 /** Xenia's executables, as Wine shows them in a command line (`Z:\…\xenia_canary.exe`). */
@@ -89,7 +89,7 @@ export function createXbox360Platform(files: Xbox360Files = {}): Platform<Xbox36
         id: 'xbox360',
         label: 'Xbox 360',
         emulatorPrograms: [XENIA_EXE],
-        launcherHint: 'for Xenia (EmuDeck), use ~/.local/bin/xbox360-gameslate',
+        launcherHint: 'for Xenia (EmuDeck), use ~/.local/bin/xbox360-mabel',
         identify: args => {
             const [program, ...rest] = args;
             /* Xenia's own command line, or the image alone, as drive's tools name one (`drive

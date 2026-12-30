@@ -6,7 +6,7 @@
  * xex2_opt_execution_info, xex2_opt_checksum_timedate), all big-endian.
  */
 
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /** "XEX2": the header's magic. */
 export const XEX2_MAGIC = 0x58455832;

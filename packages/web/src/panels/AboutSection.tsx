@@ -1,6 +1,6 @@
-/* Settings → About (SETTINGS-20): what GameSlate is, its version, licence, source and its own
+/* Settings → About (SETTINGS-20): what Mabel is, its version, licence, source and its own
  * credits, and a link to each plugin's page, where that plugin's credits are (SETTINGS-824). */
-import type { PluginView } from '@gameslate/sdk';
+import type { PluginView } from '@mabelguide/sdk';
 import { PRODUCT_NAME } from '../brand.js';
 import { CORE_VERSION, SOURCE_URL } from '../connection/version.js';
 import { hashOfPluginPlace } from '../settings/plugin-hash.js';
@@ -11,7 +11,7 @@ import { SettingsIcon } from './SettingsIcons.js';
 const FONTS_LICENCE_URL = `${import.meta.env.BASE_URL}fonts/OFL.txt`;
 /* the licences of the npm packages bundled into the app, written by the build (vite.config.ts) */
 const APP_LICENCES_URL = `${import.meta.env.BASE_URL}THIRD_PARTY_LICENSES.txt`;
-/* GameSlate's own licence and the plugin exception, copied in by the build (vite.config.ts) */
+/* Mabel's own licence and the plugin exception, copied in by the build (vite.config.ts) */
 const LICENCE_URL = `${import.meta.env.BASE_URL}LICENSE.txt`;
 const PLUGIN_EXCEPTION_URL = `${import.meta.env.BASE_URL}PLUGIN-EXCEPTION.txt`;
 

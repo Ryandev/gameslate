@@ -52,7 +52,7 @@ A value the game didn't give you is left out, never made up to fill the shape.
   into a plausible number. Only a value its field can't hold at all (an index past its table, a
   NaN position) is refused, and then for that field alone (below).
 
-Why: the gameslate-ps1 v0.3.1 review (2026-12-14) found decoders inventing a leader, a position
+Why: the mabelguide-ps1 v0.3.1 review (2026-12-14) found decoders inventing a leader, a position
 and an empty enemy list, and clamping counts a wrong read would have exposed.
 
 ## The game's own value
@@ -72,5 +72,5 @@ explored 9000 rooms, just show it."
 - Telling a menu or a load from play is the game's own phase or mode byte's job, never a range
   on a player's value.
 
-Why: gameslate-ps1's SotN pack refused the whole state past 1,890 rooms (SOTN-06), so a shared
+Why: mabelguide-ps1's SotN pack refused the whole state past 1,890 rooms (SOTN-06), so a shared
 hacked save (stats over 999, 1,960 rooms, 208%) showed nothing at all.

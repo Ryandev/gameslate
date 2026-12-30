@@ -1,4 +1,4 @@
-import type { MapLayer } from '@gameslate/sdk';
+import type { MapLayer } from '@mabelguide/sdk';
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from '../testing/renderHook.js';

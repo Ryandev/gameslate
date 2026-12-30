@@ -6,7 +6,7 @@ import type { LoadedModule, MemoryMapping, MemoryReader } from '../../memory.js'
 import { parsePeFile } from '../../pe.js';
 import type { MemoryRegion, SharedMapping } from '../../platforms/common/console-memory.js';
 import type { MappedPeExecutable } from '../os.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /* Reading another process on Linux: /proc/<pid>/maps for its regions, /proc/<pid>/mem for its
  * bytes, /proc/<pid>/exe for its program (Wine's PE images are found in its maps). */

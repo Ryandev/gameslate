@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
+import type { GameMemory, GamePlugin } from '@mabelguide/sdk/plugin';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { openPluginSession, type MemoryReader } from '../../memory.js';
 import { osFor } from '../../os/current.js';
@@ -96,7 +96,7 @@ describe('the PlayStation 3 platform', () => {
     });
 
     describe("with RPCS3's process: its own settings folder, as RPCS3 finds it", () => {
-        const HEADLESS = '/home/user/.local/share/gameslate-dev/rpcs3-headless/config';
+        const HEADLESS = '/home/user/.local/share/mabel-dev/rpcs3-headless/config';
         const environ = (vars: string) => (pid: number) => {
             if (pid !== 4242) throw new Error(`asked for process ${pid}`);
             return vars;
@@ -123,7 +123,7 @@ describe('the PlayStation 3 platform', () => {
         it("SETTINGS-54: refuses a headless run's game with an update in the headless profile's dev_hdd0", () => {
             const platform = running(
                 updateIn(`${HEADLESS}/rpcs3`),
-                environ(`HOME=/home/user\0XDG_CONFIG_HOME=${HEADLESS}\0GAMESLATE_HEADLESS=1\0`),
+                environ(`HOME=/home/user\0XDG_CONFIG_HOME=${HEADLESS}\0MABEL_HEADLESS=1\0`),
             );
             expect(() => platform.identify(['rpcs3', EBOOT], 4242)).toThrow(
                 'TEST00001 has an update installed in RPCS3',

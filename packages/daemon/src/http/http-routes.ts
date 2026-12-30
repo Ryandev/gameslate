@@ -5,7 +5,7 @@ import type { WebSocket, WebSocketServer } from 'ws';
 import createDebug from 'debug';
 import { handleWsConnection, type WsHost } from './ws-session.js';
 import { addressKey } from './ws-limits.js';
-import type { DiscResponse, DiscStatus } from '@gameslate/sdk';
+import type { DiscResponse, DiscStatus } from '@mabelguide/sdk';
 import { allowsHost, fromOwnPage, type AccessPolicy } from '../network/access.js';
 import { contentSecurityPolicy, fileRoutes, serveWebApp } from './file-routes.js';
 import type { GuideRoutes } from '../guides/guide-routes.js';
@@ -50,7 +50,7 @@ export interface HttpContext {
     guides: Pick<GuideRoutes, 'routes' | 'frameOrigins'>;
     /** Settings → Updates' routes (docs/specs/updates.md) */
     updates: UpdateRoutes;
-    /** Settings → Uninstall GameSlate's routes (docs/specs/uninstall.md) */
+    /** Settings → Uninstall Mabel's routes (docs/specs/uninstall.md) */
     uninstall: Pick<UninstallRoutes, 'routes'>;
     activeGameId: string | null;
     seq: number;
@@ -58,7 +58,7 @@ export interface HttpContext {
     disc: () => DiscStatus | null;
     /** Settings' network switch's routes (network-access.ts) */
     network: Pick<NetworkAccess, 'routes'>;
-    /** the https name and GameSlate's certificate (tls/), null until https first starts */
+    /** the https name and Mabel's certificate (tls/), null until https first starts */
     https: HttpsFacts;
     /** who may change what the PC runs or reads (pairing.ts) */
     pairing: Pairing;
@@ -68,7 +68,7 @@ export interface HttpContext {
     buildQuestion?: BuildQuestion;
 }
 
-const debug = createDebug('gameslate:ws');
+const debug = createDebug('mabel:ws');
 
 /** The request's path as the URL parser normalizes it, or null when it can't parse (`//[`, a
  * Host header with a space): sent by the client, so a refusal, never a throw. */
@@ -93,7 +93,7 @@ export function handleUpgrade(
         upgradeChecked(policy, wss, upgrade, onConnection);
     } catch (e) {
         /* Recovered: like a route's throw: logged, and only this socket closes */
-        console.error(`[gameslate] WebSocket upgrade for ${upgrade.req.url} failed:`, e);
+        console.error(`[mabel] WebSocket upgrade for ${upgrade.req.url} failed:`, e);
         upgrade.socket.destroy();
     }
 }
@@ -218,8 +218,8 @@ export function handleHttp(
     if (!allowsHost(ctx.policy, req)) {
         res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
         res.end(
-            "GameSlate answers only to this machine's own names and addresses. " +
-                'Add another name to GAMESLATE_ALLOWED_HOSTS.',
+            "Mabel answers only to this machine's own names and addresses. " +
+                'Add another name to MABEL_ALLOWED_HOSTS.',
         );
         return;
     }
@@ -279,13 +279,13 @@ function refuse(res: http.ServerResponse, route: Route, error: string): void {
     res.end(JSON.stringify(route.refusal ? route.refusal(error) : { error }));
 }
 
-/** What plain http from the network answers (PAIRING-03): the landing page and GameSlate's
+/** What plain http from the network answers (PAIRING-03): the landing page and Mabel's
  * certificate, and not the network switch (PAIRING-82: it is for a paired device or the PC). */
 export function networkHttpRoutes(ctx: Pick<HttpContext, 'https'>): Route[] {
     return landingRoutes(ctx.https);
 }
 
-/* Plain http from the network (PAIRING-03): the landing page and GameSlate's certificate;
+/* Plain http from the network (PAIRING-03): the landing page and Mabel's certificate;
  * anything else goes to the landing page. */
 function answerNetworkHttp(
     ctx: HttpContext,
@@ -314,7 +314,7 @@ function runRoute(
 /* A route that throws is a bug to see in the log, not a way for any LAN device to stop the
  * daemon (an uncaught throw ends the process). The client learns nothing of the error. */
 function answerFailedRoute(req: http.IncomingMessage, res: http.ServerResponse, e: unknown): void {
-    console.error(`[gameslate] ${req.method} ${req.url} failed:`, e);
+    console.error(`[mabel] ${req.method} ${req.url} failed:`, e);
     if (res.headersSent) {
         res.destroy();
         return;

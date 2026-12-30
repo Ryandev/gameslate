@@ -1,4 +1,4 @@
-import { GS3D_VERTEX_BYTES, parseMesh, type CellView } from '@gameslate/sdk';
+import { GS3D_VERTEX_BYTES, parseMesh, type CellView } from '@mabelguide/sdk';
 import { LIFT_GLSL } from './mesh-look.js';
 
 /*

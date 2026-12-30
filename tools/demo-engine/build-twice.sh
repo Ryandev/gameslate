@@ -7,7 +7,7 @@
 #
 # The build script is called as `<build script> <checkout> <folder>` and leaves
 # <folder>/engine/websockets-doom.wasm and websockets-doom.js. The pin is read from PINNED beside
-# this file, or from $GAMESLATE_ENGINE_PINNED (a test's own).
+# this file, or from $MABEL_ENGINE_PINNED (a test's own).
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -16,8 +16,9 @@ checkout="${2:?usage: build-twice.sh <build script> <checkout> <work folder> <ou
 mkdir -p "${3:?usage: build-twice.sh <build script> <checkout> <work folder> <output folder>}" "${4:?usage: build-twice.sh <build script> <checkout> <work folder> <output folder>}"
 work="$(cd "$3" && pwd)"
 out="$(cd "$4" && pwd)"
-pinned="${GAMESLATE_ENGINE_PINNED:-$here/PINNED}"
-cache="${GAMESLATE_ENGINE_CACHE:-/tmp/gameslate-engine-emcache}"
+pinned="${MABEL_ENGINE_PINNED:-$here/PINNED}"
+# the path build.sh uses, whose comment says why it keeps the old name
+cache="${MABEL_ENGINE_CACHE:-/tmp/gameslate-engine-emcache}"
 
 sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
 pin() { # <name>

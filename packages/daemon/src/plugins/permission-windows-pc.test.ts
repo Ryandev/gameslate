@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { PluginManifest } from '@gameslate/sdk';
-import { osFor, startGivenOs } from '@gameslate/sources';
+import type { PluginManifest } from '@mabelguide/sdk';
+import { osFor, startGivenOs } from '@mabelguide/sources';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConsentDesk } from '../attach/consent-desk.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';

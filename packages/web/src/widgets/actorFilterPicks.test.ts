@@ -1,4 +1,4 @@
-import type { ActorFilter } from '@gameslate/sdk';
+import type { ActorFilter } from '@mabelguide/sdk';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';

@@ -63,7 +63,7 @@ describe('Linux behind Os.network', () => {
         expect(linuxNetwork.pcOs).toBe('other');
     });
 
-    it('OSNET-06: a game is launched through GameSlate here, never found running', () => {
+    it('OSNET-06: a game is launched through Mabel here, never found running', () => {
         expect(linuxNetwork.findsRunningGames).toBe(false);
     });
 

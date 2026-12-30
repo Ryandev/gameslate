@@ -1,7 +1,7 @@
 import type https from 'node:https';
 import type { SecureContextOptions } from 'node:tls';
 import createDebug from 'debug';
-import type { AuthorityCheck } from '@gameslate/sdk';
+import type { AuthorityCheck } from '@mabelguide/sdk';
 import type { CertificateStore, ServerCredentials, ServerIdentity } from './certificate-store.js';
 import type { CertificateReset } from './certificate-reset.js';
 import { makeHttpsServer, SERVER_LIMITS, type ServerLimits } from '../network/request-limits.js';
@@ -9,13 +9,13 @@ import { serverIdentity } from './https-name.js';
 import type { HttpsFacts } from './landing-routes.js';
 
 /*
- * https on GameSlate's port while other devices may connect (PAIRING-01). The server never
+ * https on Mabel's port while other devices may connect (PAIRING-01). The server never
  * listens itself: the listeners hand it the connections whose first byte is a TLS handshake
  * (listeners.ts). Its certificate is checked every minute and remade when the PC's name or
  * address changes, or 30 days before it ends (PAIRING-02).
  */
 
-const debug = createDebug('gameslate:tls');
+const debug = createDebug('mabel:tls');
 
 /** How often the names, the address and the server certificate's end are checked. */
 export const CHECK_EVERY_MS = 60_000;
@@ -46,7 +46,7 @@ export interface PcNames {
 
 export interface HttpsServiceOptions {
     store: CertificateStore;
-    /** GameSlate's own mDNS name (`gameslate-<pc>.local`), always in the certificate */
+    /** Mabel's own mDNS name (`mabel-<pc>.local`), always in the certificate */
     mdnsFqdn: string;
     /** the PC's names and address as they are now */
     names: () => Promise<PcNames>;
@@ -62,7 +62,7 @@ export class HttpsService {
     private timer: NodeJS.Timeout | null = null;
     private current: PcNames | null = null;
     private identity: ServerIdentity | null = null;
-    /* the last minute check failed: said by Share and `gameslate status` until one succeeds
+    /* the last minute check failed: said by Share and `mabel status` until one succeeds
      * (PAIRING-39) */
     private failedCheck = false;
 
@@ -84,7 +84,7 @@ export class HttpsService {
         return this.identity?.ipAddresses[0] ?? null;
     }
 
-    /** What the routes need (tls/landing-routes.ts): the https name and GameSlate's
+    /** What the routes need (tls/landing-routes.ts): the https name and Mabel's
      * certificate, each null before `start`; `hostname` names the certificate's file. */
     facts(hostname: string): HttpsFacts {
         return { httpsName: this.httpsName, authority: this.findAuthority(), hostname };
@@ -96,7 +96,7 @@ export class HttpsService {
         return this.failedCheck;
     }
 
-    /** GameSlate's certificate's fingerprint and end date, to compare with a device's
+    /** Mabel's certificate's fingerprint and end date, to compare with a device's
      * (PAIRING-20), or null before `start`. */
     findAuthorityCheck(): AuthorityCheck | null {
         const check = this.opts.store.findAuthorityCheck();
@@ -109,7 +109,7 @@ export class HttpsService {
     }
 
     /**
-     * `gameslate certificate reset` (PAIRING-35): a new GameSlate's certificate, and a new
+     * `mabel certificate reset` (PAIRING-35): a new Mabel's certificate, and a new
      * server certificate for the names in use, which the running server hands every new
      * connection from now on, with no restart. A connection already open keeps the old one
      * until it closes. The new certificate as a device lists and checks it, and what it
@@ -120,7 +120,7 @@ export class HttpsService {
         const reset = this.opts.store.resetAuthority(this.identity);
         const { name, fingerprint } = reset.made;
         this.opts.log(
-            `[gameslate] made a new GameSlate's certificate, ${name}; its fingerprint is ${fingerprint}`,
+            `[mabel] made a new Mabel's certificate, ${name}; its fingerprint is ${fingerprint}`,
         );
         try {
             if (this.server !== null)
@@ -130,13 +130,13 @@ export class HttpsService {
                 });
         } catch (e) {
             throw new Error(
-                `GameSlate made its new certificate, but the running GameSlate couldn't serve it (${e instanceof Error ? e.message : String(e)}). Restart GameSlate.`,
+                `Mabel made its new certificate, but the running Mabel couldn't serve it (${e instanceof Error ? e.message : String(e)}). Restart Mabel.`,
             );
         }
         return reset;
     }
 
-    /** GameSlate's certificate as DER with its name (PAIRING-30), or null before `start`. */
+    /** Mabel's certificate as DER with its name (PAIRING-30), or null before `start`. */
     findAuthority(): { der: Buffer; name: string } | null {
         const der = this.opts.store.findAuthorityDer();
         const name = this.opts.store.findAuthorityName();
@@ -155,7 +155,7 @@ export class HttpsService {
                  * the checks running now */
                 if (this.timer === checks) this.failedCheck = true;
                 this.opts.log(
-                    `[gameslate] couldn't check the https certificate: ${e instanceof Error ? e.message : String(e)}`,
+                    `[mabel] couldn't check the https certificate: ${e instanceof Error ? e.message : String(e)}`,
                 );
             });
         }, CHECK_EVERY_MS);
@@ -186,7 +186,7 @@ export class HttpsService {
         } else if (outcome === 'made') {
             this.server.setSecureContext({ ...TLS_SETTINGS, ...credentials });
             this.opts.log(
-                `[gameslate] made a new https certificate for ${names.httpsName}${names.ip === null ? '' : ` and ${names.ip}`}`,
+                `[mabel] made a new https certificate for ${names.httpsName}${names.ip === null ? '' : ` and ${names.ip}`}`,
             );
         }
         debug('https certificate %s for %o', outcome, names);

@@ -87,7 +87,7 @@ export function NoAiNote(props: { onOpenSettings?: (page: SettingsPageId) => voi
                     </li>
                 ))}
             </ul>
-            <p className="no-ai-small">Not sponsored: GameSlate gets nothing from these links.</p>
+            <p className="no-ai-small">Not sponsored: Mabel gets nothing from these links.</p>
             <div className="no-ai-actions">
                 <button type="button" className="text-link-btn" onClick={() => setTopic('choose')}>
                     How to choose

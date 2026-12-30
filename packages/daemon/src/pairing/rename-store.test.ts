@@ -42,7 +42,7 @@ function oneDevice() {
 }
 
 describe('a device’s typed name in the store (PAIRING-139)', () => {
-    it('PAIRING-139: it is in a file of its own, for the player alone, and the devices’ file is as an older GameSlate reads it', () => {
+    it('PAIRING-139: it is in a file of its own, for the player alone, and the devices’ file is as an older Mabel reads it', () => {
         const s = oneDevice();
         const before = s.read();
         expect(s.store.rename(s.id, 'Joshua’s iPad')).toBe(true);

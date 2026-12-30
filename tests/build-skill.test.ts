@@ -10,7 +10,7 @@ import { applyPlan, planRepo } from '../tools/plugin-claude-sync.mjs';
  * Why: as one file it was 395 KB, all of it in an agent's context before any work started. */
 
 const TEMPLATE = path.resolve(import.meta.dirname, '../packages/sdk/template');
-const SKILL_DIR = 'skills/build-gameslate-plugin';
+const SKILL_DIR = 'skills/build-mabel-plugin';
 const read = (file: string) => fs.readFileSync(path.join(TEMPLATE, 'claude', file), 'utf8');
 const sideFiles = fs
     .readdirSync(path.join(TEMPLATE, 'claude', SKILL_DIR))

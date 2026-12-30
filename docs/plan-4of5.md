@@ -45,7 +45,7 @@ moves to the core: the refactor, UI polish, adoption and a look at PSX.
 open on 2026-12-07 is finished (Bomberman Hero's enemies, Castlevania: Legacy of Darkness's item and
 enemy dots, and what of their gaps a PC session settles: Conker's live map, Castlevania's gold and
 status). Then N64 is parked: no new N64 games and no push from 4 to 5. Next come the core refactor,
-UI polish, selling GameSlate better (`docs/adoption-and-showcase.md`) and a look at PSX support.
+UI polish, selling Mabel better (`docs/adoption-and-showcase.md`) and a look at PSX support.
 
 **Decided (the maintainer, 2026-12-06, evening): finish N64 support first.** TimeSplitters 2 drops in
 priority until the N64 exploration games are at 4. Bomberman Hero counts as exploration for now
@@ -105,7 +105,7 @@ before a long run); everything else needs neither.
 13. **sdk: a counters layout that leaves out counters the state doesn't have**, so Dr. Mario's
     "Other bottles" shows only the bottles in play (a contract change with a test, then a
     publish).
-14. **A ScriptHawk lead reader** for `gameslate drive codes`: its MIT Lua modules
+14. **A ScriptHawk lead reader** for `mabel drive codes`: its MIT Lua modules
     (github.com/Isotarge/ScriptHawk, `games/*.lua`) give named, per-version addresses, structs
     and pointer chains. It covers SSSV, Rayman 2 and others below. (No `.wch` reader: the maintainer's
     call.)
@@ -131,14 +131,14 @@ before a long run); everything else needs neither.
       animal chain.
     - Legacy of Darkness: the other characters (gold, items and keys done, 2026-12-07/08).
     - Doom 64: levels past MAP01 (the replay desynced there) and the level totals.
-18. **The `.m64` → `.bk2` converter** in `gameslate drive`, then its 9 games (Mystical Ninja,
+18. **The `.m64` → `.bk2` converter** in `mabel drive`, then its 9 games (Mystical Ninja,
     Goemon's Great Adventure, Gex 3, Glover, Duke Nukem 64, Turok, Turok 3, Rocket, Mischief
     Makers). First check which ROM each movie was made on, as for the `.bk2`s.
-19. **`gameslate drive poke`** (**window**): hold a cheat code's own value from a savestate and
+19. **`mabel drive poke`** (**window**): hold a cheat code's own value from a savestate and
     compare screenshots. Strong for HUD counters, weak for ids and hidden flags; no reaction is
     inconclusive, not a fail.
 20. **Maps** (Phase 2 below): Mario Party, Diddy Kong Racing, Super Mario 64, Banjo-Kazooie,
-    Donkey Kong 64, Conker; then Doom 64 (its WAD, in gameslate-n64), SSSV, Legacy of
+    Donkey Kong 64, Conker; then Doom 64 (its WAD, in mabelguide-n64), SSSV, Legacy of
     Darkness, Bomberman Hero (`docs/maps-backlog.md`).
 21. **Phase 3 runs** (**PC** or **window**): Yoshi's Story and Star Fox 64 `NFXE.1` live; the
     TAS replays listed there; each new map's projection check.
@@ -227,7 +227,7 @@ For each game, record in the table below:
 - **TAS:** a TASVideos movie the tool can replay (BizHawk `.bk2`; `.m64` needs a mupen driver
   first), and on which ROM.
 - **Leads:** GameShark / Action Replay codes for the US revision (read across a TAS series with
-  `gameslate drive codes`), LiveSplit autosplitters (`node tools/livesplit-lookup.mjs`) and
+  `mabel drive codes`), LiveSplit autosplitters (`node tools/livesplit-lookup.mjs`) and
   RetroAchievements notes. A game with no decomp but good codes and a TAS moves up the order.
 - **Route:** decomp, or TAS-found addresses, or blocked (with why).
 
@@ -285,7 +285,7 @@ Glover and Mischief Makers (both wait on an `.m64` today).
 
 The leads come from public lists (almarsguides.com per game, Project64's `Config/Cheats` files,
 which are per ROM revision, and libretro-database's `cht` files). The full address tables, with
-each list's URL, are kept locally in `~/.cache/gameslate/gameshark-leads/` (not committed: copy
+each list's URL, are kept locally in `~/.cache/mabel/gameshark-leads/` (not committed: copy
 addresses into a pack's `addresses.ts` only once a TAS confirms them). 32 of the 39 have rich
 leads; none has none. Gaps the lists share: a level index is often missing (Turok 3, Quake II,
 Duke, Glover), and anything on the heap (enemies, often the player) has a different address per
@@ -304,7 +304,7 @@ change). It ships as `tas_verified` until a live run makes it `live_route`. The 
    pack. Pack one game per release, one at a time.
 2. **An `.m64` movie only (9):** Mystical Ninja, Goemon's Great Adventure, Gex 3, Glover, Duke
    Nukem 64, Mischief Makers, Rocket, Turok, Turok 3. They need an `.m64` → `.bk2` converter in
-   `gameslate drive` (BizHawk imports Mupen64 movies; the header is 0x400 bytes, then one 4-byte
+   `mabel drive` (BizHawk imports Mupen64 movies; the header is 0x400 bytes, then one 4-byte
    word per controller per frame). Sync across emulators is unproven, so each run proves it.
 3. **A movie on another revision or region (4):** Blast Corps (1.0 movie, 1.1 ROM), Castlevania
    64 (check), Bomberman 64 and Jet Force Gemini (Japanese). A movie only replays on its own
@@ -342,7 +342,7 @@ Mario, Mario Kart 64.
 
 ## Phase 1: data and decoding (no PC needed)
 
-One commit per game through `yarn run check` and the review lenses, then a gameslate-n64
+One commit per game through `yarn run check` and the review lenses, then a mabelguide-n64
 release.
 
 | Game | Work |
@@ -392,7 +392,7 @@ Tell the maintainer before any emulator window opens, and close it after (`unatt
 - 2026-12-04: N64 cutoff set at 62 games; TAS-found addresses allowed where there is no usable
   decomp (rule in `memory-offsets.md`).
 - 2026-12-04: Pokémon Puzzle League skips the map panel like Dr. Mario. Cheat codes adopted as
-  address leads: `gameslate drive codes`, proven on Banjo-Kazooie's TAS snapshots.
+  address leads: `mabel drive codes`, proven on Banjo-Kazooie's TAS snapshots.
 - 2026-12-04: Phase 0 done (sdk 0.3.12, `panels: { map: false }`). GameShark leads for the 39
   games to add: 32 rich, 7 some (the triage table).
 - 2026-12-04: `drive codes` reads Project64's per-revision `.cht` files and checks their ROM CRC

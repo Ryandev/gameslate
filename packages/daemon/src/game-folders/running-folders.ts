@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { declaredFiles, guard, type PluginManifest } from '@gameslate/sdk';
+import { declaredFiles, guard, type PluginManifest } from '@mabelguide/sdk';
 import {
     candidateFolders,
     runCandidate,
@@ -98,7 +98,7 @@ const own = (record: Record<string, string[]>, key: string): string[] =>
 export const DATA_FOLDER_WORDS = 'the folder its data variable names';
 export const CHANGED_WORDS = 'the folder changed since the game was checked';
 export const MOVE_WORDS = "Move the game's folder to ~/Games and start it again.";
-export const DATA_REFUSED_WORDS = "it isn't a folder GameSlate may offer";
+export const DATA_REFUSED_WORDS = "it isn't a folder Mabel may offer";
 
 /** A folder the PC found a game running from, as GET /api/plugins shows it (GAMEDIR-07). */
 export interface FoundFolder {
@@ -178,7 +178,7 @@ export class RunningFolders {
         this.file = path.join(configDir, FILE);
     }
 
-    /** GameSlate's own config folder, which no folder offered may be or hold (GAMEDIR-04) */
+    /** Mabel's own config folder, which no folder offered may be or hold (GAMEDIR-04) */
     get ownFolder(): string {
         return this.configDir;
     }
@@ -304,7 +304,7 @@ export class RunningFolders {
      * written, so its caller changes nothing. */
     forgetPlugin(pluginId: string): void {
         const r = this.read();
-        /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
+        /* eslint-disable-next-line mabel/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
         if (r.kind === 'problem') throw new Error(r.reason);
         this.forget(r.file, key => key.startsWith(`${pluginId}/`));
     }
@@ -323,7 +323,7 @@ export class RunningFolders {
      * first slash (a plugin's id holds none). */
     forgetGame(gameId: string): void {
         const r = this.read();
-        /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
+        /* eslint-disable-next-line mabel/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
         if (r.kind === 'problem') throw new Error(r.reason);
         this.forget(r.file, key => key.slice(key.indexOf('/') + 1) === gameId);
     }

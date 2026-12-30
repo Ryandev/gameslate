@@ -49,10 +49,10 @@ function pin(which: 'first' | 'second') {
         encoding: 'utf8',
         env: {
             ...process.env,
-            GAMESLATE_PLUGIN_REPO: repo,
-            GAMESLATE_PLUGIN_COMMIT: commitFile,
-            GAMESLATE_PLUGIN_BUILD: build,
-            GAMESLATE_PLUGIN_PINNED: pinned,
+            MABEL_PLUGIN_REPO: repo,
+            MABEL_PLUGIN_COMMIT: commitFile,
+            MABEL_PLUGIN_BUILD: build,
+            MABEL_PLUGIN_PINNED: pinned,
         },
     });
     const tar = execFileSync('git', ['archive', '--format=tar', commit], { cwd: repo });
@@ -94,11 +94,10 @@ describe('pinning the demo plugin', () => {
             encoding: 'utf8',
             env: {
                 ...process.env,
-                GAMESLATE_PLUGIN_REPO: repo,
-                GAMESLATE_PLUGIN_COMMIT: commitFile,
-                GAMESLATE_PLUGIN_BUILD:
-                    'mkdir -p dist/idtech1 && printf x > dist/idtech1/assets.js',
-                GAMESLATE_PLUGIN_PINNED: pinned,
+                MABEL_PLUGIN_REPO: repo,
+                MABEL_PLUGIN_COMMIT: commitFile,
+                MABEL_PLUGIN_BUILD: 'mkdir -p dist/idtech1 && printf x > dist/idtech1/assets.js',
+                MABEL_PLUGIN_PINNED: pinned,
             },
         });
         expect(r.status).not.toBe(0);

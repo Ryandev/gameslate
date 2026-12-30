@@ -1,4 +1,4 @@
-import type { WalkthroughStep } from '@gameslate/sdk';
+import type { WalkthroughStep } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { oneLayerMap, pin } from '../testing/fixtures.js';
 import { pinPlaceOf, stepArtFor, subjectsOf, type StepArtDeps } from './step-art.js';

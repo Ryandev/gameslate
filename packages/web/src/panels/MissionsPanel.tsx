@@ -10,8 +10,8 @@ import type {
     MapTrail,
     ObjectiveMeta,
     SpotlightTarget,
-} from '@gameslate/sdk';
-import { createEvaluationContext, getObjectiveStatus, variantShuffling } from '@gameslate/sdk';
+} from '@mabelguide/sdk';
+import { createEvaluationContext, getObjectiveStatus, variantShuffling } from '@mabelguide/sdk';
 import { findObjectiveNumber } from '../map/objective-number.js';
 import { NumberSquare } from '../widgets/NumberSquare.js';
 import type { AskCompanion, MissionsOptions } from '../settings/appConfig.js';

@@ -4,7 +4,7 @@ import {
     guard,
     resolveNamedConditions,
     type ServedPackData,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /*
  * The current game's pack (catalogue, pin categories, world scale), served by the daemon from the
@@ -67,7 +67,7 @@ export function usePackData(gameId: string | null, syncTick: number): PackLoad {
                 if (!cancelled) setLoaded({ gameId, pack, error: null });
             },
             (e: unknown) => {
-                console.error('[gameslate]', e);
+                console.error('[mabel]', e);
                 const error = e instanceof Error ? e.message : String(e);
                 if (!cancelled) setLoaded({ gameId, pack: null, error });
             },

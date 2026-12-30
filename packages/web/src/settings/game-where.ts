@@ -1,4 +1,4 @@
-import type { PluginView } from '@gameslate/sdk';
+import type { PluginView } from '@mabelguide/sdk';
 
 /*
  * Where a PC game works, in plain words (SETTINGS-833): the one place the words are, drawn on the game's

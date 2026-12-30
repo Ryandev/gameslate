@@ -4,7 +4,7 @@ import type {
     ConditionResult,
     GameState,
     SpoilerView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { ActorNotes, ActorPictureSrc } from '../notes/actorNotes.js';
 import { useActorListState, type EnemyFocus } from '../hooks/useEnemyFocus.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';

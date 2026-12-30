@@ -1,4 +1,4 @@
-import type { GameState } from '@gameslate/sdk';
+import type { GameState } from '@mabelguide/sdk';
 import {
     NetcmdUnansweredError,
     RamNotFoundError,
@@ -8,14 +8,14 @@ import {
     type OpenTry,
     type Platform,
     type ProcessEntry,
-} from '@gameslate/sources';
+} from '@mabelguide/sources';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PinnedSource } from '../config/build-pins.js';
 import { IMAGE_SHA1, KnownImageHashes } from '../testing/known-image-hashes.js';
-import type { GameSlateDaemon } from '../server.js';
+import type { MabelDaemon } from '../server.js';
 import { readerDaemon, writeAllow } from '../testing/consent.js';
 import { NetcmdAttach } from './netcmd-attach.js';
 import type { EmulatorAccess } from './emulator-access.js';
@@ -94,7 +94,7 @@ function platformWith(over: Pick<ConsoleImage, 'attach'> & Partial<ConsoleImage>
 }
 
 interface Rig {
-    daemon: GameSlateDaemon;
+    daemon: MabelDaemon;
     /** the plugin updates: it lists these builds now */
     update(builds: { id: string; name: string }[]): void;
     attach: ProcessAttach | NetcmdAttach;
@@ -264,8 +264,8 @@ function netcmdRig(): Rig {
     };
 }
 
-const shown = (daemon: GameSlateDaemon) => daemon.consent.stateFor({ canChange: true });
-function answer(daemon: GameSlateDaemon, given: 'allow' | 'never' | 'not-now'): void {
+const shown = (daemon: MabelDaemon) => daemon.consent.stateFor({ canChange: true });
+function answer(daemon: MabelDaemon, given: 'allow' | 'never' | 'not-now'): void {
     const [prompt] = shown(daemon).prompts;
     if (!prompt) throw new Error('nothing is asked');
     expect(daemon.consent.answer(prompt.promptId, given)).toBeNull();
@@ -279,7 +279,7 @@ async function playing(rig: Rig): Promise<void> {
     expect(rig.daemon.activeGame()).toBe('g');
     expect(rig.held()).toBe(1);
 }
-function setBlocked(daemon: GameSlateDaemon, blocked: boolean): void {
+function setBlocked(daemon: MabelDaemon, blocked: boolean): void {
     new ReadingBlocks(dir, () => {}).setGame('g', blocked, true);
     daemon.consent.refresh();
 }
@@ -595,13 +595,13 @@ describe("SETTINGS-120: the emulator's memory, while the game is searched for", 
     });
 });
 
-const wrapperComes = (_a: NetcmdAttach, _p: PinnedSource, daemon: GameSlateDaemon) =>
+const wrapperComes = (_a: NetcmdAttach, _p: PinnedSource, daemon: MabelDaemon) =>
     void vi.spyOn(daemon, 'hasIpcBridge').mockReturnValue(true);
 
 /* what changes while RetroArch is being asked */
 describe("SETTINGS-120: RetroArch's network commands, while RetroArch is asked", () => {
     async function asked(
-        change: (attach: NetcmdAttach, plugin: PinnedSource, daemon: GameSlateDaemon) => void,
+        change: (attach: NetcmdAttach, plugin: PinnedSource, daemon: MabelDaemon) => void,
     ) {
         writeAllow(dir, 'g', [BUILD.id]);
         const { daemon } = readerDaemon(dir, [BUILD]);
@@ -915,7 +915,7 @@ describe("SETTINGS-120: the emulator's memory, which run is asked about", () => 
                 buildFoldersProblem: null,
             });
 
-        it('SETTINGS-120, SETTINGS-368: is asked about as a file GameSlate can’t see', () => {
+        it('SETTINGS-120, SETTINGS-368: is asked about as a file Mabel can’t see', () => {
             const r = rig([RETRO, DUCK], new Map([[40, [SHARED]]]));
             onWindows(r);
             r.tick();

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * Steam's non-Steam shortcuts, read from its binary shortcuts.vdf, for gs-game on the PC (run
- * with GameSlate's own Node). Its own file so the parsing has tests (tests/gs-shortcuts.test.ts).
+ * with Mabel's own Node). Its own file so the parsing has tests (tests/gs-shortcuts.test.ts).
  *   gs-shortcuts.mjs list             app id, name, Steam game id (tab separated), one per line
  *   gs-shortcuts.mjs command <appid>  the shortcut's start folder, then its shell command line
  */

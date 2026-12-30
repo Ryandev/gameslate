@@ -22,10 +22,10 @@ import {
     type PassReport,
 } from './m64-bk2.js';
 import { sha1 } from './tas-run.js';
-import { wallClockMs } from '@gameslate/sources';
-import { guard } from '@gameslate/sdk';
+import { wallClockMs } from '@mabelguide/sources';
+import { guard } from '@mabelguide/sdk';
 
-/* `gameslate drive m64`: one BizHawk pass turns a `.m64` into a `.bk2` (m64-bk2.ts says how) */
+/* `mabel drive m64`: one BizHawk pass turns a `.m64` into a `.bk2` (m64-bk2.ts says how) */
 
 /* the BizHawk the N64 replays are proven on (docs/emulator-driving.md) */
 export const M64_BIZHAWK = '2.9.1';
@@ -69,7 +69,7 @@ end`;
  */
 export function pollLua(outDir: string, frameLimit: number): string {
     const dir = outDir.endsWith('\\') ? outDir : `${outDir}\\`;
-    return `-- written by gameslate drive m64
+    return `-- written by mabel drive m64
 local dir = ${luaString(dir)}
 local log = io.open(dir .. "log.txt", "w")
 local function note(s) log:write(s, "\\n"); log:flush() end
@@ -105,7 +105,7 @@ for line in io.lines(dir .. "samples.txt") do
 end
 note("samples " .. #samples)
 local polls = 0
-event.oninputpoll(function() polls = polls + 1 end, "gameslate-m64")
+event.oninputpoll(function() polls = polls + 1 end, "mabel-m64")
 local out = io.open(dir .. "frames.txt", "w")
 ${RESET_FRAME_LUA}
 local i, beat = 1, -1
@@ -153,7 +153,7 @@ export async function runM64Pass(
     refuseBesideEmuHawk(host);
     const bizhawk = ensureBizhawk(host, opts.bizhawkVersion);
     /* named by the time of day: the host's clock is monotonic, for durations */
-    const outDir = path.join(host.gameslateDir(), 'runs', `m64-${wallClockMs()}`);
+    const outDir = path.join(host.mabelDir(), 'runs', `m64-${wallClockMs()}`);
     fs.mkdirSync(outDir, { recursive: true });
     /* the ROM is copied for the run and deleted after, as for a replay (bizhawk-run.ts) */
     const rom = path.join(outDir, `rom${path.extname(opts.rom)}`);

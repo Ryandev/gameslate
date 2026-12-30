@@ -3,13 +3,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hostNamesFor } from './host-names.js';
-import { GameSlateDaemon } from '../server.js';
+import { MabelDaemon } from '../server.js';
 
 describe('hostNamesFor', () => {
     it("lists the machine's own .local name before the daemon's", () => {
-        expect(hostNamesFor('n64mini', 'gameslate-n64mini.local')).toEqual([
+        expect(hostNamesFor('n64mini', 'mabel-n64mini.local')).toEqual([
             'n64mini.local',
-            'gameslate-n64mini.local',
+            'mabel-n64mini.local',
         ]);
     });
 });
@@ -17,7 +17,7 @@ describe('hostNamesFor', () => {
 describe('host routes on a running daemon', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-hostnames-'));
     let base = '';
-    const daemon = new GameSlateDaemon({
+    const daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         configDir: tmp,
@@ -35,7 +35,7 @@ describe('host routes on a running daemon', () => {
 
     it('reports the port the system gave for port 0, and refuses to before it listens', () => {
         expect(daemon.port).toBeGreaterThan(0);
-        const idle = new GameSlateDaemon({
+        const idle = new MabelDaemon({
             port: 0,
             webDistDir: tmp,
             configDir: tmp,
@@ -53,7 +53,7 @@ describe('host routes on a running daemon', () => {
             .replace(/[^a-zA-Z0-9-]/g, '-')
             .toLowerCase();
         expect(await res.json()).toEqual({
-            names: [`${host}.local`, `gameslate-${host}.local`],
+            names: [`${host}.local`, `mabel-${host}.local`],
         });
     });
 

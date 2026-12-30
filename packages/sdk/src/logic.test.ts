@@ -299,7 +299,7 @@ describe('filterHintGraph and item-completed objectives', () => {
         ]);
     });
 
-    /* the call shape before objectives were passed (gameslate-timesplitters2's hints test) */
+    /* the call shape before objectives were passed (mabelguide-timesplitters2's hints test) */
     it('without objectives, reads only what the state says', () => {
         const old = (state: GameState) =>
             filterHintGraph(gated, state, 2, { shuffled: false }).map(h => h.id);

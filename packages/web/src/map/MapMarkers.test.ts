@@ -5,7 +5,7 @@ import {
     type MapLandmark,
     type PinCategory,
     type PinRule,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { layoutLandmarks, localPinArt, pinTokenUrl, type LocalPinArt } from './MapMarkers.js';
 import { projectWorldToMap3D } from './map-projection.js';
 

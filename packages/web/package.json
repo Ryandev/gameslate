@@ -1,5 +1,5 @@
 {
-  "name": "@gameslate/web",
+  "name": "@mabelguide/web",
   "version": "0.1.0",
   "private": true,
   "license": "GPL-3.0-or-later",
@@ -10,8 +10,8 @@
     "build:demo": "vite build --mode demo"
   },
   "dependencies": {
-    "@gameslate/sdk": "workspace:*",
     "@jitl/quickjs-wasmfile-release-sync": "0.31.0",
+    "@mabelguide/sdk": "workspace:*",
     "debug": "^4",
     "jsqr": "1.4.0",
     "quickjs-emscripten-core": "0.31.0",

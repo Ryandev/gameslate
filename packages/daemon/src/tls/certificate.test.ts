@@ -22,8 +22,8 @@ const NOW_MS = Date.UTC(2026, 11, 18, 12, 0, 0, 500);
 /* the clock, to the second, less the hour a slow phone clock is given */
 const NOT_BEFORE_MS = Date.UTC(2026, 11, 18, 11, 0, 0);
 const DAY_MS = 24 * 60 * 60 * 1000;
-const AUTHORITY_NAME = 'GameSlate on chimeraos';
-const NAMES = ['chimeraos.local', 'gameslate-chimeraos.local'];
+const AUTHORITY_NAME = 'Mabel on chimeraos';
+const NAMES = ['chimeraos.local', 'mabel-chimeraos.local'];
 const ADDRESSES = ['192.168.1.250', '127.0.0.1', 'fe80::1:2'];
 
 const hasOpenssl = (() => {
@@ -107,13 +107,13 @@ describe('PAIRING-28: the certificate authority', () => {
     it.each([
         ['an empty name', ''],
         ['a name of 65 characters', 'a'.repeat(65)],
-        ['a comma, which Node would escape', 'GameSlate, on pc'],
+        ['a comma, which Node would escape', 'Mabel, on pc'],
         ['an equals sign', 'CN=pc'],
-        ['a leading space', ' GameSlate'],
-        ['a trailing space', 'GameSlate '],
-        ['a leading dot', '.GameSlate'],
-        ['a leading hyphen', '-GameSlate'],
-        ['a non-ASCII name', 'GameSlate on pé'],
+        ['a leading space', ' Mabel'],
+        ['a trailing space', 'Mabel '],
+        ['a leading dot', '.Mabel'],
+        ['a leading hyphen', '-Mabel'],
+        ['a non-ASCII name', 'Mabel on pé'],
     ])('PAIRING-28: refuses %s', (_label, name) => {
         expect(() => makeAuthority({ name, now: () => NOW_MS })).toThrow(/not a name an authority/);
     });
@@ -161,7 +161,7 @@ describe('PAIRING-29: the server certificate', () => {
 
     it('PAIRING-29: names every DNS name and address in its SAN', () => {
         expect(leaf.subjectAltName).toBe(
-            'DNS:chimeraos.local, DNS:gameslate-chimeraos.local, ' +
+            'DNS:chimeraos.local, DNS:mabel-chimeraos.local, ' +
                 'IP Address:192.168.1.250, IP Address:127.0.0.1, IP Address:FE80:0:0:0:0:0:1:2',
         );
         for (const name of NAMES) expect(leaf.checkHost(name)).toBe(name);
@@ -255,7 +255,7 @@ describe('PAIRING-29: the server certificate', () => {
         () => {
             expect(() =>
                 signServerCertificate(serverRequest({ authority: server, validDays: 1 })),
-            ).toThrow(/not an authority GameSlate made/);
+            ).toThrow(/not an authority Mabel made/);
             expect(() =>
                 signServerCertificate(
                     serverRequest({
@@ -387,7 +387,7 @@ describe.skipIf(!hasOpenssl)('openssl reads both', () => {
         return file;
     };
     beforeAll(() => {
-        folder = mkdtempSync(path.join(tmpdir(), 'gameslate-cert-'));
+        folder = mkdtempSync(path.join(tmpdir(), 'mabel-cert-'));
     });
     afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
@@ -431,7 +431,7 @@ describe.skipIf(!hasOpenssl)('openssl reads both', () => {
                 'openssl',
                 [
                     ...['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '3650'],
-                    ...['-subj', '/CN=GameSlate/O=Elsewhere', '-keyout', keyFile, '-out', certFile],
+                    ...['-subj', '/CN=Mabel/O=Elsewhere', '-keyout', keyFile, '-out', certFile],
                 ],
                 { stdio: 'ignore' },
             );
@@ -442,7 +442,7 @@ describe.skipIf(!hasOpenssl)('openssl reads both', () => {
             expect(new X509Certificate(outside.certificatePem).ca).toBe(true);
             expect(() =>
                 signServerCertificate(serverRequest({ authority: outside, validDays: 1 })),
-            ).toThrow(/not an authority GameSlate made/);
+            ).toThrow(/not an authority Mabel made/);
         },
         KEYGEN_TIMEOUT_MS,
     );

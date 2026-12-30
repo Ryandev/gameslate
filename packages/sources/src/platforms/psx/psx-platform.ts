@@ -66,7 +66,7 @@ export function createPsxPlatform(files: PsxFiles = {}): Platform<PsxImage> {
         id: 'psx',
         label: 'PlayStation',
         emulatorPrograms: [RETROARCH_PROGRAM],
-        launcherHint: "for ChimeraOS's PS1 launcher, use ~/.local/bin/ps1-gameslate",
+        launcherHint: "for ChimeraOS's PS1 launcher, use ~/.local/bin/ps1-mabel",
         identify: args => {
             let file: ReturnType<typeof discFileFromCommandLine>;
             try {

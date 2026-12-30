@@ -1,7 +1,7 @@
 /* RGBA → PNG (8-bit RGBA, no interlace): the core encodes the images plugins return as pixels.
  * Node's zlib does the deflate. */
 import { deflateSync } from 'node:zlib';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 export interface Rgba {
     width: number;

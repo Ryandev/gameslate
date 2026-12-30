@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * End-to-End Live UI & AI Verification Script (`v2.3.0` Printed Field Manual UI):
- * Verifies against the gaming PC's daemon (`GAMESLATE_PC`, port 4310), opened as the PC's own page
+ * Verifies against the gaming PC's daemon (`MABEL_PC`, port 4310), opened as the PC's own page
  * through an SSH tunnel to its loopback (pc-tunnel.mjs): on the network, plain http now serves
  * only the landing page (PAIRING-03).
  * 1. Clean load (zero console/page/CSP errors) across Map, Inventory, and Chat panels.
@@ -24,10 +24,10 @@ const OUT_DIR = path.join(ROOT, '.harness');
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
 const HOST = requireLocalEnv(
-    'GAMESLATE_PC',
+    'MABEL_PC',
     'the gaming PC as an ssh target, e.g. gamer@gaming-pc.local',
 );
-const PORT = Number(process.env.GAMESLATE_PORT ?? 4310);
+const PORT = Number(process.env.MABEL_PORT ?? 4310);
 
 const tunnel = await openPcTunnel({ target: HOST, remotePort: PORT });
 /* every way out, a thrown step included, stops the ssh this run started */
@@ -46,12 +46,12 @@ const context = await browser.newContext({
  * script runs on every page this context opens, so it seeds the tunnel's origin; that origin is
  * plain http on loopback, so a self-hosted http AI server is reachable from it too. */
 const aiSettingsFile = requireLocalEnv(
-    'GAMESLATE_AI_SETTINGS_FILE',
+    'MABEL_AI_SETTINGS_FILE',
     "a JSON file of the device's AI settings, as Settings → Chat AI saves them",
 );
 const aiSettings = fs.readFileSync(aiSettingsFile, 'utf8');
 await context.addInitScript(saved => {
-    localStorage.setItem('gameslate.llmSettings', saved);
+    localStorage.setItem('mabel.llmSettings', saved);
 }, aiSettings);
 const page = await context.newPage();
 
@@ -88,7 +88,7 @@ await page.waitForTimeout(800);
 await page.evaluate(
     ([key]) => {
         localStorage.setItem(
-            'gameslate.panels',
+            'mabel.panels',
             JSON.stringify({
                 map: true,
                 inventory: true,
@@ -97,10 +97,10 @@ await page.evaluate(
                 chat: true,
             }),
         );
-        localStorage.setItem('gameslate.activePanel', 'map');
+        localStorage.setItem('mabel.activePanel', 'map');
         /* the check reads every name a page draws: the running game at "Everything", answered
          * (docs/specs/spoilers.md) */
-        const game = localStorage.getItem('gameslate.lastGameId');
+        const game = localStorage.getItem('mabel.lastGameId');
         if (game)
             localStorage.setItem(
                 key,
@@ -382,7 +382,7 @@ await page.screenshot({ path: path.join(OUT_DIR, 'verify_ai_settings.png') });
 // Restore default all-panels view in browser storage
 await page.evaluate(() => {
     localStorage.setItem(
-        'gameslate.panels',
+        'mabel.panels',
         JSON.stringify({ map: true, inventory: true, missions: true, reference: true, chat: true }),
     );
 });

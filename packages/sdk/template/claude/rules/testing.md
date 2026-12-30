@@ -18,7 +18,7 @@ Before writing code, decide how it will be tested. If a function is hard to test
 - Co-located: `foo.ts` → `foo.test.ts`, `Widget.tsx` → `Widget.test.tsx`. Never both `x.test.ts` and
   `x.test.tsx`: the pair fails lint.
 - Plugin repos too: a game's tests sit in `plugin/<game-id>/` beside its code, not in a `test/`
-  folder. Why: until 2026-12-04 gameslate-n64 kept all 37 test files in `test/`, so a pack's
+  folder. Why: until 2026-12-04 mabelguide-n64 kept all 37 test files in `test/`, so a pack's
   folder didn't show what it tested. The bundle takes only what `live.ts` imports, so tests in
   `plugin/` never ship (`template.test.ts` checks it).
 
@@ -59,21 +59,21 @@ test. Run it as `yarn check > log 2>&1; echo "exit $?"`, then read the log. In o
 with `&&`, never `;`: on 2026-12-01 `yarn check > log; echo "exit $?"; git commit … && git push`
 pushed a failing typecheck. In plugin repos run `yarn run check`: under Yarn 1 (a CI runner
 without the `packageManager` pin) plain `yarn check` is a built-in lockfile check that runs no
-tests, which kept gameslate-n64's CI green on nothing until 2026-12-01.
+tests, which kept mabelguide-n64's CI green on nothing until 2026-12-01.
 
 Commit with `yarn check-and-commit -m "<message>" <path>...` (`tools/check-and-commit.mjs`): it
 runs `yarn run check` and commits only the named paths in one process, so a commit can't follow
 anything but an exit 0. Each plugin repo carries a copy from the sdk template; the template test
 keeps new scaffolds identical to the core's, but an existing plugin repo is updated by hand.
 Why: on 2026-12-06 a commit was chained after `cat` while the check had died with 129; the rule
-above already forbade it, a tool stops it. The same evening a gameslate-n64 commit followed a
+above already forbade it, a tool stops it. The same evening a mabelguide-n64 commit followed a
 check killed with 129 through a `;`, so the plugin repos got the tool too.
 Its children get no stdin (a background shell's SIGHUP killed the check through it, 129), and it
-hands the pre-commit hook the tree it checked (`GAMESLATE_CHECKED_TREE`), so a plugin hook skips
+hands the pre-commit hook the tree it checked (`MABEL_CHECKED_TREE`), so a plugin hook skips
 its second full check for exactly that tree; a plain `git commit` still runs the whole hook.
-It also hands the check the paths it's committing (`GAMESLATE_COMMIT_PATHS`): a plugin repo's
+It also hands the check the paths it's committing (`MABEL_COMMIT_PATHS`): a plugin repo's
 `lint:caps` lints only tracked files, so a new file went in unlinted until 2026-12-12, when
-gameslate-shipofharkinian's `187a239` carried a lint error the next check caught. Plugin repos
+mabelguide-shipofharkinian's `187a239` carried a lint error the next check caught. Plugin repos
 pick this up from the template by hand, like the tool itself.
 It refuses to commit when the named files changed while the check ran: the core's hook doesn't
 check again, so on 2026-12-15 an edit made during a check went into `9165325` unchecked. To go on
@@ -82,7 +82,7 @@ It refuses too when only HEAD moved (another agent committed during the check), 
 named files are as checked, but on the new HEAD they make a tree no check saw. Run it again. Why
 (2026-12-17): it used to blame "the named files" for that, which sent agents looking for edits.
 
-`yarn check-and-commit --remote …` (or `GAMESLATE_CHECK_REMOTE=1`) runs the check on the gaming
+`yarn check-and-commit --remote …` (or `MABEL_CHECK_REMOTE=1`) runs the check on the gaming
 PC instead (`docs/remote-check.md`): it sends exactly the tree it would commit, commits here only
 on a pass the PC records for that tree, and checks here, saying so, when the PC can't be reached.
 It doesn't wait for the laptop's slot. Gated tests on local files don't run there: check a change
@@ -107,7 +107,7 @@ A test that passes on broken code holds nothing. Before calling one done, ask wh
 see if the code were wrong.
 
 - **Failed reads abort.** Block each address a decode reads, one at a time, and check every
-  failure aborts the sample (gameslate-ps1's `readsThatDontAbort` lists the ones that don't;
+  failure aborts the sample (mabelguide-ps1's `readsThatDontAbort` lists the ones that don't;
   assert the list is empty and that it read the address under test; Zelda's `failReadsInTurn` also
   checks the next sample is whole).
 - **Seed the sources apart.** Where a decoder could read one of two places (a party record and a
@@ -120,7 +120,7 @@ see if the code were wrong.
   only the frames it names, and takes its expectations from the input at test time: no position,
   count or total traced from the game written into the test.
 
-Why: the gameslate-ps1 v0.3.1 review (2026-12-14) found tests that passed with the read they
+Why: the mabelguide-ps1 v0.3.1 review (2026-12-14) found tests that passed with the read they
 checked removed, a `null` state or an empty tracked set.
 
 ## Policy scans
@@ -135,7 +135,7 @@ variable (`outsideGit`), which a pre-commit hook sets to the outer repo. A new f
 own git repo (a clone left in the tree) is listed as `name/` and not searched: ignore it.
 Why: on 2026-12-16 `602cbf8` added `deploy/windows/README-tester.txt` (`tracked-documents`) and
 `c6cbe34` added tests naming a home folder (`machine-paths`); both passed `check-and-commit` and
-failed on CI. New files rather than `GAMESLATE_COMMIT_PATHS` alone, so a plain `yarn check` sees
+failed on CI. New files rather than `MABEL_COMMIT_PATHS` alone, so a plain `yarn check` sees
 them too (`spec-trace` already did). The cost: another agent's new file in a shared tree can fail
 your check; commit from a worktree then (`unattended-work.md`). `lint:caps` lints new files
 too.

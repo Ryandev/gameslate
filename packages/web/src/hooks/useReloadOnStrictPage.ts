@@ -1,15 +1,15 @@
 import { useEffect } from 'react';
-import type { PairingView } from '@gameslate/sdk';
+import type { PairingView } from '@mabelguide/sdk';
 
 /* The PC writes into the page it serves which policy it got (`strict` for a document asked for
  * with no device cookie: a cross-site landing from http to https leaves the SameSite=Strict
  * cookie off it). A page that finds it is paired on a strict one would show its guides blank, so
  * it loads itself again, once, and the document is then asked for with the cookie (PAIRING-70). */
 
-const RELOADED_KEY = 'gameslate-strict-reload';
+const RELOADED_KEY = 'mabel-strict-reload';
 
 const servedPolicy = (): string | null =>
-    document.querySelector('meta[name="gameslate-policy"]')?.getAttribute('content') ?? null;
+    document.querySelector('meta[name="mabel-policy"]')?.getAttribute('content') ?? null;
 
 /** Reloads the page once when it is paired (a paired device or the primary device) on a strict page.
  * `reload` is the page's own reload; a test passes its own. */

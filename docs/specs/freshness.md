@@ -5,10 +5,10 @@ direct dependencies whose newer version has been out longer than that. Why: a hi
 usually noticed within days, so a week's wait keeps most of them out; the nightly list keeps the
 wait from turning into never updating.
 
-- **FRESH-01** A plugin scaffolded by `gameslate-plugin init` carries the same install age gate
+- **FRESH-01** A plugin scaffolded by `mabel-plugin init` carries the same install age gate
   as the core (its `.yarnrc.yml`, from the template's `yarnrc.yml`).
 - **FRESH-02** `.yarnrc.yml`, in the core and in the plugin template, sets `npmMinimalAgeGate:
-  10080` (minutes: 7 days). The template's `npmPreapprovedPackages` is exactly `['@gameslate/sdk']`:
+  10080` (minutes: 7 days). The template's `npmPreapprovedPackages` is exactly `['@mabelguide/sdk']`:
   a new plugin asks for the sdk version just published, which the gate would refuse, and plugin
   repos take a new sdk within hours of its release (#226's empty list is amended for the sdk by the
   maintainer's yes, 2026-12-23). The core's is `[]`, or holds only exact `<package>@<version>`
@@ -66,13 +66,13 @@ wait from turning into never updating.
   the close) is left alone and is not a failure.
 - **FRESH-17** Against real yarn (4.14.1) and a registry of our own: a version under 7 days old
   is refused (`quarantined`) in the core's and the template's settings, and the older version in
-  the range installs (the template's exemption for `@gameslate/sdk` lets that package's young version in); an exact `<package>@<version>` entry lets that version in and no other. The
+  the range installs (the template's exemption for `@mabelguide/sdk` lets that package's young version in); an exact `<package>@<version>` entry lets that version in and no other. The
   gate acts when a version is chosen: a lockfile that already holds a young version installs
   (`--immutable` included), so the lockfile's content is for review and the audit, not the gate.
 - **FRESH-18** `check` run as a process with a fake `yarn`: answers give the list and exit 0; a
   failed lookup, output that is not JSON or an empty answer is `unreachable` and exit 3; the
   first failed lookup ends the check (no more lookups); a lookup that hangs is killed after a
-  minute (`GAMESLATE_FRESHNESS_TIMEOUT_MS` shortens it for the test).
+  minute (`MABEL_FRESHNESS_TIMEOUT_MS` shortens it for the test).
 
 An issue the maintainer closes by hand is opened again by the next night that lists something
 (the workflow only ever sees open issues). Decided here as intended: close it by fixing what it

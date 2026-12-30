@@ -19,7 +19,7 @@ const CORE_RAM: NetcmdRam = {
     bytes: RAM_BYTES,
     seams: [0x10000],
 };
-/* every datagram GameSlate may send, in its one form */
+/* every datagram Mabel may send, in its one form */
 const ALLOWED = /^(VERSION|READ_CORE_(MEMORY|RAM) [0-9a-f]+ [1-9][0-9]*)$/;
 const TIMEOUT_MS = 2000;
 

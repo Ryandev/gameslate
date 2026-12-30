@@ -18,13 +18,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const SIGNED_KINDS = {
-    statement: 'gameslate-release-key-v1',
-    manifest: 'gameslate-update-manifest-v1',
-    linuxManifest: 'gameslate-linux-manifest-v1',
+    statement: 'mabel-release-key-v1',
+    manifest: 'mabel-update-manifest-v1',
+    linuxManifest: 'mabel-linux-manifest-v1',
 };
-export const PRODUCT = 'gameslate-windows-tester';
-export const LINUX_PRODUCT = 'gameslate-linux';
-const RELEASE_DOWNLOADS = 'https://github.com/Ryandev/gameslate/releases/download';
+export const PRODUCT = 'mabel-windows-tester';
+export const LINUX_PRODUCT = 'mabel-linux';
+const RELEASE_DOWNLOADS = 'https://github.com/mabelguide/mabelguide/releases/download';
 export const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
 const MAX_SMALL_BYTES = 64 * 1024;
 const KEY_TEXT = /^[A-Za-z0-9+/]{43}=$/;
@@ -35,7 +35,7 @@ const VERSION = /^\d+\.\d+\.\d+$/;
  * The Windows zip's `app/` holds the same bytes (one build makes both), so its entries vouch for
  * these. Everything under `web/` too (a release holds no plugin, PLUGINS-69). */
 export const SIGNED_FILES = [
-    'gameslate.mjs',
+    'mabel.mjs',
     'quickjs.wasm',
     'webp_enc.wasm',
     'webp_enc.LICENSE',
@@ -47,8 +47,8 @@ export const SIGNED_FOLDERS = ['web'];
 export const TAG_COPIES = {
     'install-release.sh': 'install-release.sh',
     'print-address.mjs': 'print-address.mjs',
-    'gameslate.service': 'gameslate.service',
-    'bin/gameslate': 'gameslate',
+    'mabel.service': 'mabel.service',
+    'bin/mabel': 'mabel',
     'gs-steam-entry': 'gs-steam-entry',
     'gs-steam-entry.mjs': 'gs-steam-entry.mjs',
     LICENSE: 'LICENSE',
@@ -57,7 +57,7 @@ export const TAG_COPIES = {
 /** Files the installer never reads or runs: the other console wrappers, the README and the plugin
  * exception, which it doesn't copy (web/ holds one: packages/web/vite.config.ts). (The two licence
  * files are copied, so they are tag copies.) */
-const INERT = [/^README\.md$/, /^PLUGIN-EXCEPTION\.md$/, /^bin\/[a-z0-9]+-gameslate$/];
+const INERT = [/^README\.md$/, /^PLUGIN-EXCEPTION\.md$/, /^bin\/[a-z0-9]+-mabel$/];
 
 const sha256 = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const refuse = message => {
@@ -186,7 +186,7 @@ export function checkSignatures({ rootText, releaseDir, rawDir, version, nowMs }
     });
     const manifest = JSON.parse(bytes.toString('utf8'));
     if (manifest.format !== 1 || manifest.product !== PRODUCT || !Array.isArray(manifest.files))
-        refuse('update-manifest.json is not a GameSlate release manifest');
+        refuse('update-manifest.json is not a Mabel release manifest');
     if (typeof manifest.version !== 'string' || !VERSION.test(manifest.version))
         refuse('update-manifest.json has no version');
     if (manifest.version !== version)
@@ -214,14 +214,14 @@ export function checkLinuxManifest({ rootText, releaseDir, rawDir, version, nowM
         entry.format !== 1 ||
         entry.product !== LINUX_PRODUCT
     )
-        refuse('linux-manifest.json is not a GameSlate Linux entry');
+        refuse('linux-manifest.json is not a Mabel Linux entry');
     if (entry.version !== version)
         refuse(`the signed Linux entry is for ${entry.version}, not ${version}`);
     if (!Number.isSafeInteger(entry.serial) || entry.serial < 1 || entry.serial > serial)
         refuse(
             `the signed Linux entry's serial ${entry.serial} isn't one the key statement (${serial}) covers`,
         );
-    const name = `gameslate-${version}.tar.gz`;
+    const name = `mabel-${version}.tar.gz`;
     const tarball = entry.tarball ?? {};
     if (tarball.name !== name) refuse(`the signed Linux entry names ${tarball.name}, not ${name}`);
     if (tarball.url !== `${RELEASE_DOWNLOADS}/v${version}/${name}`)
@@ -299,13 +299,13 @@ export function verifySigned({ rootText, releaseDir, rawDir, tag, nowMs }) {
     return { version };
 }
 
-/** The whole check; returns what it checked. `stage` holds exactly `gameslate-<version>/`. */
+/** The whole check; returns what it checked. `stage` holds exactly `mabel-<version>/`. */
 export function verifyRelease({ rootText, releaseDir, stage, rawDir, tag, nowMs }) {
     const version = tag.replace(/^v/, '');
     if (!/^v\d+\.\d+\.\d+$/.test(tag)) refuse(`${tag} isn't a release tag`);
     const manifest = checkSignatures({ rootText, releaseDir, rawDir, version, nowMs });
     checkLinuxManifest({ rootText, releaseDir, rawDir, version, nowMs });
-    const folder = `gameslate-${version}`;
+    const folder = `mabel-${version}`;
     const entries = fs.readdirSync(stage);
     if (entries.length !== 1 || entries[0] !== folder)
         refuse(`the tarball holds ${entries.join(', ') || 'nothing'}, not just ${folder}/`);
@@ -329,7 +329,7 @@ function main(argv) {
             tag: need('--tag'),
             nowMs: Date.now(),
         });
-        process.stdout.write(`signed entry and tarball checked for GameSlate ${signed.version}\n`);
+        process.stdout.write(`signed entry and tarball checked for Mabel ${signed.version}\n`);
         return;
     }
     const done = verifyRelease({
@@ -340,9 +340,7 @@ function main(argv) {
         tag: need('--tag'),
         nowMs: Date.now(),
     });
-    process.stdout.write(
-        `signature and ${done.files} files checked for GameSlate ${done.version}\n`,
-    );
+    process.stdout.write(`signature and ${done.files} files checked for Mabel ${done.version}\n`);
 }
 
 /* real paths: a temporary folder under a link (macOS's /var) would otherwise make this a silent no-op */

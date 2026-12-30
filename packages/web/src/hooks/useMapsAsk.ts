@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { FileGrant, JobStatus, PluginsResponse, ReadPlace } from '@gameslate/sdk';
+import type { FileGrant, JobStatus, PluginsResponse, ReadPlace } from '@mabelguide/sdk';
 import { usePlugins, type PluginsApi } from './usePlugins.js';
 import { buildingForOther, mapsJobOf } from './useMapsJob.js';
 import type { ConsentState } from '../session/consent-messages.js';

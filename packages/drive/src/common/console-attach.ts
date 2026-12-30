@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { guard, type Bytes } from '@gameslate/sdk';
+import { guard, type Bytes } from '@mabelguide/sdk';
 import {
     currentOs,
     PLATFORMS,
@@ -8,7 +8,7 @@ import {
     type ConsoleImage,
     type ConsoleMemory,
     type Platform,
-} from '@gameslate/sources';
+} from '@mabelguide/sources';
 
 /* RAM is searched for in the background: a few seconds the first time */
 const ATTACH_TRIES = 120;

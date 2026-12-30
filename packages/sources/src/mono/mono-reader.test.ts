@@ -1,4 +1,4 @@
-import { guard, guardNotNull, MONO_LIMITS, type MonoAnswer, type MonoQuery } from '@gameslate/sdk';
+import { guard, guardNotNull, MONO_LIMITS, type MonoAnswer, type MonoQuery } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import type { LoadedBuild } from '../elf.js';
 import { loadedBuildId } from '../loaded-build.js';
@@ -120,7 +120,7 @@ const engineOf = (mono: FakeMono) => {
             : `the program: build ${mono.buildId}`;
     return {
         kind: 'refused',
-        reason: `GameSlate can't read where things are in this version of Unity (${said})`,
+        reason: `Mabel can't read where things are in this version of Unity (${said})`,
     } as const;
 };
 
@@ -446,7 +446,7 @@ describe('MonoReader refuses', () => {
         const { mono } = withHero(newer);
         expect(new MonoReader(mono).find(QUERY)).toEqual({
             kind: 'refused',
-            reason: `GameSlate can't read this version of Unity's Mono (libmonobdwgc-2.0.so: UnityPlayer.so build ${newer.identity.buildId})`,
+            reason: `Mabel can't read this version of Unity's Mono (libmonobdwgc-2.0.so: UnityPlayer.so build ${newer.identity.buildId})`,
         });
         expect(MONO_LAYOUTS.map(l => l.library)).toEqual([
             'libmono.so',

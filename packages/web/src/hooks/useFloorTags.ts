@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { cellViewFor, guardNotNull, layerHoldsCellsBack, type MapLayer } from '@gameslate/sdk';
+import { cellViewFor, guardNotNull, layerHoldsCellsBack, type MapLayer } from '@mabelguide/sdk';
 import { directionByHeights, floorExitsToMark, type ToScreen } from '../nav/floorExits.js';
 import { pairedEnd, type Way } from '../nav/floorPair.js';
 import type { RoutePoint } from '../nav/navMap.js';

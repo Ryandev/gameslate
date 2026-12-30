@@ -1,17 +1,17 @@
 import dgram from 'node:dgram';
 import createDebug from 'debug';
 import { z } from 'zod';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
- * RetroArch's network commands (`network_cmd_enable`, UDP), as GameSlate reads a console's RAM
+ * RetroArch's network commands (`network_cmd_enable`, UDP), as Mabel reads a console's RAM
  * through them (docs/specs/netcmd.md). Only three commands are ever sent (NETCMD-01), only to this
  * machine (NETCMD-02), each read bounded to the console's RAM (NETCMD-03), and every reply is
  * checked before its bytes are used (NETCMD-04). RetroArch answers every queued command once a
  * frame, on the socket that sent it, with the bytes as three characters each in one datagram.
  */
 
-const log = createDebug('gameslate:netcmd');
+const log = createDebug('mabel:netcmd');
 
 /** RetroArch's `network_cmd_port` default. */
 export const NETCMD_DEFAULT_PORT = 55355;
@@ -31,7 +31,7 @@ const MAX_DATAGRAM_BYTES = 65_507;
 const REPLY_HEADER_BYTES = 32;
 const RECEIVE_BUFFER_BYTES = 4 * NETCMD_BURST_REPLY_BYTES;
 
-/** The commands GameSlate sends, and no others (NETCMD-01): `GET_STATUS` crashes RetroArch
+/** The commands Mabel sends, and no others (NETCMD-01): `GET_STATUS` crashes RetroArch
  * 1.22.2, and every other command changes something. */
 export const NETCMD_COMMANDS = ['VERSION', 'READ_CORE_MEMORY', 'READ_CORE_RAM'] as const;
 export type NetcmdReadCommand = 'READ_CORE_MEMORY' | 'READ_CORE_RAM';
@@ -91,7 +91,7 @@ export function readCommandText(ram: NetcmdRam, read: NetcmdRead): string {
 
 /** Refuses any datagram that isn't one of the three commands in their one form (NETCMD-01). */
 export function assertAllowedCommand(text: string): void {
-    guard(ALLOWED_DATAGRAM.test(text), `GameSlate never sends RetroArch "${text.slice(0, 40)}"`);
+    guard(ALLOWED_DATAGRAM.test(text), `Mabel never sends RetroArch "${text.slice(0, 40)}"`);
 }
 
 const ReplyText = z.string().max(MAX_DATAGRAM_BYTES);

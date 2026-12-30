@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
-import type { MapTrail } from '@gameslate/sdk';
+import type { MapTrail } from '@mabelguide/sdk';
 import type {
     AskCompanion,
     AskOptions,

@@ -20,7 +20,7 @@ import {
     type PinCategory,
     type PinRule,
     type SpoilerView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { getLandmarkDoneState, isDonePlace } from '../ai/llm.js';
 import { isStillAPlace } from '../map/pinDone.js';
 import type { SpoilerScope } from './spoiler-scope.js';

@@ -24,7 +24,7 @@ export async function printAddressBundle(repoRoot) {
         platform: 'node',
         target: 'node20',
         format: 'esm',
-        alias: { '@gameslate/sdk': path.join(repoRoot, 'packages/sdk/src/guard.ts') },
+        alias: { '@mabelguide/sdk': path.join(repoRoot, 'packages/sdk/src/guard.ts') },
         legalComments: 'none',
         logLevel: 'silent',
     });

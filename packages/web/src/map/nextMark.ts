@@ -13,7 +13,7 @@ import {
     type PackData,
     type PlacedActor,
     type Walkthrough,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { buildSpoilerScope, type SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { guideView } from '../widgets/WalkthroughPassedOver.js';

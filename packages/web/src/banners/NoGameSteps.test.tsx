@@ -10,7 +10,7 @@ describe('NoGameSteps', () => {
         const r = render(<NoGameSteps lastPlayed={null} pairing={undefined} away={1} />);
         const steps = [...r.container.querySelectorAll('ol li')].map(li => li.textContent);
         expect(steps).toEqual([
-            'On your PC, start a game through GameSlate.',
+            'On your PC, start a game through Mabel.',
             'Keep this page open: it switches to the game by itself.',
             'The Map then shows where you are, with the other pages beside it.',
         ]);
@@ -20,7 +20,7 @@ describe('NoGameSteps', () => {
     it('SHELL-57: names the last game played as a place to start, as text only', () => {
         const r = render(<NoGameSteps lastPlayed="Test Game" pairing={undefined} away={1} />);
         expect(r.container.querySelector('ol li')?.textContent).toBe(
-            'On your PC, start a game through GameSlate, such as Test Game.',
+            'On your PC, start a game through Mabel, such as Test Game.',
         );
         /* a title is the plugin's text: shown as written, never read as markup */
         const odd = render(
@@ -65,14 +65,14 @@ describe('NoGameSteps', () => {
             });
             return { first: r.container.querySelector('ol li')?.textContent, r, fetchMock };
         };
-        const linux = 'On your PC, start a game through GameSlate.';
+        const linux = 'On your PC, start a game through Mabel.';
 
-        it('SHELL-58: says "start a game GameSlate supports" and that it asks the first time, never "through GameSlate"', async () => {
+        it('SHELL-58: says "start a game Mabel supports" and that it asks the first time, never "through Mabel"', async () => {
             expect((await withOs(answer('windows', true), 'Test Game')).first).toBe(
-                'On your PC, start a game GameSlate supports, such as Test Game. The first time, it asks to read it.',
+                'On your PC, start a game Mabel supports, such as Test Game. The first time, it asks to read it.',
             );
             expect((await withOs(answer('windows', true))).first).toBe(
-                'On your PC, start a game GameSlate supports. The first time, it asks to read it.',
+                'On your PC, start a game Mabel supports. The first time, it asks to read it.',
             );
         });
 
@@ -81,12 +81,12 @@ describe('NoGameSteps', () => {
             expect((await withOs(null)).first).toBe(linux);
         });
 
-        it('FIRSTRUN-31: a Windows PC with no Windows program listed says what works there, not "through GameSlate"', async () => {
+        it('FIRSTRUN-31: a Windows PC with no Windows program listed says what works there, not "through Mabel"', async () => {
             const { first } = await withOs(answer('windows', false), 'Test Game');
             expect(first).toBe(
-                'Start a PlayStation game in RetroArch or DuckStation. The first time, GameSlate asks to read it.',
+                'Start a PlayStation game in RetroArch or DuckStation. The first time, Mabel asks to read it.',
             );
-            expect((await withOs(answer('windows', true))).first).toContain('GameSlate supports');
+            expect((await withOs(answer('windows', true))).first).toContain('Mabel supports');
         });
 
         it('SHELL-71: a PC that says it is not Windows shows the Steam launch line, and Copy writes it on a tap alone', async () => {
@@ -94,12 +94,12 @@ describe('NoGameSteps', () => {
             vi.stubGlobal('navigator', { clipboard: { writeText } });
             const { r } = await withOs(answer('other', false));
             expect(r.container.querySelector('.no-game-steps-launch')?.textContent).toContain(
-                "In Steam, set the game's launch options to ~/.local/bin/gameslate run -- %command%",
+                "In Steam, set the game's launch options to ~/.local/bin/mabel run -- %command%",
             );
             expect(writeText).not.toHaveBeenCalled();
             act(() => r.click(r.button('Copy')));
             await act(async () => {});
-            expect(writeText).toHaveBeenCalledWith('~/.local/bin/gameslate run -- %command%');
+            expect(writeText).toHaveBeenCalledWith('~/.local/bin/mabel run -- %command%');
         });
 
         it('SHELL-71: the line is one direct child of the body marked data-launch-line, which tools/ui-check-no-game-body.mjs counts apart', async () => {
@@ -126,9 +126,7 @@ describe('NoGameSteps', () => {
                 await act(async () => {});
                 window.removeEventListener('error', onError);
                 expect(errors).toEqual([]);
-                expect(r.container.textContent).toContain(
-                    '~/.local/bin/gameslate run -- %command%',
-                );
+                expect(r.container.textContent).toContain('~/.local/bin/mabel run -- %command%');
                 expect(r.container.textContent).not.toContain('Copied');
             }
         });
@@ -162,7 +160,7 @@ describe('NoGameSteps', () => {
                 await new Promise(resolve => setTimeout(resolve, 0));
             });
             expect(fetchMock).toHaveBeenCalledTimes(1);
-            expect(r.container.querySelector('ol li')?.textContent).toContain('GameSlate supports');
+            expect(r.container.querySelector('ol li')?.textContent).toContain('Mabel supports');
         });
 
         it('FIRSTRUN-27: with a game running that is not read (Never, or blocked) the steps are not drawn', async () => {

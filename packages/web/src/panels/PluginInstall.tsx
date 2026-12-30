@@ -1,5 +1,5 @@
 import { useState, type RefObject } from 'react';
-import type { InstalledInfo, PluginPermission, PluginPreview } from '@gameslate/sdk';
+import type { InstalledInfo, PluginPermission, PluginPreview } from '@mabelguide/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { OptionToggle } from './PanelChrome.js';
 import { FileLines } from './PluginFiles.js';

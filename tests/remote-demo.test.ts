@@ -63,8 +63,8 @@ const must = (cwd: string, args: string[]) => {
 
 const RUN = '0123456789abcdef';
 const TOKEN = `/${'ab'.repeat(16)}`;
-const SOCKET = '/home/user/gameslate-runner/sockets/0123456789abcdef.sock';
-const LAPTOP_SOCKET = '/tmp/gameslate-remote-demo-x/webkit-y/webkit.sock';
+const SOCKET = '/home/user/mabel-runner/sockets/0123456789abcdef.sock';
+const LAPTOP_SOCKET = '/tmp/mabel-remote-demo-x/webkit-y/webkit.sock';
 /* the working tree's lock, unstaged: HEAD's differs, so a read of HEAD's shows */
 const LOCK_TEXT = '{"plugins":[]}\n';
 const HEAD_LOCK = '{"plugins":["at HEAD"]}\n';
@@ -86,7 +86,7 @@ function laptopRepo() {
     fs.writeFileSync(path.join(repo, 'a.txt'), 'changed, not staged\n');
     fs.writeFileSync(path.join(repo, 'new.txt'), 'new\n');
     fs.rmSync(path.join(repo, 'gone.txt'));
-    fs.writeFileSync(path.join(repo, '.env.local'), 'GAMESLATE_PC=user@192.168.1.250\n');
+    fs.writeFileSync(path.join(repo, '.env.local'), 'MABEL_PC=user@192.168.1.250\n');
     return repo;
 }
 
@@ -162,7 +162,7 @@ function demoLaptop(answers: Record<string, Answer> = {}) {
         },
         sshConfig: () => answer('ssh -G')?.stdout ?? 'hostname 192.168.1.250\nuser user\n',
         playwright: PLAYWRIGHT,
-        pushUrl: 'user@192.168.1.250:gameslate-runner/repos/x.git',
+        pushUrl: 'user@192.168.1.250:mabel-runner/repos/x.git',
         repo: 'x',
         runId: RUN,
         token: TOKEN,
@@ -267,7 +267,7 @@ describe('the tree a remote demo sends', () => {
         const commit = sentCommit();
         const head = must(repo, ['rev-parse', 'HEAD']);
         expect(sent.range).toBe(`${head}..${commit}`);
-        expect(sent.refspec).toBe(`${commit}:refs/gameslate-runs/${RUN}`);
+        expect(sent.refspec).toBe(`${commit}:refs/mabel-runs/${RUN}`);
         expect(must(repo, ['rev-parse', `${commit}^`])).toBe(head);
         const tree = must(repo, ['rev-parse', `${commit}^{tree}`]);
         expect(sent.run?.args).toEqual(['run', 'x', RUN, head, commit, tree, 'Cg==', 'demo']);
@@ -794,36 +794,36 @@ describe('a remote demo over unreleased plugin builds', () => {
 describe('where ui:demo runs', () => {
     const none = () => undefined;
 
-    it('REMOTE-13: on the PC with --remote or GAMESLATE_CHECK_REMOTE=1; here otherwise', () => {
+    it('REMOTE-13: on the PC with --remote or MABEL_CHECK_REMOTE=1; here otherwise', () => {
         const pins = { where: 'pc', localPlugins: [] };
         expect(demoPlace(['--remote'], {}, none)).toEqual(pins);
-        expect(demoPlace([], { GAMESLATE_CHECK_REMOTE: '1' }, none)).toEqual(pins);
+        expect(demoPlace([], { MABEL_CHECK_REMOTE: '1' }, none)).toEqual(pins);
         const here = { where: 'here', localPlugins: [] };
-        expect(demoPlace([], { GAMESLATE_CHECK_REMOTE: '0' }, none)).toEqual(here);
+        expect(demoPlace([], { MABEL_CHECK_REMOTE: '0' }, none)).toEqual(here);
         expect(demoPlace([], {}, none)).toEqual(here);
         /* yarn verify's, over unreleased builds (REMOTE-34) */
-        expect(demoPlace(['--here'], { GAMESLATE_CHECK_REMOTE: '1' }, none)).toEqual(here);
+        expect(demoPlace(['--here'], { MABEL_CHECK_REMOTE: '1' }, none)).toEqual(here);
     });
 
     it('REMOTE-13, REMOTE-32: here, saying why, for some games or approving screenshots; local plugin builds go to the PC', () => {
-        expect(demoPlace(['--remote'], { GAMESLATE_DEMO_GAMES: 'doom' }, none)).toEqual({
+        expect(demoPlace(['--remote'], { MABEL_DEMO_GAMES: 'doom' }, none)).toEqual({
             where: 'here',
             localPlugins: [],
-            why: 'GAMESLATE_DEMO_GAMES picks some games',
+            why: 'MABEL_DEMO_GAMES picks some games',
         });
         const local = (name: string) =>
-            name === 'GAMESLATE_LOCAL_PLUGINS' ? '/home/user/x/dist/n64' : undefined;
+            name === 'MABEL_LOCAL_PLUGINS' ? '/home/user/x/dist/n64' : undefined;
         expect(demoPlace(['--remote'], {}, local)).toEqual({
             where: 'pc',
             localPlugins: ['/home/user/x/dist/n64'],
         });
-        for (const env of [{ GAMESLATE_DEMO_GAMES: 'doom' }, { GAMESLATE_APPROVE_BASELINES: '1' }])
+        for (const env of [{ MABEL_DEMO_GAMES: 'doom' }, { MABEL_APPROVE_BASELINES: '1' }])
             expect(demoPlace(['--remote'], env, local).where).toBe('here');
         /* the PC is told no variable of this shell: an approval there would compare instead */
-        expect(demoPlace(['--remote'], { GAMESLATE_APPROVE_BASELINES: '1' }, none)).toEqual({
+        expect(demoPlace(['--remote'], { MABEL_APPROVE_BASELINES: '1' }, none)).toEqual({
             where: 'here',
             localPlugins: [],
-            why: 'GAMESLATE_APPROVE_BASELINES approves screenshots in this checkout',
+            why: 'MABEL_APPROVE_BASELINES approves screenshots in this checkout',
         });
     });
 

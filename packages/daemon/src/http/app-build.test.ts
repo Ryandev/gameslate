@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { GameSlateDaemon } from '../server.js';
+import { MabelDaemon } from '../server.js';
 import { appBuildOf } from './app-build.js';
 
 /* What a built index.html looks like, and what the page's `buildOfDocument` (web, appUpdate.test)
@@ -29,7 +29,7 @@ describe('appBuildOf', () => {
 describe('GET /api/app-build on a running daemon', () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-appbuild-'));
     let base = '';
-    const daemon = new GameSlateDaemon({
+    const daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         configDir: tmp,

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PlacedActor, SpoilerLevel } from '@gameslate/sdk';
+import type { PlacedActor, SpoilerLevel } from '@mabelguide/sdk';
 import { MapPanel } from './MapPanel.js';
 import { mapPanelProps as props } from '../testing/mapPanelProps.js';
 import { render } from '../testing/render.js';

@@ -1,6 +1,6 @@
-import { spoilerKey } from '@gameslate/sdk';
-import type { CollectibleEntry, CollectibleSet, GameState, CounterView } from '@gameslate/sdk';
-import type { SpoilerLevel } from '@gameslate/sdk';
+import { spoilerKey } from '@mabelguide/sdk';
+import type { CollectibleEntry, CollectibleSet, GameState, CounterView } from '@mabelguide/sdk';
+import type { SpoilerLevel } from '@mabelguide/sdk';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { IconClose } from '../icons.js';

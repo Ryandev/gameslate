@@ -70,7 +70,7 @@ function fenced(lines) {
 }
 
 const triageText = hasSkill =>
-    `How to triage it: ${hasSkill ? `the audit-deps skill (${SKILL})` : 'the audit-deps triage steps are in the core repo (Ryandev/gameslate, .claude/skills/audit-deps)'}: reachable? who could trigger it? fixable inside the range? Then fix it, or accept it in audit-allowlist.json with a reason and an expiry.`;
+    `How to triage it: ${hasSkill ? `the audit-deps skill (${SKILL})` : 'the audit-deps triage steps are in the core repo (mabelguide/mabelguide, .claude/skills/audit-deps)'}: reachable? who could trigger it? fixable inside the range? Then fix it, or accept it in audit-allowlist.json with a reason and an expiry.`;
 
 function advisoryIssue(a, triage = triageText(true)) {
     const pkg = packageName(a.package);

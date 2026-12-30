@@ -1,5 +1,5 @@
-import type { EvaluationContext, GameState, ReferenceEntry, RowPin } from '@gameslate/sdk';
-import { findEntryPin, findRowPin } from '@gameslate/sdk';
+import type { EvaluationContext, GameState, ReferenceEntry, RowPin } from '@mabelguide/sdk';
+import { findEntryPin, findRowPin } from '@mabelguide/sdk';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { PinAction } from './GuideBits.js';
 

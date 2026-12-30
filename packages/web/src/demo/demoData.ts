@@ -1,4 +1,4 @@
-import { ServerWsMessageSchema } from '@gameslate/sdk';
+import { ServerWsMessageSchema } from '@mabelguide/sdk';
 import { z } from 'zod';
 
 /*

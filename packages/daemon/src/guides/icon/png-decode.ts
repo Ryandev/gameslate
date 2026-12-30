@@ -1,5 +1,5 @@
 import { inflateSync } from 'node:zlib';
-import type { Rgba } from '@gameslate/sources';
+import type { Rgba } from '@mabelguide/sources';
 
 /*
  * A PNG read into pixels, for a guide site's icon (#29, GUIDES-19). The bytes are a stranger's:

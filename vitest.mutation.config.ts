@@ -5,13 +5,12 @@ import { SCOPES } from './tools/mutation-scopes.mjs';
 /*
  * The root vitest config with every test outside one package left out, for the nightly mutation
  * run (stryker.config.mjs, docs/specs/mutation.md): its dry run needs a green suite, and the whole
- * repo's holds tests that read the machine, not the mutant. GAMESLATE_MUTATION_SCOPE names the
+ * repo's holds tests that read the machine, not the mutant. MABEL_MUTATION_SCOPE names the
  * package.
  */
-const scope = process.env.GAMESLATE_MUTATION_SCOPE ?? '';
+const scope = process.env.MABEL_MUTATION_SCOPE ?? '';
 const dir = SCOPES[scope];
-if (!dir)
-    throw new Error(`GAMESLATE_MUTATION_SCOPE "${scope}" is not one of ${Object.keys(SCOPES)}`);
+if (!dir) throw new Error(`MABEL_MUTATION_SCOPE "${scope}" is not one of ${Object.keys(SCOPES)}`);
 
 const others = ['packages/sources', 'packages/drive', ...Object.values(SCOPES)].filter(
     other => other !== dir,

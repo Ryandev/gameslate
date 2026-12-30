@@ -5,7 +5,7 @@ import {
     pluginPermissions,
     SDK_API,
     type PluginManifest,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /*
  * The manifests of the plugin releases pinned in plugins.lock.json (copies: `yarn build` fetches

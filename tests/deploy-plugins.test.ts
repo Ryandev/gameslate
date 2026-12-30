@@ -10,7 +10,7 @@ describe('deploy: plugins', () => {
         fs.mkdirSync(path.join(dist, 'idtech1'));
         fs.mkdirSync(path.join(dist, 'perfect-dark'));
         fs.writeFileSync(path.join(dist, 'stray.txt'), '');
-        const remote = 'pc:~/.local/share/gameslate/plugins';
+        const remote = 'pc:~/.local/share/mabel/plugins';
         const calls = pluginRsyncs(dist, remote);
         expect(calls.map(c => c.at(-1)).sort()).toEqual([
             `${remote}/idtech1/`,
@@ -23,7 +23,7 @@ describe('deploy: plugins', () => {
     it('compares files by checksum, since release zips give every file the same date', () => {
         const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'plugins-'));
         fs.mkdirSync(path.join(dist, 'n64'));
-        const calls = pluginRsyncs(dist, 'pc:~/.local/share/gameslate/plugins');
+        const calls = pluginRsyncs(dist, 'pc:~/.local/share/mabel/plugins');
         expect(calls).toHaveLength(1);
         expect(calls.every(c => c.includes('--checksum'))).toBe(true);
     });

@@ -51,7 +51,7 @@ const ROM = '"/home/user/.local/share/chimera/content/n64/Mario Kart 64.z64"';
 const N64 = entry(0, [
     ['int', 'appid', 0xf0e1d2c3],
     ['str', 'AppName', 'Mario Kart 64'],
-    ['str', 'Exe', '"/home/user/.local/bin/n64-gameslate"'],
+    ['str', 'Exe', '"/home/user/.local/bin/n64-mabel"'],
     ['str', 'StartDir', '"/home/user/.local/bin"'],
     ['str', 'icon', ''],
     ['int', 'IsHidden', 0],
@@ -73,7 +73,7 @@ describe('gs-shortcuts: reading shortcuts.vdf', () => {
             {
                 appId: 0xf0e1d2c3,
                 name: 'Mario Kart 64',
-                exe: '"/home/user/.local/bin/n64-gameslate"',
+                exe: '"/home/user/.local/bin/n64-mabel"',
                 startDir: '"/home/user/.local/bin"',
                 launchOptions: ROM,
             },
@@ -91,7 +91,7 @@ describe('gs-shortcuts: reading shortcuts.vdf', () => {
         const [n64, pd] = readShortcuts(vdf([N64, PD]));
         expect(n64 && shortcutCommand(n64)).toEqual({
             cwd: '/home/user/.local/bin',
-            command: `"/home/user/.local/bin/n64-gameslate" ${ROM}`,
+            command: `"/home/user/.local/bin/n64-mabel" ${ROM}`,
         });
         expect(pd && shortcutCommand(pd)).toEqual({
             cwd: '/home/user/Games/PerfectDark/',
@@ -205,7 +205,7 @@ describe('deploy scripts', () => {
 
     it('gs-game and the launch wrappers parse as bash', () => {
         const deploy = fileURLToPath(new URL('../deploy/', import.meta.url));
-        const wrappers = fs.readdirSync(deploy).filter(n => n.endsWith('-gameslate'));
+        const wrappers = fs.readdirSync(deploy).filter(n => n.endsWith('-mabel'));
         expect(wrappers.length).toBeGreaterThanOrEqual(5);
         for (const name of ['gs-game', ...wrappers]) {
             const file = path.join(deploy, name);
@@ -226,11 +226,11 @@ describe('gs-game stop', () => {
         const config = path.join(root, '.local/share/Steam/userdata/42/config');
         fs.mkdirSync(config, { recursive: true });
         fs.writeFileSync(path.join(config, 'shortcuts.vdf'), vdf([N64, PD]));
-        const node = path.join(root, '.local/share/gameslate/node/bin');
+        const node = path.join(root, '.local/share/mabel/node/bin');
         fs.mkdirSync(node, { recursive: true });
         fs.symlinkSync(process.execPath, path.join(node, 'node'));
-        fs.mkdirSync(path.join(root, '.cache/gameslate/headless'), { recursive: true });
-        /* GameSlate's CLI as gs-game calls it: records each call with its DISPLAY; names the
+        fs.mkdirSync(path.join(root, '.cache/mabel/headless'), { recursive: true });
+        /* Mabel's CLI as gs-game calls it: records each call with its DISPLAY; names the
          * emulator in <home>/emulator ("none" without it), and the headless RetroArch profile */
         const profile = path.join(root, 'ra-headless');
         fs.mkdirSync(path.join(profile, 'bin'), { recursive: true });
@@ -238,13 +238,13 @@ describe('gs-game stop', () => {
             path.join(profile, 'run.cfg'),
             `screenshot_directory = "${path.join(profile, 'screenshots')}"\n`,
         );
-        const cli = path.join(root, '.local/bin/gameslate');
+        const cli = path.join(root, '.local/bin/mabel');
         fs.mkdirSync(path.dirname(cli), { recursive: true });
         fs.writeFileSync(
             cli,
             [
                 '#!/bin/sh',
-                'echo "DISPLAY=$DISPLAY $*" >> "$HOME/gameslate.log"',
+                'echo "DISPLAY=$DISPLAY $*" >> "$HOME/mabel.log"',
                 'case "$*" in',
                 /* per game: <home>/emulator.<pid> names the emulator for a tree holding <pid> */
                 '  "drive headless emulator "*)',
@@ -264,7 +264,7 @@ describe('gs-game stop', () => {
         return root;
     }
     const calls = (h: string) =>
-        fs.readFileSync(path.join(h, 'gameslate.log'), 'utf8').trim().split('\n');
+        fs.readFileSync(path.join(h, 'mabel.log'), 'utf8').trim().split('\n');
 
     /* a `sleep` first on gs-game's PATH that writes down how long it was asked for and returns: a
      * wait that runs out is held by its count, not sat through */
@@ -348,7 +348,7 @@ describe('gs-game stop', () => {
                 const without = run();
                 expect(without.status).toBe(1);
                 expect(without.stderr).toContain("the check runner isn't installed here");
-                const lib = path.join(h, 'gameslate-runner/lib');
+                const lib = path.join(h, 'mabel-runner/lib');
                 fs.mkdirSync(lib, { recursive: true });
                 fs.copyFileSync(
                     fileURLToPath(new URL('../tools/remote-check-games.mjs', import.meta.url)),
@@ -462,7 +462,7 @@ describe('gs-game stop', () => {
         () => {
             const h = home();
             const other = startOrphan('sleep 60');
-            const pidFile = path.join(h, '.cache/gameslate/headless/12345.pid');
+            const pidFile = path.join(h, '.cache/mabel/headless/12345.pid');
             fs.writeFileSync(pidFile, String(other));
             try {
                 const run = stop(h, 'Perfect');
@@ -487,7 +487,7 @@ describe('gs-game stop', () => {
             fs.writeFileSync(fake, '#!/bin/sh\nsleep 60 &\nwait\n', { mode: 0o755 });
             const scope = startOrphan(`"${fake}"`);
             try {
-                const headless = path.join(h, '.cache/gameslate/headless');
+                const headless = path.join(h, '.cache/mabel/headless');
                 fs.writeFileSync(path.join(headless, '12345.pid'), String(scope));
                 fs.writeFileSync(path.join(headless, '12345.start'), '1\n');
                 const run = stop(h, 'Perfect');
@@ -520,7 +520,7 @@ describe('gs-game stop', () => {
                 if (!game) spawnSync('sleep', ['0.1']);
             }
             expect(game).not.toBe('');
-            fs.writeFileSync(path.join(h, '.cache/gameslate/headless/12345.pid'), String(scope));
+            fs.writeFileSync(path.join(h, '.cache/mabel/headless/12345.pid'), String(scope));
             const run = stop(h, 'Perfect');
             expect(run.status).toBe(0);
             expect(run.stdout).toContain('stopped Perfect Dark');
@@ -557,7 +557,7 @@ describe('gs-game stop', () => {
                 },
             );
             const scope = startOrphan(`"${path.join(bin, 'gamescope')}"`);
-            const headless = path.join(h, '.cache/gameslate/headless');
+            const headless = path.join(h, '.cache/mabel/headless');
             fs.writeFileSync(path.join(headless, '12345.pid'), String(scope));
             fs.writeFileSync(path.join(headless, '12345.display'), ':99');
             fs.writeFileSync(path.join(h, 'emulator'), 'retroarch:dolphin 1\n');
@@ -598,7 +598,7 @@ describe('gs-game stop', () => {
             mode: 0o755,
         });
         const scope = startOrphan(`"${path.join(bin, 'gamescope')}"`);
-        const headless = path.join(h, '.cache/gameslate/headless');
+        const headless = path.join(h, '.cache/mabel/headless');
         fs.writeFileSync(path.join(headless, `${appid}.pid`), String(scope));
         fs.writeFileSync(path.join(headless, `${appid}.display`), ':99');
         waitUntil('the game runs under the headless gamescope', () =>
@@ -644,9 +644,7 @@ describe('gs-game stop', () => {
                 expect(run.status, run.stderr).toBe(0);
                 const folder = /^run folder (.+)$/m.exec(run.stdout)?.[1] ?? '';
                 expect(folder).toMatch(
-                    new RegExp(
-                        `^${h}/\\.local/share/gameslate-dev/runs/headless/\\d{8}-\\d{6}-12345$`,
-                    ),
+                    new RegExp(`^${h}/\\.local/share/mabel-dev/runs/headless/\\d{8}-\\d{6}-12345$`),
                 );
                 expect(calls(h).at(-1)).toBe(
                     `DISPLAY=:99 drive headless recipe retroarch:dolphin ${recipe} ${folder} ${gsGame} Perfect`,
@@ -673,7 +671,7 @@ describe('gs-game stop', () => {
                     env: { ...process.env, ...ENV, HOME: h, PATH: sleep.PATH },
                 });
                 expect(none.status).toBe(1);
-                expect(none.stderr).toContain('no emulator GameSlate can press buttons in');
+                expect(none.stderr).toContain('no emulator Mabel can press buttons in');
                 /* a game just started is given 30 s for its emulator to appear */
                 expect(sleep.waits()).toEqual(Array(30).fill('1'));
                 expect(calls(h).some(c => c.includes('headless press'))).toBe(false);
@@ -872,7 +870,7 @@ describe('gs-game stop', () => {
                 },
             );
             const scope = startOrphan(`"${path.join(bin, 'gamescope')}"`);
-            fs.writeFileSync(path.join(h, '.cache/gameslate/headless/12345.pid'), String(scope));
+            fs.writeFileSync(path.join(h, '.cache/mabel/headless/12345.pid'), String(scope));
             try {
                 waitUntil(
                     'both RetroArchs run',
@@ -928,7 +926,7 @@ describe('gs-game stop', () => {
     );
 
     /* the Demon's Souls agent's import was refused for another agent's Wind Waker run
-     * (Ryandev/gameslate-ps3#1, 2026-12-14) */
+     * (mabelguide/mabelguide-ps3#1, 2026-12-14) */
     it(
         'imports a save while another emulator runs headless, leaving that run alone',
         () => {
@@ -1006,7 +1004,7 @@ describe('gs-game stop', () => {
         STOP_TIMEOUT_MS * 2,
     );
 
-    /* two agents' runs (Ryandev/gameslate-ps3#1): the one that matters may be listed second */
+    /* two agents' runs (mabelguide/mabelguide-ps3#1): the one that matters may be listed second */
     it(
         "refuses for any recorded run of the save's emulator, not only the first it looks at",
         () => {
@@ -1075,12 +1073,12 @@ describe('gs-game stop', () => {
     );
 });
 
-/* ps3-gameslate under gs-game headless runs RPCS3 with the headless profile, and only then */
-describe('ps3-gameslate', () => {
-    const wrapper = fileURLToPath(new URL('../deploy/ps3-gameslate', import.meta.url));
+/* ps3-mabel under gs-game headless runs RPCS3 with the headless profile, and only then */
+describe('ps3-mabel', () => {
+    const wrapper = fileURLToPath(new URL('../deploy/ps3-mabel', import.meta.url));
 
     function home(profileOutput: string): { h: string; game: string } {
-        const h = fs.mkdtempSync(path.join(os.tmpdir(), 'ps3-gameslate-'));
+        const h = fs.mkdtempSync(path.join(os.tmpdir(), 'ps3-mabel-'));
         const game = path.join(h, 'game');
         fs.mkdirSync(path.join(game, 'PS3_GAME/USRDIR'), { recursive: true });
         fs.writeFileSync(path.join(game, 'PS3_GAME/USRDIR/EBOOT.BIN'), 'SCE');
@@ -1092,7 +1090,7 @@ describe('ps3-gameslate', () => {
         );
         fs.mkdirSync(path.join(h, '.local/bin'), { recursive: true });
         fs.writeFileSync(
-            path.join(h, '.local/bin/gameslate'),
+            path.join(h, '.local/bin/mabel'),
             [
                 '#!/bin/sh',
                 'if [ "$1 $2 $3 $4" = "drive headless profile rpcs3" ]; then',
@@ -1104,7 +1102,7 @@ describe('ps3-gameslate', () => {
             ].join('\n'),
             { mode: 0o755 },
         );
-        fs.mkdirSync(path.join(h, '.local/share/gameslate'), { recursive: true });
+        fs.mkdirSync(path.join(h, '.local/share/mabel'), { recursive: true });
         return { h, game };
     }
     const run = (h: string, game: string, env: Record<string, string>) =>
@@ -1113,11 +1111,11 @@ describe('ps3-gameslate', () => {
             env: { ...process.env, HOME: h, XDG_CONFIG_HOME: '/home/user/.config', ...env },
         });
 
-    it("runs RPCS3 with the headless profile's folders under GAMESLATE_HEADLESS", () => {
+    it("runs RPCS3 with the headless profile's folders under MABEL_HEADLESS", () => {
         const { h, game } = home(
             'XDG_CONFIG_HOME=/p/config\nXDG_CACHE_HOME=/p/cache\nPATH=/evil\n',
         );
-        const r = run(h, game, { GAMESLATE_HEADLESS: '1' });
+        const r = run(h, game, { MABEL_HEADLESS: '1' });
         expect(r.status, r.stderr).toBe(0);
         expect(fs.readFileSync(path.join(h, 'rpcs3.ran'), 'utf8')).toBe(
             `config=/p/config cache=/p/cache args=--no-gui ${game}/PS3_GAME/USRDIR/EBOOT.BIN\n`,
@@ -1126,7 +1124,7 @@ describe('ps3-gameslate', () => {
 
     it('refuses to start RPCS3 when the profile names no folders', () => {
         const { h, game } = home('');
-        const r = run(h, game, { GAMESLATE_HEADLESS: '1', XDG_CACHE_HOME: '/home/user/.cache' });
+        const r = run(h, game, { MABEL_HEADLESS: '1', XDG_CACHE_HOME: '/home/user/.cache' });
         expect(r.status).toBe(1);
         expect(r.stderr).toContain('the headless profile named no folders');
         expect(fs.existsSync(path.join(h, 'rpcs3.ran'))).toBe(false);
@@ -1142,15 +1140,15 @@ describe('ps3-gameslate', () => {
     });
 });
 
-/* xbox360-gameslate runs Xenia under its own subreaper (Wine's double fork would take Xenia out
- * from under the wrapper), and from the headless profile only under GAMESLATE_HEADLESS */
-describe('xbox360-gameslate', () => {
-    const wrapper = fileURLToPath(new URL('../deploy/xbox360-gameslate', import.meta.url));
+/* xbox360-mabel runs Xenia under its own subreaper (Wine's double fork would take Xenia out
+ * from under the wrapper), and from the headless profile only under MABEL_HEADLESS */
+describe('xbox360-mabel', () => {
+    const wrapper = fileURLToPath(new URL('../deploy/xbox360-mabel', import.meta.url));
 
-    /* a home with EmuDeck's settings and Xenia launcher, Proton, gameslate and gamescopereaper,
+    /* a home with EmuDeck's settings and Xenia launcher, Proton, mabel and gamescopereaper,
      * each fake recording how it was run */
     function home(): { h: string; iso: string; bin: string } {
-        const h = fs.mkdtempSync(path.join(os.tmpdir(), 'xbox360-gameslate-'));
+        const h = fs.mkdtempSync(path.join(os.tmpdir(), 'xbox360-mabel-'));
         const iso = path.join(h, 'game.iso');
         fs.writeFileSync(iso, 'disc');
         const write = (rel: string, text: string) => {
@@ -1170,7 +1168,7 @@ describe('xbox360-gameslate', () => {
             '#!/bin/sh\necho "proton prefix=$STEAM_COMPAT_DATA_PATH $*" >> "$HOME/ran.log"\n',
         );
         write(
-            '.local/bin/gameslate',
+            '.local/bin/mabel',
             [
                 '#!/bin/sh',
                 'if [ "$1 $2 $3 $4" = "drive headless profile xenia" ]; then',
@@ -1181,7 +1179,7 @@ describe('xbox360-gameslate', () => {
                 '',
             ].join('\n'),
         );
-        fs.mkdirSync(path.join(h, '.local/share/gameslate'), { recursive: true });
+        fs.mkdirSync(path.join(h, '.local/share/mabel'), { recursive: true });
         const bin = path.join(h, 'bin');
         write('bin/gamescopereaper', '#!/bin/sh\nexit 0\n');
         return { h, iso, bin };
@@ -1203,7 +1201,7 @@ describe('xbox360-gameslate', () => {
     it("runs the headless profile's own Xenia in its own prefix, recording the disclaimer once", () => {
         const { h, iso, bin } = home();
         const profile = path.join(h, 'xenia-headless');
-        const r = run(h, iso, bin, { GAMESLATE_HEADLESS: '1' });
+        const r = run(h, iso, bin, { MABEL_HEADLESS: '1' });
         expect(r.status, r.stderr).toBe(0);
         expect(ran(h)).toEqual([
             `profile from ${h}/Emulation/roms/xbox360`,
@@ -1215,11 +1213,11 @@ describe('xbox360-gameslate', () => {
         fs.mkdirSync(path.join(profile, 'pfx/pfx'), { recursive: true });
         fs.writeFileSync(path.join(profile, 'pfx/pfx/user.reg'), '"XEFLAGS"=hex(b):01\n');
         fs.rmSync(path.join(h, 'ran.log'));
-        expect(run(h, iso, bin, { GAMESLATE_HEADLESS: '1' }).status).toBe(0);
+        expect(run(h, iso, bin, { MABEL_HEADLESS: '1' }).status).toBe(0);
         expect(ran(h).some(l => l.includes('reg add'))).toBe(false);
     });
 
-    it('refuses to start Xenia where GameSlate could not read it: no gamescopereaper', () => {
+    it('refuses to start Xenia where Mabel could not read it: no gamescopereaper', () => {
         const { h, iso, bin } = home();
         fs.rmSync(path.join(bin, 'gamescopereaper'));
         /* only the tools the wrapper runs before it looks, so a machine with gamescope (the PC)
@@ -1239,7 +1237,7 @@ describe('xbox360-gameslate', () => {
 
     it('runs the launcher as it is when the wrapper already runs it', () => {
         const { h, iso, bin } = home();
-        const r = run(h, iso, bin, { GAMESLATE_WRAPPED: '1' });
+        const r = run(h, iso, bin, { MABEL_WRAPPED: '1' });
         expect(r.status, r.stderr).toBe(0);
         expect(ran(h)).toEqual([`xenia.sh ${iso}`]);
     });

@@ -6,7 +6,7 @@ import { DemoFooter } from './DemoFooter.js';
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
 
 describe('the demo page footer', () => {
-    it("DEMO-10: the page links the Freedoom notice, the GPL-2, GameSlate's GPL, the source offer, the plugin and sandbox licences", () => {
+    it("DEMO-10: the page links the Freedoom notice, the GPL-2, Mabel's GPL, the source offer, the plugin and sandbox licences", () => {
         const host = document.createElement('div');
         const root = createRoot(host);
         act(() => root.render(<DemoFooter />));

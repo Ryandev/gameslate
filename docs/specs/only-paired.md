@@ -51,12 +51,12 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
      the policy, as today).
   2. **`GET /api/pairing`**, answering an unpaired device `{ asker: 'unpaired', hasMain }` and
      nothing else (`PairingViewSchema`, PAIRING-64): whether the page has to say "not paired" or
-     that GameSlate was reset (PAIRING-72, 73).
+     that Mabel was reset (PAIRING-72, 73).
   3. **`POST /api/pairing/pair`**, spending a code (PAIRING-11, 12, 26), over https only, from the
      page's own origin, limited as PAIRING-77 says.
-  4. **`POST /api/pairing/claim`**, only while GameSlate has no primary device (PAIRING-59, 73);
-     refused with "GameSlate already has a primary device." otherwise.
-  5. **The certificate steps** (`certificateRoutes`, PAIRING-30, 33): `GET` GameSlate's certificate
+  4. **`POST /api/pairing/claim`**, only while Mabel has no primary device (PAIRING-59, 73);
+     refused with "Mabel already has a primary device." otherwise.
+  5. **The certificate steps** (`certificateRoutes`, PAIRING-30, 33): `GET` Mabel's certificate
      (`CERTIFICATE_PATH`, never a key) and the probe image (`PROBE_PATH`), and, on plain http from
      the network, the landing page (`GET /`, PAIRING-03, 04) and nothing more of it.
   6. **`GET /api/app-build`**, the build's id (a string the core made), so an icon that holds an
@@ -65,7 +65,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
      browser already used to reach it; the landing page already shows them) and `{ ok: true }`.
   **`GET /healthz` is not on the list: its level is `pc`** (the lead's answer, 2026-12-28). It
   answers `activeGameId` and `seq` today to anyone (`serveHealth`); every caller (`install-open.ts`,
-  `loop-watch.ts`, the `tools/*` scripts, `gameslate status`) asks through loopback, which is the
+  `loop-watch.ts`, the `tools/*` scripts, `mabel status`) asks through loopback, which is the
   PC. A device on the network gets the refusal like any other route.
   Not on the list, and so refused to an unpaired device: `POST /api/network` (PAIRING-82), `GET
   /api/disc`, `/api/problems*`, `/api/guides*` and its icons, `/api/plugins`, `/api/maps-built/`,
@@ -97,7 +97,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
 
 ## What the unpaired device is shown
 
-- **PAIRING-72** An unpaired device that finds GameSlate has a primary
+- **PAIRING-72** An unpaired device that finds Mabel has a primary
   device gets one page, whatever address it opened, and it is **the page a Home Screen icon opens**.
   Under its head (PAIRING-130), and the offer of PAIRING-100 where it is made, is where the
   eight digits (PAIRING-75) are entered, with its hint and button (PAIRING-131), and under them the help
@@ -124,11 +124,11 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   which says its refusal (PAIRING-42). A `#carry=` in the address is taken off, unstored. The
   page's failure reports start only once the app is let in. **It never claims by itself.**
   PAIRING-59 says only the app's own opening claims, and only when this page's own opening read saw
-  GameSlate with no primary device: after a failed opening read, "no primary device" sends the app to
+  Mabel with no primary device: after a failed opening read, "no primary device" sends the app to
   this page, and while the app's own claim is on its way, a read that began before it settled
   is ignored. With the timer above, a guest's phone left on this page would otherwise become the
-  primary device seconds after a factory reset. When the answer says GameSlate has no primary device, the
-  page says only "GameSlate was reset. Reload this page to make this device the primary device." with
+  primary device seconds after a factory reset. When the answer says Mabel has no primary device, the
+  page says only "Mabel was reset. Reload this page to make this device the primary device." with
   a Reload button, and sends no claim; a reload is the opening that claims. The page is the app's own,
   drawn from `PairingViewSchema`'s `unpaired` answer, so an icon that holds an older copy still
   ends on it. Proved by: a web test that renders the app with the unpaired answer and finds the
@@ -141,13 +141,13 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   and, through the real `App`, in `App.test.tsx`; the app is not mounted for an unpaired device, so
   it has no socket.)
 - **PAIRING-100** The unpaired page, opened at the PC's IP address over https, offers to open
-  GameSlate at the PC's `.local` name **before a code is typed** (and only when the page's link holds none, PAIRING-101), so the device is paired at the
-  name that keeps working when the PC's address changes: "Open GameSlate at <name>? It keeps working
+  Mabel at the PC's `.local` name **before a code is typed** (and only when the page's link holds none, PAIRING-101), so the device is paired at the
+  name that keeps working when the PC's address changes: "Open Mabel at <name>? It keeps working
   if the IP address changes." with Check and ×, directly under the page's head (its icon, name and heading, PAIRING-130) and above the code field, in the
   theme's colours, Check and × at least 44 px. It keeps the offer's rules: made once per address
   (answering it either way ends it), a Check that says "<name> isn't reachable from this device.
   Staying on the IP address." when the name can't be reached, and a × that dismisses it. It is
-  made only where a code can be typed (https) and not on the page that says GameSlate was reset.
+  made only where a code can be typed (https) and not on the page that says Mabel was reset.
   The reason is that the device's cookie belongs to the address it was given on (PAIRING-10), so a
   move after pairing loses the pairing and shows this page again. (the lead's decision, #978,
   2026-12-28) Proved by: a web test that renders the page at an IP address with a PC that gives its
@@ -165,8 +165,8 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   else, that a code sent while it looks ends the move, and that a PC slower than the limit gives
   no offer.
 - **PAIRING-130** The page an unpaired device is shown starts with the app: its icon, its name
-  ("GameSlate") and a short heading ("Pair this device"), one under the other in the middle, above
-  the offer and the code field, and not on the page that says GameSlate was reset. It is not in the middle of a sentence. (the
+  ("Mabel") and a short heading ("Pair this device"), one under the other in the middle, above
+  the offer and the code field, and not on the page that says Mabel was reset. It is not in the middle of a sentence. (the
   lead session, #983, 2026-12-29) Proved by: a web test that the first thing in the page is the icon
   (the app's own `/icon.svg`, which an unpaired device may fetch), the name and the heading, before
   the field.
@@ -195,10 +195,10 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   first. Each is a full-width button of 44 px or more with a chevron, worked by key too; pressing
   one opens its answer and closes any other, and pressing the open one closes it. An answer doesn't
   repeat its question's words:
-  - **How do I pair?** As bullet points: On your PC, open GameSlate / Go to Settings→Share / Press
+  - **How do I pair?** As bullet points: On your PC, open Mabel / Go to Settings→Share / Press
     Add a device / Type the code here and press Pair. Over plain http, where there are no boxes, the
     last is: Open the address it shows, follow the steps, and type the code there.
-  - **Why am I seeing this?** Only devices you’ve paired can open GameSlate. This one is new to your
+  - **Why am I seeing this?** Only devices you’ve paired can open Mabel. This one is new to your
     PC, or was removed from it. A Home Screen icon you deleted and added again counts as new.
   - **How do I stop seeing it?** Pair once, and it won’t come back. Then, on a line of its own:
     Using the PC itself? Open http://localhost:<port> there instead.
@@ -211,7 +211,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   Proved by: web tests of the words, the buttons' states, all closed at first and one answer at a
   time; and `tools/ui-check-unpaired.mjs`, which opens each answer by key and measures the page.
 - **PAIRING-135** What stands in for the app before a device is let in (the unpaired page, with or
-  without its field, the page that says GameSlate was reset, and "Connecting to your PC…") is in the
+  without its field, the page that says Mabel was reset, and "Connecting to your PC…") is in the
   middle of the screen, across and down. When it is taller than the screen it starts at the top and
   scrolls to its end, with nothing cut off, and it never runs off sideways, a phone's page at 200%
   (195 px wide) included. (the maintainer,
@@ -237,11 +237,11 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
 - **PAIRING-73** The PC's own browser is unchanged **at the PC's own
   address**: a request from this computer, to `localhost` or `127.0.0.1`, is `pc` (PAIRING-10) and
   reaches everything as today, with no cookie and no pairing, including with no primary device. It is
-  not unchanged when the PC's browser opens GameSlate by its network name or address (the
+  not unchanged when the PC's browser opens Mabel by its network name or address (the
   `.local` name, the PC's IP, the https link): that request comes through the network side and is
   an unpaired device like any other, so it gets PAIRING-72's page, which says to open
   `http://localhost:<port>/`. With no primary device yet (a new install, or after a factory reset),
-  the first device to load GameSlate still claims it (PAIRING-59), whether it is the PC's browser
+  the first device to load Mabel still claims it (PAIRING-59), whether it is the PC's browser
   or a phone: while there is no primary device, an unpaired device is let reach the app's own files
   (item 1) and `GET /api/pairing` and `POST /api/pairing/claim`, and **nothing else**; the claim
   pairs it (cookie, and the primary device record), and only then does it read anything. A second
@@ -280,7 +280,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
 - **PAIRING-75** A Home Screen icon can be paired from inside itself, by
   typing a short code. An iPad's icon has its own cookies and no address bar, so a link opened in
   Safari reaches the browser and not an icon that is already there. Add a device (the PC's page, the
-  primary device's page, `gameslate pairing`: PAIRING-11, 60) makes, beside the code's link, a
+  primary device's page, `mabel pairing`: PAIRING-11, 60) makes, beside the code's link, a
   short code of **eight digits** (decided by the lead, 2026-12-28; shown as "1234 5678"), and **a
   code, both halves, lasts 15 minutes** and works once (`CODE_LIFETIME_MS` goes from 5 minutes to
   15: pairing an iPad ran out of time twice on 2026-12-28; the cap of PAIRING-77 on typed codes is
@@ -307,8 +307,8 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
     the digits are not shown (PAIRING-142). Leaving the page or closing Settings drops the code from
     the page's memory, so coming back shows Add a device, not the old digits (#983, review of #987).
 - **PAIRING-76** The short code is shown only on the page that pressed Add a device and in
-  `gameslate pairing`'s terminal, never in
-  the Devices list, a log, `GET /api/pairing`, `gameslate status` or a report (PAIRING-22). The PC
+  `mabel pairing`'s terminal, never in
+  the Devices list, a log, `GET /api/pairing`, `mabel status` or a report (PAIRING-22). The PC
   stores it hashed, as it stores the link's code, but that protects nothing for eight digits (ten
   to the eighth hashes can be tried in seconds by whoever reads the file): it is not offered as
   protection. What protects an eight-digit code is PAIRING-77's cap and the code's short life.
@@ -347,7 +347,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   never paired: no cookie, nothing in `pairing.json`), so nothing is migrated and nothing is
   removed: it is unpaired by the new rule, and its next request is refused. The line the build adds
   to the release's notes (`release-notes/<version>.md`, `.claude/rules/commits-and-releases.md`) is: "Open
-  GameSlate on the PC first. Only a paired device can open GameSlate now. A phone or tablet that
+  Mabel on the PC first. Only a paired device can open Mabel now. A phone or tablet that
   only looked, with no pairing, now shows 'Pair this device': on the PC choose Settings,
   Share with another device, Add a device, and scan the code or type its short code." An installed
   copy that updates through `updates.md` shows the same line in what it says about the build.
@@ -361,8 +361,8 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   from the PC itself, without a factory reset (the pick, with the lead's findings 5 and 7). Today
   losing the primary device leaves only the reset (PAIRING-60, 62). The PC's own page (Settings →
   Share with another device → Devices) gets **Make primary** on every paired device that is not the
-  primary one, and `gameslate pairing main <id>` does the same in a terminal on the PC; **`gameslate
-  pairing list`** prints every device (name, last seen, main, id), and `gameslate pairing main`
+  primary one, and `mabel pairing main <id>` does the same in a terminal on the PC; **`mabel
+  pairing list`** prints every device (name, last seen, main, id), and `mabel pairing main`
   with no id prints that list. The route is `POST /api/pairing/main`, level **pc**: the PC alone,
   not the primary device (so a lost or broken primary device is not needed to replace it) and not any
   paired device. The dialog shows each device's last seen as well as its name (an iPad's Safari and
@@ -404,7 +404,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   browser. The dialog's offer to Remove the old primary device names that device, not whoever its own
   list held before the press, so a move made in a terminal in between does not point Remove at
   the wrong device. Proved by: a route test of the answer, a dialog test whose list is stale.
-- **PAIRING-112** `gameslate pairing main <id>` for the device that already is the primary device
+- **PAIRING-112** `mabel pairing main <id>` for the device that already is the primary device
   says "<name> is already the primary device." at once, without asking, and exits 0 (nothing changed,
   so nothing is wrong). Proved by: a command test that fails if it asks.
 - **PAIRING-113** A request made by the primary device whose body is still on its way when the PC moves
@@ -416,7 +416,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   only visible via localhost/127.0.0.1. The UI is currently read only without a pairing token,
   which was not the goal: it should have no access without a pairing token, and this toggle
   controls whether the UI is visible outside of the machine." So the network switch (Settings →
-  Share with another device, NETWORK-01 to 06) means exactly two things. **Off:** GameSlate is
+  Share with another device, NETWORK-01 to 06) means exactly two things. **Off:** Mabel is
   reachable from this computer only (127.0.0.1 and ::1), as today. **On:** other devices can
   connect, and only a paired device gets anything (PAIRING-69). The author's consequences (the
   lead settled them, 2026-12-28: paired or the PC only):
@@ -439,22 +439,22 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
 ## Where the old words are
 
 - **PAIRING-80** Every place that says an unpaired device may view, or
-  that "any device on the network can see" what GameSlate shows, says the new rule: nothing without
+  that "any device on the network can see" what Mabel shows, says the new rule: nothing without
   pairing. The places found by `grep -rnIi` on 2026-12-28 (the build PR re-runs it and removes this
   list's last line only when each is fixed):
   - **PRINCIPLES.md** 5 "Closed until you open it" (line 111-112: "changing plugins, builds or
-    updates is limited to devices you paired"; it must say that opening GameSlate is too, and its
+    updates is limited to devices you paired"; it must say that opening Mabel is too, and its
     "Held by" cites NETWORK-01 to 03 and PAIRING-16, which becomes PAIRING-69 to 71), and
     `tests/principles.test.ts:123`, which pins "any device on the home network, paired or not
     (PAIRING-16)" in the WINGAME-18 table of windows-memory.md.
-  - **README.md** line 81-83 ("anyone on your network can see what GameSlate shows; only a device you
+  - **README.md** line 81-83 ("anyone on your network can see what Mabel shows; only a device you
     pair on the PC can install plugins or build maps").
   - **The website**: `tools/site/sections.mjs:97` ("Any device on your network can look. Only a device
     you add can install plugins or build maps…") and, where the pages are built from it, the built
     site text; `tools/site/sections.mjs:14` and `:92` ("Let other devices on this network connect")
     stay true but are read with it.
   - **Words the app shows**: `packages/sdk/src/pairing.ts:76` (the https page's security note,
-    "Any device on your Wi-Fi can see what GameSlate shows and change pins and notes; only devices
+    "Any device on your Wi-Fi can see what Mabel shows and change pins and notes; only devices
     you pair can install plugins or build maps", also copied into `packages/daemon/src/cli/commands.test.ts:153`
     and `docs/specs/pairing.md:1269-1271`), `packages/web/src/panels/ConnectCard.tsx:40-41`
     ("Devices on your network can now see your game", "Devices on your network can see your game:
@@ -483,7 +483,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
     it: a device that changes address can no longer start the five tries over, because the cap
     counts all addresses together.
   Proved by: a test that greps the files above for the retired sentences ("may view", "can see what
-  GameSlate shows", "Any device on your network can look", "paired or not (PAIRING-16)") and finds
+  Mabel shows", "Any device on your network can look", "paired or not (PAIRING-16)") and finds
   none outside this spec's own history lines (`tests/only-paired-words.test.ts`). Not covered by
   that test, because they are the maintainer's: the `.claude/` files in the last-but-one item, and
   PAIRING-16's and PAIRING-17's own text, which stay as decided and are replaced by this spec's
@@ -528,17 +528,17 @@ its own route and criteria.
 |---|---|---|
 | The unpaired page's words and its short-code field (on an https page only) | the core (static, in the build) | any device that can connect: https, or an icon's own copy |
 | The app's own files (HTML, scripts, styles, fonts, icons) | the core (the build) | any device that can connect, as today; they hold nothing of the player |
-| `{ asker: 'unpaired', hasMain }` from `GET /api/pairing` | the core | the device that asked: one bit that says whether GameSlate has a primary device (which tells it it may claim) |
+| `{ asker: 'unpaired', hasMain }` from `GET /api/pairing` | the core | the device that asked: one bit that says whether Mabel has a primary device (which tells it it may claim) |
 | The refusal "Only a paired device can do this" / the 404 of an unknown `/api/` path | the core's own words | the device that asked |
 | `{ ok: true }` from `/api/ping`, the build id of `/api/app-build`, the PC's names of `/api/hostnames` | the core; the names hold the PC's hostname, which the player chose | any device that can connect |
 | `/healthz` (`activeGameId`, `seq`) | the core, from the live session | the PC only (level `pc`): never a device on the network |
-| GameSlate's certificate and the probe image | the core | any device, as today (PAIRING-30, 33) |
+| Mabel's certificate and the probe image | the core | any device, as today (PAIRING-30, 33) |
 | The short code (eight digits) | the core, random, 15 minutes, once; stored hashed like the link's code, which adds nothing for eight digits: what protects them is the cap (PAIRING-77) | whoever reads the screen that pressed Add a device, or the PC's terminal (as the QR code's link, PAIRING-12); the device types it back over https |
 | The typed code, sent back | the player, typing what the PC's screen showed | the PC over TLS only (`POST /api/pairing/pair`); never logged (PAIRING-22) |
 | "Too many wrong pairing codes… try again in N minutes" and the `CODE_REFUSED` words | the core's own words | the device that sent the code |
 | The device cookie, set when a code is spent | the core (a random 256-bit secret) | that device's browser or icon, `Secure; HttpOnly`, as PAIRING-26 |
 | `touch`, one boolean, in the claim's and the pair's body | the device's browser (`navigator.maxTouchPoints > 1`) | the PC over TLS only; it picks "iPad" in place of "Mac" in the device's name and decides no level (PAIRING-120 to 124) |
-| The confirmation of Make primary: the two devices' names | the core, from each device's own `User-Agent`, which that device controls; before it the typed name, if any (`pairing.md`, PAIRING-138, 139) | the PC's own page and `gameslate pairing`'s terminal only |
+| The confirmation of Make primary: the two devices' names | the core, from each device's own `User-Agent`, which that device controls; before it the typed name, if any (`pairing.md`, PAIRING-138, 139) | the PC's own page and `mabel pairing`'s terminal only |
 | The `hello`, the live state and every broadcast of the WebSocket | the core and the game's memory, through the plugins' packs | a paired device or the PC only; never an unpaired one (PAIRING-69) |
 
 **Anything a plugin controls is hostile.** No field above holds plugin text: the unpaired page and
@@ -582,7 +582,7 @@ later one rebases on the earlier.
   and `SharePage.tsx` with D; `sdk/src/pairing.ts` with B and E.
 - **D, make the primary device** (PAIRING-79). Files: `pairing/pairing.ts` (`POST /api/pairing/main`,
   level `pc`, one write cancelling the codes, closing both sockets), `pairing/store.ts` (the
-  record), `pairing/cli.ts` (`gameslate pairing list` and `main`), `packages/web/src/panels/SharePage.tsx`
+  record), `pairing/cli.ts` (`mabel pairing list` and `main`), `packages/web/src/panels/SharePage.tsx`
   and the dialog (last seen, Remove offered next), `pairing.test.ts`, `route-levels.test.ts`.
   Depends on A for `route-levels.test.ts`'s new shape. **Conflicts:** `pairing/pairing.ts` and
   `store.ts` with A and B; `SharePage.tsx` and `usePairing.ts` with C.

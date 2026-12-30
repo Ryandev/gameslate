@@ -465,7 +465,7 @@ export function readUnityPlaces(
     if (!native || !memory.readMany)
         return {
             kind: 'refused',
-            reason: 'this GameSlate reads no places in a Unity game: update it',
+            reason: 'this Mabel reads no places in a Unity game: update it',
         };
     if (native.kind === 'refused') return native;
     return { kind: 'read', places: new PlaceReader(memory.readMany, native.offsets).read(objects) };

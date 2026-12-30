@@ -1,4 +1,4 @@
-import type { PluginsResponse, PluginView } from '@gameslate/sdk';
+import type { PluginsResponse, PluginView } from '@mabelguide/sdk';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pluginsData, pluginView } from '../testing/plugins.js';
@@ -316,7 +316,7 @@ describe('SETTINGS-594: the folder the PC found is asked on the game’s permiss
         const r = page(offered(), true, answer);
         expect(r.text()).toContain('Folder found');
         expect(r.text()).toContain('Found a folder for Doom: ~/Apps/doom-port');
-        expect(r.text()).toContain('GameSlate remembers this folder for Doom.');
+        expect(r.text()).toContain('Mabel remembers this folder for Doom.');
         /* the files it reads, in that folder, before anything is read */
         expect(r.text()).toContain('Reads .wad files from:~/Apps/doom-port');
         expect(r.button('Use this folder')).toBeTruthy();

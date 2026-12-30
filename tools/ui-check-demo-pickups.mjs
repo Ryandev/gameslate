@@ -15,7 +15,7 @@ const REEL_MS = 300_000;
 const POLL_MS = 1000;
 /* a reader that lost the thing list reads every item seen as gone at once */
 const MOST_TURNED_IN_ONE_POLL = 3;
-/* a pin the plugin clears by finding a secret, not by a pickup (gameslate-idtech1's pins.ts) */
+/* a pin the plugin clears by finding a secret, not by a pickup (mabelguide-idtech1's pins.ts) */
 const NOT_A_PICKUP = new Set(['Secret', 'Secret Exit', 'Exit', 'Player Start']);
 
 /* the reel's level from the live line, or null between reels and once a game has started */

@@ -25,7 +25,7 @@ export function sayPathRefused(code: RefusalCode): void {
     if (refusalSaid) return;
     refusalSaid = true;
     console.error(
-        `GameSlate can't see what some programs on this PC run (/proc refused with ${code}): a game started without its launch option is recognised from its command line, and never read`,
+        `Mabel can't see what some programs on this PC run (/proc refused with ${code}): a game started without its launch option is recognised from its command line, and never read`,
     );
 }
 
@@ -33,7 +33,7 @@ const unreadableSaid = new Set<string>();
 function sayUnreadable(code: string): void {
     if (unreadableSaid.has(code)) return;
     unreadableSaid.add(code);
-    console.error(`GameSlate couldn't read a process (${code}): it is skipped`);
+    console.error(`Mabel couldn't read a process (${code}): it is skipped`);
 }
 
 let codelessSaid = false;
@@ -42,7 +42,7 @@ function sayCodeless(e: unknown): void {
     if (codelessSaid) return;
     codelessSaid = true;
     const name = e instanceof Error ? e.name : typeof e;
-    console.error(`GameSlate couldn't read a process (${name}, no system code): it is skipped`);
+    console.error(`Mabel couldn't read a process (${name}, no system code): it is skipped`);
 }
 
 /** What a failure to read a process means: it is `gone` (ENOENT, ESRCH), refused, or `unreadable`

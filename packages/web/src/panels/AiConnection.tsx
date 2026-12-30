@@ -74,7 +74,7 @@ export function KindRows(props: {
                     How to choose
                 </button>
                 <span className="ai-small">
-                    Not sponsored: GameSlate gets nothing from these links.
+                    Not sponsored: Mabel gets nothing from these links.
                 </span>
             </div>
             {choosing && <AiHelpSheet topic="choose" onClose={() => setChoosing(false)} />}

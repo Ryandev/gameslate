@@ -15,8 +15,8 @@ const NO_FILE = path.join(os.tmpdir(), 'gs-local-env-absent', '.env.local');
 
 describe('findLocalEnv', () => {
     it('reads a value from the file, skipping comments and quotes', () => {
-        const file = envFile('# the PC\nGAMESLATE_PC="gamer@pc.local"\nPD_SRC=/src/pd\n');
-        expect(findLocalEnv('GAMESLATE_PC', {}, file)).toBe('gamer@pc.local');
+        const file = envFile('# the PC\nMABEL_PC="gamer@pc.local"\nPD_SRC=/src/pd\n');
+        expect(findLocalEnv('MABEL_PC', {}, file)).toBe('gamer@pc.local');
         expect(findLocalEnv('PD_SRC', {}, file)).toBe('/src/pd');
     });
     it('lets the environment override the file', () => {
@@ -32,13 +32,11 @@ describe('findLocalEnv', () => {
 
 describe('requireLocalEnv', () => {
     it('returns a set value', () => {
-        expect(requireLocalEnv('GAMESLATE_PC', 'the PC', { GAMESLATE_PC: 'me@pc' }, NO_FILE)).toBe(
-            'me@pc',
-        );
+        expect(requireLocalEnv('MABEL_PC', 'the PC', { MABEL_PC: 'me@pc' }, NO_FILE)).toBe('me@pc');
     });
     it('throws naming the variable and its purpose when missing', () => {
-        expect(() => requireLocalEnv('GAMESLATE_PC', 'the gaming PC', {}, NO_FILE)).toThrow(
-            /GAMESLATE_PC is not set \(the gaming PC\).*\.env\.local/,
+        expect(() => requireLocalEnv('MABEL_PC', 'the gaming PC', {}, NO_FILE)).toThrow(
+            /MABEL_PC is not set \(the gaming PC\).*\.env\.local/,
         );
     });
 });

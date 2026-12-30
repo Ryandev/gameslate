@@ -8,7 +8,7 @@ import {
     type PluginManifest,
     type PluginView,
     type ReadPlace,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { PRODUCT_NAME } from '../brand.js';
 import { expandHome, judgeInputFolder, shown, type PcGameFolders } from './game-folders.js';
 import { liveDisk } from './folder-disk.js';

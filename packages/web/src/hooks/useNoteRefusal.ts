@@ -1,6 +1,6 @@
 import { useMemo, useRef } from 'react';
 import type { MutableRefObject } from 'react';
-import type { CustomMapPin } from '@gameslate/sdk';
+import type { CustomMapPin } from '@mabelguide/sdk';
 import { dropNote } from '../session/liveMessages.js';
 
 type CustomPins = Record<string, CustomMapPin[]>;

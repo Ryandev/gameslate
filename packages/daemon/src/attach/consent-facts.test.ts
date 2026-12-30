@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { guardNotNull } from '@gameslate/sdk';
+import { guardNotNull } from '@mabelguide/sdk';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { posixHost } from '../game-folders/folder-host.js';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
@@ -40,7 +40,7 @@ const base = (over: Partial<FactsInput> = {}): FactsInput => ({
     game: ownerGame,
     buildId: 'b1',
     exePath: `${home}/Games/game/game.elf`,
-    started: 'through-gameslate',
+    started: 'through-mabel',
     others: [owner],
     pc: pcFolders(),
     ...over,
@@ -48,7 +48,7 @@ const base = (over: Partial<FactsInput> = {}): FactsInput => ({
 const kinds = (over: Partial<FactsInput> = {}) => factsOf(base(over)).warnings.map(w => w.kind);
 
 describe('the warnings the daemon writes from what it saw', () => {
-    it('SETTINGS-111: a program in a game folder, listed, started by GameSlate has none', () => {
+    it('SETTINGS-111: a program in a game folder, listed, started by Mabel has none', () => {
         expect(kinds()).toEqual([]);
     });
 
@@ -145,7 +145,7 @@ describe('SETTINGS-622: a program found running', () => {
     const windowsGame = windows.games[0];
     guardNotNull(windowsGame, 'the test manifest has no game');
 
-    it('a Windows run is not warned that GameSlate did not start it', () => {
+    it('a Windows run is not warned that Mabel did not start it', () => {
         const found = base({
             owner: windows,
             game: windowsGame,
@@ -177,7 +177,7 @@ describe('SETTINGS-621: the build a question names', () => {
         program: 'soh.exe',
         pid: 1,
         buildId: 'pc',
-        started: 'through-gameslate',
+        started: 'through-mabel',
     } as const;
     const question = (builds: { id: string; name: string; version?: string }[]) => {
         const m = manifestOf({ id: 'w', builds });

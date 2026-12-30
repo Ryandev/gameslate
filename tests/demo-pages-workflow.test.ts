@@ -181,8 +181,8 @@ describe('the demo page workflow', () => {
             'write permission on the build job',
             (t: string) =>
                 t.replace(
-                    '    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout gameslate',
-                    '    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - name: Checkout gameslate',
+                    '    runs-on: ubuntu-latest\n    steps:\n      - name: Checkout mabel',
+                    '    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - name: Checkout mabel',
                 ),
         ],
         [
@@ -202,7 +202,7 @@ describe('the demo page workflow', () => {
         const keep = steps.findIndex(step => step.if === 'failure()');
         expect(check).toBeGreaterThanOrEqual(0);
         expect(keep).toBeGreaterThan(check);
-        const out = steps[check]?.env?.GAMESLATE_CHECK_OUT;
+        const out = steps[check]?.env?.MABEL_CHECK_OUT;
         expect(out).toBeTruthy();
         expect(steps[keep]?.if).toBe('failure()');
         expect(steps[keep]?.with?.path).toBe(out);
@@ -236,7 +236,7 @@ describe('the demo page workflow', () => {
         expect(build.indexOf('tools/demo-plugin/verify-plugin.sh')).toBeLessThan(
             build.indexOf('yarn build:demo'),
         );
-        expect(text).toMatch(/GAMESLATE_DEMO_PLUGIN_DIR/);
+        expect(text).toMatch(/MABEL_DEMO_PLUGIN_DIR/);
     });
 
     it('DEMO-45: only the engine job uses the Actions cache, keyed on every file the engine is made from; only a pull request reads it, and builds on a miss', () => {
@@ -434,7 +434,7 @@ describe('the demo page workflow', () => {
     it('DEMO-49: only a pull request watches the reels once: main watches them on the phone too before it deploys', () => {
         const wf = parse(text) as Workflow;
         const check = wf.jobs?.check?.steps?.find(s => s.run?.includes('ui-check-demo-page'));
-        expect(check?.env?.GAMESLATE_CHECK_REELS_ONCE).toBe(
+        expect(check?.env?.MABEL_CHECK_REELS_ONCE).toBe(
             "${{ github.event_name == 'pull_request' && '1' || '' }}",
         );
         const tool = fs.readFileSync(
@@ -456,7 +456,7 @@ describe('the demo page workflow', () => {
             path.resolve(import.meta.dirname, '../.github/workflows/ci.yml'),
             'utf8',
         );
-        expect(ci).not.toMatch(/GAMESLATE_ENGINE_DIR|GAMESLATE_DEMO_PLUGIN_DIR/);
+        expect(ci).not.toMatch(/MABEL_ENGINE_DIR|MABEL_DEMO_PLUGIN_DIR/);
         const spec = fs.readFileSync(
             path.resolve(import.meta.dirname, '../docs/specs/demo-page.md'),
             'utf8',

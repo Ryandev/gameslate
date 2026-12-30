@@ -1,4 +1,4 @@
-import type { ServerWsMessage } from '@gameslate/sdk';
+import type { ServerWsMessage } from '@mabelguide/sdk';
 
 /*
  * What the page itself says on the app's line, besides the recording and the live readings: that

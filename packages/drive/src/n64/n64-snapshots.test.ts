@@ -8,7 +8,7 @@ import { N64_OLD_RAM_FORMATS } from './n64-snapshots.js';
 describe('N64 snapshots on disk', () => {
     let root = '';
     beforeEach(() => {
-        root = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-n64-series-'));
+        root = fs.mkdtempSync(path.join(os.tmpdir(), 'mabelguide-n64-series-'));
     });
     afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 

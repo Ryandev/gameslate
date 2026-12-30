@@ -1,5 +1,5 @@
 /*
- * Offline check of the offer to open GameSlate by its .local name (docs/specs/shell.md,
+ * Offline check of the offer to open Mabel by its .local name (docs/specs/shell.md,
  * only-paired.md), at phone widths in Chromium and WebKit. The offer is made on the unpaired page
  * (PAIRING-100), never inside the app, so this opens the page as a device the PC doesn't know,
  * over https at a LAN IP address:
@@ -28,7 +28,7 @@ import {
 /* an address on no network here: only this check's routes answer for it */
 const LAN_IP = '192.168.250.7';
 /* long, as a PC's name can be: it must wrap and leave the × on screen (SHELL-21) */
-const PC_NAME = 'gameslate-living-room-gaming-pc.local';
+const PC_NAME = 'mabel-living-room-gaming-pc.local';
 const UNREACHABLE = `${PC_NAME} isn't reachable from this device. Staying on the IP address.`;
 const WIDTHS = [360, 390];
 

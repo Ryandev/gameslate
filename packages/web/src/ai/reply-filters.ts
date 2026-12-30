@@ -7,7 +7,7 @@ import {
     type GameState,
     type MapLandmark,
     type MapLayer,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { getLandmarkDoneState, isDonePlace } from './llm.js';
 import { inLayer, pinSpoilerView } from '../spoilers/pinSpoilers.js';
 import type { ReplyContext } from './reply-actions.js';

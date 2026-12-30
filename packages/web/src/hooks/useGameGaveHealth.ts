@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { GameState } from '@gameslate/sdk';
+import type { GameState } from '@mabelguide/sdk';
 
 /* MAP-344: the games that have given an enemy's health this session, learned where the state
  * arrives (the Map panel), whether or not a card is open. Written in an effect, never in a render. */

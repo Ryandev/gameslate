@@ -4,7 +4,7 @@ import { readDismissed, writeDismissed, type NeedItem } from '../settings/settin
 
 /* A dismissal in one reader reaches the others on this device: the cog's number and the page both
  * call the hook (SETTINGS-347). The same page in another tab hears the storage event. */
-const DISMISSED_EVENT = 'gameslate:needs-dismissed';
+const DISMISSED_EVENT = 'mabel:needs-dismissed';
 
 /** What waits on the player, minus what this device dismissed: the rows, their count, and the way
  * to dismiss one. The one list the home list, the page and the cog's number read (SETTINGS-347). */

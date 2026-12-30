@@ -1,6 +1,6 @@
 import type { N64Button, N64Pad } from './bk2.js';
 import type { N64Core } from './n64-cores.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * RetroArch replays (`.replay`, input/bsv/bsvmovie.c in 1.22): RetroArch plays one back by

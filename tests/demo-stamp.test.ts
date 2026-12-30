@@ -129,7 +129,7 @@ describe('the demo stamp: pins are committed only once yarn ui:demo passed on th
             endDemo({ root: dir, outDir: path.join(dir, '.harness'), failures: [], onlyGames });
         end('ship-of-harkinian');
         expect(log).toHaveBeenLastCalledWith(
-            'Pins not recorded as demoed: GAMESLATE_DEMO_GAMES ran only ship-of-harkinian',
+            'Pins not recorded as demoed: MABEL_DEMO_GAMES ran only ship-of-harkinian',
         );
         expect(fs.existsSync(path.join(dir, '.cache', 'demo-passed.json'))).toBe(false);
         end(undefined);
@@ -366,7 +366,7 @@ describe('a demo on a checkout that is not built (DEMO-73)', () => {
     const built = () => {
         const r = repo('1.0.0');
         const files = [
-            'dist/gameslate-demo.mjs',
+            'dist/mabel-demo.mjs',
             'packages/web/dist/index.html',
             'dist/plugins/soh/manifest.json',
         ].map(file => path.join(r.dir, file));
@@ -385,7 +385,7 @@ describe('a demo on a checkout that is not built (DEMO-73)', () => {
         expect(notBuiltHere(r.dir)).toBeUndefined();
     });
 
-    it.each(['dist/gameslate-demo.mjs', 'packages/web/dist/index.html', 'dist/plugins/soh'])(
+    it.each(['dist/mabel-demo.mjs', 'packages/web/dist/index.html', 'dist/plugins/soh'])(
         'DEMO-73: says %s is missing, and to run yarn build',
         gone => {
             const r = built();

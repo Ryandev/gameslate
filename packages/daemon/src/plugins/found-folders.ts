@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { PluginManifest } from '@gameslate/sdk';
+import type { PluginManifest } from '@mabelguide/sdk';
 import { askableFolder } from '../game-folders/agreed-folders.js';
 import { resolvedFolder } from '../game-folders/game-folders.js';
 import type { PluginControl } from './control.js';

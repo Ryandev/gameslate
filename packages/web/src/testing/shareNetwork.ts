@@ -1,4 +1,4 @@
-import type { NetworkAccessResponse } from '@gameslate/sdk';
+import type { NetworkAccessResponse } from '@mabelguide/sdk';
 
 /* The network switch as the PC gives it, off and on, for the tests of Share, Help and the switch. */
 

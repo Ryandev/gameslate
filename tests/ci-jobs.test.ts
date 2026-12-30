@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { guardNotNull } from '@gameslate/sdk';
+import { guardNotNull } from '@mabelguide/sdk';
 
 /* ci.yml's jobs run side by side; `build-and-test` is the one result a pull request waits for, so
  * it must hold every part, and the shards must hold every unit test */

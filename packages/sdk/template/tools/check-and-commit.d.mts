@@ -7,8 +7,8 @@ type Spawn = (
     options: SpawnSyncOptions,
 ) => { status: number | null; error?: Error; stdout?: string | Buffer | null };
 
-export const CHECKED_TREE_ENV: 'GAMESLATE_CHECKED_TREE';
-export const COMMIT_PATHS_ENV: 'GAMESLATE_COMMIT_PATHS';
+export const CHECKED_TREE_ENV: 'MABEL_CHECKED_TREE';
+export const COMMIT_PATHS_ENV: 'MABEL_COMMIT_PATHS';
 export const UNTOLD_CHANGE: string;
 export const REMOTE_FLAG: '--remote';
 export function parseArgs(

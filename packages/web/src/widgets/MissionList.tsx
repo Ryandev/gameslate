@@ -14,7 +14,7 @@ import type {
     MissionSection,
     MissionStatus,
     TimelineView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import {
     evaluate,
     findMissionWhere,
@@ -25,7 +25,7 @@ import {
     spoilerKey,
     type ConditionResult,
     type SpoilerView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { AskGuide } from './common.js';
 import type { MissionsOptions } from '../settings/appConfig.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';

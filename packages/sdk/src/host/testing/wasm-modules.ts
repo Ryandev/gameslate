@@ -243,7 +243,7 @@ export function spinModule(asStart = false): Uint8Array<ArrayBuffer> {
  * (func (export "pages") (result i32) (memory.size)), over an imported memory */
 export function growModule(
     memoryPages: { min: number; max?: number },
-    /** import `gameslate.input_read` before the memory, as binaryen (AssemblyScript) orders them */
+    /** import `mabel.input_read` before the memory, as binaryen (AssemblyScript) orders them */
     functionFirst = false,
 ): Uint8Array<ArrayBuffer> {
     const memory = { ...MEMORY, ...memoryPages };

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The gaming PC's "Reset GameSlate pairing" Steam shortcut (docs/specs/pairing.md, PAIRING-19).
-#   gs-reset-pairing                  open GameSlate's Reset page in GNOME Web (what the shortcut runs)
+# The gaming PC's "Reset Mabel pairing" Steam shortcut (docs/specs/pairing.md, PAIRING-19).
+#   gs-reset-pairing                  open Mabel's Reset page in GNOME Web (what the shortcut runs)
 #   gs-reset-pairing shortcut remove  mark that shortcut deleted
 # gs-steam-entry replaced the shortcut (STEAMENTRY-01): this stays so that a press on the old one
 # still opens something until ChimeraOS has dropped it, at the next Steam session start.
@@ -10,12 +10,12 @@ set -euo pipefail
 umask 077
 SELF="$HOME/.local/bin/gs-reset-pairing"
 SHORTCUTS="${XDG_DATA_HOME:-$HOME/.local/share}/chimera/shortcuts"
-SHORTCUT_FILE="$SHORTCUTS/chimera.gameslate.yaml"
-NAME="Reset GameSlate pairing"
+SHORTCUT_FILE="$SHORTCUTS/chimera.mabel.yaml"
+NAME="Reset Mabel pairing"
 # tests point this at a stand-in; the shortcut runs with none set
 EPIPHANY="${GS_RESET_EPIPHANY:-/usr/bin/epiphany}"
-UNIT=gameslate.service
-CONFIG="$HOME/.local/share/gameslate/reset-browser"
+UNIT=mabel.service
+CONFIG="$HOME/.local/share/mabel/reset-browser"
 
 usage() { sed -n '2,4p' "$0"; exit 2; }
 
@@ -36,7 +36,7 @@ refuse() {
   local text="$1"
   text=${text//&/&amp;}
   text=${text//</&lt;}
-  printf '<!doctype html><meta charset="utf-8"><title>Factory reset GameSlate</title><body style="background:#121311;color:#ecebe4;font:1.6rem system-ui,sans-serif;padding:3rem 2rem"><h1>Factory reset GameSlate</h1><p>%s</p><p>To close this, press the Steam button and choose Exit Game.</p>\n' "$text" > "$CONFIG/refused.html"
+  printf '<!doctype html><meta charset="utf-8"><title>Factory reset Mabel</title><body style="background:#121311;color:#ecebe4;font:1.6rem system-ui,sans-serif;padding:3rem 2rem"><h1>Factory reset Mabel</h1><p>%s</p><p>To close this, press the Steam button and choose Exit Game.</p>\n' "$text" > "$CONFIG/refused.html"
   browse "file://$CONFIG/refused.html"
 }
 
@@ -55,10 +55,10 @@ mark_deleted() {
   } > "$SHORTCUT_FILE"
 }
 
-# the port GameSlate's unit listens on, from its own environment (deploy/gameslate.service); the
+# the port Mabel's unit listens on, from its own environment (deploy/mabel.service); the
 # last assignment, as systemd takes it
 unit_port() {
-  systemctl --user show -p Environment --value "$UNIT" | tr ' ' '\n' | sed -n 's/^GAMESLATE_PORT=//p' | tail -n1
+  systemctl --user show -p Environment --value "$UNIT" | tr ' ' '\n' | sed -n 's/^MABEL_PORT=//p' | tail -n1
 }
 
 case "${1:-}" in
@@ -70,14 +70,14 @@ case "${1:-}" in
     ;;
   '')
     port=$(unit_port)
-    [ -n "$port" ] || refuse "GameSlate's service names no port (GAMESLATE_PORT in $UNIT)."
-    # only GameSlate's own listener: another program on the port could fill the TV with a page of
+    [ -n "$port" ] || refuse "Mabel's service names no port (MABEL_PORT in $UNIT)."
+    # only Mabel's own listener: another program on the port could fill the TV with a page of
     # its own (the design review, 2026-12-21)
     pid=$(systemctl --user show -p MainPID --value "$UNIT")
-    [ -n "$pid" ] && [ "$pid" != 0 ] || refuse "GameSlate isn't running. Start it (or restart the PC), then try again."
+    [ -n "$pid" ] && [ "$pid" != 0 ] || refuse "Mabel isn't running. Start it (or restart the PC), then try again."
     # read whole first: `ss | grep -q` under pipefail can fail on ss's SIGPIPE
     listeners=$(ss -ltnpH "sport = :$port")
-    case "$listeners" in *"pid=$pid,"*) ;; *) refuse "Port $port isn't GameSlate's, so this won't open it." ;; esac
+    case "$listeners" in *"pid=$pid,"*) ;; *) refuse "Port $port isn't Mabel's, so this won't open it." ;; esac
     browse "http://localhost:$port/reset-pairing"
     ;;
   *) usage ;;

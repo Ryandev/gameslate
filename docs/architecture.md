@@ -1,9 +1,9 @@
 # System Architecture (v2)
 
-> **Since 2026-12-05:** every game lives in a plugin repo (`gameslate-n64`, `-idtech1`,
+> **Since 2026-12-05:** every game lives in a plugin repo (`mabelguide-n64`, `-idtech1`,
 > `-perfectdark`, `-timesplitters2`, `-shipofharkinian`), and each plugin carries its registry data
 > (`plugin/registry/games/<id>/`), which the daemon serves at `/registry/games/<id>/`. The
-> `gameslate-registry` repo and the in-core `games/` folder are retired; see
+> `mabelguide-registry` repo and the in-core `games/` folder are retired; see
 > `docs/plugin-architecture.md` (Migration). Where this document says otherwise, it describes
 > the design at the time.
 
@@ -15,16 +15,16 @@
 
 ```text
 ┌─────────────────────────────────────── Gaming PC ───────────────────────────────────────┐
-│  gameslate-run %command% (ancestor wrapper) ──▶ Game Process                            │
+│  mabel-run %command% (ancestor wrapper) ──▶ Game Process                                │
 │                                                    │ (/proc/pid/mem or opt-in socket)   │
 │                                                    ▼                                    │
-│  gameslate daemon (systemd --user, fixed port :4310, mDNS `gameslate-<host>.local`)     │
+│  mabel daemon (systemd --user, fixed port :4310, mDNS `mabel-<host>.local`)             │
 │  • Verifies target by ELF/PE `build-id` allowlist (never SteamAppId alone)              │
 │  • Serves hashed static SPA (<100 KB) + strict CSP + bundled fallback `/registry/`      │
 │  • https + `wss` (own CA) and Host allowlist + Origin; plugins and builds: paired only  │
 │  • No AI relay: chat goes from each phone straight to its AI (since 2026-12-12)         │
 └───────────────────────────────┬─────────────────────────────────────────────────────────┘
-                                │ LAN https/wss (`https://gameslate-<host>.local:4310`),
+                                │ LAN https/wss (`https://mabel-<host>.local:4310`),
                                 │ set up from the http landing page on the same port
                                 ▼
 ┌─────────────────────────────────────── Phone Browser ───────────────────────────────────┐
@@ -37,7 +37,7 @@
                         │ HTTPS GET (tag-pinned + SHA-256 verified)   │ HTTPS POST (SSE)
                         ▼                                             ▼
          ┌─────────────────────────────┐               ┌─────────────────────────────┐
-         │  gameslate-registry Repo    │               │  The device's chosen AI     │
+         │  mabelguide-registry Repo   │               │  The device's chosen AI     │
          │  (Separate GitHub Repo/CDN) │               │  (Direct Browser CORS)      │
          └─────────────────────────────┘               └─────────────────────────────┘
 ```
@@ -47,7 +47,7 @@
 its own AI key and settings in its `localStorage` (Settings → Chat AI: Anthropic API key, OpenAI
 API key, Google Gemini, OpenRouter, LiteLLM, Ollama / LM Studio, or another OpenAI-compatible
 server) and calls that AI directly; the gaming PC relays nothing and never sees the key. The
-daemon's Claude proxy (`~/.config/gameslate/llm.json`, `/api/llm/stream`, `/api/llm/quota`) is
+daemon's Claude proxy (`~/.config/mabel/llm.json`, `/api/llm/stream`, `/api/llm/quota`) is
 removed; a leftover `llm.json` gets a one-line notice at startup. A Claude subscription
 (Pro/Max) token is not offered: Anthropic's terms don't allow third-party apps to use
 subscription credentials (code.claude.com/docs/en/legal-and-compliance, read 2026-12-12), so the
@@ -56,7 +56,7 @@ Claude Code identity line the proxy sent went with it (docs/github-issues.md, is
 - **The key stays on the device.** The daemon never sees it, **but** the PC serves the
   JavaScript application that reads `localStorage`, so the PC account is inside the trust
   boundary; so is the home network for a device that went past the certificate warning instead
-  of installing GameSlate's certificate (`docs/specs/pairing.md`, Risks).
+  of installing Mabel's certificate (`docs/specs/pairing.md`, Risks).
 - **Usage** is the provider's own figure where it reports one (OpenRouter, LiteLLM), and the
   device's count of each reply's tokens otherwise, with per-day and per-month limits in tokens.
 - **Limits are per device.** A type that charges sends nothing until this device has a daily or
@@ -73,13 +73,13 @@ Therefore:
 **Decided (the maintainer, 2026-12-12): no pairing token over plain http.** A token crossing the
 Wi-Fi in the clear never made a device trustworthy, so it went everywhere: the daemon's config (an
 old `config.json`'s `pairingToken` is read without error and dropped on the next write), the
-`changes`/`everything` scopes and `GAMESLATE_REQUIRE_TOKEN` (a start-up line says it does
+`changes`/`everything` scopes and `MABEL_REQUIRE_TOKEN` (a start-up line says it does
 nothing), the `#token=` in the links, and the web app's stored token (an old one is deleted and an
 old link's `#token=` stripped). An app from before the change still sends `{type:'auth', token}`
-first; the daemon accepts and ignores it (PAIRING-23). Its "GameSlate stays http only" half is
+first; the daemon accepts and ignores it (PAIRING-23). Its "Mabel stays http only" half is
 replaced on the network by https and pairing (2026-12-18, `docs/specs/pairing.md`).
 
-**The threat model: the PC trusts itself, and devices it paired.** GameSlate answers only the
+**The threat model: the PC trusts itself, and devices it paired.** Mabel answers only the
 computer it runs on until Settings → Share with another device's "Let other devices on this
 network connect" is turned on, from that computer only (`docs/specs/network-access.md`; the
 gaming PC's service keeps it on). Other devices then reach it over https on the same port, with a
@@ -87,12 +87,12 @@ certificate the PC's own certificate authority signs, installed from the http la
 (`docs/specs/pairing.md`). A device on the LAN or Wi-Fi that is not paired gets only the unpaired page: not the live game
 state, the player's pins and notes, the hostname or the plugin list. Only the PC itself (a
 loopback page) and a device it **paired** see them or change anything, plugins, map builds and
-updates included (PAIRING-69). The one exception is the very first device to open GameSlate on a new install or after a factory reset: it becomes the primary device. Open GameSlate on the PC first and that is the PC. (PAIRING-59, 73) The primary, the first device to load
-GameSlate (PAIRING-59), or the PC's own page pairs a device with a
+updates included (PAIRING-69). The one exception is the very first device to open Mabel on a new install or after a factory reset: it becomes the primary device. Open Mabel on the PC first and that is the PC. (PAIRING-59, 73) The primary, the first device to load
+Mabel (PAIRING-59), or the PC's own page pairs a device with a
 one-time code in an https link's fragment; the device gets a `__Host-` cookie, and the PC keeps
 only its hash (`packages/daemon/src/pairing*.ts`). No other device manages devices
 (PAIRING-27, 60), and the primary gains none of what only the PC may do (PAIRING-63). The Connect card says what this protects (PAIRING-21), Settings → Help in short, and
-so do the daemon's start-up lines and `gameslate status`. The browser side still matters:
+so do the daemon's start-up lines and `mabel status`. The browser side still matters:
 
 - **The `Origin` check** keeps a website open in the player's own browser from posting to the PC
   or opening `/ws` (a cross-site form, fetch or WebSocket always sends its `Origin`; over TLS it
@@ -116,8 +116,8 @@ Harkinian's own `~/.local/share/soh` alone. A folder the player chooses in the c
 (SETTINGS-44) but not built. Never, even inside one of those: the home folder or anything
 holding it, Steam's settings and logins (`userdata`, `config`, and the Steam folder holding them
 with its `ssfn` files), keys and keyrings (`~/.ssh`, `~/.gnupg`, `~/.local/share/keyrings`,
-kwallet, `~/.password-store`), browser profiles (native, snap and flatpak), GameSlate's own
-`~/.config/gameslate` and `~/.local/share/gameslate`, and a Wine or Proton prefix's
+kwallet, `~/.password-store`), browser profiles (native, snap and flatpak), Mabel's own
+`~/.config/mabel` and `~/.local/share/mabel`, and a Wine or Proton prefix's
 `drive_c/users` and a Windows Steam's `config`/`userdata` anywhere in `drive_c`, in any case
 (launcher logins; Lutris and Heroic keep prefixes under `~/Games`, and Lutris's default prefix is
 the game's own folder, so a build there leaves out the prefix's `*.reg` files, Wine's Credential
@@ -143,11 +143,11 @@ What remains: a game folder holds what the player put there, and anything the pl
 it is served to the network at `/local-assets/`.
 
 **Decided (the maintainer, 2026-12-12): rules in code keep the AI key in the browser.** With
-the network trusted and the page served over http, the key is the one secret GameSlate holds, so
+the network trusted and the page served over http, the key is the one secret Mabel holds, so
 it can't easily be sent anywhere but its provider:
 
 1. **One door** (SETTINGS-24): `packages/web/src/ai/ai-settings.ts` alone reads `apiKey` and the
-   stored settings (`gameslate.llmSettings`) and attaches the key to a request: `spendingHeaders`
+   stored settings (`mabel.llmSettings`) and attaches the key to a request: `spendingHeaders`
    for one that spends (a chat reply, Test), which first refuses it with no usage limit chosen
    for a type that charges, or with a limit reached (SETTINGS-36), and `keyedHeaders` for one
    that costs nothing, an allowlist: only a GET of a path ending `/models`, `/key` or
@@ -187,12 +187,12 @@ it can't easily be sent anywhere but its provider:
 
 ## 2. Sandboxing Untrusted Community Registry Data (`C1`, `H11`)
 
-Because `gameslate-registry` accepts community PRs for maps, item labels, and hint graphs, **all registry content is treated as untrusted data**:
+Because `mabelguide-registry` accepts community PRs for maps, item labels, and hint graphs, **all registry content is treated as untrusted data**:
 
 1. **Zero Inline SVG DOM Injection:**
    - Floorplan SVGs are rendered strictly inside `<img src="...">` (or rasterized onto `<canvas>`), where browsers disable all `<script>`, `onload`/`onerror` handlers, and external `<foreignObject>` execution.
    - The player arrow, room highlights, and landmarks render in an **app-owned overlay layer** positioned via CSS transforms (`requestAnimationFrame`), which also eliminates 5 Hz React SVG re-reconciliation jank on mobile (`M4`).
-   - `gameslate-registry` CI additionally lints SVGs against a strict XML tag/attribute allowlist (`svg, g, path, polygon, polyline, rect, circle, line, text`).
+   - `mabelguide-registry` CI additionally lints SVGs against a strict XML tag/attribute allowlist (`svg, g, path, polygon, polyline, rect, circle, line, text`).
 2. **No Raw HTML in Text:** Hints and item descriptions are plain strings (or Markdown rendered with `html: false`).
 3. **Locked-Down `Content-Security-Policy`:**
    Served on every HTML response from the daemon:
@@ -210,9 +210,9 @@ Because `gameslate-registry` accepts community PRs for maps, item labels, and hi
    that is `script-src 'self'` (no inline or third-party script) and registry text rendered as
    text, never HTML.
 4. **Schema Versioning & Bundled Fallback (`H11`):**
-   - Each daemon plugin declares `stateSchemaVersion` (e.g. `1`). Each `manifest.json` in `gameslate-registry` declares `requiresStateSchema: 1`.
+   - Each daemon plugin declares `stateSchemaVersion` (e.g. `1`). Each `manifest.json` in `mabelguide-registry` declares `requiresStateSchema: 1`.
    - Registry fetches pin immutable release tags via `channels.json` + per-file SHA-256 hashes.
-   - Every daemon release bundles a verified snapshot of `gameslate-registry` served at `/registry/` so the app works 100% offline on LAN if GitHub/jsDelivr is unreachable.
+   - Every daemon release bundles a verified snapshot of `mabelguide-registry` served at `/registry/` so the app works 100% offline on LAN if GitHub/jsDelivr is unreachable.
 
 ---
 
@@ -227,7 +227,7 @@ Browser `localStorage` and `IndexedDB` are partitioned by `scheme://host:port`:
 1. **Fixed Port:** `:4310` never auto-increments on `EADDRINUSE` (fails fast with a clear message).
 2. **Stable Hostname + DHCP Warning:**
    - Onboarding runbooks make a **router DHCP reservation** step 1 (especially on `chimeraos`).
-   - Daemon advertises `gameslate-<hostname>.local` via pure-JS mDNS (`multicast-dns`) and encodes both hostname and IP check in its startup status, warning if the LAN IP drifted since last boot.
+   - Daemon advertises `mabel-<hostname>.local` via pure-JS mDNS (`multicast-dns`) and encodes both hostname and IP check in its startup status, warning if the LAN IP drifted since last boot.
 3. **Settings across origins:** moving from the IP address to the `.local` name carries the device's settings in the new address's fragment, which never reaches the server and is stripped from the address bar on arrival (`hostSwitch.ts`). The AI key is not among them (SETTINGS-27): it is typed again on the new address, and Settings says so. There is no export file: a new phone gets its AI key typed in Settings → Chat AI.
 
 ### Insecure Context (`http://`) vs Optional Secure Context (`https://` via Tailscale) (`C3`)
@@ -243,11 +243,11 @@ design of its own.
 | UUID generation | `crypto.getRandomValues` polyfill (no `randomUUID` assumption) | Native `crypto.randomUUID` |
 
 ### Appliance Setup & Lifecycle on ChimeraOS (`H13`, `M12`)
-- **Autostart:** Installed as `~/.config/systemd/user/gameslate.service` (`Restart=on-failure`, survives `frzr` updates in `$HOME`).
-- **TV link surface:** Ships a `"GameSlate"` Steam shortcut (via Chimera YAML) that displays the link as a crisp full-screen QR code + connection status on the TV, plus optional Home Assistant sensor integration.
+- **Autostart:** Installed as `~/.config/systemd/user/mabel.service` (`Restart=on-failure`, survives `frzr` updates in `$HOME`).
+- **TV link surface:** Ships a `"Mabel"` Steam shortcut (via Chimera YAML) that displays the link as a crisp full-screen QR code + connection status on the TV, plus optional Home Assistant sensor integration.
 - **Clean Shutdown:** `SIGTERM` broadcasts `daemon:shutdown` over WebSocket before exit.
-- **Network:** the gaming PC's service unit sets `GAMESLATE_NETWORK_ACCESS=always` (the one-step Linux install leaves that line out of a desktop's unit: `docs/specs/linux-install.md`, LINUXINSTALL-26), so that PC always lets other devices connect (`docs/specs/network-access.md`, NETWORK-08). Its own browser is the TV's (GNOME Web, not yet checked under gamescope), so a phone that turned the switch off might find no way back on. The PC's own browser is still the primary (`docs/specs/pairing.md`, "Decided (the maintainer, 2026-12-18)": "I think the primary device is the PC itself via the default browser."): devices are added from it, or with `gameslate pairing` over SSH.
-- **Windows:** no firewall rule is added: GameSlate answers only the laptop until the player turns on "Let other devices on this network connect", when Windows asks itself (`docs/specs/network-access.md`; `M12`'s rule, then the zip's setup, until 2026-12-18).
+- **Network:** the gaming PC's service unit sets `MABEL_NETWORK_ACCESS=always` (the one-step Linux install leaves that line out of a desktop's unit: `docs/specs/linux-install.md`, LINUXINSTALL-26), so that PC always lets other devices connect (`docs/specs/network-access.md`, NETWORK-08). Its own browser is the TV's (GNOME Web, not yet checked under gamescope), so a phone that turned the switch off might find no way back on. The PC's own browser is still the primary (`docs/specs/pairing.md`, "Decided (the maintainer, 2026-12-18)": "I think the primary device is the PC itself via the default browser."): devices are added from it, or with `mabel pairing` over SSH.
+- **Windows:** no firewall rule is added: Mabel answers only the laptop until the player turns on "Let other devices on this network connect", when Windows asks itself (`docs/specs/network-access.md`; `M12`'s rule, then the zip's setup, until 2026-12-18).
 
 ---
 
@@ -271,7 +271,7 @@ Living-room Wi-Fi stalls and mobile screen locks will silently drop TCP streams 
 Free-form area walkthroughs fail spoiler safety in non-linear games (*OoT*) and give actively wrong advice in **Randomizer** or **Master Quest** modes.
 
 ### Client-Side Gated Hint Graph (`hints.json`)
-Instead of prose guides, `gameslate-registry` stores atomic, condition-gated hint nodes:
+Instead of prose guides, `mabelguide-registry` stores atomic, condition-gated hint nodes:
 ```json
 {
   "id": "oot-kak-well-entry",
@@ -290,6 +290,6 @@ Instead of prose guides, `gameslate-registry` stores atomic, condition-gated hin
 1. **Pre-LLM Filtering:** The browser evaluates `requires` and `excludes` against the live `GameState` and sends **only matching nodes at or below the requested Tier** to Gemini/Claude. Unreached bosses, plot twists, and future items **never enter the LLM prompt**.
 2. **Randomizer & Master Quest Detection:** When the SoH plugin detects an active Randomizer seed, static progression hints are automatically disabled in favor of pure state/check tracking; Master Quest flags select the `mq` hint & map set.
 3. **LLM Transport Hygiene (`M10`):**
-   - Model ids come from the provider's own model list (SETTINGS-15), or are typed, so a retired model never needs a GameSlate update.
+   - Model ids come from the provider's own model list (SETTINGS-15), or are typed, so a retired model never needs a Mabel update.
    - Every key, Gemini's included (through its OpenAI-compatible address), travels in the `Authorization: Bearer` header, never in the URL.
    - The setup pages point to the provider's own spend limits (a LiteLLM budget), and the device keeps its own daily and monthly token limits (SETTINGS-11).

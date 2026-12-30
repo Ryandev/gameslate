@@ -65,7 +65,7 @@ function fakeHost(opts: {
     let clock = 0;
     let running = false;
     const host: BizhawkHost = {
-        gameslateDir: () => path.join(root, 'GameSlate'),
+        mabelDir: () => path.join(root, 'Mabel'),
         windowsPath: p => `W:${p}`,
         release: tag => ({
             tag_name: tag,
@@ -180,7 +180,7 @@ describe('drive tas --emulator bizhawk', ROOM, () => {
         );
         expect(calls).toContain('kill 4242');
         /* the run's copies of the movie and ROM are gone */
-        const runs = path.join(root, 'GameSlate', 'runs');
+        const runs = path.join(root, 'Mabel', 'runs');
         const run = path.join(runs, fs.readdirSync(runs)[0] ?? '');
         expect(fs.readdirSync(run).filter(f => /movie|rom/.test(f))).toEqual([]);
     });
@@ -211,7 +211,7 @@ describe('drive tas --emulator bizhawk', ROOM, () => {
             timeoutMs: 60_000,
         });
         expect([...snaps.keys()]).toEqual([1640]);
-        const runs = path.join(root, 'GameSlate', 'runs');
+        const runs = path.join(root, 'Mabel', 'runs');
         const run = path.join(runs, fs.readdirSync(runs)[0] ?? '');
         expect(fs.readdirSync(run).filter(f => /movie|rom/.test(f))).toEqual([]);
     });
@@ -273,7 +273,7 @@ describe('drive tas --emulator bizhawk', ROOM, () => {
             /^BizHawk ran past 5000 ms; stopped it; couldn't stop BizHawk \(Windows PID 4242; .*Stop-Process -Id 4242\): UtilAcceptVsock.* \(kept the 1 snapshots taken, to frame 1640; --resume 1640/,
         );
         expect(fs.readdirSync(path.join(root, 'snapshots'))).toContain('001640');
-        const runs = path.join(root, 'GameSlate', 'runs');
+        const runs = path.join(root, 'Mabel', 'runs');
         const run = path.join(runs, fs.readdirSync(runs)[0] ?? '');
         expect(fs.readdirSync(run).filter(f => /movie|rom/.test(f))).toEqual([]);
     });
@@ -402,7 +402,7 @@ describe('drive tas --emulator bizhawk', ROOM, () => {
             fs.readFileSync(path.join(snapshotDir, 'bizhawk-log-from-005000.txt'), 'utf8'),
         ).toMatch(/snapshot 7500/);
         expect(calls).toContain('kill 4242');
-        const run = path.join(root, 'GameSlate', 'runs');
+        const run = path.join(root, 'Mabel', 'runs');
         expect(fs.readdirSync(path.join(run, fs.readdirSync(run)[0] ?? ''))).not.toContain(
             'resume.state',
         );
@@ -477,7 +477,7 @@ describe('drive tas --emulator bizhawk', ROOM, () => {
             }),
         ).rejects.toThrow(message);
         expect(calls).toEqual([]);
-        expect(fs.existsSync(path.join(root, 'GameSlate', 'runs'))).toBe(false);
+        expect(fs.existsSync(path.join(root, 'Mabel', 'runs'))).toBe(false);
     });
 
     it('fails loud when the script could not resume on the kept frame', async () => {
@@ -542,7 +542,7 @@ describe('drive tas --emulator bizhawk', ROOM, () => {
                 ...host,
                 /* asked only after the done check found nothing: the script finishes, then exits */
                 alive: () => {
-                    const runs = path.join(root, 'GameSlate', 'runs');
+                    const runs = path.join(root, 'Mabel', 'runs');
                     const dir = path.join(runs, fs.readdirSync(runs)[0] ?? '');
                     fs.writeFileSync(path.join(dir, 'done.txt'), 'done');
                     return false;
@@ -607,7 +607,7 @@ describe('drive tas --emulator bizhawk', ROOM, () => {
         let killed = false;
         let exitingPolls = 3;
         let deletedWhileAlive = false;
-        const runs = path.join(root, 'GameSlate', 'runs');
+        const runs = path.join(root, 'Mabel', 'runs');
         const romCopies = () =>
             fs
                 .readdirSync(runs)
@@ -855,7 +855,7 @@ describe('a BizHawk run on a loaded WSL host', ROOM, () => {
         return { moviePath: movie, rom };
     };
     const theRun = () => {
-        const runs = path.join(root, 'GameSlate', 'runs');
+        const runs = path.join(root, 'Mabel', 'runs');
         const id = fs.readdirSync(runs)[0] ?? '';
         return { id, dir: path.join(runs, id) };
     };
@@ -1038,7 +1038,7 @@ describe('collecting a run the command stopped watching', ROOM, () => {
     function madeRun(o: { resumeFrom?: number; done: boolean }) {
         root = fs.mkdtempSync(path.join(os.tmpdir(), 'bizhawk-collect-'));
         const id = '1796603917403';
-        const dir = path.join(root, 'GameSlate', 'runs', id);
+        const dir = path.join(root, 'Mabel', 'runs', id);
         fs.mkdirSync(dir, { recursive: true });
         const snapshotDir = path.join(root, 'snapshots');
         writeRunRecord(dir, { snapshotDir, resumeFrom: o.resumeFrom, pid: 4242 });
@@ -1076,7 +1076,7 @@ describe('collecting a run the command stopped watching', ROOM, () => {
             throw new Error('collect must not start or install BizHawk');
         };
         return {
-            gameslateDir: () => path.join(root, 'GameSlate'),
+            mabelDir: () => path.join(root, 'Mabel'),
             windowsPath: p => `W:${p}`,
             release: never,
             install: never,

@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { DiscResponse } from '@gameslate/sdk';
+import type { DiscResponse } from '@mabelguide/sdk';
 import { render } from '../testing/render.js';
 import { DiscLine, useDisc } from './DiscLine.js';
 
@@ -41,7 +41,7 @@ const FOUND: DiscResponse = {
     disc: { kind: 'found', game: 'A Game', file: 'Game.cue', folder: '~/Games/PSX' },
 };
 const NO_DISC =
-    "GameSlate didn't find a game disc. Put your disc's files in ~/Games/PSX, and it finds it by itself.";
+    "Mabel didn't find a game disc. Put your disc's files in ~/Games/PSX, and it finds it by itself.";
 
 describe('the game disc line', () => {
     afterEach(() => {
@@ -62,7 +62,7 @@ describe('the game disc line', () => {
         expect((await shown(NONE, 'read')).text).toBe('');
         const several: DiscResponse = { disc: { kind: 'several', files: ['A.cue', 'B.cue'] } };
         expect((await shown(several, 'problems')).text).toBe(
-            'GameSlate found more than one game disc: A.cue, B.cue. Keep one in the game folders.',
+            'Mabel found more than one game disc: A.cue, B.cue. Keep one in the game folders.',
         );
     });
 
@@ -76,19 +76,19 @@ describe('the game disc line', () => {
             },
         };
         expect((await shown(notRead, 'problems')).text).toBe(
-            "GameSlate has no game folder to look for a disc in: no loaded plugin names one it may read. It found Other.cue: a version of the game its plugin doesn't read yet. It couldn't read Game.bin: GameSlate.log says why.",
+            "Mabel has no game folder to look for a disc in: no loaded plugin names one it may read. It found Other.cue: a version of the game its plugin doesn't read yet. It couldn't read Game.bin: Mabel.log says why.",
         );
     });
 
     it("DISC-04: a disc the setting names says so; one that isn't there is a problem", async () => {
         const named = (there: boolean): DiscResponse => ({
-            disc: { kind: 'named', file: 'Game.cue', setting: 'GAMESLATE_DISC', there },
+            disc: { kind: 'named', file: 'Game.cue', setting: 'MABEL_DISC', there },
         });
         expect((await shown(named(true), 'read')).text).toBe(
-            'Game disc: Game.cue (named by GAMESLATE_DISC)',
+            'Game disc: Game.cue (named by MABEL_DISC)',
         );
         expect(await shown(named(false), 'problems')).toEqual({
-            text: "GAMESLATE_DISC names Game.cue, which isn't there: GameSlate reads no disc.",
+            text: "MABEL_DISC names Game.cue, which isn't there: Mabel reads no disc.",
             problem: true,
         });
     });

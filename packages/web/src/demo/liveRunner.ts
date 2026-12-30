@@ -1,6 +1,6 @@
-import { Bytes, guard, packViewsFor, type GameState, type PackViews } from '@gameslate/sdk';
-import { PluginSandbox } from '@gameslate/sdk/assets-core';
-import type { GameMemory } from '@gameslate/sdk/plugin';
+import { Bytes, guard, packViewsFor, type GameState, type PackViews } from '@mabelguide/sdk';
+import { PluginSandbox } from '@mabelguide/sdk/assets-core';
+import type { GameMemory } from '@mabelguide/sdk/plugin';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { DEMO_PLUGIN } from './demoPlugin.js';
 import type { EngineMemory } from './engineMemory.js';

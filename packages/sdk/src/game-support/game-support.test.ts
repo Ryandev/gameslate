@@ -305,7 +305,7 @@ describe('game-support', () => {
         ).toEqual([]);
     });
 
-    /* gameslate-n64 shipped ten games' icons saying `icons: none` (SKIN-03 there, 2026-12-10) */
+    /* mabelguide-n64 shipped ten games' icons saying `icons: none` (SKIN-03 there, 2026-12-10) */
     it.each<[GameSupport['panels']['inventory']['icons'], GamePack, RegExp[]]>([
         ['none', SAMPLE_PACK, []],
         ['glyphs', SAMPLE_PACK, []],

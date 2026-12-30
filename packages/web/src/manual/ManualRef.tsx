@@ -8,7 +8,7 @@ import {
     type GameState,
     type ManualSection,
     type PackData,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { GuideContext } from '../prompt/guide-context.js';
 import type { ActorNotes, ActorPictureSrc } from '../notes/actorNotes.js';
 import type { EnemyFocus } from '../hooks/useEnemyFocus.js';

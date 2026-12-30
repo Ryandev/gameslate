@@ -1,4 +1,4 @@
-import { SignatureSchema } from '@gameslate/sdk';
+import { SignatureSchema } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { MAX_SCAN_BYTES, scanImage, type ScannableImage } from './signature-scan.js';
 

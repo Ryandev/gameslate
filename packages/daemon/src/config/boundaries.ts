@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { StringDecoder } from 'node:string_decoder';
 import createDebug from 'debug';
-import type { CustomMapPin, GameState } from '@gameslate/sdk';
+import type { CustomMapPin, GameState } from '@mabelguide/sdk';
 import {
     CustomMapPinSchema,
     GameCapabilitySchema,
@@ -10,7 +10,7 @@ import {
     PluginSaidSchema,
     ProblemRecordSchema,
     ProgramSystemSchema,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type WebSocket from 'ws';
 import { z } from 'zod';
 import {
@@ -25,7 +25,7 @@ import {
  * hand edit can corrupt), launch-wrapper IPC and request bodies.
  */
 
-/** ~/.config/gameslate/config.json: a corrupt file is an error, not a reset. Every install from
+/** ~/.config/mabel/config.json: a corrupt file is an error, not a reset. Every install from
  * before 2026-12-12 also holds a `pairingToken`, which no longer guards anything (access.ts): the
  * schema drops it without error, and the next write leaves it out. */
 export const DaemonConfigFileSchema = z.object({
@@ -134,11 +134,11 @@ export function readPersistedJson<T>(
         if (parsed.success) return parsed.data;
         const issue = parsed.error.issues[0];
         const where = issue && issue.path.length > 0 ? `${issue.path.join('.')}: ` : '';
-        console.warn(`[gameslate] Ignoring ${file}: ${where}${issue?.message ?? 'invalid'}`);
+        console.warn(`[mabel] Ignoring ${file}: ${where}${issue?.message ?? 'invalid'}`);
     } catch (e) {
         /* Recovered: a persisted file that can't be read or parsed is warned about and ignored
          * (undefined), so the caller starts from its default */
-        console.warn(`[gameslate] Ignoring ${file}: ${e instanceof Error ? e.message : String(e)}`);
+        console.warn(`[mabel] Ignoring ${file}: ${e instanceof Error ? e.message : String(e)}`);
     }
     return undefined;
 }
@@ -163,7 +163,7 @@ export function writePrivateFile(dir: string, file: string, text: string | Uint8
         /* Recovered: a failed save is logged with the file and the reason; the data stays in memory
          * for this run and is written again by the next save */
         console.error(
-            `[gameslate] Could not save ${file}: ${e instanceof Error ? e.message : String(e)}`,
+            `[mabel] Could not save ${file}: ${e instanceof Error ? e.message : String(e)}`,
         );
     }
 }
@@ -175,7 +175,7 @@ export function writePrivateFile(dir: string, file: string, text: string | Uint8
  */
 export function reportHandlerError(where: string, e: unknown): void {
     if (e instanceof SyntaxError) return;
-    console.error(`[gameslate] ${where} handler failed:`, e);
+    console.error(`[mabel] ${where} handler failed:`, e);
 }
 
 /** A WebSocket frame as text, whichever buffer shape `ws` delivered it in. */
@@ -187,7 +187,7 @@ export function wsFrameText(raw: WebSocket.RawData): string {
 export type RequestBody = { kind: 'text'; text: string } | { kind: 'too-large' };
 
 /** The request body as text, or too-large once it passes maxChars (the rest is not read). */
-const debugBodies = createDebug('gameslate:boundaries');
+const debugBodies = createDebug('mabel:boundaries');
 
 /** The answer to a body that never arrived whole (the client reset the connection mid-body):
  * the request ends there, never as an unhandled rejection that stops the daemon. */

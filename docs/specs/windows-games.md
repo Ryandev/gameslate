@@ -1,9 +1,9 @@
 # Reading a PC game on Windows
 
-GameSlate on Windows opened only the emulators it knows by name (`windows-memory.md`, WINMEM-02).
+Mabel on Windows opened only the emulators it knows by name (`windows-memory.md`, WINMEM-02).
 This lets the daemon also read a PC game, read-only, after the player says yes to that game and
 only once the exact build is known: Ship of Harkinian first (#719, the core half of
-gameslate-shipofharkinian#11). **Decided (the maintainer, 2026-12-26): "yes read soh on windows
+mabelguide-shipofharkinian#11). **Decided (the maintainer, 2026-12-26): "yes read soh on windows
 etc".** `PRINCIPLES.md` 1 changes in the same PR as the code. Plugins added by URL are left out.
 The design and the security review are in #719 and its comments. The first version is below:
 what waits is in italics, with why.
@@ -15,11 +15,11 @@ what waits is in italics, with why.
   holds the plugin id, game id, the exe's file name, its build id, the file's sha256, the sha256
   of the live code (and each WebAssembly module) that was reviewed for it, and what was checked
   about anti-cheat, with a source and a date. No plugin, pin or release tool writes it. An entry is
-  left out of a running GameSlate, and said once in its log, when its plugin, game or build isn't in
+  left out of a running Mabel, and said once in its log, when its plugin, game or build isn't in
   the pinned manifest, or when the pinned manifest's code or WebAssembly hashes differ from the reviewed ones, so a taken-over
   plugin repository can't reach a game already allowed through a routine pin. What a manifest or
   a plugin's code names (`executableHints`) never adds a program or a file name.
-- **WINGAME-03** A test fails, and a running GameSlate leaves the entry out and says so (it never
+- **WINGAME-03** A test fails, and a running Mabel leaves the entry out and says so (it never
   stops: on Linux there is no list to use), when the file holds a never-readable name
   (SETTINGS-104), an emulator's name (`EMULATOR_EXECUTABLES`, every platform's
   `emulatorPrograms`), two entries for one build (by its build id, whatever the file name), an entry the pinned manifest doesn't list as a
@@ -29,11 +29,11 @@ what waits is in italics, with why.
   since the rule that an update's Allow never covers a Windows program (WINGAME-12) goes by that
   name and nothing else checks it: a manifest that calls its Windows build "Ship of Harkinian
   9.3.3" would be read with no first question. `windowsProgramProblems` refuses such an entry,
-  and a running GameSlate leaves it out and says so, as for the other problems (WINGAME-03).
+  and a running Mabel leaves it out and says so, as for the other problems (WINGAME-03).
 - **WINGAME-04** Refusals come in two steps, both before any right to read is asked for, with no
   prompt and no Allow. **By name**, from the process list, which opens nothing: the never-readable
   list, the emulators, the daemon's own pid; then only listed file names go on. **By path**, once
-  the file's path is known and before the file is opened: GameSlate's own Node (by real path) and
+  the file's path is known and before the file is opened: Mabel's own Node (by real path) and
   folders, Windows' own folders, `AppData` whole, anything below a folder named Steam that isn't a game
   folder in `steamapps\common`, a network share or a path that isn't a plain local one. A
   program is refused for lying *inside* such a place, never because its folder holds one. Downloads, Desktop and Documents are not refused here:
@@ -66,7 +66,7 @@ what waits is in italics, with why.
      started: a run started directly says nothing about one started from Steam.
      `checked.source` is a short line on where the answers came from, not where they go. It claims
      only what a saved record backs: how the game was started, which code read it (the plugin's
-     commit, and what differs in the release), which build of GameSlate, what was seen, and the
+     commit, and what differs in the release), which build of Mabel, what was seen, and the
      anti-cheat and online findings.
   5. Change the site's front page, the README and the tester's README so none says a listed game is
      "read on Linux only" (WINGAME-22), and add the game to the site's `WINDOWS_SEEN` (SITE-11).
@@ -88,7 +88,7 @@ and a list of our own (WINGAME-20), so with the plugin's code of that day and it
 - 2 Ship 2 Harkinian 4.0.2: place, rupees, hearts, day, time and items as the game's own screen had
   them (2026-12-27, 0.8.43's code).
 
-- All three again in a trial package of GameSlate (2026-12-28, the plugin's commit 9ea520a, which
+- All three again in a trial package of Mabel (2026-12-28, the plugin's commit 9ea520a, which
   0.8.50 is but for its version): the question and Allow, place, hearts, rupees and items as the
   game's screen had them, and the Map through a door. Enemies had full health bars, and Queen Gohma
   and Odolwa were marked as bosses with full bars; no enemy was hurt, so a bar going down wasn't
@@ -117,7 +117,7 @@ Neither game was played through there. What wasn't watched is in the plugin's RE
 - **WINGAME-06** A program with a listed file name that doesn't match is never opened for
   reading: a build id that isn't listed gets the unchecked-version screen (SHELL-32 to 39); a
   listed build id with another sha256 is refused plainly, in one fixed sentence ("<program>: this
-  copy isn't the one GameSlate checked") that holds no path or hash, since the daemon runs hidden
+  copy isn't the one Mabel checked") that holds no path or hash, since the daemon runs hidden
   in the tray. The hash is in no message, record or report. A file that can't be read for a moment
   (a virus scanner holding it) or a program that won't open is looked at again, up to three
   looks, before it is given up on for that run.
@@ -128,7 +128,7 @@ Neither game was played through there. What wasn't watched is in the plugin's RE
   (`MEM_IMAGE`) must start with PE headers holding the listed build id; that allocation's base is
   the load address. That read is only of the image's public headers, once, at open, to identify the
   game. None, or two, is refused and said. A process running with more rights than
-  GameSlate (as administrator) is said from this open, as for an emulator (WINMEM-07). Reading
+  Mabel (as administrator) is said from this open, as for an emulator (WINMEM-07). Reading
   the headers in memory is new code on hostile input: every length is bounded first.
 - **WINGAME-15** A plugin reads through the same `GameMemory` as on Linux, with the same limits,
   and there is no call to write. A read succeeds only when every byte lies in the game's own
@@ -187,21 +187,21 @@ Neither game was played through there. What wasn't watched is in the plugin's RE
 
 ## The reader's own rules (built in #719, tested)
 
-- **WINGAME-02** An entry works only for the plugin code this GameSlate release pins, however it
+- **WINGAME-02** An entry works only for the plugin code this Mabel release pins, however it
   got there. The loaded manifest must equal this plugin's manifest in the release's own
   `known-plugins.json`, whose hashes cover the live code and the WebAssembly; never an install
   record, which a save that fails after the swap would leave beside another plugin's code. The
   bytes that were hashed are the bytes that run (the file is read once). A loaded source carries
   its plugin id and whether it is the pinned one. A plugin added by URL (under a listed plugin's
-  id too), an older or newer install, a folder of `GAMESLATE_PLUGINS_DIR` or
-  `GAMESLATE_LOCAL_PLUGINS` holding another build, and an edited preset get nothing, with no
+  id too), an older or newer install, a folder of `MABEL_PLUGINS_DIR` or
+  `MABEL_LOCAL_PLUGINS` holding another build, and an edited preset get nothing, with no
   prompt. (A folder holding the pinned manifest and the pinned code is the pinned plugin.)
 
 - **WINGAME-17** `moduleBase` is WINGAME-07's load address. `resolveSymbol` answers "none":
   `soh.exe` exports neither global, and the pack pins distances from the load address. `scan` and
   Mono lookups are refused, loudly, not answered with nothing.
 
-- **WINGAME-19** GameSlate doesn't hand a plugin the program's command line: a PC game's session
+- **WINGAME-19** Mabel doesn't hand a plugin the program's command line: a PC game's session
   gets an empty one, and the OS isn't asked for it (it can't be had from a process opened only
   for reading).
 
@@ -213,7 +213,7 @@ Neither game was played through there. What wasn't watched is in the plugin's RE
   reader runs only on Windows, one run at a time; on Linux a PC game is read through the launch
   wrapper.
 
-- **WINGAME-20** A developer build, `dist/gameslate-dev-windows.mjs` (made from
+- **WINGAME-20** A developer build, `dist/mabel-dev-windows.mjs` (made from
   `tools/dev-windows-main.ts`), checks a game before its entry is in the core's list: it takes
   `--programs <list.json>` and `--plugin <one plugin folder>` (and `--config <folder>`) on its
   command line. Only two things differ from the shipped build: the list comes from that file, and
@@ -228,7 +228,7 @@ Neither game was played through there. What wasn't watched is in the plugin's RE
   `--plugin` names the folder in any letter case on Windows.
 
 - **WINGAME-18** The words that enforced the old rule say the new one. `PRINCIPLES.md` 1 says
-  GameSlate asks Windows for read-only access "only to emulators it knows, and to the PC games on
+  Mabel asks Windows for read-only access "only to emulators it knows, and to the PC games on
   its own list, once you've said yes to that game", linking WINGAME-01, 07 and 10. WINMEM-02 and its
   security table, OSPROC-04 to 06, `os-processes.md`, `docs/os.md`, the launch decision in
   `docs/plugin-architecture.md`, the Windows tester's README, the website's "It only reads the game

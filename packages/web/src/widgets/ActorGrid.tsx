@@ -1,4 +1,4 @@
-import { spoilerKey, type ActorFacts, type GameState } from '@gameslate/sdk';
+import { spoilerKey, type ActorFacts, type GameState } from '@mabelguide/sdk';
 import { ActorFactsCard, type ActorMark } from './ActorFactsCard.js';
 import { PictureGrid, type PictureTile } from './PictureGrid.js';
 import { RevealButton, UnseenMark } from './Spoilers.js';

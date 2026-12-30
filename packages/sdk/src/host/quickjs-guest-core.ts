@@ -87,7 +87,7 @@ const ENGINE_LIMITS: Readonly<Record<string, PluginFaultKind>> = {
 const engineLimit = (message: string | null): PluginFaultKind | undefined =>
     message !== null && Object.hasOwn(ENGINE_LIMITS, message) ? ENGINE_LIMITS[message] : undefined;
 
-/* a QuickJS frame: `    at decode (gameslate-n64/live.js:142)`; the file and line in the last
+/* a QuickJS frame: `    at decode (mabelguide-n64/live.js:142)`; the file and line in the last
  * parentheses, which the function name (the guest's to choose) can't close */
 const FRAME_AT_END = /\(([^()\n]*)\)\s*$/;
 

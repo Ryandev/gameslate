@@ -5,7 +5,7 @@ import {
     type ClientWsMessage,
     type GameState,
     type ServerWsMessage,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { AccessPolicy } from '../network/access.js';
 import { wsFrameText, reportHandlerError } from '../config/boundaries.js';
 import type { LiveSession } from '../live-session.js';
@@ -23,7 +23,7 @@ import {
 import { usableLastSession, type PlayerStore } from '../player/player-store.js';
 import { refusalFor, type Asker } from '../pairing/pairing.js';
 import type { Who } from './routes.js';
-import { monotonicMs, wallClockMs } from '@gameslate/sources';
+import { monotonicMs, wallClockMs } from '@mabelguide/sources';
 import {
     CAUGHT_UP_BYTES,
     MAX_BUFFERED_BYTES,
@@ -35,7 +35,7 @@ import {
 } from './ws-limits.js';
 import type { ConsentDesk, ConsentScreen } from '../attach/consent-desk.js';
 
-const debug = createDebug('gameslate:ws');
+const debug = createDebug('mabel:ws');
 
 /** WebSocket close code 1008: the screen broke a rule of the server's (RFC 6455 §7.4.1). */
 const CLOSE_POLICY = 1008;
@@ -428,7 +428,7 @@ function commitCustomPins(host: WsHost, next: CustomPins | null): void {
 }
 
 /** One screen's socket, from its welcome to its close. Its Origin was checked at the upgrade
- * (http-routes.ts), so it is GameSlate's own page. `asker` is who opened it: a device removed
+ * (http-routes.ts), so it is Mabel's own page. `asker` is who opened it: a device removed
  * since has its socket closed (PAIRING-14), so it holds for the socket's life. */
 export function handleWsConnection(host: WsHost, ws: WebSocket, asker: Asker): void {
     const { clients } = host;

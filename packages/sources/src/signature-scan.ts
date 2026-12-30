@@ -4,7 +4,7 @@ import {
     guard,
     resolveSignature,
     type ParsedSignature,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /*
  * Runs a signature scan (issue #14) over a game's executable image: its mapped regions, read in

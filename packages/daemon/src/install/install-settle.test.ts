@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadQuickJs } from '@gameslate/sdk/host';
+import { loadQuickJs } from '@mabelguide/sdk/host';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { inspectForInstall } from '../plugins/loader.js';
 import { recordFs } from '../testing/fs-recorder.js';
@@ -142,7 +142,7 @@ describe('PLUGINS-32: a step that fails half-way', () => {
             const entry = saved().plugins.demo;
             expect(entry?.failedSha256).toBe(sha);
             expect(entry?.checkError).toBe(
-                "1.1.0 couldn't be installed: it didn't pass GameSlate's checks, 1.0.0 is still in use",
+                "1.1.0 couldn't be installed: it didn't pass Mabel's checks, 1.0.0 is still in use",
             );
             expect(fs.readFileSync(path.join(root, STATE_FILE), 'utf8')).not.toMatch(/secret/);
             const fetched = s.net.requests.filter(u => u.endsWith('.zip')).length;

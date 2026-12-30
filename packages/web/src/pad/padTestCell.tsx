@@ -1,4 +1,4 @@
-import { ReferenceEntrySchema, guardNotNull, type PadId } from '@gameslate/sdk';
+import { ReferenceEntrySchema, guardNotNull, type PadId } from '@mabelguide/sdk';
 import { act } from 'react';
 import { render } from '../testing/render.js';
 import { PadPanel } from './PadPanel.js';

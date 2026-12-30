@@ -8,7 +8,7 @@
 
 const SRC = 'packages/sdk/src';
 
-/* what a plugin or the browser demo imports: `@gameslate/sdk`, `/plugin` and `/assets-core` */
+/* what a plugin or the browser demo imports: `@mabelguide/sdk`, `/plugin` and `/assets-core` */
 export const SDK_REACH_ENTRIES = [
     `${SRC}/index.ts`,
     `${SRC}/plugin/index.ts`,

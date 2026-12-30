@@ -1,4 +1,4 @@
-import type { JobStatus } from '@gameslate/sdk';
+import type { JobStatus } from '@mabelguide/sdk';
 
 /*
  * One line for a build's job, for the page that says what it is doing (the plugin's page, the cog):

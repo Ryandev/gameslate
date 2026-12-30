@@ -9,7 +9,7 @@ export const prompt = (over: Partial<ConsentPrompt> = {}): ConsentPrompt => ({
     program: { name: '2s2h.elf', pid: 4123 },
     file: '~/Games/2ship/2s2h.elf',
     build: { id: 'b1', name: '1.1.2', matchedBy: 'build-id' },
-    started: 'through-gameslate',
+    started: 'through-mabel',
     warnings: [],
     builds: [],
     canAnswer: true,

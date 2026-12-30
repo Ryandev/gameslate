@@ -3,7 +3,7 @@ import {
     type EvaluationContext,
     type MapLandmark,
     type MapLayer,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { floorWithheld } from './floorSpoilers.js';
 import { areaVisited, pinAreaUnvisited, type PinSpoilerContext } from './pinSpoilers.js';
 

@@ -5,10 +5,10 @@ import {
     type MemoryReader,
     type OpenRefused,
     type ProcessEntry,
-} from '@gameslate/sources';
-import type { PluginSession } from '@gameslate/sdk/plugin';
+} from '@mabelguide/sources';
+import type { PluginSession } from '@mabelguide/sdk/plugin';
 import type { PinnedSource } from '../config/build-pins.js';
-import type { GameSlateDaemon } from '../server.js';
+import type { MabelDaemon } from '../server.js';
 import type { FoundVersion } from '../unsupported-version.js';
 import type { ConsentDesk } from './consent-desk.js';
 import type { RunIdentity } from './consent-view.js';
@@ -45,10 +45,9 @@ export interface ProgramAccess {
     refusalText(exeName: string, refusal: OpenRefused): string;
 }
 
-type Daemon = Pick<
-    GameSlateDaemon,
-    'reportUnsupported' | 'ingestGameState' | 'ingestGameStopped'
-> & { readingNow: Pick<ReadingNow, 'begin' | 'end'> };
+type Daemon = Pick<MabelDaemon, 'reportUnsupported' | 'ingestGameState' | 'ingestGameStopped'> & {
+    readingNow: Pick<ReadingNow, 'begin' | 'end'>;
+};
 
 /* a run seen this long: identified, its handle held so its id can't be used again meanwhile */
 interface Known {
@@ -229,14 +228,10 @@ export class ProgramAttach {
         const gameId = candidate.entries[0]?.gameId;
         if (gameId === undefined) return;
         if (why.kind === 'file-differs')
-            return this.say(
-                `${exeName}: this copy isn't the one GameSlate checked`,
-                undefined,
-                pid,
-            );
+            return this.say(`${exeName}: this copy isn't the one Mabel checked`, undefined, pid);
         if (why.kind !== 'build-unlisted') return;
         this.say(
-            `${exeName}: a version GameSlate hasn't checked`,
+            `${exeName}: a version Mabel hasn't checked`,
             { gameId, buildId: why.buildId },
             pid,
         );

@@ -1,6 +1,6 @@
 /* The address another device opens first, as Add a device and the Connect card show it (PAIRING-141,
  * FIRSTRUN-103): the landing page over plain http, which holds no code (PAIRING-12). */
-import type { NetworkAccessResponse } from '@gameslate/sdk';
+import type { NetworkAccessResponse } from '@mabelguide/sdk';
 import { Whole } from './HelpEntry.js';
 import { QrCode } from './QrCode.js';
 

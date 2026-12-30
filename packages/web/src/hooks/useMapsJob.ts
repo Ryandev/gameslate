@@ -1,4 +1,4 @@
-import type { JobStatus, PluginsResponse } from '@gameslate/sdk';
+import type { JobStatus, PluginsResponse } from '@mabelguide/sdk';
 import { usePlugins } from './usePlugins.js';
 
 /** The job to say where the map will be (MAP-45): running, or failed with nothing built (or with

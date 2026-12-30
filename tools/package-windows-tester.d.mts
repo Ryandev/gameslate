@@ -2,7 +2,7 @@ export interface NodePin {
     version: string;
     file: string;
     sha256: string;
-    /** the same version's linux-x64 tarball, whose node makes GameSlate.exe's blob on Linux */
+    /** the same version's linux-x64 tarball, whose node makes Mabel.exe's blob on Linux */
     linux: { file: string; sha256: string };
 }
 export interface ZipEntry {
@@ -33,7 +33,7 @@ export function hostNode(
     cacheDir: string,
     host?: string,
 ): Promise<{ name: string; data: Buffer }>;
-export function gameSlateExe(
+export function mabelExe(
     repoRoot: string,
     node: { zip: Buffer; pin: NodePin },
     version: string,

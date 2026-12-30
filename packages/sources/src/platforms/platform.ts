@@ -1,4 +1,4 @@
-import type { N64RamAnchor } from '@gameslate/sdk/plugin';
+import type { N64RamAnchor } from '@mabelguide/sdk/plugin';
 import type { ConsoleMemory, ProcessMemory } from './common/console-memory.js';
 import type { NetcmdMemory, OpenTry } from './common/netcmd-memory.js';
 import type { RamSearch } from './common/ram-locator.js';
@@ -11,7 +11,7 @@ import { snesPlatform } from './snes/snes-platform.js';
 import { xbox360Platform } from './xbox360/xbox360-platform.js';
 
 /*
- * The consoles GameSlate reads inside an emulator (docs/platforms.md). Each lives in its own
+ * The consoles Mabel reads inside an emulator (docs/platforms.md). Each lives in its own
  * folder, imports only common/, the generic sources and the sdk, and is reached by shared code
  * only through this interface: the daemon loops over PLATFORMS and never names a console.
  */
@@ -62,14 +62,14 @@ export interface RamObject {
     readonly bytes: number;
 }
 
-/** A console GameSlate reads inside an emulator, and the kind of image it reads. */
+/** A console Mabel reads inside an emulator, and the kind of image it reads. */
 export interface Platform<I extends ConsoleImage = ConsoleImage> {
     /** short and stable: "n64", "psx", "ps3", "gamecube", "dreamcast", "xbox360", "snes" (also its folder under platforms/) */
     readonly id: string;
     /** for notices: "Nintendo 64" */
     readonly label: string;
-    /** how to run this console's games through GameSlate without Steam, for the player's
-     * notice ("for ChimeraOS's N64 launcher, use ~/.local/bin/n64-gameslate") */
+    /** how to run this console's games through Mabel without Steam, for the player's
+     * notice ("for ChimeraOS's N64 launcher, use ~/.local/bin/n64-mabel") */
     readonly launcherHint?: string;
     /** The base names of the emulator programs this console is read inside (RetroArch, RPCS3,
      * `xenia_canary.exe`). A plugin's `program` pin never takes one: the emulator is read only
@@ -82,7 +82,7 @@ export interface Platform<I extends ConsoleImage = ConsoleImage> {
      * alone has none. */
     identify(args: readonly string[], pid?: number): I | null;
     /** where the emulator keeps the console's RAM, when it's a named shared-memory object
-     * (`gameslate drive ram` dumps it through the emulator's open fd, with no ptrace) */
+     * (`mabel drive ram` dumps it through the emulator's open fd, with no ptrace) */
     readonly ramObject?: RamObject;
 }
 

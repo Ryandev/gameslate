@@ -48,7 +48,7 @@ export function statOrNull(file: string): fs.Stats | null {
     }
 }
 
-const debug = createDebug('gameslate:files');
+const debug = createDebug('mabel:files');
 
 const codeOf = (e: unknown) => (e instanceof Error && 'code' in e ? e.code : undefined);
 /* a file that isn't there (gone since the check, a path through a file, a link loop, a NUL in the
@@ -138,7 +138,7 @@ export function sendFile(
         } else if (NOT_THERE.has(String(codeOf(e)))) {
             answerText(res, 404, 'Not Found');
         } else {
-            console.error(`[gameslate] ${req.method} ${req.url} failed:`, e);
+            console.error(`[mabel] ${req.method} ${req.url} failed:`, e);
             answerText(res, 500, 'Internal Server Error');
         }
     });

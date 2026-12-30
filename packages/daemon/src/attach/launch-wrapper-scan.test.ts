@@ -5,7 +5,7 @@ import { ImageHashes } from '../pack/image-hashes.js';
 import { WrappedGame, WrapperProblems } from './launch-wrapper.js';
 import { UnclaimedConsoles } from './unclaimed-console.js';
 import type { PluginMatch } from './process-match.js';
-import type * as Sources from '@gameslate/sources';
+import type * as Sources from '@mabelguide/sources';
 import type * as ProcessMatch from './process-match.js';
 
 /*
@@ -23,7 +23,7 @@ const table = vi.hoisted(() => ({
     opened: [] as number[],
 }));
 
-vi.mock('@gameslate/sources', async importOriginal => {
+vi.mock('@mabelguide/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     const processes = {
         listPids: () => [...table.children.values()].flat(),

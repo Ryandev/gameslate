@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { discMessage, type PluginManifest } from '@gameslate/sdk';
-import type { ConsoleImage, Platform } from '@gameslate/sources';
+import { discMessage, type PluginManifest } from '@mabelguide/sdk';
+import type { ConsoleImage, Platform } from '@mabelguide/sources';
 import type { PinnedSource } from '../config/build-pins.js';
 import { cueProblem, DiscSearch, discPatterns, discStatusOf } from './disc-search.js';
 import { gameFolderRoots, type PcGameFolders } from './game-folders.js';
@@ -214,7 +214,7 @@ describe('the disc search', () => {
             notRead: [],
         });
         expect(discMessage(discStatusOf(look, pc()))).toBe(
-            "GameSlate didn't find a game disc. Put your disc's files in ~/ROMs/psx, or ~/Games/PSX, or ~/.local/share/chimera/content/ps1, and it finds it by itself.",
+            "Mabel didn't find a game disc. Put your disc's files in ~/ROMs/psx, or ~/Games/PSX, or ~/.local/share/chimera/content/ps1, and it finds it by itself.",
         );
     });
 
@@ -225,7 +225,7 @@ describe('the disc search', () => {
         const look = s.look([game('g', ['~/Games/PSX'])], [reader('g', [BUILD, OTHER])]);
         expect(look).toEqual({ kind: 'several', files: ['A.bin', 'B.bin'] });
         expect(discMessage(discStatusOf(look, pc()))).toBe(
-            'GameSlate found more than one game disc: A.bin, B.bin. Keep one in the game folders.',
+            'Mabel found more than one game disc: A.bin, B.bin. Keep one in the game folders.',
         );
     });
 
@@ -294,7 +294,7 @@ describe("a found cue's tracks (DISC-06)", () => {
             notRead: [{ name: 'Game.bin', why: 'unreadable' }],
         });
         expect(discMessage(discStatusOf(look, pc()))).toMatch(
-            /It couldn't read Game\.bin: GameSlate\.log says why\.$/,
+            /It couldn't read Game\.bin: Mabel\.log says why\.$/,
         );
         s.look(games, [reader('g')]);
         expect(identified).toHaveLength(2);

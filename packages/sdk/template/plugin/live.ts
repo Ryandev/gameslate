@@ -1,5 +1,5 @@
-import { themeFromSeeds, type GamePack } from '@gameslate/sdk';
-import type { GamePlugin, PluginModule } from '@gameslate/sdk/plugin';
+import { themeFromSeeds, type GamePack } from '@mabelguide/sdk';
+import type { GamePlugin, PluginModule } from '@mabelguide/sdk/plugin';
 
 /*
  * A starting point. A plugin only decodes: the core attaches to the game's process (matched by

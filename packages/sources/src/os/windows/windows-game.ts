@@ -1,6 +1,6 @@
 import type { MemoryReader } from '../../memory.js';
 import { OsUnsupportedError, type OpenRefused } from '../os.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import { buildIdInMemory } from '../../pe-memory.js';
 import {
     allRegions,
@@ -35,7 +35,7 @@ export interface GameRun {
 }
 
 /** Why a game was not opened for reading. `access-denied` is the process running with more rights
- * than GameSlate (as administrator, WINMEM-07). */
+ * than Mabel (as administrator, WINMEM-07). */
 export type GameRefused =
     OpenRefused | { refused: 'changed' } | { refused: 'no-image' } | { refused: 'two-images' };
 

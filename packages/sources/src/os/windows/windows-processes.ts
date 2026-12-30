@@ -12,14 +12,14 @@ import {
     WindowsProcessMemory,
     type Kernel32,
 } from './windows-memory.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * Windows' answers to Os.processes (docs/specs/os-processes.md): the process table from a Toolhelp
  * snapshot, which opens none, and a known emulator's memory for reading (WINMEM-02; a PC game's is
  * `windows-game.ts`). What would
  * need another program opened, or a Linux-only table, is refused by name: opening arbitrary
- * processes to read their arguments or environment is more than GameSlate asks of Windows.
+ * processes to read their arguments or environment is more than Mabel asks of Windows.
  * kernel32 is bound on first use, so asking for the OS costs nothing off Windows.
  */
 
@@ -28,7 +28,7 @@ const refuse = (operation: string, why: string): never => {
 };
 
 const NEEDS_OPEN =
-    "it needs the process opened, and GameSlate opens known emulators' memory, and a listed PC game's after the player's yes through `Os.games` only (WINMEM-02, WINGAME-07)";
+    "it needs the process opened, and Mabel opens known emulators' memory, and a listed PC game's after the player's yes through `Os.games` only (WINMEM-02, WINGAME-07)";
 
 /* Windows' codes for why a process won't open, in terms every OS shares */
 function refusal(code: number): OpenRefused {
@@ -82,7 +82,7 @@ export function createWindowsProcesses(kernel32: () => Kernel32, ownPid: number)
                     'a PE path names an image Wine maps into a Linux process',
                 );
             }
-            guard(pid !== ownPid, "GameSlate's own process is never opened");
+            guard(pid !== ownPid, "Mabel's own process is never opened");
             const entry = entryOf(pid);
             /* gone between the list and the open: Windows' own code for it */
             if (!entry) return refusal(ERROR_INVALID_PARAMETER);

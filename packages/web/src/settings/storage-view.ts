@@ -1,4 +1,4 @@
-import type { PluginView, StorageResponse } from '@gameslate/sdk';
+import type { PluginView, StorageResponse } from '@mabelguide/sdk';
 
 /* What Settings → Storage shows, made from the PC's sizes and the plugin list (SETTINGS-411, 412). */
 

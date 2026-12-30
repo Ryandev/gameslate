@@ -1,5 +1,5 @@
-import type { CollectibleEntry, PackData } from '@gameslate/sdk';
-import { CollectibleEntrySchema } from '@gameslate/sdk';
+import type { CollectibleEntry, PackData } from '@mabelguide/sdk';
+import { CollectibleEntrySchema } from '@mabelguide/sdk';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 

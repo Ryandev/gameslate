@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ConsoleMemory } from '@gameslate/sources';
+import type { ConsoleMemory } from '@mabelguide/sources';
 import { n64Screen } from './n64-screen.js';
 
 describe('n64Screen', () => {

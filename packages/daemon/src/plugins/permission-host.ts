@@ -19,7 +19,7 @@ import {
     type FolderNameSource,
     type PcGameFolders,
 } from '../game-folders/game-folders.js';
-import type { FileGrant, PluginManifest } from '@gameslate/sdk';
+import type { FileGrant, PluginManifest } from '@mabelguide/sdk';
 import type { PluginFeature } from './settings.js';
 import type { Route } from '../http/routes.js';
 import { permissionRoutes } from '../attach/permission-routes.js';
@@ -178,7 +178,7 @@ function allowCoversAll(control: PluginControl, pluginId: string, gameId: string
     const answered = new Set(entries.flatMap(e => e.builds));
     const windowsPc = pcIsWindows();
     /* and on a Windows PC a Linux build can't run, and the disc search never finds a cartridge's
-     * image (only a file named by GAMESLATE_DISC could still ask): not waited for (SETTINGS-667) */
+     * image (only a file named by MABEL_DISC could still ask): not waited for (SETTINGS-667) */
     const listed = game?.builds ?? [];
     const imageAsks = !windowsPc || (game !== undefined && hasDiscToFind(game));
     return (

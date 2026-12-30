@@ -87,17 +87,17 @@ describe('Windows behind Os.processes', () => {
         expect(calls.open).toEqual([200]);
         /* an ordinary program, a helper of the emulator, a system process */
         for (const pid of [300, 201, 4]) {
-            expect(() => processes.openMemory(pid)).toThrow(/isn't an emulator GameSlate reads/);
+            expect(() => processes.openMemory(pid)).toThrow(/isn't an emulator Mabel reads/);
         }
         expect(calls.open).toEqual([200]);
     });
 
-    it("OSPROC-04: never opens GameSlate's own process, even named like an emulator", () => {
+    it("OSPROC-04: never opens Mabel's own process, even named like an emulator", () => {
         const { processes, calls } = windows(
             [...TABLE, { pid: 999, parentPid: 100, exeName: 'retroarch.exe' }],
             999,
         );
-        expect(() => processes.openMemory(999)).toThrow(/GameSlate's own process/);
+        expect(() => processes.openMemory(999)).toThrow(/Mabel's own process/);
         expect(calls.open).toEqual([]);
     });
 
@@ -128,7 +128,7 @@ describe('Windows behind Os.processes', () => {
         expect(calls.open).toEqual([]);
     });
 
-    it('OSPROC-12: the emulators are the known programs by name, never GameSlate itself', () => {
+    it('OSPROC-12: the emulators are the known programs by name, never Mabel itself', () => {
         const { processes } = windows(
             [
                 ...TABLE,
@@ -248,7 +248,7 @@ describe('Windows binds kernel32 on first use', () => {
     });
 
     it('OSPROC-07: a koffi.node that is not there fails the first question, naming the path given', () => {
-        const where = '/home/user/GameSlate/app/koffi.node';
+        const where = '/home/user/Mabel/app/koffi.node';
         const { processes } = osFor('win32', { koffiPath: where });
         expect(() => processes.list()).toThrow(/app\/koffi\.node isn't there/);
         expect(() => processes.isRunning(1)).toThrow(/app\/koffi\.node isn't there/);

@@ -8,24 +8,24 @@ import { z } from 'zod';
  */
 
 const TicsSchema = z.object({
-    type: z.literal('gameslate-demo:tics'),
+    type: z.literal('mabel-demo:tics'),
     /** tics the engine ran in the last second: 35 is full speed */
     tics: z.number().int().min(0).max(1000),
 });
 
 const FocusSchema = z.object({
-    type: z.literal('gameslate-demo:focus'),
+    type: z.literal('mabel-demo:focus'),
     /** whether the engine's frame has the keyboard */
     focused: z.boolean(),
 });
 
-const StoppedSchema = z.object({ type: z.literal('gameslate-demo:stopped') });
+const StoppedSchema = z.object({ type: z.literal('mabel-demo:stopped') });
 
 /** What the page sends the frame (the frame answers only its own parent): start a new game. */
-export const START_MESSAGE = { type: 'gameslate-demo:start' } as const;
+export const START_MESSAGE = { type: 'mabel-demo:start' } as const;
 
 /** And turn the game's sound on or off (DEMO-33): only this, never a tap on the game. */
-export const soundMessage = (on: boolean) => ({ type: 'gameslate-demo:sound', on }) as const;
+export const soundMessage = (on: boolean) => ({ type: 'mabel-demo:sound', on }) as const;
 
 export interface EngineMessageEvent {
     origin: string;
@@ -67,7 +67,7 @@ export function stoppedFromEngine(
 }
 
 const NeedFileSchema = z.object({
-    type: z.literal('gameslate-demo:need-file'),
+    type: z.literal('mabel-demo:need-file'),
     /** the game file the engine waits for, by its name in the page's data (DEMO-35) */
     name: z.string().min(1).max(64),
 });
@@ -85,4 +85,4 @@ export function fileWantedByEngine(
 
 /** The page's answer: the file's bytes, downloaded once for the engine and the map (DEMO-35). */
 export const fileMessage = (name: string, bytes: ArrayBuffer) =>
-    ({ type: 'gameslate-demo:file', name, bytes }) as const;
+    ({ type: 'mabel-demo:file', name, bytes }) as const;

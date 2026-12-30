@@ -21,7 +21,7 @@ function mount(film: boolean) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('the demo page intro', () => {
-    it('DEMO-24: it links how to install GameSlate and the latest release (in the footer)', () => {
+    it('DEMO-24: it links how to install Mabel and the latest release (in the footer)', () => {
         const { host, unmount } = mount(false);
         const hrefs = [...host.querySelectorAll('a')].map(a => a.getAttribute('href'));
         expect(hrefs).toEqual([ABOUT_URL, ABOUT_URL, INSTALL_URL]);
@@ -40,7 +40,7 @@ describe('the demo page intro', () => {
         expect(host.querySelector('h1')?.textContent).toBe(
             'Play the game, watch the app follow it',
         );
-        expect(host.textContent).toMatch(/GameSlate app/);
+        expect(host.textContent).toMatch(/Mabel app/);
         expect(host.querySelector('ol, ul')).toBeNull();
         expect(host.querySelectorAll('a')).toHaveLength(3);
         unmount();
@@ -48,9 +48,7 @@ describe('the demo page intro', () => {
 
     it('SITE-01: the header links back to the front page, the folder above the demo', () => {
         const { host, unmount } = mount(false);
-        const about = [...host.querySelectorAll('a')].find(
-            a => a.textContent === 'About GameSlate',
-        );
+        const about = [...host.querySelectorAll('a')].find(a => a.textContent === 'About Mabel');
         expect(about?.getAttribute('href')).toBe('../');
         unmount();
     });

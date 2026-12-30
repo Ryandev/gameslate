@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 /* The bin imports the built lib/ (git-ignored, made by the sdk's prepack): build it as prepack does. */
 const sdkDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const bin = path.join(sdkDir, 'bin', 'gameslate-plugin.mjs');
+const bin = path.join(sdkDir, 'bin', 'mabel-plugin.mjs');
 const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
 
 let tmp = '';
@@ -38,7 +38,7 @@ afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
  * synchronous test is timed too; this is not a budget, the CLI has none. */
 const SPAWN_TEST_TIMEOUT_MS = 60_000;
 
-describe('gameslate-plugin overlap --paraphrase', () => {
+describe('mabel-plugin overlap --paraphrase', () => {
     const run = (...args: string[]) =>
         spawnSync(process.execPath, [bin, 'overlap', ...args], { encoding: 'utf8' });
 
@@ -71,7 +71,7 @@ describe('gameslate-plugin overlap --paraphrase', () => {
     );
 });
 
-describe('gameslate-plugin overlap with files it cannot read', () => {
+describe('mabel-plugin overlap with files it cannot read', () => {
     const run = (...args: string[]) =>
         spawnSync(process.execPath, [bin, 'overlap', ...args], { encoding: 'utf8' });
 
@@ -131,7 +131,7 @@ describe('gameslate-plugin overlap with files it cannot read', () => {
     );
 });
 
-describe('gameslate-plugin overlap --order', () => {
+describe('mabel-plugin overlap --order', () => {
     const run = (...args: string[]) =>
         spawnSync(process.execPath, [bin, 'overlap', ...args], { encoding: 'utf8' });
 

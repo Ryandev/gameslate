@@ -1,4 +1,4 @@
-import type { UnsupportedVersion } from '@gameslate/sdk';
+import type { UnsupportedVersion } from '@mabelguide/sdk';
 import type { SettingsPageId } from '../settings/settings-route.js';
 import type { ConsentState } from '../session/consent-messages.js';
 import { consentSpeaksOf } from './ConsentBanners.js';
@@ -26,11 +26,11 @@ export function versionToSay(live: {
 
 /** The sentence, naming the game as the core's own listing does (SHELL-32). */
 export function unsupportedSentence(version: UnsupportedVersion): string {
-    return `We found ${version.game ?? 'a game GameSlate knows'}, but this version isn't supported yet.`;
+    return `We found ${version.game ?? 'a game Mabel knows'}, but this version isn't supported yet.`;
 }
 
 /**
- * SHELL-32 to 39: a game GameSlate knows is running in a version no plugin has checked. Said in
+ * SHELL-32 to 39: a game Mabel knows is running in a version no plugin has checked. Said in
  * plain words in the page's body, where the Map would be. Every word is the core's, or a plain
  * token it checked (`UnsupportedVersionSchema`); the one link is the support page's address and
  * nothing else, so nothing about the player, the PC or the build leaves with a tap.

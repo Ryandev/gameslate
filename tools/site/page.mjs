@@ -1,5 +1,5 @@
 /*
- * The page that sells GameSlate, at the Pages site's root (docs/specs/site.md). Plain HTML and one
+ * The page that sells Mabel, at the Pages site's root (docs/specs/site.md). Plain HTML and one
  * sheet, no script; every claim on it is something that ships (each one's source is named beside
  * it here, so a reviewer can check it). The live demo is in its own folder, `demo/`.
  */
@@ -51,7 +51,7 @@ export const SHOTS = [
         id: 'map',
         panel: 'map',
         file: 'map.png',
-        alt: 'The GameSlate app on a phone, showing the drawn map of Freedoom’s first level with the player’s marker and the pins around it',
+        alt: 'The Mabel app on a phone, showing the drawn map of Freedoom’s first level with the player’s marker and the pins around it',
         caption: 'The Map, Render: Freedoom’s first level as its own files draw it.',
         checks: [DRAWN, NOT_FOLLOWING, FLAT],
     },
@@ -83,7 +83,7 @@ export const SHOTS = [
         id: 'inventory',
         panel: 'inventory',
         file: 'items.png',
-        alt: 'The GameSlate app’s Inventory page for Freedoom: health, the level’s kills, items and secrets, and the weapons and keys',
+        alt: 'The Mabel app’s Inventory page for Freedoom: health, the level’s kills, items and secrets, and the weapons and keys',
         caption: 'Weapons and keys, greyed until you pick them up.',
         height: INVENTORY_HEIGHT,
     },
@@ -91,7 +91,7 @@ export const SHOTS = [
         id: 'missions',
         panel: 'missions',
         file: 'missions.png',
-        alt: 'The GameSlate app’s Missions page for Freedoom’s first level: get the Blue Passcard, reach the exit, and find each of the four secrets',
+        alt: 'The Mabel app’s Missions page for Freedoom’s first level: get the Blue Passcard, reach the exit, and find each of the four secrets',
         caption: 'The keys, the exit and each secret, in one list.',
         quotes: [
             'Secret',
@@ -105,7 +105,7 @@ export const SHOTS = [
         id: 'chat',
         panel: 'chat',
         file: 'chat.png',
-        alt: 'The GameSlate app’s Chat page for Freedoom’s first level: the hint style, Subtle, Guided or Direct, and what you can ask about',
+        alt: 'The Mabel app’s Chat page for Freedoom’s first level: the hint style, Subtle, Guided or Direct, and what you can ask about',
         caption: 'How much the answers give away is yours to pick.',
         quotes: ['Subtle', 'Guided', 'Direct'],
         packQuotes: ['Where is the blue key?', 'How do I reach the exit?'],
@@ -125,7 +125,7 @@ const shotById = id => {
  * TAB_LABEL), each a section of the page. Sources: docs/specs/map.md (MAP-211: Render, Outline and Hybrid;
  * Tilt and Follow, MapChrome.tsx), items.md, missions.md, quest.md (Ref: sections, entries,
  * enemies met), chat.md and packages/web/src/ai/ai-settings.ts (the providers); the Doom plugin
- * (gameslate-idtech1 0.10.0) for Missions' level rows and Chat's questions. Doom's plugin has no
+ * (mabelguide-idtech1 0.10.0) for Missions' level rows and Chat's questions. Doom's plugin has no
  * Ref pages, so Ref is told as other games have it, with no picture and nothing said of Doom.
  */
 export const TABS = [
@@ -182,7 +182,7 @@ export const TABS = [
 ];
 
 /**
- * The rest of what GameSlate does, each card a feature that ships. Sources: guides.md
+ * The rest of what Mabel does, each card a feature that ships. Sources: guides.md
  * (GUIDES-11..18, the tab), spoilers.md, network-access.md, pairing.md.
  */
 export const FEATURES = [
@@ -211,7 +211,7 @@ export const TRUST = [
     {
         id: 'private',
         title: 'Private unless you ask',
-        text: 'GameSlate sends nothing about you or your games unless you use Chat, which sends your progress and your questions to the AI you chose, and a note only when you tap Ask AI on it. Otherwise it fetches only: the plugins you added, which on Linux it checks for updates about every hour (on Windows, when you open Settings); files a plugin pins by hash, when you build its maps; a guide site you save; and, on Windows with updates turned on, GameSlate’s own releases.',
+        text: 'Mabel sends nothing about you or your games unless you use Chat, which sends your progress and your questions to the AI you chose, and a note only when you tap Ask AI on it. Otherwise it fetches only: the plugins you added, which on Linux it checks for updates about every hour (on Windows, when you open Settings); files a plugin pins by hash, when you build its maps; a guide site you save; and, on Windows with updates turned on, Mabel’s own releases.',
     },
     {
         id: 'plugins',
@@ -221,12 +221,12 @@ export const TRUST = [
     {
         id: 'updates',
         title: 'Signed updates',
-        text: 'The Linux download comes with a checksum, not a signature. On Windows, GameSlate can update itself once you turn it on in Settings: it installs only a build whose signature checks out (the Windows installer itself is not signed yet), and goes back if the new one does not start.',
+        text: 'The Linux download comes with a checksum, not a signature. On Windows, Mabel can update itself once you turn it on in Settings: it installs only a build whose signature checks out (the Windows installer itself is not signed yet), and goes back if the new one does not start.',
     },
     {
         id: 'platforms',
         title: 'Windows and Linux',
-        text: 'Linux gaming PCs run every plugin (it is made on ChimeraOS). Windows is newer: GameSlate sits in the tray and reads PlayStation games in RetroArch or DuckStation so far.',
+        text: 'Linux gaming PCs run every plugin (it is made on ChimeraOS). Windows is newer: Mabel sits in the tray and reads PlayStation games in RetroArch or DuckStation so far.',
     },
 ];
 
@@ -275,7 +275,7 @@ export function renderSitePage(support = readSupport()) {
 <div>
 <p class="kicker">A second screen for PC games</p>
 <h1>Your game’s map, items and missions, live on your phone</h1>
-<p class="lede">GameSlate runs on your gaming PC, reads the game you are playing, and shows it on your phone or tablet: where you are, what you carry, what is left to do. Nothing about your game leaves your home unless you use Chat; the few downloads GameSlate makes tell the other end your PC’s internet address.</p>
+<p class="lede">Mabel runs on your gaming PC, reads the game you are playing, and shows it on your phone or tablet: where you are, what you carry, what is left to do. Nothing about your game leaves your home unless you use Chat; the few downloads Mabel makes tell the other end your PC’s internet address.</p>
 <p class="cta"><a class="btn" href="${DEMO_PATH}" data-testid="try-demo">Try the live demo</a><a class="btn btn-ghost" href="#works">Does it work for me?</a></p>
 <p class="note">The demo runs Freedoom in your browser with the real app beside it. Nothing to install.</p>
 <p class="note">${esc(BROWSERS)}</p></div>
@@ -294,15 +294,15 @@ ${TABS.map(tabSection).join('\n')}
 </section>
 <section id="trust" class="wrap" aria-labelledby="trust-title">
 <h2 id="trust-title">Yours, on your own network</h2>
-<p class="intro">GameSlate is free and open source (GNU GPL). It is a service on your PC and a web page on your devices: no account, no cloud.</p>
+<p class="intro">Mabel is free and open source (GNU GPL). It is a service on your PC and a web page on your devices: no account, no cloud.</p>
 <ul class="cards two">${TRUST.map(card).join('')}</ul>
 </section>
 ${aiSection()}`;
     return pageShell({
         up: '',
-        title: 'GameSlate: a second screen for the game you are playing',
+        title: 'Mabel: a second screen for the game you are playing',
         description:
-            'GameSlate reads the game on your PC and shows its map, your items and what is left to do on your phone or tablet.',
+            'Mabel reads the game on your PC and shows its map, your items and what is left to do on your phone or tablet.',
         nav: '<a class="optional" href="#works">Does it work?</a><a class="optional" href="#get">Install</a><a class="optional" href="#safe">Is it safe?</a>',
         main,
     });

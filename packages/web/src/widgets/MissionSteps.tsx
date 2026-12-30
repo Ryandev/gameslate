@@ -1,5 +1,5 @@
-import type { CatalogueMission, ConditionResult, GameState } from '@gameslate/sdk';
-import { getMissionProgress } from '@gameslate/sdk';
+import type { CatalogueMission, ConditionResult, GameState } from '@mabelguide/sdk';
+import { getMissionProgress } from '@mabelguide/sdk';
 
 /** A mission's own counter where the pack gives it one (7/15 fairies), else the steps done over the
  * steps listed; with any step the game can't answer, no count at all (MISSIONS-40). */

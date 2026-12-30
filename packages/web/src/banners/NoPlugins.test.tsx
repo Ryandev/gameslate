@@ -124,7 +124,7 @@ const settle = () =>
     });
 
 describe('PLUGINS-95: the line tells nothing wanted from on their way from none could be installed', () => {
-    const COMING = "GameSlate's game plugins are on their way.";
+    const COMING = "Mabel's game plugins are on their way.";
     const FAILED = 'No game plugins could be installed. See Settings → Plugins.';
 
     it('PLUGINS-95: a banner for each state, and only the first and last have the Settings button', () => {
@@ -168,7 +168,7 @@ describe('PLUGINS-95: the line tells nothing wanted from on their way from none 
     it('PLUGINS-95: the chosen ones on their way say so, with no prompt to add them; once the first arrives the line is gone', async () => {
         const { r } = shellWith([], { chosen: 'coming' });
         await settle();
-        expect(r.text()).toContain("GameSlate's game plugins are on their way.");
+        expect(r.text()).toContain("Mabel's game plugins are on their way.");
         expect(r.text()).not.toContain('Add them in');
         expect(r.text()).not.toContain('No game plugins');
         /* the first one arrives: the list has it, and it is no longer wanted */
@@ -198,9 +198,7 @@ describe('PLUGINS-95: the line tells nothing wanted from on their way from none 
 
     it('PLUGINS-95: plugins found and every one refused say none could be installed, not that none is installed', async () => {
         const { r } = shellWith([], {
-            refused: [
-                { id: 'x', name: 'X', version: '1.0.0', reason: 'It needs a newer GameSlate' },
-            ],
+            refused: [{ id: 'x', name: 'X', version: '1.0.0', reason: 'It needs a newer Mabel' }],
         });
         await settle();
         expect(r.text()).toContain('No game plugins could be installed.');
@@ -216,9 +214,7 @@ describe('PLUGINS-95: the line tells nothing wanted from on their way from none 
     it('PLUGINS-95: one refused while the chosen ones are on their way still says on their way', async () => {
         const { r } = shellWith([], {
             chosen: 'coming',
-            refused: [
-                { id: 'x', name: 'X', version: '1.0.0', reason: 'It needs a newer GameSlate' },
-            ],
+            refused: [{ id: 'x', name: 'X', version: '1.0.0', reason: 'It needs a newer Mabel' }],
         });
         await settle();
         expect(r.text()).toContain('on their way');

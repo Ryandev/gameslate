@@ -1,4 +1,4 @@
-import { playReachedAfter, type GameState, type SessionEvent } from '@gameslate/sdk';
+import { playReachedAfter, type GameState, type SessionEvent } from '@mabelguide/sdk';
 import {
     emitDiscreteEvents,
     noProgress,

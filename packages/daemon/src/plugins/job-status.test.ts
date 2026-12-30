@@ -1,4 +1,4 @@
-import type { JobStatus } from '@gameslate/sdk';
+import type { JobStatus } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { startedStatus } from '../assets/job-spec.js';
 import { applyJobEvent, LEFT_OUT_WORDS, sayLeftOut } from './job-status.js';

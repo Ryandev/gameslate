@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { deadlineIn } from '@gameslate/sources';
+import { deadlineIn } from '@mabelguide/sources';
 import {
     GameManifestSchema,
     mapPointToWorld,
@@ -13,8 +13,8 @@ import {
     type GamePack,
     type GameState,
     type ServerWsMessage,
-} from '@gameslate/sdk';
-import { GameSlateDaemon, NO_MISSION_LABELS, PackCatalog } from '@gameslate/daemon';
+} from '@mabelguide/sdk';
+import { MabelDaemon, NO_MISSION_LABELS, PackCatalog } from '@mabelguide/daemon';
 import { encodeQrMatrix } from '../packages/web/src/qr.js';
 import { cleanPersistedTurns, sanitizeChatHistoryForLlm } from '../packages/web/src/ai/llm.js';
 
@@ -170,7 +170,7 @@ describe('Daemon Integration: CSP, Sequenced Patches & Event Debounce (C4, H4, H
         );
         fs.writeFileSync(path.join(localAssetsDir, `${OTHER}/icons/mask.webp`), 'RIFFwebp');
 
-        const daemon = new GameSlateDaemon({
+        const daemon = new MabelDaemon({
             port: 0,
             webDistDir: tmpDir,
             localAssetsDir,
@@ -405,7 +405,7 @@ describe('Daemon Integration: CSP, Sequenced Patches & Event Debounce (C4, H4, H
         };
 
         // Start the daemon, ingest OoT state, then stop game (persisting last-session.json)
-        const daemon1 = new GameSlateDaemon({
+        const daemon1 = new MabelDaemon({
             port: 0,
             webDistDir: tmpDir,
             configDir: tmpDir,
@@ -433,7 +433,7 @@ describe('Daemon Integration: CSP, Sequenced Patches & Event Debounce (C4, H4, H
         }
 
         // Restart the daemon cold and connect (simulating fresh iPad Home Screen WebClip)
-        const daemon2 = new GameSlateDaemon({
+        const daemon2 = new MabelDaemon({
             port,
             webDistDir: tmpDir,
             configDir: tmpDir,
@@ -466,7 +466,7 @@ describe('Daemon Integration: CSP, Sequenced Patches & Event Debounce (C4, H4, H
             path.join(tmpDir, 'index.html'),
             '<!doctype html><html><head></head></html>',
         );
-        const daemon = new GameSlateDaemon({
+        const daemon = new MabelDaemon({
             port: 0,
             webDistDir: tmpDir,
             configDir: tmpDir,

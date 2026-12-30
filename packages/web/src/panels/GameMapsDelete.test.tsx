@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { guardNotNull, type JobStatus, type MapsBuilt } from '@gameslate/sdk';
+import { guardNotNull, type JobStatus, type MapsBuilt } from '@mabelguide/sdk';
 import { CHANGED } from '../hooks/usePlugins.js';
 import { gamesOf, type GameEntry, type PluginGame } from '../settings/games-list.js';
 import { pluginsApi, pluginView } from '../testing/plugins.js';
@@ -195,7 +195,7 @@ describe('the Delete popup', () => {
         expect(changed).toHaveBeenCalledTimes(1);
         const said = dialog(r)?.textContent ?? '';
         expect(said).toContain(
-            'The maps are gone, but some files couldn’t be removed yet. GameSlate removes them when it next starts.',
+            'The maps are gone, but some files couldn’t be removed yet. Mabel removes them when it next starts.',
         );
         expect(said).not.toContain('didn’t delete');
         expect(popupButtons(r)).toEqual(['Close']);

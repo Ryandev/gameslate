@@ -7,14 +7,14 @@ import os from 'node:os';
 import { performance } from 'node:perf_hooks';
 import { setImmediate } from 'node:timers';
 
-export const PARTS_ENV = 'GAMESLATE_DEMO_PARTS';
+export const PARTS_ENV = 'MABEL_DEMO_PARTS';
 /* past four the longest game alone decides the time (docs/remote-check.md, "In parts") */
 export const MOST_AT_ONCE = 4;
 /* what a part may use at its peak, with room: a machine short of either runs fewer at once */
 export const THREADS_PER_PART = 4;
 export const BYTES_PER_PART = 2.5 * 1024 ** 3;
 
-/** How many parts run at once: `GAMESLATE_DEMO_PARTS`, or what the machine has room for, 1 to 4. */
+/** How many parts run at once: `MABEL_DEMO_PARTS`, or what the machine has room for, 1 to 4. */
 export function partsAtOnce(
     env = process.env,
     { threads = os.availableParallelism(), freeBytes = os.freemem() } = {},

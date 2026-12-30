@@ -1,4 +1,4 @@
-import type { MapLandmark, PinCategory, PinGlyph } from '@gameslate/sdk';
+import type { MapLandmark, PinCategory, PinGlyph } from '@mabelguide/sdk';
 import type { ReactElement } from 'react';
 import { isBossPin } from './bossPins.js';
 

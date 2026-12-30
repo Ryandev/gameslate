@@ -1,4 +1,4 @@
-import { GS3D_VERTEX_BYTES, meshWithCells } from '@gameslate/sdk';
+import { GS3D_VERTEX_BYTES, meshWithCells } from '@mabelguide/sdk';
 
 /* A made-up paper map as a GS3D mesh: rectangles of one picture laid flat, as Silent Hill's are. */
 

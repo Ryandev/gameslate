@@ -1,5 +1,5 @@
 import type { PsxAttractPlan, PsxSample, PsxWatch, SampleReason } from './psx-attract.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * The sampling loop of a PlayStation attract run, over a running RetroArch given as a `PsxHost`

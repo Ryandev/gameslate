@@ -27,7 +27,7 @@ import {
 export const NOT_OFFERED = 'nothing offers that game';
 export const NOT_THIS_GAMES_FOLDER = "that isn't a folder this game's maps are built from";
 export const NOT_KEPT = "That change didn't hold: it was not kept";
-export const GAME_UNKNOWN = 'GameSlate knows nothing of that game';
+export const GAME_UNKNOWN = 'Mabel knows nothing of that game';
 export const MIXED_LIVE =
     'Some of its games are set on their own: use each game’s switch in Permissions';
 
@@ -139,7 +139,7 @@ export class PermissionWriter {
         return held(now) ? null : NOT_KEPT;
     }
 
-    /** "Let GameSlate read this game". Turning it on forgets a Never and nothing else, so the
+    /** "Let Mabel read this game". Turning it on forgets a Never and nothing else, so the
      * game asks first; it never records an Allow (SETTINGS-258, 259). */
     setRead(gameId: string, on: boolean): string | null {
         const offered = this.host.offered(gameId) !== null;
@@ -473,7 +473,7 @@ export class PermissionWriter {
      * 268, 270). It only reduces, and does nothing the second time. Returns a reason, or null.
      */
     reconcile(announce: boolean): string | null {
-        /* what an older GameSlate reduced since our last write comes in first (SETTINGS-295) */
+        /* what an older Mabel reduced since our last write comes in first (SETTINGS-295) */
         const absorbed = this.host.blocks.permissions.absorbLegacy();
         if (absorbed.kind === 'problem') return absorbed.reason;
         const moved = absorbed.kind === 'absorbed';

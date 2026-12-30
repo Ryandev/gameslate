@@ -4,9 +4,9 @@ import type {
     ReferenceEntry,
     ReferenceSection,
     TimelineEntry,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
-import { createEvaluationContext } from '@gameslate/sdk';
+import { createEvaluationContext } from '@mabelguide/sdk';
 import { packData, state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';
 import { render } from '../testing/render.js';
