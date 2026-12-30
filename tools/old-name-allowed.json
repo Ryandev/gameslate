@@ -159,6 +159,18 @@
       "reason": "temporary: the release the site describes was made under the old name, until 2.5.0"
     },
     {
+      "file": "tools/demo-engine/build-twice.sh",
+      "count": 1,
+      "reason": "the engine's wasm holds this path, and its hash is pinned: it stays until the engine is pinned anew",
+      "words": ["/tmp/gameslate-engine-emcache"]
+    },
+    {
+      "file": "tools/demo-engine/build.sh",
+      "count": 1,
+      "reason": "the engine's wasm holds this path, and its hash is pinned: it stays until the engine is pinned anew",
+      "words": ["/tmp/gameslate-engine-emcache"]
+    },
+    {
       "file": "tools/move-pc-parts.mjs",
       "count": 9,
       "reason": "temporary: goes with the last old name, once the gaming PC is moved"
