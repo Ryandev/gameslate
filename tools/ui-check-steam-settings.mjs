@@ -370,6 +370,8 @@ async function measureSwitch(page) {
     const was = await toggle.getAttribute('aria-checked');
     const handle = await toggle.elementHandle();
     await toggle.focus();
+    /* the page placed focus on a row it drew just now: a press inside the quiet time after that is held */
+    await page.waitForTimeout(QUIET_MS);
     const press = async () => {
         await page.keyboard.press('Enter');
         /* the PC's answer, and the page drawn again from it */
