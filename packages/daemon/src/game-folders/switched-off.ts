@@ -1,7 +1,10 @@
 import path from 'node:path';
+import createDebug from 'debug';
 import { ANY_SUBFOLDER, isWithin, type ReadPlace } from '@gameslate/sdk';
 import { resolvedFolder, writtenPath, type PcGameFolders } from './game-folders.js';
 import type { ReadableInputs } from './input-folders.js';
+
+const debug = createDebug('gameslate:switched-off');
 
 /*
  * A folder the player switched off, inside one that is read (docs/specs/plugin-files.md, FILES-43): its
@@ -15,19 +18,29 @@ export const ALL_INSIDE_OFF =
 
 /** The switched-off folders by where they lead, as the folder rule compares paths. */
 export const offDirs = (blocked: Iterable<string>, pc: PcGameFolders): string[] =>
-    [...blocked].map(name =>
-        pc.host.ruleForm(writtenPath(resolvedFolder(name, pc, 'saved'), pc.homePath)),
-    );
+    [...blocked].flatMap(name => {
+        const leadsTo = writtenPath(resolvedFolder(name, pc, 'saved'), pc.homePath);
+        try {
+            return [pc.host.ruleForm(leadsTo)];
+        } catch (e) {
+            /* Recovered: a saved name that leads to no folder (an agreed folder since forgotten, a
+             * slip in the file) is no path to Windows' rule. It switches nothing off, as
+             * `folderIsBlocked` answers, and must not stop the list or a build */
+            debug('%s: %s', name, e instanceof Error ? e.message : String(e));
+            return [];
+        }
+    });
 
 /** Whether what is in `dir` is left out of a read from `from` (both real folders): a switched-off
- * folder holds it, and that folder isn't around `from`, whose own switch answers for it. */
+ * folder holds it, unless that folder is around `from`, whose own switch answers for what is in it: a
+ * link out of `from`, back into the folder around it, is that folder's (FILES-44). */
 export function isInsideOff(
     at: { dir: string; from: string },
     off: readonly string[],
     pc: Pick<PcGameFolders, 'host'>,
 ): boolean {
     const [dir, from] = [pc.host.ruleForm(at.dir), pc.host.ruleForm(at.from)];
-    return off.some(o => isWithin(dir, o) && !isWithin(from, o));
+    return off.some(o => isWithin(dir, o) && !(isWithin(from, o) && isWithin(dir, from)));
 }
 
 /** What is read from a folder without the switched-off ones in it: why nothing is, when all of it was

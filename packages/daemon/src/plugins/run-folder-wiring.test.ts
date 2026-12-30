@@ -289,6 +289,17 @@ describe('FILES-43, 44: a switched-off folder inside one that is read', () => {
         expect(w.game().build).toMatchObject({ folder: MODS });
     });
 
+    it('FILES-43, 44: read by its own switch, it reads nothing through a link back into the folder around it that is off', async () => {
+        const w = world([outer, { ...inner, files: ['*.o2r', 'tex/*.o2r'] }]);
+        w.put('Games/x/saves', 's.o2r');
+        fs.symlinkSync(path.join(home, 'Games/x/saves'), path.join(home, 'Games/x/mods/tex'));
+        expect(await w.reads(MODS)).toEqual(['Games/x/mods/m.o2r', 'Games/x/mods/tex/s.o2r']);
+        w.off(X);
+        expect(await w.reads(MODS)).toEqual(['Games/x/mods/m.o2r']);
+        const tex = w.places().find(p => p.folder === MODS && p.sub === 'tex');
+        expect(tex).toMatchObject({ blocked: 'folder' });
+    });
+
     it('FILES-43: the question about a found folder marks it too', () => {
         const w = world();
         w.off(MODS);

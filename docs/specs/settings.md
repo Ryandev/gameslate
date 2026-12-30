@@ -1678,7 +1678,8 @@ place, and every reader and builder is given that one answer.
   switching a folder on clears every name it is blocked by. A folder switched off by a link's name is
   saved under its real path too, as an agreed folder is (GAMEDIR-44), so it stays off when the link
   is removed or moved to another folder; Settings still lists it once, by the name that was pressed.
-  One switched off by a link's name before that was so gets its real path when the plugins are loaded.
+  Each time the plugins are loaded, the folder a saved link leads to then is saved too: one switched off
+  before that was so gets its real path, and a link moved since adds the new place beside the old one.
 
 - **SETTINGS-298** A plugin's old "Read the live game" switch off stands as a hold, as its maps
   switch does (SETTINGS-286): each loaded game of the plugin has its live switch written off, and
@@ -2553,7 +2554,8 @@ blocks are on the game's permissions page, the build is on the game's page under
   agreed folder is on, and the game's other folders stay off. So does a yes to a folder agreed to before
   and asked about again (GAMEDIR-46). Without a hold nothing else changes. A folder has one switch for
   every game that reads it, so where another game, of this plugin or another, is held and is offered that
-  very folder too, its hold ends with it, and its other folders stay off (SETTINGS-286, 670). The
+  very folder too, its hold ends with it, and its other folders on the PC stay off (SETTINGS-286, 670);
+  one that isn't there yet starts on when it appears. The
   question names only the game it is for and doesn't say so.
 - **SETTINGS-672** The game's page and the Permissions page agree: a game whose maps are held (its
   own hold or its plugin's) shows every folder blocked on the game's page too, so it says its maps

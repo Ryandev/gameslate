@@ -218,10 +218,13 @@ lines of FILES-06 stay for the terminal, an install's preview and a game's page.
   ones counts as off: no build is offered from it, and the game's maps are said to be paused, never that
   its files are not found. A build that ends badly after files were left out says "Files in a folder you
   switched off were not read. If the maps need them, switch it on in Permissions.", in place of
-  "isn't a file of the game".
+  "isn't a file of the game". A folder the player names to `extract-assets --input-dir` is theirs and isn't
+  filtered (SETTINGS-76). A folder that is off only because another game's folders are all held
+  (SETTINGS-670) is still read for this one until the plugins are next loaded, which switches it off by name.
 - **FILES-44** The other way round, a folder with a switch of its own follows its own, whatever the folder
   around it says, as the page shows: with `~/Games/x` off and `~/Games/x/mods` on, maps are still built
-  from `mods`, and only as that folder itself, never through `x`.
+  from `mods`, and only as that folder itself, never through `x`; a link in `mods` that leads back into
+  the rest of `x` is not read.
 - **FILES-42** A folder in a manifest holds no character that a screen draws as nothing (Unicode's
   default-ignorable ones: a filler, a joiner, a variation selector), as FILES-27 refuses them in a folder a
   `*` reaches, so no folder looks like another. Where a folder is drawn, every space in it shows, and
