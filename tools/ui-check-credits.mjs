@@ -227,7 +227,7 @@ async function checkOwnLinks(page, { game, expect }) {
         );
     const own = await page.locator('.about-section').evaluate(measureOwnLinks);
     const missed = own.filter(l => !l.tapped).map(l => l.text);
-    /* SETTINGS-20, THEME-05: the source, GameSlate's licence, the plugins' permission, the fonts
+    /* SETTINGS-20, THEME-05: the source, Mabel's licence, the plugins' permission, the fonts
      * and the packages */
     expect(
         game,

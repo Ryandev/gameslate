@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PluginsResponse, UpdatesResponse } from '@gameslate/sdk';
+import type { PluginsResponse, UpdatesResponse } from '@mabelguide/sdk';
 import { consentState, prompt } from '../testing/consent.js';
 import { needsYouOf } from './needs-you.js';
 
@@ -58,15 +58,15 @@ describe('what waits on the player', () => {
     });
 
     it.each([
-        ['ready', 'Install', 'GameSlate 2.0.0 is ready'],
-        ['needs-yes', 'Review', 'Review GameSlate 2.0.0'],
-        ['install-failed', 'Try again', 'GameSlate 2.0.0 didn’t install'],
+        ['ready', 'Install', 'Mabel 2.0.0 is ready'],
+        ['needs-yes', 'Review', 'Review Mabel 2.0.0'],
+        ['install-failed', 'Try again', 'Mabel 2.0.0 didn’t install'],
     ])('SETTINGS-342: the app update %s is a row on the Updates page', (kind, action, title) => {
         const rows = needsYouOf({ ...none, updates: updater({ kind, version: '2.0.0' }) });
         expect(rows).toEqual([expect.objectContaining({ action, title, page: 'updates' })]);
     });
 
-    it('SETTINGS-343: GameSlate’s own update still being fetched or turned away is never listed', () => {
+    it('SETTINGS-343: Mabel’s own update still being fetched or turned away is never listed', () => {
         for (const status of [
             { kind: 'available', version: '2.0.0' },
             { kind: 'checking' },

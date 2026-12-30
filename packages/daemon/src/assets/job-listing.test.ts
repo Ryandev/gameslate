@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PluginFault, SwitchedOffError, type AssetSandbox } from '@gameslate/sdk/host';
-import { PLUGIN_FAULT_KINDS } from '@gameslate/sdk';
+import { PluginFault, SwitchedOffError, type AssetSandbox } from '@mabelguide/sdk/host';
+import { PLUGIN_FAULT_KINDS } from '@mabelguide/sdk';
 import type { AssetJob } from './job.js';
 import {
     errorFromWorker,

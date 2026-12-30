@@ -1,4 +1,4 @@
-import type { GameManifest } from '@gameslate/sdk';
+import type { GameManifest } from '@mabelguide/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { oneLayerMap, pin, pos, state } from '../testing/fixtures.js';
 import { renderHook } from '../testing/renderHook.js';

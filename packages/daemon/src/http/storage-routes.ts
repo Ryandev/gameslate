@@ -1,13 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { STORAGE_GAME_ID, type StorageResponse } from '@gameslate/sdk';
-import { monotonicMs } from '@gameslate/sources';
+import { STORAGE_GAME_ID, type StorageResponse } from '@mabelguide/sdk';
+import { monotonicMs } from '@mabelguide/sources';
 import debug from 'debug';
 import { DATA_FOLDERS, folderBytes, inside, newFolderWalk } from '../cli/uninstall.js';
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import type { Route } from './routes.js';
 
-const log = debug('gameslate:storage');
+const log = debug('mabel:storage');
 
 /*
  * Settings → Storage (SETTINGS-410 to 414): GET /api/storage, for a paired device or the PC.
@@ -42,7 +42,7 @@ async function entriesOf(dir: string): Promise<fs.Dirent[]> {
 }
 
 /** Both numbers from one walk: each game's folder first (hard links counted once across them),
- * then the rest of GameSlate's folders, skipping what the games' walks already covered. */
+ * then the rest of Mabel's folders, skipping what the games' walks already covered. */
 async function readStorage(deps: StorageDeps): Promise<StorageResponse> {
     const { home, localAssetsDir } = deps;
     const walk = newFolderWalk();

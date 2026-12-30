@@ -4,7 +4,7 @@ import {
     type GameState,
     type MapTrail,
     type PackData,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { shortenChipText } from '../ai/llm.js';
 import { HELD_PIN_NAME } from '../spoilers/pinSpoilers.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';

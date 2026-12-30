@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ActorFilter, PackData } from '@gameslate/sdk';
+import type { ActorFilter, PackData } from '@mabelguide/sdk';
 import type { ActorNotes } from '../notes/actorNotes.js';
 import { packData, state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';

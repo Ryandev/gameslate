@@ -229,7 +229,7 @@ describe('judgeInputFolder on Windows', () => {
         });
     });
 
-    it("WINDOWS-07: Windows' own folders and GameSlate's own data are refused", () => {
+    it("WINDOWS-07: Windows' own folders and Mabel's own data are refused", () => {
         const disk = fakeDisk({
             ...DISK,
             folders: [
@@ -240,7 +240,7 @@ describe('judgeInputFolder on Windows', () => {
             links: {
                 [`${HOME}\\Games\\sys`]: 'C:\\Windows\\System32',
                 [`${HOME}\\Games\\pd`]: 'C:\\ProgramData\\Microsoft\\Crypto',
-                [`${HOME}\\Games\\own`]: `${HOME}\\.config\\gameslate`,
+                [`${HOME}\\Games\\own`]: `${HOME}\\.config\\mabel`,
             },
         });
         for (const f of ['~/Games/sys', '~/Games/pd'])
@@ -250,7 +250,7 @@ describe('judgeInputFolder on Windows', () => {
             });
         expect(judged('~/Games/own', disk)).toMatchObject({
             verdict: 'forbidden',
-            reason: expect.stringMatching(/GameSlate's own settings$/),
+            reason: expect.stringMatching(/Mabel's own settings$/),
         });
     });
 
@@ -328,22 +328,22 @@ describe('the manifest as written, on Windows', () => {
 });
 
 describe("Windows' never-readable places", () => {
-    it("WINDOWS-07: the player's own files and GameSlate's own folder are refused", () => {
+    it("WINDOWS-07: the player's own files and Mabel's own folder are refused", () => {
         const disk = fakeDisk({
             ...DISK,
-            folders: [...DISK.folders, `${HOME}\\Documents`, 'E:\\GameSlate-2.3.0', 'F:\\OneDrive'],
+            folders: [...DISK.folders, `${HOME}\\Documents`, 'E:\\Mabel-2.3.0', 'F:\\OneDrive'],
             links: {
                 [`${HOME}\\Games\\docs`]: `${HOME}\\Documents`,
-                [`${HOME}\\Games\\app`]: 'E:\\GameSlate-2.3.0',
+                [`${HOME}\\Games\\app`]: 'E:\\Mabel-2.3.0',
                 [`${HOME}\\Games\\od`]: 'F:\\OneDrive',
             },
         });
-        const env = { GAMESLATE_APP_DIR: 'E:\\GameSlate-2.3.0', OneDrive: 'F:\\OneDrive' };
+        const env = { MABEL_APP_DIR: 'E:\\Mabel-2.3.0', OneDrive: 'F:\\OneDrive' };
         expect(judged('~/Games/docs', disk, env)).toMatchObject({
             reason: expect.stringMatching(/your own files$/),
         });
         expect(judged('~/Games/app', disk, env)).toMatchObject({
-            reason: expect.stringMatching(/GameSlate's own files$/),
+            reason: expect.stringMatching(/Mabel's own files$/),
         });
         expect(judged('~/Games/od', disk, env)).toMatchObject({
             reason: expect.stringMatching(/your own files$/),

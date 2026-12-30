@@ -1,4 +1,4 @@
-import type { MapLayer } from '@gameslate/sdk';
+import type { MapLayer } from '@mabelguide/sdk';
 import type { FloorExit } from './floorExits.js';
 
 /*

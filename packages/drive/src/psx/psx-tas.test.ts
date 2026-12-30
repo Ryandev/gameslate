@@ -3,7 +3,7 @@ import { storedZip } from '../common/zip.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { psxPlatform } from '@gameslate/sources/consoles/psx';
+import { psxPlatform } from '@mabelguide/sources/consoles/psx';
 import { parsePsxPresses, planPsxTas, psxTasInput } from './psx-tas.js';
 import { checkPsxBios, serialRegion } from './psx-bios.js';
 import { withoutPath } from '../common/without-path.js';

@@ -5,7 +5,7 @@ import type { GameManifest } from '../registry.js';
 /*
  * A pin whose `category` its pack doesn't declare in `catalogue.pinCategories` still draws and is
  * still offered, but the player gets no toggle for it, so a spoiler can't be hidden. The plugin
- * author must hear about it; a player's map must not break over it. So `gameslate-plugin
+ * author must hear about it; a player's map must not break over it. So `mabel-plugin
  * validate` refuses registry pins like this, and an extraction writes extracted ones and reports
  * them (`extract-assets` exits 1).
  */

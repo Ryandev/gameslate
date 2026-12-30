@@ -51,10 +51,10 @@ export function stepsFor(argv, localPlugins = []) {
 
 function main(argv) {
     const before = key();
-    const localPlugins = localPluginDirs(findLocalEnv('GAMESLATE_LOCAL_PLUGINS'));
+    const localPlugins = localPluginDirs(findLocalEnv('MABEL_LOCAL_PLUGINS'));
     if (localPlugins.length > 0)
         console.log(
-            'verify: GAMESLATE_LOCAL_PLUGINS is set, so the demo runs here, over the dist/ a deploy ships, never on the PC',
+            'verify: MABEL_LOCAL_PLUGINS is set, so the demo runs here, over the dist/ a deploy ships, never on the PC',
         );
     for (const args of stepsFor(argv, localPlugins)) {
         const step = args.join(' ');

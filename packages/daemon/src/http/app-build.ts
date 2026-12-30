@@ -4,7 +4,7 @@ import type { Route } from './routes.js';
 
 /* SHELL-67: which web app the PC serves. A page compares this with its own and reloads when they
  * differ. It is the built `index.html`'s own /assets/ file names (content-hashed by the build, so
- * they change exactly when the app does), never GameSlate's version number: a deploy to the PC
+ * they change exactly when the app does), never Mabel's version number: a deploy to the PC
  * changes the app and not the number. The page reads the same names from the document it loaded
  * (`buildOfDocument` in the web app's session/appUpdate.ts), so the two spell it the same way. */
 

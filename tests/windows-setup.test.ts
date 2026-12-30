@@ -17,15 +17,15 @@ import { crlf } from '../tools/package-windows-tester.mjs';
 /*
  * The tester's Windows setup, launcher and README (docs/specs/windows.md, WINDOWS-13..25). The
  * script's text is checked everywhere; its functions and a -WhatIf dry run run in Windows
- * PowerShell only when asked (GAMESLATE_WINDOWS_LIVE=1, on Windows or on WSL, which has
+ * PowerShell only when asked (MABEL_WINDOWS_LIVE=1, on Windows or on WSL, which has
  * powershell.exe; the Windows CI job asks), never adding a firewall rule, never in a real
  * RetroArch's folder.
  */
 
 const DIR = path.resolve(import.meta.dirname, '..', 'deploy', 'windows');
-const SETUP = fs.readFileSync(path.join(DIR, 'Setup-GameSlate.ps1'), 'utf8');
-const LAUNCHER = fs.readFileSync(path.join(DIR, 'GameSlate.cmd'), 'utf8');
-const SETUP_CMD = fs.readFileSync(path.join(DIR, 'Setup-GameSlate.cmd'), 'utf8');
+const SETUP = fs.readFileSync(path.join(DIR, 'Setup-Mabel.ps1'), 'utf8');
+const LAUNCHER = fs.readFileSync(path.join(DIR, 'Mabel.cmd'), 'utf8');
+const SETUP_CMD = fs.readFileSync(path.join(DIR, 'Setup-Mabel.cmd'), 'utf8');
 /* its words with each run of spaces and line breaks as one space: wrapping isn't wording */
 const README = fs.readFileSync(path.join(DIR, 'README-tester.md'), 'utf8').replace(/\s+/g, ' ');
 
@@ -101,7 +101,7 @@ describe('the setup script, as written', () => {
 
     it('DISC-04: the setup no longer asks for the disc; its undo forgets either name, each with a yes', () => {
         expect(SETUP).not.toMatch(/Step-Disc|OpenFileDialog|\$Disc\b/);
-        expect(fn('Undo-Disc')).toMatch(/@\('GAMESLATE_NETCMD_DISC', 'GAMESLATE_DISC'\)/);
+        expect(fn('Undo-Disc')).toMatch(/@\('MABEL_NETCMD_DISC', 'MABEL_DISC'\)/);
     });
 
     it("WINDOWS-19: undo takes an earlier setup's RetroArch changes back first, the block rule only once the port is off", () => {
@@ -117,27 +117,27 @@ describe('the setup script, as written', () => {
 });
 
 describe('the launcher and the README', () => {
-    it("WINDOWS-13, TRAY-07: GameSlate.cmd runs the zip's own GameSlate.exe, asks GameSlate to open its page on its first start", () => {
-        expect(LAUNCHER).toMatch(/^"%HERE%app\\GameSlate\.exe"$/m);
+    it("WINDOWS-13, TRAY-07: Mabel.cmd runs the zip's own Mabel.exe, asks Mabel to open its page on its first start", () => {
+        expect(LAUNCHER).toMatch(/^"%HERE%app\\Mabel\.exe"$/m);
         /* WINDOWS-27: no node.exe left to run */
         expect(LAUNCHER).not.toMatch(/node\.exe/);
         expect(LAUNCHER).toMatch(
-            /^if not defined GAMESLATE_OPEN_PAGE set "GAMESLATE_OPEN_PAGE=first-run"$/m,
+            /^if not defined MABEL_OPEN_PAGE set "MABEL_OPEN_PAGE=first-run"$/m,
         );
-        expect(LAUNCHER).toMatch(/^set "GAMESLATE_WEB_DIR=%HERE%app\\web"$/m);
-        expect(LAUNCHER).toMatch(/^set "GAMESLATE_APP_DIR=%HERE:~0,-1%"$/m);
+        expect(LAUNCHER).toMatch(/^set "MABEL_WEB_DIR=%HERE%app\\web"$/m);
+        expect(LAUNCHER).toMatch(/^set "MABEL_APP_DIR=%HERE:~0,-1%"$/m);
         /* the disc is found by itself, or named in the environment Explorer hands it (DISC-01, 04) */
         expect(LAUNCHER).not.toMatch(/reg query/);
     });
 
-    it('TRAY-01: double-clicked, GameSlate.cmd starts itself again in a console host with no window, and returns', () => {
+    it('TRAY-01: double-clicked, Mabel.cmd starts itself again in a console host with no window, and returns', () => {
         const lines = LAUNCHER.split(/\r?\n/);
         const start = lines.findIndex(l => /^start /i.test(l));
         expect(lines[start]).toBe(
             'start "" "%CONHOST%" --headless "%SystemRoot%\\System32\\cmd.exe" /d /c ""%~f0" %HIDDEN%"',
         );
         /* the real System32's console host, from a 32-bit cmd too (the installer's 32-bit Setup.exe
-         * starts one for "Run GameSlate now", and there System32 is SysWOW64, with no conhost.exe;
+         * starts one for "Run Mabel now", and there System32 is SysWOW64, with no conhost.exe;
          * INSTALLER-05, found on the laptop 2026-12-18) */
         const conhost = lines.indexOf('set "CONHOST=%SystemRoot%\\System32\\conhost.exe"');
         expect(conhost).toBeGreaterThan(-1);
@@ -155,34 +155,32 @@ describe('the launcher and the README', () => {
         ]);
         const said = lines.indexOf(':nohidden');
         expect(lines.slice(said + 1, said + 5).join('\n')).toMatch(
-            /^echo Windows wouldn't start GameSlate without a window[\s\S]*\npause\nexit \/b 1$/,
+            /^echo Windows wouldn't start Mabel without a window[\s\S]*\npause\nexit \/b 1$/,
         );
         expect(lines.indexOf('if "%~1"=="--hidden" goto hidden')).toBeLessThan(start);
         /* no app folder (an update put in place half way): said in the window, before any start */
-        expect(lines.indexOf('if not exist "%HERE%app\\gameslate.mjs" goto noapp')).toBeLessThan(
-            start,
-        );
-        /* nor its GameSlate.exe (an antivirus may take an unsigned exe away: WINDOWS-27) */
-        const noExe = lines.indexOf('if not exist "%HERE%app\\GameSlate.exe" goto noapp');
+        expect(lines.indexOf('if not exist "%HERE%app\\mabel.mjs" goto noapp')).toBeLessThan(start);
+        /* nor its Mabel.exe (an antivirus may take an unsigned exe away: WINDOWS-27) */
+        const noExe = lines.indexOf('if not exist "%HERE%app\\Mabel.exe" goto noapp');
         expect(noExe).toBeGreaterThan(0);
         expect(noExe).toBeLessThan(start);
         const noapp = lines.indexOf(':noapp');
         expect(lines.slice(noapp + 1, noapp + 6).join('\n')).toMatch(
-            /^echo GameSlate's app folder, or its GameSlate\.exe, is missing[\s\S]*rename update\\previous to app[\s\S]*antivirus took GameSlate\.exe away[\s\S]*\npause\nexit \/b 1$/,
+            /^echo Mabel's app folder, or its Mabel\.exe, is missing[\s\S]*rename update\\previous to app[\s\S]*antivirus took Mabel\.exe away[\s\S]*\npause\nexit \/b 1$/,
         );
         /* the one start: the hidden copy never starts another */
         expect(lines.filter(l => /^start /i.test(l))).toHaveLength(1);
     });
 
-    it('TRAY-14: before it starts GameSlate, GameSlate.cmd opens one already running, and stops in its window when another program holds the port', () => {
+    it('TRAY-14: before it starts Mabel, Mabel.cmd opens one already running, and stops in its window when another program holds the port', () => {
         const lines = LAUNCHER.split(/\r?\n/);
         const start = lines.findIndex(l => /^start /i.test(l));
-        const open = lines.indexOf('"%HERE%app\\GameSlate.exe" open');
+        const open = lines.indexOf('"%HERE%app\\Mabel.exe" open');
         expect(open).toBeGreaterThan(
-            lines.indexOf('if not exist "%HERE%app\\gameslate.mjs" goto noapp'),
+            lines.indexOf('if not exist "%HERE%app\\mabel.mjs" goto noapp'),
         );
         /* the log `open` writes is in the folder it's told */
-        expect(lines.indexOf('set "GAMESLATE_APP_DIR=%HERE:~0,-1%"')).toBeLessThan(open);
+        expect(lines.indexOf('set "MABEL_APP_DIR=%HERE:~0,-1%"')).toBeLessThan(open);
         expect(lines.slice(open + 1, open + 8)).toEqual([
             'set "OPEN=%ERRORLEVEL%"',
             `if "%OPEN%"=="${OPEN_EXIT.opened}" exit /b 0`,
@@ -195,10 +193,10 @@ describe('the launcher and the README', () => {
         /* UPDATES-21: a build on its trial may be the one that can't answer `open`: the hidden
          * copy starts at once, to put it back if it doesn't start */
         expect(lines.indexOf('if exist "%HERE%update\\trial" goto starthidden')).toBeGreaterThan(
-            lines.indexOf('if not exist "%HERE%app\\GameSlate.exe" goto noapp'),
+            lines.indexOf('if not exist "%HERE%app\\Mabel.exe" goto noapp'),
         );
         expect(lines.indexOf('if exist "%HERE%update\\trial" goto starthidden')).toBeLessThan(open);
-        /* an opened GameSlate's exit is no restart */
+        /* an opened Mabel's exit is no restart */
         expect(OPEN_EXIT.opened).not.toBe(RESTART_TO_UPDATE);
         /* `open` said what holds the port; the window waits for a key */
         const held = lines.indexOf(':portheld');
@@ -209,31 +207,31 @@ describe('the launcher and the README', () => {
         ]);
         const failed = lines.indexOf(':nocheck');
         expect(lines.slice(failed + 1, failed + 5).join('\n')).toMatch(
-            /^echo GameSlate couldn't check whether it's already running, or open it \(exit code %OPEN%\)[\s\S]*\npause\nexit \/b 1$/,
+            /^echo Mabel couldn't check whether it's already running, or open it \(exit code %OPEN%\)[\s\S]*\npause\nexit \/b 1$/,
         );
-        expect(README).toMatch(/Starting GameSlate again while it runs\s+opens it in your browser/);
+        expect(README).toMatch(/Starting Mabel again while it runs\s+opens it in your browser/);
     });
 
-    it('TRAY-11: the hidden copy writes everything to GameSlate.log, keeping the start before, and never waits on a key', () => {
+    it('TRAY-11: the hidden copy writes everything to Mabel.log, keeping the start before, and never waits on a key', () => {
         const lines = LAUNCHER.split(/\r?\n/);
         const hidden = lines.indexOf(':hiddenopen');
         expect(lines.slice(hidden + 1, hidden + 3)).toEqual(['set "OPEN_NOW=yes"', ':hidden']);
         expect(lines.slice(hidden + 3, hidden + 7)).toEqual([
             'set "KEPT=yes"',
-            'if exist "%HERE%GameSlate.log" move /y "%HERE%GameSlate.log" "%HERE%GameSlate.previous.log" >nul 2>nul || set "KEPT=no"',
-            'call :run >> "%HERE%GameSlate.log" 2>&1',
+            'if exist "%HERE%Mabel.log" move /y "%HERE%Mabel.log" "%HERE%Mabel.previous.log" >nul 2>nul || set "KEPT=no"',
+            'call :run >> "%HERE%Mabel.log" 2>&1',
             'exit /b %ERRORLEVEL%',
         ]);
         /* a log that couldn't be kept is said in the new one */
         expect(lines).toContain(
-            'if "%KEPT%"=="no" echo The last start\'s log couldn\'t be kept as GameSlate.previous.log: this log goes on from it.',
+            'if "%KEPT%"=="no" echo The last start\'s log couldn\'t be kept as Mabel.previous.log: this log goes on from it.',
         );
         /* a pause with no window would wait for ever: only the visible copy may say "press a key" */
         const pauses = lines.flatMap((l, i) => (/^\s*pause\b/i.test(l) ? [i] : []));
         expect(pauses.every(i => i < hidden)).toBe(true);
     });
 
-    it("TRAY-12, TRAY-13, TRAY-14: CI starts the zip's GameSlate.cmd on Windows, reads the tray's menu back, chooses Restart in it, posts Restart, Factory reset (answering its question No, then Yes) and Quit to its window, double-clicks it again while it runs and on a held port, and exits a Node with the tray up", () => {
+    it("TRAY-12, TRAY-13, TRAY-14: CI starts the zip's Mabel.cmd on Windows, reads the tray's menu back, chooses Restart in it, posts Restart, Factory reset (answering its question No, then Yes) and Quit to its window, double-clicks it again while it runs and on a held port, and exits a Node with the tray up", () => {
         const ci = fs.readFileSync(path.join(DIR, '../../.github/workflows/ci.yml'), 'utf8');
         const job = ci.slice(ci.indexOf('\n  windows:\n'), ci.indexOf('\n  windows-launcher:\n'));
         expect(job).toMatch(
@@ -274,9 +272,9 @@ describe('the launcher and the README', () => {
         expect(logged).toEqual([`${RESET.RESET_FAILED_LOGGED}EPERM: rename`]);
     });
 
-    it('WINDOWS-21: Setup-GameSlate.cmd runs the setup past PowerShell\u2019s policy for unsigned scripts, for that run only', () => {
+    it('WINDOWS-21: Setup-Mabel.cmd runs the setup past PowerShell\u2019s policy for unsigned scripts, for that run only', () => {
         expect(SETUP_CMD).toMatch(
-            /^powershell\.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Setup-GameSlate\.ps1" %\*$/m,
+            /^powershell\.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Setup-Mabel\.ps1" %\*$/m,
         );
         /* a failure stays on screen */
         expect(SETUP_CMD).toMatch(/^if errorlevel 1 \($/m);
@@ -288,14 +286,14 @@ describe('the launcher and the README', () => {
     it('WINDOWS-20: the README says what it does, each change and its undo, the disc, no BIOS, unsigned, updates off until turned on, a build that didn’t start put back (UPDATES-26), logs', () => {
         for (const said of [
             /second screen/,
-            /Setup-GameSlate\.cmd -Undo/,
-            /runs as administrator, GameSlate can't read it/,
-            /An earlier GameSlate setup changed RetroArch/,
-            /retroarch\.cfg\.gameslate-<date>\.bak/,
+            /Setup-Mabel\.cmd -Undo/,
+            /runs as administrator, Mabel can't read it/,
+            /An earlier Mabel setup changed RetroArch/,
+            /retroarch\.cfg\.mabel-<date>\.bak/,
             /no longer changes RetroArch's settings/,
             /port 4310/,
-            /GAMESLATE_NETCMD_DISC/,
-            /GAMESLATE_DISC/,
+            /MABEL_NETCMD_DISC/,
+            /MABEL_DISC/,
             /Your own dump of Castlevania: Symphony of the Night/,
             /PCSX-ReARMed needs no BIOS/,
             /isn't signed/,
@@ -305,21 +303,21 @@ describe('the launcher and the README', () => {
             /puts the build before it back by\s+itself/,
             /didn't start, so the version before\s+it was put back\./,
             /user name/,
-            /group is "GameSlate"/,
+            /group is "Mabel"/,
         ])
             expect(README).toMatch(said);
     });
 });
 
 describe('the README and the tray', () => {
-    it('TRAY-11, TRAY-03, TRAY-13: the README says GameSlate lives in the tray, what its menu holds, and to send GameSlate.log', () => {
+    it('TRAY-11, TRAY-03, TRAY-13: the README says Mabel lives in the tray, what its menu holds, and to send Mabel.log', () => {
         for (const said of [
             /It lives in the tray, by the clock/,
             /under the \^ arrow/,
-            /Then your browser opens GameSlate\. Starting GameSlate again while it runs opens it in your browser\./,
-            /Open GameSlate, Connect a phone or tablet \(opens GameSlate with a code to scan\), Restart GameSlate \(if your phone stops following the game\), Reset\s+pairing \(removes every phone and tablet you added, after asking\) and Quit GameSlate/,
-            /send GameSlate\.log from GameSlate's folder/,
-            /GameSlate\.previous\.log/,
+            /Then your browser opens Mabel\. Starting Mabel again while it runs opens it in your browser\./,
+            /Open Mabel, Connect a phone or tablet \(opens Mabel with a code to scan\), Restart Mabel \(if your phone stops following the game\), Reset\s+pairing \(removes every phone and tablet you added, after asking\) and Quit Mabel/,
+            /send Mabel\.log from Mabel's folder/,
+            /Mabel\.previous\.log/,
         ])
             expect(README).toMatch(said);
         expect(README).not.toMatch(/close its window/);
@@ -348,16 +346,16 @@ describe('the launcher swaps in an update', () => {
     it('UPDATES-16: before the start, with no ( ) block around a path, again only on exit code 75; run on Windows by CI', () => {
         const lines = LAUNCHER.split(/\r?\n/);
         const at = (line: string) => lines.indexOf(line);
-        expect(at('if exist "%HERE%update\\next\\gameslate.mjs" call :swap')).toBeGreaterThan(0);
-        expect(at('if exist "%HERE%update\\next\\gameslate.mjs" call :swap')).toBeLessThan(
-            at('"%HERE%app\\GameSlate.exe"'),
+        expect(at('if exist "%HERE%update\\next\\mabel.mjs" call :swap')).toBeGreaterThan(0);
+        expect(at('if exist "%HERE%update\\next\\mabel.mjs" call :swap')).toBeLessThan(
+            at('"%HERE%app\\Mabel.exe"'),
         );
-        expect(lines[at('"%HERE%app\\GameSlate.exe"') + 1]).toBe('set "CODE=%ERRORLEVEL%"');
+        expect(lines[at('"%HERE%app\\Mabel.exe"') + 1]).toBe('set "CODE=%ERRORLEVEL%"');
         /* the code the daemon exits with to hand over a staged build */
         expect(LAUNCHER.split(/\r?\n/)).toContain(
             `if not "%CODE%"=="${RESTART_TO_UPDATE}" goto stopped`,
         );
-        /* a ( ) block would end at the ")" of a folder named "GameSlate-2.4.0 (1)" */
+        /* a ( ) block would end at the ")" of a folder named "Mabel-2.4.0 (1)" */
         expect(LAUNCHER).not.toMatch(/\(\s*$/m);
         expect(LAUNCHER).toMatch(/^move "%HERE%app" "%HERE%update\\previous" >nul 2>nul$/m);
         expect(LAUNCHER).toMatch(/^move "%HERE%update\\next" "%HERE%app" >nul 2>nul$/m);
@@ -370,7 +368,7 @@ describe('the launcher swaps in an update', () => {
 });
 
 /* Windows PowerShell, on Windows or through WSL's interop, from a copy in Windows' own temp folder */
-const LIVE = process.env.GAMESLATE_WINDOWS_LIVE === '1';
+const LIVE = process.env.MABEL_WINDOWS_LIVE === '1';
 const ON_WINDOWS = process.platform === 'win32';
 
 function windowsTemp(): { linux: string; windows: string } {
@@ -440,19 +438,16 @@ function runWindows(
     }
 }
 
-describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_LIVE=1)', () => {
+describe.runIf(LIVE)('the setup script in Windows PowerShell (MABEL_WINDOWS_LIVE=1)', () => {
     const temp = LIVE ? windowsTemp() : { linux: '', windows: '' };
-    const run = `gameslate-wintester-${process.pid}`;
+    const run = `mabel-wintester-${process.pid}`;
     const linuxDir = path.join(temp.linux, run);
     const winDir = `${temp.windows}${run}`;
     if (LIVE) {
         fs.mkdirSync(linuxDir, { recursive: true });
-        fs.copyFileSync(
-            path.join(DIR, 'Setup-GameSlate.ps1'),
-            path.join(linuxDir, 'Setup-GameSlate.ps1'),
-        );
+        fs.copyFileSync(path.join(DIR, 'Setup-Mabel.ps1'), path.join(linuxDir, 'Setup-Mabel.ps1'));
     }
-    const script = `${winDir}\\Setup-GameSlate.ps1`;
+    const script = `${winDir}\\Setup-Mabel.ps1`;
     afterAll(() => fs.rmSync(linuxDir, { recursive: true, force: true }));
     const call = (expr: string) =>
         powershell(['-Command', `. '${script}' -FunctionsOnly; ${expr}`], linuxDir);
@@ -534,7 +529,7 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_
         () => {
             const e = earlier('earlier-yes', true);
             const out = offerBack(e.state, { yes: true, blockRule: true });
-            expect(out).toMatch(/an earlier GameSlate setup changed RetroArch's network command/);
+            expect(out).toMatch(/an earlier Mabel setup changed RetroArch's network command/);
             expect(cfgOf(e)).toBe('video_driver = "gl"\r\nnetwork_cmd_enable = "false"\r\n');
             expect(fs.existsSync(path.join(e.linux, 'state.json'))).toBe(false);
             expect(out).toMatch(/backup the earlier setup made beside it .* is left/);
@@ -659,7 +654,7 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_
     });
 
     it(
-        'WINDOWS-21, WINDOWS-14: from a downloaded zip (Mark of the Web) under the default policy, Setup-GameSlate.cmd runs the setup, and -WhatIf changes nothing',
+        'WINDOWS-21, WINDOWS-14: from a downloaded zip (Mark of the Web) under the default policy, Setup-Mabel.cmd runs the setup, and -WhatIf changes nothing',
         { timeout: 600_000 },
         () => {
             /* unpacked as Explorer does: every file marked from the Internet zone (measured on
@@ -667,7 +662,7 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_
              * Windows' line endings, as the zip has them */
             const marked = path.join(linuxDir, 'marked');
             fs.mkdirSync(marked);
-            for (const f of ['Setup-GameSlate.ps1', 'Setup-GameSlate.cmd'])
+            for (const f of ['Setup-Mabel.ps1', 'Setup-Mabel.cmd'])
                 fs.writeFileSync(
                     path.join(marked, f),
                     crlf(fs.readFileSync(path.join(DIR, f), 'utf8')),
@@ -683,7 +678,7 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_
             const discBefore = execFileSync('powershell.exe', [
                 '-NoProfile',
                 '-Command',
-                "[Environment]::GetEnvironmentVariable('GAMESLATE_NETCMD_DISC', 'User')",
+                "[Environment]::GetEnvironmentVariable('MABEL_NETCMD_DISC', 'User')",
             ]).toString();
 
             /* the script itself is refused, as "Run with PowerShell" would be: the mark holds */
@@ -694,7 +689,7 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_
                         '-NoProfile',
                         '-NonInteractive',
                         '-File',
-                        `${winDir}\\marked\\Setup-GameSlate.ps1`,
+                        `${winDir}\\marked\\Setup-Mabel.ps1`,
                         '-WhatIf',
                     ],
                     linuxDir,
@@ -706,7 +701,7 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_
 
             const { out, code } = runWindows(
                 'cmd.exe',
-                ['/d', '/c', `${winDir}\\marked\\Setup-GameSlate.cmd`, '-WhatIf'],
+                ['/d', '/c', `${winDir}\\marked\\Setup-Mabel.cmd`, '-WhatIf'],
                 linuxDir,
                 policyEnv('Restricted'),
             );
@@ -717,11 +712,11 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_
             expect(out).not.toMatch(/allow inbound TCP 4310/);
             expect(out).toMatch(/Let other devices on this network connect/);
             /* the disc is found by itself: the setup asks nothing about it (DISC-04) */
-            expect(out).not.toMatch(/GAMESLATE_(NETCMD_)?DISC|the disc/);
+            expect(out).not.toMatch(/MABEL_(NETCMD_)?DISC|the disc/);
             const discAfter = execFileSync('powershell.exe', [
                 '-NoProfile',
                 '-Command',
-                "[Environment]::GetEnvironmentVariable('GAMESLATE_NETCMD_DISC', 'User')",
+                "[Environment]::GetEnvironmentVariable('MABEL_NETCMD_DISC', 'User')",
             ]).toString();
             expect(discAfter).toBe(discBefore);
         },

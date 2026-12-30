@@ -1,7 +1,7 @@
 /*
  * Folds and appends by loop, never by spreading an array into a call: the core's QuickJS sandbox
  * refuses a call of more than 65535 arguments where Node takes far more, so `Math.min(...xs)` over
- * a big map passes vitest and fails in the sandbox (`gameslate-plugin build` refuses the spread).
+ * a big map passes vitest and fails in the sandbox (`mabel-plugin build` refuses the spread).
  */
 
 import { guard } from './guard.js';

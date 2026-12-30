@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { PairingView } from '@gameslate/sdk';
+import type { PairingView } from '@mabelguide/sdk';
 import type { PairingApi } from '../hooks/usePairing.js';
 
 /** Pairing as Settings sees it, seen as `view` (the PC's own page with nothing paired unless

@@ -5,8 +5,8 @@ import {
     type Os,
     type ProcessEntry,
     type ProcessMemory,
-} from '@gameslate/sources';
-import { guardNotNull } from '@gameslate/sdk';
+} from '@mabelguide/sources';
+import { guardNotNull } from '@mabelguide/sdk';
 
 /* The emulators running on Windows as the reader sees them (process-attach.ts): listed, told apart
  * through the limited query right, and opened for reading (docs/specs/windows-memory.md, WINMEM-02). */
@@ -30,11 +30,11 @@ export interface EmulatorAccess {
 }
 
 /** The emulators the OS's process view lists (known ones only, never this process), opened by
- * id for reading (OSPROC-06). Binds the OS now, so a Windows zip without koffi.node stops GameSlate
+ * id for reading (OSPROC-06). Binds the OS now, so a Windows zip without koffi.node stops Mabel
  * as it starts the reader, naming the file (WINMEM-09, OSPROC-07), not at a first look that may
  * never come. */
 export function osEmulators(os: Os): EmulatorAccess {
-    /* bound now, so a zip without koffi.node stops GameSlate as it starts the reader, naming the
+    /* bound now, so a zip without koffi.node stops Mabel as it starts the reader, naming the
      * file (WINMEM-09, OSPROC-07), not at the first look that may never come */
     os.bind();
     const processes = processesOf(os);

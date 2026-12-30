@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { encodePng } from '@gameslate/sources';
-import { findViCurrIfSet, readScreen } from '@gameslate/sources/consoles/n64';
+import { encodePng } from '@mabelguide/sources';
+import { findViCurrIfSet, readScreen } from '@mabelguide/sources/consoles/n64';
 import { type Watch, snapshotLua, snapshotName } from './bizhawk.js';
 import { type Poke, markPokedSnapshots } from './poke.js';
 import { rdramMemory } from './retroarch-state.js';
@@ -12,7 +12,7 @@ import {
     runBizhawkMovie,
 } from '../common/bizhawk-run.js';
 import { type RunReader, bytesOf, copyOf, sizeOf } from '../common/run-files.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /* the run's API in one place for drive.ts, m64-run.ts and the tests */
 export {

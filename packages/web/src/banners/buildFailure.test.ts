@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { JobStatus } from '@gameslate/sdk';
+import type { JobStatus } from '@mabelguide/sdk';
 import {
     buildFailureWhy,
     failureAfterWhy,

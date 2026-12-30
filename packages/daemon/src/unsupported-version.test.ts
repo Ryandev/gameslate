@@ -1,4 +1,4 @@
-import { guardNotNull, UnsupportedVersionSchema, type PluginManifest } from '@gameslate/sdk';
+import { guardNotNull, UnsupportedVersionSchema, type PluginManifest } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { KNOWN_PLUGINS, type KnownEntry } from './install/known-plugins.js';
 import { unsupportedVersionNotice } from './unsupported-version.js';
@@ -23,7 +23,7 @@ function listing(
             },
         ],
     };
-    return [{ ...base, repo: over.repo ?? 'Someone/gameslate-a', manifest }];
+    return [{ ...base, repo: over.repo ?? 'Someone/mabelguide-a', manifest }];
 }
 
 describe('unsupportedVersionNotice', () => {
@@ -69,7 +69,7 @@ describe('unsupportedVersionNotice', () => {
             { gameId: 'game-a', buildId: 'abc' },
             listing([{ id: 'x' }]),
         );
-        expect(notice.supportUrl).toBe('https://github.com/Someone/gameslate-a/issues');
+        expect(notice.supportUrl).toBe('https://github.com/Someone/mabelguide-a/issues');
         expect(
             unsupportedVersionNotice(
                 { gameId: 'game-a', buildId: 'abc' },
@@ -160,7 +160,7 @@ describe('unsupportedVersionNotice', () => {
         });
         expect(notice.game).toBe('The Legend of Zelda: Ocarina of Time (Ship of Harkinian)');
         expect(notice.supportUrl).toBe(
-            'https://github.com/Ryandev/gameslate-shipofharkinian/issues',
+            'https://github.com/mabelguide/mabelguide-shipofharkinian/issues',
         );
     });
 

@@ -7,7 +7,7 @@ import {
     type ReferenceEntry,
     type ReferenceRow,
     type SpoilerView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { useRef, useState } from 'react';
 import { useBoxInView } from './useBoxInView.js';
 import { PadDrawing } from './PadDrawing.js';

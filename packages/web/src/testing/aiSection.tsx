@@ -1,4 +1,4 @@
-import { guardNotNull } from '@gameslate/sdk';
+import { guardNotNull } from '@mabelguide/sdk';
 import { act, useState } from 'react';
 import { vi } from 'vitest';
 import type { LlmSettings } from '../ai/ai-settings.js';

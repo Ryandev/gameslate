@@ -1,6 +1,6 @@
-import type { EvaluationContext, GameState, GuideStatus, ReferenceEntry } from '@gameslate/sdk';
+import type { EvaluationContext, GameState, GuideStatus, ReferenceEntry } from '@mabelguide/sdk';
 import { AskOnly } from '../chat/canAsk.js';
-import { evaluate } from '@gameslate/sdk';
+import { evaluate } from '@mabelguide/sdk';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { entryIconSrc } from '../prompt/guide-context.js';
 import { IconChat, IconRoute, IconUnknown } from '../icons.js';

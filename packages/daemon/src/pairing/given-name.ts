@@ -1,4 +1,4 @@
-import { DEVICE_NAME_MAX } from '@gameslate/sdk';
+import { DEVICE_NAME_MAX } from '@mabelguide/sdk';
 
 /*
  * The rule a typed device name must pass on the PC (docs/specs/pairing.md, PAIRING-138). The name

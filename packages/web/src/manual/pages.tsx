@@ -5,11 +5,11 @@ import type {
     ManualKind,
     ManualSection,
     ReferenceSection,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { GuideContext } from '../prompt/guide-context.js';
 import type { EnemyFocus } from '../hooks/useEnemyFocus.js';
 import type { ActorNotes, ActorPictureSrc } from '../notes/actorNotes.js';
-import type { ActorNotesReference } from '@gameslate/sdk';
+import type { ActorNotesReference } from '@mabelguide/sdk';
 import { BestiaryPage } from './BestiaryPage.js';
 import { ControlsPage } from './ControlsPage.js';
 import { ItemsPage } from './ItemsPage.js';

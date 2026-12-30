@@ -1,5 +1,5 @@
 {
-  "name": "gameslate-{{id}}",
+  "name": "mabelguide-{{id}}",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,9 +9,9 @@
     "typecheck": "tsc --noEmit",
     "lint:caps": "node tools/lint-caps.mjs",
     "test": "vitest run",
-    "build": "gameslate-plugin build plugin --out dist/{{id}} --tested-with {{coreVersion}}",
-    "validate": "gameslate-plugin validate dist/{{id}}",
-    "support": "gameslate-plugin support plugin --built dist/{{id}}",
+    "build": "mabel-plugin build plugin --out dist/{{id}} --tested-with {{coreVersion}}",
+    "validate": "mabel-plugin validate dist/{{id}}",
+    "support": "mabel-plugin support plugin --built dist/{{id}}",
     "check": "node tools/wait-for-quiet.mjs -- yarn run check:run",
     "check:run": "yarn typecheck && yarn lint:caps && yarn test && yarn build && yarn validate && yarn support",
     "check-and-commit": "node tools/check-and-commit.mjs",
@@ -20,7 +20,7 @@
     "postinstall": "git config core.hooksPath .githooks"
   },
   "dependencies": {
-    "@gameslate/sdk": "^{{sdkVersion}}"
+    "@mabelguide/sdk": "^{{sdkVersion}}"
   },
   "devDependencies": {
     "@eslint/js": "^9",

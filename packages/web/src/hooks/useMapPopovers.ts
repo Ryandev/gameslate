@@ -2,7 +2,7 @@ import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { isSharedFloor } from '../session/sharedLayers.js';
 import { useReloadHold } from '../session/reloadHold.js';
-import type { CustomMapPin, GameState, MapLandmark, PinRule } from '@gameslate/sdk';
+import type { CustomMapPin, GameState, MapLandmark, PinRule } from '@mabelguide/sdk';
 import { pointInPolygon } from '../map/floorplan.js';
 import { getLandmarkDoneState } from '../ai/llm.js';
 import type { MapView3D } from '../map/map-projection.js';

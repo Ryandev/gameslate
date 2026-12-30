@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { PairingCodeSchema, type PairingCode, type PairingView } from '@gameslate/sdk';
+import { PairingCodeSchema, type PairingCode, type PairingView } from '@mabelguide/sdk';
 import { PC_REQUEST_LIMIT_MS } from '../connection/pairing-link.js';
 import { askPc, NoAnswerError } from './pairingRequests.js';
 

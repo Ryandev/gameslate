@@ -1,4 +1,4 @@
-import type { PluginsResponse } from '@gameslate/sdk';
+import type { PluginsResponse } from '@mabelguide/sdk';
 import type { GamesPlace, GamesTarget } from '../hooks/useGamePlace.js';
 import { hashOfGamePlace, hashOfSystemPlace } from './game-hash.js';
 import { findGame, gamesOf, systemsOf } from './games-list.js';

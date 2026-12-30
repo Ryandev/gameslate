@@ -93,7 +93,7 @@ function rig(opts: { buildFoldersProblem?: string } = {}) {
             program: 'demo.exe',
             pid: 4123,
             buildId: 'b1',
-            started: 'through-gameslate',
+            started: 'through-mabel',
         });
     return { control, consent, lines, sources, attach };
 }
@@ -108,7 +108,7 @@ const EVERY_FILE = [
 ];
 
 describe('the files a permission change may write (SETTINGS-284)', () => {
-    it('SETTINGS-284: the real list holds every file of the store and of the older GameSlate’s mirror', () => {
+    it('SETTINGS-284: the real list holds every file of the store and of the older Mabel’s mirror', () => {
         expect([...PERMISSION_FILES].sort()).toEqual(EVERY_FILE);
     });
 

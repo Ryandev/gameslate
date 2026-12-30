@@ -43,9 +43,9 @@ const VERSION = '1.2.3';
 const STEAM_ENTRY = ['gs-steam-entry', 'gs-steam-entry.mjs'];
 /* the core's index of plugins, as the tag holds it: made-up ids, so no real plugin is named here */
 /* the console launchers the release puts in bin/, read from the tool that packs it: [repo file, name] */
-const LAUNCHERS = RELEASE_FILES.filter(
-    ([, to]) => to.startsWith('bin/') && to !== 'bin/gameslate',
-).map(([from, to]) => [from, to.slice('bin/'.length)] as const);
+const LAUNCHERS = RELEASE_FILES.filter(([, to]) => to.startsWith('bin/') && to !== 'bin/mabel').map(
+    ([from, to]) => [from, to.slice('bin/'.length)] as const,
+);
 const INDEX_PATH = 'packages/daemon/src/install/known-plugins.json';
 const INDEX_IDS = ['alpha-game', 'beta-game', 'gamma-game'];
 const NODE_VERSION = 'v24.24.0';
@@ -86,7 +86,7 @@ afterEach(() => {
 interface Tamper {
     /** another gs-steam-entry, the same in the release and its tag */
     steamEntry?: string;
-    /** the daemon's own script, signed as it is (what `gameslate status` prints) */
+    /** the daemon's own script, signed as it is (what `mabel status` prints) */
     daemon?: string;
     /** changes the unpacked tree after the manifest was made from it */
     tree?: (folder: string) => void;
@@ -161,12 +161,12 @@ function linuxFiles(
     if (tamper.noLinuxEntry === true) return [];
     const made = {
         format: 1,
-        product: 'gameslate-linux',
+        product: 'mabel-linux',
         version,
         serial: tamper.statementSerial ?? 1,
         tarball: {
-            name: `gameslate-${version}.tar.gz`,
-            url: `https://github.com/Ryandev/gameslate/releases/download/v${version}/gameslate-${version}.tar.gz`,
+            name: `mabel-${version}.tar.gz`,
+            url: `https://github.com/mabelguide/mabelguide/releases/download/v${version}/mabel-${version}.tar.gz`,
             size: tarballBytes.length,
             sha256: sha256(tarballBytes),
         },
@@ -195,8 +195,8 @@ function build(version: string, changes: Tamper = {}): Built {
     };
     const base = path.join(tmp, `release-${version}`);
     const stage = path.join(base, 'stage');
-    const folder = path.join(stage, `gameslate-${version}`);
-    write(path.join(folder, 'gameslate.mjs'), tamper.daemon ?? daemonScript(version));
+    const folder = path.join(stage, `mabel-${version}`);
+    write(path.join(folder, 'mabel.mjs'), tamper.daemon ?? daemonScript(version));
     write(path.join(folder, 'quickjs.wasm'), `quickjs ${version}`);
     write(path.join(folder, 'webp_enc.wasm'), 'webp');
     write(path.join(folder, 'webp_enc.LICENSE'), 'webp licence');
@@ -209,18 +209,18 @@ function build(version: string, changes: Tamper = {}): Built {
         fs.cpSync(path.join(REPO, name), path.join(folder, name));
     for (const [from, name] of LAUNCHERS)
         write(path.join(folder, 'bin', name), launcherText(from, name, tamper), 0o755);
-    fs.cpSync(path.join(REPO, 'deploy/gameslate'), path.join(folder, 'bin/gameslate'));
+    fs.cpSync(path.join(REPO, 'deploy/mabel'), path.join(folder, 'bin/mabel'));
     for (const name of STEAM_ENTRY)
         fs.cpSync(path.join(REPO, 'deploy', name), path.join(folder, name));
     if (tamper.steamEntry !== undefined)
         write(path.join(folder, 'gs-steam-entry'), tamper.steamEntry);
-    fs.cpSync(path.join(REPO, 'deploy/gameslate.service'), path.join(folder, 'gameslate.service'));
+    fs.cpSync(path.join(REPO, 'deploy/mabel.service'), path.join(folder, 'mabel.service'));
     fs.cpSync(path.join(LINUX, 'install-release.sh'), path.join(folder, 'install-release.sh'));
     fs.cpSync(path.join(LINUX, 'print-address.mjs'), path.join(folder, 'print-address.mjs'));
 
     /* the manifest: the Windows zip's own list, so it also names files only Windows has */
     const files = [
-        'gameslate.mjs',
+        'mabel.mjs',
         'quickjs.wasm',
         'webp_enc.wasm',
         'webp_enc.LICENSE',
@@ -231,11 +231,11 @@ function build(version: string, changes: Tamper = {}): Built {
         const bytes = read(folder, rel);
         return { path: `app/${rel}`, size: bytes.length, sha256: sha256(bytes) };
     });
-    files.push({ path: 'app/GameSlate.exe', size: 3, sha256: sha256('exe') });
+    files.push({ path: 'app/Mabel.exe', size: 3, sha256: sha256('exe') });
     const manifest = Buffer.from(
         JSON.stringify({
             format: 1,
-            product: 'gameslate-windows-tester',
+            product: 'mabel-windows-tester',
             version: tamper.manifestVersion,
             files,
         }),
@@ -248,18 +248,16 @@ function build(version: string, changes: Tamper = {}): Built {
     const statement = Buffer.from(statementString);
     tamper.tree?.(folder);
 
-    const tarball = path.join(base, `gameslate-${version}.tar.gz`);
-    execFileSync('tar', ['-czf', tarball, '-C', stage, `gameslate-${version}`], {
+    const tarball = path.join(base, `mabel-${version}.tar.gz`);
+    execFileSync('tar', ['-czf', tarball, '-C', stage, `mabel-${version}`], {
         env: { ...process.env, COPYFILE_DISABLE: '1' },
     });
     const tarballBytes = tamper.tarballBytes ?? read(tarball);
     const downloads = new Map<string, Buffer>([
-        [`gameslate-${version}.tar.gz`, tarballBytes],
+        [`mabel-${version}.tar.gz`, tarballBytes],
         [
-            `gameslate-${version}.tar.gz.sha256`,
-            Buffer.from(
-                `${tamper.tarballSha ?? sha256(tarballBytes)}  gameslate-${version}.tar.gz\n`,
-            ),
+            `mabel-${version}.tar.gz.sha256`,
+            Buffer.from(`${tamper.tarballSha ?? sha256(tarballBytes)}  mabel-${version}.tar.gz\n`),
         ],
         ['update-manifest.json', manifest],
         [
@@ -293,8 +291,8 @@ function build(version: string, changes: Tamper = {}): Built {
             ),
         ],
         ['deploy/update-keys/root.json', Buffer.from(rootText)],
-        ['deploy/gameslate.service', read(REPO, 'deploy/gameslate.service')],
-        ['deploy/gameslate', read(REPO, 'deploy/gameslate')],
+        ['deploy/mabel.service', read(REPO, 'deploy/mabel.service')],
+        ['deploy/mabel', read(REPO, 'deploy/mabel')],
         ...LAUNCHERS.map(
             ([from, name]) => [from, Buffer.from(launcherText(from, name, tamper))] as const,
         ),
@@ -325,12 +323,12 @@ function build(version: string, changes: Tamper = {}): Built {
     };
 }
 
-/* what the packed daemon would print for `gameslate status` */
+/* what the packed daemon would print for `mabel status` */
 const daemonScript = (version: string): string =>
     [
         `// fake daemon ${version}`,
         'if (process.argv[2] === "status") {',
-        '  console.log("GameSlate links:");',
+        '  console.log("Mabel links:");',
         '  console.log("  Set up a phone or tablet: http://pc.local:4310/");',
         `  console.log("  If that doesn't open: ${ADDRESS}");`,
         '}',
@@ -527,14 +525,14 @@ function newPc(server: Server): Pc {
                 HOME: home,
                 TMPDIR: tmpdir,
                 FAKE_STATE: state,
-                GAMESLATE_GITHUB_BASE: `${server.base}/gh`,
-                GAMESLATE_RAW_BASE: `${server.base}/raw`,
-                GAMESLATE_NODE_BASE: `${server.base}/node`,
-                GAMESLATE_WAIT_SECONDS: '5',
-                /* nothing listens on port 1 (a privileged port): a GameSlate on the machine running
+                MABEL_GITHUB_BASE: `${server.base}/gh`,
+                MABEL_RAW_BASE: `${server.base}/raw`,
+                MABEL_NODE_BASE: `${server.base}/node`,
+                MABEL_WAIT_SECONDS: '5',
+                /* nothing listens on port 1 (a privileged port): a Mabel on the machine running
                  * the tests, on its own 4310, can't change what an install here finds */
-                GAMESLATE_PORT: '1',
-                GAMESLATE_YAMA_FILE: path.join(state, 'no-yama'),
+                MABEL_PORT: '1',
+                MABEL_YAMA_FILE: path.join(state, 'no-yama'),
             };
             for (const [key, value] of Object.entries(extra)) {
                 if (value === undefined) delete env[key];
@@ -659,32 +657,32 @@ describe('the stub and the installer, end to end', () => {
         server.publish(latest);
         const pc = newPc(server);
         const run = await pc.run();
-        expect(run.err).not.toMatch(/^GameSlate install:/m);
+        expect(run.err).not.toMatch(/^Mabel install:/m);
         expect(run.code).toBe(0);
-        expect(run.out).toContain(`Installing GameSlate ${VERSION}`);
+        expect(run.out).toContain(`Installing Mabel ${VERSION}`);
         /* LINUXINSTALL-09: the app, the command and the unit are under the home folder, and no more */
-        const data = path.join(pc.home, '.local/share/gameslate');
-        expect(read(data, 'gameslate.mjs').toString()).toContain(`fake daemon ${VERSION}`);
+        const data = path.join(pc.home, '.local/share/mabel');
+        expect(read(data, 'mabel.mjs').toString()).toContain(`fake daemon ${VERSION}`);
         expect(read(data, 'web/index.html').toString()).toContain(VERSION);
         /* PLUGINS-69: the tarball holds no plugin, so the install makes no plugins folder */
         expect(fs.existsSync(path.join(data, 'plugins'))).toBe(false);
-        expect(fs.readFileSync(path.join(data, '.gameslate-version'), 'utf8').trim()).toBe(VERSION);
+        expect(fs.readFileSync(path.join(data, '.mabel-version'), 'utf8').trim()).toBe(VERSION);
         for (const folder of ['installed', 'local-assets', 'downloads'])
             expect(fs.statSync(path.join(data, folder)).isDirectory()).toBe(true);
         /* LINUXINSTALL-10: its own Node, with the sha256 it was checked against */
-        expect(fs.readFileSync(path.join(data, 'node/.gameslate-node-sha256'), 'utf8').trim()).toBe(
+        expect(fs.readFileSync(path.join(data, 'node/.mabel-node-sha256'), 'utf8').trim()).toBe(
             latest.nodeSha,
         );
-        expect(fs.statSync(path.join(pc.home, '.local/bin/gameslate')).mode & 0o111).not.toBe(0);
+        expect(fs.statSync(path.join(pc.home, '.local/bin/mabel')).mode & 0o111).not.toBe(0);
         /* LINUXINSTALL-26: the desktop's unit, the release's own without the gaming PC's lines */
-        expect(read(pc.home, '.config/systemd/user/gameslate.service').toString()).toBe(
-            desktopUnit(read(REPO, 'deploy/gameslate.service').toString()),
+        expect(read(pc.home, '.config/systemd/user/mabel.service').toString()).toBe(
+            desktopUnit(read(REPO, 'deploy/mabel.service').toString()),
         );
         /* the unit is enabled and started, as the player, with systemctl --user only */
         const calls = pc.calls();
         expect(calls).toContain('--user daemon-reload');
-        expect(calls).toContain('--user enable gameslate.service');
-        expect(calls).toContain('--user restart gameslate.service');
+        expect(calls).toContain('--user enable mabel.service');
+        expect(calls).toContain('--user restart mabel.service');
         /* LINUXINSTALL-15: the only system program called was systemctl --user */
         expect(calls.every(c => c.startsWith('--user '))).toBe(true);
         expect(fs.existsSync(path.join(pc.state, 'forbidden'))).toBe(false);
@@ -694,7 +692,7 @@ describe('the stub and the installer, end to end', () => {
         /* the daemon's own links, and a QR that decodes to the IP address link */
         expect(run.out).toContain("If that doesn't open: " + ADDRESS);
         expect(decodeQr(run.out)).toBe(ADDRESS);
-        expect(run.out).toContain(`GameSlate ${VERSION} is installed and running.`);
+        expect(run.out).toContain(`Mabel ${VERSION} is installed and running.`);
         /* LINUXINSTALL-26: install-open is the last thing it says */
         expect(run.out.trimEnd().endsWith('FAKE install-open ran')).toBe(true);
         /* LINUXINSTALL-32: every file of the tag is asked for by refs/tags/, never by a bare name
@@ -704,21 +702,21 @@ describe('the stub and the installer, end to end', () => {
         expect(raw.every(r => r.startsWith(`GET /raw/refs/tags/v${VERSION}/`))).toBe(true);
     });
 
-    it('LINUXINSTALL-01: GAMESLATE_VERSION installs that release, with or without the v', async () => {
+    it('LINUXINSTALL-01: MABEL_VERSION installs that release, with or without the v', async () => {
         server.publish(build('1.2.2', {}), false);
         server.publish(build(VERSION));
         for (const spelled of ['1.2.2', 'v1.2.2']) {
             const pc = newPc(server);
-            const run = await pc.run({ GAMESLATE_VERSION: spelled });
+            const run = await pc.run({ MABEL_VERSION: spelled });
             expect(run.code, run.err).toBe(0);
-            expect(read(pc.home, '.local/share/gameslate/gameslate.mjs').toString()).toContain(
+            expect(read(pc.home, '.local/share/mabel/mabel.mjs').toString()).toContain(
                 'fake daemon 1.2.2',
             );
             fs.rmSync(pc.home, { recursive: true, force: true });
         }
         const pc = newPc(server);
         for (const bad of ['1.2', '1.2.3.4', '../1.2.3', '1.2.x', 'latest', '1..3'])
-            expect((await pc.run({ GAMESLATE_VERSION: bad })).code, bad).toBe(1);
+            expect((await pc.run({ MABEL_VERSION: bad })).code, bad).toBe(1);
         expect(fs.readdirSync(pc.home)).toEqual([]);
     });
 
@@ -726,7 +724,7 @@ describe('the stub and the installer, end to end', () => {
         server.publish(build(VERSION));
         const pc = newPc(server);
         expect((await pc.run()).code).toBe(0);
-        const data = path.join(pc.home, '.local/share/gameslate');
+        const data = path.join(pc.home, '.local/share/mabel');
         write(path.join(data, 'installed/mine/manifest.json'), 'a plugin the player added');
         write(path.join(data, 'local-assets/map.png'), 'a built map');
         write(path.join(data, 'downloads/file.bin'), 'a download');
@@ -736,7 +734,7 @@ describe('the stub and the installer, end to end', () => {
         const again = await pc.run();
         expect(again.code).toBe(0);
         expect(again.out).toContain(
-            `Nothing to change: GameSlate ${VERSION} was already installed and is running.`,
+            `Nothing to change: Mabel ${VERSION} was already installed and is running.`,
         );
         expect(again.out).not.toMatch(/^\s+(installed|wrote|put|started|stopped|made)/m);
         expect(again.out).toContain('already as it should be');
@@ -747,15 +745,15 @@ describe('the stub and the installer, end to end', () => {
         server.publish(build('1.3.0'));
         const update = await pc.run();
         expect(update.code).toBe(0);
-        expect(update.out).toContain('stopped GameSlate to replace it');
-        expect(update.out).toContain('installed GameSlate 1.3.0');
-        expect(read(data, 'gameslate.mjs').toString()).toContain('fake daemon 1.3.0');
+        expect(update.out).toContain('stopped Mabel to replace it');
+        expect(update.out).toContain('installed Mabel 1.3.0');
+        expect(read(data, 'mabel.mjs').toString()).toContain('fake daemon 1.3.0');
         expect(read(data, 'installed/mine/manifest.json').toString()).toBe(
             'a plugin the player added',
         );
         expect(read(data, 'local-assets/map.png').toString()).toBe('a built map');
         expect(read(data, 'downloads/file.bin').toString()).toBe('a download');
-        expect(pc.calls().slice(callsBefore)).toContain('--user restart gameslate.service');
+        expect(pc.calls().slice(callsBefore)).toContain('--user restart mabel.service');
     });
 
     it('LINUXINSTALL-11: a service that has stopped is started again, though nothing changed', async () => {
@@ -766,16 +764,16 @@ describe('the stub and the installer, end to end', () => {
         const before = pc.calls().length;
         const again = await pc.run();
         expect(again.code).toBe(0);
-        expect(pc.calls().slice(before)).toContain('--user restart gameslate.service');
+        expect(pc.calls().slice(before)).toContain('--user restart mabel.service');
     });
 
-    it('LINUXINSTALL-11: fails, saying where the log is, when GameSlate never answers', async () => {
+    it('LINUXINSTALL-11: fails, saying where the log is, when Mabel never answers', async () => {
         server.publish(build(VERSION, { daemon: 'process.exit(1)\n' }));
         const pc = newPc(server);
-        const run = await pc.run({ GAMESLATE_WAIT_SECONDS: '1' });
+        const run = await pc.run({ MABEL_WAIT_SECONDS: '1' });
         expect(run.code).toBe(1);
         expect(run.err).toContain("didn't answer within 1 seconds");
-        expect(run.err).toContain('journalctl --user -u gameslate');
+        expect(run.err).toContain('journalctl --user -u mabel');
     });
 
     /* a program of the player's own holding the port, on a port the system gave this test */
@@ -789,12 +787,12 @@ describe('the stub and the installer, end to end', () => {
     }
 
     it('LINUXINSTALL-38 (b): the unit leaves a start that found its port taken stopped, and the installed unit has it', async () => {
-        const unit = fs.readFileSync(path.join(REPO, 'deploy/gameslate.service'), 'utf8');
+        const unit = fs.readFileSync(path.join(REPO, 'deploy/mabel.service'), 'utf8');
         expect(unit).toContain(`\nRestartPreventExitStatus=${PORT_TAKEN_EXIT}\n`);
         server.publish(build(VERSION));
         const pc = newPc(server);
         expect((await pc.run()).code).toBe(0);
-        expect(read(pc.home, '.config/systemd/user/gameslate.service').toString()).toContain(
+        expect(read(pc.home, '.config/systemd/user/mabel.service').toString()).toContain(
             `\nRestartPreventExitStatus=${PORT_TAKEN_EXIT}\n`,
         );
     });
@@ -804,7 +802,7 @@ describe('the stub and the installer, end to end', () => {
         const pc = newPc(server);
         const held = await holdPort();
         try {
-            const run = await pc.run({ GAMESLATE_PORT: held.port });
+            const run = await pc.run({ MABEL_PORT: held.port });
             expect(run.code).toBe(1);
             expect(run.err).toContain(`Another program is using port ${held.port}`);
             expect(run.err).not.toContain("didn't answer");
@@ -815,16 +813,14 @@ describe('the stub and the installer, end to end', () => {
         }
     });
 
-    it('LINUXINSTALL-38 (c): a GameSlate already answering that is not this install is not "installed and running"', async () => {
+    it('LINUXINSTALL-38 (c): a Mabel already answering that is not this install is not "installed and running"', async () => {
         server.publish(build(VERSION));
         const pc = newPc(server);
         const held = await holdPort();
         try {
-            const run = await pc.run({ GAMESLATE_PORT: held.port });
+            const run = await pc.run({ MABEL_PORT: held.port });
             expect(run.code).toBe(1);
-            expect(run.err).toContain(
-                `Another GameSlate is already answering on port ${held.port}`,
-            );
+            expect(run.err).toContain(`Another Mabel is already answering on port ${held.port}`);
             expect(run.out).not.toContain('installed and running');
             expect(pc.calls().filter(c => c.includes('restart'))).toEqual([]);
         } finally {
@@ -833,7 +829,7 @@ describe('the stub and the installer, end to end', () => {
     });
 
     it('LINUXINSTALL-12: with no home-network address it says so and draws no QR', async () => {
-        server.publish(build(VERSION, { daemon: 'console.log("GameSlate links:");\n' }));
+        server.publish(build(VERSION, { daemon: 'console.log("Mabel links:");\n' }));
         const pc = newPc(server);
         const run = await pc.run();
         expect(run.code).toBe(0);
@@ -846,7 +842,7 @@ describe('the stub and the installer, end to end', () => {
         const quiet = newPc(server);
         write(path.join(quiet.state, 'ptrace_scope'), '0\n');
         const none = await quiet.run({
-            GAMESLATE_YAMA_FILE: path.join(quiet.state, 'ptrace_scope'),
+            MABEL_YAMA_FILE: path.join(quiet.state, 'ptrace_scope'),
         });
         expect(none.out).not.toContain('ptrace_scope');
 
@@ -854,10 +850,10 @@ describe('the stub and the installer, end to end', () => {
         fs.mkdirSync(quiet.home);
         const yama = path.join(quiet.state, 'ptrace_scope');
         write(yama, '1\n');
-        const run = await quiet.run({ GAMESLATE_YAMA_FILE: yama });
+        const run = await quiet.run({ MABEL_YAMA_FILE: yama });
         expect(run.code).toBe(0);
         expect(run.out).toContain('kernel.yama.ptrace_scope is 1');
-        expect(run.out).toContain('gameslate run -- ');
+        expect(run.out).toContain('mabel run -- ');
         expect(run.out).toContain('leaves that setting alone');
         expect(read(yama).toString()).toBe('1\n');
         /* neither sysctl nor sudo (nor su, pkexec) was ever called, in either run */
@@ -937,7 +933,7 @@ describe('what the stub refuses', () => {
         const pc = newPc(server);
         const run = await pc.run();
         expect(run.code).toBe(1);
-        expect(run.err).toContain(`gameslate-${VERSION}.tar.gz doesn't match its sha256`);
+        expect(run.err).toContain(`mabel-${VERSION}.tar.gz doesn't match its sha256`);
         expect(run.err).not.toContain('readable archive');
         expect(fs.readdirSync(pc.home)).toEqual([]);
         expect(fs.readdirSync(pc.tmpdir)).toEqual([]);
@@ -968,7 +964,7 @@ describe('what the stub refuses', () => {
             expect(fs.readdirSync(pc.home)).toEqual([]);
             expect(fs.readdirSync(pc.tmpdir)).toEqual([]);
             /* the order: no tar call names the release's tarball (list or unpack) */
-            expect(tarCalls(pc).filter(c => c.includes(`gameslate-${VERSION}.tar.gz`))).toEqual([]);
+            expect(tarCalls(pc).filter(c => c.includes(`mabel-${VERSION}.tar.gz`))).toEqual([]);
         },
     );
 
@@ -978,12 +974,12 @@ describe('what the stub refuses', () => {
         const run = await pc.run();
         expect(run.code).toBe(0);
         expect(run.out).toContain('signed entry and tarball checked');
-        const onTarball = tarCalls(pc).filter(c => c.includes(`gameslate-${VERSION}.tar.gz`));
+        const onTarball = tarCalls(pc).filter(c => c.includes(`mabel-${VERSION}.tar.gz`));
         expect(onTarball.length).toBeGreaterThanOrEqual(3);
     });
 
     it('LINUXINSTALL-05: a tarball holding a link, a device, an absolute name or a .. name is refused before it is unpacked', async () => {
-        const top = `gameslate-${VERSION}`;
+        const top = `mabel-${VERSION}`;
         const kinds: Record<string, Buffer[]> = {
             symlink: [tarEntry(`${top}/`, 'dir'), tarEntry(`${top}/web`, 'symlink', '', '/etc')],
             hardlink: [
@@ -991,9 +987,9 @@ describe('what the stub refuses', () => {
                 tarEntry(`${top}/web`, 'hardlink', '', '/etc/passwd'),
             ],
             device: [tarEntry(`${top}/`, 'dir'), tarEntry(`${top}/null`, 'chardev')],
-            dotdot: [tarEntry(`${top}/`, 'dir'), tarEntry('../gameslate.mjs', 'file', 'x')],
+            dotdot: [tarEntry(`${top}/`, 'dir'), tarEntry('../mabel.mjs', 'file', 'x')],
             dotdotInside: [tarEntry(`${top}/../../x`, 'file', 'x')],
-            absolute: [tarEntry('/tmp/gameslate-linux-test-evil', 'file', 'x')],
+            absolute: [tarEntry('/tmp/mabel-linux-test-evil', 'file', 'x')],
         };
         for (const [kind, entries] of Object.entries(kinds)) {
             const built = build(VERSION, { tarballBytes: tarGz(entries) });
@@ -1004,7 +1000,7 @@ describe('what the stub refuses', () => {
             expect(run.err, kind).toMatch(/holds a link|leaves its folder/);
             expect(fs.readdirSync(pc.home), kind).toEqual([]);
             expect(fs.readdirSync(pc.tmpdir), kind).toEqual([]);
-            expect(fs.existsSync('/tmp/gameslate-linux-test-evil'), kind).toBe(false);
+            expect(fs.existsSync('/tmp/mabel-linux-test-evil'), kind).toBe(false);
             fs.rmSync(pc.home, { recursive: true, force: true });
         }
     });
@@ -1133,9 +1129,9 @@ describe('what the stub refuses', () => {
 });
 
 describe('updates, reruns and what they leave behind', () => {
-    const dataOf = (pc: Pc): string => path.join(pc.home, '.local/share/gameslate');
+    const dataOf = (pc: Pc): string => path.join(pc.home, '.local/share/mabel');
     const installed = (pc: Pc): string =>
-        fs.readFileSync(path.join(dataOf(pc), '.gameslate-version'), 'utf8').trim();
+        fs.readFileSync(path.join(dataOf(pc), '.mabel-version'), 'utf8').trim();
     const leftovers = (pc: Pc): string[] =>
         fs.readdirSync(dataOf(pc)).filter(n => n.startsWith('.new-') || n.startsWith('.old-'));
     const active = (pc: Pc): boolean => fs.existsSync(path.join(pc.state, 'active'));
@@ -1184,16 +1180,16 @@ describe('updates, reruns and what they leave behind', () => {
         server.publish(build('1.2.3'));
         const pc = newPc(server);
         expect((await pc.run()).code).toBe(0);
-        const nodeBefore = read(dataOf(pc), 'node/.gameslate-node-sha256').toString();
+        const nodeBefore = read(dataOf(pc), 'node/.mabel-node-sha256').toString();
         const callsBefore = pc.calls().length;
         server.publish(build('1.3.0', { newNode: true }));
         const run = await pc.run({ FAKE_FAIL_CP: '/node' });
         expect(run.code).toBe(1);
         expect(run.err).toContain('no space left on device');
         expect(installed(pc)).toBe('1.2.3');
-        expect(read(dataOf(pc), 'gameslate.mjs').toString()).toContain('fake daemon 1.2.3');
+        expect(read(dataOf(pc), 'mabel.mjs').toString()).toContain('fake daemon 1.2.3');
         expect(read(dataOf(pc), 'web/index.html').toString()).toContain('1.2.3');
-        expect(read(dataOf(pc), 'node/.gameslate-node-sha256').toString()).toBe(nodeBefore);
+        expect(read(dataOf(pc), 'node/.mabel-node-sha256').toString()).toBe(nodeBefore);
         expect(leftovers(pc)).toEqual([]);
         /* it was never stopped: the new files weren't in place */
         expect(active(pc)).toBe(true);
@@ -1215,13 +1211,13 @@ describe('updates, reruns and what they leave behind', () => {
         expect(run.code).toBe(1);
         expect(run.err).toContain('put back');
         expect(installed(pc)).toBe('1.2.3');
-        expect(read(dataOf(pc), 'gameslate.mjs').toString()).toContain('fake daemon 1.2.3');
+        expect(read(dataOf(pc), 'mabel.mjs').toString()).toContain('fake daemon 1.2.3');
         expect(read(dataOf(pc), 'web/index.html').toString()).toContain('1.2.3');
         expect(leftovers(pc)).toEqual([]);
         expect(active(pc)).toBe(true);
         /* and what it left is a real 1.2.3: running the line again for 1.2.3 changes nothing */
         server.publish(build('1.2.3'));
-        const again = await pc.run({ GAMESLATE_VERSION: '1.2.3' });
+        const again = await pc.run({ MABEL_VERSION: '1.2.3' });
         expect(again.code, again.err).toBe(0);
         expect(again.out).toContain('already as it should be');
     });
@@ -1229,7 +1225,7 @@ describe('updates, reruns and what they leave behind', () => {
     const strays = (pc: Pc): string[] =>
         ['.local/bin', '.config/systemd/user']
             .flatMap(rel => fs.readdirSync(path.join(pc.home, rel)))
-            .filter(n => n.startsWith('.gameslate'));
+            .filter(n => n.startsWith('.mabel'));
     const stopped = (pc: Pc, before: number): boolean =>
         pc
             .calls()
@@ -1240,21 +1236,21 @@ describe('updates, reruns and what they leave behind', () => {
         server.publish(build('1.2.3'));
         const pc = newPc(server);
         expect((await pc.run()).code).toBe(0);
-        for (const rel of ['.local/bin/gameslate', '.config/systemd/user/gameslate.service'])
+        for (const rel of ['.local/bin/mabel', '.config/systemd/user/mabel.service'])
             fs.appendFileSync(path.join(pc.home, rel), '# an edit\n');
         return pc;
     };
 
     it.each([
         ['the unit folder is read-only', 'unit-folder'],
-        ['~/.local/bin/gameslate is a folder', 'command-folder'],
+        ['~/.local/bin/mabel is a folder', 'command-folder'],
         ['a full disk while the command is written', 'full-command'],
     ])(
         'LINUXINSTALL-33: with %s, nothing is stopped or changed, and no copy is left',
         async (_name, how) => {
             const pc = await installedTwo();
             const before = pc.calls().length;
-            const command = path.join(pc.home, '.local/bin/gameslate');
+            const command = path.join(pc.home, '.local/bin/mabel');
             const extra: Record<string, string> = {};
             if (how === 'unit-folder')
                 fs.chmodSync(path.join(pc.home, '.config/systemd/user'), 0o555);
@@ -1262,7 +1258,7 @@ describe('updates, reruns and what they leave behind', () => {
                 fs.rmSync(command);
                 fs.mkdirSync(command);
             }
-            if (how === 'full-command') extra.FAKE_FAIL_CP = 'bin/gameslate';
+            if (how === 'full-command') extra.FAKE_FAIL_CP = 'bin/mabel';
             server.publish(build('1.3.0'));
             const run = await pc.run(extra);
             expect(run.code).toBe(1);
@@ -1279,10 +1275,10 @@ describe('updates, reruns and what they leave behind', () => {
 
     it('LINUXINSTALL-33: a move of the command that fails after the swap puts the old install back, the old command too, and starts it', async () => {
         const pc = await installedTwo();
-        const command = path.join(pc.home, '.local/bin/gameslate');
+        const command = path.join(pc.home, '.local/bin/mabel');
         const oldCommand = read(command);
         server.publish(build('1.3.0'));
-        const run = await pc.run({ FAKE_FAIL_MV: '.gameslate.new-' });
+        const run = await pc.run({ FAKE_FAIL_MV: '.mabel.new-' });
         expect(run.code).toBe(1);
         expect(run.err).toContain('put back');
         expect(run.err).toContain('running again');
@@ -1300,10 +1296,10 @@ describe('updates, reruns and what they leave behind', () => {
         write(path.join(pc.state, 'restart-fails-once'), '');
         const run = await pc.run();
         expect(run.code).toBe(1);
-        expect(run.err).toContain("couldn't start GameSlate");
-        expect(run.err).toContain('GameSlate is running again');
+        expect(run.err).toContain("couldn't start Mabel");
+        expect(run.err).toContain('Mabel is running again');
         expect(installed(pc)).toBe('1.2.3');
-        expect(read(dataOf(pc), 'gameslate.mjs').toString()).toContain('fake daemon 1.2.3');
+        expect(read(dataOf(pc), 'mabel.mjs').toString()).toContain('fake daemon 1.2.3');
         expect(active(pc)).toBe(true);
         expect(leftovers(pc)).toEqual([]);
         /* the next run installs 1.3.0 for real */
@@ -1312,13 +1308,13 @@ describe('updates, reruns and what they leave behind', () => {
         expect(installed(pc)).toBe('1.3.0');
     });
 
-    it('LINUXINSTALL-33: when the old one will not start either, it says GameSlate is stopped', async () => {
+    it('LINUXINSTALL-33: when the old one will not start either, it says Mabel is stopped', async () => {
         const pc = await installedTwo();
         server.publish(build('1.3.0'));
         write(path.join(pc.state, 'restart-fails'), '');
         const run = await pc.run();
         expect(run.code).toBe(1);
-        expect(run.err).toContain('GameSlate is STOPPED');
+        expect(run.err).toContain('Mabel is STOPPED');
         expect(installed(pc)).toBe('1.2.3');
         expect(active(pc)).toBe(false);
     });
@@ -1331,8 +1327,8 @@ describe('updates, reruns and what they leave behind', () => {
         write(path.join(data, `.new-${dead}/web/x`), 'x');
         write(path.join(data, `.old-${dead}/node/x`), 'x');
         fs.chmodSync(path.join(data, `.old-${dead}/node`), 0o555);
-        write(path.join(pc.home, `.local/bin/.gameslate.new-${dead}`), 'x');
-        write(path.join(pc.home, `.config/systemd/user/.gameslate.service.desktop-${dead}`), 'x');
+        write(path.join(pc.home, `.local/bin/.mabel.new-${dead}`), 'x');
+        write(path.join(pc.home, `.config/systemd/user/.mabel.service.desktop-${dead}`), 'x');
         server.publish(build('1.2.3'));
         const run = await pc.run();
         expect(run.code, run.err).toBe(0);
@@ -1345,7 +1341,7 @@ describe('updates, reruns and what they leave behind', () => {
         const pc = await installedTwo();
         server.publish(build('1.3.0'));
         /* the new web/ cannot go in, and the old web/ cannot come back */
-        const run = await pc.run({ FAKE_FAIL_MV: 'web /*gameslate/web' });
+        const run = await pc.run({ FAKE_FAIL_MV: 'web /*mabel/web' });
         expect(run.code).toBe(1);
         expect(run.err).toContain('could NOT be fully put back');
         expect(run.err).not.toContain('The old install is put back');
@@ -1353,8 +1349,7 @@ describe('updates, reruns and what they leave behind', () => {
     });
 
     describe('the swap, and what ends it', () => {
-        const unitOf = (pc: Pc): string =>
-            path.join(pc.home, '.config/systemd/user/gameslate.service');
+        const unitOf = (pc: Pc): string => path.join(pc.home, '.config/systemd/user/mabel.service');
 
         it('LINUXINSTALL-34: what a killed run left of the old install stays until this run has a new one that answers', async () => {
             const pc = await installedTwo();
@@ -1362,7 +1357,7 @@ describe('updates, reruns and what they leave behind', () => {
             const stale = path.join(dataOf(pc), `.old-${dead}`);
             write(path.join(stale, 'web/index.html'), 'the only copy');
             server.publish(build('1.3.0'));
-            const failed = await pc.run({ FAKE_FAIL_CP: 'bin/gameslate' });
+            const failed = await pc.run({ FAKE_FAIL_CP: 'bin/mabel' });
             expect(failed.code).toBe(1);
             expect(read(stale, 'web/index.html').toString()).toBe('the only copy');
             const run = await pc.run();
@@ -1380,8 +1375,8 @@ describe('updates, reruns and what they leave behind', () => {
                 const mine = [`.new-${livePid}/web/x`, `.old-${livePid}/web/x`];
                 for (const rel of mine) write(path.join(dataOf(pc), rel), 'x');
                 const strayBack = [
-                    path.join(pc.home, `.local/bin/gameslate.back-${dead}`),
-                    path.join(pc.home, `.config/systemd/user/gameslate.service.back-${dead}`),
+                    path.join(pc.home, `.local/bin/mabel.back-${dead}`),
+                    path.join(pc.home, `.config/systemd/user/mabel.service.back-${dead}`),
                 ];
                 for (const file of strayBack) write(file, 'x');
                 server.publish(build('1.3.0'));
@@ -1397,9 +1392,9 @@ describe('updates, reruns and what they leave behind', () => {
 
         it('LINUXINSTALL-33: a failed move of only the command keeps the version record', async () => {
             const pc = await installedTwo();
-            fs.writeFileSync(unitOf(pc), read(pc.home, '.config/systemd/user/gameslate.service'));
+            fs.writeFileSync(unitOf(pc), read(pc.home, '.config/systemd/user/mabel.service'));
             server.publish(build('1.2.3'));
-            const run = await pc.run({ FAKE_FAIL_MV: '.gameslate.new-' });
+            const run = await pc.run({ FAKE_FAIL_MV: '.mabel.new-' });
             expect(run.code).toBe(1);
             expect(installed(pc)).toBe('1.2.3');
             /* so an older release is still refused afterwards */
@@ -1422,13 +1417,13 @@ describe('updates, reruns and what they leave behind', () => {
             const pc = await installedTwo();
             const built = build('1.3.0');
             const data = dataOf(pc);
-            const installer = path.join(built.dirs.stage, 'gameslate-1.3.0/install-release.sh');
-            const sha = read(data, 'node/.gameslate-node-sha256').toString().trim();
+            const installer = path.join(built.dirs.stage, 'mabel-1.3.0/install-release.sh');
+            const sha = read(data, 'node/.mabel-node-sha256').toString().trim();
             /* the reader gone after the line that says the new files are in (never a count of lines: the lines before the swap change): the installer's next echo meets SIGPIPE, as on a closed terminal (it ignores the signal itself after the stop) */
             const run = await pc.run(
                 {},
                 [],
-                `sh "${installer}" --node "${path.join(data, 'node')}" --node-sha256 ${sha} < /dev/null | { while read -r line; do case "$line" in *"installed GameSlate"*) break ;; esac; done; }\n`,
+                `sh "${installer}" --node "${path.join(data, 'node')}" --node-sha256 ${sha} < /dev/null | { while read -r line; do case "$line" in *"installed Mabel"*) break ;; esac; done; }\n`,
             );
             expect(run.err).toContain('The old install is put back');
             expect(installed(pc)).toBe('1.2.3');
@@ -1443,7 +1438,7 @@ describe('updates, reruns and what they leave behind', () => {
             server.publish(
                 build('1.3.0', { daemon: '// fake daemon 1.3.0 crashes\nprocess.exit(1)\n' }),
             );
-            const run = await pc.run({ GAMESLATE_WAIT_SECONDS: '1' });
+            const run = await pc.run({ MABEL_WAIT_SECONDS: '1' });
             expect(run.code).toBe(1);
             expect(run.err).toContain("didn't answer within 1 seconds");
             const kept = fs.readdirSync(dataOf(pc)).filter(n => n.startsWith('.old-'));
@@ -1460,7 +1455,7 @@ describe('updates, reruns and what they leave behind', () => {
             const address = holder.address();
             const port = String(typeof address === 'object' && address !== null ? address.port : 0);
             try {
-                const run = await pc.run({ GAMESLATE_PORT: port });
+                const run = await pc.run({ MABEL_PORT: port });
                 expect(run.code).toBe(1);
                 expect(run.err).toContain(`Another program is using port ${port}`);
                 expect(run.out).not.toContain('installed and running');
@@ -1470,14 +1465,14 @@ describe('updates, reruns and what they leave behind', () => {
             }
         });
 
-        it('LINUXINSTALL-33: a stop that fails, with the service still running, never says GameSlate is stopped', async () => {
+        it('LINUXINSTALL-33: a stop that fails, with the service still running, never says Mabel is stopped', async () => {
             const pc = await installedTwo();
             write(path.join(pc.state, 'stop-fails'), '');
             write(path.join(pc.state, 'restart-fails'), '');
             server.publish(build('1.3.0'));
             const run = await pc.run();
             expect(run.code).toBe(1);
-            expect(run.err).toContain("couldn't stop GameSlate");
+            expect(run.err).toContain("couldn't stop Mabel");
             expect(run.err).not.toContain('STOPPED');
             expect(installed(pc)).toBe('1.2.3');
             expect(active(pc)).toBe(true);
@@ -1490,21 +1485,21 @@ describe('updates, reruns and what they leave behind', () => {
             server.publish(build('1.3.0'));
             const run = await pc.run();
             expect(run.code).toBe(1);
-            expect(run.err).toContain("couldn't start GameSlate");
+            expect(run.err).toContain("couldn't start Mabel");
             const kept = fs.readdirSync(dataOf(pc)).filter(n => n.startsWith('.old-'));
             expect(kept).toHaveLength(1);
             expect(read(dataOf(pc), kept[0] ?? '', 'web/index.html').toString()).toContain('1.2.3');
             expect(run.err).toContain(kept[0] ?? 'no folder');
         });
 
-        it('LINUXINSTALL-33: a stop that fails after it took the service down starts GameSlate again, and says so', async () => {
+        it('LINUXINSTALL-33: a stop that fails after it took the service down starts Mabel again, and says so', async () => {
             const pc = await installedTwo();
             write(path.join(pc.state, 'stop-fails-down'), '');
             server.publish(build('1.3.0'));
             const run = await pc.run();
             expect(run.code).toBe(1);
-            expect(run.err).toContain("couldn't stop GameSlate");
-            expect(run.err).toContain('GameSlate is running again');
+            expect(run.err).toContain("couldn't stop Mabel");
+            expect(run.err).toContain('Mabel is running again');
             expect(installed(pc)).toBe('1.2.3');
             expect(active(pc)).toBe(true);
         });
@@ -1512,20 +1507,20 @@ describe('updates, reruns and what they leave behind', () => {
         it('LINUXINSTALL-33: a version record that cannot be moved aside is still there afterwards', async () => {
             const pc = await installedTwo();
             server.publish(build('1.3.0'));
-            const run = await pc.run({ FAKE_FAIL_MV: '.gameslate-version' });
+            const run = await pc.run({ FAKE_FAIL_MV: '.mabel-version' });
             expect(run.code).toBe(1);
             expect(run.err).toContain("couldn't move the old version record");
             expect(installed(pc)).toBe('1.2.3');
             expect(read(dataOf(pc), 'web/index.html').toString()).toContain('1.2.3');
         });
 
-        it('LINUXINSTALL-33: a folder that cannot be made (a read-only parent) ends with "Nothing of GameSlate was changed"', async () => {
+        it('LINUXINSTALL-33: a folder that cannot be made (a read-only parent) ends with "Nothing of Mabel was changed"', async () => {
             const pc = newPc(server);
             fs.chmodSync(pc.home, 0o555);
             server.publish(build('1.2.3'));
             const run = await pc.run();
             expect(run.code).toBe(1);
-            expect(run.err).toContain('Nothing of GameSlate was changed');
+            expect(run.err).toContain('Nothing of Mabel was changed');
             expect(pc.calls().some(c => /stop|restart/.test(c))).toBe(false);
         });
 
@@ -1545,31 +1540,27 @@ describe('updates, reruns and what they leave behind', () => {
             server.publish(
                 build('1.3.0', { daemon: '// fake daemon 1.3.0 crashes\nprocess.exit(1)\n' }),
             );
-            const run = await pc.run({ GAMESLATE_WAIT_SECONDS: '1' });
+            const run = await pc.run({ MABEL_WAIT_SECONDS: '1' });
             expect(run.code).toBe(1);
             expect(run.err).toContain("didn't answer within 1 seconds");
-            expect(run.err).toContain('GameSlate is running again');
+            expect(run.err).toContain('Mabel is running again');
             expect(installed(pc)).toBe('1.2.3');
-            expect(read(dataOf(pc), 'gameslate.mjs').toString()).toContain('fake daemon 1.2.3');
+            expect(read(dataOf(pc), 'mabel.mjs').toString()).toContain('fake daemon 1.2.3');
             expect(active(pc)).toBe(true);
             expect(leftovers(pc)).toEqual([]);
         });
 
-        it('LINUXINSTALL-33: a changed unit whose restart fails puts the old unit back and starts GameSlate again', async () => {
+        it('LINUXINSTALL-33: a changed unit whose restart fails puts the old unit back and starts Mabel again', async () => {
             const pc = await installedTwo();
-            fs.writeFileSync(
-                path.join(pc.home, '.local/bin/gameslate'),
-                read(REPO, 'deploy/gameslate'),
-                {
-                    mode: 0o755,
-                },
-            );
+            fs.writeFileSync(path.join(pc.home, '.local/bin/mabel'), read(REPO, 'deploy/mabel'), {
+                mode: 0o755,
+            });
             const oldUnit = read(unitOf(pc));
             server.publish(build('1.2.3'));
             write(path.join(pc.state, 'restart-fails-once'), '');
             const run = await pc.run();
             expect(run.code).toBe(1);
-            expect(run.err).toContain('GameSlate is running again');
+            expect(run.err).toContain('Mabel is running again');
             expect(read(unitOf(pc)).equals(oldUnit)).toBe(true);
             expect(active(pc)).toBe(true);
             expect(strays(pc)).toEqual([]);
@@ -1578,29 +1569,29 @@ describe('updates, reruns and what they leave behind', () => {
         it('LINUXINSTALL-26: a release whose unit sets the network switch outside its markers is refused before anything is stopped', async () => {
             const pc = await installedTwo();
             const before = pc.calls().length;
-            const unmarked = read(REPO, 'deploy/gameslate.service')
+            const unmarked = read(REPO, 'deploy/mabel.service')
                 .toString()
                 .split('\n')
                 .filter(line => !line.startsWith('# gaming-pc-only'))
                 .join('\n');
             /* the tarball's unit and the tag's copy agree, so the release checks pass and only the installer can refuse */
             const built = build('1.3.0', {
-                tree: folder => fs.writeFileSync(path.join(folder, 'gameslate.service'), unmarked),
+                tree: folder => fs.writeFileSync(path.join(folder, 'mabel.service'), unmarked),
             });
-            built.tagFiles.set('deploy/gameslate.service', Buffer.from(unmarked));
+            built.tagFiles.set('deploy/mabel.service', Buffer.from(unmarked));
             server.publish(built);
             const run = await pc.run();
             expect(run.code).toBe(1);
             expect(run.err).toContain("isn't one a desktop can use");
             expect(installed(pc)).toBe('1.2.3');
             expect(stopped(pc, before)).toBe(false);
-            expect(read(unitOf(pc)).toString()).not.toContain('GAMESLATE_NETWORK_ACCESS');
+            expect(read(unitOf(pc)).toString()).not.toContain('MABEL_NETWORK_ACCESS');
         });
     });
 
     it('LINUXINSTALL-36: an install by hand, with no version record, is said to be unchecked for age', async () => {
         const pc = await installedTwo();
-        fs.rmSync(path.join(dataOf(pc), '.gameslate-version'));
+        fs.rmSync(path.join(dataOf(pc), '.mabel-version'));
         server.publish(build('1.2.3'));
         const run = await pc.run();
         expect(run.code, run.err).toBe(0);
@@ -1617,7 +1608,7 @@ describe('updates, reruns and what they leave behind', () => {
         write(path.join(pc.state, 'manager-down'), '');
         const node = path.join(tmp, 'handnode');
         write(path.join(node, 'bin/node'), '#!/bin/sh\necho v24.24.0\n', 0o755);
-        const installer = path.join(built.dirs.stage, `gameslate-${VERSION}/install-release.sh`);
+        const installer = path.join(built.dirs.stage, `mabel-${VERSION}/install-release.sh`);
         const run = await pc.run(
             {},
             [],
@@ -1628,7 +1619,7 @@ describe('updates, reruns and what they leave behind', () => {
         expect(fs.readdirSync(pc.home)).toEqual([]);
     });
 
-    it('LINUXINSTALL-28: after a failed daemon-reload, running the line again restarts GameSlate and says what it did', async () => {
+    it('LINUXINSTALL-28: after a failed daemon-reload, running the line again restarts Mabel and says what it did', async () => {
         server.publish(build(VERSION));
         const pc = newPc(server);
         write(path.join(pc.state, 'reload-fails'), '');
@@ -1639,9 +1630,9 @@ describe('updates, reruns and what they leave behind', () => {
         const before = pc.calls().length;
         const again = await pc.run();
         expect(again.code, again.err).toBe(0);
-        expect(pc.calls().slice(before)).toContain('--user restart gameslate.service');
+        expect(pc.calls().slice(before)).toContain('--user restart mabel.service');
         expect(again.out).not.toContain('Nothing to change');
-        expect(again.out).toContain('started GameSlate');
+        expect(again.out).toContain('started Mabel');
         /* and now that it worked, the mark is gone: a third run changes nothing */
         const third = await pc.run();
         expect(third.out).toContain('Nothing to change');
@@ -1651,17 +1642,17 @@ describe('updates, reruns and what they leave behind', () => {
         server.publish(build(VERSION));
         const pc = newPc(server);
         expect((await pc.run()).code).toBe(0);
-        const unit = path.join(pc.home, '.config/systemd/user/gameslate.service');
+        const unit = path.join(pc.home, '.config/systemd/user/mabel.service');
         fs.appendFileSync(unit, '# an edit\n');
         write(path.join(pc.state, 'reload-fails'), '');
         expect((await pc.run()).code).toBe(1);
-        /* the old GameSlate is still the one running: only a restart makes it the new one */
+        /* the old Mabel is still the one running: only a restart makes it the new one */
         expect(fs.existsSync(path.join(pc.state, 'active'))).toBe(true);
         fs.rmSync(path.join(pc.state, 'reload-fails'));
         const before = pc.calls().length;
         const again = await pc.run();
         expect(again.code, again.err).toBe(0);
-        expect(pc.calls().slice(before)).toContain('--user restart gameslate.service');
+        expect(pc.calls().slice(before)).toContain('--user restart mabel.service');
         expect(again.out).not.toContain('Nothing to change');
     });
 
@@ -1671,12 +1662,12 @@ describe('updates, reruns and what they leave behind', () => {
         write(path.join(pc.state, 'restart-fails'), '');
         const first = await pc.run();
         expect(first.code).toBe(1);
-        expect(first.err).toContain("couldn't start GameSlate");
+        expect(first.err).toContain("couldn't start Mabel");
         fs.rmSync(path.join(pc.state, 'restart-fails'));
         const before = pc.calls().length;
         const again = await pc.run();
         expect(again.code, again.err).toBe(0);
-        expect(pc.calls().slice(before)).toContain('--user restart gameslate.service');
+        expect(pc.calls().slice(before)).toContain('--user restart mabel.service');
         expect(again.out).not.toContain('Nothing to change');
     });
 
@@ -1687,7 +1678,7 @@ describe('updates, reruns and what they leave behind', () => {
             (data: string) => fs.rmSync(path.join(data, 'web/assets/app.js')),
         ],
         ['a file of web/ changed', (data: string) => write(path.join(data, 'web/index.html'), 'x')],
-        ['the daemon deleted', (data: string) => fs.rmSync(path.join(data, 'gameslate.mjs'))],
+        ['the daemon deleted', (data: string) => fs.rmSync(path.join(data, 'mabel.mjs'))],
         ['Node deleted', (data: string) => fs.rmSync(path.join(data, 'node/bin/node'))],
         [
             'Node replaced',
@@ -1695,7 +1686,7 @@ describe('updates, reruns and what they leave behind', () => {
         ],
         [
             'the version record deleted',
-            (data: string) => fs.rmSync(path.join(data, '.gameslate-version')),
+            (data: string) => fs.rmSync(path.join(data, '.mabel-version')),
         ],
     ])(
         'LINUXINSTALL-28: with %s, the next run puts it right and says so',
@@ -1708,19 +1699,17 @@ describe('updates, reruns and what they leave behind', () => {
             const again = await pc.run();
             expect(again.code, again.err).toBe(0);
             expect(again.out).not.toContain('Nothing to change');
-            expect(again.out).toMatch(/installed (GameSlate|Node)/);
+            expect(again.out).toMatch(/installed (Mabel|Node)/);
             expect(read(dataOf(pc), 'web/index.html').toString()).toContain(VERSION);
             expect(read(dataOf(pc), 'web/assets/app.js').toString()).toBe('app');
-            expect(read(dataOf(pc), 'gameslate.mjs').toString()).toContain(
-                `fake daemon ${VERSION}`,
-            );
+            expect(read(dataOf(pc), 'mabel.mjs').toString()).toContain(`fake daemon ${VERSION}`);
             expect(read(dataOf(pc), 'node/bin/node').toString()).toContain(NODE_VERSION);
             expect(installed(pc)).toBe(VERSION);
-            expect(pc.calls().slice(before)).toContain('--user restart gameslate.service');
+            expect(pc.calls().slice(before)).toContain('--user restart mabel.service');
         },
     );
 
-    it('LINUXINSTALL-29: refuses to go back to an older release unless GAMESLATE_VERSION names it', async () => {
+    it('LINUXINSTALL-29: refuses to go back to an older release unless MABEL_VERSION names it', async () => {
         server.publish(build('2.0.0'));
         const pc = newPc(server);
         expect((await pc.run()).code).toBe(0);
@@ -1732,7 +1721,7 @@ describe('updates, reruns and what they leave behind', () => {
         expect(run.code).toBe(1);
         expect(run.err).toContain('2.0.0 is installed');
         expect(run.err).toContain('older');
-        expect(run.err).toContain('GAMESLATE_VERSION=1.0.0');
+        expect(run.err).toContain('MABEL_VERSION=1.0.0');
         expect(installed(pc)).toBe('2.0.0');
         expect(listing(pc.home)).toEqual(before);
         expect(
@@ -1742,9 +1731,9 @@ describe('updates, reruns and what they leave behind', () => {
                 .some(c => /stop|restart/.test(c)),
         ).toBe(false);
 
-        const asked = await pc.run({ GAMESLATE_VERSION: '1.0.0' });
+        const asked = await pc.run({ MABEL_VERSION: '1.0.0' });
         expect(asked.code, asked.err).toBe(0);
-        expect(asked.out).toContain('Going back from GameSlate 2.0.0 to 1.0.0');
+        expect(asked.out).toContain('Going back from Mabel 2.0.0 to 1.0.0');
         expect(installed(pc)).toBe('1.0.0');
     });
 
@@ -1780,20 +1769,20 @@ describe('updates, reruns and what they leave behind', () => {
         for (const victim of victims) write(victim, 'keep me');
         fs.mkdirSync(path.join(pc.home, '.local/bin'), { recursive: true });
         fs.mkdirSync(path.join(pc.home, '.config/systemd/user'), { recursive: true });
-        fs.symlinkSync(victims[0], path.join(pc.home, '.local/bin/gameslate'));
-        fs.symlinkSync(victims[1], path.join(pc.home, '.config/systemd/user/gameslate.service'));
+        fs.symlinkSync(victims[0], path.join(pc.home, '.local/bin/mabel'));
+        fs.symlinkSync(victims[1], path.join(pc.home, '.config/systemd/user/mabel.service'));
         const run = await pc.run();
         expect(run.code, run.err).toBe(0);
         for (const victim of victims) expect(read(victim).toString()).toBe('keep me');
-        for (const mine of ['.local/bin/gameslate', '.config/systemd/user/gameslate.service'])
+        for (const mine of ['.local/bin/mabel', '.config/systemd/user/mabel.service'])
             expect(fs.lstatSync(path.join(pc.home, mine)).isFile()).toBe(true);
-        expect(fs.statSync(path.join(pc.home, '.local/bin/gameslate')).mode & 0o111).not.toBe(0);
+        expect(fs.statSync(path.join(pc.home, '.local/bin/mabel')).mode & 0o111).not.toBe(0);
     });
 });
 
 /* LINUXINSTALL-42 to 45: the console launchers in the download's bin/ (#1120) */
 describe('the console launchers', () => {
-    const dataOf = (pc: Pc): string => path.join(pc.home, '.local/share/gameslate');
+    const dataOf = (pc: Pc): string => path.join(pc.home, '.local/share/mabel');
     const binOf = (pc: Pc, ...rest: string[]): string => path.join(pc.home, '.local/bin', ...rest);
     const names = LAUNCHERS.map(([, name]) => name);
     const first = names[0] ?? 'no-launcher';
@@ -1807,7 +1796,7 @@ describe('the console launchers', () => {
     const lineOf = (name: string, text: Buffer | string): string => `${sha256(text)}  ${name}`;
     /* the installer inside an unpacked release, run by hand against an install that already has Node */
     const runIn = (pc: Pc, built: Built, extra: Record<string, string> = {}): Promise<Run> => {
-        const sha = read(dataOf(pc), 'node/.gameslate-node-sha256').toString().trim();
+        const sha = read(dataOf(pc), 'node/.mabel-node-sha256').toString().trim();
         const installer = path.join(built.dirs.stage, releaseFolder(built), 'install-release.sh');
         return pc.run(
             extra,
@@ -1817,7 +1806,7 @@ describe('the console launchers', () => {
     };
     const releaseFolder = (built: Built): string => {
         const { version } = built;
-        return `gameslate-${version}`;
+        return `mabel-${version}`;
     };
     const stageBin = (built: Built, ...rest: string[]): string =>
         path.join(built.dirs.stage, releaseFolder(built), 'bin', ...rest);
@@ -1836,7 +1825,7 @@ describe('the console launchers', () => {
             expect(read(binOf(pc, name)).equals(read(REPO, from)), name).toBe(true);
             expect(fs.statSync(binOf(pc, name)).mode & 0o777, name).toBe(0o755);
         }
-        expect(fs.readdirSync(binOf(pc)).sort()).toEqual(['gameslate', ...names].sort());
+        expect(fs.readdirSync(binOf(pc)).sort()).toEqual(['mabel', ...names].sort());
         expect(recordLines(pc)).toEqual(
             LAUNCHERS.map(([from, name]) => lineOf(name, read(REPO, from))).sort(),
         );
@@ -1854,7 +1843,7 @@ describe('the console launchers', () => {
         expect(run.out).toContain('the console launchers are in');
         expect(run.out).toContain('(already as it should be)');
         expect(files.map(f => fs.statSync(f).mtimeMs)).toEqual(before);
-        expect(fs.readdirSync(binOf(pc)).sort()).toEqual(['gameslate', ...names].sort());
+        expect(fs.readdirSync(binOf(pc)).sort()).toEqual(['mabel', ...names].sort());
     });
 
     it('LINUXINSTALL-44: an update replaces a launcher nobody changed, and keeps one the player changed with the new one beside it', async () => {
@@ -1910,7 +1899,7 @@ describe('the console launchers', () => {
         expect(run.err).toContain('The old install is put back');
         expect(read(binOf(pc, first)).equals(oldFirst)).toBe(true);
         expect(recordLines(pc)).toEqual(oldRecord);
-        expect(fs.readdirSync(binOf(pc)).sort()).toEqual(['gameslate', ...names].sort());
+        expect(fs.readdirSync(binOf(pc)).sort()).toEqual(['mabel', ...names].sort());
     });
 
     it('LINUXINSTALL-42, 43: a launcher added to the download is installed with no change to the script, and taken away again when the update is put back', async () => {
@@ -1983,16 +1972,16 @@ describe('the console launchers', () => {
 
 describe('the network switch', () => {
     it("LINUXINSTALL-26: the gaming PC's unit keeps its setting between markers, and the desktop's unit has no setting", async () => {
-        const gaming = read(REPO, 'deploy/gameslate.service').toString();
-        expect(gaming).toContain('Environment=GAMESLATE_NETWORK_ACCESS=always');
-        expect(desktopUnit(gaming)).not.toContain('GAMESLATE_NETWORK_ACCESS');
+        const gaming = read(REPO, 'deploy/mabel.service').toString();
+        expect(gaming).toContain('Environment=MABEL_NETWORK_ACCESS=always');
+        expect(desktopUnit(gaming)).not.toContain('MABEL_NETWORK_ACCESS');
         expect(desktopUnit(gaming)).not.toContain('gaming-pc-only');
-        expect(desktopUnit(gaming)).toContain('Environment=GAMESLATE_PORT=4310');
+        expect(desktopUnit(gaming)).toContain('Environment=MABEL_PORT=4310');
         server.publish(build(VERSION));
         const pc = newPc(server);
         expect((await pc.run()).code).toBe(0);
-        const unit = read(pc.home, '.config/systemd/user/gameslate.service').toString();
-        expect(unit).not.toContain('GAMESLATE_NETWORK_ACCESS');
+        const unit = read(pc.home, '.config/systemd/user/mabel.service').toString();
+        expect(unit).not.toContain('MABEL_NETWORK_ACCESS');
         expect(unit).not.toContain('always');
     });
 
@@ -2004,7 +1993,7 @@ describe('the network switch', () => {
         expect(copy).toContain('# gaming-pc-only: begin');
         expect(copy).toContain('# gaming-pc-only: end');
         expect(copy).toContain('delete');
-        expect(readme).not.toMatch(/as the `gameslate.service` below does/);
+        expect(readme).not.toMatch(/as the `mabel.service` below does/);
     });
 
     it('STEAMENTRY-07: the entry is offered at the end where Steam is, added only on a yes, and a refusal never fails the install', async () => {
@@ -2021,7 +2010,7 @@ describe('the network switch', () => {
             GS_STEAM_TTY: path.join(pc.state, 'tty'),
         };
         fs.mkdirSync(steam.GS_STEAM_PROC);
-        const command = path.join(pc.home, '.local/share/gameslate/gs-steam-entry');
+        const command = path.join(pc.home, '.local/share/mabel/gs-steam-entry');
         /* no terminal: how to add it later, and nothing written */
         const unasked = await pc.run(steam);
         expect(unasked.code, unasked.err).toBe(0);
@@ -2037,7 +2026,7 @@ describe('the network switch', () => {
         fs.rmSync(list);
         const asked = await pc.run(steam);
         expect(asked.code, asked.err).toBe(0);
-        expect(asked.out).toContain('Added GameSlate to Steam');
+        expect(asked.out).toContain('Added Mabel to Steam');
         expect(fs.readFileSync(list).includes(`"${command}"`)).toBe(true);
         expect(asked.out.trimEnd().endsWith('FAKE install-open ran')).toBe(true);
     });
@@ -2049,7 +2038,7 @@ describe('the network switch', () => {
         );
         const run = await newPc(server).run();
         expect(run.code, run.err).toBe(0);
-        expect(run.out).toContain("GameSlate wasn't offered to Steam. It works without it.");
+        expect(run.out).toContain("Mabel wasn't offered to Steam. It works without it.");
         expect(run.out.trimEnd().endsWith('FAKE install-open ran')).toBe(true);
     });
 
@@ -2079,7 +2068,7 @@ describe('the network switch', () => {
 
 describe('the choice of plugins (PLUGINS-27)', () => {
     const wantedOf = (pc: Pc): string =>
-        path.join(pc.home, '.local/share/gameslate/plugins-wanted.json');
+        path.join(pc.home, '.local/share/mabel/plugins-wanted.json');
     const choiceOf = (pc: Pc): { installId: string; ids: string[] } =>
         z
             .object({ installId: z.string(), ids: z.array(z.string()) })
@@ -2088,7 +2077,7 @@ describe('the choice of plugins (PLUGINS-27)', () => {
         server.publish(build(VERSION));
     };
     const restarts = (pc: Pc): number =>
-        pc.calls().filter(c => c.endsWith('restart gameslate.service')).length;
+        pc.calls().filter(c => c.endsWith('restart mabel.service')).length;
 
     it('PLUGINS-27: a plain first install records every plugin the release holds, with an id the daemon reads', async () => {
         withRelease();
@@ -2120,16 +2109,15 @@ describe('the choice of plugins (PLUGINS-27)', () => {
         expect(run.out).toContain('no plugins');
     });
 
-    it('PLUGINS-27: GAMESLATE_PLUGINS says the same, and the option beats it', async () => {
+    it('PLUGINS-27: MABEL_PLUGINS says the same, and the option beats it', async () => {
         withRelease();
         const env = newPc(server);
-        expect((await env.run({ GAMESLATE_PLUGINS: 'beta-game' })).code).toBe(0);
+        expect((await env.run({ MABEL_PLUGINS: 'beta-game' })).code).toBe(0);
         expect(choiceOf(env).ids).toEqual(['beta-game']);
         fs.rmSync(env.home, { recursive: true, force: true });
         const both = newPc(server);
         expect(
-            (await both.run({ GAMESLATE_PLUGINS: 'beta-game' }, [], STUB, ['--plugins', 'none']))
-                .code,
+            (await both.run({ MABEL_PLUGINS: 'beta-game' }, [], STUB, ['--plugins', 'none'])).code,
         ).toBe(0);
         expect(choiceOf(both).ids).toEqual([]);
     });
@@ -2145,7 +2133,7 @@ describe('the choice of plugins (PLUGINS-27)', () => {
         expect(fs.readdirSync(pc.home)).toEqual([]);
         expect(restarts(pc)).toBe(0);
         /* it is refused before the release's tarball is asked for */
-        expect(server.requests.some(r => r.includes(`gameslate-${VERSION}.tar.gz`))).toBe(false);
+        expect(server.requests.some(r => r.includes(`mabel-${VERSION}.tar.gz`))).toBe(false);
     });
 
     it('PLUGINS-27: a list that is not ids, or none beside ids, is refused before any request', async () => {
@@ -2194,7 +2182,7 @@ describe('the choice of plugins (PLUGINS-27)', () => {
         expect(choiceOf(bare).ids).toEqual([]);
     });
 
-    it('PLUGINS-27: an option given again writes a new installId and restarts GameSlate so the choice is read', async () => {
+    it('PLUGINS-27: an option given again writes a new installId and restarts Mabel so the choice is read', async () => {
         withRelease();
         const pc = newPc(server);
         expect((await pc.run({}, [], STUB, ['--plugins', 'beta-game'])).code).toBe(0);
@@ -2218,7 +2206,7 @@ describe('the choice of plugins (PLUGINS-27)', () => {
         expect(fs.existsSync(wantedOf(pc))).toBe(false);
     });
 
-    const dataDirOf = (pc: Pc): string => path.join(pc.home, '.local/share/gameslate');
+    const dataDirOf = (pc: Pc): string => path.join(pc.home, '.local/share/mabel');
     const stateLeft = (pc: Pc): string[] =>
         fs
             .readdirSync(dataDirOf(pc))
@@ -2381,17 +2369,14 @@ describe('the choice of plugins (PLUGINS-27)', () => {
                     daemon: [
                         'import fs from "node:fs";',
                         'if (process.argv[2] === "status") {',
-                        `  fs.writeFileSync(process.env.HOME + "/.local/share/gameslate/installed/installed.json", '{"chosen":"new"}');`,
+                        `  fs.writeFileSync(process.env.HOME + "/.local/share/mabel/installed/installed.json", '{"chosen":"new"}');`,
                         '  process.exit(1);',
                         '}',
                         '',
                     ].join('\n'),
                 }),
             );
-            const run = await pc.run({ GAMESLATE_WAIT_SECONDS: '1' }, [], STUB, [
-                '--plugins',
-                'none',
-            ]);
+            const run = await pc.run({ MABEL_WAIT_SECONDS: '1' }, [], STUB, ['--plugins', 'none']);
             expect(run.code).toBe(1);
             expect(run.err).toContain('The old install is put back');
             expect(rawChoice(pc)).toBe(before);
@@ -2416,8 +2401,8 @@ describe('the choice of plugins (PLUGINS-27)', () => {
     /* what an earlier install left, with only the one named thing still in place: the default "all"
      * is written on none of them (each of the four conditions holds the line alone) */
     it.each([
-        ['a version record', '.gameslate-version', 'version'],
-        ['the program file', 'gameslate.mjs', 'program'],
+        ['a version record', '.mabel-version', 'version'],
+        ['the program file', 'mabel.mjs', 'program'],
         ['a recorded choice', 'plugins-wanted.json', 'choice'],
         ["the daemon's installed.json", 'installed/installed.json', 'daemon'],
     ])(
@@ -2428,9 +2413,9 @@ describe('the choice of plugins (PLUGINS-27)', () => {
             expect((await pc.run({}, [], STUB, ['--plugins', 'beta-game'])).code).toBe(0);
             const data = dataDirOf(pc);
             const kept = new Map<string, string>();
-            for (const rel of ['.gameslate-version', 'gameslate.mjs', 'plugins-wanted.json'])
+            for (const rel of ['.mabel-version', 'mabel.mjs', 'plugins-wanted.json'])
                 kept.set(rel, fs.readFileSync(path.join(data, rel), 'utf8'));
-            for (const rel of ['.gameslate-version', 'gameslate.mjs', 'plugins-wanted.json'])
+            for (const rel of ['.mabel-version', 'mabel.mjs', 'plugins-wanted.json'])
                 fs.rmSync(path.join(data, rel));
             fs.rmSync(path.join(data, 'installed'), { recursive: true, force: true });
             fs.mkdirSync(path.join(data, 'installed'));
@@ -2444,14 +2429,14 @@ describe('the choice of plugins (PLUGINS-27)', () => {
         },
     );
 
-    it("PLUGINS-89: a list or none says GameSlate still loads the release's plugins and nothing installed is removed", async () => {
+    it("PLUGINS-89: a list or none says Mabel still loads the release's plugins and nothing installed is removed", async () => {
         withRelease();
         for (const list of ['none', 'beta-game']) {
             const pc = newPc(server);
             const run = await pc.run({}, [], STUB, ['--plugins', list]);
             expect(run.code, run.err).toBe(0);
             expect(run.out).toContain(
-                'GameSlate still loads every plugin that came with this release, and nothing already installed is removed',
+                'Mabel still loads every plugin that came with this release, and nothing already installed is removed',
             );
         }
         /* the default says nothing of it: it is what ships */
@@ -2460,10 +2445,10 @@ describe('the choice of plugins (PLUGINS-27)', () => {
         expect(run.out).not.toContain('still loads every plugin');
     });
 
-    it('PLUGINS-90: GAMESLATE_PLUGINS set to nothing is refused like --plugins=, before any request', async () => {
+    it('PLUGINS-90: MABEL_PLUGINS set to nothing is refused like --plugins=, before any request', async () => {
         withRelease();
         const pc = newPc(server);
-        const run = await pc.run({ GAMESLATE_PLUGINS: '' });
+        const run = await pc.run({ MABEL_PLUGINS: '' });
         expect(run.code).toBe(1);
         expect(run.err).toContain('--plugins needs a list of plugin ids separated by commas');
         expect(run.err).toContain('Nothing was installed.');
@@ -2564,7 +2549,7 @@ describe('verify-release.mjs', () => {
                 version: VERSION,
                 nowMs: NOW,
             }).tarball,
-        ).toMatchObject({ name: `gameslate-${VERSION}.tar.gz` });
+        ).toMatchObject({ name: `mabel-${VERSION}.tar.gz` });
     });
 
     it.each([
@@ -2589,10 +2574,10 @@ describe('verify-release.mjs', () => {
             () => ({
                 linuxEntry: (e: Record<string, unknown>) => ({
                     ...e,
-                    product: 'gameslate-windows-tester',
+                    product: 'mabel-windows-tester',
                 }),
             }),
-            'is not a GameSlate Linux entry',
+            'is not a Mabel Linux entry',
         ],
         [
             'a serial above the statement’s',
@@ -2607,7 +2592,7 @@ describe('verify-release.mjs', () => {
         [
             'a format that is not 1',
             () => ({ linuxEntry: (e: Record<string, unknown>) => ({ ...e, format: 2 }) }),
-            'is not a GameSlate Linux entry',
+            'is not a Mabel Linux entry',
         ],
         [
             'a serial that is not a whole number',
@@ -2641,10 +2626,10 @@ describe('verify-release.mjs', () => {
             () => ({
                 linuxEntry: (e: Record<string, unknown>) => ({
                     ...e,
-                    tarball: { ...(e.tarball as object), name: 'gameslate-9.9.9.tar.gz' },
+                    tarball: { ...(e.tarball as object), name: 'mabel-9.9.9.tar.gz' },
                 }),
             }),
-            'names gameslate-9.9.9.tar.gz',
+            'names mabel-9.9.9.tar.gz',
         ],
         [
             'another address',
@@ -2723,8 +2708,8 @@ describe('verify-release.mjs', () => {
 
     it('LINUXINSTALL-20: refuses a tarball changed after signing, of the same size or another', () => {
         const built = build(VERSION);
-        const file = path.join(built.dirs.releaseDir, `gameslate-${VERSION}.tar.gz`);
-        const bytes = Buffer.from(built.downloads.get(`gameslate-${VERSION}.tar.gz`)!);
+        const file = path.join(built.dirs.releaseDir, `mabel-${VERSION}.tar.gz`);
+        const bytes = Buffer.from(built.downloads.get(`mabel-${VERSION}.tar.gz`)!);
         const flipped = Buffer.from(bytes);
         flipped[flipped.length >> 1] ^= 1;
         write(file, flipped);
@@ -2772,8 +2757,8 @@ describe('verify-release.mjs', () => {
     it.each([
         [
             'a signed file changed',
-            (f: string) => write(path.join(f, 'gameslate.mjs'), 'evil'),
-            "gameslate.mjs isn't what the signed manifest says",
+            (f: string) => write(path.join(f, 'mabel.mjs'), 'evil'),
+            "mabel.mjs isn't what the signed manifest says",
         ],
         [
             'a file added under web/',
@@ -2797,8 +2782,8 @@ describe('verify-release.mjs', () => {
         ],
         [
             'the unit changed',
-            (f: string) => write(path.join(f, 'gameslate.service'), '[Service]'),
-            "gameslate.service isn't the copy",
+            (f: string) => write(path.join(f, 'mabel.service'), '[Service]'),
+            "mabel.service isn't the copy",
         ],
         [
             'the licence changed',
@@ -2817,8 +2802,8 @@ describe('verify-release.mjs', () => {
         ],
         [
             'the command changed',
-            (f: string) => write(path.join(f, 'bin/gameslate'), '#!/bin/sh\nevil'),
-            "bin/gameslate isn't the copy",
+            (f: string) => write(path.join(f, 'bin/mabel'), '#!/bin/sh\nevil'),
+            "bin/mabel isn't the copy",
         ],
         [
             'the QR printer changed',
@@ -2889,7 +2874,7 @@ describe('verify-release.mjs', () => {
     it('LINUXINSTALL-07: refuses a tarball with a folder of another name or more than one', () => {
         const built = build(VERSION);
         fs.mkdirSync(path.join(built.dirs.stage, 'extra'));
-        expect(() => check(built)).toThrow('not just gameslate-1.2.3/');
+        expect(() => check(built)).toThrow('not just mabel-1.2.3/');
     });
 
     it('LINUXINSTALL-07: files only Windows has, in the manifest, are ignored', () => {
@@ -2913,9 +2898,9 @@ describe('verify-release.mjs', () => {
         const sig = signFile('manifest', bytes, releaseKey);
         expect(() => verifyFile('manifest', bytes, sig, publicKeyText(releaseKey))).not.toThrow();
         expect(SIGNED_KINDS).toEqual({
-            statement: 'gameslate-release-key-v1',
-            manifest: 'gameslate-update-manifest-v1',
-            linuxManifest: 'gameslate-linux-manifest-v1',
+            statement: 'mabel-release-key-v1',
+            manifest: 'mabel-update-manifest-v1',
+            linuxManifest: 'mabel-linux-manifest-v1',
         });
         /* both copies of the format hold the same kinds */
         expect(SIGNED_KINDS).toEqual(TOOL_KINDS);

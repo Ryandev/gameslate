@@ -2,11 +2,11 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { deadlineIn } from '@gameslate/sources';
+import { deadlineIn } from '@mabelguide/sources';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { IpcMessageSchema } from './config/boundaries.js';
-import { GameSlateDaemon } from './server.js';
+import { MabelDaemon } from './server.js';
 
 /* #317: a found game in a version no plugin checked, as a launch wrapper tells the daemon and a
  * screen is told: the notice is the core's own, built from the core's pinned list. */
@@ -15,11 +15,11 @@ const SOH = 'ship-of-harkinian';
 const BUILD = '0cd3fd52dd8834afa2fee593e555cb3ea893fab2';
 
 let tmp = '';
-let daemon: GameSlateDaemon;
+let daemon: MabelDaemon;
 let wrapper: net.Socket;
 beforeEach(async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-unsupported-v-'));
-    daemon = new GameSlateDaemon({
+    daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         configDir: tmp,
@@ -72,7 +72,7 @@ describe('the plain-words notice, from the wrapper to the screen', () => {
             version: {
                 game: 'The Legend of Zelda: Ocarina of Time (Ship of Harkinian)',
                 buildId: BUILD,
-                supportUrl: 'https://github.com/Ryandev/gameslate-shipofharkinian/issues',
+                supportUrl: 'https://github.com/mabelguide/mabelguide-shipofharkinian/issues',
             },
         });
         live.close();

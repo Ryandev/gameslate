@@ -8,7 +8,7 @@ import { ReadingNow } from '../attach/reading-now.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { RunningFolders } from '../game-folders/running-folders.js';
 import { grantsFor, loaded } from '../testing/plugin-control.js';
-import type { ReadPlace } from '@gameslate/sdk';
+import type { ReadPlace } from '@mabelguide/sdk';
 import { PluginControl } from './control.js';
 import { reconcilePermissions } from './permission-host.js';
 import { foundFolderPosts } from './found-folders.js';

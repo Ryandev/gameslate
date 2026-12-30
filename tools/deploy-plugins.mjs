@@ -9,7 +9,7 @@ import path from 'node:path';
  * rsync's size-and-time check skipped a manifest whose size hadn't changed and left the PC on
  * n64 0.66.0's manifest beside 0.68.0's code (2026-12-06).
  * @param {string} distPlugins the local dist/plugins folder
- * @param {string} remote e.g. gamer@host:~/.local/share/gameslate/plugins
+ * @param {string} remote e.g. gamer@host:~/.local/share/mabel/plugins
  * @returns {string[][]}
  */
 export function pluginRsyncs(distPlugins, remote) {

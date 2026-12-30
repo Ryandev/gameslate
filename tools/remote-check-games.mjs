@@ -156,7 +156,7 @@ export function statFields(stat) {
 }
 
 /**
- * gs-game's records of its headless gamescopes in `dir` (the player's ~/.cache/gameslate/headless):
+ * gs-game's records of its headless gamescopes in `dir` (the player's ~/.cache/mabel/headless):
  * `<appid>.pid` and the start time beside it in `<appid>.start` (undefined when that's missing or
  * malformed, which proves nothing).
  */
@@ -201,10 +201,10 @@ function readIfThere(file) {
 
 /**
  * The pids of every check runner on the PC, the shared one's and a developer's own
- * (`<home>/gameslate-runner*`): what runs under any of them is a check, never a game.
+ * (`<home>/mabel-runner*`): what runs under any of them is a check, never a game.
  */
 export function runnerPids(processes, home) {
-    const prefix = `${home}/gameslate-runner`;
+    const prefix = `${home}/mabel-runner`;
     const suffix = '/lib/remote-check-runner.mjs';
     return processes
         .filter(p => {

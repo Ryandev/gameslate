@@ -4,7 +4,7 @@ import {
     type GameState,
     type MapLayer,
     type SpoilerLevel,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /*
  * The floors the Map's floor list draws at a spoiler level (SPOILERS-36): one whose `revealWhen`

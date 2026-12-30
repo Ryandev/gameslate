@@ -44,7 +44,7 @@ describe('MAP-453: strokes Hybrid draws at every height', () => {
         const doc = readFileSync(
             fileURLToPath(
                 new URL(
-                    '../template/claude/skills/build-gameslate-plugin/height-shading.md',
+                    '../template/claude/skills/build-mabel-plugin/height-shading.md',
                     import.meta.url,
                 ),
             ),

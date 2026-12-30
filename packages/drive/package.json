@@ -1,5 +1,5 @@
 {
-  "name": "@gameslate/drive",
+  "name": "@mabelguide/drive",
   "version": "0.1.0",
   "private": true,
   "license": "GPL-3.0-or-later",
@@ -8,8 +8,8 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@gameslate/sdk": "workspace:^",
-    "@gameslate/sources": "workspace:^",
+    "@mabelguide/sdk": "workspace:^",
+    "@mabelguide/sources": "workspace:^",
     "debug": "^4",
     "zod": "^3.24.1"
   },

@@ -1,4 +1,4 @@
-import type { Catalogue, MapLandmark } from '@gameslate/sdk';
+import type { Catalogue, MapLandmark } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { guideContext, type GuideContextDeps } from './guide-context.js';
 import { oneLayerMap, pin, state } from '../testing/fixtures.js';

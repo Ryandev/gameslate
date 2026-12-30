@@ -1,4 +1,4 @@
-import type { UnityNative, UnityNativeOffsets } from '@gameslate/sdk';
+import type { UnityNative, UnityNativeOffsets } from '@mabelguide/sdk';
 import { UNITY_PLAYERS } from './mono-layouts.js';
 import { NotYet, type MonoProcess } from './mono-memory.js';
 
@@ -144,6 +144,6 @@ export function unityNativeOf(
     const said = buildId === null ? 'no build id' : `build ${buildId}`;
     return {
         kind: 'refused',
-        reason: `GameSlate can't read where things are in this version of Unity (${file}: ${said})`,
+        reason: `Mabel can't read where things are in this version of Unity (${file}: ${said})`,
     };
 }

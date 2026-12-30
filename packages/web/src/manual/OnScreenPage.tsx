@@ -1,4 +1,4 @@
-import type { ManualSection } from '@gameslate/sdk';
+import type { ManualSection } from '@mabelguide/sdk';
 import type { PageProps } from './pages.js';
 
 type OnScreen = Extract<ManualSection, { kind: 'onScreen' }>;

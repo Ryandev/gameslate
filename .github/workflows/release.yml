@@ -1,6 +1,6 @@
 name: Release
 
-# Tag vX.Y.Z (annotated, matching the root package.json) to publish gameslate-X.Y.Z.tar.gz, the
+# Tag vX.Y.Z (annotated, matching the root package.json) to publish mabel-X.Y.Z.tar.gz, the
 # Windows tester's zip and its signed update manifest (docs/specs/updates.md, UPDATES-03..06), the
 # tarball's own signed entry (linux-manifest.json, LINUXINSTALL-20), and
 # the Windows installer built from that zip (docs/specs/windows-installer.md, INSTALLER-11).
@@ -125,10 +125,10 @@ jobs:
           # 0: the repository's default; a rehearsal's jobs read it within the hour
           retention-days: ${{ !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) && 1 || 0 }}
           path: |
-            release/gameslate-*.tar.gz
-            release/gameslate-*.tar.gz.sha256
-            release/GameSlate-*-windows.zip
-            release/GameSlate-*-windows.zip.sha256
+            release/mabel-*.tar.gz
+            release/mabel-*.tar.gz.sha256
+            release/Mabel-*-windows.zip
+            release/Mabel-*-windows.zip.sha256
             release/update-manifest.json
             release/linux-manifest.json
           if-no-files-found: error
@@ -161,8 +161,8 @@ jobs:
         with:
           name: installer
           path: |
-            release/GameSlate-*-Setup.exe
-            release/GameSlate-*-Setup.exe.sha256
+            release/Mabel-*-Setup.exe
+            release/Mabel-*-Setup.exe.sha256
           if-no-files-found: error
 
   # The hashes the maintainer compares with a local yarn package:windows before approving the sign
@@ -182,12 +182,12 @@ jobs:
           # a release names the zip by its tag; a rehearsal, which has none, by the manifest's version
           if [ "$RELEASE" = true ]; then v="${GITHUB_REF_NAME#v}"
           else v="$(jq -r .version update-manifest.json)"; fi
-          zip="GameSlate-$v-windows.zip"
+          zip="Mabel-$v-windows.zip"
           test "$(jq -r .zip.name update-manifest.json)" = "$zip"
           test "$(jq -r .zip.size update-manifest.json)" = "$(stat -c %s "$zip")"
           test "$(jq -r .zip.sha256 update-manifest.json)" = "$(sha256sum "$zip" | cut -d ' ' -f 1)"
           # the Linux entry names this release's tarball, by the same three checks
-          tar="gameslate-$v.tar.gz"
+          tar="mabel-$v.tar.gz"
           test "$(jq -r .tarball.name linux-manifest.json)" = "$tar"
           test "$(jq -r .tarball.size linux-manifest.json)" = "$(stat -c %s "$tar")"
           test "$(jq -r .tarball.sha256 linux-manifest.json)" = "$(sha256sum "$tar" | cut -d ' ' -f 1)"
@@ -220,7 +220,7 @@ jobs:
       # the only step that sees the key: the repo's own signer, Node built-ins only, no install
       - name: Sign the update manifest
         env:
-          GAMESLATE_RELEASE_KEY: ${{ secrets.GAMESLATE_RELEASE_KEY }}
+          MABEL_RELEASE_KEY: ${{ secrets.MABEL_RELEASE_KEY }}
         run: node tools/release-manifest.mjs sign "$RUNNER_TEMP/release" --tag "$GITHUB_REF_NAME"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -258,9 +258,9 @@ jobs:
       - name: Every release file is there
         run: |
           v="${GITHUB_REF_NAME#v}"
-          for f in "gameslate-$v.tar.gz" "gameslate-$v.tar.gz.sha256" \
-            "GameSlate-$v-windows.zip" "GameSlate-$v-windows.zip.sha256" \
-            "GameSlate-$v-Setup.exe" "GameSlate-$v-Setup.exe.sha256" \
+          for f in "mabel-$v.tar.gz" "mabel-$v.tar.gz.sha256" \
+            "Mabel-$v-windows.zip" "Mabel-$v-windows.zip.sha256" \
+            "Mabel-$v-Setup.exe" "Mabel-$v-Setup.exe.sha256" \
             update-manifest.json update-manifest.json.sig \
             linux-manifest.json linux-manifest.json.sig release-key.json release-key.json.sig; do
             test -f "release/$f" || { echo "missing release/$f"; exit 1; }

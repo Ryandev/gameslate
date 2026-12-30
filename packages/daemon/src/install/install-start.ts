@@ -1,5 +1,5 @@
 import os from 'node:os';
-import type { PluginManifest } from '@gameslate/sdk';
+import type { PluginManifest } from '@mabelguide/sdk';
 import { portIsFree } from '../config/running-copy.js';
 import { gameFolderRoots, pluginFolderProblem } from '../game-folders/game-folders.js';
 import { pcProblemOf } from './install-checks.js';
@@ -7,10 +7,10 @@ import { hiddenPresets } from './install-files.js';
 import { settleAtStart } from './install-recovery.js';
 
 /**
- * Which found plugins aren't loaded as GameSlate starts: the presets the player hid, and a plugin
+ * Which found plugins aren't loaded as Mabel starts: the presets the player hid, and a plugin
  * whose unfinished install couldn't be settled (PLUGINS-34). An install that was loading a new
  * version when the last run ended is settled first; only the daemon installs, so no other command
- * settles one. It never stops the start, and a second GameSlate on the port settles nothing: the
+ * settles one. It never stops the start, and a second Mabel on the port settles nothing: the
  * first may be mid-install.
  */
 export async function hiddenAtStart(

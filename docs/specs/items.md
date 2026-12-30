@@ -177,11 +177,11 @@
 - **ITEMS-37** A `percent` counter shows the digits after the point its pack asks for
   (`decimals`, 0 to 3; none by default): Symphony of the Night's 200.6% is a value of 2006 and a
   max of 1000 with `decimals: 1`. `decimals` on a counter that isn't a percent fails the pack
-  contract. _(gameslate-ps1's Castlevania: Symphony of the Night, 2026-12-16: it showed "200")_
+  contract. _(mabelguide-ps1's Castlevania: Symphony of the Night, 2026-12-16: it showed "200")_
 - **ITEMS-38** The counter row draws a `percent` or `duration` counter as its Items card does
   ("200.6%", 1'23"456), not as a two-digit count; one its card can't show yet (a percent whose
   maximum isn't read, or is 0) is left out, and one its format can't show says "Pack error", never
-  greyed as an empty count. _(gameslate-ps1's
+  greyed as an empty count. _(mabelguide-ps1's
   Symphony of the Night, 2026-12-17: its Map % cell, moved to a percent of tenths, would have read
   "2006")_
 - **ITEMS-78** A `duration` of an hour or more reads in hours, "7h 29m 03s", on the Items card,
@@ -223,7 +223,7 @@
   ITEMS-26: on 2026-12-17, 37 packs of the pinned plugins had some, Symphony of the Night's
   seven among them before its own change)_
 - **ITEMS-80** ITEMS-42 covers a counter with `role: 'keys'` (Small Keys): only the vitals
-  (`health`, `magic`, `armor`) are passed over for their `role`. `gameslate-plugin validate`
+  (`health`, `magic`, `armor`) are passed over for their `role`. `mabel-plugin validate`
   refuses a count that opens nothing (a problem, exit 1) once `PROGRESS_COUNTS_REFUSED` is
   switched on, which waits until every pinned plugin passes; until then it is the warning it was,
   which names each counter. The template's pack test asserts none, with no list of allowed ones.
@@ -271,14 +271,14 @@
 - **ITEMS-47** A picture the player's files built (an item's, a counter's, a Ref entry's, a pin's
   token, the logo and tab icons) is asked for in the game's own image format, PNG or WebP, as its
   asset index records it: a game whose pictures are PNG shows them as one whose pictures are WebP
-  does. _(gameslate-idtech1#9, 2026-12-18: Doom's pictures, built as PNG like its textures, would
+  does. _(mabelguide-idtech1#9, 2026-12-18: Doom's pictures, built as PNG like its textures, would
   have been asked for as WebP and shown nothing)_
 - **ITEMS-48** A checklist row whose entry names a map pin (`pinId`) that is on the map the
   player is on opens it, as Ref's "Show on map" does: the whole row, when it has no facts (the
   map's glyph before its state mark, the tick last), shuts the sheet and opens the map routed to
   that pin; a row with facts (Where, Needs, Reward) opens them as any row does, "Show on map"
   among its actions. A row with no pin stays a plain row, opening its facts and "Ask in Chat"
-  only. _(#277; Ryandev/gameslate-n64#3, item 2: Super Mario 64's Stars, one row per pinned star)_
+  only. _(#277; mabelguide/mabelguide-n64#3, item 2: Super Mario 64's Stars, one row per pinned star)_
 - **ITEMS-49** A row still masked as "?" (SPOILERS-09) opens no pin: the "?" row has its Reveal
   and nothing else, no name, no place and no way to the map, until it is revealed. _(#277: a
   row's route would name where the star is)_

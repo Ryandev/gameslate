@@ -1,6 +1,6 @@
 import type { MemoryRegion, ProcessMemory } from '../../platforms/common/console-memory.js';
 import type { ProcessEntry } from '../os.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * Reading an emulator's memory on Windows, as /proc/<pid>/mem is read on Linux
@@ -48,7 +48,7 @@ export interface Kernel32 {
     lastError(): number;
 }
 
-/** The only rights GameSlate asks for: read memory, and query its regions and exit code. */
+/** The only rights Mabel asks for: read memory, and query its regions and exit code. */
 export const PROCESS_VM_READ = 0x0010;
 export const PROCESS_QUERY_INFORMATION = 0x0400;
 export const READ_ACCESS = PROCESS_VM_READ | PROCESS_QUERY_INFORMATION;
@@ -63,7 +63,7 @@ const STILL_ACTIVE = 259;
 const USER_SPACE_END = 0x8000_0000_0000n;
 
 /**
- * The emulators GameSlate reads, by executable name: no per-emulator code, only which programs
+ * The emulators Mabel reads, by executable name: no per-emulator code, only which programs
  * may be opened as an emulator (WINMEM-02). RetroArch runs a console's emulator as a core inside itself.
  */
 export const EMULATOR_EXECUTABLES: readonly RegExp[] = [
@@ -75,7 +75,7 @@ export const EMULATOR_EXECUTABLES: readonly RegExp[] = [
 export const isEmulatorExecutable = (exeName: string): boolean =>
     EMULATOR_EXECUTABLES.some(name => name.test(exeName));
 
-/** The running processes GameSlate may open: known emulators, never itself. */
+/** The running processes Mabel may open: known emulators, never itself. */
 export function emulatorProcesses(k32: Kernel32, ownPid: number): ProcessEntry[] {
     return k32.listProcesses().filter(p => p.pid !== ownPid && isEmulatorExecutable(p.exeName));
 }
@@ -94,7 +94,7 @@ export interface OpenFailed {
     refused: number;
 }
 
-/** GetLastError's code for a process running with more rights than GameSlate (as administrator). */
+/** GetLastError's code for a process running with more rights than Mabel (as administrator). */
 export const ERROR_ACCESS_DENIED = 5;
 
 /** GetLastError's code for a process that exited before it was opened, and for a query past the
@@ -146,7 +146,7 @@ export class WindowsProcessMemory implements ProcessMemory {
     static open(k32: Kernel32, entry: ProcessEntry): WindowsProcessMemory | OpenFailed {
         guard(
             isEmulatorExecutable(entry.exeName),
-            `${entry.exeName} isn't an emulator GameSlate reads`,
+            `${entry.exeName} isn't an emulator Mabel reads`,
         );
         const handle = k32.openProcess(READ_ACCESS, entry.pid);
         if (handle === 0n) return { refused: k32.lastError() };

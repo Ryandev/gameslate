@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { GameManifest, SpoilerLevel, Walkthrough } from '@gameslate/sdk';
+import type { GameManifest, SpoilerLevel, Walkthrough } from '@mabelguide/sdk';
 import { resolveTrailFromReplyOrQuery } from './ai/reply-actions.js';
 import { SpotPopover, type SpotPopoverProps } from './map/SpotPopover.js';
 import { render } from './testing/render.js';

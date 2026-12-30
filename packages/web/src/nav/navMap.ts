@@ -5,7 +5,7 @@ import {
     type NavGraph,
     type NavGraphFault,
     type NavLink,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { dist, mid, portal, pullTight, type XZ } from './funnel.js';
 import type { FloorExit } from './floorExits.js';
 import { Heap } from './heap.js';

@@ -1,4 +1,4 @@
-import type { JobStatus } from '@gameslate/sdk';
+import type { JobStatus } from '@mabelguide/sdk';
 import { runOutcome, type JobEvent, type JobResult } from '../assets/job.js';
 import { isListingFailed } from '../assets/job-listing.js';
 

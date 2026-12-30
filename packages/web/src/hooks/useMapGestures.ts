@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { guardNotNull } from '@gameslate/sdk';
+import { guardNotNull } from '@mabelguide/sdk';
 import type { MutableRefObject } from 'react';
 import type { Camera3DAngles } from '../map/map-projection.js';
 import { useLatest } from './useLatest.js';

@@ -3,8 +3,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { deadlineIn, encodePng } from '@gameslate/sources';
-import { findViCurrIfSet, readScreen } from '@gameslate/sources/consoles/n64';
+import { deadlineIn, encodePng } from '@mabelguide/sources';
+import { findViCurrIfSet, readScreen } from '@mabelguide/sources/consoles/n64';
 import type { MovieFrame } from './bk2.js';
 import { retroArchCommand } from '../common/retroarch-command.js';
 import { FRAMES_NAMED, finishPlay, logInexact } from './inexact-snapshot.js';
@@ -12,7 +12,7 @@ import { frameDir } from '../common/snapshot-series.js';
 import { type N64Core, n64CoreOf } from './n64-cores.js';
 import { encodeReplay, padEvents } from './retroarch-replay.js';
 import { coreStateOf, rdramFromState, rdramMemory } from './retroarch-state.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * Replays a TAS movie in RetroArch (mupen64plus-next), unattended, to chosen frames, leaving a
@@ -92,7 +92,7 @@ export interface TasRunOptions {
     allowOppositeC: boolean;
 }
 
-const WORK_DIR = path.join(os.homedir(), '.cache', 'gameslate', 'retroarch');
+const WORK_DIR = path.join(os.homedir(), '.cache', 'mabel', 'retroarch');
 const POLL_MS = 200;
 const REPLAY_STARTUP_MS = 60_000;
 const SLOWEST_FPS = 15;
@@ -123,13 +123,13 @@ export function snapshotRoot(
         SNAPSHOT_GENERATION,
     ]);
     const name = `${movieSha1.slice(0, 12)}-${sha1(Buffer.from(setup)).slice(0, 8)}`;
-    return path.join(os.homedir(), '.cache', 'gameslate', 'snapshots', romSha1, name);
+    return path.join(os.homedir(), '.cache', 'mabel', 'snapshots', romSha1, name);
 }
 
 /** Snapshots of a movie replayed in BizHawk `version`, beside RetroArch's. */
 export function bizhawkSnapshotRoot(romSha1: string, movieSha1: string, version: string): string {
     const name = `${movieSha1.slice(0, 12)}-bizhawk-${version}`;
-    return path.join(os.homedir(), '.cache', 'gameslate', 'snapshots', romSha1, name);
+    return path.join(os.homedir(), '.cache', 'mabel', 'snapshots', romSha1, name);
 }
 
 export function sha1(data: Buffer): string {
@@ -302,7 +302,7 @@ class RetroArchRun {
         await waitFor('the replay to end', timeoutMs, () => {
             /* the log first: a RetroArch that quits on a bad replay still says why */
             const verdict = replayLogVerdict(this.readLog());
-            /* eslint-disable-next-line gameslate/no-manual-guard -- replayFailure() needs the verdict narrowed to 'bad-token' | 'failed' by this very test; a guard() closure can't narrow it */
+            /* eslint-disable-next-line mabel/no-manual-guard -- replayFailure() needs the verdict narrowed to 'bad-token' | 'failed' by this very test; a guard() closure can't narrow it */
             if (verdict === 'bad-token' || verdict === 'failed') {
                 throw new Error(
                     replayFailure(verdict, {

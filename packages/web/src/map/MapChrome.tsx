@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from 'react';
-import { levelAbove, type MapLayer } from '@gameslate/sdk';
+import { levelAbove, type MapLayer } from '@mabelguide/sdk';
 import type { Camera3DAngles } from './map-projection.js';
 import { IconClose, IconCompass, IconLayers, IconLocate, IconPin, IconSliders } from '../icons.js';
 import { MAP_MODE_LABEL, nextMode, type MapMode } from './map-mode.js';

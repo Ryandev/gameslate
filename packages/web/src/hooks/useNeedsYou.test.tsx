@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { UpdatesResponse } from '@gameslate/sdk';
+import type { UpdatesResponse } from '@mabelguide/sdk';
 import { renderHook } from '../testing/renderHook.js';
 import { consentState, prompt } from '../testing/consent.js';
 import { useNeedsYou } from './useNeedsYou.js';
@@ -60,13 +60,13 @@ describe('useNeedsYou', () => {
     });
 
     it('SETTINGS-345: a dismissal the device made before this page is still a dismissal', () => {
-        window.localStorage.setItem('gameslate.settings.dismissed', JSON.stringify(['read:q1']));
+        window.localStorage.setItem('mabel.settings.dismissed', JSON.stringify(['read:q1']));
         const h = renderHook(() => useNeedsYou(inputs()));
         expect(h.result.current.rows).toEqual([]);
         act(() => h.result.current.dismiss('app:ready:2.0.0'));
-        expect(
-            JSON.parse(window.localStorage.getItem('gameslate.settings.dismissed') ?? '[]'),
-        ).toEqual(['read:q1', 'app:ready:2.0.0']);
+        expect(JSON.parse(window.localStorage.getItem('mabel.settings.dismissed') ?? '[]')).toEqual(
+            ['read:q1', 'app:ready:2.0.0'],
+        );
         h.unmount();
     });
 
@@ -107,9 +107,9 @@ describe('useNeedsYou', () => {
             h.result.current.dismiss('read:b');
         });
         expect(h.result.current.count).toBe(0);
-        expect(
-            JSON.parse(window.localStorage.getItem('gameslate.settings.dismissed') ?? '[]'),
-        ).toEqual(['read:a', 'read:b']);
+        expect(JSON.parse(window.localStorage.getItem('mabel.settings.dismissed') ?? '[]')).toEqual(
+            ['read:a', 'read:b'],
+        );
         h.unmount();
     });
 
@@ -132,7 +132,7 @@ describe('useNeedsYou', () => {
 
     it('SETTINGS-345: the list kept is the same in memory and in storage: the oldest 200', () => {
         const old = Array.from({ length: 200 }, (_, i) => `read:p${i}`);
-        window.localStorage.setItem('gameslate.settings.dismissed', JSON.stringify(old));
+        window.localStorage.setItem('mabel.settings.dismissed', JSON.stringify(old));
         const asked = {
             plugins: null,
             consent: consentState({

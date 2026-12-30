@@ -76,13 +76,13 @@ function openLanding(
     const html = landingPage(
         byAddress
             ? {
-                  authorityName: 'GameSlate on chimeraos 2026-12-18',
+                  authorityName: 'Mabel on chimeraos 2026-12-18',
                   host: ADDRESS_HOST,
                   hostname: '192.168.1.250',
                   namedHost: HOST,
               }
             : {
-                  authorityName: 'GameSlate on chimeraos 2026-12-18',
+                  authorityName: 'Mabel on chimeraos 2026-12-18',
                   host: HOST,
                   hostname: 'chimeraos.local',
                   namedHost: null,
@@ -142,8 +142,8 @@ function carriedIn(url: string): Record<string, string> {
 /** This http address's storage on a device that used the app here, with an AI key. */
 function usedHere(): MemoryStore {
     const store = memoryStore({
-        'gameslate.lastState': '{"big":"cache"}',
-        'gameslate.pairingToken': 'abc123',
+        'mabel.lastState': '{"big":"cache"}',
+        'mabel.pairingToken': 'abc123',
     });
     for (const key of CARRIED_KEYS) store.setItem(key, `saved ${key}`);
     saveLlmSettings(
@@ -160,7 +160,7 @@ function usedHere(): MemoryStore {
 }
 
 const hasKey = (store: MemoryStore) => JSON.stringify(store.all()).includes(KEY);
-const LLM = 'gameslate.llmSettings';
+const LLM = 'mabel.llmSettings';
 const sent = (store: MemoryStore) => store.getItem(CARRY_SENT_KEY) !== null;
 const continueLink = () =>
     document.querySelector<HTMLAnchorElement>('[data-for="android computer"] a[data-go]');
@@ -198,8 +198,8 @@ describe("the landing page carries this address's settings to the https app", ()
 
         const https = arriveOnHttps(url);
         for (const key of CARRIED_KEYS) expect(https.getItem(key)).toBe(`saved ${key}`);
-        expect(https.getItem('gameslate.lastState')).toBeNull();
-        expect(https.getItem('gameslate.pairingToken')).toBeNull();
+        expect(https.getItem('mabel.lastState')).toBeNull();
+        expect(https.getItem('mabel.pairingToken')).toBeNull();
         /* the https app says the key needs typing again (SETTINGS-27) */
         expect(loadLlmSettings('chimeraos.local', https)).toMatchObject({
             kind: 'openrouter',

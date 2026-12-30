@@ -1,13 +1,13 @@
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { currentOs, loadKoffi } from '@gameslate/sources';
+import { currentOs, loadKoffi } from '@mabelguide/sources';
 import { pageFor } from '../cli/commands.js';
 import { besideBundle } from '../attach/own-readers.js';
 import { startTray, type Tray } from './tray.js';
 import { statusLine, TrayCommands } from './menu.js';
 import { bindPostMessage } from './user32.js';
 import { RESTART_TO_UPDATE } from '../updates/tester-updater.js';
-import type { GameSlateDaemon } from '../server.js';
+import type { MabelDaemon } from '../server.js';
 import type { Pairing } from '../pairing/pairing.js';
 import type { ConnectPhone } from '../pairing/connect-phone.js';
 import { carryOut } from '../cli/install-open.js';
@@ -35,24 +35,24 @@ export function openPage(
 }
 
 export interface TrayHooks {
-    /** the game GameSlate reads, by id; and its pairing, which Factory reset resets once the
+    /** the game Mabel reads, by id; and its pairing, which Factory reset resets once the
      * player said Yes in the tray's message box (PAIRING-18, TRAY-13) */
-    daemon: Pick<GameSlateDaemon, 'activeGame'> & {
+    daemon: Pick<MabelDaemon, 'activeGame'> & {
         /** the PC's ask for the Connect card (FIRSTRUN-03, 04) */
         connect: Pick<ConnectPhone, 'fromPc'>;
         pairing: Pick<Pairing, 'resetByPc' | 'shareLink'>;
     };
     /** this computer's screen, elevation and opener, which a Factory reset's opening of the
-     * page reads (PAIRING-65): the tray runs inside GameSlate, so its facts are its own */
+     * page reads (PAIRING-65): the tray runs inside Mabel, so its facts are its own */
     opening: Host;
     /** the game's display name */
     titleOf: (gameId: string) => string;
-    /** the daemon's own shutdown, with the exit code GameSlate.cmd reads */
+    /** the daemon's own shutdown, with the exit code Mabel.cmd reads */
     shutdown: (code: number) => Promise<void>;
     log: (line: string) => void;
 }
 
-/** After a reset that worked, the PC's browser opens GameSlate's page once, or the link goes to
+/** After a reset that worked, the PC's browser opens Mabel's page once, or the link goes to
  * the log (TRAY-13, PAIRING-65): install's rules, on the facts this process knows itself. */
 async function openAfterReset(port: number, hooks: TrayHooks): Promise<void> {
     const { opening, daemon, log } = hooks;
@@ -76,7 +76,7 @@ async function openAfterReset(port: number, hooks: TrayHooks): Promise<void> {
 
 /** The tray's Connect a phone or tablet (FIRSTRUN-03, 04): the player's own choice at the PC, so
  * the daemon turns the network on when it has a primary device (and leaves it off when it has none),
- * then the PC's browser opens GameSlate's page, which shows the card. */
+ * then the PC's browser opens Mabel's page, which shows the card. */
 async function connectFromTray(port: number, hooks: TrayHooks): Promise<void> {
     const { opening, daemon, log } = hooks;
     try {
@@ -108,8 +108,8 @@ export function trayCommands(port: number, hooks: TrayHooks): TrayCommands {
     });
 }
 
-/** The tray icon, in the tester's build on Windows only (`appDir` is set by GameSlate.cmd, which
- * starts GameSlate again when it exits with RESTART_TO_UPDATE: Restart relies on it). */
+/** The tray icon, in the tester's build on Windows only (`appDir` is set by Mabel.cmd, which
+ * starts Mabel again when it exits with RESTART_TO_UPDATE: Restart relies on it). */
 export function startWindowsTray(
     appDir: string | undefined,
     port: number,
@@ -123,7 +123,7 @@ export function startWindowsTray(
         /* the bundle, which runs the tray's thread too (cli.ts dispatches on its data) */
         entryFile: fileURLToPath(import.meta.url),
         koffiPath: besideBundle('koffi.node'),
-        iconPath: besideBundle('gameslate.ico'),
+        iconPath: besideBundle('mabel.ico'),
         port,
         status: () => {
             const gameId = hooks.daemon.activeGame();

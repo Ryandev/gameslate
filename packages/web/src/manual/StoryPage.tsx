@@ -1,8 +1,8 @@
-import type { ManualSection, ReferenceSection } from '@gameslate/sdk';
+import type { ManualSection, ReferenceSection } from '@mabelguide/sdk';
 import { EntryDetails } from '../widgets/EntryDetails.js';
 import { useSpoilers, UnseenRow } from '../widgets/Spoilers.js';
 import { listedViews, sectionViews, type EntryView } from '../widgets/ReferenceSections.js';
-import { spoilerKey } from '@gameslate/sdk';
+import { spoilerKey } from '@mabelguide/sdk';
 import type { PageProps } from './pages.js';
 
 type Story = Extract<ManualSection, { kind: 'story' }>;

@@ -1,4 +1,4 @@
-import type { CollectibleStatus } from '@gameslate/sdk';
+import type { CollectibleStatus } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { packData, state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';

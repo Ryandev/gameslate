@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { STORAGE_GAME_ID } from '@gameslate/sdk';
+import { STORAGE_GAME_ID } from '@mabelguide/sdk';
 
 /*
  * What a delete of a game's maps moves aside before removing it, and the clearing of what an
@@ -37,14 +37,14 @@ export async function removeTree(dir: string): Promise<void> {
 const isLeftoverName = (name: string): boolean =>
     name.startsWith(LEFTOVER_PREFIX) && STORAGE_GAME_ID.test(name.slice(LEFTOVER_PREFIX.length));
 
-/** `clearDeleteLeftovers` as GameSlate starts: it runs on, and a failure to look is said, never a crash. */
+/** `clearDeleteLeftovers` as Mabel starts: it runs on, and a failure to look is said, never a crash. */
 export function clearLeftoversAtStart(mapsDir: string, log: (line: string) => void): void {
     clearDeleteLeftovers(mapsDir, log).catch((e: unknown) =>
         log(`[maps] could not look for old maps to remove: ${String(codeOf(e))}`),
     );
 }
 
-/** Removes every real `.deleting-<id>` folder in `mapsDir`, as GameSlate starts. A removal that
+/** Removes every real `.deleting-<id>` folder in `mapsDir`, as Mabel starts. A removal that
  * fails (a file held open) is logged without the path and the folder kept for the next start. */
 export async function clearDeleteLeftovers(
     mapsDir: string,

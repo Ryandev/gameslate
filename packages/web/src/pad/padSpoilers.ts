@@ -5,7 +5,7 @@ import {
     type GameState,
     type ReferenceRow,
     type SpoilerView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 /* What the app's spoiler setting lets a use of the pad say (PADREF-39, PADREF-43, PADREF-47). */

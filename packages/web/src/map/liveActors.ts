@@ -1,4 +1,4 @@
-import { isPlaced, type EnemyActor, type MapLayer, type PlacedActor } from '@gameslate/sdk';
+import { isPlaced, type EnemyActor, type MapLayer, type PlacedActor } from '@mabelguide/sdk';
 
 /* Live NPCs and enemies streamed from the game's memory: which floor shows them, and which rooms
  * they cover (where the registry's static actor pins would be duplicates). */

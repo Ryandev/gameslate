@@ -1,6 +1,6 @@
 import { useReadingWait } from './useReadingWait.js';
 import { useMemo, useState } from 'react';
-import type { ReadingStopped, UnsupportedVersion } from '@gameslate/sdk';
+import type { ReadingStopped, UnsupportedVersion } from '@mabelguide/sdk';
 import type { ConnStatus } from '../session/liveMessages.js';
 import type { ConsentState } from '../session/consent-messages.js';
 import { usePcFacts } from './usePcFacts.js';

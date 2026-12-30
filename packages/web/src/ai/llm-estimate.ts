@@ -12,10 +12,10 @@ import { dayKey, type LimitPeriod, type UsageRecord } from './llm-usage.js';
 
 /** Replies this device needs, each reporting input and output, before its own mix is used. */
 export const MIN_MIX_REPLIES = 10;
-/* GameSlate sends the game's state with each question and asks for short replies, so most of
+/* Mabel sends the game's state with each question and asks for short replies, so most of
  * the tokens are input; the words below say this assumption wherever it is used. */
 const ASSUMED_INPUT_SHARE = 0.9;
-const ASSUMED_WORDS = "assuming 9 in 10 tokens are input, as GameSlate's chats mostly are";
+const ASSUMED_WORDS = "assuming 9 in 10 tokens are input, as Mabel's chats mostly are";
 const PER_MILLION = 1_000_000;
 const SMALLEST_DOLLARS = 0.01;
 

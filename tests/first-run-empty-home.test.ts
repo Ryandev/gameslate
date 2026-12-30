@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PluginManifestSchema } from '@gameslate/sdk';
+import { PluginManifestSchema } from '@mabelguide/sdk';
 import type { PinnedSource } from '../packages/daemon/src/config/build-pins.js';
 import { DiscSearch } from '../packages/daemon/src/game-folders/disc-search.js';
 import { gameFolderRoots } from '../packages/daemon/src/game-folders/game-folders.js';

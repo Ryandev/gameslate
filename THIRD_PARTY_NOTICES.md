@@ -1,13 +1,13 @@
 # Third-party notices
 
 Parts of this repository are derived from other projects' source code. Their licences require
-the notices below to go with that code, including in the built bundle (`dist/gameslate.mjs`, where
+the notices below to go with that code, including in the built bundle (`dist/mabel.mjs`, where
 esbuild keeps each derived file's `/*! Derived from … */` header).
 
 Code ported from an MIT, BSD or CC0 project gets a section here (the project, its URL, each
 derived file by its path and what it follows, then the licence text in a fenced block), and each
 derived file starts with `/*! Derived from <repo> (<licence>, <copyright>) */`. GPL code, or code
-with no licence, is never ported (`.claude/rules/data-licensing.md`): GameSlate is under the GPL too,
+with no licence, is never ported (`.claude/rules/data-licensing.md`): Mabel is under the GPL too,
 but its permission for plugins (`PLUGIN-EXCEPTION.md`) can't be given for someone else's code.
 
 ## zeldaret/tww
@@ -67,11 +67,11 @@ it the page gives is unknown: the page refuses an automated read (2026-12-27).
 
 <https://github.com/cloudflare/doom-wasm>, a WebAssembly port of Chocolate Doom, under the GNU
 General Public License, version 2 or later. This is the one exception to "GPL code is never
-ported" above, because nothing of it is ported into GameSlate or its bundle: it is a separate
+ported" above, because nothing of it is ported into Mabel or its bundle: it is a separate
 program, built from its own source for the browser demo page (`docs/specs/demo-page.md`), which
 reads its memory from outside and does not link its code.
 
-- `tools/demo-engine/gameslate.patch`: GameSlate's changes to that source, itself under the GPL
+- `tools/demo-engine/mabel.patch`: Mabel's changes to that source, itself under the GPL
   (version 2 or later; the file says so and dates each change).
 - The built engine is distributed only on the demo site, with the complete corresponding source
   beside it (the upstream tree at the pinned commit, this patch, the build scripts, `config.h`), and

@@ -4,7 +4,7 @@
  * making any external network requests or violating strict CSP.
  */
 
-import { guard, guardNotNull } from '@gameslate/sdk';
+import { guard, guardNotNull } from '@mabelguide/sdk';
 
 /* The element at an index the algorithm keeps in range: a miss is a bug, not a zero. */
 function byteAt(bytes: Uint8Array, index: number): number {

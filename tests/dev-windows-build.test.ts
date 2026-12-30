@@ -26,7 +26,7 @@ describe('WINGAME-20: the developer build is in no package', () => {
         for (const file of [
             'deploy/linux/install-release.sh',
             'deploy/linux/verify-release.mjs',
-            'deploy/windows/GameSlate.cmd',
+            'deploy/windows/Mabel.cmd',
             'tools/check-windows-launcher.mjs',
         ]) {
             expect(read(file), file).not.toContain('dev-windows');
@@ -35,7 +35,7 @@ describe('WINGAME-20: the developer build is in no package', () => {
 
     it('WINGAME-20: it is its own bundle, from tools/, started by hand', () => {
         expect(read('scripts/bundle-daemon.mjs')).toContain(
-            "bundle('tools/dev-windows-main.ts', 'gameslate-dev-windows.mjs')",
+            "bundle('tools/dev-windows-main.ts', 'mabel-dev-windows.mjs')",
         );
     });
 });
@@ -62,10 +62,10 @@ describe('WINGAME-20: the shipped entry has no way to take a list', () => {
     });
 
     /* skipped where `yarn build` hasn't run; CI builds before it tests */
-    it.skipIf(!fs.existsSync(path.join(root, 'dist/gameslate.mjs')))(
+    it.skipIf(!fs.existsSync(path.join(root, 'dist/mabel.mjs')))(
         'WINGAME-20: the built shipped bundle holds no developer flag and no developer banner',
         () => {
-            const built = read('dist/gameslate.mjs');
+            const built = read('dist/mabel.mjs');
             expect(built).not.toContain('--programs');
             expect(built).not.toContain('DEVELOPER BUILD');
         },

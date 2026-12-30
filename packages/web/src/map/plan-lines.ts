@@ -1,4 +1,4 @@
-import type { CellView } from '@gameslate/sdk';
+import type { CellView } from '@mabelguide/sdk';
 import { FILL_INKS, type ParsedVectorFloorplan, type VectorShape } from './floorplan.js';
 import { drawnBox, isFrame } from './plan-geometry.js';
 

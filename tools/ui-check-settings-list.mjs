@@ -91,7 +91,7 @@ async function script() {
         jsx: 'automatic',
         define: {
             'process.env.NODE_ENV': '"production"',
-            __GAMESLATE_VERSION__: '"check"',
+            __MABEL_VERSION__: '"check"',
             'import.meta.env.BASE_URL': '"/"',
         },
         loader: { '.svg': 'dataurl', '.png': 'dataurl' },
@@ -315,7 +315,7 @@ function judge(win, m, ok) {
     ok(plugins?.value === '2', `${at} SETTINGS-170 the Plugins value is "${plugins?.value}"`);
     const danger = m.groups.find(g => g.name === 'Danger zone');
     ok(
-        danger?.danger === true && danger.rows.some(r => r.title === 'Uninstall GameSlate'),
+        danger?.danger === true && danger.rows.some(r => r.title === 'Uninstall Mabel'),
         `${at} SETTINGS-169 no Danger zone with Uninstall`,
     );
     ok(m.widest <= COLUMN_PX + 1, `${at} SETTINGS-156 a block is ${m.widest}px wide`);

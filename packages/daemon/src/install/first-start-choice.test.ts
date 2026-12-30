@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { pluginPermissions } from '@gameslate/sdk';
+import { pluginPermissions } from '@mabelguide/sdk';
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { root, versionOn } from '../testing/install-harness.js';
@@ -172,7 +172,7 @@ describe('PLUGINS-63: a first-start install records no file line', () => {
         const pin = pinFor('demo', { folders: ['~/Games/Demo'] });
         const { s, make } = firstStartRig([pin]);
         const grants = new FileGrants(path.join(root, 'config'), () => {});
-        /* an earlier yes under this id (a plugin removed outside GameSlate): not carried over */
+        /* an earlier yes under this id (a plugin removed outside Mabel): not carried over */
         grants.acceptAll(pin.entry.manifest);
         expect(grants.getUnaccepted(pin.entry.manifest)).toEqual([]);
         writeChoice(['demo']);

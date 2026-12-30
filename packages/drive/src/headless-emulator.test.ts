@@ -11,7 +11,7 @@ describe('findHeadlessEmulator', () => {
         expect(
             findHeadlessEmulator([
                 proc(10, '/usr/bin/gamescopereaper'),
-                proc(11, '/home/user/.local/share/gameslate/node/bin/node', 'gameslate.mjs', 'run'),
+                proc(11, '/home/user/.local/share/mabel/node/bin/node', 'mabel.mjs', 'run'),
                 proc(12, '/home/user/Applications/rpcs3.AppImage', '--no-gui', 'EBOOT.BIN'),
                 proc(13, '/tmp/.mount_ab12/usr/bin/rpcs3', '--no-gui', 'EBOOT.BIN'),
             ]),

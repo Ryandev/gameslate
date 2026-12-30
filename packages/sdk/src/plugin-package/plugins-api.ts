@@ -206,7 +206,7 @@ export const PluginViewSchema = z.object({
     /** what it may read and fetch, in the core's words: the permission lines shown at install
      * (SETTINGS-72); each line's own text is the manifest's, shown as text */
     mayRead: z.array(plainText(300)),
-    /** the files its asset code reads, in GameSlate's words, and whether the player accepted
+    /** the files its asset code reads, in Mabel's words, and whether the player accepted
      * them all (FILES-06, 11) */
     files: PluginFilesSchema,
     games: z.array(
@@ -378,7 +378,7 @@ export const DiscStatusSchema = z.discriminatedUnion('kind', [
     z.object({
         kind: z.literal('named'),
         file: z.string(),
-        setting: z.enum(['GAMESLATE_DISC', 'GAMESLATE_NETCMD_DISC']),
+        setting: z.enum(['MABEL_DISC', 'MABEL_NETCMD_DISC']),
         /** whether the named file is there: a typo or a moved disc is said, not read as named */
         there: z.boolean(),
     }),
@@ -391,7 +391,7 @@ export const DiscStatusSchema = z.discriminatedUnion('kind', [
         otherVersions: z.array(z.string()),
     }),
     z.object({ kind: z.literal('several'), files: z.array(z.string()) }),
-    /** no search yet: why GameSlate can't tell which folders it may look in (FILES-19) */
+    /** no search yet: why Mabel can't tell which folders it may look in (FILES-19) */
     z.object({ kind: z.literal('cant-tell'), reason: z.string() }),
 ]);
 export type DiscStatus = z.infer<typeof DiscStatusSchema>;
@@ -402,8 +402,8 @@ export type DiscResponse = z.infer<typeof DiscResponseSchema>;
 
 function noDiscMessage(folders: readonly string[]): string {
     return folders.length > 0
-        ? `GameSlate didn't find a game disc. Put your disc's files in ${folders.join(', or ')}, and it finds it by itself.`
-        : 'GameSlate has no game folder to look for a disc in: no loaded plugin names one it may read.';
+        ? `Mabel didn't find a game disc. Put your disc's files in ${folders.join(', or ')}, and it finds it by itself.`
+        : 'Mabel has no game folder to look for a disc in: no loaded plugin names one it may read.';
 }
 
 function notReadMessages(status: { unreadable: string[]; otherVersions: string[] }): string[] {
@@ -414,7 +414,7 @@ function notReadMessages(status: { unreadable: string[]; otherVersions: string[]
               ]
             : []),
         ...(status.unreadable.length > 0
-            ? [`It couldn't read ${status.unreadable.join(', ')}: GameSlate.log says why.`]
+            ? [`It couldn't read ${status.unreadable.join(', ')}: Mabel.log says why.`]
             : []),
     ];
 }
@@ -427,11 +427,11 @@ export function discMessage(status: DiscStatus): string {
         case 'named':
             return status.there
                 ? `Game disc: ${status.file} (named by ${status.setting})`
-                : `${status.setting} names ${status.file}, which isn't there: GameSlate reads no disc.`;
+                : `${status.setting} names ${status.file}, which isn't there: Mabel reads no disc.`;
         case 'none':
             return [noDiscMessage(status.folders), ...notReadMessages(status)].join(' ');
         case 'several':
-            return `GameSlate found more than one game disc: ${status.files.join(', ')}. Keep one in the game folders.`;
+            return `Mabel found more than one game disc: ${status.files.join(', ')}. Keep one in the game folders.`;
         case 'cant-tell':
             return status.reason;
     }

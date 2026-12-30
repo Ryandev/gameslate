@@ -1,5 +1,5 @@
 import { act } from 'react';
-import type { CustomMapPin } from '@gameslate/sdk';
+import type { CustomMapPin } from '@mabelguide/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '../testing/renderHook.js';
 import { useLiveSession } from './useLiveSession.js';

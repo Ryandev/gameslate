@@ -1,6 +1,6 @@
 # sdk changes
 
-A change to `@gameslate/sdk` adds its release-note bullet as its own file,
+A change to `@mabelguide/sdk` adds its release-note bullet as its own file,
 `packages/sdk/changes/<ticket>.md`, not as a bullet at the top of the README's `## Versions`
 section. Why: every sdk PR put its bullet at the same spot, so the PRs conflicted with each other
 and each re-merge cost a demo run and a CI wait. At publish the lead moves the files' bullets into

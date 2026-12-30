@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileSha1 } from '@gameslate/sources';
+import { fileSha1 } from '@mabelguide/sources';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { withoutDeleted } from './never-read.js';
 

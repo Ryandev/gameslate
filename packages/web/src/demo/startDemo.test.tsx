@@ -1,7 +1,7 @@
 import { act } from 'react';
 import type * as ReactDomClient from 'react-dom/client';
 import type { Root } from 'react-dom/client';
-import { ServerWsMessageSchema } from '@gameslate/sdk';
+import { ServerWsMessageSchema } from '@mabelguide/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DemoData, DemoRoute } from './demoData.js';
 import type { DemoLine } from './demoLine.js';
@@ -178,7 +178,7 @@ describe('starting the demo page', () => {
         const hrefs = [...document.querySelectorAll('#demo-foot a')].map(a =>
             a.getAttribute('href'),
         );
-        expect(hrefs).toContain('https://github.com/Ryandev/gameslate/releases/latest');
+        expect(hrefs).toContain('https://github.com/mabelguide/mabelguide/releases/latest');
         expect(hrefs).toContain('licences/COPYING-freedoom.txt');
     });
 

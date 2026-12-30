@@ -87,7 +87,7 @@ describe('PAIRING-38: chat from a secure (https) page to a plain-http server', (
         };
         const fetchFn = fakeFetch(() => new Response('{}'));
         const SAYS =
-            "This device opens GameSlate securely (https), so it can't reach an AI server at an http:// address. Chat with this server from GameSlate in the PC's own browser.";
+            "This device opens Mabel securely (https), so it can't reach an AI server at an http:// address. Chat with this server from Mabel in the PC's own browser.";
         await expect(ask(own, fetchFn)).rejects.toThrow(SAYS);
         expect(await testConnection(own, SPEND, fetchFn)).toEqual({ ok: false, message: SAYS });
         expect(await listModels(own, fetchFn)).toEqual({ kind: 'unlisted', reason: SAYS });

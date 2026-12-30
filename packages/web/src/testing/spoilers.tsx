@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import type { Catalogue, GameManifest, GameState, NextGoal, SpoilerLevel } from '@gameslate/sdk';
+import type { Catalogue, GameManifest, GameState, NextGoal, SpoilerLevel } from '@mabelguide/sdk';
 import { buildSpoilerScope, type SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { SpoilersProvider } from '../widgets/Spoilers.js';
 

@@ -1,6 +1,6 @@
 import createDebug from 'debug';
 import { z } from 'zod';
-import { PluginIdSchema } from '@gameslate/sdk';
+import { PluginIdSchema } from '@mabelguide/sdk';
 import { readRequestBody } from '../config/boundaries.js';
 import type { Route } from '../http/routes.js';
 import { CROSS_ORIGIN, fromOwnPage, isThisComputer } from '../network/access.js';
@@ -9,13 +9,13 @@ import type { FirstStartInstall } from './first-start.js';
 
 /*
  * `POST /api/plugins/try-again { pluginId }`: "Try again" at a plugin the installer chose and
- * GameSlate has not installed yet (PLUGINS-65, 66). It starts the plugin's waits over and tries
- * it at once. Only GameSlate on the PC itself may ask (PAIRING-10, 43): the choice is the PC's.
+ * Mabel has not installed yet (PLUGINS-65, 66). It starts the plugin's waits over and tries
+ * it at once. Only Mabel on the PC itself may ask (PAIRING-10, 43): the choice is the PC's.
  * Answers `{ outcome }`, one of installed, here, waits, network, failed, and `{ reason }` in the
  * core's words when it did not install.
  */
 
-const log = createDebug('gameslate:install');
+const log = createDebug('mabel:install');
 
 export const TRY_AGAIN_PATH = '/api/plugins/try-again';
 const MAX_BODY_CHARS = 1000;
@@ -65,7 +65,7 @@ export function tryAgainRoute(firstStart: Pick<FirstStartInstall, 'tryAgain'>): 
                             return reply(409, { error: 'it is being installed now' });
                         }
                         if (result.kind === 'stopped') {
-                            return reply(409, { error: 'GameSlate is stopping' });
+                            return reply(409, { error: 'Mabel is stopping' });
                         }
                         return reply(200, {
                             outcome: result.kind,

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SpoilerLevel } from '@gameslate/sdk';
+import type { SpoilerLevel } from '@mabelguide/sdk';
 import { MapPanel } from './MapPanel.js';
 import type { MapPanelProps } from './map-types.js';
 import { makePinKey } from '../ai/llm.js';

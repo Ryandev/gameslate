@@ -15,7 +15,7 @@ rules to packs:
 **Waiting on it: Pokémon Stadium's type chart.** A Type matchups section (for each of 15 types: double
 damage to, half damage to, no effect on; 82 pairs, Gen 1's chart) was written in our own words and
 checked against the battle engine's own table (`D_8438ACF0` in fragment62) by a snapshot-gated
-test. It is held on the local gameslate-n64 branch `stadium-typechart-held` (commit 8644b9e), not
+test. It is held on the local mabelguide-n64 branch `stadium-typechart-held` (commit 8644b9e), not
 pushed. Before it ships, decide one of:
 
 1. commit game-wide rule tables like this as text, and record that in `data-licensing.md` (a

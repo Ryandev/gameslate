@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MapLayer } from '@gameslate/sdk';
+import type { MapLayer } from '@mabelguide/sdk';
 import { findFlatSheet } from './flat-sheet.js';
 import { pieceTransform } from './MapFlatSheet.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';

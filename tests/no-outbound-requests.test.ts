@@ -6,7 +6,7 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 /*
- * PRINCIPLES-05: GameSlate makes no network request PRINCIPLES.md (principle 4) doesn't list. This
+ * PRINCIPLES-05: Mabel makes no network request PRINCIPLES.md (principle 4) doesn't list. This
  * scans the source of the daemon, sources, web, sdk and drive packages, tracked and new
  * (`git ls-files --cached --others --exclude-standard`, testing.md "Policy scans"), for the ways
  * code reaches a network: `fetch` (a relative address aside, which asks the page's own PC), the
@@ -32,7 +32,7 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 type Allowed = { readonly calls: number; readonly why: string };
 
 /* comments are found by the TypeScript parser (withoutComments); ssh and rsync in
- * packages/drive/src/common/pc-host.ts reach the gaming PC the developer named (GAMESLATE_PC), not
+ * packages/drive/src/common/pc-host.ts reach the gaming PC the developer named (MABEL_PC), not
  * a request the scan finds and not within the carve-out for downloading BizHawk; they are listed
  * here so a reader sees them, and held by review */
 const LAN = 'never leaves this computer or its local network, so is not a request to the internet';
@@ -53,11 +53,11 @@ export const ALLOWED: Readonly<Record<string, Allowed>> = {
     },
     'packages/daemon/src/loopback-commands.ts': {
         calls: 4,
-        why: `\`gameslate status\`, \`open\` and the like pass the global fetch on, to ask the running copy at http://localhost:PORT: ${LAN}`,
+        why: `\`mabel status\`, \`open\` and the like pass the global fetch on, to ask the running copy at http://localhost:PORT: ${LAN}`,
     },
     'packages/daemon/src/config/running-copy.ts': {
         calls: 2,
-        why: `asks the copy of GameSlate already running, on 127.0.0.1: ${LAN}`,
+        why: `asks the copy of Mabel already running, on 127.0.0.1: ${LAN}`,
     },
     'packages/daemon/src/updates/put-back.ts': {
         calls: 2,
@@ -69,7 +69,7 @@ export const ALLOWED: Readonly<Record<string, Allowed>> = {
     },
     'packages/daemon/src/network/mdns.ts': {
         calls: 2,
-        why: `answers "gameslate-<name>.local" on the local network's multicast address (principle 5: sharing is yours to turn on): ${LAN}`,
+        why: `answers "mabel-<name>.local" on the local network's multicast address (principle 5: sharing is yours to turn on): ${LAN}`,
     },
     /* the daemon's own servers and address checks: node:net, tls, http and https imported to listen
      * on this computer and to read what arrives, never to ask another computer */
@@ -95,7 +95,7 @@ export const ALLOWED: Readonly<Record<string, Allowed>> = {
     },
     'packages/daemon/src/tls/certificate.ts': {
         calls: 1,
-        why: `net.BlockList and isIPv4 to choose the addresses GameSlate's certificate names; no connection: ${LAN}`,
+        why: `net.BlockList and isIPv4 to choose the addresses Mabel's certificate names; no connection: ${LAN}`,
     },
     'packages/daemon/src/tls/der.ts': {
         calls: 1,
@@ -117,23 +117,23 @@ export const ALLOWED: Readonly<Record<string, Allowed>> = {
     /* drive: the developer tool of principle 4's carve-out (#337) */
     'packages/drive/src/common/windows-bizhawk-host.ts': {
         calls: 1,
-        why: 'principle 4 carve-out: `gameslate drive` downloads BizHawk from GitHub when you ask it to run one (#337)',
+        why: 'principle 4 carve-out: `mabel drive` downloads BizHawk from GitHub when you ask it to run one (#337)',
     },
     'packages/drive/src/common/retroarch-command.ts': {
         calls: 2,
-        why: `\`gameslate drive\` (principle 4 carve-out, #337) sends commands to its own RetroArch by UDP on this computer: ${LAN}`,
+        why: `\`mabel drive\` (principle 4 carve-out, #337) sends commands to its own RetroArch by UDP on this computer: ${LAN}`,
     },
     'packages/drive/src/common/retroarch-pad.ts': {
         calls: 2,
-        why: `\`gameslate drive\` (principle 4 carve-out, #337) presses buttons on its own RetroArch by UDP on this computer: ${LAN}`,
+        why: `\`mabel drive\` (principle 4 carve-out, #337) presses buttons on its own RetroArch by UDP on this computer: ${LAN}`,
     },
     'packages/drive/src/psx/psx-retroarch.ts': {
         calls: 2,
-        why: `\`gameslate drive\` (principle 4 carve-out, #337) binds a UDP port with no address, only to see whether another program holds it (it sends nothing), for its own RetroArch on this computer: ${LAN}`,
+        why: `\`mabel drive\` (principle 4 carve-out, #337) binds a UDP port with no address, only to see whether another program holds it (it sends nothing), for its own RetroArch on this computer: ${LAN}`,
     },
     'packages/drive/src/common/x11-input.ts': {
         calls: 2,
-        why: `\`gameslate drive\` (principle 4 carve-out, #337) sends input to its own emulator through this computer's X11 unix socket: ${LAN}`,
+        why: `\`mabel drive\` (principle 4 carve-out, #337) sends input to its own emulator through this computer's X11 unix socket: ${LAN}`,
     },
     /* the page: the AI the player chose */
     'packages/web/src/ai/llm-stream.ts': { calls: 4, why: USER_AI },

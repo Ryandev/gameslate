@@ -8,26 +8,26 @@ import {
     type UninstallFailure,
     type UninstallPostResponse,
     type UninstallResponse,
-} from '@gameslate/sdk';
-import { currentOs, monotonicMs, type OsDesktop } from '@gameslate/sources';
+} from '@mabelguide/sdk';
+import { currentOs, monotonicMs, type OsDesktop } from '@mabelguide/sources';
 import { CROSS_ORIGIN, fromOwnPage, isThisComputer } from '../network/access.js';
 import { readRequestBody } from '../config/boundaries.js';
 import type { Route } from '../http/routes.js';
 
 /*
- * Settings → Uninstall GameSlate (docs/specs/uninstall.md), from the PC's own page only:
+ * Settings → Uninstall Mabel (docs/specs/uninstall.md), from the PC's own page only:
  *   GET  /api/uninstall               what the page names before the player confirms
- *   POST /api/uninstall { keepData }  starts the installed uninstaller, which stops GameSlate
- * On Windows the work is the Inno Setup uninstaller's (INSTALLER-07, 08, 13): a running GameSlate
+ *   POST /api/uninstall { keepData }  starts the installed uninstaller, which stops Mabel
+ * On Windows the work is the Inno Setup uninstaller's (INSTALLER-07, 08, 13): a running Mabel
  * can't delete its own files, and the Apps list runs the same one, so the two can't drift.
  */
 
-/** The folders GameSlate keeps its data in, under the home folder: the one list the page names
- * and the uninstaller deletes (UNINSTALL-10, GameSlate.iss's DelTrees). */
+/** The folders Mabel keeps its data in, under the home folder: the one list the page names
+ * and the uninstaller deletes (UNINSTALL-10, Mabel.iss's DelTrees). */
 export const DATA_FOLDERS: readonly (readonly string[])[] = [
-    ['.config', 'gameslate'],
-    ['.local', 'share', 'gameslate'],
-    ['.cache', 'gameslate'],
+    ['.config', 'mabel'],
+    ['.local', 'share', 'mabel'],
+    ['.cache', 'mabel'],
 ];
 
 /** The uninstaller's arguments: silent, with the data choice (INSTALLER-08's /REMOVEDATA). */
@@ -35,7 +35,7 @@ export function uninstallArgs(keepData: boolean): string[] {
     return ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', ...(keepData ? [] : ['/REMOVEDATA'])];
 }
 
-/* how long after the start a GameSlate still running means the uninstall failed: the
+/* how long after the start a Mabel still running means the uninstall failed: the
  * uninstaller's worst stop is about 27 s (docs/specs/uninstall.md, step 5) */
 export const UNINSTALL_WINDOW_MS = 60_000;
 const MAX_BODY_CHARS = 1024;
@@ -54,7 +54,7 @@ function isThere(file: string): boolean {
 const codeOf = (e: unknown): unknown =>
     typeof e === 'object' && e !== null && 'code' in e ? e.code : undefined;
 
-/** Starts the uninstaller detached, with nothing of GameSlate's held (UNINSTALL-05): resolves
+/** Starts the uninstaller detached, with nothing of Mabel's held (UNINSTALL-05): resolves
  * once it runs, rejects with the reason it didn't. */
 export function startDetached(file: string, args: readonly string[]): Promise<void> {
     return new Promise((resolve, reject) => {
@@ -155,7 +155,7 @@ export interface UninstallDeps {
     /** where map builds go, and the player's plugins: absent in a daemon given none */
     localAssetsDir?: string | undefined;
     installedRoot?: string | undefined;
-    /** how this GameSlate was installed, asked afresh each time (the Apps list can change) */
+    /** how this Mabel was installed, asked afresh each time (the Apps list can change) */
     findInstall: () => Promise<ReturnType<OsDesktop['findInstall']>>;
     start: (file: string, args: readonly string[]) => Promise<void>;
     now?: () => number;
@@ -171,7 +171,7 @@ export class UninstallRoutes {
         this.now = deps.now ?? monotonicMs;
     }
 
-    /** GameSlate begins stopping, meaning to exit with `code`: from now no uninstall starts, and
+    /** Mabel begins stopping, meaning to exit with `code`: from now no uninstall starts, and
      * the code it exits with is never 75 (start again) while an uninstall it started may still
      * be stopping it (UNINSTALL-05, 06). */
     stoppingWith(code: number): number {
@@ -238,7 +238,7 @@ export class UninstallRoutes {
             replyPost(res, status, { kind: 'refused', error });
         if (!fromOwnPage(req)) return refuse(403, CROSS_ORIGIN);
         if (!isThisComputer(req))
-            return refuse(403, 'refused: GameSlate is uninstalled only from the PC itself');
+            return refuse(403, 'refused: Mabel is uninstalled only from the PC itself');
         if (!/^application\/json\s*(;|$)/i.test(req.headers['content-type'] ?? ''))
             return refuse(415, 'refused: the body must be JSON');
         void readRequestBody(req, MAX_BODY_CHARS).then(
@@ -263,16 +263,16 @@ export class UninstallRoutes {
         const refuse = (error: string) => replyPost(res, 409, { kind: 'refused', error });
         if (this.startedAt !== null)
             return refuse(
-                'an uninstall was already started: if GameSlate is still here, use Windows’ Apps list',
+                'an uninstall was already started: if Mabel is still here, use Windows’ Apps list',
             );
-        if (this.stopping) return refuse('GameSlate is stopping');
+        if (this.stopping) return refuse('Mabel is stopping');
         /* held before the await, so a second POST meanwhile is refused */
         this.startedAt = this.now();
         try {
             const { uninstaller } = await this.deps.findInstall();
             if (!uninstaller) {
                 this.startedAt = null;
-                return refuse("this GameSlate wasn't put in by the installer");
+                return refuse("this Mabel wasn't put in by the installer");
             }
             await this.deps.start(uninstaller, uninstallArgs(keepData));
         } catch (e) {

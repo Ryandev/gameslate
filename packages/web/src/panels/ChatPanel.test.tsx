@@ -227,7 +227,7 @@ describe("a reply's buttons", () => {
         },
     );
 
-    /* CHAT-10: exactly these args, so no `asked: 'typed'`: a follow-up is GameSlate's wording */
+    /* CHAT-10: exactly these args, so no `asked: 'typed'`: a follow-up is Mabel's wording */
     it('CHAT-10: a follow-up asks its own prompt at its own tier, and waits while a reply streams', () => {
         const askCompanion = vi.fn();
         const idle = chat({ turns: [reply], askCompanion }).r;

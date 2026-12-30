@@ -24,14 +24,14 @@ describe('the Linux uninstall commands', () => {
         try {
             const bin = join(home, '.local/bin');
             mkdirSync(bin, { recursive: true });
-            mkdirSync(join(home, '.local/share/gameslate'), { recursive: true });
+            mkdirSync(join(home, '.local/share/mabel'), { recursive: true });
             const sha = (text: string): string => createHash('sha256').update(text).digest('hex');
             writeFileSync(join(bin, 'one-launcher'), 'as installed\n');
             writeFileSync(join(bin, 'two-launcher'), 'changed by the player\n');
             writeFileSync(join(bin, 'two-launcher.new'), 'the release\n');
             writeFileSync(join(bin, 'other-program'), 'not ours\n');
             writeFileSync(
-                join(home, '.local/share/gameslate/launchers.sha256'),
+                join(home, '.local/share/mabel/launchers.sha256'),
                 `${sha('as installed\n')}  one-launcher\n${sha('what was installed\n')}  two-launcher\n${sha('gone\n')}  three-launcher\n`,
             );
             /* a Mac has no sha256sum (Linux's own is what the line runs there): shasum stands in for it */
@@ -57,18 +57,18 @@ describe('the Linux uninstall commands', () => {
     });
 
     it('SETTINGS-771: each path is one the installer makes', () => {
-        expect(installer).toContain('DATA="$HOME/.local/share/gameslate"');
+        expect(installer).toContain('DATA="$HOME/.local/share/mabel"');
         expect(installer).toContain('BIN="$HOME/.local/bin"');
         expect(installer).toContain('UNIT_DIR="$HOME/.config/systemd/user"');
-        expect(installer).toContain('SERVICE=gameslate.service');
+        expect(installer).toContain('SERVICE=mabel.service');
         /* the folder holds the tool that takes the entry out of Steam: it goes only once that worked */
         expect(LINUX_UNINSTALL_COMMANDS.split('\n').at(-1)).toBe(
-            '~/.local/share/gameslate/gs-steam-entry shortcut remove && rm -rf ~/.local/share/gameslate',
+            '~/.local/share/mabel/gs-steam-entry shortcut remove && rm -rf ~/.local/share/mabel',
         );
         expect(installer).toContain('PROGRAM_FILES="gs-steam-entry gs-steam-entry.mjs ');
-        expect(LINUX_UNINSTALL_COMMANDS).toContain('disable --now gameslate.service');
-        expect(LINUX_UNINSTALL_COMMANDS).toContain('~/.config/systemd/user/gameslate.service');
-        expect(LINUX_UNINSTALL_COMMANDS).toContain('~/.local/bin/gameslate');
-        expect(LINUX_UNINSTALL_COMMANDS).toContain('rm -rf ~/.local/share/gameslate');
+        expect(LINUX_UNINSTALL_COMMANDS).toContain('disable --now mabel.service');
+        expect(LINUX_UNINSTALL_COMMANDS).toContain('~/.config/systemd/user/mabel.service');
+        expect(LINUX_UNINSTALL_COMMANDS).toContain('~/.local/bin/mabel');
+        expect(LINUX_UNINSTALL_COMMANDS).toContain('rm -rf ~/.local/share/mabel');
     });
 });

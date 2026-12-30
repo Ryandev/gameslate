@@ -4,7 +4,7 @@ import type {
     ReferenceEntry,
     ReferenceSection,
     SpoilerLevel,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import {
     evaluate,
     getReferenceEntryStatus,
@@ -12,7 +12,7 @@ import {
     referenceFound,
     spoilerKey,
     type SpoilerView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { UnseenRow, useSpoilers } from './Spoilers.js';
 import { useState } from 'react';

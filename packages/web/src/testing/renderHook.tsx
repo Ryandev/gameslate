@@ -1,4 +1,4 @@
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 

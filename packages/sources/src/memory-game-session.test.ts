@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { GameMemory, GamePlugin, PluginSession } from '@gameslate/sdk/plugin';
-import type { GameState } from '@gameslate/sdk';
+import type { GameMemory, GamePlugin, PluginSession } from '@mabelguide/sdk/plugin';
+import type { GameState } from '@mabelguide/sdk';
 import {
     openGameSession,
     FIRST_REOPEN_GAP_MS,

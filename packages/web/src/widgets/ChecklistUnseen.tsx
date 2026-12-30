@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { spoilerKey } from '@gameslate/sdk';
+import { spoilerKey } from '@mabelguide/sdk';
 import type { ChecklistRow as Row } from './checklist-rows.js';
 import { UnseenRow } from './Spoilers.js';
 

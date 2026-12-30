@@ -14,17 +14,17 @@ import {
 } from './param-sfo.js';
 import { ps3MemoryOf } from './ps3-memory.js';
 import { parseEnviron, rpcs3ConfigDir, rpcs3Hdd0 } from './rpcs3-folders.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * The PlayStation 3 behind the Platform interface, in RPCS3 (#34). Which game: the executable
  * RPCS3 was started with (`rpcs3 --no-gui <game>/PS3_GAME/USRDIR/EBOOT.BIN`, as
- * deploy/ps3-gameslate starts it, or an installed game's `<TITLE_ID>/USRDIR/EBOOT.BIN`) and the
+ * deploy/ps3-mabel starts it, or an installed game's `<TITLE_ID>/USRDIR/EBOOT.BIN`) and the
  * PARAM.SFO beside its USRDIR, which names its title id. The id is read from the file, not from
  * memory: RPCS3's heap holds about 136 copies of it. Its memory: ps3-memory.ts.
  */
 
-const log = createDebug('gameslate:ps3');
+const log = createDebug('mabel:ps3');
 
 /* RPCS3 by its program name: the Windows exe, or on Linux the AppImage, plain (`rpcs3.AppImage`,
  * as the process is named) or as RPCS3 publishes it with a version and platform tail
@@ -151,13 +151,13 @@ function refuseUpdated(
     if (!path.relative(installed, eboot).startsWith('..')) return;
     if (files.readSfo(path.join(installed, SFO_NAME)) === null) return;
     throw new Error(
-        `${title.titleId} has an update installed in RPCS3, which runs the update's executable: GameSlate doesn't identify an updated PS3 game yet, so it isn't read`,
+        `${title.titleId} has an update installed in RPCS3, which runs the update's executable: Mabel doesn't identify an updated PS3 game yet, so it isn't read`,
     );
 }
 
 /*
  * The settings folder of the RPCS3 running as `pid`, from its own environment: a headless run's
- * RPCS3 (ps3-gameslate) has its profile's XDG_CONFIG_HOME, and so its own dev_hdd0. With no
+ * RPCS3 (ps3-mabel) has its profile's XDG_CONFIG_HOME, and so its own dev_hdd0. With no
  * process (a file named alone, as `drive sha1` does), the RPCS3 this user would start.
  */
 function configDirOf(pid: number | undefined, files: Required<Ps3Files>): string {
@@ -189,7 +189,7 @@ export function createPs3Platform(files: Ps3Files = {}): Platform<Ps3Image> {
         id: 'ps3',
         label: 'PlayStation 3',
         emulatorPrograms: [RPCS3_PROGRAM],
-        launcherHint: 'for RPCS3, use ~/.local/bin/ps3-gameslate <game folder>',
+        launcherHint: 'for RPCS3, use ~/.local/bin/ps3-mabel <game folder>',
         identify: (args, pid) => {
             const game = ps3GameFiles(args);
             if (!game) return null;

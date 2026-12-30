@@ -1,4 +1,4 @@
-import type { CollectibleStatus } from '@gameslate/sdk';
+import type { CollectibleStatus } from '@mabelguide/sdk';
 import { UnknownMark } from './GuideBits.js';
 
 const picClass = (status: CollectibleStatus) =>

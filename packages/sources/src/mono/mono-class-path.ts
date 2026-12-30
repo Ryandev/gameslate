@@ -1,4 +1,4 @@
-import type { MonoQuery } from '@gameslate/sdk';
+import type { MonoQuery } from '@mabelguide/sdk';
 
 export type ClassQuery = MonoQuery[string];
 

@@ -1,4 +1,4 @@
-import { spoilerKey, type ActorFacts, type GameState, type SpoilerView } from '@gameslate/sdk';
+import { spoilerKey, type ActorFacts, type GameState, type SpoilerView } from '@mabelguide/sdk';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { actorMet } from './ActorFactsCard.js';
 

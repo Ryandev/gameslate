@@ -10,7 +10,7 @@ import { openMapBuilder } from './buildMap.js';
 import quickJsWasm from '@jitl/quickjs-wasmfile-release-sync/wasm?url';
 import { makeLiveTransport } from './liveWiring.js';
 import { startDemo, type BuildHooks, type MapInputs } from './startDemo.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * The browser demo's entry (docs/specs/demo-page.md): the real app, with the PC's answers read
@@ -43,7 +43,7 @@ const quickJsHref = new URL(quickJsWasm, document.baseURI).href;
 guard(quickJsHref.startsWith(pageBase), `QuickJS is not beside the page: ${quickJsHref}`);
 const quickJsPath = quickJsHref.slice(pageBase.length);
 
-const log = debug('gameslate:demo');
+const log = debug('mabel:demo');
 const realFetch = window.fetch.bind(window);
 startDemo({
     realFetch,

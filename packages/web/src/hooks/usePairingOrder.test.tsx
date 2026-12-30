@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PairingCode, PairingView } from '@gameslate/sdk';
+import type { PairingCode, PairingView } from '@mabelguide/sdk';
 import { heldPc } from '../testing/heldPc.js';
 import { renderHook } from '../testing/renderHook.js';
 import { PC_REQUEST_LIMIT_MS } from '../connection/pairing-link.js';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readPlaces, type ReadPlace } from '@gameslate/sdk';
+import { readPlaces, type ReadPlace } from '@mabelguide/sdk';
 import { questionPlugin } from '../testing/buildQuestion.js';
 import {
     filesInWords,

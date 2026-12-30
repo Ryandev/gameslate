@@ -1,12 +1,12 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SpoilerLevel } from '@gameslate/sdk';
+import type { SpoilerLevel } from '@mabelguide/sdk';
 import { MapPanel } from './MapPanel.js';
 import { floorUnvisited, noMapYet } from './floorUnvisited.js';
 import { mapPanelProps as props } from '../testing/mapPanelProps.js';
 import { render } from '../testing/render.js';
 import { cellMap, oneLayerMap, pos, state } from '../testing/fixtures.js';
-import type { LocationMapConfig } from '@gameslate/sdk';
+import type { LocationMapConfig } from '@mabelguide/sdk';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 
 /* MAP-377, MAP-378: a floor nobody has been on says so */

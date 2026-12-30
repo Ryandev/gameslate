@@ -38,11 +38,11 @@ async function entryFile(source: string): Promise<string> {
             js: "import { createRequire as requireFrom } from 'node:module'; const require = requireFrom(import.meta.url);",
         },
         alias: {
-            '@gameslate/sdk/assets-core': path.join(repo, 'packages/sdk/src/host/assets-core.ts'),
-            '@gameslate/sdk/host': path.join(repo, 'packages/sdk/src/host/index.ts'),
-            '@gameslate/sdk/plugin': path.join(repo, 'packages/sdk/src/plugin/index.ts'),
-            '@gameslate/sdk': path.join(repo, 'packages/sdk/src/index.ts'),
-            '@gameslate/sources': path.join(repo, 'packages/sources/src/index.ts'),
+            '@mabelguide/sdk/assets-core': path.join(repo, 'packages/sdk/src/host/assets-core.ts'),
+            '@mabelguide/sdk/host': path.join(repo, 'packages/sdk/src/host/index.ts'),
+            '@mabelguide/sdk/plugin': path.join(repo, 'packages/sdk/src/plugin/index.ts'),
+            '@mabelguide/sdk': path.join(repo, 'packages/sdk/src/index.ts'),
+            '@mabelguide/sources': path.join(repo, 'packages/sources/src/index.ts'),
         },
     });
     return outfile;

@@ -25,7 +25,7 @@ function styleOf(html: string): string {
 
 /* what the page says once the reset is written, with no screen to open (PAIRING-65, 52) */
 const PRINTED =
-    'No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its primary device. On this PC, open http://localhost:4310/ in its browser; on another device, open https://gamingpc.local:4310/.';
+    'No screen to open Mabel on from here, so nothing was opened. The first device to open Mabel becomes its primary device. On this PC, open http://localhost:4310/ in its browser; on another device, open https://gamingpc.local:4310/.';
 
 let posts: { url: string; init: RequestInit | undefined }[] = [];
 
@@ -202,7 +202,7 @@ describe('the Reset page (PAIRING-19)', () => {
         expect(opened()?.textContent).toBe(PRINTED);
     });
 
-    it("PAIRING-65: after the reset the page loads GameSlate's own page, so the PC's page claims at once (a link until then)", async () => {
+    it("PAIRING-65: after the reset the page loads Mabel's own page, so the PC's page claims at once (a link until then)", async () => {
         open({ devices: 1, pending: 0 });
         /* a click on the link is the page going there (jsdom can't navigate, so the click is read) */
         const clicks: boolean[] = [];

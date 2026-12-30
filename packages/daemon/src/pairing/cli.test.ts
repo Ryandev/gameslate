@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { runPairing, type PairingRunIo } from './cli.js';
 import { FACTORY_RESET_DONE } from './factory-reset-words.js';
 
-/* `gameslate pairing` against a stand-in for the running GameSlate (PAIRING-10, 18). */
+/* `mabel pairing` against a stand-in for the running Mabel (PAIRING-10, 18). */
 
 const CODE = {
     id: 'c1',
@@ -37,7 +37,7 @@ function io(answers: Record<string, { status: number; body: unknown }>, typed = 
     return { deps, lines, asked, fetch, afterReset };
 }
 
-describe('gameslate pairing', () => {
+describe('mabel pairing', () => {
     it("PAIRING-10, 75: adds a device through this computer's loopback, and prints the landing link, then the code's link and its short code", async () => {
         const t = io({ '/api/pairing/add': { status: 200, body: CODE } });
         expect(await runPairing([], 4310, t.deps)).toBe(0);
@@ -48,7 +48,7 @@ describe('gameslate pairing', () => {
         expect(t.lines.join('\n')).toContain('type this code: 1234 5678');
     });
 
-    it("says GameSlate's own refusal, or that nothing answered", async () => {
+    it("says Mabel's own refusal, or that nothing answered", async () => {
         const refused = io({
             '/api/pairing/add': {
                 status: 409,
@@ -70,7 +70,7 @@ describe('gameslate pairing', () => {
         const no = io({ '/api/pairing/reset': { status: 200, body: RESET } }, 'n');
         expect(await runPairing(['reset'], 4310, no.deps)).toBe(1);
         expect(no.asked).toEqual([
-            'Factory reset GameSlate? Every device is removed, including the primary one. The next device to open GameSlate becomes the primary device. [y/N] ',
+            'Factory reset Mabel? Every device is removed, including the primary one. The next device to open Mabel becomes the primary device. [y/N] ',
         ]);
         expect(no.fetch).not.toHaveBeenCalled();
         const yes = io({ '/api/pairing/reset': { status: 200, body: RESET } }, 'y');
@@ -83,7 +83,7 @@ describe('gameslate pairing', () => {
         expect(await runPairing(['reset', '--yes'], 4310, t.deps)).toBe(0);
         expect(t.asked).toEqual([]);
         expect(t.lines).toEqual([
-            'GameSlate was reset. Every device is removed, including the primary one. The next device to open GameSlate becomes the primary device.',
+            'Mabel was reset. Every device is removed, including the primary one. The next device to open Mabel becomes the primary device.',
         ]);
     });
 
@@ -129,7 +129,7 @@ describe('gameslate pairing', () => {
     it('anything else prints the usage and exits 2', async () => {
         const t = io({});
         expect(await runPairing(['bogus'], 4310, t.deps)).toBe(2);
-        expect(t.lines[0]).toMatch(/^Usage: gameslate pairing/);
+        expect(t.lines[0]).toMatch(/^Usage: mabel pairing/);
     });
 
     describe('the primary device (PAIRING-79)', () => {
@@ -171,7 +171,7 @@ describe('gameslate pairing', () => {
             expect(await runPairing(['main'], 4310, t.deps)).toBe(0);
             expect(t.lines[0]).toBe('2 paired devices:');
             expect(t.lines.at(-1)).toBe(
-                'Make one the primary device with: gameslate pairing main <id>',
+                'Make one the primary device with: mabel pairing main <id>',
             );
             expect(t.fetch).toHaveBeenCalledTimes(1);
         });
@@ -260,7 +260,7 @@ describe('gameslate pairing', () => {
             const none = io({ '/api/pairing': { status: 200, body: view('device') } }, 'y');
             expect(await runPairing(['main', 'cccccccccccccccc'], 4310, none.deps)).toBe(1);
             expect(none.lines).toEqual([
-                "No paired device has the id cccccccccccccccc: see 'gameslate pairing list'.",
+                "No paired device has the id cccccccccccccccc: see 'mabel pairing list'.",
             ]);
             const refused = io(
                 {

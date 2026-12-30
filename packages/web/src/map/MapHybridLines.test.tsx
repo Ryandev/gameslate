@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CellView, MapLayer } from '@gameslate/sdk';
+import type { CellView, MapLayer } from '@mabelguide/sdk';
 import { parseVectorFloorplan, type ParsedVectorFloorplan } from './floorplan.js';
 import {
     HYBRID_EDGE_PX,
@@ -11,7 +11,7 @@ import {
 } from './MapHybridLines.js';
 import { hybridLinesOn } from './map-mode.js';
 import { BaseMap } from './MapLayers.js';
-import { floorplanToSvg } from '@gameslate/sdk';
+import { floorplanToSvg } from '@mabelguide/sdk';
 import { VectorShapeEl } from './MapVectorShapes.js';
 import { render } from '../testing/render.js';
 

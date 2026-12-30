@@ -97,15 +97,15 @@ describe('memory permissions', () => {
         );
     const pal = { id: '0925a5f6c1d2e3f4', name: 'pd.pal.x86_64', kind: 'program' };
 
-    it('names each build by its executable or ROM, and says it must be launched through GameSlate', () => {
+    it('names each build by its executable or ROM, and says it must be launched through Mabel', () => {
         expect(withBuilds([pal, { id: 'CZLE.2', name: 'ZELDA', kind: 'program' }])).toEqual([
             {
                 key: 'memory:a:0925a5f6c1d2e3f4#pd.pal.x86_64@program',
-                label: 'Read the memory of pd.pal.x86_64 (Game A, build 0925a5f6…), when you launch it through GameSlate',
+                label: 'Read the memory of pd.pal.x86_64 (Game A, build 0925a5f6…), when you launch it through Mabel',
             },
             {
                 key: 'memory:a:CZLE.2#ZELDA@program',
-                label: 'Read the memory of ZELDA (Game A, build CZLE.2), when you launch it through GameSlate',
+                label: 'Read the memory of ZELDA (Game A, build CZLE.2), when you launch it through Mabel',
             },
         ]);
     });
@@ -124,29 +124,29 @@ describe('memory permissions', () => {
     const exe = { id: 'a'.repeat(32), name: 'soh.exe', kind: 'program' };
     const image = { id: 'b'.repeat(32), name: 'game.exe', kind: 'image', sha1: 'c'.repeat(40) };
 
-    it('SETTINGS-173: on a Windows PC a program named *.exe is found running: start it, and GameSlate asks', () => {
+    it('SETTINGS-173: on a Windows PC a program named *.exe is found running: start it, and Mabel asks', () => {
         expect(tails(true, [exe, { ...exe, id: 'd'.repeat(32), name: 'SOH.EXE' }])).toEqual([
-            'when you start it, and GameSlate asks',
-            'when you start it, and GameSlate asks',
+            'when you start it, and Mabel asks',
+            'when you start it, and Mabel asks',
         ]);
     });
 
-    it('SETTINGS-173: on any other PC the same program is launched through GameSlate (Proton runs a .exe there)', () => {
-        expect(tails(false, [exe])).toEqual(['when you launch it through GameSlate']);
+    it('SETTINGS-173: on any other PC the same program is launched through Mabel (Proton runs a .exe there)', () => {
+        expect(tails(false, [exe])).toEqual(['when you launch it through Mabel']);
         expect(
             pluginPermissions(manifest({ games: [{ id: 'a', title: 'A', builds: [exe] }] })).map(
                 p => p.label.slice(p.label.indexOf('), ') + 3),
             ),
-        ).toEqual(['when you launch it through GameSlate']);
+        ).toEqual(['when you launch it through Mabel']);
     });
 
-    it('SETTINGS-173: an emulator image, even one named *.exe, is never launched through GameSlate on Windows, and keeps the launch words elsewhere', () => {
+    it('SETTINGS-173: an emulator image, even one named *.exe, is never launched through Mabel on Windows, and keeps the launch words elsewhere', () => {
         const sh = { id: 'e'.repeat(32), name: 'soh.exe.sh', kind: 'program' };
         expect(tails(true, [image, sh])).toEqual([
             'when it runs in an emulator',
-            'when you launch it through GameSlate',
+            'when you launch it through Mabel',
         ]);
-        expect(tails(false, [image])).toEqual(['when you launch it through GameSlate']);
+        expect(tails(false, [image])).toEqual(['when you launch it through Mabel']);
     });
 
     it('SETTINGS-47: asks to read no memory of a game that lists no builds, which no code may read', () => {
@@ -175,8 +175,8 @@ describe('memory permissions', () => {
             }),
         );
         expect(perms.map(p => p.label)).toEqual([
-            'Read the memory of pd.pal.x86_64 (Ocarina of Time, build 0925a5f6…), when you launch it through GameSlate',
-            'Read Ocarina of Time running in an emulator (THE LEGEND OF ZELDA, CZLE.2, sha1 1a2b3c4d…), when you launch it through GameSlate',
+            'Read the memory of pd.pal.x86_64 (Ocarina of Time, build 0925a5f6…), when you launch it through Mabel',
+            'Read Ocarina of Time running in an emulator (THE LEGEND OF ZELDA, CZLE.2, sha1 1a2b3c4d…), when you launch it through Mabel',
         ]);
         expect(perms.map(p => p.key)).toEqual([
             'memory:oot:0925a5f6c1d2e3f4#pd.pal.x86_64@program',
@@ -210,7 +210,7 @@ describe('memory permissions', () => {
 
         it('SETTINGS-829: names each sha1 cut short, up to three, then how many more, and one reads as SETTINGS-48 words it', () => {
             const head = 'Read Silent Hill running in an emulator (SH, SLUS-00707, sha1 ';
-            const tail = '), when you launch it through GameSlate';
+            const tail = '), when you launch it through Mabel';
             expect(perms({ sha1s: [a, b, c] })[0]?.label).toBe(
                 `${head}1a2b3c4d…, 5e6f7a8b…, 9c0d1e2f…${tail}`,
             );
@@ -270,7 +270,7 @@ describe('memory permissions', () => {
             );
         const [one, two] = ['1a2b3c4d'.padEnd(40, '0'), '5e6f7a8b'.padEnd(40, '0')];
         expect(perms([one, two])[0]?.label).toBe(
-            'Read the memory of pd.pal.x86_64 (A, build 0925a5f6…, game code 1a2b3c4d…, 5e6f7a8b…), when you launch it through GameSlate',
+            'Read the memory of pd.pal.x86_64 (A, build 0925a5f6…, game code 1a2b3c4d…, 5e6f7a8b…), when you launch it through Mabel',
         );
         for (const next of [perms([two]), perms([one, two]), perms()])
             expect(addedPermissions(perms([one]), next)).toHaveLength(1);

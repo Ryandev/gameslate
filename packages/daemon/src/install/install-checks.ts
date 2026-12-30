@@ -1,11 +1,11 @@
 import createDebug from 'debug';
-import { SDK_API, type PluginManifest } from '@gameslate/sdk';
+import { SDK_API, type PluginManifest } from '@mabelguide/sdk';
 import { claimProblem } from '../plugins/loader.js';
 import { zipManifest, zipMismatch } from './fetch-plugin.js';
 import { RejectedVersion } from './install-rejected.js';
 import { readZip, type ZipFile } from './zip.js';
 
-const log = createDebug('gameslate:install');
+const log = createDebug('mabel:install');
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

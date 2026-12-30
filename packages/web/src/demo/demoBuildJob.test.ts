@@ -1,4 +1,4 @@
-import { MapsBuiltResponseSchema, PluginsResponseSchema } from '@gameslate/sdk';
+import { MapsBuiltResponseSchema, PluginsResponseSchema } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import type { DemoRoute } from './demoData.js';
 import { startDemoBuildJob } from './demoBuildJob.js';

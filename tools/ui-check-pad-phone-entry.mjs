@@ -20,7 +20,7 @@ export const onConsole = pad => {
 
 export const ENTRY = `
 import { createRoot } from 'react-dom/client';
-import { PADS, ReferenceEntrySchema } from '@gameslate/sdk';
+import { PADS, ReferenceEntrySchema } from '@mabelguide/sdk';
 import { PadPanel } from './packages/web/src/pad/PadPanel.tsx';
 
 const NAMES = { leap: 'Leap Stone', boots: 'Gravity Boots', skill: 'Skill of Wolf', symbol: 'Holy Symbol' };

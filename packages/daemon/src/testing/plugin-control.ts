@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { PluginManifestSchema } from '@gameslate/sdk';
+import { PluginManifestSchema } from '@mabelguide/sdk';
 import type { PinnedSource } from '../config/build-pins.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { posixHost } from '../game-folders/folder-host.js';

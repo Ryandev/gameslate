@@ -554,14 +554,14 @@ describe('the identity check', () => {
         });
 
         describe('after the pull request merged (a push, --merged-forks)', () => {
-            const REPO = 'Owner/gameslate';
+            const REPO = 'Owner/mabelguide';
             type Pull = {
                 merged_at: string | null;
                 head: { repo: { full_name: string } | null };
             };
             const MERGED_FORK: Pull = {
                 merged_at: '2026-12-28T10:00:00Z',
-                head: { repo: { full_name: 'sam/gameslate' } },
+                head: { repo: { full_name: 'sam/mabelguide' } },
             };
             const pushCheck = (dir: string, lookup: (sha: string) => Promise<Pull[]>) =>
                 checkMergedForkRange('HEAD', readDeclared(dir), {
@@ -606,10 +606,10 @@ describe('the identity check', () => {
                     [
                         {
                             merged_at: '2026-12-28T10:00:00Z',
-                            head: { repo: { full_name: 'owner/GAMESLATE' } },
+                            head: { repo: { full_name: 'owner/MABELGUIDE' } },
                         },
                     ],
-                    [{ merged_at: null, head: { repo: { full_name: 'sam/gameslate' } } }],
+                    [{ merged_at: null, head: { repo: { full_name: 'sam/mabelguide' } } }],
                 ])
                     expect(roles(await pushCheck(dir, () => Promise.resolve(pulls)))).toEqual([
                         'author',

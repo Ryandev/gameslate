@@ -1,6 +1,6 @@
 /*
  * Everything an asset extraction needs that a page can import: no Node module anywhere under it
- * (tests/node-free.test.ts walks these imports). The Node entry (`@gameslate/sdk/host`) adds the
+ * (tests/node-free.test.ts walks these imports). The Node entry (`@mabelguide/sdk/host`) adds the
  * disk: files as inputs, a folder as the store, Node's watchdog for plugin WebAssembly.
  */
 export * from './asset-held.js';

@@ -280,7 +280,7 @@ describe('where the AI key may go', () => {
     describe('PAIRING-38: from a secure (https) page', () => {
         const SECURE = 'https://gamingpc.local:4311';
         const SAYS =
-            "This device opens GameSlate securely (https), so it can't reach an AI server at an http:// address. Chat with this server from GameSlate in the PC's own browser.";
+            "This device opens Mabel securely (https), so it can't reach an AI server at an http:// address. Chat with this server from Mabel in the PC's own browser.";
         it.each([
             ['litellm', 'http://192.168.1.9:4000/v1', 'http://192.168.1.9:4000/v1/models'],
             ['local', 'http://gamingpc.local:11434/v1', 'http://gamingpc.local:11434/v1/models'],

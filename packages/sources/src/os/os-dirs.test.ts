@@ -18,9 +18,9 @@ describe('Os.dirs (OSDIR-)', () => {
         const windows = osFor('win32').dirs;
         for (const dirs of [linux, windows]) {
             expect([dirs.configDir('/h'), dirs.dataDir('/h'), dirs.cacheDir('/h')]).toEqual([
-                '/h/.config/gameslate',
-                '/h/.local/share/gameslate',
-                '/h/.cache/gameslate',
+                '/h/.config/mabel',
+                '/h/.local/share/mabel',
+                '/h/.cache/mabel',
             ]);
         }
         const naming = sources(here).filter(file =>

@@ -1,4 +1,4 @@
-import { guardNotNull, type GameManifest, type GameState, type MapLandmark } from '@gameslate/sdk';
+import { guardNotNull, type GameManifest, type GameState, type MapLandmark } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { resolveTrailFromReplyOrQuery, type ReplyResult } from './reply-actions.js';
 import { cellMap, oneLayerMap, packData, pin, pos, state } from '../testing/fixtures.js';

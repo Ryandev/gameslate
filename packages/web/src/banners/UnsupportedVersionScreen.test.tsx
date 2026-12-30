@@ -1,4 +1,4 @@
-import type { UnsupportedVersion } from '@gameslate/sdk';
+import type { UnsupportedVersion } from '@mabelguide/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { UnsupportedVersionScreen, unsupportedSentence } from './UnsupportedVersionScreen.js';
@@ -6,7 +6,7 @@ import { UnsupportedVersionScreen, unsupportedSentence } from './UnsupportedVers
 const SOH: UnsupportedVersion = {
     game: 'Ship of Harkinian',
     works: ['9.1.2'],
-    supportUrl: 'https://github.com/Ryandev/gameslate-shipofharkinian/issues',
+    supportUrl: 'https://github.com/mabelguide/mabelguide-shipofharkinian/issues',
     buildId: '0cd3fd52dd8834afa2fee593e555cb3ea893fab2',
 };
 
@@ -23,9 +23,9 @@ describe('the unsupported version screen', () => {
         );
     });
 
-    it('SHELL-32: a game the core has no name for is called a game GameSlate knows', () => {
+    it('SHELL-32: a game the core has no name for is called a game Mabel knows', () => {
         expect(unsupportedSentence({ ...SOH, game: null })).toBe(
-            "We found a game GameSlate knows, but this version isn't supported yet.",
+            "We found a game Mabel knows, but this version isn't supported yet.",
         );
     });
 

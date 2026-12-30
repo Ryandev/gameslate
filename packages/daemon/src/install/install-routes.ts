@@ -1,16 +1,16 @@
 import type http from 'node:http';
 import { z } from 'zod';
-import { PluginIdSchema, Sha256Schema } from '@gameslate/sdk';
+import { PluginIdSchema, Sha256Schema } from '@mabelguide/sdk';
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import { readRequestBody } from '../config/boundaries.js';
 import type { Route } from '../http/routes.js';
 import { FirstStartInstall, type RetryClock } from './first-start.js';
 import type { PluginInstaller } from './installer.js';
 import { tryAgainRoute } from './try-again-route.js';
-import { monotonicMs } from '@gameslate/sources';
+import { monotonicMs } from '@mabelguide/sources';
 
 /*
- * The cog's routes for plugins added by URL, all POST from GameSlate's own page (access.ts):
+ * The cog's routes for plugins added by URL, all POST from Mabel's own page (access.ts):
  *   /api/plugins/preview      { url }           → { preview }: what the URL holds, nothing installed
  *   /api/plugins/install      { url, sha256 }   install it, if its zip is still the one previewed
  *   /api/plugins/install-known { pluginId, sha256 }  a known plugin, or its newer pin (the index)

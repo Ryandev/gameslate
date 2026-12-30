@@ -1,4 +1,4 @@
-import type { JobStatus } from '@gameslate/sdk';
+import type { JobStatus } from '@mabelguide/sdk';
 import type { RunningJob } from '../assets/job-worker.js';
 
 /** The job being run: its status, and its worker once its downloads are in. */

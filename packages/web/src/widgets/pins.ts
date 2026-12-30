@@ -1,4 +1,4 @@
-import type { CollectibleEntry, MapLandmark } from '@gameslate/sdk';
+import type { CollectibleEntry, MapLandmark } from '@mabelguide/sdk';
 
 /* conditions are parsed JSON: equal when their values are, whatever order their keys came in */
 function sameJson(a: unknown, b: unknown): boolean {

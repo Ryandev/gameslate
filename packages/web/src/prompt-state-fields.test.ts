@@ -1,4 +1,4 @@
-import type { GameManifest, GameState, HintGraph, PackData, SessionEvent } from '@gameslate/sdk';
+import type { GameManifest, GameState, HintGraph, PackData, SessionEvent } from '@mabelguide/sdk';
 import { EVERYTHING_SCOPE } from './spoilers/spoiler-scope.js';
 import { describe, expect, it } from 'vitest';
 import { buildContextualChatPrompts } from './ai/chat-chips.js';

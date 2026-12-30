@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { guardNotNull, type EnemyActor, type PlacedActor, type SpoilerLevel } from '@gameslate/sdk';
+import {
+    guardNotNull,
+    type EnemyActor,
+    type PlacedActor,
+    type SpoilerLevel,
+} from '@mabelguide/sdk';
 import { cellMap, state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';

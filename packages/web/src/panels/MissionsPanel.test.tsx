@@ -5,7 +5,7 @@ import {
     type CatalogueMission,
     type SpoilerLevel,
     type TimelineView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { packData, pin, state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';

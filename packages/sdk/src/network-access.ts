@@ -2,11 +2,11 @@ import { z } from 'zod';
 
 /*
  * Settings → Share with another device's switch, "Let other devices on this network connect"
- * (docs/specs/network-access.md). Off, GameSlate answers only the computer it runs on.
+ * (docs/specs/network-access.md). Off, Mabel answers only the computer it runs on.
  */
 
 const SwitchShape = {
-    /** set by how GameSlate was started (the gaming PC's service): the switch can't change it */
+    /** set by how Mabel was started (the gaming PC's service): the switch can't change it */
     fixed: z.boolean(),
     /** the PC's system, for the one note that differs: Windows' firewall asks about Node */
     pcOs: z.enum(['windows', 'other']),
@@ -17,11 +17,11 @@ const SwitchShape = {
      * only there can the switch be turned on, and only there does Share need the PC's
      * network link in place of the page's own address */
     here: z.boolean(),
-    /** an address GameSlate should listen on and couldn't (its words), else null */
+    /** an address Mabel should listen on and couldn't (its words), else null */
     problem: z.string().nullable(),
 };
 
-/** GameSlate's certificate as a device shows it in the installed certificate's details
+/** Mabel's certificate as a device shows it in the installed certificate's details
  * (PAIRING-20): an optional check, given only to the PC's own page. */
 export const AuthorityCheckSchema = z
     .object({
@@ -36,20 +36,20 @@ export const AuthorityCheckSchema = z
     .strict();
 export type AuthorityCheck = z.infer<typeof AuthorityCheckSchema>;
 
-/** GameSlate's certificate in words, the same in the PC's start-up lines and
- * `gameslate status` (PAIRING-20). */
+/** Mabel's certificate in words, the same in the PC's start-up lines and
+ * `mabel status` (PAIRING-20). */
 export function authorityText(check: AuthorityCheck): string {
-    return `GameSlate's certificate: SHA-256 ${check.fingerprint}, valid until ${check.validUntil}`;
+    return `Mabel's certificate: SHA-256 ${check.fingerprint}, valid until ${check.validUntil}`;
 }
 
-/** What to run when GameSlate's certificate must be remade (PAIRING-35). */
+/** What to run when Mabel's certificate must be remade (PAIRING-35). */
 export const CERTIFICATE_RESET_ADVICE =
-    'Make a new one with `gameslate certificate reset` on this PC; every device then installs it again.';
+    'Make a new one with `mabel certificate reset` on this PC; every device then installs it again.';
 
-/** What `gameslate status` and the start-up lines say when GameSlate's certificate ends
+/** What `mabel status` and the start-up lines say when Mabel's certificate ends
  * before a new server certificate would (PAIRING-35), naming the command that remakes it. */
 export function authorityEndingText(check: AuthorityCheck): string {
-    return `GameSlate's certificate ends on ${check.validUntil}, sooner than a new server certificate would: after that day no device can open the secure app. ${CERTIFICATE_RESET_ADVICE}`;
+    return `Mabel's certificate ends on ${check.validUntil}, sooner than a new server certificate would: after that day no device can open the secure app. ${CERTIFICATE_RESET_ADVICE}`;
 }
 
 /** GET /api/network, and the answer to POST /api/network: whether other devices on the network
@@ -65,7 +65,7 @@ export const NetworkAccessResponseSchema = z.discriminatedUnion('lan', [
             addressLink: z.string().nullable(),
             /** the https app on the same name (PAIRING-20) */
             secureLink: z.string(),
-            /** GameSlate's certificate to compare, on the PC's own page; null to any other
+            /** Mabel's certificate to compare, on the PC's own page; null to any other
              * device, where a page in the middle could rewrite it (PAIRING-20) */
             authority: AuthorityCheckSchema.nullable(),
             /** the minute check of the PC's name and address failed: the PC's words, the

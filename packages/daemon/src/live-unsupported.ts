@@ -1,4 +1,4 @@
-import type { ServerWsMessage } from '@gameslate/sdk';
+import type { ServerWsMessage } from '@mabelguide/sdk';
 import type { LiveSession } from './live-session.js';
 import { unsupportedVersionNotice, type FoundVersion } from './unsupported-version.js';
 

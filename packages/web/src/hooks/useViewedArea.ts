@@ -6,8 +6,8 @@ import type {
     LocationMapConfig,
     MapLandmark,
     SpotlightTarget,
-} from '@gameslate/sdk';
-import { getActiveObjectivesForDifficulty } from '@gameslate/sdk';
+} from '@mabelguide/sdk';
+import { getActiveObjectivesForDifficulty } from '@mabelguide/sdk';
 import { floorButtonLabels } from '../map/floor-names.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import type { AppModel } from './useAppModel.js';

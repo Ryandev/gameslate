@@ -1,10 +1,10 @@
 /*
- * GameSlate.exe (docs/specs/windows.md, WINDOWS-27, 28): the pinned Node for Windows made into a
+ * Mabel.exe (docs/specs/windows.md, WINDOWS-27, 28): the pinned Node for Windows made into a
  * single executable application (Node 24's documented route: a blob from
  * `node --experimental-sea-config`, put in the exe as the NODE_SEA_BLOB resource, and the fuse
  * flipped), whose own script runs the bundle beside it (deploy/windows/sea-main.cjs), with its
- * version resource and icon saying GameSlate, so Windows' firewall prompt, Task Manager and the
- * tray name GameSlate and not "Node.js JavaScript Runtime". resedit writes the resources, the
+ * version resource and icon saying Mabel, so Windows' firewall prompt, Task Manager and the
+ * tray name Mabel and not "Node.js JavaScript Runtime". resedit writes the resources, the
  * blob's included, in one pass, so no second tool can undo the first. Node's Authenticode
  * signature is dropped: it can't survive a changed file, and this build is unsigned (UPDATES-22).
  */
@@ -41,18 +41,18 @@ const SEA_CONFIG = {
 /** The four numbers of a version resource, from `x.y.z`. */
 export function exeVersion(version) {
     const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
-    if (!m) throw new Error(`GameSlate.exe: version must be x.y.z, not ${version}`);
+    if (!m) throw new Error(`Mabel.exe: version must be x.y.z, not ${version}`);
     return [Number(m[1]), Number(m[2]), Number(m[3]), 0];
 }
 
-/** What GameSlate.exe's version resource says (every string Node's own carries, replaced). */
+/** What Mabel.exe's version resource says (every string Node's own carries, replaced). */
 export function exeStrings(version, nodeVersion) {
     return {
-        FileDescription: 'GameSlate',
-        ProductName: 'GameSlate',
-        CompanyName: 'GameSlate',
-        InternalName: 'GameSlate',
-        OriginalFilename: 'GameSlate.exe',
+        FileDescription: 'Mabel',
+        ProductName: 'Mabel',
+        CompanyName: 'Mabel',
+        InternalName: 'Mabel',
+        OriginalFilename: 'Mabel.exe',
         FileVersion: version,
         ProductVersion: version,
         LegalCopyright: 'GNU GPL, version 3 or later (app\\LICENSE)',
@@ -73,7 +73,7 @@ export function seaBlob(node, mainFile) {
                 stdio: ['ignore', 'pipe', 'pipe'],
             });
         } catch (e) {
-            throw new Error(`GameSlate.exe's blob: ${node} failed: ${String(e.stderr ?? e)}`);
+            throw new Error(`Mabel.exe's blob: ${node} failed: ${String(e.stderr ?? e)}`);
         }
         return fs.readFileSync(path.join(dir, SEA_CONFIG.output));
     } finally {
@@ -85,28 +85,28 @@ export function seaBlob(node, mainFile) {
 function fuseAt(bin) {
     const fuse = Buffer.from(`${SEA_FUSE}:0`);
     const at = bin.indexOf(fuse);
-    if (at < 0) throw new Error(`GameSlate.exe: no unflipped ${SEA_FUSE} (already a SEA?)`);
-    if (bin.indexOf(fuse, at + 1) >= 0) throw new Error(`GameSlate.exe: ${SEA_FUSE} twice`);
+    if (at < 0) throw new Error(`Mabel.exe: no unflipped ${SEA_FUSE} (already a SEA?)`);
+    if (bin.indexOf(fuse, at + 1) >= 0) throw new Error(`Mabel.exe: ${SEA_FUSE} twice`);
     return at + fuse.length - 1;
 }
 
-/** GameSlate.exe from Node's `node.exe`: the blob in, the fuse flipped, the version resource
- * and the icon GameSlate's, Node's signature dropped. Throws when node.exe has no version
+/** Mabel.exe from Node's `node.exe`: the blob in, the fuse flipped, the version resource
+ * and the icon Mabel's, Node's signature dropped. Throws when node.exe has no version
  * resource or icon to replace (not Node's), or no fuse. */
 export function seaExe(nodeExe, blob, { version, nodeVersion, icon }) {
     const ResEdit = resEdit();
     const exe = ResEdit.NtExecutable.from(nodeExe, { ignoreCert: true });
     const res = ResEdit.NtExecutableResource.from(exe);
     if (res.entries.some(e => e.type === RT_RCDATA && e.id === SEA_RESOURCE))
-        throw new Error(`GameSlate.exe: node.exe already holds ${SEA_RESOURCE}`);
+        throw new Error(`Mabel.exe: node.exe already holds ${SEA_RESOURCE}`);
     const [info, ...more] = ResEdit.Resource.VersionInfo.fromEntries(res.entries);
     if (info === undefined || more.length > 0)
-        throw new Error('GameSlate.exe: node.exe must have one version resource');
+        throw new Error('Mabel.exe: node.exe must have one version resource');
     const [a, b, c, d] = exeVersion(version);
     const strings = exeStrings(version, nodeVersion);
     const langs = info.getAllLanguagesForStringValues();
     if (langs.length === 0)
-        throw new Error("GameSlate.exe: node.exe's version resource has no strings");
+        throw new Error("Mabel.exe: node.exe's version resource has no strings");
     for (const lang of langs) {
         for (const key of Object.keys(info.getStringValues(lang)))
             info.removeStringValue(lang, key);
@@ -117,7 +117,7 @@ export function seaExe(nodeExe, blob, { version, nodeVersion, icon }) {
     }
     info.outputToResourceEntries(res.entries);
     const groups = ResEdit.Resource.IconGroupEntry.fromEntries(res.entries);
-    if (groups.length === 0) throw new Error('GameSlate.exe: node.exe has no icon to replace');
+    if (groups.length === 0) throw new Error('Mabel.exe: node.exe has no icon to replace');
     const icons = ResEdit.Data.IconFile.from(icon).icons.map(i => i.data);
     for (const g of groups)
         ResEdit.Resource.IconGroupEntry.replaceIconsForResource(res.entries, g.id, g.lang, icons);

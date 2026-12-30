@@ -318,18 +318,18 @@ function requireLicence(repo, at = 'HEAD') {
     if (fileAt(repo, at, MANIFEST) === undefined) return;
     if (fileAt(repo, at, 'LICENSE') === undefined)
         throw new Error('the repo has no LICENSE, which its zip must hold: add it');
-    const range = dependenciesAt(repo, at)?.['@gameslate/sdk'];
+    const range = dependenciesAt(repo, at)?.['@mabelguide/sdk'];
     const least = /(\d+)\.(\d+)\.(\d+)/
         .exec(range ?? '')
         ?.slice(1)
         .map(Number);
     if (!least)
         throw new Error(
-            `package.json's dependencies name no version of @gameslate/sdk ("${range}")`,
+            `package.json's dependencies name no version of @mabelguide/sdk ("${range}")`,
         );
     if (olderThan(least, LICENCE_SDK))
         throw new Error(
-            `the zip would hold no LICENSE, and the core refuses to pin it: @gameslate/sdk is ${range}, move it to ${LICENCE_SDK.join('.')} or later`,
+            `the zip would hold no LICENSE, and the core refuses to pin it: @mabelguide/sdk is ${range}, move it to ${LICENCE_SDK.join('.')} or later`,
         );
 }
 

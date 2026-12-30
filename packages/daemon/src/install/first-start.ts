@@ -1,5 +1,5 @@
 import createDebug from 'debug';
-import { monotonicMs } from '@gameslate/sources';
+import { monotonicMs } from '@mabelguide/sources';
 import type { PluginInstaller } from './installer.js';
 import { NOT_INSTALLED, type WantedOutcome } from './wanted-install.js';
 
@@ -11,7 +11,7 @@ import { NOT_INSTALLED, type WantedOutcome } from './wanted-install.js';
  * daemon is stopping) nothing new is tried and no timer is set.
  */
 
-const log = createDebug('gameslate:install');
+const log = createDebug('mabel:install');
 
 /** The waits before each retry: five, then no more. */
 export const RETRY_WAITS_MS: readonly number[] = [
@@ -66,7 +66,7 @@ export class FirstStartInstall {
             await this.installer.adoptChoice(this.file);
         } catch (e) {
             /* Recovered: the install state can't take the choice (damaged: it says so itself), so
-             * nothing is wanted this start and GameSlate starts as it is */
+             * nothing is wanted this start and Mabel starts as it is */
             log(
                 'the installer choice was not read: %s',
                 e instanceof Error ? e.message : String(e),

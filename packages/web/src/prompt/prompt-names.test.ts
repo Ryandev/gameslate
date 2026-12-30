@@ -1,4 +1,4 @@
-import type { GameManifest } from '@gameslate/sdk';
+import type { GameManifest } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { findAreaName, promptAreaName, UNLISTED_AREA } from './prompt-names.js';
 import { oneLayerMap } from '../testing/fixtures.js';

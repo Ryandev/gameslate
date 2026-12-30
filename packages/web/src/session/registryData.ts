@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { GameManifest, HintGraph, LocalManifest, LocalMerge } from '@gameslate/sdk';
+import type { GameManifest, HintGraph, LocalManifest, LocalMerge } from '@mabelguide/sdk';
 import {
     MAPS_BUILDER_UNLOADED,
     olderMapsPlugin,
@@ -13,7 +13,7 @@ import {
     MapsBuiltResponseSchema,
     mergeLocalAssets,
     usesRetiredPinFields,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /** What the player has extracted from their own game files (local-assets/<id>/assets-manifest.json). */
 export interface LocalAssets {
@@ -101,7 +101,7 @@ const NO_STORE: RequestInit = { cache: 'no-store' };
 
 /** What the player hears of built maps that can't be read, or couldn't be fetched. */
 export const MAPS_OLDER =
-    "This game's maps were built by an older GameSlate: rebuild them in the cog (⚙) to see them.";
+    "This game's maps were built by an older Mabel: rebuild them in the cog (⚙) to see them.";
 export const MAPS_UNREADABLE = "This game's built maps can't be read: rebuild them in the cog (⚙).";
 export const MAPS_UNLOADED =
     "This game's built maps couldn't be loaded from the PC: they show once it answers.";

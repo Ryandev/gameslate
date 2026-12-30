@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from 'react';
 import type { Place } from '../app-props.js';
-import type { MapLandmark } from '@gameslate/sdk';
+import type { MapLandmark } from '@mabelguide/sdk';
 import { REGISTRY_URL, type WaypointAction } from '../settings/appConfig.js';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { useMapCellMarks } from '../hooks/useMapCellMarks.js';

@@ -84,9 +84,7 @@ describe('finding a snapshot to start from', () => {
     });
 
     it('starts from power-on without any snapshots', () => {
-        expect(nearestSnapshot(path.join(os.tmpdir(), 'no-such-gameslate-dir'), movie(10), 5)).toBe(
-            0,
-        );
+        expect(nearestSnapshot(path.join(os.tmpdir(), 'no-such-mabel-dir'), movie(10), 5)).toBe(0);
     });
 });
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type MutableRefObject } from 'react';
-import { layerViewBox, type MapLayer } from '@gameslate/sdk';
+import { layerViewBox, type MapLayer } from '@mabelguide/sdk';
 import type { FocusPoint } from '../map/map-focus.js';
 import { findProjectWorldToMap3D, type Camera3DAngles } from '../map/map-projection.js';
 import type { useMapCamera } from './useMapCamera.js';

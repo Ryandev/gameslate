@@ -1,7 +1,7 @@
 #!/bin/sh
-# GameSlate's one-step Linux install: the part `curl … | sh` runs (docs/specs/linux-install.md).
+# Mabel's one-step Linux install: the part `curl … | sh` runs (docs/specs/linux-install.md).
 #
-#   curl -fsSL https://raw.githubusercontent.com/Ryandev/gameslate/<release tag>/deploy/linux/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/mabelguide/mabelguide/<release tag>/deploy/linux/install.sh | sh
 #
 # It stays small on purpose: it fetches, checks, and hands over. Nothing it downloads runs before
 # it has been checked, and it never needs root. Order (LINUXINSTALL-03..08):
@@ -13,27 +13,27 @@
 #   6. only then the installer inside the tarball does the work
 # The shell does no cryptography beyond a sha256 comparison: signatures are Node's.
 #
-# --plugins <ids separated by commas, or none> (or GAMESLATE_PLUGINS) names the game plugins GameSlate
+# --plugins <ids separated by commas, or none> (or MABEL_PLUGINS) names the game plugins Mabel
 # adds when it starts: all of the release's by default (docs/specs/plugins-separate.md, PLUGINS-27).
 # The stub fetches no plugin: it only writes the choice down, after checking every id against the
 # release's own list.
 #
-# GAMESLATE_VERSION=X.Y.Z installs that release rather than the latest (and may go back to an
+# MABEL_VERSION=X.Y.Z installs that release rather than the latest (and may go back to an
 # older one than is installed: without it, an older release is refused).
 set -eu
 
-GITHUB="${GAMESLATE_GITHUB_BASE:-https://github.com/Ryandev/gameslate}"
-RAW="${GAMESLATE_RAW_BASE:-https://raw.githubusercontent.com/Ryandev/gameslate}"
-NODE_DIST="${GAMESLATE_NODE_BASE:-https://nodejs.org/dist}"
+GITHUB="${MABEL_GITHUB_BASE:-https://github.com/mabelguide/mabelguide}"
+RAW="${MABEL_RAW_BASE:-https://raw.githubusercontent.com/mabelguide/mabelguide}"
+NODE_DIST="${MABEL_NODE_BASE:-https://nodejs.org/dist}"
 # the three bases above exist so the tests can serve a fake release; any one set is said aloud
 PROTO='=https'
-if [ -n "${GAMESLATE_GITHUB_BASE:-}${GAMESLATE_RAW_BASE:-}${GAMESLATE_NODE_BASE:-}" ]; then
+if [ -n "${MABEL_GITHUB_BASE:-}${MABEL_RAW_BASE:-}${MABEL_NODE_BASE:-}" ]; then
   PROTO='=http,https'
-  echo "note: GAMESLATE_GITHUB_BASE, GAMESLATE_RAW_BASE or GAMESLATE_NODE_BASE is set, so this is not talking to the real GitHub or nodejs.org (a test setup)" >&2
+  echo "note: MABEL_GITHUB_BASE, MABEL_RAW_BASE or MABEL_NODE_BASE is set, so this is not talking to the real GitHub or nodejs.org (a test setup)" >&2
 fi
 
 die() {
-  echo "GameSlate install: $*" >&2
+  echo "Mabel install: $*" >&2
   echo "Nothing was installed." >&2
   exit 1
 }
@@ -88,7 +88,7 @@ main() {
       *) die "this installer doesn't know the option '$1'. The one it takes is --plugins <plugin ids separated by commas, or none>." ;;
     esac
   done
-  if [ -z "$plugins_set" ] && [ -n "${GAMESLATE_PLUGINS+set}" ]; then plugins_arg="$GAMESLATE_PLUGINS"; plugins_set=yes; fi
+  if [ -z "$plugins_set" ] && [ -n "${MABEL_PLUGINS+set}" ]; then plugins_arg="$MABEL_PLUGINS"; plugins_set=yes; fi
   WANT_IDS=''
   if [ -n "$plugins_set" ]; then
     [ -n "$plugins_arg" ] || die "--plugins needs a list of plugin ids separated by commas, or the one word none."
@@ -110,17 +110,17 @@ main() {
 
   # --- 1. this computer ---------------------------------------------------------------------------
   [ "$(uname -s)" = "Linux" ] ||
-    die "this installer is for Linux. Windows has GameSlate's Setup.exe (see the GitHub release); macOS isn't supported."
+    die "this installer is for Linux. Windows has Mabel's Setup.exe (see the GitHub release); macOS isn't supported."
   case "$(uname -m)" in
     x86_64 | amd64) ;;
     *) die "this release is built for 64-bit Intel/AMD (x86_64) computers; this one is $(uname -m)." ;;
   esac
   case "${HOME:-}" in
     /?*) [ -d "$HOME" ] || die "your home folder, $HOME, doesn't exist." ;;
-    *) die "HOME isn't set to a folder. Run this as your own user, from a normal login (not 'sudo sh' or a bare root shell): GameSlate installs into your home folder." ;;
+    *) die "HOME isn't set to a folder. Run this as your own user, from a normal login (not 'sudo sh' or a bare root shell): Mabel installs into your home folder." ;;
   esac
   [ "$(id -u)" != 0 ] ||
-    die "this is running as root ('sudo sh', or a root shell). GameSlate installs for one user, in their own home folder: run it as the user who plays, not as root and without sudo."
+    die "this is running as root ('sudo sh', or a root shell). Mabel installs for one user, in their own home folder: run it as the user who plays, not as root and without sudo."
 
   missing=''
   for tool in curl tar gzip systemctl mktemp find sort; do
@@ -134,16 +134,16 @@ main() {
     die "systemd's user manager didn't answer. Run this from a login at the computer (a desktop session, or a console login), or after 'loginctl enable-linger $(id -un)' as an administrator."
 
   umask 077
-  WORK="$(mktemp -d "${TMPDIR:-/tmp}/gameslate-install.XXXXXX")" || die "couldn't make a temporary folder."
+  WORK="$(mktemp -d "${TMPDIR:-/tmp}/mabel-install.XXXXXX")" || die "couldn't make a temporary folder."
   trap cleanup EXIT
   trap 'exit 1' INT TERM HUP
   mkdir "$WORK/raw" "$WORK/dl" "$WORK/stage" "$WORK/node"
 
   # --- 2. the release, and the files the checks stand on ---------------------------------------------
-  if [ -n "${GAMESLATE_VERSION:-}" ]; then
-    VERSION="${GAMESLATE_VERSION#v}"
+  if [ -n "${MABEL_VERSION:-}" ]; then
+    VERSION="${MABEL_VERSION#v}"
   else
-    say "Finding the latest GameSlate release"
+    say "Finding the latest Mabel release"
     landed="$(curl -fsSIL --proto "$PROTO" --connect-timeout 20 -o /dev/null -w '%{url_effective}' "$GITHUB/releases/latest")" ||
       die "couldn't ask GitHub for the latest release."
     VERSION="${landed##*/v}"
@@ -153,14 +153,14 @@ main() {
   esac
   [ "$(echo "$VERSION" | tr -cd . | wc -c | tr -d ' ')" = 2 ] || die "'$VERSION' isn't a release number like 1.2.3."
   TAG="v$VERSION"
-  TARBALL="gameslate-$VERSION.tar.gz"
-  say "Installing GameSlate $VERSION"
+  TARBALL="mabel-$VERSION.tar.gz"
+  say "Installing Mabel $VERSION"
 
   for path in deploy/linux/verify-release.mjs deploy/linux/install-release.sh deploy/linux/print-address.mjs \
     deploy/linux/node-pin deploy/update-keys/root.json deploy/update-keys/release-key.json \
-    deploy/gameslate.service deploy/gameslate LICENSE THIRD_PARTY_NOTICES.md \
-    deploy/n64-gameslate deploy/ps1-gameslate deploy/ngc-gameslate deploy/dreamcast-gameslate \
-    deploy/ps3-gameslate deploy/xbox360-gameslate \
+    deploy/mabel.service deploy/mabel LICENSE THIRD_PARTY_NOTICES.md \
+    deploy/n64-mabel deploy/ps1-mabel deploy/ngc-mabel deploy/dreamcast-mabel \
+    deploy/ps3-mabel deploy/xbox360-mabel \
     deploy/gs-steam-entry deploy/gs-steam-entry.mjs packages/daemon/src/install/known-plugins.json; do
     # refs/tags/: a branch that shares the tag's name can't stand in for it
     fetch "$RAW/refs/tags/$TAG/$path" "$WORK/raw/${path##*/}"
@@ -181,7 +181,7 @@ main() {
     *[!0-9a-f]*) die "the release's Node pin has no sha256." ;;
   esac
   [ "${#NODE_SHA}" = 64 ] || die "the release's Node pin has no sha256."
-  say "Downloading Node $NODE_VERSION, which GameSlate keeps for itself"
+  say "Downloading Node $NODE_VERSION, which Mabel keeps for itself"
   fetch "$NODE_DIST/$NODE_VERSION/$NODE_FILE" "$WORK/$NODE_FILE" 100000000
   [ "$(sha256_of "$WORK/$NODE_FILE")" = "$NODE_SHA" ] || die "$NODE_FILE doesn't match the sha256 the release pins."
   tar -xzf "$WORK/$NODE_FILE" --strip-components=1 -C "$WORK/node" || die "couldn't unpack Node."
@@ -211,7 +211,7 @@ main() {
   fi
 
   # --- 4. the release's files ------------------------------------------------------------------------
-  say "Downloading GameSlate $VERSION"
+  say "Downloading Mabel $VERSION"
   for file in update-manifest.json update-manifest.json.sig linux-manifest.json linux-manifest.json.sig release-key.json release-key.json.sig "$TARBALL.sha256"; do
     fetch "$GITHUB/releases/download/$TAG/$file" "$WORK/dl/$file"
   done
@@ -223,7 +223,7 @@ main() {
     --root "$WORK/raw/root.json" --release "$WORK/dl" --raw "$WORK/raw" --tag "$TAG")" ||
     die "the release failed its checks (above). Nothing was opened."
   case "$SIGNED" in
-    "signed entry and tarball checked for GameSlate $VERSION") say "$SIGNED" ;;
+    "signed entry and tarball checked for Mabel $VERSION") say "$SIGNED" ;;
     *) die "the release's signature check didn't say it passed." ;;
   esac
 
@@ -245,7 +245,7 @@ main() {
     die "the release failed its checks (above)."
   # a check that printed nothing didn't run: only its own "checked" line lets the install go on
   case "$CHECKED" in
-    *"checked for GameSlate $VERSION") ;;
+    *"checked for Mabel $VERSION") ;;
     *) die "the release's check didn't say it passed." ;;
   esac
 
@@ -254,8 +254,8 @@ main() {
   set +e
   # a version the player named may be older than the installed one; the latest may not
   if [ -n "$plugins_set" ]; then set -- --plugins "$WANT_IDS"; else set -- --plugins-default "${INDEX_IDS:-none}"; fi
-  sh "$WORK/stage/gameslate-$VERSION/install-release.sh" --node "$WORK/node" --node-sha256 "$NODE_SHA" \
-    ${GAMESLATE_VERSION:+--allow-downgrade} "$@" < /dev/null
+  sh "$WORK/stage/mabel-$VERSION/install-release.sh" --node "$WORK/node" --node-sha256 "$NODE_SHA" \
+    ${MABEL_VERSION:+--allow-downgrade} "$@" < /dev/null
   status=$?
   set -e
   exit "$status"

@@ -1,4 +1,4 @@
-import type { ProcessEntry, programOpener } from '@gameslate/sources';
+import type { ProcessEntry, programOpener } from '@mabelguide/sources';
 import { fakePe, fakePeImage } from '../../../sources/src/testing/fake-pe.js';
 
 type Kernel32 = Parameters<typeof programOpener>[0];

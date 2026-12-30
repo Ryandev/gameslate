@@ -1,5 +1,5 @@
-import type { ActorFacts, GameState, SpoilerLevel } from '@gameslate/sdk';
-import { SpoilerLevelSchema } from '@gameslate/sdk';
+import type { ActorFacts, GameState, SpoilerLevel } from '@mabelguide/sdk';
+import { SpoilerLevelSchema } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { scopeAt } from '../testing/spoilers.js';
 import { droppedByLine } from './droppedBy.js';

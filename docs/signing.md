@@ -14,13 +14,13 @@ fails at its signing step by design.
 
 1. Make the root key on your own machine, outside the repo, at a terminal (it asks for a
    passphrase twice, at least 12 characters):
-   `node tools/signing-keys.mjs root-key ~/.gameslate-keys/root.key`.
+   `node tools/signing-keys.mjs root-key ~/.mabel-keys/root.key`.
    Commit the `deploy/update-keys/root.json` it writes (the public key). Back the key file up
    offline, with its passphrase kept apart.
-2. Make the release key: `node tools/signing-keys.mjs release-key ~/.gameslate-keys/release.key`.
+2. Make the release key: `node tools/signing-keys.mjs release-key ~/.mabel-keys/release.key`.
    It prints the public key.
 3. Sign the statement naming it:
-   `node tools/signing-keys.mjs statement --root ~/.gameslate-keys/root.key --release <the printed public key> --serial 1`
+   `node tools/signing-keys.mjs statement --root ~/.mabel-keys/root.key --release <the printed public key> --serial 1`
    (it asks for the passphrase; `--days` sets how long it lasts, 180 by default, 400 at most).
    Commit `deploy/update-keys/release-key.json` and its `.sig`.
 4. In the repo's settings, create the `release` environment:
@@ -31,7 +31,7 @@ fails at its signing step by design.
    Then a tag ruleset (Settings → Rules → Rulesets → New tag ruleset) on `v*` that limits
    creating, updating and deleting those tags to you.
 5. Set the secret in that environment, straight from the file so it never shows on screen:
-   `gh secret set GAMESLATE_RELEASE_KEY --env release < ~/.gameslate-keys/release.key`.
+   `gh secret set MABEL_RELEASE_KEY --env release < ~/.mabel-keys/release.key`.
    Then delete the release key file, or keep it offline.
 
 A release is then an annotated tag on `main`, its message made from `release-notes/2.5.0.md`

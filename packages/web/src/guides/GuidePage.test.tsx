@@ -53,7 +53,7 @@ async function renderShell(onRemove: () => Promise<Response>) {
 }
 
 describe('a guide’s page', () => {
-    it('GUIDES-13: frames the guide sandboxed, never allowed to navigate GameSlate, with no referrer', () => {
+    it('GUIDES-13: frames the guide sandboxed, never allowed to navigate Mabel, with no referrer', () => {
         const { container } = render(
             <GuidePage guide={guide()} onRemove={() => Promise.resolve(true)} />,
         );
@@ -228,9 +228,7 @@ describe('a guide’s page', () => {
             <GuidePage guide={guide()} needsReload onRemove={() => Promise.resolve(true)} />,
         );
         expect(container.querySelector('iframe')).toBeNull();
-        expect(container.querySelector('.guide-refused')?.textContent).toContain(
-            'Reload GameSlate',
-        );
+        expect(container.querySelector('.guide-refused')?.textContent).toContain('Reload Mabel');
         expect(container.querySelector('.guide-refused a')?.getAttribute('href')).toBe(guide().url);
     });
 });

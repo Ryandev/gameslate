@@ -1,4 +1,4 @@
-import { guardNotNull } from '@gameslate/sdk';
+import { guardNotNull } from '@mabelguide/sdk';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { AI_KIND_INFO, settingsForKind, type AiKind, type LlmSettings } from '../ai/ai-settings.js';
@@ -440,7 +440,7 @@ describe('the most it may use in a day (SETTINGS-836)', () => {
         };
         expect(await lines('claude-haiku-5-5', false)).toBe('Up to about $0.08');
         expect(await lines('claude-haiku-5-5', true)).toBe('Up to about $0.08');
-        /* a dearer fast model than GameSlate's own, so the other way round is seen too */
+        /* a dearer fast model than Mabel's own, so the other way round is seen too */
         const { anthropic } = AI_KIND_INFO;
         const { fastModel } = anthropic;
         guardNotNull(fastModel, 'Anthropic has no fast model');

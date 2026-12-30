@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PluginManifestSchema } from '@gameslate/sdk';
+import { PluginManifestSchema } from '@mabelguide/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { posixHost } from './folder-host.js';
 import {
@@ -363,7 +363,7 @@ describe("the lookup's state (FILES-19)", () => {
         );
         await lookup.refresh();
         expect(lookup.current()).toEqual({ kind: 'failed', failure: { why: 'internal' } });
-        expect(lookupFailureText({ why: 'internal' })).toBe("GameSlate's own check failed");
+        expect(lookupFailureText({ why: 'internal' })).toBe("Mabel's own check failed");
         expect(lines.join('\n')).toContain('boom');
     });
 
@@ -618,14 +618,14 @@ describe('the runner (FILES-19)', () => {
     }, 30_000);
 });
 
-const LIVE = process.platform === 'win32' && process.env.GAMESLATE_WINDOWS_LIVE === '1';
+const LIVE = process.platform === 'win32' && process.env.MABEL_WINDOWS_LIVE === '1';
 /* Room for a cold PowerShell on a loaded CI runner: these tests are about Windows' answer, not
  * the production limit, which the injected runners above hold (testing.md, "Time under load") */
 const LIVE_ROOM_MS = 120_000;
 const LIVE_TEST_TIMEOUT_MS = 180_000;
 const roomyRunner: Runner = (program, args) => nodeRunner(program, args, LIVE_ROOM_MS);
 
-describe.runIf(LIVE)("Windows' own answer (GAMESLATE_WINDOWS_LIVE=1, on Windows)", () => {
+describe.runIf(LIVE)("Windows' own answer (MABEL_WINDOWS_LIVE=1, on Windows)", () => {
     it(
         'Windows PowerShell answers, and its Documents is refused',
         async () => {

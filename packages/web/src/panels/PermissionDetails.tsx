@@ -1,4 +1,4 @@
-import type { PluginView } from '@gameslate/sdk';
+import type { PluginView } from '@mabelguide/sdk';
 import { savingKey, type PermissionsApi } from '../hooks/usePermissions.js';
 import type { GamePermissions } from '../settings/permissions-state.js';
 import { FileGroups, NOT_FOUND_ALLOWED, type FolderSwitch } from './FileGroups.js';

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ReadPlace } from '@gameslate/sdk';
+import type { ReadPlace } from '@mabelguide/sdk';
 import { render } from '../testing/render.js';
 import { FileGroups, type FolderSwitch } from './FileGroups.js';
 
@@ -112,7 +112,7 @@ describe('FileGroups', () => {
         const r = draw({ places: [at('a', 'empty'), at('b', 'other'), at('c')] });
         expect(rows(r)).toEqual([
             '/home/user/c Found on this PC',
-            '/home/user/aFound on this PC, but GameSlate found nothing to read in it',
+            '/home/user/aFound on this PC, but Mabel found nothing to read in it',
             '/home/user/bFound on this PC, but not read',
         ]);
         expect(r.container.querySelectorAll('.file-group-here')).toHaveLength(1);

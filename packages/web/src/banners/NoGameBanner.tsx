@@ -100,7 +100,7 @@ function NoGameLine(props: {
     noPlugins: NoPluginsLine;
     onOpenPlugins: (() => void) | undefined;
 }) {
-    if (props.noPlugins === 'coming') return <p>GameSlate's game plugins are on their way.</p>;
+    if (props.noPlugins === 'coming') return <p>Mabel's game plugins are on their way.</p>;
     if (props.noPlugins !== null) {
         const add = props.noPlugins === 'add';
         return (
@@ -122,10 +122,10 @@ function NoGameLine(props: {
         <p>
             No game streaming.{' '}
             {props.found
-                ? 'Start a game GameSlate supports. The first time, it asks to read it.'
-                : 'Launch a game through GameSlate to start.'}{' '}
+                ? 'Start a game Mabel supports. The first time, it asks to read it.'
+                : 'Launch a game through Mabel to start.'}{' '}
             <a href={SETUP_URL} target="_blank" rel="noreferrer">
-                How to set up GameSlate
+                How to set up Mabel
             </a>
         </p>
     );
@@ -133,7 +133,7 @@ function NoGameLine(props: {
 
 /**
  * What the screen says when no game streams to it (SHELL-25): that none does (the daemon may still
- * miss a game launched outside GameSlate, so it doesn't claim none runs), or that the PC can't be
+ * miss a game launched outside Mabel, so it doesn't claim none runs), or that the PC can't be
  * reached, and the last game played.
  */
 export function NoGameBanner({
@@ -177,7 +177,7 @@ export function NoGameBanner({
             {noGame && (
                 <NoGameLine found={found} noPlugins={noPlugins} onOpenPlugins={onOpenPlugins} />
             )}
-            {unreachable && <p>Can't reach GameSlate on your PC. Trying again…</p>}
+            {unreachable && <p>Can't reach Mabel on your PC. Trying again…</p>}
             {lastPlayed && <p>Last played: {lastPlayed}</p>}
         </div>
     );

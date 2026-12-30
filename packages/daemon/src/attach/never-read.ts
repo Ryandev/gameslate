@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import createDebug from 'debug';
-import { isNeverRead } from '@gameslate/sdk';
+import { isNeverRead } from '@mabelguide/sdk';
 import type { PinnedSource } from '../config/build-pins.js';
 import { shownProgramName } from './reading-now.js';
 
@@ -12,7 +12,7 @@ import { shownProgramName } from './reading-now.js';
  * to its children.
  */
 
-const log = createDebug('gameslate:never-read');
+const log = createDebug('mabel:never-read');
 const logged = new Set<string>();
 /* what Linux appends to a running program's name once its file was replaced */
 const DELETED_SUFFIX = / \(deleted\)$/;
@@ -34,7 +34,7 @@ export function shownRefusedName(program: string): string {
 
 /** What the screens say of a running program on the never-readable list (SETTINGS-105). */
 export const neverReadNotice = (program: string) =>
-    `Not read: ${shownRefusedName(program)} is never read by GameSlate.`;
+    `Not read: ${shownRefusedName(program)} is never read by Mabel.`;
 
 /** Says in the log, once for each name, that a program was refused: its name and the word
  * refused, never its command line. */
@@ -81,15 +81,12 @@ export function neverReadRefusal(
 }
 
 /**
- * Whether a process is GameSlate itself (a launch wrapper, `gameslate run -- <game>`): the same
+ * Whether a process is Mabel itself (a launch wrapper, `mabel run -- <game>`): the same
  * script as this daemon. A wrapper carries the game's ROM on its command line and copies of the
  * game's RAM from its own search, so reading it as the game streams a stale copy (2026-12-01,
  * Dr. Mario under RetroArch on a machine without Yama).
  */
-export function isGameSlateProcess(
-    args: readonly string[],
-    ownScript: string | undefined,
-): boolean {
+export function isMabelProcess(args: readonly string[], ownScript: string | undefined): boolean {
     return ownScript !== undefined && args[1] === ownScript;
 }
 
@@ -103,25 +100,25 @@ const realPathOf = (file: string): string => {
     }
 };
 /* case ignored on every system: Windows paths are, and a Linux path that differs only in case
- * from GameSlate's own Node is refused too, which costs nothing */
+ * from Mabel's own Node is refused too, which costs nothing */
 const comparable = (file: string): string => file.toLowerCase();
 
 let ownNode: string | undefined;
-/** The real path of the Node that runs this daemon: GameSlate's bundled one when deployed
- * (`~/.local/share/gameslate/node/bin/node`, `app\\node\\node.exe` on older Windows builds). */
+/** The real path of the Node that runs this daemon: Mabel's bundled one when deployed
+ * (`~/.local/share/mabel/node/bin/node`, `app\\node\\node.exe` on older Windows builds). */
 export function ownNodePath(): string {
     ownNode ??= comparable(realPathOf(process.execPath));
     return ownNode;
 }
 
-/** GameSlate by identity, not by name (SETTINGS-104): the daemon's own pid, a wrapper (it runs the
+/** Mabel by identity, not by name (SETTINGS-104): the daemon's own pid, a wrapper (it runs the
  * daemon's script) or any process running the daemon's own Node binary. */
-export function isGameSlateItself(
+export function isMabelItself(
     pid: number,
     exePath: string,
     args: readonly string[],
     own: string,
 ): boolean {
-    if (pid === process.pid || isGameSlateProcess(args, process.argv[1])) return true;
+    if (pid === process.pid || isMabelProcess(args, process.argv[1])) return true;
     return own !== '' && comparable(realPathOf(exePath)) === own;
 }

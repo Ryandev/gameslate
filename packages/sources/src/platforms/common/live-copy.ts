@@ -1,6 +1,6 @@
 import type { ProcessMemory } from './console-memory.js';
 import { monotonicMs } from '../../clock.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * Some emulators keep a second, full copy of the console's RAM that passes every static check

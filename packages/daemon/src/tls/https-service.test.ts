@@ -13,7 +13,7 @@ import { SERVER_LIMITS, type ServerLimits } from '../network/request-limits.js';
 
 /* Not a budget: RSA 2048 keys take from 50 ms to seconds on a loaded machine. */
 const KEYGEN_TIMEOUT_MS = 60_000;
-const MDNS = 'gameslate-chimeraos.local';
+const MDNS = 'mabel-chimeraos.local';
 
 const folders: string[] = [];
 const servers: https.Server[] = [];
@@ -70,7 +70,7 @@ async function servedCertificate(server: https.Server, ca: string, name: string)
 
 describe('the https service', () => {
     it(
-        "PAIRING-02: a new name is served by new connections once checked, with GameSlate's certificate unchanged",
+        "PAIRING-02: a new name is served by new connections once checked, with Mabel's certificate unchanged",
         async () => {
             const names = { now: { httpsName: 'chimeraos.local', ip: '192.168.1.250' } };
             const { service, dir, lines } = serviceWith(names);
@@ -104,7 +104,7 @@ describe('the https service', () => {
             });
             const savedLog = createDebug.log;
             createDebug.log = (...args: unknown[]) => void said.push(args.map(String).join(' '));
-            createDebug.enable('gameslate:tls');
+            createDebug.enable('mabel:tls');
             try {
                 const names = { now: { httpsName: 'chimeraos.local', ip: '192.168.1.250' } };
                 const { service, dir } = serviceWith(names);
@@ -252,7 +252,7 @@ describe('the https service', () => {
     );
 
     it(
-        "PAIRING-20: GameSlate's certificate's fingerprint in groups of four and its end date, as the file holds them",
+        "PAIRING-20: Mabel's certificate's fingerprint in groups of four and its end date, as the file holds them",
         async () => {
             const { service, dir } = serviceWith({
                 now: { httpsName: 'chimeraos.local', ip: null },

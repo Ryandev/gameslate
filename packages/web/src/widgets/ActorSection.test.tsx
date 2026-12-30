@@ -1,4 +1,4 @@
-import { spoilerKey, type SpoilerLevel } from '@gameslate/sdk';
+import { spoilerKey, type SpoilerLevel } from '@mabelguide/sdk';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';

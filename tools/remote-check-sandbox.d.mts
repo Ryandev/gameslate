@@ -1,8 +1,8 @@
 import type { RunArgs, RunnerLayout } from './remote-check-runner.mjs';
 
-export const COMMIT_PATHS_ENV: 'GAMESLATE_COMMIT_PATHS';
-export const WEBKIT_SOCKET_ENV: 'GAMESLATE_DEMO_WEBKIT_SOCKET';
-export const WEBKIT_PATH_ENV: 'GAMESLATE_DEMO_WEBKIT_PATH';
+export const COMMIT_PATHS_ENV: 'MABEL_COMMIT_PATHS';
+export const WEBKIT_SOCKET_ENV: 'MABEL_DEMO_WEBKIT_SOCKET';
+export const WEBKIT_PATH_ENV: 'MABEL_DEMO_WEBKIT_PATH';
 export function checkEnv(
     layout: RunnerLayout,
     args: Pick<RunArgs, 'runId' | 'commitPaths'>,

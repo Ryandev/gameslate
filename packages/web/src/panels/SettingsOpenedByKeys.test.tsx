@@ -1,7 +1,7 @@
 import { act, useRef } from 'react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { guardNotNull, type PairingCode } from '@gameslate/sdk';
+import { guardNotNull, type PairingCode } from '@mabelguide/sdk';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextControl, useArrowFocus } from '../gamepad/arrowFocus.js';

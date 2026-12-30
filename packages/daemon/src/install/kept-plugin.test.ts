@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { osFor } from '@gameslate/sources';
+import { osFor } from '@mabelguide/sources';
 import { daemonPaths } from '../config/daemon-paths.js';
 import { pinFor } from '../testing/first-start-rig.js';
 import { root, setup, versionIn, versionOn } from '../testing/install-harness.js';
@@ -87,7 +87,7 @@ describe('PLUGINS-92: a kept plugin on a real Linux layout, every folder from da
             home,
             uid: 1000,
             dirs: osFor('linux').dirs,
-            here: '/opt/gameslate',
+            here: '/opt/mabel',
         });
         const old = pinFor('demo', { version: keptVersion });
         const maker = setup({ known: [old.entry] });

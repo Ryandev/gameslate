@@ -6,21 +6,21 @@ import { smokeTest } from '../tools/windows-smoke.mjs';
 
 /*
  * The Windows CI job's smoke test of the tester's zip (docs/specs/windows.md, WINDOWS-24), run
- * here on a stand-in GameSlate: this machine's node running the bundle, in place of the zip's
- * GameSlate.exe.
+ * here on a stand-in Mabel: this machine's node running the bundle, in place of the zip's
+ * Mabel.exe.
  */
 
-/* an unpacked folder whose app\gameslate.mjs is `script`, laid out as the zip is (UPDATES-16) */
+/* an unpacked folder whose app\mabel.mjs is `script`, laid out as the zip is (UPDATES-16) */
 function unpacked(script: string): string {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-smoke-'));
     fs.mkdirSync(path.join(dir, 'app'));
-    fs.writeFileSync(path.join(dir, 'app', 'gameslate.mjs'), script);
+    fs.writeFileSync(path.join(dir, 'app', 'mabel.mjs'), script);
     return dir;
 }
 
 const standIn = (dir: string): [string, string] => [
     process.execPath,
-    path.join(dir, 'app', 'gameslate.mjs'),
+    path.join(dir, 'app', 'mabel.mjs'),
 ];
 
 const serving = (status: number, body: string) => `
@@ -32,11 +32,11 @@ http.createServer((req, res) => {
     fs.writeFileSync(${JSON.stringify('HOME_FILE')}, home);
     res.writeHead(${status}, { 'content-type': 'text/html' });
     res.end(${JSON.stringify(body)});
-}).listen(Number(process.env.GAMESLATE_PORT), '127.0.0.1');
+}).listen(Number(process.env.MABEL_PORT), '127.0.0.1');
 `;
 
 describe('smokeTest', () => {
-    it('WINDOWS-24: passes when GameSlate answers GET / with a page, in a home folder of its own, and stops it', async () => {
+    it('WINDOWS-24: passes when Mabel answers GET / with a page, in a home folder of its own, and stops it', async () => {
         const dir = unpacked(
             serving(200, '<!doctype html><html></html>').replace(
                 '"HOME_FILE"',
@@ -65,27 +65,27 @@ describe('smokeTest', () => {
         );
     }, 60_000);
 
-    it('WINDOWS-24: fails when GameSlate exits, with its output', async () => {
+    it('WINDOWS-24: fails when Mabel exits, with its output', async () => {
         const dir = unpacked("console.error('cannot load plugins'); process.exit(3);");
         await expect(smokeTest(dir, { start: standIn(dir) })).rejects.toThrow(
-            /GameSlate exited \(3\)[\s\S]*cannot load plugins/,
+            /Mabel exited \(3\)[\s\S]*cannot load plugins/,
         );
     }, 60_000);
 });
 
 describe('smokeTest, the zip holds a choice of every plugin', () => {
-    it('PLUGINS-93: replaces the unpacked copy\'s "all" with a choice of none before GameSlate starts, so a CI run fetches no plugin', async () => {
+    it('PLUGINS-93: replaces the unpacked copy\'s "all" with a choice of none before Mabel starts, so a CI run fetches no plugin', async () => {
         const seen = path.join(os.tmpdir(), `gs-smoke-choice-seen-${process.pid}`);
         const dir = unpacked(`
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-const choice = fs.readFileSync(path.join(process.env.GAMESLATE_APP_DIR, 'plugins-wanted.json'), 'utf8');
+const choice = fs.readFileSync(path.join(process.env.MABEL_APP_DIR, 'plugins-wanted.json'), 'utf8');
 http.createServer((req, res) => {
     fs.writeFileSync(${JSON.stringify(seen)}, choice);
     res.writeHead(200, { 'content-type': 'text/html' });
     res.end('<!doctype html><html></html>');
-}).listen(Number(process.env.GAMESLATE_PORT), '127.0.0.1');
+}).listen(Number(process.env.MABEL_PORT), '127.0.0.1');
 `);
         fs.writeFileSync(
             path.join(dir, 'plugins-wanted.json'),
@@ -98,7 +98,7 @@ http.createServer((req, res) => {
     }, 60_000);
 });
 
-describe('smokeTest, a GameSlate that never listens', () => {
+describe('smokeTest, a Mabel that never listens', () => {
     it('WINDOWS-24: fails once its budget is spent, and stops it', async () => {
         const dir = unpacked('setInterval(() => {}, 1000);');
         await expect(smokeTest(dir, { start: standIn(dir), budgetMs: 1_000 })).rejects.toThrow(
@@ -117,7 +117,7 @@ describe('the Windows CI job', () => {
         expect(job).toMatch(
             /os: \[windows-latest, windows-2022\]\n {4}runs-on: \$\{\{ matrix\.os \}\}/,
         );
-        expect(job).toMatch(/GAMESLATE_WINDOWS_LIVE: '1'/);
+        expect(job).toMatch(/MABEL_WINDOWS_LIVE: '1'/);
         for (const test of [
             'packages/daemon/src/game-folders/windows-rule.test.ts',
             /* FILES-18: Windows' own PowerShell asked where the player's own files are */

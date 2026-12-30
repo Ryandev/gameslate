@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HEIGHTS_CELLS_MAX_BYTES, encodeHeights } from '@gameslate/sdk';
+import { HEIGHTS_CELLS_MAX_BYTES, encodeHeights } from '@mabelguide/sdk';
 import { renderHook } from '../testing/renderHook.js';
 import { fetchHeights, useHeights } from './useHeights.js';
 

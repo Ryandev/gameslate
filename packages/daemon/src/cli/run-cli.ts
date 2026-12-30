@@ -5,7 +5,7 @@ import { recordCrash } from '../problems/crash-record.js';
 import { DAEMON_BUNDLE, daemonProblems } from '../problems/daemon-problems.js';
 import { isListingLookWorker, runListingLookWorker } from '../plugins/listing-thread.js';
 import { isTrayWorker, runTrayWorker } from '../tray/worker.js';
-import type { Os } from '@gameslate/sources';
+import type { Os } from '@mabelguide/sources';
 import { main } from './cli.js';
 import type { DevWindows } from './dev-windows.js';
 
@@ -24,7 +24,7 @@ export function runCli(os?: Os, dev?: DevWindows): void {
         main(os, dev).catch(err => {
             if (daemonProblems.log)
                 recordCrash(daemonProblems.log, err, 'uncaught-exception', DAEMON_BUNDLE);
-            console.error('Fatal GameSlate error:', err);
+            console.error('Fatal Mabel error:', err);
             process.exit(1);
         });
     }

@@ -4,7 +4,7 @@
  * its name in About. Every word is the plugin author's: it renders as text, and a link carries
  * its real host beside it, in its own left-to-right run, whole and never cut short.
  */
-import { creditHost, creditUrlProblem, type PluginCredit, type PluginView } from '@gameslate/sdk';
+import { creditHost, creditUrlProblem, type PluginCredit, type PluginView } from '@mabelguide/sdk';
 
 /** The address a plugin's THIRD_PARTY_NOTICES.md is served at by the daemon. */
 export const pluginNoticesUrl = (pluginId: string) =>

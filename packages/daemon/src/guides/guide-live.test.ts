@@ -3,15 +3,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { ServerWsMessageSchema } from '@gameslate/sdk';
-import { GameSlateDaemon } from '../server.js';
+import { ServerWsMessageSchema } from '@mabelguide/sdk';
+import { MabelDaemon } from '../server.js';
 
 /* GUIDES-18: a guide saved or removed on one screen reaches the screens already open, through
  * the live socket, as a nudge that names nothing: the list is read from the PC's own page. */
 
 let tmp = '';
 const open: WebSocket[] = [];
-let daemon: GameSlateDaemon | null = null;
+let daemon: MabelDaemon | null = null;
 
 afterEach(async () => {
     for (const ws of open.splice(0)) ws.close();
@@ -53,7 +53,7 @@ describe('guides on every open screen', () => {
     /* real sockets and a real daemon: its own timeout, not a budget under test */
     it('GUIDES-18: a save and a removal each reach every screen already open, as exactly the nudge', async () => {
         tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-guide-live-'));
-        daemon = new GameSlateDaemon({
+        daemon = new MabelDaemon({
             port: 0,
             webDistDir: tmp,
             configDir: tmp,

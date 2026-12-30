@@ -5,12 +5,12 @@ import { hostOf } from '../network/host-allowlist.js';
 import { isLoopbackAddress } from '../network/listeners.js';
 import type { Route } from '../http/routes.js';
 import { CERTIFICATE_PATH, LANDING_CSP, PROBE_PATH, landingPage } from './landing-page.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import { PRODUCT_NAME } from '../brand.js';
 
 /*
  * What each way in answers (PAIRING-03, 05, 30, 33). Over TLS and on this computer's own
- * loopback, the whole app. Over plain http from the network, only the landing page and GameSlate's
+ * loopback, the whole app. Over plain http from the network, only the landing page and Mabel's
  * certificate: any other path goes to the landing page, and
  * `/ws` is refused.
  */
@@ -24,7 +24,7 @@ export function wayOf(req: Pick<http.IncomingMessage, 'socket'>): Way {
     return isLoopbackAddress(req.socket.remoteAddress) ? 'loopback-http' : 'network-http';
 }
 
-/** What the https pieces give the routes: the one https name and GameSlate's certificate, each
+/** What the https pieces give the routes: the one https name and Mabel's certificate, each
  * null until https first starts. */
 export interface HttpsFacts {
     httpsName: string | null;
@@ -39,7 +39,7 @@ const PROBE_PNG = Buffer.from(
     'base64',
 );
 
-/** GameSlate's certificate (PAIRING-30) and the probe image (PAIRING-33): on every way in. */
+/** Mabel's certificate (PAIRING-30) and the probe image (PAIRING-33): on every way in. */
 export function certificateRoutes(facts: HttpsFacts): Route[] {
     return [
         {
@@ -56,7 +56,7 @@ export function certificateRoutes(facts: HttpsFacts): Route[] {
                 }
                 res.writeHead(200, {
                     'Content-Type': 'application/x-x509-ca-cert',
-                    'Content-Disposition': `attachment; filename="gameslate-${facts.hostname}.crt"`,
+                    'Content-Disposition': `attachment; filename="mabel-${facts.hostname}.crt"`,
                     'Cache-Control': 'no-store',
                 });
                 res.end(facts.authority.der);
@@ -74,7 +74,7 @@ export function certificateRoutes(facts: HttpsFacts): Route[] {
     ];
 }
 
-/** Network http's routes (PAIRING-03): the landing page at `/` and GameSlate's certificate. */
+/** Network http's routes (PAIRING-03): the landing page at `/` and Mabel's certificate. */
 export function landingRoutes(facts: HttpsFacts): Route[] {
     return [
         {

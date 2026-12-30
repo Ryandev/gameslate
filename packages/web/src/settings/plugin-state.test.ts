@@ -1,4 +1,4 @@
-import type { InstalledInfo, PluginView } from '@gameslate/sdk';
+import type { InstalledInfo, PluginView } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { authorLine, stateOf } from './plugin-state.js';
 

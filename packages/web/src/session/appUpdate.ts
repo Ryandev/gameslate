@@ -2,7 +2,7 @@ import createDebug from 'debug';
 import { z } from 'zod';
 import { reloadIsHeld } from './reloadHold.js';
 
-const debug = createDebug('gameslate:update');
+const debug = createDebug('mabel:update');
 
 /* SHELL-62..68: a page that comes back, or whose link comes back, asks the PC which web app it
  * serves and reloads itself once if that isn't the one it runs. */
@@ -11,7 +11,7 @@ export const APP_BUILD_PATH = '/api/app-build';
 /** sessionStorage: the move this tab last reloaded for (the build it ran, and the build it went
  * for), so a page that is still the old build after its reload never reloads again, while a
  * page that has since moved to another build can be sent back to an earlier one (SHELL-66). */
-export const RELOADED_FOR_KEY = 'gameslate.reloadedForBuild';
+export const RELOADED_FOR_KEY = 'mabel.reloadedForBuild';
 /** How often a reload that is held back looks again. */
 const HELD_RETRY_MS = 1000;
 

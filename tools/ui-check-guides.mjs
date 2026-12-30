@@ -127,7 +127,7 @@ export async function checkGuides(page, game, expect) {
         expect(
             game,
             framed.sandbox !== null && !framed.sandbox.includes('allow-top-navigation'),
-            'the guide frame may navigate GameSlate',
+            'the guide frame may navigate Mabel',
         );
         expect(game, framed.width >= framed.viewport[0] - 2, `the frame is ${framed.width}px wide`);
         expect(

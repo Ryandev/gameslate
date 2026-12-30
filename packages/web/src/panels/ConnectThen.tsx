@@ -50,7 +50,7 @@ export function CodeNote(props: { pcOs: 'windows' | 'other' }) {
         <p className="connect-line connect-wifi">
             On public Wi-Fi, turn this off.
             {props.pcOs === 'windows'
-                ? ' Windows may ask whether to allow GameSlate: choose Allow.'
+                ? ' Windows may ask whether to allow Mabel: choose Allow.'
                 : ''}
         </p>
     );

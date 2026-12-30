@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import { z } from 'zod';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
-/* `pairing.json` as the store reads it (docs/specs/pairing.md, PAIRING-26, 59). A GameSlate of
+/* `pairing.json` as the store reads it (docs/specs/pairing.md, PAIRING-26, 59). A Mabel of
  * another version reads it too, and strictly: a field added here stops that one's start. */
 
 const DeviceRecordSchema = z
@@ -32,7 +32,7 @@ const PairingFileSchema = z
     .object({
         devices: z.array(DeviceRecordSchema),
         primary: PrimarySchema.optional(),
-        /* the one-time reset of a GameSlate paired before the primary device is done (PAIRING-66) */
+        /* the one-time reset of a Mabel paired before the primary device is done (PAIRING-66) */
         migrated: z.literal(true).optional(),
     })
     .strict();
@@ -63,14 +63,14 @@ export function readPairingFile(file: string): {
     const parsed = PairingFileSchema.safeParse(json);
     guard(
         parsed.success,
-        `GameSlate's paired devices (${file}) can't be read. Remove the file to unpair every device, then pair them again.`,
+        `Mabel's paired devices (${file}) can't be read. Remove the file to unpair every device, then pair them again.`,
     );
     const { primary, devices } = parsed.data;
     /* a primary device with no record is a file edited by hand: never taken as "none", which would
-     * hand GameSlate to the next device that loads it */
+     * hand Mabel to the next device that loads it */
     guard(
         primary?.kind !== 'device' || devices.some(d => d.id === primary.id),
-        `GameSlate's paired devices (${file}) name a primary device that isn't listed. Remove the file to start fresh, then pair them again.`,
+        `Mabel's paired devices (${file}) name a primary device that isn't listed. Remove the file to start fresh, then pair them again.`,
     );
     return { ...parsed.data, migrated: parsed.data.migrated === true || primary !== undefined };
 }

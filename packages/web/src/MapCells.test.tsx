@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellViewFor, type MapLayer, type SpoilerLevel } from '@gameslate/sdk';
+import { cellViewFor, type MapLayer, type SpoilerLevel } from '@mabelguide/sdk';
 import { parseVectorFloorplan } from './map/floorplan.js';
 import { BaseMap } from './map/MapLayers.js';
 import { render } from './testing/render.js';

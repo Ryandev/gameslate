@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
-import { readPluginManifest } from '@gameslate/sdk/host';
+import { readPluginManifest } from '@mabelguide/sdk/host';
 import type { DevWindows } from '../packages/daemon/src/cli/dev-windows.js';
 import type { KnownEntry } from '../packages/daemon/src/install/known-plugins.js';
 import {
@@ -19,10 +19,10 @@ import {
  */
 
 export const DEV_WINDOWS_BANNER =
-    'GameSlate DEVELOPER BUILD for Windows PC games: for the developers who check a game, not a release. It reads only the plugin folder and the program list it was started with, on this computer only, with its own settings (but the maps and downloads shared with the installed GameSlate).';
+    'Mabel DEVELOPER BUILD for Windows PC games: for the developers who check a game, not a release. It reads only the plugin folder and the program list it was started with, on this computer only, with its own settings (but the maps and downloads shared with the installed Mabel).';
 
 export const DEV_WINDOWS_USAGE =
-    'usage: node gameslate-dev-windows.mjs --programs <list.json> --plugin <plugin folder> [--config <settings folder>]';
+    'usage: node mabel-dev-windows.mjs --programs <list.json> --plugin <plugin folder> [--config <settings folder>]';
 
 const FLAGS = ['--programs', '--plugin', '--config'] as const;
 
@@ -78,7 +78,7 @@ export function devWindowsFrom(args: readonly string[]): DevWindows | { error: s
         programs: listed.data,
         known: [known],
         pluginFolder: path.resolve(folder),
-        configDir: path.resolve(flags.get('--config') ?? path.join(os.homedir(), '.gameslate-dev')),
+        configDir: path.resolve(flags.get('--config') ?? path.join(os.homedir(), '.mabel-dev')),
         banner: DEV_WINDOWS_BANNER,
     };
 }

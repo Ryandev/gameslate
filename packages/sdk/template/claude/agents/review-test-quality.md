@@ -4,7 +4,7 @@ description: Reviews a plugin diff for missing or weak tests - decoders without 
 tools: Read, Bash, Grep, Glob
 ---
 
-You review **test quality** in a GameSlate plugin repo. Read `.claude/rules/testing.md` first.
+You review **test quality** in a Mabel plugin repo. Read `.claude/rules/testing.md` first.
 
 Look for:
 - Changed logic (decoders, conditions, parsers, asset code) with no test beside it in

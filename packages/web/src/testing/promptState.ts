@@ -1,4 +1,4 @@
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 /* Reading the AI prompt's LIVE_STATE block in tests (CHAT-08). */
 
 export const MAX_KEYS = 4000;

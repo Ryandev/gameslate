@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { BuildAsk, PluginManifest } from '@gameslate/sdk';
+import type { BuildAsk, PluginManifest } from '@mabelguide/sdk';
 import { lookEveryTime, type FolderChecksAt } from '../game-folders/folder-checks.js';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
 import { lastRunOf } from '../assets/build-record.js';

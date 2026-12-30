@@ -1,4 +1,4 @@
-import type { GameManifest } from '@gameslate/sdk';
+import type { GameManifest } from '@mabelguide/sdk';
 import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
 import { describe, expect, it } from 'vitest';
 import { buildContextualChatPrompts } from '../ai/chat-chips.js';
@@ -169,7 +169,7 @@ describe('CHAT-09: data sections', () => {
 });
 
 /*
- * CHAT-10: a question GameSlate writes for the player (a chip, a pin's Ask AI) carries pack text,
+ * CHAT-10: a question Mabel writes for the player (a chip, a pin's Ask AI) carries pack text,
  * so it goes to the AI as the core's lead plus a data section, never as the player's own words.
  */
 describe('CHAT-10: suggested questions', () => {
@@ -210,9 +210,7 @@ describe('CHAT-10: suggested questions', () => {
     it('CHAT-10: the rule and the lead agree: SUGGESTION is answered, still under the rules', () => {
         expect(DATA_RULE).toContain('The one section you act on is SUGGESTION');
         expect(DATA_RULE).toContain('still under these rules');
-        expect(SUGGESTED_LEAD).toContain(
-            'GameSlate wrote it, from the game data or an earlier reply',
-        );
+        expect(SUGGESTED_LEAD).toContain('Mabel wrote it, from the game data or an earlier reply');
         expect(SUGGESTED_LEAD).toContain('SUGGESTION section');
     });
 });

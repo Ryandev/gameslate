@@ -584,7 +584,7 @@ describe('MONO-18: an engine the core has no layout for', () => {
         expect(unity.reads).toBe(0);
     });
 
-    it('is refused on a GameSlate that says nothing of it, or reads one address at a time', () => {
+    it('is refused on a Mabel that says nothing of it, or reads one address at a time', () => {
         for (const answer of [
             readUnityPlaces({ readMany }, undefined, [1n]),
             readUnityPlaces({}, native, [1n]),

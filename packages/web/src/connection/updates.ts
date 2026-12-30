@@ -1,9 +1,9 @@
 /* What Settings → Updates says (docs/specs/updates.md, UPDATES-19): each outcome in the core's own
  * words, from a closed list; a download's text is never shown but the signed notes, as text. */
-import type { UpdateFailure, UpdateRefusal, UpdateStatus } from '@gameslate/sdk';
+import type { UpdateFailure, UpdateRefusal, UpdateStatus } from '@mabelguide/sdk';
 
 export const REFUSAL_WORDS: Record<UpdateRefusal, string> = {
-    'statement-signature': "the release key statement isn't signed by GameSlate's root key",
+    'statement-signature': "the release key statement isn't signed by Mabel's root key",
     'statement-invalid': "the release key statement isn't valid",
     'statement-older': 'the release key statement is older than one this PC has seen',
     'statement-expired': 'the release key statement has expired',
@@ -21,7 +21,7 @@ export const REFUSAL_WORDS: Record<UpdateRefusal, string> = {
 const FAILURE_WORDS: Record<UpdateFailure, string> = {
     unreachable: "The check couldn't reach GitHub. It tries again later.",
     disk: "The update couldn't be written to this PC's disk.",
-    internal: 'The check failed inside GameSlate: its window says why. It tries again later.',
+    internal: 'The check failed inside Mabel: its window says why. It tries again later.',
 };
 
 /** The status line under the switch. */
@@ -30,7 +30,7 @@ export function statusWords(status: UpdateStatus): string {
         case 'no-key':
             return 'Updates are off: this build has no update key.';
         case 'state-unreadable':
-            return "Updates are off: the update record can't be read (update\\state.json in GameSlate's folder).";
+            return "Updates are off: the update record can't be read (update\\state.json in Mabel's folder).";
         case 'not-checked':
             return 'Not checked yet.';
         case 'checking':
@@ -38,19 +38,19 @@ export function statusWords(status: UpdateStatus): string {
         case 'up-to-date':
             return 'Up to date.';
         case 'available':
-            return `GameSlate ${status.version} is available.`;
+            return `Mabel ${status.version} is available.`;
         case 'ready':
-            return `GameSlate ${status.version} is ready. It installs when no game is being read, or now with Install now.`;
+            return `Mabel ${status.version} is ready. It installs when no game is being read, or now with Install now.`;
         case 'needs-yes':
-            return `GameSlate ${status.version} needs your yes: these plugins ask for more.`;
+            return `Mabel ${status.version} needs your yes: these plugins ask for more.`;
         case 'discarded':
-            return `Updates are off, so the downloaded GameSlate ${status.version} was discarded. Nothing will install.`;
+            return `Updates are off, so the downloaded Mabel ${status.version} was discarded. Nothing will install.`;
         case 'install-failed':
-            return `GameSlate ${status.version} didn't install, so this PC still runs the version before it. Close any window open in GameSlate's folder, then tap Install now.`;
+            return `Mabel ${status.version} didn't install, so this PC still runs the version before it. Close any window open in Mabel's folder, then tap Install now.`;
         case 'put-back':
             return status.version === null
                 ? "An update didn't start, so the version before it was put back. Updates were turned off so it doesn't install again."
-                : `GameSlate ${status.version} didn't start, so the version before it was put back. It won't install by itself again: Install now tries it again.`;
+                : `Mabel ${status.version} didn't start, so the version before it was put back. It won't install by itself again: Install now tries it again.`;
         case 'refused':
             return `Update refused: ${REFUSAL_WORDS[status.reason]}. Nothing was installed.`;
         case 'failed':

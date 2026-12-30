@@ -11,7 +11,7 @@ import {
     type GameState,
     type MapLandmark,
     variantShuffling,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { getLandmarkDoneState, isLandmarkHidden, nextTier } from './llm.js';
 import { inShownCategory, type CategoryShown } from '../map/pinVisibility.js';
 import { findDifficultyLabel, promptAreaName } from '../prompt/prompt-names.js';

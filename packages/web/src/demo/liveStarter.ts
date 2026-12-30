@@ -2,8 +2,8 @@ import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { engineBridge } from './engineBridge.js';
 import { engineMemoryOf } from './engineAccess.js';
 import { NotYetError, startLiveRun, type LiveRun } from './liveRunner.js';
-import { guard } from '@gameslate/sdk';
-import { PluginFault } from '@gameslate/sdk/assets-core';
+import { guard } from '@mabelguide/sdk';
+import { PluginFault } from '@mabelguide/sdk/assets-core';
 
 export interface LiveStarterOptions {
     fetchFn: typeof fetch;

@@ -1,4 +1,4 @@
-import type { PluginManifest } from '@gameslate/sdk';
+import type { PluginManifest } from '@mabelguide/sdk';
 import type { FileGrants } from '../plugins/file-grants.js';
 
 /** The yes to an installed version's files; one that can't be saved (checked before the swap, so

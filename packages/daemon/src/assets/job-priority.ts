@@ -1,4 +1,4 @@
-import type { AssetDescriptor } from '@gameslate/sdk';
+import type { AssetDescriptor } from '@mabelguide/sdk';
 
 /*
  * The player entering a place while a build runs (MAP-330 to MAP-332): the parts still waiting
@@ -59,7 +59,7 @@ export function startingAt(job: PlaceJob): { firstLocation?: string; gentle?: fa
     };
 }
 
-const PLACE_MESSAGE = 'gameslate-place';
+const PLACE_MESSAGE = 'mabel-place';
 
 export interface PlaceMessage {
     type: typeof PLACE_MESSAGE;

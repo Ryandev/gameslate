@@ -1,19 +1,19 @@
 /*
  * "Connect a phone or tablet" asked at the PC itself (docs/specs/first-run.md, FIRSTRUN-04, 05):
- * the tray's choice (a call inside the daemon, as Factory reset) and `gameslate connect` (the
- * loopback route). Two things come of it: the network is turned on, but only when GameSlate has a
+ * the tray's choice (a call inside the daemon, as Factory reset) and `mabel connect` (the
+ * loopback route). Two things come of it: the network is turned on, but only when Mabel has a
  * primary device already, and the PC's own page is told, once and for a minute, to show the card. The
  * address alone asks for nothing: no query, fragment or link reaches either.
  */
 
 import type http from 'node:http';
-import type { PairingView } from '@gameslate/sdk';
-import { monotonicMs } from '@gameslate/sources';
+import type { PairingView } from '@mabelguide/sdk';
+import { monotonicMs } from '@mabelguide/sources';
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
 import { CROSS_ORIGIN, fromOwnPage, isThisComputer } from '../network/access.js';
 import type { Route } from '../http/routes.js';
 
-/** The PC's page asks it on opening, and `gameslate connect` asks the second (FIRSTRUN-04, 05). */
+/** The PC's page asks it on opening, and `mabel connect` asks the second (FIRSTRUN-04, 05). */
 export const CONNECT_CARD_PATH = '/api/connect-card';
 export const CONNECT_PATH = '/api/connect';
 
@@ -43,7 +43,7 @@ export interface ConnectDeps {
 /* The words for a PC with no primary device: it opens the page, which claims, and the page's button
  * does the rest (FIRSTRUN-04). */
 export const NO_MAIN_YET =
-    'GameSlate has no primary device yet: its page on this computer claims that first, and its Connect a phone or tablet button does the rest.';
+    'Mabel has no primary device yet: its page on this computer claims that first, and its Connect a phone or tablet button does the rest.';
 
 export class ConnectPhone {
     private askedAt: number | null = null;
@@ -53,7 +53,7 @@ export class ConnectPhone {
     constructor(private readonly deps: ConnectDeps) {}
 
     /** The PC asked for the card. With a primary device the network turns on first; with none it is
-     * left off, so no other device can load GameSlate first and become the primary one. Either way
+     * left off, so no other device can load Mabel first and become the primary one. Either way
      * the PC's page is told once to show the card. */
     async fromPc(): Promise<ConnectOutcome> {
         const outcome = await this.turnOnWhenMain();
@@ -64,7 +64,7 @@ export class ConnectPhone {
 
     private async turnOnWhenMain(): Promise<ConnectOutcome> {
         if (this.deps.main() === 'none') {
-            this.deps.log(`[gameslate] connect a phone: ${NO_MAIN_YET}`);
+            this.deps.log(`[mabel] connect a phone: ${NO_MAIN_YET}`);
             /* nothing is turned on, but where it is on already that is said as it is */
             return { network: this.deps.isOn() ? 'on' : 'left-off', problem: null };
         }
@@ -75,7 +75,7 @@ export class ConnectPhone {
             /* Recovered: a switch that could not be written is said to the player, and the page
              * still shows the card with the switch as it stands */
             const why = e instanceof Error ? e.message : String(e);
-            this.deps.log(`[gameslate] connect a phone: ${why}`);
+            this.deps.log(`[mabel] connect a phone: ${why}`);
             return { network: 'left-off', problem: why };
         }
     }
@@ -133,7 +133,7 @@ export function connectRoutes(connect: ConnectPhone, onlyPc: string): Route[] {
             handle: pcOnly(res => {
                 connect.fromPc().then(
                     outcome => send(res, 200, outcome),
-                    () => send(res, 500, { error: 'GameSlate could not do this.' }),
+                    () => send(res, 500, { error: 'Mabel could not do this.' }),
                 );
             }),
         },
