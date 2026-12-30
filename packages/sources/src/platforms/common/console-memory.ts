@@ -40,4 +40,8 @@ export interface BootCodeHit {
 /** An emulated console's RAM as a plugin reads it, and the byte order its values are in. */
 export interface ConsoleMemory extends GameMemory {
     readonly byteOrder: 'big' | 'little';
+    /** Whether the RAM it was found in has not been the game's for some seconds (the game was
+     * closed in the emulator, or another loaded): the reader ends the session and looks for the
+     * game afresh. A console that can't tell leaves it out, and its session never ends this way. */
+    isGone?(): boolean;
 }

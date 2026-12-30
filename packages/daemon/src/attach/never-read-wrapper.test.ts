@@ -63,7 +63,7 @@ vi.mock('@gameslate/sources', async importOriginal => {
                 },
             },
         }),
-        openPluginSession: () => ({ poll: () => null, close() {} }),
+        openPluginSession: () => ({ poll: () => null, gone: () => false, close() {} }),
     };
 });
 

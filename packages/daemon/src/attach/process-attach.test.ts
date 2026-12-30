@@ -441,6 +441,31 @@ describe('the process reader', () => {
         expect(log).toHaveBeenCalledWith('Reading g in retroarch.exe failed: torn');
     });
 
+    it('SETTINGS-856: a console whose RAM is gone stops the game, and is looked for again', () => {
+        let gone = false;
+        const lost: ConsoleMemory = { ...consoleMemory, isGone: () => gone };
+        const { platform, calls } = platformFor(new Map([[40, [lost, consoleMemory]]]));
+        const { access, opened } = emulatorsOf([RETROARCH]);
+        const { daemon, tick } = attachWith(
+            platform,
+            access,
+            pluginPolling([state('a'), state('b'), state('c')]),
+        );
+        tick();
+        tick();
+        expect(daemon.ingestGameState).toHaveBeenCalledTimes(1);
+        gone = true;
+        tick();
+        /* what was read as it went is not sent */
+        expect(daemon.ingestGameState).toHaveBeenCalledTimes(1);
+        expect(daemon.ingestGameStopped).toHaveBeenCalledWith('g');
+        expect(opened.map(e => e.closed)).toEqual([true]);
+        tick();
+        tick();
+        expect(calls).toHaveLength(2);
+        expect(daemon.ingestGameState).toHaveBeenCalledTimes(2);
+    });
+
     it('WINMEM-06: hands the game over to a launch wrapper, telling no screen it stopped', () => {
         const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
         const { access, opened } = emulatorsOf([RETROARCH]);

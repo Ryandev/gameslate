@@ -40,7 +40,7 @@ vi.mock('@gameslate/sources', async importOriginal => {
         ...actual,
         currentOs: () => actual.osFor('linux'),
         processesOf: () => processes,
-        openPluginSession: () => ({ poll: () => null, close: () => {} }),
+        openPluginSession: () => ({ poll: () => null, gone: () => false, close: () => {} }),
     };
 });
 

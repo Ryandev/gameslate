@@ -72,7 +72,8 @@ and 0.2 ms for 2 MB, none failed in 400.
   code and its plugin's anchor), through the reader's reads on the daemon's thread, a slice of
   4 MB at a time between its other work (Windows has no memory file a worker could open). It
   finds what the Linux search finds: word-aligned hits, at most 256, a hit across a slice's edge
-  found once. A region freed while it searches is skipped; one still there that can't be read
+  found once. A region freed while it searches is skipped; one still there, whole or in part,
+  that can't be read
   fails the search, as skipping it could make a second copy look unique.
 - **WINMEM-05** The game is the disc the player named (`GAMESLATE_DISC`, or its old name
   `GAMESLATE_NETCMD_DISC`), or the one GameSlate found by itself (`windows-installer.md`,
@@ -100,6 +101,11 @@ stays listed as readable, and the hole is as large as the thread's guard: one pa
   still fail the search, as skipping could hide a second copy of the game's RAM.
 - **WINMEM-16** A search that skipped pages says so once, in a `gameslate:sources:ram-search`
   debug line with how many.
+- **WINMEM-17** A region that can't be read is left out of the search only when nothing readable is
+  left where it was: it was freed while the search ran. One that only shrank, or split, still fails
+  the search, as what is left could hide a second copy of the game's RAM. A search of a memory file
+  asks this of the process's list of mappings, and only for a console that names it (the Super
+  Nintendo); a search through Windows' reader asks it always (WINMEM-04). _(#34, 2026-12-30)_
 
 ### The daemon (`packages/daemon/src/attach/process-attach.ts`)
 
