@@ -13,11 +13,10 @@ import {
     SAFETY,
     SOH_PATH,
 } from '../tools/site/sections.mjs';
-import { SOH_CURRENT, SOH_GAMES, renderSohPage } from '../tools/site/soh.mjs';
+import { SOH_GAMES, renderSohPage } from '../tools/site/soh.mjs';
 import { WINDOWS_PROGRAMS } from '../packages/daemon/src/attach/windows-programs.js';
 import { supportOf } from '../tools/site/support-refresh.mjs';
 import {
-    LINUX_LATER,
     NOT_SEEN,
     SEEN_HOW,
     WINDOWS_PC_GAMES,
@@ -156,12 +155,17 @@ describe("the front page's table, 'Does it work for me?'", () => {
             expect(WINDOWS_SEEN[id]?.source).toMatch(/windows-memory\.md/);
     });
 
-    it('SITE-11: a PC game seen on Windows names its versions, the releases that read them and its record', () => {
+    it('SITE-11: a PC game seen on Windows names its versions, each in the release’s own data, and its record', () => {
         const pcGames = Object.values(WINDOWS_SEEN).filter(seen => seen.versions);
         expect(pcGames.length).toBeGreaterThan(0);
         for (const { how, source, versions = [] } of pcGames) {
             expect(source).toMatch(/windows-games\.md/);
-            expect(how).toMatch(/in releases after \d+\.\d+\.\d+/);
+            /* the release the page is of really reads them there, by its plugins' own labels */
+            const labels = support.plugins
+                .flatMap(p => p.games)
+                .flatMap(g => g.builds.map(b => b.label));
+            for (const v of versions)
+                expect(labels.filter(l => l.includes(v) && l.includes('Windows'))).toHaveLength(1);
             expect(versions.filter(v => !how.includes(v) || !WINDOWS_PC_GAMES.includes(v))).toEqual(
                 [],
             );
@@ -188,7 +192,7 @@ describe("the front page's table, 'Does it work for me?'", () => {
         ]);
     });
 
-    it('SITE-11: says which PC it needs, and that Windows reads PlayStation games and, in later releases, two PC ports', () => {
+    it('SITE-11: says which PC it needs, and that Windows reads PlayStation games and two PC ports', () => {
         const works = words(doc.getElementById('works'));
         expect(works).toMatch(/Windows, or with Linux on an x86-64 processor/);
         expect(works).toMatch(/phone or tablet/);
@@ -279,10 +283,11 @@ describe('the support data the table is made of', () => {
 describe('the install and the first session', () => {
     const get = words(doc.getElementById('get'));
 
-    it('SITE-13: gives each system the release’s own path, and says no one-line Linux installer exists', () => {
+    it('SITE-13: gives each system the release’s own path, and sends Linux to the README’s one line without showing it', () => {
         expect(get).toMatch(/Windows[\s\S]*Mabel-…-Setup\.exe[\s\S]*Run Mabel now/);
-        expect(get).toMatch(/Linux[\s\S]*mabel-….tar\.gz[\s\S]*mabel daemon/);
-        expect(get).toMatch(/a one-line installer for Linux is not finished/);
+        expect(get).toMatch(/Linux[\s\S]*paste the one line from the install steps/);
+        expect(get).not.toMatch(/not finished/);
+        expect(read('README.md')).toMatch(/^curl -fsSL \S+\/deploy\/linux\/install\.sh \| sh$/m);
         expect(html).not.toMatch(/curl|install\.sh|\| sh/);
         expect([...doc.querySelectorAll('#get a')].map(a => a.getAttribute('href'))).toContain(
             INSTALL_URL,
@@ -290,11 +295,11 @@ describe('the install and the first session', () => {
     });
 
     it.skipIf(!tagExists)(
-        'SITE-13: the one-line installer is in no release, so it is not claimed',
+        'SITE-13: the one-line installer is in the release the page is of',
         () => {
-            expect(atTag(['ls-tree', '-r', '--name-only', support.release, 'deploy/linux'])).toBe(
-                '',
-            );
+            expect(
+                atTag(['ls-tree', '-r', '--name-only', support.release, 'deploy/linux']),
+            ).toContain('deploy/linux/install.sh');
         },
     );
 
@@ -484,39 +489,32 @@ describe('the Ship of Harkinian page', () => {
         expect(soh.querySelector('link[rel=stylesheet][href="../site.css"]')).not.toBeNull();
     });
 
-    it('SITE-16: names as read only versions the data lists, and says the current one is not read', () => {
+    it('SITE-16: names as read only versions the data lists', () => {
         const plugin = support.plugins.find(p => p.id === 'shipofharkinian');
         const listed = (plugin?.games ?? []).flatMap(g => g.builds.map(b => b.label)).join(' ');
         expect(listed).toContain('9.1.2');
-        expect(listed).not.toContain(SOH_CURRENT);
+        expect(listed).toContain('9.3.3');
         const version = words(soh.getElementById('version'));
         for (const game of soh.querySelectorAll('[data-game] li')) {
             expect(listed).toContain(words(game).split(':')[0]);
         }
-        expect(version).toMatch(
-            new RegExp(`Not supported in that release:[^.]*${SOH_CURRENT.replace(/\./g, '\\.')}`),
-        );
+        expect(version).toMatch(/Not supported: any other version of the two ports/);
         expect(version).toContain(WINDOWS_PC_GAMES);
         const onWindows = SOH_GAMES.flatMap(id => WINDOWS_SEEN[id]?.versions ?? []);
-        const onLinuxLater = Object.values(LINUX_LATER).flat();
-        const later = version
-            .split('. ')
-            .find(s => /^Releases after it also read .* on Linux$/.test(s));
-        expect(onLinuxLater.filter(v => !later?.includes(v))).toEqual([]);
         const seenVersions = new Set(words(soh.body).match(/\b\d+\.\d+\.\d+\b/g));
         for (const v of seenVersions) {
             expect(
-                [SOH_CURRENT, support.release.slice(1), ...onWindows, ...onLinuxLater].includes(
-                    v,
-                ) || listed.includes(v),
+                [support.release.slice(1), ...onWindows].includes(v) || listed.includes(v),
+                v,
             ).toBe(true);
         }
     });
 
-    it('SITE-16: the front page names the release that reads only the old version, and never says 9.3.3 is unsupported', () => {
+    it('SITE-16: the front page names the versions read on each system, and never says one of them is unsupported', () => {
         const works = words(doc.getElementById('works'));
-        expect(works).toContain('Mabel 2.4.2 reads version 9.1.2 only, on Linux');
-        expect(works).toContain('Releases after it also read 9.3.3, on Linux and on Windows');
+        expect(works).toContain(
+            'Mabel reads versions 9.1.2 and 9.3.3 on Linux, and 9.3.3 on Windows',
+        );
         expect(works).not.toMatch(/9\.3\.3[^.]*not supported/);
     });
 

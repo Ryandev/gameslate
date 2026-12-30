@@ -83,7 +83,7 @@ describe("the site's front page", () => {
         expect(hrefs).toEqual(expect.arrayContaining([RELEASES_URL, INSTALL_URL, REPO_URL]));
         const get = doc.getElementById('get')?.textContent ?? '';
         expect(get).toMatch(/Windows[\s\S]*Setup\.exe/);
-        expect(get).toMatch(/Linux[\s\S]*tar\.gz/);
+        expect(get).toMatch(/Linux[\s\S]*paste the one line/);
     });
 
     it('SITE-04: its policy is the first element of its head, its own origin only and no script; it has no script, and links leave only to the project', () => {

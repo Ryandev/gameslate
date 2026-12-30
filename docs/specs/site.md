@@ -19,8 +19,7 @@ the live demo (`demo-page.md`) moved to its own folder, `demo/`.
   tilted, following), Inventory, Missions and Chat pages. Freedoom is the only game in them
   (`data-licensing.md`). A build without the pictures fails the page check.
 - **Every claim is something that ships.** Each card names its sources in `page.mjs`. What is
-  newer or narrower is said so: Windows reads PlayStation games, and two PC ports in releases after
-  2.4.2, and the self-update is the
+  newer or narrower is said so: Windows reads PlayStation games and two PC ports, and the self-update is the
   Windows build's. macOS is ruled out (2026-12-18) and is not named.
 - **A section per tab (2026-12-20, #95).** The maintainer: "sell the tiltable maps and the map
   outline on the front page, and sell each tab". The Map's section shows Tilt, Render, Outline or Hybrid,
@@ -54,9 +53,9 @@ page answers them in this order: does it work with my game (the table), does it 
   runs ahead of the release a player downloads (on 2026-12-23: 742 commits and every plugin pin).
   A claim true of `main` and not of the release would mislead, so the support table is the data of
   the plugins the latest release carries (`tools/site/support.json`, made by
-  `tools/site/support-refresh.mjs` from the release tag's `plugins.lock.json` and each plugin's
-  README files at the tag it pins), and what the page says of the app and the daemon is checked
-  against the release's own words (the labels were looked up in `v2.4.2`). A test fails when the
+  `tools/site/support-refresh.mjs` from the release's `plugins.lock.json` and each plugin's
+  support data at the tag it pins), and what the page says of the app and the daemon is checked
+  against the release's own words (the labels were looked up in `v2.4.2`; versions and install steps again for `v2.5.0`). A test fails when the
   file's release is not the one `package.json` names, so a release bump cannot leave it behind.
 - **"Seen working" means the plugin's own record says so.** A build's `verification` in its
   README's frontmatter (`memory-offsets.md`, "What each verification label means"): `live_played`,
@@ -73,8 +72,8 @@ page answers them in this order: does it work with my game (the table), does it 
   the core's list once the list has an entry. Every other row says "Not seen yet". A platform
   field in the support schema would replace the record (not done: the sdk is published).
 - **Install is what the release holds, no more.** The one-step Linux installer (#23,
-  `linux-install.md`) is in `main` and not in any release (`v2.4.2` has no `deploy/linux`), so the
-  Linux card gives the README's steps and says plainly that no one-line installer exists yet. The
+  `linux-install.md`) is in releases from `v2.5.0`, so the Linux card sends the player to the README's
+  one line and says what it does. The
   Windows card is the Setup program, as `deploy/windows/README-tester.md` has it.
 - **The first session uses only what the release has, and promises no time.** The epic's goal of ten minutes (#308) is not yet measured with players, so the section is "What happens the first time" and says no number of minutes except what the app itself takes. The first-time "Read <game>?" question
   is in `main`, not in `v2.4.2`; the page says nothing of it. On Linux, starting the game through
@@ -93,9 +92,8 @@ page answers them in this order: does it work with my game (the table), does it 
   beside "only reads" (as PRINCIPLES.md, #343, and the code say; the README's "never touches your
   running game" is wider than the code, raised on #342).
 - **Ship of Harkinian has a page of its own**, `shipofharkinian/`, because it is the game the
-  first ten minutes are being made for (#308) and its version matters (the plugin in 2.4.2 reads 9.1.2; the
-  current release, 9.3.3, is read in releases after it, mabelguide-shipofharkinian#6). It speaks of the released plugin (0.8.10
-  in `v2.4.2`), not of later ones.
+  first ten minutes are being made for (#308) and its version matters (9.1.2 and 9.3.3, the current one, are read). It speaks of the
+  released plugin (0.8.54 in `v2.5.0`), not of later ones.
 - **The AI statement** is in the footer's section "How AI is used here" on the front page, in the
   README's words, paragraph for paragraph and bullet for bullet, links shown as their labels (#313,
   read from its branch `docs/313-readme` at 62a5a39 on 2026-12-23), with its counts "as of 23
@@ -158,18 +156,19 @@ None. The page has no script and no form, and loads only its own origin's files.
   table and fails when any row differs from the data.
 - **SITE-11** The Windows column says "Not seen yet" for every game but those in `WINDOWS_SEEN`,
   each of which is in the table and says what the evidence is: a PlayStation game's is RAM-anchor
-  measurements and a title-screen read, not a plugin run; a PC game's names the versions read and
-  the first release that reads them, and the game is on the core's list of Windows programs. The section also
+  measurements and a title-screen read, not a plugin run; a PC game's names the versions read,
+  and the game is on the core's list of Windows programs. The section also
   says which PC it needs (Windows and Linux on x86-64, and a phone or tablet on the same network)
-  and that Windows reads PlayStation games and, after 2.4.2, those two PC ports only.
+  and that Windows reads PlayStation games and those two PC ports only.
 - **SITE-12** `tools/site/support.json` is the support data of the release it names: its
   `release` is `v` and `package.json`'s version, and where that tag is in the checkout its plugin
   ids and versions are those of the tag's `plugins.lock.json`. `tools/site/support-refresh.mjs`
-  writes it from the tag and the plugins' READMEs at their pinned tags; the page's build and every
+  writes it from the tag (before it is made, from the checkout's own pins) and the plugins' support data
+  at their pinned tags, a `support.json` or a README's frontmatter, and refuses a plugin with none; the page's build and every
   test read the file and never the network.
 - **SITE-13** The install section gives, per system, the shortest path the release holds: the
-  Windows Setup program's steps, and the Linux archive's steps with the README's link. It says
-  that no one-line Linux installer exists yet, and shows no `curl` line or `install.sh`.
+  Windows Setup program's steps, and for Linux the README's one line, by its link, with what it does. It
+  shows no `curl` line itself: the README's names a release, and only that one is kept in step.
 - **SITE-14** A section "What happens the first time" lists the steps in order: install, open Mabel
   on the PC, let the phone connect and add it, start the game, build the maps (which takes
   minutes), then the map follows the player. Every label it puts in quotes (the switch, the
@@ -189,12 +188,11 @@ None. The page has no script and no form, and loads only its own origin's files.
   a signature, that Windows self-updates are signature-checked while its installer is not signed yet,
   and that the few downloads tell the other end the PC's internet address.
 - **SITE-16** `shipofharkinian/` is a page of the site, under SITE-04's rules, saying: the
-  versions of Ship of Harkinian and 2 Ship 2 Harkinian seen working (from the data, with Linux as
-  the system; the lede covers Majora's Mask too), which versions releases after it read on Windows
-  (`WINDOWS_SEEN`'s), that other versions, 9.3.3 among them, are not supported in that release, and
-  which of them releases after it read on Linux (`LINUX_LATER`); what it shows; what it does not track yet; and how to report a problem. It names no version it
-  does not read, and every version it names as read is in the data, `WINDOWS_SEEN` or `LINUX_LATER`. The front
-  page never says a version that a later release reads isn't supported.
+  versions of Ship of Harkinian and 2 Ship 2 Harkinian seen working (from the data, whose labels name the
+  system; the lede covers Majora's Mask too), which versions Windows reads (`WINDOWS_SEEN`'s), that any
+  other version is not supported; what it shows; what it does not track yet; and how to report a
+  problem. Every version it names as read is in the data or `WINDOWS_SEEN`. The front page never says a
+  version Mabel reads isn't supported.
 - **SITE-17** "How AI is used here" says that most of Mabel is written with AI (Claude Code,
   Anthropic's coding assistant); that commits carry a `Co-Authored-By: Claude` line; that the
   maintainer directs the work and approves each release; what stands between AI-written code and

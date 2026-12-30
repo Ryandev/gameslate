@@ -3,7 +3,7 @@
  * 17): does it work with my game, on my PC, how do I install it, is it safe, what will I see. The
  * words are the writer's own (the maintainer, 2026-12-23) and each sentence names what it rests on
  * in the comment above it, for a reviewer. What it says of the app is what the latest release has
- * (v2.4.2 when this was written); the labels in quotes are the app's own (APP_WORDS, held by a
+ * (v2.4.2 when this was written, checked again for v2.5.0's versions and install steps); the labels in quotes are the app's own (APP_WORDS, held by a
  * test to packages/web/src).
  */
 import { WINDOWS_PC_GAMES, supportRows } from './support.mjs';
@@ -55,22 +55,21 @@ ${body}
 <li>“Seen working” is the plugin’s own record: a run of that version checked against the game’s screen, or, for Wind Waker, Sonic Adventure, Demon’s Souls and Sonic Unleashed, a shared save that was loaded (the Linux column says which, build by build). Linux is where the plugins are made and checked.</li>
 <li>${unseen} more games have a plugin whose only record is a run of the game’s attract mode, or tests. They are not listed.</li>
 <li>Windows: of the console games, only Castlevania: Symphony of the Night has been tried on Windows, by reading its memory in RetroArch and DuckStation and a title-screen read. The other PlayStation games use the same reader there and are not claimed until seen. The two PC ports were checked place by place, not played through; enemies have health bars there, but one going down has not been watched on Windows. Mods are not checked, and a modded game may show wrong things.</li>
-<li>Ship of Harkinian: Mabel 2.4.2 reads version 9.1.2 only, on Linux. Releases after it also read 9.3.3, on Linux and on Windows. <a href="${SOH_PATH}">Ship of Harkinian, in detail</a>.</li>
+<li>Ship of Harkinian: Mabel reads versions 9.1.2 and 9.3.3 on Linux, and 9.3.3 on Windows. <a href="${SOH_PATH}">Ship of Harkinian, in detail</a>.</li>
 </ul>
 </section>`;
 }
 
-/* sources: README.md "Install" (v2.4.2: the same as main's), deploy/windows/README-tester.md,
- * docs/specs/windows-installer.md, docs/specs/linux-install.md (the one-line installer is in main,
- * in no release) */
+/* sources: README.md "Install", deploy/windows/README-tester.md, docs/specs/windows-installer.md,
+ * docs/specs/linux-install.md (the one-line installer, in releases from v2.5.0) */
 /** The install section (SITE-13). */
 export function getSection() {
     return `<section id="get" class="wrap" aria-labelledby="get-title">
 <h2 id="get-title">How do I install it?</h2>
-<p class="intro">Download the latest release for your PC, start it, and open the link it gives you on your phone. This is all there is to it today: a one-line installer for Linux is not finished.</p>
+<p class="intro">Download the latest release for your PC, start it, and open the link it gives you on your phone.</p>
 <div class="get">
 <div class="card"><h3>Windows</h3><ol><li>Download <code>Mabel-…-Setup.exe</code> from the <a href="${RELEASES_URL}" rel="noopener noreferrer">latest release</a> and run it. It is not signed yet, so Windows may say “Windows protected your PC”: choose “More info”, then “Run anyway”.</li><li>Choose Install. It asks nothing and needs no administrator password.</li><li>Leave “Run Mabel now” ticked and finish. Mabel opens in your browser and waits in the tray, by the clock.</li></ol></div>
-<div class="card"><h3>Linux</h3><ol><li>Download <code>mabel-….tar.gz</code> from the <a href="${RELEASES_URL}" rel="noopener noreferrer">latest release</a>, check it against the <code>.sha256</code> beside it, and unpack it into <code>~/.local/share/mabel</code>.</li><li>Unpack Node.js 22 or newer into its <code>node</code> folder: Mabel does not bring one.</li><li>Copy its <code>bin</code> launchers into <code>~/.local/bin</code> and start <code>mabel daemon</code>, or as a service at login. The exact commands are in the <a href="${INSTALL_URL}" rel="noopener noreferrer">install steps</a>.</li></ol></div>
+<div class="card"><h3>Linux</h3><ol><li>Open a terminal on the PC and paste the one line from the <a href="${INSTALL_URL}" rel="noopener noreferrer">install steps</a>. It asks for no administrator password.</li><li>It checks that the latest release is signed, and puts it in your home folder with the Node.js it needs.</li><li>Mabel starts, and starts again when you log in. The line ends by showing the address to open.</li><li>To do it by hand instead, the same page links the steps.</li></ol></div>
 </div>
 <p class="cta"><a class="btn" href="${DEMO_PATH}">Try the live demo first</a><a class="btn btn-ghost" href="${REPO_URL}" rel="noopener noreferrer">Read the source</a></p>
 </section>`;
