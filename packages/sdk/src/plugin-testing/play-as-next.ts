@@ -3,11 +3,11 @@ import { resolveNamedConditions } from '../catalogue/resolve-named-conditions.js
 import type { Condition } from '../condition.js';
 import { evaluate } from '../condition.js';
 import { guard } from '../guard.js';
-import { findNextStep } from '../guide.js';
+import { findNextStep } from '../next-step.js';
 import { entryName, namesMatcher } from '../spoilers.js';
 import { createEvaluationContext } from '../status.js';
 import type { GameState } from '../types.js';
-import { walkthroughNow } from '../walkthrough-now.js';
+import { chapterUnread, walkthroughNow } from '../walkthrough-now.js';
 
 /*
  * For a plugin's own tests, never its `live.ts`: the walk a pack's tests play over its catalogue.
@@ -131,25 +131,59 @@ function gatedNames(cat: Catalogue): Gated[] {
     ];
 }
 
+const STORY = 'the story to play';
+
+/** The catalogue and the story with their `{ ref }`s written out; refuses a variant not declared. */
+function withStory(input: Catalogue, story: Condition | undefined) {
+    if (!story) return { cat: resolveNamedConditions(input), story };
+    const conditions = { ...input.conditions, [STORY]: story };
+    const cat = resolveNamedConditions({ ...input, conditions });
+    const resolved = cat.conditions?.[STORY];
+    leaves(resolved, (key, leaf) => {
+        const isKnown = !cat.variants || cat.variants.some(v => v.id === leaf);
+        guard(
+            key !== 'variant' || isKnown,
+            () => `${STORY}: ${String(leaf)} is no variant of this catalogue`,
+        );
+    });
+    return { cat, story: resolved };
+}
+
+/** Throws when a step was never played because its story wasn't: the test would pass on nothing. */
+function guardAllPlayed(cat: Catalogue, state: GameState, seen: readonly string[]): void {
+    if (!cat.walkthrough) return;
+    const ctx = createEvaluationContext(cat, state);
+    const waiting = cat.walkthrough.chapters.find(c => chapterUnread(c, state, ctx));
+    guard(
+        !waiting,
+        () => `chapter ${waiting?.id} has a step that waits for a story: give the story to play`,
+    );
+    guard(
+        seen.length > 0 || walkthroughNow(cat.walkthrough, state, ctx).chapters.length > 0,
+        'no step of the walkthrough is there: give the story to play',
+    );
+}
+
 /**
  * Plays `input`'s walkthrough as Next: `seen` is the step ids in the order Next showed them, `told`
  * a line for each held-back thing a step's title names. Throws when a step's `done` can't be made
  * to hold, since it would stay next.
  *
  * A game with several stories is played once for each: `story` is what makes a story the one played
- * (`{ variant: 'second' }`), held from the start. A walkthrough whose steps all wait for a story
- * throws when none is given, rather than pass on nothing played (MISSIONS-72).
+ * (`{ variant: 'second' }`, or a `{ ref }` to one of the catalogue's), held from the start. Throws,
+ * rather than pass on steps never played (MISSIONS-72), when a step still waits for a story at the
+ * end, when none is there at all, and on a variant the catalogue doesn't declare.
  */
 export function playAsNext(
     input: Catalogue,
     story?: Condition,
 ): { seen: string[]; told: string[] } {
-    const cat = resolveNamedConditions(input);
+    const { cat, story: played } = withStory(input, story);
     const seen: string[] = [];
     const told: string[] = [];
     const state = newGame(cat);
     const play: Play = { state, missions: new Map(cat.missions.map(m => [m.id, m.done])) };
-    if (story) make(story, true, play);
+    if (played) make(played, true, play);
     const gated = gatedNames(cat);
     const nextNow = () =>
         cat.walkthrough &&
@@ -170,12 +204,6 @@ export function playAsNext(
         /* a last fight the game never saves: nothing comes up after it */
         if (!step.done) break;
     }
-    guard(
-        seen.length > 0 ||
-            !cat.walkthrough ||
-            walkthroughNow(cat.walkthrough, state, createEvaluationContext(cat, state)).chapters
-                .length > 0,
-        'no step of the walkthrough is there: give the story to play',
-    );
+    guardAllPlayed(cat, state, seen);
     return { seen, told };
 }

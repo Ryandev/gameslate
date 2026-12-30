@@ -66,33 +66,51 @@ export function chapterThere(
     return steps.includes('unknown') ? 'unknown' : 'unmet';
 }
 
-/**
- * Whether something after the furthest step known done can't be read, so nothing may say the
- * walkthrough is finished (MISSIONS-63, 64, 70): a step's `done`, or a `when` that would say
- * whether the step is there at all. One before progress can't hold the page for ever.
- */
-export function walkthroughUnread(
-    walkthrough: Walkthrough,
+/** Whether a step of the chapter waits for a story that can't be read, so nothing says it is finished (MISSIONS-70). */
+export const chapterUnread = (
+    chapter: WalkthroughChapter,
     state: GameState,
     ctx: EvaluationContext,
-): boolean {
-    const readings = walkthrough.chapters.flatMap(chapter =>
-        chapter.steps.flatMap(step => readStep({ chapter, step }, state, ctx)),
-    );
-    return readings.slice(readings.lastIndexOf('done') + 1).includes('unread');
+): boolean => chapter.steps.some(step => stepThere({ chapter, step }, state, ctx) === 'unknown');
+
+/** A step with the chapter it is in. */
+export interface PlacedStep {
+    chapter: WalkthroughChapter;
+    step: WalkthroughStep;
 }
 
-/** One step's reading; none for a step known not to be there. */
-function readStep(
-    { chapter, step }: { chapter: WalkthroughChapter; step: WalkthroughStep },
+/**
+ * Whether a step of a story that can't be read may be next in place of `pick`, or of nothing left
+ * to do (MISSIONS-70): one after the furthest step known done that comes before it. `after` is that
+ * furthest one, null while none is. An `optional` chapter comes after every other, as Next has it
+ * (MISSIONS-36), so a detour done says nothing about the story. Null: `pick` holds in any story.
+ */
+export function storyUnreadBefore(
+    walkthrough: Walkthrough,
+    pick: PlacedStep | null,
     state: GameState,
     ctx: EvaluationContext,
-): Array<'done' | 'unread' | 'other'> {
-    const there = stepThere({ chapter, step }, state, ctx);
-    if (there === 'unmet') return [];
-    if (there === 'unknown') return ['unread'];
-    if (step.done === undefined) return ['other'];
-    const done = evaluate(step.done, state, ctx);
-    if (done === 'met') return ['done'];
-    return [done === 'unknown' ? 'unread' : 'other'];
+): { after: PlacedStep | null } | null {
+    const steps = walkthrough.chapters.flatMap(chapter =>
+        chapter.steps.map(step => ({ chapter, step })),
+    );
+    const main = steps.filter(({ chapter }) => chapter.optional !== true);
+    const detours = steps.filter(({ chapter }) => chapter.optional === true);
+    const at = (list: PlacedStep[]) => list.findIndex(({ step }) => step.id === pick?.step.id);
+    const before = (list: PlacedStep[]) => (at(list) < 0 ? list : list.slice(0, at(list)));
+    const held = (list: PlacedStep[]) => {
+        const there = list.map(s => stepThere(s, state, ctx));
+        const done = list.map(
+            ({ step }, i) =>
+                there[i] === 'met' && !!step.done && evaluate(step.done, state, ctx) === 'met',
+        );
+        const furthest = done.lastIndexOf(true);
+        const unread = there.slice(furthest + 1).includes('unknown');
+        return { unread, after: list[furthest] ?? null };
+    };
+    const story = held(before(main));
+    if (story.unread) return { after: story.after };
+    if (pick && at(main) >= 0) return null;
+    const detour = held(before(detours));
+    return detour.unread ? { after: detour.after ?? story.after } : null;
 }

@@ -2,15 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { checkCatalogue, type Catalogue } from './catalogue/catalogue.js';
 import type { Condition } from './condition.js';
 import {
-    findNextStep,
     getChapterStatus,
     WalkthroughSchema,
     type Walkthrough,
     type WalkthroughStep,
 } from './guide.js';
-import { spoilerProblems, unseenNames, walkthroughReach } from './spoilers.js';
+import { findNextStep, walkthroughUnread } from './next-step.js';
+import { spoilerProblems, unseenNames } from './spoilers.js';
 import type { GameState } from './types.js';
-import { walkthroughNow, walkthroughUnread } from './walkthrough-now.js';
+import { walkthroughNow } from './walkthrough-now.js';
+import { walkthroughReach } from './walkthrough-reach.js';
 
 /* A made-up game of two stories, the first's and the second's steps side by side */
 const FIRST: Condition = { variant: 'first' };
@@ -131,6 +132,63 @@ describe('MISSIONS-70: a story that can’t be read yet', () => {
         ]);
     });
 
+    it.each<[string, string[], string | undefined]>([
+        ['nothing done', [], undefined],
+        ['the story’s step just before a later shared one', ['gate'], undefined],
+        ['every shared step done', ['gate', 'crown'], undefined],
+        ['only the end done, out of order', ['crown'], undefined],
+    ])('names no next step while one of an unread story may be: %s', (_name, done, next) => {
+        expect(findNextStep(walkthrough, at(undefined, done), {})?.step.id).toBe(next);
+    });
+
+    const [, town, , end] = walkthrough.chapters;
+    const behind: Walkthrough = {
+        chapters: town && end ? [{ ...town, steps: town.steps.slice(0, 3) }, end] : [],
+    };
+    it('names the next step when every one that can’t be read is behind the furthest done', () => {
+        expect(findNextStep(behind, at(undefined, ['gate']), {})?.step.id).toBe('crown');
+    });
+
+    it('an optional chapter of an unread story holds up only what comes after it', () => {
+        const [prison] = walkthrough.chapters;
+        const aside: Walkthrough = {
+            chapters: prison && end ? [{ ...prison, optional: true }, end] : [],
+        };
+        expect(findNextStep(aside, at(undefined), {})?.step.id).toBe('crown');
+        expect(walkthroughUnread(aside, at(undefined, ['crown']), {})).toBe(true);
+    });
+
+    it('a detour done says nothing about the story', () => {
+        const detour = { id: 'isle', title: 'The isle', optional: true, steps: [step('stairs')] };
+        const w: Walkthrough = {
+            chapters: end
+                ? [{ id: 'a', title: 'A', steps: [step('bell', { when: FIRST })] }, detour, end]
+                : [],
+        };
+        expect(findNextStep(w, at(undefined, ['stairs']), {})).toBeNull();
+    });
+
+    it('has reached what is up to the furthest step known done, and no later chapter', () => {
+        const reach = walkthroughReach(walkthrough, at(undefined, ['gate']), {});
+        expect([reach.step('gate'), reach.step('crown')]).toEqual(['met', 'unmet']);
+        expect([reach.chapter('town'), reach.chapter('end')]).toEqual(['met', 'unmet']);
+        const start = walkthroughReach(walkthrough, at(undefined), {});
+        expect([start.chapter('town'), start.chapter('end')]).toEqual(['unmet', 'unmet']);
+        const title = walkthroughReach(walkthrough, at(undefined, [], IDS), {});
+        expect([title.chapter('town'), title.step('gate')]).toEqual(['unknown', 'unknown']);
+    });
+
+    it.each([undefined, true])(
+        'has reached an unrecorded step before it too (optional: %s)',
+        optional => {
+            const steps = [step('rest', { done: undefined }), step('gate')];
+            const unread = { id: 'b', title: 'B', when: FIRST, optional, steps: [step('well')] };
+            const w: Walkthrough = { chapters: [{ id: 'a', title: 'A', steps }, unread] };
+            const reach = walkthroughReach(w, at(undefined, ['gate']), {});
+            expect(reach.step('rest')).toBe('met');
+        },
+    );
+
     const waits: Walkthrough = {
         chapters: [{ id: 'a', title: 'A', when: FIRST, steps: [step('well')] }],
     };
@@ -170,11 +228,11 @@ const base: Catalogue = {
 };
 
 describe('MISSIONS-71: what a left-out chapter’s title and a story’s own text give away', () => {
-    const twoTitles = (second: string): Catalogue => ({
+    const twoTitles = (second: string, first = 'The harbour'): Catalogue => ({
         ...base,
         walkthrough: {
             chapters: [
-                { id: 'mine', title: 'The harbour', when: FIRST, steps: [step('well')] },
+                { id: 'mine', title: first, when: FIRST, steps: [step('well')] },
                 { id: 'theirs', title: second, when: SECOND, steps: [step('cell')] },
             ],
         },
@@ -217,8 +275,17 @@ describe('MISSIONS-71: what a left-out chapter’s title and a story’s own tex
         expect(kept(cat, 'left', [], title)).toEqual(['The harbour', 'The prison']);
     });
 
-    it('not when a chapter that is there and named says the same title', () => {
-        expect(kept(twoTitles('The harbour'), 'found')).toEqual([]);
+    it.each(['The old harbour', 'the Old Harbour', 'Old harbour', ' The old harbour '])(
+        'not when a chapter that is there and named says the same title: "%s"',
+        title => {
+            expect(kept(twoTitles(title, 'The old harbour'), 'found')).toEqual([]);
+        },
+    );
+
+    it('keeps the title of a later shared chapter back while the story is unread', () => {
+        const said = kept({ ...base, walkthrough }, 'found', ['gate'], { variant: undefined });
+        expect(said).toContain('The end');
+        expect(said).not.toContain('The town');
     });
 
     it('a step’s title may name what its own story, or its chapter’s, tells', () => {

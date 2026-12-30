@@ -166,6 +166,19 @@ describe('MISSIONS-68: a step of another story is never marked', () => {
         expect(marks({ has: 'slingshot' })).toEqual([null, undefined, undefined]);
         expect(marks({ flag: 'never_read' })).toEqual([null, undefined, undefined]);
     });
+
+    it('MISSIONS-70: nor a later step that is there, while one before it is unread', () => {
+        const mark = (when: Condition) =>
+            nextPinId(
+                ask({
+                    inventory: ['sword'],
+                    wt: { chapters: [...stories(when).chapters, ...walkthrough.chapters.slice(1)] },
+                }),
+            );
+        expect(mark({ has: 'sword' })).toBe('shield_chest');
+        expect(mark({ has: 'slingshot' })).toBe('chest_1');
+        expect(mark({ flag: 'never_read' })).toBeNull();
+    });
 });
 
 describe('MAP-393: a step with no pin marks nothing', () => {

@@ -3,7 +3,8 @@
   isn't there: not drawn, not counted, never Next, no mark on the Map, and a chapter left with no
   step goes too. (A Ref `when` that can't be read is still drawn.) `walkthroughNow(walkthrough,
   state, ctx)` gives the walkthrough as it is now, and `findNextStep` and `walkthroughReach` ask it
-  themselves; `walkthroughUnread` says whether anything after the furthest step done can't be read.
-  `playAsNext(catalogue, story)` in `@gameslate/sdk/testing` plays one story at a time. A pack
-  without `when` is unchanged. **A plugin that sets a walkthrough `when` sets `minSdk` to this
+  themselves. While a step whose `when` can't be read may come first, `findNextStep` gives null, and
+  `readNext` tells that (`unread`) from nothing left (`none`). `playAsNext(catalogue, story)` in
+  `@gameslate/sdk/testing` plays one story at a time, and throws when a step waits for a story it
+  wasn't given. A pack without `when` is unchanged. **A plugin that sets a walkthrough `when` sets `minSdk` to this
   version**: the schema is strict, so an older core refuses it.

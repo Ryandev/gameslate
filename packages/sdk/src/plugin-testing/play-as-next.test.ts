@@ -116,6 +116,38 @@ describe('MISSIONS-72: a walkthrough of several stories', () => {
 
     it('throws when every step waits for a story and none is given', () => {
         expect(() => playAsNext(stories)).toThrow(/give the story to play/);
+        expect(() => playAsNext(stories, { variant: 'third' })).toThrow(/no step .* is there/);
+    });
+
+    const [cave] = stories.walkthrough?.chapters ?? [];
+    const shared: Catalogue = {
+        ...stories,
+        variants: [
+            { id: 'first', label: 'First' },
+            { id: 'second', label: 'Second' },
+        ],
+        conditions: { theSecond: { variant: 'second' } },
+        walkthrough: {
+            chapters: cave ? [{ ...cave, steps: [step('s', 'Look'), ...cave.steps] }] : [],
+        },
+    };
+
+    it('throws when some steps wait for a story and none is given, though others were played', () => {
+        expect(() => playAsNext(shared)).toThrow(/chapter c has a step that waits for a story/);
+        expect(playAsNext(shared, { variant: 'first' }).seen).toEqual(['s', 'a']);
+    });
+
+    it('refuses a story of a variant the catalogue doesn’t declare', () => {
+        expect(() => playAsNext(shared, { variant: 'frist' })).toThrow(/frist is no variant/);
+        const nested = { all: [{ variant: 'first' }, { not: { variant: 'secnod' } }] };
+        expect(() => playAsNext(shared, nested)).toThrow(/secnod is no variant/);
+    });
+
+    it('takes a story by its name in the catalogue, and refuses a name it hasn’t', () => {
+        expect(playAsNext(shared, { ref: 'theSecond' }).seen).toEqual(['s', 'b', 'd']);
+        expect(() => playAsNext(shared, { ref: 'theThird' })).toThrow(
+            /unknown condition "theThird"/,
+        );
     });
 });
 

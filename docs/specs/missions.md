@@ -396,15 +396,23 @@
 - **MISSIONS-69** One function, `walkthroughNow` (`packages/sdk/src/walkthrough-now.ts`), says
   what is there, and Next, reach, the chapters' counts and the page all ask it. _(#1129)_
 - **MISSIONS-70** A walkthrough's `when` that can't be read leaves its thing out, unlike Ref's
-  (QUEST-41): drawn, every story's steps would show at once. While one after the furthest step
-  known done can't be read, the Next card says "Can't read your progress yet." and never that every step is done
-  (MISSIONS-63, 64). When every chapter's `when` reads unmet, the page says this game mode isn't
-  one the walkthrough knows, as it does for an unknown variant. _(#1129)_
+  (QUEST-41): drawn, every story's steps would show at once. While one that can't be read may come
+  first (after the furthest step known done, before the next one that is there; an optional
+  chapter's after all the others, MISSIONS-36), nothing is Next: the Next card says "Can't read your
+  progress yet.", never a later step nor that every step is done (MISSIONS-63, 64), the Map marks
+  nothing, and no chapter past the furthest step done counts as reached; "Still ahead" then gives
+  no number. A chapter with a step whose `when` can't be read is never finished (MISSIONS-14, 15):
+  no tick, no count, not hidden. A story unread for a moment leaves the chapters open or closed as
+  the player had them, and the Hint too. When every chapter's `when` reads unmet, the page says this
+  game mode isn't one the walkthrough knows, as it does for an unknown variant. _(#1129; review,
+  2026-12-29: Next jumped to a later step both stories share)_
 - **MISSIONS-71** A chapter left out counts as not reached for the names a level keeps back
-  (SPOILERS-07), as a chapter ahead does, unless one that is there and may be named has the same title. A
+  (SPOILERS-07), as a chapter ahead does, unless one that is there and may be named has the same title
+  (a leading article, quotes and case aside, as names are matched). A
   title that names a gated thing is safe under its own `when`, or its chapter's, as a chip's text
   is under its (`spoilerProblems`). _(#1129)_
 - **MISSIONS-72** The pack check reports a chapter's or step's `when` naming something the pack doesn't
   declare. `playAsNext(catalogue, story)` plays one story, the condition that makes it the one
-  played held from the start, and throws when every step waits for a story and none was given:
-  a test that played nothing would pass. _(#1129)_
+  played (or a `{ ref }` to one of the catalogue's) held from the start. It throws when a step still
+  waits for a story at the end, when no step is there at all, and on a variant the catalogue
+  doesn't declare: a test that never played a step would pass. _(#1129)_

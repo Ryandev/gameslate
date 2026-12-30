@@ -4,11 +4,12 @@ import type { MissionSection } from './catalogue/missions.js';
 import type { Condition, ConditionResult, EvaluationContext } from './condition.js';
 import { evaluate } from './condition.js';
 import type { ReferenceEntry, Walkthrough } from './guide.js';
-import { findNextStep, getReferenceEntryStatus, getStepStatus } from './guide.js';
+import { getReferenceEntryStatus } from './guide.js';
 import type { LocationMeta, MapLayer } from './registry.js';
 import { getMissionReach } from './status.js';
 import type { GameState } from './types.js';
-import { chapterThere, walkthroughNow } from './walkthrough-now.js';
+import { chapterThere } from './walkthrough-now.js';
+import { walkthroughReach } from './walkthrough-reach.js';
 
 /*
  * How much of a game the app draws before the player has seen it (docs/specs/spoilers.md, design
@@ -115,12 +116,16 @@ const withoutArticle = (name: string) => {
     return /\s/u.test(rest) ? rest : name;
 };
 
+const tidyName = (name: string) => withoutArticle(foldQuotes(name.trim()));
+/** A name as `namesMatcher` tells names apart: quotes, a leading article and case left aside. */
+const foldName = (name: string) => tidyName(name).toLowerCase();
+
 /**
  * Whether a text names one of `names`: a whole-word match, any case, so "Bow" names "the Fairy
  * Bow" but not "Bowser" (SPOILERS-07). Built once per set of names.
  */
 export function namesMatcher(names: Iterable<string>): (text: string) => boolean {
-    const usable = [...new Set([...names].map(n => withoutArticle(foldQuotes(n.trim()))))]
+    const usable = [...new Set([...names].map(tidyName))]
         .filter(n => n.length >= MIN_NAME_CHARS && !BARE_ARTICLE.test(n))
         /* longest first, so a longer name wins where one holds another */
         .sort((a, b) => b.length - a.length)
@@ -141,47 +146,6 @@ export function referenceFound(
     const status = getReferenceEntryStatus(entry, state, ctx);
     if (status === 'done') return 'met';
     return status === 'not_done' ? 'unmet' : 'unknown';
-}
-
-export interface WalkthroughReach {
-    chapter: (id: string) => ConditionResult;
-    step: (id: string) => ConditionResult;
-}
-
-/**
- * Which chapters and steps the player has reached: done, or at or before the next step
- * (`findNextStep`). With no next step, every one is reached once any is done, and unknown while
- * none is (a title screen reads nothing). One that isn't there now (`walkthroughNow`) is unknown.
- */
-export function walkthroughReach(
-    all: Walkthrough,
-    state: GameState,
-    ctx: EvaluationContext,
-): WalkthroughReach {
-    const walkthrough = walkthroughNow(all, state, ctx);
-    const flat = walkthrough.chapters.flatMap((chapter, ci) =>
-        chapter.steps.map(step => ({ ci, step, status: getStepStatus(step, state, ctx) })),
-    );
-    const anyDone = flat.some(s => s.status === 'done');
-    const next = findNextStep(walkthrough, state, ctx);
-    const nextAt = next ? flat.findIndex(s => s.step.id === next.step.id) : -1;
-    const nextChapter = next ? walkthrough.chapters.findIndex(c => c.id === next.chapter.id) : -1;
-    const step = (id: string): ConditionResult => {
-        const at = flat.findIndex(s => s.step.id === id);
-        const s = flat[at];
-        if (!s) return 'unknown';
-        if (s.status === 'done' || (next && at <= nextAt)) return 'met';
-        if (!next) return anyDone ? 'met' : 'unknown';
-        return s.status === 'untracked' ? 'unknown' : 'unmet';
-    };
-    const chapter = (id: string): ConditionResult => {
-        const ci = walkthrough.chapters.findIndex(c => c.id === id);
-        if (ci < 0) return 'unknown';
-        if (!next) return anyDone ? 'met' : 'unknown';
-        if (ci <= nextChapter || flat.some(s => s.ci === ci && s.status === 'done')) return 'met';
-        return 'unmet';
-    };
-    return { chapter, step };
 }
 
 /**
@@ -329,8 +293,12 @@ function unseenChapters(
         });
         return { title: c.title, isThere: there === 'met', isUnseen };
     });
-    const said = new Set(chapters.filter(c => c.isThere && !c.isUnseen).map(c => c.title));
-    return chapters.filter(c => c.isUnseen && (c.isThere || !said.has(c.title))).map(c => c.title);
+    const said = new Set(
+        chapters.filter(c => c.isThere && !c.isUnseen).map(c => foldName(c.title)),
+    );
+    return chapters
+        .filter(c => c.isUnseen && (c.isThere || !said.has(foldName(c.title))))
+        .map(c => c.title);
 }
 
 interface Gated {
