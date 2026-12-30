@@ -5,7 +5,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /*
- * PRINCIPLES-03: nothing a player runs writes to another process's memory. GameSlate reads a game
+ * PRINCIPLES-03: nothing a player runs writes to another process's memory. Mabel reads a game
  * and never changes it (PRINCIPLES.md, principle 1). This scans every source file, tracked and new
  * (`git ls-files --cached --others --exclude-standard`, testing.md "Policy scans"), for the ways
  * an OS lets one process write into another:
@@ -26,7 +26,7 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 /** Folders whose code is allowed to write to a running emulator, with why. Nothing else is. */
 export const ALLOWED: Readonly<Record<string, string>> = {
     'packages/drive/':
-        "the developer tool behind `gameslate drive`: it starts its own BizHawk or RetroArch and writes RAM through that emulator's own scripting (`--poke`), to test a plugin's reads. It is not part of what a player runs: it builds to its own file, which no package lists (#337)",
+        "the developer tool behind `mabel drive`: it starts its own BizHawk or RetroArch and writes RAM through that emulator's own scripting (`--poke`), to test a plugin's reads. It is not part of what a player runs: it builds to its own file, which no package lists (#337)",
 };
 
 const SOURCE_FILE = /\.(?:ts|tsx|mts|cts|mjs|cjs|js|py|sh|ps1|service|c|h)$|^deploy\/[^/.]+$/;

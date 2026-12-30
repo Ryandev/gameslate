@@ -16,7 +16,7 @@ export const APP_WORDS = [
     'Add a device',
     'Review files',
     'Allow and build',
-    'Launch a game through GameSlate to start',
+    'Launch a game through Mabel to start',
     'Report a problem',
     'Open on GitHub (sends this text to GitHub)',
 ];
@@ -27,7 +27,7 @@ export const SOH_PATH = 'shipofharkinian/';
 /* sources: windows-memory.md (PlayStation in RetroArch or DuckStation; WINMEM-02's fixed list),
  * windows-games.md (the listed PC games, WINGAME-01, and "Seen on Windows"), the README's install steps */
 const WORKS_LEAD =
-    'GameSlate runs on a gaming PC with Windows, or with Linux on an x86-64 processor, and shows on any phone or tablet in the same home network, in its browser. On Windows it reads PlayStation games in RetroArch or DuckStation. ' +
+    'Mabel runs on a gaming PC with Windows, or with Linux on an x86-64 processor, and shows on any phone or tablet in the same home network, in its browser. On Windows it reads PlayStation games in RetroArch or DuckStation. ' +
     WINDOWS_PC_GAMES;
 
 /** The "Does it work for me?" section (SITE-10, SITE-11). */
@@ -43,9 +43,9 @@ export function worksSection(support) {
     return `<section id="works" class="wrap" aria-labelledby="works-title">
 <h2 id="works-title">Does it work for me?</h2>
 <p class="intro">${esc(WORKS_LEAD)}</p>
-<p class="intro">Only games it has been seen working with are listed, with the version they were checked on. A game that is not here has not been seen working yet, even where GameSlate has a plugin for it.</p>
+<p class="intro">Only games it has been seen working with are listed, with the version they were checked on. A game that is not here has not been seen working yet, even where Mabel has a plugin for it.</p>
 <table class="support" data-release="${esc(release)}">
-<caption>${rows.length} games seen working, from the plugins in GameSlate ${esc(release.replace(/^v/, ''))}</caption>
+<caption>${rows.length} games seen working, from the plugins in Mabel ${esc(release.replace(/^v/, ''))}</caption>
 <thead><tr><th scope="col">Game</th><th scope="col">Version</th><th scope="col">Linux</th><th scope="col">Windows</th></tr></thead>
 <tbody>
 ${body}
@@ -55,7 +55,7 @@ ${body}
 <li>“Seen working” is the plugin’s own record: a run of that version checked against the game’s screen, or, for Wind Waker, Sonic Adventure, Demon’s Souls and Sonic Unleashed, a shared save that was loaded (the Linux column says which, build by build). Linux is where the plugins are made and checked.</li>
 <li>${unseen} more games have a plugin whose only record is a run of the game’s attract mode, or tests. They are not listed.</li>
 <li>Windows: of the console games, only Castlevania: Symphony of the Night has been tried on Windows, by reading its memory in RetroArch and DuckStation and a title-screen read. The other PlayStation games use the same reader there and are not claimed until seen. The two PC ports were checked place by place, not played through; enemies have health bars there, but one going down has not been watched on Windows. Mods are not checked, and a modded game may show wrong things.</li>
-<li>Ship of Harkinian: GameSlate 2.4.2 reads version 9.1.2 only, on Linux. Releases after it also read 9.3.3, on Linux and on Windows. <a href="${SOH_PATH}">Ship of Harkinian, in detail</a>.</li>
+<li>Ship of Harkinian: Mabel 2.4.2 reads version 9.1.2 only, on Linux. Releases after it also read 9.3.3, on Linux and on Windows. <a href="${SOH_PATH}">Ship of Harkinian, in detail</a>.</li>
 </ul>
 </section>`;
 }
@@ -69,8 +69,8 @@ export function getSection() {
 <h2 id="get-title">How do I install it?</h2>
 <p class="intro">Download the latest release for your PC, start it, and open the link it gives you on your phone. This is all there is to it today: a one-line installer for Linux is not finished.</p>
 <div class="get">
-<div class="card"><h3>Windows</h3><ol><li>Download <code>GameSlate-…-Setup.exe</code> from the <a href="${RELEASES_URL}" rel="noopener noreferrer">latest release</a> and run it. It is not signed yet, so Windows may say “Windows protected your PC”: choose “More info”, then “Run anyway”.</li><li>Choose Install. It asks nothing and needs no administrator password.</li><li>Leave “Run GameSlate now” ticked and finish. GameSlate opens in your browser and waits in the tray, by the clock.</li></ol></div>
-<div class="card"><h3>Linux</h3><ol><li>Download <code>gameslate-….tar.gz</code> from the <a href="${RELEASES_URL}" rel="noopener noreferrer">latest release</a>, check it against the <code>.sha256</code> beside it, and unpack it into <code>~/.local/share/gameslate</code>.</li><li>Unpack Node.js 22 or newer into its <code>node</code> folder: GameSlate does not bring one.</li><li>Copy its <code>bin</code> launchers into <code>~/.local/bin</code> and start <code>gameslate daemon</code>, or as a service at login. The exact commands are in the <a href="${INSTALL_URL}" rel="noopener noreferrer">install steps</a>.</li></ol></div>
+<div class="card"><h3>Windows</h3><ol><li>Download <code>Mabel-…-Setup.exe</code> from the <a href="${RELEASES_URL}" rel="noopener noreferrer">latest release</a> and run it. It is not signed yet, so Windows may say “Windows protected your PC”: choose “More info”, then “Run anyway”.</li><li>Choose Install. It asks nothing and needs no administrator password.</li><li>Leave “Run Mabel now” ticked and finish. Mabel opens in your browser and waits in the tray, by the clock.</li></ol></div>
+<div class="card"><h3>Linux</h3><ol><li>Download <code>mabel-….tar.gz</code> from the <a href="${RELEASES_URL}" rel="noopener noreferrer">latest release</a>, check it against the <code>.sha256</code> beside it, and unpack it into <code>~/.local/share/mabel</code>.</li><li>Unpack Node.js 22 or newer into its <code>node</code> folder: Mabel does not bring one.</li><li>Copy its <code>bin</code> launchers into <code>~/.local/bin</code> and start <code>mabel daemon</code>, or as a service at login. The exact commands are in the <a href="${INSTALL_URL}" rel="noopener noreferrer">install steps</a>.</li></ol></div>
 </div>
 <p class="cta"><a class="btn" href="${DEMO_PATH}">Try the live demo first</a><a class="btn btn-ghost" href="${REPO_URL}" rel="noopener noreferrer">Read the source</a></p>
 </section>`;
@@ -83,23 +83,23 @@ export function getSection() {
 export const FIRST_STEPS = [
     {
         id: 'open',
-        title: 'Open GameSlate on the PC',
+        title: 'Open Mabel on the PC',
         text: 'On Windows it opens by itself. On Linux open http://localhost:4310/ in a browser on the PC. At first it answers only that PC.',
     },
     {
         id: 'phone',
         title: 'Connect your phone or tablet',
-        text: 'On the PC, open Settings (the cog), then “Share with another device”, and turn on “Let other devices on this network connect”. Choose “Add a device” and scan the code with your phone’s camera. The page walks you through installing GameSlate’s certificate, so it can run over https. On Windows, answer the firewall’s question with Allow.',
+        text: 'On the PC, open Settings (the cog), then “Share with another device”, and turn on “Let other devices on this network connect”. Choose “Add a device” and scan the code with your phone’s camera. The page walks you through installing Mabel’s certificate, so it can run over https. On Windows, answer the firewall’s question with Allow.',
     },
     {
         id: 'pair',
         title: 'Type the code when the phone asks',
-        text: 'A device sees nothing of GameSlate until you add it. The PC shows eight digits beside the code you scanned: type them on the phone at the end of its steps.',
+        text: 'A device sees nothing of Mabel until you add it. The PC shows eight digits beside the code you scanned: type them on the phone at the end of its steps.',
     },
     {
         id: 'game',
         title: 'Start your game',
-        text: 'On Linux, start it through GameSlate: for a PC game in Steam, set the game’s launch options to ~/.local/bin/gameslate run -- %command%. That is your yes to GameSlate reading that game, and until then the app says “Launch a game through GameSlate to start”. A console game started from Steam uses a wrapper shortcut instead, named for the system (n64-gameslate, ps1-gameslate, ngc-gameslate, dreamcast-gameslate, and ps3-gameslate and xbox360-gameslate for PS3 and Xbox 360); the install steps list them all. On Windows, start RetroArch (PCSX-ReARMed) or DuckStation with your disc, kept in a Games\\PSX or ROMs\\psx folder in your user folder, which GameSlate looks in by itself. In releases after 2.4.2, start Ship of Harkinian or 2 Ship 2 Harkinian there as you always do, and press Allow the first time GameSlate asks to read it.',
+        text: 'On Linux, start it through Mabel: for a PC game in Steam, set the game’s launch options to ~/.local/bin/mabel run -- %command%. That is your yes to Mabel reading that game, and until then the app says “Launch a game through Mabel to start”. A console game started from Steam uses a wrapper shortcut instead, named for the system (n64-mabel, ps1-mabel, ngc-mabel, dreamcast-mabel, and ps3-mabel and xbox360-mabel for PS3 and Xbox 360); the install steps list them all. On Windows, start RetroArch (PCSX-ReARMed) or DuckStation with your disc, kept in a Games\\PSX or ROMs\\psx folder in your user folder, which Mabel looks in by itself. In releases after 2.4.2, start Ship of Harkinian or 2 Ship 2 Harkinian there as you always do, and press Allow the first time Mabel asks to read it.',
     },
     {
         id: 'build',
@@ -134,23 +134,23 @@ export const SAFETY = [
     {
         id: 'reads',
         title: 'It only reads the game you play',
-        text: 'On Linux GameSlate opens the game’s memory for reading only. On Windows it asks Windows for the right to read and look at the program, and for no other. It reads only a game you started through GameSlate on Linux, and on Windows only RetroArch and DuckStation, and the PC games on GameSlate’s own list once you’ve said yes to that game. The one exception is a developer command, gameslate drive, which, to test a plugin, can press keys into a window, send RetroArch a command, pause a program, write to the memory of an emulator it starts itself, and put a save into an emulator’s own profile. It does nothing unless you type it. As a project rule, none of GameSlate’s plugins is for a game with anti-cheat. That is a rule for which plugins are built, not a check in the code.',
+        text: 'On Linux Mabel opens the game’s memory for reading only. On Windows it asks Windows for the right to read and look at the program, and for no other. It reads only a game you started through Mabel on Linux, and on Windows only RetroArch and DuckStation, and the PC games on Mabel’s own list once you’ve said yes to that game. The one exception is a developer command, mabel drive, which, to test a plugin, can press keys into a window, send RetroArch a command, pause a program, write to the memory of an emulator it starts itself, and put a save into an emulator’s own profile. It does nothing unless you type it. As a project rule, none of Mabel’s plugins is for a game with anti-cheat. That is a rule for which plugins are built, not a check in the code.',
     },
     {
         id: 'account',
         title: 'No account, no cloud',
-        text: 'GameSlate has no sign-up and no login, and no server of its own. It runs on your PC, and your phone talks to your PC.',
+        text: 'Mabel has no sign-up and no login, and no server of its own. It runs on your PC, and your phone talks to your PC.',
     },
     {
         id: 'fetches',
         title: 'What it fetches, and when',
         list: [
-            'A plugin you add: when you look it up and then confirm, GameSlate fetches its description and its zip.',
-            'Updates for a plugin you added by its web address: on Linux about every hour, and on any system when you open Settings (at most once a minute), it looks for a newer version, and fetches that version’s zip when it installs. In the Windows build only opening Settings does this, not a timer. The plugins that come with GameSlate are not checked.',
-            'Files a plugin pins by hash, when you build its maps. Of the plugins that come with GameSlate only Ship of Harkinian has any: two, the source code of each port (Shipwright for Ocarina of Time, 2 Ship 2 Harkinian for Majora’s Mask), each fetched once, when you build that game’s maps.',
-            'GameSlate’s own releases, on Windows only, and only once you turn updates on in Settings: once a day, installing only a build whose signature checks out.',
+            'A plugin you add: when you look it up and then confirm, Mabel fetches its description and its zip.',
+            'Updates for a plugin you added by its web address: on Linux about every hour, and on any system when you open Settings (at most once a minute), it looks for a newer version, and fetches that version’s zip when it installs. In the Windows build only opening Settings does this, not a timer. The plugins that come with Mabel are not checked.',
+            'Files a plugin pins by hash, when you build its maps. Of the plugins that come with Mabel only Ship of Harkinian has any: two, the source code of each port (Shipwright for Ocarina of Time, 2 Ship 2 Harkinian for Majora’s Mask), each fetched once, when you build that game’s maps.',
+            'Mabel’s own releases, on Windows only, and only once you turn updates on in Settings: once a day, installing only a build whose signature checks out.',
             'A guide site you save in a tab: once, whether it lets itself be shown in a frame, and its icon.',
-            'The developer command gameslate drive, which a player does not need: when you ask it to run a game in BizHawk (drive tas or drive attract with --emulator bizhawk) it downloads the BizHawk emulator, checked against a pinned hash.',
+            'The developer command mabel drive, which a player does not need: when you ask it to run a game in BizHawk (drive tas or drive attract with --emulator bizhawk) it downloads the BizHawk emulator, checked against a pinned hash.',
         ],
         text: 'This is every fetch we know of. Each one tells the other end your PC’s internet address, as any download does. All go over https, from public addresses only, never your local network.',
     },
@@ -170,7 +170,7 @@ const safetyCard = s =>
 export function safeSection() {
     return `<section id="safe" class="wrap" aria-labelledby="safe-title">
 <h2 id="safe-title">Is it safe?</h2>
-<p class="intro">GameSlate is free and open source, so everything on this list can be read in the <a href="${REPO_URL}" rel="noopener noreferrer">source</a>.</p>
+<p class="intro">Mabel is free and open source, so everything on this list can be read in the <a href="${REPO_URL}" rel="noopener noreferrer">source</a>.</p>
 <ul class="cards two">${SAFETY.map(safetyCard).join('')}</ul>
 </section>`;
 }
@@ -179,7 +179,7 @@ export function safeSection() {
  * written), sentence for sentence, with its links shown as their labels; the counts are the README's,
  * "as of" its date. A test holds each to the README once main's README has the section (SITE-17). */
 export const AI_STATEMENT = [
-    "Most of GameSlate is written with AI. The code is written with Claude Code, Anthropic's coding assistant, and the commits credit it: as of 23 December 2026 (main at 017f4c9), 1,560 of this repository's 1,793 commits carry a `Co-Authored-By: Claude` line (Claude Opus and Claude Sonnet). The maintainer, Ryan Powell, directs the work, owns the project, and is responsible for what ships; he approves each release on GitHub.",
+    "Most of Mabel is written with AI. The code is written with Claude Code, Anthropic's coding assistant, and the commits credit it: as of 23 December 2026 (main at 017f4c9), 1,560 of this repository's 1,793 commits carry a `Co-Authored-By: Claude` line (Claude Opus and Claude Sonnet). The maintainer, Ryan Powell, directs the work, owns the project, and is responsible for what ships; he approves each release on GitHub.",
     'What stands between AI-written code and a release, all of it in this repository:',
     'This does not mean the code is free of mistakes or has been audited by anyone outside the project. The hint chat is an AI too, and can be wrong, so treat its answers as hints.',
 ];

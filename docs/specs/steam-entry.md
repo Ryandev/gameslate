@@ -1,10 +1,10 @@
-# GameSlate in Steam: the app itself, at Settings, by controller (#1025)
+# Mabel in Steam: the app itself, at Settings, by controller (#1025)
 
 Changed by the maintainer, 2026-12-29, before anything was built: **no page of its own for the
 TV.** In their words: "the steamdeck has a touchscreen, what if, instead we focused on just making
 mabel accessible via keyboard/gamepad & ensure we have a suitable layout for screensizes & then
 instead just launched to the main settings page?" So one entry in Steam, in place of "Reset
-GameSlate pairing", opens **the app itself at Settings**, full screen with no browser bars, and
+Mabel pairing", opens **the app itself at Settings**, full screen with no browser bars, and
 Settings and its questions work by keyboard and gamepad alone. (This replaces the four-part page,
 `/tv` and `/api/tv`, the page's code and QR parts and its first draft's ids, which are gone.) The
 Map, Items, Missions and the rest by gamepad come later and are not part of this.
@@ -16,10 +16,10 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
 
 ## The entry in Steam
 
-- **STEAMENTRY-01** The gaming PC (ChimeraOS) has one GameSlate entry in Steam where it had "Reset
-  GameSlate pairing". `gs-steam-entry shortcut add`, which `install-chimeraos.sh` and the deploy
-  run, writes ChimeraOS's shortcut file for the new entry (`chimera.gameslate-app.yaml`, named by
-  the product name) and marks the old one's file (`chimera.gameslate.yaml`, its name and command
+- **STEAMENTRY-01** The gaming PC (ChimeraOS) has one Mabel entry in Steam where it had "Reset
+  Mabel pairing". `gs-steam-entry shortcut add`, which `install-chimeraos.sh` and the deploy
+  run, writes ChimeraOS's shortcut file for the new entry (`chimera.mabel-app.yaml`, named by
+  the product name) and marks the old one's file (`chimera.mabel.yaml`, its name and command
   unchanged, since ChimeraOS knows a shortcut by both) deleted, which ChimeraOS takes out of Steam
   at its next start. The old command `gs-reset-pairing` stays, and still opens the Factory reset
   page, so a press on the old entry before then opens something; it can no longer add its entry.
@@ -37,16 +37,16 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
     question is not asked, the last run's tabs don't come back and the player's own browser is
     untouched.
   - **What the app keeps on that screen lasts** between starts, in a folder of its own that only
-    this user can open (`~/.local/share/gameslate/steam-browser`, 0700). No cookie is kept: the
+    this user can open (`~/.local/share/mabel/steam-browser`, 0700). No cookie is kept: the
     daemon knows the PC by its being this computer (PAIRING-59), after a Factory reset too.
   - **A link out of the app is not followed.** MiniBrowser would open a second window over the app,
     which a controller can't close. The page says where it leads instead ("Open this on your phone
     or computer: github.com/…", ten seconds), only when it was opened by the entry (`?steam`): a
     phone or an ordinary browser follows its links as before. A link whose address holds more
-    than a place (a problem report, with its text) says to open it in GameSlate elsewhere, and
+    than a place (a problem report, with its text) says to open it in Mabel elsewhere, and
     counts as not pressed. Not covered: links inside a guide the player added, a page of its own
     that the app can't see into.
-  - The entry opens the app only when the port's listener is GameSlate's own service. When it can't
+  - The entry opens the app only when the port's listener is Mabel's own service. When it can't
     (stopped, still starting, another program's port, no port named) it says why in a page of its
     own words on the TV and how to close it, as PAIRING-19's shortcut does.
   - The browser is the process Steam started, so ending that one ends all of it.
@@ -55,7 +55,7 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   `packages/web/src/hooks/useSteamEntryLinks.test.tsx` and `claim.test.ts` (PAIRING-59, 62).
   **Seen** headless on the gaming PC (2026-12-29, WebKitGTK 2.48.3): the app at Settings
   over the whole screen with no bars, its settings kept between starts, the page for a stopped
-  GameSlate, GNOME Web with its bar, and no process left once the entry's was stopped. With
+  Mabel, GNOME Web with its bar, and no process left once the entry's was stopped. With
   STEAMENTRY-03 in, at 1280 x 800 and at 1920 x 1080, by the arrows, Enter and Escape alone: the
   first button outlined as it opens, Escape on the front page staying there, the pages, a choice, the
   Factory reset question (on Cancel, closed by Escape) and a device's code reached, and links in the
@@ -76,7 +76,7 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   goes back (closes the pop-up, or goes up a page). The focus is always drawn, a ring that can be
   seen from a couch, on every control, and it keeps 3:1 against what is behind it (a dark outline on
   a light band, so a pale card and a dark one alike); a control the focus moves to is scrolled into view. The links and buttons of the banners
-  above the page (the yellow bar's "How to set up GameSlate") are in the same focus order, before the
+  above the page (the yellow bar's "How to set up Mabel") are in the same focus order, before the
   page's own; the entry still starts on the page's first button. A link in a line of words draws its ring
   inside its own padded box, so it covers none of the words beside it (`tools/ui-check-ring.mjs`
   measures it on the no-game bar, in both engines, and that it covers no word of the line it stands in).
@@ -187,7 +187,7 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   controller's A on the control the page itself has just put in focus (the first control of a page a
   key opened, or the row a page going back returns to) is ignored for 300 ms after the page placed
   it, measured on the monotonic clock: the second press of a double press on a game row does not
-  press that game's "Build" or turn "Let GameSlate read this game" off. A press after the 300 ms
+  press that game's "Build" or turn "Let Mabel read this game" off. A press after the 300 ms
   works as ever, and a finger's or mouse's click is never held. A page reached before its list had
   loaded takes the focus from the crumb the page before it placed (#1100). Held by
   `packages/web/src/panels/SettingsDoublePress.test.tsx` and `SettingsPagesInside.test.tsx`; jsdom
@@ -217,17 +217,17 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
     **only when Steam is not running** (looked at again just before the file is replaced); when it
     is, that is said ("Steam is open. Close it, then run: …/gs-steam-entry shortcut add") and
     nothing is added. **Steam is never closed or restarted.**
-  - The file is copied first (`shortcuts.vdf.gameslate-backup`, kept: the list as it was before the
+  - The file is copied first (`shortcuts.vdf.mabel-backup`, kept: the list as it was before the
     last change), the new one written beside it and moved into place in one step. Every other entry
     keeps its bytes and its order, which is checked before the move; after a removal the ones
     behind it move up a number, as Steam numbers them. A file that can't be read to its last byte,
     or that changed meanwhile, is left alone and the reason said; with several accounts, one
     unreadable list stops all of them.
-  - The entry is the command `~/.local/share/gameslate/gs-steam-entry` under the product's name, in
+  - The entry is the command `~/.local/share/mabel/gs-steam-entry` under the product's name, in
     the list of every account that has signed in here. `gs-steam-entry shortcut remove` (in the last
     of SETTINGS-770's commands) takes out only that entry, the same way, again only while Steam is
     closed. It is known by its command alone: a player can rename it in Steam.
-  - It asks first ("Add GameSlate to Steam so it opens from the TV?"), the answer defaulting to
+  - It asks first ("Add Mabel to Steam so it opens from the TV?"), the answer defaulting to
     no; a run with no terminal to ask at adds nothing and says how to. Once it is there it isn't
     asked again. Nothing about Steam can fail the install.
   - Steam as a Flatpak can't start a program outside it, so nothing is offered there.
@@ -287,7 +287,7 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
 - **STEAMENTRY-08** **A PC with no browser for it.** SteamOS's game mode has no browser, and the
   Deck's desktop has no GNOME Web by default. Where neither MiniBrowser nor GNOME Web is installed,
   on SteamOS or any other Linux, the entry **is not offered** and that is said: "This PC has no
-  browser GameSlate can use, so it can't be opened from Steam here." With one, SteamOS is offered it
+  browser Mabel can use, so it can't be opened from Steam here." With one, SteamOS is offered it
   as any Linux is. Which browser the entry could use on a Deck instead (a Flatpak, the one the player
   already has) is for #193 to find on a Deck; nothing is claimed about it. Held by: both script
   tests.
@@ -297,19 +297,19 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
 
 ## Restart
 
-- _STEAMENTRY-10 (not built: #1025, step 4) **Restart GameSlate** is a row of the Danger zone on
-  the PC's own page (SETTINGS-421 says it is not built because GameSlate on Linux has no way to
-  start itself again; this is that way, for the unit). It asks first ("Restart GameSlate? Your
+- _STEAMENTRY-10 (not built: #1025, step 4) **Restart Mabel** is a row of the Danger zone on
+  the PC's own page (SETTINGS-421 says it is not built because Mabel on Linux has no way to
+  start itself again; this is that way, for the unit). It asks first ("Restart Mabel? Your
   phones and tablets reconnect by themselves in a few seconds. A game being read is read
   again.") with Cancel first and focused. On yes the app posts `POST /api/restart`: **level PC
-  (PAIRING-10, 43), taken only from GameSlate's own page: the Origin check (`fromOwnPage`) and
+  (PAIRING-10, 43), taken only from Mabel's own page: the Origin check (`fromOwnPage`) and
   the Host allowlist the pairing POSTs have**, so another site open in the PC's own browser
-  cannot restart it. It can restart **only GameSlate's own service**: it answers, then ends the
+  cannot restart it. It can restart **only Mabel's own service**: it answers, then ends the
   daemon with the exit status the unit restarts on (`Restart=on-failure`,
-  `deploy/gameslate.service`), runs no other program, signals no other process, calls no
+  `deploy/mabel.service`), runs no other program, signals no other process, calls no
   `systemctl` and never touches Steam. Where the daemon is not under that unit it answers that
   it cannot restart and does nothing, and the popup says so. The page then says "Restarting…"
-  and loads itself again when GameSlate answers; if it has not come back within a minute it says
+  and loads itself again when Mabel answers; if it has not come back within a minute it says
   so. The row is shown on the PC's own page on Linux; Windows has the tray's Restart and gets no
   row (SETTINGS-421 is amended when this is built). Held by: a route test (level PC and the
   refusals for a phone, a paired device and the primary device; the answer then the exit with the
@@ -334,11 +334,11 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
 - _STEAMENTRY-12 (not built: #1025) **After a Factory reset from the TV the page ends where a
   pad can work: in Settings.** The reset is the page's own Factory reset (SETTINGS-422, the
   question with Cancel first), not the old reset page's. PAIRING-65's browser opener does not
-  run for it (that is for the tray, `gameslate pairing reset` and the old Steam shortcut, and
+  run for it (that is for the tray, `mabel pairing reset` and the old Steam shortcut, and
   the old shortcut's page, which is retired with this entry), so **no second window opens and
   nothing loads a page after 8 seconds**. The page stays on Settings, claims again as the PC
   as any load with no primary device does (PAIRING-59, 72), and says PAIRING-65's own first-boot
-  words ("GameSlate was reset. This device is now the primary device.", or that another device
+  words ("Mabel was reset. This device is now the primary device.", or that another device
   claimed first). Held by: a test that the page's reset opens nothing (a fake opener records
   none), a Settings test that after the reset the page is still Settings, claims, and shows the
   notice, with the pad alone; and PAIRING-65's own tests, unchanged for the entry points it
@@ -361,7 +361,7 @@ field that goes anywhere.
 | The app at Settings, opened by the entry | the core (static, in the build) | the PC's own browser on the PC's own screen, loopback |
 | The entry's command and shortcut file | the core (the install's script, with the PC's home folder and the unit's port) | Steam (the shortcut file ChimeraOS reads, or `shortcuts.vdf`); never sent anywhere |
 | The pad's buttons and stick | the player | the page, read in the browser; **nothing is sent to the controller** and nothing is sent to the PC but the pages' own requests |
-| `POST /api/restart` (no body) | the player, with the pad, after a question | the PC, loopback; level PC; Origin and Host checked; restarts only GameSlate's own unit |
+| `POST /api/restart` (no body) | the player, with the pad, after a question | the PC, loopback; level PC; Origin and Host checked; restarts only Mabel's own unit |
 | The pairing code and the device list | as `pairing.md` has them (the core; a device's name is made from its `User-Agent`, which that device controls) | the PC's own screen, as Settings shows them today; **a code on a TV can be read by anyone in the room** (they could on the PC's own screen too, wider in a living room): it lasts as today, 15 minutes and one use (PAIRING-77's cap), and Cancel ends it |
 
 **Anything a plugin controls is hostile.** This adds no plugin text to any screen, and no

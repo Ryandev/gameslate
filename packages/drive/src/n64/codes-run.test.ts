@@ -11,7 +11,7 @@ const RAM_BYTES = 64;
 const withRom = (rom?: string): Map<string, string> => new Map(rom ? [['rom', rom]] : []);
 
 describe('drive codes on a snapshot folder', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-codes-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-codes-'));
     const cheats = path.join(dir, 'cheats.txt');
     const write = (frame: string, health: number, drift: number) => {
         fs.mkdirSync(path.join(dir, frame));
@@ -187,7 +187,7 @@ describe('drive codes on a snapshot folder', () => {
 });
 
 describe('drive codes refuses a series it cannot judge', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-codes-few-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-codes-few-'));
     const cheats = path.join(dir, 'cheats.txt');
     const snap = (frame: string, bytes: number) => {
         fs.mkdirSync(path.join(dir, frame));
@@ -208,7 +208,7 @@ describe('drive codes refuses a series it cannot judge', () => {
 });
 
 describe('drive codes with a Project64 list', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-codes-pj64-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-codes-pj64-'));
     const LIST = '[A4BF9306-BF0CDFD1-C:45]\nName=Some Game (U) (V1.0)\n$Health\n81000010 0008\n';
     /* a ROM whose header names A4BF9306-BF0CDFD1, country E (0x45) */
     const z64 = Buffer.alloc(0x40);

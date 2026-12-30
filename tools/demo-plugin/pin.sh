@@ -7,12 +7,12 @@
 #   tools/demo-plugin/pin.sh <work folder>
 #
 # It builds with build.sh (the commit must be on the plugin repository's main), so it takes the
-# same environment: GAMESLATE_PLUGIN_REPO, GAMESLATE_PLUGIN_COMMIT, GAMESLATE_PLUGIN_BUILD. The file
-# written is $GAMESLATE_PLUGIN_PINNED (a test's own) or PINNED beside this file.
+# same environment: MABEL_PLUGIN_REPO, MABEL_PLUGIN_COMMIT, MABEL_PLUGIN_BUILD. The file
+# written is $MABEL_PLUGIN_PINNED (a test's own) or PINNED beside this file.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
-pinned="${GAMESLATE_PLUGIN_PINNED:-$here/PINNED}"
+pinned="${MABEL_PLUGIN_PINNED:-$here/PINNED}"
 mkdir -p "${1:?usage: pin.sh <work folder>}"
 work="$(cd "$1" && pwd)"
 

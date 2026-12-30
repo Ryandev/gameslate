@@ -234,11 +234,11 @@ describe('Remove and Reset', () => {
     });
 });
 
-describe('the first device to load claims GameSlate (PAIRING-59, 60)', () => {
+describe('the first device to load claims Mabel (PAIRING-59, 60)', () => {
     const fileOf = (s: ReturnType<typeof storeIn>) =>
         fs.readFileSync(path.join(s.configDir, 'pairing.json'), 'utf8');
 
-    it('PAIRING-59: GameSlate has no primary device until one claims, and a fresh folder is fresh', () => {
+    it('PAIRING-59: Mabel has no primary device until one claims, and a fresh folder is fresh', () => {
         const s = storeIn();
         expect(s.store.main()).toEqual({ kind: 'none' });
         expect(fs.existsSync(path.join(s.configDir, 'pairing.json'))).toBe(false);
@@ -378,7 +378,7 @@ describe('the first device to load claims GameSlate (PAIRING-59, 60)', () => {
         }
     });
 
-    it('PAIRING-59: the primary device never ages out, whatever the clock does, and GameSlate never reopens its claim', () => {
+    it('PAIRING-59: the primary device never ages out, whatever the clock does, and Mabel never reopens its claim', () => {
         const s = storeIn();
         const claim = s.store.claimForDevice(IPAD, null);
         if (claim.kind !== 'claimed' || claim.device === null || claim.secret === null)
@@ -417,7 +417,7 @@ describe('the first device to load claims GameSlate (PAIRING-59, 60)', () => {
     });
 });
 
-describe('a GameSlate paired before the primary device existed (PAIRING-66)', () => {
+describe('a Mabel paired before the primary device existed (PAIRING-66)', () => {
     /* what a build from before the mark left: the same file without it, read again */
     function asBuiltBefore(s: ReturnType<typeof storeIn>) {
         const file = path.join(s.configDir, 'pairing.json');
@@ -449,7 +449,7 @@ describe('a GameSlate paired before the primary device existed (PAIRING-66)', ()
         expect(fs.existsSync(path.join(s.configDir, 'pairing.json'))).toBe(false);
     });
 
-    it('PAIRING-66: a GameSlate with a primary device keeps every device', () => {
+    it('PAIRING-66: a Mabel with a primary device keeps every device', () => {
         for (const claim of ['pc', 'device'] as const) {
             const s = storeIn();
             pairOne(s);

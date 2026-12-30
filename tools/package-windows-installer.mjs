@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /*
  * Builds the Windows installer (docs/specs/windows-installer.md, INSTALLER-01) from the tester's
- * zip `yarn package:windows` made: the zip's GameSlate-<version>/ folder unpacked into
- * release/installer/, then Inno Setup's compiler run on deploy/windows/GameSlate.iss, giving
- * release/GameSlate-<version>-Setup.exe and its .sha256. Inno Setup is the version pinned in
+ * zip `yarn package:windows` made: the zip's Mabel-<version>/ folder unpacked into
+ * release/installer/, then Inno Setup's compiler run on deploy/windows/Mabel.iss, giving
+ * release/Mabel-<version>-Setup.exe and its .sha256. Inno Setup is the version pinned in
  * deploy/windows/innosetup.json, downloaded from its GitHub release, checked by sha256 and
  * installed portable (nothing registered) under release/cache/. Windows only:
  *   node tools/package-windows-installer.mjs
@@ -34,12 +34,12 @@ export function readInnoPin(text) {
     return { version: pin.version, file, url, sha256: pin.sha256 };
 }
 
-export const installerName = version => `GameSlate-${version}-Setup.exe`;
+export const installerName = version => `Mabel-${version}-Setup.exe`;
 
-/** The zip's files under `GameSlate-<version>/`, by their path below it. Throws when the zip
+/** The zip's files under `Mabel-<version>/`, by their path below it. Throws when the zip
  * holds none, or a name that would land outside the folder. */
 export function folderFiles(zip, version) {
-    const root = `GameSlate-${version}/`;
+    const root = `Mabel-${version}/`;
     const files = new Map();
     for (const [name, data] of readZip(zip)) {
         if (!name.startsWith(root)) throw new Error(`the zip holds ${name}, outside ${root}`);
@@ -72,7 +72,7 @@ const isText = value =>
 
 const BYTE_ORDER_MARK = String.fromCharCode(0xfeff);
 
-/** The offer `gameslate installer-offer` prints (PLUGINS-84), checked: plugin ids, no id twice,
+/** The offer `mabel installer-offer` prints (PLUGINS-84), checked: plugin ids, no id twice,
  * and text that can't break out of the include's strings. */
 export function readOffer(text) {
     const offer = JSON.parse(text);
@@ -105,10 +105,10 @@ export function pluginsInclude(offer) {
     return `${BYTE_ORDER_MARK}procedure LoadOffer();\r\nbegin\r\n${calls.map(c => `${c}\r\n`).join('')}end;\r\n`;
 }
 
-/** Asks the unpacked build for its offer: the zip's own `app/gameslate.mjs` is run with this
+/** Asks the unpacked build for its offer: the zip's own `app/mabel.mjs` is run with this
  * Node, and prints the index's plugins in the core's words (so the installer fetches nothing). */
 export function readPluginOffer(sourceDir, exec) {
-    const bundle = path.join(sourceDir, 'app', 'gameslate.mjs');
+    const bundle = path.join(sourceDir, 'app', 'mabel.mjs');
     return readOffer(exec(process.execPath, [bundle, 'installer-offer'], { encoding: 'utf8' }));
 }
 
@@ -144,9 +144,9 @@ async function main() {
         fs.readFileSync(path.join(repoRoot, 'deploy/windows/innosetup.json'), 'utf8'),
     );
     const outDir = path.join(repoRoot, 'release');
-    const zipPath = path.join(outDir, `GameSlate-${version}-windows.zip`);
+    const zipPath = path.join(outDir, `Mabel-${version}-windows.zip`);
     if (!fs.existsSync(zipPath)) throw new Error(`no ${zipPath}: run yarn package:windows first`);
-    const sourceDir = path.join(outDir, 'installer', `GameSlate-${version}`);
+    const sourceDir = path.join(outDir, 'installer', `Mabel-${version}`);
     fs.rmSync(path.join(outDir, 'installer'), { recursive: true, force: true });
     for (const [rel, data] of folderFiles(fs.readFileSync(zipPath), version)) {
         const to = path.join(sourceDir, ...rel.split('/'));
@@ -156,7 +156,7 @@ async function main() {
     const innoDir = fs.mkdtempSync(path.join(os.tmpdir(), `innosetup-${pin.version}-`));
     try {
         const iscc = await innoCompiler(pin, path.join(outDir, 'cache'), innoDir);
-        const script = path.join(repoRoot, 'deploy', 'windows', 'GameSlate.iss');
+        const script = path.join(repoRoot, 'deploy', 'windows', 'Mabel.iss');
         /* beside the unpacked folder, so it is never an installed file */
         const include = path.join(outDir, 'installer', 'plugins-offer.inc');
         fs.writeFileSync(include, pluginsInclude(readPluginOffer(sourceDir, execFileSync)));

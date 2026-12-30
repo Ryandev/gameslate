@@ -1,4 +1,4 @@
-import type { PluginManifest } from '@gameslate/sdk';
+import type { PluginManifest } from '@mabelguide/sdk';
 import { knownEntry, KNOWN_PLUGINS, type KnownEntry } from '../install/known-plugins.js';
 
 /*

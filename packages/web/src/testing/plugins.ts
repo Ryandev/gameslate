@@ -1,4 +1,4 @@
-import type { InstalledInfo, KnownPlugin, PluginsResponse, PluginView } from '@gameslate/sdk';
+import type { InstalledInfo, KnownPlugin, PluginsResponse, PluginView } from '@mabelguide/sdk';
 import { vi } from 'vitest';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 

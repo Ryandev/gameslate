@@ -1,4 +1,4 @@
-import { ServerWsMessageSchema, type ServerWsMessage } from '@gameslate/sdk';
+import { ServerWsMessageSchema, type ServerWsMessage } from '@mabelguide/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openLiveSocket } from '../session/liveSocket.js';
 import { staticTransport } from './staticTransport.js';

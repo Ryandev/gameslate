@@ -1,4 +1,4 @@
-import type { JobStatus } from '@gameslate/sdk';
+import type { JobStatus } from '@mabelguide/sdk';
 
 const withoutStops = (text: string) => text.replace(/[.\s]+$/, '');
 

@@ -7,9 +7,9 @@ import { describe, expect, it } from 'vitest';
 import { SCOPES } from '../tools/mutation-scopes.mjs';
 import { originalOf } from './mutation-originals.js';
 
-const COPY = '/home/user/gameslate/.stryker-tmp/sandbox-a1';
+const COPY = '/home/user/mabel/.stryker-tmp/sandbox-a1';
 const SOURCE = 'packages/daemon/src/cli/cli.ts';
-const ORIGINAL = `/home/user/gameslate/${SOURCE}`;
+const ORIGINAL = `/home/user/mabel/${SOURCE}`;
 
 const outsideGit = Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
@@ -38,7 +38,7 @@ describe('a test that reads a source as text, in a mutation run', () => {
             expect(originalOf(file, COPY)).toBe(file);
         }
         /* outside a mutation run the file is the original already */
-        expect(originalOf(SOURCE, '/home/user/gameslate')).toBe(SOURCE);
+        expect(originalOf(SOURCE, '/home/user/mabel')).toBe(SOURCE);
     });
 
     it('MUTATION-11: is set up for the mutation run and only there', () => {

@@ -8,7 +8,7 @@ import {
     type GameState,
     type SpoilerLevel,
     type SpoilerView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { foundOf } from './Spoilers.js';
 

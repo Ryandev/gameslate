@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { goalPinVisible, resolveLayerSvgUrl, type MapLayer, type MapTrail } from '@gameslate/sdk';
+import { goalPinVisible, resolveLayerSvgUrl, type MapLayer, type MapTrail } from '@mabelguide/sdk';
 import {
     spotlightFocus,
     trailDestination,

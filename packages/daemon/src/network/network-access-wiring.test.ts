@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { currentOs, osFor, startGivenOs } from '@gameslate/sources';
+import { currentOs, osFor, startGivenOs } from '@mabelguide/sources';
 import { WINDOWS_PROGRAMS, type WindowsProgram } from '../attach/windows-programs.js';
 import { daemonHttps, daemonNetwork } from './network-access.js';
 
@@ -81,7 +81,7 @@ describe('OSNET-07: the address the QR code and the certificate give', () => {
         try {
             const https = daemonHttps(
                 { configDir },
-                { serve: () => undefined, mdnsFqdn: 'gameslate-pc.local' },
+                { serve: () => undefined, mdnsFqdn: 'mabel-pc.local' },
             );
             await https.refresh();
             expect(https.address).toBe('192.168.1.9');

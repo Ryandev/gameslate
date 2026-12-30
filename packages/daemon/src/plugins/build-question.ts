@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import type http from 'node:http';
 import path from 'node:path';
 import { z } from 'zod';
-import { PluginIdSchema } from '@gameslate/sdk';
+import { PluginIdSchema } from '@mabelguide/sdk';
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import type { Route } from '../http/routes.js';
@@ -55,14 +55,14 @@ export class BuildQuestion {
             /* Recovered: no file is a PC where no one said not now; any other read failure is
              * logged and read the same way: the question asks, nothing builds */
             if (!(e instanceof Error && 'code' in e && e.code === 'ENOENT'))
-                this.log(`[gameslate] the build question's memory can't be read: ${errorText(e)}`);
+                this.log(`[mabel] the build question's memory can't be read: ${errorText(e)}`);
             return [];
         }
         try {
             return FileSchema.parse(JSON.parse(text)).declined;
         } catch (e) {
             /* Recovered: a damaged memory is logged and read as empty, as above */
-            this.log(`[gameslate] the build question's memory is damaged: ${errorText(e)}`);
+            this.log(`[mabel] the build question's memory is damaged: ${errorText(e)}`);
             return [];
         }
     }
@@ -90,7 +90,7 @@ export class BuildQuestion {
             e => !(e.gameId === entry.gameId && e.pluginId === entry.pluginId),
         );
         const next = declined ? [...others, entry] : others;
-        if (next.length > MAX_ENTRIES) return "GameSlate can't remember any more games";
+        if (next.length > MAX_ENTRIES) return "Mabel can't remember any more games";
         try {
             fs.mkdirSync(this.configDir, { recursive: true, mode: 0o700 });
             const tmp = `${this.file}.tmp`;
@@ -101,8 +101,8 @@ export class BuildQuestion {
         } catch (e) {
             /* Recovered: a memory that can't be written is logged and said, and the question
              * stays as it was */
-            this.log(`[gameslate] the build question's memory can't be written: ${errorText(e)}`);
-            return "GameSlate couldn't save that";
+            this.log(`[mabel] the build question's memory can't be written: ${errorText(e)}`);
+            return "Mabel couldn't save that";
         }
         this.entries = next;
         return null;

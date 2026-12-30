@@ -44,7 +44,7 @@ describe('the sdk files a plugin reaches: lint', { timeout: LINT_BUDGET_MS }, ()
         ['a dynamic import', "export const log = () => import('debug');"],
         ['a dynamic import of a subpath', "export const log = () => import('debug/src/node');"],
     ])('SDKREACH-04: refuses %s of debug', async (_, code) => {
-        expect(await lintIds(PLAIN, code)).toContain('gameslate/no-debug-module');
+        expect(await lintIds(PLAIN, code)).toContain('mabel/no-debug-module');
     });
 
     it('SDKREACH-04: leaves another module, a lookalike name and a host file no plugin reaches alone', async () => {
@@ -53,9 +53,9 @@ describe('the sdk files a plugin reaches: lint', { timeout: LINT_BUDGET_MS }, ()
             "export const b = require('zod');",
             "export const c = () => import('./debug');",
         );
-        expect(await lintIds(PLAIN, other)).not.toContain('gameslate/no-debug-module');
+        expect(await lintIds(PLAIN, other)).not.toContain('mabel/no-debug-module');
         expect(await lintIds(NODE_ONLY_HOST, "export const l = require('debug');")).not.toContain(
-            'gameslate/no-debug-module',
+            'mabel/no-debug-module',
         );
     });
 
@@ -79,7 +79,7 @@ describe('the sdk files a plugin reaches: lint', { timeout: LINT_BUDGET_MS }, ()
         ['a constructor', 'export const d = (p: number[]) => new Date(...p);'],
         ['.apply with a list', 'export const m = (xs: number[]) => Math.max.apply(null, xs);'],
     ])('SDKREACH-02: refuses %s with an unbounded argument count', async (_, code) => {
-        expect(await lintIds(PLAIN, code)).toContain('gameslate/no-spread-call');
+        expect(await lintIds(PLAIN, code)).toContain('mabel/no-spread-call');
     });
 
     it('SDKREACH-02: accepts what the build accepts: a marked statement, an array spread, a rest', async () => {
@@ -91,8 +91,8 @@ describe('the sdk files a plugin reaches: lint', { timeout: LINT_BUDGET_MS }, ()
             'export const a = (xs: number[]) => [...xs, 1];',
             'export const r = (...xs: number[]) => xs.length;',
         );
-        expect(await lintIds(PLAIN, marked)).not.toContain('gameslate/no-spread-call');
-        expect(await lintIds(PLAIN, fine)).not.toContain('gameslate/no-spread-call');
+        expect(await lintIds(PLAIN, marked)).not.toContain('mabel/no-spread-call');
+        expect(await lintIds(PLAIN, fine)).not.toContain('mabel/no-spread-call');
     });
 
     it('SDKREACH-02: reports a marker without a reason, as the build does', async () => {
@@ -100,14 +100,14 @@ describe('the sdk files a plugin reaches: lint', { timeout: LINT_BUDGET_MS }, ()
             '/* spread-ok: */',
             'export const m = (xy: [number, number]) => Math.min(...xy);',
         );
-        expect(await lintIds(PLAIN, code)).toContain('gameslate/no-spread-call');
+        expect(await lintIds(PLAIN, code)).toContain('mabel/no-spread-call');
     });
 
     it('SDKREACH-02: holds neither the host side, which runs in Node, nor the tests', async () => {
         const code = 'export const m = (xs: number[]) => Math.min(...xs);';
-        expect(await lintIds(NODE_ONLY_HOST, code)).not.toContain('gameslate/no-spread-call');
+        expect(await lintIds(NODE_ONLY_HOST, code)).not.toContain('mabel/no-spread-call');
         expect(await lintIds('packages/sdk/src/arrays.test.ts', code)).not.toContain(
-            'gameslate/no-spread-call',
+            'mabel/no-spread-call',
         );
     });
 });
@@ -127,7 +127,7 @@ async function scopeOf(file: string): Promise<{ debug: boolean; spread: boolean 
         debug:
             on('no-restricted-imports') &&
             (imports?.[1]?.paths ?? []).some(p => p.name === 'debug'),
-        spread: on('gameslate/no-spread-call'),
+        spread: on('mabel/no-spread-call'),
     };
 }
 

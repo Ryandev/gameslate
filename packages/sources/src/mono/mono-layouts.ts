@@ -1,4 +1,4 @@
-import type { MonoObjects } from '@gameslate/sdk';
+import type { MonoObjects } from '@mabelguide/sdk';
 
 /*
  * Where each Mono library keeps things, one entry per exact library (docs/specs/unity-mono.md,

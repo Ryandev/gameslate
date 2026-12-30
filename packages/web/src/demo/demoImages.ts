@@ -1,5 +1,5 @@
 import type { DemoRoute } from './demoData.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * `fetch` is not the only way the app reads the PC's files: pictures load through `<img src>`,

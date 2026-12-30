@@ -19,9 +19,9 @@ clipboard). Before either, the PC sends the page the records over the home netwo
 
 | Field | Controlled by | Goes to |
 |---|---|---|
-| The issue's title: "Problem report from GameSlate <version>" | the core | GitHub, in the link the tester opens; the clipboard |
+| The issue's title: "Problem report from Mabel <version>" | the core | GitHub, in the link the tester opens; the clipboard |
 | The tester's note | the player | same |
-| GameSlate's version (the PC's and the page's; the sdk is the one built into that version) and the OS as `process.platform` and arch | the core | same |
+| Mabel's version (the PC's and the page's; the sdk is the one built into that version) and the OS as `process.platform` and arch | the core | same |
 | Each record's `fault` (plugin or core) and kind, from a closed list | the core, from where it caught the failure (a plugin can provoke a kind by really doing it: about 4 bits) | same |
 | A plugin record's plugin id, version and contract (`sdkApi`) | the plugin's pinned manifest, fixed at install | same |
 | A plugin record's game id | the plugin's description at load, checked against its manifest's games, before any game is read | same |
@@ -60,8 +60,8 @@ release was installed when it failed, a few bits more for a plugin that updates 
   report's exact text, read-only, and a box for the tester's own note; the text shown changes with
   the note. Nothing leaves the PC or the page until the tester taps a button on the sheet.
   _(the maintainer, 2026-12-16, #37)_
-- **REPORTS-02** The sheet's **Open on GitHub (sends this text to GitHub)** opens GameSlate's
-  new-issue page on GitHub (`https://github.com/Ryandev/gameslate/issues/new`, a constant in the
+- **REPORTS-02** The sheet's **Open on GitHub (sends this text to GitHub)** opens Mabel's
+  new-issue page on GitHub (`https://github.com/mabelguide/mabelguide/issues/new`, a constant in the
   core, never a plugin's link), with the core-made title and, as the issue's body, the text the
   sheet shows, byte for byte. The link is opened with no referrer (`rel="noreferrer noopener"`,
   besides the daemon's `Referrer-Policy: no-referrer`), so the page's address doesn't go to
@@ -79,7 +79,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
   to the report sheet")_
 - **REPORTS-27** Once Copy has put the report on the clipboard, the sheet says what to do with
   it, in plain words that name no service: "Copied. Paste it in a message to the person who asked
-  you to test GameSlate." Where the text is left selected instead, the sheet says the same next
+  you to test Mabel." Where the text is left selected instead, the sheet says the same next
   step after "copy it yourself". Copy comes first on the sheet, before Open on GitHub, which is
   unchanged. _(the maintainer, 2026-12-18, #37: the first tester may have no GitHub account and
   sends reports back by pasting them into a direct message. Context, not a rule: Discord turns a
@@ -177,7 +177,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
   A call refused because the plugin is already switched off records nothing new; a description
   the core refuses at load is shown in the cog, as today, and an install's check records
   nothing. _(#27 review, findings 8, 11; spec review 2026-12-17, correctness 9-10)_
-- **REPORTS-17** An uncaught exception or unhandled rejection in the daemon (`gameslate serve`
+- **REPORTS-17** An uncaught exception or unhandled rejection in the daemon (`mabel serve`
   only: not a launch wrapper or a worker), or a failure of its start, writes a record before the
   daemon exits with 1: the kind (`uncaught-exception`, `unhandled-rejection`) and up to 3 frames
   of the daemon's own bundle, read from the error's stack after its own header line (the exact
@@ -205,7 +205,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
   gave up, never read from a message or a detail text. RetroArch not answering, or running
   another game or its BIOS, is expected and records nothing. No file, disc or process name and no
   RetroArch reply. _(#37 review, finding 11; spec review 2026-12-17, security 8, correctness 14)_
-- **REPORTS-22** The daemon bundle's source map (`dist/gameslate.mjs.map`) and the web build's
+- **REPORTS-22** The daemon bundle's source map (`dist/mabel.mjs.map`) and the web build's
   (`dist/web/assets/*.js.map`, not linked from the scripts), positions only with none of the
   sources' text, are built, deployed to the PC and packed in the tester's zip. The web maps are
   served on the home network like the rest of the app, which is open source.
@@ -233,7 +233,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
   problem what the plugin's code said when it threw (its error's message), the latest the daemon
   was given for that problem, as one line above its status: "The plugin said: “<its words>”",
   the label muted like the row's other details and the words in quotes, so they can't run on as
-  GameSlate's. A failed read says "The plugins' own words couldn't be read from the PC." The
+  Mabel's. A failed read says "The plugins' own words couldn't be read from the PC." The
   PC's own page is `isThisComputer` (`packages/daemon/src/network/access.ts`: a loopback socket, a
   loopback Host, no proxy header). A phone or tablet never gets it: it may be a guest's, and a plugin's text can carry
   what it read from the game's process (`.claude/rules/security-design.md`).
@@ -253,7 +253,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
   - **Kept in the daemon's memory only,** never written to disk: a restart forgets it (the PC's
     log still has it). A launch wrapper sends it beside its `bridge:problem` record; an older
     wrapper sends none, and the line is left out.
-  - _(#27 UI plan, 2026-12-13. #27's revised design said "on GameSlate's screens on the home
+  - _(#27 UI plan, 2026-12-13. #27's revised design said "on Mabel's screens on the home
     network"; narrowed to the PC's own page on 2026-12-19 because, since pairing (2026-12-18),
     any paired device can open Settings and only the PC is surely the player's.)_
 
@@ -358,7 +358,7 @@ Beside REPORTS-25, from its security review (#137):
 
 - _REPORTS-23 (not built: needs the manifest's `issues` field, an `SDK_API` bump) A plugin's
   record can be reported to its author's tracker on an allow-listed forge. Today every report
-  goes to GameSlate's tracker, with each record's `fault`._
+  goes to Mabel's tracker, with each record's `fault`._
 - _REPORTS-24 (not built: needs a pinned source map in the plugin's manifest, an `SDK_API` bump)
   A plugin frame is named through the plugin's own pinned source map. Today it's the line in the
   released `live.js`, which the author has at the release's tag._

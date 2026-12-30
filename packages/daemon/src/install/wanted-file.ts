@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { z } from 'zod';
-import { PluginIdSchema } from '@gameslate/sdk';
+import { PluginIdSchema } from '@mabelguide/sdk';
 
 /*
  * `plugins-wanted.json`: the installer's choice of plugins (PLUGINS-05), read once at the daemon's
@@ -76,7 +76,7 @@ export function readWantedFile(file: string, maxIds: number): WantedRead {
     if (ids.length > maxIds) {
         return {
             kind: 'unreadable',
-            reason: `it names more plugins than GameSlate holds (${maxIds})`,
+            reason: `it names more plugins than Mabel holds (${maxIds})`,
         };
     }
     return { kind: 'read', choice, fromZip: fromZip === true, byDefault: byDefault === true };

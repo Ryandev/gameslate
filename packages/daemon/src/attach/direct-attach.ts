@@ -1,24 +1,24 @@
-import type { GameState } from '@gameslate/sdk';
+import type { GameState } from '@mabelguide/sdk';
 import {
     currentOs,
     monotonicMs,
     openPluginSession,
     type PluginSession,
     processesOf,
-} from '@gameslate/sources';
+} from '@mabelguide/sources';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import type { FoundVersion } from '../unsupported-version.js';
 import { bridgeStateNeedsEnrich, enrichBridgeState } from '../pack/enrich-bridge-state.js';
 import { readProcStat, wrapperOf, type ReadProcStat } from './launch-descent.js';
-import { isGameSlateProcess, logRefused, neverReadNotice } from './never-read.js';
+import { isMabelProcess, logRefused, neverReadNotice } from './never-read.js';
 import { gameOnCommandLine, matchPluginForPid, type NoticeGame } from './process-match.js';
 import { notReadNotice } from './reading-blocks.js';
 import { waitsToRestart } from './restart-wait.js';
 import { windowsGameOnCommandLine } from './windows-command-line.js';
-import type { GameSlateDaemon } from '../server.js';
+import type { MabelDaemon } from '../server.js';
 
-export { isGameSlateProcess };
+export { isMabelProcess };
 
 export const DIRECT_POLL_MS = 200;
 /* /proc scans are cheap but not free: at most this often while looking for a game. */
@@ -31,15 +31,15 @@ const ENRICH_SCAN_INTERVAL_MS = 1500;
  */
 const ENRICH_MAX_INTERVAL_MS = 60_000;
 
-/** The Steam launch option that runs a game through GameSlate (README, install step 5). */
-export const STEAM_LAUNCH_OPTION = '~/.local/bin/gameslate run -- %command%';
+/** The Steam launch option that runs a game through Mabel (README, install step 5). */
+export const STEAM_LAUNCH_OPTION = '~/.local/bin/mabel run -- %command%';
 /**
- * What the player is told about a game GameSlate can read but didn't launch: memory is read only
- * from games launched through GameSlate ("Closing the sandbox" item 4). An emulated game's
+ * What the player is told about a game Mabel can read but didn't launch: memory is read only
+ * from games launched through Mabel ("Closing the sandbox" item 4). An emulated game's
  * platform may name its own launcher (`Platform.launcherHint`).
  */
-export function launchThroughGameSlate(title: string, launcherHint?: string): string {
-    const steam = `Launch ${title} through GameSlate to read it: in Steam, set its launch options to ${STEAM_LAUNCH_OPTION}`;
+export function launchThroughMabel(title: string, launcherHint?: string): string {
+    const steam = `Launch ${title} through Mabel to read it: in Steam, set its launch options to ${STEAM_LAUNCH_OPTION}`;
     return launcherHint ? `${steam} (${launcherHint})` : steam;
 }
 
@@ -65,7 +65,7 @@ function logIfNew(previous: string | null, what: string, e: unknown): string {
  * so its game is filled only once relaunched.
  *
  * While no wrapper is connected, it tells the player about a game it would read if it had been
- * launched through GameSlate, or one it can't read at all, instead of showing nothing.
+ * launched through Mabel, or one it can't read at all, instead of showing nothing.
  */
 export class DirectAttach {
     private attached: { pid: number; startTime: string } | null = null;
@@ -75,7 +75,7 @@ export class DirectAttach {
     private blocked: readonly PinnedSource[] = [];
     private lastScanAt = -Infinity;
     private lastAttachError: string | null = null;
-    /* whether the notice up now is this scan's "Launch <game> through GameSlate" */
+    /* whether the notice up now is this scan's "Launch <game> through Mabel" */
     private launchNoticeShown = false;
     /* the notice this scan last put up, so it takes back only that one */
     private said: string | null = null;
@@ -84,7 +84,7 @@ export class DirectAttach {
 
     constructor(
         private readonly daemon: Pick<
-            GameSlateDaemon,
+            MabelDaemon,
             | 'activeGame'
             | 'hasIpcBridge'
             | 'hasUnintroducedWrapper'
@@ -97,7 +97,7 @@ export class DirectAttach {
             titleOf: (gameId: string) => string;
             /** why the block file can't be used, said instead of "blocked" (SETTINGS-78) */
             blocksProblem?: () => string | null;
-            /** Where attach notices go (the gameslate command's stdout). */
+            /** Where attach notices go (the mabel command's stdout). */
             log: (line: string) => void;
             /** the sha1s of the game images emulators run, checked against their pins */
             hashes: ImageHashes;
@@ -152,7 +152,7 @@ export class DirectAttach {
             /* Reported: a timer's throw would stop the daemon: say so, rather than leave an old notice up */
             const message = logIfNew(this.lastAttachError, 'Process scan failed', e);
             this.lastAttachError = message;
-            this.say(`GameSlate couldn't check the running games: ${message}`);
+            this.say(`Mabel couldn't check the running games: ${message}`);
             return;
         }
         if (!bridge) {
@@ -210,7 +210,7 @@ export class DirectAttach {
         return state;
     }
 
-    /* The first game found that can't be read, and why: launched outside GameSlate, or a build
+    /* The first game found that can't be read, and why: launched outside Mabel, or a build
      * no plugin reads. Games a connected wrapper launched are its own to report. */
     private unreadGame(): UnreadGame | null {
         const wrappers = this.daemon.launchWrappers();
@@ -246,7 +246,7 @@ export class DirectAttach {
                 const title = this.host.titleOf(plugin.gameId);
                 return {
                     kind: 'not-launched',
-                    notice: launchThroughGameSlate(title, emulated?.platform.launcherHint),
+                    notice: launchThroughMabel(title, emulated?.platform.launcherHint),
                 };
             }
             if (unsupported === null && unsupportedDetail !== undefined) {
@@ -305,7 +305,7 @@ export class DirectAttach {
         if (live) {
             return {
                 kind: 'not-launched',
-                notice: launchThroughGameSlate(
+                notice: launchThroughMabel(
                     this.host.titleOf(live.plugin.gameId),
                     live.launcherHint,
                 ),
@@ -357,7 +357,7 @@ export class DirectAttach {
         return false;
     }
 
-    /** Process ids owned by this user, excluding GameSlate's own processes and kernel threads. */
+    /** Process ids owned by this user, excluding Mabel's own processes and kernel threads. */
     private ownProcessIds(): number[] {
         const processes = processesOf(currentOs());
         return processes.listPids().flatMap(pid => {
@@ -368,7 +368,7 @@ export class DirectAttach {
                 /* Recovered: the process exited between listing and stat. */
                 return [];
             }
-            if (isGameSlateProcess(processes.commandLine(pid), process.argv[1])) return [];
+            if (isMabelProcess(processes.commandLine(pid), process.argv[1])) return [];
             return [pid];
         });
     }

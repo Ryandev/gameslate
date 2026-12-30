@@ -5,16 +5,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import { deadlineIn } from '@gameslate/sources';
+import { deadlineIn } from '@mabelguide/sources';
 import {
     ServerWsMessageSchema,
     type GamePack,
     type GameState,
     type ServerWsMessage,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { NO_MISSION_LABELS } from './pack/mission-labels.js';
 import { PackCatalog, type PackProvider } from './pack/pack-views.js';
-import { GameSlateDaemon } from './server.js';
+import { MabelDaemon } from './server.js';
 
 /*
  * A saved session is replayed to screens only through the plugin build that read it. On
@@ -71,7 +71,7 @@ function savedSession(saved: object): void {
 /** What a screen connecting to an idle daemon gets before the heartbeat a second screen
  * triggers: the welcome (hello, and any views) is all sent before it. */
 async function welcomeFrames(packs: PackCatalog): Promise<ServerWsMessage[]> {
-    const daemon = new GameSlateDaemon({
+    const daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         configDir: tmp,
@@ -120,7 +120,7 @@ describe('the last session on an idle daemon', () => {
         const logged = err.mock.calls.map(c => String(c[0]));
         expect(logged.filter(l => l.includes('views failed'))).toEqual([]);
         expect(logged).toContain(
-            '[gameslate] Not showing the last session: g was saved by p 1.0.0, but p 2.0.0 is loaded',
+            '[mabel] Not showing the last session: g was saved by p 1.0.0, but p 2.0.0 is loaded',
         );
     });
 
@@ -213,7 +213,7 @@ describe('the last session on an idle daemon', () => {
         daemon.ingestGameStopped('h');
         expect(fs.existsSync(sessionFile())).toBe(false);
         expect(err.mock.calls.map(c => String(c[0]))).toEqual([
-            '[gameslate] Not keeping the session: no loaded plugin provides h',
+            '[mabel] Not keeping the session: no loaded plugin provides h',
         ]);
     });
 
@@ -243,7 +243,7 @@ describe('the last session on an idle daemon', () => {
             await daemon.stop();
         }
         expect(err.mock.calls.map(c => String(c[0]))).toContain(
-            "[gameslate] Not keeping the session: g's launch wrapper doesn't say which plugin build reads it",
+            "[mabel] Not keeping the session: g's launch wrapper doesn't say which plugin build reads it",
         );
     });
 });
@@ -251,8 +251,8 @@ describe('the last session on an idle daemon', () => {
 const sessionFile = () => path.join(tmp, 'last-session.json');
 const savedFile = (): unknown => JSON.parse(fs.readFileSync(sessionFile(), 'utf8'));
 
-function idleDaemon(packs: PackCatalog): GameSlateDaemon {
-    const daemon = new GameSlateDaemon({
+function idleDaemon(packs: PackCatalog): MabelDaemon {
+    const daemon = new MabelDaemon({
         /* nothing connects to it: the system's free port, never one a parallel test drew
          * (server-access.test.ts draws from 17310-18809, and on 2026-12-10 took this one) */
         port: 0,

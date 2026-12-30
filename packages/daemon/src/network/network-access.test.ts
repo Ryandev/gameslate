@@ -6,7 +6,7 @@ import os from 'node:os';
 import tls from 'node:tls';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type * as Sources from '@gameslate/sources';
+import type * as Sources from '@mabelguide/sources';
 import WebSocket, { WebSocketServer } from 'ws';
 import { CROSS_ORIGIN, isThisComputer } from './access.js';
 import { WINDOWS_PROGRAMS } from '../attach/windows-programs.js';
@@ -30,7 +30,7 @@ import {
 import type { CertificateReset } from '../tls/certificate-reset.js';
 import { PackCatalog } from '../pack/pack-views.js';
 import { PlayerStore } from '../player/player-store.js';
-import { GameSlateDaemon } from '../server.js';
+import { MabelDaemon } from '../server.js';
 
 /* Settings → Share with another device's "Let other devices on this network connect"
  * (docs/specs/network-access.md). A connection to this machine's own network address comes from
@@ -45,7 +45,7 @@ function networkAddress(): string {
 }
 const LAN = networkAddress();
 
-/** A request from GameSlate on the PC, as `isThisComputer` and `view` read one. */
+/** A request from Mabel on the PC, as `isThisComputer` and `view` read one. */
 const fromPc = { socket: { remoteAddress: '127.0.0.1' }, headers: { host: 'localhost:4310' } };
 
 /* What a proxy adds to a request it forwards (#46): `tailscale serve` sends the first and the
@@ -68,7 +68,7 @@ type Answer = { status: number; body: string; cookie: string };
 const HTTPS_NAME = 'gamingpc.local';
 /** The settings folder of the daemon the phone trusts: the latest started. */
 let phoneTrusts = '';
-/** GameSlate's certificate, read when asked: it is made when the switch first turns on. */
+/** Mabel's certificate, read when asked: it is made when the switch first turns on. */
 function phoneTls(): { ca?: string; servername: string } {
     const file = path.join(phoneTrusts, 'tls', 'authority.pem');
     return fs.existsSync(file)
@@ -205,7 +205,7 @@ function loopbackHandshake(port: number): Promise<'handshake' | 'closed'> {
     });
 }
 
-const running: Array<{ daemon: GameSlateDaemon; tmp: string }> = [];
+const running: Array<{ daemon: MabelDaemon; tmp: string }> = [];
 
 async function startDaemon(
     opts: {
@@ -219,7 +219,7 @@ async function startDaemon(
 ) {
     const tmp = opts.tmp ?? fs.mkdtempSync(path.join(os.tmpdir(), 'gs-network-'));
     const mdns = { starts: 0, stops: 0 };
-    const daemon = new GameSlateDaemon({
+    const daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         configDir: tmp,
@@ -270,9 +270,9 @@ afterEach(() => {
 });
 
 /* the daemon asks the current OS what the PC is: pinned to the OS the tests run on, or Linux
- * where there is none (a Mac, which GameSlate doesn't support) */
+ * where there is none (a Mac, which Mabel doesn't support) */
 const pinned = vi.hoisted(() => ({ platform: null as 'win32' | 'linux' | null }));
-vi.mock('@gameslate/sources', async importOriginal => {
+vi.mock('@mabelguide/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     return {
         ...actual,
@@ -291,7 +291,7 @@ describe('the network switch, off (the default)', () => {
         expect(fs.existsSync(path.join(tmp, 'tls'))).toBe(false);
         expect(await answers('127.0.0.1', port)).toBe(true);
         /* and no certificate to download (PAIRING-30) */
-        const crt = await request('127.0.0.1', port, { path: '/gameslate.crt' });
+        const crt = await request('127.0.0.1', port, { path: '/mabel.crt' });
         expect(crt.status).toBe(404);
         expect(crt.body).not.toMatch(/BEGIN|PRIVATE/);
     });
@@ -401,7 +401,7 @@ describe('turning it on', () => {
         expect(saved.lanAccess).toBe(true);
     });
 
-    it('NETWORK-05: a GameSlate started with it saved on listens on the network', async () => {
+    it('NETWORK-05: a Mabel started with it saved on listens on the network', async () => {
         const { port } = await startDaemon({ saved: true });
         expect(await answers(LAN, port)).toBe(true);
     });
@@ -443,7 +443,7 @@ describe('turning it on', () => {
             secure: true,
         });
         expect(paired.status).toBe(403);
-        expect(JSON.parse(paired.body).error).toMatch(/only from GameSlate on the PC itself/);
+        expect(JSON.parse(paired.body).error).toMatch(/only from Mabel on the PC itself/);
     });
 
     it.each([
@@ -503,7 +503,7 @@ describe('turning it on', () => {
         expect(mdns).toEqual({ starts: 1, stops: 1 });
     });
 
-    it("NETWORK-07: the daemon's own responder answers for its own gameslate-<pc>.local, with the LAN address a phone is given", async () => {
+    it("NETWORK-07: the daemon's own responder answers for its own mabel-<pc>.local, with the LAN address a phone is given", async () => {
         const { port } = await startDaemon({ ownMdns: true });
         await turn('127.0.0.1', port, true);
         expect(responder.calls).toEqual([[hostIdentity(os.hostname()).mdnsFqdn, getPrimaryLanIp]]);
@@ -605,7 +605,7 @@ describe('turning it off', () => {
     });
 });
 
-describe('kept on by the service (GAMESLATE_NETWORK_ACCESS=always)', () => {
+describe('kept on by the service (MABEL_NETWORK_ACCESS=always)', () => {
     it('NETWORK-08: listens on the network, says it is fixed, and refuses to turn off', async () => {
         const { port, mdns } = await startDaemon({ fixed: true });
         expect(await answers(LAN, port)).toBe(true);
@@ -734,7 +734,7 @@ describe('isNoIpv6', () => {
 /* Not a budget: RSA 2048 keys take from 50 ms to seconds on a loaded machine. */
 const KEYGEN_TIMEOUT_MS = 60_000;
 
-/** A stand-in for GameSlate's certificate's check (PAIRING-20). */
+/** A stand-in for Mabel's certificate's check (PAIRING-20). */
 const FINGERPRINT =
     'AAAA BBBB CCCC DDDD EEEE FFFF 0000 1111 2222 3333 4444 5555 6666 7777 8888 9999';
 const AUTHORITY = { fingerprint: FINGERPRINT, validUntil: '2046-12-13', endsEarly: false };
@@ -756,9 +756,9 @@ async function switchWith(o: {
     checkFailed?: () => boolean;
     /** the developer build: this computer only */
     loopbackOnly?: boolean;
-    /** whether GameSlate has a primary device (FIRSTRUN-04); unset: the switch is not asked */
+    /** whether Mabel has a primary device (FIRSTRUN-04); unset: the switch is not asked */
     hasMain?: () => boolean;
-    /** `gameslate certificate reset`'s (PAIRING-35) */
+    /** `mabel certificate reset`'s (PAIRING-35) */
     resetCertificate?: () => Omit<CertificateReset, 'landing'>;
 }) {
     const listened: Array<readonly string[]> = [];
@@ -928,7 +928,7 @@ describe('when a listener or the save fails', () => {
         s.server.close();
         expect(res.status).toBe(500);
         expect(JSON.parse(res.body).error).toBe(
-            "GameSlate couldn't listen on the network: listen EADDRINUSE 0.0.0.0:4310",
+            "Mabel couldn't listen on the network: listen EADDRINUSE 0.0.0.0:4310",
         );
         expect(s.listened.at(-1)).toEqual(listenAddresses(false));
         expect(s.saved).toEqual([true, false]);
@@ -944,19 +944,19 @@ describe('when a listener or the save fails', () => {
         await turn('127.0.0.1', s.port, true);
         s.server.close();
         expect(s.access.view(fromPc).problem).toBe(
-            "GameSlate couldn't listen on this computer: Another program is using port 4310. Restart GameSlate.",
+            "Mabel couldn't listen on this computer: Another program is using port 4310. Restart Mabel.",
         );
     });
 
     it("PAIRING-01: turning on where https can't start refuses, listens on the network not at all, and saves nothing", async () => {
         const s = await switchWith({
-            httpsStart: () => Promise.reject(new Error("GameSlate's certificate is half there")),
+            httpsStart: () => Promise.reject(new Error("Mabel's certificate is half there")),
         });
         const res = await turn('127.0.0.1', s.port, true);
         s.server.close();
         expect(res.status).toBe(500);
         expect(JSON.parse(res.body).error).toBe(
-            "GameSlate couldn't make its https certificate: GameSlate's certificate is half there",
+            "Mabel couldn't make its https certificate: Mabel's certificate is half there",
         );
         expect(s.listened).toEqual([]);
         expect(s.saved).toEqual([]);
@@ -973,13 +973,13 @@ describe('when a listener or the save fails', () => {
         expect(s.listened).toEqual([listenAddresses(false)]);
         expect(s.access.isOn).toBe(false);
         expect(s.access.view(fromPc).problem).toBe(
-            "GameSlate couldn't start https, so other devices can't connect: unreadable",
+            "Mabel couldn't start https, so other devices can't connect: unreadable",
         );
     });
 
     it("PAIRING-35: a certificate reset clears the https start's problem, and gives the landing link only while on", async () => {
         const made: Omit<CertificateReset, 'landing'> = {
-            made: { name: 'GameSlate on gamingpc 2026-12-19', ...AUTHORITY },
+            made: { name: 'Mabel on gamingpc 2026-12-19', ...AUTHORITY },
             replaced: { kind: 'unreadable', why: 'unreadable' },
         };
         const s = await switchWith({
@@ -1114,7 +1114,7 @@ describe('where it stands (PAIRING-20, 39)', () => {
         headers: { host: 'gamingpc.local:4310' },
     };
 
-    it("PAIRING-20: gives the PC's own page the secure link and GameSlate's certificate, and another device no certificate", async () => {
+    it("PAIRING-20: gives the PC's own page the secure link and Mabel's certificate, and another device no certificate", async () => {
         const s = await switchWith({ lan: true });
         s.server.close();
         expect(s.access.view(fromPc)).toMatchObject({
@@ -1132,7 +1132,7 @@ describe('where it stands (PAIRING-20, 39)', () => {
         const s = await switchWith({ lan: true, checkFailed: () => failed.now });
         s.server.close();
         const words =
-            "GameSlate couldn't check this PC's secure address just now, so it keeps using https://gamingpc.local:4310/. It tries again every minute.";
+            "Mabel couldn't check this PC's secure address just now, so it keeps using https://gamingpc.local:4310/. It tries again every minute.";
         expect(s.access.view(fromPc)).toHaveProperty('checkProblem', words);
         expect(s.access.view(fromPhone)).toHaveProperty('checkProblem', words);
         failed.now = false;
@@ -1140,7 +1140,7 @@ describe('where it stands (PAIRING-20, 39)', () => {
     });
 
     it(
-        "PAIRING-20: a started daemon's own view carries GameSlate's certificate's fingerprint and end, as the file holds them",
+        "PAIRING-20: a started daemon's own view carries Mabel's certificate's fingerprint and end, as the file holds them",
         async () => {
             const { daemon, port, tmp } = await startDaemon({ saved: true, claimed: false });
             const pem = fs.readFileSync(path.join(tmp, 'tls', 'authority.pem'), 'utf8');

@@ -6,7 +6,7 @@ What differs per OS about the network, behind the `Os` interface so the daemon n
 
 ## Decided
 
-- **GameSlate supports Linux and Windows only** (the maintainer, 2026-12-18,
+- **Mabel supports Linux and Windows only** (the maintainer, 2026-12-18,
   `plugin-architecture.md`).
 - **Which adapter's address a phone is given** is WINDOWS-13 (`windows.md`): not a virtual, VPN or
   link-local one on Windows; Linux leaves out loopback and the container bridges and tunnel.
@@ -25,8 +25,8 @@ What differs per OS about the network, behind the `Os` interface so the daemon n
   Which of the remaining outside IPv4 addresses is the PC's is OSNET-07 (WINDOWS-10, WINDOWS-13).
 - **OSNET-02** What the switch reports of the PC (`pcOs`) comes from the OS: `windows` on
   Windows, `other` on Linux. The daemon names no OS to decide it.
-- **OSNET-06** Whether a game is found running or launched through GameSlate (`findsRunningGames`)
-  comes from the OS: found running on Windows, launched through GameSlate on Linux. The words of a
+- **OSNET-06** Whether a game is found running or launched through Mabel (`findsRunningGames`)
+  comes from the OS: found running on Windows, launched through Mabel on Linux. The words of a
   program's permission follow it (SETTINGS-173); the daemon names no OS to decide it.
 - **OSNET-07** Among several such addresses the PC's is the one of the adapter that holds a default
   route, the OS's preferred first: the one its router, and so the player's phone, is on. The routes

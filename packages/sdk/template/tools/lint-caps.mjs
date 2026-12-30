@@ -7,7 +7,7 @@
  *
  * Tracked files and new ones git doesn't ignore are linted (`git ls-files --cached --others
  * --exclude-standard`), so a new file's warnings show here and not first in the full check; the
- * paths check-and-commit is committing (`GAMESLATE_COMMIT_PATHS`) count too. A folder with no cap is capped at 0/0. Caps only go down: raising one is a hand edit
+ * paths check-and-commit is committing (`MABEL_COMMIT_PATHS`) count too. A folder with no cap is capped at 0/0. Caps only go down: raising one is a hand edit
  * with a reason in the commit message. ESLint runs through its API, not its bin, so the script
  * works under Yarn's Plug'n'Play as under node_modules.
  */

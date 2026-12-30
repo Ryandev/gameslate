@@ -29,10 +29,10 @@ async function refusal(p: Promise<unknown>): Promise<string> {
 describe('fetchReleaseFile', () => {
     it("UPDATES-10: fetches only the core's releases on github.com and GitHub's asset hosts, over https", () => {
         expect(LATEST).toBe(
-            'https://github.com/Ryandev/gameslate/releases/latest/download/update-manifest.json',
+            'https://github.com/mabelguide/mabelguide/releases/latest/download/update-manifest.json',
         );
         expect(zipUrl('2.4.0')).toBe(
-            'https://github.com/Ryandev/gameslate/releases/download/v2.4.0/GameSlate-2.4.0-windows.zip',
+            'https://github.com/mabelguide/mabelguide/releases/download/v2.4.0/Mabel-2.4.0-windows.zip',
         );
         for (const ok of [
             LATEST,
@@ -41,14 +41,14 @@ describe('fetchReleaseFile', () => {
         ])
             expect(reachable(ok)).toBe(true);
         for (const bad of [
-            'http://github.com/Ryandev/gameslate/releases/latest/download/x',
-            'https://github.com/Ryandev/gameslate-n64/releases/latest/download/x',
-            'https://github.com/someone/gameslate/releases/download/v1/x',
-            'https://github.com/Ryandev/gameslate/issues/1',
-            'https://raw.githubusercontent.com/Ryandev/gameslate/main/x',
+            'http://github.com/mabelguide/mabelguide/releases/latest/download/x',
+            'https://github.com/mabelguide/mabelguide-n64/releases/latest/download/x',
+            'https://github.com/someone/mabel/releases/download/v1/x',
+            'https://github.com/mabelguide/mabelguide/issues/1',
+            'https://raw.githubusercontent.com/mabelguide/mabelguide/main/x',
             'https://objects.githubusercontent.com.evil.example/x',
-            'https://github.com:8443/Ryandev/gameslate/releases/x',
-            'https://user@github.com/Ryandev/gameslate/releases/x',
+            'https://github.com:8443/mabelguide/mabelguide/releases/x',
+            'https://user@github.com/mabelguide/mabelguide/releases/x',
             'not a url',
         ])
             expect({ bad, ok: reachable(bad) }).toEqual({ bad, ok: false });
@@ -58,10 +58,13 @@ describe('fetchReleaseFile', () => {
         const routes = new Map<string, FakeRoute>([
             [
                 LATEST,
-                { location: '/Ryandev/gameslate/releases/download/v2.4.0/update-manifest.json' },
+                {
+                    location:
+                        '/mabelguide/mabelguide/releases/download/v2.4.0/update-manifest.json',
+                },
             ],
             [
-                'https://github.com/Ryandev/gameslate/releases/download/v2.4.0/update-manifest.json',
+                'https://github.com/mabelguide/mabelguide/releases/download/v2.4.0/update-manifest.json',
                 { location: 'https://release-assets.githubusercontent.com/a?sig=1' },
             ],
             ['https://release-assets.githubusercontent.com/a?sig=1', Buffer.from('{}')],
@@ -87,7 +90,7 @@ describe('fetchReleaseFile', () => {
     });
 
     it("UPDATES-29: a redirect from the core's address to another owner's releases is followed", async () => {
-        const moved = 'https://github.com/NewOrg/gameslate-core/releases/download/v2.5.0/x.json';
+        const moved = 'https://github.com/NewOrg/mabelguide-core/releases/download/v2.5.0/x.json';
         const net = fakeFetch(
             new Map<string, FakeRoute>([
                 [LATEST, { location: moved }],
@@ -100,7 +103,7 @@ describe('fetchReleaseFile', () => {
     });
 
     it("UPDATES-29: the first request is the core's own address only, never another owner's", async () => {
-        const other = 'https://github.com/NewOrg/gameslate-core/releases/download/v2.5.0/x.json';
+        const other = 'https://github.com/NewOrg/mabelguide-core/releases/download/v2.5.0/x.json';
         const net = fakeFetch(new Map<string, FakeRoute>([[other, Buffer.from('{}')]]));
         expect(await refusal(fetchReleaseFile(net.fetch, other, 100))).toBe('wrong-host');
         const asset = 'https://release-assets.githubusercontent.com/a?sig=1';
@@ -110,20 +113,20 @@ describe('fetchReleaseFile', () => {
 
     it('UPDATES-30: a redirect to any other page, host, scheme, port or login is refused, unrequested', async () => {
         const bads = [
-            'https://github.com/NewOrg/gameslate/issues/1',
+            'https://github.com/NewOrg/mabel/issues/1',
             'https://github.com/login',
-            'https://github.com/NewOrg/gameslate/releases',
-            'https://github.com/NewOrg/gameslate/releasesx/download/x',
+            'https://github.com/NewOrg/mabel/releases',
+            'https://github.com/NewOrg/mabel/releasesx/download/x',
             'https://github.com/NewOrg/releases/x',
-            'https://github.com.evil.test/NewOrg/gameslate/releases/download/x',
-            'https://evilgithub.com/NewOrg/gameslate/releases/download/x',
-            'https://GitHub.com.evil.test/NewOrg/gameslate/releases/download/x',
-            'http://github.com/NewOrg/gameslate/releases/download/x',
-            'https://github.com:8443/NewOrg/gameslate/releases/download/x',
-            'https://user@github.com/NewOrg/gameslate/releases/download/x',
-            'https://user:pw@github.com/NewOrg/gameslate/releases/download/x',
-            'https://example.com/NewOrg/gameslate/releases/download/x',
-            'https://raw.githubusercontent.com/NewOrg/gameslate/releases/x',
+            'https://github.com.evil.test/NewOrg/mabel/releases/download/x',
+            'https://evilgithub.com/NewOrg/mabel/releases/download/x',
+            'https://GitHub.com.evil.test/NewOrg/mabel/releases/download/x',
+            'http://github.com/NewOrg/mabel/releases/download/x',
+            'https://github.com:8443/NewOrg/mabel/releases/download/x',
+            'https://user@github.com/NewOrg/mabel/releases/download/x',
+            'https://user:pw@github.com/NewOrg/mabel/releases/download/x',
+            'https://example.com/NewOrg/mabel/releases/download/x',
+            'https://raw.githubusercontent.com/NewOrg/mabel/releases/x',
         ];
         for (const bad of bads) {
             const net = fakeFetch(
@@ -145,19 +148,19 @@ describe('fetchReleaseFile', () => {
 
     it('UPDATES-34: only plain names, and no dot-dot, encoded slash or backslash in the path', async () => {
         const bads = [
-            'https://github.com/New%2FOrg/gameslate/releases/download/x',
+            'https://github.com/New%2FOrg/mabel/releases/download/x',
             'https://github.com/NewOrg/game%2Fslate/releases/download/x',
-            'https://github.com/NewOrg/gameslate/releases/%2e%2e/x',
-            'https://github.com/NewOrg/gameslate/releases/download/%2Fx',
-            'https://github.com/NewOrg/gameslate/releases/download/%5cx',
-            'https://github.com/NewOrg/gameslate/releases/../../evil/x/releases/y',
-            'https://github.com/NewOrg/gameslate/releases/a\\b',
-            'https://github.com/../gameslate/releases/x',
-            'https://github.com/./gameslate/releases/x',
+            'https://github.com/NewOrg/mabel/releases/%2e%2e/x',
+            'https://github.com/NewOrg/mabel/releases/download/%2Fx',
+            'https://github.com/NewOrg/mabel/releases/download/%5cx',
+            'https://github.com/NewOrg/mabel/releases/../../evil/x/releases/y',
+            'https://github.com/NewOrg/mabel/releases/a\\b',
+            'https://github.com/../mabelguide/releases/x',
+            'https://github.com/./mabel/releases/x',
             'https://github.com/NewOrg/../releases/x',
-            'https://github.com/New Org/gameslate/releases/x',
-            'https://github.com/New_Org/gameslate/releases/x',
-            `https://github.com/${'a'.repeat(40)}/gameslate/releases/x`,
+            'https://github.com/New Org/mabel/releases/x',
+            'https://github.com/New_Org/mabel/releases/x',
+            `https://github.com/${'a'.repeat(40)}/mabel/releases/x`,
             `https://github.com/NewOrg/${'a'.repeat(101)}/releases/x`,
         ];
         for (const bad of bads) {
@@ -226,7 +229,7 @@ describe('fetchReleaseFile', () => {
 
     it('UPDATES-29: an asset host never leads on to a github.com address', async () => {
         const asset = 'https://release-assets.githubusercontent.com/a?sig=1';
-        const back = 'https://github.com/NewOrg/gameslate/releases/download/x';
+        const back = 'https://github.com/NewOrg/mabel/releases/download/x';
         const net = fakeFetch(
             new Map<string, FakeRoute>([
                 [LATEST, { location: asset }],

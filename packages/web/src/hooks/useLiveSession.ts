@@ -13,7 +13,7 @@ import {
     type UnsupportedVersion,
     type SessionEvent,
     type SpotlightTarget,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { z } from 'zod';
 import { eventsKeyForGame, loadJson, STORAGE_KEYS } from '../settings/appConfig.js';
 import type { ConnStatus, LiveSink, PcFacts } from '../session/liveMessages.js';

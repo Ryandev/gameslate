@@ -1,4 +1,4 @@
-import type { PluginManifest } from '@gameslate/sdk';
+import type { PluginManifest } from '@mabelguide/sdk';
 import type { FileGrants } from '../plugins/file-grants.js';
 import type { FetchFn } from './fetch-plugin.js';
 import type * as known from './known-plugins.js';

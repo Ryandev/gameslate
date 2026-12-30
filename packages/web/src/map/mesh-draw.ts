@@ -1,4 +1,4 @@
-import type { MapLayer } from '@gameslate/sdk';
+import type { MapLayer } from '@mabelguide/sdk';
 import type { Camera3DAngles } from './map-projection.js';
 import { gammaFor, magFilterFor } from './mesh-look.js';
 import { compileProgram, withoutIndices, type ParsedMeshData } from './mesh-gl.js';

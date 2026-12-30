@@ -1,4 +1,4 @@
-import type { MapLandmark, NavLink, PinCategory, Position3D } from '@gameslate/sdk';
+import type { MapLandmark, NavLink, PinCategory, Position3D } from '@mabelguide/sdk';
 import type { NavMap, Spot } from './navMap.js';
 import { orderStops } from './order.js';
 

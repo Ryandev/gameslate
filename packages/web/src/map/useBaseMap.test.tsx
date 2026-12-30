@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { guardNotNull, meshWithCells } from '@gameslate/sdk';
+import { guardNotNull, meshWithCells } from '@mabelguide/sdk';
 import { useBaseMap } from './useBaseMap.js';
 import { meshBuffers, type ParsedMeshData } from './mesh-gl.js';
 import type * as MeshGl from './mesh-gl.js';
@@ -100,7 +100,7 @@ describe('MAP-97: a layer that hides cells is drawn by its mesh only once it is 
         expect(h.log).not.toHaveBeenCalled();
     });
 
-    it('an unreadable mesh is logged under gameslate:map, not rejected, and leaves the plan drawn', async () => {
+    it('an unreadable mesh is logged under mabel:map, not rejected, and leaves the plan drawn', async () => {
         const boom = new Error('GS3D: cut short');
         h.load.mockRejectedValue(boom);
         const unhandled = vi.fn();

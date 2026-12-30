@@ -1,4 +1,4 @@
-import type { SpoilerLevel } from '@gameslate/sdk';
+import type { SpoilerLevel } from '@mabelguide/sdk';
 
 /*
  * The picture of a walkthrough step (MISSIONS-42 to 44): the piece of its place's own map around

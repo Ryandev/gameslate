@@ -1,11 +1,11 @@
-import { osFor, type Os } from '@gameslate/sources';
+import { osFor, type Os } from '@mabelguide/sources';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type * as Sources from '@gameslate/sources';
-import { UninstallPostResponseSchema, UninstallResponseSchema } from '@gameslate/sdk';
+import type * as Sources from '@mabelguide/sources';
+import { UninstallPostResponseSchema, UninstallResponseSchema } from '@mabelguide/sdk';
 import {
     daemonUninstall,
     failureOf,
@@ -22,7 +22,7 @@ import { findRoute } from '../http/routes.js';
 /* the OS the daemon's own wiring asks (`daemonUninstall`): pinned by the test that checks it,
  * the real one elsewhere */
 const pinned = vi.hoisted(() => ({ platform: null as 'win32' | 'linux' | null }));
-vi.mock('@gameslate/sources', async importOriginal => {
+vi.mock('@mabelguide/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     return {
         ...actual,
@@ -31,11 +31,11 @@ vi.mock('@gameslate/sources', async importOriginal => {
     };
 });
 
-/* Settings → Uninstall GameSlate (docs/specs/uninstall.md). The routes run on a real server on
+/* Settings → Uninstall Mabel (docs/specs/uninstall.md). The routes run on a real server on
  * 127.0.0.1: a request from the PC is one with a loopback socket and Host; another device is
  * stood in for by a non-loopback Host or a proxy header, which `isThisComputer` refuses alike. */
 
-const FOLDER = 'C:\\Users\\user\\AppData\\Local\\Programs\\GameSlate';
+const FOLDER = 'C:\\Users\\user\\AppData\\Local\\Programs\\Mabel';
 
 describe('the uninstaller’s start', () => {
     it('UNINSTALL-05: silent, with /REMOVEDATA only when the data goes', () => {
@@ -60,7 +60,7 @@ describe('the uninstaller’s start', () => {
         expect(failureOf(new Error('anything else'))).toBe('failed');
     });
 
-    it('UNINSTALL-05: the child is detached, holds none of GameSlate’s output, and runs in the temporary folder', async () => {
+    it('UNINSTALL-05: the child is detached, holds none of Mabel’s output, and runs in the temporary folder', async () => {
         const work = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-uninstall-start-'));
         try {
             const out = path.join(work, 'where.txt');
@@ -78,11 +78,11 @@ describe('the uninstaller’s start', () => {
                 await new Promise(r => setTimeout(r, 100));
             const [cwd, stdoutDevice, pid, group] = fs.readFileSync(out, 'utf8').split('\n');
             expect(fs.realpathSync(cwd ?? '')).toBe(fs.realpathSync(os.tmpdir()));
-            /* stdio ignored: its stdout is the null device, never GameSlate's log file or
+            /* stdio ignored: its stdout is the null device, never Mabel's log file or
              * output (Windows has no /dev/null to compare with: CI's Linux job holds it) */
             if (process.platform !== 'win32')
                 expect(stdoutDevice).toBe(String(fs.statSync('/dev/null').rdev));
-            /* detached: it leads its own group, so stopping GameSlate's doesn't stop it */
+            /* detached: it leads its own group, so stopping Mabel's doesn't stop it */
             if (process.platform === 'linux') expect(group).toBe(pid);
         } finally {
             fs.rmSync(work, { recursive: true, force: true });
@@ -162,9 +162,9 @@ function fakeDeps(over: Partial<UninstallDeps> = {}) {
     const deps: UninstallDeps = {
         desktop: osFor('win32').desktop,
         home,
-        configDir: path.join(home, '.config', 'gameslate'),
-        localAssetsDir: path.join(home, '.local', 'share', 'gameslate', 'local-assets'),
-        installedRoot: path.join(home, '.local', 'share', 'gameslate', 'installed'),
+        configDir: path.join(home, '.config', 'mabel'),
+        localAssetsDir: path.join(home, '.local', 'share', 'mabel', 'local-assets'),
+        installedRoot: path.join(home, '.local', 'share', 'mabel', 'installed'),
         findInstall: () =>
             Promise.resolve({
                 install: { kind: 'installer', folder: FOLDER },
@@ -255,12 +255,12 @@ describe('GET /api/uninstall', () => {
     it('UNINSTALL-03, UNINSTALL-10: the PC gets the install, the data folders, a moved folder, its certificates, and no size (SETTINGS-433)', async () => {
         const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-uninstall-home-'));
         try {
-            const configDir = path.join(home, '.config', 'gameslate');
+            const configDir = path.join(home, '.config', 'mabel');
             const localAssetsDir = path.join(home, 'elsewhere', 'local-assets');
             fs.mkdirSync(path.join(configDir, 'tls'), { recursive: true });
             fs.mkdirSync(localAssetsDir, { recursive: true });
             fs.writeFileSync(path.join(localAssetsDir, 'x.png'), Buffer.alloc(42));
-            const installedRoot = path.join(home, '.local', 'share', 'gameslate', 'installed');
+            const installedRoot = path.join(home, '.local', 'share', 'mabel', 'installed');
             const { deps } = fakeDeps({ home, configDir, localAssetsDir, installedRoot });
             const port = await serve(new UninstallRoutes(deps));
             const a = await ask(port);
@@ -269,11 +269,7 @@ describe('GET /api/uninstall', () => {
             expect(UninstallResponseSchema.parse(a.json)).toEqual({
                 here: true,
                 install: { kind: 'installer', folder: FOLDER },
-                dataFolders: [
-                    '~\\.config\\gameslate',
-                    '~\\.local\\share\\gameslate',
-                    '~\\.cache\\gameslate',
-                ],
+                dataFolders: ['~\\.config\\mabel', '~\\.local\\share\\mabel', '~\\.cache\\mabel'],
                 movedFolders: [localAssetsDir],
                 certificates: true,
                 started: false,
@@ -288,17 +284,13 @@ describe('GET /api/uninstall', () => {
         try {
             const { deps } = fakeDeps({
                 home,
-                configDir: path.join(home, '.config', 'gameslate'),
+                configDir: path.join(home, '.config', 'mabel'),
                 desktop: osFor('linux').desktop,
             });
             const port = await serve(new UninstallRoutes(deps));
             const view = UninstallResponseSchema.parse((await ask(port)).json);
             expect(view).toMatchObject({
-                dataFolders: [
-                    '~/.config/gameslate',
-                    '~/.local/share/gameslate',
-                    '~/.cache/gameslate',
-                ],
+                dataFolders: ['~/.config/mabel', '~/.local/share/mabel', '~/.cache/mabel'],
             });
         } finally {
             fs.rmSync(home, { recursive: true, force: true });
@@ -319,9 +311,9 @@ describe('GET /api/uninstall', () => {
                 expect(view).toMatchObject({
                     here: true,
                     dataFolders: [
-                        ['~', '.config', 'gameslate'].join(sep),
-                        ['~', '.local', 'share', 'gameslate'].join(sep),
-                        ['~', '.cache', 'gameslate'].join(sep),
+                        ['~', '.config', 'mabel'].join(sep),
+                        ['~', '.local', 'share', 'mabel'].join(sep),
+                        ['~', '.cache', 'mabel'].join(sep),
                     ],
                 });
             } finally {
@@ -333,7 +325,7 @@ describe('GET /api/uninstall', () => {
     it('UNINSTALL-03: no certificates are said as such', async () => {
         const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-uninstall-home-'));
         try {
-            const configDir = path.join(home, '.config', 'gameslate');
+            const configDir = path.join(home, '.config', 'mabel');
             const { deps } = fakeDeps({ home, configDir, localAssetsDir: undefined });
             const port = await serve(new UninstallRoutes(deps));
             const view = UninstallResponseSchema.parse((await ask(port)).json);
@@ -348,7 +340,7 @@ describe('GET /api/uninstall', () => {
         const { deps } = fakeDeps({
             log: line => logged.push(line),
             findInstall: () =>
-                Promise.reject(new Error('C:\\Users\\user\\GameSlate holds 2 uninstall records')),
+                Promise.reject(new Error('C:\\Users\\user\\Mabel holds 2 uninstall records')),
         });
         const port = await serve(new UninstallRoutes(deps));
         const a = await ask(port);
@@ -416,7 +408,7 @@ describe('POST /api/uninstall', () => {
         });
     });
 
-    it('UNINSTALL-05: a GameSlate the installer didn’t put in, or one already stopping, starts nothing', async () => {
+    it('UNINSTALL-05: a Mabel the installer didn’t put in, or one already stopping, starts nothing', async () => {
         const unpacked = fakeDeps({
             findInstall: () =>
                 Promise.resolve({

@@ -18,7 +18,7 @@ import {
     type PinRule,
     type VariantShuffling,
     type SessionEvent,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { getLandmarkDoneState, isDonePlace, isLandmarkHidden, makePinKey } from '../ai/llm.js';
 import { inShownCategory, leftOutOfList, type CategoryShown } from '../map/pinVisibility.js';
 import { noteLayer } from '../map/map-focus.js';
@@ -275,7 +275,7 @@ const SPOILER_LEVEL_RULE: Record<SpoilerScope['level'], string> = {
 function guidanceLines(p: SystemPromptParams): string[] {
     const { maxTier } = p;
     return [
-        `You are GameSlate, an authoritative printed-field-manual companion for the game whose title is in the GAME section.`,
+        `You are Mabel, an authoritative printed-field-manual companion for the game whose title is in the GAME section.`,
         `GUIDING & SPOILER RULES:`,
         `1. Use your deep, accurate knowledge of that game for the player's CURRENT area (LIVE_STATE's "location") — including specific items, secrets, ledges, switches, characters, and room layouts. NEVER say "my notes don't cover this" or refuse to explain a spot in the current area. When a pin has "context" in MAP_LANDMARKS, that is the game's own map data for that exact spot: use it to tell the spot apart from similar ones and to describe the way there. A pin's "links" say what connects to what ("Opened by" a switch, "Through" a door): when the player asks how to open or reach something, follow its links to the pin that does it, name that pin, and offer a waypoint to it.`,
         `2. Ground your advice in LIVE_STATE: check what items, abilities and conditions (LIVE_STATE's "timeOrDifficulty", when present) the player actually has right now. If reaching a spot requires something they do NOT yet have in LIVE_STATE, tell them clearly what is needed without spoiling late-game plot twists.`,

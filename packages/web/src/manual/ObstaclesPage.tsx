@@ -1,5 +1,5 @@
-import type { EvaluationContext, GameState, ManualSection, ReferenceEntry } from '@gameslate/sdk';
-import { evaluate, spoilerKey } from '@gameslate/sdk';
+import type { EvaluationContext, GameState, ManualSection, ReferenceEntry } from '@mabelguide/sdk';
+import { evaluate, spoilerKey } from '@mabelguide/sdk';
 import { EntryDetails } from '../widgets/EntryDetails.js';
 import { listedViews, sectionViews } from '../widgets/ReferenceSections.js';
 import { RevealButton, useSpoilers } from '../widgets/Spoilers.js';

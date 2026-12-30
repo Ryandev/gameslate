@@ -15,7 +15,7 @@ const runFind = (dir: string, flags: ReadonlyMap<string, string>) =>
 import { refsTouching } from '../common/code-refs.js';
 
 describe('drive find on a snapshot folder', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-find-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-find-'));
     const write = (frame: string, count: number) => {
         fs.mkdirSync(path.join(dir, frame));
         const ram = Buffer.alloc(32);
@@ -102,7 +102,7 @@ describe('drive find on a snapshot folder', () => {
 });
 
 /*
- * Acceptance: rediscover Yoshi's Story's known addresses (gameslate-n64's ys-addresses.ts) from
+ * Acceptance: rediscover Yoshi's Story's known addresses (mabelguide-n64's ys-addresses.ts) from
  * Bobmario511's 100% TAS replayed in BizHawk 2.9.1 (`drive tas --emulator bizhawk`, the Core 1
  * deviation copy, docs/emulator-driving.md). The snapshots are game data, so this runs only on a
  * machine that made them. With the triage decomp's build and a MIPS objdump
@@ -110,7 +110,7 @@ describe('drive find on a snapshot folder', () => {
  */
 const YS_SNAPSHOTS = path.join(
     os.homedir(),
-    '.cache/gameslate/snapshots/b13072fef6c6df48c07d8822c01e5bc59036f6da/98290d4231ce-bizhawk-2.9.1',
+    '.cache/mabel/snapshots/b13072fef6c6df48c07d8822c01e5bc59036f6da/98290d4231ce-bizhawk-2.9.1',
 );
 const FRUIT = 0x800f89d0;
 const MELONS = 0x800f8960;

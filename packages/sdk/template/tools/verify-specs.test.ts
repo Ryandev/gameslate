@@ -1,13 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
-import { expandEnv, VerifySpecSchema } from '@gameslate/sdk/host';
+import { expandEnv, VerifySpecSchema } from '@mabelguide/sdk/host';
 import { describe, expect, it } from 'vitest';
 
 /*
- * The repo's `gameslate-plugin verify` specs (verify/*.json): machine paths, GameSlate's bundle
+ * The repo's `mabel-plugin verify` specs (verify/*.json): machine paths, Mabel's bundle
  * included, come from `${NAME}`s set on the machine that runs them, listed in .env.local.example.
- * Why: gameslate-shipofharkinian's test (2026-12-07); gameslate-n64 had 14 specs and no check.
+ * Why: mabelguide-shipofharkinian's test (2026-12-07); mabelguide-n64 had 14 specs and no check.
  */
 const ROOT = path.resolve(import.meta.dirname, '..');
 const VERIFY = path.join(ROOT, 'verify');
@@ -57,25 +57,25 @@ const listed = new Set(
 );
 
 describe('verify specs', () => {
-    const spec = (gameslate: string, emulator: string) =>
+    const spec = (mabel: string, emulator: string) =>
         JSON.stringify({
             game: 'g',
-            gameslate,
+            mabel,
             emulator: { command: [emulator, '${ROMS}/game.bin'] },
             expect: { phase: 'in_stage' },
         });
 
     it.each([
-        ['every path from the environment', spec('${GAMESLATE}', '${RETROARCH}'), []],
-        ['an emulator on the PATH', spec('${GAMESLATE}', 'retroarch'), []],
+        ['every path from the environment', spec('${MABEL}', '${RETROARCH}'), []],
+        ['an emulator on the PATH', spec('${MABEL}', 'retroarch'), []],
         [
             'the bundle written in',
-            spec('/opt/gs/gameslate.mjs', '${RETROARCH}'),
-            ['gameslate: /opt/gs/gameslate.mjs is written in: use a ${NAME}'],
+            spec('/opt/gs/mabel.mjs', '${RETROARCH}'),
+            ['mabel: /opt/gs/mabel.mjs is written in: use a ${NAME}'],
         ],
         [
             'the emulator written in',
-            spec('${GAMESLATE}', '/usr/bin/retroarch'),
+            spec('${MABEL}', '/usr/bin/retroarch'),
             ['emulator.command[0]: /usr/bin/retroarch is written in: use a ${NAME}'],
         ],
         [
@@ -84,23 +84,23 @@ describe('verify specs', () => {
                 game: 'g',
                 emulator: {
                     command: ['flatpak', 'run', 'org.libretro.RetroArch', '--config=~/ra.cfg'],
-                    launchPrefix: ['/opt/gameslate/bin/gameslate', 'run', '--'],
+                    launchPrefix: ['/opt/mabel/bin/mabel', 'run', '--'],
                 },
                 ui: 'http://localhost:4310/',
                 expect: { phase: 'in_stage' },
             }),
             [
                 'emulator.command[3]: --config=~/ra.cfg is written in: use a ${NAME}',
-                'emulator.launchPrefix[0]: /opt/gameslate/bin/gameslate is written in: use a ${NAME}',
+                'emulator.launchPrefix[0]: /opt/mabel/bin/mabel is written in: use a ${NAME}',
             ],
         ],
         [
             'a variable not listed',
-            spec('${GAMESLATE}', '${MY_EMU}'),
+            spec('${MABEL}', '${MY_EMU}'),
             ["${MY_EMU} isn't in .env.local.example"],
         ],
     ])('%s', (_, text, problems) => {
-        expect(specProblems(text, new Set(['GAMESLATE', 'RETROARCH', 'ROMS']))).toEqual(problems);
+        expect(specProblems(text, new Set(['MABEL', 'RETROARCH', 'ROMS']))).toEqual(problems);
     });
 
     it.each(specFiles)(

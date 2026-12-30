@@ -3,7 +3,7 @@ import {
     ReferenceSectionSchema,
     type PadUse,
     type ReferenceEntry,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';

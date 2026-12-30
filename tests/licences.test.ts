@@ -25,7 +25,7 @@ const licenceField = (dir: string): string | undefined =>
         .object({ license: z.string().optional() })
         .parse(JSON.parse(read(path.join(dir, 'package.json')))).license;
 
-describe("GameSlate's licence", () => {
+describe("Mabel's licence", () => {
     it("LICENCE-01: is the FSF's GPL-3 text, and every package of the app says so", () => {
         expect(createHash('sha256').update(read('LICENSE')).digest('hex')).toBe(GPL_3_SHA256);
         const app = fs.readdirSync(path.join(ROOT, 'packages')).filter(name => name !== 'sdk');
@@ -51,7 +51,7 @@ describe("GameSlate's licence", () => {
         const guidance = files.split('\n').filter(f => f.endsWith('.md'));
         expect(guidance).toContain('packages/sdk/template/AGENTS.plugin.md');
         const callsItMit =
-            /\b(GameSlate|app|core|engine|plugins?|it) (is|are) MIT\b|\b(this|own) MIT code|\| Engine \|[^|]*\| MIT \|/i;
+            /\b(Mabel|app|core|engine|plugins?|it) (is|are) MIT\b|\b(this|own) MIT code|\| Engine \|[^|]*\| MIT \|/i;
         expect(guidance.filter(f => callsItMit.test(read(f).replace(/\s+/g, ' ')))).toEqual([]);
     });
 
@@ -68,7 +68,7 @@ describe("GameSlate's licence", () => {
 const SDK = 'packages/sdk/';
 const PUBLISHED = /^packages\/sdk\/(src|build|bin|template)\/.*\.(ts|mts|tsx|mjs|js)$/;
 const UNPUBLISHED = /^packages\/sdk\/src\/(.*\/)?(testing\/|[^/]*\.test\.ts$)/;
-const APP_PACKAGE = /^@gameslate\/(?!sdk(\/|$))/;
+const APP_PACKAGE = /^@mabelguide\/(?!sdk(\/|$))/;
 
 /** Every import by which a file the sdk publishes would bring in the app's code. */
 function reachesTheApp(root: string, env: NodeJS.ProcessEnv = process.env): string[] {
@@ -107,15 +107,15 @@ describe('the sdk', () => {
         };
         try {
             execFileSync('git', ['init', '-q'], { cwd: dir, env });
-            const app = "import { a } from '@gameslate/sources';\n";
+            const app = "import { a } from '@mabelguide/sources';\n";
             write('packages/sdk/src/map/a.ts', "import { b } from '../../../../tools/b.mjs';\n");
             write('packages/sdk/template/plugin/b.ts', app);
-            write('packages/sdk/src/map/ok.ts', "import '../b.js';\nimport '@gameslate/sdk';\n");
+            write('packages/sdk/src/map/ok.ts', "import '../b.js';\nimport '@mabelguide/sdk';\n");
             write('packages/sdk/src/map/a.test.ts', app);
             write('packages/sdk/src/host/testing/fake.ts', app);
             expect(reachesTheApp(dir, env).sort()).toEqual([
                 'packages/sdk/src/map/a.ts: ../../../../tools/b.mjs',
-                'packages/sdk/template/plugin/b.ts: @gameslate/sources',
+                'packages/sdk/template/plugin/b.ts: @mabelguide/sources',
             ]);
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
@@ -132,7 +132,7 @@ async function licenceFilesOf(mode: string): Promise<Map<string, unknown>> {
         web,
     );
     const plugins = (loaded?.config.plugins ?? []).flat() as Plugin[];
-    const plugin = plugins.find(p => p.name === 'gameslate-own-licence');
+    const plugin = plugins.find(p => p.name === 'mabel-own-licence');
     const written = new Map<string, unknown>();
     const emitFile = (file: { fileName: string; source: unknown }): void => {
         written.set(file.fileName, file.source);
@@ -220,7 +220,7 @@ describe('work by others in what we ship', () => {
             .object({ files: z.array(z.string()) })
             .parse(JSON.parse(read('packages/sdk/package.json')));
         expect(files).toContain('THIRD_PARTY_NOTICES.md');
-        expect(read(PAD)).toContain('see THIRD_PARTY_NOTICES.md in @gameslate/sdk */');
+        expect(read(PAD)).toContain('see THIRD_PARTY_NOTICES.md in @mabelguide/sdk */');
         /* the same section as the app's own notices: a copy that must exist, as npm takes only the
          * sdk's folder */
         const section = /^## LambBrainz[\s\S]*?(?=\n## |$(?![\s\S]))/m;

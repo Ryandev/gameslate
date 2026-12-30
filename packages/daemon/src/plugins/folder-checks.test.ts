@@ -3,7 +3,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pluginPermissions, type ReadPlace } from '@gameslate/sdk';
+import { pluginPermissions, type ReadPlace } from '@mabelguide/sdk';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { recordRun } from '../assets/build-record.js';
 import { placesOfGame } from '../game-folders/agreed-folders.js';

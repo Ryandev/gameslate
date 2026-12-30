@@ -1,6 +1,6 @@
-import type { JobStatus, PluginView } from '@gameslate/sdk';
+import type { JobStatus, PluginView } from '@mabelguide/sdk';
 
-/* What GameSlate is busy with, as the cog's bar and Settings' first row say it (NOTICE-01 to 10).
+/* What Mabel is busy with, as the cog's bar and Settings' first row say it (NOTICE-01 to 10).
  * The PC lists one job, a map build of any game (GET /api/plugins). */
 
 export interface Busy {

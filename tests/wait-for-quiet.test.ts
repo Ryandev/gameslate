@@ -282,7 +282,7 @@ describe('markers on disk', () => {
     it('sits in one folder per user on Linux, whatever TMPDIR says', () => {
         vi.stubEnv('TMPDIR', '/home/user/tmp');
         try {
-            expect(markerDir('linux', 1000)).toBe('/tmp/gameslate-full-checks-1000');
+            expect(markerDir('linux', 1000)).toBe('/tmp/mabel-full-checks-1000');
         } finally {
             vi.unstubAllEnvs();
         }

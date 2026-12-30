@@ -59,7 +59,7 @@ beforeEach(() => {
         fs.mkdirSync(path.dirname(path.join(home, rel)), { recursive: true });
         fs.writeFileSync(path.join(home, rel), body);
     }
-    root = path.join(home, '.local/share/gameslate-dev/rpcs3-headless');
+    root = path.join(home, '.local/share/mabel-dev/rpcs3-headless');
 });
 
 afterEach(() => fs.rmSync(home, { recursive: true, force: true }));

@@ -1,4 +1,4 @@
-import type { JobStatus, PluginView } from '@gameslate/sdk';
+import type { JobStatus, PluginView } from '@mabelguide/sdk';
 import { mapsAreOlder } from '../map/mapsCode.js';
 
 /* What Settings → Games shows, made from the plugin list the PC sends (SETTINGS-371 to 376). The
@@ -167,7 +167,7 @@ function mapsHeadlineOf(game: PluginGame, job: JobStatus | null): MapsHeadline {
     }
     if (folder === null) {
         const headline = !buildsMaps(game)
-            ? 'GameSlate builds no maps for this game'
+            ? 'Mabel builds no maps for this game'
             : game.found != null
               ? `A folder was found for ${game.title}: it waits for your answer`
               : 'No game files were found to build maps from';

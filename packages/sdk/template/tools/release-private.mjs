@@ -16,7 +16,7 @@ const HOME_FOLDER = /[\\/](?:home|Users)[\\/]+(?!user\b)\w/;
 /* a mounted drive, or a drive's letter; a web address's path is neither */
 const DRIVE = /(?<![\w.:/-])\/(?:mnt|media|run\/media|Volumes)\/\w|(?<!\w)[A-Za-z]:(?:\\+|\/)\w/;
 /* the names every player's own app has */
-const OWN_NAMES = new Set(['env', 'gameslate', 'mabel']);
+const OWN_NAMES = new Set(['env', 'mabel', 'mabel']);
 const MACHINE = /\b([\w-]+)\.(?:lan|local|localdomain|home\.arpa)(?![\w-]|\.\w)/gi;
 /* name@host, with or without a dot; "sdk@0.8.0" and "checkout@v7" are versions */
 const PERSON = /[\w%+-]@(?!v?\d)[A-Za-z]/;

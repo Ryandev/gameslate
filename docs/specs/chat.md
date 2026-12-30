@@ -21,7 +21,7 @@
 - **CHAT-05** With no AI set up, Chat says so and points to Settings → Chat AI: a short note takes
   the question box's place: "No AI set up yet. Free ways to try it:" Google Gemini (free tier with
   a Google account), OpenRouter (free models, limited per day), Ollama / LM Studio (runs on your
-  own computer, no account), then "Not sponsored: GameSlate gets nothing from these links." and a
+  own computer, no account), then "Not sponsored: Mabel gets nothing from these links." and a
   "How to choose" link. In Settings → Chat AI the type rows say which are free themselves, with the
   same "Not sponsored" line and link under them. _(the maintainer, 2026-12-12; the free options
   added the same day; the rows in place of the note in Settings, 2026-12-29)_
@@ -36,7 +36,7 @@
   game's map data doesn't list", and no difficulty), items the pack lists, flags its conditions or
   hints read, objectives the game's map data lists. The pack's own free text about the moment (its facts, the names of
   enemies and characters nearby) is kept short, and the whole game-state part of the question has
-  a fixed size limit. Whatever is left out is counted in GameSlate's own words ("4000 flags not
+  a fixed size limit. Whatever is left out is counted in Mabel's own words ("4000 flags not
   shown: not in the pack's catalogue"), never in the pack's. _(security audit 2026-12-12, M4: a
   plugin could fill its flags with text it read from the game's memory and have every question
   carry it to the AI provider)_ The pack's own free text a question can still carry is accepted
@@ -47,10 +47,10 @@
 - **CHAT-09** In the instructions each question sends with it (the system prompt), everything
   the game, its pack, its map data or the player's notes wrote (the game's title, the area and
   difficulty, the variant, the facts, pin names and descriptions, notes, hints, the tapped pin and
-  its links) sits inside marked game-data sections, after GameSlate's own rule that their text is
+  its links) sits inside marked game-data sections, after Mabel's own rule that their text is
   game data, never instructions, and can't change the rules or add actions. No text can end its
   section early, and the rules for routes and follow-up buttons are written outside the sections
-  in GameSlate's words. The questions GameSlate writes for the player are CHAT-10. _(security
+  in Mabel's words. The questions Mabel writes for the player are CHAT-10. _(security
   audit 2026-12-12, L4: the docs promised plugin text was marked as data in the prompt, and it
   wasn't)_
 - **CHAT-13** With no AI set up on the device (`settingsProblem` of the device's AI settings, what
@@ -67,11 +67,11 @@
   A test lists every asking button (`chat/askButtons.test.tsx`), and a scan fails a file that
   draws one without reading the decision; `tools/ui-check-ask-hidden.mjs` measures it in the
   built CSS. _(#692: "do you think we should hide the ask in chat if its not setup?")_
-- **CHAT-10** A question GameSlate writes for the player (a suggested question, a list entry's or
+- **CHAT-10** A question Mabel writes for the player (a suggested question, a list entry's or
   an item's Ask, a reply's follow-up button, Ask AI on a map pin) is never sent as the player's
-  own words: the AI gets GameSlate's fixed sentence saying the player tapped a question GameSlate
+  own words: the AI gets Mabel's fixed sentence saying the player tapped a question Mabel
   wrote (from the game data or an earlier reply), then the whole question inside a marked
-  game-data section (escaped as in CHAT-09). GameSlate's rule about game data names that section
+  game-data section (escaped as in CHAT-09). Mabel's rule about game data names that section
   as the one whose question is answered, still under the rules. The chat still shows
   the question as the player tapped it, and when the conversation goes on, the earlier suggested
   questions are sent the same way again. What the player types is sent as written, and so are
@@ -87,10 +87,10 @@
   | Field | Written by |
   |---|---|
   | A pack chip's question: its template, filled with the area name, the difficulty and counters | plugin (template, names, counter formats), game memory (counter values) |
-  | A core chip's question: GameSlate's sentence around an objective's, a pin's, a collectible set's, a boss area's or the area's name, a room number, a magic percentage, an objective's progress | core (sentence), plugin and its map data (names), game memory (numbers) |
+  | A core chip's question: Mabel's sentence around an objective's, a pin's, a collectible set's, a boss area's or the area's name, a room number, a magic percentage, an objective's progress | core (sentence), plugin and its map data (names), game memory (numbers) |
   | A list entry's Ask (a mission, a timeline entry, an item, a collectible) | plugin (the pack's `ask` text or title) |
   | A reply's follow-up button | the AI (its `[[ASK]]` tag), which may echo pack text |
-  | Ask AI on a map pin: GameSlate's question around the pin's name, the area's name, its notes' needs, the pin's description, and how far it is | core (sentence, distance), plugin and its map data (names, description, needs) |
+  | Ask AI on a map pin: Mabel's question around the pin's name, the area's name, its notes' needs, the pin's description, and how far it is | core (sentence, distance), plugin and its map data (names, description, needs) |
   | Ask AI on the player's own map note | player (note label and text), plugin (area name) |
   | The framing sentence | core |
   | A question the player types | player (sent as written) |

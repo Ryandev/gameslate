@@ -15,7 +15,7 @@ import {
 } from './put-back.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
-const LAUNCHER = fs.readFileSync(path.join(ROOT, 'deploy/windows/GameSlate.cmd'), 'utf8');
+const LAUNCHER = fs.readFileSync(path.join(ROOT, 'deploy/windows/Mabel.cmd'), 'utf8');
 
 let updateDir = '';
 beforeEach(() => {
@@ -110,7 +110,7 @@ describe('confirmStart (UPDATES-24)', () => {
         expect(w.waits).toEqual([ASK_AGAIN_MS, ASK_AGAIN_MS]);
         expect(w.lines.filter(l => l.includes("couldn't be removed"))).toEqual([
             expect.stringContaining(
-                'until it goes, GameSlate will put the build before it back when it stops',
+                'until it goes, Mabel will put the build before it back when it stops',
             ),
         ]);
     });

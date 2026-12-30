@@ -62,8 +62,8 @@ describe('setup pages', () => {
         ['local', /plain http/],
         ['litellm', /plain http/],
         /* since 2026-12-18 a phone's page is https (pairing.md): only the PC's own page reaches it */
-        ['local', /from GameSlate in the PC's own browser/],
-        ['openai-compatible', /On a phone or tablet GameSlate is a secure \(https\) page/],
+        ['local', /from Mabel in the PC's own browser/],
+        ['openai-compatible', /On a phone or tablet Mabel is a secure \(https\) page/],
     ] as const)('SETTINGS-19: %s explains %s', (kind, words) => {
         expect(HELP_PAGES[kind].steps.join(' ')).toMatch(words);
     });

@@ -2,7 +2,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { pluginsData } from '../testing/plugins.js';
-import type { PluginsResponse } from '@gameslate/sdk';
+import type { PluginsResponse } from '@mabelguide/sdk';
 import { savingKey, usePermissions, type PermissionChange } from '../hooks/usePermissions.js';
 import {
     PermissionsListingSchema,
@@ -151,9 +151,7 @@ describe('SETTINGS-392: a game’s page', () => {
                 gameId: 'oot',
             },
         );
-        expect(switchOf(r, 'Let GameSlate read this game')?.getAttribute('aria-checked')).toBe(
-            'true',
-        );
+        expect(switchOf(r, 'Let Mabel read this game')?.getAttribute('aria-checked')).toBe('true');
         expect(switchOf(r, 'Follow the game live')?.getAttribute('aria-checked')).toBe('false');
         expect(r.text()).toContain('While you play');
         expect(r.text()).toContain('Files, to build maps');
@@ -194,7 +192,7 @@ describe('SETTINGS-393: a shared folder names the other games', () => {
 describe('SETTINGS-394: a press asks the PC for the opposite and shows what it answers', () => {
     it('posts the opposite for the main, live and folder switches, by game id', () => {
         const { r, changes } = setup(listing([game()]), { gameId: 'oot' });
-        r.click(switchOf(r, 'Let GameSlate read this game'));
+        r.click(switchOf(r, 'Let Mabel read this game'));
         r.click(switchOf(r, 'Follow the game live'));
         r.click(switchOf(r, '~/Games/Ship'));
         expect(changes).toEqual([
@@ -203,9 +201,7 @@ describe('SETTINGS-394: a press asks the PC for the opposite and shows what it a
             { route: 'folder', gameId: 'oot', folder: '~/Games/Ship', on: false },
         ]);
         /* nothing moved on the screen: the PC's list is what shows */
-        expect(switchOf(r, 'Let GameSlate read this game')?.getAttribute('aria-checked')).toBe(
-            'true',
-        );
+        expect(switchOf(r, 'Let Mabel read this game')?.getAttribute('aria-checked')).toBe('true');
     });
 
     it('through the hook: posts to the route, shows the PC’s list, and writes a refusal’s reason', async () => {
@@ -283,7 +279,7 @@ describe('SETTINGS-396: a file the PC can’t use', () => {
         });
         const { r } = setup(listing([damaged], 'The answers file is damaged.'), { gameId: 'oot' });
         expect(r.text()).toContain('The answers file is damaged.');
-        expect(switchOf(r, 'Let GameSlate read this game')?.disabled).toBe(true);
+        expect(switchOf(r, 'Let Mabel read this game')?.disabled).toBe(true);
         expect(r.button('Remove permissions')).toBeUndefined();
     });
 
@@ -291,7 +287,7 @@ describe('SETTINGS-396: a file the PC can’t use', () => {
         const one = game({ switches: { ...game().switches, live: sw(true, false) } });
         const { r } = setup(listing([one]), { gameId: 'oot' });
         expect(switchOf(r, 'Follow the game live')?.disabled).toBe(true);
-        expect(switchOf(r, 'Let GameSlate read this game')?.disabled).toBe(false);
+        expect(switchOf(r, 'Let Mabel read this game')?.disabled).toBe(false);
     });
 });
 
@@ -300,7 +296,7 @@ describe('SETTINGS-397: a screen that is not paired', () => {
         const fetchMock = vi.fn();
         vi.stubGlobal('fetch', fetchMock);
         const { r } = setup(listing([game()]), { gameId: 'oot', mayChange: false });
-        expect(r.text()).toContain('Add this device from GameSlate on the PC');
+        expect(r.text()).toContain('Add this device from Mabel on the PC');
         expect(r.container.querySelectorAll('button[role="switch"]')).toHaveLength(0);
         expect(r.button('Remove permissions')).toBeUndefined();
         expect(fetchMock).not.toHaveBeenCalled();
@@ -350,7 +346,7 @@ describe('SETTINGS-398: the page keeps up with the PC', () => {
         await flush();
         expect(fetchMock).toHaveBeenCalledTimes(1);
         await act(async () => {
-            window.dispatchEvent(new Event('gameslate:plugins-changed'));
+            window.dispatchEvent(new Event('mabel:plugins-changed'));
             await Promise.resolve();
         });
         expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -452,7 +448,7 @@ describe('SETTINGS-398: the page keeps up with the PC', () => {
             gameId: 'oot',
             saving: key => key === savingKey({ route: 'read', gameId: 'oot', on: true }),
         });
-        const read = switchOf(r, 'Let GameSlate read this game');
+        const read = switchOf(r, 'Let Mabel read this game');
         expect(read?.disabled).toBe(true);
         expect(read?.textContent).toContain('Saving…');
         r.click(read);
@@ -472,7 +468,7 @@ describe('SETTINGS-398: the page keeps up with the PC', () => {
                 savingKey({ route: 'folder', gameId: 'oot', folder: '~/Games/Ship', on: true }),
         });
         expect(switchOf(r, '~/Games/Ship')?.textContent).toContain('Saving…');
-        expect(switchOf(r, 'Let GameSlate read this game')?.textContent).not.toContain('Saving…');
+        expect(switchOf(r, 'Let Mabel read this game')?.textContent).not.toContain('Saving…');
     });
 
     it('SETTINGS-649: the live switch being saved says so by its own key, and waits', () => {
@@ -485,7 +481,7 @@ describe('SETTINGS-398: the page keeps up with the PC', () => {
         expect(live?.disabled).toBe(true);
         r.click(live);
         expect(changes).toEqual([]);
-        expect(switchOf(r, 'Let GameSlate read this game')?.textContent).not.toContain('Saving…');
+        expect(switchOf(r, 'Let Mabel read this game')?.textContent).not.toContain('Saving…');
     });
 
     it('SETTINGS-649: Remove permissions being saved says Saving… and cannot be pressed again', () => {
@@ -502,7 +498,7 @@ describe('SETTINGS-398: the page keeps up with the PC', () => {
 
     it('after a failed read the switches shown are not pressable', () => {
         const { r } = setup(listing([game()]), { gameId: 'oot', stale: true, error: 'HTTP 500' });
-        expect(switchOf(r, 'Let GameSlate read this game')?.disabled).toBe(true);
+        expect(switchOf(r, 'Let Mabel read this game')?.disabled).toBe(true);
         expect(r.button('Remove permissions')).toBeUndefined();
         expect(r.text()).toContain('HTTP 500');
     });
@@ -566,7 +562,7 @@ describe('SETTINGS-460: a game’s page has one title', () => {
 describe('SETTINGS-462: the switches are This screen’s row', () => {
     it('draws each as an OptionToggle row with its words on the left, not a settings-row button', () => {
         const { r } = setup(listing([game()]), { gameId: 'oot' });
-        const read = switchOf(r, 'Let GameSlate read this game');
+        const read = switchOf(r, 'Let Mabel read this game');
         expect(read?.classList.contains('opt-row-btn')).toBe(true);
         expect(read?.classList.contains('settings-row')).toBe(false);
         expect(read?.querySelector('.switch.on')).not.toBeNull();

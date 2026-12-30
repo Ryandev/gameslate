@@ -1,5 +1,5 @@
 import createDebug from 'debug';
-import { Bytes, guard } from '@gameslate/sdk';
+import { Bytes, guard } from '@mabelguide/sdk';
 import type { ConsoleMemory, MemoryRegion, ProcessMemory } from '../common/console-memory.js';
 import type { RamObject } from '../platform.js';
 import { RAM_NOT_FOUND_MS, type RamSearch } from '../common/ram-locator.js';
@@ -20,7 +20,7 @@ import { dreamcastBuildId, IP_BIN_META_BYTES, type DreamcastDisc } from './dream
  * IP.BIN at 0x8C008000, where the boot ROM loads it, checked against the disc on the command line.
  */
 
-const log = createDebug('gameslate:dreamcast');
+const log = createDebug('mabel:dreamcast');
 
 /** Main RAM's size: the Dreamcast's 16 MiB. */
 export const DREAMCAST_RAM_BYTES = 16 * 1024 * 1024;

@@ -7,14 +7,14 @@ import { windowsDesktop } from './windows-desktop.js';
 import { windowsDirs } from './windows-dirs.js';
 import { windowsNetwork } from './windows-network.js';
 import { createWindowsProcesses } from './windows-processes.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import path from 'node:path';
 
 /* the refusals, in Windows' terms (WINMEM-07) */
 export function windowsRefusalText(exeName: string, refusal: OpenRefused): string {
     if (refusal.refused === 'access-denied') {
-        /* never "start GameSlate as administrator": it and its plugins would get those rights */
-        return `${exeName} runs as administrator, so GameSlate can't read it. Start it as yourself (not "Run as administrator").`;
+        /* never "start Mabel as administrator": it and its plugins would get those rights */
+        return `${exeName} runs as administrator, so Mabel can't read it. Start it as yourself (not "Run as administrator").`;
     }
     return `Windows wouldn't open ${exeName} for reading (error ${refusal.code ?? 'unknown'})`;
 }

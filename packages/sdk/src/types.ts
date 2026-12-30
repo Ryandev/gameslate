@@ -370,7 +370,7 @@ export const ReadingStoppedSchema = z
 export type ReadingStopped = z.infer<typeof ReadingStoppedSchema>;
 
 export const ServerWsMessageSchema = z.discriminatedUnion('type', [
-    /** A running game GameSlate can't read (e.g. an unverified build), or null once it's gone. */
+    /** A running game Mabel can't read (e.g. an unverified build), or null once it's gone. */
     z.object({
         type: z.literal('game:unsupported'),
         detail: z.string().nullable(),

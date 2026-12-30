@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * Running programs on the Windows host from WSL. Windows executables are normally started by
@@ -69,7 +69,7 @@ export function windowsArg(arg: string): string {
 }
 
 /** The Windows desktop programs are started on: its own, so none can come to the user's front. */
-const DESKTOP = 'gameslate-drive';
+const DESKTOP = 'mabel-drive';
 /*
  * How long the starter waits for the program's windows: Windows removes a desktop nobody holds,
  * and the program only takes hold of it as its first window opens. A bound, not a wait: it ends
@@ -77,7 +77,7 @@ const DESKTOP = 'gameslate-drive';
  */
 const PROGRAM_READY_MS = 60_000;
 /* one start at a time, so a retry looks for the program only once the first try is through */
-const START_TURN = 'Local\\gameslate-drive-start';
+const START_TURN = 'Local\\mabel-drive-start';
 const START_TURN_MS = 120_000;
 
 /*
@@ -86,7 +86,7 @@ const START_TURN_MS = 120_000;
  */
 const DESKTOP_STARTER = `
 using System; using System.ComponentModel; using System.Runtime.InteropServices; using System.Text;
-public static class GameSlateDesktop {
+public static class MabelDesktop {
   [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct StartupInfo {
     public int cb; public string reserved; public string desktop; public string title;
     public int x, y, width, height, columns, rows, fill, flags; public short show, reserved2Size;
@@ -129,7 +129,7 @@ export function startCommand(exe: string, args: readonly string[], workingDir: s
         `$started = Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq ${psQuote(exe)} -and $_.CommandLine -and $_.CommandLine.Contains($line) } | Select-Object -First 1`,
         `if ($started) { $started.ProcessId; exit 0 }`,
         `Add-Type -TypeDefinition ${psQuote(DESKTOP_STARTER)}`,
-        `$id = [GameSlateDesktop]::Start(${psQuote(DESKTOP)}, ${psQuote(exe)}, $line, ${psQuote(workingDir)})`,
+        `$id = [MabelDesktop]::Start(${psQuote(DESKTOP)}, ${psQuote(exe)}, $line, ${psQuote(workingDir)})`,
         `$program = Get-Process -Id $id`,
         `if (-not $program.WaitForInputIdle(${PROGRAM_READY_MS})) { throw "it opened no window in ${PROGRAM_READY_MS / 1000} s" }`,
         `$id`,

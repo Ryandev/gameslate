@@ -4,7 +4,7 @@ import type {
     CollectibleStatus,
     SpoilerLevel,
     SpoilerView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { state } from '../testing/fixtures.js';
 import { scopeAt } from '../testing/spoilers.js';

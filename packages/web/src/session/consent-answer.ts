@@ -1,4 +1,4 @@
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import type { ConsentAnswer } from './consent-messages.js';
 
 /** Sends the player's answer to the prompt (SETTINGS-107); throws the daemon's reason when it

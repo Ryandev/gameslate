@@ -5,7 +5,7 @@ import {
     type MapLandmark,
     type PinNote,
     type PinNotesFile,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /*
  * Pin names and requirements from the file a pack declares as its `pinNotes` (generated on the
@@ -28,7 +28,7 @@ const OlderCheckNotesFileSchema = z.object({
 
 /** What the player hears of a notes file that can't be used. */
 export const NOTES_OLDER =
-    "This game's pin notes were built by an older GameSlate: rebuild them in the cog (⚙) to see them.";
+    "This game's pin notes were built by an older Mabel: rebuild them in the cog (⚙) to see them.";
 export const NOTES_UNREADABLE = "This game's pin notes can't be read: rebuild them in the cog (⚙).";
 
 export type CheckNotesRead = NotesRead<CheckNotes>;

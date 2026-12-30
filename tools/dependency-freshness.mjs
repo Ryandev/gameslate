@@ -168,7 +168,7 @@ function readWorkspaces(root) {
 }
 
 /* How long one lookup may take. Overridable for tests (a hung registry must not take 20 minutes). */
-const LOOKUP_TIMEOUT_MS = Number(process.env.GAMESLATE_FRESHNESS_TIMEOUT_MS) || 60_000;
+const LOOKUP_TIMEOUT_MS = Number(process.env.MABEL_FRESHNESS_TIMEOUT_MS) || 60_000;
 
 /**
  * A package's registry data through yarn: `{ data: { time, versions, latest } }`, or `{ error }`

@@ -1,6 +1,6 @@
 import type { ConsentState } from '../session/consent-messages.js';
 import type { AppModel } from '../hooks/useAppModel.js';
-import type { PairingView } from '@gameslate/sdk';
+import type { PairingView } from '@mabelguide/sdk';
 import { FirstRunQuestions } from './FirstRunQuestions.js';
 import { readPopUpFor } from '../panels/readQuestionRules.js';
 import { ConnectBanner } from './ConnectBanner.js';
@@ -57,7 +57,7 @@ export function ShellBanners({
     const line = version === null ? m.live.unsupportedGame : unsupportedSentence(version);
     return (
         /* one box with no layout of its own, so the arrow keys and a pad reach the banners' links
-         * and buttons (the yellow bar's "How to set up GameSlate", STEAMENTRY-03) */
+         * and buttons (the yellow bar's "How to set up Mabel", STEAMENTRY-03) */
         <div className="shell-banners" data-banners>
             <ConsentToast
                 paused={m.live.consent?.paused ?? NONE}

@@ -1,5 +1,5 @@
-import type { GameState } from '@gameslate/sdk';
-import type { WrapperMayOmit } from '@gameslate/sdk/plugin';
+import type { GameState } from '@mabelguide/sdk';
+import type { WrapperMayOmit } from '@mabelguide/sdk/plugin';
 
 /* a listed id the wrapper's record lacks */
 const lacks = (record: Readonly<Record<string, unknown>> | undefined, ids: readonly string[]) =>

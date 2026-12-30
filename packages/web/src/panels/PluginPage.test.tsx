@@ -4,7 +4,7 @@ import type {
     PluginPreview,
     PluginsResponse,
     PluginView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PluginsApi } from '../hooks/usePlugins.js';
@@ -222,7 +222,7 @@ describe('a plugin page: which plugin is open', () => {
 
     it('marks a plugin with an update notice, and says what to do on its page', () => {
         const warning =
-            'Reads Mario Kart 64 by its header only: update the plugin to pin the exact image. GameSlate stops loading it at plugin contract 6.';
+            'Reads Mario Kart 64 by its header only: update the plugin to pin the exact image. Mabel stops loading it at plugin contract 6.';
         const listed = api({ data: data([plugin, { ...other, updateNotices: [warning] }]) });
         const list = render(<OnPluginPage mayChange api={listed} at={null} />);
         const rows = [...list.container.querySelectorAll('a.settings-row')];
@@ -759,7 +759,7 @@ describe('a plugin page: plugins added by URL', () => {
     });
 });
 
-describe('what GameSlate reads (#25)', () => {
+describe('what Mabel reads (#25)', () => {
     const data = (over: Partial<PluginsResponse>, p: PluginView = plugin): PluginsResponse => ({
         plugins: [p],
         job: null,
@@ -814,7 +814,7 @@ describe('what GameSlate reads (#25)', () => {
                 api={api({
                     data: data({
                         blocks: {
-                            problem: "Can't read what you blocked GameSlate from reading: damaged",
+                            problem: "Can't read what you blocked Mabel from reading: damaged",
                             games: [],
                             folders: [],
                         },
@@ -822,7 +822,7 @@ describe('what GameSlate reads (#25)', () => {
                 })}
             />,
         ).text();
-        expect(text).toContain("Can't read what you blocked GameSlate from reading: damaged");
+        expect(text).toContain("Can't read what you blocked Mabel from reading: damaged");
         expect(text).toContain('reads no game');
     });
 

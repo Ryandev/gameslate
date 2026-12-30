@@ -1,4 +1,4 @@
-import type { GameManifest, GameState } from '@gameslate/sdk';
+import type { GameManifest, GameState } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { oneLayerMap, pin, state as fixtureState } from '../testing/fixtures.js';
 import { renderHook } from '../testing/renderHook.js';
@@ -29,9 +29,9 @@ describe('useLocationInfo title', () => {
         hook.unmount();
     });
 
-    it('says GameSlate with neither', () => {
+    it('says Mabel with neither', () => {
         const hook = renderHook(() => useLocationInfo(null, state));
-        expect(hook.result.current.locationTitle).toBe('GameSlate');
+        expect(hook.result.current.locationTitle).toBe('Mabel');
         hook.unmount();
     });
 });

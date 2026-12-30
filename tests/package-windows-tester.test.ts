@@ -44,7 +44,7 @@ const KOFFI = {
     licence: Buffer.from('MIT'),
 };
 
-const EXE = Buffer.from('GameSlate.exe built by seaExe');
+const EXE = Buffer.from('Mabel.exe built by seaExe');
 const IDS = ['alpha', 'beta'];
 
 /* a made-up Node release zip, laid out as nodejs.org's */
@@ -154,63 +154,61 @@ describe('testerEntries', () => {
     it('WINDOWS-12, WINDOWS-21, TRAY-10, PLUGINS-69: the bundle, web app, launcher, setup and its .cmd, README, licences and Node, in one folder', () => {
         const entries = testerEntries(
             builtTree(),
-            'GameSlate-9.9.9',
+            'Mabel-9.9.9',
             { zip: nodeZip(), pin: PIN, exe: EXE },
             { koffi: KOFFI, pluginIds: IDS },
         );
         const names = entries.map(e => e.name);
         /* the build in app\, which an update replaces whole; the launcher beside it (UPDATES-16) */
         for (const n of [
-            'app/gameslate.mjs',
+            'app/mabel.mjs',
             'app/quickjs.wasm',
             'app/webp_enc.wasm',
             'app/THIRD_PARTY_LICENSES.txt',
             'app/web/sub/index.txt',
-            'GameSlate.cmd',
-            'Setup-GameSlate.ps1',
-            'Setup-GameSlate.cmd',
+            'Mabel.cmd',
+            'Setup-Mabel.ps1',
+            'Setup-Mabel.cmd',
             'README-tester.txt',
             'LICENSE',
             'PLUGIN-EXCEPTION.md',
             'app/LICENSE',
             'app/PLUGIN-EXCEPTION.md',
-            /* WINDOWS-27: Node made into GameSlate's own program, its licence beside it */
-            'app/GameSlate.exe',
+            /* WINDOWS-27: Node made into Mabel's own program, its licence beside it */
+            'app/Mabel.exe',
             'app/node.LICENSE',
             /* WINMEM-10: beside the bundle, with its licence */
             'app/koffi.node',
             'app/koffi.LICENSE',
             /* TRAY-10: the tray's icon, beside the bundle */
-            'app/gameslate.ico',
+            'app/mabel.ico',
         ])
-            expect(names).toContain(`GameSlate-9.9.9/${n}`);
-        expect(names.every(n => n.startsWith('GameSlate-9.9.9/'))).toBe(true);
+            expect(names).toContain(`Mabel-9.9.9/${n}`);
+        expect(names.every(n => n.startsWith('Mabel-9.9.9/'))).toBe(true);
         /* PLUGINS-69: no plugin folder (the maintainer, 2026-12-25 and 2026-12-28, #547) */
         expect(names.filter(n => /\/plugins(\/|$)/.test(n))).toEqual([]);
         expect(TESTER_FILES.map(([from]) => from)).not.toContain('dist/plugins');
-        /* nothing else of Node's zip: no node.exe beside GameSlate.exe, no npm */
+        /* nothing else of Node's zip: no node.exe beside Mabel.exe, no npm */
         expect(names.filter(n => /node\.exe|npm|\/node\//.test(n))).toEqual([]);
         const text = (n: string) =>
-            entries.find(e => e.name === `GameSlate-9.9.9/${n}`)?.data.toString();
+            entries.find(e => e.name === `Mabel-9.9.9/${n}`)?.data.toString();
         /* Windows' own tools get Windows line endings; the bundle's files go as built */
-        expect(text('GameSlate.cmd')).toBe('deploy/windows/GameSlate.cmd\r\nline two\r\n');
-        expect(text('Setup-GameSlate.cmd')).toBe(
-            'deploy/windows/Setup-GameSlate.cmd\r\nline two\r\n',
-        );
+        expect(text('Mabel.cmd')).toBe('deploy/windows/Mabel.cmd\r\nline two\r\n');
+        expect(text('Setup-Mabel.cmd')).toBe('deploy/windows/Setup-Mabel.cmd\r\nline two\r\n');
         expect(text('README-tester.txt')).toBe('deploy/windows/README-tester.md\r\nline two\r\n');
         expect(text('app/web/sub/index.txt')).toBe('packages/web/dist\nline two\n');
-        expect(text('app/GameSlate.exe')).toBe('GameSlate.exe built by seaExe');
+        expect(text('app/Mabel.exe')).toBe('Mabel.exe built by seaExe');
         expect(text('app/node.LICENSE')).toBe('node LICENSE');
     });
 
     it("PLUGINS-85: the zip carries its own plugins-wanted.json beside app/, naming every id of the index, marked as the zip's", () => {
         const entries = testerEntries(
             builtTree(),
-            'GameSlate-9.9.9',
+            'Mabel-9.9.9',
             { zip: nodeZip(), pin: PIN, exe: EXE },
             { koffi: KOFFI, pluginIds: IDS },
         );
-        const file = entries.find(e => e.name === 'GameSlate-9.9.9/plugins-wanted.json');
+        const file = entries.find(e => e.name === 'Mabel-9.9.9/plugins-wanted.json');
         expect(file).toBeDefined();
         const body: unknown = JSON.parse(file?.data.toString() ?? 'null');
         expect(body).toMatchObject({ ids: IDS, fromZip: true });
@@ -229,12 +227,12 @@ describe('testerEntries', () => {
     it('WINDOWS-12: a missing piece stops the build, naming it', () => {
         expect(() =>
             testerEntries(
-                builtTree(['dist/gameslate.mjs', 'deploy/windows/README-tester.md']),
+                builtTree(['dist/mabel.mjs', 'deploy/windows/README-tester.md']),
                 'G',
                 { zip: nodeZip(), pin: PIN, exe: EXE },
                 { koffi: KOFFI, pluginIds: IDS },
             ),
-        ).toThrow(/^not built: dist\/gameslate\.mjs, deploy\/windows\/README-tester\.md/);
+        ).toThrow(/^not built: dist\/mabel\.mjs, deploy\/windows\/README-tester\.md/);
         expect(() =>
             testerEntries(
                 builtTree(),
@@ -261,7 +259,7 @@ describe("koffi's pin (WINMEM-10)", () => {
         );
         expect(pin.file).toBe(`koffi-${pin.release}-win32-x64.node`);
         expect(koffiUrl(pin)).toBe(
-            `https://github.com/Ryandev/gameslate/releases/download/koffi-v${pin.release}/koffi-${pin.release}-win32-x64.node`,
+            `https://github.com/mabelguide/mabelguide/releases/download/koffi-v${pin.release}/koffi-${pin.release}-win32-x64.node`,
         );
     });
 
@@ -300,7 +298,7 @@ describe("koffi's pin (WINMEM-10)", () => {
             sha256: 'a'.repeat(64),
         });
         expect(koffiUrl(pin)).toBe(
-            'https://github.com/Ryandev/gameslate/releases/download/koffi-v3.5.1-2/koffi-3.5.1-2-win32-x64.node',
+            'https://github.com/mabelguide/mabelguide/releases/download/koffi-v3.5.1-2/koffi-3.5.1-2-win32-x64.node',
         );
         /* the first build's file name would meet a cached first build, and be refused by sha256 */
         expect(() => readKoffiPin(text({ file: 'koffi-3.5.1-win32-x64.node' }), '3.5.1')).toThrow(

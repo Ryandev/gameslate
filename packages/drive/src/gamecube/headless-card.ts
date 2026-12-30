@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ProfileWriter } from '../common/profile-writer.js';
 import { cardFileFor, gciName, putGciOnCard } from './gci-card.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * A shared `.gci` onto the headless RetroArch profile's own memory card (headless-retroarch.ts

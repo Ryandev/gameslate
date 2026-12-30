@@ -1,4 +1,4 @@
-import type { MapLayer } from '@gameslate/sdk';
+import type { MapLayer } from '@mabelguide/sdk';
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { FADE_MS, useFloorCrossfade, type Outgoing } from '../hooks/useFloorCrossfade.js';
 import { prefersReducedMotion } from '../hooks/prefersReducedMotion.js';

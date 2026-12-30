@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { GamePack, GameState, ServerWsMessage } from '@gameslate/sdk';
+import type { GamePack, GameState, ServerWsMessage } from '@mabelguide/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NO_MISSION_LABELS, type ExtractedLabels } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
-import { GameSlateDaemon } from '../server.js';
+import { MabelDaemon } from '../server.js';
 
 const state = (hearts: number): GameState => ({
     phase: 'in_stage',
@@ -40,7 +40,7 @@ const pack: GamePack = {
 let tmp = '';
 function daemonWithFrames(packs: PackCatalog, port = 0) {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-views-'));
-    const daemon = new GameSlateDaemon({
+    const daemon = new MabelDaemon({
         port,
         webDistDir: tmp,
         localAssetsDir: tmp,

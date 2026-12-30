@@ -1,4 +1,4 @@
-import { monotonicMs } from '@gameslate/sources';
+import { monotonicMs } from '@mabelguide/sources';
 import type { FolderHost } from '../game-folders/folder-host.js';
 import type { PcGameFolders, RunningFolderSource } from '../game-folders/game-folders.js';
 import {

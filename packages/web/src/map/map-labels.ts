@@ -4,7 +4,7 @@
  * measured by the caller.
  */
 
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import { labelBox, overlaps, type Box } from './label-box.js';
 import { inside, placeLabels, placedBox, type PinLabel, type PlacedLabel } from './label-place.js';
 import {

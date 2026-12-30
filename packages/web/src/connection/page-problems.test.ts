@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import type { PageProblemBody } from '@gameslate/sdk';
+import type { PageProblemBody } from '@mabelguide/sdk';
 import {
     ownScript,
     rejectionBody,

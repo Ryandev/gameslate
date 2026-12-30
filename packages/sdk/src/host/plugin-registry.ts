@@ -161,14 +161,14 @@ export function inspectPluginRegistry(
 export function readRegistryManifest(dir: string, gameId: string): GameManifest {
     const file = path.join(dir, REGISTRY_DIR, 'games', gameId, 'manifest.json');
     const manifest = readJson(file, GameManifestSchema);
-    /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed string itself; a guard() closure can't narrow it */
+    /* eslint-disable-next-line mabel/no-manual-guard -- the message is the narrowed string itself; a guard() closure can't narrow it */
     if (typeof manifest === 'string') throw new Error(`${file}: ${manifest}`);
     return manifest;
 }
 
 /**
  * Registry pins in a category their game's pack doesn't declare, one line per category
- * (`undeclaredPinCategories`), for `gameslate-plugin validate`. `games` are the ones
+ * (`undeclaredPinCategories`), for `mabel-plugin validate`. `games` are the ones
  * `inspectPluginRegistry` passed. The core's loader doesn't refuse these (the pins still draw,
  * and a whole plugin shouldn't fail to load over a toggle), so the author hears it here.
  */
@@ -185,7 +185,7 @@ export function registryPinCategoryProblems(
 }
 
 /** Registry pins naming a map cell their layer's `exploredWhen` doesn't (MAP-124), for
- * `gameslate-plugin validate`; the loader accepts them, and the map draws such a pin. */
+ * `mabel-plugin validate`; the loader accepts them, and the map draws such a pin. */
 export function registryPinCellProblems(dir: string, games: readonly string[]): string[] {
     return games.flatMap(gameId =>
         pinCellProblems(gameId, readRegistryManifest(dir, gameId).locations),

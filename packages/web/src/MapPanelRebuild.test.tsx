@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { LocationMapConfig } from '@gameslate/sdk';
+import type { LocationMapConfig } from '@mabelguide/sdk';
 import { MapPanel } from './map/MapPanel.js';
 import { mapPanelProps as props } from './testing/mapPanelProps.js';
 import { render } from './testing/render.js';

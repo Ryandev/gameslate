@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ProblemMessagesResponseSchema, ProblemsResponseSchema } from '@gameslate/sdk';
+import { ProblemMessagesResponseSchema, ProblemsResponseSchema } from '@mabelguide/sdk';
 import { CROSS_ORIGIN } from '../network/access.js';
 import { ONLY_PC } from '../pairing/pairing.js';
 import { handleHttp, type HttpContext } from '../http/http-routes.js';
@@ -81,7 +81,7 @@ beforeAll(async () => {
     });
     const webDistDir = path.join(tmp, 'web');
     const ctx: HttpContext = {
-        policy: { hostname: 'testhost', mdnsFqdn: 'gameslate-testhost.local', extraHosts: [] },
+        policy: { hostname: 'testhost', mdnsFqdn: 'mabel-testhost.local', extraHosts: [] },
         webDistDir,
         localAssetsDir: undefined,
         packs: new PackCatalog([], [], NO_MISSION_LABELS, new Map()),

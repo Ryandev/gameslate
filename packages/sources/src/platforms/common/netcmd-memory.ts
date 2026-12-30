@@ -1,5 +1,5 @@
-import { Bytes, type GameState } from '@gameslate/sdk';
-import type { GamePlugin } from '@gameslate/sdk/plugin';
+import { Bytes, type GameState } from '@mabelguide/sdk';
+import type { GamePlugin } from '@mabelguide/sdk/plugin';
 import type { ConsoleMemory } from './console-memory.js';
 import { NetcmdTry, NetcmdUnansweredError, type NetcmdRam } from './netcmd-link.js';
 import { NetcmdSnapshot, type RamMark } from './netcmd-snapshot.js';
@@ -82,7 +82,7 @@ export async function findNetcmdRam(open: OpenTry, console_: NetcmdConsole): Pro
         }
         if (answered) return ram;
     }
-    throw new NetcmdNoRamError(`RetroArch's core gives GameSlate no ${console_.label} RAM`);
+    throw new NetcmdNoRamError(`RetroArch's core gives Mabel no ${console_.label} RAM`);
 }
 
 /** The first of `marks` RAM holds, or undefined when it holds none (NETCMD-10). */

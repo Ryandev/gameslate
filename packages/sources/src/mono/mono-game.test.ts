@@ -7,7 +7,7 @@ import {
     MonoQuerySchema,
     readMonoString,
     type MonoAnswer,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { gameMemoryOf, type MemoryReader } from '../memory.js';

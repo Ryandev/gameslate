@@ -206,7 +206,7 @@ async function loadSandbox() {
         absWorkingDir: ROOT,
         stdin: {
             contents:
-                "export { loadQuickJs, inspectPlugin } from '@gameslate/sdk/host';\nexport { PluginManifestSchema } from '@gameslate/sdk';",
+                "export { loadQuickJs, inspectPlugin } from '@mabelguide/sdk/host';\nexport { PluginManifestSchema } from '@mabelguide/sdk';",
             resolveDir: ROOT,
             loader: 'ts',
         },
@@ -217,8 +217,8 @@ async function loadSandbox() {
         target: 'node20',
         logLevel: 'error',
         alias: {
-            '@gameslate/sdk/host': path.join(ROOT, 'packages/sdk/src/host/index.ts'),
-            '@gameslate/sdk': path.join(ROOT, 'packages/sdk/src/index.ts'),
+            '@mabelguide/sdk/host': path.join(ROOT, 'packages/sdk/src/host/index.ts'),
+            '@mabelguide/sdk': path.join(ROOT, 'packages/sdk/src/index.ts'),
         },
         banner: {
             js: "import { createRequire as __gsRequire } from 'node:module'; const require = __gsRequire(import.meta.url);",

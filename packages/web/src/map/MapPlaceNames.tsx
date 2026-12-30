@@ -1,4 +1,4 @@
-import type { MapLayer, PlaceName } from '@gameslate/sdk';
+import type { MapLayer, PlaceName } from '@mabelguide/sdk';
 import { findProjectWorldToMap3D, type MapView3D } from './map-projection.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { useSpoilers } from '../widgets/Spoilers.js';

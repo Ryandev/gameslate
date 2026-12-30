@@ -1,6 +1,6 @@
-/* Settings → Danger zone → Uninstall GameSlate (docs/specs/uninstall.md, UNINSTALL-01..09,
+/* Settings → Danger zone → Uninstall Mabel (docs/specs/uninstall.md, UNINSTALL-01..09,
  * SETTINGS-423 to 425): a row whose popup says what goes and what stays and asks once, then the
- * screens that follow, all drawn from what this page already holds: GameSlate stops answering
+ * screens that follow, all drawn from what this page already holds: Mabel stops answering
  * half-way through. */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -12,49 +12,49 @@ import {
     type UninstallPostResponse,
     type UninstallResponse,
     type UninstallView,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { usePcOs } from '../hooks/usePcOs.js';
 import { LinuxCommands } from './UninstallLinux.js';
 import { OptionToggle } from './PanelChrome.js';
 import { DangerRow } from './DangerRow.js';
 import { SettingsPopup } from './SettingsPopup.js';
 
-const ROW_TITLE = 'Uninstall GameSlate';
+const ROW_TITLE = 'Uninstall Mabel';
 
-/* how often the page asks whether GameSlate still answers, and for how long (the uninstaller's
+/* how often the page asks whether Mabel still answers, and for how long (the uninstaller's
  * worst stop is about 27 s: docs/specs/uninstall.md) */
 export const POLL_MS = 1000;
 export const STILL_RUNNING_AFTER_MS = 60_000;
-/* an ask GameSlate takes but doesn't answer in this long counts as no answer: a PC half-way
+/* an ask Mabel takes but doesn't answer in this long counts as no answer: a PC half-way
  * through stopping can hold a connection open */
 export const ASK_TIMEOUT_MS = 5000;
-/* asks in a row with no answer before GameSlate counts as stopped: one dropped ask on a loaded
+/* asks in a row with no answer before Mabel counts as stopped: one dropped ask on a loaded
  * PC isn't a stop */
 const SILENT_ASKS = 2;
 
-/* a page opened before GameSlate was updated can fail to read what the new one says: a reload cures it */
+/* a page opened before Mabel was updated can fail to read what the new one says: a reload cures it */
 export const UNREAD =
-    "The PC's uninstall details couldn't be read. Reload this page: it may be older than GameSlate.";
+    "The PC's uninstall details couldn't be read. Reload this page: it may be older than Mabel.";
 const ELSEWHERE =
-    'Uninstall GameSlate on the PC itself: open GameSlate from its tray icon, then Settings → Danger zone → Uninstall GameSlate.';
+    'Uninstall Mabel on the PC itself: open Mabel from its tray icon, then Settings → Danger zone → Uninstall Mabel.';
 const NOT_HERE = "Uninstalling from this page isn't offered on this computer yet.";
-const APPS_LIST = "Windows' Settings → Apps → Installed apps → GameSlate";
+const APPS_LIST = "Windows' Settings → Apps → Installed apps → Mabel";
 
 const LOST_NOT_STARTED =
     "The PC's answer was lost, and it says no uninstall started: nothing was uninstalled.";
-const ALREADY = `An uninstall was already started. If GameSlate is still here in a minute, uninstall it from ${APPS_LIST}.`;
+const ALREADY = `An uninstall was already started. If Mabel is still here in a minute, uninstall it from ${APPS_LIST}.`;
 
 const FAILURE_WORDS: Record<UninstallFailure, string> = {
-    'not-found': `GameSlate's uninstaller isn't in its folder. Uninstall it from ${APPS_LIST}.`,
-    refused: `Windows didn't let GameSlate start its uninstaller. Uninstall it from ${APPS_LIST}.`,
-    failed: `GameSlate's uninstaller didn't start: GameSlate.log says why. Uninstall it from ${APPS_LIST}.`,
+    'not-found': `Mabel's uninstaller isn't in its folder. Uninstall it from ${APPS_LIST}.`,
+    refused: `Windows didn't let Mabel start its uninstaller. Uninstall it from ${APPS_LIST}.`,
+    failed: `Mabel's uninstaller didn't start: Mabel.log says why. Uninstall it from ${APPS_LIST}.`,
 };
 
-/** What the page asks the PC; `ping` resolves whether GameSlate answered at all, in time. */
+/** What the page asks the PC; `ping` resolves whether Mabel answered at all, in time. */
 export interface UninstallApi {
     post: (keepData: boolean) => Promise<UninstallPostResponse>;
     ping: () => Promise<boolean>;
-    /** whether this run of GameSlate has started its uninstaller, or null with no answer: asked
+    /** whether this run of Mabel has started its uninstaller, or null with no answer: asked
      * when the POST's own answer was lost */
     started: () => Promise<boolean | null>;
     /** the monotonic clock the 60 s is kept on */
@@ -72,7 +72,7 @@ export const browserUninstallApi: UninstallApi = {
         });
         return UninstallPostResponseSchema.parse(await r.json());
     },
-    /* the cheapest answer GameSlate gives: it is stopping, and the uninstall view walks the
+    /* the cheapest answer Mabel gives: it is stopping, and the uninstall view walks the
      * map builds */
     ping: () =>
         fetch('/healthz', {
@@ -140,7 +140,7 @@ type Phase =
     | { kind: 'stopping'; keepData: boolean; since: number; silent: number }
     | { kind: 'stopped'; keepData: boolean }
     | { kind: 'still-running' }
-    /* this run of GameSlate started its uninstaller before this page loaded */
+    /* this run of Mabel started its uninstaller before this page loaded */
     | { kind: 'already' };
 
 /** The Danger zone's Uninstall row, asking the PC when Settings opens. */
@@ -159,13 +159,13 @@ function noticeOf(view: UninstallResponse | null, error: string | null): string 
         case 'unsupported':
             return NOT_HERE;
         case 'unpacked':
-            return `This GameSlate runs from an unpacked folder (${view.install.folder}): quit it from its tray icon and delete the folder. Your data is in ${view.dataFolders.join(', ')}: delete those too to remove it.`;
+            return `This Mabel runs from an unpacked folder (${view.install.folder}): quit it from its tray icon and delete the folder. Your data is in ${view.dataFolders.join(', ')}: delete those too to remove it.`;
         case 'installer':
             return null;
     }
 }
 
-/* SETTINGS-770: the PC's own browser, a GameSlate the page can't uninstall, on a PC that says it
+/* SETTINGS-770: the PC's own browser, a Mabel the page can't uninstall, on a PC that says it
  * is not Windows */
 const showsCommands = (view: UninstallResponse | null, pcOs: string | undefined): boolean =>
     pcOs === 'other' && view?.here === true && view.install.kind === 'unsupported';
@@ -207,35 +207,33 @@ export function UninstallBody(props: {
 /* the popup's own lines, said before it asks (SETTINGS-423) */
 function goesOf(view: UninstallView, folder: string, keepData: boolean): string {
     const parts = [
-        `GameSlate's folder (${folder})`,
+        `Mabel's folder (${folder})`,
         'the tray icon',
         'the Start menu entry and the desktop icon',
         "its entry in Windows' Apps list",
-        ...(view.certificates ? ["GameSlate's certificates"] : []),
+        ...(view.certificates ? ["Mabel's certificates"] : []),
         ...(keepData
             ? []
             : [
                   `your notes and pins, map builds, settings and logs (in ${view.dataFolders.join(', ')})`,
               ]),
     ];
-    const warning = keepData
-        ? ''
-        : ' Another copy of GameSlate on this account uses the same data.';
+    const warning = keepData ? '' : ' Another copy of Mabel on this account uses the same data.';
     return `${parts.join(', ')}. Once it has stopped, this browser's settings and AI key are cleared too.${warning}`;
 }
 
 function staysOf(view: UninstallView, keepData: boolean): string {
     const folders = view.dataFolders.join(', ');
     const certificates = view.certificates
-        ? " GameSlate's certificate goes either way, so each phone sets up again next time."
+        ? " Mabel's certificate goes either way, so each phone sets up again next time."
         : '';
-    const firewall = 'The firewall rule Windows made for GameSlate, if it asked.';
+    const firewall = 'The firewall rule Windows made for Mabel, if it asked.';
     const moved =
         view.movedFolders.length === 0
             ? ''
             : ` Data an environment setting keeps elsewhere (${view.movedFolders.join(', ')}).`;
     return keepData
-        ? `Your GameSlate data (map builds, notes and pins, settings and logs, in ${folders}), kept for next time. Another copy of GameSlate on this account uses the same data.${certificates}`
+        ? `Your Mabel data (map builds, notes and pins, settings and logs, in ${folders}), kept for next time. Another copy of Mabel on this account uses the same data.${certificates}`
         : `Your games and saves.${moved} ${firewall}${certificates}`;
 }
 
@@ -262,7 +260,7 @@ function InstalledUninstall(props: { view: UninstallView; folder: string; api: U
             )}
             {asking && (
                 <SettingsPopup
-                    title="Uninstall GameSlate from this computer?"
+                    title="Uninstall Mabel from this computer?"
                     goes={goesOf(view, props.folder, keepData)}
                     stays={staysOf(view, keepData)}
                     confirm="Uninstall"
@@ -272,7 +270,7 @@ function InstalledUninstall(props: { view: UninstallView; folder: string; api: U
                     extra={
                         <div className="uninstall-section">
                             <OptionToggle
-                                label="Keep my GameSlate data"
+                                label="Keep my Mabel data"
                                 checked={keepData}
                                 onToggle={() => setKeepData(!keepData)}
                             />
@@ -345,13 +343,13 @@ function Leftovers(props: { view: UninstallView }) {
     return (
         <div className="settings-plate">
             <p>
-                If you used the zip's Setup-GameSlate.cmd before, run Setup-GameSlate.cmd -Undo in
-                that folder first: it takes back its firewall rules and its RetroArch change.
+                If you used the zip's Setup-Mabel.cmd before, run Setup-Mabel.cmd -Undo in that
+                folder first: it takes back its firewall rules and its RetroArch change.
             </p>
             <p>
-                If Windows asked about GameSlate and the network, it made a firewall rule for it,
+                If Windows asked about Mabel and the network, it made a firewall rule for it,
                 whichever you chose. To remove it, with administrator rights: Windows Security →
-                Firewall &amp; network protection → Advanced settings → Inbound Rules → GameSlate →
+                Firewall &amp; network protection → Advanced settings → Inbound Rules → Mabel →
                 Delete.
             </p>
             {props.view.movedFolders.map(dir => (
@@ -375,15 +373,15 @@ function Cover(props: { phase: Phase; certificates: boolean }) {
         return null;
     return createPortal(
         <CoverScreen>
-            {phase.kind === 'sending' && <p>Uninstalling GameSlate: it is starting.</p>}
-            {phase.kind === 'stopping' && <p>Uninstalling GameSlate: it is stopping.</p>}
+            {phase.kind === 'sending' && <p>Uninstalling Mabel: it is starting.</p>}
+            {phase.kind === 'stopping' && <p>Uninstalling Mabel: it is stopping.</p>}
             {phase.kind === 'stopped' && (
                 <Stopped keepData={phase.keepData} certificates={props.certificates} />
             )}
             {phase.kind === 'still-running' && (
                 <p className="update-warning">
-                    GameSlate is still running: the uninstall didn't stop it. Quit GameSlate from
-                    its tray icon, then uninstall it from {APPS_LIST}.
+                    Mabel is still running: the uninstall didn't stop it. Quit Mabel from its tray
+                    icon, then uninstall it from {APPS_LIST}.
                 </p>
             )}
         </CoverScreen>,
@@ -414,7 +412,7 @@ function CoverScreen(props: { children: ReactNode }) {
             className="uninstall-cover"
             role="alertdialog"
             aria-modal="true"
-            aria-label="Uninstalling GameSlate"
+            aria-label="Uninstalling Mabel"
             tabIndex={-1}
         >
             <div className="settings-plate" role="status">
@@ -428,28 +426,28 @@ function Stopped(props: { keepData: boolean; certificates: boolean }) {
     return (
         <>
             <p>
-                GameSlate has stopped, and its uninstaller is removing it. You can close this tab.
-                If GameSlate is still in Windows' Apps list in a minute, uninstall it there.
+                Mabel has stopped, and its uninstaller is removing it. You can close this tab. If
+                Mabel is still in Windows' Apps list in a minute, uninstall it there.
             </p>
             <p>
                 {props.keepData
-                    ? 'Your GameSlate data is kept: installing GameSlate again picks it up.'
-                    : 'Your GameSlate data is deleted with it.'}
+                    ? 'Your Mabel data is kept: installing Mabel again picks it up.'
+                    : 'Your Mabel data is deleted with it.'}
             </p>
             <p>
                 This page's settings and AI key are cleared from this browser. If you also opened
-                GameSlate at another address on this PC (127.0.0.1 rather than localhost), clear
-                that one's site data in the browser too.
+                Mabel at another address on this PC (127.0.0.1 rather than localhost), clear that
+                one's site data in the browser too.
             </p>
             {props.certificates && (
                 <>
                     <p>
-                        On each iPhone or iPad you set up, remove the GameSlate profile: Settings →
-                        General → VPN &amp; Device Management → GameSlate → Remove.
+                        On each iPhone or iPad you set up, remove the Mabel profile: Settings →
+                        General → VPN &amp; Device Management → Mabel → Remove.
                     </p>
                     <p>
-                        On this PC and any computer or Android device where you installed
-                        GameSlate's certificate, remove it from its trusted certificates.
+                        On this PC and any computer or Android device where you installed Mabel's
+                        certificate, remove it from its trusted certificates.
                     </p>
                 </>
             )}

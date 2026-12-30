@@ -189,7 +189,7 @@ describe('where playAsNext is offered', () => {
 
     it('TEMPLATE-15: the template test imports it and carries no copy of the walk', () => {
         const text = fs.readFileSync(path.join(SDK, 'template/plugin/next-step.test.ts'), 'utf8');
-        expect(text).toContain("from '@gameslate/sdk/testing'");
+        expect(text).toContain("from '@mabelguide/sdk/testing'");
         expect(text).not.toMatch(/function (newGame|make|gatedNames|playAsNext)\b/);
     });
 });

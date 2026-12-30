@@ -1,8 +1,8 @@
-import { Bytes, type GameState, type ProblemRecord } from '@gameslate/sdk';
-import { loadQuickJs, PluginSandbox, SANDBOX_LIMITS } from '@gameslate/sdk/host';
-import type { GameMemory } from '@gameslate/sdk/plugin';
+import { Bytes, type GameState, type ProblemRecord } from '@mabelguide/sdk';
+import { loadQuickJs, PluginSandbox, SANDBOX_LIMITS } from '@mabelguide/sdk/host';
+import type { GameMemory } from '@mabelguide/sdk/plugin';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type * as Sources from '@gameslate/sources';
+import type * as Sources from '@mabelguide/sources';
 import type { IpcMessage } from '../config/boundaries.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
@@ -26,7 +26,7 @@ const table = vi.hoisted(
     }),
 );
 
-vi.mock('@gameslate/sources', async importOriginal => {
+vi.mock('@mabelguide/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     const processes = {
         listPids: () => [40],

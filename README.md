@@ -1,39 +1,39 @@
-# GameSlate
+# Mabel
 
-[![CI](https://github.com/Ryandev/gameslate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ryandev/gameslate/actions/workflows/ci.yml?query=branch%3Amain) [![Demo page](https://github.com/Ryandev/gameslate/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/Ryandev/gameslate/actions/workflows/pages.yml?query=branch%3Amain) [![Release](https://github.com/Ryandev/gameslate/actions/workflows/release.yml/badge.svg)](https://github.com/Ryandev/gameslate/actions/workflows/release.yml) [![Audit](https://github.com/Ryandev/gameslate/actions/workflows/audit.yml/badge.svg?branch=main)](https://github.com/Ryandev/gameslate/actions/workflows/audit.yml?query=branch%3Amain)
+[![CI](https://github.com/mabelguide/mabelguide/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mabelguide/mabelguide/actions/workflows/ci.yml?query=branch%3Amain) [![Demo page](https://github.com/mabelguide/mabelguide/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/mabelguide/mabelguide/actions/workflows/pages.yml?query=branch%3Amain) [![Release](https://github.com/mabelguide/mabelguide/actions/workflows/release.yml/badge.svg)](https://github.com/mabelguide/mabelguide/actions/workflows/release.yml) [![Audit](https://github.com/mabelguide/mabelguide/actions/workflows/audit.yml/badge.svg?branch=main)](https://github.com/mabelguide/mabelguide/actions/workflows/audit.yml?query=branch%3Amain)
 
-GameSlate runs on your PC while you play, reads what is happening in the game, and shows your map, items and what is left to do on your phone or tablet.
+Mabel runs on your PC while you play, reads what is happening in the game, and shows your map, items and what is left to do on your phone or tablet.
 
-![GameSlate's map page on a phone, showing the first level of Freedoom, a free Doom-style game: the level's outline, the player's marker and the pins around it](tests/ui-baselines/doom-map.png)
+![Mabel's map page on a phone, showing the first level of Freedoom, a free Doom-style game: the level's outline, the player's marker and the pins around it](tests/ui-baselines/doom-map.png)
 
 _The map page reading Freedoom, a free game (BSD licence). It is the app's own screen from its offline demo check._
 
 Beside the map there are pages for your inventory, your missions, the game's quick-reference pages
 (revealed as you progress) and a hint chat that knows your progress and won't spoil what is ahead.
 You can try the app in your browser, with nothing to install, at the
-[live demo](https://ryandev.github.io/gameslate/demo/); the project's site is
-[ryandev.github.io/gameslate](https://ryandev.github.io/gameslate/).
+[live demo](https://mabelguide.github.io/mabelguide/demo/); the project's site is
+[mabelguide.github.io/mabelguide](https://mabelguide.github.io/mabelguide/).
 
 ## Supported games and systems
 
 Each system is a plugin in its own repository, and a plugin lists the games it can read:
-[gameslate-blasphemous](https://github.com/Ryandev/gameslate-blasphemous),
+[mabelguide-blasphemous](https://github.com/mabelguide/mabelguide-blasphemous),
 [mabelguide-hollow-knight](https://github.com/mabelguide/mabelguide-hollow-knight),
-[gameslate-dreamcast](https://github.com/Ryandev/gameslate-dreamcast),
-[gameslate-gamecube](https://github.com/Ryandev/gameslate-gamecube),
-[gameslate-idtech1](https://github.com/Ryandev/gameslate-idtech1),
-[gameslate-n64](https://github.com/Ryandev/gameslate-n64),
-[gameslate-perfectdark](https://github.com/Ryandev/gameslate-perfectdark),
-[gameslate-ps1](https://github.com/Ryandev/gameslate-ps1),
-[gameslate-ps3](https://github.com/Ryandev/gameslate-ps3),
-[gameslate-shipofharkinian](https://github.com/Ryandev/gameslate-shipofharkinian),
-[gameslate-timesplitters2](https://github.com/Ryandev/gameslate-timesplitters2) and
-[gameslate-xbox360](https://github.com/Ryandev/gameslate-xbox360). Each repository's README names
+[mabelguide-dreamcast](https://github.com/mabelguide/mabelguide-dreamcast),
+[mabelguide-gamecube](https://github.com/mabelguide/mabelguide-gamecube),
+[mabelguide-idtech1](https://github.com/mabelguide/mabelguide-idtech1),
+[mabelguide-n64](https://github.com/mabelguide/mabelguide-n64),
+[mabelguide-perfectdark](https://github.com/mabelguide/mabelguide-perfectdark),
+[mabelguide-ps1](https://github.com/mabelguide/mabelguide-ps1),
+[mabelguide-ps3](https://github.com/mabelguide/mabelguide-ps3),
+[mabelguide-shipofharkinian](https://github.com/mabelguide/mabelguide-shipofharkinian),
+[mabelguide-timesplitters2](https://github.com/mabelguide/mabelguide-timesplitters2) and
+[mabelguide-xbox360](https://github.com/mabelguide/mabelguide-xbox360). Each repository's README names
 its games and says what is shown for each and what is not: a plugin existing for a game is not a
 promise that every part of it is tracked. The app's Settings lists the plugins installed, with their
 versions.
 
-You need your own copy of each game. GameSlate does not come with any game and cannot get one for
+You need your own copy of each game. Mabel does not come with any game and cannot get one for
 you: its maps and icons are built on your PC from your own files, using the build button in the
 app's Settings.
 
@@ -41,49 +41,49 @@ app's Settings.
 
 Both Linux and Windows are supported. The phone or tablet must be on the same network as the PC.
 
-**Windows.** Download `GameSlate-<version>-Setup.exe` from the
-[latest release](https://github.com/Ryandev/gameslate/releases/latest) and run it. It installs for
-you alone, with no administrator prompt, puts GameSlate in the tray and opens it in your browser.
+**Windows.** Download `Mabel-<version>-Setup.exe` from the
+[latest release](https://github.com/mabelguide/mabelguide/releases/latest) and run it. It installs for
+you alone, with no administrator prompt, puts Mabel in the tray and opens it in your browser.
 The installer is not code-signed, so Windows shows "Windows protected your PC"; check the
 `.sha256` file beside the download, then choose "More info" and "Run anyway". On Windows,
-GameSlate reads PlayStation games in RetroArch or DuckStation, and only Castlevania: Symphony of the
+Mabel reads PlayStation games in RetroArch or DuckStation, and only Castlevania: Symphony of the
 Night has been tried there. Releases after 2.4.2 also read Ship of Harkinian 9.3.3 and
 2 Ship 2 Harkinian 4.0.2 and 5.0.1, as their official Windows downloads; any other version is
 refused, and the other PC ports are read on Linux only.
 
 Those two on Windows, beside Linux:
 
-- Start the game as you always do, and press Allow the first time GameSlate asks to read it. There is
+- Start the game as you always do, and press Allow the first time Mabel asks to read it. There is
   no launch option to set.
 - Enemies have health bars there too, but one going down hasn't been watched on Windows yet.
-- GameSlate checks that the program is the official one. It doesn't check mods, and a modded game may
+- Mabel checks that the program is the official one. It doesn't check mods, and a modded game may
   show wrong things.
 - Keep the game in a folder of its own under `Games` in your user folder, such as
-  `Games\ShipOfHarkinian`. GameSlate asks before it builds maps from it. On the Desktop, in Downloads
+  `Games\ShipOfHarkinian`. Mabel asks before it builds maps from it. On the Desktop, in Downloads
   or in Documents it reads the game but builds no maps, since your own files are there.
 - Building every map took 11 to 18 minutes on a Windows 11 laptop with the game closed. With the game
   running, Ocarina of Time's took about 50, since a build gives way to its game.
 - They have been checked place by place, not played through: later dungeons' items, other forms and
   randomizer files haven't been watched on Windows.
 
-**Linux.** Download `gameslate-<version>.tar.gz` from the
-[latest release](https://github.com/Ryandev/gameslate/releases/latest) and follow the
+**Linux.** Download `mabel-<version>.tar.gz` from the
+[latest release](https://github.com/mabelguide/mabelguide/releases/latest) and follow the
 [manual install steps](docs/install-linux-manual.md): unpack it, add Node.js, start
-`gameslate daemon`, and launch your games through `gameslate run`. A one-step installer is being
+`mabel daemon`, and launch your games through `mabel run`. A one-step installer is being
 built (#23) and is not finished.
 
-Then, on either system, open GameSlate in a browser on the PC, press "Connect a phone or tablet"
-(on Linux without a tray, `gameslate connect` opens the same page), or turn on "Let other devices on
+Then, on either system, open Mabel in a browser on the PC, press "Connect a phone or tablet"
+(on Linux without a tray, `mabel connect` opens the same page), or turn on "Let other devices on
 this network connect" in Settings, Share with another device, and open the link it shows on your phone.
 
 ## Is it safe?
 
-- GameSlate reads a game's memory while you play, as speedrun timers do. The daemon only
-  reads a game you are playing; it never writes to it. (`gameslate drive`, a developer command that
+- Mabel reads a game's memory while you play, as speedrun timers do. The daemon only
+  reads a game you are playing; it never writes to it. (`mabel drive`, a developer command that
   ships with it, can press keys into a window, send RetroArch any command it takes, pause and
   resume a program, put a save into an emulator's own profile, and change memory in an emulator it
   starts itself, to test a plugin. It does nothing unless the developer types it.) On Linux it reads only games you start through its launch wrapper,
-  which is your consent. As a project rule, GameSlate does not read the memory of games with
+  which is your consent. As a project rule, Mabel does not read the memory of games with
   anti-cheat, and none of its plugins is for one. It is for single-player games: nothing is built for
   playing against other people ([which games we support](docs/which-games.md)).
 - Plugins run in a sandbox, read only the game they declare, and never reach the network.
@@ -91,29 +91,29 @@ this network connect" in Settings, Share with another device, and open the link 
   chat, your progress, notes and questions go from your phone straight to the AI you chose, with
   your own key, which stays in that phone's browser. Every server it fetches from (below) can see
   your PC's internet address, as any website you open can.
-- Apart from the developer command `gameslate drive`, which downloads BizHawk from GitHub on
+- Apart from the developer command `mabel drive`, which downloads BizHawk from GitHub on
   request, it fetches only the plugins you add, their updates, files a plugin pins by hash when you build
   its maps, the headers and icon of a guide site you save, and, on Windows with updates turned on,
-  GameSlate's own signed releases. The
+  Mabel's own signed releases. The
   complete list is in [docs/safety.md](docs/safety.md).
-- Out of the box only the PC itself can reach GameSlate. Once you turn sharing on, anyone on your
+- Out of the box only the PC itself can reach Mabel. Once you turn sharing on, anyone on your
   network can connect, but a device sees nothing and changes nothing until you pair it on the PC.
-  Turn sharing off and only the PC reaches it again. The one exception is the very first device to open GameSlate on a new install or after a factory reset: it becomes the primary device. Open GameSlate on the PC first and that is the PC.
+  Turn sharing off and only the PC reaches it again. The one exception is the very first device to open Mabel on a new install or after a factory reset: it becomes the primary device. Open Mabel on the PC first and that is the PC.
 - It is free and open source ([GNU GPL](#licence)): the code is in this repository. What it promises,
   and what holds each promise, is in [PRINCIPLES.md](PRINCIPLES.md).
 
 ## Something wrong? Report a problem
 
-[Open a bug report](https://github.com/Ryandev/gameslate/issues/new?template=bug_report.yml). It asks
-what happened, which game and version, your operating system and your GameSlate version (Settings,
+[Open a bug report](https://github.com/mabelguide/mabelguide/issues/new?template=bug_report.yml). It asks
+what happened, which game and version, your operating system and your Mabel version (Settings,
 About). It asks for nothing private, and this page is public, so do not paste keys or pairing codes
 into it. A problem with one game's plugin can go in that plugin's repository, in the table above.
 For Ocarina of Time and Majora's Mask, that is
-[gameslate-shipofharkinian](https://github.com/Ryandev/gameslate-shipofharkinian/issues/new/choose).
+[mabelguide-shipofharkinian](https://github.com/mabelguide/mabelguide-shipofharkinian/issues/new/choose).
 
 ## How AI is used here
 
-Most of GameSlate is written with AI. The code is written with Claude Code, Anthropic's coding
+Most of Mabel is written with AI. The code is written with Claude Code, Anthropic's coding
 assistant, and the commits credit it: as of 23 December 2026 (main at 017f4c9), 1,560 of this
 repository's 1,793 commits carry a `Co-Authored-By: Claude` line (Claude Opus and Claude Sonnet). The maintainer,
 Ryan Powell, directs the work, owns the project, and is responsible for what ships; he approves
@@ -137,7 +137,7 @@ The hint chat is an AI too, and can be wrong, so treat its answers as hints.
 
 ## Credits
 
-GameSlate reads games through other people's work. Each plugin credits what it relies on in its
+Mabel reads games through other people's work. Each plugin credits what it relies on in its
 manifest, and Settings, About shows them. The main ones, by system:
 
 - **Nintendo 64:** the decompilation and reverse-engineering projects [n64decomp](https://github.com/n64decomp) (Super Mario 64, Mario Kart 64, GoldenEye 007), [banjo.decomp](https://gitlab.com/banjo.decomp/banjo-kazooie), [decomp_dk64](https://github.com/Unstripped/decomp_dk64), [conker-decomp](https://github.com/sholdee/conker-decomp), [Diddy Kong Racing](https://github.com/DavidSM64/Diddy-Kong-Racing), [papermario](https://github.com/pmret/papermario), [sf64](https://github.com/sonicdcer/sf64), [Wave-Race-64](https://github.com/LLONSIT/Wave-Race-64), [yoshis-story](https://github.com/decompals/yoshis-story), [DOOM64-RE](https://github.com/Erick194/DOOM64-RE), [fzerox](https://github.com/inspectredc/fzerox), [Kirby64Ret](https://github.com/Kirby64Ret/kirby64), [mariogolf64](https://github.com/monde-lointain/mariogolf64), [mariopartyrd](https://github.com/mariopartyrd), [hm64-decomp](https://github.com/harvestwhisperer/hm64-decomp), [Quest64-Decomp](https://github.com/Rainchus/Quest64-Decomp), [ssb-decomp-re](https://github.com/VetriTheRetri/ssb-decomp-re), [sssv](https://github.com/mkst/sssv), [Body Harvest](https://github.com/jaytheham/body-harvest-decompilation), [Bomberhackers](https://github.com/Bomberhackers/bmhero), [k64ret](https://github.com/k64ret), [pret](https://github.com/pret) and [AngheloAlf](https://github.com/AngheloAlf); and the emulators [RetroArch with mupen64plus-next](https://github.com/libretro/RetroArch), [BizHawk](https://github.com/TASEmulators/BizHawk), [ares](https://github.com/ares-emulator/ares) and [Gopher64](https://github.com/gopher64/gopher64).
@@ -158,30 +158,30 @@ checked against. The packages bundled into releases are listed, with their licen
 
 ## Disclaimer
 
-GameSlate is an unofficial, free, open source project. It is not made, endorsed or sponsored by, or
+Mabel is an unofficial, free, open source project. It is not made, endorsed or sponsored by, or
 affiliated with, any game's publisher or developer, or any console maker. Game and console names
-are trademarks of their owners and are used only to say what GameSlate works with. This repository
+are trademarks of their owners and are used only to say what Mabel works with. This repository
 contains no games, ROMs, or artwork or audio copied from them: maps and pictures are built on your
 own PC from your own copy of the game.
 
 If you hold rights in something you think this repository contains, please
-[open an issue](https://github.com/Ryandev/gameslate/issues/new) saying what and where, and it
+[open an issue](https://github.com/mabelguide/mabelguide/issues/new) saying what and where, and it
 will be looked at promptly.
 
 ## More
 
-- [Developing GameSlate](docs/development.md): the code, the commands, writing a plugin.
-- [Installing on Linux by hand](docs/install-linux-manual.md), and [what GameSlate fetches](docs/safety.md).
+- [Developing Mabel](docs/development.md): the code, the commands, writing a plugin.
+- [Installing on Linux by hand](docs/install-linux-manual.md), and [what Mabel fetches](docs/safety.md).
 - [How the design fits together](docs/architecture-v3.md); the working rules are in `CLAUDE.md` and `.claude/rules/`.
 
 ## Licence
 
-GameSlate is free software under the GNU General Public License, version 3 or later (`LICENSE`),
+Mabel is free software under the GNU General Public License, version 3 or later (`LICENSE`),
 with one added permission ([PLUGIN-EXCEPTION.md](PLUGIN-EXCEPTION.md)): **a plugin may carry any
-licence, closed ones included,** and may be distributed together with GameSlate. The plugin kit,
-[`@gameslate/sdk`](packages/sdk) and the template a new plugin starts from, is MIT.
+licence, closed ones included,** and may be distributed together with Mabel. The plugin kit,
+[`@mabelguide/sdk`](packages/sdk) and the template a new plugin starts from, is MIT.
 
 Releases up to 2.4.2 stay under the MIT licence they came with. Release archives include the
 licences of the packages they bundle (`THIRD_PARTY_LICENSES.txt`).
 
-Copyright (C) 2026 Ryan Powell. GameSlate comes with no warranty, to the extent the law allows.
+Copyright (C) 2026 Ryan Powell. Mabel comes with no warranty, to the extent the law allows.

@@ -7,7 +7,7 @@ import {
     ReleaseNotesSchema,
     Sha256Schema,
     UpdateStatusSchema,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /*
  * What the updater keeps in update/state.json (docs/specs/updates.md, UPDATES-20). A missing file

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PackData, SpoilerLevel } from '@gameslate/sdk';
+import type { PackData, SpoilerLevel } from '@mabelguide/sdk';
 import type { ActorNotes } from '../notes/actorNotes.js';
 import { ReferencePanel } from '../panels/ReferencePanel.js';
 import { packData, state } from '../testing/fixtures.js';

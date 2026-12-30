@@ -1,13 +1,13 @@
 /*
  * What a remote check can reach on the gaming PC. It runs the tree's own code (its tests, and
  * the install scripts of its dependencies) as the player's user, on the machine that holds their
- * Steam login and GameSlate's paired devices, so it runs in a bubblewrap sandbox (ChimeraOS ships
+ * Steam login and Mabel's paired devices, so it runs in a bubblewrap sandbox (ChimeraOS ships
  * `bwrap`, unprivileged) that starts from nothing: the system's /usr and /etc read-only, an empty
  * /tmp, the runner's tools read-only and the run's own folders, and namespaces of its own for
  * processes, IPC and (but for the one step that fetches packages) the network. So it can't read
  * the player's files by another mount (ChimeraOS mounts the btrfs top level, homes included, at
  * /frzr_root), signal or trace their processes, read their games' shared memory, or reach the
- * PC's loopback services: the GameSlate daemon treats a loopback caller as the player. Why: the
+ * PC's loopback services: the Mabel daemon treats a loopback caller as the player. Why: the
  * security reviews of 2026-12-23 (a home of its own kept out only code that asked politely; then
  * a root bound whole, the network shared).
  */
@@ -15,11 +15,11 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const COMMIT_PATHS_ENV = 'GAMESLATE_COMMIT_PATHS';
+export const COMMIT_PATHS_ENV = 'MABEL_COMMIT_PATHS';
 /* a demo job's: the socket the laptop's WebKit answers on, and its endpoint's token path
  * (demo-webkit.mjs reads them; not imported, as the runner's files are copied alone) */
-export const WEBKIT_SOCKET_ENV = 'GAMESLATE_DEMO_WEBKIT_SOCKET';
-export const WEBKIT_PATH_ENV = 'GAMESLATE_DEMO_WEBKIT_PATH';
+export const WEBKIT_SOCKET_ENV = 'MABEL_DEMO_WEBKIT_SOCKET';
+export const WEBKIT_PATH_ENV = 'MABEL_DEMO_WEBKIT_PATH';
 
 /**
  * What a demo job's demo step adds to checkEnv, and that step alone (not the install before it,
@@ -31,7 +31,7 @@ export function demoEnv(layout, { runId, wsPath }) {
         PLAYWRIGHT_BROWSERS_PATH: layout.browsers,
         [WEBKIT_SOCKET_ENV]: layout.socket(runId),
         [WEBKIT_PATH_ENV]: wsPath,
-        GAMESLATE_PRESETS_DIR: layout.runPresets(runId),
+        MABEL_PRESETS_DIR: layout.runPresets(runId),
     };
 }
 

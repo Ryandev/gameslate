@@ -4,7 +4,7 @@
  * gzip-encoded length, and a stream yields the decoded bytes, so the two can't be compared.
  */
 
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 export interface Download {
     loaded: number;

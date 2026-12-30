@@ -26,7 +26,7 @@ export function interfaceAddresses(
 }
 
 /** The names this daemon answers to: loopback, the machine's own names, its mDNS name, its
- * addresses and any the player added (`GAMESLATE_ALLOWED_HOSTS`, e.g. a router's `pc.lan`). */
+ * addresses and any the player added (`MABEL_ALLOWED_HOSTS`, e.g. a router's `pc.lan`). */
 export function allowedHosts(
     machineNames: readonly string[],
     addresses: readonly string[],
@@ -45,7 +45,7 @@ export function isAllowedHost(header: string | undefined, allowed: ReadonlySet<s
     return host !== null && allowed.has(host);
 }
 
-/** `GAMESLATE_ALLOWED_HOSTS` as a list (comma separated; empty when unset). */
+/** `MABEL_ALLOWED_HOSTS` as a list (comma separated; empty when unset). */
 export function extraAllowedHosts(raw: string | undefined): string[] {
     return (raw ?? '')
         .split(',')

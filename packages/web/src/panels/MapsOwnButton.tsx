@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import type { AskFacts } from './BuildQuestion.js';
 import { FilesAsk } from './PluginFiles.js';
 import { askedPlaces, pressBuild, type BuildApi } from './buildQuestionRules.js';

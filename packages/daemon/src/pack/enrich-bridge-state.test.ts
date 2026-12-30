@@ -1,4 +1,4 @@
-import type { GameState } from '@gameslate/sdk';
+import type { GameState } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { bridgeStateNeedsEnrich, enrichBridgeState } from './enrich-bridge-state.js';
 

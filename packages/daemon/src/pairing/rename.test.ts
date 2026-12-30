@@ -4,7 +4,7 @@ import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GameSlateDaemon } from '../server.js';
+import { MabelDaemon } from '../server.js';
 import { DEVICE_NAME_REFUSED } from './given-name.js';
 import { ONLY_PAIRED, ONLY_PRIMARY } from './pairing.js';
 
@@ -27,7 +27,7 @@ function networkAddress(): string {
 }
 const LAN = networkAddress();
 
-let daemon: GameSlateDaemon;
+let daemon: MabelDaemon;
 let tmp: string;
 let port: number;
 let authorityPem: string;
@@ -35,7 +35,7 @@ let authorityPem: string;
 beforeAll(async () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-rename-'));
     fs.writeFileSync(path.join(tmp, 'index.html'), '<!doctype html><p>the app</p>');
-    daemon = new GameSlateDaemon({
+    daemon = new MabelDaemon({
         port: 0,
         webDistDir: tmp,
         configDir: tmp,

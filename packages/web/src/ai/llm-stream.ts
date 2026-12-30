@@ -1,4 +1,4 @@
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import { z } from 'zod';
 import {
     AI_KIND_INFO,
@@ -135,7 +135,7 @@ async function send(
         if (signal?.aborted) throw err;
         const why = err instanceof Error ? err.message : String(err);
         throw new Error(
-            `Couldn't reach ${originOf(req.url)} (${why}). Check the address, and that the server lets GameSlate in: see "How to set this up" in Settings → Chat AI.`,
+            `Couldn't reach ${originOf(req.url)} (${why}). Check the address, and that the server lets Mabel in: see "How to set this up" in Settings → Chat AI.`,
         );
     }
 }

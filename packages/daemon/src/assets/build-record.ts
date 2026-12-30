@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { wallClockMs } from '@gameslate/sources';
+import { wallClockMs } from '@mabelguide/sources';
 import {
     compareVersions,
     MapsBuilderSchema,
@@ -10,7 +10,7 @@ import {
     Sha256Schema,
     type MapsBuilt,
     type MapsCode,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { z } from 'zod';
 import { hasMaps } from './job-format.js';
 import { MANIFEST } from './writer.js';

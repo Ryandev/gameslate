@@ -1,5 +1,5 @@
 /*
- * What the offer to open GameSlate by its .local name must look like on the unpaired page, and the
+ * What the offer to open Mabel by its .local name must look like on the unpaired page, and the
  * browser bar beside the page's background (SHELL-21, PAIRING-100, THEME-09). Pure: it judges the
  * numbers `ui-check-host-switch.mjs` measures in the page, so tests/ui-check-host-switch.test.ts
  * can feed it made-up ones. `expect(label, ok, message)` records a failure.

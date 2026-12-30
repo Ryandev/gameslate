@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MapLandmark, SpoilerLevel } from '@gameslate/sdk';
+import type { MapLandmark, SpoilerLevel } from '@mabelguide/sdk';
 import type { MapPanelProps } from './map/map-types.js';
 import { MapPanel } from './map/MapPanel.js';
 import { mapPanelProps as props } from './testing/mapPanelProps.js';

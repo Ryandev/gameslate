@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
-import { MANUAL_KINDS, type ManualSection, type PackData } from '@gameslate/sdk';
+import { MANUAL_KINDS, type ManualSection, type PackData } from '@mabelguide/sdk';
 import { contrast } from '../../../../tools/css-colour.mjs';
 import { ReferencePanel } from '../panels/ReferencePanel.js';
 import { packData, state } from '../testing/fixtures.js';

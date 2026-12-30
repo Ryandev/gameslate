@@ -3,7 +3,7 @@
   `yarn support` (part of `yarn run check`), which also writes this game's row in the top
   README's table. The facts are in `support.json` beside this file (the sdk's SupportFileSchema:
   each of the sdk's 66 features yes, partial, no or na); the block under the title is generated from it
-  (`yarn gameslate-plugin support plugin --built dist/<id> --write` rewrites it), so edit the file, never the block. The five `##`
+  (`yarn mabel-plugin support plugin --built dist/<id> --write` rewrites it), so edit the file, never the block. The five `##`
   headings below are required, in this order. In a plugin of several games each has its own
   `plugin/<game-id>/README.md` and `support.json`. Take every fact from the code, never from
   memory. Add no screenshot of a game to `pictures`. Delete these comments once the game is real.
@@ -11,7 +11,7 @@
 
 # {{name}}
 
-<!-- gameslate:game-support:start -->
+<!-- mabel:game-support:start -->
 
 | Game | Builds | Map & Layers | Camera | Live on Map | Pins & Wayfind | Inventory & Missions | Ref & AI |
 |---|---|---|---|---|---|---|---|
@@ -21,7 +21,7 @@
 
 Map 2 of 32, Items 0 of 9, Missions 0 of 8, Manual 0 of 14, Chat 0 of 3
 
-<!-- gameslate:game-support:end -->
+<!-- mabel:game-support:end -->
 
 ## Builds & Asset Extraction
 

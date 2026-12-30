@@ -80,13 +80,13 @@
   The five pages show, whatever the last game offered. _(the maintainer, 2026-12-19, #74: "every
   tab except Settings is disabled, guide and chat tabs included")_
 - **SHELL-25** The message with no game live is, in the body's banner: "No game streaming. Launch a
-  game through GameSlate to start." with the "How to set up GameSlate" link, and "Last played:
+  game through Mabel to start." with the "How to set up Mabel" link, and "Last played:
   <title>" where there is a last game. When the PC can't be reached (the link is down, or still
-  connecting after a status was known) it says "Can't reach GameSlate on your PC. Trying again…"
+  connecting after a status was known) it says "Can't reach Mabel on your PC. Trying again…"
   instead of that no-game line, since it can't tell whether a game runs, and keeps "Last played";
   a page that can't read the PC leaves the saying to its own banner (SHELL-20). A page still
   waiting for its first answer says nothing and shows the same stock, disabled screen. A game
-  running that GameSlate can't read keeps its own banner, in place of the no-game line.
+  running that Mabel can't read keeps its own banner, in place of the no-game line.
   _(the maintainer, 2026-12-19, #74; the unreachable case decided in #74's build)_
 - **SHELL-26** "Not live" is the stream status the status line already uses: connected and no
   game running, or the link down. A streaming game is held through a reconnect: the link may be
@@ -105,18 +105,18 @@
   returns to the no-game screen, each without a reload. Settings, Build maps included, works as
   usual in between, and stays open until a game starts, as no tab can leave it. _(the
   maintainer, 2026-12-19, #74)_
-- **SHELL-18** A shortcut to GameSlate on an iPhone's or iPad's home screen shows the app's own
+- **SHELL-18** A shortcut to Mabel on an iPhone's or iPad's home screen shows the app's own
   icon: a 180 px PNG (`apple-touch-icon.png`, opaque, as iOS fills transparent corners black)
   drawn from `icon.svg` by `tools/make-app-icons.mjs`, never by hand; the SVG stays the favicon
   and the manifest's icon. _(the maintainer, 2026-12-18: iOS ignores an SVG there, so the
   shortcut showed a generated placeholder)_
 - **SHELL-19** A live message from the PC that this page can't take (not JSON, or failing its
-  schema) is never dropped silently: it is logged through `debug` (`gameslate:live`) with its type
+  schema) is never dropped silently: it is logged through `debug` (`mabel:live`) with its type
   and the first schema issue's path, never its payload, and counted. _(#30, 2026-12-18)_
 - **SHELL-20** When a rejected live message is one that doesn't heal itself (any known type but
   `state:patch` and `heartbeat`: the daemon sends those once, so the page would stay wrong), or the
   third rejected message of the page's life arrives (non-JSON, unknown types and patches count
-  towards that), the page says "This page doesn't understand the PC's GameSlate (updated?).
+  towards that), the page says "This page doesn't understand the PC's Mabel (updated?).
   Reload the page." until it is reloaded, and the link no longer shows as connected. This message
   itself never reloads the page (no bar and no button to press: the page only becomes the new one
   as SHELL-62 to SHELL-68 say), and one stray patch, heartbeat, non-JSON or unknown message alone
@@ -127,7 +127,7 @@
   by itself. _(the maintainer, 2026-12-27, #825: "why can we not detect a new version on window
   being active again (from background) and reload the page if there is a new version?")_
 - **SHELL-63** A page that stays in front (left open beside the TV) does the same when its link
-  to the PC comes back after it dropped, which is what an install of GameSlate on the PC does
+  to the PC comes back after it dropped, which is what an install of Mabel on the PC does
   (it restarts). The first connection of a page asks nothing. _(#825)_
 - **SHELL-64** The reloaded page opens where it was: on the same tab, on Settings if it was
   open, and on the same place and floor of the Map when the Map was showing a place the player
@@ -139,7 +139,7 @@
   one the PC serves (it remembers that move), so a different one, or the PC going back to an
   earlier one, reloads again. When the PC
   can't be asked, or its answer isn't one, nothing happens. _(#825)_
-- **SHELL-67** What is compared is the web app itself, not GameSlate's version number, since a
+- **SHELL-67** What is compared is the web app itself, not Mabel's version number, since a
   deploy to the PC changes the app and not the number: the PC answers `GET /api/app-build` with
   the built page's own file names (`{ build }`, the `/assets/` files of its `index.html`, sorted),
   and the page reads its own from the document it loaded. Nothing of the player is in the
@@ -148,7 +148,7 @@
   themselves.
   _(#825)_
 - **SHELL-28** A game's state is the player's progress only once its run has reached play. A run
-  goes from the first state the PC reads of the game (it started, or GameSlate attached to it) to
+  goes from the first state the PC reads of the game (it started, or Mabel attached to it) to
   the game stopping. It reaches play at its first state in a stage (phase `in_stage`); after that,
   a loading screen between stages, the pause menu or a scene (`loading`, `menu`, `paused`,
   `cutscene`) is still the player's. Before it (boot screens, a logo or intro movie, the title and
@@ -159,14 +159,14 @@
   memory, never one only seen before play; a game stopped before play leaves the one before
   named. The title ends play: the file select and the load that follow it are before play again,
   until the next stage. When play goes back to the title, the state played last is the one the PC
-  keeps, and a file an older GameSlate kept from a title is not a last session. A cutscene before
+  keeps, and a file an older Mabel kept from a title is not a last session. A cutscene before
   any stage is not play: Paper Mario's attract demo and SotN's and Sonic Adventure's intro movies
   read as `cutscene` with no save loaded, and a new game's opening scene is kept a moment later,
   when its first stage starts. The PC counts each run from its start and tells a page that opens
-  or reconnects whether the state it sends is the player's. A last session kept by a GameSlate
+  or reconnects whether the state it sends is the player's. A last session kept by a Mabel
   before this rule (2026-12-20) is trusted once, as a state alone can't say whether its run had
   reached play. A reset inside the emulator is no stop: boot screens read as `loading` or `cutscene`
-  after it are kept as play, so a plugin reports a boot or intro that can follow play as `title`. _(#86, 2026-12-19: gameslate-idtech1's attract-demo work reports Doom's
+  after it are kept as play, so a plugin reports a boot or intro that can follow play as `title`. _(#86, 2026-12-19: mabelguide-idtech1's attract-demo work reports Doom's
   demos as `title` at the demo's map, and the core kept a demo's level as the last session played.
   #111, 2026-12-20: on the gaming PC SotN's boot, `loading` in `menus`, was kept as the last
   session)_
@@ -190,11 +190,11 @@
   no game streams, before any line is in it, so a screen reader announces the first line
   (iOS VoiceOver may miss a region created together with its text); an empty one takes no room.
   _(#100, review finding)_
-- **SHELL-32** A game GameSlate knows, running in a version no plugin has checked, is said in plain
+- **SHELL-32** A game Mabel knows, running in a version no plugin has checked, is said in plain
   words that name it: "We found <game>, but this version isn't supported yet." The name is the
   core's own: the title in the listing of the plugin the core pins for that game (never a word a
   plugin's code gave while running), and a game the core has no listing for is called "a game
-  GameSlate knows". _(#317, 2026-12-23; Ship of Harkinian's 9.3.3 against the plugin's 9.1.2)_
+  Mabel knows". _(#317, 2026-12-23; Ship of Harkinian's 9.3.3 against the plugin's 9.1.2)_
 - **SHELL-33** That sentence is the page's body, in place of the empty Map (or whatever page was
   last open), on every tab the bar offers; where Settings is in front instead, it is the line under
   the bar, and it is never said in both places at once. It goes the moment a game streams or stops.
@@ -239,8 +239,8 @@
   system, where it names a program for the system found too (the plugin or the game is out of
   date, which is not a wrong version: both Zelda plugins list both), where the system found isn't known (a disc, a launch wrapper's report without it), or
   where the listing has none. _(#1050 item 3, the maintainer, 2026-12-29)_
-- **SHELL-73** A Windows game a plugin reads, started from Steam under Proton without GameSlate's
-  launch option, is named: "Launch <title> through GameSlate to read it: ...", or the blocked
+- **SHELL-73** A Windows game a plugin reads, started from Steam under Proton without Mabel's
+  launch option, is named: "Launch <title> through Mabel to read it: ...", or the blocked
   game's "Not read" sentence, where it used to be said that no game was running. Under the installed
   service the system refuses such a process's program and mappings (SETTINGS-530), so it is found by
   the Windows path Wine writes at the start of its command line: `Z:\` is the whole disk and `S:\`
@@ -290,7 +290,7 @@
 - **SHELL-54** The strip goes while a build of the game is under way (the cog's bar and Settings' row
   take its place, MAP-53) and once the maps are current; it never starts a build.
 - **SHELL-55** A dismissed strip stays dismissed for that game and that installed plugin version,
-  on this device, a reload included (`gameslate.rebuildDismissed.<game>`); another game's is
+  on this device, a reload included (`mabel.rebuildDismissed.<game>`); another game's is
   unaffected, and a plugin update that needs a rebuild shows it again. The quiet line (MAP-101)
   stays after a dismissal.
 - **SHELL-56** The rebuild strip (SHELL-53) is not shown while Settings is open: its **Rebuild**
@@ -300,8 +300,8 @@
   says. _(the maintainer, 2026-12-25)_
 - **SHELL-58** On a PC that says it is Windows and whose core list holds a Windows game
   (`/api/network`: `pcOs` and `windowsGames`, read by one hook), the no-game line says "No game
-  streaming. Start a game GameSlate supports. The first time, it asks to read it." and the first step
-  "On your PC, start a game GameSlate supports. The first time, it asks to read it." (", such as
+  streaming. Start a game Mabel supports. The first time, it asks to read it." and the first step
+  "On your PC, start a game Mabel supports. The first time, it asks to read it." (", such as
   <last played>" after "supports"). A Windows PC whose list is empty, any other system, a PC that
   has not answered: both keep the words of SHELL-25 and SHELL-57, since "start a game and it asks"
   is true only for a listed game, and an unknown PC is never taken for Windows. _(#741 item 1; the
@@ -320,7 +320,7 @@
   _(the lead's review of #748, #764)_
 - **SHELL-71** Where the PC says its system is not Windows (`pcOs` `other`, from `/api/network`),
   the first step of the no-game page's body is followed by the line to set as a Steam game's launch
-  options, "In Steam, set the game's launch options to `~/.local/bin/gameslate run -- %command%`",
+  options, "In Steam, set the game's launch options to `~/.local/bin/mabel run -- %command%`",
   with a Copy button. It is the line the daemon's own notice gives (`STEAM_LAUNCH_OPTION`) and
   `docs/install-linux-manual.md` step 5. The clipboard is written only on the tap, and nothing is
   sent. A Windows PC, and a PC that has not said yet, show no line. (the lead's order, #988,
@@ -330,7 +330,7 @@
   answer that find none; and a test that the line is the daemon's.
 - **SHELL-57** With no game live (and no known game in an unchecked version to say, SHELL-32), the
   page's body under the banner's message is not empty: "Nothing to show yet" and three short
-  steps: "On your PC, start a game through GameSlate" (", such as <last played>" where there is
+  steps: "On your PC, start a game through Mabel" (", such as <last played>" where there is
   one, drawn as text), "Keep this page open: it switches to the game by itself.", and "The Map
   then shows where you are, with the other pages beside it." No link, button or step beyond
   these, except the Connect card on the PC's own page (FIRSTRUN-01), which the checks count apart

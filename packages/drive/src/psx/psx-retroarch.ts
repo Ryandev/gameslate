@@ -4,9 +4,9 @@ import dgram from 'node:dgram';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { deadlineIn, monotonicMs } from '@gameslate/sources';
-import type { ConsoleMemory } from '@gameslate/sources';
-import { PSX_RAM_BYTES, psxPlatform } from '@gameslate/sources/consoles/psx';
+import { deadlineIn, monotonicMs } from '@mabelguide/sources';
+import type { ConsoleMemory } from '@mabelguide/sources';
+import { PSX_RAM_BYTES, psxPlatform } from '@mabelguide/sources/consoles/psx';
 import { openConsole } from '../common/console-attach.js';
 import { portOf, retroArchCommand } from '../common/retroarch-command.js';
 import {
@@ -18,7 +18,7 @@ import {
     type PsxWatch,
 } from './psx-attract.js';
 import { samplePsxAttract, type PsxHost } from './psx-attract-run.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * A PlayStation disc in RetroArch with the pcsx_rearmed core, for `drive attract`. pcsx_rearmed
@@ -27,7 +27,7 @@ import { guard } from '@gameslate/sdk';
  * natively, so the console's RAM is read through /proc by the psx platform's own attach.
  */
 
-const WORK_DIR = path.join(os.homedir(), '.cache', 'gameslate', 'retroarch-psx');
+const WORK_DIR = path.join(os.homedir(), '.cache', 'mabel', 'retroarch-psx');
 const SHOTS_DIR = path.join(WORK_DIR, 'shots');
 const RAM_BASE = 0x80000000n;
 /** the only PlayStation core here that boots without a BIOS file */

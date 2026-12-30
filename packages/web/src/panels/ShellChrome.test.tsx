@@ -1,4 +1,4 @@
-import type { GamePhase, JobStatus } from '@gameslate/sdk';
+import type { GamePhase, JobStatus } from '@mabelguide/sdk';
 import type { Guide } from '../guides/guides.js';
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
@@ -167,7 +167,7 @@ describe('MapPlaceholder', () => {
 
 describe('pageTitle', () => {
     it('SETTINGS-300: Settings is titled in the mock-up’s words', () => {
-        expect(pageTitle('settings', {})).toBe('GameSlate settings');
+        expect(pageTitle('settings', {})).toBe('Mabel settings');
     });
 });
 
@@ -308,9 +308,9 @@ describe('TopBar', () => {
             'Settings, busy, 2 waiting on you',
         );
         expect(cogBar(busyOf(0.4))?.getAttribute('aria-label')).toBe('Settings, busy');
-        const { b } = bar('map', { busy: busyOf(0.4), said: 'GameSlate is busy' });
+        const { b } = bar('map', { busy: busyOf(0.4), said: 'Mabel is busy' });
         const status = b.querySelector('[role=status]');
-        expect(status?.textContent).toBe('GameSlate is busy');
+        expect(status?.textContent).toBe('Mabel is busy');
         expect(status?.classList).toContain('visually-hidden');
         expect(b.querySelector('.fm-topbar-cog')?.contains(status ?? null)).toBe(false);
     });

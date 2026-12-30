@@ -1,4 +1,4 @@
-import type { MapLayer, MapTrail } from '@gameslate/sdk';
+import type { MapLayer, MapTrail } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { baseMapKind } from './base-map-kind.js';
 import { nudgeHighlightFor, routeWaypointsFor } from './MapLayers.js';

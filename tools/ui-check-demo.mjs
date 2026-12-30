@@ -121,14 +121,12 @@ async function checkGame(browser, demo, { game, url }) {
     // Wait for the live game state to arrive (not a fixed sleep): the app records the game id
     // once the daemon's state for it has been received.
     try {
-        await page.waitForFunction(
-            gid => localStorage.getItem('gameslate.lastGameId') === gid,
-            game,
-            { timeout: 15000 },
-        );
+        await page.waitForFunction(gid => localStorage.getItem('mabel.lastGameId') === gid, game, {
+            timeout: 15000,
+        });
     } catch (err) {
         await page.screenshot({ path: path.join(OUT_DIR, `demo-${game}-timeout.png`) });
-        const seen = await page.evaluate(() => localStorage.getItem('gameslate.lastGameId'));
+        const seen = await page.evaluate(() => localStorage.getItem('mabel.lastGameId'));
         const text = (await page.locator('body').innerText()).slice(0, 300).replace(/\s+/g, ' ');
         throw new Error(
             `no ${game} state after 15s (lastGameId=${seen}; page: "${text}"; errors: ${errors.join(' | ')})`,
@@ -395,7 +393,7 @@ async function checkZeldaPanels(page, game) {
 }
 
 const games = (
-    process.env.GAMESLATE_DEMO_GAMES ??
+    process.env.MABEL_DEMO_GAMES ??
     '2ship2harkinian,ship-of-harkinian,doom,super-mario-64,wind-waker'
 ).split(',');
 /* Safari's engine through launchWebkit: here, or the laptop's from the gaming PC (#254); a missing
@@ -455,11 +453,11 @@ console.log(`ui:demo: ${parts.length} parts, ${atOnce} at once`);
 
 await demoRun({ parts, atOnce, failures, close: () => safari.close() });
 
-const only = process.env.GAMESLATE_DEMO_GAMES;
+const only = process.env.MABEL_DEMO_GAMES;
 failures.push(...unmeasured(), ...counterRowUnreached(only), ...placeNamesUnreached(only));
 failures.push(...pluginFilesUnreached(only), ...partnersUnreached(only), ...specsMissed(only));
 failures.push(...mapPinchUnreached(only), ...mapsBuildUnreached(only));
-if (!process.env.GAMESLATE_DEMO_GAMES)
+if (!process.env.MABEL_DEMO_GAMES)
     for (const [what, n] of Object.entries(marksReached))
         if (n === 0) failures.push(`ui-check-marks reached no ${what} in any demo game`);
 /* the scripts that measure the built stylesheet on markup of their own (DEMO-58); not with a game subset.

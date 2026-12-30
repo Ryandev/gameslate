@@ -73,7 +73,7 @@ describe('the PlayStation BIOS a BizHawk replay boots', () => {
         const bizhawk = tempDir();
         const bios = identifyPsxBios(fakeBios, fakeTable);
         const file = installPsxBios(bizhawk, bios);
-        expect(path.relative(bizhawk, file)).toBe(`Firmware/gameslate-psx-${bios.sha1}.bin`);
+        expect(path.relative(bizhawk, file)).toBe(`Firmware/mabel-psx-${bios.sha1}.bin`);
         expect(fs.readFileSync(file).equals(fakeBios)).toBe(true);
         const written = fs.statSync(file).mtimeMs;
         fs.utimesSync(file, 1, 1);

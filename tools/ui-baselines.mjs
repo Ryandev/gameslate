@@ -1,7 +1,7 @@
 /*
  * Approved screenshots: the criteria only a picture can hold (docs/specs/), checked against images
  * the maintainer approved. A run compares each screen with tests/ui-baselines/<game>-<screen>.png
- * and fails past a small share of changed pixels; `GAMESLATE_APPROVE_BASELINES=1 yarn ui:demo`
+ * and fails past a small share of changed pixels; `MABEL_APPROVE_BASELINES=1 yarn ui:demo`
  * writes the shots as the new images, and committing them is the approval.
  *
  *   THEME-03: Missions, Ref, Items and Settings on the gold pages (a smooth gradient)
@@ -92,7 +92,7 @@ export async function checkBaselines({ browser, game, url, ready, expect, dir, a
                 expect(
                     game,
                     false,
-                    `${screen}: no approved screenshot (${path.relative(process.cwd(), file)}); run GAMESLATE_APPROVE_BASELINES=1 yarn ui:demo, review and commit`,
+                    `${screen}: no approved screenshot (${path.relative(process.cwd(), file)}); run MABEL_APPROVE_BASELINES=1 yarn ui:demo, review and commit`,
                 );
                 continue;
             }

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { PluginIdSchema } from '@gameslate/sdk';
+import { PluginIdSchema } from '@mabelguide/sdk';
 import { z } from 'zod';
 import { PluginFeatureSchema, SWITCHES_UNUSABLE, type PluginFeature } from '../plugins/settings.js';
 import type { GameRecord, PermissionContent } from './game-permissions.js';

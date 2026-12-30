@@ -1,4 +1,4 @@
-import type { MapLandmark } from '@gameslate/sdk';
+import type { MapLandmark } from '@mabelguide/sdk';
 import { z } from 'zod';
 import { ChatTurnSchema, ReplyActionSchema, type ReplyAction } from '../ai/llm.js';
 import type { Asked } from '../prompt/prompt-data.js';
@@ -48,7 +48,7 @@ export interface AskOptions {
     offMapTarget?: boolean;
     /**
      * Who wrote the question: only the composer passes `typed`. Anything else (a chip, a list
-     * entry's Ask, a reply's follow-up) is GameSlate's wording, sent as data (CHAT-10).
+     * entry's Ask, a reply's follow-up) is Mabel's wording, sent as data (CHAT-10).
      */
     asked?: Asked;
     /** The model to answer this one with (CompletionRequest.model). */
@@ -63,38 +63,38 @@ export type WaypointAction = Extract<ReplyAction, { kind: 'waypoint' }>;
 /** Where the daemon serves each game's registry data, from the plugin that carries it. */
 export const REGISTRY_URL = '/registry';
 
-/** The README's install steps, which end with launching a game through GameSlate. */
-export const SETUP_URL = 'https://github.com/Ryandev/gameslate#install';
+/** The README's install steps, which end with launching a game through Mabel. */
+export const SETUP_URL = 'https://github.com/mabelguide/mabelguide#install';
 
 export const PANEL_ORDER: PanelId[] = ['map', 'inventory', 'missions', 'reference', 'chat'];
 
 export const STORAGE_KEYS = {
-    activePanel: 'gameslate.activePanel',
-    settingsOpen: 'gameslate.settingsOpen',
-    mapOptions: 'gameslate.mapOptions',
-    inventoryOptions: 'gameslate.inventoryOptions',
-    missionsOptions: 'gameslate.missionsOptions',
-    chatOptions: 'gameslate.chatOptions',
-    lastGameId: 'gameslate.lastGameId',
+    activePanel: 'mabel.activePanel',
+    settingsOpen: 'mabel.settingsOpen',
+    mapOptions: 'mabel.mapOptions',
+    inventoryOptions: 'mabel.inventoryOptions',
+    missionsOptions: 'mabel.missionsOptions',
+    chatOptions: 'mabel.chatOptions',
+    lastGameId: 'mabel.lastGameId',
     /* no longer written (SHELL-23); the page removes an old one */
-    lastState: 'gameslate.lastState',
-    completedPins: 'gameslate.completedPins',
-    customPins: 'gameslate.customPins',
+    lastState: 'mabel.lastState',
+    completedPins: 'mabel.completedPins',
+    customPins: 'mabel.customPins',
     /* the player's yes or no to "Keep the screen awake"; absent until they choose (SETTINGS-361) */
-    stayAwake: 'gameslate.stayAwake',
+    stayAwake: 'mabel.stayAwake',
 };
 
 /** The plugin version whose rebuild toast the player dismissed for this game (SHELL-55). */
 export function rebuildDismissedKey(gid: string): string {
-    return `gameslate.rebuildDismissed.${gid}`;
+    return `mabel.rebuildDismissed.${gid}`;
 }
 
 export function chatKeyForGame(gid: string | null): string {
-    return `gameslate.chat.${gid ?? '_none'}`;
+    return `mabel.chat.${gid ?? '_none'}`;
 }
 
 export function eventsKeyForGame(gid: string | null): string {
-    return `gameslate.events.${gid ?? '_none'}`;
+    return `mabel.events.${gid ?? '_none'}`;
 }
 
 export function humanizeId(raw: string): string {
@@ -142,12 +142,12 @@ export function isStaleHash(rawHash: string): boolean {
  */
 export function applyInitialUrl(): void {
     try {
-        localStorage.removeItem('gameslate.chat');
-        localStorage.removeItem('gameslate.events');
+        localStorage.removeItem('mabel.chat');
+        localStorage.removeItem('mabel.events');
         /* every screen shows every page now: a saved choice of pages is dropped */
-        localStorage.removeItem('gameslate.panels');
+        localStorage.removeItem('mabel.panels');
         /* the pairing token is gone (2026-12-12): a device that saved one keeps no copy */
-        localStorage.removeItem('gameslate.pairingToken');
+        localStorage.removeItem('mabel.pairingToken');
         /* Settings' pages replaced its open sections (2026-12-25, #546) */
         localStorage.removeItem(STORAGE_KEYS.settingsOpen);
     } catch {

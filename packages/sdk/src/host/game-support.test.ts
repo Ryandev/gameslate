@@ -209,7 +209,7 @@ describe('a game read from its support.json', () => {
         const folder = fileFolder(sampleFile(), SAMPLE_BODY);
         expect(verify(folder, true).problems).toEqual([
             expect.stringMatching(
-                /README\.md: missing .*game-support:start.*gameslate-plugin move-support/,
+                /README\.md: missing .*game-support:start.*mabel-plugin move-support/,
             ),
         ]);
     });

@@ -1,6 +1,6 @@
 /*
  * ScriptHawk game modules (github.com/Isotarge/ScriptHawk, MIT, `games/*.lua`) as address leads for
- * `gameslate drive codes`. A module's `Game.Memory` table names a RAM address per release:
+ * `mabel drive codes`. A module's `Game.Memory` table names a RAM address per release:
  *
  *     Memory = { -- Version order: USA N64, Europe N64
  *         map_index = {0x3F2D39, 0x3F2E29}, -- Byte
@@ -12,7 +12,7 @@
 
 import { RAM_BASE, type Width } from '../common/find.js';
 import { newCheat, type Cheat, type Lead } from '../common/cheats.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /** One `Game.Memory` entry: an address per release. */
 export interface HawkEntry {

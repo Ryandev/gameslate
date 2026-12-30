@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GameManifestSchema, type MapLayer } from '@gameslate/sdk';
+import { GameManifestSchema, type MapLayer } from '@mabelguide/sdk';
 import { isSharedFloor, withSharedFloors } from './sharedLayers.js';
 
 /* MAP-501 (#794): the floors a game declares once are the floors of each place it is offered in,

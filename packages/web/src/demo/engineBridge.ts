@@ -1,4 +1,4 @@
-import type { GamePhase } from '@gameslate/sdk';
+import type { GamePhase } from '@mabelguide/sdk';
 import type { EngineInfo } from './engineInfo.js';
 
 /**

@@ -1,5 +1,5 @@
 import { act } from 'react';
-import type { JobStatus, PluginsResponse } from '@gameslate/sdk';
+import type { JobStatus, PluginsResponse } from '@mabelguide/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { renderHook } from '../testing/renderHook.js';
 import { pluginsData } from '../testing/plugins.js';
@@ -110,12 +110,12 @@ describe('how a job ends (NOTICE-09, 10)', () => {
         d = data(job({ state: 'done', done: 10 }));
         h.rerender();
         hear();
-        expect(heard).toEqual(['GameSlate is busy', 'GameSlate is done']);
+        expect(heard).toEqual(['Mabel is busy', 'Mabel is done']);
         expect(heard.join(' ')).not.toMatch(/\d/);
         vi.restoreAllMocks();
     });
 
-    it('NOTICE-10: a cancelled and a failed build are each said in words about the build, never as GameSlate stopping', () => {
+    it('NOTICE-10: a cancelled and a failed build are each said in words about the build, never as Mabel stopping', () => {
         const heard: Record<string, string[]> = {};
         for (const state of ['cancelled', 'failed'] as const) {
             const { timers } = clock();
@@ -148,6 +148,6 @@ describe('how a job ends (NOTICE-09, 10)', () => {
         connected = true;
         h.rerender();
         hear();
-        expect(heard).toEqual(['GameSlate is busy']);
+        expect(heard).toEqual(['Mabel is busy']);
     });
 });

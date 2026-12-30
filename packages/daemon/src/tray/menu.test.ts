@@ -14,7 +14,7 @@ import {
 /* The tray's menu, status line and commands (docs/specs/windows-tray.md), pure. */
 
 describe('the status line', () => {
-    it("TRAY-04: names the game GameSlate watches by its display name, or says it's waiting", () => {
+    it("TRAY-04: names the game Mabel watches by its display name, or says it's waiting", () => {
         expect(statusLine('Castlevania: Symphony of the Night')).toBe(
             'Watching Castlevania: Symphony of the Night',
         );
@@ -39,21 +39,21 @@ describe('the menu', () => {
         expect(trayMenu('Waiting for a game')).toEqual([
             { kind: 'status', label: 'Waiting for a game' },
             { kind: 'separator' },
-            { kind: 'command', command: 'open', label: 'Open GameSlate', isDefault: true },
+            { kind: 'command', command: 'open', label: 'Open Mabel', isDefault: true },
             {
                 kind: 'command',
                 command: 'connect',
                 label: 'Connect a phone or tablet',
                 isDefault: false,
             },
-            { kind: 'command', command: 'restart', label: 'Restart GameSlate', isDefault: false },
+            { kind: 'command', command: 'restart', label: 'Restart Mabel', isDefault: false },
             {
                 kind: 'command',
                 command: 'factory-reset',
                 label: 'Factory reset…',
                 isDefault: false,
             },
-            { kind: 'command', command: 'quit', label: 'Quit GameSlate', isDefault: false },
+            { kind: 'command', command: 'quit', label: 'Quit Mabel', isDefault: false },
         ]);
     });
 
@@ -84,15 +84,15 @@ describe('TrayCommands', () => {
         return { commands, did };
     }
 
-    it('TRAY-02, TRAY-05, TRAY-06: open opens the page, restart and quit stop GameSlate', () => {
+    it('TRAY-02, TRAY-05, TRAY-06: open opens the page, restart and quit stop Mabel', () => {
         const { commands, did } = commandsWith();
         commands.run('open');
         commands.run('open');
         commands.run('quit');
-        expect(did).toEqual(['open', 'open', '[tray] Quit GameSlate', 'quit']);
+        expect(did).toEqual(['open', 'open', '[tray] Quit Mabel', 'quit']);
         const second = commandsWith();
         second.commands.run('restart');
-        expect(second.did).toEqual(['[tray] Restart GameSlate', 'restart']);
+        expect(second.did).toEqual(['[tray] Restart Mabel', 'restart']);
     });
 
     it('TRAY-05, TRAY-06: once stopping, a second Restart or Quit does nothing (one stop, one start)', () => {
@@ -104,10 +104,10 @@ describe('TrayCommands', () => {
         expect(did.filter(d => d === 'restart' || d === 'quit' || d === 'open')).toEqual([
             'restart',
         ]);
-        expect(did.at(-1)).toBe('[tray] open: GameSlate is already stopping');
+        expect(did.at(-1)).toBe('[tray] open: Mabel is already stopping');
     });
 
-    it('TRAY-13: Factory reset resets and says so in the log, and GameSlate runs on', () => {
+    it('TRAY-13: Factory reset resets and says so in the log, and Mabel runs on', () => {
         const { commands, did } = commandsWith();
         expect(commands.run('factory-reset')).toBe('done');
         commands.run('open');
@@ -118,7 +118,7 @@ describe('TrayCommands', () => {
         ]);
     });
 
-    it("TRAY-13: a Factory reset that fails is said in the log, never as done, comes back as failed for the tray to say, and doesn't stop GameSlate", () => {
+    it("TRAY-13: a Factory reset that fails is said in the log, never as done, comes back as failed for the tray to say, and doesn't stop Mabel", () => {
         const { commands, did } = commandsWith(() => {
             throw new Error('EACCES: pairing.json');
         });
@@ -132,6 +132,6 @@ describe('TrayCommands', () => {
         commands.run('quit');
         expect(commands.run('factory-reset')).toBe('stopping');
         expect(did).not.toContain('factory-reset');
-        expect(did.at(-1)).toBe('[tray] factory-reset: GameSlate is already stopping');
+        expect(did.at(-1)).toBe('[tray] factory-reset: Mabel is already stopping');
     });
 });

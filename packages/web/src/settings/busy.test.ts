@@ -1,4 +1,4 @@
-import type { JobStatus, PluginView } from '@gameslate/sdk';
+import type { JobStatus, PluginView } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { busyOf, busyWords, cogName } from './busy.js';
 

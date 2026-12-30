@@ -1,5 +1,5 @@
 import createDebug from 'debug';
-import { compareVersions, guard, type UpdateStatus, type UpdaterView } from '@gameslate/sdk';
+import { compareVersions, guard, type UpdateStatus, type UpdaterView } from '@mabelguide/sdk';
 import type { FetchFn } from '../install/fetch-plugin.js';
 import {
     fetchReleaseFile,
@@ -33,11 +33,11 @@ import {
 
 /*
  * The tester build's updater (docs/specs/updates.md, UPDATES-08..16). It checks the core's signed
- * releases, stages a checked build in update/next, and hands it to the launcher (GameSlate.cmd) by
+ * releases, stages a checked build in update/next, and hands it to the launcher (Mabel.cmd) by
  * stopping with exit code 75; it never writes the running build's files. One check at a time.
  */
 
-const log = createDebug('gameslate:updates');
+const log = createDebug('mabel:updates');
 
 export const FIRST_CHECK_AFTER_MS = 60 * 1000;
 export const CHECK_EVERY_MS = 24 * 60 * 60 * 1000;
@@ -47,7 +47,7 @@ const SMALL_FILE_BYTES = 4 * 1024;
 const MANIFEST_MAX_BYTES = 4 * 1024 * 1024;
 
 export interface UpdaterOptions {
-    /** `<GAMESLATE_APP_DIR>/update` */
+    /** `<MABEL_APP_DIR>/update` */
     updateDir: string;
     /** the version this build is */
     installed: string;
@@ -104,7 +104,7 @@ export class Updater {
         try {
             this.reconcile();
         } catch (e) {
-            /* Recovered: a disk that refuses the record at the start stops updates, never GameSlate */
+            /* Recovered: a disk that refuses the record at the start stops updates, never Mabel */
             console.error('[updates] update/state.json not written at the start:', e);
             this.state = { ...this.state, outcome: outcomeOf(e) };
         }

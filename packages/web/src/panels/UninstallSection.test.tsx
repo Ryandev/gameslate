@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { UninstallPostResponse, UninstallView } from '@gameslate/sdk';
+import type { UninstallPostResponse, UninstallView } from '@mabelguide/sdk';
 import { render } from '../testing/render.js';
 import {
     browserUninstallApi,
@@ -14,14 +14,14 @@ import {
 } from './UninstallSection.js';
 import { LINUX_UNINSTALL_COMMANDS } from './UninstallLinux.js';
 
-/* Settings → Uninstall GameSlate (docs/specs/uninstall.md), driven by the PC's answer and a
+/* Settings → Uninstall Mabel (docs/specs/uninstall.md), driven by the PC's answer and a
  * fake of what the page asks it. */
 
-const FOLDER = 'C:\\Users\\user\\AppData\\Local\\Programs\\GameSlate';
+const FOLDER = 'C:\\Users\\user\\AppData\\Local\\Programs\\Mabel';
 const view = (over: Partial<UninstallView> = {}): UninstallView => ({
     here: true,
     install: { kind: 'installer', folder: FOLDER },
-    dataFolders: ['~\\.config\\gameslate', '~\\.local\\share\\gameslate', '~\\.cache\\gameslate'],
+    dataFolders: ['~\\.config\\mabel', '~\\.local\\share\\mabel', '~\\.cache\\mabel'],
     movedFolders: [],
     certificates: false,
     started: false,
@@ -83,7 +83,7 @@ async function after(ms: number) {
 
 afterEach(() => vi.useRealTimers());
 
-const KEEP = /^Keep my GameSlate data/;
+const KEEP = /^Keep my Mabel data/;
 
 /* the labels of the buttons in the open popup */
 const notice = (s: ReturnType<typeof render>) =>
@@ -93,20 +93,20 @@ describe('UninstallSection', () => {
     it('SETTINGS-424: a page the PC doesn’t take as itself is told where to go, in a notice with nothing to tap but Close', () => {
         const s = render(<UninstallBody view={{ here: false }} error={null} />);
         expect(s.container.querySelector('[role="dialog"]')).toBeNull();
-        s.click(s.button('Uninstall GameSlate'));
+        s.click(s.button('Uninstall Mabel'));
         expect(s.container.querySelector('[role="dialog"]')?.textContent).toContain(
-            'Uninstall GameSlate on the PC itself: open GameSlate from its tray icon, then Settings → Danger zone → Uninstall GameSlate.',
+            'Uninstall Mabel on the PC itself: open Mabel from its tray icon, then Settings → Danger zone → Uninstall Mabel.',
         );
         expect(notice(s)).toEqual(['Close']);
     });
 
     it('SETTINGS-424, SETTINGS-588: a PC that hasn’t answered, or couldn’t be read, says so, and to reload', () => {
         const waiting = render(<UninstallBody view={null} error={null} />);
-        waiting.click(waiting.button('Uninstall GameSlate'));
+        waiting.click(waiting.button('Uninstall Mabel'));
         expect(waiting.text()).toContain("The PC hasn't answered yet");
         waiting.unmount();
         const unread = render(<UninstallBody view={null} error={UNREAD} />);
-        unread.click(unread.button('Uninstall GameSlate'));
+        unread.click(unread.button('Uninstall Mabel'));
         expect(unread.text()).toContain(UNREAD);
         /* SETTINGS-588: a page older than the PC suggests the reload that cures it */
         expect(unread.text()).toContain('Reload this page');
@@ -117,21 +117,21 @@ describe('UninstallSection', () => {
         const zip = render(
             <UninstallBody
                 view={view({
-                    install: { kind: 'unpacked', folder: 'C:\\Users\\user\\GameSlate-2.4.0' },
+                    install: { kind: 'unpacked', folder: 'C:\\Users\\user\\Mabel-2.4.0' },
                 })}
                 error={null}
             />,
         );
-        zip.click(zip.button('Uninstall GameSlate'));
+        zip.click(zip.button('Uninstall Mabel'));
         expect(zip.text()).toContain(
-            'This GameSlate runs from an unpacked folder (C:\\Users\\user\\GameSlate-2.4.0): quit it from its tray icon and delete the folder. Your data is in ~\\.config\\gameslate, ~\\.local\\share\\gameslate, ~\\.cache\\gameslate: delete those too to remove it.',
+            'This Mabel runs from an unpacked folder (C:\\Users\\user\\Mabel-2.4.0): quit it from its tray icon and delete the folder. Your data is in ~\\.config\\mabel, ~\\.local\\share\\mabel, ~\\.cache\\mabel: delete those too to remove it.',
         );
         expect(notice(zip)).toEqual(['Close']);
         zip.unmount();
         const other = render(
             <UninstallBody view={view({ install: { kind: 'unsupported' } })} error={null} />,
         );
-        other.click(other.button('Uninstall GameSlate'));
+        other.click(other.button('Uninstall Mabel'));
         expect(other.text()).toContain(
             "Uninstalling from this page isn't offered on this computer yet.",
         );
@@ -148,10 +148,10 @@ describe('UninstallSection', () => {
                 pcOs="other"
             />,
         );
-        linux.click(linux.button('Uninstall GameSlate'));
+        linux.click(linux.button('Uninstall Mabel'));
         expect(linux.text()).toContain(LINUX_UNINSTALL_COMMANDS.split('\n')[0]);
-        expect(linux.text()).toContain('rm -rf ~/.local/share/gameslate');
-        expect(linux.text()).toContain('~/.config/gameslate');
+        expect(linux.text()).toContain('rm -rf ~/.local/share/mabel');
+        expect(linux.text()).toContain('~/.config/mabel');
         expect(writeText).not.toHaveBeenCalled();
         act(() => linux.click(linux.button('Copy')));
         await act(async () => {});
@@ -168,9 +168,9 @@ describe('UninstallSection', () => {
                 pcOs="other"
             />,
         );
-        r.click(r.button('Uninstall GameSlate'));
+        r.click(r.button('Uninstall Mabel'));
         act(() => r.click(r.button('Copy')));
-        expect(r.text()).toContain('rm -rf ~/.local/share/gameslate');
+        expect(r.text()).toContain('rm -rf ~/.local/share/mabel');
         expect(r.text()).not.toContain('Copied');
         vi.unstubAllGlobals();
     });
@@ -184,7 +184,7 @@ describe('UninstallSection', () => {
                     pcOs={pcOs}
                 />,
             );
-            r.click(r.button('Uninstall GameSlate'));
+            r.click(r.button('Uninstall Mabel'));
             expect(r.text()).not.toContain('systemctl');
             r.unmount();
         }
@@ -200,20 +200,20 @@ describe('UninstallSection', () => {
         );
         /* a row until it is tapped: nothing said, nothing covering the page */
         expect(s.container.querySelector('[role="dialog"]')).toBeNull();
-        expect(s.button('Uninstall GameSlate')?.getAttribute('aria-haspopup')).toBe('dialog');
-        s.click(s.button('Uninstall GameSlate'));
+        expect(s.button('Uninstall Mabel')?.getAttribute('aria-haspopup')).toBe('dialog');
+        s.click(s.button('Uninstall Mabel'));
         const t = s.text();
         for (const said of [
-            `GameSlate's folder (${FOLDER})`,
+            `Mabel's folder (${FOLDER})`,
             'the tray icon',
             'the Start menu entry and the desktop icon',
             "its entry in Windows' Apps list",
-            "GameSlate's certificates",
+            "Mabel's certificates",
             'map builds, notes and pins, settings and logs',
-            'Another copy of GameSlate on this account uses the same data.',
-            "GameSlate's certificate goes either way, so each phone sets up again next time.",
-            'run Setup-GameSlate.cmd -Undo in that folder first',
-            'Advanced settings → Inbound Rules → GameSlate → Delete',
+            'Another copy of Mabel on this account uses the same data.',
+            "Mabel's certificate goes either way, so each phone sets up again next time.",
+            'run Setup-Mabel.cmd -Undo in that folder first',
+            'Advanced settings → Inbound Rules → Mabel → Delete',
             "An environment setting keeps data in D:\\maps: it isn't removed.",
         ])
             expect(t).toContain(said);
@@ -225,7 +225,7 @@ describe('UninstallSection', () => {
         /* no certificates yet: neither line */
         s.unmount();
         const none = render(<UninstallBody view={view()} error={null} api={fakeApi().api} />);
-        none.click(none.button('Uninstall GameSlate'));
+        none.click(none.button('Uninstall Mabel'));
         expect(none.text()).not.toContain('certificate');
     });
 
@@ -245,20 +245,18 @@ describe('UninstallSection', () => {
                 api={fakeApi().api}
             />,
         );
-        s.click(s.button('Uninstall GameSlate'));
+        s.click(s.button('Uninstall Mabel'));
         const kept = sectionsOf(s);
         expect(kept.goes).not.toContain('notes and pins');
         expect(kept.goes).not.toContain('Another copy');
-        expect(kept.stays).toContain('Your GameSlate data');
+        expect(kept.stays).toContain('Your Mabel data');
         s.click(s.button(KEEP));
         const gone = sectionsOf(s);
         expect(gone.goes).toContain(
             'your notes and pins, map builds, settings and logs (in ~\\.config',
         );
-        expect(gone.goes).toContain(
-            'Another copy of GameSlate on this account uses the same data.',
-        );
-        expect(gone.stays).not.toContain('Nothing of GameSlate stays');
+        expect(gone.goes).toContain('Another copy of Mabel on this account uses the same data.');
+        expect(gone.stays).not.toContain('Nothing of Mabel stays');
         expect(gone.stays).toContain('Your games and saves');
         /* the Stays list's own line, not the note below the popup, which names the same folder */
         expect(gone.stays).toContain('Data an environment setting keeps elsewhere (D:\\maps)');
@@ -271,27 +269,27 @@ describe('UninstallSection', () => {
 
     it('SETTINGS-431: Goes says a successful uninstall clears this browser’s settings and AI key', () => {
         const s = render(<UninstallBody view={view()} error={null} api={fakeApi().api} />);
-        s.click(s.button('Uninstall GameSlate'));
+        s.click(s.button('Uninstall Mabel'));
         expect(sectionsOf(s).goes).toContain("this browser's settings and AI key");
     });
 
     it('SETTINGS-423: the popup is the one ask; Cancel changes nothing; Uninstall sends one POST with the choice', async () => {
         const { api, posts } = fakeApi();
         const s = render(<UninstallBody view={view()} error={null} api={api} />);
-        s.click(s.button('Uninstall GameSlate'));
-        expect(s.text()).toContain('Uninstall GameSlate from this computer?');
+        s.click(s.button('Uninstall Mabel'));
+        expect(s.text()).toContain('Uninstall Mabel from this computer?');
         expect(s.text()).toContain('kept for next time');
         s.click(s.button('Cancel'));
-        expect(s.text()).not.toContain('Uninstall GameSlate from this computer?');
+        expect(s.text()).not.toContain('Uninstall Mabel from this computer?');
         expect(posts).toEqual([]);
 
-        s.click(s.button('Uninstall GameSlate'));
+        s.click(s.button('Uninstall Mabel'));
         s.click(s.button(KEEP));
         expect(s.text()).toContain('your notes and pins, map builds, settings and logs (in');
         const yes = s.button('Uninstall');
         s.click(yes);
         /* the page is covered from the tap: nothing on it to tap again, the choice included */
-        expect(page()).toContain('Uninstalling GameSlate: it is starting.');
+        expect(page()).toContain('Uninstalling Mabel: it is starting.');
         expect(s.button('Uninstall')).toBeUndefined();
         expect(s.button(KEEP)).toBeUndefined();
         await settle();
@@ -306,7 +304,7 @@ describe('UninstallSection', () => {
         try {
             const s = render(<UninstallBody view={view()} error={null} api={api} />);
             expect(app.hasAttribute('inert')).toBe(false);
-            s.click(s.button('Uninstall GameSlate'));
+            s.click(s.button('Uninstall Mabel'));
             s.click(s.button('Uninstall'));
             const cover = document.body.querySelector('.uninstall-cover');
             expect(cover?.getAttribute('aria-modal')).toBe('true');
@@ -325,7 +323,7 @@ describe('UninstallSection', () => {
     it('UNINSTALL-04: untouched, the choice sent is to keep the data', async () => {
         const { api, posts } = fakeApi();
         const s = render(<UninstallBody view={view()} error={null} api={api} />);
-        s.click(s.button('Uninstall GameSlate'));
+        s.click(s.button('Uninstall Mabel'));
         s.click(s.button('Uninstall'));
         await settle();
         expect(posts).toEqual([true]);
@@ -335,14 +333,14 @@ describe('UninstallSection', () => {
         vi.useFakeTimers();
         const { api, state } = fakeApi();
         const s = render(<UninstallBody view={view()} error={null} api={api} />);
-        s.click(s.button('Uninstall GameSlate'));
+        s.click(s.button('Uninstall Mabel'));
         s.click(s.button(KEEP));
         s.click(s.button('Uninstall'));
         await after(0);
         state.answers = false;
         await after(POLL_MS * 2);
-        expect(page()).toContain('GameSlate has stopped');
-        expect(page()).toContain('Your GameSlate data is deleted with it.');
+        expect(page()).toContain('Mabel has stopped');
+        expect(page()).toContain('Your Mabel data is deleted with it.');
         expect(page()).not.toContain('is kept');
         expect(page()).not.toContain('certificate');
         expect(state.cleared).toBe(1);
@@ -355,13 +353,13 @@ describe('UninstallSection', () => {
                 false,
                 "The PC's answer was lost, and it says no uninstall started: nothing was uninstalled.",
             ],
-            [true, 'Uninstalling GameSlate: it is stopping.'],
-            [null, 'Uninstalling GameSlate: it is stopping.'],
+            [true, 'Uninstalling Mabel: it is stopping.'],
+            [null, 'Uninstalling Mabel: it is stopping.'],
         ] as const) {
             const { api, state } = fakeApi(() => Promise.reject(new TypeError('Failed to fetch')));
             state.started = started;
             const s = render(<UninstallBody view={view()} error={null} api={api} />);
-            s.click(s.button('Uninstall GameSlate'));
+            s.click(s.button('Uninstall Mabel'));
             s.click(s.button('Uninstall'));
             await after(0);
             expect(page() + s.text()).toContain(said);
@@ -377,10 +375,10 @@ describe('UninstallSection', () => {
         const s = render(
             <UninstallBody view={view({ certificates: true })} error={null} api={api} />,
         );
-        s.click(s.button('Uninstall GameSlate'));
+        s.click(s.button('Uninstall Mabel'));
         s.click(s.button('Uninstall'));
         await after(0);
-        expect(page()).toContain('Uninstalling GameSlate: it is stopping.');
+        expect(page()).toContain('Uninstalling Mabel: it is stopping.');
         await after(POLL_MS * 3);
         expect(page()).toContain('it is stopping.');
         /* one dropped ask isn't a stop */
@@ -390,16 +388,14 @@ describe('UninstallSection', () => {
         expect(state.cleared).toBe(0);
         await after(POLL_MS);
         expect(page()).toContain(
-            'GameSlate has stopped, and its uninstaller is removing it. You can close this tab.',
+            'Mabel has stopped, and its uninstaller is removing it. You can close this tab.',
+        );
+        expect(page()).toContain('Your Mabel data is kept: installing Mabel again picks it up.');
+        expect(page()).toContain(
+            'On each iPhone or iPad you set up, remove the Mabel profile: Settings → General → VPN & Device Management → Mabel → Remove.',
         );
         expect(page()).toContain(
-            'Your GameSlate data is kept: installing GameSlate again picks it up.',
-        );
-        expect(page()).toContain(
-            'On each iPhone or iPad you set up, remove the GameSlate profile: Settings → General → VPN & Device Management → GameSlate → Remove.',
-        );
-        expect(page()).toContain(
-            "This page's settings and AI key are cleared from this browser. If you also opened GameSlate at another address on this PC (127.0.0.1 rather than localhost)",
+            "This page's settings and AI key are cleared from this browser. If you also opened Mabel at another address on this PC (127.0.0.1 rather than localhost)",
         );
         expect(state.cleared).toBe(1);
     });
@@ -408,7 +404,7 @@ describe('UninstallSection', () => {
         vi.useFakeTimers();
         const { api, state } = fakeApi();
         const s = render(<UninstallBody view={view()} error={null} api={api} />);
-        s.click(s.button('Uninstall GameSlate'));
+        s.click(s.button('Uninstall Mabel'));
         s.click(s.button('Uninstall'));
         await after(0);
         for (const answers of [false, true, false, true]) {
@@ -422,14 +418,14 @@ describe('UninstallSection', () => {
         vi.useFakeTimers();
         const { api, state, posts } = fakeApi();
         const s = render(<UninstallBody view={view()} error={null} api={api} />);
-        s.click(s.button('Uninstall GameSlate'));
+        s.click(s.button('Uninstall Mabel'));
         s.click(s.button('Uninstall'));
         await after(0);
         await after(STILL_RUNNING_AFTER_MS - POLL_MS);
         expect(page()).toContain('it is stopping.');
         await after(POLL_MS);
         expect(page()).toContain(
-            "GameSlate is still running: the uninstall didn't stop it. Quit GameSlate from its tray icon, then uninstall it from Windows' Settings → Apps → Installed apps → GameSlate.",
+            "Mabel is still running: the uninstall didn't stop it. Quit Mabel from its tray icon, then uninstall it from Windows' Settings → Apps → Installed apps → Mabel.",
         );
         expect(s.button('Uninstall')).toBeUndefined();
         expect(posts).toHaveLength(1);
@@ -441,38 +437,32 @@ describe('UninstallSection', () => {
         const { api, state } = fakeApi();
         state.pingMs = 9 * POLL_MS;
         const s = render(<UninstallBody view={view()} error={null} api={api} />);
-        s.click(s.button('Uninstall GameSlate'));
+        s.click(s.button('Uninstall Mabel'));
         s.click(s.button('Uninstall'));
         await after(0);
         /* six asks of 10 s each: counted as asks it would be 6 s */
         await after(STILL_RUNNING_AFTER_MS - POLL_MS);
         expect(page()).toContain('it is stopping.');
         await after(2 * 10 * POLL_MS);
-        expect(page()).toContain("GameSlate is still running: the uninstall didn't stop it.");
+        expect(page()).toContain("Mabel is still running: the uninstall didn't stop it.");
     });
 
     it('UNINSTALL-05, SETTINGS-425: a start that failed or was refused is said in the page’s words, and the popup is back with the choice kept', async () => {
         for (const [answer, said] of [
-            [
-                { kind: 'failed', reason: 'not-found' },
-                "GameSlate's uninstaller isn't in its folder.",
-            ],
+            [{ kind: 'failed', reason: 'not-found' }, "Mabel's uninstaller isn't in its folder."],
             [
                 { kind: 'failed', reason: 'refused' },
-                "Windows didn't let GameSlate start its uninstaller.",
+                "Windows didn't let Mabel start its uninstaller.",
             ],
             [
                 { kind: 'failed', reason: 'failed' },
-                "GameSlate's uninstaller didn't start: GameSlate.log says why.",
+                "Mabel's uninstaller didn't start: Mabel.log says why.",
             ],
-            [
-                { kind: 'refused', error: 'GameSlate is stopping' },
-                'The PC refused: GameSlate is stopping.',
-            ],
+            [{ kind: 'refused', error: 'Mabel is stopping' }, 'The PC refused: Mabel is stopping.'],
         ] as const) {
             const { api, state } = fakeApi(answer);
             const s = render(<UninstallBody view={view()} error={null} api={api} />);
-            s.click(s.button('Uninstall GameSlate'));
+            s.click(s.button('Uninstall Mabel'));
             s.click(s.button(KEEP));
             s.click(s.button('Uninstall'));
             await act(async () => {
@@ -491,7 +481,7 @@ describe('UninstallSection', () => {
         const s = render(
             <UninstallBody view={view({ started: true })} error={null} api={fakeApi().api} />,
         );
-        s.click(s.button('Uninstall GameSlate'));
+        s.click(s.button('Uninstall Mabel'));
         expect(s.text()).toContain('An uninstall was already started.');
         expect(notice(s)).toEqual(['Close']);
     });

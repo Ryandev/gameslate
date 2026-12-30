@@ -44,7 +44,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [chat.md](chat.md) | `CHAT-`: the chat page and its suggested questions |
 | [guides.md](guides.md) | `GUIDES-`: the player's own guide tab |
 | [settings.md](settings.md) | `SETTINGS-`: Settings and plugins |
-| [notices.md](notices.md) | `NOTICE-`: where GameSlate says it is busy, what waits on the player, and what it says over a page (#818) |
+| [notices.md](notices.md) | `NOTICE-`: where Mabel says it is busy, what waits on the player, and what it says over a page (#818) |
 | [spoilers.md](spoilers.md) | `SPOILERS-`: the per-game spoiler level, every page's "?" and Reveal, the chat's filter |
 | [netcmd.md](netcmd.md) | `NETCMD-`: reading a game through RetroArch's network commands (macOS's route; not started on Windows) |
 | [windows-memory.md](windows-memory.md) | `WINMEM-`: reading an emulator's memory on Windows, through koffi |
@@ -54,22 +54,22 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [os-network.md](os-network.md) | `OSNET-`: the OS layer's network view: adapters, what the PC is, the port probe (#28) |
 | [os-desktop.md](os-desktop.md) | `OSDESK-`: the OS layer's desktop view: opening a page, direct attach, the tray, the uninstaller (#28) |
 | [network-access.md](network-access.md) | `NETWORK-`: who can connect, this computer or the network too (Settings' switch) |
-| [pairing.md](pairing.md) | `PAIRING-`: https on the network, the landing page, paired devices, the first device to load GameSlate as the primary, and Factory reset (#17, #194; https, the landing page, pairing from the PC's page and the first-device claim built; the install opening the PC's page for the install's own command built; Factory reset and the first-boot notice not) |
+| [pairing.md](pairing.md) | `PAIRING-`: https on the network, the landing page, paired devices, the first device to load Mabel as the primary, and Factory reset (#17, #194; https, the landing page, pairing from the PC's page and the first-device claim built; the install opening the PC's page for the install's own command built; Factory reset and the first-boot notice not) |
 | [only-paired.md](only-paired.md) | `PAIRING-69` to `PAIRING-82`: only a paired device gets in; what an unpaired device may reach, the short code, moving the primary device, and where the old words are (#929; spec only, not built) |
 | [windows.md](windows.md) | `WINDOWS-`: game folders on Windows, and the tester's zip |
 | [plugin-files.md](plugin-files.md) | `FILES-`: the files a plugin's asset code reads, declared and shown to the player; Windows' moved folders and Steam anywhere (#38; not built) |
 | [game-folder.md](game-folder.md) | `GAMEDIR-`: the running game's own folder, offered for map building once the player agrees (#310) |
-| [windows-tray.md](windows-tray.md) | `TRAY-`: GameSlate in the Windows tray, with no window |
+| [windows-tray.md](windows-tray.md) | `TRAY-`: Mabel in the Windows tray, with no window |
 | [windows-installer.md](windows-installer.md) | `INSTALLER-`, `DISC-`: the Windows installer, and the game disc found by itself |
 | [linux-install.md](linux-install.md) | `LINUXINSTALL-`: the one-step Linux install (#23; the stub, its checks and the installer in the tarball built; automatic updates, uninstall, the Steam wrappers and a signed tarball not) |
 | [steam-entry.md](steam-entry.md) | `STEAMENTRY-`: one Steam entry that opens the app at Settings with no browser bars, and Settings by keyboard and gamepad, in two sizes (#1025; spec only, not built) |
-| [uninstall.md](uninstall.md) | `UNINSTALL-`: uninstalling GameSlate from its own page in Settings |
+| [uninstall.md](uninstall.md) | `UNINSTALL-`: uninstalling Mabel from its own page in Settings |
 | [spec-trace.md](spec-trace.md) | `TRACE-`: the trace of criteria to tests reads ids of three or more digits |
 | [updates.md](updates.md) | `UPDATES-`: signed tester builds, and the updater that checks them |
 | [first-run.md](first-run.md) | `FIRSTRUN-`: the first run: one button to connect a phone, two questions to play (#727; spec only, not built) |
 | [theme.md](theme.md) | `THEME-`: game skins, colours and contrast |
 | [readme-players.md](readme-players.md) | `README-`: the README for players, where its games are listed, AI statement and credits (#313) |
-| [site.md](site.md) | `SITE-`: the Pages site's front page, which sells GameSlate (#86) |
+| [site.md](site.md) | `SITE-`: the Pages site's front page, which sells Mabel (#86) |
 | [demo-page.md](demo-page.md) | `DEMO-`: the live demo page on GitHub Pages (#24; seam, static build and page shell built; engine not) |
 | [reports.md](reports.md) | `REPORTS-`: the problems the PC records, and the report the tester sends |
 | [audit.md](audit.md) | `AUDIT-`: the nightly dependency audit and its issues (#225) |
@@ -88,7 +88,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [freshness.md](freshness.md) | `FRESH-`: the 7-day install age gate and the nightly list of dependencies with older updates (#226) |
 | [browser-check.md](browser-check.md) | `BROWSER-`: an old browser, or one with no JavaScript, gets a message in place of a blank page (#899) |
 | [csp.md](csp.md) | `CSP-`: the page's Content-Security-Policy and Trusted Types (#231) |
-| [overlap.md](overlap.md) | `OVERLAP-`: `gameslate-plugin overlap`, the check of guide text against its sources (#209) |
+| [overlap.md](overlap.md) | `OVERLAP-`: `mabel-plugin overlap`, the check of guide text against its sources (#209) |
 | [strict-typescript.md](strict-typescript.md) | `STRICT-`: every package compiles with `tsconfig.strict.json` (#235) |
 | [sdk-changes.md](sdk-changes.md) | `SDKCHG-`: an sdk change adds `packages/sdk/changes/<ticket>.md`, not a README bullet |
 | [ignored-result.md](ignored-result.md) | `IGNORED-`: the lint rule on a dropped call result, and what a `void` drop needs (#235) |

@@ -8,7 +8,7 @@ import {
     guard,
     type CodePosition,
     type SourcePosition,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /*
  * Positions in the core's own code, for problem records (docs/specs/reports.md, REPORTS-17, 18):
@@ -28,7 +28,7 @@ const SourceMapFileSchema = z.object({
     mappings: z.string(),
 });
 
-/* `    at fn (file:///…/gameslate.mjs:12:34)` or `    at file:///…/gameslate.mjs:12:34` */
+/* `    at fn (file:///…/mabel.mjs:12:34)` or `    at file:///…/mabel.mjs:12:34` */
 const V8_FRAME = /^\s+at (?:.*\()?(.+?):(\d+):(\d+)\)?$/;
 
 const fileOf = (location: string): string => {

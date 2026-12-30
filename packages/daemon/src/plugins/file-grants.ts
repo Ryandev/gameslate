@@ -12,7 +12,7 @@ import {
     type PluginFiles,
     type PluginManifest,
     unacceptedGrants,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /*
  * The files the player let each plugin read (FILES-07, docs/specs/plugin-files.md):
@@ -43,7 +43,7 @@ export const reviewAgain = (title: string) => `${AGAIN_START}${title}${AGAIN_END
 export const isReviewQuestion = (reason: string) =>
     reason === REVIEW_FIRST || (reason.startsWith(AGAIN_START) && reason.endsWith(AGAIN_END));
 export const PLUGIN_CHANGED =
-    'This plugin changed, or this page is older than GameSlate: reload the page and look at its files again';
+    'This plugin changed, or this page is older than Mabel: reload the page and look at its files again';
 
 /* own keys only: an id such as `constructor` is any other id, not the record's prototype */
 const acceptedOf = (file: GrantsFile, id: string): FileGrant[] =>
@@ -145,7 +145,7 @@ export class FileGrants {
     /** The manifest's grants not accepted yet; throws while the record can't be read. */
     getUnaccepted(manifest: PluginManifest): FileGrant[] {
         const found = this.findUnaccepted(manifest);
-        /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
+        /* eslint-disable-next-line mabel/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
         if (found.kind === 'problem') throw new Error(found.reason);
         return found.grants;
     }
@@ -188,7 +188,7 @@ export class FileGrants {
     forget(id: string): void {
         this.alsoForget?.(id);
         const loaded = this.read();
-        /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
+        /* eslint-disable-next-line mabel/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
         if (loaded.kind === 'problem') throw new Error(loaded.reason);
         if (!Object.hasOwn(loaded.file.accepted, id)) return;
         const { [id]: _forgotten, ...rest } = loaded.file.accepted;

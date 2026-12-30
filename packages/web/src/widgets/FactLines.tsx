@@ -1,4 +1,4 @@
-import type { Reward } from '@gameslate/sdk';
+import type { Reward } from '@mabelguide/sdk';
 import type { ReactNode } from 'react';
 
 /*

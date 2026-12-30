@@ -1,5 +1,5 @@
 /*
- * Prints the phone's address and a QR code for it, from what `gameslate status` printed on
+ * Prints the phone's address and a QR code for it, from what `mabel status` printed on
  * stdin (docs/specs/linux-install.md, LINUXINSTALL-12). The address is the daemon's own "If that
  * doesn't open" link, which carries the PC's IP address: Android doesn't resolve `.local`
  * names (docs/specs/pairing.md, PAIRING-36). The QR is Settings' own encoder
@@ -52,8 +52,8 @@ if (address === null) {
     const off = /Other devices on the network can't connect/.test(statusText);
     say(
         off
-            ? 'Other devices can\'t connect to GameSlate yet, so there is no QR code. To let your phone in, open Settings → Share with another device on this PC and turn on "Let other devices on this network connect", then run `gameslate status`.'
-            : "GameSlate found no home-network address for this PC, so there is no QR code. Run `gameslate status` once you're on your home network.",
+            ? 'Other devices can\'t connect to Mabel yet, so there is no QR code. To let your phone in, open Settings → Share with another device on this PC and turn on "Let other devices on this network connect", then run `mabel status`.'
+            : "Mabel found no home-network address for this PC, so there is no QR code. Run `mabel status` once you're on your home network.",
     );
 } else {
     say('Scan this with your phone, or type the address in its browser:');

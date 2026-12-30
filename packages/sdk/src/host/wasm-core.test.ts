@@ -8,7 +8,7 @@ const ADD_WASM = Uint8Array.from([
 ]);
 
 /* This file imports only the node-free core, never wasm-host.ts, so no watchdog is installed: the
- * state of a page that imports `@gameslate/sdk/assets-core`. */
+ * state of a page that imports `@mabelguide/sdk/assets-core`. */
 describe('plugin WebAssembly in a host with no watchdog', () => {
     it('DEMO-20: is refused with a reason, never run without a way to stop it', () => {
         const instances = new WasmInstances(
@@ -26,7 +26,7 @@ describe('the watchdog a host installs', () => {
     /* a timeout as another copy of the sdk would raise it: no shared class, only the code */
     const otherCopy: WasmWatchdog = {
         run() {
-            throw Object.assign(new Error('stopped'), { code: 'GAMESLATE_WASM_TIMEOUT' });
+            throw Object.assign(new Error('stopped'), { code: 'MABEL_WASM_TIMEOUT' });
         },
     };
 

@@ -1,4 +1,4 @@
-import { mapCellMarks, type GameManifest, type GameState, type PackData } from '@gameslate/sdk';
+import { mapCellMarks, type GameManifest, type GameState, type PackData } from '@mabelguide/sdk';
 import { cellListKey, type CellList, type MapOptions } from './map-types.js';
 import type { PlacedCellFocus } from '../hooks/useShellState.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';

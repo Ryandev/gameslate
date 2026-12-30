@@ -8,7 +8,7 @@ import {
     gamesFileGrants,
     type InputPick,
     type PluginManifest,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { runOutcome, type AssetJob, type JobEvent, type JobResult } from './job.js';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
 import {
@@ -20,7 +20,7 @@ import {
 import { startAssetJob } from './job-worker.js';
 
 /*
- * `gameslate extract-assets <gameId> --input <file> [--input <file> ...] | --input-dir <folder>
+ * `mabel extract-assets <gameId> --input <file> [--input <file> ...] | --input-dir <folder>
  * [--out-dir <dir>]`: builds a game's local assets from the player's files with its plugin's
  * sandboxed asset code, in a worker. `--wad` / `--wad-dir` are kept as older names for the same.
  */

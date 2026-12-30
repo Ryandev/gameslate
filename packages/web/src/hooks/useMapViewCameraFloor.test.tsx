@@ -1,6 +1,6 @@
 import { act, createRef } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { MapLayer } from '@gameslate/sdk';
+import type { MapLayer } from '@mabelguide/sdk';
 import { oneLayerMap } from '../testing/fixtures.js';
 import { mapPanelProps as props } from '../testing/mapPanelProps.js';
 import { render } from '../testing/render.js';

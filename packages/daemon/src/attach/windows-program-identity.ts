@@ -1,11 +1,11 @@
 import path from 'node:path';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import {
     checkProgramFile,
     type OpenedProgram,
     type ProgramOpener,
     type ReadProgram,
-} from '@gameslate/sources';
+} from '@mabelguide/sources';
 import { programPathProblem, type Candidate, type PathContext } from './windows-program-gate.js';
 import type { WindowsProgram } from './windows-programs.js';
 

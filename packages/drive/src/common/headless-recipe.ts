@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { buttonToPressKey, type PressMaps } from './headless-buttons.js';
 import type { StepText } from './steps.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * A boot recipe for a headless run on the gaming PC (`gs-game recipe <name> <file>`): the same

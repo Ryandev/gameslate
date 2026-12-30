@@ -13,7 +13,7 @@ export { runInSandbox } from './run-in-sandbox.mjs';
 export { zipEntries } from './zip.mjs';
 
 /*
- * Builds one plugin folder (manifest.json, live.ts, optionally assets.ts) into what the GameSlate
+ * Builds one plugin folder (manifest.json, live.ts, optionally assets.ts) into what the Mabel
  * core loads, with a manifest carrying each code file's hash:
  *   live.js      live.ts's default export behind `exposeToHost`, for the core's QuickJS sandbox
  *   assets.js    assets.ts's default export behind `exposeAssetsToHost`, for extraction jobs
@@ -26,7 +26,7 @@ export { zipEntries } from './zip.mjs';
  *                the plugin's repository (beside its plugin folder) when it has one
  *   LICENSE      the plugin's own licence, copied from its repository when it has one
  *   registry/    the plugin's registry data, copied as it is (the core checks it on load:
- *                src/host/plugin-registry.ts; `gameslate-plugin validate` runs the same check)
+ *                src/host/plugin-registry.ts; `mabel-plugin validate` runs the same check)
  * Sandbox scripts are built for a neutral platform, so a Node API in them fails the build. No plugin
  * code runs outside the sandbox: an `extract.ts` (the old unsandboxed hooks) fails the build. A
  * call whose argument count is an array's length (`f(...xs)`, `.apply`) fails it too, unless its
@@ -54,12 +54,12 @@ export const MAX_WASM_MODULES = 4;
 export const MAX_WASM_BYTES = 8 * 1024 * 1024;
 
 /*
- * Resolves bare imports (`@gameslate/sdk`, `earcut`) the way Node does, from the importing file's
+ * Resolves bare imports (`@mabelguide/sdk`, `earcut`) the way Node does, from the importing file's
  * folder. esbuild otherwise obeys any Yarn Plug'n'Play manifest it finds in a parent directory,
  * even one that has nothing to do with the plugin, and then refuses the plugin's own packages.
  */
 const nodeResolution = {
-    name: 'gameslate-node-resolution',
+    name: 'mabel-node-resolution',
     setup(build) {
         build.onResolve({ filter: /^[^./]/ }, args => {
             if (args.path.startsWith('node:') || !args.resolveDir) return undefined;
@@ -98,7 +98,7 @@ async function buildSandboxed({ srcDir, entry, expose, outfile, alias }) {
         stdin: {
             contents: [
                 `import plugin from './${entry}';`,
-                `import { ${expose} } from '@gameslate/sdk/plugin';`,
+                `import { ${expose} } from '@mabelguide/sdk/plugin';`,
                 `${expose}(plugin);`,
             ].join('\n'),
             resolveDir: srcDir,

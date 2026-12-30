@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import type { CollectibleStatus, ConditionResult, SpoilerView } from '@gameslate/sdk';
+import type { CollectibleStatus, ConditionResult, SpoilerView } from '@mabelguide/sdk';
 import { UnknownMark } from './GuideBits.js';
 import { EVERYTHING_SCOPE, type SpoilerScope } from '../spoilers/spoiler-scope.js';
 

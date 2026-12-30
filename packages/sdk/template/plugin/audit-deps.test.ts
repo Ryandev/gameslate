@@ -20,13 +20,13 @@ import {
  * `plugin/audit-deps.test.ts`; the template test fails when they differ.
  */
 const ZOD =
-    '{"value":"zod","children":{"ID":1243066,"Issue":"Zod can exhaust memory while validating oversized constrained collections","URL":"https://github.com/advisories/GHSA-mrhx-c7xc-m3w5","Severity":"high","Vulnerable Versions":"<4.6.6","Tree Versions":["3.25.76"],"Dependents":["@gameslate/daemon@workspace:packages/daemon"]}}';
+    '{"value":"zod","children":{"ID":1243066,"Issue":"Zod can exhaust memory while validating oversized constrained collections","URL":"https://github.com/advisories/GHSA-mrhx-c7xc-m3w5","Severity":"high","Vulnerable Versions":"<4.6.6","Tree Versions":["3.25.76"],"Dependents":["@mabelguide/daemon@workspace:packages/daemon"]}}';
 const CROSS_SPAWN =
     '{"value":"cross-spawn","children":{"ID":1250823,"Issue":"cross-spawn: Command injection on Windows when spawning batch files","URL":"https://github.com/advisories/GHSA-ghv9-86vm-4v8m","Severity":"critical","Vulnerable Versions":">=7.0.0 <7.1.0","Tree Versions":["7.0.6"],"Dependents":["eslint@virtual:fc91#npm:9.39.5"]}}';
 const TAR =
     '{"value":"tar","children":{"ID":1251100,"Issue":"node-tar: Symlink containment bypass via nested symlink + \'..\' (lexical linkpath check)","URL":"https://github.com/advisories/GHSA-mhqm-9wj8-w7r4","Severity":"high","Vulnerable Versions":"<8.0.0","Tree Versions":["7.5.23"],"Dependents":["node-gyp@npm:13.1.0"]}}';
 const INFO = [
-    '{"value":"@gameslate/web@workspace:packages/web","children":{"Version":"0.1.0","Manifest":{"License":null,"Homepage":null}}}',
+    '{"value":"@mabelguide/web@workspace:packages/web","children":{"Version":"0.1.0","Manifest":{"License":null,"Homepage":null}}}',
     '{"value":"zod@npm:3.25.76","children":{"Version":"3.25.76","Manifest":{"License":"MIT","Homepage":"https://zod.dev"}}}',
     '{"value":"fsevents@patch:fsevents@npm%3A2.3.3#optional!builtin<compat/fsevents>::version=2.3.3&hash=df0bf1","children":{"Version":"2.3.3","Manifest":{"License":"MIT","Homepage":null}}}',
     '{"value":"@types/debug@npm:4.1.12","children":{"Version":"4.1.12","Manifest":{"License":"MIT","Homepage":null}}}',

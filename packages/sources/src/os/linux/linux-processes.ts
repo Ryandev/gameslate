@@ -10,7 +10,7 @@ import {
 } from '../os.js';
 import { findMappedPeExecutables, LinuxProcMemoryReader, parseProcMaps } from './proc-memory.js';
 import { procStatFromText } from './proc-stat.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 const procPath = (pid: number, file: string) => `/proc/${pid}/${file}`;
 

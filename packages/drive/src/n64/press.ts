@@ -8,7 +8,7 @@ import {
     type StickPush,
 } from './boot-steps.js';
 import { LOG_BUTTONS, storedZip } from './m64-bk2.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * `--press` and recipes on a TAS replay (`drive tas --emulator bizhawk`): buttons held on top of

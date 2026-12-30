@@ -1,4 +1,4 @@
-import type { PluginPreview } from '@gameslate/sdk';
+import type { PluginPreview } from '@mabelguide/sdk';
 import { act } from 'react';
 import QRCode from 'qrcode';
 import { describe, expect, it, vi } from 'vitest';

@@ -1,6 +1,6 @@
 import { act, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NetworkAccessResponse, PairingCode, PairingView } from '@gameslate/sdk';
+import type { NetworkAccessResponse, PairingCode, PairingView } from '@mabelguide/sdk';
 import { useShareStep } from '../hooks/useShareStep.js';
 import type { PairingApi } from '../hooks/usePairing.js';
 import { pairingApi } from '../testing/pairing.js';
@@ -97,7 +97,7 @@ afterEach(() => {
 });
 
 const WINDOWS_LINE =
-    'Windows may ask whether to allow GameSlate on public and private networks. Choose Allow.';
+    'Windows may ask whether to allow Mabel on public and private networks. Choose Allow.';
 
 describe('the switch and its one line (NETWORK-44)', () => {
     it('NETWORK-44, NETWORK-09, SETTINGS-08, SETTINGS-843: on, it is the switch, its line with the i, Add a device and the devices, and nothing else', () => {
@@ -119,7 +119,7 @@ describe('the switch and its one line (NETWORK-44)', () => {
 
     it('NETWORK-44, NETWORK-09: off on the PC, it says why to turn it on, and offers no device and no Add a device', () => {
         const r = share({ network: OFF });
-        expect(r.said()).toContain('Turn this on to use GameSlate on a phone or tablet.');
+        expect(r.said()).toContain('Turn this on to use Mabel on a phone or tablet.');
         expect(r.said()).toContain(WINDOWS_LINE);
         expect(r.said()).not.toContain(PUBLIC_WIFI);
         expect(r.i()).toBeNull();
@@ -137,7 +137,7 @@ describe('the switch and its one line (NETWORK-44)', () => {
     it('NETWORK-44, NETWORK-09: off, a page on another device offers no switch it could not use', () => {
         const r = share({ network: { ...OFF, here: false } });
         expect(r.button(NETWORK_SWITCH_LABEL)).toBeUndefined();
-        expect(r.said()).toBe('Other devices can be let in only from GameSlate on the PC itself.');
+        expect(r.said()).toBe('Other devices can be let in only from Mabel on the PC itself.');
     });
 
     it('NETWORK-44, NETWORK-14: kept on by the PC, it says so with the i, and offers no switch', () => {

@@ -40,29 +40,29 @@ how to tell when it can be removed.
 - Don't guard what the type already guarantees.
 - Unexpected conditions fail loud (`fail-loud.md`).
 - **Expected failures are returned; bugs throw** (`Success`/`Failure`, `guardSuccess` in
-  `@gameslate/sdk`). A failure a caller can sensibly act on (no save, game not running, file
+  `@mabelguide/sdk`). A failure a caller can sensibly act on (no save, game not running, file
   missing) is returned as `Failure<'kind'>` beside `Success<'kind', Value>`, each function naming
   its own kinds in plain words. A broken invariant still throws, through `guard()` or
   `guardSuccess`. The test: would a caller ever `catch` it on purpose? A plugin's `cause` is logged
   on the PC only (`security-design.md`). No sweeping rewrite: a throw becomes a `Failure` when the
   code is touched.
 - **A guard reads as a guard.** Write `guard(cond, msg)` or `guardNotNull(value, msg)` from
-  `@gameslate/sdk` at the top of the function, never `if (!x) throw new Error(msg)`. Both narrow
+  `@mabelguide/sdk` at the top of the function, never `if (!x) throw new Error(msg)`. Both narrow
   the type, so `guardNotNull(row.id, 'row has no id')` leaves `row.id` non-null below. `guardNotNull`
   checks `null`/`undefined` only (0, `''` and `false` pass); anything else is `guard`. A throw of
   a typed error (`TypeError`, a class of ours), one with a `{ cause }` or one that does work first
   stays an `if` (the rule skips a throw with a second argument). The message is built before the
   check runs, so a guard in a hot loop passes a function, `guard(cond, () => \`bad ${n}\`)`, which
   runs only on failure. A message that has to `await` or does other work can't be lazy: keep the
-  `if` under `/* eslint-disable-next-line gameslate/no-manual-guard -- <why> */`. The rule is
+  `if` under `/* eslint-disable-next-line mabel/no-manual-guard -- <why> */`. The rule is
   about `throw new Error(...)`; `throw Error(...)` (no `new`) is not covered.
-  Backed by `gameslate/no-manual-guard`, an `error` in every package: a guard that can't be a
+  Backed by `mabel/no-manual-guard`, an `error` in every package: a guard that can't be a
   `guard()` stays an `if` under the disable above.
-- **Files a tool loads without a bundler can't import `@gameslate/sdk`.** `tools/*.mjs` and
+- **Files a tool loads without a bundler can't import `@mabelguide/sdk`.** `tools/*.mjs` and
   `scripts/*.mjs` run some `.ts` files with Node's own type stripping (`tools/unpack-preset.mjs` →
   `daemon/src/install/zip.ts`; `tools/ui-check-bar.mjs` → `sdk/src/theme/colours.ts`), which can't
   resolve the sdk index's `./x.js` specifiers. Those files keep their `if (...) throw` under an
-  `eslint-disable gameslate/no-manual-guard` that says so. `yarn build` fails on a `zip.ts` that does (through `fetch-presets.mjs`); for `theme/colours.ts`
+  `eslint-disable mabel/no-manual-guard` that says so. `yarn build` fails on a `zip.ts` that does (through `fetch-presets.mjs`); for `theme/colours.ts`
   it is `tests/ui-check-bar.test.ts` that fails.
 - Every `if / else if` chain over a closed set ends in an `else` that guards or says why it skips.
 
@@ -93,7 +93,7 @@ warnings, so new code should come in under them.
   check: no lint rule can see it. Order doesn't matter for `min`/`max`-style maths.
 - **Catch blocks.** Every `catch` rethrows or says in a comment how it recovers (and logs a
   `debug` line when someone would want to know). No empty or silent catch. Backed by
-  `gameslate/catch-recovers`; the full rule is in `fail-loud.md`.
+  `mabel/catch-recovers`; the full rule is in `fail-loud.md`.
 
 ## No machine paths in tracked files
 

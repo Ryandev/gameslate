@@ -1,11 +1,11 @@
 import { HERO_VIDEO_PATH } from './heroVideo.js';
 
-/** The site's front page, which says what GameSlate is (docs/specs/site.md): the demo is in its
+/** The site's front page, which says what Mabel is (docs/specs/site.md): the demo is in its
  * `demo/` folder. */
 export const ABOUT_URL = '../';
-/** Where to get GameSlate: the README's install section, and the releases. */
-export const INSTALL_URL = 'https://github.com/Ryandev/gameslate#install';
-export const RELEASES_URL = 'https://github.com/Ryandev/gameslate/releases/latest';
+/** Where to get Mabel: the README's install section, and the releases. */
+export const INSTALL_URL = 'https://github.com/mabelguide/mabelguide#install';
+export const RELEASES_URL = 'https://github.com/mabelguide/mabelguide/releases/latest';
 
 /**
  * The top of the demo page (DEMO-26): one line on what the page shows and the install link, kept
@@ -17,20 +17,20 @@ export function DemoIntro(props: { film: boolean }) {
         <header className="demo-hero-block" aria-label="About this demo">
             <div className="demo-hero-text">
                 <p className="demo-kicker">
-                    <a href={ABOUT_URL}>GameSlate</a> · live demo
+                    <a href={ABOUT_URL}>Mabel</a> · live demo
                 </p>
                 <h1 className="demo-title">Play the game, watch the app follow it</h1>
                 <p className="demo-lede">
-                    Freedoom runs in your browser, and the GameSlate app beside it reads the game as
-                    it plays. Nothing to install, and nothing leaves this page.
+                    Freedoom runs in your browser, and the Mabel app beside it reads the game as it
+                    plays. Nothing to install, and nothing leaves this page.
                 </p>
             </div>
             <p className="demo-cta">
                 <a className="demo-btn demo-btn-ghost demo-about" href={ABOUT_URL}>
-                    About GameSlate
+                    About Mabel
                 </a>
                 <a className="demo-btn" href={INSTALL_URL} rel="noopener noreferrer">
-                    Install GameSlate
+                    Install Mabel
                 </a>
             </p>
             {props.film && (

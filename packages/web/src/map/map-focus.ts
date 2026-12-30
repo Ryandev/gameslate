@@ -4,8 +4,8 @@ import type {
     MapLayer,
     MapTrail,
     SpotlightTarget,
-} from '@gameslate/sdk';
-import { effectiveLandmarkKind, guardNotNull, selectMapLayer } from '@gameslate/sdk';
+} from '@mabelguide/sdk';
+import { effectiveLandmarkKind, guardNotNull, selectMapLayer } from '@mabelguide/sdk';
 import type { NavMap } from '../nav/navMap.js';
 
 /*

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { ReactElement } from 'react';
 import ts from 'typescript';
-import { createEvaluationContext, type CatalogueMission, type SpoilerLevel } from '@gameslate/sdk';
+import { createEvaluationContext, type CatalogueMission, type SpoilerLevel } from '@mabelguide/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { InventoryLayouts } from '../widgets/InventoryLayouts.js';
 import { MissionList, TimelineList } from '../widgets/MissionList.js';
@@ -254,7 +254,7 @@ describe('CHAT-13: a button that only asks the chat needs an AI', () => {
     const own = { ...settingsForKind('local', '192.168.1.5'), model: 'llama3' };
     const remote = { ...own, baseUrl: 'http://203.0.113.9:11434' };
     const lan = { host: '192.168.1.5', origin: 'http://192.168.1.5:3000' };
-    const https = { host: '192.168.1.5', origin: 'https://gameslate.example' };
+    const https = { host: '192.168.1.5', origin: 'https://mabel.example' };
 
     it.each([
         ['no key', settingsForKind('anthropic', 'host'), lan, false],

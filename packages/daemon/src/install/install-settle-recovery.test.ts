@@ -126,7 +126,7 @@ describe('PLUGINS-34: the daemon starts, whatever it finds', () => {
         expect(saved().loading).not.toBeNull();
     });
 
-    it('PLUGINS-34: another GameSlate on the port settles nothing', async () => {
+    it('PLUGINS-34: another Mabel on the port settles nothing', async () => {
         await crashedWhileLoading();
         const outcome = settleAtStart(root, { portFree: false });
         expect(outcome.unsettled.size).toBe(0);

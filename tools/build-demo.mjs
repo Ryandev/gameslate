@@ -20,7 +20,7 @@ const OUT = path.join(ROOT, 'packages/web/dist-demo/demo');
 
 /* the plugin's asset code: the page runs it in a Worker to build the map (DEMO-07). `yarn build`
  * fetched the released plugin, each release checked against plugins.lock.json's sha256; that
- * check does not cover a build named by `GAMESLATE_DEMO_PLUGIN_DIR`, which is the plugin job's
+ * check does not cover a build named by `MABEL_DEMO_PLUGIN_DIR`, which is the plugin job's
  * four files, checked against tools/demo-plugin/PINNED before this runs (docs/specs/demo-page.md,
  * DEMO-22). That plugin's live code reads the engine, so the app is live; without it the
  * released plugin's asset code builds the map and the page shows the recording of the game, which
@@ -29,14 +29,14 @@ const pluginDir = demoPluginDir(ROOT);
 assertPluginBuilt(ROOT, pluginDir);
 fs.mkdirSync(path.join(OUT, 'plugin'), { recursive: true });
 fs.copyFileSync(path.join(pluginDir, 'assets.js'), path.join(OUT, 'plugin/assets.js'));
-if (process.env.GAMESLATE_DEMO_PLUGIN_DIR) {
+if (process.env.MABEL_DEMO_PLUGIN_DIR) {
     fs.copyFileSync(path.join(pluginDir, 'live.js'), path.join(OUT, 'plugin/live.js'));
 }
 
 /* Freedoom 0.13.0 (BSD, notice below), pinned by the sha256 of its release archive, the same pin
- * the plugin's repo uses. Never committed; `GAMESLATE_FREEDOOM_ZIP` names a copy already
+ * the plugin's repo uses. Never committed; `MABEL_FREEDOOM_ZIP` names a copy already
  * downloaded (still checked). */
-const zipFile = process.env.GAMESLATE_FREEDOOM_ZIP;
+const zipFile = process.env.MABEL_FREEDOOM_ZIP;
 const zip = checkedFreedomZip(
     zipFile
         ? fs.readFileSync(zipFile)
@@ -102,11 +102,11 @@ for (const [from, to] of Object.entries(NOTICES)) {
     fs.copyFileSync(path.join(ROOT, 'tools/demo-notices', from), path.join(LICENCES, to));
 }
 /* the engine, when one was built (tools/demo-engine/ci-build.sh): its folder is
- * `GAMESLATE_ENGINE_DIR`. Without it the page says the engine is not part of this build.
+ * `MABEL_ENGINE_DIR`. Without it the page says the engine is not part of this build.
  * What runs in the page's origin is not taken on the engine job's word: copyEngine
  * (tools/demo-engine-copy.mjs) takes the frame's own files from this checkout and from the job
  * only files a hash in the checkout names (DEMO-04, DEMO-45). */
-const engineDir = process.env.GAMESLATE_ENGINE_DIR;
+const engineDir = process.env.MABEL_ENGINE_DIR;
 if (engineDir) {
     const to = path.join(OUT, 'engine');
     copyEngine({
@@ -116,12 +116,12 @@ if (engineDir) {
     });
     console.log(`engine -> ${to}`);
 }
-/* the page's short film, when the maintainer has one: `GAMESLATE_HERO_VIDEO` names the file; with
+/* the page's short film, when the maintainer has one: `MABEL_HERO_VIDEO` names the file; with
  * none the page shows no slot (DEMO-24); the page's data says which, so the page asks for no file it
  * expects to be missing */
-if (process.env.GAMESLATE_HERO_VIDEO) {
+if (process.env.MABEL_HERO_VIDEO) {
     fs.mkdirSync(path.join(OUT, 'hero'), { recursive: true });
-    fs.copyFileSync(process.env.GAMESLATE_HERO_VIDEO, path.join(OUT, 'hero/hero.mp4'));
+    fs.copyFileSync(process.env.MABEL_HERO_VIDEO, path.join(OUT, 'hero/hero.mp4'));
 }
 /* the source of the page's own code, offered beside the engine's (SOURCE-OFFER.txt): this
  * checkout at the commit it was built from, the plugin's archive when the plugin job made one,
@@ -134,7 +134,7 @@ let here = 'unknown (this was not built from a git checkout)';
 try {
     here = git('rev-parse', 'HEAD');
     fs.writeFileSync(
-        path.join(sourceDir, `gameslate-source-${here}.tar.gz`),
+        path.join(sourceDir, `mabel-source-${here}.tar.gz`),
         zlib.gzipSync(
             execFileSync('git', ['archive', '--format=tar', 'HEAD'], {
                 cwd: ROOT,
@@ -149,7 +149,7 @@ try {
 const pluginCommit = fs.readFileSync(path.join(ROOT, 'tools/demo-plugin/COMMIT'), 'utf8').trim();
 /* the plugin job's archive of the plugin's source, by the pin of what it holds (only when the
  * plugin came from that job) */
-if (process.env.GAMESLATE_DEMO_PLUGIN_DIR) {
+if (process.env.MABEL_DEMO_PLUGIN_DIR) {
     copyPluginSource({
         pluginDir,
         commit: pluginCommit,
@@ -159,7 +159,7 @@ if (process.env.GAMESLATE_DEMO_PLUGIN_DIR) {
 }
 fs.writeFileSync(
     path.join(sourceDir, 'SOURCE-COMMITS.txt'),
-    `GameSlate (https://github.com/Ryandev/gameslate) at ${here}\nthe plugin (https://github.com/Ryandev/gameslate-idtech1) at ${pluginCommit}\n`,
+    `Mabel (https://github.com/mabelguide/mabelguide) at ${here}\nthe plugin (https://github.com/mabelguide/mabelguide-idtech1) at ${pluginCommit}\n`,
 );
 const r = spawnSync(
     process.execPath,
@@ -184,5 +184,5 @@ const dataFile = path.join(OUT, 'demo-data.json');
 const data = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
 fs.writeFileSync(
     dataFile,
-    JSON.stringify({ ...data, sizes, ...(process.env.GAMESLATE_HERO_VIDEO ? { hero: true } : {}) }),
+    JSON.stringify({ ...data, sizes, ...(process.env.MABEL_HERO_VIDEO ? { hero: true } : {}) }),
 );

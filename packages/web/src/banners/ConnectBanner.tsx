@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import type { PairingView } from '@gameslate/sdk';
+import type { PairingView } from '@mabelguide/sdk';
 import { useBuildAsked } from '../panels/BuildQuestionSlot.js';
 import { CARD_ASKED_FOR_MS, ConnectPopup, useCardAsk } from '../panels/ConnectCard.js';
 import { ClosingFirst } from '../panels/ConnectThen.js';
 import type { StreamStatus } from './NoGameBanner.js';
 
 /** The Connect card where a game is showing, when the PC just asked for it (the tray's choice or
- * `gameslate connect`: FIRSTRUN-03, 04). With no game the empty page holds the card already (it is
+ * `mabel connect`: FIRSTRUN-03, 04). With no game the empty page holds the card already (it is
  * given the same ask). The ask is spent when the empty page has shown the card, and the PC's
  * minute stops a card that has not been shown yet, so a game started later does not bring it over
  * the game. A card that is up stays: the certificate steps on an iPhone take longer than a minute.

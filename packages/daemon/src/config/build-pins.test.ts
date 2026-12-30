@@ -1,7 +1,7 @@
-import { PluginManifestSchema } from '@gameslate/sdk';
-import type { GamePlugin } from '@gameslate/sources';
+import { PluginManifestSchema } from '@mabelguide/sdk';
+import type { GamePlugin } from '@mabelguide/sources';
 import { describe, expect, it } from 'vitest';
-import { pluginPermissions } from '@gameslate/sdk';
+import { pluginPermissions } from '@mabelguide/sdk';
 import { permissionContextFor, pinnedSources } from './build-pins.js';
 
 const sha = 'a'.repeat(64);
@@ -52,7 +52,7 @@ describe('permissionContextFor', () => {
         )[0]?.label;
 
     it('SETTINGS-173: the PC the daemon runs on picks the words of a .exe, on both systems', () => {
-        expect(label(true)).toMatch(/when you start it, and GameSlate asks$/);
-        expect(label(false)).toMatch(/when you launch it through GameSlate$/);
+        expect(label(true)).toMatch(/when you start it, and Mabel asks$/);
+        expect(label(false)).toMatch(/when you launch it through Mabel$/);
     });
 });

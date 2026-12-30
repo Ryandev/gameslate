@@ -53,7 +53,7 @@ describe('what the page is told of an unchecked version', () => {
         expect(
             UnsupportedVersionSchema.safeParse({
                 ...notice,
-                supportUrl: 'https://github.com/Ryandev/gameslate-shipofharkinian/issues',
+                supportUrl: 'https://github.com/mabelguide/mabelguide-shipofharkinian/issues',
             }).success,
         ).toBe(true);
         expect(

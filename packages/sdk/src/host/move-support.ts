@@ -6,7 +6,7 @@ import { fileFromSupport, formatSupportJson, unfilledNotes } from '../game-suppo
 import { insertGameSupportBlock, splitSupportFrontmatter } from '../game-support/support-render.js';
 
 /*
- * `gameslate-plugin move-support <gamesDir>`: a plugin repo's move from the YAML at the top of each
+ * `mabel-plugin move-support <gamesDir>`: a plugin repo's move from the YAML at the top of each
  * game's README to its `support.json` (docs/specs/game-support.md, SUPPORT-09). Safe to run twice,
  * and never overwrites a `support.json` that exists.
  */

@@ -75,11 +75,11 @@ describe('the verify stamp (issue #10)', () => {
     it('refuses a deploy when the built bundles changed after verify', () => {
         const { dir } = repo();
         fs.mkdirSync(path.join(dir, 'dist'));
-        fs.writeFileSync(path.join(dir, 'dist', 'gameslate.mjs'), 'built from this tree');
+        fs.writeFileSync(path.join(dir, 'dist', 'mabel.mjs'), 'built from this tree');
         const key = treeKey(dir);
         writeStamp(dir, key);
         expect(unverifiedReason(dir, key)).toBeNull();
-        fs.writeFileSync(path.join(dir, 'dist', 'gameslate.mjs'), 'built from another tree');
+        fs.writeFileSync(path.join(dir, 'dist', 'mabel.mjs'), 'built from another tree');
         expect(unverifiedReason(dir, key)).toMatch(/the build changed/);
     });
 });

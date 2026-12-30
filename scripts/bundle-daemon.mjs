@@ -16,7 +16,7 @@ const outDir = path.join(root, 'dist');
 fs.mkdirSync(outDir, { recursive: true });
 
 /* the shipped daemon (cli/main.ts: the real OS) and, beside it, the demo's (the demo's own OS,
- * OSPROC-14/16: dist/gameslate-demo.mjs is started by tools/demo-session.mjs and listed by no
+ * OSPROC-14/16: dist/mabel-demo.mjs is started by tools/demo-session.mjs and listed by no
  * package) */
 const bundle = (entry, outfile) =>
     esbuild.build({
@@ -33,29 +33,29 @@ const bundle = (entry, outfile) =>
         sourcemap: 'external',
         sourcesContent: false,
         alias: {
-            '@gameslate/sdk/assets-core': path.join(root, 'packages/sdk/src/host/assets-core.ts'),
-            '@gameslate/sdk/host': path.join(root, 'packages/sdk/src/host/index.ts'),
-            '@gameslate/sdk/plugin': path.join(root, 'packages/sdk/src/plugin/index.ts'),
-            '@gameslate/sdk': path.join(root, 'packages/sdk/src/index.ts'),
-            '@gameslate/sources/consoles/n64': path.join(
+            '@mabelguide/sdk/assets-core': path.join(root, 'packages/sdk/src/host/assets-core.ts'),
+            '@mabelguide/sdk/host': path.join(root, 'packages/sdk/src/host/index.ts'),
+            '@mabelguide/sdk/plugin': path.join(root, 'packages/sdk/src/plugin/index.ts'),
+            '@mabelguide/sdk': path.join(root, 'packages/sdk/src/index.ts'),
+            '@mabelguide/sources/consoles/n64': path.join(
                 root,
                 'packages/sources/src/consoles/n64.ts',
             ),
-            '@gameslate/sources/consoles/psx': path.join(
+            '@mabelguide/sources/consoles/psx': path.join(
                 root,
                 'packages/sources/src/consoles/psx.ts',
             ),
-            '@gameslate/sources/consoles/ps3': path.join(
+            '@mabelguide/sources/consoles/ps3': path.join(
                 root,
                 'packages/sources/src/consoles/ps3.ts',
             ),
-            '@gameslate/sources/consoles/xbox360': path.join(
+            '@mabelguide/sources/consoles/xbox360': path.join(
                 root,
                 'packages/sources/src/consoles/xbox360.ts',
             ),
-            '@gameslate/sources/consoles': path.join(root, 'packages/sources/src/consoles.ts'),
-            '@gameslate/sources': path.join(root, 'packages/sources/src/index.ts'),
-            '@gameslate/drive': path.join(root, 'packages/drive/src/index.ts'),
+            '@mabelguide/sources/consoles': path.join(root, 'packages/sources/src/consoles.ts'),
+            '@mabelguide/sources': path.join(root, 'packages/sources/src/index.ts'),
+            '@mabelguide/drive': path.join(root, 'packages/drive/src/index.ts'),
             /* explicit, so a Plug'n'Play manifest in a parent directory can't intercept resolution */
             zod: path.join(root, 'node_modules/zod'),
             ws: path.join(root, 'node_modules/ws'),
@@ -86,8 +86,8 @@ const bundle = (entry, outfile) =>
         },
         /* the plugin loader warns about plugins not tested with this version */
         define: {
-            __GAMESLATE_VERSION__: JSON.stringify(version),
-            __GAMESLATE_UPDATE_ROOT_KEY__: JSON.stringify(updateRootKey),
+            __MABEL_VERSION__: JSON.stringify(version),
+            __MABEL_UPDATE_ROOT_KEY__: JSON.stringify(updateRootKey),
         },
         banner: {
             js: [
@@ -98,16 +98,16 @@ const bundle = (entry, outfile) =>
         },
     });
 
-const { metafile } = await bundle('packages/daemon/src/cli/main.ts', 'gameslate.mjs');
-await bundle('tools/demo-daemon-main.ts', 'gameslate-demo.mjs');
+const { metafile } = await bundle('packages/daemon/src/cli/main.ts', 'mabel.mjs');
+await bundle('tools/demo-daemon-main.ts', 'mabel-demo.mjs');
 /* the developer build for Windows PC games (WINGAME-20): started by hand with its own program list
  * and plugin folder; no package, installer or tester zip lists this file */
-await bundle('tools/dev-windows-main.ts', 'gameslate-dev-windows.mjs');
+await bundle('tools/dev-windows-main.ts', 'mabel-dev-windows.mjs');
 /* the developer tool, apart from the bundle a player gets: no player build lists this file (release
  * packages, tester zip, installers, Windows launcher); the dev deploy to the gaming PC ships it on
  * purpose, as gs-game needs it (PRINCIPLES-14, #337) */
-await bundle('packages/drive/src/index.ts', 'gameslate-drive.mjs');
-fs.chmodSync(path.join(outDir, 'gameslate.mjs'), 0o755);
+await bundle('packages/drive/src/index.ts', 'mabel-drive.mjs');
+fs.chmodSync(path.join(outDir, 'mabel.mjs'), 0o755);
 /* the plugin sandbox's engine; sandbox.ts looks for it next to the bundle */
 fs.copyFileSync(
     path.join(root, 'node_modules/@jitl/quickjs-wasmfile-release-sync/dist/emscripten-module.wasm'),
@@ -122,8 +122,8 @@ fs.writeFileSync(path.join(outDir, 'webp_enc.LICENSE'), webpLicence(root));
 fs.writeFileSync(
     path.join(outDir, 'THIRD_PARTY_LICENSES.txt'),
     renderLicences(
-        'Packages bundled into gameslate.mjs, with their licences.',
+        'Packages bundled into mabel.mjs, with their licences.',
         Object.keys(metafile.inputs).map(input => path.resolve(root, input)),
     ),
 );
-console.log('Bundled single-file daemon CLI -> dist/gameslate.mjs');
+console.log('Bundled single-file daemon CLI -> dist/mabel.mjs');

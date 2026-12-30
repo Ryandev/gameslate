@@ -6,7 +6,7 @@
  * 0x8C008000, so the same bytes are how the running game is recognised in RAM.
  */
 
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /** Where the high-density area starts: the sector IP.BIN is in. */
 export const HIGH_DENSITY_LBA = 45000;

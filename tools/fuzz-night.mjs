@@ -90,7 +90,7 @@ export function failureReport(seed, log) {
     const body = [
         `The nightly property run failed with seed ${seed}.`,
         '',
-        `Run it again: \`GAMESLATE_FUZZ_SEED=${seed} GAMESLATE_FUZZ_RUNS=<the nightly count> yarn vitest run <file>\`.`,
+        `Run it again: \`MABEL_FUZZ_SEED=${seed} MABEL_FUZZ_RUNS=<the nightly count> yarn vitest run <file>\`.`,
         '',
         'Failing files:',
         ...(files.length ? files.map(f => `- ${f}`) : ['- (none named in the log)']),

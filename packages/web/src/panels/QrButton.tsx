@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { planAddress, readQr, type Pixels, type QrReading } from './qr.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * "Scan a QR code" beside Look up (issue #33). One photo through the file input's `capture` (a

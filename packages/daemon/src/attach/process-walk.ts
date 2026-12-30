@@ -1,4 +1,4 @@
-import { currentOs, processesOf } from '@gameslate/sources';
+import { currentOs, processesOf } from '@mabelguide/sources';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { matchPluginForPid, type PluginMatch } from './process-match.js';

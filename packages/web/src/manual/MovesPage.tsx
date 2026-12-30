@@ -1,5 +1,5 @@
-import type { ManualSection } from '@gameslate/sdk';
-import { getReferenceEntryStatus, spoilerKey } from '@gameslate/sdk';
+import type { ManualSection } from '@mabelguide/sdk';
+import { getReferenceEntryStatus, spoilerKey } from '@mabelguide/sdk';
 import { DoneMark } from '../widgets/GuideBits.js';
 import { EntryDetails, Sequence } from '../widgets/EntryDetails.js';
 import { listedViews, sectionViews } from '../widgets/ReferenceSections.js';

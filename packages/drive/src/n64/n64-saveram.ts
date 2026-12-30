@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * The save RAM BizHawk 2.x's N64 core (its Mupen64Plus fork) takes, as one buffer: what a movie

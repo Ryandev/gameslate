@@ -1,4 +1,4 @@
-import type { GameState, SpoilerLevel, Walkthrough as WalkthroughData } from '@gameslate/sdk';
+import type { GameState, SpoilerLevel, Walkthrough as WalkthroughData } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { state } from '../testing/fixtures.js';

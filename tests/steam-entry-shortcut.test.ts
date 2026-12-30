@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PRODUCT_NAME } from '../packages/daemon/src/brand.js';
 
 /*
- * GameSlate's entry in Steam (docs/specs/steam-entry.md): deploy/gs-steam-entry, run with a scratch
+ * Mabel's entry in Steam (docs/specs/steam-entry.md): deploy/gs-steam-entry, run with a scratch
  * HOME and stand-ins for systemctl, ss and the browsers. Steam's own file is steam-entry-steam.test.ts.
  */
 
@@ -19,9 +19,9 @@ const DAEMON_PID = 4242;
 let root = '';
 const home = () => path.join(root, 'home');
 const shortcuts = () => path.join(home(), '.local/share/chimera/shortcuts');
-const entryFile = () => path.join(shortcuts(), 'chimera.gameslate-app.yaml');
-const oldFile = () => path.join(shortcuts(), 'chimera.gameslate.yaml');
-const profile = () => path.join(home(), '.local/share/gameslate/steam-browser');
+const entryFile = () => path.join(shortcuts(), 'chimera.mabel-app.yaml');
+const oldFile = () => path.join(shortcuts(), 'chimera.mabel.yaml');
+const profile = () => path.join(home(), '.local/share/mabel/steam-browser');
 const said = (name: string) => fs.readFileSync(path.join(root, name), 'utf8');
 const wasRun = (name: string) => fs.existsSync(path.join(root, name));
 
@@ -54,7 +54,7 @@ function run(args: string[], pc: Pc = {}, homeDir = home()) {
     fake(
         'systemctl',
         `case "$*" in
-  *Environment*) echo "${pc.environment ?? 'GAMESLATE_PORT=4399 GAMESLATE_NETWORK_ACCESS=always'}" ;;
+  *Environment*) echo "${pc.environment ?? 'MABEL_PORT=4399 MABEL_NETWORK_ACCESS=always'}" ;;
   *MainPID*) echo ${pc.mainPid ?? DAEMON_PID} ;;
   *) exit 1 ;;
 esac`,
@@ -102,7 +102,7 @@ echo $$ > "${root}/${name}-pid"`,
 beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-steam-entry-'));
     fs.mkdirSync(home());
-    const node = path.join(home(), '.local/share/gameslate/node/bin');
+    const node = path.join(home(), '.local/share/mabel/node/bin');
     fs.mkdirSync(node, { recursive: true });
     fs.symlinkSync(process.execPath, path.join(node, 'node'));
 });
@@ -114,11 +114,11 @@ const bareEntry = () => ({
     dir: home(),
     hidden: false,
 });
-const picture = (kind: string) => path.join(home(), `.local/share/gameslate/web/steam/${kind}.png`);
+const picture = (kind: string) => path.join(home(), `.local/share/mabel/web/steam/${kind}.png`);
 const entry = () => ({ ...bareEntry(), icon: picture('icon') });
 /* as the installs before this one wrote it */
 const oldEntry = () => ({
-    name: 'Reset GameSlate pairing',
+    name: 'Reset Mabel pairing',
     cmd: `"${home()}/.local/bin/gs-reset-pairing"`,
     dir: home(),
     hidden: false,
@@ -149,7 +149,7 @@ describe("ChimeraOS's entry", () => {
         const once = fs.readFileSync(entryFile(), 'utf8');
         expect(run(['shortcut', 'add']).status).toBe(0);
         expect(fs.readFileSync(entryFile(), 'utf8')).toBe(once);
-        expect(fs.readdirSync(shortcuts())).toEqual(['chimera.gameslate-app.yaml']);
+        expect(fs.readdirSync(shortcuts())).toEqual(['chimera.mabel-app.yaml']);
     });
 
     it('STEAMENTRY-01, 23: `shortcut remove` marks both deleted, naming no picture, and leaves every other file alone', () => {
@@ -285,10 +285,10 @@ describe('what the entry opens', () => {
     });
 
     it.each<[string, Pc, string]>([
-        ['GameSlate is stopped', { mainPid: 0 }, "isn't running"],
-        ["the port is another program's", { listeners: listenedBy(999) }, "isn't GameSlate's"],
+        ['Mabel is stopped', { mainPid: 0 }, "isn't running"],
+        ["the port is another program's", { listeners: listenedBy(999) }, "isn't Mabel's"],
         /* the pid's digits inside another's are not a match */
-        ['a longer pid is on the port', { listeners: listenedBy(42421) }, "isn't GameSlate's"],
+        ['a longer pid is on the port', { listeners: listenedBy(42421) }, "isn't Mabel's"],
         ['nothing listens yet', { listeners: '' }, 'still starting'],
         ['the unit names no port', { environment: 'A=1' }, 'names no port'],
         ['systemd gives no answer', { failing: 'systemctl' }, "couldn't say how"],
@@ -304,7 +304,7 @@ describe('what the entry opens', () => {
     });
 
     it('STEAMENTRY-02: the port is the last the unit sets, as systemd takes it', () => {
-        run([], { environment: 'GAMESLATE_PORT=1 GAMESLATE_PORT=4399' });
+        run([], { environment: 'MABEL_PORT=1 MABEL_PORT=4399' });
         expect(said('MiniBrowser-args')).toContain('http://localhost:4399/');
     });
 
@@ -329,7 +329,7 @@ describe('asking before it is added', () => {
         answer(text);
         const offered = run(['offer']);
         expect(offered.status).toBe(0);
-        expect(offered.stdout).toContain('Add GameSlate to Steam so it opens from the TV?');
+        expect(offered.stdout).toContain('Add Mabel to Steam so it opens from the TV?');
         expect(fs.existsSync(entryFile())).toBe(added);
     });
 
@@ -338,7 +338,7 @@ describe('asking before it is added', () => {
         run(['offer']);
         expect(run(['offer']).stdout).toBe('');
         run(['shortcut', 'remove']);
-        expect(run(['offer']).stdout).toContain('Add GameSlate to Steam');
+        expect(run(['offer']).stdout).toContain('Add Mabel to Steam');
     });
 
     it('STEAMENTRY-07: an entry removed and then emptied out by ChimeraOS is asked about again, never put back', () => {
@@ -354,7 +354,7 @@ describe('asking before it is added', () => {
     it('STEAMENTRY-07: with no terminal to ask at, nothing is added and it says how to', () => {
         const offered = run(['offer']);
         expect(offered.status).toBe(0);
-        expect(offered.stdout).toBe(`To open GameSlate from Steam, run: ${SCRIPT} shortcut add\n`);
+        expect(offered.stdout).toBe(`To open Mabel from Steam, run: ${SCRIPT} shortcut add\n`);
         expect(offered.stderr).toBe('');
         expect(fs.existsSync(entryFile())).toBe(false);
     });
@@ -366,7 +366,7 @@ describe('asking before it is added', () => {
             const none = run(command.split(' '), { miniBrowser: false, epiphany: false });
             expect(none.status).toBe(0);
             expect(none.stdout).toBe(
-                "This PC has no browser GameSlate can use, so it can't be opened from Steam here.\n",
+                "This PC has no browser Mabel can use, so it can't be opened from Steam here.\n",
             );
             expect(fs.existsSync(entryFile())).toBe(false);
         },

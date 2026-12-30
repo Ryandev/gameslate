@@ -50,7 +50,7 @@ describe('the platform lint rules', () => {
         [
             'a platform importing the barrel',
             PSX,
-            "import { crc32 } from '@gameslate/sources';\nexport const c = crc32;",
+            "import { crc32 } from '@mabelguide/sources';\nexport const c = crc32;",
             IMPORTS,
         ],
         [
@@ -74,7 +74,7 @@ describe('the platform lint rules', () => {
         [
             'the daemon importing the consoles entry',
             DAEMON,
-            "import { n64Platform } from '@gameslate/sources/consoles';\nexport const p = n64Platform;",
+            "import { n64Platform } from '@mabelguide/sources/consoles';\nexport const p = n64Platform;",
             IMPORTS,
         ],
         [
@@ -110,31 +110,31 @@ describe('the platform lint rules', () => {
         [
             "drive's common/ importing the consoles entry",
             DRIVE_COMMON,
-            "import { readScreen } from '@gameslate/sources/consoles';\nexport const r = readScreen;",
+            "import { readScreen } from '@mabelguide/sources/consoles';\nexport const r = readScreen;",
             IMPORTS,
         ],
         [
             "the daemon importing a console's entry",
             DAEMON,
-            "import { psxPlatform } from '@gameslate/sources/consoles/psx';\nexport const p = psxPlatform;",
+            "import { psxPlatform } from '@mabelguide/sources/consoles/psx';\nexport const p = psxPlatform;",
             IMPORTS,
         ],
         [
             "drive's console folder importing the consoles entry",
             DRIVE_N64,
-            "import { readScreen } from '@gameslate/sources/consoles';\nexport const r = readScreen;",
+            "import { readScreen } from '@mabelguide/sources/consoles';\nexport const r = readScreen;",
             IMPORTS,
         ],
         [
             "drive's console folder importing another console's sources",
             DRIVE_PSX,
-            "import { readScreen } from '@gameslate/sources/consoles/n64';\nexport const r = readScreen;",
+            "import { readScreen } from '@mabelguide/sources/consoles/n64';\nexport const r = readScreen;",
             IMPORTS,
         ],
         [
             "drive's console folder importing another console's sources dynamically",
             DRIVE_PSX,
-            "export const later = () => import('@gameslate/sources/consoles/n64');",
+            "export const later = () => import('@mabelguide/sources/consoles/n64');",
             SYNTAX,
         ],
         [
@@ -146,7 +146,7 @@ describe('the platform lint rules', () => {
         [
             "drive's console folder importing the drive package",
             DRIVE_N64,
-            "import { runDrive } from '@gameslate/drive';\nexport const r = runDrive;",
+            "import { runDrive } from '@mabelguide/drive';\nexport const r = runDrive;",
             IMPORTS,
         ],
         [
@@ -164,7 +164,7 @@ describe('the platform lint rules', () => {
         [
             "drive's common/ importing a console's sources",
             DRIVE_COMMON,
-            "import { psxPlatform } from '@gameslate/sources/consoles/psx';\nexport const p = psxPlatform;",
+            "import { psxPlatform } from '@mabelguide/sources/consoles/psx';\nexport const p = psxPlatform;",
             IMPORTS,
         ],
         [
@@ -176,7 +176,7 @@ describe('the platform lint rules', () => {
         [
             "drive's common/ importing the consoles entry dynamically",
             DRIVE_COMMON,
-            "export const later = () => import('@gameslate/sources/consoles');",
+            "export const later = () => import('@mabelguide/sources/consoles');",
             SYNTAX,
         ],
         [
@@ -233,12 +233,12 @@ describe('the platform lint rules', () => {
         [
             "drive's console folder importing its console's sources",
             DRIVE_N64,
-            "import { readScreen } from '@gameslate/sources/consoles/n64';\nexport const r = readScreen;",
+            "import { readScreen } from '@mabelguide/sources/consoles/n64';\nexport const r = readScreen;",
         ],
         [
             "drive's PlayStation folder importing its console's sources",
             DRIVE_PSX,
-            "import { PSX_RAM_BYTES } from '@gameslate/sources/consoles/psx';\nexport const n = PSX_RAM_BYTES;",
+            "import { PSX_RAM_BYTES } from '@mabelguide/sources/consoles/psx';\nexport const n = PSX_RAM_BYTES;",
         ],
         [
             "drive's console test running the commands",
@@ -248,7 +248,7 @@ describe('the platform lint rules', () => {
         [
             "drive's common/ reaching consoles through PLATFORMS",
             DRIVE_COMMON,
-            "import { PLATFORMS } from '@gameslate/sources';\nexport const all = PLATFORMS;",
+            "import { PLATFORMS } from '@mabelguide/sources';\nexport const all = PLATFORMS;",
         ],
     ])(
         'allows %s',
@@ -293,7 +293,7 @@ describe('the one door for the AI key', () => {
         [
             'reading the stored settings',
             SETTINGS,
-            "export const raw = localStorage.getItem('gameslate.llmSettings');",
+            "export const raw = localStorage.getItem('mabel.llmSettings');",
         ],
     ])(
         'SETTINGS-24: refuses %s outside ai-settings.ts',

@@ -8,7 +8,7 @@ import { LiveCopyPicker, SAMPLE_GAP_MS } from './common/live-copy.js';
 import { RAM_NOT_FOUND_MS } from './common/ram-locator.js';
 import { MemorySearches } from './common/ram-search.js';
 import { RDRAM_BYTES, ROM_HEAD_BYTES } from './n64/n64.js';
-import type { N64RamAnchor } from '@gameslate/sdk/plugin';
+import type { N64RamAnchor } from '@mabelguide/sdk/plugin';
 import { createN64Platform, type N64Files } from './n64/n64-platform.js';
 import { fakeEmulator, fakeRom } from './n64/testing/n64-fakes.js';
 import { PLATFORMS, type Platform } from './platform.js';

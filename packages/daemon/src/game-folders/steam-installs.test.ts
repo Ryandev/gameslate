@@ -92,7 +92,7 @@ describe.skipIf(process.platform === 'win32')('on Linux', () => {
     });
 
     it.skipIf(process.getuid?.() === 0)(
-        "FILES-23: Steam's config that can't be listed (as GameSlate's service makes it) leaves its games readable",
+        "FILES-23: Steam's config that can't be listed (as Mabel's service makes it) leaves its games readable",
         () => {
             put('.local/share/Steam/config', 'config.vdf');
             put('.local/share/Steam/steamapps/common/Ultimate Doom/rerelease');

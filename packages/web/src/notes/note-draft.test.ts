@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CustomMapPin, MapLayer } from '@gameslate/sdk';
+import type { CustomMapPin, MapLayer } from '@mabelguide/sdk';
 import { newNoteDraft, noteDraftToPin, notePinCardText, playerNotePoint } from './note-draft.js';
 
 /* identity affine: viewBox u/v are world x/z */

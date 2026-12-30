@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 import { CHANGED } from './usePlugins.js';
 
 /* The one request that deletes a game's built maps (SETTINGS-690, 699): the game's id, never a path. */

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { PackData, SpoilerLevel } from '@gameslate/sdk';
+import type { PackData, SpoilerLevel } from '@mabelguide/sdk';
 import { ReferencePanel } from '../panels/ReferencePanel.js';
 import { packData, state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';

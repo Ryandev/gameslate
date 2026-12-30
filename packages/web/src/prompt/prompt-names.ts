@@ -4,7 +4,7 @@ import {
     type GameManifest,
     type MapLandmark,
     type Position3D,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /*
  * How the AI prompt and the questions it is asked name the area, the difficulty and a live actor

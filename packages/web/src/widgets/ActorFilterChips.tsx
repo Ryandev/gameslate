@@ -1,4 +1,4 @@
-import type { ActorFilter, GameState } from '@gameslate/sdk';
+import type { ActorFilter, GameState } from '@mabelguide/sdk';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { centredScroll, offeredChoices } from './actorFilters.js';
 import { useSpoilers } from './Spoilers.js';

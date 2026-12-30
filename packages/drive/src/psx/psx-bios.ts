@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * The PlayStation BIOS a BizHawk replay boots (BizHawk's PS1 cores need one; RetroArch's
@@ -146,7 +146,7 @@ export function identifyPsxBios(
 
 /*
  * The variable's value from the environment, else from `.env.local` in the directory drive runs
- * from (the repo, as every drive command is run). drive is a file of its own (dist/gameslate-drive.mjs,
+ * from (the repo, as every drive command is run). drive is a file of its own (dist/mabel-drive.mjs,
  * loaded only for `drive`), which can't reach tools/local-env.mjs; this reads the same file for the one variable it needs.
  */
 export function findEnvValue(
@@ -199,7 +199,7 @@ export function psxBiosFromEnv(
  */
 export function installPsxBios(bizhawkDir: string, bios: PsxBios): string {
     const dir = path.join(bizhawkDir, 'Firmware');
-    const file = path.join(dir, `gameslate-psx-${bios.sha1}.bin`);
+    const file = path.join(dir, `mabel-psx-${bios.sha1}.bin`);
     if (fs.existsSync(file) && sha1Of(fs.readFileSync(file)) === bios.sha1) return file;
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(file, bios.bytes);

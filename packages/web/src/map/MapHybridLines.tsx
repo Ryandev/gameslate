@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { CellView } from '@gameslate/sdk';
+import type { CellView } from '@mabelguide/sdk';
 import type { ParsedVectorFloorplan, VectorShape } from './floorplan.js';
 import type { BaseMapKind } from './base-map-kind.js';
 import { planLines } from './plan-lines.js';

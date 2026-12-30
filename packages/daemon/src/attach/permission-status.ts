@@ -29,7 +29,7 @@ export interface FolderSwitchInput {
 export interface PermissionInputs {
     /** why a file this depends on can't be used, in fixed words, or null (SETTINGS-265) */
     damaged: string | null;
-    /** the main switch, "Let GameSlate read this game" */
+    /** the main switch, "Let Mabel read this game" */
     read: boolean;
     /** "Follow the game live" */
     live: boolean;

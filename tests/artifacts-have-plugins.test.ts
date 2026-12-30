@@ -41,7 +41,7 @@ const ARTIFACTS: Array<{
         name: 'the Windows installer',
         /* built from the zip's folder, so it holds what the zip holds */
         files: TESTER_FILES,
-        writer: { file: 'deploy/windows/GameSlate.iss', says: WRITES.iss },
+        writer: { file: 'deploy/windows/Mabel.iss', says: WRITES.iss },
     },
     {
         packer: 'package-release.mjs',
@@ -75,7 +75,7 @@ describe('PLUGINS-93: every artifact holds plugins or has a writer of the choice
     });
 
     it('PLUGINS-93: a writer that only names the file in an exclude or an uninstall line is not a writer', () => {
-        const iss = read('deploy/windows/GameSlate.iss');
+        const iss = read('deploy/windows/Mabel.iss');
         const namesOnly = iss
             .split('\n')
             .filter(l => /Excludes:|Type: files; Name:/.test(l))

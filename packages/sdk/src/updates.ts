@@ -27,7 +27,7 @@ export const UpdateRefusalSchema = z.enum(UPDATE_REFUSALS);
 export type UpdateRefusal = z.infer<typeof UpdateRefusalSchema>;
 
 /** Why a check couldn't finish, with nothing wrong in what it fetched: the network, writing to
- * the disk, or anything else (`internal`, said in GameSlate's window). */
+ * the disk, or anything else (`internal`, said in Mabel's window). */
 export const UPDATE_FAILURES = ['unreachable', 'disk', 'internal'] as const;
 export const UpdateFailureSchema = z.enum(UPDATE_FAILURES);
 export type UpdateFailure = z.infer<typeof UpdateFailureSchema>;

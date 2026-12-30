@@ -75,18 +75,18 @@ export interface HelpPage {
     links: readonly HelpLink[];
 }
 
-/* phones and tablets open GameSlate over https since 2026-12-18 (pairing.md), and a browser
+/* phones and tablets open Mabel over https since 2026-12-18 (pairing.md), and a browser
  * lets an https page call no plain-http server; the PC's own page is plain http on loopback, and
  * nothing relays (decided 2026-12-18, PAIRING-38) */
 const HTTP_NOTE =
-    "A server of your own is reached by its plain http:// address on your network, from GameSlate in the PC's own browser. On a phone or tablet GameSlate is a secure (https) page, and a secure page can't call a plain-http server.";
+    "A server of your own is reached by its plain http:// address on your network, from Mabel in the PC's own browser. On a phone or tablet Mabel is a secure (https) page, and a secure page can't call a plain-http server.";
 
 export const HELP_PAGES: Record<HelpTopic, HelpPage> = {
     anthropic: {
         title: 'Anthropic API key',
         steps: [
             'Sign in to the Claude Console and open API keys, then press "Create key". The key is shown once: copy it.',
-            "Give it a spending limit first: make a workspace for GameSlate, set the workspace's spend limit, and create the key in that workspace. Anthropic's workspaces page: you can assign API keys and resource limits to each workspace, and set its spend limits in the Console.",
+            "Give it a spending limit first: make a workspace for Mabel, set the workspace's spend limit, and create the key in that workspace. Anthropic's workspaces page: you can assign API keys and resource limits to each workspace, and set its spend limits in the Console.",
             'Paste it here: it is checked by itself, at no cost. Then pick a model and a daily limit.',
             'The API is paid as you go, separately from any Claude subscription.',
             "A Claude Pro or Max subscription can't be used here: Anthropic doesn't allow subscriptions in other apps.",
@@ -107,7 +107,7 @@ export const HELP_PAGES: Record<HelpTopic, HelpPage> = {
         title: 'OpenAI API key',
         steps: [
             'Sign in to the OpenAI platform and open API keys, then create a new secret key and copy it.',
-            'Give it a spending limit first: make a project for GameSlate with a spend limit and create the key in it. OpenAI\'s production best practices: you can "set custom rate and spend limits per project", and "to enforce a monthly cap, set a hard spend limit".',
+            'Give it a spending limit first: make a project for Mabel with a spend limit and create the key in it. OpenAI\'s production best practices: you can "set custom rate and spend limits per project", and "to enforce a monthly cap, set a hard spend limit".',
             'Paste it here: it is checked by itself, at no cost. Then pick a model and a daily limit.',
             'The API is paid as you go, separately from a ChatGPT subscription.',
         ],
@@ -165,8 +165,8 @@ export const HELP_PAGES: Record<HelpTopic, HelpPage> = {
         title: 'LiteLLM (self-hosted)',
         steps: [
             'Run the LiteLLM proxy with a master key and a database (virtual keys need both). It listens on port 4000.',
-            'Make a virtual key for GameSlate with a budget: /key/generate with max_budget (US dollars) and budget_duration (for example "30d"), using the master key. Paste the virtual key here, not the master key.',
-            "Allow GameSlate's address in the proxy's CORS setting: LITELLM_CORS_ORIGINS lists the origins allowed (all, unless you set it). Add this page's address if you set it.",
+            'Make a virtual key for Mabel with a budget: /key/generate with max_budget (US dollars) and budget_duration (for example "30d"), using the master key. Paste the virtual key here, not the master key.',
+            "Allow Mabel's address in the proxy's CORS setting: LITELLM_CORS_ORIGINS lists the origins allowed (all, unless you set it). Add this page's address if you set it.",
             "Put the proxy's address in Address (ending in /v1). The key is checked by itself; then pick a model and a daily limit.",
             "Settings shows the key's spend and budget when your LiteLLM version lets a key read its own info.",
             HTTP_NOTE,
@@ -186,7 +186,7 @@ export const HELP_PAGES: Record<HelpTopic, HelpPage> = {
     local: {
         title: 'Ollama / LM Studio (local)',
         steps: [
-            "Ollama: let it listen on your network with OLLAMA_HOST=0.0.0.0:11434, and let GameSlate in with OLLAMA_ORIGINS set to this page's address (on Linux: systemctl edit ollama.service, add both as Environment lines, then restart it). The address here is http://<computer>:11434/v1.",
+            "Ollama: let it listen on your network with OLLAMA_HOST=0.0.0.0:11434, and let Mabel in with OLLAMA_ORIGINS set to this page's address (on Linux: systemctl edit ollama.service, add both as Environment lines, then restart it). The address here is http://<computer>:11434/v1.",
             'LM Studio: in the Developer tab, start the server and turn on "Enable CORS" and "Serve on Local Network". It uses port 1234: change the address here to http://<computer>:1234/v1.',
             'Pick a model you have downloaded. No key is needed.',
             HTTP_NOTE,
@@ -208,7 +208,7 @@ export const HELP_PAGES: Record<HelpTopic, HelpPage> = {
         steps: [
             'Any server that speaks the OpenAI Chat Completions API works: put its base address in Address (usually ending in /v1).',
             'Add a key if the server needs one, then pick a model, or type its name where the server has no list, and set a daily limit.',
-            "The server must allow GameSlate's address (CORS), or the browser refuses its answers.",
+            "The server must allow Mabel's address (CORS), or the browser refuses its answers.",
             HTTP_NOTE,
         ],
         links: [],

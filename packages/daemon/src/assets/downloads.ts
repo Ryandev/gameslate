@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { downloadInputName, type PluginDownload } from '@gameslate/sdk';
+import { downloadInputName, type PluginDownload } from '@mabelguide/sdk';
 import { replaceFile } from '../config/replace-file.js';
 import { download, sha256Of, type FetchFn } from '../install/fetch-plugin.js';
 import { publicOnlyFetch, type LookupFn } from '../install/public-host.js';

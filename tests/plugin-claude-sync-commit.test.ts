@@ -89,14 +89,14 @@ describe('plugin-claude-sync --commit', () => {
     ) => syncRepo({ repo, templateDir, parts, earlierOf, write: true, commit });
 
     it('PCSYNC-01: commits exactly the synced paths, whole, then pushes', () => {
-        const { templateDir, origin, repo } = fixture('gameslate-a');
+        const { templateDir, origin, repo } = fixture('mabelguide-a');
         write(repo, 'unrelated.txt', "someone else's untracked work");
         const { lines } = run(repo, templateDir, {
             message: 'sync\n\nCo-Authored-By: x',
             committer,
         });
         const head = git(repo, 'rev-parse', '--short', 'HEAD');
-        expect(lines.at(-1)).toBe(`gameslate-a: pushed ${head}`);
+        expect(lines.at(-1)).toBe(`mabelguide-a: pushed ${head}`);
         expect(committed).toEqual([
             ['.claude/rules/r.md', `.claude/${SPACE}`, `.claude/${NEWLINE}`],
         ]);
@@ -107,7 +107,7 @@ describe('plugin-claude-sync --commit', () => {
     });
 
     it('PCSYNC-01: rebases onto what another clone pushed first', () => {
-        const { root, templateDir, origin, repo } = fixture('gameslate-a');
+        const { root, templateDir, origin, repo } = fixture('mabelguide-a');
         const other = path.join(root, 'other');
         git(root, 'clone', '-q', origin, other);
         write(other, 'elsewhere.txt', 'x');
@@ -115,18 +115,18 @@ describe('plugin-claude-sync --commit', () => {
         git(other, 'commit', '-q', '-m', 'other');
         git(other, 'push', '-q');
         const { lines } = run(repo, templateDir, { message: 'sync', committer });
-        expect(lines.at(-1)).toMatch(/^gameslate-a: pushed [0-9a-f]+$/);
+        expect(lines.at(-1)).toMatch(/^mabelguide-a: pushed [0-9a-f]+$/);
         expect(git(origin, 'log', '--format=%s', 'main')).toBe('sync\nother\nstart');
     });
 
     it("PCSYNC-02: skips a repo whose synced paths carry someone else's uncommitted edits", () => {
-        const { templateDir, origin, repo } = fixture('gameslate-a');
+        const { templateDir, origin, repo } = fixture('mabelguide-a');
         const before = git(origin, 'rev-parse', 'main');
         /* the tracked file is gone from the tree: the template would rewrite it over a change
          * that isn't ours */
         fs.rmSync(path.join(repo, `.claude/${SPACE}`));
         const { lines } = run(repo, templateDir, { message: 'sync', committer });
-        expect(lines.at(-1)).toBe(`gameslate-a: skipped: uncommitted edits in .claude/${SPACE}`);
+        expect(lines.at(-1)).toBe(`mabelguide-a: skipped: uncommitted edits in .claude/${SPACE}`);
         expect(committed).toEqual([]);
         expect(fs.existsSync(path.join(repo, `.claude/${SPACE}`))).toBe(false);
         expect(fs.existsSync(path.join(repo, '.claude/rules/r.md'))).toBe(false);
@@ -134,7 +134,7 @@ describe('plugin-claude-sync --commit', () => {
     });
 
     it('PCSYNC-03: a failing check is reported with its log, and nothing is pushed', () => {
-        const { templateDir, origin, repo } = fixture('gameslate-a');
+        const { templateDir, origin, repo } = fixture('mabelguide-a');
         const before = git(origin, 'rev-parse', 'main');
         /* a commit is there to push, as when a hook fails after the commit: the exit status alone
          * must hold the push back */
@@ -145,7 +145,7 @@ describe('plugin-claude-sync --commit', () => {
         };
         const { lines } = run(repo, templateDir, { message: 'sync', committer: failing });
         const line = lines.at(-1) ?? '';
-        expect(line).toMatch(/^gameslate-a: failed: \/.+\.log \(unpushed: [0-9a-f]+\)$/);
+        expect(line).toMatch(/^mabelguide-a: failed: \/.+\.log \(unpushed: [0-9a-f]+\)$/);
         expect(fs.readFileSync(/failed: (\S+\.log)/.exec(line)?.[1] ?? '', 'utf8')).toContain(
             'lint failed',
         );
@@ -153,7 +153,7 @@ describe('plugin-claude-sync --commit', () => {
     });
 
     it('PCSYNC-03: a repo already in step gets no commit line', () => {
-        const { templateDir, repo } = fixture('gameslate-a');
+        const { templateDir, repo } = fixture('mabelguide-a');
         run(repo, templateDir, undefined);
         git(repo, 'add', '.');
         git(repo, 'commit', '-q', '-m', 'in step');
@@ -180,7 +180,7 @@ describe('plugin-claude-sync --commit', () => {
         spawnSync('git', args, { cwd: repo, encoding: 'utf8', stdio: stdio as never });
 
     it('PCSYNC-05: pushes to origin HEAD:<branch>, never a force', () => {
-        const { templateDir, origin, repo } = fixture('gameslate-a');
+        const { templateDir, origin, repo } = fixture('mabelguide-a');
         const calls: string[][] = [];
         const spy = (r: string, args: string[], stdio?: unknown) => {
             calls.push(args);
@@ -197,25 +197,25 @@ describe('plugin-claude-sync --commit', () => {
     });
 
     it('PCSYNC-05: refuses, writing nothing, off the default branch or with a foreign upstream', () => {
-        const { templateDir, origin, repo } = fixture('gameslate-a');
+        const { templateDir, origin, repo } = fixture('mabelguide-a');
         const before = git(origin, 'rev-parse', 'main');
         git(repo, 'switch', '-q', '-c', 'topic');
         let { lines } = run(repo, templateDir, { message: 'sync', committer });
-        expect(lines.at(-1)).toBe('gameslate-a: skipped: on topic, not the default branch main');
+        expect(lines.at(-1)).toBe('mabelguide-a: skipped: on topic, not the default branch main');
         git(repo, 'switch', '-q', 'main');
         git(repo, 'branch', '-q', '--set-upstream-to=origin/main', 'main');
         git(repo, 'remote', 'add', 'fork', origin);
         git(repo, 'fetch', '-q', 'fork');
         git(repo, 'branch', '-q', '--set-upstream-to=fork/main', 'main');
         ({ lines } = run(repo, templateDir, { message: 'sync', committer }));
-        expect(lines.at(-1)).toBe('gameslate-a: skipped: upstream is fork/main, not origin/main');
+        expect(lines.at(-1)).toBe('mabelguide-a: skipped: upstream is fork/main, not origin/main');
         expect(committed).toEqual([]);
         expect(fs.existsSync(path.join(repo, '.claude/rules/r.md'))).toBe(false);
         expect(git(origin, 'rev-parse', 'main')).toBe(before);
     });
 
     it("PCSYNC-05: refuses when another commit is unpushed, so a push can't carry it", () => {
-        const { templateDir, origin, repo } = fixture('gameslate-a');
+        const { templateDir, origin, repo } = fixture('mabelguide-a');
         const before = git(origin, 'rev-parse', 'main');
         write(repo, 'other.txt', "another agent's work");
         git(repo, 'add', 'other.txt');
@@ -230,11 +230,11 @@ describe('plugin-claude-sync --commit', () => {
     });
 
     it('PCSYNC-06: skips, writing nothing, for a tracked edit outside the synced paths', () => {
-        const { templateDir, repo } = fixture('gameslate-a');
+        const { templateDir, repo } = fixture('mabelguide-a');
         write(repo, 'plugin/manifest.json', '{"edited":true}');
         const { lines, stale } = run(repo, templateDir, { message: 'sync', committer });
         expect(lines.at(-1)).toBe(
-            'gameslate-a: skipped: uncommitted edits in plugin/manifest.json',
+            'mabelguide-a: skipped: uncommitted edits in plugin/manifest.json',
         );
         expect(stale).toBeGreaterThan(0);
         expect(committed).toEqual([]);
@@ -245,7 +245,7 @@ describe('plugin-claude-sync --commit', () => {
     });
 
     it('PCSYNC-06: a conflicting rebase is aborted, the unpushed commit is named, a rerun sees it', () => {
-        const { root, templateDir, origin, repo } = fixture('gameslate-a');
+        const { root, templateDir, origin, repo } = fixture('mabelguide-a');
         const other = path.join(root, 'other');
         git(root, 'clone', '-q', origin, other);
         write(other, '.claude/rules/r.md', 'someone else wrote this first');
@@ -256,7 +256,7 @@ describe('plugin-claude-sync --commit', () => {
         const { lines, stale } = run(repo, templateDir, { message: 'sync', committer });
         const sha = git(repo, 'rev-parse', '--short', 'HEAD');
         expect(lines.at(-1)).toMatch(
-            new RegExp(`^gameslate-a: failed: .+\\.log \\(unpushed: ${sha}\\)$`),
+            new RegExp(`^mabelguide-a: failed: .+\\.log \\(unpushed: ${sha}\\)$`),
         );
         expect(stale).toBeGreaterThan(0);
         expect(fs.existsSync(path.join(repo, '.git/rebase-merge'))).toBe(false);
@@ -271,11 +271,11 @@ describe('plugin-claude-sync --commit', () => {
     });
 
     it('PCSYNC-06: a failed check names the uncommitted files, and a rerun sees them', () => {
-        const { templateDir, repo } = fixture('gameslate-a');
+        const { templateDir, repo } = fixture('mabelguide-a');
         const failing = () => 1;
         const { lines, stale } = run(repo, templateDir, { message: 'sync', committer: failing });
         expect(lines.at(-1)).toMatch(
-            /^gameslate-a: failed: .+\.log \(uncommitted: [\s\S]*r\.md[\s\S]*\)$/,
+            /^mabelguide-a: failed: .+\.log \(uncommitted: [\s\S]*r\.md[\s\S]*\)$/,
         );
         expect(stale).toBeGreaterThan(0);
         const again = run(repo, templateDir, { message: 'sync', committer });
@@ -285,7 +285,7 @@ describe('plugin-claude-sync --commit', () => {
     });
 
     it('PCSYNC-06: a staged rename lists both paths, a newline path stays whole', () => {
-        const { repo } = fixture('gameslate-a');
+        const { repo } = fixture('mabelguide-a');
         git(repo, 'mv', 'plugin/manifest.json', 'plugin/m.json');
         write(repo, 'x\ny.txt', 'u');
         const entries = statusEntries(repo);
@@ -327,14 +327,14 @@ describe('plugin-claude-sync --commit', () => {
 
     it('PCSYNC-07: --skip names the repos left out', () => {
         expect([
-            ...skippedRepos(['--write', '--skip', 'gameslate-a', '--skip', 'gameslate-b']),
-        ]).toEqual(['gameslate-a', 'gameslate-b']);
+            ...skippedRepos(['--write', '--skip', 'mabelguide-a', '--skip', 'mabelguide-b']),
+        ]).toEqual(['mabelguide-a', 'mabelguide-b']);
         expect(skippedRepos(['--write']).size).toBe(0);
     });
 
     it('PCSYNC-07: a repo whose git call throws is reported failed, not thrown', () => {
-        const { root, templateDir } = fixture('gameslate-a');
-        const notRepo = path.join(root, 'gameslate-b');
+        const { root, templateDir } = fixture('mabelguide-a');
+        const notRepo = path.join(root, 'mabelguide-b');
         fs.mkdirSync(notRepo);
         const result = syncRepoReported({
             repo: notRepo,
@@ -344,7 +344,7 @@ describe('plugin-claude-sync --commit', () => {
             write: true,
             commit: { message: 'sync', committer },
         });
-        expect(result.lines[0]).toMatch(/^gameslate-b: failed: git status failed/);
+        expect(result.lines[0]).toMatch(/^mabelguide-b: failed: git status failed/);
         expect(result.stale).toBe(1);
     });
 

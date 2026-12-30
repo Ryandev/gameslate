@@ -10,8 +10,8 @@ import type {
     PinDoneWord,
     PinRule,
     Position3D,
-} from '@gameslate/sdk';
-import { filterHintGraph } from '@gameslate/sdk';
+} from '@mabelguide/sdk';
+import { filterHintGraph } from '@mabelguide/sdk';
 import type { CheckNote, CheckNotes } from '../notes/checkNotes.js';
 import { checkNoteTitle, findCheckNote, formatNeeds } from '../notes/checkNotes.js';
 import { getLandmarkDoneState, isDonePlace } from '../ai/llm.js';

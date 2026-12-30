@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { minSdkProblem } from '@gameslate/sdk';
+import { minSdkProblem } from '@mabelguide/sdk';
 import type { PluginLock } from '../tools/pin-plugin.mjs';
 import { INDEX_FILE, indexText } from '../tools/known-plugins-index.mjs';
 import { KNOWN_PLUGINS } from '../packages/daemon/src/install/known-plugins.js';

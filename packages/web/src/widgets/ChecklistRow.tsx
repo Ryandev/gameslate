@@ -1,4 +1,4 @@
-import type { CollectibleEntry, CollectibleStatus, MapLandmark } from '@gameslate/sdk';
+import type { CollectibleEntry, CollectibleStatus, MapLandmark } from '@mabelguide/sdk';
 import { AskOnly } from '../chat/canAsk.js';
 import { useState } from 'react';
 import { IconChat, IconMap, IconRoute } from '../icons.js';

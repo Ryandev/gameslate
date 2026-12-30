@@ -1,5 +1,5 @@
-import { Bytes, guard } from '@gameslate/sdk';
-import type { N64RamAnchor } from '@gameslate/sdk/plugin';
+import { Bytes, guard } from '@mabelguide/sdk';
+import type { N64RamAnchor } from '@mabelguide/sdk/plugin';
 import { SIGNATURE_BYTES } from '../common/console-memory.js';
 import { crc32 } from '../common/crc32.js';
 

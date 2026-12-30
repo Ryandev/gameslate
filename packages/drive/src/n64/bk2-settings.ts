@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { findZipEntry, readZipEntries } from './bk2.js';
 import { storedZip } from './m64-bk2.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * A movie's N64 sync settings (`SyncSettings.json`, BizHawk's N64SyncSettings), and a copy that

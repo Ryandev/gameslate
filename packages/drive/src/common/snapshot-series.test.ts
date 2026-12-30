@@ -21,7 +21,7 @@ const NONE = { pokedFrames: noPokes, oldFormats: OLD };
 describe('snapshot series on disk', () => {
     let root = '';
     beforeEach(() => {
-        root = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-series-'));
+        root = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-series-'));
     });
     afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 

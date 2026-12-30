@@ -2,7 +2,7 @@
 /*
  * The gaming PC's side of `check-and-commit --remote` (docs/remote-check.md): runs a repo's full
  * check on a tree the laptop pushed, so agents' checks stop queueing on the laptop. Installed in
- * `~/gameslate-runner/lib/` by `yarn runner:setup`, and run there through `bin/gs-check`:
+ * `~/mabel-runner/lib/` by `yarn runner:setup`, and run there through `bin/gs-check`:
  *
  *   gs-check ping                       the runner starts and its sandbox holds (a probe): "ready"
  *   gs-check prepare <repo>                                  the repo's mirror exists: "ready"
@@ -100,7 +100,7 @@ function parseRun([repo, runId, base, commit, tree, paths, job], bad) {
     return DEMO_JOBS.includes(job) ? { ...run, job } : bad('job', job);
 }
 
-/** Where everything lives under the runner's folder (`~/gameslate-runner`). */
+/** Where everything lives under the runner's folder (`~/mabel-runner`). */
 export function runnerLayout(root) {
     const at = (...parts) => path.join(root, ...parts);
     return {
@@ -123,10 +123,10 @@ export function runnerLayout(root) {
         tmps: at('temp'),
         tmp: runId => at('temp', runId),
         cache: repo => at('cache', repo),
-        headless: path.join(os.homedir(), '.cache', 'gameslate', 'headless'),
+        headless: path.join(os.homedir(), '.cache', 'mabel', 'headless'),
         /* one folder for every runner on the PC, the shared one's and a developer's own, so the
          * limit holds for the machine (the security review of #290) */
-        slots: path.join(os.homedir(), 'gameslate-runner', 'slots'),
+        slots: path.join(os.homedir(), 'mabel-runner', 'slots'),
         result: runId => at('results', `${runId}.json`),
         results: at('results'),
         /* each run's own pid record, and the marks of cancels that came before their run (REMOTE-18) */

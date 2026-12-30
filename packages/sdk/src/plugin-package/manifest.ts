@@ -341,7 +341,7 @@ function atLeast(version: string | undefined, floor: string): boolean {
 }
 
 /** The release zip a published manifest names: its URL (absolute, or relative to the URL the
- * player gave for the manifest, as `gameslate-plugin build --release` writes it) and its sha256. */
+ * player gave for the manifest, as `mabel-plugin build --release` writes it) and its sha256. */
 export const PluginBundleSchema = z.object({
     url: z.string().min(1).max(2000),
     sha256: Sha256,
@@ -386,7 +386,7 @@ export const PluginManifestSchema = z
                         id: Id,
                         /* shown in the stopped line (REPORTS-30): one plain line */
                         title: plainText(GAME_TITLE_MAX),
-                        /** short names a player may type for it (`gameslate extract-assets oot`) */
+                        /** short names a player may type for it (`mabel extract-assets oot`) */
                         aliases: z.array(Id).max(5).optional(),
                         /** the name of an environment variable the running game's own process
                          * may hold the folder of its data in (GAMEDIR-01): a name only, never a
@@ -504,7 +504,7 @@ export const PluginManifestSchema = z
 export const MAPS_SINCE_SDK = '0.44.0';
 
 /** The sdk whose core first takes a WebAssembly module importing from the project's new name
- * (BRAND-09). The manifest can't show what a module imports, so `gameslate-plugin validate` asks for
+ * (BRAND-09). The manifest can't show what a module imports, so `mabel-plugin validate` asks for
  * it, not this schema. Written before that version is out: validate.test.ts fails if it ships as
  * another. */
 export const MABEL_IMPORT_SDK = '0.54.0';

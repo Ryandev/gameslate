@@ -110,7 +110,7 @@
   "not explored"). While a layer hides cells it's drawn by its vector drawing, or by its rendered
   picture cut to those cells (MAP-27), or by a 3D mesh that names the cell of each part (MAP-93 to
   MAP-97), never by a mesh that doesn't, which can't leave a cell out; and by
-  nothing until the vector drawing has loaded. _(gameslate-ps1's
+  nothing until the vector drawing has loaded. _(mabelguide-ps1's
   Castlevania: Symphony of the Night, which streams `g_CastleMap`, 2026-12-16)_
 - **MAP-20** A pack can file what its game's data says of each kind of enemy or actor (`actorNotes`,
   a file its asset code builds on the player's PC, keyed by `actorLabelToSlug` of the label):
@@ -119,7 +119,7 @@
   them on labelled lines (design rule 10), a drop's chance first ("3.1% · Potion"); a line the
   pack gave nothing for is left out. Below level 3 a drop naming something unseen is its chance,
   a "?" and a Reveal. None of it goes to the chat. A file that can't be read is the banner's
-  "rebuild in the cog". _(gameslate-ps1's Castlevania: Symphony of the Night, 2026-12-16)_
+  "rebuild in the cog". _(mabelguide-ps1's Castlevania: Symphony of the Night, 2026-12-16)_
 - **MAP-21** A map layer may draw a floorplan another asset of the same game builds, so a drawing
   several places share (a whole castle under each of its zones) is built once. A build writes the
   place once that drawing is written in the same build, or kept with an asset that was up to date;
@@ -300,8 +300,8 @@
   casing under its dash, wider than the dash, following the same path on every frame and every
   floor, so it reads on mid-lightness ground (about 1.3:1 bare against a slate ramp's middle
   shades, and 1.1:1 against SM64's floor `#5b6b82`; a non-text mark needs 3:1). _(#138, found on
-  gameslate-dreamcast's Sonic Adventure maps, 2026-12-20)_
-- **MAP-50** "How to read GameSlate" says that on a map whose ground is shaded by height lighter
+  mabelguide-dreamcast's Sonic Adventure maps, 2026-12-20)_
+- **MAP-50** "How to read Mabel" says that on a map whose ground is shaded by height lighter
   ground is higher than you, beside a light and a dark swatch, and that it is not the pale veil
   of MAP-29. _(#138, 2026-12-20; amended 2026-12-23, #291: "higher", which was higher than the
   map's lowest ground, is higher than you)_
@@ -309,7 +309,7 @@
   boss key chest) only when it names a chest: what is left of it, once a bracketed part and what
   follows a colon are dropped ("Chest: Tonic"), ends in the word "chest". A name that merely holds
   the word ("Treasure Chest Man", "Chest Shop Girl") is a person's or place's and keeps its own
-  key (`actorLabelToSlug`). _(#279, found by gameslate-shipofharkinian's map-token sweep,
+  key (`actorLabelToSlug`). _(#279, found by mabelguide-shipofharkinian's map-token sweep,
   2026-12-23: the Treasure Chest Man and the Chest Shop Girl were drawn as chests)_
 
 Maps shaded by height (#291, the core half; the maintainer, 2026-12-23, from a picture of both
@@ -399,7 +399,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-79** The player's marker reads against every grey of the shaded ground, the mid grey
   included: its edge is at least 3 to 1 against each, and brighter than the wall lines. _(looked
   at on Sonic Adventure's maps on a real graphics card, 2026-12-23)_
-- **MAP-80** When the PC first gets a game's state (the game has started, or GameSlate has just
+- **MAP-80** When the PC first gets a game's state (the game has started, or Mabel has just
   found it running), and its plugin builds that game's maps, map building is on for the plugin,
   none of the game's maps are built, every file grant of the plugin is accepted (FILES-09), the
   game and the folder are not blocked, reading is not paused for it (SETTINGS-113) and no job is
@@ -416,7 +416,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-81** The last way a build of a game's maps ended (done, cancelled or failed), with the
   plugin's asset code that ran it, is kept with the maps (`.last-build.json`), whoever started
   it: the cog's button or the PC. The PC does not start a game by itself when its last run, of
-  the asset code installed now, was cancelled or failed, and not again after GameSlate is run
+  the asset code installed now, was cancelled or failed, and not again after Mabel is run
   again; only the player's own press of the build button, or a new asset code of the plugin, builds
   again. A build that could not start (a refusal) is tried again the next time the game is seen,
   its reason written to the log once and not for each sample. A refusal other than the player's
@@ -444,7 +444,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   of the game, never a request. No route starts a build by itself, so no device, paired or not,
   can make the PC build by asking; the player's agreement to the files (FILES-09) and the plugin's
   map-building switch are what allow it, and a paired device's press of "Build maps" is unchanged.
-- **MAP-85** A build that was cut short (the PC switched off, or GameSlate updated, while it ran)
+- **MAP-85** A build that was cut short (the PC switched off, or Mabel updated, while it ran)
   is found unfinished: the PC writes that a run has begun before the first part is built, and the
   record of its end replaces that. A game found so, whose maps are not all built, is built again
   by itself the next time it is seen, as one with none built (MAP-80), unless its last run of the
@@ -615,7 +615,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   long the last part took, and the last part is not followed by a rest at all: nothing follows it.
   _(#351)_
 - **MAP-105** A cancelled or failed end of a build that could not be written down (a maps folder
-  that is read-only) is kept in memory until GameSlate next runs, so the PC does not start that
+  that is read-only) is kept in memory until Mabel next runs, so the PC does not start that
   game again each time it is seen (MAP-81); the log says once that it could not be kept. _(#351)_
 - **MAP-106** A build the PC would start by itself because its last run began and never ended
   (MAP-85) is not started while the process that began it is still alive and is not the PC's own
@@ -675,7 +675,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   and how many others), and that the maps shown are the earlier ones only where that holds (an
   earlier build left maps and this one built none: not on a first build, nor after a build some of
   whose parts built); Needs you lists it (NOTICE-09). The daemon logs the same facts under
-  `gameslate:assets`. _(#461)_
+  `mabel:assets`. _(#461)_
 - **MAP-150** A live enemy or NPC may name the map cell it is in (`cell`, the same ids as MAP-19's
   `exploredWhen` and MAP-99's pin `cell`; sdk 0.34.0). An actor that names none reads as before. A
   value that isn't a cell id is refused where the state is read. _(#484)_
@@ -692,7 +692,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   (Live actors have no spot card or chip of their own.) _(#484)_
 - **MAP-153** _(the boss bar is gone, MAP-300; the rest holds)_ The boss bar (MAP-121) follows MAP-151: a boss (`boss`) in a cell MAP-151 keeps off
   the Map gets no named bar, as it gets no marker, and the level bar (MAP-123) stays where it is
-  out of a fight. A debug line (`gameslate:map`), once per cell, says that an actor's cell is named
+  out of a fight. A debug line (`mabel:map`), once per cell, says that an actor's cell is named
   by no layer that hides cells (the actor is drawn), since the pack check can't see a live value.
   _(#484)_
 - **MAP-230** A boss (`boss`) may be sent without a position (sdk 0.36.0): many bosses float or
@@ -729,7 +729,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   report, or a pack naming none, shows nothing. The amount left is shown as read, never clamped.
   The Map draws it only once the player has turned "Level bar" on (MAP-195, MAP-360). _(#458)_
 - **MAP-124** A pin's `cell` (MAP-99) that is not a key of its own layer's `exploredWhen` is a
-  problem the plugin check reports (`gameslate-plugin validate`), one line per game naming how many
+  problem the plugin check reports (`mabel-plugin validate`), one line per game naming how many
   pins and the first: a mistyped cell would otherwise be drawn, as a cell the layer names no
   condition for is (unknown is never "not explored"), and the pin the author meant to hide
   would show. A layer with no `exploredWhen` at all is the same problem for each pin that names a
@@ -1211,7 +1211,7 @@ one opened) are its state, not a spoiler: a mark is drawn when its flag is on, a
 - **MAP-341** `navLinkCellProblems(gameId, graphs, layers)` lists, as one line for the game naming how many
   links and the first, each link whose `cell` isn't a key of its own floor's `exploredWhen`, as MAP-124
   does for a pin; a link naming no cell is never one. The graphs are made on the player's PC, so a
-  plugin's extractor test asks it, not `gameslate-plugin validate`. _(#604)_
+  plugin's extractor test asks it, not `mabel-plugin validate`. _(#604)_
 - **MAP-372** The pin whose card is open is ringed, and only that pin: four pins named "Small Key
   Chest" can't be told apart by their card, so the one tapped stands out until the card is closed
   or another pin is tapped. The ring is a mark of its own (`is-open-pin`, not the spotlight's red

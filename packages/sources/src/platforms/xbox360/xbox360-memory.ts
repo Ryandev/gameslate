@@ -1,5 +1,5 @@
 import createDebug from 'debug';
-import { Bytes, guard } from '@gameslate/sdk';
+import { Bytes, guard } from '@mabelguide/sdk';
 import type { ConsoleMemory, MemoryRegion, ProcessMemory } from '../common/console-memory.js';
 import { RAM_NOT_FOUND_MS, type RamSearch } from '../common/ram-locator.js';
 import { MemorySearches } from '../common/ram-search.js';
@@ -21,7 +21,7 @@ import type { Xex } from './xex.js';
  * checksum and timestamp the disc's `default.xex` names. That's checked before a plugin reads.
  */
 
-const log = createDebug('gameslate:xbox360');
+const log = createDebug('mabel:xbox360');
 
 /** Where Xenia's views of the guest can start: a power of two from 4 GiB. */
 const MIN_BASE_SHIFT = 32n;

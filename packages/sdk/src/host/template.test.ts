@@ -19,11 +19,11 @@ import {
 } from './index.js';
 import { roomyClock } from './testing/roomy-clock.js';
 
-/* `gameslate-plugin init`'s template must build and pass the core's checks as it stands. */
+/* `mabel-plugin init`'s template must build and pass the core's checks as it stands. */
 const ROOT = path.resolve(__dirname, '../../../..');
 const alias = {
-    '@gameslate/sdk/plugin': path.join(ROOT, 'packages/sdk/src/plugin/index.ts'),
-    '@gameslate/sdk': path.join(ROOT, 'packages/sdk/src/index.ts'),
+    '@mabelguide/sdk/plugin': path.join(ROOT, 'packages/sdk/src/plugin/index.ts'),
+    '@mabelguide/sdk': path.join(ROOT, 'packages/sdk/src/index.ts'),
     zod: path.join(ROOT, 'node_modules/zod'),
 };
 
@@ -54,7 +54,7 @@ describe('the plugin template', { timeout: 30_000 }, () => {
             JSON.parse(fs.readFileSync(path.join(dir, 'plugin/manifest.json'), 'utf8')).sdkApi,
         ).toBe(SDK_API);
         expect(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).toContain(
-            '"@gameslate/sdk": "^9.9.9"',
+            '"@mabelguide/sdk": "^9.9.9"',
         );
         /* registry data the plugin carries is copied into the build as it is */
         const gameDir = path.join(dir, 'plugin/registry/games/demo-game');
@@ -205,7 +205,7 @@ describe('the plugin template', { timeout: 30_000 }, () => {
         expect(fs.existsSync(outDir)).toBe(false);
     });
 
-    it.each(['build-gameslate-plugin', 'verify-gameslate-plugin'])(
+    it.each(['build-mabel-plugin', 'verify-mabel-plugin'])(
         'gives every new plugin repo the agent skill %s',
         name => {
             const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
@@ -317,7 +317,7 @@ describe('the plugin template', { timeout: 30_000 }, () => {
     });
 
     it("compiles a new plugin with every strictness flag the core's own code has", () => {
-        /* Why: until 2026-12-11 the template lacked six of them, and gameslate-psx (scaffolded
+        /* Why: until 2026-12-11 the template lacked six of them, and mabelguide-psx (scaffolded
          * from it) shipped unused code the core's flags would have refused. */
         const options = (file: string): Record<string, unknown> =>
             z
@@ -330,7 +330,7 @@ describe('the plugin template', { timeout: 30_000 }, () => {
     });
 
     it("lints a new plugin with the core's type-safety rules, clean, in its check", () => {
-        /* Why: until 2026-12-11 the template had no lint, and gameslate-psx (scaffolded from it)
+        /* Why: until 2026-12-11 the template had no lint, and mabelguide-psx (scaffolded from it)
          * carried `as` casts the core's rules refuse. */
         const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
         const opts = { name: 'P', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
@@ -339,7 +339,7 @@ describe('the plugin template', { timeout: 30_000 }, () => {
             .object({ scripts: z.record(z.string(), z.string()) })
             .parse(JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')));
         expect(pkg.scripts['check:run']).toContain('yarn lint:caps');
-        /* Plug'n'Play repos (gameslate-n64 among them) have no node_modules/.bin: ESLint runs
+        /* Plug'n'Play repos (mabelguide-n64 among them) have no node_modules/.bin: ESLint runs
          * through its API, which resolves under PnP as under node_modules. */
         expect(fs.readFileSync(path.join(dir, 'tools/lint-caps.mjs'), 'utf8')).not.toContain(
             'node_modules/.bin',

@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { loadQuickJs } from '@gameslate/sdk/host';
+import { loadQuickJs } from '@mabelguide/sdk/host';
 import { runAssetJob, type AssetBuilder, type AssetJob } from './job.js';
 
 let quickJs: QuickJSWASMModule;

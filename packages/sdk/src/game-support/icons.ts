@@ -9,7 +9,7 @@ const PICTURE_ICONS: ReadonlySet<GameSupport['panels']['inventory']['icons']> = 
 ]);
 
 /* A pack naming one of the game's pictures builds it from the player's files, so its README says
- * so, and only then: gameslate-n64 shipped ten games' icons saying `icons: none` (2026-12-10). */
+ * so, and only then: mabelguide-n64 shipped ten games' icons saying `icons: none` (2026-12-10). */
 export function checkIconsAgainstCode(
     support: GameSupport,
     pack: PackData,

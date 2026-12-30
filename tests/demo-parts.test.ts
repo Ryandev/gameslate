@@ -64,12 +64,12 @@ describe('how many parts of the demo run at once', () => {
             }
     });
 
-    it('DEMO-70: GAMESLATE_DEMO_PARTS decides instead, and anything but a count is refused', () => {
+    it('DEMO-70: MABEL_DEMO_PARTS decides instead, and anything but a count is refused', () => {
         const machine = { threads: 4, freeBytes: GB };
-        expect(partsAtOnce({ GAMESLATE_DEMO_PARTS: '3' }, machine)).toBe(3);
+        expect(partsAtOnce({ MABEL_DEMO_PARTS: '3' }, machine)).toBe(3);
         for (const asked of ['0', '', 'all', '-1', '2.5'])
-            expect(() => partsAtOnce({ GAMESLATE_DEMO_PARTS: asked }, machine)).toThrow(
-                /GAMESLATE_DEMO_PARTS/,
+            expect(() => partsAtOnce({ MABEL_DEMO_PARTS: asked }, machine)).toThrow(
+                /MABEL_DEMO_PARTS/,
             );
     });
 });
@@ -99,7 +99,7 @@ describe('parts beside each other', () => {
         const next = portPicker({});
         const ports = await Promise.all(Array.from({ length: 20 }, next));
         expect(new Set(ports).size).toBe(20);
-        const fixed = portPicker({ GAMESLATE_DEMO_PORT: '4400' });
+        const fixed = portPicker({ MABEL_DEMO_PORT: '4400' });
         expect([await fixed(), await fixed(), await fixed()]).toEqual([4400, 4401, 4402]);
     });
 
@@ -138,7 +138,7 @@ describe('parts beside each other', () => {
          * one write: some 300 small ones fill the socket, and a crash loses what still waits */
         const text = [
             "console.error(Array.from({ length: 500 }, (_, i) => 'line ' + i).join('\\n'));",
-            "console.error('Fatal GameSlate error: the port is taken');",
+            "console.error('Fatal Mabel error: the port is taken');",
             "for (let i = 0; i < 10; i++) console.error('    at frame ' + i);",
             "throw new Error('the demo daemon ended with 1');",
         ];
@@ -146,7 +146,7 @@ describe('parts beside each other', () => {
         try {
             const failed = await startDemo('doom', 1, file).catch((err: unknown) => String(err));
             expect(failed).toContain('demo for doom did not start: it ended with 1');
-            expect(failed).toContain('Fatal GameSlate error: the port is taken');
+            expect(failed).toContain('Fatal Mabel error: the port is taken');
             expect(failed).toContain('Error: the demo daemon ended with 1');
             expect(failed).not.toContain('line 400');
         } finally {

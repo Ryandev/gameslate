@@ -516,10 +516,10 @@ feat(red): doors (RED-01)
         for (const text of [
             'at 10:30:45, or 1:2',
             'a std::string, and ::1',
-            '@gameslate/sdk@0.8.0 and actions/checkout@v7',
+            '@mabelguide/sdk@0.8.0 and actions/checkout@v7',
             'gamecube@0.8.18',
             '/home/user/ROMS and 192.168.1.250',
-            'the .local offer, at mabel.local or gameslate.local',
+            'the .local offer, at mabel.local or mabel.local',
             '.env.local and settings.local.json',
             'Missions/home and and/or',
             'https://example.com/media/x',

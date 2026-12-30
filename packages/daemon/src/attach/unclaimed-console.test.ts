@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ConsoleImage, ConsoleMemory, Os, Platform } from '@gameslate/sources';
+import type { ConsoleImage, ConsoleMemory, Os, Platform } from '@mabelguide/sources';
 import {
     openProcess,
     UnclaimedConsoles,

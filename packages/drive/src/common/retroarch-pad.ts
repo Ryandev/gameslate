@@ -1,5 +1,5 @@
 import dgram from 'node:dgram';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /*
  * RetroArch's network RetroPad (`network_remote_enable`): buttons arrive over UDP, so a route

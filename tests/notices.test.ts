@@ -9,7 +9,7 @@ import { COMMIT_PATHS_ENV } from '../tools/check-and-commit.mjs';
  * A file ported from another project carries a `/*! Derived from … *\/` header, and
  * THIRD_PARTY_NOTICES.md names it beside that project's licence, which ships with the release
  * (tools/package-release.mjs; .claude/rules/data-licensing.md). Ported from the plugin template's
- * plugin/notices.test.ts, whose check found three unnamed derived files in gameslate-n64.
+ * plugin/notices.test.ts, whose check found three unnamed derived files in mabelguide-n64.
  */
 const ROOT = path.resolve(import.meta.dirname, '..');
 const DERIVED = /^\/\*! Derived from /m;
@@ -33,7 +33,7 @@ const outsideGit = Object.fromEntries(
 /*
  * The code files to check: tracked, new and not ignored (a file is tracked only once it's
  * committed: testing.md, "Policy scans"), and the paths check-and-commit is committing
- * (gameslate-gamecube, 2026-12-15: a new derived file went in unnamed). The plugin template's own
+ * (mabelguide-gamecube, 2026-12-15: a new derived file went in unnamed). The plugin template's own
  * files are another repo's, with its own notices.
  */
 function codeFiles(

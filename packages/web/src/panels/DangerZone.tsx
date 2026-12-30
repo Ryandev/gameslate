@@ -4,14 +4,14 @@ import { DangerRow } from './DangerRow.js';
 import { SettingsPopup } from './SettingsPopup.js';
 import { UninstallSection } from './UninstallSection.js';
 
-/* Settings' Danger zone (SETTINGS-420 to 425): rows that open a popup, not pages. Restart GameSlate
- * is not here: GameSlate has no way to start itself again on Linux (SETTINGS-421). */
+/* Settings' Danger zone (SETTINGS-420 to 425): rows that open a popup, not pages. Restart Mabel
+ * is not here: Mabel has no way to start itself again on Linux (SETTINGS-421). */
 
 /** What the popup says before it asks: the maintainer's own words for what a factory reset does
  * (PAIRING-18, 62) and what it leaves. */
-export const FACTORY_ASKS = 'Factory reset GameSlate?';
+export const FACTORY_ASKS = 'Factory reset Mabel?';
 export const FACTORY_GOES =
-    'Every device is removed, the primary one too. The next device to open GameSlate becomes the primary device.';
+    'Every device is removed, the primary one too. The next device to open Mabel becomes the primary device.';
 export const FACTORY_STAYS =
     'Your maps, notes, plugins and permissions. Your games and saves are never touched.';
 

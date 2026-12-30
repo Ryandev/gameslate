@@ -5,7 +5,7 @@ import {
     neverReadableIn,
     STEAM_INSTALLS_IN_HOME,
     type NeverReadable,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 
 /*
  * What the folder rule needs from the system it runs on (SETTINGS-40..43, WINDOWS-01..10):
@@ -157,7 +157,7 @@ const COPIES = [
     'program files (x86)',
     'programdata',
     '$recycle.bin',
-    /* eslint-disable-next-line no-restricted-syntax -- a folder's name on a mounted disk, not the system GameSlate runs on */
+    /* eslint-disable-next-line no-restricted-syntax -- a folder's name on a mounted disk, not the system Mabel runs on */
     'windows',
     'system volume information',
 ];

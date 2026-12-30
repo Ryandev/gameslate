@@ -15,7 +15,7 @@ describe('the "No AI set up yet" note', () => {
             'OpenRouter (free models, limited per day)',
             'Ollama / LM Studio (runs on your own computer, no account)',
         ]);
-        expect(r.text()).toContain('Not sponsored: GameSlate gets nothing from these links.');
+        expect(r.text()).toContain('Not sponsored: Mabel gets nothing from these links.');
         expect(r.button('How to choose')).toBeDefined();
     });
 

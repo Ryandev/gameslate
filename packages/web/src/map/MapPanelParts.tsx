@@ -10,7 +10,7 @@ import {
     type MapLandmark,
     type MapLayer,
     type NavLink,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { IconClose } from '../icons.js';
 import { RevealButton } from '../widgets/Spoilers.js';
 import type { NavMap } from '../nav/navMap.js';

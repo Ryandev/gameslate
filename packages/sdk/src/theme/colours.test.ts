@@ -167,7 +167,7 @@ describe('themeProblems', () => {
 });
 
 describe("THEME-08: an item's slot and the picture on it", () => {
-    /* Doom 64's seeds (gameslate-n64): its weapon and key sprites average a luminance of 0.022,
+    /* Doom 64's seeds (mabelguide-n64): its weapon and key sprites average a luminance of 0.022,
      * measured from the ROM's pictures, and sat on its surface at 1.1:1 (the maintainer,
      * 2026-12-12: "the iconography is dark against a dark theme") */
     const seeded = themeFromSeeds({

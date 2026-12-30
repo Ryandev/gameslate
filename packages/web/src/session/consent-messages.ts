@@ -42,7 +42,7 @@ const PromptSchema = z.object({
         version: z.string().optional(),
         matchedBy: z.enum(['build-id', 'image']).nullable(),
     }).nullable(),
-    started: z.enum(['through-gameslate', 'found-running']),
+    started: z.enum(['through-mabel', 'found-running']),
     warnings: z.array(WarningSchema),
     /** for `update`: everything the plugin lists for the game, the new ones marked */
     builds: z.array(

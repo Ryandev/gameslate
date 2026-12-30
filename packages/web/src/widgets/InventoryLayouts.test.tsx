@@ -1,4 +1,4 @@
-import type { GameState, SpoilerLevel } from '@gameslate/sdk';
+import type { GameState, SpoilerLevel } from '@mabelguide/sdk';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { stubGuide } from '../testing/guide.js';
 import { describe, expect, it, vi } from 'vitest';
@@ -340,7 +340,7 @@ describe('InventoryLayouts', () => {
             expect(r.button('Ask Guide')).toBeDefined();
         });
 
-        /* CHAT-10: the question is GameSlate's, written from the item's own catalogue entry; the app
+        /* CHAT-10: the question is Mabel's, written from the item's own catalogue entry; the app
          * sends it as a suggestion (app-props.test.ts) */
         it.each([
             ['with a source', 'Shop', 'How do I obtain Potion (Shop) from my current progress?'],

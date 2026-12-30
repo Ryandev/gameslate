@@ -6,8 +6,8 @@ import type { UninstallRecord } from '../os.js';
 import { windowsDesktop, windowsDesktopReading } from './windows-desktop.js';
 import { INNO_APP_ID, readUninstallRecords } from './windows-install.js';
 
-const FOLDER = 'C:\\Users\\user\\AppData\\Local\\Programs\\GameSlate';
-const EXE = `${FOLDER}\\app\\GameSlate.exe`;
+const FOLDER = 'C:\\Users\\user\\AppData\\Local\\Programs\\Mabel';
+const EXE = `${FOLDER}\\app\\Mabel.exe`;
 /* the start of an Inno record: its ID, then the AppId it uninstalls, padded */
 const head = (appId: string, encoding: BufferEncoding = 'latin1') =>
     Buffer.concat([
@@ -42,12 +42,12 @@ describe('Windows behind Os.desktop', () => {
         expect(windowsDesktop.pathSeparator).toBe('\\');
     });
 
-    it('OSDESK-04, UNINSTALL-09: the install folder is the one above app\\GameSlate.exe, and nothing else is a bundle', () => {
-        const folder = 'C:\\Users\\u\\AppData\\Local\\Programs\\GameSlate';
-        expect(windowsDesktop.installFolderOf(`${folder}\\app\\gameslate.EXE`)).toBe(folder);
-        expect(windowsDesktop.installFolderOf(`${folder}\\APP\\GameSlate.exe`)).toBe(folder);
-        expect(windowsDesktop.installFolderOf(`${folder}\\apps\\GameSlate.exe`)).toBeNull();
-        expect(windowsDesktop.installFolderOf(`${folder}\\GameSlate.exe`)).toBeNull();
+    it('OSDESK-04, UNINSTALL-09: the install folder is the one above app\\Mabel.exe, and nothing else is a bundle', () => {
+        const folder = 'C:\\Users\\u\\AppData\\Local\\Programs\\Mabel';
+        expect(windowsDesktop.installFolderOf(`${folder}\\app\\mabel.EXE`)).toBe(folder);
+        expect(windowsDesktop.installFolderOf(`${folder}\\APP\\Mabel.exe`)).toBe(folder);
+        expect(windowsDesktop.installFolderOf(`${folder}\\apps\\Mabel.exe`)).toBeNull();
+        expect(windowsDesktop.installFolderOf(`${folder}\\Mabel.exe`)).toBeNull();
         expect(windowsDesktop.installFolderOf(`${folder}\\app\\node.exe`)).toBeNull();
     });
 
@@ -55,12 +55,12 @@ describe('Windows behind Os.desktop', () => {
         expect(windowsDesktop.platformName).toBe('win32');
     });
 
-    it('OSDESK-07, UNINSTALL-03: the installer’s GameSlate is the one whose folder holds Inno’s record naming GameSlate, with the uninstaller beside it', () => {
+    it('OSDESK-07, UNINSTALL-03: the installer’s Mabel is the one whose folder holds Inno’s record naming Mabel, with the uninstaller beside it', () => {
         expect(desktopWith(OURS).findInstall(EXE)).toEqual({
             install: { kind: 'installer', folder: FOLDER },
             uninstaller: `${FOLDER}\\unins000.exe`,
         });
-        /* Advanced install into another app's folder: its unins000 is that app's, GameSlate's
+        /* Advanced install into another app's folder: its unins000 is that app's, Mabel's
          * is unins001, in either encoding */
         const other = { exe: `${FOLDER}\\unins000.exe`, head: head('{SOME-OTHER-APP}') };
         for (const encoding of ['latin1', 'utf16le'] as const)
@@ -72,7 +72,7 @@ describe('Windows behind Os.desktop', () => {
             ).toBe(`${FOLDER}\\unins001.exe`);
     });
 
-    it('OSDESK-07, UNINSTALL-09: no record naming GameSlate is an unpacked folder; two are an error, said as one', () => {
+    it('OSDESK-07, UNINSTALL-09: no record naming Mabel is an unpacked folder; two are an error, said as one', () => {
         const unpacked = { install: { kind: 'unpacked', folder: FOLDER }, uninstaller: null };
         expect(desktopWith().findInstall(EXE)).toEqual(unpacked);
         expect(
@@ -80,7 +80,7 @@ describe('Windows behind Os.desktop', () => {
         ).toEqual(unpacked);
         expect(() =>
             desktopWith(OURS, { ...OURS, exe: `${FOLDER}\\unins001.exe` }).findInstall(EXE),
-        ).toThrow(/2 uninstall records for GameSlate/);
+        ).toThrow(/2 uninstall records for Mabel/);
     });
 
     it('OSDESK-07, UNINSTALL-09: not a bundle in app\\ is not offered, and no folder is read', () => {
@@ -89,7 +89,7 @@ describe('Windows behind Os.desktop', () => {
             throw new Error('read a folder');
         });
         expect(never.findInstall('C:\\Program Files\\nodejs\\node.exe')).toEqual(unsupported);
-        expect(never.findInstall(`${FOLDER}\\GameSlate.exe`)).toEqual(unsupported);
+        expect(never.findInstall(`${FOLDER}\\Mabel.exe`)).toEqual(unsupported);
     });
 
     it('OSDESK-07, UNINSTALL-03: reads each record’s start, only beside a plain unins<NNN>.exe, never through a link', () => {
@@ -127,7 +127,7 @@ describe('Windows behind Os.desktop', () => {
         });
     });
 
-    describe('OSDESK-09: whether GameSlate runs with more rights than the player', () => {
+    describe('OSDESK-09: whether Mabel runs with more rights than the player', () => {
         const env = { SystemRoot: 'C:\\WINDOWS' };
         it('asks fltmc.exe by its full path under SystemRoot, which only an elevated token may run', () => {
             const ran: string[] = [];

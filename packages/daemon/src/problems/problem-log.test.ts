@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ProblemsResponseSchema, type ProblemRecord } from '@gameslate/sdk';
+import { ProblemsResponseSchema, type ProblemRecord } from '@mabelguide/sdk';
 import { KEPT_IN_ALL, KEPT_PER_SOURCE, PLACES_PER_SOURCE, ProblemLog } from './problem-log.js';
 
 const tmpFile = () =>

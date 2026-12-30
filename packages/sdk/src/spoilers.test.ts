@@ -688,7 +688,7 @@ describe('spoilerProblems (SPOILERS-17)', () => {
         };
         expect(spoilerProblems(cat)).toEqual([]);
     });
-    /* gameslate-gamecube 2318b9d: a section's heading is drawn whatever its quests gate */
+    /* mabelguide-gamecube 2318b9d: a section's heading is drawn whatever its quests gate */
     it("names a mission section's heading and note that give a gated name away", () => {
         const cat: Catalogue = {
             ...empty,
@@ -704,7 +704,7 @@ describe('spoilerProblems (SPOILERS-17)', () => {
             'mission section Megaton Hammer: "Beat Volvagia for it" names mission boss',
         );
     });
-    /* gameslate-gamecube 2318b9d: a set's title is drawn under its own reveal */
+    /* mabelguide-gamecube 2318b9d: a set's title is drawn under its own reveal */
     it("passes a collectible set's title drawn under the reveal of what it names", () => {
         const cat: Catalogue = {
             ...empty,
@@ -747,7 +747,7 @@ describe('spoilerProblems (SPOILERS-17)', () => {
             [],
         );
     });
-    /* gameslate-n64 d527f9b: a layout's title is drawn under its own reveal */
+    /* mabelguide-n64 d527f9b: a layout's title is drawn under its own reveal */
     it("passes a layout's title drawn under the reveal of what it names", () => {
         const layout = {
             kind: 'counters' as const,
@@ -765,7 +765,7 @@ describe('spoilerProblems (SPOILERS-17)', () => {
         const open = { ...layout, revealWhen: undefined };
         expect(spoilerProblems({ ...cat, inventoryLayouts: [open] })).toHaveLength(1);
     });
-    /* gameslate-n64 d527f9b: a chip is offered only while its `when` holds, and its
+    /* mabelguide-n64 d527f9b: a chip is offered only while its `when` holds, and its
      * `revealWhen` below level 3 (SPOILERS-26) */
     it.each([
         ['its when', { when: UNMET }],
@@ -894,7 +894,7 @@ describe('SPOILERS-29: a Missions section kept back by its own reveal', () => {
 });
 
 /* the web app's chat chips and a pack's own spoiler tests ask the same question
- * (gameslate-gamecube's spoilers.test.ts mirrored it until sdk 0.13.1) */
+ * (mabelguide-gamecube's spoilers.test.ts mirrored it until sdk 0.13.1) */
 describe('SPOILERS-26: isChipWithheld', () => {
     it.each<[string, SpoilerLevel, Condition | undefined, boolean]>([
         ['its reveal unmet, level 1', 'found', UNMET, true],

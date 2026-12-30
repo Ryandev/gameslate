@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import type { ReferenceSection } from '@gameslate/sdk';
-import { getReferenceEntryStatus, spoilerKey } from '@gameslate/sdk';
+import type { ReferenceSection } from '@mabelguide/sdk';
+import { getReferenceEntryStatus, spoilerKey } from '@mabelguide/sdk';
 import { entryIconSrc } from '../prompt/guide-context.js';
 import { EntryDetails, Sequence } from '../widgets/EntryDetails.js';
 import { EntryPinAction } from '../widgets/RowPinAction.js';

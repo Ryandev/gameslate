@@ -141,15 +141,15 @@ the app would otherwise draw.
 ## The contract
 
 - **SPOILERS-17** A plugin can test that its always-drawn text names nothing it gates:
-  `spoilerProblems(catalogue)` in `@gameslate/sdk` lists every title or chip of a pack that names
+  `spoilerProblems(catalogue)` in `@mabelguide/sdk` lists every title or chip of a pack that names
   an item, mission, chapter, step, Ref entry or checklist entry carrying a `revealWhen`, where the
   text isn't gated the same way; the plugin template's pack test asserts the list is empty. A
   mission section's heading and its note are drawn whatever its quests gate, under the section's
   own `revealWhen` when it has one (SPOILERS-29), so they are checked too, and a quest's title is
   drawn under its section's reveal as well as its own; a collectible
   set's title is drawn under the set's own `revealWhen`, a layout's title under the layout's,
-  and a chip under its `when` and its `revealWhen` (SPOILERS-26). _(gameslate-gamecube
-  `2318b9d` and gameslate-n64 `d527f9b`, 2026-12-16: section headings weren't checked, and gated
+  and a chip under its `when` and its `revealWhen` (SPOILERS-26). _(mabelguide-gamecube
+  `2318b9d` and mabelguide-n64 `d527f9b`, 2026-12-16: section headings weren't checked, and gated
   set and layout titles and a chip shown only in its level were false alarms)_
 
 - **SPOILERS-18** A pack can put `revealWhen` on a counter, a collectible set and both kinds of
@@ -157,7 +157,7 @@ the app would otherwise draw.
   with nothing in it found (a counter above nought, a slot held), is one "?" row (a grid) or a "?"
   card (a counter) with its Reveal at level 2, and left out at level 1; a set's reveal holds the
   counter that totals it. Wind Waker's Triforce grid (0/8), Songs (0/6), Pearls (0/3) and Charts
-  counters are the cases. _(gameslate-gamecube, 2026-12-16)_
+  counters are the cases. _(mabelguide-gamecube, 2026-12-16)_
 - **SPOILERS-19** A pack can hold back a pin's `context` (what a chest holds) apart from the pin,
   with `contextRevealWhen` on the pin or a pin rule. Below level 3 the context is drawn, and given
   to the chat, only when the pin is found, its context reveal holds, or the pin is revealed, and
@@ -188,13 +188,13 @@ the app would otherwise draw.
 - **SPOILERS-20** A pin can carry a `storyLayer` (a pack's name for a stretch of the story, such
   as who stands where before and after an event), and a pin rule can match it
   (`match.storyLayer`), so a pack hides another layer's pins with `hiddenWhen` on its live read of
-  the layer. Reading the layer is the pack's job. _(gameslate-gamecube, 2026-12-16)_
+  the layer. Reading the layer is the pack's job. _(mabelguide-gamecube, 2026-12-16)_
 
 ## Gaps found after 0.6.0 (sdk 0.7.0)
 
 - **SPOILERS-21** Items' key and token row draws a counter as its card is drawn (SPOILERS-18): a
   counter whose reveal doesn't hold, at nought, is a "?" with its Reveal at level 2 and left out
-  at level 1. _(gameslate-ps1 `abe1473`, 2026-12-16: the row showed the second castle's counters,
+  at level 1. _(mabelguide-ps1 `abe1473`, 2026-12-16: the row showed the second castle's counters,
   so the pack had to leave them out of it)_
 - **SPOILERS-22** What a level keeps back unnamed is counted only as far as it's known: a thing
   kept back whose found or reached state isn't read is never counted as not found. Missions'
@@ -205,7 +205,7 @@ the app would otherwise draw.
 - **SPOILERS-23** A quest whose open rule (`availableWhen`) is unmet isn't drawn at levels 2 and
   3, whatever its progress counter reads; once open, progress above nought reads it reached and
   draws it. A pack whose progress counter fills before the quest starts gives the quest its real
-  start as `availableWhen` (the build skill's "Mark spoilers"). _(gameslate-gamecube `2318b9d`,
+  start as `availableWhen` (the build skill's "Mark spoilers"). _(mabelguide-gamecube `2318b9d`,
   2026-12-16: the Master Sword quest showed after one pearl. Reach stays progress above nought:
   the core can't tell a shared counter from the quest's own)_
 - **SPOILERS-24** A pin drawn by name whose context is held back (SPOILERS-19) has, on its card,
@@ -218,17 +218,17 @@ the app would otherwise draw.
   hidden pin's name got a button naming it)_
 - **SPOILERS-26** A pack's chip may carry a `revealWhen`: at levels 1 and 2 it is offered only
   once that holds (at level 3 always, while its `when` holds), so a chip can name what that reveal
-  keeps back. _(gameslate-n64 `d527f9b`, 2026-12-16: Donkey Kong 64's level chips counted as
+  keeps back. _(mabelguide-n64 `d527f9b`, 2026-12-16: Donkey Kong 64's level chips counted as
   always drawn)_
 - **SPOILERS-27** A name is matched across look-alike apostrophes and quotes (’ ‘ ʼ ′ ` ´ as ',
   “ ” „ « » as "): a Ref title "Kokiri’s Emerald" names the item "Kokiri's Emerald", so it is held
-  back with it. _(gameslate-shipofharkinian `eb54174`, 2026-12-16: Ocarina's Ref titles with ’
+  back with it. _(mabelguide-shipofharkinian `eb54174`, 2026-12-16: Ocarina's Ref titles with ’
   were drawn at levels 1 and 2)_
 - **SPOILERS-28** A leading article ("The", "A", "An", any case) is optional in a name: the heading
   "Tower of the Gods" names the chapter "The Tower of the Gods", and the other way round, so it is
   held back with it and `spoilerProblems` names it. Only where two words or more follow the article:
   "The Key" and "The Village" keep theirs, so they don't name "Key Items" or "Kakariko Village".
-  A bare article names nothing. _(gameslate-gamecube, 2026-12-17: Wind
+  A bare article names nothing. _(mabelguide-gamecube, 2026-12-17: Wind
   Waker's held-back chapter "The Tower of the Gods" against its "Tower of the Gods" heading)_
 - **SPOILERS-29** A Missions section can carry a `revealWhen` (`missionSections: [{ section,
   revealWhen }]`, a note now optional beside it). At levels 1 and 2, while it doesn't hold (unmet
@@ -282,7 +282,7 @@ the app would otherwise draw.
   its reveal says: the player has seen it, and so is the floor they stand on, whichever floor they
   look at. With no position known the Map opens on the first floor not left out. The chat's prompt
   names no left-out floor either: its pins are counted as "?" pins, and an NPC or a note on it has
-  no floor. `isFloorWithheld` in `@gameslate/sdk` is the rule, for a
+  no floor. `isFloorWithheld` in `@mabelguide/sdk` is the rule, for a
   plugin's test. _(#244, 2026-12-23: Super Smash Bros.' bonus stages listed a secret fighter's stage before
   the fighter was unlocked)_
 - **SPOILERS-37** The chat's prompt gives the model a counter (`counters` in LIVE_STATE) only as

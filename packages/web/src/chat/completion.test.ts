@@ -1,4 +1,4 @@
-import type { GameManifest } from '@gameslate/sdk';
+import type { GameManifest } from '@mabelguide/sdk';
 import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadLlmSettings, settingsForKind } from '../ai/ai-settings.js';
@@ -143,7 +143,7 @@ describe('runCompletion without an AI to ask', () => {
         };
         const res = await runCompletion(ctx({ llmSettings: own, gameState: null }), req);
         expect(res.cleanText).toBe(
-            "This device opens GameSlate securely (https), so it can't reach an AI server at an http:// address. Chat with this server from GameSlate in the PC's own browser.",
+            "This device opens Mabel securely (https), so it can't reach an AI server at an http:// address. Chat with this server from Mabel in the PC's own browser.",
         );
         expect(fetchSpy).not.toHaveBeenCalled();
         vi.stubGlobal('location', { origin: 'http://localhost:4310' });

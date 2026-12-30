@@ -8,7 +8,7 @@ import { treeKey, unverifiedReason } from './verify-stamp.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const host = requireLocalEnv(
-    'GAMESLATE_PC',
+    'MABEL_PC',
     'the gaming PC as an ssh target, e.g. gamer@gaming-pc.local',
 );
 
@@ -19,22 +19,22 @@ if (unverified) {
     process.exit(1);
 }
 
-console.log(`Syncing GameSlate daemon, web UI & plugins to ${host}...`);
+console.log(`Syncing Mabel daemon, web UI & plugins to ${host}...`);
 execFileSync(
     'rsync',
     [
         '-az',
-        path.join(repoRoot, 'dist/gameslate.mjs'),
-        /* the developer tool `gameslate drive` (gs-game's headless, press and recipe flows): the
+        path.join(repoRoot, 'dist/mabel.mjs'),
+        /* the developer tool `mabel drive` (gs-game's headless, press and recipe flows): the
          * gaming PC is the developer's test machine, so it gets the file no player build ships
          * (PRINCIPLES-14, #337) */
-        path.join(repoRoot, 'dist/gameslate-drive.mjs'),
+        path.join(repoRoot, 'dist/mabel-drive.mjs'),
         /* names a crash's frames (docs/specs/reports.md, REPORTS-22) */
-        path.join(repoRoot, 'dist/gameslate.mjs.map'),
+        path.join(repoRoot, 'dist/mabel.mjs.map'),
         path.join(repoRoot, 'dist/quickjs.wasm'),
         path.join(repoRoot, 'dist/webp_enc.wasm'),
         path.join(repoRoot, 'dist/webp_enc.LICENSE'),
-        `${host}:~/.local/share/gameslate/`,
+        `${host}:~/.local/share/mabel/`,
     ],
     { stdio: 'inherit' },
 );
@@ -42,7 +42,7 @@ execFileSync(
  * data (deploy-plugins.mjs) */
 for (const args of pluginRsyncs(
     path.join(repoRoot, 'dist/plugins'),
-    `${host}:~/.local/share/gameslate/plugins`,
+    `${host}:~/.local/share/mabel/plugins`,
 )) {
     execFileSync('rsync', args, { stdio: 'inherit' });
 }
@@ -53,13 +53,13 @@ execFileSync(
     [
         '-az',
         ...[
-            'gameslate',
-            'n64-gameslate',
-            'ps1-gameslate',
-            'ngc-gameslate',
-            'dreamcast-gameslate',
-            'ps3-gameslate',
-            'xbox360-gameslate',
+            'mabel',
+            'n64-mabel',
+            'ps1-mabel',
+            'ngc-mabel',
+            'dreamcast-mabel',
+            'ps3-mabel',
+            'xbox360-mabel',
             'gs-game',
             'gs-shortcuts.mjs',
             /* the entry in Steam (STEAMENTRY-01), and the command of the one it replaced */
@@ -77,7 +77,7 @@ execFileSync(
         '-az',
         '--delete',
         `${path.join(repoRoot, 'packages/web/dist')}/`,
-        `${host}:~/.local/share/gameslate/web/`,
+        `${host}:~/.local/share/mabel/web/`,
     ],
     { stdio: 'inherit' },
 );
@@ -86,21 +86,21 @@ execFileSync(
  * starts, or systemd refuses it (226/NAMESPACE) */
 execFileSync(
     'rsync',
-    ['-az', path.join(repoRoot, 'deploy/gameslate.service'), `${host}:~/.config/systemd/user/`],
+    ['-az', path.join(repoRoot, 'deploy/mabel.service'), `${host}:~/.config/systemd/user/`],
     { stdio: 'inherit' },
 );
 execFileSync(
     'ssh',
     [
         host,
-        'mkdir -p ~/.local/share/gameslate/installed ~/.local/share/gameslate/local-assets ~/.local/share/gameslate/downloads ~/.cache/gameslate/gs-xtools' +
-            ' && systemctl --user daemon-reload && systemctl --user restart gameslate.service' +
+        'mkdir -p ~/.local/share/mabel/installed ~/.local/share/mabel/local-assets ~/.local/share/mabel/downloads ~/.cache/mabel/gs-xtools' +
+            ' && systemctl --user daemon-reload && systemctl --user restart mabel.service' +
             /* the entry in Steam (STEAMENTRY-01), as install-chimeraos.sh adds it */
             ' && ~/.local/bin/gs-steam-entry shortcut add',
     ],
     { stdio: 'inherit' },
 );
-console.log('Restarted gameslate.service on remote host.');
+console.log('Restarted mabel.service on remote host.');
 
 /* gs-game shot's X tools for headless games, a user-level podman image; built every deploy, so
  * a changed Containerfile reaches the PC (an unchanged one is podman's layer cache) */
@@ -109,10 +109,10 @@ execFileSync(
     [
         '-az',
         path.join(repoRoot, 'deploy/gs-xtools.Containerfile'),
-        `${host}:~/.cache/gameslate/gs-xtools/Containerfile`,
+        `${host}:~/.cache/mabel/gs-xtools/Containerfile`,
     ],
     { stdio: 'inherit' },
 );
-execFileSync('ssh', [host, 'podman build -q -t gs-xtools ~/.cache/gameslate/gs-xtools'], {
+execFileSync('ssh', [host, 'podman build -q -t gs-xtools ~/.cache/mabel/gs-xtools'], {
     stdio: 'inherit',
 });

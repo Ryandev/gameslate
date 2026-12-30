@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { ClientWsMessageSchema } from '@gameslate/sdk';
+import { ClientWsMessageSchema } from '@mabelguide/sdk';
 import type { z } from 'zod';
 import { describe, expect, it } from 'vitest';
 

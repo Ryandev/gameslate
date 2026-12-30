@@ -6,7 +6,7 @@ import { makeRunFolder } from '../tools/check-windows-launcher.mjs';
 
 /*
  * The launcher check (tools/check-windows-launcher.mjs, run on Windows by CI) makes a tester
- * folder with an 87 MB GameSlate.exe for each case. Its run folder goes when the run passes and
+ * folder with an 87 MB Mabel.exe for each case. Its run folder goes when the run passes and
  * stays, to look at, when it fails. Why: until 2026-12-18 nothing removed them, and the laptop it
  * ran on during the tray work held 10 GB of them.
  */
@@ -33,7 +33,7 @@ describe('makeRunFolder', () => {
 
     it('removes the run folder, and what is in it, when the run passed', () => {
         const run = makeRunFolder(tmp());
-        fs.writeFileSync(path.join(run.folder(), 'GameSlate.exe'), 'x');
+        fs.writeFileSync(path.join(run.folder(), 'Mabel.exe'), 'x');
         run.finish(true);
         expect(fs.existsSync(run.root)).toBe(false);
     });
@@ -41,8 +41,8 @@ describe('makeRunFolder', () => {
     it('keeps it when the run failed', () => {
         const run = makeRunFolder(tmp());
         const top = run.folder();
-        fs.writeFileSync(path.join(top, 'GameSlate.exe'), 'x');
+        fs.writeFileSync(path.join(top, 'Mabel.exe'), 'x');
         run.finish(false);
-        expect(fs.existsSync(path.join(top, 'GameSlate.exe'))).toBe(true);
+        expect(fs.existsSync(path.join(top, 'Mabel.exe'))).toBe(true);
     });
 });

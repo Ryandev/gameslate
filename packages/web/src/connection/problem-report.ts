@@ -1,4 +1,4 @@
-import type { ProblemRecord, ProblemsResponse, ProblemView } from '@gameslate/sdk';
+import type { ProblemRecord, ProblemsResponse, ProblemView } from '@mabelguide/sdk';
 import { SOURCE_URL } from './version.js';
 
 /*
@@ -7,7 +7,7 @@ import { SOURCE_URL } from './version.js';
  * sends anything: the sheet opens the link or copies the text on the tester's tap.
  */
 
-/** GameSlate's own tracker: a constant, never a plugin's link (REPORTS-02). */
+/** Mabel's own tracker: a constant, never a plugin's link (REPORTS-02). */
 export const ISSUE_URL = `${SOURCE_URL}/issues/new`;
 /** GitHub refuses longer links; a longer report is offered as Copy only (REPORTS-03). */
 export const MAX_LINK_CHARS = 8000;
@@ -23,11 +23,11 @@ const PLUGIN_KINDS: Record<
     'over-memory': 'it ran out of memory',
     'stack-overflow': 'its code recursed too deep',
     'over-read-budget': 'it read more game memory than it may',
-    'refused-hook-call': 'GameSlate refused a call it made',
-    'invalid-state': 'it sent a reading GameSlate refused',
-    'invalid-views': 'it sent panel text GameSlate refused',
+    'refused-hook-call': 'Mabel refused a call it made',
+    'invalid-state': 'it sent a reading Mabel refused',
+    'invalid-views': 'it sent panel text Mabel refused',
     'unparseable-output': 'it sent something that was not JSON',
-    'oversized-output': 'it sent more than GameSlate takes',
+    'oversized-output': 'it sent more than Mabel takes',
 };
 
 const READER_REASONS: Record<Extract<ProblemRecord, { source: 'reader' }>['reason'], string> = {
@@ -47,8 +47,8 @@ export function problemWords(record: ProblemRecord): string {
             return `Plugin ${record.plugin.id}: ${PLUGIN_KINDS[record.problem.kind]}`;
         case 'daemon':
             return record.kind === 'uncaught-exception'
-                ? 'GameSlate on the PC stopped with an error'
-                : 'GameSlate on the PC stopped on an unhandled error';
+                ? 'Mabel on the PC stopped with an error'
+                : 'Mabel on the PC stopped on an unhandled error';
         case 'page':
             return record.kind === 'uncaught-error'
                 ? 'This page hit an error'
@@ -134,17 +134,17 @@ export function buildReport(
     pageVersion: string,
 ): Report {
     const included = reportable(pc?.problems ?? []);
-    const title = `Problem report from GameSlate ${pc?.coreVersion ?? pageVersion}`;
+    const title = `Problem report from Mabel ${pc?.coreVersion ?? pageVersion}`;
     const lines = [
         "**What happened** (the tester's words)",
         '',
         note.trim() === '' ? '(no note)' : note.trim(),
         '',
-        '**GameSlate**',
+        '**Mabel**',
         `- On the PC: ${pc ? `${pc.coreVersion}, ${pc.os}` : 'not reached'}`,
         `- This page: ${pageVersion}`,
         '',
-        '**Problems GameSlate recorded** (made by GameSlate: kinds and places in its code, no error text)',
+        '**Problems Mabel recorded** (made by Mabel: kinds and places in its code, no error text)',
         /* a PC not reached is no records read, never "none" */
         ...(pc === null
             ? ["- not read: the PC wasn't reached"]

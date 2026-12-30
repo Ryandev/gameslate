@@ -1,6 +1,6 @@
 import { EngineMemory } from './engineMemory.js';
 import type { RunningEngine } from './engineBridge.js';
-import { guard } from '@gameslate/sdk';
+import { guard } from '@mabelguide/sdk';
 
 /** The slice of the engine's exports this page uses (shell.js loads them into its own window). */
 interface EngineModule {

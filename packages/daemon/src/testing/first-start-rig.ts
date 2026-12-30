@@ -19,7 +19,7 @@ export function pinFor(id: string, o: ReleaseOptions = {}) {
     const version = release.manifest.version;
     const entry: KnownEntry = {
         id,
-        repo: 'o/gameslate-demo',
+        repo: 'o/mabel-demo',
         version,
         url: `${BASE}/download/v${version}/${id}-${version}.zip`,
         sha256: createHash('sha256').update(release.zip).digest('hex'),

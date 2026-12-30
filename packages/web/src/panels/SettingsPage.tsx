@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import type { SpoilerLevel, UpdatesResponse } from '@gameslate/sdk';
+import type { SpoilerLevel, UpdatesResponse } from '@mabelguide/sdk';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { postConsentAnswer } from '../session/consent-answer.js';
 import { limitNeeded } from '../ai/ai-settings.js';

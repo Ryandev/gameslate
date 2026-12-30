@@ -9,7 +9,7 @@ import {
     HEIGHTS_MAX_ABS,
     HEIGHTS_REACH_ATTR,
     WALLS_ATTR,
-} from '@gameslate/sdk';
+} from '@mabelguide/sdk';
 import { parseSvgDocument, UNSAFE_SVG } from './svg-document.js';
 
 /* The registry floorplans' inks, as the map's own CSS variables (styles.css, --plan-*), so the

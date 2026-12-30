@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Start or stop a game on the PC for testing: through its Steam shortcut the way the user would
-# (so N64 games run under the GameSlate wrapper), or headless, with the screen off. The maintainer
+# (so N64 games run under the Mabel wrapper), or headless, with the screen off. The maintainer
 # allowed agents to do this (2026-12-01, headless 2026-12-14; .claude/rules/gaming-pc.md).
 #   gs-game list              the non-Steam shortcuts: app id, name, game id
 #   gs-game launch <name>     start the shortcut whose name contains <name> (case-insensitive)
@@ -24,15 +24,15 @@
 #                             GameCube .gci or Dreamcast .VMS (its .VMI beside it) on the headless RetroArch's own card, an Xbox 360
 #                             title's saves (a folder named by its title id) in the headless Xenia's
 #                             content (never the player's); refused only while that emulator runs headless
-# Headless runs use their own emulator profiles (~/.local/share/gameslate-dev/*-headless), never the
+# Headless runs use their own emulator profiles (~/.local/share/mabel-dev/*-headless), never the
 # player's settings or saves (docs/emulator-driving.md, "Headless runs on the gaming PC").
 set -euo pipefail
 SELF="$(readlink -f "$0")"
 HERE="$(dirname "$SELF")"
-NODE="$HOME/.local/share/gameslate/node/bin/node"
-GAMESLATE="$HOME/.local/bin/gameslate"
-RUNS="$HOME/.local/share/gameslate-dev/runs/headless"
-HEADLESS="$HOME/.cache/gameslate/headless"
+NODE="$HOME/.local/share/mabel/node/bin/node"
+MABEL="$HOME/.local/bin/mabel"
+RUNS="$HOME/.local/share/mabel-dev/runs/headless"
+HEADLESS="$HOME/.cache/mabel/headless"
 HEADLESS_SIZE=(-W 1280 -H 720)
 # a user-level podman image with xdotool, xwd and ImageMagick (deploy/gs-xtools.Containerfile)
 XTOOLS=gs-xtools
@@ -102,13 +102,13 @@ running_headless() {
 }
 
 # "<emulator> <pid>" of the emulator under gamescope <pid>, known by its executable; "none" for a
-# game with no emulator GameSlate knows (a native port)
+# game with no emulator Mabel knows (a native port)
 emulator_under() {
   local tree
   tree=$(descendants "$1")
   [ -n "$tree" ] || { echo "nothing runs under the headless gamescope" >&2; exit 1; }
   # shellcheck disable=SC2086
-  "$GAMESLATE" drive headless emulator $tree
+  "$MABEL" drive headless emulator $tree
 }
 
 # the emulator headless gamescope <pid> runs, without its core (rpcs3, retroarch, xenia), or "none"
@@ -122,7 +122,7 @@ headless_family() {
     found=none
     # shellcheck disable=SC2086
     if [ -n "$tree" ]; then
-      found=$("$GAMESLATE" drive headless emulator $tree) || { echo "can't tell which emulator headless gamescope $1 runs (above), so not importing: stop that game first" >&2; exit 1; }
+      found=$("$MABEL" drive headless emulator $tree) || { echo "can't tell which emulator headless gamescope $1 runs (above), so not importing: stop that game first" >&2; exit 1; }
     fi
     age=$(ps -o etimes= -p "$1" | tr -d ' ' || true)
     [ "$found" = none ] && [ -n "$age" ] && [ "$age" -lt 30 ] || break
@@ -142,7 +142,7 @@ press_target() {
     [ "$emulator" = none ] || break
     sleep 1
   done
-  [ "$emulator" != none ] || { echo "no emulator GameSlate can press buttons in (RPCS3, RetroArch, Xenia) runs under this game after 30 s" >&2; exit 1; }
+  [ "$emulator" != none ] || { echo "no emulator Mabel can press buttons in (RPCS3, RetroArch, Xenia) runs under this game after 30 s" >&2; exit 1; }
   case "$emulator" in retroarch:*) one_retroarch ;; esac
 }
 
@@ -266,7 +266,7 @@ case "${1:-}" in
     fi
     match=$(match_one "$2")
     appid=$(cut -f1 <<<"$match")
-    # Steam runs a shortcut under `reaper SteamLaunch AppId=<id>`; the game (and the GameSlate
+    # Steam runs a shortcut under `reaper SteamLaunch AppId=<id>`; the game (and the Mabel
     # wrapper) are its descendants. A native port can ignore one SIGTERM (Ship of Harkinian, 2026-12-08).
     reaper=$(steam_reaper "$appid")
     [ -n "$reaper" ] || { echo "$(cut -f2 <<<"$match") isn't running"; exit 0; }
@@ -280,7 +280,7 @@ case "${1:-}" in
     # the check runner's own rule for what is a game and whose (tools/remote-check-games.mjs), so
     # both agree. A process name isn't enough: Xenia's is cut to "xenia_canary.ex", which pidof
     # missed, and RetroArch renames itself (2026-12-23)
-    games="$HOME/gameslate-runner/lib/remote-check-games.mjs"
+    games="$HOME/mabel-runner/lib/remote-check-games.mjs"
     [ -f "$games" ] || { echo "the check runner isn't installed here (yarn runner:setup), so nothing can tell" >&2; exit 1; }
     GAMES="$games" RECORDS="$HEADLESS" "$NODE" --input-type=module -e '
       const g = await import(process.env.GAMES);
@@ -305,12 +305,12 @@ case "${1:-}" in
     [ -n "$cwd" ] && [ -n "$cmd" ] || { echo "shortcut $appid has no start folder or command" >&2; exit 1; }
     mkdir -p "$HEADLESS"
     before=$(ls /tmp/.X11-unix 2>/dev/null || true)
-    # the headless profiles: RetroArch's comes first on PATH; ps3-gameslate picks RPCS3's
-    shim=$("$GAMESLATE" drive headless profile retroarch)
+    # the headless profiles: RetroArch's comes first on PATH; ps3-mabel picks RPCS3's
+    shim=$("$MABEL" drive headless profile retroarch)
     cd "$cwd"
     # no Steam and no display: gamescope makes its own Xwayland for the game. Its own session
     # (setsid execs in place, so $! stays gamescope) lets stop find the game if gamescope dies first.
-    PATH="${shim:+$shim:}$PATH" GAMESLATE_HEADLESS=1 XDG_RUNTIME_DIR="/run/user/$(id -u)" setsid nohup gamescope --backend headless "${HEADLESS_SIZE[@]}" -- "${under[@]}" bash -c "$cmd" \
+    PATH="${shim:+$shim:}$PATH" MABEL_HEADLESS=1 XDG_RUNTIME_DIR="/run/user/$(id -u)" setsid nohup gamescope --backend headless "${HEADLESS_SIZE[@]}" -- "${under[@]}" bash -c "$cmd" \
       > "$HEADLESS/$appid.log" 2>&1 < /dev/null &
     echo $! > "$HEADLESS/$appid.pid"
     start_time $! > "$HEADLESS/$appid.start"
@@ -345,7 +345,7 @@ case "${1:-}" in
         one_retroarch
         printf 'SCREENSHOT' > "/dev/udp/127.0.0.1/$RETROARCH_PORT"
         # the headless RetroArch takes them into its profile (packages/drive/src/common/headless-retroarch.ts)
-        shots=$(sed -n 's/^screenshot_directory = "\(.*\)"$/\1/p' "$(dirname "$("$GAMESLATE" drive headless profile retroarch)")/run.cfg")
+        shots=$(sed -n 's/^screenshot_directory = "\(.*\)"$/\1/p' "$(dirname "$("$MABEL" drive headless profile retroarch)")/run.cfg")
         [ -n "$shots" ] || { echo "the headless RetroArch profile names no screenshot folder" >&2; exit 1; }
         take_new_png "$shots" "$marker" "$out"
         ;;
@@ -378,7 +378,7 @@ case "${1:-}" in
     steps="${3:?usage: gs-game press <name> <button>[, wait 1s, <button> 0.5s …]}"
     running_headless "${2:?usage: gs-game press <name> <steps>}"
     press_target "$pid"
-    DISPLAY="$display" "$GAMESLATE" drive headless press "$emulator" "$steps"
+    DISPLAY="$display" "$MABEL" drive headless press "$emulator" "$steps"
     ;;
   recipe)
     file="${3:?usage: gs-game recipe <name> <recipe file>}"
@@ -387,14 +387,14 @@ case "${1:-}" in
     press_target "$pid"
     run="$RUNS/$(date +%Y%m%d-%H%M%S)-$appid"
     echo "run folder $run"
-    DISPLAY="$display" "$GAMESLATE" drive headless recipe "$emulator" "$file" "$run" "$SELF" "$2"
+    DISPLAY="$display" "$MABEL" drive headless recipe "$emulator" "$file" "$run" "$SELF" "$2"
     ;;
   save-import)
     src="${2:?usage: gs-game save-import <PS3 save folder | GameCube .gci | Dreamcast .VMS | Xbox 360 title folder>}"
     # an emulator running headless holds its saves open and writes them back over an import: refuse
     # while the emulator whose profile the save goes into runs headless, and only then (another
     # agent's run of another emulator is left to run)
-    target=$("$GAMESLATE" drive headless save-target "$src")
+    target=$("$MABEL" drive headless save-target "$src")
     for f in "$HEADLESS"/*.pid; do
       [ -f "$f" ] || continue
       pid=$(headless_pid "$(basename "$f" .pid)")
@@ -402,7 +402,7 @@ case "${1:-}" in
       headless_family "$pid"
       [ "$family" != "$target" ] || { echo "$target runs headless (app $(basename "$f" .pid)): stop it before importing a save into its profile" >&2; exit 1; }
     done
-    "$GAMESLATE" drive headless save-import "$src"
+    "$MABEL" drive headless save-import "$src"
     ;;
   stop)
     match=$(match_one "${2:?usage: gs-game stop <name>}")

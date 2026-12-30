@@ -1,7 +1,7 @@
-import { guard } from '@gameslate/sdk';
-import { PLATFORMS } from '@gameslate/sources';
-import type * as Sources from '@gameslate/sources';
-import { createN64Platform } from '@gameslate/sources/consoles';
+import { guard } from '@mabelguide/sdk';
+import { PLATFORMS } from '@mabelguide/sources';
+import type * as Sources from '@mabelguide/sources';
+import { createN64Platform } from '@mabelguide/sources/consoles';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PinnedSource } from '../config/build-pins.js';
 import { IMAGE_SHA1, KnownImageHashes } from '../testing/known-image-hashes.js';
@@ -27,7 +27,7 @@ const memoryOpened: number[] = [];
 
 const errorWith = (code: string) => Object.assign(new Error(`${code}: /proc/1/x`), { code });
 
-vi.mock('@gameslate/sources', async importOriginal => {
+vi.mock('@mabelguide/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     const real = actual.processesOf(actual.osFor('linux'));
     return {

@@ -8,7 +8,7 @@ import { runPsxCodes } from './psx-codes.js';
 const RAM_BYTES = 64;
 
 describe('drive codes on PlayStation snapshots', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-psx-codes-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-psx-codes-'));
     const cheats = path.join(dir, 'cheats.txt');
     const write = (frame: number, hp: number) => {
         const ram = Buffer.alloc(RAM_BYTES);

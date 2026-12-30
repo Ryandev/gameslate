@@ -1,4 +1,4 @@
-import { worldToMapPoint, type MapLayer } from '@gameslate/sdk';
+import { worldToMapPoint, type MapLayer } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { projectWorldToMap3D, unprojectMap3DToWorld } from './map-projection.js';
 import { oneLayerMap } from '../testing/fixtures.js';

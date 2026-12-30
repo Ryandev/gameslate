@@ -43,7 +43,7 @@
   without one, and lets the screen sleep all the same, so the app took itself for awake and no tap asked again.
   _(#838, the maintainer on an iPad, 2026-12-28: "keep awake fails")_
 - **SETTINGS-08** The address another device opens leads to the landing page, whose steps install
-  GameSlate's certificate and then continue to the whole app on https (PAIRING-04, 05). _(the
+  Mabel's certificate and then continue to the whole app on https (PAIRING-04, 05). _(the
   maintainer, 2026-12-09; the landing page, the maintainer 2026-12-18, `pairing.md`: "Can the http
   link read like instructions prompting the user to install and trust the certificate before
   clicking the redirect link?")_ Share has no page switches, no "Show QR code" pop-up and no "Copy
@@ -98,17 +98,17 @@
 - **SETTINGS-19** Each type has a "How to set this up" link opening its setup steps inside the app
   (a pop-up over the page, served by the PC with the web app, so it works with no internet beyond
   the provider): where to get the key, the LiteLLM virtual key with a budget and allowing
-  GameSlate's address (CORS), Ollama's `OLLAMA_ORIGINS`, LM Studio's server and CORS switches,
-  and the http note (GameSlate is served over http from the PC; a server of your own must be
+  Mabel's address (CORS), Ollama's `OLLAMA_ORIGINS`, LM Studio's server and CORS switches,
+  and the http note (Mabel is served over http from the PC; a server of your own must be
   reachable from the phone). Every fact is from the provider's own page, named beside it.
   _(the maintainer, 2026-12-12; a pop-up, not a sub-page, per SETTINGS-02)_
 - **SETTINGS-20** About, the last section, says in one block of text (not a card each, the maintainer
-  2026-12-12): what GameSlate is; its version
+  2026-12-12): what Mabel is; its version
   (the core's, from the build, never typed in the UI); that it is free and open source, with no
   warranty, and anyone who charged for it should refund; where its source, issues and plugins are (GitHub);
   that no game's publisher made or endorses it, game names belong to their owners and pictures
   are built on the PC from the player's own game files; and credits, each a
-  row a tap reaches: GameSlate's licence (the GNU GPL, version 3 or later) and the plugin exception
+  row a tap reaches: Mabel's licence (the GNU GPL, version 3 or later) and the plugin exception
   (`licence.md`), the fonts' licence, the
   licences of the packages in the app, and each installed plugin's credits under its name
   (SETTINGS-53). _(the maintainer, 2026-12-12; the plugins' credits replace their notices-only
@@ -135,7 +135,7 @@
   Gemini above." A server of the player's own may take any key, so none is refused there.
   _(the maintainer, 2026-12-12; the redirect, review 2026-12-12; another AI's key, review
   2026-12-29)_
-- **SETTINGS-26** The key is never sent to the gaming PC: a request carrying it to GameSlate's own
+- **SETTINGS-26** The key is never sent to the gaming PC: a request carrying it to Mabel's own
   port is refused, under any of the PC's names (its address, its `.local` name).
   _(the maintainer, 2026-12-12)_
 - **SETTINGS-27** The key doesn't travel in the link that moves settings to a new address; the
@@ -237,7 +237,7 @@
   replies once ten completed replies have reported both (a stopped reply's split is left out),
   and says so ("from this device's replies so far (60%
   input)"); before that it states its assumption ("assuming 9 in 10 tokens are input, as
-  GameSlate's chats mostly are"). _(the maintainer, 2026-12-12)_
+  Mabel's chats mostly are"). _(the maintainer, 2026-12-12)_
 - **SETTINGS-40** A plugin may ask to read only game folders: a game's folder in a Steam library
   (Steam's own and every library its `libraryfolders.vdf` lists), ChimeraOS content
   (`~/.local/share/chimera/content`), and emulator, ROM and port folders (`~/Games`, `~/ROMs`,
@@ -269,8 +269,8 @@
 - **SETTINGS-41** Never readable, even inside a game folder, and wherever a link has put it: the
   home folder or anything holding it; Steam's settings and logins (its `userdata` and `config`,
   and the Steam folder holding them with its `ssfn` files); keys and keyrings (`~/.ssh`,
-  `~/.gnupg`, `~/.local/share/keyrings`); browser profiles; GameSlate's own config and data
-  (`~/.config/gameslate`, `~/.local/share/gameslate`); a Wine or Proton prefix's `drive_c/users`
+  `~/.gnupg`, `~/.local/share/keyrings`); browser profiles; Mabel's own config and data
+  (`~/.config/mabel`, `~/.local/share/mabel`); a Wine or Proton prefix's `drive_c/users`
   and a Windows Steam's `config` and `userdata` anywhere in `drive_c` (`Program Files…/Steam`
   whole), in any letter case, or a folder holding them, and the registry files beside a prefix's
   `drive_c` (Wine's Credential Manager), which a build from that folder leaves out (Lutris and
@@ -291,7 +291,7 @@
   card) doesn't refuse the plugin or stop its live reading: that folder alone isn't offered for
   map builds, and the cog says why under the game. Screens name a path as `~/…`, or only its last
   part outside the home folder; the full path goes to the journal. A map build checks its folder
-  again when it starts. One folder that can't be read never stops GameSlate. _(the maintainer, 2026-12-12,
+  again when it starts. One folder that can't be read never stops Mabel. _(the maintainer, 2026-12-12,
   #17; the SD card, the maintainer's call on review, 2026-12-12)_
 - **SETTINGS-45** When a game's maps were built by other asset code than its installed plugin's,
   the game's page says so, in its Maps block, in one line in the attention colour, under the
@@ -324,7 +324,7 @@
   `mapsSince` up to the installed version, they are current; built before `mapsSince`, by another
   plugin, or with no version recorded, they are older, as the hash said. The same hash is current
   whatever `mapsSince` says. Why: on 2026-12-26 a release that changed one game's Ref text
-  changed the bundled asset code's hash, and GameSlate asked to rebuild maps that were the same
+  changed the bundled asset code's hash, and Mabel asked to rebuild maps that were the same
   (a Zelda build takes 40 minutes; #708).
 - **SETTINGS-152** A release that changes only a game's text asks for no rebuild: with
   `mapsSince` left where it was, maps built by an earlier release from `mapsSince` on read
@@ -357,12 +357,12 @@
 - **SETTINGS-47** No plugin reads a game's memory without listing what it will read: a plugin
   whose code reads a game must list that game's builds, and may read no build it doesn't list.
   One that doesn't is refused when it is installed and every time plugins load, at every contract
-  version, with the reason shown in Settings → Plugins; `gameslate-plugin validate` (and so the
+  version, with the reason shown in Settings → Plugins; `mabel-plugin validate` (and so the
   plugin template's check) refuses it when it is built. _(the maintainer, 2026-12-13: "no plugin
   gets carte blanche access, it must list what it will access"; security audit 2026-12-12, M3)_
 - **SETTINGS-48** Each build a plugin lists says what kind it is: a program (matched by its build
   id) or a game image read inside an emulator (matched by its header id and its sha1). Which
-  emulators count is GameSlate's to decide, not the plugin's. The permission says which: "Read
+  emulators count is Mabel's to decide, not the plugin's. The permission says which: "Read
   the memory of soh.elf (Ship of Harkinian, build 0cd3fd52…)" for a program, "Read Ocarina of
   Time running in an emulator (THE LEGEND OF ZELDA, CZLE.2, sha1 1a2b3c4d…)" for an image. An
   update that pins another image or changes a build's kind asks the player again. _(the
@@ -372,7 +372,7 @@
   player's file is in, a PlayStation disc's of its data track. A matching header on an image
   whose sha1 differs, or an image that can't be hashed, is refused with the reason shown to the
   player (while it is checked, the player is told so), never read on the header alone. Hashing
-  doesn't hold GameSlate up, and an unchanged file (same path, size and change times) isn't
+  doesn't hold Mabel up, and an unchanged file (same path, size and change times) isn't
   hashed again when the game is relaunched. A build may list several sha1s, any of which is the
   image (SETTINGS-827, 828).
   _(the maintainer, 2026-12-13)_
@@ -382,7 +382,7 @@
   games read by their header only, until a security review (#1067) found its permission key could be
   imitated. _(the maintainer, 2026-12-13: the transition, until the next contract version; ended by
   the lead, 2026-12-29)_
-- **SETTINGS-51** What a plugin hands GameSlate, and what it reads, is bounded: its live state,
+- **SETTINGS-51** What a plugin hands Mabel, and what it reads, is bounded: its live state,
   its views (the AI's facts, the status strip, timelines) and its game-memory reads stay within
   the limits `docs/plugin-architecture.md` lists, and the game's command line reaches it without
   its folders. Over a limit the reading is refused and the plugin's log names the field and the
@@ -425,7 +425,7 @@
   line. Credits never go into the AI prompt.
   _(the maintainer, 2026-12-14, #32 and its security review; one credit at a time, the review of
   the change, 2026-12-14)_
-- **SETTINGS-54** A PlayStation 3 game run in RPCS3 through `ps3-gameslate` is identified by the
+- **SETTINGS-54** A PlayStation 3 game run in RPCS3 through `ps3-mabel` is identified by the
   `TITLE_ID` and `APP_VER` of the `PARAM.SFO` beside its executable's `USRDIR`
   (`BLES00932.01.00`), never from memory; a game whose files are there but can't be read is
   said to the player, not taken for no game, and a game with an update installed in RPCS3 is
@@ -442,7 +442,7 @@
 - **SETTINGS-56** A console game no plugin reads stays quiet in the app; while its launcher's log
   is on, the log says which game it is and whether the core found its RAM, once.
   _(#34: the PS3's first step, 2026-12-14)_
-- **SETTINGS-57** A GameCube game run in RetroArch's Dolphin core through `ngc-gameslate` is
+- **SETTINGS-57** A GameCube game run in RetroArch's Dolphin core through `ngc-mabel` is
   identified by its disc image's header (`.iso` or `.gcm`): the game id and the revision
   (`GZLE01.00`), and the disc after a two-disc game's first (`GXXE01.00.d2`); a plugin pins the
   whole image's sha1 beside it; a GameCube disc whose header
@@ -452,27 +452,27 @@
   own shared-memory object, never in a copy elsewhere in the emulator, and only once it starts with
   the disc's header; a plugin reads it by `0x80000000` address, big-endian, and nothing outside
   it. Two Dolphin memory objects are refused, never guessed between. _(#34, 2026-12-14)_
-- **SETTINGS-59** A Dreamcast game run in RetroArch's Flycast core through `dreamcast-gameslate`
+- **SETTINGS-59** A Dreamcast game run in RetroArch's Flycast core through `dreamcast-mabel`
   is identified by the IP.BIN at the start of its `.gdi`'s high-density area: the product number
   and version (`T-00001.V1.002`), and the disc after a game's first (`.d2`); a plugin pins the
   sha1 of the high-density area's data tracks, one after another, beside it; a `.gdi` whose
   tracks or IP.BIN can't be read is said to the player, by its file's name, not taken for no
-  game. _(#34, gameslate-dreamcast#1, 2026-12-14)_
+  game. _(#34, mabelguide-dreamcast#1, 2026-12-14)_
 - **SETTINGS-60** The core finds a running Dreamcast game's main RAM (16 MiB) in Flycast's own
   shared-memory object, never in a copy elsewhere in the emulator, and only once it holds the
   disc's IP.BIN at `0x8C008000`; a plugin reads it by `0x8C000000` address, little-endian, and
   nothing outside it. Two Flycast memory objects are refused, never guessed between (their name
   is fixed, so it can't say which Flycast made which). _(#34, 2026-12-14)_
-- **SETTINGS-61** An Xbox 360 game run in Xenia through `xbox360-gameslate` is identified by its
+- **SETTINGS-61** An Xbox 360 game run in Xenia through `xbox360-mabel` is identified by its
   `.iso`'s `default.xex`: the title id and the disc's media id (`53450812.77A0CF1B`), read only
   from Xenia's own command line, never its launchers'; a plugin pins the whole image's sha1
   beside it; an Xbox disc whose executable can't be read is said to the player, by its file's
-  name, not taken for no game. _(#34, gameslate-xbox360#1, 2026-12-14)_
+  name, not taken for no game. _(#34, mabelguide-xbox360#1, 2026-12-14)_
 - **SETTINGS-62** The core finds a running Xbox 360 game's memory in Xenia's views of its guest,
   at the power of two Xenia chose, only once the code at the executable's load address is the
   disc's (its PE checksum and timestamp); a plugin reads it by 32-bit guest address, big-endian,
   0xE0000000 up where Xenia keeps it. Another executable there (a title update) and two guests
-  are refused, never guessed between. _(#34, gameslate-xbox360#1, 2026-12-14)_
+  are refused, never guessed between. _(#34, mabelguide-xbox360#1, 2026-12-14)_
 - **SETTINGS-854** A Super Nintendo game run in Snes9x is identified by its `.sfc` or `.smc`'s own
   header: the title, checksum and version (`SNES-<title>.<checksum>.v<version>`), the same with or
   without a copier's 512 bytes in front, and its sha1 too; a file whose checksum doesn't match its
@@ -487,7 +487,7 @@
   wherever the emulator put the cartridge this time. While the table names other RAM, or leads to
   another game or none, nothing is read; after five seconds of that in a row the game is said to
   have stopped, and is looked for afresh. _(#34, 2026-12-30)_
-- **SETTINGS-63** "How to read GameSlate", closed at first like every section, explains each mark
+- **SETTINGS-63** "How to read Mabel", closed at first like every section, explains each mark
   the app uses in one short line beside the mark itself, drawn by the app's own code: the green
   tick (done), the to-do ring, the unknown mark (not tracked), a picture in colour, dimmed and
   grey in a dashed frame, the empty slot of an item not found yet and kept back (SPOILERS-08), the "?" a level draws in its place, with how to reveal it (SPOILERS-13), the "?" frame of an entry with no picture, and the counts with the unknown
@@ -518,12 +518,12 @@
   the nav-floors review, 2026-12-12)_
 - **SETTINGS-66** A core refuses a plugin whose `minSdk` is newer than its own sdk, at install
   and at every load, and the cog's reason names both versions: "This plugin needs a newer
-  GameSlate: update GameSlate and try again (it needs sdk X or later; this one has Y)." _(#19,
+  Mabel: update Mabel and try again (it needs sdk X or later; this one has Y)." _(#19,
   worded for a player, #707)_
 - **SETTINGS-147** That refusal is made **before** the manifest's schema is parsed, from the
   manifest's own `minSdk` when it is a plain `major.minor.patch` string, at install and at load: a
-  plugin made for a newer GameSlate may carry a shape an older core's schema refuses ("games.0.inputs.0.folders.2
-  not a game folder…"), and the player is told to update GameSlate, not shown the schema's words.
+  plugin made for a newer Mabel may carry a shape an older core's schema refuses ("games.0.inputs.0.folders.2
+  not a game folder…"), and the player is told to update Mabel, not shown the schema's words.
   A manifest with no such `minSdk` is judged by the schema as before. A version's parts are
   at most 9 digits each, so the sentence is short and the compare never reads a number too big
   to order (one longer is no version: the schema refuses it). _(#707)_
@@ -533,13 +533,13 @@
   was (the build's `recordEnded` 'failed'), and the maps line says no maps are built yet. _(#707)_
 - **SETTINGS-149** A build whose plugin listing throws (a file it can't read as the game's, such
   as a zip error) fails with "This isn't a <game title> file." The plugin's own error text is
-  never shown: it goes to the log only (`gameslate:assets`), since it is the plugin's text
+  never shown: it goes to the log only (`mabel:assets`), since it is the plugin's text
   (`.claude/rules/security-design.md`). Only the plugin's own throw reads that way: what the host
   stopped (the time or memory limit, a read budget, a switched-off sandbox, a file refused as not
   the player's own) keeps its own words, and the worker carries the case as a code, not as words.
   Any other failure of a job keeps its own words. _(#707)_
 - **SETTINGS-150** A plugin's card says "not tested with this version" only where the player can
-  do something about it, which is updating GameSlate: the plugin's `testedWith` lists a core
+  do something about it, which is updating Mabel: the plugin's `testedWith` lists a core
   version **newer** than this core's and does not list this core's. A plugin that lists no
   versions, or only older cores (not re-tested yet: the 2.4.2 tester build marked every
   plugin), is not marked; nor is one whose entries are not plain `major.minor.patch` versions
@@ -577,7 +577,7 @@
   the CSP is unchanged) reads a photo shrunk to 1600 px on its longest side. _(#33, security
   review)_
 
-## What GameSlate reads: Reading now, May read, Allow and Block (#25)
+## What Mabel reads: Reading now, May read, Allow and Block (#25)
 
 Built in two parts. This slice holds SETTINGS-71 to SETTINGS-79 and SETTINGS-84. The first-time prompt the
 maintainer decided on 2026-12-12 ("ask the first time, remember the answer": #25's first
@@ -592,7 +592,7 @@ reading record. What changes is a trust decision on the PC, so each field and co
 
 | Field or consent that changes | Who controls it | Who receives it, and how |
 |---|---|---|
-| A game's block (its game id, in `<configDir>/reading-blocks.json`) | the player, from a paired screen or the PC (the route's level, `paired`, from GameSlate's own page); a plugin never, and only the daemon writes it | the daemon and each launch wrapper, which read the file themselves (the wrapper at each poll; the daemon also drops a blocked game's state messages); every reader is given only the sources not blocked |
+| A game's block (its game id, in `<configDir>/reading-blocks.json`) | the player, from a paired screen or the PC (the route's level, `paired`, from Mabel's own page); a plugin never, and only the daemon writes it | the daemon and each launch wrapper, which read the file themselves (the wrapper at each poll; the daemon also drops a blocked game's state messages); every reader is given only the sources not blocked |
 | A folder's block (the folder path as the cog offers it, same file) | the player, as above | the daemon: a map build is refused; a block never reaches a plugin or its asset code |
 | The reading record (game, program name, PID, build name, how, plugin, since) | the daemon makes the record: PID and how from the reader that attached; the program's name is **the game's own** process name (hostile text: shown as text, cut at 64 characters); the game, build and plugin names are the plugin's manifest text (hostile: shown as text, SETTINGS-30) | any screen that may call `GET /api/plugins` (the same audience as the plugin list today, no more); never written to disk, never sent off the PC |
 | The program's file path and command line | the game | **nobody**: the record has no path and no arguments. A game's command line holds the player's folders and sometimes tokens; showing the executable's path is left for the follow-up (SETTINGS-85) |
@@ -620,11 +620,11 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   Settings shows before an install (`pluginPermissions`): each build of each game (a program by
   its build id, or a game image by its header id and sha1, SETTINGS-48) and the files it
   downloads; its folders are the ones its game rows list (SETTINGS-40). A manifest's words show
-  as text. The card does not say a game is read only when launched through GameSlate: a reader
+  as text. The card does not say a game is read only when launched through Mabel: a reader
   that needs no wrapper (the Windows emulator reader, RetroArch's commands) is named by "how it
   is read" in Reading now. A program a manifest lists that is a browser or a
   keyring is refused (SETTINGS-104). _(the maintainer, 2026-12-12, #25)_
-- **SETTINGS-73** Each game's "Let GameSlate read this game" switch on its permissions page (SETTINGS-590 moved it from the plugin's page) is Block reading / Allow reading, allowed by default. A blocked
+- **SETTINGS-73** Each game's "Let Mabel read this game" switch on its permissions page (SETTINGS-590 moved it from the plugin's page) is Block reading / Allow reading, allowed by default. A blocked
   game is attached by no reader: every source with its game id is left out of what the launch
   wrapper, direct attach, the Windows emulator reader and RetroArch's commands are given, whichever
   plugin offers it, and the file is read again for each (not only when plugins reload), so a
@@ -639,7 +639,7 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   security review, 2026-12-20)_
 - **SETTINGS-75** A blocked game that is running shows "Not read: <game> is blocked in
   Settings." where the app shows why a running game isn't read (the notice the screens already
-  carry, replacing "Launch <game> through GameSlate"), and the game's row in Settings says it is
+  carry, replacing "Launch <game> through Mabel"), and the game's row in Settings says it is
   blocked. The launch wrapper and direct attach say it, and so do the Windows emulator reader and
   RetroArch's commands while an emulator runs (#1027), who never say the blocked game's disc is
   missing. A blocked game that isn't running shows only its row. _(the maintainer, 2026-12-12, #25)_
@@ -653,7 +653,7 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   another name (a link beside the folder it leads to, Steam's `~/.steam/steam` and
   `~/.local/share/Steam`): both are compared by their real path, and by their names when a path
   can't be resolved (it doesn't exist). A folder the player names to
-  `gameslate extract-assets --input-dir` is theirs and isn't checked, while the folder that
+  `mabel extract-assets --input-dir` is theirs and isn't checked, while the folder that
   command offers is (SETTINGS-76, 78).
   _(the maintainer, 2026-12-12, #25)_
 - **SETTINGS-77** Only a request from the PC's own page by a paired screen changes a block (the
@@ -679,7 +679,7 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   would read a program, nothing is read until the player answers Allow, Not now or Never on any
   open device, with the program's own name, path, build and how it started, from the daemon; the
   warnings (program on a never-readable list, outside the game folders, claimed by two plugins, not
-  started through GameSlate) sit under the program line; the file path joins the reading record.
+  started through Mabel) sit under the program line; the file path joins the reading record.
   Until it is built, Block is the only guard beyond the manifest's listed builds. Its never-readable
   programs are split out as SETTINGS-104 to 106, the first slice.
   The prompt, the warnings, the pause banner and where answers live are SETTINGS-107 to 120.
@@ -692,16 +692,16 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   keyrings (KeePass, KeePassXC, Bitwarden, 1Password, `gnome-keyring-daemon`, `kwalletd`),
   `ssh-agent`, `gpg-agent`, `gcr-ssh-agent`, Steam's own client (`steam`, `steamwebhelper`,
   `steam.exe`, `steamservice.exe`), chat apps (Discord with its Canary and PTB builds, Vesktop,
-  Slack, Telegram, Signal, Element, Teams, Zoom), mail (Thunderbird) and GameSlate's own
+  Slack, Telegram, Signal, Element, Teams, Zoom), mail (Thunderbird) and Mabel's own
   processes. It is judged by the name of the program's executable file, as the system reports it
   (case ignored, a `.exe` ending dropped, Linux's ` (deleted)` ending, for a file replaced while
   it runs, dropped), and for a Wine or Proton program by the names of the PEs mapped into it: one
   listed PE refuses the process, whatever else is mapped beside it, and the check runs once,
   before any way of matching it (its command line included). A name check can't catch a program
-  run through another (KeePass under `mono` runs as `mono`). GameSlate itself is refused by
+  run through another (KeePass under `mono` runs as `mono`). Mabel itself is refused by
   identity, not by name: the daemon's pid, a launch wrapper (it runs the daemon's script) and any
   process running the daemon's own Node binary (by real path: the deployed Node is
-  `.../gameslate/node/bin/node`, `app\node\node.exe` on older Windows builds). It
+  `.../mabel/node/bin/node`, `app\node\node.exe` on older Windows builds). It
   is refused outright, with no prompt and no Allow: the player can't turn it off, as the folder
   list's refusals can't be (SETTINGS-41). The list is in the core, a plugin can't add to it or
   take from it, and it is the core's judgement and not a promise against a game that renames its
@@ -718,14 +718,14 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   no record in "Reading now" (SETTINGS-71), no state taken from it, nothing opened in it, nothing
   written to disk, and nothing off the PC; a refused process's children are still walked to
   (SETTINGS-104). Where the app shows why a running game isn't read
-  (SETTINGS-75) it says "Not read: <program> is never read by GameSlate." The program's name is
+  (SETTINGS-75) it says "Not read: <program> is never read by Mabel." The program's name is
   the game's own text (hostile): shown as text, cleaned and cut at 64 characters (SETTINGS-84),
   in its own slot after the core's label; no path and no arguments are shown or kept. The PC's log
   carries the name and the word refused, not the command line. (#25, security lens)
 - **SETTINGS-106** Settings → Permissions shows "Never read" once, at the bottom of the list of games, and no
   game's page repeats it (the maintainer, 2026-12-29): the list of
   SETTINGS-104 by kind (browsers, password managers and keyrings, Steam's client, chat apps,
-  mail, GameSlate itself). It is the same on every device, holds only the core's own fixed text (no process, no plugin text, nothing of this PC), and
+  mail, Mabel itself). It is the same on every device, holds only the core's own fixed text (no process, no plugin text, nothing of this PC), and
   is never sent anywhere. (#25: "the list in this ticket", security lens)
 
 ### The first-time read prompt, its warnings, the pause banner and where answers live (#25, decisions 1 to 12)
@@ -760,7 +760,7 @@ is a trust decision, so each field and consent is listed.
 | Program name, process id | the daemon makes the record; the name is **the game's own** process name (hostile text: cleaned, cut at 64 characters, shown as text in its own slot, SETTINGS-84) | screens that may read the plugin list |
 | The program's file path (as `~/…`, SETTINGS-43; last part only outside home) | the game's process, read by the daemon; never the command line, never an argument | **only screens that may change settings** (a paired screen, or the PC's own page); other screens get the program's name and process id, as today |
 | Build id and name, game name, plugin name and version | the plugin's manifest (hostile text, shown as text in its own slot after the core's label, SETTINGS-30); the build the program matched is the daemon's finding | screens that may read the plugin list |
-| How it started ("through GameSlate", "found running") | the daemon, from which reader attached | the same screens |
+| How it started ("through Mabel", "found running") | the daemon, from which reader attached | the same screens |
 | Each warning line | the daemon, written from facts it observed (where the executable is, who else claims the program, how it started); **never plugin text, never game text** | the same screens as the prompt |
 | The answer (Allow, Never) and the plugin, game and build ids it is for | the player, from a screen that may change settings; a plugin never answers, asks, or sees the answer | the daemon only, in `reading-consents.json`; never sent anywhere |
 | "Not now" | the player | the daemon's memory only, lost at restart, never written |
@@ -804,7 +804,7 @@ change what is read.
   memory. It reads only this program, and doesn't change it."); **Program:** the process name and
   id; **File:** the path as `~/…` (SETTINGS-43; last part only outside home), shown only on a
   screen that may change settings, never the command line; **Build:** the build's version when the plugin gives one, else its name, and how it matched
-  ("matched by its build id", SETTINGS-621); **Started:** "through GameSlate" or "found running". The game,
+  ("matched by its build id", SETTINGS-621); **Started:** "through Mabel" or "found running". The game,
   plugin and build names are the manifest's text, shown as text in their own slots (SETTINGS-30,
   84). The same program line, with the path under the same rule, joins "Reading now" (SETTINGS-71),
   which replaces "the record has no path" in this slice's table for those screens only.
@@ -821,14 +821,14 @@ change what is read.
   folder." (SETTINGS-40, 41; the executable's real path, judged as SETTINGS-42 judges a folder);
   "<other plugin> also wants to read this program." (another loaded plugin lists the same
   program, by name as the manifest gives it, as text);
-  "This program was already running; GameSlate didn't start it." (found running).
+  "This program was already running; Mabel didn't start it." (found running).
   More than one can show. A warning never blocks the prompt and never answers it; a program on the
   never-readable list gets no prompt and no warning, only the refusal (SETTINGS-104, 105). An
   Allow never widens what the plugin may read: a build the manifest doesn't list stays unread
   (SETTINGS-47). _(decision 8, 2026-12-22)_
 - **SETTINGS-368** Where the OS refuses the daemon the program's path (`EACCES`, `EPERM`: an installed
   Linux service's sandbox refuses it for every program, #851), the question puts a fifth fixed
-  sentence where the File line would be, in the attention colour: "GameSlate can't see which file
+  sentence where the File line would be, in the attention colour: "Mabel can't see which file
   this is, so it can't tell whether it is in your game folders." It stands for the File line and for
   the two folder warnings of SETTINGS-111, which can't be decided: an unknown path is never taken
   as safe (SETTINGS-104). It is a warning of kind `path-unseen`, so like the others it never
@@ -918,7 +918,7 @@ change what is read.
 - **SETTINGS-651** The same update does not make the Plugins list say "Update wants a new
   permission" on that PC.
 - **SETTINGS-652** Nor does Settings list a "Review" item for it ("It wants to read something new").
-- **SETTINGS-653** A GameSlate update names no plugin (PLUGINS-71), so it lists none as asking for more; and
+- **SETTINGS-653** A Mabel update names no plugin (PLUGINS-71), so it lists none as asking for more; and
   an index pin that only adds one is not a newer ask.
 - **SETTINGS-654** On Windows, where that program is what would be read, an update of a plugin added by URL still asks for
   it; so does a PC that is not Windows for an update that adds a Windows program and anything
@@ -931,7 +931,7 @@ change what is read.
   there when the emulator reader can ask about it (SETTINGS-120): for a game with a disc to look
   for (a folder it declares holds a disc's file type, DISC-01). A cartridge's image isn't waited for: the
   disc search never finds one, and the launch wrapper, which asks for one, doesn't run on Windows. A file
-  the player names (`GAMESLATE_DISC`) can still be asked about. Off
+  the player names (`MABEL_DISC`) can still be asked about. Off
   Windows an image with no answer is still counted. An Allow that covers none of the builds
   listed now (an update replaced the allowed `.exe` by another) is not Allowed. Why: #920, a
   Windows run of Ship of Harkinian showed "Partly allowed" straight after a full Allow, and the
@@ -967,7 +967,7 @@ change what is read.
   paused until you decide what <plugin> may read." with a link "Settings → <plugin>" that opens
   Settings at Plugins with that plugin's dialog in view (SETTINGS-174). It sits where the "Not read"
   notice sits (SETTINGS-75, the banner under the bar) and replaces "Launch <game> through
-  GameSlate" there. On a read-only screen the link goes to the same place, which shows the
+  Mabel" there. On a read-only screen the link goes to the same place, which shows the
   question without buttons (SETTINGS-107). A first-time question a screen may answer is drawn as a
   pop-up instead where it can be (FIRSTRUN-16 to 18). _(decision 9b, 2026-12-22)_
 - **SETTINGS-116** Every word of SETTINGS-107 to 115 comes from the core's own fixed
@@ -1026,11 +1026,11 @@ change what is read.
   anything of the emulator: on Windows no emulator is opened for reading (it is listed by name, and
   opened with the limited query right alone for its file's path and start time, as a PC game is,
   WINGAME-05), and RetroArch is sent `VERSION` and no memory command. So the question comes when a
-  known emulator runs and the disc is known, before GameSlate can tell whether that emulator holds
+  known emulator runs and the disc is known, before Mabel can tell whether that emulator holds
   that game; after Allow, an emulator holding another game is quiet (WINMEM-05).
   The question and every sample are for that run: a process id, start time, build and path, or for
   RetroArch's commands, which show no process, the RetroArch that has answered since (three looks
-  with no answer end it); there the question says GameSlate can't see the file (SETTINGS-368) and
+  with no answer end it); there the question says Mabel can't see the file (SETTINGS-368) and
   that the program was already running. Two emulators are one question. Never, Not now, Block and an
   update's pause (SETTINGS-108, 113, 117) open nothing; any of them, or Forget, while the game plays
   closes the memory in that step and ends the live game (SETTINGS-121). On Windows the same holds
@@ -1038,7 +1038,7 @@ change what is read.
   the yes away, or when a launch wrapper connects, not at the next look. While a file the gate
   reads can't be used (SETTINGS-78, 290, 367) nothing is asked, since no answer could be acted on: the
   screens give the file's reason. An emulator whose file is not on a drive letter (a network share)
-  is asked about as a file GameSlate can't see (SETTINGS-368). A blocked game is said to be blocked
+  is asked about as a file Mabel can't see (SETTINGS-368). A blocked game is said to be blocked
   even when Windows won't say which program its emulator is. The question goes when the
   emulator closes, when the disc is another's, and, with no game said to have stopped, when a
   launch wrapper connects (NETCMD-15). The emulator's own folder is never offered for map builds.
@@ -1081,7 +1081,7 @@ The prompt, on the PC's own page or a paired screen:
 > **Program:** `2s2h.elf` · process 4123
 > **File:** `~/Games/2ship/2s2h.elf`
 > **Build:** 1.1.2 (matched by its build id)
-> **Started:** through GameSlate
+> **Started:** through Mabel
 >
 > [Allow] [Not now] [Never]
 
@@ -1090,7 +1090,7 @@ With a warning, directly under the line it is about:
 > **File:** `~/.cache/x/2s2h.elf`
 > This file is in a hidden folder in your home folder.
 > **Started:** found running
-> This program was already running; GameSlate didn't start it.
+> This program was already running; Mabel didn't start it.
 
 On a read-only screen the buttons are replaced by "Answer on the PC or a paired
 screen", and the File line is left out (the program's name and process id stay).
@@ -1154,7 +1154,7 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-711 | before the permissions answer, or while they keep failing, an Allow row says it isn't known whether it is blocked and never "Allowed to read"; a Never row is unchanged |
 | SETTINGS-651 | the Plugins list's answer for such an update carries no wants, so no "Update wants a new permission" (and the index pin's) |
 | SETTINGS-652 | Settings lists no "Review" item for it |
-| SETTINGS-653 | an index pin adding only the `.exe` adds nothing (a GameSlate update names no plugin, PLUGINS-71) |
+| SETTINGS-653 | an index pin adding only the `.exe` adds nothing (a Mabel update names no plugin, PLUGINS-71) |
 | SETTINGS-654 | on Windows the same update still asks; on Linux an update adding a Windows program and a Linux build asks for the Linux build only |
 | SETTINGS-614 | Never stays refused after an update that adds the `.exe`, with no pause or question; the `.exe` itself asks at its own first start and nothing is read before the answer |
 | SETTINGS-113 | while unanswered a wrapper sends no state, a reader attaches nothing, a map build for the game is refused; another game of the plugin still reads; Allow resumes |
@@ -1308,7 +1308,7 @@ The shell only: the list of pages, breadcrumbs, addresses, the pop-up and the lo
 page holds is the ticket's later changes. Replaces SETTINGS-01 to 03 and the rule "Two levels,
 no sub-pages" (`docs/game-skins.md`).
 
-- **SETTINGS-155** Settings always wears GameSlate's own look, whatever game is playing:
+- **SETTINGS-155** Settings always wears Mabel's own look, whatever game is playing:
   charcoal, white and the app icon's red. The red is named once (`--brand-red`) and is the
   icon's. Nothing a game's theme sets (its colours, its heading font) reaches Settings or its
   popups.
@@ -1317,8 +1317,8 @@ no sub-pages" (`docs/game-skins.md`).
   tabs (SHELL-01 to 06, unchanged).
 - **SETTINGS-157** Settings opens at a list of its pages, one row each, in four groups: This
   device (Spoilers, Chat AI, then the Keep the screen awake switch, SETTINGS-553), Your PC (Connection, Plugins, Share with another
-  device, Updates in the tester's build only, UPDATES-08), Help (Help, SETTINGS-846, How to read GameSlate, Storage, Report a problem, About: SETTINGS-410, 820)
-  and Danger zone (Factory reset, Uninstall GameSlate). A row says a state or a count in a word beside the
+  device, Updates in the tester's build only, UPDATES-08), Help (Help, SETTINGS-846, How to read Mabel, Storage, Report a problem, About: SETTINGS-410, 820)
+  and Danger zone (Factory reset, Uninstall Mabel). A row says a state or a count in a word beside the
   title (Connected, Offline, Awake, Limit needed, a number of plugins). A page is shown alone,
   under breadcrumbs: Settings, then the page's title. The step Settings returns to the list.
   There is no back button. The page the shell asks for (a stopped line's Details: Report a problem, REPORTS-25;
@@ -1378,14 +1378,14 @@ no sub-pages" (`docs/game-skins.md`).
   open, not gold: with a game playing too, whatever the game's skin makes its own active buttons.
   _(white gear: #818, 2026-12-27)_
 - _SETTINGS-172 (not built: the next stages of #546) The rest of the approved mock-up (the number
-  on the cog is SETTINGS-200 to 203): Tabs, Games, Permissions, Devices, Storage, Restart GameSlate
+  on the cog is SETTINGS-200 to 203): Tabs, Games, Permissions, Devices, Storage, Restart Mabel
   and Factory reset rows and their pages. Each waits on its own security review or ticket._
 
 - **SETTINGS-173** Each program in a plugin's "May read" says how the game gets read, by the PC's
   own system (the daemon says it, not the program's name): on a Windows PC a program named `*.exe`
-  ends "when you start it, and GameSlate asks" (a game is found running there), and an emulator's
-  game (an image build) ends "when it runs in an emulator", since GameSlate
-  can't launch it there; on any other PC everything ends "when you launch it through GameSlate", a
+  ends "when you start it, and Mabel asks" (a game is found running there), and an emulator's
+  game (an image build) ends "when it runs in an emulator", since Mabel
+  can't launch it there; on any other PC everything ends "when you launch it through Mabel", a
   `.exe` run under Proton included. The words are not part of the permission's key, so nothing asks
   again. _(#741 item 1; the lead's review)_
 - **SETTINGS-174** The question of SETTINGS-107 is the first thing on Settings → Plugins, above
@@ -1425,7 +1425,7 @@ The web page is a later step: this section is the daemon's half, the status ever
 and the one way a permission changes. (SETTINGS-250 to SETTINGS-290 are reserved for it; checked
 free on every remote branch on 2026-12-27.)
 
-- **1** A game's switches are per game: "Let GameSlate read this game" (the main one), "Follow the
+- **1** A game's switches are per game: "Let Mabel read this game" (the main one), "Follow the
   game live", and one per folder offered. No separate maps switch: with every folder off, maps are
   paused. The store becomes per game. Moving today's settings over may only keep or reduce what
   is read, with a test per old state.
@@ -1463,7 +1463,7 @@ The word "permission" spans five stores with three different keys. Read this bef
 ### Security design (`.claude/rules/security-design.md`)
 
 Nothing here leaves the PC: no report, link, export, AI prompt or log line carries a permission.
-A permission decides what GameSlate reads, so each field and consent is listed.
+A permission decides what Mabel reads, so each field and consent is listed.
 
 | Field | Who controls it | Who receives it |
 |---|---|---|
@@ -1501,7 +1501,7 @@ Blocked. "Allowed" is never the word while the live switch is off or a block sta
 
 Plain lines are not yet held by a test; each becomes bold in the commit that adds its test.
 
-- SETTINGS-250 A game has three kinds of switch, and only these: "Let GameSlate read this game"
+- SETTINGS-250 A game has three kinds of switch, and only these: "Let Mabel read this game"
   (the main), "Follow the game live", and one for each folder the game's maps may be built from.
   There is no maps switch: with every folder off, maps are paused.
 - SETTINGS-251 The main switch off is Blocked: no reader is given the game, no state is taken, no
@@ -1659,7 +1659,7 @@ Plain lines are not yet held by a test; each becomes bold in the commit that add
   the page ships.)
 - **SETTINGS-294** Turning the main switch on forgets Nevers and leaves Allows (SETTINGS-259), held by
   a test over a game with both.
-- **SETTINGS-295** A player who goes back to an older GameSlate (the updater keeps one) is not given a
+- **SETTINGS-295** A player who goes back to an older Mabel (the updater keeps one) is not given a
   permission back that a newer one took away: nothing blocked, removed or switched off since the
   move is read as allowed by the older version. Held by the choice recorded under "Going back to an
   older version" below, and its test.
@@ -1674,7 +1674,7 @@ place, and every reader and builder is given that one answer.
   start and at each poll, `bridge:reading`) is refused while the game's main switch is off, its
   live switch is off, its plugin's old live switch is held off, or any file it depends on can't be
   used, the folders record (`game-folders.json`) included, so the page and the reader say the
-  same with it damaged. A builder (the Build route, a launch build, `gameslate extract-assets`) is refused whenever
+  same with it damaged. A builder (the Build route, a launch build, `mabel extract-assets`) is refused whenever
   the game's status is Blocked, whoever pressed it; a game that Asks first is still built on the
   player's own press (SETTINGS-277). A launch wrapper has no desk and reads the answers file
   itself, so a damaged one stops it too (SETTINGS-290).
@@ -1704,7 +1704,7 @@ place, and every reader and builder is given that one answer.
 - **SETTINGS-303** The store's text is checked against its own schema before it replaces the file,
   so a write that would not read back is refused with the store as it was, never renamed in and left
   damaged across restarts. A key of the old `plugins.json` that is no plugin id (a hand-made one) is
-  left out of the migration and of what an older GameSlate's change brings in, and the journal says
+  left out of the migration and of what an older Mabel's change brings in, and the journal says
   once how many were left out, without their text.
 - **SETTINGS-353** Agreeing a plugin's files again goes through the same commit as every other
   change: the games it covers are all written or none (a failure puts back what was written), the
@@ -1724,7 +1724,7 @@ place, and every reader and builder is given that one answer.
 ### Going back to an older version (SETTINGS-295)
 
 The updater keeps the build before (`update\previous`) and puts a build that didn't start back
-(`docs/specs/updates.md`, UPDATES-16, 21), so an older GameSlate can start on this config folder.
+(`docs/specs/updates.md`, UPDATES-16, 21), so an older Mabel can start on this config folder.
 It reads the old files, never `permissions.json`. Chosen, the smaller sound option: the write
 function mirrors the reductions the old files can say into them, and only adds, never widens:
 
@@ -1792,7 +1792,7 @@ missing is the number on the cog.
   visitor's phone that is not paired: there is no number, no badge and no "waiting" in the cog's
   name, and the plugins are not read for it (they are read for the bar, NOTICE-10).
 - **SETTINGS-300** The home page is titled once, in the mock-up's words: one heading (an h1),
-  "GameSlate settings", and no second "Settings" under it. Breadcrumbs appear only on a page
+  "Mabel settings", and no second "Settings" under it. Breadcrumbs appear only on a page
   opened from the list (Settings, then the page's title); the home has none.
 - **SETTINGS-301** The green dot in the header card ("Playing <game>") is a circle whatever the
   game's name does: with a name long enough for two lines it keeps its width equal to its height.
@@ -1887,11 +1887,11 @@ still reachable (the table in the commit that built this).
   "Needs you" box ends in a link to it, "Everything that needs you".
 - **SETTINGS-342** The page lists only what the app knows waits on the player now, from what the PC
   and the shell already say: a plugin update that wants a new permission, the plugin updates that
-  are ready, a first-time read question the PC asks and this screen may answer, GameSlate's own
+  are ready, a first-time read question the PC asks and this screen may answer, Mabel's own
   update that is ready, needs a yes or didn't install (the tester's build), and a game whose last
   map build failed. Nothing is made up: with no such data there is no row.
 - **SETTINGS-343** Never listed: a game blocked on purpose (its failed build included), an update
-  that cannot be installed yet or installs itself, GameSlate's own update still being fetched, and
+  that cannot be installed yet or installs itself, Mabel's own update still being fetched, and
   Hint chat not being set up.
 - **SETTINGS-344** Each row says what waits (title and a line of why), its state as a mark and a
   word ("●" and "Waiting on you", the dot amber), and has ONE solid red button, the next step,
@@ -2045,13 +2045,13 @@ Where the approved mock-up and an earlier line here differ, the mock-up wins (SE
 - **SETTINGS-495** A screen reader doesn't read the chevron between breadcrumb steps as part of a
   step's name.
 
-## A game started without GameSlate's launch option, under the service's sandbox (#850)
+## A game started without Mabel's launch option, under the service's sandbox (#850)
 
 On the installed Linux service the daemon runs in its own user namespace, where `/proc/<pid>/exe`,
 `cwd`, `maps` and `environ` are refused (`EACCES`) while `cmdline`, `comm` and `stat` stay readable
 (tried on the lead's laptop, 2026-12-28). Every program counted as "not a game", so the notice
-"Launch <game> through GameSlate" never showed. **Decided (the core session's pick, the lead's
-security review, 2026-12-28):** the sandbox in `deploy/gameslate.service` stays as it is; the
+"Launch <game> through Mabel" never showed. **Decided (the core session's pick, the lead's
+security review, 2026-12-28):** the sandbox in `deploy/mabel.service` stays as it is; the
 command line only ever gives the notice and is never a way to read. Native ports are out: their
 names come from plugins, so a plugin could choose when a notice appears. **Widened (the lead,
 2026-12-29):** a Windows game under Proton is named too, by its file and never by its name
@@ -2067,7 +2067,7 @@ names come from plugins, so a plugin could choose when a notice appears. **Widen
 - **SETTINGS-531** A `path-refused` process is never opened or attached to, whatever its command
   line says: the launch wrapper's scan goes on to the next process before its unclaimed-console
   check (which opens memory), direct attach only ever gives it a notice, and `attachTo` returns
-  before `openMemory`. The SETTINGS-104 refusal of GameSlate itself and of the listed programs is
+  before `openMemory`. The SETTINGS-104 refusal of Mabel itself and of the listed programs is
   unchanged.
 - **SETTINGS-532** For a `path-refused` process the notice is chosen from its command line, and
   only so (a Windows game's own rule is SHELL-73): the base name of `argv[0]` is a known emulator's program (a platform's
@@ -2079,7 +2079,7 @@ names come from plugins, so a plugin could choose when a notice appears. **Widen
   editor open on `retroarch.cfg` say nothing. The matcher is the one the process path uses
   (`matchConsole`), with no process id.
 - **SETTINGS-533** The notice for such a game is today's sentence for its game: "Launch <title>
-  through GameSlate" with its platform's launcher hint, or the blocked game's "Not read" sentence
+  through Mabel" with its platform's launcher hint, or the blocked game's "Not read" sentence
   when the player blocked its plugin (SETTINGS-75). The title is the plugin's manifest text, as
   before; the command line's text is never shown, and a refused program's `unsupportedDetail`
   (it can hold a file name) is never passed on.
@@ -2128,7 +2128,7 @@ the Games page's link from "A game" to its permissions waits for that page to la
   nothing else: the page repeats none of the status rules, so a payload whose switches disagree with
   its status still shows the status it was sent, on the list and on the game's page alike.
 - **SETTINGS-392** A game has its own page at `#settings/permissions/<game id>`, with breadcrumbs
-  Settings, Permissions, the game's title (a step returns to the list). It shows "Let GameSlate read
+  Settings, Permissions, the game's title (a step returns to the list). It shows "Let Mabel read
   this game", then under "While you play" "Follow the game live", then under "Files, to build maps"
   one switch per folder the payload lists, each drawn as This screen's switches are (SETTINGS-462: a
   mark that is there only when on, and `aria-checked` for the rest), never by colour alone.
@@ -2176,7 +2176,7 @@ breadcrumb's styling, changed elsewhere.
 - **SETTINGS-460** A game's permissions page has one title, the game's own name: the page's own
   "Permissions" heading is not drawn above it. The one line under it is the game's status as a mark
   and a word (SETTINGS-391), and its plugin's name only when that differs from the game's name.
-- **SETTINGS-462** "Let GameSlate read this game", "Follow the game live" and each folder switch
+- **SETTINGS-462** "Let Mabel read this game", "Follow the game live" and each folder switch
   are the same row as "Keep the screen awake" on This screen (`OptionToggle`), the words on the
   left and the mark on the right (a folder's words are its bullet's, SETTINGS-857), and are announced as switches (`role="switch"`, `aria-checked`).
 - **SETTINGS-463** The list of games puts every game that is not Allowed (Blocked, Asks first,
@@ -2233,11 +2233,11 @@ Storage is a page under Help. The Danger zone is a group on Settings' list whose
 pages: each opens a popup (`SettingsPopup`, SETTINGS-160 to 162). The maintainer approved the
 mock-up on 2026-12-25; the ticket wins where the two differ.
 
-- **SETTINGS-410** Help lists **Storage**, after "How to read GameSlate" and before About. Its
+- **SETTINGS-410** Help lists **Storage**, after "How to read Mabel" and before About. Its
   address is `#settings/storage` and its breadcrumbs are Settings, then Storage. Its row has no
   state word.
-- **SETTINGS-411** The page says "GameSlate uses `<size>` on your PC. Your own games aren't
-  counted." The size is the PC's total for GameSlate's own folders (its settings and notes, its
+- **SETTINGS-411** The page says "Mabel uses `<size>` on your PC. Your own games aren't
+  counted." The size is the PC's total for Mabel's own folders (its settings and notes, its
   plugins and its built maps): never the player's game folders, saves or discs.
 - **SETTINGS-412** Below it, "Built maps by game" lists every game with built maps, largest
   first, each with its size, the game by its title where an installed plugin lists it. A game
@@ -2261,7 +2261,7 @@ mock-up on 2026-12-25; the ticket wins where the two differ.
 
 The Danger zone is the last group on Settings' list. Its rows are buttons that open a popup, never
 links to a page (so no `#settings/…` address and no breadcrumbs). Uninstall is one of them and is
-no longer a page. _(Restart GameSlate is in the ticket's table but is **not built**: SETTINGS-421.)_
+no longer a page. _(Restart Mabel is in the ticket's table but is **not built**: SETTINGS-421.)_
 
 - **SETTINGS-430** `SettingsPopup` has two more shapes. A **notice** (`kind: 'notice'`) says one
   short thing, with no Goes and Stays and no confirm button, and one button, **Close**, which has
@@ -2272,43 +2272,43 @@ no longer a page. _(Restart GameSlate is in the ticket's table but is **not buil
   buttons (`aria-haspopup="dialog"`), not links: tapping one opens a popup and changes neither the
   address nor the page. Uninstall is not a page of Settings: there is no `#settings/uninstall` (an
   old address reads as the list), and About doesn't carry it.
-- **SETTINGS-421** **Restart GameSlate is not built.** GameSlate on Linux has no way to start
+- **SETTINGS-421** **Restart Mabel is not built.** Mabel on Linux has no way to start
   itself again (exit 75 is the Windows launcher's convention, not a daemon feature), so the
   Danger zone shows no Restart row and no Restart button. It is built when a restart exists on
-  every OS GameSlate runs on.
+  every OS Mabel runs on.
 - **SETTINGS-422** **Factory reset** resets only where this device may (the primary device or
   the PC: PAIRING-60); anywhere else its row is there, greyed (SETTINGS-848; the maintainer, 2026-12-28: "Factory
   reset option from settings has gone?", on an icon added again, which is a new device). Its popup says what goes ("Every device
-  is removed, the primary one too. The next device to open GameSlate becomes the primary device.", as
+  is removed, the primary one too. The next device to open Mabel becomes the primary device.", as
   PAIRING-18 and 62 say) and what stays ("Your maps, notes, plugins and permissions. Your games and
   saves are never touched."), then asks with **Factory reset** (a red outline) and **Cancel**,
   which has the focus. The popup is the only confirmation: its button resets; Cancel and Escape
   do nothing.
-- **SETTINGS-423** **Uninstall GameSlate**, on the PC's own browser with the installer's
-  GameSlate: its popup asks "Uninstall GameSlate from this computer?", says what goes (the
+- **SETTINGS-423** **Uninstall Mabel**, on the PC's own browser with the installer's
+  Mabel: its popup asks "Uninstall Mabel from this computer?", says what goes (the
   folder, the tray icon, the Start menu entry and the desktop icon, its entry in Windows' Apps
-  list, the certificates when it has them) and what stays, and carries **Keep my GameSlate
+  list, the certificates when it has them) and what stays, and carries **Keep my Mabel
   data**, ticked by default, saying what the choice means. It shows **no size** (Storage,
   SETTINGS-410 to 414, says how much space there is). Its buttons are **Uninstall** and
   **Cancel**; Uninstall sends the one POST of UNINSTALL-04 and 05 with the choice and covers the
   page as UNINSTALL-08 says. The popup is the only confirmation.
 - **SETTINGS-424** Anywhere else the row opens a **notice** with nothing to tap but Close: another
   device, or the PC's own browser on its network name, is told to do it on the PC itself
-  (Settings → Danger zone → Uninstall GameSlate); an unpacked folder is told how to remove it; a
+  (Settings → Danger zone → Uninstall Mabel); an unpacked folder is told how to remove it; a
   computer where uninstalling isn't built (Linux: LINUXINSTALL-22) is told so, and on a PC that says it is not Windows is shown the commands (SETTINGS-770); a page loaded after
   an uninstall was started says so; an answer that couldn't be read says so.
 - **SETTINGS-770** On the PC's own browser, on a PC that says its system is not Windows
   (`pcOs` `other`, `/api/network`: unknown or Windows shows none), the notice of SETTINGS-424 for
-  a GameSlate the page can't uninstall also shows the four commands that undo the one-line Linux
+  a Mabel the page can't uninstall also shows the four commands that undo the one-line Linux
   install, in a block with a Copy button, and says to close Steam first:
-  `systemctl --user disable --now gameslate.service`,
-  `rm -f ~/.config/systemd/user/gameslate.service ~/.local/bin/gameslate`,
+  `systemctl --user disable --now mabel.service`,
+  `rm -f ~/.config/systemd/user/mabel.service ~/.local/bin/mabel`,
   `systemctl --user daemon-reload` and
-  `~/.local/share/gameslate/gs-steam-entry shortcut remove && rm -rf ~/.local/share/gameslate` (STEAMENTRY-07: the folder stays while the entry
+  `~/.local/share/mabel/gs-steam-entry shortcut remove && rm -rf ~/.local/share/mabel` (STEAMENTRY-07: the folder stays while the entry
   can't be taken out, since it holds the tool that does it), and says what stays: the
-  notes, pins and settings in `~/.config/gameslate` and the cache in `~/.cache/gameslate`, and that
+  notes, pins and settings in `~/.config/mabel` and the cache in `~/.cache/mabel`, and that
   the last command also removes the added plugins, the map builds and the downloads, which sit in
-  `~/.local/share/gameslate`. The page runs nothing, writes the clipboard only on the tap and
+  `~/.local/share/mabel`. The page runs nothing, writes the clipboard only on the tap and
   sends nothing. A Windows PC's popups are unchanged. (the lead's order, #988, 2026-12-29) Proved
   by: a web test that the commands and Copy are there for `other` and the clipboard gets them on
   the tap, and are not for Windows or an unanswered PC.
@@ -2320,12 +2320,12 @@ no longer a page. _(Restart GameSlate is in the ticket's table but is **not buil
   it (UNINSTALL-05) and the choice kept, so the player can try again or cancel; nothing is left
   covering the page.
 - **SETTINGS-431** The Uninstall popup's **Goes** and **Stays** follow the data choice. With
-  **Keep my GameSlate data** ticked, Goes names none of the data and Stays says it is kept, with
-  the line that another copy of GameSlate on this account uses it. Unticked, Goes adds "your notes
+  **Keep my Mabel data** ticked, Goes names none of the data and Stays says it is kept, with
+  the line that another copy of Mabel on this account uses it. Unticked, Goes adds "your notes
   and pins, map builds, settings and logs (in `<folders>`)" and that same warning, and Stays says
   what does stay: the player's games and saves, a data folder an environment setting keeps
   elsewhere (by its path), and the firewall rule Windows made, never "nothing". Goes also says,
-  either way, that once GameSlate has stopped this browser's settings and AI key are cleared.
+  either way, that once Mabel has stopped this browser's settings and AI key are cleared.
 - **SETTINGS-432** A Factory reset the PC refused or couldn't do leaves its popup open with the
   reason in it ("The PC didn't reset: …"), so the player never believes the devices are out when
   they are not; they may try again or Cancel, and the reason is gone when the popup is opened
@@ -2402,7 +2402,7 @@ Settings' busy row goes to the game (#842, #865).
   answer and may have reset, and to reload this page to see, as Uninstall's lost answer isn't taken
   for a refusal.
 - **SETTINGS-588** The page reads the PC's answer about uninstalling (`GET /api/uninstall`) leniently:
-  a key it doesn't know is ignored, so a page opened before GameSlate was updated still shows
+  a key it doesn't know is ignored, so a page opened before Mabel was updated still shows
   Uninstall; and when the answer can't be read at all, the page says so and suggests reloading it.
   The choice the page sends (`POST /api/uninstall`) is still read strictly by the PC.
 
@@ -2518,7 +2518,7 @@ blocks are on the game's permissions page, the build is on the game's page under
   plugin's page: it is a permission, so it is changed in the one place that changes them. It sends the
   same answer to the same route; a refusal is said under it; a screen that may not change things is
   asked nothing.
-- **SETTINGS-595** A game the player said "Not now" to when GameSlate asked to build its maps
+- **SETTINGS-595** A game the player said "Not now" to when Mabel asked to build its maps
   (FIRSTRUN-12) says so on its permissions page, with "Ask again" (for a screen that may change
   things), and no longer on the plugin's page. It sends the same answer to the same route.
 - **SETTINGS-596** A game's page in Games, with no folder offered to build its maps from, says why in
@@ -2527,7 +2527,7 @@ blocks are on the game's permissions page, the build is on the game's page under
   can't tell where it may look (FILES-19); where a folder was found for it, that one waits for the
   player's answer, with a link to the game's permissions page (SETTINGS-594), and "No game files were
   found" is not said then (GAMEDIR-07); and after the yes, a link back to the game's page, where its
-  build is. A game that builds no maps says "GameSlate builds no maps for this game". The Map's own
+  build is. A game that builds no maps says "Mabel builds no maps for this game". The Map's own
   words for files not found point to this page, not the plugin's.
 - **SETTINGS-597** The game's Maps block carries what the plugin's row in the cog said (SETTINGS-45,
   SETTINGS-141, MAP-119): that other asset code built the maps, that the last build failed and why, and
@@ -2575,7 +2575,7 @@ blocks are on the game's permissions page, the build is on the game's page under
 - **SETTINGS-672** The game's page and the Permissions page agree: a game whose maps are held (its
   own hold or its plugin's) shows every folder blocked on the game's page too, so it says its maps
   are switched off and offers no Build, as the Permissions page shows the folders off.
-- **SETTINGS-673** A game's hold is also kept for an older GameSlate (SETTINGS-295): it has no hold
+- **SETTINGS-673** A game's hold is also kept for an older Mabel (SETTINGS-295): it has no hold
   per game, so its plugin's maps switch is put off beside it (wider than the hold, and only ever
   a reduction). Nothing turns it on again there.
 - **SETTINGS-674** A game's Permissions page says why its folders can't be listed when the PC
@@ -2606,14 +2606,14 @@ blocks are on the game's permissions page, the build is on the game's page under
   when the plugin gives one ("9.3.3"), and by its name only when it gives none, so a Windows program
   isn't named by its file ("soh.exe"). The daemon sends the version beside the name.
 - **SETTINGS-622** A Windows program found running (a build whose file is a `.exe`) carries no
-  "This program was already running; GameSlate didn't start it." warning, which is always so there;
+  "This program was already running; Mabel didn't start it." warning, which is always so there;
   the Started line still says "found running". Any other build found running keeps the warning.
   The run decides (a Windows program the daemon found and checked, WINGAME-10), not the build's name.
 - **SETTINGS-623** "This file is outside your game folders." is plain text, not drawn as a warning:
   most programs are, and it asks nothing of the player. The hidden-folder and unseen-path
   sentences stay warnings.
 - **SETTINGS-624** Where the daemon can't resolve the program's folder (the folder check itself
-  throws), the question says so as a warning, in the attention colour: "GameSlate couldn't check
+  throws), the question says so as a warning, in the attention colour: "Mabel couldn't check
   whether this file is in your game folders." It is never the plain "outside your game folders"
   sentence of SETTINGS-623, since nothing was found to be outside, and the hidden-folder test
   can't run (SETTINGS-104, SETTINGS-368: what can't be decided is never taken to be fine).
@@ -2705,7 +2705,7 @@ what the pairing request carries; it is not built here and waits for a decision.
   on a second tap, and the row it names is marked there as before.
 - **SETTINGS-823** About holds neither the Report a problem button nor the list of problems, and
   asks the PC for neither.
-- **SETTINGS-824** About keeps GameSlate's own text, its version and its own credits (the
+- **SETTINGS-824** About keeps Mabel's own text, its version and its own credits (the
   licence, the plugin exception, the fonts, the app's packages). It lists no plugin's author,
   credits or notices: it lists each plugin by name, a row a finger can hit, that opens the
   plugin's page (`#settings/plugins/<id>`), where its Credits row holds them (SETTINGS-315).
@@ -2718,7 +2718,7 @@ what the pairing request carries; it is not built here and waits for a decision.
   having opened the game, and a new run of the game or another build asks again (SETTINGS-108). _(#1039)_
 - **SETTINGS-826** A game that is blocked but still has an earlier Allow is told by one banner, its
   own (SETTINGS-117): the daemon's "Not read: <game> is blocked in Settings." for the same game is
-  not shown beside it, as the paused banner takes the place of the "Launch it through GameSlate"
+  not shown beside it, as the paused banner takes the place of the "Launch it through Mabel"
   line (SETTINGS-115). A blocked game with no Allow still shows the daemon's line. _(#1039)_
 
 ## Settings: delete a game's built maps (#894, from #546)
@@ -2803,15 +2803,15 @@ are one number, `freedBytes`, made by the core; the receiver is the page that as
   page about maps being built as you play: its headline is "Maps are not built" and the line
   "Your PC builds them slowly while you play, starting with where you are." is not there (it says
   "Your PC won't build them by itself."), since nothing is built by itself until Build is pressed (SETTINGS-695). A game that isn't cancelled keeps it.
-- **SETTINGS-721** GameSlate clears what an interrupted delete left (SETTINGS-715) when it starts: in its
+- **SETTINGS-721** Mabel clears what an interrupted delete left (SETTINGS-715) when it starts: in its
   own maps folder, every entry that is a real folder (as the folder itself lists it, so a link is never
   followed) named exactly `.deleting-` and a game id is removed with all under it. A link, a file, or a
   folder of any other name there is left as it is, and nothing outside the maps folder is read or
   removed. A removal that fails (a file held open) is logged and the folder is kept for the next start:
-  GameSlate starts all the same.
+  Mabel starts all the same.
 - **SETTINGS-722** A delete whose maps went but whose renamed folder couldn't be removed all the way
   (SETTINGS-715) is not a failure: the PC answers 200 with `freedBytes` and `leftover: true`, the screens
-  are told, and the popup says "The maps are gone, but some files couldn't be removed yet. GameSlate
+  are told, and the popup says "The maps are gone, but some files couldn't be removed yet. Mabel
   removes them when it next starts." with Close, in place of "The PC didn't delete".
 
 ## Settings: a game image build may list several sha1s (#1059, from SETTINGS-48, 49)
@@ -2940,7 +2940,7 @@ What goes out: the key, to its own provider only (SETTINGS-25), in requests that
   documentation takes, so no question is refused for it and no reply is cut short by thinking. Haiku
   5.5, Opus 5, Sonnet 5 and Sonnet 5.5 are told not to think first; Opus 5.6 and 5.5, Sonnet 5.6, Fable
   and Mythos always do, so they are asked for low effort. Their reply's cap has room for the thinking,
-  as has that of a model GameSlate doesn't know. Anthropic charges thinking as output, so costs and
+  as has that of a model Mabel doesn't know. Anthropic charges thinking as output, so costs and
   limits count 1,024 tokens of it a question, the room Anthropic says to add for a chat; it is not
   measured. The models suggested are Haiku 5.5 and Sonnet 5.6, which a device with no model starts on;
   one saved before stays as it was chosen. _(the lead, 2026-12-29: Opus 5.5 was sent a word for it that
@@ -2973,7 +2973,7 @@ place your accordian & maybe we add an i button next to 'Turn this off on public
   "Sharing with other devices" it has three questions, all closed, one answered at a time: "Is it
   safe on public Wi-Fi?", "It won't connect", "What is the primary device?". The i of Share opens it
   a step under Share, `#settings/share/help`, with the first question open and in view; the step
-  before returns to Share. GameSlate's certificate to compare is in the first answer on the PC's own
+  before returns to Share. Mabel's certificate to compare is in the first answer on the PC's own
   page only, while other devices may connect (PAIRING-20). The answers hold on every device that can
   read them: a new code is made "on the PC or the primary device".
 - **SETTINGS-847** The i is a link of 44 x 44 px or more, named "Is it safe on public Wi-Fi?", that no

@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { NetworkAccessResponse } from '@gameslate/sdk';
+import type { NetworkAccessResponse } from '@mabelguide/sdk';
 import { render } from '../testing/render.js';
 import { AUTHORITY, NETWORK_OFF, NETWORK_ON } from '../testing/shareNetwork.js';
 import { CONNECT_QUESTION, HelpPage, PRIMARY_QUESTION, WIFI_QUESTION } from './HelpPage.js';

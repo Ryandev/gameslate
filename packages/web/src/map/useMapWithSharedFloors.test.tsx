@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GameManifestSchema, guardNotNull } from '@gameslate/sdk';
+import { GameManifestSchema, guardNotNull } from '@mabelguide/sdk';
 import { oneLayerMap } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
 import { state } from '../testing/fixtures.js';

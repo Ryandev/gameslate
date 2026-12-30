@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { contrast, encodeHeights } from '@gameslate/sdk';
+import { contrast, encodeHeights } from '@mabelguide/sdk';
 import { HEIGHT_DARK, HEIGHT_LIGHT, HEIGHT_MID, HEIGHT_WALL } from './height-shade.js';
 import { MapPanel } from './MapPanel.js';
 import { mapPanelProps as props } from '../testing/mapPanelProps.js';

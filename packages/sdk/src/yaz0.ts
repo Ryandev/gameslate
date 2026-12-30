@@ -4,7 +4,7 @@
  * each a literal byte (flag bit 1) or a back-reference (bit 0): two bytes NR RR (distance R+1,
  * length N+2), or when N is 0, a third byte giving length +0x12.
  *
- * This project's own MIT code, moved here from gameslate-shipofharkinian and gameslate-gamecube,
+ * This project's own MIT code, moved here from mabelguide-shipofharkinian and mabelguide-gamecube,
  * which each carried a copy.
  */
 

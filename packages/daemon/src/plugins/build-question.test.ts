@@ -69,7 +69,7 @@ describe('what is kept', () => {
         const dir = tmp();
         fs.writeFileSync(path.join(dir, 'blocker'), 'a file where the folder should be');
         const q = new BuildQuestion(path.join(dir, 'blocker'), () => {});
-        expect(q.set(SOH, true)).toBe("GameSlate couldn't save that");
+        expect(q.set(SOH, true)).toBe("Mabel couldn't save that");
         expect(q.declined()).toEqual([]);
     });
 
@@ -78,7 +78,7 @@ describe('what is kept', () => {
         for (let i = 0; i < 500; i++)
             expect(q.set({ gameId: `g${i}`, pluginId: 'soh' }, true)).toBeNull();
         expect(q.set({ gameId: 'one-more', pluginId: 'soh' }, true)).toBe(
-            "GameSlate can't remember any more games",
+            "Mabel can't remember any more games",
         );
         expect(q.declined()).toHaveLength(500);
     });

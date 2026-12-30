@@ -1,4 +1,4 @@
-import { createEvaluationContext, type CatalogueMission } from '@gameslate/sdk';
+import { createEvaluationContext, type CatalogueMission } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { packData, state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';

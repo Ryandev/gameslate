@@ -9,7 +9,7 @@
  *   OpenAI         https://developers.openai.com/api/docs/pricing
  *   Google Gemini  https://aistudio.google.com/docs/pricing
  * Opus 5.6 and Sonnet 5.6 were added from Anthropic's page on 2026-12-29; no other row was read again.
- * GameSlate's prompts are short, so a short-prompt price is used where a page has two (OpenAI up
+ * Mabel's prompts are short, so a short-prompt price is used where a page has two (OpenAI up
  * to 272K input tokens, Haiku 5.5 up to 100K, Gemini 3.1 Pro up to 200K).
  *
  * To refresh (ai-prices.test.ts fails 180 days after PRICES_READ): open each page, copy the

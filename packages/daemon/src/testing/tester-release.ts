@@ -21,7 +21,7 @@ export function newKey(): TestKey {
     return { publicKey: Buffer.from(x, 'base64url').toString('base64'), privateKey };
 }
 
-const LABELS = { statement: 'gameslate-release-key-v1', manifest: 'gameslate-update-manifest-v1' };
+const LABELS = { statement: 'mabel-release-key-v1', manifest: 'mabel-update-manifest-v1' };
 
 /** `key`'s signature file for `bytes` as `kind`. */
 export function signed(kind: keyof typeof LABELS, bytes: Buffer, key: TestKey): Buffer {
@@ -50,29 +50,29 @@ export interface TesterRelease {
     fields: Record<string, unknown>;
 }
 
-/** A tester zip (`GameSlate-<version>/…`) and its manifest. A build holds no plugin (PLUGINS-69,
+/** A tester zip (`Mabel-<version>/…`) and its manifest. A build holds no plugin (PLUGINS-69,
  * 71); `files` adds any other file. */
 export function testerRelease(
     version: string,
     opts: { files?: Record<string, string> } = {},
 ): TesterRelease {
     const files: Record<string, Buffer> = {
-        'GameSlate.cmd': Buffer.from('@echo off\r\n'),
-        'app/gameslate.mjs': Buffer.from(`/* GameSlate ${version} */\n`),
+        'Mabel.cmd': Buffer.from('@echo off\r\n'),
+        'app/mabel.mjs': Buffer.from(`/* Mabel ${version} */\n`),
         'app/web/index.html': Buffer.from('<!doctype html>\n'),
         ...Object.fromEntries(
             Object.entries(opts.files ?? {}).map(([k, v]) => [k, Buffer.from(v)]),
         ),
     };
-    const root = `GameSlate-${version}`;
+    const root = `Mabel-${version}`;
     const zip = zipEntries(
         Object.entries(files).map(([name, data]) => ({ name: `${root}/${name}`, data })),
     );
     const fields = {
         format: 1,
-        product: 'gameslate-windows-tester',
+        product: 'mabel-windows-tester',
         version,
-        zip: { name: `GameSlate-${version}-windows.zip`, size: zip.length, sha256: sha256(zip) },
+        zip: { name: `Mabel-${version}-windows.zip`, size: zip.length, sha256: sha256(zip) },
         files: Object.entries(files)
             .map(([path, data]) => ({ path, size: data.length, sha256: sha256(data) }))
             .sort((a, b) => (a.path < b.path ? -1 : 1)),
@@ -85,7 +85,7 @@ export function testerRelease(
 export const manifestBytes = (fields: Record<string, unknown>): Buffer =>
     Buffer.from(`${JSON.stringify(fields, null, 2)}\n`);
 
-const RELEASES = 'https://github.com/Ryandev/gameslate/releases';
+const RELEASES = 'https://github.com/mabelguide/mabelguide/releases';
 const ASSETS = 'https://release-assets.githubusercontent.com/github-production-release-asset';
 
 /** Serves a release as GitHub does: `latest/download/<name>` redirects to the tag's asset, which
@@ -101,14 +101,14 @@ export function publishRelease(
         'release-key.json.sig': files.statementSig,
         'update-manifest.json': release.manifest,
         'update-manifest.json.sig': files.manifestSig,
-        [`GameSlate-${release.version}-windows.zip`]: release.zip,
+        [`Mabel-${release.version}-windows.zip`]: release.zip,
     };
     for (const [name, data] of Object.entries(assets)) {
         const host = `${ASSETS}/${tag}/${name}?sig=x`;
         routes.set(`${RELEASES}/download/${tag}/${name}`, { location: host });
         routes.set(host, data);
         routes.set(`${RELEASES}/latest/download/${name}`, {
-            location: `/Ryandev/gameslate/releases/download/${tag}/${name}`,
+            location: `/mabelguide/mabelguide/releases/download/${tag}/${name}`,
         });
     }
 }

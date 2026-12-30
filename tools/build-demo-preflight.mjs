@@ -10,18 +10,18 @@ import { DEMO_PLUGIN } from './demo-snapshot.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** the folder of the plugin's build: `GAMESLATE_DEMO_PLUGIN_DIR`, else `yarn build`'s */
+/** the folder of the plugin's build: `MABEL_DEMO_PLUGIN_DIR`, else `yarn build`'s */
 export const demoPluginDir = (root, env = process.env) =>
-    env.GAMESLATE_DEMO_PLUGIN_DIR ?? path.join(root, `dist/plugins/${DEMO_PLUGIN}`);
+    env.MABEL_DEMO_PLUGIN_DIR ?? path.join(root, `dist/plugins/${DEMO_PLUGIN}`);
 
 export function assertPluginBuilt(root, pluginDir, env = process.env) {
     const assets = path.join(pluginDir, 'assets.js');
     if (fs.existsSync(assets)) return;
     // a folder named by the env var may sit anywhere: show it as given, not relative to the root
-    const shown = env.GAMESLATE_DEMO_PLUGIN_DIR ? assets : path.relative(root, assets) || assets;
+    const shown = env.MABEL_DEMO_PLUGIN_DIR ? assets : path.relative(root, assets) || assets;
     throw new Error(
-        env.GAMESLATE_DEMO_PLUGIN_DIR
-            ? `${shown} is missing: GAMESLATE_DEMO_PLUGIN_DIR names a folder without the plugin's build`
+        env.MABEL_DEMO_PLUGIN_DIR
+            ? `${shown} is missing: MABEL_DEMO_PLUGIN_DIR names a folder without the plugin's build`
             : `${shown} is missing: run yarn build first`,
     );
 }
