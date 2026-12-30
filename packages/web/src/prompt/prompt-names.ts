@@ -35,22 +35,6 @@ export function findAreaName(
     return boundedName(name);
 }
 
-/**
- * The room number a question may say (CHAT-31): the one the pack lists on a floor of the place's
- * map (`rooms`), so it is a number the pack means as a room. A number nothing lists (a spot code,
- * an internal id) is undefined, as is no room read.
- */
-export function listedRoomId(
-    manifest: GameManifest,
-    locationId: string,
-    position?: Position3D | null,
-): number | undefined {
-    const roomId = position?.roomId;
-    if (roomId === undefined) return undefined;
-    const layers = manifest.locations[locationId]?.map?.layers ?? [];
-    return layers.some(l => l.rooms.includes(roomId)) ? roomId : undefined;
-}
-
 /** The area as the prompt and the chips name it. */
 export function promptAreaName(
     manifest: GameManifest,

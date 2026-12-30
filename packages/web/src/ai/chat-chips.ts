@@ -14,7 +14,7 @@ import {
 } from '@mabelguide/sdk';
 import { getLandmarkDoneState, isLandmarkHidden, nextTier } from './llm.js';
 import { inShownCategory, type CategoryShown } from '../map/pinVisibility.js';
-import { findDifficultyLabel, listedRoomId, promptAreaName } from '../prompt/prompt-names.js';
+import { findDifficultyLabel, promptAreaName } from '../prompt/prompt-names.js';
 import { inLayer, pinAsShown, pinSpoilerView } from '../spoilers/pinSpoilers.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
@@ -165,11 +165,7 @@ function objectiveChips(
 }
 
 /* Uncollected progression chests, a Small Key when the player has none, named chests in towns. */
-function pinChips(
-    list: ChipList,
-    { state, manifest, locName, uncollected, catalogue }: Scene,
-): void {
-    const room = listedRoomId(manifest, state.locationId, state.position);
+function pinChips(list: ChipList, { state, locName, uncollected, catalogue }: Scene): void {
     const progression = uncollected.filter(
         lm =>
             effectiveLandmarkKind(lm) === 'objective' &&
@@ -191,7 +187,7 @@ function pinChips(
         list.push({
             id: 'dungeon-small-key',
             label: 'Where is a Small Key?',
-            prompt: `I have 0 Small Keys in ${locName}${room === undefined ? '' : ` (Room ${room})`}. Which Small Key chest can I reach with my current gear?`,
+            prompt: `I have 0 Small Keys in ${locName}. Which Small Key chest can I reach with my current gear?`,
         });
     }
     const namedChests = uncollected.filter(
@@ -234,14 +230,12 @@ const isBossArena = (locationId: string, locName: string) =>
     locationId.endsWith('_boss') || locationId.endsWith('_lair') || /\bLair\b/i.test(locName);
 
 /* Always last: the next step here (on a mapped area) and easily missed secrets. */
-function generalChips(list: ChipList, { state, manifest, locName }: Scene, hasMap: boolean): void {
+function generalChips(list: ChipList, { state, locName }: Scene, hasMap: boolean): void {
     if (hasMap) {
-        const room = listedRoomId(manifest, state.locationId, state.position);
-        const where = room === undefined ? locName : `Room ${room} of ${locName}`;
         list.push({
             id: `next-step-${state.locationId}`,
             label: 'Next step here',
-            prompt: `I'm in ${where}. Based on the items I already have, where should I go next here?`,
+            prompt: `I'm in ${locName}. Based on the items I already have, where should I go next here?`,
         });
     }
     list.push({
