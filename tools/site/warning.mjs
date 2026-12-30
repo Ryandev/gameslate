@@ -27,7 +27,7 @@ const NEXT = `${n} then says <strong>Pair this device</strong>. On your PC, pres
 
 export function renderWarningPage() {
     return textPage({
-        up: '',
+        up: './',
         title: `Why your phone shows a warning · ${NAME}`,
         description: `What to press when your phone says ${NAME} isn’t safe, and why it says so.`,
         main: `<h1>Why your phone shows a warning</h1>

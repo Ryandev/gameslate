@@ -196,6 +196,18 @@ describe('every page of the site', () => {
         },
     );
 
+    it.each(Object.entries(PAGES))(
+        'SITE-27: on %s a link to a section finds it there',
+        (_, html) => {
+            const page = parse(html);
+            const own = [...page.querySelectorAll('a[href^="#"]')].map(
+                l => l.getAttribute('href') ?? '',
+            );
+            expect(own).toContain('#main');
+            expect(own.filter(h => !page.getElementById(h.slice(1)))).toEqual([]);
+        },
+    );
+
     it.each(Object.entries(PAGES))('SITE-30: %s keeps the house style', (_, html) => {
         const page = parse(html);
         const all = words(page.body);
