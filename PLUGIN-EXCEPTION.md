@@ -2,7 +2,7 @@
 
 Copyright (C) 2026 Ryan Powell
 
-Mabel is free software: you can redistribute it and/or modify it under the terms of the GNU
+Mabel (in full, Mabel Guide) is free software: you can redistribute it and/or modify it under the terms of the GNU
 General Public License as published by the Free Software Foundation, either version 3 of the License
 (the `LICENSE` file), or (at your option) any later version, with the additional permission below.
 It comes with NO WARRANTY, to the extent the law allows. Its source is at

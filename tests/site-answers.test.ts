@@ -349,6 +349,10 @@ describe('the install and the first session', () => {
     });
 });
 
+/* up to 2.4.2 the app was called GameSlate, so those releases' source says it that way: goes with 2.5.0 */
+const inRelease = (label: string): string =>
+    support.release === 'v2.4.2' ? label.replaceAll('Mabel', 'GameSlate') : label;
+
 describe('the labels in the release', () => {
     it.skipIf(!tagExists)(
         'SITE-14: every label it quotes from the app is in the release’s own source',
@@ -360,7 +364,7 @@ describe('the labels in the release', () => {
                         '-F',
                         '-l',
                         '--',
-                        w,
+                        inRelease(w),
                         support.release,
                         '--',
                         'packages/web/src',

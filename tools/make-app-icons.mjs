@@ -18,11 +18,19 @@ import { fileURLToPath } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const ICON_SVG = 'packages/web/public/icon.svg';
+/** The same icon with no fine lines, for the .ico's small sizes: the detail turns to mud there. */
+export const ICON_SMALL_SVG = 'deploy/windows/icon-small.svg';
+export const SMALL_UP_TO_PX = 40;
 export const ICON_ICO = 'deploy/windows/mabel.ico';
 export const ICON_RECORD = 'deploy/app-icons.json';
 export const ICON_SIZES = [16, 20, 24, 32, 40, 48, 64, 256];
 export const TOUCH_ICON_PNG = 'packages/web/public/apple-touch-icon.png';
 export const TOUCH_ICON_SIZE = 180;
+/** The manifest's PNGs, opaque and square: a phone cuts them to its own shape (SHELL-18). */
+export const APP_ICON_PNGS = [192, 512].map(size => ({
+    size,
+    file: `packages/web/public/icon-${size}.png`,
+}));
 
 /** The fill of the SVG's first shape: its outer colour, behind the opaque touch icon. */
 export function outerColour(svgText) {
@@ -86,32 +94,46 @@ export const sha256Of = bytes => crypto.createHash('sha256').update(bytes).diges
 async function main() {
     const { chromium } = await import('playwright');
     const svg = fs.readFileSync(path.join(REPO, ICON_SVG));
+    const small = fs.readFileSync(path.join(REPO, ICON_SMALL_SVG));
     const browser = await chromium.launch();
     try {
         const page = await browser.newPage();
-        const draw = async (size, background) => {
+        const draw = async (size, background, from = svg) => {
             await page.setViewportSize({ width: size, height: size });
             await page.setContent(
-                `<html><body style="margin:0;background:${background}"><img width="${size}" height="${size}" style="display:block" src="data:image/svg+xml;base64,${svg.toString('base64')}"></body></html>`,
+                `<html><body style="margin:0;background:${background}"><img width="${size}" height="${size}" style="display:block" src="data:image/svg+xml;base64,${from.toString('base64')}"></body></html>`,
             );
             await page.waitForFunction(() => document.images[0]?.complete);
             return page.screenshot({ omitBackground: background === 'transparent' });
         };
         const images = [];
-        for (const size of ICON_SIZES) images.push({ size, png: await draw(size, 'transparent') });
+        for (const size of ICON_SIZES) {
+            const from = size <= SMALL_UP_TO_PX ? small : svg;
+            images.push({ size, png: await draw(size, 'transparent', from) });
+        }
         const ico = icoOf(images);
-        const touch = await draw(TOUCH_ICON_SIZE, outerColour(svg.toString('utf8')));
+        const outer = outerColour(svg.toString('utf8'));
+        const pngs = [];
+        for (const { size, file } of [
+            { size: TOUCH_ICON_SIZE, file: TOUCH_ICON_PNG },
+            ...APP_ICON_PNGS,
+        ])
+            pngs.push({ file, png: await draw(size, outer) });
         fs.writeFileSync(path.join(REPO, ICON_ICO), ico);
-        fs.writeFileSync(path.join(REPO, TOUCH_ICON_PNG), touch);
+        for (const { file, png } of pngs) fs.writeFileSync(path.join(REPO, file), png);
         /* the copies' own sha256s too, so one edited by hand is caught as well */
         const record = {
             from: ICON_SVG,
             sha256: sha256Of(svg),
-            drawn: { [ICON_ICO]: sha256Of(ico), [TOUCH_ICON_PNG]: sha256Of(touch) },
+            small: sha256Of(small),
+            drawn: {
+                [ICON_ICO]: sha256Of(ico),
+                ...Object.fromEntries(pngs.map(p => [p.file, sha256Of(p.png)])),
+            },
         };
         fs.writeFileSync(path.join(REPO, ICON_RECORD), `${JSON.stringify(record, null, 2)}\n`);
         console.log(`${ICON_ICO}: ${ICON_SIZES.join(', ')} px from ${ICON_SVG}`);
-        console.log(`${TOUCH_ICON_PNG}: ${TOUCH_ICON_SIZE} px from ${ICON_SVG}`);
+        for (const { file } of pngs) console.log(`${file} from ${ICON_SVG}`);
     } finally {
         await browser.close();
     }

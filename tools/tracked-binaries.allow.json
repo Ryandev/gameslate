@@ -14,6 +14,10 @@
       "why": "our own wordmark and logo, the designs the pictures in Steam are laid out from (STEAMENTRY-23); the lettering is Poppins (OFL), drawn, no font file in it"
     },
     {
+      "path": "^packages/web/public/icon-(?:192|512)\\.png$",
+      "why": "the app's home-screen icons, drawn from our icon.svg by tools/ (SHELL-18)"
+    },
+    {
       "path": "^deploy/windows/mabel\\.ico$",
       "why": "the Windows installer's and tray's icon, drawn from icon.svg (TRAY-10)"
     },

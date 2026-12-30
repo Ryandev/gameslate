@@ -16,6 +16,12 @@
       "words": ["`Ryandev/gameslate-*` to", "startswith(\"gameslate\")"]
     },
     {
+      "file": "README.md",
+      "count": 1,
+      "reason": "old links and searches lead here",
+      "words": ["Mabel was called GameSlate until December 2026."]
+    },
+    {
       "file": "docs/github-issues.md",
       "count": 7,
       "reason": "the first tickets as they were written: history"
@@ -28,9 +34,9 @@
     },
     {
       "file": "docs/specs/display-name.md",
-      "count": 2,
-      "reason": "the maintainer's own words, dated; and, temporary, the import released plugins ask for (BRAND-09), until they are built and pinned under the new name",
-      "words": ["mabel over gameslate", "import its reads from `gameslate`,"]
+      "count": 1,
+      "reason": "temporary: the import released plugins ask for (BRAND-09), until they are built and pinned under the new name",
+      "words": ["import its reads from `gameslate`,"]
     },
     {
       "file": "docs/specs/map.md",
@@ -132,7 +138,7 @@
     },
     {
       "file": "tests/release-plugins.test.ts",
-      "count": 36,
+      "count": 40,
       "reason": "temporary: goes with the last old name, after the plugin repos are released under the new one",
       "words": [
         "gameslate-gamecube",
@@ -146,6 +152,11 @@
       "file": "tests/rename-to-mabel.test.ts",
       "count": 96,
       "reason": "temporary: goes with the last old name, after the plugin repos are released under the new one"
+    },
+    {
+      "file": "tests/site-answers.test.ts",
+      "count": 2,
+      "reason": "temporary: the release the site describes was made under the old name, until 2.5.0"
     },
     {
       "file": "tools/move-pc-parts.mjs",
