@@ -244,16 +244,16 @@ export function worldToMapPoint(
     layer: MapLayer,
     pos: Omit<Position3D, 'roomId'> & { roomId?: number | null },
 ): ProjectedPin {
-    /* MAP-617, MAP-618: a thing in a room's own units is moved by its room's shift, and is not
-     * placed at all where the floor has a table without that room (`behindCamera` is the
-     * "not on this picture" the callers already skip) */
-    const place = roomPlaceOn(layer, pos.roomId);
+    /* MAP-617, MAP-618: a thing in a room's own units is moved by its room's shift (in those
+     * units, before the floor's affine), and is not placed at all where the floor has a table
+     * without that room (`behindCamera` is reused for "not on this picture", which the callers already
+     * skip, though no camera is involved on this floor).
+     * mapPointToWorld below is the plain inverse: a tap cannot know the room, so it never undoes a shift. */
+    const place = roomPlaceOn(layer, pos);
     if (place.kind === 'unplaced') {
         return { u: Number.NaN, v: Number.NaN, screenHeadingDeg: Number.NaN, behindCamera: true };
     }
-    const p = flatProjection(layer, pos);
-    if (place.kind === 'page' || p.behindCamera) return p;
-    return { ...p, u: p.u + place.du, v: p.v + place.dv };
+    return flatProjection(layer, place.spot);
 }
 
 function flatProjection(layer: MapLayer, pos: Omit<Position3D, 'roomId'>): ProjectedPin {

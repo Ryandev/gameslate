@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { worldToMapPoint } from '../logic.js';
+import { mapPointToWorld, worldToMapPoint } from '../logic.js';
 import { GameManifestSchema, MapLayerSchema, type MapLayer } from '../registry.js';
 import { roomPlaceOn, roomShiftProblems } from './room-shift.js';
 
@@ -80,19 +80,33 @@ describe('MAP-617: a room is placed by its own shift', () => {
         const l = shifted(TABLE);
         const a = worldToMapPoint(l, { ...spot, roomId: 3 });
         const b = worldToMapPoint(l, { ...spot, roomId: 7 });
-        expect(a).toMatchObject({ u: 2 * 5 + 10 + 100, v: 2 * 6 + 20 });
-        expect(b).toMatchObject({ u: 2 * 5 + 10, v: 2 * 6 + 20 + 50 });
+        /* the shift is in the room's units, so the affine's scale of 2 doubles it */
+        expect(a).toMatchObject({ u: 2 * (5 + 100) + 10, v: 2 * 6 + 20 });
+        expect(b).toMatchObject({ u: 2 * 5 + 10, v: 2 * (6 + 50) + 20 });
         expect(a.screenHeadingDeg).toBe(b.screenHeadingDeg);
     });
 
-    it('MAP-617: roomPlaceOn says a shift, none, or not placed', () => {
+    it('MAP-617: roomPlaceOn gives the spot moved by the room, as it was, or not placed', () => {
         const l = shifted(TABLE);
-        expect(roomPlaceOn(l, 3)).toEqual({ kind: 'shifted', du: 100, dv: 0 });
-        expect(roomPlaceOn(l, undefined)).toEqual({ kind: 'page' });
-        expect(roomPlaceOn(l, 9)).toEqual({ kind: 'unplaced' });
-        expect(roomPlaceOn(l, null)).toEqual({ kind: 'unplaced' });
-        expect(roomPlaceOn(layer, 9)).toEqual({ kind: 'page' });
-        expect(roomPlaceOn(layer, null)).toEqual({ kind: 'page' });
+        expect(roomPlaceOn(l, { ...spot, roomId: 3 })).toEqual({
+            kind: 'placed',
+            spot: { ...spot, x: 105, roomId: 3 },
+        });
+        expect(roomPlaceOn(l, { ...spot, roomId: 7 })).toEqual({
+            kind: 'placed',
+            spot: { ...spot, z: 56, roomId: 7 },
+        });
+        expect(roomPlaceOn(l, spot)).toEqual({ kind: 'placed', spot });
+        expect(roomPlaceOn(l, { ...spot, roomId: 9 })).toEqual({ kind: 'unplaced' });
+        expect(roomPlaceOn(l, { ...spot, roomId: null })).toEqual({ kind: 'unplaced' });
+        expect(roomPlaceOn(layer, { ...spot, roomId: 9 }).kind).toBe('placed');
+        expect(roomPlaceOn(layer, { ...spot, roomId: null }).kind).toBe('placed');
+    });
+
+    it('MAP-617: a tap on the map is not shifted back: it gives the affine-only world point', () => {
+        const l = shifted(TABLE);
+        const p = worldToMapPoint(l, { ...spot, roomId: 3 });
+        expect(mapPointToWorld(l, p.u, p.v)).toEqual([105, 0, 6]);
     });
 });
 

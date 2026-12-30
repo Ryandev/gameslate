@@ -2,16 +2,20 @@ import { z } from 'zod';
 import type { MapLayer } from '../registry.js';
 
 /*
- * MAP-615, MAP-616: where each room of a floor lies on the page, for a game that reports the
- * player's place as a room's number and a spot in the room's own units. The plugin's build fills
- * it in on the player's PC (the table is the disc's, never committed).
+ * MAP-615, MAP-616: where each room of a floor lies, for a game that reports the player's place as
+ * a room's number and a spot in the room's own units. The plugin's build fills it in on the
+ * player's PC (the table is the disc's, never committed).
  */
 
 export const RoomShiftSchema = z.record(
     z.string().regex(/^-?\d+$/, 'a room number, written as a whole number'),
     z.tuple([z.number().finite(), z.number().finite()]),
 );
-/** room number (as text) -> [du, dv], how far the room is moved on the page, in viewBox units */
+/**
+ * room number (as text) -> [x, z], in the room's own units, as the position's `x` and `z`: the first
+ * is added to a spot's x and the second to its z (the page's second axis), before the floor's own
+ * affine (scale and shift) is applied as for any spot.
+ */
 export type RoomShift = z.infer<typeof RoomShiftSchema>;
 
 /** One line a problem: a shifted room that is not one of the floor's `rooms`. */
@@ -25,25 +29,26 @@ export function roomShiftProblems(
         .map(key => `${where}: roomShift names room ${key}, which is not one of the floor's rooms`);
 }
 
-/** Where a thing in a room's own units goes on a floor (MAP-617, MAP-618). */
-export type RoomPlace =
-    { kind: 'page' } | { kind: 'shifted'; du: number; dv: number } | { kind: 'unplaced' };
+/** Where a thing in a room's own units goes on a floor (MAP-617, MAP-618): the spot to project. */
+export type RoomPlace<T> = { kind: 'placed'; spot: T } | { kind: 'unplaced' };
 
 /**
- * `roomId` undefined: a place given by the world (a pin), never shifted. `null`: something in a room's
- * own units that names no room. On a floor with `roomShift` a room it lacks, or none, is unplaced.
+ * `roomId` undefined: a place given by the world (a pin), never shifted. `null`: something in a
+ * room's own units that names no room. On a floor with `roomShift` a room it lacks, or none, is
+ * unplaced; a room it has gives the spot moved by that room's [x, z], ready for the floor's affine.
  */
-export function roomPlaceOn(
+export function roomPlaceOn<T extends { x: number; z: number }>(
     layer: Pick<MapLayer, 'roomShift'>,
-    roomId: number | null | undefined,
-): RoomPlace {
+    spot: T & { roomId?: number | null | undefined },
+): RoomPlace<T> {
     const table = layer.roomShift;
-    if (table === undefined || roomId === undefined) return { kind: 'page' };
+    const { roomId } = spot;
+    if (table === undefined || roomId === undefined) return { kind: 'placed', spot };
     const shift =
         roomId === null || !Object.hasOwn(table, String(roomId))
             ? undefined
             : table[String(roomId)];
     return shift === undefined
         ? { kind: 'unplaced' }
-        : { kind: 'shifted', du: shift[0], dv: shift[1] };
+        : { kind: 'placed', spot: { ...spot, x: spot.x + shift[0], z: spot.z + shift[1] } };
 }

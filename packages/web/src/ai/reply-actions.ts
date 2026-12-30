@@ -22,6 +22,7 @@ import {
     WAYPOINT_TAG_GLOBAL_RE,
     type ReplyAction,
 } from './llm.js';
+import { playerInRoomUnits } from '../map/room-units.js';
 import { chipFor, sentLabel, sentStops, waypointWords } from '../map/route-words.js';
 import { inShownCategory, type CategoryShown } from '../map/pinVisibility.js';
 import { isSpent, namedItemsLacking, pinShownForReply, replyNamesKept } from './reply-filters.js';
@@ -446,7 +447,11 @@ export function resolveTrailFromReplyOrQuery(ctx: ReplyContext): ReplyResult {
     if (!manifest || !state) return { cleanText, trail: null, actions: [] };
     const map = manifest.locations[state.locationId]?.map;
     const targets = collectTargets(ctx, state, map);
-    const trail = map ? resolveTrail(ctx, state, targets) : null;
+    /* MAP-618: from a room's own units there is no start to a world point: the route has none */
+    const routeState = playerInRoomUnits(map, state.position)
+        ? { ...state, position: null }
+        : state;
+    const trail = map ? resolveTrail(ctx, routeState, targets) : null;
     const waypoints = waypointActions({ ctx, state, manifest, map, targets, cleanText, trail });
     const followups = followupActions(ctx, state, manifest, cleanText);
     const actions = [...waypoints, ...followups].slice(0, MAX_ACTIONS);

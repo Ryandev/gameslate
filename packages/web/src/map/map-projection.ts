@@ -47,8 +47,10 @@ export function projectWorldToMap3D(view: MapView3D, world: WorldSpot): CameraPr
     const { layer, vbW, vbH, angles, pivotY = 0 } = view;
     if (layer.camera) return projectOnCameraFloor(layer, view, world);
     /* MAP-617, MAP-618: the room's own shift, and nothing drawn for a room the floor's table lacks */
-    const place = roomPlaceOn(layer, world.roomId);
+    const place = roomPlaceOn(layer, world);
     if (place.kind === 'unplaced') {
+        /* `behindCamera` is reused here: it means "not on this picture", which every caller already
+         * skips, though no camera is involved on this floor */
         const nan = Number.NaN;
         return {
             u: nan,
@@ -60,9 +62,10 @@ export function projectWorldToMap3D(view: MapView3D, world: WorldSpot): CameraPr
         };
     }
     const [a, b, tx, c, d, ty] = layer.affine;
-    const [du0, dv0] = place.kind === 'shifted' ? [place.du, place.dv] : [0, 0];
-    const uBase = a * world.x + b * world.z + tx + du0;
-    const vBase = c * world.x + d * world.z + ty + dv0;
+    /* the room's shift is in its own units, so it is on the spot before the affine */
+    const { x, z } = place.spot;
+    const uBase = a * x + b * z + tx;
+    const vBase = c * x + d * z + ty;
     const scaleUv = Math.hypot(a, c) || Math.hypot(b, d) || 0.25;
 
     const pivotU = vbW * 0.5;
@@ -111,6 +114,8 @@ export function findProjectWorldToMap3D(
 /**
  * Inverse of `projectWorldToMap3D` onto horizontal plane `y = fallbackY` so tapping or
  * long-pressing to drop a note works accurately even while rotated or tilted in 3D.
+ * It never undoes a room's `roomShift`: a tap cannot know the room, so it gives the world point
+ * the floor's own affine puts there, which is where a pin or note (placed by the world) stands.
  */
 export function unprojectMap3DToWorld(
     view: MapView3D,

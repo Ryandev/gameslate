@@ -1949,15 +1949,22 @@ where the room lies on the page in a map file it loads only on its own map scree
 holds that table, so the plugin's build fills it in on the player's PC and it is never committed.
 
 - **MAP-615** A map layer may carry `roomShift`: a record by room number (a key of `rooms`, as a whole
-  number written out) of `[du, dv]`, how far that room is moved on the page, in the floor's viewBox
-  units. A layer without it reads as before, and a shared floor may carry it. _(sdk NEXT: an older core
-  drops the field)_
+  number written out) of `[x, z]`, how far that room is moved, in the room's own units (as the position's `x` and `z`:
+  the first is added to a spot's x, the second to its z), before the floor's own affine is applied. A layer
+  without it reads as before, and a shared floor may carry it. _(sdk NEXT: an older core drops the field,
+  and would then draw the arrow in the wrong place, so a plugin that uses it asks for that sdk by `minSdk`)_
 - **MAP-616** The registry refuses a `roomShift` key that is not a whole number, a shift that is not two
   finite numbers, and, where the floor's rooms are known (a manifest), a key that is not one of its `rooms`.
-- **MAP-617** On a floor with `roomShift`, a position that names its room is placed at where the floor's one
-  scale and shift put its spot, moved by that room's shift: two rooms with different shifts and the same
-  spot lie apart by the difference of the shifts. Both projections do it, flat and tilted.
+- **MAP-617** On a floor with `roomShift`, a position that names its room has its spot moved by that room's
+  `[x, z]` first and is then placed by the floor's one scale and shift as any spot is: two rooms with
+  different shifts and the same spot lie apart by the difference of the shifts, times the floor's scale. Both
+  projections do it, flat and tilted. A tap on the map cannot know the room, so the inverse (a tap to a
+  world point) never undoes a shift.
 - **MAP-618** On a floor with `roomShift`, what the game gives in a room's own units (the player's arrow
   and trail, the route's arrow, live enemies and people, partners) is not drawn when its room is not in
   the table or it names none: never one in the wrong place. Pins, notes, place names and route points are
-  placed by the world as they were and are never shifted. A floor without `roomShift` is drawn exactly as before.
+  placed by the world as they were and are never shifted (a pin names a cell, not a room). The floor and the
+  player's room are still chosen by the room number, whether or not that room has a shift. The player's
+  position is in a room's own units there, so no route, bearing, note or AI prompt takes it as a world point:
+  a route has no Start and the prompt gives no player coordinates. A floor without `roomShift` is drawn
+  exactly as before.

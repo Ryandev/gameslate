@@ -1,4 +1,6 @@
-import type { MapLayer, PlacedActor, Position3D } from '@mabelguide/sdk';
+import { selectMapLayer, type MapLayer, type PlacedActor, type Position3D } from '@mabelguide/sdk';
+import { useLiveActors } from '../hooks/useLiveActors.js';
+import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { describe, expect, it } from 'vitest';
 import { PartnerPins } from '../MapPartners.js';
 import {
@@ -7,7 +9,7 @@ import {
     type AnimationEnv,
     type LoopState,
 } from '../hooks/useMapAnimation.js';
-import { oneLayerMap } from '../testing/fixtures.js';
+import { oneLayerMap, pos, state as gameStateFor } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
 import { playerNotePoint } from '../notes/note-draft.js';
 import { LiveActorPin } from './MapPins.js';
@@ -23,7 +25,7 @@ import {
 
 const base = oneLayerMap([]).layers[0];
 if (!base) throw new Error('no layer');
-const plain: MapLayer = { ...base, rooms: [3, 7], affine: [1, 0, 0, 0, 1, 0], viewBox: [400, 300] };
+const plain: MapLayer = { ...base, rooms: [3, 7], affine: [2, 0, 0, 0, 2, 0], viewBox: [400, 300] };
 const table: MapLayer = { ...plain, roomShift: { '3': [100, 0], '7': [0, 50] } };
 const viewOf = (layer: MapLayer, yawDeg = 0, pitchDeg = 90): MapView3D => ({
     layer,
@@ -129,10 +131,10 @@ describe('MAP-618: the Map uses it', () => {
         const a = left(table, { ...spot, roomId: 3 });
         const b = left(table, { ...spot, roomId: 7 });
         expect(a.style.opacity).toBe('1');
-        expect(a.style.left).toBe('30%');
-        expect(a.style.top).toBe('10%');
-        expect(b.style.left).toBe('5%');
-        expect(b.style.top).toBe('26.67%');
+        expect(a.style.left).toBe('60%');
+        expect(a.style.top).toBe('20%');
+        expect(b.style.left).toBe('10%');
+        expect(b.style.top).toBe('53.33%');
     });
 
     it('the arrow of a room the table lacks, or of none, is not drawn', () => {
@@ -147,7 +149,7 @@ describe('MAP-618: the Map uses it', () => {
         const none = left(plain, spot);
         const named = left(plain, { ...spot, roomId: 3 });
         expect(none.outerHTML).toBe(named.outerHTML);
-        expect(none.style.left).toBe('5%');
+        expect(none.style.left).toBe('10%');
     });
 
     it('the walked trail keeps only the rooms the table has, each shifted', () => {
@@ -158,7 +160,7 @@ describe('MAP-618: the Map uses it', () => {
             { ...spot, roomId: 7 },
         ]);
         drawWalkedTrail(a.env, state());
-        expect(a.line.getAttribute('points')).toBe('120.0,30.0 20.0,80.0');
+        expect(a.line.getAttribute('points')).toBe('240.0,60.0 40.0,160.0');
     });
 
     it('a live enemy is not drawn in a room the table lacks, and a partner never on such a floor', () => {
@@ -192,6 +194,56 @@ describe('MAP-618: the Map uses it', () => {
             ).container.querySelectorAll('.partner-pin').length;
         expect(count(table)).toBe(0);
         expect(count(plain)).toBe(1);
+    });
+
+    /* the floor and the player's room are chosen by the room number, shifted or not */
+    const other: MapLayer = { ...plain, id: 'other', priority: 1, rooms: [5] };
+    const floors = (first: MapLayer) => ({
+        viewBox: [400, 300] as [number, number],
+        hysteresisMs: 500,
+        layers: [first, other],
+    });
+
+    it('a room the table lacks still picks its floor, and draws no arrow on it', () => {
+        const at = { ...spot, roomId: 7 };
+        const map = floors({ ...table, roomShift: { '3': [100, 0] } });
+        expect(selectMapLayer(map, at, null, 0).layerId).toBe(table.id);
+        expect(selectMapLayer(floors(plain), at, null, 0).layerId).toBe(table.id);
+        expect(selectMapLayer(map, { ...at, roomId: 5 }, null, 0).layerId).toBe('other');
+        const drawn = (layer: MapLayer) => {
+            const a = env(layer, at);
+            updateMarker(a.env, state(), at);
+            return a.pinEl.style.opacity;
+        };
+        expect(drawn({ ...table, roomShift: { '3': [100, 0] } })).toBe('0');
+        expect(drawn(plain)).toBe('1');
+    });
+
+    it("the player's room is covered by live actors with or without a shift on it", () => {
+        const room = (roomId: number): PlacedActor => ({
+            id: `n${roomId}`,
+            label: `n${roomId}`,
+            x: 0,
+            y: 0,
+            z: 0,
+            roomId,
+        });
+        const covered = (layer: MapLayer, playerRoom: number) => {
+            const gameState = gameStateFor({ position: pos(1, 0, 1, playerRoom), npcs: [room(3)] });
+            let seen: ReturnType<typeof useLiveActors> | undefined;
+            const Probe = () => {
+                seen = useLiveActors(gameState, { showEnemies: true, showNpcs: true }, layer, [
+                    layer,
+                ]);
+                return null;
+            };
+            render(underSpoilers(<Probe />, scopeAt('all', { state: gameState })));
+            return [...(seen?.npcCoveredRooms ?? [])].sort();
+        };
+        /* room 7 has no shift, room 3 has: the player's room is counted as theirs either way */
+        expect(covered(table, 7)).toEqual([3, 7]);
+        expect(covered(table, 3)).toEqual([3]);
+        expect(covered(plain, 7)).toEqual([3, 7]);
     });
 });
 
