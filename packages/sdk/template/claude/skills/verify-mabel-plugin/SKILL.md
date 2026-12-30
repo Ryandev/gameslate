@@ -764,8 +764,12 @@ not deployed yet comes with the plugin build (`MABEL_PLUGINS_DIR` pointing at yo
    wrong. Fix those and stop; no taste, no polish, no "could be misread".
    One app run per save: places seen in a late save were named in the early save's next picture, and the judge
    ranked that as a fault (mabelguide-ps1, 2026-12-29).
-   A run on the gaming PC is one script that starts, looks and always stops the game: one left up held another
-   agent's run for 16 minutes (2026-12-29).
+   A run on the gaming PC is one script there that starts, looks and always stops the game, with a time cap: ssh
+   drops, and one left up held another agent's run for 16 minutes (2026-12-29). A stop ends three things, each by
+   its PID: the game, the recipe and the cap's timer (2026-12-30).
+   Speedrun saves hold items out of order: take those out first. Each device's Map picture comes before any "Show on
+   map", for the floor is shared (Twilight Princess, 2026-12-30). At "Only what I've found" ways out are hidden,
+   not missing: take pictures at "Where to go next" too (Final Fantasy IX, 2026-12-30).
 5. Have a fresh agent read the fixes: that day every such read found a real fault in one.
 
 What made its pictures wrong on 2026-12-26:
@@ -821,6 +825,11 @@ question has never been answered is looked at from that question on, for it is t
 - **No state from the daemon:** is the daemon running with your plugin (its log lists the
   plugins it loaded), and does `validate` pass? Does the ROM's build id match one in
   `supportedBuildIds`? The daemon reports an unsupported build to the page.
+- **A game stops within seconds, or draws black while its frames count up:** the emulator runs, the drawing doesn't. Turn its log on at
+  the first stop, read its own settings for that game (Dolphin's `Sys/GameSettings/<id>.ini`), and change one setting a
+  run. If one core is the cure, start it on that core (`taskset`): moved there later, it froze (Metroid Prime 2, 2026-12-30).
+- **A picture of play isn't a loaded game:** a title's film can show the whole display. Ask the memory which place is loaded
+  (Metroid Prime 2, 2026-12-30). And a pause that toggles gets out of step: check that the frame count stands still.
 - **The game never starts** (the emulator idles at about 0% CPU): the display or GPU stack is
   broken (seen in WSL). Restart it; that's not the plugin.
 - **"the game's RAM is in 2 places"**: two copies of the game's code both looked like live RAM.

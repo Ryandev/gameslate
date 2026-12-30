@@ -55,7 +55,9 @@ noreply one in `.mailmap` (`Ryan Powell`), with the session's co-author line as 
 other name or address: not a work or personal address, not a machine's name (`Claude (thinkpad)`).
 A second machine (the thinkpad, a plugin repo's clone, a runner) sets it once, in each clone:
 `git config user.name` and `git config user.email` to the `.mailmap` pair, and checks with
-`git var GIT_AUTHOR_IDENT` before its first commit. A branch brought back from such a machine is
+`git var GIT_AUTHOR_IDENT` before its first commit. An annotated tag carries an identity too, and the
+hook sees only commits: in a fresh clone read `git var GIT_COMMITTER_IDENT` before `git tag -a`
+(2026-12-30). A branch brought back from such a machine is
 checked over its range (`node tools/identity-check.mjs range origin/main..HEAD`) before it is
 pushed; a commit with another author is re-authored first (`git commit --amend --reset-author`),
 never pushed. A branch already pushed with one is rewritten author-only on its own branch, same

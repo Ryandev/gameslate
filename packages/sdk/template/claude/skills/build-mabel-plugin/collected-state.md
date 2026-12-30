@@ -275,3 +275,8 @@ Read before you decide from a save bit, a spawn mark or a freed object that some
   of 56 Poes was wrong, and three a careful reader doubted were right (2026-12-29).
 - **A game may write a room's flags to the save only as he leaves it:** join the live room's own words to the save's, only while the
   loaded room is the one he is in. Send "in no room" as a number no room has: a set left out makes a "not" unknown.
+- **A tick worked out from a sign of its own also needs "and its room is drawn":** a door unlocked from beyond stood ticked in the empty.
+  Sweep every pin over real saves, against the save's own taken marks: a tick too early is a fault, one too late is lag
+  (Resident Evil 3, 2026-12-30).
+- **A thing whose mark the save doesn't tell can tick on what came of it,** the lock it opened or the room behind it. A lock's number in a script
+  isn't proof that the save ever keeps it: one never was, in any save past it (Resident Evil 3, 2026-12-30).

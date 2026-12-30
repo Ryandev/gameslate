@@ -81,6 +81,8 @@ spent its run finding the bug was CLI-only and in the core.
 - **Before saying a game isn't supported, search every plugin repo** (README and `support.json`), not one
   repo's folder names: the N64 Zeldas live in mabelguide-shipofharkinian, and the maintainer was quoted days
   of work for games already done (2026-12-26).
+- **A brief that wants a downloaded build run says so:** auto mode refuses an agent the scripts of a download, so
+  the check is otherwise lost (2026-12-30).
 - **Look at a picture before a brief says what a screen shows.** One said the Zelda enemies' cards had
   pictures; none did (2026-12-26). When a spec gives a real place as its example, try the rule there.
 - **Never tell the maintainer a feature works while its README row says untested in play:** say it is
@@ -282,7 +284,9 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   3,100 lines, and only the numbers showed it (2026-12-29).
 - **`set -e` typed into an agent's shell tool does nothing**: the tool runs the command inside a list, where
   the shell ignores it, so the lines after a failure still run. Put steps that depend on each other in a
-  script file and run it with `bash`, or join them with `&&`. Why: on 2026-12-29 an edit failed and the same
+  script file and run it with `bash`, or join them with `&&`. Start the file with `set -eo pipefail`: a pipe to `tail`
+  hides a failed step (2026-12-30). In zsh an `rm` whose glob matches nothing stops the rest of its line.
+  Why: on 2026-12-29 an edit failed and the same
   command went on to commit, push and open a pull request that described it.
 - **No command prints the shell's environment** (a bare `export`, `env`, `set` or `printenv`): what
   it holds is not for a log. Test one variable with `[ -n "${NAME:-}" ]`. Every agent's brief says
