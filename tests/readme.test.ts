@@ -85,7 +85,10 @@ describe('the README', () => {
         expect(install).toContain('one-line install');
         expect(install).toContain('docs/install-linux-manual.md');
         expect(install).not.toMatch(/is not\s+finished|being\s+built/);
-        expect(install).not.toMatch(/curl[^\n]*\| *sh/);
+        /* the line itself, naming a release's tag (the lead, #1120: a pointer to a site that denies it is no install) */
+        expect(install).toMatch(
+            /curl -fsSL [^\n]*\/v\d+\.\d+\.\d+\/deploy\/linux\/install\.sh \| sh/,
+        );
         const manual = fs.readFileSync(path.join(ROOT, 'docs/install-linux-manual.md'), 'utf8');
         expect(manual).not.toMatch(/is not\s+finished/);
     });

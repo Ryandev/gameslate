@@ -14,6 +14,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LINUX_UNINSTALL_COMMANDS } from '../packages/web/src/panels/UninstallLinux.js';
+import { RELEASE_FILES } from '../tools/package-release.mjs';
+
+/* three launcher names the release packs: the line names what stays by the shape of those names (UNINSTALL-14) */
+const [one = 'none', two = 'none', three = 'none'] = RELEASE_FILES.filter(
+    ([, to]) => to.startsWith('bin/') && to !== 'bin/mabel',
+).map(([, to]) => to.slice('bin/'.length));
 
 /* SETTINGS-771: the commands Settings shows undo what the installer put where */
 describe('the Linux uninstall commands', () => {
@@ -35,13 +41,13 @@ describe('the Linux uninstall commands', () => {
             mkdirSync(bin, { recursive: true });
             mkdirSync(join(home, '.local/share/mabel'), { recursive: true });
             const sha = (text: string): string => createHash('sha256').update(text).digest('hex');
-            writeFileSync(join(bin, 'one-launcher'), 'as installed\n');
-            writeFileSync(join(bin, 'two-launcher'), 'changed by the player\n');
-            writeFileSync(join(bin, 'two-launcher.new'), 'the release\n');
+            writeFileSync(join(bin, one), 'as installed\n');
+            writeFileSync(join(bin, two), 'changed by the player\n');
+            writeFileSync(join(bin, `${two}.new`), 'the release\n');
             writeFileSync(join(bin, 'other-program'), 'not ours\n');
             writeFileSync(
                 join(home, '.local/share/mabel/launchers.sha256'),
-                `${sha('as installed\n')}  one-launcher\n${sha('what was installed\n')}  two-launcher\n${sha('gone\n')}  three-launcher\n`,
+                `${sha('as installed\n')}  ${one}\n${sha('what was installed\n')}  ${two}\n${sha('gone\n')}  ${three}\n`,
             );
             /* a Mac has no sha256sum (Linux's own is what the line runs there): shasum stands in for it */
             const shim = join(home, 'shim');
@@ -53,13 +59,15 @@ describe('the Linux uninstall commands', () => {
                 env: { PATH: `${process.env.PATH ?? ''}:${shim}`, HOME: home },
                 encoding: 'utf8',
             });
-            expect(existsSync(join(bin, 'one-launcher'))).toBe(false);
-            expect(existsSync(join(bin, 'two-launcher'))).toBe(true);
-            expect(existsSync(join(bin, 'two-launcher.new'))).toBe(true);
+            expect(existsSync(join(bin, one))).toBe(false);
+            expect(existsSync(join(bin, two))).toBe(true);
+            expect(existsSync(join(bin, `${two}.new`))).toBe(true);
             expect(existsSync(join(bin, 'other-program'))).toBe(true);
-            expect(out).toContain('left ~/.local/bin/two-launcher');
-            expect(out).not.toContain('one-launcher');
-            expect(out).not.toContain('three-launcher');
+            expect(out).toContain(`left ~/.local/bin/${two}\n`);
+            expect(out).toContain(`left ~/.local/bin/${two}.new\n`);
+            expect(out).not.toContain(one);
+            expect(out).not.toContain(three);
+            expect(out).not.toContain('other-program');
         } finally {
             rmSync(home, { recursive: true, force: true });
         }
@@ -74,10 +82,10 @@ describe('the Linux uninstall commands', () => {
             mkdirSync(join(home, '.local/share/mabel'), { recursive: true });
             const sha = (text: string): string => createHash('sha256').update(text).digest('hex');
             writeFileSync(join(home, 'target'), 'as installed\n');
-            symlinkSync(join(home, 'target'), join(bin, 'one-launcher'));
+            symlinkSync(join(home, 'target'), join(bin, one));
             writeFileSync(
                 join(home, '.local/share/mabel/launchers.sha256'),
-                `${sha('as installed\n')}  one-launcher\n`,
+                `${sha('as installed\n')}  ${one}\n`,
             );
             const shim = join(home, 'shim');
             mkdirSync(shim);
@@ -88,9 +96,9 @@ describe('the Linux uninstall commands', () => {
                 env: { PATH: `${process.env.PATH ?? ''}:${shim}`, HOME: home },
                 encoding: 'utf8',
             });
-            expect(lstatSync(join(bin, 'one-launcher')).isSymbolicLink()).toBe(true);
+            expect(lstatSync(join(bin, one)).isSymbolicLink()).toBe(true);
             expect(existsSync(join(home, 'target'))).toBe(true);
-            expect(out).toContain('left ~/.local/bin/one-launcher');
+            expect(out).toContain(`left ~/.local/bin/${one}`);
         } finally {
             rmSync(home, { recursive: true, force: true });
         }

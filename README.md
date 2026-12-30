@@ -71,8 +71,13 @@ Those two on Windows, beside Linux:
 - They have been checked place by place, not played through: later dungeons' items, other forms and
   randomizer files haven't been watched on Windows.
 
-**Linux.** The project's site (linked at the top) gives a one-line install: it checks the release
-before it runs anything, puts Mabel and its console launchers (`n64-mabel` and the like)
+**Linux.** On Linux, one line installs it. Run this in a terminal on the PC:
+
+```
+curl -fsSL https://raw.githubusercontent.com/mabelguide/mabelguide/v2.5.0/deploy/linux/install.sh | sh
+```
+
+The one-line install checks the release before it runs anything, puts Mabel and its console launchers (`n64-mabel` and the like)
 in your home folder, and starts it. It doesn't update itself: run the line again to update. To do
 it by hand, download `mabel-<version>.tar.gz` from the
 latest release and follow the

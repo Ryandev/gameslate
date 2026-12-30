@@ -1,8 +1,11 @@
 # Installing Mabel on Linux by hand
 
 These are the manual steps for a Linux PC (x86-64), moved here from the README when it was
-rewritten for players (#313). The one-line install (`docs/specs/linux-install.md`, offered on the
-project's site) does all of this for you; these steps are for doing it by hand. The phone must be
+rewritten for players (#313). The one-line install does all of this for you: in a terminal on the
+PC, run
+`curl -fsSL https://raw.githubusercontent.com/mabelguide/mabelguide/v2.5.0/deploy/linux/install.sh | sh`
+(the tag names the release it installs, and it checks that release before it runs anything:
+`docs/specs/linux-install.md`). These steps are for doing it by hand. The phone must be
 on the same network.
 
 1. Download `mabel-<version>.tar.gz` from the
@@ -50,30 +53,36 @@ on the same network.
    `n64-mabel`, `ps1-mabel`, `ngc-mabel` and `dreamcast-mabel` do the same for
    the system's N64, PS1, GameCube and Dreamcast launchers, and `ps3-mabel <game folder>`
    runs RPCS3's AppImage (`~/Applications/rpcs3.AppImage`) on a PS3 game, and
-   `xbox360-mabel <disc image>` runs EmuDeck's Xenia (under Proton) on an Xbox 360 game. A game Mabel knows
+   `xbox360-mabel <disc image>` runs EmuDeck's Xenia (under Proton) on an Xbox 360 game. Each is one
+   command with the game after it, such as `~/.local/bin/ps3-mabel <game folder>`, and needs the
+   program it starts to be there. A game Mabel knows
    but you started another way isn't read: the app says "Launch <game> through Mabel to read it",
    with that launch option.
 6. The release holds no plugins: Mabel downloads the ones named in `plugins-wanted.json` (step 1) the
    first time it starts, so a hand install that made no such file has none, and no game is supported
-   until you add them. Either make that file as step 1 says and start Mabel again after changing its
-   `installId`, or open the settings (the cog) on your phone, paste the plugin's manifest URL under
-   "Add plugin" (for a GitHub release,
-   `https://github.com/<owner>/<repo>/releases/latest/download/manifest.json`), check the games and
-   permissions it shows, and confirm. Plugins live in `~/.local/share/mabel/installed/`.
+   until you add them. There are two ways to add them:
+   - Make `plugins-wanted.json` as step 1 says (or change its `installId`, if it is there already)
+     and start Mabel again.
+   - Or open the settings (the cog) on your phone, paste the plugin's manifest URL under
+     "Add plugin" (for a GitHub release,
+     `https://github.com/<owner>/<repo>/releases/latest/download/manifest.json`), check the games and
+     permissions it shows, and confirm.
+
+   Plugins live in `~/.local/share/mabel/installed/`.
 7. To uninstall (the one-line install, or these steps), close Steam, then run in a terminal on the PC:
    ```
    systemctl --user disable --now mabel.service
    rm -f ~/.config/systemd/user/mabel.service ~/.local/bin/mabel
-   (cd ~/.local/bin && while read -r h n; do [ -e "$n" ] || [ -L "$n" ] || continue; [ ! -L "$n" ] && [ -f "$n" ] && echo "$h  $n" | sha256sum -c --status && rm "$n" || echo "left ~/.local/bin/$n"; done) < ~/.local/share/mabel/launchers.sha256
+   sh -c 'cd ~/.local/bin && { [ -f ~/.local/share/mabel/launchers.sha256 ] && while read -r h n; do [ ! -L "$n" ] && [ -f "$n" ] && echo "$h  $n" | sha256sum -c --status && rm -f "$n"; done < ~/.local/share/mabel/launchers.sha256; for f in *-mabel *-mabel.new; do if [ -e "$f" ] || [ -L "$f" ]; then echo "left ~/.local/bin/$f"; fi; done; }'
    systemctl --user daemon-reload
    ~/.local/share/mabel/gs-steam-entry shortcut remove && rm -rf ~/.local/share/mabel
    ```
    The first stops the service and takes it out of your login; the second removes the unit and the
    `mabel` command; the third removes the console launchers (`n64-mabel` and the like) the
    one-line install put in `~/.local/bin`, each only if it is still the file the install recorded
-   (one you changed, copied there by hand, or that is now a link, stays and its name is printed, as does any
-   `<name>.new` the install left beside it: delete those yourself; with a hand install there is
-   no record, so it prints an error and removes none); the last takes Mabel out of Steam, if you
+   (one you changed, copied there by hand, or that is now a link stays, and so does a `<name>.new`
+   you changed; the line prints the name of everything of that kind still there, so with a hand
+   install, which has no record, it removes none and names them all: delete those yourself); the last takes Mabel out of Steam, if you
    added it there (Steam has to be closed, or it says so and stops), then removes the program folder, which also holds the
    plugins you added (`installed`), map builds (`local-assets`) and `downloads`. Your notes, pins
    and settings (`~/.config/mabel`) and cache (`~/.cache/mabel`) stay: delete them too to
