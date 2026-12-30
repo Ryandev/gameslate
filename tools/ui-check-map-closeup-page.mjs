@@ -6,7 +6,8 @@
 
 /** `window.closeUpWatch`: `made` (every Image the page made), `asks` (each close picture's address
  * as it is set: its id, the zoom as a multiple of the whole map, whether a zoom is going), and
- * `held()` (the ids of the made pictures that still hold a src, one decoding included). */
+ * `held()` (the ids of the made close pictures that still hold a src, one decoding included; the
+ * page's other pictures, the base map's among them, are not the Map's close ones and are left out). */
 export function installWatch({ fitted }) {
     const made = [];
     const asks = [];
@@ -40,8 +41,6 @@ export function installWatch({ fitted }) {
         made,
         asks,
         held: () =>
-            made
-                .filter(img => img.hasAttribute('src'))
-                .map(img => idOf(img.getAttribute('src')) ?? '?'),
+            made.map(img => idOf(img.getAttribute('src') ?? '')).filter(id => id !== undefined),
     };
 }
