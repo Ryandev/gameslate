@@ -75,6 +75,8 @@ const SPOTS = {
     cross: [40, 40],
 };
 const LATER_SPOT = [160, 110];
+/* either side of where the paper's two halves meet: half a picture pixel left off would show here */
+const SEAM = { topLeft: [99.7, 60], topRight: [100.3, 60] };
 
 /* runs in the page: a screenshot's colour at each point (CSS pixels) */
 async function coloursAt([src, points]) {
@@ -90,9 +92,9 @@ async function coloursAt([src, points]) {
     return points.map(([x, y]) => [...g.getImageData(x * k, y * k, 1, 1).data].slice(0, 3));
 }
 
-/* a mesh in 3D is drawn a little lighter (MAP-216) and a painted one a little stronger: near enough */
-const NEAR = 45;
-const isColour = (seen, want) => seen.every((n, i) => Math.abs(n - want[i]) < NEAR);
+/* a flat sheet is in the game's own colours, no lift (MAP-216): only the screenshot's rounding is let by */
+const NEAR = 2;
+const isColour = (seen, want) => seen.every((n, i) => Math.abs(n - want[i]) <= NEAR);
 
 async function openMap(browser, pages, { refused }) {
     const page = await browser.newPage({ viewport: { width: 1080, height: 810 } });
@@ -136,6 +138,13 @@ async function checkFlat(page, at, need) {
     const seen = await spotColours(page, [...Object.values(SPOTS), LATER_SPOT]);
     names.forEach((name, i) =>
         need(isColour(seen[i], COLOURS[name]), `${at}: ${name} is drawn ${seen[i]}`),
+    );
+    const seam = await spotColours(page, Object.values(SEAM));
+    Object.keys(SEAM).forEach((name, i) =>
+        need(
+            isColour(seam[i], COLOURS[name]),
+            `${at}: a gap where two pieces meet, ${seam[i]} at the edge of ${name}`,
+        ),
     );
     need(
         isColour(seen.at(-1), COLOURS.bottomRight),

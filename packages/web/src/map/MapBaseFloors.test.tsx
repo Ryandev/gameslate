@@ -369,6 +369,24 @@ describe('MapBaseFloors', () => {
             expect(leaving()?.classList.contains('is-fading-out')).toBe(false);
         });
 
+        it('MAP-598: a floor whose mesh did not load has no canvas and does not hold the old one', () => {
+            const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
+            const over = (meshUnread: boolean) => ({
+                kind: 'mesh' as const,
+                gameId: 'g',
+                meshUnread,
+            });
+            show(floor('b1'), camera);
+            show(floor('f1'), camera, false, over(true));
+            act(() => {
+                vi.advanceTimersByTime(FADE_MS + 20);
+            });
+            expect(leaving()).toBeNull();
+            expect(host.querySelector('.map-webgl-canvas')).toBeNull();
+            show(floor('f1'), camera, false, over(false));
+            expect(host.querySelector('.map-webgl-canvas')).not.toBeNull();
+        });
+
         it('MAP-466: a floor whose plan is being fetched holds the old one until it comes', () => {
             const { camera } = fakeCamera({ u: 300, v: 200 }, 3);
             show(floor('b1'), camera);

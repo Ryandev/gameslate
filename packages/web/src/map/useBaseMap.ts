@@ -28,6 +28,10 @@ const PICTURE_TEXT: Record<MeshProblem, string> = {
 const NO_DRAWING_TEXT = 'This map couldn’t be loaded from the PC.';
 const NO_GRAPHICS_TEXT = 'This device can’t draw this map’s picture right now.';
 
+/** The floor's mesh file, told apart from every other game's, floor's and build's. */
+const meshKeyOf = (p: MapPartProps['p'], layer: MapLayer): string =>
+    `${p.gameId}:${layer.id}:${p.localAssetsRev ?? ''}:${p.localImageExt}`;
+
 type MeshRead = { cells: boolean; sheet: FlatSheet | null } | { problem: MeshProblem };
 
 /**
@@ -37,7 +41,7 @@ type MeshRead = { cells: boolean; sheet: FlatSheet | null } | { problem: MeshPro
 function useMeshRead(p: MapPartProps['p'], layer: MapLayer, wanted: boolean): MeshRead | null {
     const { gameId, localAssetsRev: rev = '', localImageExt: ext } = p;
     const [read, setRead] = useState<{ key: string; is: MeshRead } | null>(null);
-    const key = `${gameId}:${layer.id}:${rev}:${ext}`;
+    const key = meshKeyOf(p, layer);
     useEffect(() => {
         if (!wanted || !gameId) return;
         return keepLoadingMesh(
@@ -60,17 +64,41 @@ const meshIsPicture = (v: MapPartProps['v']): boolean =>
     v.base.hasMeshLayer &&
     (v.isTiltedOrRotated || (v.base.showRendered3d && !v.base.renderedMapUrl));
 
+/* what one floor's picture was refused for; every other reason is the device's, whatever the floor */
+const isOnePictures = (why: MapNotDrawn): boolean => why === 'upload-refused' || why === 'gl-error';
+
+/** Whether 3D graphics are out for the floor shown: a refused picture is out for its own mesh alone (MAP-600). */
+function useNoGraphics(meshKey: string) {
+    const [deviceRefuses, setDeviceRefuses] = useState(false);
+    const [refusedKey, setRefusedKey] = useState<string | null>(null);
+    return {
+        noGraphics: deviceRefuses || refusedKey === meshKey,
+        onNoGraphics: useCallback(
+            (why: MapNotDrawn) => {
+                postMapNotDrawn(why);
+                if (isOnePictures(why)) setRefusedKey(meshKey);
+                else setDeviceRefuses(true);
+            },
+            [meshKey],
+        ),
+        retry: () => {
+            setDeviceRefuses(false);
+            setRefusedKey(null);
+        },
+    };
+}
+
 /** The floor's mesh for `useBaseMap`: what was read of it, and what the Map says when it can't draw. */
 function useFloorMesh(p: MapPartProps['p'], v: MapPartProps['v'], layer: MapLayer, hides: boolean) {
     const isPicture = meshIsPicture(v);
     const read = useMeshRead(p, layer, v.base.hasMeshLayer && (hides || isPicture));
-    const [noGraphics, setNoGraphics] = useState(false);
+    const { noGraphics, onNoGraphics, retry } = useNoGraphics(meshKeyOf(p, layer));
     const sheet = read && 'sheet' in read ? read.sheet : null;
+    const readProblem = read && 'problem' in read ? read.problem : null;
     const problem = ((): PictureProblem | null => {
         if (!isPicture) return null;
-        if (noGraphics && !sheet)
-            return { text: NO_GRAPHICS_TEXT, retry: () => setNoGraphics(false) };
-        return read && 'problem' in read ? { text: PICTURE_TEXT[read.problem], retry: null } : null;
+        if (noGraphics && !sheet) return { text: NO_GRAPHICS_TEXT, retry };
+        return readProblem ? { text: PICTURE_TEXT[readProblem], retry: null } : null;
     })();
     return {
         /* a flat sheet needs no 3D graphics, so a device that has none draws it all the same */
@@ -78,12 +106,11 @@ function useFloorMesh(p: MapPartProps['p'], v: MapPartProps['v'], layer: MapLaye
         sheet,
         /* not read yet: no 3D canvas is made for what may turn out to be a flat sheet */
         pending: isPicture && read === null,
+        /* nor for one that couldn't be read; apart from `pending`, which holds the floor before it */
+        unread: isPicture && readProblem !== null,
         cells: read && 'cells' in read && hides ? read.cells : null,
         problem,
-        onNoGraphics: useCallback((why: MapNotDrawn) => {
-            postMapNotDrawn(why);
-            setNoGraphics(true);
-        }, []),
+        onNoGraphics,
     };
 }
 
@@ -149,6 +176,7 @@ export function useBaseMap(
         kind,
         sheet: mesh.sheet,
         meshPending: mesh.pending,
+        meshUnread: mesh.unread,
         pictureProblem:
             mesh.problem ??
             painted.problem ??

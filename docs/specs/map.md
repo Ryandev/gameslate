@@ -792,7 +792,9 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   most and leaves black and white as they are, and a texel stays a hard, sharp square when zoomed
   in close, where it was blurred. The same in Render and Hybrid, tilted or flat, and never in
   Outline. Only a mesh that is the floor's whole picture, with no rendered picture of its own: a
-  pack that paints its own pictures lifts them itself, and its mesh is left as it is. _(#529: "lift the brightness
+  pack that paints its own pictures lifts them itself, and its mesh is left as it is. A flat sheet
+  (MAP-598) is shown in the game's own colours, no lift: "just render as the game has" (the
+  maintainer, 2026-12-30). _(#529: "lift the brightness
   in Render and Hybrid alike and keep the texture sharp close up (it is dark and blurred today)")_
 - **MAP-217** Hybrid is never the Outline's fills or height shading: where the Map has no picture
   to put the lines over (a level that hides cells, while its plan or its picture's cells are not
@@ -1880,11 +1882,14 @@ outline would lose its lines, and in places it lies apart from where the player 
   repeated, no higher than 1% of their width: Silent Hill's paper maps and the marks on them) is drawn
   with ordinary images, at any tilt or turn, and never by the device's 3D graphics: a tilt only moves a
   flat picture's corners. It shows with 3D graphics refused, and its marks come and go by the cells they
-  name as before. No 3D canvas is made while the mesh is still being read. _(the maintainer, 2026-12-30,
+  name as before, and pieces that meet show no gap. No 3D canvas is made until the mesh has been read:
+  while the PC doesn't give it, the Map says MAP-586's words, never that the device can't draw. _(the maintainer, 2026-12-30,
   Silent Hill on an iPad: "nothing rendered other than waypoint")_
 - **MAP-599** A mesh drawn in 3D is drawn again on the frame after it loads, when the page is seen again
   and once its size on the screen has settled: a browser may drop a drawn frame without a word, and nothing else
   redraws a Map whose player stands still.
 - **MAP-600** A device that gives no context, refuses the shader or the picture, or reports an error on
   the first frame gets MAP-587's words and Retry over the plan, never a blank canvas, and the PC is told
-  which it was (REPORTS-56). The card is asked once a load, not each frame.
+  which it was (REPORTS-56). A refused picture or an error while drawing is that floor's alone: another
+  floor or game is still drawn in 3D. No context, no shader and contexts taken back are the device's,
+  for every floor until Retry. The card is asked once a load, not each frame.

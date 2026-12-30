@@ -34,7 +34,12 @@ window.mountMap = over => {
 
 const SHEET = `
 import { PAPER, sheetMesh } from './packages/web/src/testing/sheetMesh.ts';
-window.sheetBytes = raisedBy => [...sheetMesh(PAPER.map(p => (p.y ? { ...p, y: p.y + raisedBy } : p)))];
+/* the paper in two halves that meet down its middle, and the marks */
+const [paper, ...marks] = PAPER;
+const half = x => ({ ...paper, at: [x, 0, 100, 150], tile: [x, 0, 100, 150] });
+window.sheetBytes = raisedBy => [
+    ...sheetMesh([half(0), half(100), ...marks.map(p => ({ ...p, y: p.y + raisedBy }))]),
+];
 `;
 
 async function bundled(contents, root) {

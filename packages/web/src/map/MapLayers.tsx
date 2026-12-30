@@ -202,6 +202,8 @@ export type BaseMapProps = {
     sheet?: FlatSheet | null;
     /** the mesh is still being read: whether it is a flat picture isn't known yet */
     meshPending?: boolean;
+    /** the mesh didn't come, or can't be read: the Map says so, and it isn't known to be flat or not */
+    meshUnread?: boolean;
 };
 
 /**
@@ -221,10 +223,10 @@ function GroundStandIn({ stand, children }: { stand: ReactNode; children: ReactN
     );
 }
 
-/** The ground's picture; none while its mesh is being read, for no 3D canvas is made for what may be a flat sheet (MAP-598). */
+/** The ground's picture; none until its mesh is read, for no 3D canvas is made for what may be a flat sheet (MAP-598). */
 function GroundPicture(props: BaseMapProps) {
     const { kind, sheet } = props;
-    if (kind === 'mesh' && props.meshPending) return null;
+    if (kind === 'mesh' && (props.meshPending || props.meshUnread)) return null;
     if (kind !== 'sheet' || !sheet) return <BaseMapPicture {...props} />;
     const drawn = <MapFlatSheet sheet={sheet} view={props.view} cellView={props.cellView} />;
     return (

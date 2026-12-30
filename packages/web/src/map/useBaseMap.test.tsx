@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act } from 'react';
+import { act, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { guardNotNull, meshWithCells } from '@gameslate/sdk';
 import { useBaseMap } from './useBaseMap.js';
@@ -176,6 +176,17 @@ describe('MAP-585, MAP-586: a picture that does not load is asked for again, and
         unmount();
     });
 
+    it('makes no 3D canvas for a floor it could not read, so a device with none says the true reason (MAP-598)', async () => {
+        h.load.mockResolvedValueOnce(null).mockResolvedValue(cellMesh());
+        const { out, unmount } = watch(flat);
+        await pass(0);
+        /* not "being read": the floor before it isn't held through every retry */
+        expect(out.base).toMatchObject({ kind: 'mesh', meshUnread: true, meshPending: false });
+        await pass(1000);
+        expect(out.base).toMatchObject({ kind: 'mesh', meshUnread: false, meshPending: false });
+        unmount();
+    });
+
     it('says nothing of the picture in Outline, which draws none', async () => {
         h.load.mockResolvedValue(null);
         const { out, unmount } = watch(outlined);
@@ -257,6 +268,83 @@ describe('MAP-598: a mesh that is a flat picture is drawn as one, never by the 3
         await settle();
         expect(all.at(-1)).toMatchObject({ kind: 'mesh', meshPending: false, sheet: null });
     });
+});
+
+describe('MAP-600: a refused picture is that floor\u2019s alone, a device without 3D every floor\u2019s', () => {
+    const v = {
+        ...view,
+        base: { hasMeshLayer: true, showRendered3d: true, renderedMapUrl: null },
+        isTiltedOrRotated: false,
+        angles3d: { pitchDeg: 90 },
+    } as unknown as typeof view;
+    type Shown = { layer: typeof firstLayer; gameId: string };
+    const home: Shown = { layer: firstLayer, gameId: 'g1' };
+    const otherFloor: Shown = { ...home, layer: { ...firstLayer, id: 'f2' } };
+    const otherGame: Shown = { ...home, gameId: 'g2' };
+
+    async function shownAt() {
+        const out: { base?: ReturnType<typeof useBaseMap> } = {};
+        const go: { to?: (s: Shown) => void } = {};
+        function Floor() {
+            const [at, setAt] = useState(home);
+            go.to = setAt;
+            out.base = useBaseMap(mapPanelProps({ gameId: at.gameId }), v, at.layer, at.layer);
+            return null;
+        }
+        render(
+            <SpoilersProvider value={{ scope: EVERYTHING_SCOPE, reveal: () => {} }}>
+                <Floor />
+            </SpoilersProvider>,
+        );
+        await settle();
+        return {
+            out,
+            show: async (s: Shown) => {
+                act(() => go.to?.(s));
+                await settle();
+            },
+        };
+    }
+    beforeEach(() => {
+        h.load.mockImplementation(() => Promise.resolve(cellMesh()));
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('{}'))),
+        );
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it.each([
+        ['upload-refused', 'floor', otherFloor],
+        ['gl-error', 'floor', otherFloor],
+        ['upload-refused', 'game', otherGame],
+        ['gl-error', 'game', otherGame],
+    ] as const)('%s: another %s is drawn in 3D', async (why, _what, other) => {
+        const { out, show } = await shownAt();
+        act(() => out.base?.onNoGraphics(why));
+        expect(out.base?.kind).not.toBe('mesh');
+        expect(out.base?.pictureProblem?.text).toMatch(/This device can’t draw/);
+        await show(other);
+        expect(out.base).toMatchObject({ kind: 'mesh', pictureProblem: null });
+        /* back on the floor that was refused: still said, and Retry clears it */
+        await show(home);
+        expect(out.base?.kind).not.toBe('mesh');
+        act(() => out.base?.pictureProblem?.retry?.());
+        expect(out.base).toMatchObject({ kind: 'mesh', pictureProblem: null });
+    });
+
+    it.each(['no-context', 'no-shader', 'contexts-lost'] as const)(
+        '%s: every floor says so until Retry',
+        async why => {
+            const { out, show } = await shownAt();
+            act(() => out.base?.onNoGraphics(why));
+            await show(otherFloor);
+            expect(out.base?.kind).not.toBe('mesh');
+            expect(out.base?.pictureProblem?.text).toMatch(/This device can’t draw/);
+            act(() => out.base?.pictureProblem?.retry?.());
+            expect(out.base).toMatchObject({ kind: 'mesh', pictureProblem: null });
+        },
+    );
 });
 
 describe('MAP-586: a drawing that did not come leaves no blank Map unsaid', () => {

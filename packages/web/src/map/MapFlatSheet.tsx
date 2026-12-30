@@ -4,8 +4,8 @@ import type { FlatPiece, FlatSheet } from './flat-sheet.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { useLatest } from '../hooks/useLatest.js';
 
-/* left off each side of a piece, in its picture's pixels: at the very edge a browser may draw a line
- * of the piece beside it in the picture */
+/* left off each side of a piece's picture, in its pixels, and what is left stretched over the whole
+ * piece: at the very edge a browser may draw a line of the piece beside it in the picture */
 const EDGE_PX = 0.5;
 
 /** The SVG matrix that lays a piece's pixels where the view, however tilted, shows the piece. */
@@ -55,11 +55,10 @@ export function MapFlatSheet({
                 return (
                     <g key={i} transform={pieceTransform(piece, view)}>
                         <svg
-                            x={EDGE_PX}
-                            y={EDGE_PX}
-                            width={w}
-                            height={h}
+                            width={piece.tile[2]}
+                            height={piece.tile[3]}
                             viewBox={`${x + EDGE_PX} ${y + EDGE_PX} ${w} ${h}`}
+                            preserveAspectRatio="none"
                         >
                             <image
                                 href={sheet.pictureUrl}
