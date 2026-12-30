@@ -52,4 +52,10 @@ runaway watchdog killing about 650 test runs (`unattended-work.md`).
   demo or Windows) and have nothing to say about a mutant.
 - **Incremental mode, kept in the Actions cache** (`stryker.config.mjs`): only mutants whose code
   or tests changed since the last night are re-run.
+- **What the score leaves out (2026-12-30, #1121).** Mutants in code that runs once, as its file
+  loads (schemas, tables): no one test owns them, so each would run every test, and on the web they
+  were 8% of the mutants and three quarters of the time. And what only the two files in `LEFT_OUT`
+  would notice shows as a survivor.
+- **First scores (2026-12-30):** sdk 66.62%, daemon 79.17%, web 76.24%. The floors are still 0: raising
+  them is a change of its own.
 - **The plugin repos** (n64, ps1 first, through the sdk template) are a later change.
