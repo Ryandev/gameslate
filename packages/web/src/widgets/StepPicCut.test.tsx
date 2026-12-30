@@ -233,6 +233,24 @@ describe('SPOILERS-85: the spot is kept only where the pin’s own room is drawn
         expect(r.container.querySelector('.step-grid .step-pic-ring')).toBeNull();
     });
 
+    it('SPOILERS-85: a pin that names no cell takes a room the layer names, never a cell area it does not', async () => {
+        /* Castlevania's drawings carry an area per square under ids the layer doesn't name; one covers the pin's point */
+        const svg = SVG(
+            [rect('a', 0), rect('b', 30), rect('c', 60)].join('') +
+                '<g data-cell-areas="1"><rect data-cell="sq-9" x="30" y="0" width="30" height="100"/></g>',
+        );
+        for (const flags of [{ a: true }, { a: true, b: true }]) {
+            const { r } = await draw({ wide: true, flags, noPinCell: true, svg });
+            /* the pin's point lies in room b: found through b, so the view is pinned on it */
+            expect(cells(r, '.step-grid')).toEqual(['a', 'b']);
+            expect(
+                r.container.querySelector<HTMLElement>('.step-grid .step-pic-cut')?.style
+                    .aspectRatio,
+            ).toBe('100 / 100');
+            r.unmount();
+        }
+    });
+
     it('SPOILERS-85: a pin that names no cell and lies in no room draws the rooms whole, no ring', async () => {
         const { r } = await draw({
             wide: true,

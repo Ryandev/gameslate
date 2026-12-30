@@ -1,4 +1,10 @@
-import { cellViewFor, layerHidesCells, type CellView, type SpoilerLevel } from '@gameslate/sdk';
+import {
+    cellViewFor,
+    layerHidesCells,
+    layerNamesCell,
+    type CellView,
+    type SpoilerLevel,
+} from '@gameslate/sdk';
 import { useVectorFloorplan } from '../hooks/useVectorFloorplan.js';
 import { shownClipShapes } from '../map/MapRenderedCells.js';
 import { useSpoilers } from './Spoilers.js';
@@ -33,7 +39,12 @@ function viewWithSpot(
 /* a pin naming no cell is in the room the drawing has at its point */
 function cellOfPin(cells: PlaceCells, plan: ParsedVectorFloorplan, at: PlacePicture['at']) {
     const [vbW, vbH] = cells.viewBox;
-    return cells.pinCell ?? (at ? findCellAt(plan, at.fu * vbW, at.fv * vbH) : undefined);
+    return (
+        cells.pinCell ??
+        (at
+            ? findCellAt(plan, at.fu * vbW, at.fv * vbH, c => layerNamesCell(cells.layer, c))
+            : undefined)
+    );
 }
 
 interface CutInput {

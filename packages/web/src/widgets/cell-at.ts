@@ -75,10 +75,17 @@ function covers(shape: VectorShape, u: number, v: number): boolean {
     }
 }
 
-/** The cell whose area holds (u, v) in the drawing's own units; a cell's own area first. */
-export function findCellAt(plan: ParsedVectorFloorplan, u: number, v: number): string | undefined {
+/** The cell whose area holds (u, v) in the drawing's own units; a cell's own area first. Only cells the
+ * layer names count (`named`), as in the Map's own cut: a drawing may carry areas under ids the layer
+ * doesn't name (Castlevania's squares), and a pin lifted there would never be drawn. */
+export function findCellAt(
+    plan: ParsedVectorFloorplan,
+    u: number,
+    v: number,
+    named: (cell: string) => boolean,
+): string | undefined {
     const tagged = [...plan.cellAreas, ...plan.shapes].filter(
-        s => s.cell !== undefined && AREA_KINDS.has(s.kind),
+        s => s.cell !== undefined && named(s.cell) && AREA_KINDS.has(s.kind),
     );
     return tagged.find(s => covers(s, u, v))?.cell;
 }
