@@ -326,6 +326,10 @@ export function windowsHost(
             const answer = known();
             return answer.kind === 'known' ? null : cantTellText(lookupFailureText(answer.failure));
         },
+        foldersStamp: () => {
+            const answer = known();
+            return answer.kind === 'known' ? JSON.stringify(answer.folders) : answer.failure.why;
+        },
     };
 }
 
