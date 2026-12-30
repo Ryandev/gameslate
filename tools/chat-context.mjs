@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-chat-context-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-chat-context-'));
 try {
     const outfile = path.join(dir, 'main.mjs');
     await build({
