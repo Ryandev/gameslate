@@ -26,13 +26,13 @@ describe('the Linux uninstall commands', () => {
             mkdirSync(bin, { recursive: true });
             mkdirSync(join(home, '.local/share/gameslate'), { recursive: true });
             const sha = (text: string): string => createHash('sha256').update(text).digest('hex');
-            writeFileSync(join(bin, 'one-gameslate'), 'as installed\n');
-            writeFileSync(join(bin, 'two-gameslate'), 'changed by the player\n');
-            writeFileSync(join(bin, 'two-gameslate.new'), 'the release\n');
+            writeFileSync(join(bin, 'one-launcher'), 'as installed\n');
+            writeFileSync(join(bin, 'two-launcher'), 'changed by the player\n');
+            writeFileSync(join(bin, 'two-launcher.new'), 'the release\n');
             writeFileSync(join(bin, 'other-program'), 'not ours\n');
             writeFileSync(
                 join(home, '.local/share/gameslate/launchers.sha256'),
-                `${sha('as installed\n')}  one-gameslate\n${sha('what was installed\n')}  two-gameslate\n${sha('gone\n')}  three-gameslate\n`,
+                `${sha('as installed\n')}  one-launcher\n${sha('what was installed\n')}  two-launcher\n${sha('gone\n')}  three-launcher\n`,
             );
             /* a Mac has no sha256sum (Linux's own is what the line runs there): shasum stands in for it */
             const shim = join(home, 'shim');
@@ -44,13 +44,13 @@ describe('the Linux uninstall commands', () => {
                 env: { PATH: `${process.env.PATH ?? ''}:${shim}`, HOME: home },
                 encoding: 'utf8',
             });
-            expect(existsSync(join(bin, 'one-gameslate'))).toBe(false);
-            expect(existsSync(join(bin, 'two-gameslate'))).toBe(true);
-            expect(existsSync(join(bin, 'two-gameslate.new'))).toBe(true);
+            expect(existsSync(join(bin, 'one-launcher'))).toBe(false);
+            expect(existsSync(join(bin, 'two-launcher'))).toBe(true);
+            expect(existsSync(join(bin, 'two-launcher.new'))).toBe(true);
             expect(existsSync(join(bin, 'other-program'))).toBe(true);
-            expect(out).toContain('left ~/.local/bin/two-gameslate');
-            expect(out).not.toContain('one-gameslate');
-            expect(out).not.toContain('three-gameslate');
+            expect(out).toContain('left ~/.local/bin/two-launcher');
+            expect(out).not.toContain('one-launcher');
+            expect(out).not.toContain('three-launcher');
         } finally {
             rmSync(home, { recursive: true, force: true });
         }

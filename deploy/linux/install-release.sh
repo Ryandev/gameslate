@@ -124,7 +124,7 @@ leave() {
     echo "GameSlate install: it ended before it was done. $BACK_NOTE" >&2
   fi
   rm -f "$CMD_NEW" "$UNIT_NEW" "$UNIT_CHECK" "$WANTED_NEW" "$LAUNCHER_RECORD_NEW"
-  for left in $LAUNCH_PUT; do rm -f "$BIN/.gameslate-$left.new-$$"; done
+  for left in $LAUNCH_PUT; do rm -f "$BIN/.launcher-$left.new-$$"; done
   [ -z "$STATUS" ] || rm -f "$STATUS"
   chmod -R u+rwX "$NEW" 2> /dev/null || true
   rm -rf "$NEW"
@@ -270,7 +270,7 @@ remove_stale() {
 }
 # a stale .old-* is not among them: it can be all that is left of the old install, and goes only once
 # this run's new install has answered
-remove_stale "$DATA"/.new-* "$BIN"/.gameslate.new-* "$BIN"/.gameslate-*.new-* "$BIN"/gameslate.back-* "$BIN"/*-gameslate.back-* "$BIN"/*-gameslate.new.back-* "$UNIT_DIR"/.gameslate.service.new-* "$UNIT_DIR"/.gameslate.service.desktop-* "$UNIT_DIR"/gameslate.service.back-*
+remove_stale "$DATA"/.new-* "$BIN"/.gameslate.new-* "$BIN"/.launcher-*.new-* "$BIN"/gameslate.back-* "$BIN"/*-gameslate.back-* "$BIN"/*-gameslate.new.back-* "$UNIT_DIR"/.gameslate.service.new-* "$UNIT_DIR"/.gameslate.service.desktop-* "$UNIT_DIR"/gameslate.service.back-*
 
 # --- the plugin choice (PLUGINS-05, 27, 86 to 88): made ready here, moved in with the swap ------------
 # The daemon reads it once, when it starts. A list or none is written when given; the default (all of
@@ -323,7 +323,7 @@ launcher_recorded() {
 for src in "$HERE"/bin/*; do
   [ -f "$src" ] || continue
   name="${src##*/}"
-  [ "$name" != gameslate ] || continue
+  [ "$name" != "$(basename "$BIN/gameslate")" ] || continue
   LAUNCHERS="$LAUNCHERS $name"
   same_file "$src" "$BIN/$name" && continue
   put="$name"
@@ -336,7 +336,7 @@ for src in "$HERE"/bin/*; do
     fi
   fi
   LAUNCH_PUT="$LAUNCH_PUT $put"
-  ready_file "$src" "$BIN/$put" "$BIN/.gameslate-$put.new-$$" 755
+  ready_file "$src" "$BIN/$put" "$BIN/.launcher-$put.new-$$" 755
 done
 # the record after this run: the old lines of launchers this release no longer holds or the player
 # kept, and a line for each the release's copy is (or is now) in its place
@@ -535,7 +535,7 @@ if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$CHOICE$LAUNCH_PUT$NEW_RECORD" ];
   fi
   for put in $LAUNCH_PUT; do
     LAUNCH_SWAPPED="$LAUNCH_SWAPPED $put"
-    mv -f "$BIN/.gameslate-$put.new-$$" "$BIN/$put" || swap_failed "put $put in place"
+    mv -f "$BIN/.launcher-$put.new-$$" "$BIN/$put" || swap_failed "put $put in place"
   done
   if [ -n "$NEW_RECORD" ]; then
     RECORD_SWAPPED=yes

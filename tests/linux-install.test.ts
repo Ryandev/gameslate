@@ -1808,18 +1808,19 @@ describe('the console launchers', () => {
     /* the installer inside an unpacked release, run by hand against an install that already has Node */
     const runIn = (pc: Pc, built: Built, extra: Record<string, string> = {}): Promise<Run> => {
         const sha = read(dataOf(pc), 'node/.gameslate-node-sha256').toString().trim();
-        const installer = path.join(
-            built.dirs.stage,
-            `gameslate-${built.version}/install-release.sh`,
-        );
+        const installer = path.join(built.dirs.stage, releaseFolder(built), 'install-release.sh');
         return pc.run(
             extra,
             [],
             `sh "${installer}" --node "${path.join(dataOf(pc), 'node')}" --node-sha256 ${sha} < /dev/null\n`,
         );
     };
+    const releaseFolder = (built: Built): string => {
+        const { version } = built;
+        return `gameslate-${version}`;
+    };
     const stageBin = (built: Built, ...rest: string[]): string =>
-        path.join(built.dirs.stage, `gameslate-${built.version}/bin`, ...rest);
+        path.join(built.dirs.stage, releaseFolder(built), 'bin', ...rest);
     const changed = (): Record<string, string> => ({
         [first]: '#!/bin/sh\n# the next first\n',
         [second]: '#!/bin/sh\n# the next second\n',
@@ -1918,7 +1919,7 @@ describe('the console launchers', () => {
         expect((await pc.run()).code).toBe(0);
         const installer = read(LINUX, 'install-release.sh').toString();
         for (const name of names) expect(installer, name).not.toContain(name);
-        const added = 'zz-gameslate';
+        const added = 'zz-launcher';
         const failing = build('1.3.0');
         write(stageBin(failing, added), '#!/bin/sh\n# added\n', 0o644);
         write(path.join(pc.state, 'restart-fails-once'), '');
