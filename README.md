@@ -42,6 +42,9 @@ app's Settings.
 
 ## Install
 
+Get it from the [latest release](https://github.com/mabelguide/mabelguide/releases/latest). The releases up
+to 2.4.2 are early builds under the old name.
+
 Both Linux and Windows are supported. The phone or tablet must be on the same network as the PC.
 
 **Windows.** Download `Mabel-<version>-Setup.exe` from the
