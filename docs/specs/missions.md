@@ -406,7 +406,7 @@
   the player had them, and the Hint too. When every chapter's `when` reads unmet, the page says this
   game mode isn't one the walkthrough knows, as it does for an unknown variant. _(#1129; review,
   2026-12-29: Next jumped to a later step both stories share)_
-- **MISSIONS-71** A chapter left out counts as not reached for the names a level keeps back
+- **MISSIONS-71** A chapter left out, its `when` unmet or not readable, counts as not reached for the names a level keeps back
   (SPOILERS-07), as a chapter ahead does, unless one that is there and may be named has the same title
   (a leading article, quotes and case aside, as names are matched). A
   title that names a gated thing is safe under its own `when`, or its chapter's, as a chip's text
@@ -415,4 +415,5 @@
   declare. `playAsNext(catalogue, story)` plays one story, the condition that makes it the one
   played (or a `{ ref }` to one of the catalogue's) held from the start. It throws when a step still
   waits for a story at the end, when no step is there at all, and on a variant the catalogue
-  doesn't declare: a test that never played a step would pass. _(#1129)_
+  doesn't declare: a test that never played a step would pass. With no `variants` declared the pack
+  check still allows any name, but the story may name only a variant some `when` of the walkthrough does. _(#1129)_

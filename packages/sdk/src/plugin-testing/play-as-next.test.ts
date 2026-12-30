@@ -116,7 +116,12 @@ describe('MISSIONS-72: a walkthrough of several stories', () => {
 
     it('throws when every step waits for a story and none is given', () => {
         expect(() => playAsNext(stories)).toThrow(/give the story to play/);
-        expect(() => playAsNext(stories, { variant: 'third' })).toThrow(/no step .* is there/);
+        const third = { id: 'third', label: 'Third' };
+        const declared = {
+            ...stories,
+            variants: [third, { id: 'first', label: 'First' }, { id: 'second', label: 'Second' }],
+        };
+        expect(() => playAsNext(declared, { variant: 'third' })).toThrow(/no step .* is there/);
     });
 
     const [cave] = stories.walkthrough?.chapters ?? [];
@@ -141,6 +146,26 @@ describe('MISSIONS-72: a walkthrough of several stories', () => {
         expect(() => playAsNext(shared, { variant: 'frist' })).toThrow(/frist is no variant/);
         const nested = { all: [{ variant: 'first' }, { not: { variant: 'secnod' } }] };
         expect(() => playAsNext(shared, nested)).toThrow(/secnod is no variant/);
+    });
+
+    it('with none declared, refuses a variant that no when of the walkthrough names', () => {
+        const { variants: _none, ...undeclared } = shared;
+        expect(() => playAsNext(undeclared, { variant: 'frist' })).toThrow(/frist is no variant/);
+        expect(playAsNext(undeclared, { variant: 'second' }).seen).toEqual(['s', 'b', 'd']);
+        const byChapter: Catalogue = {
+            ...undeclared,
+            walkthrough: {
+                chapters: [
+                    {
+                        id: 'z',
+                        title: 'Z',
+                        when: { not: { variant: 'third' } },
+                        steps: [step('s', 'Look')],
+                    },
+                ],
+            },
+        };
+        expect(() => playAsNext(byChapter, { variant: 'third' })).toThrow(/no step .* is there/);
     });
 
     it('takes a story by its name in the catalogue, and refuses a name it hasn’t', () => {

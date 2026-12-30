@@ -133,16 +133,28 @@ function gatedNames(cat: Catalogue): Gated[] {
 
 const STORY = 'the story to play';
 
-/** The catalogue and the story with their `{ ref }`s written out; refuses a variant not declared. */
+/** The variants a story may name: the catalogue's, or with none declared those a `when` names. */
+function knownVariants(cat: Catalogue): Set<unknown> {
+    if (cat.variants) return new Set(cat.variants.map(v => v.id));
+    const named = new Set<unknown>();
+    const chapters = cat.walkthrough?.chapters ?? [];
+    for (const { when } of [...chapters, ...chapters.flatMap(c => c.steps)])
+        leaves(when, (key, leaf) => {
+            if (key === 'variant') named.add(leaf);
+        });
+    return named;
+}
+
+/** The catalogue and the story with their `{ ref }`s written out; refuses a variant not known. */
 function withStory(input: Catalogue, story: Condition | undefined) {
     if (!story) return { cat: resolveNamedConditions(input), story };
     const conditions = { ...input.conditions, [STORY]: story };
     const cat = resolveNamedConditions({ ...input, conditions });
     const resolved = cat.conditions?.[STORY];
+    const known = knownVariants(cat);
     leaves(resolved, (key, leaf) => {
-        const isKnown = !cat.variants || cat.variants.some(v => v.id === leaf);
         guard(
-            key !== 'variant' || isKnown,
+            key !== 'variant' || known.has(leaf),
             () => `${STORY}: ${String(leaf)} is no variant of this catalogue`,
         );
     });
@@ -172,7 +184,8 @@ function guardAllPlayed(cat: Catalogue, state: GameState, seen: readonly string[
  * A game with several stories is played once for each: `story` is what makes a story the one played
  * (`{ variant: 'second' }`, or a `{ ref }` to one of the catalogue's), held from the start. Throws,
  * rather than pass on steps never played (MISSIONS-72), when a step still waits for a story at the
- * end, when none is there at all, and on a variant the catalogue doesn't declare.
+ * end, when none is there at all, and on a variant the catalogue doesn't declare (with none
+ * declared, one no `when` of the walkthrough names).
  */
 export function playAsNext(
     input: Catalogue,

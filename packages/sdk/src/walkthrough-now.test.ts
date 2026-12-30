@@ -282,6 +282,13 @@ describe('MISSIONS-71: what a left-out chapter’s title and a story’s own tex
         },
     );
 
+    it('keeps back a chapter left out while its story is unread, as a chapter ahead is', () => {
+        const over = { variant: undefined };
+        const unread = kept({ ...base, walkthrough }, 'found', ['gate'], over);
+        expect(unread).toEqual(['The prison', 'The tower', 'The end']);
+        expect(kept({ ...base, walkthrough }, 'left', ['gate'], over)).toEqual([]);
+    });
+
     it('keeps the title of a later shared chapter back while the story is unread', () => {
         const said = kept({ ...base, walkthrough }, 'found', ['gate'], { variant: undefined });
         expect(said).toContain('The end');

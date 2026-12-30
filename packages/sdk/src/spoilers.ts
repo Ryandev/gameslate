@@ -284,10 +284,12 @@ function unseenChapters(
     unseen: (key: string, facts: SpoilerFacts) => boolean,
 ): string[] {
     const reach = walkthroughReach(walkthrough, state, ctx);
+    /* left out, its story another or unread, is not reached; a title screen knows nothing */
+    const leftOut = saveReadIn(state) ? 'unmet' : 'unknown';
     const chapters = walkthrough.chapters.map(c => {
         const there = chapterThere(c, state, ctx);
         const isUnseen = unseen(spoilerKey.chapter(c.id), {
-            found: there === 'met' ? reach.chapter(c.id) : there,
+            found: there === 'met' ? reach.chapter(c.id) : leftOut,
             safe: safeOf(c.revealWhen, state, ctx),
             kind: 'title',
         });

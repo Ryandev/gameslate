@@ -6,5 +6,6 @@
   themselves. While a step whose `when` can't be read may come first, `findNextStep` gives null, and
   `readNext` tells that (`unread`) from nothing left (`none`). `playAsNext(catalogue, story)` in
   `@gameslate/sdk/testing` plays one story at a time, and throws when a step waits for a story it
-  wasn't given. A pack without `when` is unchanged. **A plugin that sets a walkthrough `when` sets `minSdk` to this
+  wasn't given. With stories told apart by a flag or a counter it can't tell that one was forgotten,
+  so pass each one. A pack without `when` is unchanged. **A plugin that sets a walkthrough `when` sets `minSdk` to this
   version**: the schema is strict, so an older core refuses it.
