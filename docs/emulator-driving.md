@@ -1181,6 +1181,35 @@ ssh "$MABEL_PC" .local/bin/gs-game save-import <save.VMS>               # a Drea
 ssh "$MABEL_PC" .local/bin/gs-game save-import <title id folder>       # an Xbox 360 title's saves into the headless Xenia's content
 ```
 
+**A game with no Steam shortcut** is named in a file of ours on the PC, so nothing has to restart
+Steam: `~/.local/share/mabel-dev/headless-games.json`, a list read beside Steam's own.
+
+```json
+[
+  {
+    "appId": 901,
+    "name": "Moon Cavern headless",
+    "exe": "/home/user/.local/bin/ps1-mabel",
+    "startDir": "/home/user",
+    "launchOptions": "\"/home/user/discs/Moon Cavern.cue\""
+  }
+]
+```
+
+- All five fields, and no other. `exe` and `startDir` are full paths (no `~`); a path in
+  `launchOptions` is in quotes, for the shell reads it.
+- `exe` is the launch wrapper a shortcut of that console has (`ps1-mabel`, `ngc-mabel`), or Mabel
+  can't read the emulator. A console with none, such as the Super Nintendo: `exe` is
+  `/home/user/.local/bin/mabel` and `launchOptions` is `run -- /usr/bin/snes "<cartridge file>"`.
+- `appId` is ours to pick, from 1 to 999: Steam gives its shortcuts numbers above two billion. `name`
+  is one no part of which finds a game of the player's: `gs-game` takes part of a name and refuses two
+  that fit ("Final Fantasy VI" is in "Final Fantasy VII").
+- `gs-game list` marks these `headless-only`, and `launch` refuses them. Every other command takes them
+  like a shortcut: the same headless profiles, never the player's, and the same record of the run, so the
+  check runner knows it for an agent's.
+- A broken file, or an app id or a name that Steam's list has too, stops every `gs-game` command that
+  takes a name, and says which entry.
+
 **A recipe** is a `.steps` file in the emulator recipes' format (`parseStepsFile`: a step a line or
 several split by commas, `#` comments), timed by the clock (`common/headless-recipe.ts`):
 

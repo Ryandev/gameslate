@@ -2,7 +2,9 @@
 # Start or stop a game on the PC for testing: through its Steam shortcut the way the user would
 # (so N64 games run under the Mabel wrapper), or headless, with the screen off. The maintainer
 # allowed agents to do this (2026-12-01, headless 2026-12-14; .claude/rules/gaming-pc.md).
-#   gs-game list              the non-Steam shortcuts: app id, name, game id
+#   gs-game list              the non-Steam shortcuts: app id, name, game id; then the games of ours that
+#                             Steam doesn't know (~/.local/share/mabel-dev/headless-games.json), marked
+#                             headless-only: every command but `launch` takes them
 #   gs-game launch <name>     start the shortcut whose name contains <name> (case-insensitive)
 #   gs-game quit              close RetroArch started from a shortcut, only one an agent launched
 #                             (never the player's); a headless one is left to `stop`
@@ -253,6 +255,7 @@ case "${1:-}" in
   list) shortcuts list ;;
   launch)
     match=$(match_one "${2:?usage: gs-game launch <name>}")
+    [ "$(cut -f3 <<<"$match")" != headless-only ] || { echo "$(cut -f2 <<<"$match") isn't in Steam's list, so Steam can't start it: use gs-game headless" >&2; exit 1; }
     echo "launching $(cut -f2 <<<"$match") ($(cut -f1 <<<"$match"))"
     DISPLAY="${DISPLAY:-:0}" steam -ifrunning "steam://rungameid/$(cut -f3 <<<"$match")" >/dev/null 2>&1 &
     ;;
@@ -422,5 +425,5 @@ case "${1:-}" in
     rm -f "$HEADLESS/$appid".{pid,start,display}
     echo "stopped $(cut -f2 <<<"$match")"
     ;;
-  *) sed -n '2,22p' "$0"; exit 1 ;;
+  *) sed -n '2,/^set -/{/^#/p}' "$0"; exit 1 ;;
 esac
