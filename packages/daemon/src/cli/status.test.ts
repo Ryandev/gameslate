@@ -58,7 +58,7 @@ describe('gameslate status', () => {
         expect(t.lines).toContain('  0 paired, 0 pairing codes waiting.');
         /* PAIRING-64 */
         expect(t.lines).toContain(
-            '  No main device yet: the first device to open GameSlate becomes it. Open http://localhost:4310/.',
+            '  No primary device yet: the first device to open GameSlate becomes it. Open http://localhost:4310/.',
         );
     });
 

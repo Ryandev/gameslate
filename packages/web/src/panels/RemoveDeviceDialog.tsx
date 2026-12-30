@@ -1,18 +1,18 @@
 /* Remove on the Devices list asks first, in the app's own popup (docs/specs/settings.md,
- * SETTINGS-742). The words of what goes are the Make main offer's too. */
-import type { PairedDeviceView } from '@gameslate/sdk';
+ * SETTINGS-742). The words of what goes are the Make primary offer's too. */
+import type { ListedDevice } from './device-names.js';
 import { removeGoes } from './MakeMainDialog.js';
 import { SettingsPopup } from './SettingsPopup.js';
 
 export function RemoveDeviceDialog(props: {
-    device: PairedDeviceView;
+    device: ListedDevice;
     onRemove: (id: string) => void;
     onDone: () => void;
 }) {
     const { device } = props;
     return (
         <SettingsPopup
-            title={`Remove ${device.name}?`}
+            title={`Remove ${device.label}?`}
             goes={removeGoes(device)}
             stays="Every other paired device stays paired."
             confirm="Remove"

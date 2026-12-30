@@ -7,7 +7,7 @@ export type RouteMethod = 'GET' | 'POST' | 'OPTIONS';
 
 /**
  * Who may use a route or send a WebSocket message (PAIRING-69, 27, 60): any device that can
- * connect (a short list: PAIRING-70), only a paired device or the PC, only the primary (the main device) or the PC, or only
+ * connect (a short list: PAIRING-70), only a paired device or the PC, only the primary (the primary device) or the PC, or only
  * the PC itself. Required on every route and message, so a new one is never open by default;
  * `handleHttp` and the WebSocket session refuse the rest.
  */

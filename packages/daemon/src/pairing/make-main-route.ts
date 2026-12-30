@@ -5,8 +5,8 @@ import type { Route } from '../http/routes.js';
 import type { Asker } from './pairing.js';
 import type { Main, PairingStore } from './store.js';
 
-/* POST /api/pairing/main { id } (PAIRING-79): the PC moves the main device to another paired
- * device. The PC's alone, so a lost or broken main device is not needed to replace it. */
+/* POST /api/pairing/main { id } (PAIRING-79): the PC moves the primary device to another paired
+ * device. The PC's alone, so a lost or broken primary device is not needed to replace it. */
 
 /** What the route needs of pairing. */
 export interface MainMover {
@@ -25,7 +25,7 @@ function reply(res: http.ServerResponse, status: number, body: unknown): void {
     res.end(JSON.stringify(body));
 }
 
-/* who the main device was, as the list names it: id and name only (PAIRING-111) */
+/* who the primary device was, as the list names it: id and name only (PAIRING-111) */
 function demotedAs(view: PairingView, before: Main): { id: string; name: string } | null {
     if (before.kind !== 'device' || view.asker !== 'pc') return null;
     const old = view.devices.find(d => d.id === before.id);
@@ -62,7 +62,7 @@ export function makeMainRoute(
                         return reply(res, 404, { error: "That device isn't paired any more." });
                     case 'already':
                         return reply(res, 409, {
-                            error: 'That device is already the main device.',
+                            error: 'That device is already the primary device.',
                         });
                     case 'made': {
                         const view = pairing.viewFor(asker);

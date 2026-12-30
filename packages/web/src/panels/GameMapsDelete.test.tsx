@@ -76,6 +76,7 @@ function page(entry: GameEntry, over: { mayChange?: boolean; job?: JobStatus | n
                 job={over.job ?? null}
                 api={pluginsApi()}
                 foldersError={null}
+                home={undefined}
             />
         </MayChange.Provider>,
     );

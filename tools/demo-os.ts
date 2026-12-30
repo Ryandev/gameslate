@@ -43,6 +43,8 @@ export const demoProcesses: OsProcesses = {
 
 const demoNetwork: OsNetwork = {
     isLanAddress: adapter => adapter !== 'lo' && !adapter.startsWith('lo'),
+    /* the first adapter's address is good enough for a demo */
+    defaultRoutes: () => Promise.resolve([]),
     pcOs: 'other',
     findsRunningGames: false,
     /* the demo binds no command port */

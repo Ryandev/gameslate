@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { PluginManifest } from '@gameslate/sdk';
 import { askableFolder } from '../game-folders/agreed-folders.js';
+import { resolvedFolder } from '../game-folders/game-folders.js';
 import type { PluginControl } from './control.js';
 import { FileGrants } from './file-grants.js';
 import { foldersOf } from './permission-host.js';
@@ -80,17 +81,16 @@ export function foundFolderPosts(
             const pc = control.pcFolders();
             if (!found || !pc.running) return 'nothing offers a folder for that game';
             const { pluginId, game } = found;
-            const before = foldersOf(control, gameId);
-            const problem = pc.running.answer(
-                { pluginId, game },
-                { id, use },
-                pc,
-                askableFolder(game, pc),
+            const scope = { pluginId, game };
+            const offer = pc.running.offer(scope, pc, askableFolder(game, pc));
+            const problem = pc.running.answer(scope, { id, use }, pc, askableFolder(game, pc));
+            if (problem !== null || !use || offer.kind !== 'offer') return problem;
+            /* a yes is the choice of a folder: a hold on this game's maps ends for it, one agreed to
+             * before and asked about again included (SETTINGS-671) */
+            const agreed = foldersOf(control, gameId).filter(
+                f => resolvedFolder(f, pc) === offer.dir,
             );
-            if (problem !== null || !use) return problem;
-            /* a yes is the choice of a folder: a hold on this game's maps ends for it (SETTINGS-671) */
-            const added = foldersOf(control, gameId).filter(f => !before.includes(f));
-            return control.permissions.folderAgreed(gameId, added);
+            return control.permissions.folderAgreed(gameId, agreed);
         },
     };
 }

@@ -7,10 +7,10 @@ import { forgetPlayer } from '../settings/forget-player.js';
 
 /*
  * Whether this page is let into the app at all (PAIRING-72). An unpaired device that finds GameSlate
- * has a main device gets one page and nothing else: the app is not mounted, so no WebSocket is
+ * has a primary device gets one page and nothing else: the app is not mounted, so no WebSocket is
  * opened and no request but `GET /api/pairing` (and the spend of a code) is sent. The page never
  * claims by itself: only the app's own opening does (PAIRING-59), and only when this door's own
- * opening read saw GameSlate with no main device.
+ * opening read saw GameSlate with no primary device.
  */
 
 /* as PAIRING-40's page asks while it waits to be paired */
@@ -19,7 +19,7 @@ const UNPAIRED_POLL_MS = 3000;
 export type PairingGate =
     /** the PC has not said yet: the page says it is connecting */
     | { kind: 'checking' }
-    /** the app is let in; `mayClaim` is whether this door saw no main device (PAIRING-59) */
+    /** the app is let in; `mayClaim` is whether this door saw no primary device (PAIRING-59) */
     | { kind: 'open'; mayClaim: boolean }
     /** the unpaired page; `hasMain` false says GameSlate was reset */
     | { kind: 'unpaired'; hasMain: boolean };

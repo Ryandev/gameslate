@@ -98,7 +98,7 @@ this network connect" in Settings, Share with another device, and open the link 
   complete list is in [docs/safety.md](docs/safety.md).
 - Out of the box only the PC itself can reach GameSlate. Once you turn sharing on, anyone on your
   network can connect, but a device sees nothing and changes nothing until you pair it on the PC.
-  Turn sharing off and only the PC reaches it again. The one exception is the very first device to open GameSlate on a new install or after a factory reset: it becomes the main device. Open GameSlate on the PC first and that is the PC.
+  Turn sharing off and only the PC reaches it again. The one exception is the very first device to open GameSlate on a new install or after a factory reset: it becomes the primary device. Open GameSlate on the PC first and that is the PC.
 - It is free and open source ([GNU GPL](#licence)): the code is in this repository. What it promises,
   and what holds each promise, is in [PRINCIPLES.md](PRINCIPLES.md).
 

@@ -3,9 +3,10 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pluginPermissions, type ReadPlace } from '@gameslate/sdk';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { recordRun } from '../assets/build-record.js';
-import { existingOfGame } from '../game-folders/agreed-folders.js';
+import { placesOfGame } from '../game-folders/agreed-folders.js';
 import { lookAtFolders, seenOnce } from '../game-folders/folder-checks.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { RunningFolders } from '../game-folders/running-folders.js';
@@ -43,6 +44,10 @@ afterEach(() => {
     vi.restoreAllMocks();
     fs.rmSync(home, { recursive: true, force: true });
 });
+
+/* the folders a list of places says are on the PC */
+const foundIn = (places: readonly ReadPlace[]) =>
+    places.filter(p => p.here === true).map(p => p.folder);
 
 /* every look at the disk the folder rule makes: the host's and the checks' own */
 function diskLooks(under?: string) {
@@ -525,7 +530,8 @@ describe('SETTINGS-655: a slow look is shared by the requests that waited for it
         const everything = full();
         vi.restoreAllMocks();
         const looks = diskLooks();
-        expect(existingOfGame(game, pc)).toEqual(['~/Games/g']);
+        const places = placesOfGame(game, pc, { pluginId: 'demo', paired: true });
+        expect(foundIn(places)).toEqual(['~/Games/g']);
         expect(looks()).toBeLessThan(everything);
         const found = lookForListing(
             pc,
@@ -533,7 +539,6 @@ describe('SETTINGS-655: a slow look is shared by the requests that waited for it
             () => {},
         );
         expect(found.checked).toEqual([]);
-        expect(found.existing.map(([, folders]) => folders)).toEqual([['~/Games/g']]);
     });
 });
 
@@ -561,6 +566,116 @@ describe('SETTINGS-679: the list is never more than the lifetime behind the disk
         fs.writeFileSync(path.join(home, 'Games', 'new', 'n.bin'), 'x');
         now += 2000;
         expect((await gameOf(control)).sources).toHaveLength(2);
+    });
+});
+
+describe('FILES-41: a folder the player switched off is said to be, on the PC or not', () => {
+    /* what the listing says of the game's two folders, one of them never on this PC */
+    const said = async (answers: (r: ReturnType<typeof rig>) => void) => {
+        const r = rig();
+        const game = r.control.manifests()[0]?.manifest.games[0];
+        if (game?.inputs[0]) game.inputs[0].folders = ['~/Games/g', '~/Games/later'];
+        answers(r);
+        const { plugins } = await answerListing(r.control, () => true);
+        const [plugin] = plugins;
+        const of = (places: readonly ReadPlace[] | undefined) =>
+            Object.fromEntries((places ?? []).map(p => [p.folder, [p.here, p.blocked]]));
+        expect(of(plugin?.files.places)).toEqual(of(plugin?.games[0]?.places));
+        return of(plugin?.games[0]?.places);
+    };
+
+    it('FILES-41: nothing is switched off until the player does', async () => {
+        expect(await said(() => {})).toEqual({
+            '~/Games/g': [true, undefined],
+            '~/Games/later': [false, undefined],
+        });
+    });
+
+    it('FILES-41: a folder that is blocked and gone is still off, by any name it has', async () => {
+        const blocked = await said(r => {
+            expect(r.control.opts.blocks.setFolder('~/Games/later', true, true)).toBeNull();
+        });
+        expect(blocked).toEqual({
+            '~/Games/g': [true, undefined],
+            '~/Games/later': [false, 'folder'],
+        });
+    });
+
+    it('FILES-41: with the game blocked, every folder of it is off', async () => {
+        const off = await said(r => {
+            expect(r.control.opts.blocks.setGame('g', true, true)).toBeNull();
+        });
+        expect(off).toEqual({ '~/Games/g': [true, 'game'], '~/Games/later': [false, 'game'] });
+    });
+
+    it('FILES-41: a folder switched off is off by itself, with its game blocked too', async () => {
+        const off = await said(r => {
+            expect(r.control.opts.blocks.setGame('g', true, true)).toBeNull();
+            expect(r.control.opts.blocks.setFolder('~/Games/later', true, true)).toBeNull();
+        });
+        expect(off).toEqual({ '~/Games/g': [true, 'game'], '~/Games/later': [false, 'folder'] });
+    });
+
+    it('FILES-41: while what was blocked can’t be read, no folder is said to be switched off', async () => {
+        const off = await said(() =>
+            fs.writeFileSync(path.join(configDir, 'reading-blocks.json'), '{'),
+        );
+        expect(off).toEqual({ '~/Games/g': [true, 'game'], '~/Games/later': [false, 'game'] });
+    });
+});
+
+describe('FILES-41: maps held keep a later folder off too', () => {
+    it('FILES-41: after the plugin’s maps are switched off, a folder that was never here is off', async () => {
+        const { control } = rig();
+        const game = control.manifests()[0]?.manifest.games[0];
+        if (game?.inputs[0]) game.inputs[0].folders = ['~/Games/g', '~/Games/later'];
+        control.setFeature('demo', 'assets', false);
+        const { places } = await gameOf(control);
+        const later = places?.find(p => p.folder === '~/Games/later');
+        expect(later).toMatchObject({ here: false, blocked: 'folder' });
+    });
+});
+
+describe('FILES-39: a hidden plugin’s folders are said to be on the PC, and no more', () => {
+    it('FILES-39: an empty folder of a hidden plugin is found, with nothing said of what is in it', async () => {
+        const { control, world } = rig();
+        fs.rmSync(path.join(games, 'g.bin'));
+        const listed = async () => {
+            const { plugins, hidden } = await ask(control);
+            return (plugins[0] ?? hidden[0])?.files.places?.map(p => [p.here, p.unused]);
+        };
+        const [plugin] = world.plugins;
+        if (!plugin) throw new Error('no plugin');
+        fs.symlinkSync(home, path.join(home, 'Games', 'out'));
+        const [input] = plugin.manifest.games[0]?.inputs ?? [];
+        if (input) input.folders = ['~/Games/g', '~/Games/out'];
+        expect(await listed()).toEqual([
+            [true, undefined],
+            [true, 'other'],
+        ]);
+        control.setLoaded({ ...world, plugins: [], assets: new Map(), hidden: [plugin] });
+        expect(await listed()).toEqual([
+            [true, undefined],
+            [true, undefined],
+        ]);
+    });
+});
+
+describe('GAMEDIR-54: the variable a game’s folder is looked for in is named', () => {
+    it('GAMEDIR-54: on the plugin’s page, and it is no permission an update asks about', async () => {
+        const r = rig();
+        const { manifest } = r.control.manifests()[0] ?? {};
+        const [game] = manifest?.games ?? [];
+        if (!manifest || !game) throw new Error('no game');
+        const lines = async () =>
+            (await answerListing(r.control, () => true)).plugins[0]?.mayRead.join('\n');
+        expect(await lines()).not.toContain('SHIP_HOME');
+        game.dataFolderEnv = 'SHIP_HOME';
+        now += 60_000;
+        expect(await lines()).toContain(
+            'Read one setting (environment variable) of Game while it runs, SHIP_HOME, to find the folder its files are in',
+        );
+        expect(JSON.stringify(pluginPermissions(manifest))).not.toContain('SHIP_HOME');
     });
 });
 

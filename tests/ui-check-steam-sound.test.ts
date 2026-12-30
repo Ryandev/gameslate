@@ -103,7 +103,7 @@ describe('STEAMENTRY-22: no check makes a real sound', () => {
                 f !== 'ui-check-muted-audio.mjs' &&
                 readFileSync(path.join(dir, f), 'utf8').includes('?steam'),
         );
-        expect(opening).toContain('ui-check-steam-qr.mjs');
+        expect(opening).toContain('ui-check-steam-settings.mjs');
         for (const f of opening)
             expect(readFileSync(path.join(dir, f), 'utf8'), f).toContain('installMutedAudio');
     });

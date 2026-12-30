@@ -6,6 +6,7 @@ import { blocksSummary, readingEntries } from '../attach/reading-view.js';
 import { replyNoStore } from '../http/reply-no-store.js';
 import type { Route } from '../http/routes.js';
 import type { PluginControl } from './control.js';
+import { listedPlaces } from './listed-places.js';
 import type { ListingLook, LookAsk } from './listing-look.js';
 import { SWITCHES_UNUSABLE } from './settings.js';
 
@@ -111,6 +112,8 @@ function listingOf(
     const blocks = opts.blocks.now();
     return {
         plugins: control.listed(look, paired, blocks),
+        /* what each `~` stands for, to draw a folder in full: a paired screen's only (FILES-38) */
+        ...(paired ? { home: pc.homePath } : {}),
         foldersError: pc.buildFoldersProblem,
         job: control.currentJob(),
         known: opts.install?.installer.knownList() ?? [],
@@ -120,7 +123,7 @@ function listingOf(
             version: m.version,
             files: agreedLines(opts.fileGrants.view(m), m, pc, {
                 paired,
-                existingOf: game => checks.existing(game, { pluginId: m.id, paired }),
+                placesOf: listedPlaces({ look, blocks }, { pluginId: m.id, paired }),
             }),
         })),
         refused: loaded.refused,

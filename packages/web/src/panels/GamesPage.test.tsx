@@ -412,7 +412,10 @@ describe('FILES-32, FILES-33, GAMEDIR-07: a game with no folder offered says why
     });
 
     it('SETTINGS-596, GAMEDIR-07: "No game files were found" is not said above a found folder, only without one; the found one is linked to', async () => {
-        const r = await pageOf({ lookedFor, found: { id: 'o1', folder: '~/Apps/soh', lines: [] } });
+        const r = await pageOf({
+            lookedFor,
+            found: { id: 'o1', folder: '~/Apps/soh', lines: [], places: [], asked: [] },
+        });
         expect(r.text()).toContain('A folder was found for Ship: it waits for your answer');
         expect(r.text()).not.toContain('No game files were found');
         expect(r.text()).not.toContain("We couldn't find");
@@ -430,7 +433,10 @@ describe('FILES-32, FILES-33, GAMEDIR-07: a game with no folder offered says why
         const sources = [
             { label: 'Place', folder: '@agreed', shown: '~/Apps/soh', blocked: false },
         ];
-        const r = await pageOf({ sources, found: { id: 'o1', folder: '~/Apps/soh', lines: [] } });
+        const r = await pageOf({
+            sources,
+            found: { id: 'o1', folder: '~/Apps/soh', lines: [], places: [], asked: [] },
+        });
         const link = [...r.container.querySelectorAll('a')].find(a =>
             a.textContent?.includes('Answer on its permissions page'),
         );

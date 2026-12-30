@@ -95,8 +95,8 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
 - **GAMEDIR-07** Nothing in the folder is read, listed to the player or counted before the player
   agrees; "No game files found in the usual places" isn't said above the offer. The game's permissions page says, under "Folder found" (SETTINGS-594), "Found a folder for <game>: <folder>. Build maps
   from it?" and "GameSlate remembers this folder for <game>." (on a device that may change plugins, PAIRING-16) with the one line of the files the game's maps are built from under that folder, and no other game's or folder's (SETTINGS-620), and the buttons "Use this
-  folder" and "Not this one". The folder is named as `shown` names every path (`~/…` inside the
-  home folder, else only its last part, WINDOWS-08); the full path goes to the log only.
+  folder" and "Not this one". The PC names the folder as `shown` names every path (`~/…` inside the
+  home folder, else only its last part, WINDOWS-08), and the page draws the `~` in full (FILES-38); the full path goes to the log only.
 - **GAMEDIR-08** The answer is one POST, `/api/plugins/game-folder`, from the PC's page or a paired
   device (`who: 'paired'`, PAIRING-16; own page and allowed host, like every changing route),
   naming the game, the offer's opaque id the listing carried, and yes or no. The listing carries
@@ -225,6 +225,15 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
 - **GAMEDIR-52** A no records the files it was answered for: the folder is offered again when the
   game declares a file beyond them, and not before. A no recorded without files (an older build's)
   is not asked again.
+- **GAMEDIR-53** An agreed folder that holds none of the files its yes was for, but some that an update
+  added, is not said to hold none of the game's files: it says it needs the yes again, in the words of
+  GAMEDIR-49 and SETTINGS-712, and nothing while the offer is up. One that holds none of the declared files
+  says so.
+- **GAMEDIR-54** The plugin's page names the variable the PC looks up in the running game to find the
+  folder of its files (`dataFolderEnv`), for each game whose maps it builds: "Read one setting (environment
+  variable) of Ocarina of Time while it runs, SHIP_HOME, to find the folder its files are in". It is no permission of
+  the plugin's code, which never sees the value: an update that names one asks nothing for it.
+  _(GAMEDIR-53, 54: the security review of the built page, 2026-12-29)_
 - **SETTINGS-712** The words of GAMEDIR-49 (`needs your yes again … start the game, then answer`)
   are said only while the answer can still be given by starting the game (#953, from the review of
   #945). After a no to the renewed offer, the agreement with no files recorded says instead
@@ -325,7 +334,7 @@ Nothing leaves the PC. What moves, who controls it, and where it goes:
 | The program's file path | the process table of the PC (the player's own program) | the folder rule, then the log in full; the screen as `shown` names it (home-relative, else the last part) |
 | The checked program's path (a PC game on Windows) | the daemon's own check of the running program (WINGAME-05), never the process's `exePath`, a plugin or a request | the folder rule, after the Allow only; shown as `shown` names it; the full path to the log only |
 | The `APPIMAGE` value and the declared variable's value | the program's own environment (whoever started it: the player) | only judged by the folder rule as a candidate; never shown unless it passes |
-| The declared variable's name (`dataFolderEnv`) | the plugin (hostile): `[A-Z][A-Z0-9_]{0,63}`, never `HOME`, `PATH`, `XDG_*`, `TMP*` or a name saying it is a secret (GAMEDIR-14) | the PC's own lookup in the process's environment; the name appears on no screen |
+| The declared variable's name (`dataFolderEnv`) | the plugin (hostile): `[A-Z][A-Z0-9_]{0,63}`, never `HOME`, `PATH`, `XDG_*`, `TMP*` or a name saying it is a secret (GAMEDIR-14) | the PC's own lookup in the process's environment; the name is said on the plugin's page (GAMEDIR-54) |
 | A candidate's verdict and reason | the core's fixed words | the player's screen (the cog, any device that can open Settings) |
 | The offer's id | the core (random, per found folder) | every device that can open Settings, with the folder as `shown`; the answer carries it back |
 | The agreed folder (real path) | the player's yes, to the id the PC offered | `game-folders.json` in the config folder (private file); devices get its hash name and `shown`, never the path; never in a report or link |

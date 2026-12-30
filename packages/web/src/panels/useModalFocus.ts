@@ -1,7 +1,7 @@
 import { useEffect, useState, type KeyboardEvent, type RefObject } from 'react';
 
 /* what a popup or sheet keeps the focus to and gives it back to (SETTINGS-161): shared by the
- * popup, the share sheet and the report sheet */
+ * popup and the report sheet */
 const FOCUSABLE =
     'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 

@@ -94,7 +94,7 @@ const App = appModule.PairedApp;
 const GatedApp = appModule.App;
 const UNPAIRED_HEADING = 'Pair this device';
 
-/* a PC that has no main device until a claim, and the calls it was asked */
+/* a PC that has no primary device until a claim, and the calls it was asked */
 function stubUnclaimedPc() {
     const calls: string[] = [];
     let claimed = false;
@@ -673,7 +673,7 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
         for (let i = 0; i < 4; i++) await act(async () => new Promise(r => setTimeout(r, 0)));
     };
     /** the PC's answer on /api/pairing: its own page; or, for a first device (`firstDevice`), "no
-     * main device" until the claim, then a main device */
+     * primary device" until the claim, then a primary device */
     const pairingAnswer = (url: string, firstDevice: boolean) =>
         !firstDevice
             ? { asker: 'pc', devices: [], pending: [], main: 'pc' }
@@ -688,7 +688,7 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
             pairingHeld?: boolean;
             refuse?: boolean;
             fails?: boolean;
-            /** the first device: the PC says "no main device" until its claim, which is held */
+            /** the first device: the PC says "no primary device" until its claim, which is held */
             claimHeld?: boolean;
         } = {},
     ) {
@@ -889,7 +889,7 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
         const release = stubPc({ claimHeld: true });
         const s = shell(STREAMING, consentState());
         await settle();
-        /* the PC has said "no main device", and the claim is on its way */
+        /* the PC has said "no primary device", and the claim is on its way */
         expect(spoilerUp(s.r)).toBe(false);
         expect(spoiler.mounts).toBe(0);
         release();

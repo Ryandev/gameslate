@@ -8,7 +8,7 @@ import { render } from '../testing/render.js';
 import { renderHook } from '../testing/renderHook.js';
 import { REFUSAL_WORDS, statusWords, updateBadge } from '../connection/updates.js';
 import { CORE_VERSION } from '../connection/version.js';
-import { UNPAIRED_NOTE } from './PairingSection.js';
+import { UNPAIRED_NOTE } from './pairing-notes.js';
 import { UpdatesSection, useUpdates, type UpdateAction } from './UpdatesSection.js';
 
 type View = UpdaterView;
@@ -77,7 +77,7 @@ describe('UpdatesSection', () => {
         expect(updateBadge({ kind: 'put-back', version: null })).toBe('Put back');
     });
 
-    it('UPDATES-07, 20: with no key or an unreadable record there is no switch, only the reason', () => {
+    it('UPDATES-07, UPDATES-20: with no key or an unreadable record there is no switch, only the reason', () => {
         for (const [kind, said] of [
             ['no-key', 'Updates are off: this build has no update key.'],
             ['state-unreadable', "Updates are off: the update record can't be read"],

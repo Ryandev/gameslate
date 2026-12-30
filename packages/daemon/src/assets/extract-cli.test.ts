@@ -12,6 +12,7 @@ import {
     parseExtractArgs,
 } from './extract-cli.js';
 import { MAX_INPUT_FILE_BYTES } from '../game-folders/input-folders.js';
+import { folderCheck } from '../attach/block-watch.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 
 describe('parseExtractArgs', () => {
@@ -224,13 +225,56 @@ describe('extractInputs', () => {
             const config = path.join(home, 'config');
             const blocks = new ReadingBlocks(config, () => {});
             const refuse = (folder: string) => blocks.folderProblem(folder);
-            expect(extractInputs(game, [], pc, refuse)).toMatchObject({ pick: 'folder' });
+            expect(
+                extractInputs(game, [], pc, { problem: refuse, withoutOff: read => read }),
+            ).toMatchObject({ pick: 'folder' });
             expect(blocks.setFolder('~/Games/g', true, true)).toBeNull();
-            expect(extractInputs(game, [], pc, refuse)).toBe(
+            expect(extractInputs(game, [], pc, { problem: refuse, withoutOff: read => read })).toBe(
                 '~/Games/g: that folder is blocked in Settings.',
             );
             fs.writeFileSync(path.join(config, 'reading-blocks.json'), '{broken');
-            expect(extractInputs(game, [], pc, refuse)).toMatch(/Can't read what you blocked/);
+            expect(
+                extractInputs(game, [], pc, { problem: refuse, withoutOff: read => read }),
+            ).toMatch(/Can't read what you blocked/);
+        } finally {
+            fs.rmSync(home, { recursive: true, force: true });
+        }
+    });
+
+    it('FILES-43: extract-assets leaves out a switched-off folder inside the offered one', () => {
+        const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-cli-')));
+        try {
+            const x = path.join(home, 'Games', 'x');
+            fs.mkdirSync(path.join(x, 'mods'), { recursive: true });
+            fs.writeFileSync(path.join(x, 'a.bin'), '');
+            fs.writeFileSync(path.join(x, 'mods', 'm.bin'), '');
+            const files = ['*.bin', 'mods/*.bin'];
+            const game = {
+                id: 'g',
+                title: 'G',
+                inputs: [{ label: 'x', folders: ['~/Games/x'], files }],
+                downloads: [],
+                builds: [],
+            };
+            const pc = gameFolderRoots(home, () => {}, {
+                ...posixHost,
+                buildFoldersProblem: () => null,
+            });
+            const config = path.join(home, 'config');
+            const inputs = () => extractInputs(game, [], pc, folderCheck(config, pc, false));
+            expect(inputs()).toMatchObject({
+                inputs: [path.join(x, 'a.bin'), path.join(x, 'mods', 'm.bin')],
+            });
+            const off = new ReadingBlocks(config, () => {});
+            expect(off.setFolder('~/Games/x/mods', true, true)).toBeNull();
+            expect(inputs()).toMatchObject({ inputs: [path.join(x, 'a.bin')] });
+            fs.rmSync(path.join(x, 'a.bin'));
+            expect(inputs()).toBe(
+                '~/Games/x: every file maps would be built from there is in a folder that is switched off.',
+            );
+            expect(extractInputs(game, [], pc, folderCheck(config, pc, true))).toBe(
+                "~/Games/x: this game's folders are off in Permissions.",
+            );
         } finally {
             fs.rmSync(home, { recursive: true, force: true });
         }
@@ -262,13 +306,15 @@ describe('extractInputs', () => {
             const refuse = (folder: string) =>
                 blocks.folderProblem(folder, f => resolvedFolder(f, pc));
             expect(blocks.setFolder('~/Games/link', true, true)).toBeNull();
-            expect(extractInputs(game, [], pc, refuse)).toBe(
+            expect(extractInputs(game, [], pc, { problem: refuse, withoutOff: read => read })).toBe(
                 '~/Games/g: that folder is blocked in Settings.',
             );
             /* a block on a folder that doesn't exist is compared as named */
             expect(blocks.setFolder('~/Games/link', false, true)).toBeNull();
             expect(blocks.setFolder('~/Games/gone', true, true)).toBeNull();
-            expect(extractInputs(game, [], pc, refuse)).toMatchObject({ pick: 'folder' });
+            expect(
+                extractInputs(game, [], pc, { problem: refuse, withoutOff: read => read }),
+            ).toMatchObject({ pick: 'folder' });
         } finally {
             fs.rmSync(home, { recursive: true, force: true });
         }

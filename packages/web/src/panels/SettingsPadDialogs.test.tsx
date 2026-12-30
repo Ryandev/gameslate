@@ -4,14 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { padKeys } from '../gamepad/arrowFocus.js';
 import { prompt } from '../testing/consent.js';
 import { questionData, questionPlugin } from '../testing/buildQuestion.js';
-import { pairingApi } from '../testing/pairing.js';
 import { ChoiceRows } from './ChoiceRows.js';
 import { AiHelpSheet } from './AiHelp.js';
 import { BuildQuestion } from './BuildQuestion.js';
 import { ReportSheet } from './ProblemReport.js';
-import { PairingSection } from './PairingSection.js';
 import { ReadQuestion } from './ReadQuestion.js';
-import { ShareSheet } from './ShareSheet.js';
 import { SettingsPopup } from './SettingsPopup.js';
 import { useSettingsInput } from './useSettingsInput.js';
 import { questionFor } from './buildQuestionRules.js';
@@ -81,31 +78,6 @@ const notGoingBack = async () => {
 };
 
 describe('a question over Settings answers its own Escape (STEAMENTRY-03)', () => {
-    it('STEAMENTRY-03: Factory reset’s question (an alert dialog) is a modal, opens on No, keeps the arrows inside it and closes on Escape or B, going back nowhere', async () => {
-        const host = mount(
-            <Page>
-                <PairingSection
-                    api={pairingApi({
-                        view: { asker: 'pc', devices: [], pending: [], main: 'pc' },
-                    })}
-                />
-            </Page>,
-        );
-        const open = [...host.querySelectorAll('button')].find(
-            b => b.textContent === 'Factory reset…',
-        );
-        act(() => open?.click());
-        const dialog = host.querySelector('[role="alertdialog"]');
-        expect(dialog?.getAttribute('aria-modal')).toBe('true');
-        expect(document.activeElement?.textContent).toBe('No');
-        act(() => void key('ArrowDown', {}, true));
-        act(() => void key('ArrowUp', {}, true));
-        expect(dialog?.contains(document.activeElement)).toBe(true);
-        act(() => void key('Escape', {}, true));
-        await notGoingBack();
-        expect(host.querySelector('[role="alertdialog"]')).toBeNull();
-    });
-
     it.each([
         [
             'the read question',
@@ -133,10 +105,6 @@ describe('a question over Settings answers its own Escape (STEAMENTRY-03)', () =
             },
         ],
         ['the AI set-up sheet', () => <AiHelpSheet topic="anthropic" onClose={() => {}} />],
-        [
-            'the share sheet',
-            () => <ShareSheet url="https://pc.local/" addressLink={null} onClose={() => {}} />,
-        ],
         [
             'the report sheet',
             () => <ReportSheet data={null} onClose={() => {}} onSent={() => {}} />,
@@ -186,14 +154,14 @@ describe('a question over Settings answers its own Escape (STEAMENTRY-03)', () =
     });
 });
 
-describe('the share sheet (STEAMENTRY-03)', () => {
-    it('STEAMENTRY-03: opens on Close, keeps the arrows and Tab inside it, and gives the focus back to what opened it', () => {
+describe('the report sheet (STEAMENTRY-03)', () => {
+    it('STEAMENTRY-03: opens with the focus in it, keeps the arrows and Tab inside it, and gives the focus back to what opened it', () => {
         const opener = document.createElement('button');
         document.body.append(opener);
         opener.focus();
         const host = mount(
             <Page>
-                <ShareSheet url="https://pc.local/" addressLink={null} onClose={() => {}} />
+                <ReportSheet data={null} onClose={() => {}} onSent={() => {}} />
             </Page>,
         );
         const inside = [
@@ -201,7 +169,7 @@ describe('the share sheet (STEAMENTRY-03)', () => {
                 '[role="dialog"] button, [role="dialog"] a[href]',
             ),
         ];
-        expect(document.activeElement?.getAttribute('aria-label')).toBe('Close');
+        expect(host.querySelector('[role="dialog"]')?.contains(document.activeElement)).toBe(true);
         for (let i = 0; i < inside.length + 2; i++) {
             act(() => void key('ArrowDown', {}, true));
             expect(host.querySelector('[role="dialog"]')?.contains(document.activeElement)).toBe(

@@ -3,8 +3,8 @@
  * Offline check of "Build the maps for <game>?" (docs/specs/first-run.md, FIRSTRUN-10, 13) at a
  * phone (390 px), an iPad (820 x 1180) and a short laptop (1280 x 480), in the real built CSS, with
  * Chromium. The real question is drawn over a page with the PC's answers stood in for, in two
- * looks: for a screen that may change plugins (the scrolling pop-up the share sheet uses) and for
- * one that may not (one line on the Map, no buttons). Twenty-four file lines and a very long title make it tall,
+ * looks: for a screen that may change plugins (a scrolling pop-up) and for
+ * one that may not (one line on the Map, no buttons). Twenty-four folders and a very long title make it tall,
  * so a pop-up that does not scroll fails on the short laptop. Measured with getBoundingClientRect: the pop-up lies
  * inside the screen, every button can be scrolled into the pop-up and the screen, buttons are a
  * finger's size (44 px), nothing is wider than the card, and a long game title does not push the
@@ -41,15 +41,14 @@ window.show = mayChange => {
     document.body.replaceChildren();
     const host = document.createElement('div');
     document.body.append(host);
-    const lines = Array.from({ length: 24 }, (_, i) => ({ folder: '~/Games/a-folder-' + i, files: 'every .o2r and .z64 file' }));
-    /* the folders are on this PC, so every line is drawn open: lines of folders that are not here sit
-     * under one closed line (FIRSTRUN-93) and would make the pop-up short */
-    const sources = lines.map(l => ({ label: 'The ROM', folder: l.folder, blocked: false }));
+    /* every folder is drawn, on this PC or not (FIRSTRUN-93, 94): half of these are not */
+    const places = Array.from({ length: 24 }, (_, i) => ({ folder: '~/Games/a-folder-' + i, sub: i % 5 === 0 ? 'mods' : null, files: ['*.o2r', '*.z64'], here: i % 2 === 0 }));
+    const sources = places.map(p => ({ label: 'The ROM', folder: p.folder, blocked: false }));
     const plugin = questionPlugin({
         games: [questionGame({ title: TITLE, sources })],
-        files: { ...questionPlugin().files, lines },
+        files: { ...questionPlugin().files, places },
     });
-    const facts = questionFor({ data: questionData(plugin), gameId: 'oot', reading: true, consent: null });
+    const facts = questionFor({ data: questionData(plugin, { home: '/home/user' }), gameId: 'oot', reading: true, consent: null });
     const noop = async () => {};
     flushSync(() => createRoot(host).render(
         <div style={{ minHeight: '100vh' }}>
@@ -107,6 +106,7 @@ function measure() {
         vh,
         vw,
         reach,
+        folders: modal.querySelectorAll('.file-group li').length,
         wider: [...modal.querySelectorAll('*')]
             .filter(el => el.getBoundingClientRect().right > r.right + 1)
             .map(el => el.className || el.tagName),
@@ -138,6 +138,8 @@ function judge(at, mayChange, m) {
         bad.push(`${at}: runs off the screen's width (${m.left}..${m.right} of ${m.vw})`);
     if (m.popup && (m.top < -1 || m.bottom > m.vh + 1))
         bad.push(`${at}: the pop-up runs off the screen (${m.top}..${m.bottom} of ${m.vh})`);
+    /* FIRSTRUN-93: none folded or counted */
+    if (mayChange && m.folders !== 24) bad.push(`${at}: ${m.folders} of 24 folders drawn`);
     if (m.wider.length > 0) bad.push(`${at}: wider than the card: ${m.wider.join(', ')}`);
     bad.push(...judgeButtons(at, mayChange, m));
     return bad;

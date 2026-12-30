@@ -39,7 +39,7 @@ export function ShellBanners({
     mayChange: boolean;
     /** who this page is to the PC: the Connect card is offered by it (FIRSTRUN-01) */
     pairing: PairingView | undefined;
-    /** reads who this page is again (a press the PC refused for want of a main device) */
+    /** reads who this page is again (a press the PC refused for want of a primary device) */
     recheck?: () => void;
     /** another page or pop-up has the player's attention: the build question waits */
     hold: boolean;

@@ -1,6 +1,12 @@
-import { guardNotNull, type MapsBuilt, type PluginManifest } from '@gameslate/sdk';
+import {
+    ANY_SUBFOLDER,
+    guardNotNull,
+    type MapsBuilt,
+    type PluginManifest,
+    type ReadPlace,
+} from '@gameslate/sdk';
 import { lastRunOf, readMapsBuilt, type InstalledAssetCode } from '../assets/build-record.js';
-import { existingOfGame } from '../game-folders/agreed-folders.js';
+import { placesOfGame } from '../game-folders/agreed-folders.js';
 import {
     lookAtFolders,
     seenOnce,
@@ -8,7 +14,9 @@ import {
     type FolderChecksAt,
 } from '../game-folders/folder-checks.js';
 import { UnreadablePath, type FolderHost } from '../game-folders/folder-host.js';
+import { subfolderPath } from '../game-folders/switched-off.js';
 import {
+    resolvedFolder,
     writtenPath,
     type PcGameFolders,
     type RunningFolderSource,
@@ -52,16 +60,26 @@ interface MapsFound {
 export interface LookFound {
     roots: Omit<PcGameFolders, 'host' | 'running' | 'disk'>;
     checked: Array<[string, FolderChecked]>;
-    existing: Array<[string, string[]]>;
+    /** every game's folders, as a paired screen and as any other is told of them */
+    places: Array<[string, ReadPlace[]]>;
     maps: Array<[string, MapsFound]>;
     notices: string[];
-    /** where the offered and the blocked folders lead, by path; null: it can't be followed */
+    /** where every folder read and the blocked ones lead, by path; null: it can't be followed */
     real: Array<[string, string | null]>;
 }
 
-const gameKey = (game: Game, pluginId: string) => `${pluginId}\n${game.id}`;
 const checkKey = (game: Game, of: { pluginId: string; paired: boolean }) =>
-    `${gameKey(game, of.pluginId)}\n${of.paired}`;
+    `${of.pluginId}\n${game.id}\n${of.paired}`;
+
+/* the named subfolders of the places, by path: one may be a link into a switched-off folder (FILES-43) */
+const subfoldersOf = (places: LookFound['places'], pc: PcGameFolders): string[] =>
+    places
+        .flatMap(([, of]) => of)
+        .flatMap(({ folder, sub }) => {
+            const from = resolvedFolder(folder, pc);
+            const reached = sub !== null && sub !== ANY_SUBFOLDER && !/^[~@]/.test(from);
+            return reached ? [subfolderPath(from, sub, pc)] : [];
+        });
 
 /* where `names` lead, for the list to tell a blocked folder by any name it has (SETTINGS-76) */
 function realFolders(names: Iterable<string>, pc: PcGameFolders): LookFound['real'] {
@@ -92,15 +110,25 @@ export function lookForListing(
                 lookAtFolders(game, pc, { pluginId, paired }),
             ]),
         );
-        const offered = checked.flatMap(([, c]) => c.choices.sources.map(s => s.folder));
+        const inFull = new Map(checked);
+        const places = ask.games.flatMap(({ game, pluginId }) =>
+            [true, false].map((paired): [string, ReadPlace[]] => {
+                const key = checkKey(game, { pluginId, paired });
+                return [
+                    key,
+                    inFull.get(key)?.places ?? placesOfGame(game, pc, { pluginId, paired }),
+                ];
+            }),
+        );
+        const named = [
+            ...checked.flatMap(([, c]) => c.choices.sources.map(s => s.folder)),
+            ...places.flatMap(([, of]) => of.map(p => p.folder)),
+        ];
         const { host: _host, running: _running, disk: _disk, ...roots } = pc;
         return {
             roots,
             checked,
-            existing: ask.games.map(({ game, pluginId }) => [
-                gameKey(game, pluginId),
-                existingOfGame(game, pc),
-            ]),
+            places,
             maps: ask.games.flatMap(({ game, maps }): LookFound['maps'] =>
                 maps === null
                     ? []
@@ -115,7 +143,7 @@ export function lookForListing(
                       ],
             ),
             notices: ask.plugins.filter(p => hasNotices(p.id, p.dir, log)).map(p => p.id),
-            real: realFolders([...offered, ...ask.blockedFolders], pc),
+            real: realFolders([...named, ...subfoldersOf(places, pc), ...ask.blockedFolders], pc),
         };
     };
     return pc.running ? pc.running.onOneRead(look) : look();
@@ -146,7 +174,7 @@ export function listedFrom(
 ): ListingLook {
     const real = new Map(found.real);
     const checked = new Map(found.checked);
-    const existing = new Map(found.existing);
+    const places = new Map(found.places);
     const maps = new Map(found.maps);
     const { running } = live;
     const pc: PcGameFolders = {
@@ -166,7 +194,7 @@ export function listedFrom(
         pc,
         checks: {
             of: (game, owner) => foundFor(checked, checkKey(game, owner)),
-            existing: (game, owner) => foundFor(existing, gameKey(game, owner.pluginId)),
+            places: (game, owner) => foundFor(places, checkKey(game, owner)),
         },
         mapsBuilt: gameId => foundFor(maps, gameId).maps,
         lastRun: gameId => foundFor(maps, gameId).lastRun,

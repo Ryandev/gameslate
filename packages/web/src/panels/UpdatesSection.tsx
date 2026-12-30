@@ -17,7 +17,7 @@ import {
 import { isWarning, statusWords, updatesUsable } from '../connection/updates.js';
 import { CORE_VERSION } from '../connection/version.js';
 import { OptionToggle } from './PanelChrome.js';
-import { UNPAIRED_NOTE } from './PairingSection.js';
+import { UNPAIRED_NOTE } from './pairing-notes.js';
 
 export type UpdateAction =
     | { route: 'switch'; body: z.infer<typeof UpdateSwitchBodySchema> }

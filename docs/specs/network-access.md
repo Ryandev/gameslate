@@ -47,7 +47,7 @@ a switch in Settings → Share with another device.
 | Field | Who controls it | Who receives it, how |
 |---|---|---|
 | GET `/api/network`: `lan`, `fixed` | the core (the switch, the service's setting) | any device that can connect, over the page's HTTP request |
-| `link` (only while on) | the core: the PC's own network address (`getPrimaryLanIp`) or its `.local` name, and the port | the same; the PC's page draws it as the QR code and the Copy link text |
+| `link` (only while on) | the core: the PC's own network address (`getPrimaryLanIp`) or its `.local` name, and the port | the same; the PC's page shows it as the address to try where the one by IP doesn't open (PAIRING-141) |
 | `pcOs` (`windows` or `other`) | the core (`process.platform`) | the same |
 | an error's text | the core's own words, or Node's listen error (`EADDRINUSE`, the address and port) | the device that asked |
 | POST body `{ lan }` | the player | the PC, from GameSlate's own page only (`fromOwnPage`), to the PC's own names (`allowsHost`) |
@@ -81,8 +81,8 @@ address.
   it on.
 - **NETWORK-04** _(Decided 2026-12-28, the maintainer, #929: turning it off is for a paired device or the PC, never an unpaired device; replaced by PAIRING-82 in [only-paired.md](only-paired.md) when built. What follows is the rule built.)_ Turning it off is taken from a paired device or the PC, never from an unpaired one. The answer goes
   first; then every connection from the network closes (the one that asked included) and new
-  ones are refused, while this computer's stay. On a device other than the PC, Share says that
-  turning it off disconnects that device too and that only the PC can turn it back on.
+  ones are refused, while this computer's stay. On a device other than the PC, Help, one press from the switch (SETTINGS-846, 847),
+  says that turning it off disconnects that device too and that only the PC can turn it back on.
 - **NETWORK-05** The switch is saved with GameSlate's other settings (`config.json`'s
   `lanAccess`, in the settings folder), and a GameSlate started with it saved on listens on the
   network.
@@ -95,39 +95,36 @@ address.
   switch on: GameSlate listens on the network from its start, and turning it off is refused.
   Any other value stops GameSlate's start, naming the value it takes.
 - **NETWORK-09** Settings → Share with another device, on the PC with the switch off, offers the
-  switch "Let other devices on this network connect" (a touch-sized row, off), its note, and no
-  QR code or link; tapped, it turns on and the QR code and Copy link appear, with pairing's lines
-  under them (`pairing.md`, since 2026-12-18): the link by address (PAIRING-36), Add a device and
-  the Devices list on the PC's own page (PAIRING-11, 13), and what the connection protects
-  (PAIRING-21); tapped again, they all go. On another device with the switch off (a page left open), no switch: Share says other
-  devices can be let in only from GameSlate on the PC itself. A refusal or failure is said in
-  the PC's own words, in the warning red, under the switch, which stays; so is a listener the
-  PC should have and couldn't open (it says so at every `GET /api/network` until a change
-  listens again), and turning off where the switch can't be saved still shuts the network out
-  and says it will be on again at the next start.
-- **NETWORK-10** While the switch is on, the QR code and Copy link carry the PC's network link
-  as the PC gives it, never `localhost`, on a page opened on the PC itself (`localhost`, `127.x`,
-  `[::1]`) and on another device alike. Since 2026-12-18 that link is the landing page on the
-  PC's one https name (PAIRING-05, #17), where it used to be the network address, and another
-  device used to share the address it had opened, which on https a new device can't open yet.
-  "On the PC itself" is the PC's judgement of the asking request (`isThisComputer`, NETWORK-03:
-  `here` in the answer), not the page's address.
+  switch "Let other devices on this network connect" (a touch-sized row, off), its line
+  (NETWORK-44), and nothing else; tapped, it turns on and Add a device and the devices appear
+  (SETTINGS-843); tapped again, they go. On another device with the switch off (a page left open),
+  no switch: Share says other devices can be let in only from GameSlate on the PC itself. A refusal
+  or failure is said in the PC's own words, in the warning red, above the switch, which stays; so
+  is a listener the PC should have and couldn't open (it says so at every `GET /api/network` until
+  a change listens again), and turning off where the switch can't be saved still shuts the network
+  out and says it will be on again at the next start.
+- **NETWORK-10** While the switch is on, the address another device opens (Add a device's and the
+  Connect card's) is the PC's on the network as the PC gives it, never `localhost`, on a page
+  opened on the PC itself (`localhost`, `127.x`, `[::1]`) and on another device alike: the landing
+  page (PAIRING-05), where another device used to share the address it had opened, which on https a
+  new device can't open yet. "On the PC itself" is the PC's judgement of the asking request
+  (`isThisComputer`, NETWORK-03: `here` in the answer), not the page's address.
 - **NETWORK-11** The tray's Open GameSlate, a second launch (`gameslate open`) and the first
   start's page open `http://localhost:<port>/` in the PC's browser, which answers whether or not
   other devices may connect.
 - **NETWORK-12** While other devices can't connect, GameSlate's start-up lines and `gameslate
   status` give this computer's link and say where the switch is, and no phone link.
-- **NETWORK-13** The note under the switch, shown with the switch off and on: on Windows only,
-  "Windows may ask whether to allow GameSlate on public and private networks. Choose Allow."; everywhere, "On public Wi-Fi (a café, a hotel, a train), anyone on that network could
-  open GameSlate: turn this off there." It is light text on a dark plate.
-- **NETWORK-14** Kept on by the PC (NETWORK-08), Share says: "Other devices on this network can
-  connect: this PC keeps it that way, so a phone can't switch it off and lock itself out." It
-  doesn't say the PC has no screen or browser of its own: the PC's own browser is the primary
-  ("I think the primary device is the PC itself via the default browser", the maintainer,
-  2026-12-18, `pairing.md`). It offers no switch, and shows the QR code with the same lines as
-  the switch turned on (NETWORK-09). Devices are still added only from the PC's own page
-  (PAIRING-10, 11: on the gaming PC, its browser on the TV, or `gameslate pairing` over SSH;
-  decided 2026-12-18, `pairing.md`).
+- **NETWORK-13** Before the Connect card turns the network on (FIRSTRUN-01) it says, on Windows
+  only, "Windows may ask whether to allow GameSlate on public and private networks. Choose
+  Allow."; everywhere, "On public Wi-Fi (a café, a hotel, a train), anyone on that network could
+  open GameSlate: turn this off there." It is light text on a dark plate. Share says the same in
+  NETWORK-44's one line, and Help in full.
+- **NETWORK-14** Kept on by the PC (NETWORK-08), Share says so in NETWORK-44's words, and Help's
+  answer about public Wi-Fi names no switch. Neither says the PC has no screen or browser of its
+  own: the PC's own browser is the primary ("I think the primary device is the PC itself via the
+  default browser", the maintainer, 2026-12-18, `pairing.md`). It offers no switch, and the rest of
+  the page as the switch turned on (NETWORK-09). Devices are added from the PC's own page or the
+  primary device's (PAIRING-60), or `gameslate pairing` over SSH.
 - **NETWORK-15** Nothing adds a firewall rule for the phone: not the installer, nor the zip's
   setup script, whose normal run only offers back an earlier setup's RetroArch changes; its
   `-Undo` still removes the phone rules an earlier setup added (WINDOWS-19). Windows asks
@@ -252,3 +249,14 @@ user profile and started with its own home folder and port, with no firewall rul
   app?") opened two seconds later: the prompt moves from install to this moment, as the note
   under the switch says (NETWORK-13).
 - `POST {"lan":false}`: back to `127.0.0.1` and `::1` only (NETWORK-04).
+
+## The Share page's words (the maintainer, 2026-12-29)
+
+- **NETWORK-44** What Share says beside the switch is one line, by
+  what is true now. On: "Turn this off on public Wi-Fi." and the i. Off, on the PC: "Turn this on
+  to use GameSlate on a phone or tablet.", and on Windows that Windows may ask, and to choose
+  Allow (kept while the page is open once it is turned on: Windows asks a moment later); no Add a device and no devices. Off, on another device: that only the PC can turn it on,
+  and no switch. Kept on by the PC (NETWORK-08): "This PC keeps sharing on, so other devices can
+  always connect." and the i, and no switch. That turning it off disconnects the device in hand,
+  and what Windows asks, are also in Help (SETTINGS-846). Replaces the note of NETWORK-13 and the
+  sentence of NETWORK-14 on this page. Proved by: page tests, one a state.

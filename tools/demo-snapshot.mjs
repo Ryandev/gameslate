@@ -106,7 +106,8 @@ function describeField(field, value) {
  * this machine's own state (folders, refusals, a job): a recording that has some is refused.
  */
 export function demoPluginList(body, pluginId = DEMO_PLUGIN) {
-    const list = JSON.parse(body);
+    /* the recording PC's home folder holds a player's name: never in the public demo (FILES-38) */
+    const { home: _home, ...list } = JSON.parse(body);
     for (const field of MACHINE_FIELDS) {
         const v = list[field];
         if (v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0)) {

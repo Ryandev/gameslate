@@ -23,9 +23,9 @@ const IDNO = 7;
 export const RESET_MENU_ID = 4;
 export const RESET_CAPTION = 'Factory reset';
 export const RESET_TEXT =
-    'Factory reset GameSlate? Every device is removed, including the main one. The next device to open GameSlate becomes the main device.';
+    'Factory reset GameSlate? Every device is removed, including the primary one. The next device to open GameSlate becomes the primary device.';
 export const RESET_DONE =
-    '[tray] Factory reset: every device, the main one too, and every pending code is removed';
+    '[tray] Factory reset: every device, the primary one too, and every pending code is removed';
 /* tray/menu.ts: FACTORY_RESET_FAILED, and TrayCommands' log line's start */
 export const RESET_FAILED_TEXT = "GameSlate couldn't be reset: see its log.";
 export const RESET_FAILED_LOGGED = '[tray] Factory reset failed: ';

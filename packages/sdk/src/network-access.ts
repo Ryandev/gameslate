@@ -36,7 +36,7 @@ export const AuthorityCheckSchema = z
     .strict();
 export type AuthorityCheck = z.infer<typeof AuthorityCheckSchema>;
 
-/** GameSlate's certificate in words, the same in Share and the PC's start-up lines and
+/** GameSlate's certificate in words, the same in the PC's start-up lines and
  * `gameslate status` (PAIRING-20). */
 export function authorityText(check: AuthorityCheck): string {
     return `GameSlate's certificate: SHA-256 ${check.fingerprint}, valid until ${check.validUntil}`;

@@ -67,8 +67,8 @@ only from the extractor.
 
 - **Settings is a page, not a pop-up,** opened by the bar's cog, which every screen has.
 - **Every screen shows every page the game offers (decided, the maintainer, 2026-12-09).** No
-  switches to hide pages, no one-page mode with its own header and cog, and the share link and
-  its QR code open the whole app (an older `#panels=…` link is only stripped from the address).
+  switches to hide pages, no one-page mode with its own header and cog, and the address
+  another device scans opens the whole app (an older `#panels=…` link is only stripped from the address).
   Why: the switches made the cog, the bar and each page's header depend on how many pages were
   on, and a screen could look different from every other.
 - **One bar (decided, the maintainer, 2026-12-09, replacing the plates):** the game's logo on the
@@ -84,7 +84,7 @@ only from the extractor.
   the game's colours.** Settings is now a list of pages, each with breadcrumbs and its own `#`
   address, and always wears GameSlate's own look (below). It was a gold card per section, items
   on dark cards opening in place; a plugin page with its own back button was the only sub-page.
-- **Pop-ups only for a long list** (a checklist) **or a short task** (a QR code to scan, confirming a removal).
+- **Pop-ups only for a long list** (a checklist) **or a short task** (confirming a removal).
   In Settings a popup is for one short question or answer, by the rules below.
 
 ## Decided: Settings' shell (the maintainer approved the mock-up on 2026-12-25, #546)

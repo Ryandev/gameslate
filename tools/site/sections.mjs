@@ -13,7 +13,6 @@ import { DEMO_PATH, INSTALL_URL, REPO_URL, RELEASES_URL, esc } from './shell.mjs
 export const APP_WORDS = [
     'Let other devices on this network connect',
     'Share with another device',
-    'Show QR code',
     'Add a device',
     'Review files',
     'Allow and build',
@@ -77,7 +76,7 @@ export function getSection() {
 </section>`;
 }
 
-/* sources: NetworkSwitch.tsx, SettingsSections.tsx ("Show QR code"), PairingSection.tsx,
+/* sources: NetworkSwitch.tsx, SharePage.tsx, AddDevice.tsx, landing-page.ts,
  * PluginFiles.tsx and PluginBuilds.tsx (the build's switch and buttons), ShellChrome.tsx (the
  * Map's words before a build), NoGameBanner.tsx, deploy/windows/README-tester.md (the disc, the
  * tray), the README's step 5 (the launch option is the consent), gaming-pc.md (the build's time) */
@@ -90,12 +89,12 @@ export const FIRST_STEPS = [
     {
         id: 'phone',
         title: 'Connect your phone or tablet',
-        text: 'On the PC, open Settings (the cog), then “Share with another device”, and turn on “Let other devices on this network connect”. Choose “Show QR code” and scan it with your phone. The page walks you through installing GameSlate’s certificate, so it can run over https. On Windows, answer the firewall’s question with Allow.',
+        text: 'On the PC, open Settings (the cog), then “Share with another device”, and turn on “Let other devices on this network connect”. Choose “Add a device” and scan the code with your phone’s camera. The page walks you through installing GameSlate’s certificate, so it can run over https. On Windows, answer the firewall’s question with Allow.',
     },
     {
         id: 'pair',
-        title: 'Add the phone, if you want it to change things',
-        text: 'A device sees nothing of GameSlate until you add it. On the PC choose “Add a device”, then scan its code or type its short code.',
+        title: 'Type the code when the phone asks',
+        text: 'A device sees nothing of GameSlate until you add it. The PC shows eight digits beside the code you scanned: type them on the phone at the end of its steps.',
     },
     {
         id: 'game',
