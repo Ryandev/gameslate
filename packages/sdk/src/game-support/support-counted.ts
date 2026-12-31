@@ -5,7 +5,8 @@ import type { ManualSection } from '../ref-manual.js';
 import type { Features } from './support-features-schema.js';
 import { APP_GIVES_IDS } from './support-features.js';
 import { slotItemIds } from '../catalogue/catalogue.js';
-import { evaluate, type Condition } from '../condition.js';
+import { collectReferences, evaluate, type Condition } from '../condition.js';
+import { resolveNamedConditions } from '../catalogue/resolve-named-conditions.js';
 import type { GameState } from '../types.js';
 
 /*
@@ -69,7 +70,7 @@ const present = (found: boolean): CountedMark => (found ? 'yes' : 'no');
 
 /* The least a text must hold to be something to read: a word or two raises nothing. Chosen by the
  * lead's review (8374): a count that "ok" or "Hi" can raise is one that can be gamed. */
-const MIN_SUMMARY_CHARS = 20;
+const MIN_SUMMARY_CHARS = 15;
 const MIN_PLACE_CHARS = 8;
 const MIN_QUESTION_CHARS = 10;
 
@@ -97,10 +98,19 @@ const EMPTY_STATE: GameState = {
     flags: {},
 };
 
-/* A condition not met on an empty save keeps the thing back. Unknown counts as unmet: a new save
- * reads its flags as false, and the empty state here does not carry them. */
-const notMetWhenEmpty = (cond: Condition | undefined): boolean =>
-    cond !== undefined && evaluate(cond, EMPTY_STATE) !== 'met';
+/* A condition not met on an empty save keeps the thing back. A new save reads a counter it names
+ * as 0 and a flag as false, so each one the condition names is given that value here; anything
+ * else unknown (a flag set, a mission) counts as unmet. */
+const notMetWhenEmpty = (cond: Condition | undefined): boolean => {
+    if (cond === undefined) return false;
+    const refs = collectReferences(cond);
+    const state: GameState = {
+        ...EMPTY_STATE,
+        counters: Object.fromEntries(refs.counters.map(id => [id, 0])),
+        flags: Object.fromEntries(refs.flags.map(id => [id, false])),
+    };
+    return evaluate(cond, state) !== 'met';
+};
 
 /** Whether an entry of this page is drawn only once the save reaches it. */
 const waits = (
@@ -186,16 +196,15 @@ function countsShown(cat: Catalogue): CountedMark {
 }
 
 const LEVEL_LABEL = /\b(level|lvl?)\b/i;
-const NEXT_LABEL = /\b(next|xp|exp|experience)\b/i;
 
-/* a level drawn as a counter says only what the label does: a half, and a yes with what the next needs */
+/* a level drawn as a counter says only what its label does: a half at most, never a yes (a label
+ * can't show what the next level needs; only `levelProgress` does) */
 function levelShown(cat: Catalogue): CountedMark {
     const progress = cat.levelProgress;
     if (progress) return progress.level !== undefined ? 'yes' : 'partial';
     const shown = shownCounters(cat);
     const labels = cat.counters.filter(c => shown.has(c.id)).map(c => c.label);
-    if (!labels.some(l => LEVEL_LABEL.test(l))) return 'no';
-    return labels.some(l => NEXT_LABEL.test(l)) ? 'yes' : 'partial';
+    return labels.some(l => LEVEL_LABEL.test(l)) ? 'partial' : 'no';
 }
 
 /* the guide entry of each item, by item id */
@@ -304,6 +313,18 @@ function enemyFilters(cat: Catalogue): CountedMark {
  * which the page's kind cannot tell from a person (a total of people waits for step 4). */
 const isPerson = (e: ReferenceEntry): boolean => e.icon !== undefined;
 
+/* The schema has no mark for a how-to-play entry: it is told by its id or title. */
+const HOW_TO_PLAY = /^how([-_ ]?to[-_ ]?play)?$|\bhow[-_ ]to[-_ ]play\b/i;
+const isHowToPlay = (e: ReferenceEntry): boolean =>
+    HOW_TO_PLAY.test(e.id) || HOW_TO_PLAY.test(e.title);
+
+/* A people page with no portrait on any entry can't be told from one with no people: not counted. */
+function peopleMark(cat: Catalogue): CountedMark | undefined {
+    const entries = sectionsOfKind(cat, 'people').flatMap(s => s.section.entries);
+    if (entries.some(isPerson)) return 'yes';
+    return entries.some(e => !isHowToPlay(e)) ? undefined : 'no';
+}
+
 function storySoFar(cat: Catalogue): CountedMark {
     const grown = sectionsOfKind(cat, 'story').filter(s => s.soFar);
     if (grown.length === 0) return 'no';
@@ -320,7 +341,7 @@ function fillsIn(cat: Catalogue): CountedMark {
         ...sectionsOfKind(cat, 'people').map(({ manual, section }) => ({
             manual,
             section,
-            entries: section.entries.filter(isPerson),
+            entries: section.entries.filter(e => !isHowToPlay(e)),
         })),
         ...sectionsOfKind(cat, 'story')
             .filter(s => s.soFar)
@@ -355,6 +376,7 @@ function refMarks(cat: Catalogue): CountedMarks {
     /* With no manual the app draws the Reference as it is, and a section's kind is not known: the
      * ids that read the kind are left out, as `missions.timeline` is (the lead's review, 8374). */
     if (cat.manual === undefined) return base;
+    const people = peopleMark(cat);
     return {
         ...base,
         'ref.moveButtons': moveButtons(cat),
@@ -362,9 +384,7 @@ function refMarks(cat: Catalogue): CountedMarks {
         'ref.backstory': present(
             sectionsOfKind(cat, 'story').some(s => !s.soFar && s.section.entries.length > 0),
         ),
-        'ref.people': present(
-            sectionsOfKind(cat, 'people').some(s => s.section.entries.some(isPerson)),
-        ),
+        ...(people !== undefined ? { 'ref.people': people } : {}),
         'ref.fillsInAsYouPlay': fillsIn(cat),
     };
 }
@@ -375,7 +395,8 @@ function refMarks(cat: Catalogue): CountedMarks {
  * file, not the pack. `map.rotate`, `map.follow` and `map.notes` are the app's: `yes`.
  */
 export function countedMarks(input: CountInput): CountedMarks {
-    const cat = input.pack.catalogue;
+    /* a pack's `{ ref }` conditions are named ones: resolved once, before anything is evaluated */
+    const cat = resolveNamedConditions(input.pack.catalogue);
     const marks: CountedMarks = {
         ...Object.fromEntries(APP_GIVES_IDS.map(id => [id, 'yes'])),
         'items.carried': itemsCarried(input),

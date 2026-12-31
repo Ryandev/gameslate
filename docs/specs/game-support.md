@@ -145,16 +145,18 @@ mark means is written in the ticket's tables; this part is the code that counts 
   record that claims more than the count as a note on the check's result (`notes`), never a problem. So
   does a record that marks less where the count has a share to say so. A `na` is not compared.
   What the count reads, so that it cannot be raised with nothing new to see:
-  a summary of at least 20 characters and a place of at least 8 (a thing with only a pin has a place);
+  a summary of at least 15 characters and a place of at least 8 (a thing with only a pin has a place);
   `items.counts` counts a counter drawn in a layout or the top row, as a slot's count (the item in a
   slot), by the level progress, or as another shown counter's `max`; `items.level` counts a level
-  drawn as a counter by its label (a half, a yes with what the next needs); with no manual the app draws
+  drawn as a counter by its label, whole words (a half at most: only `levelProgress` gives a yes); with no manual the app draws
   the Reference as it is, so `ref.controllerPicture` reads the sections that name a pad, and the ids
   that need a page's kind (`ref.moveButtons`, `ref.people`, `ref.backstory`, `ref.storySoFar`,
-  `ref.fillsInAsYouPlay`) are left out; `ref.people` counts the entries with a portrait, not every
-  entry of the page; `ref.fillsInAsYouPlay` counts people and the story so far that wait (never the
+  `ref.fillsInAsYouPlay`) are left out; `ref.people` counts the entries with a portrait, and is left out when
+  the page has entries but none has one (can't tell); `ref.fillsInAsYouPlay` counts every entry of a
+  people page but the how-to-play ones, and the story so far, that wait (never the
   backstory), and an enemies' page of `actorNotes` that does not name every one is a half at least;
-  a `revealWhen` or `when` that holds on an empty save is not waiting; only filters on the enemies'
+  a `revealWhen` or `when` that holds on an empty save (a missing counter read as 0, a missing flag
+  as false) is not waiting; a pack's named conditions (`{ ref }`) are resolved first; only filters on the enemies'
   page are enemy filters.
 - _SUPPORT-40a (not built: #1284 step 3) A pin no built map holds counts as opened for `items.showOnMap`
   and `missions.showOnMap`._

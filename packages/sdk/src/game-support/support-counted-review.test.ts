@@ -76,7 +76,8 @@ describe('SUPPORT-40: what is on a manual page', () => {
         const reference = [
             section('cast', [entry('how'), entry('boss'), entry('foe', { filters: { k: ['a'] } })]),
         ];
-        expect(count({ reference, ...people })['ref.people']).toBe('no');
+        /* no portrait on the page: can't tell, not no */
+        expect(count({ reference, ...people })).not.toHaveProperty('ref.people');
         const withPerson = [section('cast', [entry('how'), entry('ann', { icon: 'ann' })])];
         expect(count({ reference: withPerson, ...people })['ref.people']).toBe('yes');
     });
@@ -193,9 +194,27 @@ describe('SUPPORT-40: items', () => {
             'partial',
         );
         expect(count({ counters, inventoryLayouts: layouts(['lv', 'xp']) })['items.level']).toBe(
-            'yes',
+            'partial',
         );
         expect(count({ counters, inventoryLayouts: [] })['items.level']).toBe('no');
+    });
+
+    it('a level by its label is a half at most, and "Exp. Egg" or "Girl Next Door" say nothing', () => {
+        const level = { id: 'lv', label: 'Level' };
+        for (const label of ['Exp. Egg held', 'Girl Next Door', 'Next level', 'XP']) {
+            const counters = [level, { id: 'o', label }];
+            expect(count({ counters, inventoryLayouts: layouts(['lv', 'o']) })['items.level']).toBe(
+                'partial',
+            );
+        }
+        const eggs = [{ id: 'e', label: 'Exp. Egg held' }];
+        expect(count({ counters: eggs, inventoryLayouts: layouts(['e']) })['items.level']).toBe(
+            'no',
+        );
+        const girl = [{ id: 'g', label: 'Girl Next Door' }];
+        expect(count({ counters: girl, inventoryLayouts: layouts(['g']) })['items.level']).toBe(
+            'no',
+        );
     });
 
     it('a summary, a place and a question have a least length, and questions differ', () => {
@@ -205,6 +224,10 @@ describe('SUPPORT-40: items', () => {
             itemGuide: [{ id: 'g', title: 'G', item: 'a', ...over }],
         });
         expect(count(guide({ summary: 'ok' }))['items.details']).toBe('no');
+        expect(count(guide({ summary: 'a'.repeat(14) }))['items.details']).toBe('no');
+        expect(count(guide({ summary: 'a'.repeat(15) }))['items.details']).toBe('yes');
+        expect(count(guide({ summary: 'Fills both.' }))['items.details']).toBe('no');
+        expect(count(guide({ summary: 'Fills both hearts.' }))['items.details']).toBe('yes');
         expect(count(guide({ summary: 'what it does and when to use it' }))['items.details']).toBe(
             'yes',
         );
@@ -221,5 +244,43 @@ describe('SUPPORT-40: items', () => {
         expect(
             count({ chips: chips(i => `Where do I go next in part ${i}?`) })['chat.suggestions'],
         ).toBe('yes');
+    });
+});
+
+describe('SUPPORT-40: named conditions, empty saves and entries without a portrait', () => {
+    const people = manualOf([{ id: 'c', title: 'Cast', kind: 'people', ref: 'cast' }]);
+
+    it('resolves a { ref } in a revealWhen, also inside not and all', () => {
+        const conditions = { c2: { flag: 'f' }, c3: { not: { flag: 'f' } } };
+        const reference = [
+            section('cast', [
+                entry('a', { icon: 'a', revealWhen: { ref: 'c2' } as never }),
+                entry('b', { icon: 'b', revealWhen: { not: { ref: 'c3' } } as never }),
+                entry('d', { icon: 'd', when: { all: [{ ref: 'c2' }] } as never }),
+            ]),
+        ];
+        expect(() => count({ reference, conditions, ...people })).not.toThrow();
+        expect(count({ reference, conditions, ...people })['ref.fillsInAsYouPlay']).toBe('yes');
+    });
+
+    it('counts every entry but how to play: a missing portrait is not no', () => {
+        const wait = { revealWhen: { flag: 'f' } };
+        const reference = [
+            section('cast', [entry('how'), entry('a', wait), entry('b', wait), entry('c', wait)]),
+        ];
+        expect(count({ reference, ...people })['ref.fillsInAsYouPlay']).toBe('yes');
+        expect(count({ reference, ...people })).not.toHaveProperty('ref.people');
+    });
+
+    it('a reveal always true on an empty save is not waiting', () => {
+        const always = [{ counter: 'x', gte: 0 }, { not: { flag: 'x' } }];
+        for (const cond of always) {
+            const reference = [section('cast', [entry('a', { icon: 'a', revealWhen: cond })])];
+            expect(count({ reference, ...people })['ref.fillsInAsYouPlay']).toBe('no');
+        }
+        const reference = [
+            section('cast', [entry('a', { icon: 'a', revealWhen: { counter: 'x', gte: 1 } })]),
+        ];
+        expect(count({ reference, ...people })['ref.fillsInAsYouPlay']).toBe('yes');
     });
 });
