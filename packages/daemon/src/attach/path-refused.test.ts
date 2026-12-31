@@ -88,6 +88,7 @@ guard(gameCube !== undefined, 'the GameCube platform exists');
 
 const game: PinnedSource = {
     gameId: 'g',
+    pluginId: 'p',
     stateSchemaVersion: 1,
     capabilities: [],
     supportedBuildIds: new Map([['NTST.2', { region: 'x' }]]),

@@ -77,15 +77,28 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
 - _GAMECODE-05 (not built: the most are in the schema, `SourceFactsSchema` and `PluginFactsSchema`, held
   by `packages/sdk/src/host/source-facts.test.ts`; the test that every pinned manifest passes waits for
   the manifest's facts) The facts are plugin text and have a most, in the schema: 100 games a plugin;
-  for a game 20 sources, 20 `unsupportedExecutables`, a program name of 100 characters and a reason of
-  300. Proposed numbers, to be checked against every pinned plugin before they are set. Held by: a row at
-  each most and one past it, and a test that every pinned manifest passes._
+  for a game 20 sources; for a source 20 `unsupportedExecutables` and 50 `executableHints`; a program
+  name of 100 characters and a reason of 300. Checked on 2026-12-31 against the 14 pinned plugins
+  (`tests/pinned-plugin-facts.test.ts` loads each built one and prints the most found): 28 games a plugin
+  (n64), 2 sources a game, 2 refusals a source (idtech1), 5 hints a source (perfect-dark), a program name
+  of 18 characters, a reason of 118 (idtech1); none is near its most. Held by: a row at each most and one
+  past it, and that test, which fails when a pinned plugin is refused or passes a most (it skips, saying
+  so, when `yarn build` hasn't fetched the plugins)._
 - **GAMECODE-06** A plugin's `unsupportedExecutables` entry is ignored for a program another
-  loaded plugin reads (names in its `executableHints`), so that no plugin can call another's game
-  unsupported. This holds for one-file plugins too. The readers of a running game take a source's facts
-  from one type (`SourceFacts`), which needs no sandbox and is filled from `describe` for now. Held by:
-  `source-facts-readers.test.ts` ("GAMECODE-06: …"): two plugins, one reading a program and one
-  refusing it, in both orders, through `knownUnsupported` and `matchElfProgram`.
+  loaded plugin reads: one of its sources names the program in `executableHints` and that same source
+  has at least one build in `supportedBuildIds`. A source with builds can truly say "this build isn't one
+  I know", which is better than another plugin's "unsupported"; a source with none can never read the
+  program, so it has nothing to protect, and its refusal stands. For the same reason a source with no
+  builds is not credited with the program in "buildId not in verified offset table" (ELF and PE). A
+  plugin's own refusal of a program it also names stands. This holds for one-file plugins too. The
+  readers of a running game take a source's facts from one type (`SourceFacts`), which needs no sandbox
+  and is filled from `describe` for now; every source carries the id of its plugin (`PinnedSource.pluginId`
+  is required, so a load path without one doesn't compile). **Accepted weakness** (the lead, 2026-12-31): a
+  plugin can make up a build to hide another plugin's reason; the player then gets the plainer sentence,
+  and nothing is read or sent. Held by: `source-facts-readers.test.ts` ("GAMECODE-06: …"): a program named
+  with a build (the refusal is ignored) and without one (the refusal stands), both in both orders,
+  through `knownUnsupported` and `matchElfProgram`; the same plugin naming and refusing a program;
+  and the ELF and PE fallbacks of a plugin with no builds.
 
 ## At start
 

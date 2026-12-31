@@ -95,6 +95,7 @@ const plugin = (
     pin: BuildPin = { kind: 'image', sha1s: [IMAGE_SHA1] },
 ): PinnedSource => ({
     gameId: 'g',
+    pluginId: 'p',
     stateSchemaVersion: 1,
     capabilities: [],
     supportedBuildIds: new Map(buildIds.map(b => [b, { region: b }])),

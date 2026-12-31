@@ -59,7 +59,8 @@ export type SandboxSource = z.infer<typeof SandboxSourceSchema>;
 
 /**
  * The most a plugin's facts may hold (GAMECODE-05). Facts are plugin text, read before any of its
- * code runs: the numbers are proposed and not yet checked against every pinned plugin.
+ * code runs. Checked against every pinned plugin by `tests/pinned-plugin-facts.test.ts`, which
+ * prints the most each holds (2026-12-31: 28 games, 2 sources, 2 refusals, 5 hints, 18 and 118 chars).
  */
 export const SOURCE_FACTS_LIMITS = {
     gamesPerPlugin: 100,
@@ -67,7 +68,6 @@ export const SOURCE_FACTS_LIMITS = {
     unsupportedExecutablesPerSource: 20,
     programChars: 100,
     reasonChars: 300,
-    /* proposed, like the rest: generous, as the pinned plugins' real hint counts can't be built here */
     hintsPerSource: 50,
 } as const;
 

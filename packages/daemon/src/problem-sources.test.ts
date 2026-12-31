@@ -54,6 +54,7 @@ function platformWith(opts: {
 
 const plugin: PinnedSource = {
     gameId: 'g',
+    pluginId: 'p',
     stateSchemaVersion: 2,
     capabilities: ['location'],
     supportedBuildIds: new Map([[BUILD, { region: 'US' }]]),

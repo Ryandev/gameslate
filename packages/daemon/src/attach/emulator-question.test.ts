@@ -50,6 +50,7 @@ afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const source = (): PinnedSource => ({
     gameId: 'g',
+    pluginId: 'p',
     stateSchemaVersion: 2,
     capabilities: ['location'],
     supportedBuildIds: new Map([[BUILD.id, { region: 'US' }]]),

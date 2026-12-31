@@ -15,6 +15,7 @@ import type { KnownWrapper, ProcStat } from './attach/launch-descent.js';
 
 const plugin: PinnedSource = {
     gameId: 'oot',
+    pluginId: 'p',
     stateSchemaVersion: 2,
     capabilities: [],
     supportedBuildIds: new Map([['CZLE.2', { region: 'us' }]]),
