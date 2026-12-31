@@ -26,6 +26,7 @@ import {
 import {
     checkPhone,
     checkPhoneMap,
+    checkSettings,
     checkSideBySide,
     checkSound,
     checkStackedTablet,
@@ -422,6 +423,7 @@ try {
     await play.close();
     const tablet = await openAt(browser, base, { width: 1100, height: 800 }, seen);
     await checkStackedTablet(tablet);
+    await checkSettings(tablet, 1100);
     await tablet.close();
     /* the frame's phone treatment runs up to 880px: an iPad in portrait gets the thin one */
     const portrait = await openAt(browser, base, { width: 820, height: 1180 }, seen);
@@ -435,6 +437,7 @@ try {
     await checkPhone(phone);
     if ((await mapDrawn(phone, { reels: !reelsOnce })) > 0) await checkPhoneMap(phone);
     else expect(false, 'DEMO-13: at 390px the app did not draw the map');
+    await checkSettings(phone, 390);
     const foreign = [...new Set(seen.requests.map(u => new URL(u)))]
         .filter(u => !['data:', 'blob:'].includes(u.protocol) && u.origin !== new URL(base).origin)
         .map(u => u.origin);
