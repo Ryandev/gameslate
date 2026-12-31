@@ -42,6 +42,8 @@ export interface ExtractRequest {
     /** the files (relative to the game's folder, the two index files among them) one part has just
      * written, as it lands, so a page can draw its place before the run ends (MAP-52, DEMO-36) */
     onStored?: (files: readonly string[]) => void;
+    /** a monotonic clock in ms for the once-a-second write of the lists (ASSETS-71); a test steps it */
+    now?: () => number;
 }
 
 export interface ExtractResult {
@@ -149,7 +151,7 @@ export function openExtraction(req: ExtractRequest): ExtractSession {
         /* made when first used: nothing recognised says nothing about what an earlier run built, and
          * the writer makes the store's folders, so a list that finds nothing makes none */
         get writer() {
-            writer ??= new AssetWriter(req.store, req.gameId, req.encoders);
+            writer ??= new AssetWriter(req.store, req.gameId, req.encoders, req.now);
             return writer;
         },
         result,

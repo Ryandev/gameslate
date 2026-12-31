@@ -245,8 +245,11 @@ globalThis.__gsAssets = {
 };`;
         const store = new MemoryAssetStore();
         const told: Array<{ files: string[]; listed: string[] }> = [];
+        /* each part a second after the last: the lists are written once a second at most (ASSETS-71) */
+        let ms = 0;
         const result = await run(code, store, {
             firstLocation: 'm2',
+            now: () => (ms += 1000),
             onStored: files =>
                 told.push({
                     files: [...files],

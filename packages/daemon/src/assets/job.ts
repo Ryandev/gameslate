@@ -70,6 +70,8 @@ export interface AssetJob {
     /** a build run while the game is being read: one builder thread at low priority, so the
      * game's own frame rate is the last thing it takes (MAP-86) */
     gentle?: boolean;
+    /** a monotonic clock in ms for the once-a-second write of the lists (ASSETS-71); a test steps it */
+    now?: () => number;
 }
 
 export type JobEvent =
@@ -405,7 +407,7 @@ export async function runAssetJob(
         const run: Run = {
             job,
             hooks,
-            writer: new AssetWriter(job.outDir, job.gameId, webp),
+            writer: new AssetWriter(job.outDir, job.gameId, webp, job.now),
             stamps: new AssetStamps(job.outDir, runKey(job)),
             result: nothingBuilt(),
             total: assets.length,
@@ -444,7 +446,13 @@ export async function runAssetJob(
         for (let i = 0; i < count; i++)
             builders.push(parallel ? parallel.spawn() : localBuilder(quickJs, job, hooks.log));
         if (queue.length) {
-            await buildQueued(run, queue, kept, builders);
+            /* a stop or a failure still lists the parts held back by the once-a-second write, so a
+             * restart skips them (ASSETS-72) */
+            try {
+                await buildQueued(run, queue, kept, builders);
+            } finally {
+                run.writer.flush();
+            }
         }
         const written = run.writer.finish({ complete: replacesIndex(run) });
         failUnjoinedNavs(run, assets, written);

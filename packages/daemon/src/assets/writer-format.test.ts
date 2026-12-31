@@ -37,11 +37,17 @@ const atlas = (id: string, format: 'png' | 'webp' = 'png'): AssetOutputWire => (
 const GS3D_EMPTY = Uint8Array.from([71, 83, 51, 68, 1, ...new Array<number>(27).fill(0)]);
 const mesh = (id: string, data = 0): AssetOutputWire => ({ kind: 'mesh', id, data, atlas: 'c' });
 const none = { entries: [], locations: [], notes: [], labels: [], sharedLayers: [] };
+/* These tests read the index after each part, so each part comes a second after the last: the
+ * lists are written once a second at most (ASSETS-71), which would hold the later parts back. */
+const everyPart = () => {
+    let ms = 0;
+    return () => (ms += 1000);
+};
 
 /* a folder an earlier run built in PNG: icon "old", atlas "c" and a mesh linking it */
 function earlierPng(): string {
     const dir = tmp();
-    const w = new AssetWriter(dir, 'g', webp);
+    const w = new AssetWriter(dir, 'g', webp, everyPart());
     w.write([icon('old', 'png')], pixels());
     w.write([atlas('c'), mesh('m', 1)], [pixels()[0]!, GS3D_EMPTY]);
     w.finish({ complete: true });
@@ -52,7 +58,7 @@ function earlierPng(): string {
 describe('the index of a run that changes the picture format', () => {
     it("MAP-118: does not carry an earlier index's lists into one in the other format", () => {
         const dir = earlierPng();
-        const w = new AssetWriter(dir, 'g', webp);
+        const w = new AssetWriter(dir, 'g', webp, everyPart());
         /* the index is written as each part lands, before finish */
         w.write([icon('new', 'webp')], pixels());
         expect(index(dir)).toMatchObject({ imageExt: 'webp', icons: ['new'], meshes: [] });
@@ -60,7 +66,7 @@ describe('the index of a run that changes the picture format', () => {
 
     it('MAP-118: carries it on while this run has written no picture or the same format', () => {
         const dir = earlierPng();
-        const w = new AssetWriter(dir, 'g', webp);
+        const w = new AssetWriter(dir, 'g', webp, everyPart());
         w.write([{ kind: 'nav', id: 'n', graph: { schemaVersion: 1, areas: [], links: [] } }], []);
         expect(index(dir)).toMatchObject({ imageExt: 'png', icons: ['old'], meshes: ['m'] });
         w.write([icon('new', 'png')], pixels());
@@ -69,7 +75,7 @@ describe('the index of a run that changes the picture format', () => {
 
     it('MAP-118: leaves out a kept part whose files are in the other format', () => {
         const dir = earlierPng();
-        const w = new AssetWriter(dir, 'g', webp);
+        const w = new AssetWriter(dir, 'g', webp, everyPart());
         const entries = (id: string) => [{ list: 'icons' as const, id }];
         w.keep({ ...none, entries: entries('kept-png') }, 'png');
         w.keep({ ...none, entries: entries('kept-webp') }, 'webp');
@@ -81,7 +87,7 @@ describe('the index of a run that changes the picture format', () => {
 
     it('MAP-118: lists no mesh built against the old format once a picture sets the new one', () => {
         const dir = earlierPng();
-        const w = new AssetWriter(dir, 'g', webp);
+        const w = new AssetWriter(dir, 'g', webp, everyPart());
         /* the mesh's part comes before any picture: it links the kept PNG atlas */
         w.keepFiles(['atlases/c.png']);
         w.write([mesh('m')], [GS3D_EMPTY]);

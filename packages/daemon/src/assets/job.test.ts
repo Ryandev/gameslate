@@ -59,6 +59,8 @@ async function run(
         partial?: boolean;
         assetCode?: AssetCode;
         firstLocation?: string | null;
+        /* the lists' clock (ASSETS-71) */
+        now?: () => number;
         /* told each event as it happens, with the folder the run writes to */
         onEvent?: (e: JobEvent, out: string) => void;
     } = {},
@@ -84,6 +86,7 @@ async function run(
             partial: opts.partial,
             outDir: out,
             firstLocation: opts.firstLocation,
+            now: opts.now,
         },
         {
             onEvent: e => {
@@ -1619,9 +1622,13 @@ globalThis.__gsAssets = {
 
     it("MAP-52: a place is in the index as soon as its part is stored, while the others have not been built, and the run's end lists them all", async () => {
         const seen: Array<{ built: string; listed: string[]; places: string[] }> = [];
+        /* each part a second after the last: the lists are written once a second at most
+         * (ASSETS-71), so this reads them as a part lands only on a clock that allows it */
+        let ms = 0;
         const { out } = await run({
             code: PLACES,
             firstLocation: 'm2',
+            now: () => (ms += 1000),
             onEvent: (e, dir) => {
                 if (e.kind === 'built')
                     seen.push({ built: e.id, listed: listed(dir), places: e.locations });

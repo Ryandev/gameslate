@@ -43,6 +43,16 @@ and other programs' (a virus scanner, a backup).
   full) is not tried again and fails as it did, at once.
 - **ASSETS-63** The build's manifest files (`manifest.json` and the assets list) are written
   through that replace.
+- **ASSETS-70** The build's manifest files (`manifest.json` and the assets list) are written
+  compact, with no indenting, and a page or the daemon reads an older indented file and a compact
+  one alike. (#1235)
+- **ASSETS-71** While parts finish, the build writes those two files at most once a second, by the
+  monotonic clock, the first part's write at once (the Map draws a place while the rest build,
+  MAP-52); parts finishing in between are written with the next one. (#1235)
+- **ASSETS-72** The files are always written whole at the end of a build and when one stops
+  (cancelled or failed), so a build stopped midway lists every part finished before the stop, and a
+  restarted build skips them. A process killed outright loses at most the last second of parts,
+  which rebuild. (#1235)
 - **ASSETS-64** Every other place the daemon replaces a file that is sent to a page or stays open
   while Mabel runs (the build's stamps and downloads, the problem log, the saved picture hashes, a
   plugin's install state and its folders) goes through it too; a test lists every other way the
