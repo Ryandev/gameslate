@@ -559,6 +559,7 @@ and a common word that is also an item's name ("Cucco") holds back whoever has i
   A thing in a nameless hole goes under the place above it, without the hole's pin; a list with no places needs one heading.
 - **The first actor of a name in a room may stand there for a film:** name its layer, and look at the spot.
 - **A mark of "ever held" is set by the routine that hands a thing over.** What somebody comes with, or puts on in the shop, has none, so count
-  what is worn and what the other party has laid by too (Breath of Fire IV, 2026-12-31).
+  what is worn and what the other party has laid by too, but not what somebody not met yet will bring (Breath of Fire IV, 2026-12-31).
 - **The game's own list can miss a fight it scripts.** Symphony of the Night's Enemy List has no mark of the Dracula who opens the game, so he stood
-  unticked after he was beaten. Hold each boss's row to the win Missions reads as well (2026-12-31).
+  unticked after he was beaten. Check each boss's row after his fight; where the list has no mark, take the win Missions
+  reads too, by the enemy's number and not his name, for the last Dracula is another entry (2026-12-31).

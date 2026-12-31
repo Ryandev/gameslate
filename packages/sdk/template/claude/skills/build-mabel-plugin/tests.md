@@ -532,7 +532,5 @@ Read before you write the plugin's tests.
 - **`! grep …` never stops a script under `set -e`.** Write `if grep …; then exit 1; fi`: a commit went on past a failing test (2026-12-31).
 - **Do what Next says and see that it ends.** Leave one thing to do at a time, start from several states, follow Next, and ask for a real goal within a few
   turns. "Grow more blue Pikmin" passed every test, though what was short has no Onion to grow it (Pikmin 2, 2026-12-31).
-- **Write the number the run showed, not the constant under test:** with the constant gone it is `undefined`, a fixture's default steps in and the
-  test passes (2026-12-31).
 - **After a change to what every game does at load, measure processor time too,** the versions taking turns: the counted steps don't see time
   spent inside one built-in call (2026-12-31).

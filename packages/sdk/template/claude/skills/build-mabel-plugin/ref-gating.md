@@ -453,4 +453,5 @@ Read with `ref-manuals.md`, before you gate any part of a manual on the player's
 - **A place opens when its own map can be entered,** not when its mark shows or its part of the world opens. Ask it of each enemy on a page.
 - **What can be lost, and from when, is read from the scripts that shut its place,** every copy of the field and the World Map's included: a
   guide's list of it holds only what its writer knew.
-- **Hold back the place, not the name.** A title held back is held back on every page: "Titan" would take the Titan Bangle's name out of the bag.
+- **In a list of things to hunt whose names give nothing away, hold back the place, not the name:** with "Titan" held back, the bag would not
+  name the Titan Bangle (Final Fantasy VII, 2026-12-31).

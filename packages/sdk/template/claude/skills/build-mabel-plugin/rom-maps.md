@@ -459,5 +459,3 @@ Read before you decode a ROM or disc: its tables, packed data, collision, textur
   see it; a sheet of every map did, and the map's own header lists the copies (2026-12-31).
 - **Before trusting how far apart a console's lists lie, find the game's own table of their addresses.** One documented as four lists in a
   row had another party's behind each (Breath of Fire IV, 2026-12-31).
-- **Look at every map on one small sheet on the first day, and again after the last fix:** scenes' copies of a place and a ruined town's old doors
-  pass every test too (Final Fantasy VII, 2026-12-31).
