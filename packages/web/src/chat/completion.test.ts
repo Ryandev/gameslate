@@ -54,6 +54,21 @@ describe('offlineHintText', () => {
         );
     });
 
+    it('CHAT-37: joins a hint that holds anywhere by its when with the place hint, in the file order', () => {
+        const anywhere = {
+            ...hint('story', 'Story.'),
+            locationIds: [],
+            requires: { when: { counter: 'chapter', gte: 3 } },
+        };
+        const graph = hintGraph(anywhere, hint('place', 'Place.'));
+        const at = (chapter: number, locationId: string) =>
+            offlineHintText(graph, state({ locationId, counters: { chapter } }), 1, NO_PACK);
+        expect(at(3, 'temple')).toBe('Story.\n\nPlace.');
+        expect(at(3, 'elsewhere')).toBe('Story.');
+        expect(at(2, 'temple')).toBe('Place.');
+        expect(at(2, 'elsewhere')).toBeNull();
+    });
+
     it('is null with no graph, no state or no match', () => {
         expect(offlineHintText(null, state(), 1, NO_PACK)).toBeNull();
         expect(offlineHintText(hintGraph(hint('a', 'x')), null, 1, NO_PACK)).toBeNull();

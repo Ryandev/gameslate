@@ -4,7 +4,9 @@ import type { z } from 'zod';
 import type { GamePack } from '../pack/pack.js';
 import { pinCellProblems } from '../map/cells.js';
 import { declaredPinCategories, undeclaredPinCategories } from '../map/pin-categories.js';
-import type { PluginManifest } from '../plugin-package/manifest.js';
+import { conditionReferenceProblems } from '../catalogue/catalogue.js';
+import { HINT_WHEN_SDK, type PluginManifest } from '../plugin-package/manifest.js';
+import { compareVersions } from '../plugin-package/permissions.js';
 import {
     GameManifestSchema,
     HintGraphSchema,
@@ -190,4 +192,49 @@ export function registryPinCellProblems(dir: string, games: readonly string[]): 
     return games.flatMap(gameId =>
         pinCellProblems(gameId, readRegistryManifest(dir, gameId).locations),
     );
+}
+
+/**
+ * Problems with the `requires.when` of a game's written hints, for `mabel-plugin validate`
+ * (CHAT-34, CHAT-35): a `when` reading an item, counter, mission, flag set or variant the game's
+ * pack doesn't declare, a game with a `when` and no pack to check it against, and a plugin whose
+ * `minSdk` is below `HINT_WHEN_SDK` (an older core drops the field). `games` are the ones
+ * `inspectPluginRegistry` passed. Flags are not declared by a pack, so none is checked.
+ */
+export function registryHintWhenProblems(
+    dir: string,
+    games: readonly string[],
+    packs: readonly Pick<GamePack, 'id' | 'catalogue'>[],
+    minSdk: string | undefined,
+): string[] {
+    return games.flatMap(gameId => {
+        const file = path.join(dir, REGISTRY_DIR, 'games', gameId, 'hints.json');
+        if (!fs.existsSync(file)) return [];
+        const hints = readJson(file, HintGraphSchema);
+        /* eslint-disable-next-line mabel/no-manual-guard -- the message is the narrowed string itself; a guard() closure can't narrow it */
+        if (typeof hints === 'string') throw new Error(`${file}: ${hints}`);
+        const withWhen = hints.hints.flatMap(h =>
+            h.requires.when ? [{ id: h.id, when: h.requires.when }] : [],
+        );
+        if (withWhen.length === 0) return [];
+        const sdkProblems =
+            minSdk !== undefined && compareVersions(minSdk, HINT_WHEN_SDK) >= 0
+                ? []
+                : [
+                      `${gameId}: its hints use \`when\`, which an older app drops: set "minSdk": "${HINT_WHEN_SDK}" or later in manifest.json (it says ${minSdk ?? 'none'})`,
+                  ];
+        const pack = packs.find(p => p.id === gameId);
+        if (!pack) {
+            return [
+                ...sdkProblems,
+                `${gameId}: its hints use \`when\` and no loaded pack is for ${gameId}, so what they read can't be checked`,
+            ];
+        }
+        return [
+            ...sdkProblems,
+            ...withWhen.flatMap(({ id, when }) =>
+                conditionReferenceProblems(pack.catalogue, `${gameId} hint "${id}" when`, when),
+            ),
+        ];
+    });
 }

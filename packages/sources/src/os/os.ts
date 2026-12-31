@@ -15,6 +15,14 @@ import type { ProgramOpener } from './windows/windows-program.js';
 /** `demo` is the demo daemon's own, which reads no process (`tools/demo-os.ts`, OSPROC-15). */
 export type OsId = 'linux' | 'windows' | 'demo';
 
+/** The two systems Mabel reads on, as values, for the daemon to say a game's systems without
+ * naming an OS itself (SETTINGS-887; the daemon's lint refuses the literals). */
+export const READ_ON = { windows: 'windows', linux: 'linux' } as const satisfies Record<
+    string,
+    OsId
+>;
+export type ReadOn = (typeof READ_ON)[keyof typeof READ_ON];
+
 /** A PE `.exe` mapped into a process (Wine and Proton run a game's Windows executable this way),
  * with where its `MZ` header sits. */
 export interface MappedPeExecutable {

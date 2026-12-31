@@ -838,6 +838,10 @@ question has never been answered is looked at from that question on, for it is t
 - An emulator that disagrees with the plugin on a value the screen confirms means the
   translation is wrong, not the plugin. Check the size and the byte order: RetroAchievements'
   N64 addresses are little-endian words, so a byte moves by `^3` and a 16-bit value by `^2`.
+- **Before "not in this game", open each page of the game's own menus** in a run's pictures: "nothing is carried" stood against an Items screen, and gave a
+  game 11 points it hadn't earned (Pikmin 2, 2026-12-31).
+- **Before a remote check, a minute here on the new files by name:** typecheck, `yarn eslint plugin/<game> --max-warnings 0`, `yarn vitest run plugin/<game>
+  plugin/*.test.ts` and `yarn support`. Read "Tests N passed", and a new test's time: one passed at 26 s of its 30 (2026-12-31).
 
 ## When the tool can't run
 

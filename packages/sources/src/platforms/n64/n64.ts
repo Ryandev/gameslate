@@ -61,6 +61,9 @@ export interface N64Rom {
     ramAnchor?: N64RamAnchor & { code: Uint8Array };
 }
 
+/** n64BuildId's form: four characters of the header's code, then the version. */
+export const N64_BUILD_ID = /^[A-Z0-9]{4}\.\d{1,3}$/;
+
 /** A game's build id: its header's code and version (e.g. CZLE.2 for Ocarina of Time US 1.2). */
 export const n64BuildId = (rom: Pick<N64Rom, 'gameCode' | 'version'>): string =>
     `${rom.gameCode}.${rom.version}`;

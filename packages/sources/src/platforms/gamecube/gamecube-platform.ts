@@ -5,6 +5,7 @@ import { unverifiedDiscRevision } from '../common/disc-revision.js';
 import { readFileStart } from '../common/file-start.js';
 import type { ConsoleImage, Platform } from '../platform.js';
 import {
+    GAMECUBE_BUILD_ID,
     GAMECUBE_HEADER_BYTES,
     gameCubeBuildId,
     readGameCubeDisc,
@@ -84,6 +85,7 @@ export function createGameCubePlatform(files: GameCubeFiles = {}): Platform<Game
     const platform: Platform<GameCubeImage> = {
         id: 'gamecube',
         label: 'GameCube',
+        buildIdForm: GAMECUBE_BUILD_ID,
         emulatorPrograms: [RETROARCH_PROGRAM, /^dolphin(?:-emu)?(?:-nogui)?(?:\.exe)?$/i],
         launcherHint: "for ChimeraOS's GameCube launcher, use ~/.local/bin/ngc-mabel",
         identify: args => {
