@@ -22,7 +22,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
-import { growth, parsePsLine, summaryTable } from './measure-daemon-lib.mjs';
+import { growth, measuredEnv, parsePsLine, summaryTable } from './measure-daemon-lib.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PROBE = path.join(ROOT, 'tools/measure-daemon-probe.mjs');
@@ -49,6 +49,8 @@ function options(argv) {
         plugins: given.get('plugins') ?? 'all',
         bundle: path.resolve(ROOT, given.get('bundle') ?? 'dist/mabel-demo.mjs'),
         json: given.get('json'),
+        /* flags for the measured Node, to compare a setting with the same tool */
+        nodeArgs: (given.get('node-args') ?? '').split(' ').filter(a => a !== ''),
         packs: flags.has('packs'),
         each: flags.has('each'),
     };
@@ -126,7 +128,7 @@ async function waitUp(port, child) {
 
 /* `--each-plugin`: a run of its own (start-up sample, then the packs) for each built plugin alone,
  * one after the other, printing only the plugin line and the two rows: what each costs */
-function eachPlugin(bundle) {
+function eachPlugin(bundle, nodeArgs) {
     const built = path.join(ROOT, 'dist/plugins');
     for (const id of fs.readdirSync(built).sort()) {
         const r = spawnSync(
@@ -144,6 +146,8 @@ function eachPlugin(bundle) {
                 id,
                 '--bundle',
                 bundle,
+                '--node-args',
+                nodeArgs.join(' '),
             ],
             { encoding: 'utf8' },
         );
@@ -172,24 +176,26 @@ function report({ opts, ids, games, samples, errors }) {
 
 async function main() {
     const opts = options(process.argv.slice(2));
-    if (opts.each) return eachPlugin(opts.bundle);
+    if (opts.each) return eachPlugin(opts.bundle, opts.nodeArgs);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-measure-'));
     const config = path.join(home, '.config/mabel');
     fs.mkdirSync(config, { recursive: true, mode: 0o700 });
     const { dir, ids, games } = pluginsFolder(home, opts.plugins);
     const port = await freePort();
-    const child = spawn(process.execPath, ['--import', PROBE, opts.bundle, 'daemon'], {
-        env: {
-            ...process.env,
-            HOME: home,
-            MABEL_PORT: String(port),
-            MABEL_SOCK: path.join(home, 'mabel.sock'),
-            MABEL_DIRECT_ATTACH: '0',
-            MABEL_PLUGINS_DIR: dir,
-            MABEL_WEB_DIR: path.join(ROOT, 'packages/web/dist'),
+    const child = spawn(
+        process.execPath,
+        [...opts.nodeArgs, '--import', PROBE, opts.bundle, 'daemon'],
+        {
+            env: measuredEnv(process.env, home, {
+                MABEL_PORT: String(port),
+                MABEL_SOCK: path.join(home, 'mabel.sock'),
+                MABEL_DIRECT_ATTACH: '0',
+                MABEL_PLUGINS_DIR: dir,
+                MABEL_WEB_DIR: path.join(ROOT, 'packages/web/dist'),
+            }),
+            stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
         },
-        stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
-    });
+    );
     let errors = '';
     child.stderr.on('data', text => (errors = (errors + text).slice(-4000)));
     const samples = [];

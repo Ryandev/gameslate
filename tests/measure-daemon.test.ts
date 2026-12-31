@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { growth, parseCpuTime, parsePsLine, summaryTable } from '../tools/measure-daemon-lib.mjs';
+import {
+    growth,
+    measuredEnv,
+    parseCpuTime,
+    parsePsLine,
+    summaryTable,
+} from '../tools/measure-daemon-lib.mjs';
 
 describe('parseCpuTime', () => {
     it.each([
@@ -70,5 +76,38 @@ describe('growth', () => {
 
     it('refuses no samples', () => {
         expect(() => growth([])).toThrow('no samples');
+    });
+});
+
+describe('measuredEnv', () => {
+    const callers = {
+        PATH: '/usr/bin',
+        HOME: '/home/user',
+        XDG_CONFIG_HOME: '/home/user/c',
+        XDG_DATA_HOME: '/home/user/d',
+        XDG_CACHE_HOME: '/home/user/k',
+        MABEL_INSTALLED_DIR: '/home/user/i',
+        MABEL_LOCAL_ASSETS_DIR: '/home/user/a',
+        MABEL_SOMETHING_ELSE: 'x',
+    };
+    const env = measuredEnv(callers, '/tmp/m', { MABEL_PORT: '1' });
+
+    it('puts every folder the daemon uses under the temporary home, whatever the caller set', () => {
+        for (const key of [
+            'HOME',
+            'XDG_CONFIG_HOME',
+            'XDG_DATA_HOME',
+            'XDG_CACHE_HOME',
+            'MABEL_INSTALLED_DIR',
+            'MABEL_LOCAL_ASSETS_DIR',
+        ]) {
+            expect(env[key], key).toMatch(/^\/tmp\/m(\/|$)/);
+        }
+    });
+
+    it('drops any other MABEL_ setting of the caller, keeps the rest, and adds its own', () => {
+        expect(env.MABEL_SOMETHING_ELSE).toBeUndefined();
+        expect(env.PATH).toBe('/usr/bin');
+        expect(env.MABEL_PORT).toBe('1');
     });
 });

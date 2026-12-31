@@ -68,3 +68,24 @@ export function growth(samples) {
         perHourMb: spanS < 60 ? null : Number(((deltaMb * 3600) / spanS).toFixed(1)),
     };
 }
+
+/**
+ * The environment of the measured daemon: nothing of the caller's `MABEL_*` or `XDG_*`, and every
+ * folder it could read or write under the throwaway `home`, so the player's own folders (pairing
+ * included) are never opened; then the tool's own `MABEL_*` on top.
+ */
+export function measuredEnv(callers, home, own) {
+    const kept = Object.fromEntries(
+        Object.entries(callers).filter(([k]) => !k.startsWith('MABEL_') && !k.startsWith('XDG_')),
+    );
+    return {
+        ...kept,
+        HOME: home,
+        XDG_CONFIG_HOME: `${home}/.config`,
+        XDG_DATA_HOME: `${home}/.local/share`,
+        XDG_CACHE_HOME: `${home}/.cache`,
+        MABEL_INSTALLED_DIR: `${home}/installed`,
+        MABEL_LOCAL_ASSETS_DIR: `${home}/local-assets`,
+        ...own,
+    };
+}

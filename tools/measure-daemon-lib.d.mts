@@ -22,3 +22,8 @@ export function growth(samples: readonly Sample[]): {
     deltaMb: number;
     perHourMb: number | null;
 };
+export function measuredEnv(
+    callers: Record<string, string | undefined>,
+    home: string,
+    own: Record<string, string>,
+): Record<string, string | undefined>;
