@@ -520,3 +520,8 @@ Read before you write the plugin's tests.
 - **A line about the game's screen names the number it tells of,** and a disc test finds that very address in the routine that draws it. A comment in the
   decomp said "world eggs", the code draws the whole total, and Reference was wrong (Spyro the Dragon, 2026-12-31).
 - **A chat question is tested with its answer:** where it is offered, and that `describeState` then holds the words that answer it (2026-12-31).
+- **A rule copied from the game's own checks says what it does with one it doesn't know.** Super Metroid's took an unknown check of a room for
+  "always" and named an enemy from an empty room in the first minutes. An unknown one stops the build, with its number (2026-12-31).
+- **A list made from the game's files is counted against the names we wrote, on the real files:** one enemy of 73 had no page, and nothing said so.
+- **`not` of a counter the state lacks is unknown, never true.** Ask the save's own bit (Super Metroid's chat questions, 2026-12-31).
+- **A number in a sentence comes from the constant it is about,** and a test holds that to the game: a tank read as 99 where it is 100.

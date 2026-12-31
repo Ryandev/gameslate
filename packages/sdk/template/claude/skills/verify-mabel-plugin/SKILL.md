@@ -810,6 +810,10 @@ the start straight, so holding A long enough fetches an item to check the held-i
 **Have a page open before the game is started, and keep it open.** What a player meets in the first seconds shows nowhere else: a raw memory error
 while the emulator starts (Final Fantasy VII), another place's name for six seconds after a save loads (Chrono Trigger). A game whose "Read …?"
 question has never been answered is looked at from that question on, for it is the first thing a player sees (2026-12-30).
+- **A mark in `support.json` is written with its proof in the same change:** a test that fails without the feature, or who looked, when and at
+  what. Never a look nobody made. Try a gesture before marking it: a turned map had lost its top (Super Metroid, 2026-12-31).
+- **Look at Chat on a real save before adding questions:** at most four show, and the app's own come first.
+- **Moving the player by program carries the walked rooms of the old area along,** so the Map shows rooms nobody entered. Say so on the picture.
 
 ## 6. Record the result
 
