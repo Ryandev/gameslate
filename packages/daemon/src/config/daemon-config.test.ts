@@ -3,7 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 import type * as Sources from '@mabelguide/sources';
 import { describe, expect, it, vi } from 'vitest';
-import { loadOrCreateDaemonConfig, saveLanAccess } from './daemon-config.js';
+import {
+    loadOrCreateDaemonConfig,
+    pluginUpdateChecksOn,
+    pluginUpdateChecksOnAt,
+    saveLanAccess,
+} from './daemon-config.js';
 
 /* the daemon asks the current OS about the network: pinned to the OS the tests run on, or Linux
  * where there is none (a Mac, which Mabel doesn't support) */
@@ -31,6 +36,30 @@ describe('loadOrCreateDaemonConfig: the first run', () => {
         try {
             fs.writeFileSync(path.join(dir, 'config.json'), '{"lastKnownIp": 7}');
             expect(() => loadOrCreateDaemonConfig(dir)).toThrow();
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+});
+
+describe('the plugin list switch in config.json', () => {
+    it('PLUGINS-21: is on when the settings say nothing, and off only when they say so', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-config-list-'));
+        try {
+            const file = path.join(dir, 'config.json');
+            expect(pluginUpdateChecksOn(loadOrCreateDaemonConfig(dir).config)).toBe(true);
+            fs.writeFileSync(file, '{"checkForPluginUpdates": false}');
+            expect(pluginUpdateChecksOn(loadOrCreateDaemonConfig(dir).config)).toBe(false);
+            fs.writeFileSync(file, '{"checkForPluginUpdates": true}');
+            expect(pluginUpdateChecksOn(loadOrCreateDaemonConfig(dir).config)).toBe(true);
+            fs.writeFileSync(file, '{"checkForPluginUpdates": "no"}');
+            expect(() => loadOrCreateDaemonConfig(dir)).toThrow();
+            expect(() => pluginUpdateChecksOnAt(dir)).toThrow();
+            /* read at each ask: a change made while Mabel runs counts at the next one */
+            fs.writeFileSync(file, '{"checkForPluginUpdates": false}');
+            expect(pluginUpdateChecksOnAt(dir)).toBe(false);
+            fs.rmSync(file);
+            expect(pluginUpdateChecksOnAt(dir)).toBe(true);
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }

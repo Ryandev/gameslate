@@ -100,9 +100,11 @@ or keys in notes.
     Mabel, and keeps its small icon ([GUIDES-10 and 12](docs/specs/guides.md)).
   - **Mabel's own updates** (the Windows tester build): only the release files on
     GitHub, with a signature check ([UPDATES-10](docs/specs/updates.md)).
-  - **Our plugins' updates, once built:** a small signed list from GitHub, at most once a day and
-    never while none of our plugins is installed, with a switch to turn it off
-    ([PLUGINS-21](docs/specs/plugins-separate.md), not built yet).
+  - **Our plugins' updates:** a small signed list from GitHub, at most once a day and never while
+    none of our plugins is installed (but for the first start's install, and when you press Check
+    now), with a switch to turn it off ([PLUGINS-21](docs/specs/plugins-separate.md)). The switch
+    is in Mabel's settings file for now: its row on the Settings page is not drawn yet
+    ([PLUGINS-96](docs/specs/plugins-separate.md)).
 - These requests tell GitHub, or the site, your address and that you asked. They carry nothing
   about your games.
 - Held in part by a test: [PRINCIPLES-05](docs/specs/principles.md) fails when the code gains a
