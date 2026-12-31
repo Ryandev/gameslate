@@ -611,9 +611,10 @@ html:has(.zoom.on) {
     border-radius: 18px;
     background: #130f0d;
 }
+/* its own shape, never `height: 100%`: WebKit counts the rim in it, and the picture runs past its frame */
 .scr img {
     width: 100%;
-    height: 100%;
+    aspect-ratio: 1180 / 820;
     object-fit: cover;
     object-position: top;
 }
@@ -1120,14 +1121,13 @@ html:has(dialog[open]) {
     box-sizing: content-box;
     min-height: 0;
 }
-.tabl .f {
+.tabl :is(.f, img) {
     aspect-ratio: 1180 / 820;
 }
-.phon .f {
+.phon :is(.f, img) {
     aspect-ratio: 390 / 844;
 }
 :is(.tabl, .phon) img {
-    height: 100%;
     object-fit: cover;
     object-position: top;
 }

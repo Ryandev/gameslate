@@ -350,11 +350,12 @@ function games() {
         const got = await fetch(href);
         if (!got.ok) throw new Error(`${href}: ${got.status}`);
         const page = new DOMParser().parseFromString(await got.text(), 'text/html');
-        const article = document.importNode(one('article.game', page), true);
+        const article = one('article.game', page);
         for (const name of ['href', 'src'])
             for (const e of all(`[${name}]`, article))
                 e.setAttribute(name, new URL(e.getAttribute(name), got.url).href);
-        return article;
+        /* only now into this page: WebKit asks for a picture the moment it arrives */
+        return document.importNode(article, true);
     };
     const open = async href => {
         const mine = ++asked;
