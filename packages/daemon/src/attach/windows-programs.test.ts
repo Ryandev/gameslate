@@ -215,6 +215,23 @@ describe('WINGAME-03: tests refuse a list that could get a player banned or read
         expect(problems([entry({ antiCheat })]).join()).toMatch(/antiCheat: none/);
     });
 
+    it('GAMECODE-02: a game whose file differs from the reviewed one is reported, the other files unchanged', () => {
+        /* the manifest's file for the game has another hash than the one reviewed; the
+         * WebAssembly modules are the reviewed ones */
+        const changed: KnownEntry = {
+            ...known,
+            manifest: { ...known.manifest, code: { ...known.manifest.code, sha256: HASH('d') } },
+        };
+        expect(windowsProgramProblems([entry()], [changed])).toEqual([
+            'fake.exe (' +
+                base.id +
+                ', fake-game): the live code differs from the one that was reviewed',
+        ]);
+        expect(windowsProgramProblems([entry({ liveCodeSha256: HASH('d') })], [changed])).toEqual(
+            [],
+        );
+    });
+
     it('WINGAME-23: an entry that doesn’t say whether the program loads Steam’s client library is not valid', () => {
         const { loadsSteamClient: _said, ...without } = entry();
         expect(WindowsProgramSchema.safeParse(without).success).toBe(false);
