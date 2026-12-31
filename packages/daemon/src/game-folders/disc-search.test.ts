@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { discMessage, type PluginManifest } from '@mabelguide/sdk';
 import type { ConsoleImage, Platform } from '@mabelguide/sources';
 import type { PinnedSource } from '../config/build-pins.js';
-import { cueProblem, DiscSearch, discPatterns, discStatusOf } from './disc-search.js';
+import { cueProblem } from './cue-sheet.js';
+import { DiscSearch, discPatterns, discStatusOf } from './disc-search.js';
 import { gameFolderRoots, type PcGameFolders } from './game-folders.js';
 
 /*
@@ -212,6 +213,7 @@ describe('the disc search', () => {
             kind: 'none',
             folders: ['~/ROMs/psx', '~/Games/PSX', '~/.local/share/chimera/content/ps1'],
             notRead: [],
+            reads: ['.cue', '.bin', '.iso', '.img'],
         });
         expect(discMessage(discStatusOf(look, pc()))).toBe(
             "Mabel didn't find a game disc. Put your disc's files in ~/ROMs/psx, or ~/Games/PSX, or ~/.local/share/chimera/content/ps1, and it finds it by itself.",
@@ -292,6 +294,7 @@ describe("a found cue's tracks (DISC-06)", () => {
             kind: 'none',
             folders: ['~/Games/PSX'],
             notRead: [{ name: 'Game.bin', why: 'unreadable' }],
+            reads: ['.cue', '.bin', '.iso', '.img'],
         });
         expect(discMessage(discStatusOf(look, pc()))).toMatch(
             /It couldn't read Game\.bin: Mabel\.log says why\.$/,
@@ -321,6 +324,7 @@ describe("a found cue's tracks (DISC-06)", () => {
             kind: 'none',
             folders: [],
             notRead: [{ name: '~/Games/PSX', why: 'unreadable' }],
+            reads: [],
         });
     });
 
@@ -390,6 +394,7 @@ describe('the disc search with files', () => {
             kind: 'none',
             folders: [],
             notRead: [],
+            reads: [],
         });
         expect(identified).toEqual([]);
     });
