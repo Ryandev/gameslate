@@ -1,5 +1,14 @@
+export interface OfferButton {
+    words: string;
+    top: number;
+    bottom: number;
+    width: number;
+    height: number;
+    wordsInside: boolean;
+    ground: string;
+    ink: string;
+}
 export interface OfferMeasure {
-    inline: boolean;
     afterHead: boolean;
     headBottom: number | null;
     offerTop: number;
@@ -8,14 +17,11 @@ export interface OfferMeasure {
     offerRight: number;
     fieldTop: number | null;
     viewportWidth: number;
-    bars: number;
-    hasClose: boolean;
-    closeOnScreen: boolean;
-    closeReached: boolean;
     ground: string;
     ink: string;
     surface: string;
-    buttons: Array<[number, number]>;
+    accent: string;
+    buttons: OfferButton[];
 }
 export interface BarMeasure {
     barColour: string;
@@ -24,8 +30,9 @@ export interface BarMeasure {
 type Expect = (label: string, ok: boolean, message: string) => void;
 export const MIN_TOUCH_PX: number;
 export const WCAG_AA_TEXT: number;
+export const LOOK_LIMIT_MS: number;
 export function measureOffer(): OfferMeasure | null;
 export function measureBar(): BarMeasure;
 export function judgeBar(label: string, n: BarMeasure, expect: Expect): void;
-export function judgeOffer(label: string, n: OfferMeasure, expect: Expect): void;
+export function judgeOffer(label: string, n: OfferMeasure & { name: string }, expect: Expect): void;
 export function judgeMet(label: string, measured: OfferMeasure | null, expect: Expect): boolean;

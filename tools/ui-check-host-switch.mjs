@@ -1,23 +1,24 @@
 /*
- * Offline check of the offer to open Mabel by its .local name (docs/specs/shell.md,
- * only-paired.md), at phone widths in Chromium and WebKit. The offer is made on the unpaired page
- * (PAIRING-100), never inside the app, so this opens the page as a device the PC doesn't know,
- * over https at a LAN IP address:
- *   - SHELL-21: it sits at the top of the page, above the code field, with no bar to lie over; its
- *     × on screen and reachable; it is drawn on the theme's surface, its text readable, its Check
- *     and × 44 px or more (`ui-check-host-switch-layout.mjs` judges the numbers)
- *   - SHELL-11: Check on a name this device can't reach says so and stays; × takes it away
+ * Offline check of the .local name the unpaired page recommends (docs/specs/only-paired.md,
+ * shell.md), at two phones' widths and an iPad's, in Chromium and WebKit. The page is opened as a
+ * device the PC doesn't know, over https at a LAN IP address, under the page's own policy:
+ *   - PAIRING-100: while it looks only "Connecting to your PC…" is drawn; a name found is above the
+ *     code field, its button first (`ui-check-host-switch-layout.mjs` judges the numbers); a name
+ *     that can't be opened is not mentioned; a reload with no answer asks again
+ *   - PAIRING-101: the try carries no cookie, and Open goes to the name with the path alone
+ *   - SHELL-11: staying takes the offer away, puts the focus on the code, and is remembered
  *   - THEME-09: in the app (the demo's own page, as the PC), the browser's bar is the page's
  *     background, the game's theme's included
  * A check that never meets the offer fails, and says so. The demo's daemon is on loopback and
- * the offer is made only to a LAN IP address: the browser is pointed at a made-up one whose
+ * the offer is made only at a LAN IP address: the browser is pointed at a made-up one whose
  * requests are carried to the demo's daemon, /api/pairing answers "unpaired", and /api/hostnames
- * answers a name that never resolves. Screenshots land in `.harness/demo-host-switch-*.png`.
+ * answers a made-up name. Screenshots land in `.harness/demo-name-offer-*.png`.
  */
 
 import path from 'node:path';
 import { closeRouted } from './close-routed.mjs';
 import {
+    LOOK_LIMIT_MS,
     judgeBar,
     judgeMet,
     judgeOffer,
@@ -27,17 +28,27 @@ import {
 
 /* an address on no network here: only this check's routes answer for it */
 const LAN_IP = '192.168.250.7';
-/* long, as a PC's name can be: it must wrap and leave the × on screen (SHELL-21) */
+/* long, as a PC's name can be: it must wrap inside its button (SHELL-21) */
 const PC_NAME = 'mabel-living-room-gaming-pc.local';
-const UNREACHABLE = `${PC_NAME} isn't reachable from this device. Staying on the IP address.`;
-const WIDTHS = [360, 390];
+const SIZES = [
+    { width: 360, height: 640 },
+    { width: 390, height: 844 },
+    { width: 820, height: 1180 },
+];
 
 export async function checkHostSwitch(engines, { game, port, expect, outDir }) {
     for (const [engine, browser] of Object.entries(engines))
-        for (const width of WIDTHS) {
+        for (const size of SIZES) {
+            const { width } = size;
             const label = `${game}, .local offer, ${engine}, ${width} px`;
+            const shot = (page, what) =>
+                page.screenshot({
+                    path: path.join(outDir, `demo-name-offer-${engine}-${width}-${what}.png`),
+                });
+            const at = { size, port, label, shot, expect };
             try {
-                await checkUnpaired(browser, { width, port, label, outDir, engine, expect });
+                await checkFound(browser, at);
+                await checkNotFound(browser, at);
                 await checkBar(browser, { width, port, label, expect });
             } catch (err) {
                 expect(label, false, err.message);
@@ -63,41 +74,95 @@ export async function serveAtHost(ctx, { host, port, pairing, names }) {
     );
 }
 
-async function checkUnpaired(browser, { width, port, label, outDir, engine, expect }) {
-    const ctx = await browser.newContext({
-        viewport: { width, height: 800 },
-        deviceScaleFactor: 2,
-    });
+/* In the page: that limit never runs out, so a loaded machine can't end a look this check holds open. */
+const withoutLimit = limitMs => {
+    const real = window.setTimeout.bind(window);
+    window.setTimeout = (run, ms, ...rest) => (ms === limitMs ? 0 : real(run, ms, ...rest));
+};
+
+/* The unpaired page at the LAN address, where the PC's name answers as `ping` says. */
+async function atAddress(browser, { size, port }, ping, look) {
+    const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: 2 });
     try {
-        await serveAtHost(ctx, {
-            host: LAN_IP,
-            port,
-            pairing: route => route.fulfill({ json: { asker: 'unpaired', hasMain: true } }),
-            names: [PC_NAME],
-        });
-        await ctx.route(
-            url => new URL(url).hostname === PC_NAME,
-            route => route.abort(),
-        );
+        const pairing = route => route.fulfill({ json: { asker: 'unpaired', hasMain: true } });
+        for (const host of [LAN_IP, PC_NAME])
+            await serveAtHost(ctx, { host, port, pairing, names: [PC_NAME] });
+        await ctx.route(`https://${PC_NAME}:${port}/api/ping`, ping);
+        await ctx.addInitScript(withoutLimit, LOOK_LIMIT_MS);
         const page = await ctx.newPage();
         await page.goto(`https://${LAN_IP}:${port}/`);
-        const offer = page.locator('.host-switch-toast');
+        await look(page);
+    } finally {
+        await closeRouted(ctx);
+    }
+}
+
+async function checkFound(browser, at) {
+    const { port, label, shot, expect } = at;
+    let answer;
+    const held = new Promise(resolve => (answer = resolve));
+    const asked = [];
+    /* the daemon's own answer (host-names.ts), held until the look has been looked at */
+    const ping = async route => {
+        asked.push(await route.request().allHeaders());
+        await held;
+        await route.fulfill({
+            json: { ok: true },
+            headers: { 'Access-Control-Allow-Origin': '*' },
+        });
+    };
+    await atAddress(browser, at, ping, async page => {
+        const offer = page.locator('.name-offer');
+        const field = page.locator('.code-entry input');
+        await page.getByText('Connecting to your PC…').waitFor();
+        await page.waitForTimeout(300);
+        expect(label, (await field.count()) === 0, 'the code can be typed while the page looks');
+        expect(label, asked.length === 1, `the name was tried ${asked.length} times, not once`);
+        await shot(page, 'looking');
+        answer();
         await offer.waitFor().catch(() => undefined);
         const measured = await page.evaluate(measureOffer);
         /* a check that never met the offer fails, and says so */
         if (!judgeMet(label, measured, expect)) return;
-        judgeOffer(label, measured, expect);
-        await page.screenshot({
-            path: path.join(outDir, `demo-host-switch-${engine}-${width}.png`),
-        });
-        /* SHELL-11: Check on a name that can't be reached says so and stays; × takes it away */
-        await offer.getByRole('button', { name: 'Check' }).click();
-        await page.getByText(UNREACHABLE).waitFor();
-        await offer.getByRole('button', { name: 'Dismiss' }).click();
-        expect(label, (await offer.count()) === 0, 'still there after ×');
-    } finally {
-        await closeRouted(ctx);
-    }
+        judgeOffer(label, { ...measured, name: PC_NAME }, expect);
+        await shot(page, 'found');
+        expect(label, !('cookie' in asked[0]), 'the try carried a cookie');
+
+        await page.reload();
+        await offer.waitFor().catch(() => undefined);
+        expect(label, (await offer.count()) === 1, 'not offered again after a reload, unanswered');
+        await offer.getByRole('button', { name: 'Open' }).click();
+        await page.waitForURL(url => new URL(url).hostname === PC_NAME);
+        expect(label, page.url() === `https://${PC_NAME}:${port}/`, `Open went to ${page.url()}`);
+        await field.waitFor();
+        expect(label, (await offer.count()) === 0, 'offered at the name itself');
+
+        await page.goto(`https://${LAN_IP}:${port}/`);
+        await field.waitFor();
+        await offer.getByRole('button', { name: 'Stay here and pair' }).click();
+        expect(label, (await offer.count()) === 0, 'still there after staying');
+        const focused = await field.evaluate(el => el === document.activeElement);
+        expect(label, focused, 'staying did not put the focus on the code');
+        await page.reload();
+        await field.waitFor();
+        expect(label, (await offer.count()) === 0, 'offered again after staying');
+    });
+}
+
+async function checkNotFound(browser, at) {
+    const { label, shot, expect } = at;
+    let tried = 0;
+    const ping = route => {
+        tried++;
+        return route.abort();
+    };
+    await atAddress(browser, at, ping, async page => {
+        await page.locator('.code-entry input').waitFor();
+        expect(label, tried === 1, `a name out of reach was tried ${tried} times, not once`);
+        const said = await page.locator('main').textContent();
+        expect(label, !said.includes('.local'), 'a name that cannot be opened is mentioned');
+        await shot(page, 'not-found');
+    });
 }
 
 /* THEME-09, in the app as the PC's own page: the bar takes the theme's background, once the

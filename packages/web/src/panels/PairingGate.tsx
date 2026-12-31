@@ -1,12 +1,11 @@
 import { useEffect, type ReactNode } from 'react';
-import { HostSwitchToast } from '../banners/HostSwitchToast.js';
 import { useHostSwitch } from '../hooks/useHostSwitch.js';
 import { postPageProblem, reportPageProblems } from '../connection/page-problems.js';
 import { pageOriginNow } from '../connection/secure-page.js';
 import { usePairingGate } from '../hooks/usePairingGate.js';
 import type { PairingDoor } from '../hooks/usePairing.js';
 import { DoorPage } from './DoorPage.js';
-import { UnpairedPage } from './UnpairedPage.js';
+import { UnpairedPage, WasResetPage } from './UnpairedPage.js';
 
 export const CONNECTING_LINE = 'Connecting to your PC…';
 
@@ -24,19 +23,36 @@ function PageProblemReports() {
     return null;
 }
 
-/** The offer to open at the .local name, made before a code is typed (PAIRING-100): a device is
- * paired at the name that keeps working when the PC's address changes. The move carries nothing:
- * no code, no settings, and no cookie, which belongs to this address (PAIRING-101). */
-function OfferAtName() {
-    const offer = useHostSwitch();
+const Connecting = () => (
+    <DoorPage>
+        <p className="no-game-steps-title">{CONNECTING_LINE}</p>
+    </DoorPage>
+);
+
+/** The page an unpaired device is shown. Opened at an IP address it first looks for the PC's .local
+ * name, still under the line the door opened with, and is then drawn once, with the name to
+ * recommend or without: nothing moves under a finger, and no code is half typed when an offer
+ * comes (PAIRING-100). A device is so paired at the name that keeps working when the PC's address
+ * changes. */
+function Unpaired(props: {
+    linkHadCode: boolean;
+    sending: boolean;
+    refused: string | null;
+    onSpend: (digits: string) => void;
+}) {
+    const { sending, refused, onSpend } = props;
+    const origin = pageOriginNow();
+    const secure = origin.startsWith('https:');
+    const { state, open, stay } = useHostSwitch({ may: secure && !props.linkHadCode, sending });
+    if (state.kind === 'looking') return <Connecting />;
     return (
-        <HostSwitchToast
-            inline
-            state={offer.state}
-            popUpOpen={false}
-            /* nothing to await: `check` says how it went in the offer itself */
-            onCheck={() => void offer.check()}
-            onDismiss={offer.dismiss}
+        <UnpairedPage
+            secure={secure}
+            offer={state.kind === 'found' ? { name: state.name, onOpen: open, onStay: stay } : null}
+            port={portOfOrigin(origin)}
+            sending={sending}
+            refused={refused}
+            onSpend={onSpend}
         />
     );
 }
@@ -50,11 +66,7 @@ export function PairingGate(props: { children: (door: PairingDoor) => ReactNode 
     const { gate, refused, sending, spend, leave, linkHadCode } = usePairingGate();
     switch (gate.kind) {
         case 'checking':
-            return (
-                <DoorPage>
-                    <p className="no-game-steps-title">{CONNECTING_LINE}</p>
-                </DoorPage>
-            );
+            return <Connecting />;
         case 'open':
             return (
                 <>
@@ -62,24 +74,16 @@ export function PairingGate(props: { children: (door: PairingDoor) => ReactNode 
                     {props.children({ onUnpaired: leave, mayClaim: gate.mayClaim })}
                 </>
             );
-        case 'unpaired': {
-            const origin = pageOriginNow();
+        case 'unpaired':
+            if (!gate.hasMain) return <WasResetPage />;
             return (
-                <UnpairedPage
-                    hasMain={gate.hasMain}
-                    secure={origin.startsWith('https:')}
-                    offer={
-                        origin.startsWith('https:') && !linkHadCode && !sending ? (
-                            <OfferAtName />
-                        ) : null
-                    }
-                    port={portOfOrigin(origin)}
+                <Unpaired
+                    linkHadCode={linkHadCode}
                     sending={sending}
                     refused={refused}
                     /* `spend` reports its own failure under the field */
                     onSpend={digits => void spend(digits)}
                 />
             );
-        }
     }
 }

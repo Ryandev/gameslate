@@ -30,22 +30,18 @@
   the map). _(the maintainer, 2026-12-09)_
 - **SHELL-10** Only a page's own content scrolls; the document itself never scrolls.
   _(the maintainer, 2026-12-09)_
-- **SHELL-11** The offer to switch to the PC's `.local` name goes away once dismissed (×) or acted on
-  (Check), and isn't made again on that screen. Until then it may cover the tabs: decided, the
-  maintainer, 2026-12-08 (`docs/ui-polish-notes.md`).
-- **SHELL-21** The offer to switch to the `.local` name sits at the top, until it is dismissed or
-  acted on (SHELL-11), its × on screen and tappable at 360 to 390 px wide. It is drawn in the
-  theme's own colours, its Check and × at least 44 px. It is made on the unpaired page (PAIRING-100),
-  where there is no bar and it sits at the top of the page, and never inside the app: a move after
-  pairing loses the pairing, for the cookie belongs to the address it was given on (the lead's
-  decision, #978, 2026-12-28). _(the maintainer, 2026-12-08,
-  confirmed 2026-12-19: "i was happy it hid every tab/row"; the theme's colours and 44 px buttons
-  found live on a Pixel, 2026-12-19, where it was cream on the dark theme)_
+- **SHELL-11** The offer to open Mabel at the PC's `.local` name goes away once the player stays
+  (Stay here and pair) or opens it, and staying is remembered: it isn't made again at that address.
+  _(the maintainer, 2026-12-08; the × and Check became these two buttons on 2026-12-31, PAIRING-100)_
+- **SHELL-21** The offer to open the `.local` name is on the unpaired page (PAIRING-100), directly under
+  its head and above the code, and never inside the app: a move after pairing loses the pairing, for
+  the cookie belongs to the address it was given on (the lead's decision, #978, 2026-12-28). It is
+  drawn in the theme's own colours, its two buttons at least 44 px high, and a long name wraps inside
+  its button from 360 px wide. _(the maintainer, 2026-12-08 and 2026-12-31; the theme's colours and
+  44 px buttons found live on a Pixel, 2026-12-19, where it was cream on the dark theme)_
 - **SHELL-22** The offer never shows on top of a pop-up (the first-visit spoiler question, adding a
-  guide). It was made inside the app and waited for them to close; it is no longer made there, for
-  a move after pairing loses the pairing (the lead's decision, #978, 2026-12-28), and the unpaired
-  page it is made on has none. _(found live on a Pixel,
-  2026-12-19: it showed over the spoiler question)_
+  guide): the unpaired page it is made on has none, and it is drawn in the page itself, over nothing.
+  _(found live on a Pixel, 2026-12-19: it showed over the spoiler question)_
 - **SHELL-70** A device that is paired at the address it is on is never offered the move to the
   `.local` name: the app asks for the PC's names and for the name, and draws the offer, for no
   paired device, at an IP address or any other. Proved by: a web test of the app opened at an IP
@@ -57,8 +53,7 @@
   clock) shows on Items alone, under its title, and on no other page, Settings and the Map
   included (MAP-09). The one
   exception is a warning that must show on every page (no connection, no game, a game or pack
-  that can't be read). The one-time `.local` offer is not pinned: it sits over the bar until
-  dismissed (SHELL-21). _(the maintainer, 2026-12-10: "I dont want stuff pinned underneath the
+  that can't be read). The `.local` offer is on the unpaired page, which has no bar (SHELL-21). _(the maintainer, 2026-12-10: "I dont want stuff pinned underneath the
   header bar")_
 - **SHELL-16** The tab you're on sits on a quiet plate: easy to find, never brighter than an icon
   in the theme's trim colour beside it. _(the maintainer, 2026-12-11: "just go easy on the

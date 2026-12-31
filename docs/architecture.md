@@ -228,7 +228,7 @@ Browser `localStorage` and `IndexedDB` are partitioned by `scheme://host:port`:
 2. **Stable Hostname + DHCP Warning:**
    - Onboarding runbooks make a **router DHCP reservation** step 1 (especially on `chimeraos`).
    - Daemon advertises `mabel-<hostname>.local` via pure-JS mDNS (`multicast-dns`) and encodes both hostname and IP check in its startup status, warning if the LAN IP drifted since last boot.
-3. **Settings across origins:** moving from the IP address to the `.local` name carries the device's settings in the new address's fragment, which never reaches the server and is stripped from the address bar on arrival (`hostSwitch.ts`). The AI key is not among them (SETTINGS-27): it is typed again on the new address, and Settings says so. There is no export file: a new phone gets its AI key typed in Settings → Chat AI.
+3. **Settings across origins:** moving from the landing page's http address to https carries the device's settings in the new address's fragment, which never reaches the server and is stripped from the address bar on arrival (`hostSwitch.ts`). The AI key is not among them (SETTINGS-27): it is typed again on the new address, and Settings says so. There is no export file: a new phone gets its AI key typed in Settings → Chat AI.
 
 ### Insecure Context (`http://`) vs Optional Secure Context (`https://` via Tailscale) (`C3`)
 Since 2026-12-18 other devices use https on the LAN (`docs/specs/pairing.md`), and the PC's own

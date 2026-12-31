@@ -4,8 +4,8 @@ import { settingsForKind } from '../ai/ai-settings.js';
 import {
     ASKED_KEY,
     carryHash,
-    fetchHostNames,
-    findReachableName,
+    LOOK_LIMIT_MS,
+    lookForName,
     importCarried,
     applyCarriedSettings,
     isLanIpHost,
@@ -57,63 +57,77 @@ describe('shouldOfferHostname', () => {
     });
 });
 
-describe('fetchHostNames', () => {
-    it("returns the daemon's names", async () => {
-        const f = vi.fn<typeof fetch>().mockResolvedValue(json({ names: ['n64mini.local'] }));
-        await expect(fetchHostNames(f)).resolves.toEqual(['n64mini.local']);
-        expect(f).toHaveBeenCalledWith('/api/hostnames', expect.anything());
-    });
-    it('throws on an error status (fail loud: the daemon serves this route)', async () => {
-        const f = vi.fn<typeof fetch>().mockResolvedValue(json({}, 404));
-        await expect(fetchHostNames(f)).rejects.toThrow('404');
-    });
-    it('gives up on a PC that answers later than the limit, even one that ignores the abort', async () => {
-        vi.useFakeTimers();
-        try {
-            const late = new Promise<Response>(resolve =>
-                setTimeout(() => resolve(json({ names: ['n64mini.local'] })), 9000),
-            );
-            const f = vi.fn<typeof fetch>().mockReturnValue(late);
-            const result = fetchHostNames(f, 5000);
-            const seen = result.then(
-                () => 'answered',
-                (e: Error) => e.message,
-            );
-            await vi.advanceTimersByTimeAsync(5000);
-            expect(await seen).toContain('no answer in 5000 ms');
-            await vi.advanceTimersByTimeAsync(5000);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
-    it('throws on a body that is not a list of names', async () => {
-        const f = vi.fn<typeof fetch>().mockResolvedValue(json({ names: [] }));
-        await expect(fetchHostNames(f)).rejects.toThrow();
-    });
-});
-
-describe('findReachableName', () => {
-    const origin = (n: string) => `http://${n}:4310`;
-
-    it('returns the first name whose ping answers', async () => {
-        const f = vi.fn<typeof fetch>(input =>
-            urlOf(input).startsWith('http://a.local')
-                ? Promise.reject(new TypeError('Failed to fetch'))
-                : Promise.resolve(json({ ok: true })),
+describe('lookForName', () => {
+    const origin = (n: string) => `https://${n}:4310`;
+    /** A PC that gives `names`; `ping` answers at each. */
+    const pc = (names: string[], ping: (url: string) => Promise<Response>) =>
+        vi.fn<typeof fetch>(input =>
+            urlOf(input) === '/api/hostnames'
+                ? Promise.resolve(json({ names }))
+                : ping(urlOf(input)),
         );
-        await expect(findReachableName(['a.local', 'b.local'], origin, f)).resolves.toBe('b.local');
+    const refused = () => Promise.reject(new TypeError('Failed to fetch'));
+    const never = () => new Promise<Response>(() => {});
+    const look = (f: typeof fetch, limitMs?: number) =>
+        lookForName(origin, f, new AbortController(), limitMs);
+
+    it('PAIRING-100: asks the PC for its names, then gives the one that answers', async () => {
+        const f = pc(['a.local'], () => Promise.resolve(json({ ok: true })));
+        await expect(look(f)).resolves.toBe('a.local');
         expect(f.mock.calls.map(c => urlOf(c[0]))).toEqual([
-            'http://a.local:4310/api/ping',
-            'http://b.local:4310/api/ping',
+            '/api/hostnames',
+            'https://a.local:4310/api/ping',
         ]);
     });
-    it('is null when no name answers, or answers with an error', async () => {
-        const f = vi
-            .fn<typeof fetch>()
-            .mockRejectedValueOnce(new TypeError('Failed to fetch'))
-            .mockResolvedValueOnce(json({}, 502));
-        await expect(findReachableName(['a.local', 'b.local'], origin, f)).resolves.toBeNull();
+
+    it('PAIRING-100: of a PC with two names, one that hangs holds up nothing', async () => {
+        const f = pc(['a.local', 'b.local'], url =>
+            url.startsWith('https://a.local') ? never() : Promise.resolve(json({ ok: true })),
+        );
+        await expect(look(f)).resolves.toBe('b.local');
     });
+
+    it('PAIRING-101: a try carries no cookie and no body', async () => {
+        const f = pc(['a.local'], () => Promise.resolve(json({ ok: true })));
+        await look(f);
+        const init = f.mock.calls[1]?.[1];
+        expect(init?.credentials).toBe('omit');
+        expect(init?.body).toBeUndefined();
+        expect(init?.headers).toBeUndefined();
+    });
+
+    it.each<[string, typeof fetch]>([
+        ['no name answers', pc(['a.local', 'b.local'], refused)],
+        ['a name answers with an error', pc(['a.local'], () => Promise.resolve(json({}, 502)))],
+        ['the PC has no such route', () => Promise.resolve(json({}, 404))],
+        ['the PC gives no names', pc([], refused)],
+        ['the PC is gone', refused],
+    ])('PAIRING-100: is null when %s', async (_why, f) => {
+        await expect(look(f)).resolves.toBeNull();
+    });
+
+    it.each<[string, typeof fetch]>([
+        ['the names', never],
+        ['a name', pc(['a.local'], never)],
+    ])(
+        'PAIRING-100: gives up at the limit, waiting for %s, even on a request that ignores the abort',
+        async (_what, f) => {
+            vi.useFakeTimers();
+            try {
+                let found: string | null | undefined;
+                const stop = new AbortController();
+                void lookForName(origin, f, stop).then(name => (found = name));
+                await vi.advanceTimersByTimeAsync(LOOK_LIMIT_MS - 1);
+                expect(found).toBeUndefined();
+                expect(stop.signal.aborted).toBe(false);
+                await vi.advanceTimersByTimeAsync(1);
+                expect(found).toBeNull();
+                expect(stop.signal.aborted).toBe(true);
+            } finally {
+                vi.useRealTimers();
+            }
+        },
+    );
 });
 
 describe('carrying settings to the new origin', () => {
