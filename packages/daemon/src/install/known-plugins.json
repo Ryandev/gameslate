@@ -1700,14 +1700,14 @@
         {
             "id": "ps1",
             "repo": "mabelguide/mabelguide-ps1",
-            "version": "0.16.0",
-            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.16.0/ps1-0.16.0.zip",
-            "sha256": "634f629f6a027d14bc911fead5ee1adef1a371bc3b94f9c5a006722ac608c8ef",
+            "version": "0.17.0",
+            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.17.0/ps1-0.17.0.zip",
+            "sha256": "5f577eeab962f57eee27e865b8db6c0a371b5ca03e5d30492ebe926f8b0c5ef4",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.16.0",
+                "version": "0.17.0",
                 "sdkApi": 5,
                 "minSdk": "0.59.0",
                 "games": [
@@ -2206,6 +2206,42 @@
                             }
                         ],
                         "mapsSince": "0.16.0"
+                    },
+                    {
+                        "id": "suikoden",
+                        "title": "Suikoden",
+                        "aliases": [
+                            "suikoden1"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Suikoden (US, first release, SLUS-00292)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SLUS-00292.6050fac7",
+                                "name": "SLUS-00292 (Suikoden US, first release)",
+                                "kind": "image",
+                                "sha1s": [
+                                    "266be2ffcabffb83431cc8b68694e43adada48d8",
+                                    "150bd9ab729aba465ce18e3a7044d62b5be3c028"
+                                ]
+                            }
+                        ],
+                        "mapsSince": "0.17.0"
                     }
                 ],
                 "credits": [
@@ -2300,6 +2336,16 @@
                         "url": "https://github.com/MeganGrass/bio1-ds"
                     },
                     {
+                        "name": "opensuiko (juhuanan)",
+                        "for": "Suikoden: how its places, pictures and World Map are laid out on the disc",
+                        "url": "https://github.com/juhuanan/opensuiko"
+                    },
+                    {
+                        "name": "retro-save-docs (Rodrigo F. Nascimento)",
+                        "for": "Suikoden: the layout of its save, the orders of its scripts and the names in it",
+                        "url": "https://github.com/RodrigoFNascimento/retro-save-docs"
+                    },
+                    {
                         "name": "RetroArch",
                         "for": "the emulator the plugin reads live on the PC, with its PS1 cores",
                         "url": "https://github.com/libretro/RetroArch"
@@ -2345,11 +2391,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "d79848aee1212d3e4c12d49f3640bc2f2288c177ca57542431e2cb5091215b40"
+                    "sha256": "5b3f57c478b1a3ed5659a9b37a7b8d2956454c74728e8c5f174bda654bd9c8d6"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "05ff8d76301346decad9134473d2368b8f103fea5062b52f5fd1678a264f57c4"
+                    "sha256": "865b73f740e4c8f9d90a4da31148df71d4d6d03695afe8204f6f084060e661a4"
                 }
             }
         },
@@ -2765,14 +2811,14 @@
         {
             "id": "snes",
             "repo": "mabelguide/mabelguide-snes",
-            "version": "0.1.0",
-            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.1.0/snes-0.1.0.zip",
-            "sha256": "508ec271b720b69b27bb18566b3e45c3251aca0588c7fd2a90ef2a5a216737c1",
+            "version": "0.2.0",
+            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.2.0/snes-0.2.0.zip",
+            "sha256": "4cef12dd00af76b239a36f14949c10b2721f84a28423ad9e12be1c95f0da5055",
             "manifest": {
                 "id": "snes",
                 "name": "Super Nintendo",
                 "author": "Ryandev",
-                "version": "0.1.0",
+                "version": "0.2.0",
                 "sdkApi": 5,
                 "minSdk": "0.55.0",
                 "credits": [
@@ -2800,6 +2846,31 @@
                         "name": "ff6wc/WorldsCollide (MIT licence)",
                         "for": "Final Fantasy VI: doors, chests and shops, read a second time against it. No code",
                         "url": "https://github.com/ff6wc/WorldsCollide"
+                    },
+                    {
+                        "name": "monofuel/decompbound (MIT licence)",
+                        "for": "EarthBound: how the drawings are packed and a block is put together, rewritten from its code; and where the running game keeps things",
+                        "url": "https://github.com/monofuel/decompbound"
+                    },
+                    {
+                        "name": "clickysteve/Oh-Mother-Earthbound-Save-File-Editor (MIT licence)",
+                        "for": "EarthBound: how a save is laid out, read a second time against it. No code",
+                        "url": "https://github.com/clickysteve/Oh-Mother-Earthbound-Save-File-Editor"
+                    },
+                    {
+                        "name": "Herringway/ebsrc (no licence)",
+                        "for": "EarthBound: where the game keeps things and what the numbers mean. Facts only, no code or text",
+                        "url": "https://github.com/Herringway/ebsrc"
+                    },
+                    {
+                        "name": "pk-hack/CoilSnake (GPL-3.0)",
+                        "for": "EarthBound: how the world is laid out. Facts only, no code or text",
+                        "url": "https://github.com/pk-hack/CoilSnake"
+                    },
+                    {
+                        "name": "iSynic/earthbound-decomp-codex (MPL-2.0)",
+                        "for": "EarthBound: the same facts, read a second time. Facts only, no code or text",
+                        "url": "https://github.com/iSynic/earthbound-decomp-codex"
                     },
                     {
                         "name": "RetroArch and its Snes9x core",
@@ -2903,6 +2974,38 @@
                                 "sha1": "057ada1c641e3e0b3ca34e6e4f4eb1b05a87143a"
                             }
                         ]
+                    },
+                    {
+                        "id": "earthbound",
+                        "title": "EarthBound",
+                        "aliases": [
+                            "eb",
+                            "mother2"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "EarthBound (US) cartridge file: .sfc or .smc",
+                                "folders": [
+                                    "~/ROMs/snes",
+                                    "~/roms/snes",
+                                    "~/Emulation/roms/snes",
+                                    "~/retrodeck/roms/snes",
+                                    "~/.local/share/chimera/content/snes"
+                                ],
+                                "extensions": [
+                                    ".sfc",
+                                    ".smc"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SNES-EARTH-BOUND.4048.v0",
+                                "name": "EARTH BOUND",
+                                "kind": "image",
+                                "sha1": "d67a8ef36ef616bc39306aa1b486e1bd3047815a"
+                            }
+                        ]
                     }
                 ],
                 "testedWith": [
@@ -2910,11 +3013,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "fa4781954d3f475259bb78d79bf9171950fa7224f99afc13f8d9c34c9334f8d7"
+                    "sha256": "653bb07b414df20d8588516f57dea18d430a5142aa75829e9285df2eceb4ad95"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "6e122cdd23bc735a077653f85ba54365bafdbb189f83e414f1da9d75cb4de1cd"
+                    "sha256": "9f8bae0c8a909181155b5dd5770e4a3982b916744c028a3a12102ff1e16dd9cd"
                 }
             }
         },
