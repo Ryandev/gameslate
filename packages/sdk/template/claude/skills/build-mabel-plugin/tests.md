@@ -161,6 +161,9 @@ Read before you write the plugin's tests.
   "catches" everything, and so does a file that fails to load; a run from the wrong folder catches nothing. Give it a long test timeout, a way to stop one
   case, and the folder to itself: a disc test or a probe beside it reads the broken code. Run it again after the last fix. At least six games have made one
   of these slips (by 2026-12-31).
+- **A proof that some things have a property is run over all of them, and the answer for each is written out.** "She can finish without
+  these four bosses" passed for the four, and would have passed for a fifth nobody can skip; a way out walked backwards had made part of
+  it empty. Name each one that passes and isn't on the list, with why (Super Metroid, 2026-12-31).
 - **`describe.skipIf` and `describe.runIf(false)` still run the describe's body.** Open the disc, the run or the save inside each test, or a
   fresh clone and CI fail before the skip applies. Run a gated file once with its variables unset (Pikmin 2, Final Fantasy VIII, 2026-12-31).
 - **Round as the published data did.** Means of integer corners land exactly on .x5; JavaScript's
