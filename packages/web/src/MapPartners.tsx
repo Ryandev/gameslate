@@ -45,6 +45,7 @@ function PartnerPin({ partner, view }: { partner: PartnerOnMap; view: MapView3D 
         y: partner.y,
         z: partner.z,
         headingDeg: partner.headingDeg ?? 0,
+        roomId: null /* a partner carries no room (COOP-02): unplaced on a floor with roomShift */,
     });
     if (!p) return null;
     return (

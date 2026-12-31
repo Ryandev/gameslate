@@ -317,6 +317,7 @@ export function useMapAssistants({
             /* hints only: withheld unless the variant is known to be plain */
             shuffled: gameState ? variantShuffling(gameState, pack?.catalogue) !== 'plain' : false,
         },
+        locMap,
         customPinsForLocation: pins.customPinsForLocation,
         checkNotes,
         locationTitle: loc.locationTitle,

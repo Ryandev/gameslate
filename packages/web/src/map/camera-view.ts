@@ -1,4 +1,5 @@
 import { worldToMapPoint, type MapLayer } from '@mabelguide/sdk';
+import type { WorldSpot } from './map-projection.js';
 
 /* A floor painted from an angle (MAP-544, #829): placed by its own camera, never tilted or turned. */
 
@@ -25,7 +26,7 @@ const inside = (n: number, of: number, edge: number) => Math.max(edge, Math.min(
 export function projectOnCameraFloor(
     layer: MapLayer,
     vb: { vbW: number; vbH: number },
-    world: { x: number; y: number; z: number; headingDeg?: number },
+    world: WorldSpot,
 ): CameraProjection {
     const p = worldToMapPoint(layer, { ...world, headingDeg: world.headingDeg ?? 0 });
     if (p.behindCamera) {
