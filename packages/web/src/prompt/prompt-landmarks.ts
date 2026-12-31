@@ -28,7 +28,8 @@ export interface PromptLandmark {
     label: string;
     kind: string;
     floor: string;
-    coords: [number, number, number];
+    /** none for a person whose room the floor does not place (MAP-625) */
+    coords?: [number, number, number];
     objectiveId?: string;
     note?: string;
     /** the player wrote more than a question carries */
@@ -153,12 +154,20 @@ function addNpcLandmarks(map: LocationMap, p: SystemPromptParams, into: PromptLa
             0,
         );
         const layerMeta = map.layers.find(l => l.id === sel.layerId) ?? map.layers[0];
+        /* MAP-625: a person's spot is in their room's units; the pins are in the world */
+        const at = playerWorld(map, {
+            x: np.x,
+            y: np.y,
+            z: np.z,
+            headingDeg: 0,
+            roomId: np.roomId,
+        });
         into.push({
             id: np.id,
             label: np.label,
             kind: 'npc',
             floor: floorNameFor(p, layerMeta),
-            coords: [np.x, np.y, np.z],
+            ...(at ? { coords: [at.x, at.y, at.z] } : {}),
         });
     }
     return leftOut;
@@ -223,8 +232,10 @@ function nearestFirst(p: SystemPromptParams, pins: readonly PromptLandmark[]): P
         p,
         map?.layers.find(l => l.id === floorId),
     );
-    const away = ({ coords: [x, y, z] }: PromptLandmark) =>
-        at ? Math.hypot(x - at.x, y - at.y, z - at.z) : 0;
+    const away = ({ coords }: PromptLandmark) => {
+        if (!coords) return Infinity;
+        return at ? Math.hypot(coords[0] - at.x, coords[1] - at.y, coords[2] - at.z) : 0;
+    };
     const byNearness = [...pins].sort(
         (a, b) => Number(b.floor === floor) - Number(a.floor === floor) || away(a) - away(b),
     );

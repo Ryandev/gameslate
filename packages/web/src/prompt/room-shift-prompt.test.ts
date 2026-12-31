@@ -93,6 +93,49 @@ describe('MAP-624: how far, and what is nearest, is from the player as a world p
         expect(ids.indexOf('far')).toBeLessThan(ids.indexOf('near'));
     });
 
+    it('MAP-625: people in rooms are placed through the shift, nearest first, an unplaced room last', () => {
+        /* A (room 9, spot 1) is small in its own units but far in the world; B (room 8, spot 300)
+         * the other way about; C names a room the table lacks */
+        const npc = (id: string, x: number, roomId: number) => ({
+            id,
+            label: `Person ${id}`,
+            x,
+            y: 0,
+            z: 0,
+            roomId,
+        });
+        const manifest = manifestWith({ roomShift: { '8': [1000, 0], '9': [5000, 0] } });
+        const landmarksOf = (m: GameManifest) => {
+            const s = state({
+                locationId: 'mill',
+                position: pos(5, 0, 0, 8),
+                npcs: [npc('a', 1, 9), npc('c', 0, 7), npc('b', 3000, 8)],
+            });
+            const text = buildSpoilerSafeSystemPrompt({
+                manifest: m,
+                hintGraph: null,
+                state: s,
+                recentEvents: [],
+                maxTier: 2,
+                categoryShown: () => true,
+                spoilers: { ...EVERYTHING_SCOPE, here: 'mill' },
+                pack: packData(catalogue),
+            });
+            return (json(text, 'MAP_LANDMARKS') as { id: string; coords?: number[] }[]).filter(l =>
+                ['a', 'b', 'c'].includes(l.id),
+            );
+        };
+        const got = landmarksOf(manifest);
+        expect(got.map(l => l.id)).toEqual(['b', 'a', 'c']);
+        expect(got[0]?.coords).toEqual([4000, 0, 0]);
+        expect(got[1]?.coords).toEqual([5001, 0, 0]);
+        expect(got[2]).not.toHaveProperty('coords');
+        /* without the field: the spot the game gives, as before */
+        const before = landmarksOf(plain);
+        expect(before.map(l => l.id)).toEqual(['a', 'c', 'b']);
+        expect(before[2]?.coords).toEqual([3000, 0, 0]);
+    });
+
     it('a room the table lacks gives no distance, only that the thing is in the room', () => {
         const room = json(promptAt(shifted, 9), 'ROOM') as { things: { where: string }[] };
         expect(room.things.map(t => t.where)).toEqual(['in your room']);

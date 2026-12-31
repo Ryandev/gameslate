@@ -149,7 +149,6 @@ export function MapPanel(props: MapPanelProps) {
         activeLayer,
         setManualLayerId: layer.setManualLayerId,
         localAssetsRev,
-        localImageExt: p.localImageExt,
         stageElRef: el.stage,
         viewportElRef: el.viewport,
     });
@@ -177,6 +176,7 @@ export function MapPanel(props: MapPanelProps) {
     const pop = useMapPopovers({
         ...p,
         view: v.view3d,
+        playerLayer,
         tilted: v.isTiltedOrRotated,
         viewBox: p.mapConfig.viewBox,
         viewportElRef: el.viewport,
