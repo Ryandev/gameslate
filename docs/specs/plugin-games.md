@@ -58,13 +58,15 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   both, never neither, never `live` for some. `live` is `{ file, sha256, sources, pinCategories }`,
   strict, and written by `mabel-plugin build`, never by hand. Held by: a table over the manifest's
   schema, one row for each mix, each refused with a reason that names the game._
-- _GAMECODE-02 (not built) Wherever reviewed or pinned code is checked for a game, what is checked is
-  the file that runs for that game, found by one function that takes the manifest and the game. The
+- **GAMECODE-02** Wherever reviewed or pinned code is checked for a game, what is checked is
+  the file that runs for that game, found by one function that takes the manifest and the game
+  (`liveFileFor`; built for the `code` answer alone, as a manifest has no `live` yet). The
   Windows list of PC games (WINGAME-02, WINGAME-03) is one such place: it compares `liveCodeSha256` with
-  `manifest.code.sha256` today, so a manifest with an old reviewed `code` beside new `live` files would
-  have passed on a file nobody runs. Held by: a test that gives the list a plugin whose game's file
-  differs from the reviewed one, other files unchanged, and finds the entry left out; and a scan that
-  fails on `manifest.code` read anywhere but in that function._
+  that function's answer, so a manifest with an old reviewed `code` beside new `live` files could not
+  pass on a file nobody runs. Held by: `windows-programs.test.ts` ("GAMECODE-02: a game whose file
+  differs from the reviewed one is reported"), `live-file.test.ts` (the function), and
+  `tests/live-file-scan.test.ts`, a scan that fails on `manifest.code` read anywhere but in that
+  function (and `host/inspect.ts`, which loads the plugin's one file for no one game).
 - _GAMECODE-03 (not built) `live.file` keeps the manifest's plain file name rule, and two games never
   name one file, letter case ignored, nor the asset code's or a WebAssembly module's. Held by: rows in
   GAMECODE-01's table (`A.js` beside `a.js`, `../a.js`, `assets.js`)._

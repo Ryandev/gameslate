@@ -47,6 +47,7 @@ export const SPEC_PREFIXES = [
     'FIRSTRUN',
     'FRESH',
     'FUZZ',
+    'GAMECODE',
     'GAMEDIR',
     'GATE',
     'GUIDES',
