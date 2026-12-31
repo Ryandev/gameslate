@@ -116,11 +116,11 @@ function lastBuildEndedBadly(game: PluginGame, job: JobStatus | null): boolean {
     return game.maps.state !== 'unknown' && game.maps.lastBuildFailed === true;
 }
 
-/** The headline of built maps, and what is true now under it (SETTINGS-45, SETTINGS-676). */
 /** SETTINGS-872: the Rebuild just pressed found everything built (nothing built, none failed). */
 export const checkedNothing = (job: JobStatus | null): boolean =>
     job !== null && job.state === 'done' && job.built === 0 && job.failed === 0 && job.upToDate > 0;
 
+/** The headline of built maps, and what is true now under it (SETTINGS-45, SETTINGS-676). */
 function builtWords(
     game: PluginGame,
     job: JobStatus | null,
