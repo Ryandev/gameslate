@@ -1974,6 +1974,13 @@ Permissions page (a separate job).
 - **SETTINGS-871** When a build finds every part already built (nothing built, nothing failed), the game's
   Maps block says "Your maps are already built. Nothing needed changing." and not "Up to date", which
   read as a word about the app. _(#1119, 2026-12-31)_
+- **SETTINGS-872** The game's Maps block says what Rebuild does and what it found: the Rebuild button's
+  words are "Checks every map, and makes again any that need it." (a build skips each part whose
+  stamp is up to date and makes only the others: `assets/job.ts`), and once a Rebuild for this game
+  has found everything built (nothing built, none failed, some up to date) the "Now" row reads
+  "Checked. Nothing needed changing." and the job's own line is not drawn beside it, so the block
+  does not say three times that all is built. Another game's job, a build that made something and a
+  first build leave the block as it was. _(the lead, #1119, 2026-12-31)_
 - **SETTINGS-376** The page's "Maps" block says how maps are being made now, as the headline, and
   the one button that follows: "Maps are built as you play" with Build; "Building every map…" with
   Stop while a build of this game runs; "Every map is built" with Rebuild; "Maps are paused (the

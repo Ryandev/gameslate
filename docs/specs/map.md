@@ -1012,7 +1012,8 @@ one opened) are its state, not a spoiler: a mark is drawn when its flag is on, a
 - **MAP-378** The line is the whole of MAP-377's change: it names nothing on the floor, and the
   player's arrow on a floor they are not on is not touched by it (left to the maintainer's call,
   #568 item 10). _(#568 item 10)_
-- **MAP-582** A place **every floor of which is held back** says "Nothing of this place is drawn yet. It shows here as you find it in the game." in the middle of the Map, and nothing
+- **MAP-582** A place **every floor of which is held back** says "Nothing of this place is drawn yet. It shows here as you find it in the game." as one strip under the place's name, in the top bar's own row as MAP-387's line is
+  (so no pin, name or door lies under it), and nothing
   more: it names no place and no hint where the map is found, which would be a spoiler. Tilt,
   Render and Follow are not drawn there (they have nothing to act on), and the line of MAP-377 is not
   said under it. A floor is held back when it names cells (`exploredWhen`, `secretWhen` and

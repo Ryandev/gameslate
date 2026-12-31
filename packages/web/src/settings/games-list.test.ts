@@ -105,6 +105,26 @@ describe('SETTINGS-376: the maps headline and its button', () => {
             button: 'Rebuild',
         });
     });
+    it('SETTINGS-872: a Rebuild that changed nothing says it checked, and the button says what it does', () => {
+        const maps = {
+            state: 'built',
+            at: '2026-12-01T00:00:00Z',
+            code: { state: 'current' },
+        } as const;
+        const ended = (over: Partial<JobStatus>): JobStatus => ({ ...running('g'), ...over });
+        const nothing = ended({ state: 'done', built: 0, failed: 0, upToDate: 27 });
+        expect(head({ maps })).toMatchObject({
+            now: 'Every map is already built.',
+            buttonWords: 'Checks every map, and makes again any that need it.',
+        });
+        expect(head({ maps }, nothing).now).toBe('Checked. Nothing needed changing.');
+        /* another game's job, a build that made something, a first build with nothing up to date */
+        expect(head({ maps }, { ...nothing, gameId: 'other' }).now).toBe(
+            'Every map is already built.',
+        );
+        expect(head({ maps }, { ...nothing, built: 2 }).now).toBe('Every map is already built.');
+        expect(head({ maps }, { ...nothing, upToDate: 0 }).now).toBe('Every map is already built.');
+    });
     it('SETTINGS-676: built maps, but the last build ended with failures: it says so, Rebuild', () => {
         const maps = {
             state: 'built',
