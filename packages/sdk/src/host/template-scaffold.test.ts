@@ -104,6 +104,50 @@ describe("a new plugin's own check", () => {
         expect(evidence().status).toBe(0);
     }, 300_000);
 
+    const vitestOn = (dir: string, file: string) =>
+        spawnSync('node', ['node_modules/vitest/vitest.mjs', 'run', file, '--testTimeout=60000'], {
+            cwd: dir,
+            encoding: 'utf8',
+            env: childEnv(),
+        });
+
+    it('TEMPLATE-27: its check fails on a README with no Caveats and an "(untested)" outside them, and passes once mended', () => {
+        const dir = installed(scaffold());
+        const readme = path.join(dir, 'plugin/README.md');
+        const original = fs.readFileSync(readme, 'utf8');
+        expect(vitestOn(dir, 'plugin/caveats.test.ts').status).toBe(0);
+        fs.writeFileSync(
+            readme,
+            original.replace('Every value read was seen on screen.', 'Gold is (untested).'),
+        );
+        const refused = vitestOn(dir, 'plugin/caveats.test.ts');
+        expect(refused.status).toBe(1);
+        expect(`${refused.stdout}${refused.stderr}`).toContain('demo-game: no ## Caveats before');
+        fs.writeFileSync(readme, original);
+        expect(vitestOn(dir, 'plugin/caveats.test.ts').status).toBe(0);
+    }, 300_000);
+
+    it('TEMPLATE-28: its check names a mission no test holds, and passes once its id is in held-marks.ts', () => {
+        const dir = installed(scaffold());
+        const live = path.join(dir, 'plugin/live.ts');
+        const mission = "{ id: 'rescue', title: 'Rescue', group: 'side', done: { flag: 'r' } }";
+        fs.writeFileSync(
+            live,
+            fs.readFileSync(live, 'utf8').replace('missions: [],', `missions: [${mission}],`),
+        );
+        const refused = vitestOn(dir, 'plugin/marks-held.test.ts');
+        expect(refused.status).toBe(1);
+        expect(`${refused.stdout}${refused.stderr}`).toContain(
+            "demo-game: side quest rescue is held by no test of the game's own scripts",
+        );
+        const held = path.join(dir, 'plugin/held-marks.ts');
+        fs.writeFileSync(
+            held,
+            fs.readFileSync(held, 'utf8').replace('= {}', "= { 'demo-game': ['rescue'] }"),
+        );
+        expect(vitestOn(dir, 'plugin/marks-held.test.ts').status).toBe(0);
+    }, 300_000);
+
     it('TEMPLATE-25: its check runs the pack checks on a game no list names yet, and passes once it is mended', () => {
         const dir = installed(scaffold());
         const pack = (chip: string) => `import type { GamePack } from '@mabelguide/sdk';

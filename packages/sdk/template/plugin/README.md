@@ -67,6 +67,8 @@ Health, as a number, with its heart icon from the player's files. The AI is told
      is marked "(untested)", with a test requiring the line, until a screen check recorded in
      Verification takes it off (memory-offsets.md, 2026-12-16). -->
 
+Every value read was seen on screen.
+
 ## Limitations
 
 <!-- Written for the player. Each top-level bullet starts with one of these labels, in this

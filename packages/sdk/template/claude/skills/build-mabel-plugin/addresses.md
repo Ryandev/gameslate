@@ -160,8 +160,8 @@ README, in one change. mabelguide-ps1 is the worked example.
   code that sets the value) may ship on before any screen has shown it, when the maintainer would
   rather have it with a caveat than wait. Each such thing gets a line marked "(untested)" in the
   game README's `## Caveats` (before `## Limitations`, one line each, linking to it) and a test
-  that requires the line; it is never called verified. Write both as the read goes in: four games were sent back for it in
-  one day (2026-12-31; ticket #1280 in the core repo is to ask it of every listed game). Seen means the game changed it by itself, not
+  that requires the line (`plugin/caveats.test.ts` fails on a README with none, and on "(untested)" outside Caveats); it is never called verified. Write both as the read goes in: four games were sent back for it in
+  one day (2026-12-31). Seen means the game changed it by itself, not
   that an order given out of turn did. The line comes off after a screen check, recorded in `## Verification`, in the same change. A lead or an ambiguous read stays off.
   mabelguide-gamecube's Wind Waker (`source.test.ts`, TWW-46) is the worked example.
 
