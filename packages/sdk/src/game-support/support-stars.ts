@@ -1,7 +1,6 @@
 import {
     featureEntries,
     FEATURE_GROUPS,
-    FEATURE_LIST,
     GROUP_LABEL,
     type FeatureEntry,
     type FeatureGroup,
@@ -74,22 +73,26 @@ export function starsForPercent(percent: number, hasPlaythrough: boolean): numbe
     return hasPlaythrough || earned < FULL_STARS ? earned : STARS_WITHOUT_PLAYTHROUGH;
 }
 
-/** What one feature of a group is worth: the group's weight over all its features, `na` ones
- * included (SUPPORT-11). */
-export function featurePoints(group: FeatureGroup): number {
-    const features = FEATURE_LIST.filter(f => f.group === group).length;
-    return GROUP_WEIGHT_PERCENT[group] / features;
+/** One feature's mark, and the group whose points it shares. */
+export interface ScoredMark {
+    group: FeatureGroup;
+    state: FeatureValue;
 }
 
 /** The points earned over the points of the features the game has: `na` leaves the total and
- * nothing is scaled up to fill its group (SUPPORT-11). */
-function scorePercent(entries: readonly FeatureEntry[]): number {
+ * nothing is scaled up to fill its group (SUPPORT-11). `marks` is a whole list, `na` included: a
+ * group's weight is shared among all of its features there. */
+export function scorePercent(marks: readonly ScoredMark[]): number {
+    const inGroup = (group: FeatureGroup) => marks.filter(m => m.group === group).length;
+    const worthOf = new Map(
+        FEATURE_GROUPS.map(g => [g, GROUP_WEIGHT_PERCENT[g] / Math.max(1, inGroup(g))]),
+    );
     let earned = 0;
     let possible = 0;
-    for (const e of entries) {
-        if (e.state === 'na') continue;
-        const worth = featurePoints(e.group);
-        earned += worth * FEATURE_SHARE[e.state];
+    for (const { group, state } of marks) {
+        if (state === 'na') continue;
+        const worth = worthOf.get(group) ?? 0;
+        earned += worth * FEATURE_SHARE[state];
         possible += worth;
     }
     if (possible === 0) return 0;

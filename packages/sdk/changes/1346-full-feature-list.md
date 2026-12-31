@@ -1,0 +1,4 @@
+- **NEXT** (SUPPORT-44 to SUPPORT-47, #1346): the full list of what a game can have, `FULL_FEATURE_LIST`: 97 features, the 66 of `FEATURE_LIST` and 31 more
+  (the game's logo, an overworld map, pictures of the bosses and the characters, and so on), each with a plain sentence, how it is counted and when "not in this game" is fair.
+  A `support.json` may answer any of the 31 beside the 66, and nothing asks for them; `"featureList": 2` says it answers all 97, and one left out is then refused.
+  The stars still read the 66: `fullListPercent(file)` gives the score on the full list, to compare.

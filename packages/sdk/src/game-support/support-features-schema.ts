@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import {
-    FEATURE_IDS,
     FEATURE_LIST,
     FEATURE_VALUES,
     type FeatureDef,
     type FeatureValue,
 } from './support-features.js';
+import { findFullFeature, FULL_FEATURE_IDS, FULL_FEATURE_LIST } from './full-list/full-list.js';
+import type { FullFeatureDef } from './full-list/feature-def.js';
 import { ProofSchema } from './support-proof-schema.js';
 import { NAME_MAX_CHARS, playerText, REASON_MAX_CHARS } from './support-text.js';
 
@@ -52,10 +53,18 @@ export const withAppGiven = (features: Features): Features => ({ ...APP_GIVEN, .
 
 type Problem = [string[], string];
 
+/** Which list a record answers whole: absent, the 66 of `FEATURE_LIST`, with any of the full list's
+ * other ids beside them; 2, every id of the full list (SUPPORT-45). */
+export const FeatureListSchema = z.literal(2);
+export type FeatureListVersion = z.infer<typeof FeatureListSchema>;
+
+const OLD_LIST: ReadonlyMap<string, FeatureDef> = new Map(FEATURE_LIST.map(f => [f.id, f]));
+
 /** What is wrong with one id's entry (not its reason), each as [path, message]. */
-function entryProblems(def: FeatureDef, entry: Features[string]): Problem[] {
+function entryProblems(def: FullFeatureDef, entry: Features[string]): Problem[] {
     const at = ['features', def.id];
-    const given = 'appGives' in def;
+    const given = def.count.kind === 'app';
+    const readFromPack = OLD_LIST.get(def.id)?.readFromPack ?? false;
     const problems: Problem[] = [];
     if (given && entry.state !== 'yes') {
         problems.push([at, 'is the app\'s for every game: it is "yes"']);
@@ -63,7 +72,7 @@ function entryProblems(def: FeatureDef, entry: Features[string]): Problem[] {
     if (entry.state === 'partial' && entry.note === undefined) {
         problems.push([[...at, 'note'], 'a partial needs a note in words for players']);
     }
-    if (entry.state === 'yes' && !def.readFromPack && !given && entry.seen === undefined) {
+    if (entry.state === 'yes' && !readFromPack && !given && entry.seen === undefined) {
         problems.push([
             [...at, 'seen'],
             'a yes the pack cannot show needs a "seen" saying where it was looked at, in words for players',
@@ -72,24 +81,44 @@ function entryProblems(def: FeatureDef, entry: Features[string]): Problem[] {
     return problems;
 }
 
+/* A `na` the list never allows, for a record that answers the full list; and one on a part of a
+ * feature the game does have (SUPPORT-47), whichever list it answers. */
+function notInGameProblems(
+    def: FullFeatureDef,
+    features: Features,
+    list: FeatureListVersion | undefined,
+): Problem[] {
+    if (features[def.id]?.state !== 'na') return [];
+    const at = ['features', def.id];
+    if (list === 2 && def.notInGame === null) {
+        return [[at, 'is never "na": every game could have it, so it is "no"']];
+    }
+    const whole = def.comesWith;
+    if (whole === undefined || features[whole]?.state === 'na') return [];
+    return [[at, `is part of ${whole}, so it is "na" only when ${whole} is`]];
+}
+
 /** What is wrong with the features and the reasons, each as [path, message]; empty when whole. */
 export function featureProblems(
     features: Features,
     reasons: Readonly<Record<string, string>>,
+    list?: FeatureListVersion,
 ): Problem[] {
-    const known = new Set<string>(FEATURE_IDS);
     const problems: Problem[] = Object.keys(features)
-        .filter(id => !known.has(id))
+        .filter(id => findFullFeature(id) === undefined)
         .map((id): Problem => [['features', id], 'is not a feature of the list']);
     const filled = withAppGiven(features);
-    for (const def of FEATURE_LIST) {
+    const asked = new Set<string>(list === 2 ? FULL_FEATURE_IDS : OLD_LIST.keys());
+    for (const def of FULL_FEATURE_LIST) {
         const entry = features[def.id];
         if (entry === undefined) {
-            if (!(def.id in filled)) problems.push([['features', def.id], 'is required']);
+            if (asked.has(def.id) && !(def.id in filled)) {
+                problems.push([['features', def.id], 'is required']);
+            }
             continue;
         }
-        /* spread-ok: at most three problems for one entry */
-        problems.push(...entryProblems(def, entry));
+        /* spread-ok: at most four problems for one entry */
+        problems.push(...entryProblems(def, entry), ...notInGameProblems(def, features, list));
         if (entry.state === 'na' && wordCount(reasons[def.id] ?? '') < MIN_REASON_WORDS) {
             problems.push([
                 ['notInGameReasons', def.id],

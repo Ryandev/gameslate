@@ -209,3 +209,29 @@ mark means is written in the ticket's tables; this part is the code that counts 
 - _SUPPORT-42 (not built: #1284 step 3) The 17 ids a built map settles are counted from a file of counts the build writes._
 - _SUPPORT-43 (not built: #1284 step 4) A game declares its own totals, with their source, so a short list cannot pass as the whole.
   Until then `chat.hints` (its hints are a registry file, not the pack) and the ids that need a total are not counted._
+
+## The full list (#1346)
+
+The maintainer, 2026-12-31: "we document every little feature in the json spec and that when you go to
+look to flesh out a game support, its there in the spec". The list of 66 leaves out much of what the app
+shows (the game's logo, an overworld map, pictures of bosses and of characters). The lead, the same day,
+on the draft: "The look" is a part of its own and scored in the Manual's points; a feature that is part
+of another isn't charged for twice; a number with no known total never earns a yes. The five weights
+and the cut-offs stay the maintainer's.
+
+- **SUPPORT-44** The sdk holds the full list once (`full-list/`): 97 features, the 66 ids of SUPPORT-22
+  and 31 more. The Map has 44, Items 11, Missions 14, The look 3, the Manual 21 and Chat 4. Each has a
+  label, one plain sentence saying what a player gets, how it is counted (a share of what, and whether
+  the whole is the game's own number), and when "not in this game" is a fair answer, or that it never
+  is. The sentences pass SUPPORT-27's rules for words players read.
+- **SUPPORT-45** A record says which list it answers. With no `featureList` it is read as before: the 66
+  are required, and any of the 31 may be answered beside them, so a game can fill them in one by one and
+  a repo that hasn't is not refused. With `featureList: 2` all 97 are required, and one left out is
+  named. What the app gives every game is filled in either way.
+- **SUPPORT-46** The stars, the website and the README's block go on reading the 66 until the lead turns
+  the full list on: a record scores the same with the 31 answered or not. `fullListPercent` gives the
+  score on the full list, by the same five weights, for setting the two side by side: The look shares
+  the Manual's 15 points, what the app gives every game earns nothing, and an id with no answer is `no`.
+- **SUPPORT-47** What a side quest gives you and how far along it is are part of having side quests: they
+  are `na` only when `missions.side` is, and are refused otherwise, naming it. In a record with
+  `featureList: 2`, a `na` on a feature the list says every game could have is refused too.
