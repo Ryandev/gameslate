@@ -1822,10 +1822,13 @@ missing is the number on the cog.
   "Waiting for <game>…"; and when a game runs that isn't being read (started without Mabel, blocked,
   waiting for an answer, an unsupported version, its plugin stopped), "A game is running, but Mabel
   isn’t reading it", with the reason in the strip above. "How to set up a game" is in that last one only
-  for a game started without Mabel. _(the maintainer, 2026-12-31, "mock up looks good"; the cases
+  for a game started without Mabel. A game that was allowed and has sent nothing for 30 seconds
+  (FIRSTRUN-22) is one that isn't being read. _(the maintainer, 2026-12-31, "mock up looks good"; the cases
   agreed the same day)_
 - **SETTINGS-898** A dropped link changes nothing on the card for 5 seconds (SHELL-26), the number of
   devices included; after that, and before the first answer, the number isn't known and isn't said.
+  The 5 seconds are the shell's: Settings opened while the link is down says what it would have said
+  open all along, and a game being played stays named.
 - **SETTINGS-899** While Settings is open the no-game strip above it doesn't say what the card does. On
   the front page it is empty; on the pages under it, it says only that the PC can't be reached and
   that no plugin is installed or could be (PLUGINS-94, 95). The strips about something else (a game that isn't read, a question, a
@@ -1835,7 +1838,10 @@ missing is the number on the cog.
 - **SETTINGS-900** With no plugin installed the card says that instead of "No game running", since no
   game would appear: "No game plugins", why ("Mabel needs one to read a game." or "They couldn’t be
   installed.") and "Open Plugins", which opens Settings → Plugins; while the chosen ones are on their
-  way, "No game plugins yet" and "They’re on their way.", with no such button.
+  way, "No game plugins yet" and "They’re on their way.", with no such button. Until the PC has said
+  which plugins it has the card says "Checking for a game…", and when it can't be read "Can’t tell if a
+  game is running", "Your PC didn’t say which plugins it has. Trying again…": neither says anything of
+  a plugin or that no game runs. What is known of a running game is said all the same.
 - **SETTINGS-302** "Needs you" follows the cog's number (SETTINGS-202, 204): where the page may
   not change things (a visitor's phone that is not paired, or a page the PC has not answered
   yet) the list shows no items, no amber dot on a row and no "Needs you" wording.

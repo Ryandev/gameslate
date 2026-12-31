@@ -1,4 +1,4 @@
-import type { NowView } from '../hooks/useNowCard.js';
+import type { NowView } from './now-view.js';
 import type { SettingsPageId } from '../settings/settings-route.js';
 import { SettingsButton } from './SettingsButton.js';
 import { SettingsIcon } from './SettingsIcons.js';

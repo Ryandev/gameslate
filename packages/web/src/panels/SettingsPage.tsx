@@ -3,7 +3,7 @@ import type { SpoilerLevel, UpdatesResponse } from '@mabelguide/sdk';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { postConsentAnswer } from '../session/consent-answer.js';
 import { limitNeeded } from '../ai/ai-settings.js';
-import { useNowCard } from '../hooks/useNowCard.js';
+import { nowView } from './now-view.js';
 import { useSettingsPlace } from '../hooks/useSettingsPlace.js';
 import {
     hashOfPlace,
@@ -76,12 +76,7 @@ export function shellSettingsProps(
         consent: m.live.consent,
         pluginFocus: m.shell.pluginFocus,
         onAnswerConsent: postConsentAnswer,
-        now: {
-            stream: m.live.stream,
-            pageStale: m.live.pageIsStale,
-            unreadNotice: m.live.unsupportedGame,
-            readingStopped: m.live.readingStopped !== null,
-        },
+        now: m.live.now,
         onFront: m.shell.setSettingsFront,
     };
 }
@@ -236,7 +231,7 @@ export function SettingsPage(props: SettingsPageProps) {
     const page = useRef<HTMLDivElement>(null);
     useKeptGameRow(permissions.place.gameId, place === 'permissions', page);
     const row = place === null ? undefined : rows.get(place);
-    const now = useNowCard(props);
+    const now = nowView(props);
     useToldFront(row === undefined, props.onFront);
     const { busy } = useBusy(props.plugins.data, props.connStatus === 'live');
     const later = laterCrumbs(place, {

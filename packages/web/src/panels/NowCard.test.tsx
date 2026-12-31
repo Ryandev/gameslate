@@ -1,6 +1,4 @@
-import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LINK_GRACE_MS } from '../banners/NoGameBanner.js';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { pluginsApi } from '../testing/plugins.js';
 import { render } from '../testing/render.js';
@@ -23,7 +21,6 @@ beforeEach(() => {
     );
 });
 afterEach(() => {
-    vi.useRealTimers();
     vi.unstubAllGlobals();
     window.location.hash = '';
 });
@@ -65,27 +62,26 @@ describe('the card at the top of Settings', () => {
         expect(window.location.hash).toBe('#settings/plugins');
     });
 
-    it('SETTINGS-897: what the shell knows of the game reaches the card', () => {
-        const live = {
-            stream: 'not-streaming',
-            pageIsStale: false,
-            unsupportedGame: null as string | null,
-            readingStopped: null as object | null,
+    it('SETTINGS-900: until the plugins are known it claims nothing, and says so when they couldn’t be read', () => {
+        const asking = pluginsApi({}, { data: null });
+        const r = render(page({ plugins: asking }));
+        expect(line(r)).toBe('Checking for a game…');
+        r.rerender(page({ plugins: { ...asking, error: 'HTTP 500' } }));
+        expect(line(r)).toBe('Can’t tell if a game is running');
+        /* a read lost with the link: the link's own words are to come */
+        const down = { plugins: { ...asking, error: 'Failed to fetch' } };
+        const now = {
+            stream: 'not-streaming' as const,
+            live: true,
+            pageStale: false,
+            unreadNotice: null,
+            readingStopped: false,
+            gameSilent: false,
             consent: null,
+            devices: 3,
         };
-        const told = (over: Partial<Record<keyof typeof live, unknown>>) => {
-            const m = {
-                live: { ...live, ...over },
-                shell: { problemFocus: null, pluginFocus: null, setSettingsFront: vi.fn() },
-            } as unknown as AppModel;
-            return line(render(page(shellSettingsProps(m))));
-        };
-        expect(told({})).toBe('No game running');
-        expect(told({ stream: 'unknown' })).toBe('Connecting…');
-        expect(told({ pageIsStale: true })).toBe('Can’t read your PC');
-        const unread = 'A game is running, but Mabel isn’t reading it';
-        expect(told({ unsupportedGame: 'Not read: Doom is blocked in Settings.' })).toBe(unread);
-        expect(told({ readingStopped: {} })).toBe(unread);
+        r.rerender(page({ ...down, now, connStatus: 'offline' }));
+        expect(line(r)).toBe('Checking for a game…');
     });
 
     it('SETTINGS-899: what it tells reaches the shell', () => {
@@ -108,21 +104,5 @@ describe('the card at the top of Settings', () => {
         const again = render(page({ onFront }));
         again.unmount();
         expect(onFront).toHaveBeenLastCalledWith(false);
-    });
-
-    it('SETTINGS-898: a dropped link leaves the card for 5 seconds, then says the PC can’t be reached and no number of devices', () => {
-        vi.useFakeTimers();
-        const r = render(page());
-        const before = card(r)?.textContent;
-        r.rerender(page({ connStatus: 'offline' }));
-        act(() => void vi.advanceTimersByTime(LINK_GRACE_MS / 2));
-        r.rerender(page({ connStatus: 'connecting' }));
-        act(() => void vi.advanceTimersByTime(LINK_GRACE_MS / 2 - 1));
-        expect(card(r)?.textContent).toBe(before);
-        r.rerender(page({ connStatus: 'offline' }));
-        act(() => void vi.advanceTimersByTime(1));
-        expect(card(r)?.textContent).toBe('Can’t reach your PCTrying again…Add a phone or tablet');
-        r.rerender(page());
-        expect(card(r)?.textContent).toBe(before);
     });
 });

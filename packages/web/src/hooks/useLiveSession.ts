@@ -35,6 +35,7 @@ import {
 import { checkPageApp } from '../session/appUpdate.js';
 import { useLinkStatus } from './useLinkStatus.js';
 import { useStreamStatus } from '../banners/NoGameBanner.js';
+import { useNowLink } from './useNowLink.js';
 import { playerPlaceOf } from '../spoilers/spoiler-scope.js';
 
 /* A counter that changes on every send, so sending the same overlay again still re-shows it. */
@@ -430,6 +431,7 @@ export function useLiveSession(onNoteNotKept: () => void = () => undefined) {
         ...link.status,
         /** the held stream status the whole screen goes by (SHELL-26), computed once */
         stream,
+        now: useNowLink(link.status, stream),
         gameId: session.gameId,
         gameState: session.gameState,
         /* the player's place: none before the run reaches play (SHELL-28, SPOILERS-30) */

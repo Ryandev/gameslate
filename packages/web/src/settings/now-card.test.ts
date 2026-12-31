@@ -9,7 +9,9 @@ const facts = (over: Partial<NowFacts> = {}): NowFacts => ({
     gameTitle: 'Doom',
     unreadNotice: null,
     readingStopped: false,
+    gameSilent: false,
     consent: null,
+    devices: 1,
     noPlugins: null,
     ...over,
 });
@@ -65,6 +67,7 @@ describe('what the card at the top of Settings says', () => {
             null,
         ],
         ['a plugin that stopped', { readingStopped: true }, UNREAD, null],
+        ['a game allowed that never sent anything', { gameSilent: true }, UNREAD, null],
         ['a first question', { consent: consentState({ prompts: [prompt()] }) }, UNREAD, null],
         [
             'a game put off with Not now',
@@ -84,6 +87,28 @@ describe('what the card at the top of Settings says', () => {
         const consent = consentState({ paused: [doom], prompts: [prompt({ kind: 'update' })] });
         expect(nowCard(facts({ consent })).title).toBe('No game running');
     });
+
+    it.each([
+        ['asking', 'Checking for a game…', null],
+        [
+            'unread',
+            'Can’t tell if a game is running',
+            'Your PC didn’t say which plugins it has. Trying again…',
+        ],
+    ] as const)(
+        'SETTINGS-900: with the plugins not known (%s) it claims nothing of games or plugins',
+        (noPlugins, title, hint) => {
+            expect(nowCard(facts({ noPlugins }))).toEqual({
+                playing: false,
+                title,
+                hint,
+                action: null,
+            });
+            /* what is known of a game is said all the same */
+            expect(nowCard(facts({ noPlugins, stream: 'streaming' })).title).toBe('Playing Doom');
+            expect(nowCard(facts({ noPlugins, gameSilent: true })).title).toBe(UNREAD);
+        },
+    );
 
     it.each([
         ['add', 'No game plugins', 'Mabel needs one to read a game.', 'plugins'],

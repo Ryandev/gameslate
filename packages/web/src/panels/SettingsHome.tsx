@@ -9,7 +9,7 @@ import { STAY_AWAKE_REFUSED } from './SettingsSections.js';
 import { BusyRow } from './BusyRow.js';
 import { NowCard } from './NowCard.js';
 import { useLasting } from '../hooks/useLasting.js';
-import type { NowView } from '../hooks/useNowCard.js';
+import type { NowView } from './now-view.js';
 import type { Busy } from '../settings/busy.js';
 
 /** A page's row in the home list: a word beside the title, with a mark when it is a state

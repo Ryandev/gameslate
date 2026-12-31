@@ -13,6 +13,8 @@ const actionFor = (unreadNotice: string) =>
         gameTitle: null,
         unreadNotice,
         readingStopped: false,
+        gameSilent: false,
+        devices: 1,
         consent: null,
         noPlugins: null,
     }).action;

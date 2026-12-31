@@ -242,7 +242,11 @@ describe('SettingsPage', () => {
         });
 
         it('SETTINGS-167: no game running says so', () => {
-            const r = settings({ isGameRunning: false, connectedClients: 1 });
+            const r = settings({
+                plugins: pluginsApi(),
+                isGameRunning: false,
+                connectedClients: 1,
+            });
             expect(r.container.querySelector('.settings-head')?.textContent).toContain(
                 'No game running',
             );

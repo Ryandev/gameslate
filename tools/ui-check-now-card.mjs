@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * Offline check of the card at the top of Settings (docs/specs/settings.md, SETTINGS-167, 896 to
- * 900), in the built CSS with the app's own typeface, in Chromium and WebKit, on two phones and an
+ * 900), in the built CSS with the app's own typeface, in Chromium and WebKit, on three phones and an
  * iPad: the real page under the real strip, in each thing the card can say. It measures that nothing
  * leaves the card or covers its neighbour, that the two buttons stand side by side on an iPad and
  * one under the other on a phone, that each can be read and tapped, and that the strip above is
@@ -27,6 +27,7 @@ const arg = name => {
     return at > 0 ? process.argv[at + 1] : undefined;
 };
 const WINDOWS = [
+    { width: 320, height: 568, stacked: true },
     { width: 360, height: 780, stacked: true },
     { width: 412, height: 915, stacked: true },
     { width: 820, height: 1180, stacked: false },
@@ -40,12 +41,18 @@ const FONT = 'Plus Jakarta Sans';
 /* what the card is asked to say, and the words and buttons it must then hold */
 const ADD = 'Add a phone or tablet';
 const SET_UP = 'How to set up a game';
+const UNREAD = 'A game is running, but Mabel isn’t reading it';
+const LONG_NAME = 'The Legend of Zelda: The Wind Waker, Supercalifragilisticexpialidocious Edition';
 const CASES = [
     { name: 'none', title: 'No game running', buttons: [SET_UP, ADD], devices: true },
     { name: 'playing', title: 'Playing Super Metroid', buttons: [ADD], devices: true },
+    { name: 'long-name', title: `Playing ${LONG_NAME}`, buttons: [ADD], devices: true },
+    { name: 'silent', title: UNREAD, buttons: [ADD], devices: true },
+    { name: 'asking', title: 'Checking for a game…', buttons: [ADD], devices: true },
+    { name: 'unlisted', title: 'Can’t tell if a game is running', buttons: [ADD], devices: true },
     {
         name: 'unread',
-        title: 'A game is running, but Mabel isn’t reading it',
+        title: UNREAD,
         buttons: [SET_UP, ADD],
         devices: true,
     },
@@ -63,12 +70,17 @@ import { listProps } from './tools/ui-check-settings-list-fixture.mjs';
 
 const noop = () => undefined;
 const base = { ...listProps(true), connectedClients: 3, gameTitle: 'Super Metroid' };
-const now = { stream: 'not-streaming', pageStale: false, unreadNotice: null, readingStopped: false };
+const now = { stream: 'not-streaming', live: true, pageStale: false, unreadNotice: null, readingStopped: false,
+    gameSilent: false, consent: null, devices: 3 };
 const PROPS = {
     none: { isGameRunning: false, now },
     playing: { isGameRunning: true },
+    'long-name': { isGameRunning: true, gameTitle: ${JSON.stringify(LONG_NAME)} },
+    silent: { isGameRunning: false, now: { ...now, gameSilent: true } },
+    asking: { isGameRunning: false, now, plugins: { ...base.plugins, data: null, error: null } },
+    unlisted: { isGameRunning: false, now, plugins: { ...base.plugins, data: null, error: 'HTTP 500' } },
     unread: { isGameRunning: false, now: { ...now, unreadNotice: 'Launch Super Metroid through Mabel to read it: x' } },
-    unreachable: { isGameRunning: false, connStatus: 'offline', now },
+    unreachable: { isGameRunning: false, connStatus: 'offline', now: { ...now, live: false, devices: null } },
     'no-plugins': { isGameRunning: false, now, plugins: { ...base.plugins, data: { ...base.plugins.data, plugins: [], hidden: [], refused: [] } } },
 };
 let root;
@@ -178,7 +190,8 @@ function judgeWords(m, want) {
         out.push(`its buttons are ${JSON.stringify(labels)}`);
     const devices = m.lines.some(l => l.text === '3 devices connected');
     if (devices !== want.devices) out.push(`the devices line is ${devices ? '' : 'not '}there`);
-    if (want.name !== 'playing' && m.strip === null) out.push('the strip was not on the page');
+    if (!want.title.startsWith('Playing') && m.strip === null)
+        out.push('the strip was not on the page');
     if (m.strip && (m.strip.text !== '' || m.strip.height > 0))
         out.push(`the strip above says "${m.strip.text}" and is ${m.strip.height}px high`);
     if (m.overflow > 0) out.push(`the page is ${m.overflow}px wider than the window`);

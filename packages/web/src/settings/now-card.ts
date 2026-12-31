@@ -16,21 +16,30 @@ export interface NowCard {
     action: 'set-up' | 'plugins' | null;
 }
 
-/** What the card goes by, read from the link to the PC. */
-export interface NowFacts {
+/** What the link to the PC says is happening, as the shell holds it (SETTINGS-897, 898). */
+export interface NowLink {
     /** the held stream status the whole screen goes by (SHELL-26) */
     stream: StreamStatus;
     live: boolean;
     /** this page can't read the PC's Mabel: the strip above says to reload (SHELL-20) */
     pageStale: boolean;
-    /** the name of the game that streams */
-    gameTitle: string | null;
     /** the PC's line for a game that runs and isn't read */
     unreadNotice: string | null;
     /** a plugin stopped reading the game that runs (REPORTS-25) */
     readingStopped: boolean;
+    /** the PC reads a game that has sent nothing for as long as the page waits (FIRSTRUN-22) */
+    gameSilent: boolean;
     consent: ConsentState | null;
-    noPlugins: NoPluginsLine;
+    /** null when not known */
+    devices: number | null;
+}
+
+/** What the card goes by. */
+export interface NowFacts extends NowLink {
+    /** the name of the game that streams */
+    gameTitle: string | null;
+    /** what to say of the plugins: `asking` until the PC's list has come, `unread` when it couldn't */
+    noPlugins: NoPluginsLine | 'asking' | 'unread';
 }
 
 const card = (title: string, more: Partial<NowCard> = {}): NowCard => ({
@@ -56,11 +65,18 @@ const wantsSetUp = (f: NowFacts): boolean =>
 const runsUnread = (f: NowFacts): boolean =>
     f.unreadNotice !== null ||
     f.readingStopped ||
+    f.gameSilent ||
     consentHoldsGame(f.consent) ||
     (f.consent?.blockedAllowed.length ?? 0) > 0;
 
-function pluginsCard(noPlugins: Exclude<NoPluginsLine, null>): NowCard {
+function pluginsCard(noPlugins: Exclude<NowFacts['noPlugins'], null>): NowCard {
     switch (noPlugins) {
+        case 'asking':
+            return card('Checking for a game…');
+        case 'unread':
+            return card('Can’t tell if a game is running', {
+                hint: 'Your PC didn’t say which plugins it has. Trying again…',
+            });
         case 'coming':
             return card('No game plugins yet', { hint: 'They’re on their way.' });
         case 'failed':
@@ -76,7 +92,8 @@ function pluginsCard(noPlugins: Exclude<NoPluginsLine, null>): NowCard {
     }
 }
 
-/** "No game running" is said only when the PC is reached and nothing it says is about a running game. */
+/** "No game running" is said only when the PC is reached, a plugin is there to see one, and nothing the
+ * PC says is about a running game. */
 export function nowCard(f: NowFacts): NowCard {
     if (f.pageStale) return card('Can’t read your PC');
     if (f.stream === 'streaming')

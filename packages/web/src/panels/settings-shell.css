@@ -319,6 +319,8 @@ html.settings-popup-open .settings-page {
     gap: 8px;
     margin: 0;
     font-size: 21px;
+    /* a long name, a single long word included, stays on the card */
+    overflow-wrap: anywhere;
     font-weight: 700;
 }
 .settings-head-dot {
