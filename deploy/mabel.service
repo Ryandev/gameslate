@@ -15,7 +15,7 @@ Environment=MABEL_PORT=4310
 Environment=MABEL_NETWORK_ACCESS=always
 # gaming-pc-only: end
 Environment=MABEL_WEB_DIR=%h/.local/share/mabel/web
-ExecStart=%h/.local/share/mabel/node/bin/node %h/.local/share/mabel/mabel.mjs daemon
+ExecStart=%h/.local/share/mabel/node/bin/node --max-semi-space-size=4 %h/.local/share/mabel/mabel.mjs daemon
 Restart=on-failure
 RestartSec=3
 # 98: the port is held by another program (start-notes.ts PORT_TAKEN_EXIT, LINUXINSTALL-38): a
