@@ -3028,8 +3028,9 @@ place your accordian & maybe we add an i button next to 'Turn this off on public
 ## Settings: which tabs show on this device (#316)
 
 **Decided (the maintainer, 2026-12-23):** choosing which tabs show comes back, one setting per
-device for every game, with Chat hidden until the player adds an AI key. A first working draft:
-the words and the picture are drawn in the real app and may change.
+device for every game, with Chat hidden until the player adds an AI key. **Decided (the maintainer,
+2026-12-31):** the page's look is approved ("tabs looks fine", and their yes to the six new reference
+pictures), as drawn in the real app.
 
 - **SETTINGS-862** Under This device, after Chat AI, Settings lists **Tabs**. Its address is
   `#settings/tabs`, its page is titled "Tabs on this device" and its breadcrumbs are Settings,
