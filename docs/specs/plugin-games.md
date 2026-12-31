@@ -96,7 +96,11 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
 
 ## Opening a game
 
-- _GAMECODE-09 (not built) A game is opened when it is found running, or when its pack is asked for, and
+- _GAMECODE-09 (not built: only the call is built, `PackSource` in `packages/daemon/src/pack/pack-source.ts`,
+  which `PackCatalog` asks and `packSourceOf` hands out for the loaded plugins; whether a game has a pack and
+  which plugin gives it ask nothing, held by the test "whether a game has a pack, and which plugin gives it, open
+  nothing" in `pack-source.test.ts`, and a reload keeps a running game's plugin, held by "a reload keeps the plugin
+  a game runs on" in `loader.test.ts`. There is no open to count until step 6) A game is opened when it is found running, or when its pack is asked for, and
   at no other time. The core decides when; the plugin can't. Held by: a test that names each caller that
   opens and counts the opens while the plugin list, permissions, disc search and map jobs are asked._
 - _GAMECODE-10 (not built) The bytes that are hashed at the open are the bytes that run: a file changed
@@ -119,20 +123,27 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
 
 ## Asking for a pack
 
-- _GAMECODE-14 (not built) A game's checked pack is kept, compressed, until the plugin is reloaded: at
+- _GAMECODE-14 (not built: only the asking is built, a game asked of its source once while a catalogue lives, held
+  by "forty games asked for in turn, three times over, are forty asks" in `pack-source.test.ts`; the keeping
+  compressed and the open on a game that starts wait for step 6) A game's checked pack is kept, compressed, until the plugin is reloaded: at
   most one open a game for each load to answer requests, whoever asks and in whatever order. A game
   that starts is opened to be read, and that open fills the kept pack too. A page can have the PC asked
   by a picture's address, from any website open on the PC, since a GET from the PC itself has no
   own-page check. Held by: forty games asked for in turn, three times over and at the same moment: forty
   opens._
-- _GAMECODE-15 (not built) A request for a pack never spends a restart, and never closes the sandbox of a
+- _GAMECODE-15 (not built: a pack request of today touches no sandbox, held by "asking for packs closes no
+  sandbox" in `loader.test.ts`; the broken packs asked for while a fourth game is read need a second open game,
+  step 6) A request for a pack never spends a restart, and never closes the sandbox of a
   game being read. Held by: three games with broken packs asked for while a fourth is read: its session
   goes on, and it may still restart as often as before._
-- _GAMECODE-16 (not built) A failed open is remembered by game and file hash, for as long as the plugin is
+- _GAMECODE-16 (not built: built for a game, in `PackCatalog` and `/api/packs/<id>`: an unreadable answer is
+  remembered and logged once, and the page gets a 503 naming no reason, held by the GAMECODE-16 tests in
+  `pack-source.test.ts`; the file hash, the 30 seconds and the page's own words wait for step 6) A failed open is remembered by game and file hash, for as long as the plugin is
   loaded, and is answered from memory. One that failed by time alone is tried once more, 30 seconds
   later or after. The page says the game's pack couldn't be read, and never waits without a word. Held by: each
   kind of failure asked for ten times, on an injected clock, and the page's test with each answer._
-- _GAMECODE-17 (not built) With no game running, Mabel runs no views for the last game: the page shows
+- _GAMECODE-17 (not built: `last-session.test.ts` "is sent, with its views, when the build that saved it is loaded"
+  holds the opposite today, so building this changes that test's decision; left for the lead) With no game running, Mabel runs no views for the last game: the page shows
   none of it (SHELL-23). Its pack may still be asked for, once (GAMECODE-14). Held by: a welcome with a
   saved session and no running game, which opens nothing._
 
