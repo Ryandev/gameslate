@@ -80,12 +80,16 @@ function withReachedAreas(p: SpoilerScopeInput): SpoilerScopeInput {
 }
 
 /* The areas not visited, by the names the page would draw for them; the player's own place is
- * always visited. */
+ * always visited. A name a visited area has too is known, whatever else is called that (SPOILERS-86). */
 function unvisitedAreaNames(p: SpoilerScopeInput): string[] {
     if (!p.manifest) return [];
-    return Object.entries(p.manifest.locations)
-        .filter(([id]) => !p.visited.has(id) && id !== p.here)
-        .map(([, loc]) => loc.name);
+    const visited = new Set<string>();
+    const unvisited: string[] = [];
+    for (const [id, { name }] of Object.entries(p.manifest.locations)) {
+        if (p.visited.has(id) || id === p.here) visited.add(name);
+        else unvisited.push(name);
+    }
+    return unvisited.filter(name => !visited.has(name));
 }
 
 export function buildSpoilerScope(input: SpoilerScopeInput): SpoilerScope {

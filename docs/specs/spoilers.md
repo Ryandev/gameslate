@@ -529,3 +529,7 @@ device and never sent anywhere but as the filter above.
 - **SPOILERS-82** The first-open question and Settings say the level in one line: "Shows where to
   go next. How to do it is one tap away." The words are defined once, in `SPOILER_LEVEL_HELP`.
   _(#840)_
+- **SPOILERS-86** A name that several areas share is known once the player has been to one of them, or is in
+  one: a text that says it is no longer kept back for the others. Until then "Where do I go next?" was missing
+  from Chat in Squall's room in Final Fantasy VIII, where 816 of 851 places share a name with another.
+  _(the lead, 2026-12-31)_
