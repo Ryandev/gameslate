@@ -198,7 +198,7 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
         vi.stubEnv('MABEL_NETCMD_DISC', undefined);
         const look = vi
             .spyOn(DiscSearch.prototype, 'look')
-            .mockReturnValue({ kind: 'none', folders: [], notRead: [] });
+            .mockReturnValue({ kind: 'none', folders: [], notRead: [], reads: ['.cue'] });
         const given = vi.spyOn(ProcessAttach.prototype, 'setPlugins');
         const win = start('win32');
         win.pc.mockReturnValue({ homePath: '/home/user' } as PcGameFolders);
@@ -255,13 +255,17 @@ describe('the disc found by itself (searchedDiscSource)', () => {
             folder: '/home/user/Games/PSX',
         },
     });
-    const none: DiscLook = { kind: 'none', folders: ['~/Games/PSX'], notRead: [] };
+    const none: DiscLook = { kind: 'none', folders: ['~/Games/PSX'], notRead: [], reads: ['.cue'] };
 
     const noneStatus = {
         kind: 'none',
         folders: ['~/Games/PSX'],
         unreadable: [],
         otherVersions: [],
+        otherForms: [],
+        otherRegions: [],
+        reads: ['.cue'],
+        notNamed: 0,
     };
 
     function source(loaded = true) {
@@ -335,7 +339,7 @@ describe('the disc found by itself (searchedDiscSource)', () => {
             notice: expect.stringMatching(/didn't find a game disc/),
             whenEmulatorRuns: true,
         });
-        expect(asked({ kind: 'none', folders: [], notRead: [] })).toEqual({
+        expect(asked({ kind: 'none', folders: [], notRead: [], reads: ['.cue'] })).toEqual({
             notice: expect.stringMatching(/no game folder/),
             whenEmulatorRuns: true,
         });
@@ -347,12 +351,40 @@ describe('the disc found by itself (searchedDiscSource)', () => {
             asked({
                 kind: 'none',
                 folders: [],
+                reads: ['.cue'],
                 notRead: [{ name: 'A.cue', why: 'other-version' }],
             }),
         ).toEqual({ notice: expect.stringMatching(/It found A\.cue/) });
         expect(
-            asked({ kind: 'none', folders: [], notRead: [{ name: 'B.cue', why: 'unreadable' }] }),
+            asked({
+                kind: 'none',
+                folders: [],
+                reads: ['.cue'],
+                notRead: [{ name: 'B.cue', why: 'unreadable' }],
+            }),
         ).toEqual({ notice: expect.stringMatching(/It couldn't read B\.cue/) });
+        /* DISC-03, DISC-20: a .chd is never opened, so it may be of any game: it waits for an
+         * emulator like no disc at all */
+        expect(
+            asked({
+                kind: 'none',
+                folders: [],
+                reads: ['.cue'],
+                notRead: [{ name: 'C.chd', why: 'other-form', form: '.chd' }],
+            }),
+        ).toEqual({
+            notice: expect.stringMatching(/C\.chd: this is a \.chd/),
+            whenEmulatorRuns: true,
+        });
+        /* DISC-24: another region is a game known to be the player's: said at once */
+        expect(
+            asked({
+                kind: 'none',
+                folders: [],
+                reads: ['.cue'],
+                notRead: [{ name: 'D.bin', why: 'other-region', region: 'Europe', reads: 'US' }],
+            }),
+        ).toEqual({ notice: expect.stringMatching(/D\.bin: this is the European disc/) });
         expect(asked({ kind: 'several', files: ['a.cue', 'b.cue'] })).toEqual({
             notice: expect.stringMatching(/more than one game disc/),
         });

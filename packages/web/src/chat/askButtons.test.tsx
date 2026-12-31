@@ -10,8 +10,11 @@ import { AskAction } from '../widgets/GuideBits.js';
 import { MissionsPanel } from '../panels/MissionsPanel.js';
 import { CollectiblesSheet } from '../panels/CollectiblesSheet.js';
 import { NudgeCard } from './NudgeCard.js';
+import { MapTopBar } from '../map/MapChrome.js';
+import { MapPlaceholder } from '../panels/ShellChrome.js';
 import { SpotPopover } from '../map/SpotPopover.js';
 import { packData, pin, state } from '../testing/fixtures.js';
+import type { NudgeCardState } from '../map/map-types.js';
 import { stubGuide } from '../testing/guide.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
@@ -127,6 +130,27 @@ const missionList = () => {
     );
 };
 
+const OPEN_NUDGE: NudgeCardState = {
+    title: 'Nudge',
+    text: 'Go on.',
+    loading: false,
+    tier: 1,
+    actions: [],
+};
+const noMapPage = (nudgeCard: NudgeCardState | null) => (
+    <MapPlaceholder
+        locationTitle="Forest"
+        locationLabel="Forest"
+        hasGame
+        phase="in_stage"
+        mapStatus="ready"
+        mapBuild="not-offered"
+        mapsJob={null}
+        nudgeCard={nudgeCard}
+        onNudge={noop}
+    />
+);
+
 const ASKING: readonly Asking[] = [
     { site: 'Missions: an objective', page: missionsPanel, words: /^Ask Guide$/ },
     { site: 'a mission list', page: missionList, words: /^Ask Guide$/ },
@@ -237,7 +261,35 @@ const ASKING: readonly Asking[] = [
                 onDismissNudgeCard={noop}
             />
         ),
-        words: /Continue in Chat|Where next\?/,
+        words: /Continue in Chat|Where next\?|Clearer direction/,
+    },
+    {
+        site: 'the Map: Nudge',
+        page: () => (
+            <MapTopBar
+                floors={[]}
+                activeFloorId="f1"
+                onSelectFloor={noop}
+                noteActive={false}
+                onNote={noop}
+                nudgeActive={false}
+                onNudge={noop}
+                place={{ title: 'Town' }}
+                optionsOpen={false}
+                onToggleOptions={noop}
+            />
+        ),
+        words: /^Nudge$/,
+    },
+    {
+        site: 'a place with no map: Nudge',
+        page: () => noMapPage(null),
+        words: /^Nudge$/,
+    },
+    {
+        site: 'a place with no map: an open nudge, Clearer direction',
+        page: () => noMapPage(OPEN_NUDGE),
+        words: /^Clearer direction$/,
     },
 ];
 
@@ -294,13 +346,23 @@ describe('CHAT-13: a button that only asks the chat needs an AI', () => {
             )),
         ).toHaveLength(0);
     });
+
+    it('leaves a way to close a nudge that was open when the AI went, on a place with no map', () => {
+        const r = render(
+            <AiReadyContext.Provider value={false}>
+                {noMapPage(OPEN_NUDGE)}
+            </AiReadyContext.Provider>,
+        );
+        const words = [...r.container.querySelectorAll('button')].map(b => b.textContent);
+        expect(words).toEqual(['Hide Nudge']);
+    });
 });
 
 /* A new asking button anywhere would be drawn for everyone. So every element that does something on
  * a tap by one of the chat-asking callbacks must be drawn inside <AskOnly>, or in a function that
  * calls useCanAsk: checked per element, not per file. Chat's own panel is the one place that asks. */
 const ASKING_HANDLER =
-    /\b(onAsk|askCompanion|onContinueNudgeInChat|onAskAiAboutSpot|askAiAboutSpot|guide\.ask)\b/;
+    /\b(onAsk|askCompanion|onContinueNudgeInChat|onAskAiAboutSpot|askAiAboutSpot|onNudge|onUpgradeNudge|onRequestNudge|guide\.ask)\b/;
 const CHATS_OWN = ['panels/ChatPanel.tsx'];
 
 function sources(dir: string): string[] {

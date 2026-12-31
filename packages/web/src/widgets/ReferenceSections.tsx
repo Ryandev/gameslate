@@ -30,7 +30,7 @@ import {
 } from './useReferenceFilters.js';
 import { ReferenceSlotGrid } from './ReferenceSlots.js';
 import { PadPanel } from '../pad/PadPanel.js';
-import { padNeedName, padRowView } from '../pad/padSpoilers.js';
+import { padNeedMissing, padNeedName, padRowView } from '../pad/padSpoilers.js';
 
 export interface ReferenceSectionsProps {
     sections: ReferenceSection[];
@@ -187,8 +187,9 @@ function SectionBody({
                 pad={section.pad}
                 entries={section.entries}
                 view={e => views.find(v => v.entry.id === e.id)?.view ?? 'withheld'}
-                rowView={padRowView(state, ctx)}
+                rowView={padRowView(scope.level, state, ctx)}
                 needName={padNeedName(scope, guide.itemLabel, state, ctx)}
+                needMissing={padNeedMissing(state, ctx)}
             />
             {f.filters.length > 0 && (
                 <ActorFilterChips filters={f.filters} held={f.held} state={state} onPick={f.pick} />

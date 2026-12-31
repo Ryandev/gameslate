@@ -145,13 +145,15 @@ export function NudgeCard(props: NudgeCardProps) {
             </div>
             <div className="spot-actions">
                 {card.tier === 1 && !card.loading && (
-                    <button
-                        type="button"
-                        className="spot-action-btn primary"
-                        onClick={props.onUpgradeNudge}
-                    >
-                        Clearer direction
-                    </button>
+                    <AskOnly>
+                        <button
+                            type="button"
+                            className="spot-action-btn primary"
+                            onClick={props.onUpgradeNudge}
+                        >
+                            Clearer direction
+                        </button>
+                    </AskOnly>
                 )}
                 <button
                     type="button"

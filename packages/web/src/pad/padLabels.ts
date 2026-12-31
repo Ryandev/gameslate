@@ -48,6 +48,17 @@ function edgeGap(b: PadButton): number {
     }
 }
 
+/** The pad's buttons by the line their label hangs on: most alone, two whose lines end together as one. */
+export function padLines(pad: PadId): PadButton[][] {
+    const lines = new Map<string, PadButton[]>();
+    for (const b of PADS[pad].buttons) {
+        const [ex, ey] = lineEnd(b);
+        const key = `${b.side}:${ex}:${ey}`;
+        lines.set(key, [...(lines.get(key) ?? []), b]);
+    }
+    return [...lines.values()];
+}
+
 /** The labels of `pad` whose buttons have shown uses, in the pad's order. Buttons whose lines
  * end together share a line, and it starts at the one nearest the edge even if that one does
  * nothing: a line from the other would run through it (PADREF-04). */
@@ -55,13 +66,7 @@ export function padLabels(
     pad: PadId,
     byButton: ReadonlyMap<string, readonly PadUse[]>,
 ): PadLabel[] {
-    const groups = new Map<string, PadButton[]>();
-    for (const b of PADS[pad].buttons) {
-        const [ex, ey] = lineEnd(b);
-        const key = `${b.side}:${ex}:${ey}`;
-        groups.set(key, [...(groups.get(key) ?? []), b]);
-    }
-    return [...groups.values()].flatMap(members => {
+    return padLines(pad).flatMap(members => {
         const buttons = members.filter(b => (byButton.get(b.id)?.length ?? 0) > 0);
         const anchor = [...members].sort((a, b) => edgeGap(a) - edgeGap(b))[0];
         guardNotNull(anchor, 'a label with no button');

@@ -7462,6 +7462,9 @@ button.guide-need {
     gap: 12px;
     color: var(--muted);
 }
+.guide-refused .tool-btn {
+    min-height: 44px;
+}
 .guide-open {
     text-decoration: none;
 }
