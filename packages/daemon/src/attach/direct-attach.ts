@@ -15,7 +15,8 @@ import { isMabelProcess, logRefused, neverReadNotice } from './never-read.js';
 import { gameOnCommandLine, matchPluginForPid, type NoticeGame } from './process-match.js';
 import { notReadNotice } from './reading-blocks.js';
 import { waitsToRestart } from './restart-wait.js';
-import { openStep } from './open-step.js';
+import { afterOpen, openStep } from './open-step.js';
+import { LOOP_TASK } from '../loop-watch.js';
 import type { PluginOpener } from '../plugins/plugin-opener.js';
 import { windowsGameOnCommandLine } from './windows-command-line.js';
 import type { MabelDaemon } from '../server.js';
@@ -398,10 +399,25 @@ export class DirectAttach {
         /* the plugin is opened before the game's memory, then the gate and the process are asked
          * again (PLUGINLOAD-04) */
         const step = await openStep(this.host.opener, plugin, {
-            stillAllowed: () => this.plugins.includes(plugin) && !waitsToRestart(plugin),
+            stillAllowed: () =>
+                this.plugins.includes(plugin) &&
+                !waitsToRestart(plugin) &&
+                wrapperOf(pid, this.daemon.launchWrappers(), this.readStat) !== null,
             stillTheSame: () => this.readStat(pid)?.startTime === startTime,
         });
         if (step !== 'ready') return false;
+        return afterOpen(LOOP_TASK.processScan, () =>
+            this.readOpened({ pid, startTime }, plugin, peExePath, emulated),
+        );
+    }
+
+    /* what follows the open: the process's memory, then the plugin's session on it */
+    private readOpened(
+        { pid, startTime }: { pid: number; startTime: string },
+        plugin: PinnedSource,
+        peExePath: string | undefined,
+        emulated: Parameters<typeof openPluginSession>[2],
+    ): boolean {
         const reader = processesOf(currentOs()).openMemory(pid, peExePath);
         if ('refused' in reader) return false;
         let created: ReturnType<typeof openPluginSession>;

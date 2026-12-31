@@ -833,6 +833,31 @@ describe('PLUGINLOAD-04: the emulator reader opens the plugin before the emulato
         expect(during).toHaveBeenCalledWith('p');
     });
 
+    it('REPORTS-28: what follows the open, the memory and the session, runs under the same name as the look', async () => {
+        const rig = ordered(new FakeOpener());
+        const run = vi.spyOn(daemonLoop, 'run').mockImplementation((name, task) => {
+            rig.calls.push(`in:${name}`);
+            try {
+                return task();
+            } finally {
+                rig.calls.push(`out:${name}`);
+            }
+        });
+        try {
+            await rig.tick();
+        } finally {
+            run.mockRestore();
+        }
+        expect(rig.calls.slice(0, 6)).toEqual([
+            'gate',
+            'gate',
+            'in:emulator memory read',
+            'openMemory',
+            'createSession',
+            'out:emulator memory read',
+        ]);
+    });
+
     it('PLUGINLOAD-04: a plugin switched off during the open leaves the emulator unopened', async () => {
         let off = false;
         const opener = new FakeOpener(() => (off = true));

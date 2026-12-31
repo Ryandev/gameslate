@@ -140,7 +140,8 @@ much". Only one game is played at a time.
   calls in order (gate, opener, gate, `openMemory`, `createSession`), in `launch-wrapper-scan.test.ts`,
   `direct-attach-scan.test.ts`, `process-attach.test.ts`, `program-attach.test.ts` and
   `netcmd-attach.test.ts`; one where the player blocks the game, or the program starts again, during the
-  open, after which no memory is read and no session made; one where the opener refuses; one where a
+  open, after which no memory is read and no session made (the second ask repeats the first's: the
+  network-command reader's answer of the player, the direct reader's wrapper still connected); one where the opener refuses; one where a
   look comes while the open is awaited and does not ask again; and one in which the program does not
   match: the opener is never called (finding a game opens nothing). Closing the sandbox after such a
   block waits for PLUGINLOAD-11, as nothing closes yet._
@@ -148,7 +149,10 @@ much". Only one game is played at a time.
   running (PLUGINLOAD-04), and an install check. **Nothing opens for a page:** the plugin list,
   permissions, Settings, the disc search, map jobs, `/api/packs`, `/api/plugins`, the welcome, Ref and
   the views of a state all open nothing. Held by: `plugin-open-daemon.test.ts`, which counts the opens
-  across every page above with no game running (0), and the readers' tests above, in which a program
+  (0) across the pages that exist in a daemon with a real pack for the listed game and no game running:
+  the pack (Ref and the views come from it, 200), the plugin list, the answers Permissions and Settings
+  read, the disc search, the built-maps list and a map build's start, each asked 100 times, and the
+  welcome and resyncs (PLUGINLOAD-22), and the readers' tests above, in which a program
   that only matched the facts opens nothing._
 - _PLUGINLOAD-06 (not built) What a page gets, by the kind of ask: (a) a fact, the list, a pack, the
   catalogue: the answer at once from the description, no wait; (b) a game the manifest does not list:

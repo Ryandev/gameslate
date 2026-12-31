@@ -22,7 +22,8 @@ import { EmulatorQuestion, type EmulatorDesk } from './emulator-question.js';
 import type { EmulatorAccess, OpenEmulator } from './emulator-access.js';
 import type { ReadingNow } from './reading-now.js';
 import { waitsToRestart } from './restart-wait.js';
-import { openStep } from './open-step.js';
+import { afterOpen, openStep } from './open-step.js';
+import { LOOP_TASK } from '../loop-watch.js';
 import { messageOf } from './run-process-attach.js';
 import type { PluginOpener } from '../plugins/plugin-opener.js';
 import type { MabelDaemon } from '../server.js';
@@ -317,7 +318,7 @@ export class ProcessAttach {
         run: RunIdentity,
         game: DiscGame,
     ): Promise<'streaming' | { notice: string } | null> {
-        const { image, plugin, disc } = game;
+        const { image, plugin } = game;
         /* the plugin is opened before the emulator's memory, then the gate and the run are asked
          * again (PLUGINLOAD-04) */
         const step = await openStep(this.host.opener, plugin, {
@@ -331,6 +332,16 @@ export class ProcessAttach {
             },
         });
         if (step !== 'ready') return null;
+        return afterOpen(LOOP_TASK.emulatorRead, () => this.readOpened(entry, run, game));
+    }
+
+    /* what follows the open: the emulator's memory, then the plugin's session on it */
+    private readOpened(
+        entry: ProcessEntry,
+        run: RunIdentity,
+        game: DiscGame,
+    ): 'streaming' | { notice: string } | null {
+        const { image, plugin, disc } = game;
         const emulator = this.openOrRefuse(entry, run);
         if (emulator === null) return null;
         if (typeof emulator === 'string') return { notice: emulator };

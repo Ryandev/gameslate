@@ -4,7 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import type { GameState } from '@mabelguide/sdk';
+import type { GamePack, GameState } from '@mabelguide/sdk';
+import { NO_MISSION_LABELS } from './pack/mission-labels.js';
+import { PackCatalog } from './pack/pack-views.js';
 import { ReadingBlocks } from './attach/reading-blocks.js';
 import { MabelDaemon } from './server.js';
 import { BUILD_ID, pluginListing, writeAllow } from './testing/consent.js';
@@ -15,6 +17,26 @@ import { emptyPluginControl } from './testing/plugin-control.js';
  * What opens a plugin in the daemon: a wrapped game's first accepted state, and nothing a page
  * sends (PLUGINLOAD-05, 19, 22). The opener is a fake that counts the plugins asked for.
  */
+
+/* a real pack for the listed game, so its pages answer */
+const pack: GamePack = {
+    id: 'g',
+    title: 'Game',
+    world: { unitsPerMeter: 1 },
+    catalogue: {
+        items: [],
+        counters: [],
+        flagSets: [],
+        inventoryLayouts: [],
+        missions: [],
+        collectibles: [],
+        reference: [],
+        chips: [],
+        pinRules: [],
+    },
+    describeState: () => [],
+    ui: { statusStrip: () => ({ label: 'Hearts' }) },
+};
 
 let tmp = '';
 let daemon: MabelDaemon;
@@ -34,6 +56,7 @@ beforeEach(async () => {
     const control = emptyPluginControl(tmp, undefined, daemon.consent);
     control.setLoaded(pluginListing('g', [{ id: BUILD_ID, name: 'Build' }]));
     daemon.setPluginControl(control);
+    daemon.setPacks(new PackCatalog([pack], [], NO_MISSION_LABELS, new Map()));
     opener = new FakeOpener();
     daemon.setPluginOpener(opener);
     await daemon.start();
@@ -84,15 +107,48 @@ describe('a page never opens a plugin', () => {
         for (const ws of [first, ...more]) ws.terminate();
     });
 
-    it('PLUGINLOAD-05, PLUGINLOAD-19: 1,000 asks for a listed game, and asks for an unlisted id, a path, the plugin’s own id and a file, open nothing', async () => {
+    /* every page the spec names, asked for the listed game with a real pack behind it: the pack's
+     * own answer is 200, every page answers, and none opens anything */
+    it('PLUGINLOAD-05, PLUGINLOAD-19: 1,000 asks across every page for a listed game with a real pack, and asks for an unlisted id, a path, the plugin’s own id and a file, open nothing', async () => {
         const base = `http://127.0.0.1:${daemon.port}`;
-        const asked = ['/api/packs/g', '/api/plugins', '/api/packs/g/ui'];
+        const get = (path: string) => () => fetch(`${base}${path}`);
+        const post = (path: string, body: object) => () =>
+            fetch(`${base}${path}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            });
+        /* the pack (Ref, the views and the strip come from it), the plugin list, Permissions and
+         * Settings' answers, the disc search, a map build and what it left, problems */
+        const pages: Array<[string, () => Promise<Response>]> = [
+            ['/api/packs/g', get('/api/packs/g')],
+            ['/api/plugins', get('/api/plugins')],
+            ['/api/plugins/answers', get('/api/plugins/answers')],
+            ['/api/disc', get('/api/disc')],
+            ['/api/maps-built/g', get('/api/maps-built/g')],
+            ['/api/jobs/start', post('/api/jobs/start', { gameId: 'g', folder: '/home/user/g' })],
+        ];
+        const statuses = new Map<string, number>();
         for (let batch = 0; batch < 20; batch++) {
             await Promise.all(
-                Array.from({ length: 50 }, (_, i) => fetch(`${base}${asked[i % asked.length]}`)),
+                Array.from({ length: 50 }, async (_, i) => {
+                    const [path, ask] = pages[i % pages.length] ?? ['', get('/')];
+                    statuses.set(path, (await ask()).status);
+                }),
             );
         }
+        /* each is a page that exists and answers (the build is refused: no such folder is
+         * allowed), so "nothing opened" is not "nothing was asked" */
+        expect(Object.fromEntries(statuses)).toEqual({
+            '/api/packs/g': 200,
+            '/api/plugins': 200,
+            '/api/plugins/answers': 200,
+            '/api/disc': 200,
+            '/api/maps-built/g': 200,
+            '/api/jobs/start': 409,
+        });
         for (const odd of [
+            '/api/packs/g/ui',
             '/api/packs/unlisted',
             '/api/packs/..',
             '/api/packs/%2e%2e%2fother',

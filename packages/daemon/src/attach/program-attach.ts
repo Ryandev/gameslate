@@ -15,7 +15,8 @@ import type { RunIdentity } from './consent-view.js';
 import { PROCESS_LOOK_MS } from './process-attach.js';
 import type { ReadingNow } from './reading-now.js';
 import { waitsToRestart } from './restart-wait.js';
-import { openStep } from './open-step.js';
+import { afterOpen, openStep } from './open-step.js';
+import { LOOP_TASK } from '../loop-watch.js';
 import type { PluginOpener } from '../plugins/plugin-opener.js';
 import { listedCandidates, type Candidate } from './windows-program-gate.js';
 import type { Identified, NotIdentified } from './windows-program-identity.js';
@@ -267,8 +268,6 @@ export class ProgramAttach {
     /* opens the allowed run for reading and starts the plugin's session on it */
     private async start(known: Known, plugin: PinnedSource, run: ProgramRun): Promise<boolean> {
         if (waitsToRestart(plugin)) return false;
-        const { found } = known;
-        const { exeName } = found.entry;
         /* the plugin is opened before the program's memory, then the gate and the run are asked
          * again (PLUGINLOAD-04) */
         const step = await openStep(this.host.opener, plugin, {
@@ -279,6 +278,13 @@ export class ProgramAttach {
             stillTheSame: () => this.runs.get(run.pid) === known,
         });
         if (step !== 'ready') return false;
+        return afterOpen(LOOP_TASK.programRead, () => this.readOpened(known, plugin, run));
+    }
+
+    /* what follows the open: the program's memory, then the plugin's session on it */
+    private readOpened(known: Known, plugin: PinnedSource, run: ProgramRun): boolean {
+        const { found } = known;
+        const { exeName } = found.entry;
         const reader = this.openedOrFailed(found);
         if ('refused' in reader) {
             this.refused(known, reader);
