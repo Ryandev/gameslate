@@ -47,6 +47,12 @@ describe.skipIf(!haveBrowser)('PADREF-76: measureCentres, in a page', () => {
         expect((await centres(50, square))[0]?.off).toBeCloseTo(-20, 1);
     });
 
+    it("leaves the Super Nintendo's out: its Select is at its true place, below the middle", async () => {
+        const y = '<g data-button="Y"><circle class="pad-k-outline" cx="80" cy="50" r="8"/></g>';
+        expect(await centres(60, y)).toEqual([]);
+        expect(await centres(60)).toHaveLength(1);
+    });
+
     it('reports nothing for a page with no body', async () => {
         const browser = await chromium.launch();
         try {

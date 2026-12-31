@@ -6,6 +6,7 @@ import path from 'node:path';
 import { build, loadConfigFromFile, type Plugin } from 'vite';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { PAD_IDS } from '@mabelguide/sdk';
 import { isPermissive } from '../tools/audit-deps.mjs';
 import { RELEASE_FILES } from '../tools/package-release.mjs';
 import { TESTER_FILES } from '../tools/package-windows-tester.mjs';
@@ -198,6 +199,18 @@ describe('work by others in what we ship', () => {
         },
         60_000,
     );
+
+    it('PADREF-11: every pad names its source, and the notices name every pad', () => {
+        const notices = read('THIRD_PARTY_NOTICES.md');
+        for (const id of PAD_IDS) {
+            const source = /THIRD_PARTY_NOTICES\.md/.exec(read(`packages/sdk/src/pads/${id}.ts`));
+            expect(source, `${id}'s file names no source`).not.toBeNull();
+            expect(notices, `the notices leave out ${id}`).toMatch(new RegExp(`[\`/]${id}\\.ts\``));
+        }
+        /* the one other licence that asks for its author's name wherever the outline goes */
+        expect(CREDIT.exec(read('packages/sdk/src/pads/ps.ts'))?.[1]).toContain('Tokyoship');
+        expect(read('packages/sdk/THIRD_PARTY_NOTICES.md')).toContain('licenses/by/3.0/');
+    });
 
     /* a real bundle, minified: room, not a budget */
     it("LICENCE-08: the traced pad's credit stays in a minified bundle that holds its outline", async () => {
