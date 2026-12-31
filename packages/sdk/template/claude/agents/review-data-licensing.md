@@ -30,6 +30,8 @@ comments alike:
 - **Ported code**: open the source's LICENSE. GPL or unlicensed code ported in is high (only
   facts such as addresses and layouts may be taken). For MIT/BSD/CC0 code, check the
   `THIRD_PARTY_NOTICES.md` entry and a `/*! Derived from … */` header on each derived file.
+- An achievements list ("Achievement lists: a clean room" in the rule): a link holding an address or a condition copied from
+  RetroAchievements, a `MemAddr` field, a badge picture, no credit, or a commit that doesn't say the logic wasn't opened. High.
 
 ## Input
 
