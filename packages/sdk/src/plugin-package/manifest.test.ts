@@ -316,11 +316,14 @@ describe('the manifest', () => {
         const rom = { label: 'ROM', folders: ['~/Games/soh'] };
         const top = { minSdk: NO_EVERY_FILE_SDK };
 
-        it.each(['*', 'Bin64/*', '*/*'])('FILES-45: refuses the pattern %s, naming it', pattern => {
-            expect(
-                issues(manifest(top, { inputs: [{ ...rom, files: ['*.pak', pattern] }] })),
-            ).toEqual([expect.stringContaining(`${pattern}: names no kind of file`)]);
-        });
+        it.each(['*', 'Bin64/*', '*/*', '*.*', '*_*', 'Bin64/*-*'])(
+            'FILES-45: refuses the pattern %s, naming it',
+            pattern => {
+                expect(
+                    issues(manifest(top, { inputs: [{ ...rom, files: ['*.pak', pattern] }] })),
+                ).toEqual([expect.stringContaining(`${pattern}: names no kind of file`)]);
+            },
+        );
 
         it.each(['level*', '*.pak', 'Bin64/*.pak', '*/*.pak', 'a*b', 'x.json'])(
             'FILES-45: allows %s, which names a start, an end or a file',

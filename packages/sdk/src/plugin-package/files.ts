@@ -71,11 +71,11 @@ export function filePatternProblem(pattern: string): string | null {
     return null;
 }
 
-/** Why `pattern` asks for every file of a folder (its whole file name is the bare `*`, as in
- * `*`, `Bin64/*` and the any-folder form), or null (FILES-45). `level*` and `*.pak` name a start or an end. */
+/** Why `pattern` asks for every file of a folder (its file name holds no letter and no digit, as in
+ * `*`, `*.*`, `*_*`, `Bin64/*` and the any-folder form), or null (FILES-45). `level*` and `*.pak` name a start or an end. */
 export function everyFilePatternProblem(pattern: string): string | null {
     const name = pattern.slice(pattern.lastIndexOf('/') + 1);
-    return name === '*'
+    return !/[\p{L}\p{N}]/u.test(name)
         ? 'names no kind of file: name the files or their kinds (`*.pak`, `level*`)'
         : null;
 }
