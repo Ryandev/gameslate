@@ -1,5 +1,5 @@
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Bytes } from '../index.js';
 import type { GameMemory } from '../plugin/index.js';
 import { loadQuickJs, PluginLimits, PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
@@ -78,6 +78,7 @@ function sandboxOf(
         now: () => number;
         wasm?: { file: string; bytes: Uint8Array<ArrayBuffer> }[];
         mem?: GameMemory;
+        onProblem?: (problem: unknown) => void;
     },
 ): Opened {
     const { mem = memory(), ...given } = opts;
@@ -196,6 +197,76 @@ describe('PluginLimits', () => {
         expect(sessionB?.poll()).toBeNull();
         expect(sessionB?.switchedOff?.()).not.toBeNull();
         expect(b.source.switchedOff?.()).not.toBeNull();
+    }, 60_000);
+
+    it("GAMECODE-18: asking the sandbox that broke a limit does not write its old breach back after another's restart", () => {
+        const limits = new PluginLimits();
+        const spend = vi.spyOn(limits.restarts, 'spend');
+        const now = () => 0;
+        const a = sandboxOf(reader(readsInBudget + 1), { limits, now });
+        const b = sandboxOf(guest('return JSON.stringify(base);'), { limits, now });
+        /* A breaks the read budget: the plugin is off */
+        expect(a.open()?.poll()).toBeNull();
+        expect(limits.switchedOffFor).not.toBeNull();
+        /* B opens a session once the wait allows (a breach waits for nothing at first): a restart */
+        const sessionB = b.open();
+        expect(sessionB).not.toBeNull();
+        expect(limits.switchedOffFor).toBeNull();
+        expect(spend).toHaveBeenCalledTimes(1);
+        /* asking A, by its source or its old session, writes nothing */
+        expect(a.source.switchedOff?.()).toBeNull();
+        expect(limits.switchedOffFor).toBeNull();
+        expect(sessionB?.poll()?.locationId).toBe('here');
+        expect(sessionB?.switchedOff?.()).toBeNull();
+        /* A's next session has a fresh runtime, and no second restart is spent for the one served */
+        const sessionA = a.open();
+        expect(sessionA).not.toBeNull();
+        expect(spend).toHaveBeenCalledTimes(1);
+        expect(limits.switchedOffFor).toBeNull();
+    }, 60_000);
+
+    it("GAMECODE-18: a healthy sandbox's session closed while the plugin is off is closed in its guest", () => {
+        const limits = new PluginLimits();
+        const now = () => 0;
+        const a = sandboxOf(reader(readsInBudget + 1), { limits, now });
+        /* the guest's close says it ran by failing (a read can't: the shared read budget is spent) */
+        const code = guest('return JSON.stringify(base);').replace(
+            'closeSession: () => undefined',
+            "closeSession: () => { throw new Error('closed in guest'); }",
+        );
+        const b = sandboxOf(code, { limits, now });
+        const sessionB = b.open();
+        expect(sessionB).not.toBeNull();
+        a.open()?.poll();
+        expect(limits.switchedOffFor).not.toBeNull();
+        sessionB?.close();
+        expect(b.lines.join('\n')).toMatch(/close failed: .*closed in guest/);
+    }, 60_000);
+
+    it("GAMECODE-18: a healthy sandbox's old session, after its runtime was replaced, says it is over and records no problem", () => {
+        const limits = new PluginLimits();
+        const now = () => 0;
+        const problems: unknown[] = [];
+        const a = sandboxOf(reader(readsInBudget + 1), { limits, now });
+        /* B has no way to fail on its own: only the plugin's switch-off and restart touch it */
+        const b = sandboxOf(guest('return JSON.stringify(base);'), {
+            limits,
+            now,
+            onProblem: p => problems.push(p),
+        });
+        const old = b.open();
+        expect(old?.switchedOff?.()).toBeNull();
+        a.open()?.poll();
+        expect(limits.switchedOffFor).not.toBeNull();
+        /* B's next session spends the restart and replaces B's runtime under the old session */
+        expect(b.open()).not.toBeNull();
+        expect(limits.switchedOffFor).toBeNull();
+        expect(old?.switchedOff?.()).toEqual({ retryInMs: 0 });
+        expect(old?.poll()).toBeNull();
+        expect(old?.poll()).toBeNull();
+        expect(problems).toEqual([]);
+        old?.close();
+        expect(problems).toEqual([]);
     }, 60_000);
 
     it('GAMECODE-18: a failed start is remembered by the plugin, so a reopened sandbox does not say it again', () => {
