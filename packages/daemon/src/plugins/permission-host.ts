@@ -22,6 +22,8 @@ import {
 import type { FileGrant, PluginManifest } from '@mabelguide/sdk';
 import type { PluginFeature } from './settings.js';
 import type { Route } from '../http/routes.js';
+import type { ListingLook } from './listing-look.js';
+import { askOf } from './plugins-listing.js';
 import { permissionRoutes } from '../attach/permission-routes.js';
 import { answerRows } from '../attach/consent-answers.js';
 import type { ConsentAnswers } from '../attach/consent-messages.js';
@@ -72,7 +74,20 @@ export function foldersOf(
     }).sources.map(s => s.folder);
 }
 
-function offeredGames(control: PluginControl, pc: PcOnce, only?: string): OfferedGame[] {
+/* the folders the cog offers a game, as one look at the disk found them; a game that builds no maps
+ * is offered none, as `foldersOf` has it */
+function foldersFromLook(control: PluginControl, look: ListingLook, gameId: string): string[] {
+    const owner = control.ownerOf(gameId);
+    const game = owner?.games.find(g => g.id === gameId);
+    if (!owner || !game || !control.loadedPlugins().assets.has(gameId)) return [];
+    return look.checks
+        .of(game, { pluginId: owner.id, paired: false })
+        .choices.sources.map(s => s.folder);
+}
+
+type FoldersOf = (gameId: string) => readonly string[];
+
+function offeredGames(control: PluginControl, foldersFor: FoldersOf, only?: string): OfferedGame[] {
     return control.manifests().flatMap(({ manifest: m }) =>
         m.games
             .filter(g => only === undefined || g.id === only)
@@ -81,7 +96,7 @@ function offeredGames(control: PluginControl, pc: PcOnce, only?: string): Offere
                 pluginName: m.name,
                 gameId: g.id,
                 title: g.title,
-                folders: foldersOf(control, g.id, pc),
+                folders: foldersFor(g.id),
             })),
     );
 }
@@ -135,7 +150,7 @@ export function damagedFileOf(control: PluginControl): string | null {
  * refuses it. */
 export function gameIsBlocked(control: PluginControl, gameId: string): boolean {
     const pc = pcOnce(control);
-    const offered = offeredGames(control, pc, gameId);
+    const offered = offeredGames(control, id => foldersOf(control, id, pc), gameId);
     if (offered.length === 0)
         return control.opts.blocks.gameRefused(gameId) || damagedFileOf(control) !== null;
     return permissionsListing(viewDepsOf(control, offered, pc)).games[0]?.status === 'blocked';
@@ -227,7 +242,17 @@ export function acceptFiles(
  * desk nothing is answered, so a game asks first (never Allowed by default). */
 export function permissionListing(control: PluginControl): PermissionsListing {
     const pc = pcOnce(control);
-    return permissionsListing(viewDepsOf(control, offeredGames(control, pc), pc));
+    const offered = offeredGames(control, id => foldersOf(control, id, pc));
+    return permissionsListing(viewDepsOf(control, offered, pc));
+}
+
+/** The same list for the page, made from the look at the disk the plugin list shares: the disk is
+ * looked at off the event loop, each thing once (SETTINGS-701, 862). It is no older than that look
+ * (SETTINGS-679); the player's own answers are read after the wait. */
+export async function answerPermissions(control: PluginControl): Promise<PermissionsListing> {
+    const look = await control.looks.current(() => askOf(control));
+    const offered = offeredGames(control, id => foldersFromLook(control, look, id));
+    return permissionsListing(viewDepsOf(control, offered, () => look.pc));
 }
 
 /* a missing desk is a refusal (fail closed): only a test control that says so builds without one */
@@ -243,7 +268,7 @@ export const permissionRoutesOf = (control: PluginControl): Route[] =>
     permissionRoutes({
         writer: control.permissions,
         known: gameId => control.ownerOf(gameId) !== undefined,
-        listing: () => permissionListing(control),
+        listing: () => answerPermissions(control),
         log: line => control.opts.log(line),
     });
 

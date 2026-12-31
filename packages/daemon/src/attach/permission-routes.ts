@@ -28,7 +28,8 @@ export interface PermissionRoutesDeps {
     writer: Pick<PermissionWriter, 'setRead' | 'setLive' | 'setFolder' | 'remove'>;
     /** whether a loaded plugin offers the game (an unknown one answers 404, nothing written) */
     known: (gameId: string) => boolean;
-    listing: () => PermissionsListing;
+    /** made from a look at the disk, so it is waited for */
+    listing: () => Promise<PermissionsListing>;
     log: (line: string) => void;
 }
 
@@ -53,7 +54,7 @@ function post(
         handle: (req, res) => {
             if (!fromOwnPage(req)) return reply(res, 403, { error: CROSS_ORIGIN });
             /* the answer is sent from inside; a body that never arrives is answered by abortedBody */
-            void readRequestBody(req, MAX_BODY_CHARS).then(body => {
+            void readRequestBody(req, MAX_BODY_CHARS).then(async body => {
                 if (body.kind === 'too-large') return reply(res, 413, { error: 'too large' });
                 let parsed = false;
                 try {
@@ -62,7 +63,18 @@ function post(
                     const refused = act(json);
                     if (refused !== null)
                         return reply(res, refusalStatus(refused), { error: refused });
-                    reply(res, 200, deps.listing());
+                    /* the change is kept; the list is made from the look, which may take a while */
+                    const listing = await deps.listing().catch((e: unknown) => {
+                        /* Reported: answers 500 and logs it; the change stays kept and the page's next poll looks again */
+                        deps.log(
+                            `[permissions] the list: ${e instanceof Error ? e.message : String(e)}`,
+                        );
+                        return null;
+                    });
+                    if (res.destroyed) return;
+                    if (listing === null)
+                        return reply(res, 500, { error: "Mabel couldn't list the permissions" });
+                    reply(res, 200, listing);
                 } catch (e) {
                     /* Reported: a body that isn't JSON or fails its schema answers 400; a fault after
                      * that is logged without the body and answers 500 */
@@ -83,7 +95,23 @@ export function permissionRoutes(deps: PermissionRoutesDeps): Route[] {
             method: 'GET',
             path: '/api/permissions',
             who: 'paired',
-            handle: (_req, res) => reply(res, 200, deps.listing()),
+            handle: (_req, res) => {
+                /* both ends answer, so there is nothing left to wait for */
+                void deps.listing().then(
+                    body => {
+                        /* the page went away meanwhile: nobody to answer */
+                        if (!res.destroyed) reply(res, 200, body);
+                    },
+                    (e: unknown) => {
+                        /* Reported: answers 500 and logs it; the page's next poll looks again */
+                        deps.log(
+                            `[permissions] the list: ${e instanceof Error ? e.message : String(e)}`,
+                        );
+                        if (!res.destroyed)
+                            reply(res, 500, { error: "Mabel couldn't list the permissions" });
+                    },
+                );
+            },
         },
         post(deps, '/api/permissions/read', body => {
             const r = SwitchSchema.parse(body);

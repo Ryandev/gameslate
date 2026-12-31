@@ -115,6 +115,7 @@ export function listingThread(opts: {
 
     return {
         live: () => ({ host, running: opts.running }),
+        held: () => waiting !== null || stuck !== null,
         look: async ask => {
             guard(waiting === null, 'a look at the disk is already running');
             guard(stuck === null, 'a folder of a game still does not answer');
