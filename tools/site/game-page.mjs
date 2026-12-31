@@ -20,14 +20,14 @@ const GROUP_ICON = {
     chat: 'chat',
 };
 
-const img = (up, p) => `<img src="${up}${esc(p.src)}" alt="${esc(p.alt)}" loading="lazy">`;
+const img = (up, p) => `<img src="${up}${esc(p.src)}" alt="${esc(p.alt)}">`;
 const device = (up, kind, p) =>
     p ? `<span class="dev ${kind}"><span class="f">${img(up, p)}</span></span>` : '';
 
 /** The game on a monitor, the app on a tablet and a phone beside it: frames in the sheet, plain
- * pictures in them. */
+ * pictures in them. `pair`: a phone shows only one of the two (SITE-43). */
 export const scene = (up, { game, tablet, phone }) =>
-    `<span class="scene${game ? '' : ' duo'}">${
+    `<span class="scene${game ? '' : ' duo'}${!game && tablet && phone ? ' pair' : ''}">${
         game
             ? `<span class="dev mon"><span class="f"><span class="s">${img(up, game)}</span></span><span class="neck"></span><span class="foot"></span></span>`
             : ''

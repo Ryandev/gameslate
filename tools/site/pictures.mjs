@@ -28,24 +28,24 @@ const FREEDOOM = {
         },
         map: {
             tablet: {
-                src: 'shots/map-tablet.png',
+                src: 'shots/map-tablet.jpg',
                 alt: 'The Map on a tablet: Freedoom’s first level with the player and the pins around',
             },
-            phone: { src: 'shots/map.png', alt: 'The Map on a phone: the same level' },
+            phone: { src: 'shots/map.jpg', alt: 'The Map on a phone: the same level' },
         },
         items: {
             tablet: {
-                src: 'shots/items-tablet.png',
+                src: 'shots/items-tablet.jpg',
                 alt: 'Items on a tablet: weapons and keys, greyed until found',
             },
-            phone: { src: 'shots/items.png', alt: 'Items on a phone' },
+            phone: { src: 'shots/items.jpg', alt: 'Items on a phone' },
         },
         missions: {
             tablet: {
-                src: 'shots/missions-tablet.png',
+                src: 'shots/missions-tablet.jpg',
                 alt: 'Missions on a tablet: the key, the exit and each secret',
             },
-            phone: { src: 'shots/missions.png', alt: 'Missions on a phone' },
+            phone: { src: 'shots/missions.jpg', alt: 'Missions on a phone' },
         },
     },
 };

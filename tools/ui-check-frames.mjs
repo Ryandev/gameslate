@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
 import { launchWebkit } from './demo-webkit.mjs';
+import { openWindow } from './ui-check-site-window.mjs';
 
 const SIZES = [
     { width: 1280, height: 800 },
@@ -115,10 +116,9 @@ async function checkOne(browser, { url, size, open, at }, expect) {
 /** Every page with pictures in frames, on a phone and a desktop. `games`: the game pages to open. */
 export async function checkFrames(browser, siteBase, { engine, games }, expect) {
     const still = async () => {};
-    const window = async page => {
-        await page.locator('.sys a[data-game="doom"]').click();
-        await page.locator('dialog[open] article.game').waitFor({ timeout: WAIT_MS });
-    };
+    /* left open: each measured page is closed whole, and never goes on to another */
+    const window = async page =>
+        expect(await openWindow(page), "SITE-37: Doom's window does not open");
     const pages = [
         ['the front page', '', still],
         ["Doom's window", '', window],
@@ -148,7 +148,8 @@ const TYPES = {
     '.webp': 'image/webp',
     '.mp4': 'video/mp4',
 };
-function serveFolder(root) {
+/** A built site on a port of its own. */
+export function serveFolder(root) {
     const server = http.createServer((req, res) => {
         const rel = new URL(req.url ?? '/', 'http://x').pathname;
         const file = path.join(root, rel.endsWith('/') ? `${rel}index.html` : rel);

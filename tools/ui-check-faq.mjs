@@ -36,16 +36,19 @@ export async function checkFaq(page, faqUrl, width, expect) {
 const LAND_MS = 5000;
 const POLL_MS = 100;
 
-/* whether the question holding `id` is open and on the screen. Asked again and again from here, as a
- * page with its scripts off runs no waiting of its own */
+/* whether the question holding `id` is open, on the screen, and the page at rest: a new address while it
+ * still scrolls to the first can be lost. Asked again and again from here, as a page with its scripts off
+ * runs no waiting of its own */
 async function landsOn(page, id) {
+    let last;
     for (let waited = 0; waited < LAND_MS; waited += POLL_MS) {
         const seen = await page.evaluate(i => {
             const d = document.getElementById(i)?.closest('details');
             const top = d?.querySelector('summary').getBoundingClientRect().top ?? -1;
-            return d?.open === true && top >= 0 && top < window.innerHeight;
+            return d?.open === true && top >= 0 && top < window.innerHeight ? top : null;
         }, id);
-        if (seen) return true;
+        if (seen !== null && seen === last) return true;
+        last = seen;
         await page.waitForTimeout(POLL_MS);
     }
     return false;

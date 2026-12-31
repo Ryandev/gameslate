@@ -319,18 +319,18 @@ describe('the demo page workflow', () => {
         expect(upload).toBeGreaterThan(check);
     });
 
-    it('DEMO-48: the job that installs the browser has a read-only token and uploads no Pages artifact, and the job that puts the site together takes only PNGs from it', () => {
+    it('DEMO-48: the job that installs the browser has a read-only token and uploads no Pages artifact, and the job that puts the site together takes only JPEGs from it', () => {
         expect(browserJobProblems(text)).toEqual([]);
         const wf = parse(text) as Workflow;
         expect(wf.jobs?.check).toMatchObject({ needs: 'build' });
         expect(wf.jobs?.package).toMatchObject({ needs: ['build', 'check'] });
         const deploy = (wf.jobs?.package?.steps ?? []).map(step => step.run ?? '').join('\n');
-        expect(deploy).toContain('89504e470d0a1a0a');
-        expect(deploy).toMatch(/\.png\$/);
+        expect(deploy).toContain('"$magic" = "ffd8ff"');
+        expect(deploy).toMatch(/\.jpg\$/);
         const shots = (wf.jobs?.check?.steps ?? []).filter(
             step => step.with?.name === 'demo-shots',
         );
-        expect(shots.map(step => step.with?.path)).toEqual(['packages/web/dist-demo/shots/*.png']);
+        expect(shots.map(step => step.with?.path)).toEqual(['packages/web/dist-demo/shots/*.jpg']);
     });
 
     it.each([
