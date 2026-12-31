@@ -5,6 +5,7 @@ import { IconClose, IconCompass, IconLayers, IconLocate, IconPin, IconSliders } 
 import { MAP_MODE_LABEL, nextMode, type MapMode } from './map-mode.js';
 import { MapViewedTabs } from './MapViewedTabs.js';
 import { MapFloorPicker } from './MapFloorPicker.js';
+import { floorButtonLabels } from './floor-names.js';
 import { PlaceCaption } from '../panels/PlaceCaption.js';
 import type { Place } from '../app-props.js';
 
@@ -173,6 +174,25 @@ function PlateRoomKept({ viewed }: { viewed: Place['viewed'] }) {
     );
 }
 
+/* the level above the floor shown, where the pack gives levels and the buttons are there to sit over
+ * it (MAP-37); else the place's own name, a lone floor's only name on the map; when the buttons are
+ * missing because the other floors are held back, the floor shown beside the place, as text (MAP-627) */
+function captionTitleOf(
+    props: { place: Place; otherFloorsHeldBack?: boolean },
+    hasFloorButtons: boolean,
+    shown: MapLayer | undefined,
+): string {
+    if (hasFloorButtons && shown) {
+        const above = levelAbove(shown);
+        if (above) return above;
+    }
+    if (!hasFloorButtons && props.otherFloorsHeldBack && shown) {
+        const label = floorButtonLabels([shown], props.place.title)[0];
+        if (label) return `${props.place.title}, ${label}`;
+    }
+    return props.place.title;
+}
+
 /** Floor tabs, Note and Nudge; in single-panel mode also the panel options and settings. */
 export function MapTopBar(props: {
     floors: readonly MapLayer[];
@@ -183,6 +203,8 @@ export function MapTopBar(props: {
     nudgeActive: boolean;
     onNudge: () => void;
     place: Place;
+    /** the place has more floors than the list draws: they wait to be found (MAP-627) */
+    otherFloorsHeldBack?: boolean;
     optionsOpen: boolean;
     onToggleOptions: () => void;
     /** the bars that go under the area name, in the bar's own column (MAP-130) */
@@ -192,7 +214,7 @@ export function MapTopBar(props: {
     /* the level above the floor shown, where the pack gives levels and the buttons are there to sit
      * over it (MAP-37); else the place's own name, a lone floor's only name on the map */
     const shown = props.floors.find(f => f.id === props.activeFloorId);
-    const captionTitle = (hasFloorButtons && shown && levelAbove(shown)) || props.place.title;
+    const captionTitle = captionTitleOf(props, hasFloorButtons, shown);
     const placeCaption = <PlaceCaption title={captionTitle} />;
     const { viewed } = props.place;
     return (

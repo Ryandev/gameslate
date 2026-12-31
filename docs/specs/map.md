@@ -1996,3 +1996,9 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   room is not in the table (or none is named) they have no such point: a route has no Start, no
   distance or bearing is given, and the prompt gives no player coordinates. A floor without `roomShift`
   is drawn and measured exactly as before.
+- **MAP-627** Where a place has more than one floor and the Map lists only one (the others wait to be
+  found), the corner says the place and the floor shown, as text and not a button: "Laboratory, B4",
+  the floor named as its button would be. It says nothing of how many floors wait. A floor with no
+  name leaves the corner as the place's name. A place with one floor reads as before (MAP-06, MAP-09),
+  and with several listed floors the buttons are there as before. _(#1144, Resident Evil 2's
+  laboratory on an iPad: the corner said "LABORATORY" while Next said "B4")_
