@@ -25,13 +25,19 @@ export interface GameEntry {
     played: boolean;
     rows: GameRow[];
     windows: 'In testing' | 'Missing';
+    proton: boolean;
 }
 export const SYSTEMS: readonly string[];
 export const CHECKED_ON_SCREEN: readonly string[];
 export function siteGames(
     support: SupportData,
     app: AppReads,
-): { systems: { system: string; entries: GameEntry[] }[]; entries: GameEntry[]; count: number };
+): {
+    systems: { system: string; entries: GameEntry[] }[];
+    entries: GameEntry[];
+    count: number;
+};
+export function readOn(entry: Pick<GameEntry, 'windows' | 'proton'>): string;
 export function windowsPcGames(
     support: SupportData,
 ): { name: string; gameId: string; versions: string[] }[];

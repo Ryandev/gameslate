@@ -176,14 +176,14 @@
         {
             "id": "gamecube",
             "repo": "mabelguide/mabelguide-gamecube",
-            "version": "0.12.0",
-            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.12.0/gamecube-0.12.0.zip",
-            "sha256": "88f475f17943afdcc1fdc7fc5dfd80518f948b37004a5c2261682c3dbcf8b887",
+            "version": "0.13.0",
+            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.13.0/gamecube-0.13.0.zip",
+            "sha256": "69565121cf85c9871b3c3c322e09ab6c28ca84da7163cdcdcf04b9a2c3648fab",
             "manifest": {
                 "id": "gamecube",
                 "name": "GameCube",
                 "author": "Ryandev",
-                "version": "0.12.0",
+                "version": "0.13.0",
                 "minSdk": "0.46.0",
                 "sdkApi": 5,
                 "credits": [
@@ -453,7 +453,7 @@
                     },
                     {
                         "id": "pikmin",
-                        "mapsSince": "0.11.0",
+                        "mapsSince": "0.13.0",
                         "title": "Pikmin",
                         "aliases": [],
                         "inputs": [
@@ -517,7 +517,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "610456f0fcc127ea8a1976fa7cdc0d97e9180409b075e784992a686b1fae0373"
+                    "sha256": "f355dc5a90f96f5edf78873ee3454afa258574bfb18e1fdbd56d0a31b088a4e3"
                 },
                 "wasm": [
                     {
@@ -531,31 +531,32 @@
                 ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "447a57994a2bb13c97af729f41ea91d3cb77b9133041995838df0c39bf61fa0b"
+                    "sha256": "02b6bd04a5ec78e452dd5ea433f447b4fbbb3717c52c19fbd75abf23d02a7964"
                 }
             }
         },
         {
             "id": "hollow-knight",
             "repo": "mabelguide/mabelguide-hollow-knight",
-            "version": "0.1.1",
-            "url": "https://github.com/mabelguide/mabelguide-hollow-knight/releases/download/v0.1.1/hollow-knight-0.1.1.zip",
-            "sha256": "4cb1f8ac2947dcdbec89a4ca066f1e35830f64c35e2eccd07708e4974ef72245",
+            "version": "0.2.0",
+            "url": "https://github.com/mabelguide/mabelguide-hollow-knight/releases/download/v0.2.0/hollow-knight-0.2.0.zip",
+            "sha256": "2d82dd22e2e7ec9d3f81e2ed55911c94f3d85e958bbbb582f46745c2f2a7152b",
             "manifest": {
                 "id": "hollow-knight",
                 "name": "Hollow Knight",
                 "author": "Ryandev",
-                "version": "0.1.1",
+                "version": "0.2.0",
                 "sdkApi": 5,
-                "minSdk": "0.53.0",
+                "minSdk": "0.59.0",
                 "credits": [],
                 "games": [
                     {
                         "id": "hollow-knight",
+                        "mapsSince": "0.2.0",
                         "title": "Hollow Knight",
                         "inputs": [
                             {
-                                "label": "Hollow Knight install folder",
+                                "label": "Hollow Knight install folder (its rooms, map and pictures)",
                                 "folders": [
                                     "~/.local/share/Steam/steamapps/common/Hollow Knight",
                                     "~/.steam/steam/steamapps/common/Hollow Knight"
@@ -566,7 +567,8 @@
                                     "hollow_knight_Data/resources.assets",
                                     "hollow_knight_Data/resources.assets.resS",
                                     "hollow_knight_Data/level*",
-                                    "hollow_knight_Data/sharedassets*.assets"
+                                    "hollow_knight_Data/sharedassets*.assets",
+                                    "hollow_knight_Data/sharedassets*.assets.resS"
                                 ]
                             }
                         ],
@@ -588,11 +590,17 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "c8740ce228d936f4dbfeb70b37e2963c177fb7f2f6e3e4cb9e0f7febe3f32a56"
+                    "sha256": "9bc29300f463621cc7fa90d3c79b964425d2bfb58cc753aefdf04c199ffd4e39"
                 },
+                "wasm": [
+                    {
+                        "file": "room-paint.wasm",
+                        "sha256": "1361938b2ab89fe2cda3f557b3954a9206661d125879e7311042e0decd29b3d9"
+                    }
+                ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "541ae51feac99f2b978b442e9b1d9e775333474a232e6ecd34a36663333fcf7a"
+                    "sha256": "36b3f9c721aff0531f700a6edb8d0c0cd578eee1948afedeaed62068b13c6603"
                 }
             }
         },
@@ -1770,14 +1778,14 @@
         {
             "id": "ps1",
             "repo": "mabelguide/mabelguide-ps1",
-            "version": "0.20.0",
-            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.20.0/ps1-0.20.0.zip",
-            "sha256": "6692cf4fc77c4e8bdb0aca4959d591a2c044db3f873bdf0e19f7a23e78d906f1",
+            "version": "0.22.0",
+            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.22.0/ps1-0.22.0.zip",
+            "sha256": "99a91b36975c8d6582174985a70a65700a2ec8c4a1db09949c1b2db5093a0ce4",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.20.0",
+                "version": "0.22.0",
                 "sdkApi": 5,
                 "minSdk": "0.59.0",
                 "games": [
@@ -2030,7 +2038,7 @@
                         "aliases": [
                             "ff7"
                         ],
-                        "mapsSince": "0.10.0",
+                        "mapsSince": "0.22.0",
                         "inputs": [
                             {
                                 "label": "Final Fantasy VII (US Discs 1 to 3, SCUS-94163 / 94164 / 94165)",
@@ -2319,7 +2327,7 @@
                         "aliases": [
                             "ff8"
                         ],
-                        "mapsSince": "0.19.0",
+                        "mapsSince": "0.22.0",
                         "inputs": [
                             {
                                 "label": "Final Fantasy VIII (US Discs 1 to 4, SLUS-00892 / 00908 / 00909 / 00910)",
@@ -2398,7 +2406,7 @@
                                 ]
                             }
                         ],
-                        "mapsSince": "0.19.0"
+                        "mapsSince": "0.22.0"
                     },
                     {
                         "id": "suikoden-ii",
@@ -2434,7 +2442,7 @@
                                 ]
                             }
                         ],
-                        "mapsSince": "0.20.0"
+                        "mapsSince": "0.21.0"
                     },
                     {
                         "id": "final-fantasy-iv",
@@ -2472,6 +2480,69 @@
                             }
                         ],
                         "mapsSince": "0.20.0"
+                    },
+                    {
+                        "id": "spyro-2",
+                        "title": "Spyro 2: Ripto’s Rage!",
+                        "aliases": [
+                            "spyro2"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Spyro 2: Ripto’s Rage! (US, SCUS-94425)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SCUS-94425.cdc0917c",
+                                "name": "SCUS-94425 (Spyro 2: Ripto’s Rage! US)",
+                                "kind": "image",
+                                "sha1": "b3a28f8c5ec02dfbd1f9bd47adbe1d75186a5d3f"
+                            }
+                        ],
+                        "mapsSince": "0.21.0"
+                    },
+                    {
+                        "id": "soul-reaver",
+                        "title": "Legacy of Kain: Soul Reaver",
+                        "mapsSince": "0.21.0",
+                        "inputs": [
+                            {
+                                "label": "Legacy of Kain: Soul Reaver (US, SLUS-00708)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SLUS-00708.3773b4d3",
+                                "name": "SLUS-00708 (Legacy of Kain: Soul Reaver US)",
+                                "kind": "image",
+                                "sha1": "a7b4a52966db2576995c7b8236ca6d472dc33bcb"
+                            }
+                        ]
                     }
                 ],
                 "credits": [
@@ -2581,6 +2652,21 @@
                         "url": "https://github.com/theMagicalKarp/open-spyro"
                     },
                     {
+                        "name": "spyro-2 (TheMobyCollective)",
+                        "for": "Spyro 2: the decompilation its addresses, its levels' layout and its rules were read from",
+                        "url": "https://github.com/TheMobyCollective/spyro-2"
+                    },
+                    {
+                        "name": "S2AP (Uroogla)",
+                        "for": "Spyro 2: what opens each way, which level each skill point is in, and what a life bottle is",
+                        "url": "https://github.com/Uroogla/S2AP"
+                    },
+                    {
+                        "name": "soul-re (fmil95)",
+                        "for": "Legacy of Kain: Soul Reaver: the decompilation its addresses, its levels' layout and its save were read from",
+                        "url": "https://github.com/fmil95/soul-re"
+                    },
+                    {
                         "name": "RetroArch",
                         "for": "the emulator the plugin reads live on the PC, with its PS1 cores",
                         "url": "https://github.com/libretro/RetroArch"
@@ -2636,11 +2722,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "81ba257a132a39078fc6e1640fae13560d0ab94222460a1b7ee2ca4ee0d59db3"
+                    "sha256": "3de781f5723917bf51f726c8f980b19331423a2e003c925d64721a44850bc414"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "7725fb2d057fa261b9e79995bd75423a92afea058d5553cdf1067b6d9ae88418"
+                    "sha256": "6a37f29ef3c2e6de590c03569b54af494856c372a3650c1634a81ea13e3a22b2"
                 }
             }
         },
@@ -3056,14 +3142,14 @@
         {
             "id": "snes",
             "repo": "mabelguide/mabelguide-snes",
-            "version": "0.3.0",
-            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.3.0/snes-0.3.0.zip",
-            "sha256": "f8f397ddf900ba5fc06be4a140d143d619b26e247be427d5c0889de8af1293b1",
+            "version": "0.4.0",
+            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.4.0/snes-0.4.0.zip",
+            "sha256": "d918ff4d1642f7cdd6894ec493852cc127a985f00928f1062062a81667f1ad24",
             "manifest": {
                 "id": "snes",
                 "name": "Super Nintendo",
                 "author": "Ryandev",
-                "version": "0.3.0",
+                "version": "0.4.0",
                 "sdkApi": 5,
                 "minSdk": "0.61.0",
                 "credits": [
@@ -3203,6 +3289,7 @@
                     },
                     {
                         "id": "super-metroid",
+                        "mapsSince": "0.4.0",
                         "title": "Super Metroid",
                         "aliases": [
                             "sm"
@@ -3368,11 +3455,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "ceb34bdd59954a6bab90da16b3b7d9458a0eecb1cc9364acc9c391a1ba5f4ae3"
+                    "sha256": "523d20b9f67b7f7672c56eb365098a513fca4586c47b3713bc2f26030ca2b067"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "d1703a9d1a06478ea07a8a6116e31b410ac24454000ce4c03b5babe60fa58994"
+                    "sha256": "549356abd2326372088147954235cb137f9747f33a043219cde277ffd25410ea"
                 }
             }
         },

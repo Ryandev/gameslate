@@ -404,6 +404,8 @@ Read before you decode a ROM or disc: its tables, packed data, collision, textur
   with every corner -1. Skip only those. A record with kind -1 and real corners is the game's
   data, so follow it through every function that reads it. Mario Golf never draws one, but its
   hit test still counts it as water (2026-12-05).
+- **What people say can hold who gives what:** the first bytes of their text on Spyro 2's disc name the orb, talisman or price, so there is no list to write by hand
+  (2026-12-31).
 - **A format's own checksums can stand in for a reference decoder.** When no black-box binary can
   be run, check a clean-room decoder against the CRCs the format stores (RNC's two CRCs), on
   every file in the ROM (2026-12-05).

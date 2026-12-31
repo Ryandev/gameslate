@@ -126,6 +126,63 @@ describe('MAP-07: the nearest pin takes a tap', () => {
     });
 });
 
+describe('MAP-629: a live enemy or person takes the tap from a done pin beneath it', () => {
+    const scene = (doneAs: string, liveAt: number) => {
+        const layer = document.createElement('div');
+        const pin = pinAt(layer, 100, 100);
+        pin.className = `map-landmark ${doneAs}`;
+        const live = pinAt(layer, liveAt, 100);
+        live.className = 'map-landmark kind-enemy is-live-enemy';
+        live.dataset.actorId = 'thing_29';
+        return { layer, pin, live };
+    };
+
+    it('where it covers the pin, wherever the tap lands on the two', () => {
+        const { pin, live } = scene('is-done', 104);
+        /* the pin's middle is the nearer of the two to each of these */
+        for (const x of [90, 100, 101]) expect([x, nearestPin(pin, x, 100)]).toEqual([x, live]);
+        expect(nearestPin(live, 100, 100)).toBe(live);
+    });
+
+    it('where it only overlaps the pin, on its own drawn marker', () => {
+        const { pin, live } = scene('is-done', 110);
+        expect(nearestPin(pin, 104.5, 100)).toBe(live);
+        expect(nearestPin(pin, 98, 100)).toBe(pin);
+    });
+
+    it('but not from one that isn’t done, stays a place, or opens a map', () => {
+        for (const as of ['', 'is-done is-place', 'is-done kind-exit opens-map']) {
+            const { pin } = scene(as, 104);
+            expect([as, nearestPin(pin, 100, 100) === pin]).toEqual([as, true]);
+        }
+    });
+
+    it('and a pin that isn’t live never takes it so', () => {
+        const { layer, pin, live } = scene('is-done', 200);
+        const other = pinAt(layer, 104, 100);
+        expect(nearestPin(pin, 100, 100)).toBe(pin);
+        expect(nearestPin(pin, 104, 100)).toBe(other);
+        expect(live.dataset.actorId).toBe('thing_29');
+    });
+
+    it('a tap on the pin opens the live one’s card, not the pin’s', () => {
+        const { pin, live } = scene('is-done', 104);
+        const [openPin, openLive] = [vi.fn(), vi.fn()];
+        live.addEventListener('click', openLive);
+        openNearestPin(
+            {
+                detail: 1,
+                clientX: 100,
+                clientY: 100,
+                currentTarget: pin,
+                stopPropagation: () => {},
+            } as never,
+            openPin,
+        );
+        expect([openPin.mock.calls.length, openLive.mock.calls.length]).toEqual([0, 1]);
+    });
+});
+
 describe('MAP-385: a stepped-back boss pin takes no tap', () => {
     const fought = (layer: HTMLElement, cx: number, cy: number, by: string) => {
         const pin = pinAt(layer, cx, cy);

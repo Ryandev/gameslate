@@ -37,6 +37,10 @@
   2026-12-12, design call: "OK"; until then the whole reading was dropped and the arrow froze)_
 - **MAP-07** A pin takes taps across 44 px however small it's drawn, and where two pins' tap areas
   overlap, a tap opens the pin nearest it (the maintainer, 2026-12-10).
+- **MAP-629** A live enemy or person takes the tap from a done pin beneath it: where its marker covers the
+  middle of the pin, or on its own drawn marker where the two only overlap. A done pin that is still a place
+  (MAP-180) or opens a map (MAP-559), and one that isn't done, takes its taps as before. _(a live enemy on a
+  taken treasure opened the treasure's card, "Collected", 2026-12-31)_
 - **MAP-12** A route goes up and down floors: where a place's floors are joined by stairs or a
   door between them, the route from the player to a spot on another floor takes them, as many
   floor changes as it needs, instead of stopping at the floor's edge or crossing it in a straight

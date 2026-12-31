@@ -361,8 +361,8 @@ async function sizeProblems(browser, sheet, drawn, [name, wide]) {
             'SPOILERS-55: before Hint the Next card is not the whole place, no ring, nobody',
         ],
         [
-            !first.hero?.place || outside(first.hero.pic, first.hero.place),
-            'SPOILERS-55: the whole place does not cover the Next card',
+            !first.hero?.place || outside(first.hero.place, first.hero.pic),
+            'MISSIONS-75: the whole place sticks out of its picture',
         ],
     ])
         .concat(paper === null ? [] : paperProblems(paper))

@@ -334,3 +334,8 @@ Read before you read the game's actor list, or put enemies or people on a map or
   (Blasphemous, 2026-12-27).
 - **"Drawn" doesn't mean "a person":** compare the marks with the screen in a room that has statues and doors, and on a
   black one while a room loads, not only in a town (mabelguide-ps1 CC-32, LOM-29, 2026-12-29).
+- **A thing in the game's list may not be drawn yet.** Look for how far off it is drawn: 0 is nobody the player sees. It hid 26 enemies that
+  rise only later, and the second half of a boss who hands the fight over at a hit. A boss's own state block in the decomp says who that is: one mark, one
+  pin where he is met, and beaten by the last one's mark (Spyro the Dragon, 2026-12-31).
+- **A live enemy and the pin of what he carries don't share a name:** side by side they read as two enemies, one of them beaten. Name the pin
+  for the treasure. Look at a new kind of pin at the zoom that shows names (Spyro the Dragon, 2026-12-31).

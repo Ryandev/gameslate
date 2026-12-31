@@ -17,12 +17,13 @@ import { fileURLToPath } from 'node:url';
 
 export const REPOSITORY = 'mabelguide/site-pictures';
 /** The commit of REPOSITORY the pictures are taken at. */
-export const COMMIT = '2c64d56e1fda23a968743328d7f23d1c098bc4ff';
+export const COMMIT = '97cf93cef36619ce771b107d967933c9949e7d24';
 const GAMES = path.join(import.meta.dirname, 'game-pictures.json');
 const ofGames = Object.values(JSON.parse(fs.readFileSync(GAMES, 'utf8'))).flatMap(
     ({ game, map, items, missions, manual }) => [
         game,
-        ...[map, items, missions, manual].flatMap(v => [v.tablet, v.phone]),
+        /* a game may have no picture of a view (the test names which) */
+        ...[map, items, missions, manual].filter(Boolean).flatMap(v => [v.tablet, v.phone]),
     ],
 );
 export const SHA256 = {

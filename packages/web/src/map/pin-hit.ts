@@ -4,10 +4,10 @@ import { isOrdinaryEnemy, OPENS_MAP_CLASS } from './exit-pins.js';
 /** half the 44 px touch area every pin takes taps across (MAP-07) */
 const HIT_RADIUS_PX = 22;
 
-/** The radius of a gate's drawn marker: half its first child's box, which is the marker, drawn at
+/** The radius of a pin's drawn marker: half its first child's box, which is the marker, drawn at
  * its own scale already (the pin's box has padding round it, MAP-559). */
-const gateMarkRadius = (gate: HTMLElement): number => {
-    const r = (gate.firstElementChild ?? gate).getBoundingClientRect();
+const markRadius = (pin: HTMLElement): number => {
+    const r = (pin.firstElementChild ?? pin).getBoundingClientRect();
     return Math.max(r.width, r.height) / 2;
 };
 
@@ -23,6 +23,31 @@ function liveBossesOf(pin: HTMLElement): HTMLElement[] {
     return [
         ...(pin.parentElement?.querySelectorAll<HTMLElement>(':scope > [data-actor-id]') ?? []),
     ].filter(el => ids.includes(el.dataset.actorId ?? ''));
+}
+
+/** A pin that is done and nothing more: neither a place still (MAP-180) nor a way that opens a map. */
+const isOnlyDone = (pin: HTMLElement): boolean =>
+    pin.classList.contains('is-done') &&
+    !['is-place', OPENS_MAP_CLASS].some(c => pin.classList.contains(c));
+
+/**
+ * The pin itself, or the live enemy or person over it when it is done: one whose drawn marker the tap is on, or that covers the
+ * middle of the pin. What is there now is worth more than what was taken there (MAP-629).
+ */
+function orLiveOver(
+    pin: HTMLElement | undefined,
+    dist: (el: HTMLElement) => number,
+): HTMLElement | undefined {
+    if (!pin || !isOnlyDone(pin)) return pin;
+    const { x, y } = centre(pin);
+    const fromPin = (el: HTMLElement) => Math.hypot(centre(el).x - x, centre(el).y - y);
+    const [live] = [
+        ...(pin.parentElement?.querySelectorAll<HTMLElement>(':scope > [data-actor-id]') ?? []),
+    ]
+        .filter(el => dist(el) <= HIT_RADIUS_PX)
+        .filter(el => dist(el) <= markRadius(el) || fromPin(el) <= markRadius(el))
+        .sort((a, b) => dist(a) - dist(b));
+    return live ?? pin;
 }
 
 /**
@@ -46,6 +71,7 @@ export function nearestPin(tapped: HTMLElement, x: number, y: number): HTMLEleme
             bestDistance = distance;
         }
     }
+    best = orLiveOver(best, dist);
     /* an exit that opens a map is drawn above an ordinary enemy, so it takes a tap on its own drawn
      * marker (not the whole 44 px area they share): MAP-559 */
     if (best && isOrdinaryEnemy(best)) {
@@ -53,7 +79,7 @@ export function nearestPin(tapped: HTMLElement, x: number, y: number): HTMLEleme
             ...(tapped.parentElement?.querySelectorAll<HTMLElement>(
                 `:scope > .map-landmark.${OPENS_MAP_CLASS}`,
             ) ?? []),
-        ].filter(pin => dist(pin) <= gateMarkRadius(pin));
+        ].filter(pin => dist(pin) <= markRadius(pin));
         const gate = gates.sort((a, b) => dist(a) - dist(b))[0];
         if (gate) return gate;
     }

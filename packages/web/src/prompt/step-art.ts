@@ -17,7 +17,7 @@ import { makeActorPictureSrc, type ActorNotes } from '../notes/actorNotes.js';
 import type { ImageExt } from '../widgets/common.js';
 import { REGISTRY_URL } from '../settings/appConfig.js';
 import { floorWithheld } from '../spoilers/floorSpoilers.js';
-import type { PlaceCells, PlacePicture, StepArt } from '../widgets/step-art.js';
+import type { PlaceCells, PlaceOutline, PlacePicture, StepArt } from '../widgets/step-art.js';
 
 /* MISSIONS-42 to 44: what a step's picture is made of, from the player's own built assets. */
 
@@ -66,36 +66,41 @@ function placeOf(
           );
     const url = layer ? mapUrl(deps, layer.id) : null;
     if (!layer || !url) return null;
-    const cells = cellsOf(deps, map, layer, found?.lm.cell);
-    if (!found) return { url, at: null, ...cells };
+    const outline = { planUrl: planUrlOf(deps, layer), viewBox: layerViewBox(map, layer) };
+    const drawn = { url, outline, ...cellsOf(deps, layer, outline, found?.lm.cell) };
+    if (!found) return { ...drawn, at: null };
     const [x, y, z] = found.lm.world;
-    const [vbW, vbH] = layerViewBox(map, layer);
+    const [vbW, vbH] = outline.viewBox;
     const world = { x, y, z, headingDeg: 0 };
     /* MAP-549: a camera floor keeps a place past the edge inside its own picture, as the Map does,
      * and a place behind the camera has no spot in it */
     const p = layer.camera
         ? projectOnCameraFloor(layer, { vbW, vbH }, world)
         : worldToMapPoint(layer, world);
-    if (p.behindCamera) return { url, at: null, ...cells };
-    return { url, at: { fu: p.u / vbW, fv: p.v / vbH }, ...cells };
+    if (p.behindCamera) return { ...drawn, at: null };
+    return { ...drawn, at: { fu: p.u / vbW, fv: p.v / vbH } };
+}
+
+/* the floor's drawing, the build's own one asked for by its revision */
+function planUrlOf(deps: StepArtDeps, layer: MapLayer): string {
+    const svg = resolveLayerSvgUrl(REGISTRY_URL, layer.svg);
+    const local = deps.gameId !== null && svg.startsWith(`/local-assets/${deps.gameId}/`);
+    return local && deps.rev ? `${svg}?r=${deps.rev}` : svg;
 }
 
 /* SPOILERS-85: a floor that names cells says where its drawing is, for the Map's own cut */
 function cellsOf(
     deps: StepArtDeps,
-    map: LocationMap,
     layer: MapLayer,
+    outline: PlaceOutline,
     pinCell: string | undefined,
 ): { cells: PlaceCells } | null {
     const names = [layer.exploredWhen, layer.secretWhen, layer.drawnWhen];
     if (names.every(n => n === undefined)) return null;
-    const svg = resolveLayerSvgUrl(REGISTRY_URL, layer.svg);
-    const local = deps.gameId !== null && svg.startsWith(`/local-assets/${deps.gameId}/`);
     return {
         cells: {
             layer,
-            planUrl: local && deps.rev ? `${svg}?r=${deps.rev}` : svg,
-            viewBox: layerViewBox(map, layer),
+            ...outline,
             state: deps.state ?? null,
             ...(pinCell === undefined ? {} : { pinCell }),
         },

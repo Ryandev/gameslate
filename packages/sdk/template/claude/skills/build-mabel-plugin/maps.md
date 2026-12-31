@@ -402,6 +402,11 @@ Anything with a place to move through, a track or a board still gets one.
   exit `area`, not `opensPlace`, and mark who the player came in for (Majora's Moon trials, 2026-12-28). Every map also needs a way out: list those with none and say why.
 - **Every step has a pin, or a written reason it can't,** held by a test for each game. Look for a pin already there before writing the
   reason; somebody who moves by the day needs one a day (2026-12-28).
+- **A step's pin names a `cell` the outline draws,** or the step's picture on the Next card shows the floor's middle: every pinned step of Metroid Prime did. After "Show how",
+  look at that card for one step of each kind, not only at the Map (2026-12-31).
+- **A boss's pin needs a line of its own ("A boss."),** or its hint falls back to "Enemy in" and the place, which its card already says (Final Fantasy VIII, 2026-12-31).
+- **A copy of a map loaded for a scene is the same place.** Compare the cells and ways out of two alike maps first: a second place of one name, whose doors lead into the first,
+  is the sign (Breath of Fire IV, 2026-12-31).
 - **A way out to wherever the player came from carries `backTo: 'came-from'`** (MAP-553, sdk 0.52), or a tap only opens its card. A test over
   every built map holds that each exit worded so has it (2026-12-28).
 - **A door says the name of the map it opens.** Take its label from the maps' own list of names, never a second table: two drifted until "Haunted

@@ -109,7 +109,7 @@ const chips = entry => {
                 `<a ${to(href)} target="_blank">${esc(label)}${icon('away')}<span class="vh"> (opens in a new tab)</span></a>`,
         )
         .join('');
-    return `<div class="chips"><span>${icon('linux', 'os')}Linux</span><span class="${testing ? 'w-test' : 'w-no'}">${icon('windows', 'os')}Windows <small>${testing ? 'in testing' : '<i>missing</i>'}</small></span>${
+    return `<div class="chips"><span>${icon('linux', 'os')}Linux${entry.proton ? ' <small>through Proton</small>' : ''}</span><span class="${testing ? 'w-test' : 'w-no'}">${icon('windows', 'os')}Windows <small>${testing ? 'in testing' : '<i>missing</i>'}</small></span>${
         entry.emulator ? `<span>${icon('pad')}${esc(entry.runsIn)}</span>` : ''
     }${gets}${verified(entry)}</div>`;
 };

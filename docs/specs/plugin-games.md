@@ -155,7 +155,7 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   game being read. Held by: three games with broken packs asked for while a fourth is read: its session
   goes on, and it may still restart as often as before._
 - _GAMECODE-16 (not built: built for a game, in `PackCatalog` and `/api/packs/<id>`: an unreadable answer is
-  remembered and logged once, and the page gets a 503 naming no reason, held by the GAMECODE-16 tests in
+  remembered and logged once, and the page gets a 503 naming no reason, held by the tests under "a game whose pack could not be read says so, once" in
   `pack-source.test.ts`; the file hash, the 30 seconds and the page's own words wait for step 6) A failed open is remembered by game and file hash, for as long as the plugin is
   loaded, and is answered from memory. One that failed by time alone is tried once more, 30 seconds
   later or after. The page says the game's pack couldn't be read, and never waits without a word. Held by: each
