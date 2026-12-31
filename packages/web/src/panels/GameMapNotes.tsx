@@ -7,6 +7,7 @@ import {
 } from '../banners/buildFailure.js';
 import { olderMapsNote } from '../map/mapsCode.js';
 import type { PluginGame } from '../settings/games-list.js';
+import { checkedNothing } from '../settings/games-list.js';
 import { jobSummary } from './PluginGameMaps.js';
 
 /*
@@ -64,7 +65,8 @@ export function GameMapNotes(props: {
             {lastBuildFailed(game.maps) && ours?.state !== 'failed' && (
                 <p className="plugin-job-note is-error">The last build failed.</p>
             )}
-            {ours && ours.state !== 'running' && <JobResult job={ours} />}
+            {/* a check that changed nothing is said once, in the Now row (SETTINGS-872) */}
+            {ours && ours.state !== 'running' && !checkedNothing(ours) && <JobResult job={ours} />}
         </>
     );
 }

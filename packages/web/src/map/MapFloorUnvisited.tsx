@@ -55,8 +55,9 @@ export function useNoMapYet(
     });
 }
 
-/** What the Map says in its middle when every floor of the place is held back (MAP-582): nothing
- * of where the map is found, which would be a spoiler. */
+/** What the Map says when every floor of the place is held back (MAP-582): one strip under the
+ * place's name, in the top bar's own row as MAP-387's line is (so no pin, name or door lies under
+ * it), and nothing of where the map is found, which would be a spoiler. */
 export function NoMapYet(p: {
     p: Pick<MapPanelProps, 'gameState' | 'mapConfig'>;
     activeLayer: MapLayer;
@@ -64,9 +65,9 @@ export function NoMapYet(p: {
 }) {
     if (!useNoMapYet(p.p, p.activeLayer, p.v)) return null;
     return (
-        <div className="map-no-map-yet">
-            <p className="empty-note" role="status">
-                No map of this place yet.
+        <div className="map-floor-unvisited-row map-no-map-yet">
+            <p className="empty-note map-floor-unvisited" role="status">
+                Nothing of this place is drawn yet. It shows here as you find it in the game.
             </p>
         </div>
     );
