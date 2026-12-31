@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
 import { launchWebkit } from './demo-webkit.mjs';
-import { serveFolder } from './ui-check-frames.mjs';
+import { serveFolder, siteUrl } from './ui-check-frames.mjs';
 import { closeWindow, openWindow } from './ui-check-site-window.mjs';
 
 export const PHONE_PX = 760;
@@ -20,6 +20,7 @@ const PICTURE_KB = 300;
 const SEEN_SHARE = 0.5;
 /* the least WCAG 2.2 asks for (2.5.8); two such lines in a row share what is between them */
 const FINGER_PX = 24;
+const NEXT_PX = 16;
 
 const comes = (page, question, arg) =>
     page
@@ -69,6 +70,17 @@ async function checkBar(page, at, expect) {
     expect(cut.length === 0, `SITE-44: ${at}: tabs cut off or off the side: ${cut}`);
 }
 
+/* A press and nothing else. Playwright's own click scrolls the page when the button was not still for two
+ * frames, as the last of a swipe above it leaves it for one: smoothly, as the page's style says, so it went on
+ * under the check (2 px once, 8 px in another run, 2026-12-31). */
+async function pressWhereItIs(page, button) {
+    const { x, y } = await button.evaluate(b => {
+        const { left, top, width, height } = b.getBoundingClientRect();
+        return { x: left + width / 2, y: top + height / 2 };
+    });
+    await page.mouse.click(x, y);
+}
+
 /* SITE-41: the page goes on right under the tab shown, and the tab pressed stays under the finger */
 async function checkHeights(page, at, expect) {
     const links = page.locator('.tabbar a');
@@ -100,8 +112,18 @@ async function checkHeights(page, at, expect) {
         const tab = page.locator(`.htabs [aria-controls="${id}"]`);
         await tab.evaluate(e => e.scrollIntoView({ block: 'start', behavior: 'instant' }));
         const top = () => tab.evaluate(e => e.getBoundingClientRect().top);
+        const isOpen = i =>
+            document
+                .querySelector(`.htabs [aria-controls="${i}"]`)
+                .getAttribute('aria-selected') === 'true';
+        expect(
+            !(await page.evaluate(isOpen, id)),
+            `SITE-41: ${at}: ${id} was open before its press`,
+        );
         const before = await top();
-        await tab.click();
+        await pressWhereItIs(page, tab);
+        /* a press lands on whatever is there: the tab says whether it was the one pressed */
+        expect(await comes(page, isOpen, id), `SITE-41: ${at}: a press on ${id} doesn't open it`);
         const moved = Math.abs((await top()) - before);
         const gap = await page.evaluate(i => {
             const lines = [...document.getElementById(i).querySelectorAll('td, p')];
@@ -160,6 +182,17 @@ async function checkWindow(page, at, expect) {
     expect(inside !== null && left, `SITE-45: ${at}: the window's own step stays when it closes`);
 }
 
+/** SITE-43: a game's own page has no dots or arrows, so a part of the next picture says there is one. */
+export async function checkNextSeen(page, at, expect) {
+    const seen = await page.evaluate(() => {
+        const right = document.querySelector('.one-game .gt').getBoundingClientRect().right;
+        const next = document.querySelectorAll('.one-game .pg')[1];
+        const device = [...next.querySelectorAll('.dev')].find(d => d.getClientRects().length > 0);
+        return Math.round(right - device.getBoundingClientRect().left);
+    });
+    expect(seen >= NEXT_PX, `SITE-43: ${at}: ${seen}px of the next picture show at the side`);
+}
+
 /** The front page as it was opened, before anything has scrolled it. */
 export async function checkPhone(page, at, expect) {
     await checkFetched(page, at, expect);
@@ -197,8 +230,10 @@ async function main(folder) {
                     isMobile: true,
                 });
                 const page = await context.newPage();
-                await page.goto(`http://127.0.0.1:${server.address().port}/`);
+                await page.goto(siteUrl(server));
                 await checkPhone(page, `${engine} at ${viewport.width}px`, expect);
+                await page.goto(new URL('games/doom/', siteUrl(server)).href);
+                await checkNextSeen(page, `${engine} at ${viewport.width}px`, expect);
                 await context.close();
             }
             await browser.close();

@@ -172,12 +172,16 @@ type AreaObjectivesProps = Pick<
     | 'pinnableObjectiveIds'
     | 'sendSpotlight'
     | 'askCompanion'
->;
+> & {
+    /* other sections stand on the page, so an empty card is left out (MISSIONS-74) */
+    othersOnPage?: boolean;
+};
 
 /* The page's heading names the place (the game when the place is unknown), so the card doesn't
  * repeat it (MISSIONS-13). */
 export function AreaObjectives(props: AreaObjectivesProps) {
     const { pack, gameState, locationTitle, activeObjectives, spotlight, activeTrail } = props;
+    if (activeObjectives.length === 0 && props.othersOnPage) return null;
     const shuffled = gameState ? variantShuffling(gameState, pack?.catalogue) !== 'plain' : false;
     const doneCount = activeObjectives.filter(
         o => getObjectiveStatus(o, gameState, shuffled) === 'complete',
@@ -324,6 +328,9 @@ export function MainQuests(props: TabProps) {
     const { pack, gameState, ctx, onAsk: ask } = props;
     const walkthrough = pack?.catalogue.walkthrough;
     if (!pack && props.packLoading) return <PackPending what="missions" />;
+    const othersOnPage =
+        Boolean(pack?.catalogue.missions.some(m => m.group === 'main')) ||
+        props.timelines.some(t => !isSideTimeline(t));
     return (
         <>
             {pack && walkthrough && gameState && ctx && (
@@ -338,7 +345,7 @@ export function MainQuests(props: TabProps) {
             )}
             {/* the walkthrough's open chapter is the area's steps: a second list repeated them
                 in other words, and the missions its chapters (MISSIONS-08) */}
-            {!walkthrough && <AreaObjectives {...props} />}
+            {!walkthrough && <AreaObjectives {...props} othersOnPage={othersOnPage} />}
             {!walkthrough && pack && gameState && ctx && (
                 <MissionList
                     missions={pack.catalogue.missions}

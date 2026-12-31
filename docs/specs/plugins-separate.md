@@ -635,18 +635,26 @@ no list, or a list that fails a check, nothing changes and every install works a
   (SETTINGS-95), and no request but the four of the list was made. **Settings → Plugins shows when
   the list was last checked** and how it went ("Plugin list checked 3 hours ago"), so a list that is
   never reached is visible. (design, #547)_
-- _PLUGINS-21 (not built: #547) When the list is asked for, with no new timer and one switch on both
+- **PLUGINS-21** When the list is asked for, with no new timer and one switch on both
   systems. Automatically it is asked for **at most once a day**: at the daemon's start and when
   Settings → Plugins opens, each only when the last check is older than a day, and in the tester's
   build also with Mabel's own daily check (UPDATES-09). It is **not asked for at all while no
   plugin of the index is installed** (a barebones install makes no list request), except once at
   the first start for a wanted install (PLUGINS-06) and on **Check now**, which always asks once.
-  One switch, "Check for plugin updates", in Settings → Plugins, on by default, turns the
-  automatic asks off on Windows and Linux alike. The hourly check of plugins added by link
-  (`update-timers.ts`) is untouched and is not used for the list. UPDATES-17's "plugins added by URL
-  are never re-read on a timer" stays true. **`PRINCIPLES.md` 4's list of what goes online gains
-  this fetch in the same change that builds it**, linking this criterion. (the maintainer,
-  2026-12-25, #547)_
+  One switch, "Check for plugin updates", on by default and read from the daemon's settings,
+  turns the automatic asks off on Windows and Linux alike; Check now still asks. The hourly check
+  of plugins added by link (`update-timers.ts`) is untouched and is not used for the list.
+  UPDATES-17's "plugins added by URL are never re-read on a timer" stays true. **`PRINCIPLES.md` 4's
+  list of what goes online gains this fetch in the same change that builds it**, linking this
+  criterion. The updater is given the list's statement record in the change that first asks for the
+  list. (the maintainer, 2026-12-25, #547) Built as the daemon half: the decision, the daemon's
+  start and Settings → Plugins opening asking through one checker, and the switch read from the
+  settings file; the switch's row, the Check now button and the tester build's daily ask are
+  PLUGINS-96.
+- _PLUGINS-96 (not built: #547) PLUGINS-21's screens and its third moment: Settings → Plugins
+  shows the switch "Check for plugin updates" (drawn first, as a design call) and a **Check now**
+  button that asks for the list once whatever the switch says, and the tester build's own daily
+  check (UPDATES-09) asks for the list too. (the maintainer, 2026-12-25, #547)_
 - _PLUGINS-22 (not built: #547; built so far: the step a newer verified version takes, by
   permissions, game and `minSdk`, and a kept list's entries counting as the pinned one for
   WINGAME-02; not built: the swap, its second look at the game, the per-plugin switch, the card)

@@ -6,12 +6,13 @@ import type { MabelDaemon } from '../server.js';
 import { askHealth, confirmStart } from './put-back.js';
 import { rootKeyOf } from './signed-files.js';
 import { UpdateRoutes } from './update-routes.js';
+import type { StatementRecord } from './statement-record.js';
 import { Updater } from './updater.js';
 
 declare const __MABEL_UPDATE_ROOT_KEY__: string | null | undefined;
 /* the root public key the bundle was built with (docs/specs/updates.md, UPDATES-07); none in an
  * unbundled run, or before the maintainer made one */
-const UPDATE_ROOT_KEY = rootKeyOf(
+export const UPDATE_ROOT_KEY = rootKeyOf(
     typeof __MABEL_UPDATE_ROOT_KEY__ === 'string' ? __MABEL_UPDATE_ROOT_KEY__ : null,
 );
 /** The exit code that asks Mabel.cmd to swap in the staged build and start again. */
@@ -32,12 +33,15 @@ export function testerUpdater(opts: {
     fetch: (timeoutMs: number) => FetchFn;
     restart: () => void;
     rootKey: string | null;
+    /** the statement record the signed plugin list shares (PLUGINS-21): never left out */
+    record: StatementRecord;
 }): { updater: Updater; timer: NodeJS.Timeout } {
     const { appDir, daemon } = opts;
     const updater = new Updater({
         updateDir: path.join(appDir, 'update'),
         installed: opts.installed,
         rootKey: opts.rootKey,
+        record: opts.record,
         fetch: opts.fetch(SMALL_FETCH_TIMEOUT_MS),
         fetchZip: opts.fetch(ZIP_FETCH_TIMEOUT_MS),
         now: wallClockMs,
@@ -55,12 +59,17 @@ export function testerUpdater(opts: {
  * restart exits with RESTART_TO_UPDATE for the launcher. */
 export function startTesterUpdates(
     /* rootKey: the bundle's unless a test names its own */
-    build: { appDir: string | undefined; installed: string; rootKey?: string | null },
+    build: {
+        appDir: string | undefined;
+        installed: string;
+        rootKey?: string | null;
+        record: StatementRecord;
+    },
     daemon: MabelDaemon,
     fetch: (timeoutMs: number) => FetchFn,
     shutdown: (code: number) => Promise<void>,
 ): NodeJS.Timeout[] {
-    const { appDir, rootKey = UPDATE_ROOT_KEY } = build;
+    const { appDir, record, rootKey = UPDATE_ROOT_KEY } = build;
     if (appDir === undefined) return [];
     guard(
         path.isAbsolute(appDir),
@@ -69,7 +78,7 @@ export function startTesterUpdates(
     const installed = PluginVersionSchema.safeParse(build.installed);
     guard(installed.success, `a tester build needs a release version, not "${build.installed}"`);
     const restart = () => void shutdown(RESTART_TO_UPDATE);
-    const opts = { appDir, installed: installed.data, daemon, fetch, restart, rootKey };
+    const opts = { appDir, installed: installed.data, daemon, fetch, restart, rootKey, record };
     const { timer } = testerUpdater(opts);
     /* the daemon listens by now: its answer confirms an update's first start (UPDATES-24) */
     void confirmStart({

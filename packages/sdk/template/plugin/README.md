@@ -62,10 +62,16 @@ Health, as a number, with its heart icon from the player's files. The AI is told
 |---|---|---|
 | Health | the Vitals strip | read live |
 
-<!-- Optional, before Limitations: `## Caveats`, a line or two per thing that ships with a known
-     gap, each linking to Limitations for the detail. What ships on with no screen check behind it
-     is marked "(untested)", with a test requiring the line, until a screen check recorded in
-     Verification takes it off (memory-offsets.md, 2026-12-16). -->
+<!-- Before Limitations: `## Caveats`, a line or two per thing that ships with a known gap, each
+     linking to Limitations for the detail. What ships on with no screen check behind it is marked
+     "(untested)", with a test requiring the line, until a screen check recorded in Verification
+     takes it off (memory-offsets.md, 2026-12-16). A new game starts here, unseen. Only a person who
+     has looked at every value on a real screen replaces this whole section with the one line
+     "Every value read was seen on screen." (never both): the template doesn't say it for you. -->
+
+## Caveats
+
+- Health: (untested), see [Limitations](#limitations).
 
 ## Limitations
 
