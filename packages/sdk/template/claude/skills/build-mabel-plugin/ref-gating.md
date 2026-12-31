@@ -448,3 +448,9 @@ Read with `ref-manuals.md`, before you gate any part of a manual on the player's
   "Not seen yet": pages called "Edea" and "Irvine" hid the party's own lines. Give people their full name, and never get
   `spoilerProblems` green through `allowedNames`: it had warned of this 521 times (Final Fantasy VIII, 2026-12-31).
 - **What can be missed is a side quest with `failed`, not a Reference card:** as cards, two stood on "Not seen yet" for good (2026-12-31).
+- **A line that says where a thing is has an end as well as a beginning:** try it at every story number, with the fights won and not. One that
+  names two places needs two gates (Breath of Fire IV, Final Fantasy VII, 2026-12-31).
+- **A place opens when its own map can be entered,** not when its mark shows or its part of the world opens. Ask it of each enemy on a page.
+- **What can be lost, and from when, is read from the scripts that shut its place,** every copy of the field and the World Map's included: a
+  guide's list of it holds only what its writer knew.
+- **Hold back the place, not the name.** A title held back is held back on every page: "Titan" would take the Titan Bangle's name out of the bag.

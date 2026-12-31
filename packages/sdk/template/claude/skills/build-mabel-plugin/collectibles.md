@@ -558,3 +558,7 @@ and a common word that is also an item's name ("Cucco") holds back whoever has i
 - **The app heads a list by `locationId`'s own name, over `locationName`,** and a row with neither by its own name.
   A thing in a nameless hole goes under the place above it, without the hole's pin; a list with no places needs one heading.
 - **The first actor of a name in a room may stand there for a film:** name its layer, and look at the spot.
+- **A mark of "ever held" is set by the routine that hands a thing over.** What somebody comes with, or puts on in the shop, has none, so count
+  what is worn and what the other party has laid by too (Breath of Fire IV, 2026-12-31).
+- **The game's own list can miss a fight it scripts.** Symphony of the Night's Enemy List has no mark of the Dracula who opens the game, so he stood
+  unticked after he was beaten. Hold each boss's row to the win Missions reads as well (2026-12-31).
