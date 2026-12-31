@@ -2493,7 +2493,7 @@
     {
       "id": "ps1",
       "repo": "mabelguide/mabelguide-ps1",
-      "version": "0.18.0",
+      "version": "0.19.0",
       "games": [
         {
           "gameId": "castlevania-sotn",
@@ -2946,6 +2946,110 @@
           "path": "plugin/final-fantasy-vii/README.md"
         },
         {
+          "gameId": "final-fantasy-viii",
+          "title": "Final Fantasy VIII",
+          "source": "record",
+          "builds": [
+            {
+              "id": "SLUS-00892.0c172592",
+              "label": "US Disc 1 (SLUS_008.92)",
+              "verification": "shared_save"
+            },
+            {
+              "id": "SLUS-00908.0c172592",
+              "label": "US Disc 2 (SLUS_009.08)",
+              "verification": "unit_only"
+            },
+            {
+              "id": "SLUS-00909.0c172592",
+              "label": "US Disc 3 (SLUS_009.09)",
+              "verification": "unit_only"
+            },
+            {
+              "id": "SLUS-00910.0c172592",
+              "label": "US Disc 4 (SLUS_009.10)",
+              "verification": "shared_save"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.rotate",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.clearsFound",
+              "map.notes",
+              "items.carried",
+              "items.counts",
+              "items.vitals",
+              "items.level",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.enemyWeaknesses",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "map.items": "What a script gives in one plain way. What people hand you, shops and card players have no pin.",
+              "map.exits": "Ways out, and the ways in on the World Map from when the story opens each. A few have only a name.",
+              "map.pointsOfInterest": "Save points and draw points. Shops and the World Map’s own draw points aren’t marked.",
+              "map.nextMarked": "On the World Map, the way in to the place the step leads to.",
+              "items.equipment": "Guardian Forces and magic, by who has them. Not what each weapon is.",
+              "items.gamePictures": "Everyone’s face, the Guardian Forces and the cards. Items have only a name, as in the game.",
+              "missions.main": "The story’s chapters stand in for a list of missions: the walkthrough ticks them as you go.",
+              "missions.walkthrough": "116 steps, each over at a count the story sets. No whole story was played beside it yet.",
+              "missions.side": "Guardian Forces, cards, magazines and errands. A rare card ticks while you hold it: one lost again reads as open.",
+              "missions.optionalBosses": "Two, ticked like the other side quests.",
+              "missions.requirements": "Side quests say what they need, where they need something.",
+              "missions.showOnMap": "For side quests with a way in on the World Map or a find in a place.",
+              "ref.enemyPictures": "Those with a card of their own, by its picture.",
+              "ref.fillsInAsYouPlay": "The story’s fights and the enemies appear as you come past them. How to Play is open from the start.",
+              "chat.knowsYourGame": "The place, a fight, who leads the party, their HP and the gil. Not everything you hold."
+            },
+            "no": [
+              "map.hybrid",
+              "map.floors",
+              "map.wholeMap",
+              "map.fogOfWar",
+              "map.secretAreasHidden",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.routes",
+              "items.details",
+              "items.whereToFind",
+              "items.showOnMap",
+              "missions.collectibles",
+              "ref.onScreen",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": [
+              "map.tilt3d",
+              "map.heightShading",
+              "map.floorNames",
+              "map.floorsBelow",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.rivals",
+              "map.stairLinks",
+              "missions.timeline"
+            ]
+          },
+          "path": "plugin/final-fantasy-viii/README.md"
+        },
+        {
           "gameId": "legend-of-mana",
           "title": "Legend of Mana",
           "source": "readme",
@@ -3361,6 +3465,95 @@
             "na": ["map.rivals", "items.level", "missions.timeline"]
           },
           "path": "plugin/silent-hill/README.md"
+        },
+        {
+          "gameId": "spyro-the-dragon",
+          "title": "Spyro the Dragon",
+          "source": "record",
+          "builds": [
+            {
+              "id": "SCUS-94228.c56eb4ee",
+              "label": "US (SCUS_942.28)",
+              "verification": "shared_save"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.rotate",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.items",
+              "map.exits",
+              "map.notes",
+              "items.counts",
+              "missions.requirements",
+              "missions.timeline",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.enemyWeaknesses",
+              "ref.fillsInAsYouPlay",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "map.floors": "No floors to choose: a roof, a hill or a bridge opens while you are under it.",
+              "map.enemies": "Those that carry treasure and the egg thieves, where they start. They don’t move on the Map.",
+              "map.bosses": "A pin on each boss, where he starts.",
+              "map.people": "The balloonists.",
+              "map.pointsOfInterest": "Whirlwinds, balloonists with what they ask, and a flight’s targets, which don’t tick.",
+              "map.clearsFound": "By the game’s own mark for each thing. Seen in play for a dragon and three gems.",
+              "map.nextMarked": "The portal, boss or person of the step.",
+              "items.vitals": "Lives were compared with the game’s own screen. Sparx was seen only gold.",
+              "missions.main": "The worlds and levels in order, ticked by the game’s own marks. No whole game was played beside it.",
+              "missions.walkthrough": "One step for each level, flight, boss and balloonist, with where it starts, not the way through a level.",
+              "chat.knowsYourGame": "The level, what is found in it and in all, lives, Sparx and the key."
+            },
+            "no": [
+              "map.hybrid",
+              "map.tilt3d",
+              "map.heightShading",
+              "map.floorNames",
+              "map.floorsBelow",
+              "map.wholeMap",
+              "map.fogOfWar",
+              "map.secretAreasHidden",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bossTips",
+              "map.routes",
+              "items.carried",
+              "items.gamePictures",
+              "items.details",
+              "items.whereToFind",
+              "items.showOnMap",
+              "missions.side",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "ref.onScreen",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemyPictures",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": [
+              "map.rivals",
+              "map.stairLinks",
+              "items.equipment",
+              "items.level",
+              "missions.optionalBosses"
+            ]
+          },
+          "path": "plugin/spyro-the-dragon/README.md"
         },
         {
           "gameId": "suikoden",
