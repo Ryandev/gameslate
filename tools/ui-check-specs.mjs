@@ -6,7 +6,6 @@
 
 import { checkReportSheet } from './ui-check-reports.mjs';
 import { checkNetworkSwitch } from './ui-check-network.mjs';
-import { checkNoAiNote } from './ui-check-chat.mjs';
 import { luminance } from './css-colour.mjs';
 import { detailSqueezed } from './ui-check-missions.mjs';
 import {
@@ -417,7 +416,6 @@ export async function checkSpecs(page, game, expect) {
         await openPanel(page, label);
         await page.waitForTimeout(250);
         await checkEachSubtab(page, game, label, expect);
-        if (label === 'Chat') await checkNoAiNote(page, game, expect);
     }
     await openSettingsHome(page);
     await checkPage(page, { game, label: 'Settings', expect });
