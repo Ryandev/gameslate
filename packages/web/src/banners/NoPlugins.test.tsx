@@ -241,4 +241,15 @@ describe('PLUGINS-95: the line tells nothing wanted from on their way from none 
         await settle();
         expect(r.text()).toContain('on their way');
     });
+    it('STEAMENTRY-03: the focused Settings → Plugins button keeps its padding and takes no margin, so its ring stays inside it', () => {
+        const css = readFileSync(
+            join(process.cwd(), 'packages/web/src/styles.css'),
+            'utf8',
+        ).replace(/\/\*[\s\S]*?\*\//g, '');
+        const rule = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].find(m =>
+            (m[1] ?? '').includes('[data-banners] .no-game-run .text-link-btn:focus-visible'),
+        );
+        expect(rule?.[2]).toContain('padding: 2px 8px');
+        expect(rule?.[2]).toContain('margin: 0');
+    });
 });

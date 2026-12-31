@@ -1453,6 +1453,15 @@ select {
     text-decoration: none;
 }
 
+/* its ring is drawn inside its own box, like the banner links', but the pill keeps its padding: the
+ * banner rule's 2 px padding and -2 px margin shrank it and moved the words beside it, so the ring
+ * measured over them (STEAMENTRY-03) */
+html [data-banners] .no-game-run .text-link-btn:focus-visible,
+html[data-input='pad'] [data-banners] .no-game-run .text-link-btn:focus {
+    padding: 2px 8px;
+    margin: 0;
+}
+
 /* SHELL-57: the next steps in the body while no game is live, plain ink on the page like the
  * unsupported-version screen below, every long word broken so nothing runs off a 360 px screen. */
 .no-game-steps {
