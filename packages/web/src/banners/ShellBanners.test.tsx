@@ -48,7 +48,6 @@ function shell(
             <ShellBanners
                 m={m}
                 stream={where.stream ?? 'not-streaming'}
-                lastPlayed={null}
                 mayChange={where.mayChange ?? true}
                 pairing={undefined}
                 hold={where.hold ?? false}
@@ -209,7 +208,6 @@ describe('the shell banners with the build question', () => {
                             : game
                     }
                     stream="streaming"
-                    lastPlayed={null}
                     mayChange={over.mayChange ?? true}
                     pairing={pc}
                     hold={over.hold ?? false}

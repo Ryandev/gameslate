@@ -5,7 +5,6 @@ import type { GuideContext } from './prompt/guide-context.js';
 import { guideContext } from './prompt/guide-context.js';
 import { showAreaPin } from './hooks/useViewedArea.js';
 import type { AppModel } from './hooks/useAppModel.js';
-import { lastPlayedTitle, type StreamStatus } from './banners/NoGameBanner.js';
 
 /* What the App's slots derive from the app model, kept here so App.tsx stays a layout. */
 
@@ -45,15 +44,6 @@ export function guideFor(m: AppModel): GuideContext {
             if (m.nav.enabledPanels.includes('chat')) m.setActivePanel('chat');
             void m.chat.askCompanion(prompt);
         },
-    });
-}
-
-export function lastPlayedOf(m: AppModel, stream: StreamStatus): string | null {
-    return lastPlayedTitle({
-        stream,
-        gameId: m.gameId,
-        manifestTitle: m.manifest?.title,
-        packTitle: m.pack?.title,
     });
 }
 

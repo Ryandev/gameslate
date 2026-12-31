@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppModel } from '../hooks/useAppModel.js';
@@ -8,8 +10,8 @@ import { NoGameBanner } from './NoGameBanner.js';
 import { ShellBanners } from './ShellBanners.js';
 
 /*
- * PLUGINS-94: with no plugin installed the page says so, with the way to Settings → Plugins, where
- * it would say "No game streaming".
+ * PLUGINS-94: with no plugin installed the page says so, with the way to Settings → Plugins, in the
+ * bar above the page.
  */
 
 const NO_PLUGINS = 'No game plugins are installed. Add them in Settings → Plugins.';
@@ -23,7 +25,6 @@ describe('PLUGINS-94: the no-game line when no plugin is installed', () => {
                 connStatus="live"
                 gameUnread={false}
                 pageStale={false}
-                lastPlayed={null}
                 noPlugins="add"
                 onOpenPlugins={open}
             />,
@@ -34,6 +35,32 @@ describe('PLUGINS-94: the no-game line when no plugin is installed', () => {
         expect(open).toHaveBeenCalledTimes(1);
     });
 
+    it('PLUGINS-94: the words that open Settings are a button, not underlined text: underline is only for what opens the browser (SHELL-57)', () => {
+        const r = render(
+            <NoGameBanner
+                stream="not-streaming"
+                connStatus="live"
+                gameUnread={false}
+                pageStale={false}
+                noPlugins="add"
+                onOpenPlugins={() => undefined}
+            />,
+        );
+        const button = r.button('Settings → Plugins');
+        expect(button?.tagName).toBe('BUTTON');
+        const css = readFileSync(
+            join(process.cwd(), 'packages/web/src/styles.css'),
+            'utf8',
+        ).replace(/\/\*[\s\S]*?\*\//g, '');
+        const rule = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].find(
+            m => (m[1] ?? '').trim() === '.no-game .no-game-run .text-link-btn',
+        )?.[2];
+        expect(rule).toBeDefined();
+        expect(rule).not.toMatch(/text-decoration:\s*underline/);
+        /* drawn as a button: an edge of its own */
+        expect(rule).toMatch(/border:\s*1px solid/);
+    });
+
     it('PLUGINS-94: with a plugin installed the bar says nothing of plugins, and no "No game streaming" (SHELL-25)', () => {
         const r = render(
             <NoGameBanner
@@ -41,7 +68,6 @@ describe('PLUGINS-94: the no-game line when no plugin is installed', () => {
                 connStatus="live"
                 gameUnread={false}
                 pageStale={false}
-                lastPlayed={null}
             />,
         );
         expect(r.text()).toBe('');
@@ -87,7 +113,6 @@ function shellWith(plugins: unknown[], extra: object = {}) {
         <ShellBanners
             m={m}
             stream="not-streaming"
-            lastPlayed={null}
             mayChange
             pairing={undefined}
             hold={false}
@@ -134,7 +159,6 @@ describe('PLUGINS-95: the line tells nothing wanted from on their way from none 
                     connStatus="live"
                     gameUnread={false}
                     pageStale={false}
-                    lastPlayed={null}
                     noPlugins={noPlugins}
                     onOpenPlugins={vi.fn()}
                 />,
@@ -155,7 +179,6 @@ describe('PLUGINS-95: the line tells nothing wanted from on their way from none 
                 connStatus="live"
                 gameUnread={false}
                 pageStale={false}
-                lastPlayed={null}
                 noPlugins="add"
                 onOpenPlugins={vi.fn()}
             />,

@@ -1059,8 +1059,8 @@ change what is read.
   _(decision 12, 2026-12-22; built 2026-12-29, #1027)_
 - **SETTINGS-121** When the daemon stops reading a game that is running, because the player
   forgot its answer (SETTINGS-119), chose Never, or an update paused it (SETTINGS-113), the game's
-  live session ends at once, as when the game quits: every screen is told it stopped and shows "No
-  game streaming" (SHELL-25), not the last state as if live. The question about the game is kept:
+  live session ends at once, as when the game quits: every screen is told it stopped and shows the
+  page for no game (SHELL-57), not the last state as if live. The question about the game is kept:
   it is asked again, and Allow starts a new live session. _(#264, found in the review of #262)_
 - **SETTINGS-125** Removing a plugin forgets every Allow the player gave it, for every game, as it
   forgets its file permissions (FILES-22): Settings no longer lists them, and a game it was

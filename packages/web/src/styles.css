@@ -1441,13 +1441,16 @@ select {
 .no-game .no-game-run {
     white-space: nowrap;
 }
+/* a button, so not underlined: underline is only for what opens the browser (SHELL-57, #1317) */
 .no-game .no-game-run .text-link-btn {
     min-height: 0;
-    padding: 0;
+    padding: 2px 8px;
     font: inherit;
     font-weight: 600;
     color: inherit;
-    text-decoration: underline;
+    border: 1px solid currentColor;
+    border-radius: 6px;
+    text-decoration: none;
 }
 
 /* SHELL-57: the next steps in the body while no game is live, plain ink on the page like the
@@ -1531,7 +1534,7 @@ select {
 }
 .no-game-q-icon {
     display: inline-flex;
-    color: var(--muted);
+    color: var(--accent-text);
 }
 .no-game-q-title {
     flex: 1;
@@ -1562,11 +1565,15 @@ select {
     font-weight: 600;
 }
 .no-game-link {
-    color: var(--ink);
+    color: var(--accent-text);
     text-decoration: underline;
 }
-.no-game-link svg {
+.no-game-link svg,
+.no-game-action svg {
     margin-left: 4px;
+}
+.no-game-q-body .no-game-run {
+    white-space: nowrap;
 }
 .no-game-switches {
     display: flex;
@@ -1578,11 +1585,21 @@ select {
     flex: 1 1 8rem;
     justify-content: center;
     min-height: 44px;
-    white-space: normal;
+    padding: 0 8px;
+    /* "Show Windows Steps" stays on one line at 390 px */
+    white-space: nowrap;
 }
-/* the steps shown: greyed, but still readable (muted ink is above 4.5:1 on the page's ground) */
-.no-game-switch[aria-pressed='true'] {
-    background: transparent;
+/* the other system's button is the live one: brighter, with the stronger edge */
+.no-game-switch[aria-pressed='false'] {
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+    border-color: var(--border-strong);
+}
+/* the steps shown: greyed, edge and all, still readable (muted ink is above 4.5:1 on the page's
+ * ground), and it does not light up under a pointer: pressing it changes nothing */
+.no-game-switch[aria-pressed='true'],
+.no-game-switch[aria-pressed='true']:hover {
+    background: color-mix(in srgb, var(--app-bg) 30%, var(--surface));
+    border-color: var(--border-subtle);
     box-shadow: none;
     color: var(--muted);
     cursor: default;

@@ -88,10 +88,12 @@
   tab except Settings is disabled, guide and chat tabs included")_
 - **SHELL-25** With no game live the bar above the page has no "No game streaming" line and no
   "How to set up Mabel" link: the page's body says it all (SHELL-57). The bar keeps what is not about
-  starting a game: the plugins' own lines (PLUGINS-94, 95) and "Last played: <title>" where there is
-  a last game. When the PC can't be reached (the link is down, or still connecting after a status
+  starting a game: the plugins' own lines (PLUGINS-94, 95). It has no "Last played" line: the gold
+  strip that said it is gone from this page (the lead's review of #1317: the maintainer's approved
+  picture has none; SHELL-25 recorded keeping it, and #1317 doesn't say that). When the PC can't be
+  reached (the link is down, or still connecting after a status
   was known) it says "Can't reach Mabel on your PC. Trying again…", since the page can't tell
-  whether a game runs, and keeps "Last played"; a page that can't read the PC leaves the saying to
+  whether a game runs; a page that can't read the PC leaves the saying to
   its own banner (SHELL-20). A page still waiting for its first answer says nothing and shows the
   same stock, disabled screen. A game running that Mabel can't read keeps its own banner.
   _(the maintainer, 2026-12-19, #74; the unreachable case decided in #74's build; the no-game line
@@ -163,7 +165,7 @@
   its attract demos, the file select, the load into the first stage) and on the title at any time
   (phase `title`), screens show the state live while it streams (the Map follows a demo's player,
   the status strip shows the pack's text), but the PC keeps none of it as the last session, and
-  "Last played" (SHELL-25) names the game last played, from the PC and from the device's own
+  "Last played" (Settings' line for it, SHELL-28) names the game last played, from the PC and from the device's own
   memory, never one only seen before play; a game stopped before play leaves the one before
   named. The title ends play: the file select and the load that follow it are before play again,
   until the next stage. When play goes back to the title, the state played last is the one the PC
@@ -310,8 +312,9 @@
   to set up": "Start the game as you always do, from Steam or anywhere else. The first time, Mabel
   asks to read it: press Allow." That is true only where the PC says it is Windows and its core
   list holds a Windows game (`/api/network`: `pcOs` and `windowsGames`, read by one hook). Where
-  `windowsGames` is false the Windows steps say only what works there (FIRSTRUN-31), never
-  "Nothing to set up". _(#741 item 1; the lead's review; the words the maintainer's, 2026-12-31, #1317)_
+  the PC is Windows and `windowsGames` is false the Windows steps say only what works there
+  (FIRSTRUN-31), never "Nothing to set up". On a PC that is not Windows the list says nothing of
+  Windows, so the Windows steps, asked for there, say "Nothing to set up" (a test holds it). _(#741 item 1; the lead's review; the words the maintainer's, 2026-12-31, #1317)_
 - **SHELL-59** The page asks the PC what it is each time the link goes live, not once, so a page that
   opened before the PC came up is not left on the old words. Its steps start on the system the PC
   says it runs (`pcOs`): Windows steps on a Windows PC, Linux steps on any other, and on a PC that
@@ -347,13 +350,16 @@
   stuck?". All are closed at first, and opening one closes the one that was open. Nothing else is in
   the body but the Connect card on the PC's own page (FIRSTRUN-01), which the checks count apart
   (marked `data-connect-card`) and allow once; a live game and Settings have none of it. Only what
-  opens the browser is underlined text (SHELL-77); anything that changes the page is a button. A
+  opens the browser is underlined text (SHELL-77); anything that changes the page is a button (so is
+  the bar's "Settings → Plugins", PLUGINS-94). The question icons and the games link are in the
+  page's accent text, the gold of the approved picture. A
   game running that is not read, or waits for an answer or is about to show, has none of this
   (FIRSTRUN-22, 27, SHELL-60). _(#707; replaced by the maintainer's approved page, 2026-12-31, #1317)_
 - **SHELL-76** "How do I set up Mabel with my game?" opens on two buttons, always in the same place
   and with the same words: "Show Windows Steps" and "Show Linux Steps". The one whose steps are
-  shown is greyed out, still readable (at least 4.5:1 on its card) and says so to a screen reader
-  (`aria-pressed`); the other shows its steps when pressed. It starts on the system the PC runs
+  shown is greyed out (its edge too, and it does not light up under a pointer), still readable (at
+  least 4.5:1 on its card) and says so to a screen reader (`aria-pressed`); the other, brighter,
+  shows its steps when pressed. It starts on the system the PC runs
   (SHELL-59). _(the maintainer, 2026-12-31, #1317)_
 - **SHELL-77** "Is my game supported?" opens to "New games are always being added. For the full list,
   please check the online games list:" and one link, `mabelguide.github.io/mabelguide/#games`, which

@@ -323,7 +323,8 @@ describe('the shell with no game live', () => {
         expect(s.text()).toContain('Ready when you are');
         expect(s.text()).not.toContain('No game streaming');
         expect(s.text()).not.toContain('How to set up Mabel');
-        expect(s.text()).toContain('Last played: The Game');
+        /* the gold strip's "Last played" is not on this page (SHELL-25, #1317) */
+        expect(s.text()).not.toContain('Last played');
         expect(s.text()).not.toContain('Forest');
         expect(s.r.container.querySelector('[data-testid="spoiler-question"]')).toBeNull();
     });
@@ -365,8 +366,8 @@ describe('the shell with no game live', () => {
         );
         expect(body?.textContent).toContain('Is my game supported?');
         expect(body?.textContent).toContain('Still stuck?');
-        /* the bar beside it names the last game and says nothing of starting one (SHELL-25) */
-        expect(s.text()).toContain('Last played: The Game');
+        /* the bar beside it names no last game and says nothing of starting one (SHELL-25) */
+        expect(s.text()).not.toContain('Last played');
         expect(s.text()).not.toContain('No game streaming');
         const inSettings = shell({ ...NO_GAME, settingsOpen: true });
         expect(inSettings.r.container.querySelector('main.no-game-steps')).toBeNull();

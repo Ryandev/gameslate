@@ -6,6 +6,7 @@ import {
     ringOverlapProblems,
     ringProblems,
     ringReach,
+    unmetSubjects,
 } from '../tools/ui-check-ring-judge.mjs';
 
 /* STEAMENTRY-03: the judge of tools/ui-check-ring.mjs fails, on made-up measurements, a ring that
@@ -171,12 +172,57 @@ describe('ui-check-ring: how a banner link draws its ring', () => {
             ringProblems([control('banner link', ['rgb(13, 13, 12)'], [['rgb(255, 255, 255)']])]),
         ).toEqual([]);
     });
-    it('SHELL-76: the ring rule that draws the dark ring and its band covers the no-game page for a keyboard and for a pad', () => {
+    it('SHELL-76: the ring rule that draws the dark ring and its band covers the no-game page for a keyboard; no pad reads this page (only Settings does)', () => {
         const css = readFileSync(
             new URL('../packages/web/src/panels/settings-shell.css', import.meta.url),
             'utf8',
         );
         expect(css).toContain('html .no-game-page :focus-visible,');
-        expect(css).toContain("html[data-input='pad'] .no-game-page :focus,");
+        expect(css).not.toContain("html[data-input='pad'] .no-game-page");
+    });
+});
+
+describe('ui-check-ring: the subjects the run must have met', () => {
+    const required = [
+        {
+            what: "the bar's Settings → Plugins button",
+            fragment: 'button.text-link-btn "Settings → Plugins"',
+        },
+        { what: 'the games-list link', fragment: 'a.no-game-link' },
+    ];
+    it('STEAMENTRY-03: fails a run that measured the games link but not the bar’s button, which stands in a sentence, and names it', () => {
+        const out = unmetSubjects(
+            [{ name: 'the no-game page: a.no-game-link "mabelguide"' }],
+            required,
+        );
+        expect(out).toHaveLength(1);
+        expect(out[0]).toContain('Settings → Plugins');
+        expect(out[0]).toContain('never met its subject');
+    });
+    it('STEAMENTRY-03: passes when every subject was measured, and fails when nothing was', () => {
+        expect(
+            unmetSubjects(
+                [
+                    { name: 'x: button.text-link-btn "Settings → Plugins"' },
+                    { name: 'x: a.no-game-link "mabelguide"' },
+                ],
+                required,
+            ),
+        ).toEqual([]);
+        expect(unmetSubjects([], required)).toHaveLength(2);
+    });
+    it('STEAMENTRY-03: the no-game page’s run requires the bar’s button, the games link, the step buttons, Copy and the two under Still stuck', () => {
+        const src = readFileSync('tools/ui-check-ring.mjs', 'utf8');
+        for (const fragment of [
+            'button.text-link-btn "Settings → Plugins"',
+            'a.no-game-link',
+            '"Show Windows Steps"',
+            'no-game-copy',
+            '"Ask on Discord"',
+            '"Report a problem"',
+        ])
+            expect(src).toContain(fragment);
+        /* and the plugin list is answered empty, or the bar has no button to measure */
+        expect(src).toContain("page.route('**/api/plugins'");
     });
 });

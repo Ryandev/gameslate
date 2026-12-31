@@ -16,7 +16,7 @@ export const gameRunsUnread = (live: AppModel['live']): boolean =>
 
 /**
  * The page's body while no game is live (SHELL-57): what it is waiting for, three questions that
- * open in place, and the Connect card on the PC's own page (FIRSTRUN-01).
+ * open in place, and the small Connect button on the PC's own page (FIRSTRUN-01).
  */
 export function NoGameSteps(props: {
     /** who this page is to the PC: the Connect card is its own (FIRSTRUN-01); none until it says */
@@ -52,6 +52,7 @@ export function NoGameSteps(props: {
             <ConnectCard
                 pairing={props.pairing}
                 away={props.away ?? null}
+                small
                 full={ask.asked}
                 told={ask.problem}
                 {...(props.recheck ? { recheck: props.recheck } : {})}

@@ -59,7 +59,7 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   STEAMENTRY-03 in, at 1280 x 800 and at 1920 x 1080, by the arrows, Enter and Escape alone: the
   first button outlined as it opens, Escape on the front page staying there, the pages, a choice, the
   Factory reset question (on Cancel, closed by Escape) and a device's code reached, and links in the
-  yellow bar and in About opening no window and saying where they lead.
+  bar above the page and in About opening no window and saying where they lead.
   **A controller:** the page gets an ordinary pad (an Xbox 360 one, simulated inside the browser's
   own process), listed only from its first press, which it finds already held. It never gets Steam
   Input's own virtual pad: libmanette 0.2, which every WebKitGTK browser reads pads through, leaves
@@ -79,7 +79,10 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   above the page (the bar's "Settings → Plugins" button) are in the same focus order, before the
   page's own; the entry still starts on the page's first button. A link in a line of words draws its ring
   inside its own padded box, so it covers none of the words beside it (`tools/ui-check-ring.mjs`
-  measures it on the no-game page's games-list link, in both engines, and that it covers no word of the line it stands in).
+  measures it on the bar's "Settings → Plugins" button, which stands in a sentence on the no-game page,
+  in both engines, and that it covers no word of the line it stands in; the games-list link stands alone in its line and
+  uses the outside ring, so that check judges nothing there, and the run fails if the bar's button was not measured;
+  each of the page's questions is opened in turn, so its step buttons, Copy and the two under "Still stuck?" are measured too).
   Nothing needs a pointer, and touch and mouse go on working as they do. Held by:
   `packages/web/src/panels/SettingsPad.test.tsx` (through Settings itself: the arrow keys move the
   focus down and up the page and stop at its ends, with nothing focused an arrow takes the first

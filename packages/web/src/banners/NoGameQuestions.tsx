@@ -20,7 +20,9 @@ type System = 'windows' | 'linux';
 
 /** A link that opens the browser: the only underlined text on the page, and it opens a new tab
  * on a tap, saying nothing of the player or their game (`rel` keeps this page from the other). */
-function BrowserLink(props: { href: string; className?: string; children: ReactNode }) {
+function BrowserLink(props: { href: string; className?: string; children: string }) {
+    /* the arrow stays with the last letters, so it never stands on a line of its own on a phone */
+    const cut = Math.max(props.children.length - 4, 0);
     return (
         <a
             className={props.className ?? 'no-game-link'}
@@ -28,8 +30,11 @@ function BrowserLink(props: { href: string; className?: string; children: ReactN
             target="_blank"
             rel="noopener noreferrer"
         >
-            {props.children}
-            <IconExternal />
+            {props.children.slice(0, cut)}
+            <span className="no-game-run">
+                {props.children.slice(cut)}
+                <IconExternal />
+            </span>
         </a>
     );
 }

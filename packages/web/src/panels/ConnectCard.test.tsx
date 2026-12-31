@@ -305,11 +305,19 @@ describe('a device connecting', () => {
 });
 
 describe('where the page shows it', () => {
-    it('FIRSTRUN-01: the empty page the install opens holds the card, beside its steps', async () => {
+    it('FIRSTRUN-01: the empty page the install opens holds the small button, even before a device is paired, and it opens the whole card with what the press does said first', async () => {
         stubPc({ network: OFF, calls: [] });
         const r = render(<NoGameSteps pairing={PC} away={1} />);
         await settle();
+        const small = r.container.querySelector('.no-game-steps .connect-small');
+        expect(small?.textContent).toBe(CONNECT_LABEL);
+        expect(r.container.querySelector('.connect-card')).toBeNull();
+        expect(said(r)).not.toContain(CONNECT_BEFORE);
+        r.click(r.button(CONNECT_LABEL));
         expect(r.container.querySelector('.no-game-steps .connect-card')).not.toBeNull();
+        expect(said(r)).toContain(CONNECT_BEFORE);
+        /* the press is still the yes: nothing was turned on by opening the card */
+        expect(r.container.querySelector('.share-qr')).toBeNull();
     });
 
     const shellOf = (
@@ -337,7 +345,6 @@ describe('where the page shows it', () => {
             <ShellWithAsk
                 m={m}
                 stream={stream}
-                lastPlayed={null}
                 mayChange
                 pairing={pairing}
                 hold={false}
@@ -671,7 +678,6 @@ describe('the ask is spent (FIRSTRUN-04)', () => {
                 } as unknown as AppModel
             }
             stream={stream}
-            lastPlayed={null}
             mayChange
             pairing={PC}
             hold={false}

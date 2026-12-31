@@ -104,7 +104,6 @@ describe('Settings by keys alone, with no pad listed (STEAMENTRY-03)', () => {
                     connStatus="live"
                     gameUnread={false}
                     pageStale={false}
-                    lastPlayed={null}
                     noPlugins="add"
                     onOpenPlugins={() => {}}
                 />

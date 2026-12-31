@@ -136,8 +136,7 @@ export function IconGamepad({ size = 16 }: { size?: number }) {
 export function IconWrench({ size = 16 }: { size?: number }) {
     return (
         <StrokeIcon size={size} strokeWidth="1.8">
-            <path d="M14.7 6.3a4 4 0 0 0 5 5L21 12.6 12.6 21a2.1 2.1 0 0 1-3-3L18 9.6z" />
-            <path d="M14.7 6.3 17 4l3 3" />
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
         </StrokeIcon>
     );
 }

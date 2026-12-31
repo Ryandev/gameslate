@@ -4,7 +4,19 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { DISCORD_URL, GAMES_LIST_URL } from '../settings/appConfig.js';
+import { IconWrench } from '../icons.js';
 import { NoGameSteps } from './NoGameSteps.js';
+
+/* the declarations of the rule whose selector list is exactly `selector` in styles.css */
+const stylesCss = () => readFileSync(join(process.cwd(), 'packages/web/src/styles.css'), 'utf8');
+function ruleOf(selector: string): string {
+    const css = stylesCss().replace(/\/\*[\s\S]*?\*\//g, '');
+    const rule = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].find(
+        m => (m[1] ?? '').replace(/\s+/g, ' ').trim() === selector,
+    );
+    if (!rule) throw new Error(`no rule for ${selector}`);
+    return rule[2] ?? '';
+}
 
 const QUESTIONS = [
     'Is my game supported?',
@@ -180,11 +192,50 @@ describe('NoGameSteps: the page while no game runs', () => {
             ).toEqual(['Show Windows Steps', 'Show Linux Steps']);
         });
 
+        const SHOWN =
+            ".no-game-switch[aria-pressed='true'], .no-game-switch[aria-pressed='true']:hover";
         it('SHELL-76: the greyed button is the one pressed, and is still readable: its rule keeps the muted ink, never a faded one', () => {
-            const css = readFileSync(join(process.cwd(), 'packages/web/src/styles.css'), 'utf8');
-            const rule = /\.no-game-switch\[aria-pressed='true'\] \{([^}]*)\}/.exec(css)?.[1];
+            const rule = ruleOf(SHOWN);
             expect(rule).toContain('color: var(--muted)');
             expect(rule).not.toMatch(/opacity/);
+        });
+
+        it('SHELL-76: the greyed button fades its edge too and does not light up under a pointer, and the live one is brighter, with the stronger edge', () => {
+            /* one rule for the resting and the hovering state, so a hover cannot change it */
+            expect(ruleOf(SHOWN)).toContain('border-color: var(--border-subtle)');
+            expect(ruleOf(SHOWN)).toContain('background:');
+            const live = ruleOf(".no-game-switch[aria-pressed='false']");
+            expect(live).toContain('border-color: var(--border-strong)');
+            expect(live).toContain('background:');
+            expect(live).not.toBe(ruleOf(SHOWN));
+        });
+    });
+
+    describe('SHELL-57: the page is drawn as approved (#1317)', () => {
+        it('SHELL-57: the question icons and the games link are in the accent text colour, the gold of the approved picture', () => {
+            expect(ruleOf('.no-game-q-icon')).toContain('color: var(--accent-text)');
+            const link = ruleOf('.no-game-link');
+            expect(link).toContain('color: var(--accent-text)');
+            expect(link).toContain('text-decoration: underline');
+        });
+
+        it('SHELL-57: the arrow of a link that opens the browser stays with its last letters, and the step buttons never wrap', async () => {
+            const { r, open } = await page(null);
+            open('Is my game supported?');
+            const arrow = r.container.querySelector('a.no-game-link svg');
+            expect(arrow?.parentElement?.className).toBe('no-game-run');
+            expect(arrow?.parentElement?.textContent).toBe('ames');
+            expect(ruleOf('.no-game-switch')).toContain('white-space: nowrap');
+            expect(ruleOf('.no-game-q-body .no-game-run')).toContain('white-space: nowrap');
+        });
+
+        it('SHELL-57: the spanner is one whole, closed shape, not a thin shape with a stray stroke', () => {
+            const r = render(<IconWrench />);
+            const paths = [...r.container.querySelectorAll('path')];
+            expect(paths).toHaveLength(1);
+            const d = paths[0]?.getAttribute('d') ?? '';
+            /* every sub-path closes */
+            expect(d.match(/M/gi)?.length).toBe(d.match(/z/gi)?.length);
         });
     });
 

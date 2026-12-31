@@ -73,18 +73,6 @@ function useNoGameHeld(connStatus: ConnStatus, noGameNow: boolean): boolean {
     return away && !lapsed;
 }
 
-/** The title of the last game played while none streams (SHELL-25); null otherwise. */
-export function lastPlayedTitle(s: {
-    stream: StreamStatus;
-    /** the last game's id, remembered across visits */
-    gameId: string | null;
-    manifestTitle: string | undefined;
-    packTitle: string | undefined;
-}): string | null {
-    if (!s.gameId || s.stream !== 'not-streaming') return null;
-    return s.manifestTitle ?? s.packTitle ?? s.gameId;
-}
-
 /** "Waiting for <game>…" once the PC has allowed and is reading it, until its data comes
  * (FIRSTRUN-22): in place of "No game streaming", which the caller holds by `asked`. */
 function WaitingLine(props: { reading: string | null; live: boolean }) {
@@ -117,14 +105,13 @@ function PluginsLine(props: { noPlugins: NoPluginsLine; onOpenPlugins: (() => vo
 /**
  * What the bar says when no game streams to it (SHELL-25): what the plugins are doing, or that the
  * PC can't be reached (the daemon may still miss a game launched outside Mabel, so it doesn't claim
- * none runs), and the last game played. How to start a game is the page's body.
+ * none runs). How to start a game is the page's body, and the last game played is not said here.
  */
 export function NoGameBanner({
     stream,
     connStatus,
     gameUnread,
     pageStale,
-    lastPlayed,
     asked = false,
     reading = null,
     noPlugins = null,
@@ -136,8 +123,6 @@ export function NoGameBanner({
     gameUnread: boolean;
     /* the page can't read the PC: StalePageBanner says so, not that the PC is out of reach */
     pageStale: boolean;
-    /** the title of the last game played, or null when there is none */
-    lastPlayed: string | null;
     /** a game is running and waits for an answer: its own line says so (SHELL-60) */
     asked?: boolean;
     /** the game the PC allowed and is reading, whose first data has not come (FIRSTRUN-22) */
@@ -158,7 +143,6 @@ export function NoGameBanner({
             <WaitingLine reading={reading} live={connStatus === 'live'} />
             {noGame && <PluginsLine noPlugins={noPlugins} onOpenPlugins={onOpenPlugins} />}
             {unreachable && <p>Can't reach Mabel on your PC. Trying again…</p>}
-            {lastPlayed && <p>Last played: {lastPlayed}</p>}
         </div>
     );
 }
