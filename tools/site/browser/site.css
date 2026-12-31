@@ -735,6 +735,28 @@ html:has(.zoom.on) {
     margin: 18px 0 34px;
     font-size: 19px;
 }
+/* the number Windows reads, and with a script the two to press */
+.pick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 30px;
+    font-size: 17px;
+    font-weight: 700;
+}
+.pick button {
+    min-height: 48px;
+    padding: 10px 18px;
+    border: 0;
+    background: var(--chip);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.pick [aria-pressed='true'] {
+    background: var(--ink);
+    color: #fff;
+}
 .sys details {
     border-top: 3px solid var(--ink);
 }
@@ -799,7 +821,12 @@ details[open] > summary .chev {
 .sys li a:hover {
     background: var(--hover);
 }
-.sys li a:hover > span:first-child {
+.sys li small {
+    display: block;
+    color: var(--soft);
+    font-size: 15px;
+}
+.sys li a:hover span:first-child {
     color: var(--acc-text);
 }
 .sys li a:focus-visible {

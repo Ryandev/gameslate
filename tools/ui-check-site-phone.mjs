@@ -1,4 +1,4 @@
-/* The Pages site on a phone held upright (docs/specs/site.md, SITE-41 to 46), part of ui-check-site.mjs, or
+/* The Pages site on a phone held upright (docs/specs/site.md, SITE-41 to 46, 49), part of ui-check-site.mjs, or
  * by itself over any built copy of the site, in Chromium and WebKit at 360, 390 and 430 px:
  *
  *   node tools/ui-check-site-phone.mjs [folder, default packages/web/dist-demo]
@@ -9,6 +9,7 @@ import { chromium, webkit } from 'playwright';
 import { launchWebkit } from './demo-webkit.mjs';
 import { serveFolder, siteUrl } from './ui-check-frames.mjs';
 import { closeWindow, openWindow } from './ui-check-site-window.mjs';
+import { checkWindowsOnly } from './ui-check-site-windows.mjs';
 
 export const PHONE_PX = 760;
 const NARROW = { width: 360, height: 740 };
@@ -232,6 +233,7 @@ async function main(folder) {
                 const page = await context.newPage();
                 await page.goto(siteUrl(server));
                 await checkPhone(page, `${engine} at ${viewport.width}px`, expect);
+                await checkWindowsOnly(page, `${engine} at ${viewport.width}px`, expect);
                 await page.goto(new URL('games/doom/', siteUrl(server)).href);
                 await checkNextSeen(page, `${engine} at ${viewport.width}px`, expect);
                 await context.close();

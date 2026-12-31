@@ -53,7 +53,7 @@ if (missing.length > 0)
         'NO PICTURES IN THE TABS: MABEL_SITE_PICTURES names no folder, so each shows words. Not fit to publish.',
     );
 if (taken) fs.cpSync(taken, path.join(OUT, 'pictures'), { recursive: true });
-for (const file of ['site.css', 'site.js', 'play.js', 'faq.js'])
+for (const file of ['site.css', 'site.js', 'windows.js', 'play.js', 'faq.js'])
     fs.copyFileSync(path.join(SITE, 'browser', file), path.join(OUT, file));
 fs.copyFileSync(path.join(ROOT, 'packages/web/public/icon.svg'), path.join(OUT, 'icon.svg'));
 

@@ -15,6 +15,7 @@ import {
     windowsReads,
     type GameEntry,
 } from '../tools/site/games.mjs';
+import KNOWN from '../packages/daemon/src/install/known-plugins.json' with { type: 'json' };
 import { renderSitePage } from '../tools/site/page.mjs';
 import { readPictures } from '../tools/site/pictures.mjs';
 import { renderFaqPage } from '../tools/site/faq.mjs';
@@ -260,6 +261,97 @@ describe('what the site says of Windows', () => {
             'a and b',
             'a, b and c',
         ]);
+    });
+});
+
+describe('where each game is read (#1313)', () => {
+    const doc = parse(renderSitePage(support, READS));
+    const linkOf = (e: GameEntry) => doc.querySelector(`.sys a[data-game="${e.slug}"]`);
+    const listSays = (e: GameEntry) => words(linkOf(e)?.querySelector('small'));
+    const chipsOf = (e: GameEntry) =>
+        [...pageOf(e).querySelectorAll('.chips > span')].slice(0, 2).map(c => words(c));
+    const listedPrograms = new Set(WINDOWS_PROGRAMS.map(p => p.gameId));
+    /* the program files of each PC game, by the manifests the core keeps: read here, not through the page's code */
+    const programs = new Map(
+        Object.values(KNOWN.plugins).flatMap(p =>
+            p.manifest.games.map(
+                g =>
+                    [
+                        g.id,
+                        g.builds.filter(b => 'kind' in b && b.kind === 'program').map(b => b.name),
+                    ] as const,
+            ),
+        ),
+    );
+
+    it('SITE-48: no game says a system it can’t be read on, and every one says its own', () => {
+        for (const e of entries) {
+            const onWindows =
+                e.system === 'PC' ? listedPrograms.has(e.gameId) : e.system === 'PlayStation';
+            const files = programs.get(e.gameId) ?? [];
+            const proton = e.system === 'PC' && files.every(f => /\.exe$/i.test(f));
+            const linux = proton ? 'Linux, through Proton' : 'Linux';
+            expect(listSays(e), e.title).toBe(onWindows ? `Windows and ${linux}` : linux);
+            expect(chipsOf(e), e.title).toEqual([
+                proton ? 'Linux through Proton' : 'Linux',
+                onWindows ? 'Windows in testing' : 'Windows missing',
+            ]);
+        }
+        const pc = entries.filter(e => e.system === 'PC');
+        expect(pc.filter(e => !programs.get(e.gameId)?.length).map(e => e.title)).toEqual([]);
+        /* each of the three is said of something, so none passes on nothing */
+        expect(new Set(entries.map(listSays))).toEqual(
+            new Set(['Windows and Linux', 'Linux', 'Linux, through Proton']),
+        );
+    });
+
+    it('SITE-48: every build of a PC game is one the manifests name, so none is guessed', () => {
+        const known = new Set(
+            Object.values(KNOWN.plugins).flatMap(p =>
+                p.manifest.games.flatMap(g => g.builds.map(b => b.id)),
+            ),
+        );
+        const pc = new Set(entries.filter(e => e.system === 'PC').map(e => e.gameId));
+        const unknown = support.plugins
+            .flatMap(p => p.games)
+            .filter(g => pc.has(g.gameId))
+            .flatMap(g =>
+                g.builds.filter(b => !known.has(b.id)).map(b => `${g.gameId}: ${b.label}`),
+            );
+        expect(unknown).toEqual([]);
+    });
+
+    it('SITE-48: the console it names for Windows is the one the install guide names', () => {
+        const guide = fs.readFileSync(path.join(ROOT, 'docs/install-windows.md'), 'utf8');
+        const consoles = new Set(entries.filter(e => e.emulator).map(e => e.system));
+        const said = [...consoles].filter(c =>
+            entries.some(e => e.system === c && e.windows !== 'Missing'),
+        );
+        expect(said).toEqual(['PlayStation']);
+        expect(guide).toMatch(/^Mabel reads PlayStation games in RetroArch or DuckStation/m);
+    });
+
+    it('SITE-49: counts what Windows reads beside the total, each game once', () => {
+        const onWindows = (app: typeof READS) =>
+            new Set([
+                ...WINDOWS_PROGRAMS.map(p => p.gameId),
+                ...(app.readsEmulators
+                    ? support.plugins
+                          .filter(p => p.id === 'ps1')
+                          .flatMap(p => p.games.map(g => g.gameId))
+                    : []),
+            ]).size;
+        for (const app of [READS, NOT_YET]) {
+            const page = parse(renderSitePage(support, app));
+            expect(words(page.querySelector('.pick'))).toBe(`${onWindows(app)} on Windows`);
+            /* a script makes it something to press: without one there is no control */
+            expect(page.querySelector('.pick button')).toBeNull();
+            const marked = [...page.querySelectorAll('.sys li.win a')].map(a =>
+                a.getAttribute('data-game'),
+            );
+            expect(marked).toHaveLength(onWindows(app));
+        }
+        expect(onWindows(READS)).toBeGreaterThan(onWindows(NOT_YET));
     });
 });
 

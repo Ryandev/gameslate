@@ -23,7 +23,7 @@ one wins). `tools/build-site.mjs` writes it all from `tools/site/`.
   maintainer's word (2026-12-26): the site says **Items** where the app says Inventory, and
   **Manual** where it says Ref.
 - **Plain HTML first.** Every word is in the page. Three scripts of the site's own add to it:
-  `site.js` (the film, the arrows, a window for a game, the help's tabs), `play.js` (the demo in
+  `site.js` (the film, the arrows, a window for a game, the help's tabs), `windows.js` (the games Windows reads), `play.js` (the demo in
   place) and `faq.js` (a link to a question opens it). With scripts off a game opens its own page, the help shows all three tabs one under the
   other, and the demo is a link.
 - **A game's window is that game's page.** The script fetches `games/<game>/` and shows its article,
@@ -290,6 +290,15 @@ None. No page has a form, stores anything or loads anything from another address
 - **SITE-47** No page of the site, nor a game's window, asks the site for a picture that is not there. It is served
   below a folder, as GitHub Pages does it. _(the lead session, 2026-12-31: a game's window in WebKit asked for seven)_
 
-SITE-41 to 46 are checked in Chromium and WebKit, at 360, 390 and 430 px, by `node tools/ui-check-site-phone.mjs`; the
+- **SITE-48** Each game on the list, and its own page, says where Mabel reads it: "Windows and Linux", "Linux", or
+  "Linux, through Proton" for a game whose only program is a Windows one that the core's list of Windows
+  programs doesn't name. It is worked out by the app's own rule (`worksWhere`, SETTINGS-833) from the
+  plugins' manifests and that list, and for a console from SITE-11, never typed by hand. A port that also
+  reads the cartridge or the disc says each one's own. _(#1313, 2026-12-31: nothing said so before somebody installed it)_
+- **SITE-49** Beside the number of games is how many of them Windows reads, each game once. Pressing it shows only
+  those, under the systems that have any, opened, each with its new number; "All games" puts the list back
+  as it was. With scripts off the number is there to read, and nothing to press. _(#1313)_
+
+SITE-41 to 46 and 49 are checked in Chromium and WebKit, at 360, 390 and 430 px, by `node tools/ui-check-site-phone.mjs`; the
 demo page's check runs it at 390 px, with the Back of SITE-45 held 300 ms and each next page 600 at 390 and 820 px, so
 that a check which moves on before the Back lands fails every time.

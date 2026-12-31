@@ -6,6 +6,7 @@ import { TABS } from './site/page.mjs';
 import { checkOpening } from './ui-check-site-opening.mjs';
 import { PHONE_PX, checkPhone } from './ui-check-site-phone.mjs';
 import { closeWindow, openWindow } from './ui-check-site-window.mjs';
+import { checkWindowsOnly } from './ui-check-site-windows.mjs';
 
 /* WCAG's minimum for body text */
 const BODY_CONTRAST = 4.5;
@@ -106,6 +107,7 @@ export async function checkSite(page, width, expect) {
     await checkPage(page, width, 'the front page', expect);
     await checkTabs(page, width, expect);
     await checkHelp(page, width, expect);
+    await checkWindowsOnly(page, `at ${width}px`, expect);
     await checkGame(page, width, expect);
     if (wide) await checkSections(page, expect);
 }
