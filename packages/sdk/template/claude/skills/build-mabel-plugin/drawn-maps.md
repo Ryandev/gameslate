@@ -83,8 +83,8 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
 
 ## Proof
 
-- **Draw every map on the disc small, on one sheet, the first day, then look at each large before writing a test.** The sheet shows stand-in colours, left-over
-  rooms and a whole kind drawn wrong (Final Fantasy VII, Breath of Fire IV); it hid a door from another camera on Final Fantasy VIII's classroom wall. So
+- **Draw every map on the disc small, on one sheet, the first day, then look at each large before writing a test.** The sheet shows flat green, blue or yellow where
+  a script switches a tile (under a door or a lamp), left-over rooms and a whole kind drawn wrong (Final Fantasy VII, Breath of Fire IV); it hid a door from another camera on Final Fantasy VIII's classroom wall. So
   have the code list each place that took a fallback, and look at those large. With several discs, try each: the last one can number its files
   differently (2026-12-31).
 - **Two lists of one kind side by side in a format: prove with numbers which is which before drawing.** The wrong one of Spyro's two colours a

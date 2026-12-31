@@ -50,14 +50,14 @@ export function driveConsole(
     return known;
 }
 
-/** The game image `file` is; throws when no console reads it. */
-export function imageOf(file: string, platforms: readonly Platform[]): ConsoleImage {
+/** The game image `file` is; undefined when no console reads it. */
+export function findImage(file: string, platforms: readonly Platform[]): ConsoleImage | undefined {
     const args = [path.resolve(file)];
     for (const platform of platforms) {
         const image = platform.identify(args);
         if (image) return image;
     }
-    throw new Error(`${path.basename(file)} isn't a game image any console reads`);
+    return undefined;
 }
 
 /** What a plugin's manifest pins `file` by, as a build of kind `image` (SETTINGS-49): its build
@@ -67,7 +67,8 @@ export async function imagePinOf(
     file: string,
     platforms: readonly Platform[],
 ): Promise<{ id: string; sha1: string }> {
-    const image = imageOf(file, platforms);
+    const image = findImage(file, platforms);
+    guard(image, `${path.basename(file)} isn't a game image any console reads`);
     return { id: image.buildId, sha1: await image.sha1() };
 }
 

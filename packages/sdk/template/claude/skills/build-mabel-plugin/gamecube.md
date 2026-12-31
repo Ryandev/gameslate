@@ -51,7 +51,7 @@ Read for a GameCube game.
   (mabelguide-ps1, 2026-12-23).
 - **Check the copy on the first day with `mabel drive disc-check <disc.iso>`.** A repacked image can have the right id, revision and
   `main.dol` sha1 and still not start: the drive reads from multiples of 4 bytes, and 730 of one copy's files lay between them. A builder
-  that reads bytes sees nothing wrong with it (Luigi's Mansion, 2026-12-31).
+  that reads bytes sees nothing wrong with it (Luigi's Mansion, 2026-12-31). What the files hold has no checksum: look up the image's sha1 it prints.
 - **Mixing textures is most of a GameCube map's time.** A mix is mostly a straight line between two shades: prove it with five sample
   points, then use a table of 256. Draw the highest triangles first and pass over what they cover. A colour register keeps its low eight
   bits, so a number over 255 wraps: held at 255 it made ponds black (Pikmin, 2026-12-31).

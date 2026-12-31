@@ -1,6 +1,9 @@
-/** What `drive disc-check` says of an image: what to compare with the published disc, and what is wrong. */
+/** What `drive disc-check` says of a copy. It passes only with nothing wrong and nothing left unchecked. */
 export interface DiscReport {
     facts: string[];
-    /** empty for an image the game's data can be trusted in */
-    problems: string[];
+    wrong: string[];
+    /** what could hide a fault and can't be looked at */
+    notChecked: string[];
+    /** the last line of a copy that passes: what was looked at, and what that can't tell */
+    checked: string;
 }

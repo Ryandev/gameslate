@@ -67,7 +67,7 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   and it carries no copy of the play.
 - **TEMPLATE-23** A plugin repo's check (`plugin/verification-evidence.test.ts`) fails, naming the game, when a build is labelled
   `shared_save` and the README's Verification section has no paragraph or list entry that names a save with where it was found and its full
-  sha1. The sha1 of a build the manifest pins, or one on a line that says `drive sha1` or `run.json`, is the disc's and doesn't
+  sha1. The sha1 of a build the manifest pins, or one on a line that says `drive sha1`, `drive disc-check` or `run.json`, is the disc's and doesn't
   count. `yarn plugins:claude` brings the file to the existing repos. _(the lead session, 2026-12-31: a README that says "eight shared
   saves" gives nobody the file to load again)_
 - **TEMPLATE-24** `@mabelguide/sdk/testing` exports `unreadConditions(catalogue, state, { places?, sharedLayers?, sentElsewhere? })`: a line for each flag,
@@ -84,9 +84,13 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   game's own that runs it, where names drawn on purpose are allowed, and says nothing of a theme that isn't there yet; a `pack.ts` that
   exports no pack is told. `yarn plugins:claude` brings the file to the existing repos. _(the lead session, 2026-12-31: Suikoden was built for a
   day with 200 names its text gave away, for the shared tests read only listed games)_
-- **TEMPLATE-26** `mabel drive disc-check <disc>`, the command the build skill asks for on a game's first day, says whether a copy is whole and prints no
-  path. A PlayStation disc: each data sector against its own checksum, the first 12 damaged ones by number, and the data track's sha1 as it is, with the
-  optional checksums of video and sound empty, with the standard repair codes, and with both, so a copy that differs only there is found in a published list.
-  A GameCube image: its size, `main.dol`'s sha1, and each file that starts where the console can't read (not on a multiple of 4) or ends past the image. It
-  exits 1 when something is wrong with the copy. _(the lead session, 2026-12-31: a damaged disc and a repacked one each held up a finished game, and a good
-  one was called unproven for a day)_
+- **TEMPLATE-26** `mabel drive disc-check <disc>`, the command the build skill asks for on a game's first day, says whether a copy is shown to be whole. Its
+  last line claims only what was looked at, and it exits 1 when something is wrong or couldn't be checked. It prints no path and no file name.
+  A PlayStation disc: each data sector against its own checksum and address, a header lost on the way, the copy's length against the size the disc states and where its
+  files end; the first 12 of each fault by number. Sectors of another mode, blank ones after the data and a 2048-byte image are named as not checked; blank
+  sectors, video and sound without a checksum, sound tracks in other files and up to 150 missing blank closing sectors (which the sums to look up have put back) are said on a copy that passes.
+  It prints the copy's own sha1, the one to pin, and apart from it the data track's sums to look up in a published list: with the optional checksums of
+  video and sound empty, with the standard repair codes, and with both. A GameCube image: its size, its sha1, `main.dol`'s sha1, and each file that starts where
+  the console can't read (not on a multiple of 4) or ends past the image. `pin-provenance.test.ts` takes `drive disc-check` as a pin's source. _(the lead
+  session, 2026-12-31: a damaged disc and a repacked one each held up a finished game, a good one was called unproven for a day, and the first
+  version passed a disc with its end missing)_

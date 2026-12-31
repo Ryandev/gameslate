@@ -7,7 +7,7 @@ import { z } from 'zod';
 /*
  * Every emulated image a game pins (`kind: "image"`, matched by its `sha1`) says where the sha1
  * came from: the game's README names the full 40-hex sha1 on a line that also says
- * `drive sha1` (`mabel drive sha1 <rom|disc.cue>`) or `run.json` (a run's `dataTrackSha1`),
+ * `drive sha1` (`mabel drive sha1 <rom|disc.cue>`), `drive disc-check` or `run.json` (a run's `dataTrackSha1`),
  * as in "US 1.1 ROM (sha1 09f0d105…7b7a, from `mabel drive sha1` on the ROM, 2026-12-13)".
  * The README is the one in the game's folder: its `support.json` names the game, or the README's own
  * frontmatter does where the record hasn't moved there yet. Why: on 2026-12-13 a plugin
@@ -15,7 +15,7 @@ import { z } from 'zod';
  * its addresses had been checked on.
  */
 const SHA1 = /^[0-9a-f]{40}$/i;
-const SOURCE = /drive sha1|run\.json/;
+const SOURCE = /drive (?:sha1|disc-check)|run\.json/;
 
 const ManifestSchema = z.object({
     games: z.array(
@@ -92,6 +92,12 @@ describe('image pin provenance', () => {
             'named with drive sha1',
             pin(SHA),
             `- US 1.1 (sha1 \`${SHA}\`, from \`mabel drive sha1\`)`,
+            [],
+        ],
+        [
+            'TEMPLATE-26: named with drive disc-check',
+            pin(SHA),
+            `- US 1.1 (sha1 \`${SHA}\`, the one to pin of \`mabel drive disc-check\`)`,
             [],
         ],
         [

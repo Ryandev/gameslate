@@ -6,7 +6,7 @@ Read for a PS1 game. Its build ids are in `addresses.md`.
 
 - **People from the stage's own entity layout, not from a guide's screenshot.** A PS1 stage overlay lists each room's entities (`LayoutEntity`: x, y, id, slot,
   params); the id is the `EntityUpdates` table index plus one, so compute it: the decomp's comments count from 0 in some stages and from 1 in others. A header
-  without a layout pointer (SotN's Castle Center) has its table where the build's splat config names it. Expect the count the game has, inside the zone's rooms,
+  without a layout pointer (SotN's Castle Center) has its table where the build's splat config names it; a boss overlay's room header gives a scene's room. Expect the count the game has, inside the zone's rooms,
   and fail the asset otherwise: a params filter left out found the Ferryman twice as often. Name a person once the game's own met flag is set (mabelguide-ps1
   SOTN-19, 2026-12-17). Names over a whole map are `poi` pins with the area as `area`, so they wait for it like its pins.
   Every reader of that layout (people, relics, pickups) takes the same table lookup, and a room that lists entities with no table found throws: SotN's relic

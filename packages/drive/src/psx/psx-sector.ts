@@ -48,6 +48,40 @@ export function kindOfSector(sector: Buffer): SectorKind {
     return (sector.readUInt8(SUBMODE_AT) & FORM2_FLAG) !== 0 ? 'form2' : 'form1';
 }
 
+const FRAMES_PER_SECOND = 75;
+const SECONDS_PER_MINUTE = 60;
+/* a disc's addresses count from the two seconds before its first sector */
+const ADDRESS_OF_FIRST = 150;
+const asBcd = (v: number): number => Math.floor(v / 10) * 16 + (v % 10);
+
+/* minute, second and frame of the sector `at` places into the disc */
+function addressOf(at: number): number[] {
+    const frames = at + ADDRESS_OF_FIRST;
+    const seconds = Math.floor(frames / FRAMES_PER_SECOND);
+    return [
+        Math.floor(seconds / SECONDS_PER_MINUTE),
+        seconds % SECONDS_PER_MINUTE,
+        frames % FRAMES_PER_SECOND,
+    ].map(asBcd);
+}
+
+/** Whether a data sector's own address is the one of its place, `at` sectors into the disc. */
+export const isInPlace = (sector: Buffer, at: number): boolean =>
+    addressOf(at).every((part, i) => sector[HEADER_AT + i] === part);
+
+export function writeAddress(sector: Buffer, at: number): void {
+    sector.set(addressOf(at), HEADER_AT);
+}
+
+/** Whether nothing but zeros follows a sector's header: codes over zeros are zero too, so they match. */
+export const isBlank = (sector: Buffer): boolean =>
+    sector
+        .subarray(SUMMED_FROM)
+        .every(
+            (byte, i) =>
+                byte === 0 || i === SUBMODE_AT - SUMMED_FROM || i === SUBMODE_AT + 4 - SUMMED_FROM,
+        );
+
 const sumAt = (kind: 'form1' | 'form2'): number => (kind === 'form1' ? FORM1_SUM_AT : FORM2_SUM_AT);
 
 /** The checksum a sector's data should have. */

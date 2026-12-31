@@ -62,7 +62,7 @@ belongs to, and here only when every plugin needs it.
    finding: committed game text, traced positions or table values, unknown shown as 0, an
    untraced address.
 2. **`yarn audit:deps`**, and accept nothing without a reason and an expiry (§8).
-3. **Pins traced**: every `image` build's `sha1` is from `mabel drive sha1` (or a run's
+3. **Pins traced**: every `image` build's `sha1` is from `mabel drive sha1` or `disc-check` (or a run's
    `run.json` `dataTrackSha1`), named in full in the game's README on a line saying so (§4, "Pin
    the build"; `plugin/pin-provenance.test.ts` checks the line).
 4. **Labels match the evidence**: each build's `verification` is the run the README's

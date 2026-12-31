@@ -20,6 +20,7 @@ const PROGRAM_SECTIONS = 18;
 const PROGRAM_SIZES_AT = 0x90;
 const FILE_ENTRY_BYTES = 12;
 const FILES_NAMED = 5;
+const READ_BYTES = 1024 * 1024;
 /* a real table is under 1 MB; the size is the image's own word */
 const MAX_FILE_TABLE_BYTES = 16 * 1024 * 1024;
 const MAX_PROGRAM_BYTES = 24 * 1024 * 1024;
@@ -71,6 +72,17 @@ function problemOf(files: readonly DiscFile[], what: string): string[] {
     return files.length ? [`files that ${what}: ${files.length} (${named.join(', ')}${more})`] : [];
 }
 
+function sha1Of(fd: number): string {
+    const hash = createHash('sha1');
+    const chunk = Buffer.alloc(READ_BYTES);
+    for (let at = 0; ;) {
+        const read = fs.readSync(fd, chunk, 0, chunk.length, at);
+        if (read === 0) return hash.digest('hex');
+        hash.update(chunk.subarray(0, read));
+        at += read;
+    }
+}
+
 /** What `file`, a whole GameCube image, holds. */
 export function checkGameCubeDisc(file: string): DiscReport {
     const fd = fs.openSync(file, 'r');
@@ -94,8 +106,9 @@ export function checkGameCubeDisc(file: string): DiscReport {
                 `size: ${size} bytes${size === DISC_BYTES ? ', a whole disc' : ''}`,
                 `program (main.dol) sha1: ${createHash('sha1').update(program).digest('hex')}`,
                 `files: ${files.length}`,
+                `sha1 of this copy, the one to pin: ${sha1Of(fd)}`,
             ],
-            problems: [
+            wrong: [
                 ...(size === DISC_BYTES
                     ? []
                     : [`a whole disc is ${DISC_BYTES} bytes: this one is cut or repacked`]),
@@ -108,6 +121,9 @@ export function checkGameCubeDisc(file: string): DiscReport {
                     "end past the image's end",
                 ),
             ],
+            notChecked: [],
+            checked:
+                'checked: the size, and where each file starts and ends. What the files hold was not: they carry no checksum, so only the sha1, found on a published list, says they are right',
         };
     } finally {
         fs.closeSync(fd);
