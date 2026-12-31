@@ -235,3 +235,8 @@ and the cut-offs stay the maintainer's.
 - **SUPPORT-47** What a side quest gives you and how far along it is are part of having side quests: they
   are `na` only when `missions.side` is, and are refused otherwise, naming it. In a record with
   `featureList: 2`, a `na` on a feature the list says every game could have is refused too.
+- **SUPPORT-48** What a game can give the app is read from the contract's own schemas, words of closed
+  lists included (a kind of manual page, a kind of picture). Each field is named by a feature of the
+  full list or stands on the exempt list (`testing/exempt-fields.ts`) with a reason, never both. A
+  field nobody named fails the test by its path; so does a name whose field is gone, and a kind of
+  schema the test can't read.
