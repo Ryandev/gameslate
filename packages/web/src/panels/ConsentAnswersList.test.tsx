@@ -37,8 +37,8 @@ describe('the answers list (SETTINGS-119)', () => {
                 }}
             />,
         );
-        expect(r.text()).toContain('Majora with Plugin A: Allowed to read');
-        expect(r.text()).toContain('Majora with B: Never read');
+        expect(r.text()).toContain('MajoraPlugin A · Allowed to read');
+        expect(r.text()).toContain('MajoraB · Never read');
         r.click(forgetFor(r.container, 'Forget answer for Majora with B'));
         expect(forget).toHaveBeenCalledWith('B', 'g');
         /* a real button: reachable and pressed from the keyboard */
@@ -146,12 +146,12 @@ describe('where the list sits (SETTINGS-119)', () => {
         );
         const lists = [...r.container.querySelectorAll('.consent-answers')];
         expect(lists).toHaveLength(2);
-        expect(lists.every(l => l.classList.contains('plugin-block'))).toBe(true);
+        expect(lists.every(l => l.querySelector('.settings-list > .settings-row'))).toBe(true);
         const css = fs
-            .readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8')
+            .readFileSync(path.resolve(__dirname, 'settings-shell.css'), 'utf8')
             .replace(/\/\*[\s\S]*?\*\//g, '');
         const card = [...css.matchAll(/([^{}]*)\{([^}]*)\}/g)].find(
-            ([, sel]) => sel?.trim() === '.settings-page .plugin-block',
+            ([, sel]) => sel?.trim() === '.settings-list',
         );
         expect(card?.[2]).toMatch(/background:\s*var\(--surface\)/);
     });
@@ -345,28 +345,24 @@ describe('the Plugins page says what Permissions says (SETTINGS-668, 710, 711)',
     it('SETTINGS-668, SETTINGS-710: a game Permissions says is Blocked (live on, folders all off) says Blocked, not Allowed to read', async () => {
         for (const answer of ['allow', 'some'] as const) {
             const text = await pageWith('blocked', answer);
-            expect(text).toContain('Majora with idtech1: Blocked, so nothing is read');
+            expect(text).toContain('Majoraidtech1 · Blocked, so nothing is read');
             expect(text).not.toContain('Allowed to read');
         }
     });
 
     it('SETTINGS-668, SETTINGS-710: a game not blocked, one Permissions does not list, and a Never, read as before', async () => {
-        expect(await pageWith('allowed', 'allow')).toContain(
-            'Majora with idtech1: Allowed to read',
-        );
-        expect(await pageWith('not-listed', 'allow')).toContain(
-            'Majora with idtech1: Allowed to read',
-        );
-        expect(await pageWith('blocked', 'never')).toContain('Majora with idtech1: Never read');
+        expect(await pageWith('allowed', 'allow')).toContain('Majoraidtech1 · Allowed to read');
+        expect(await pageWith('not-listed', 'allow')).toContain('Majoraidtech1 · Allowed to read');
+        expect(await pageWith('blocked', 'never')).toContain('Majoraidtech1 · Never read');
     });
 
     it('SETTINGS-711: before Permissions answers, and while it keeps failing, an Allow is never said as Allowed to read', async () => {
         for (const says of ['unanswered', 'failing'] as const) {
             const text = await pageWith(says, 'allow');
-            expect(text).toContain('Majora with idtech1: Not known yet whether it is blocked');
+            expect(text).toContain('Majoraidtech1 · Not known yet whether it is blocked');
             expect(text).not.toContain('Allowed to read');
         }
-        expect(await pageWith('unanswered', 'never')).toContain('Majora with idtech1: Never read');
+        expect(await pageWith('unanswered', 'never')).toContain('Majoraidtech1 · Never read');
     });
 });
 
@@ -386,7 +382,7 @@ describe('the Plugins page (SETTINGS-119)', () => {
         vi.stubGlobal('fetch', fetched);
         const may = render(<PluginsPage mayChange api={noApi()} />);
         await act(async () => {});
-        expect(may.text()).toContain('Majora with Plugin A: Allowed to read');
+        expect(may.text()).toContain('MajoraPlugin A · Allowed to read');
         may.unmount();
         fetched.mockClear();
         const readOnly = render(<PluginsPage mayChange={false} api={noApi()} />);
