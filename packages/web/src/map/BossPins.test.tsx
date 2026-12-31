@@ -6,8 +6,7 @@ import { render } from '../testing/render.js';
 import { foughtBossPins } from './bossPins.js';
 import { labelPriority } from './map-labels.js';
 import { glyphFor } from './map-glyphs.js';
-import { MapMarkers } from './MapMarkers.js';
-import { localPinArt } from './pin-token.js';
+import { localPinArt, MapMarkers } from './MapMarkers.js';
 import { LiveActorPin, MapPinButton } from './MapPins.js';
 
 /* MAP-364 to MAP-366: a boss's pin reads as a boss, from its category alone. */

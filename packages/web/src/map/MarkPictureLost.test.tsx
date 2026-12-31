@@ -5,7 +5,7 @@ import { oneLayerMap, pin } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
 import { LiveActorPin, MapPinButton } from './MapPins.js';
 
-/* MAP-633: a mark whose one request for its picture was lost has its glyph until the picture comes. */
+/* MAP-635: a mark whose one request for its picture was lost has its glyph until the picture comes. */
 
 const URL = '/local-assets/g/actors/enemy-kraid.webp';
 const layer = oneLayerMap([]).layers[0];
@@ -62,7 +62,7 @@ const live = (tokenUrl: string) => (
 describe.each([
     ['a placed pin', placed],
     ['a live enemy', live],
-] as const)('MAP-633: the picture of %s, lost once', (_name, mark) => {
+] as const)('MAP-635: the picture of %s, lost once', (_name, mark) => {
     const draw = (tokenUrl = URL) => {
         const r = render(mark(tokenUrl));
         const img = () => r.container.querySelector('img');

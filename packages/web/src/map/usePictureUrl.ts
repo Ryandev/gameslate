@@ -53,7 +53,7 @@ export function usePictureUrl(url: string | null): { url: string | null; failed:
 }
 
 /**
- * A mark's picture (MAP-633): `src` is what its `<img>` draws, none while it is lost, when the mark
+ * A mark's picture (MAP-635): `src` is what its `<img>` draws, none while it is lost, when the mark
  * has its glyph. The `<img>` asks first and says when it failed, so a mark off the screen asks for
  * nothing; a lost one is asked for again until it comes.
  */

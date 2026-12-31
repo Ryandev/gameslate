@@ -1658,15 +1658,10 @@ Nothing is read from a game or a plugin.
   pin's card only when the pin itself is shown (a hidden or unseen pin draws none: a plugin that
   names another entry on its own pin reaches no more than its label does). The note it names is
   never sent to the chat. _(#626 item 4)_
-- **MAP-632** An enemy or person on the Map, live or placed, whose entry in the actor notes gives a
-  `picture` is drawn with it when no picture is kept under the entry's own key, so its mark and its
-  card show the same one: Super Metroid's Geemer is `geemer` in the notes and `enemy-geemer` among
-  the pictures, and was a plain mark beside a card that drew it. A boss's pin (category `bosses`)
-  is drawn the same way with the picture of the one entry its name holds (MAP-386), and keeps its
-  skull when its name holds two, whose card shows both. The pack's icon for the pin comes after it, then
-  the glyph. A "?" pin (SPOILERS-12) draws none of it, nor does one the game itself calls "?" (MAP-302),
-  even one that names its entry, and its card then has no facts either. _(#1346)_
-- **MAP-633** A mark whose picture didn't come from the PC has its glyph in the picture's place (a
+- **MAP-632** An enemy or person the game itself calls "?" (MAP-302) is drawn with no picture and no
+  icon of the pack's, and its card has no facts, even when it names its entry in the actor notes.
+  _(#1346, review)_
+- **MAP-635** A mark whose picture didn't come from the PC has its glyph in the picture's place (a
   boss's skull, an enemy's, or a plain dot), never an empty ring. The picture is asked for again as
   a floor's is (MAP-585's waits) while the mark is shown, and drawn when it comes; a mark drawn anew
   asks for it at once. A mark off the screen asks for nothing. _(#1346, review)_

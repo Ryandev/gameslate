@@ -1,5 +1,4 @@
-import { actorLabelToSlug, type MapLandmark, type PlacedActor } from '@mabelguide/sdk';
-import type { ActorNotes } from '../notes/actorNotes.js';
+import type { MapLandmark, PlacedActor } from '@mabelguide/sdk';
 import { findProjectWorldToMap3D, type MapView3D } from './map-projection.js';
 
 /*
@@ -11,24 +10,6 @@ export const BOSS_CATEGORY = 'bosses';
 
 export const isBossPin = (lm: Pick<MapLandmark, 'category'>): boolean =>
     lm.category === BOSS_CATEGORY;
-
-/**
- * The actor notes a boss's pin has: every key that is a run of the words of its name, slugged the same
- * way, only the longest of keys within one another (MAP-386). Its card and its picture both ask here.
- */
-export function bossNotesKeys(
-    notes: ActorNotes,
-    lm: Pick<MapLandmark, 'label' | 'category'>,
-): string[] {
-    if (!isBossPin(lm)) return [];
-    const slug = `_${actorLabelToSlug(lm.label)}_`;
-    const matched = Object.keys(notes).filter(key => key !== '' && slug.includes(`_${key}_`));
-    const wordsOf = (key: string) => new Set(key.split('_'));
-    const within = (a: string, b: string) => [...wordsOf(a)].every(w => wordsOf(b).has(w));
-    return matched.filter(
-        key => !matched.some(o => wordsOf(o).size > wordsOf(key).size && within(key, o)),
-    );
-}
 
 /* Only the fallback, for a live boss whose name isn't in the pin's: how near it is, in the
  * Map's viewport units, for the two to be one fight. It is a fixed number, so it is a different

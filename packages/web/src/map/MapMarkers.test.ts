@@ -6,8 +6,7 @@ import {
     type PinCategory,
     type PinRule,
 } from '@mabelguide/sdk';
-import { layoutLandmarks } from './MapMarkers.js';
-import { localPinArt, pinTokenUrl, type LocalPinArt } from './pin-token.js';
+import { layoutLandmarks, localPinArt, pinTokenUrl, type LocalPinArt } from './MapMarkers.js';
 import { projectWorldToMap3D } from './map-projection.js';
 
 const rules: PinRule[] = [{ id: 'icon_owl', match: { label: 'Owl Statue' }, icon: 'owl_statue' }];
@@ -55,55 +54,18 @@ describe('pinTokenUrl, an actor naming its own entry (MAP-457)', () => {
     });
 });
 
-describe('pinTokenUrl, the picture an entry gives (MAP-632)', () => {
-    const notes = {
-        geemer: { tip: 'a', picture: 'enemy-geemer' },
-        kraid: { tip: 'b', picture: 'enemy-kraid' },
-        slogra: { tip: 'c', picture: 'enemy-slogra' },
-        gaibon: { tip: 'd', picture: 'enemy-gaibon' },
-        unbuilt: { tip: 'e', picture: 'enemy-unbuilt' },
-        plain: { tip: 'f' },
-    };
-    const built = art({
-        actors: new Set(['enemy-geemer', 'enemy-kraid', 'enemy-slogra', 'enemy-gaibon']),
-        actorNotes: notes,
-        pinRules: [{ id: 'skull', match: { label: 'Kraid' }, icon: 'owl_statue' }],
+describe('pinTokenUrl, an enemy the game calls "?" (MAP-632)', () => {
+    const byKind = art({
+        actorNotes: { deku_baba: { tip: 'a' } },
+        pinRules: [{ id: 'k', match: { kind: 'enemy' }, icon: 'owl_statue' }],
     });
-    const geemer = { id: 'e1', kind: 'enemy', label: 'Geemer' };
-    const fight = (label: string) => ({ id: 'b', kind: 'poi', label, category: 'bosses' });
-    const url = (name: string) => `/local-assets/g/actors/${name}.webp`;
-
-    it('MAP-632: an enemy or person is drawn with the picture of its entry, named or by its label', () => {
-        expect(pinTokenUrl(built, { ...geemer, label: 'A crawler', notes: 'geemer' })).toBe(
-            url('enemy-geemer'),
+    const unknown = { id: 'e1', kind: 'enemy', label: '?' };
+    it('MAP-632: has no picture though it names its entry, nor an icon by a rule that asks for no name', () => {
+        expect(pinTokenUrl(byKind, { ...unknown, label: 'Knight' })).toBe(
+            '/local-assets/g/icons/owl_statue.webp',
         );
-        expect(pinTokenUrl(built, geemer)).toBe(url('enemy-geemer'));
-        expect(pinTokenUrl(built, { ...geemer, kind: 'npc' })).toBe(url('enemy-geemer'));
-    });
-    it("MAP-632: a picture kept under the entry's own key still comes first", () => {
-        const both = art({ ...built, actors: new Set(['geemer', 'enemy-geemer']) });
-        expect(pinTokenUrl(both, geemer)).toBe(url('geemer'));
-    });
-    it("MAP-632: a boss's pin has the picture of the one entry its name holds, before the pack's icon", () => {
-        expect(pinTokenUrl(built, fight('Kraid'))).toBe(url('enemy-kraid'));
-        expect(pinTokenUrl(built, fight('Kraid of the deep'))).toBe(url('enemy-kraid'));
-    });
-    it("MAP-632: a pin of two bosses, and one of no boss's category, get no entry's picture", () => {
-        expect(pinTokenUrl(built, fight('Slogra and Gaibon'))).toBeNull();
-        expect(pinTokenUrl(built, { ...fight('Slogra'), category: 'chests' })).toBeNull();
-    });
-    it('MAP-632: a picture not built, or an entry with none, is never a broken image', () => {
-        expect(pinTokenUrl(built, { ...geemer, label: 'Unbuilt' })).toBeNull();
-        expect(pinTokenUrl(built, { ...geemer, label: 'Plain' })).toBeNull();
-    });
-    it('MAP-632: an enemy the game calls "?" gives nothing away, though it names its entry', () => {
-        expect(pinTokenUrl(built, { ...geemer, label: '?', notes: 'geemer' })).toBeNull();
-        /* nor the pack's icon, by a rule that asks for no name */
-        const byKind = art({
-            pinRules: [{ id: 'k', match: { kind: 'enemy' }, icon: 'owl_statue' }],
-        });
-        expect(pinTokenUrl(byKind, geemer)).toBe('/local-assets/g/icons/owl_statue.webp');
-        expect(pinTokenUrl(byKind, { ...geemer, label: '?' })).toBeNull();
+        expect(pinTokenUrl(byKind, unknown)).toBeNull();
+        expect(pinTokenUrl(byKind, { ...unknown, notes: 'deku_baba' })).toBeNull();
     });
 });
 
