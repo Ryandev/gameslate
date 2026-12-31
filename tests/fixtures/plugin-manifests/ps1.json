@@ -2,7 +2,7 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.19.0",
+    "version": "0.20.0",
     "sdkApi": 5,
     "minSdk": "0.59.0",
     "games": [
@@ -624,6 +624,79 @@
                 }
             ],
             "mapsSince": "0.19.0"
+        },
+        {
+            "id": "suikoden-ii",
+            "title": "Suikoden II",
+            "aliases": [
+                "suikoden2"
+            ],
+            "inputs": [
+                {
+                    "label": "Suikoden II (US, SLUS-00958)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-00958.9eaa9ae8",
+                    "name": "SLUS-00958 (Suikoden II US)",
+                    "kind": "image",
+                    "sha1s": [
+                        "123ad3a15b3f634afd2ba0144405f9d156417907",
+                        "5a1c6314fb79c2cdab90ccae72f1e7e6fcb89cc4"
+                    ]
+                }
+            ],
+            "mapsSince": "0.20.0"
+        },
+        {
+            "id": "final-fantasy-iv",
+            "title": "Final Fantasy IV",
+            "aliases": [
+                "ffiv",
+                "ff4",
+                "final-fantasy-chronicles"
+            ],
+            "inputs": [
+                {
+                    "label": "Final Fantasy Chronicles, first disc (US, first release, SLUS-01360)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-01360.29b021c5",
+                    "name": "SLUS-01360 (Final Fantasy Chronicles US, first release: Final Fantasy IV)",
+                    "kind": "image",
+                    "sha1s": [
+                        "a84f64d3281b8b5122536a8954629629d0efd9a5"
+                    ]
+                }
+            ],
+            "mapsSince": "0.20.0"
         }
     ],
     "credits": [
@@ -719,12 +792,12 @@
         },
         {
             "name": "opensuiko (juhuanan)",
-            "for": "Suikoden: how its places, pictures and World Map are laid out on the disc",
+            "for": "Suikoden and Suikoden II: how their places, pictures and World Maps are laid out on the disc",
             "url": "https://github.com/juhuanan/opensuiko"
         },
         {
             "name": "retro-save-docs (Rodrigo F. Nascimento)",
-            "for": "Suikoden: the layout of its save, the orders of its scripts and the names in it",
+            "for": "Suikoden and Suikoden II: the layout of their saves, the orders of their scripts and the names in them",
             "url": "https://github.com/RodrigoFNascimento/retro-save-docs"
         },
         {
@@ -768,6 +841,16 @@
             "url": "https://tasvideos.org/6684M"
         },
         {
+            "name": "ff4 (everything8215)",
+            "for": "Final Fantasy IV disassembly of the Super Nintendo game: where values are and how its data is laid out (facts only)",
+            "url": "https://github.com/everything8215/ff4"
+        },
+        {
+            "name": "AetherKnight and Caves of Narshe",
+            "for": "a shared save used to verify addresses: Final Fantasy IV",
+            "url": "https://www.cavesofnarshe.com/ff4/downloads/"
+        },
+        {
             "name": "Zod",
             "for": "data validation, bundled in the plugin's code",
             "url": "https://github.com/colinhacks/zod"
@@ -778,10 +861,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "ceed2f56959800f0f7449f6801917640495559521216b1f3dca47bd1a2cd73bc"
+        "sha256": "81ba257a132a39078fc6e1640fae13560d0ab94222460a1b7ee2ca4ee0d59db3"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "ded57892337e685222ee3a7feb82e950d2893adada742116e5e1d7154bfec919"
+        "sha256": "7725fb2d057fa261b9e79995bd75423a92afea058d5553cdf1067b6d9ae88418"
     }
 }
