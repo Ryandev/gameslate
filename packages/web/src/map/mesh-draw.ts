@@ -3,6 +3,7 @@ import type { MapLayer } from '@mabelguide/sdk';
 import type { Camera3DAngles } from './map-projection.js';
 import { gammaFor, magFilterFor } from './mesh-look.js';
 import { compileProgram, withoutIndices, type ParsedMeshData } from './mesh-gl.js';
+import { turnPadding, type TurnPadding } from './mesh-turn.js';
 
 const log = debug('mabel:map');
 
@@ -146,6 +147,24 @@ function fitCanvas(canvas: HTMLCanvasElement): void {
     }
 }
 
+/* A turned floor's corners leave the box it filled straight, and a canvas cuts what leaves it: the
+ * canvas grows by the turn's padding on each side, around the same middle (MAP-631). Straight, it is
+ * the box and no larger. Returns the padding in force. */
+function padCanvas(canvas: HTMLCanvasElement, view: MeshView): TurnPadding {
+    const parent = canvas.parentElement;
+    if (!parent) return { x: 0, y: 0 };
+    const pad = turnPadding(view.vbW, view.vbH, view.angles.yawDeg, view.angles.pitchDeg);
+    /* percentages of the box, so a resized box (a turned iPad, a panel beside the map) moves the
+     * canvas with it and the watcher on the canvas fires: pixels measured now would go stale */
+    const { style } = canvas;
+    style.position = pad.x + pad.y > 0 ? 'relative' : '';
+    style.left = pad.x > 0 ? `${-100 * pad.x}%` : '';
+    style.top = pad.y > 0 ? `${-100 * pad.y}%` : '';
+    style.width = pad.x > 0 ? `${100 * (1 + 2 * pad.x)}%` : '';
+    style.height = pad.y > 0 ? `${100 * (1 + 2 * pad.y)}%` : '';
+    return pad;
+}
+
 function bindVertexAttribs(st: MeshGl): void {
     const { gl, prog } = st;
     gl.bindBuffer(gl.ARRAY_BUFFER, st.vbo);
@@ -167,7 +186,7 @@ function bindVertexAttribs(st: MeshGl): void {
     }
 }
 
-function setViewUniforms(st: MeshGl, view: MeshView): void {
+function setViewUniforms(st: MeshGl, view: MeshView, pad: TurnPadding): void {
     const { gl, prog } = st;
     const u = (name: string) => gl.getUniformLocation(prog, name);
     const [a, b, tx, c, d, ty] = view.layer.affine;
@@ -178,6 +197,7 @@ function setViewUniforms(st: MeshGl, view: MeshView): void {
     gl.uniform4f(u('u_affine_ab_tx_c'), a, b, tx, c);
     gl.uniform2f(u('u_affine_d_ty'), d, ty);
     gl.uniform2f(u('u_view_box'), view.vbW, view.vbH);
+    gl.uniform2f(u('u_view_pad'), view.vbW * pad.x, view.vbH * pad.y);
     gl.uniform3f(
         u('u_pivot_and_scale'),
         view.pivotY,
@@ -239,12 +259,13 @@ export function drawMesh(st: MeshGl, canvas: HTMLCanvasElement, view: MeshView):
         clearToBackground(st.gl);
         return;
     }
+    const pad = padCanvas(canvas, view);
     fitCanvas(canvas);
     st.gl.viewport(0, 0, canvas.width, canvas.height);
     clearToBackground(st.gl);
     st.gl.useProgram(st.prog);
     bindVertexAttribs(st);
-    setViewUniforms(st, view);
+    setViewUniforms(st, view, pad);
     drawPasses(st);
 }
 
