@@ -69,7 +69,8 @@ Mabel is public, so data goes in three tiers:
   core #427. **Six games since 2026-12-30 (the maintainer):** Silent Hill, Final Fantasy VII and Chrono
   Trigger too, only the front page's eight tab pictures, in `mabelguide/site-pictures` (SITE-38). **Twelve
   games' pages since 2026-12-31 (the maintainer, having seen them: "sure, upload those images"):** nine
-  pictures each, the games of `tools/site/game-pictures.json` and no other without a new yes. Why
+  pictures each, and four more games the same day ("sheet-4.png looks ok"): the games of
+  `tools/site/game-pictures.json` and no other without a new yes. Why
   apart: in 2024 GitHub answered a notice about one project's picture and sound
   folders by removing the whole repository and its forks.
 
