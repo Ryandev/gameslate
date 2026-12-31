@@ -20,7 +20,6 @@
 }
 /* Add is off until there is an address, and looks it (SETTINGS-895) */
 .plugin-add .spot-action-btn:disabled {
-    border-style: dashed;
     background: none;
     color: var(--muted);
     cursor: default;

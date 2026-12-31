@@ -48,6 +48,17 @@ describe('the answers list (SETTINGS-119)', () => {
         expect(forgetFor(r.container, 'Forget answer for Majora with Plugin A')?.tabIndex).toBe(0);
     });
 
+    it('SETTINGS-894: a plugin named as its game is said once', () => {
+        const same = { ...row(), plugin: { id: 'a', name: 'Majora' } };
+        const r = render(
+            <ConsentAnswersList
+                api={{ answers: [same], problem: null, error: null, forget: vi.fn() }}
+            />,
+        );
+        expect(r.container.querySelector('.settings-row-title')?.textContent).toBe('Majora');
+        expect(r.container.querySelector('.plugin-row-line')?.textContent).toBe('Allowed to read');
+    });
+
     it("SETTINGS-119: a removed plugin's answers are listed apart as not offered now, with Forget", () => {
         const forget = vi.fn(() => Promise.resolve());
         const r = render(
