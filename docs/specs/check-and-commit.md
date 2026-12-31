@@ -25,4 +25,4 @@ template's copy) runs the whole check, then commits only the named paths.
   laptop's slot for 29 minutes (#1207). The command stays in its caller's group: the gaming PC's
   runner pauses a check by that group. A leftover is still possible when the parent dies while the
   command already runs: the waiter passes SIGTERM and SIGHUP on to it, but a parent stopped with
-  SIGKILL sends nothing, so that command runs on to its end, holding the marker until then.
+  SIGKILL sends nothing, so that command runs on to its end, holding the marker until then. A check started in the background by a shell that then ends (`sh -c "yarn check &"`) has a parent that goes at once, so it stops: start it from a parent that lives until it ends. The second test of a parent that has gone matters on Windows, where the parent id never changes.

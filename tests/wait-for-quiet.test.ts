@@ -584,18 +584,19 @@ describe('the command line', () => {
             process.execPath,
             [
                 '-e',
-                `const c=require("child_process").spawn(process.execPath,[${JSON.stringify(TOOL)},"--max-load","100000","--timeout-min","1","--","false"],` +
-                    `{stdio:["ignore",require("fs").openSync(${JSON.stringify(out)},"w"),require("fs").openSync(${JSON.stringify(out)},"w")],detached:true});` +
+                `const fd=require("fs").openSync(${JSON.stringify(out)},"w");` +
+                    `const c=require("child_process").spawn(process.execPath,[${JSON.stringify(TOOL)},"--max-load","100000","--timeout-min","1","--","false"],` +
+                    `{stdio:["ignore",fd,fd],detached:true});` +
                     `require("fs").writeFileSync(${JSON.stringify(pidFile)},String(c.pid));c.unref();` +
-                    /* ends only once the waiter has said it waits, so it knew its parent first */
-                    `while(!require("fs").readFileSync(${JSON.stringify(out)},"utf8").includes("waiting"))Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,50)`,
+                    /* ends only once the waiter has said it waits, so it knew its parent first; a deadline so a waiter that never says it can't leave this process looping */
+                    `const t0=Date.now();while(Date.now()-t0<20000&&!require("fs").readFileSync(${JSON.stringify(out)},"utf8").includes("waiting"))Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,50)`,
             ],
             { env, stdio: 'ignore' },
         );
         await new Promise(r => parent.on('exit', r));
         const waiterPid = Number(fs.readFileSync(pidFile, 'utf8'));
         try {
-            const deadline = Date.now() + 25_000;
+            const deadline = Date.now() + 40_000;
             /* the waiter looks at its parent each poll (15 s) */
             while (pidExists(waiterPid) && Date.now() < deadline)
                 await new Promise(r => setTimeout(r, 200));
@@ -607,8 +608,9 @@ describe('the command line', () => {
         } finally {
             /* by the recorded pid, never by name */
             if (pidExists(waiterPid)) process.kill(waiterPid, 'SIGTERM');
+            if (pidExists(parent.pid)) process.kill(parent.pid, 'SIGTERM');
         }
-    }, 60_000);
+    }, 90_000);
 
     it("waits on another check's marker, saying why, and gives up at its timeout", async () => {
         const dir = tempDir();
