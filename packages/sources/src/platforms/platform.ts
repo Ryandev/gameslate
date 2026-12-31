@@ -75,6 +75,14 @@ export interface Platform<I extends ConsoleImage = ConsoleImage> {
      * `xenia_canary.exe`). A plugin's `program` pin never takes one: the emulator is read only
      * through this platform's view of its game (#35). */
     readonly emulatorPrograms?: readonly RegExp[];
+    /** The form of this console's build ids (`CZLE.2`, `SLUS-01041.3d7086f2`): how a plugin's image
+     * build is told to be this console's (SETTINGS-887). Exactly one console's form fits an id.
+     * Optional only for a test's fake console: `platforms.test.ts` requires every real one to
+     * have it. */
+    readonly buildIdForm?: RegExp;
+    /** The emulator program names Windows opens to read this console, each one `EMULATOR_EXECUTABLES`
+     * accepts; absent when the console isn't read on Windows (SETTINGS-887, 888). */
+    readonly windowsEmulators?: readonly string[];
     /** The game an emulator was started with, from its arguments (paths resolved against its
      * working directory); null when none is this platform's. Throws, naming what couldn't be
      * read, when a file is there but can't be read. `pid` is the emulator's process when one is

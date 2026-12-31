@@ -103,8 +103,15 @@ function meetsRequirements(req: HintNode['requires'], ctx: HintContext): boolean
         (req.objectivesIncomplete ?? []).every(id => isKnownIncomplete(ctx, id)) &&
         (req.objectivesComplete ?? []).every(id => isComplete(ctx, id)) &&
         (req.inventory ?? []).every(item => evaluate({ has: item }, state) === 'met') &&
-        (req.flags ?? []).every(flag => Boolean(state.flags[flag]))
+        (req.flags ?? []).every(flag => Boolean(state.flags[flag])) &&
+        (req.when === undefined || evaluate(req.when, state) === 'met')
     );
+}
+
+/** No places means anywhere, but only for a hint with a `when` (CHAT-33). */
+function appliesHere(node: HintNode, locationId: string): boolean {
+    if (node.locationIds.length === 0) return node.requires.when !== undefined;
+    return node.locationIds.includes(locationId);
 }
 
 /** Something the player already has or has done rules the hint out; with the inventory (or that
@@ -155,7 +162,7 @@ export function filterHintGraph(
     return graph.hints
         .filter(
             node =>
-                node.locationIds.includes(state.locationId) &&
+                appliesHere(node, state.locationId) &&
                 meetsRequirements(node.requires, ctx) &&
                 !isExcluded(node.excludes, ctx),
         )

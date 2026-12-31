@@ -19,6 +19,7 @@ import { folderResolver } from '../game-folders/game-folders.js';
 import { agreedLines } from '../game-folders/agreed-folders.js';
 import type { FolderChecksAt } from '../game-folders/folder-checks.js';
 import { gameBuildOf } from './game-build.js';
+import { gameSystems, readsOnWindowsGame } from './game-systems.js';
 import type { PluginControl } from './control.js';
 import type { FileGrants } from './file-grants.js';
 import type { PluginInstaller } from '../install/installer.js';
@@ -102,14 +103,14 @@ function withoutAddress(info: InstalledInfo | null, paired: boolean): InstalledI
 }
 
 /** Whether a Windows PC can read any of the plugin's games (FIRSTRUN-32): one read inside an
- * emulator (an image build), or a
- * program the core's own list names for it. A native program the list doesn't name isn't read. */
+ * emulator Windows opens for its console, or a program the core's own list names for it. A native
+ * program the list doesn't name isn't read, and nor is a console no Windows emulator is known
+ * for (SETTINGS-887). */
 export function readsOnWindows(
     manifest: PluginManifest,
     programs: readonly WindowsProgram[] = WINDOWS_PROGRAMS,
 ): boolean {
-    const emulated = manifest.games.some(g => (g.builds ?? []).some(b => b.kind === 'image'));
-    return emulated || programs.some(p => p.pluginId === manifest.id);
+    return manifest.games.some(g => readsOnWindowsGame(gameSystems(manifest.id, g, programs)));
 }
 
 const withWhere = (where: ReturnType<typeof worksWhere>) => (where === undefined ? {} : { where });

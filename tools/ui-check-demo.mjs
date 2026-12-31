@@ -9,8 +9,7 @@
  *     pack chat chips (a chip answers offline and the turn survives a reload)
  *   - Zelda: item and quest slots keep their shape at iPad landscape, in Chrome and WebKit
  *   - a game with no guide or map (Super Mario 64): Missions' empty card, its theme's pages
- *   - every game: no "No game streaming" banner while it runs; once it quits, the banner and the
- *     last game marked "Last played"
+ *   - every game: no no-game banner while it runs; once it quits, the "Ready when you are" page
  *   - every game: a plugin's credits in its card's Credits dropdown and in About (SETTINGS-53)
  *   - Ship of Harkinian: the spoiler levels' question, each level, a Reveal (ui-check-spoilers)
  *   - the shell's part: the .local offer on the unpaired page, and the browser bar in the app (ui-check-host-switch)

@@ -11,9 +11,9 @@ export type PcRead = z.infer<typeof PcRead>;
 /**
  * What the PC says of itself (`/api/network`: its system, and whether the core lists any Windows
  * game): undefined until it answers, and again asked each time the connection goes live, so a
- * page that opened before the PC came up is not left unknowing. Words that differ by system (how a
- * game is started: SHELL-25, 57, 59) stay the Linux ones until it says otherwise: an unknown PC is
- * never taken for Windows.
+ * page that opened before the PC came up is not left unknowing. The steps that differ by system
+ * (how a game is started: SHELL-58, 59, 71) start on the Linux ones until it says otherwise: an
+ * unknown PC is never taken for Windows.
  */
 export function usePcOs(live: boolean): PcRead | undefined {
     const [read, setRead] = useState<PcRead | undefined>(undefined);
@@ -35,8 +35,3 @@ export function usePcOs(live: boolean): PcRead | undefined {
     }, [live]);
     return read;
 }
-
-/** Whether a game is found running here rather than launched through Mabel, and the core
- * lists a Windows game that can be: only then is "start a game Mabel supports" true (SHELL-58). */
-export const startsByItself = (read: PcRead | undefined): boolean =>
-    read?.pcOs === 'windows' && read.windowsGames === true;

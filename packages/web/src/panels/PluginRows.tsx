@@ -40,11 +40,15 @@ function Row(props: {
                     <span className="settings-row-title">{props.name}</span>
                     <span className="plugin-row-line">{props.line}</span>
                 </span>
-                {props.playing && <PlayingTag />}
-                {state && (
-                    <span className={`settings-state${state.waiting ? ' is-waiting' : ''}`}>
-                        <span aria-hidden="true">● </span>
-                        {state.word}
+                {(props.playing || state) && (
+                    <span className="plugin-row-marks">
+                        {props.playing && <PlayingTag />}
+                        {state && (
+                            <span className={`settings-state${state.waiting ? ' is-waiting' : ''}`}>
+                                <span aria-hidden="true">● </span>
+                                {state.word}
+                            </span>
+                        )}
                     </span>
                 )}
                 <span className="settings-chevron">

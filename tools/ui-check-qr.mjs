@@ -1,6 +1,6 @@
 /*
- * SETTINGS-82 in the browser: the camera button beside Look up is a fingertip tall and wide, and
- * sits on the same row as the field and Look up at phone width. Runs on Settings → Plugins' list, where
+ * SETTINGS-82 in the browser: the camera button beside Add is a fingertip tall and wide, and
+ * sits on the same row as the field and Add at phone width. Runs on Settings → Plugins' list, where
  * Add plugin is, with its sections open (the demo's page is the PC's own, which may change plugins).
  */
 
@@ -8,7 +8,7 @@ import { openPluginsList } from './ui-check-nav.mjs';
 
 const TOUCH_PX = 44;
 
-/** What the page draws for the camera button, the field and Look up in the Add plugin row. */
+/** What the page draws for the camera button, the field and Add in the Add plugin row. */
 function measureRow() {
     const box = el => {
         if (!el) return null;
@@ -27,7 +27,7 @@ function measureRow() {
         camera: box(row?.querySelector('.plugin-qr-btn')),
         field: box(row?.querySelector('input[type="url"]')),
         lookUp: box(
-            [...(row?.querySelectorAll('button') ?? [])].find(b => b.textContent === 'Look up'),
+            [...(row?.querySelectorAll('button') ?? [])].find(b => b.textContent === 'Add'),
         ),
         viewport: window.innerWidth,
     };
@@ -49,11 +49,11 @@ export async function checkQrButton(page, game, expect) {
     expect(
         game,
         sameRow(m.camera, m.field) && sameRow(m.camera, m.lookUp),
-        'Settings: the camera button is not on the same row as the field and Look up (SETTINGS-82)',
+        'Settings: the camera button is not on the same row as the field and Add (SETTINGS-82)',
     );
     expect(
         game,
         m.lookUp.right <= m.viewport && m.camera.right <= m.lookUp.left + 1,
-        'Settings: the camera button and Look up do not fit the phone width (SETTINGS-82)',
+        'Settings: the camera button and Add do not fit the phone width (SETTINGS-82)',
     );
 }

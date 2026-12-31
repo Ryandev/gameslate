@@ -24,7 +24,6 @@ const NONE: ConsentState['paused'] = [];
 export function ShellBanners({
     m,
     stream,
-    lastPlayed,
     mayChange,
     pairing,
     recheck,
@@ -34,7 +33,6 @@ export function ShellBanners({
 }: {
     m: AppModel;
     stream: StreamStatus;
-    lastPlayed: string | null;
     /** whether this page may change plugins (PAIRING-17) */
     mayChange: boolean;
     /** who this page is to the PC: the Connect card is offered by it (FIRSTRUN-01) */
@@ -57,7 +55,7 @@ export function ShellBanners({
     const line = version === null ? m.live.unsupportedGame : unsupportedSentence(version);
     return (
         /* one box with no layout of its own, so the arrow keys and a pad reach the banners' links
-         * and buttons (the yellow bar's "How to set up Mabel", STEAMENTRY-03) */
+         * and buttons (the bar's "Settings → Plugins" button, STEAMENTRY-03) */
         <div className="shell-banners" data-banners>
             <ConsentToast
                 paused={m.live.consent?.paused ?? NONE}
@@ -94,7 +92,6 @@ export function ShellBanners({
                 connStatus={m.live.connStatus}
                 gameUnread={m.live.unsupportedGame !== null}
                 pageStale={m.live.pageIsStale}
-                lastPlayed={lastPlayed}
                 asked={consentHoldsGame(m.live.consent) || reading !== null}
                 reading={reading}
                 noPlugins={noPlugins}

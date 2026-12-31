@@ -1,5 +1,5 @@
 import type { ConsoleImage, Platform } from '../platform.js';
-import { n64BuildId, type N64Rom } from './n64.js';
+import { N64_BUILD_ID, n64BuildId, type N64Rom } from './n64.js';
 import { n64RomSha1 } from './n64-sha1.js';
 import {
     n64MemoryOf,
@@ -56,6 +56,7 @@ export function createN64Platform(files: N64Files = {}): Platform<N64Image> {
     const platform: Platform<N64Image> = {
         id: 'n64',
         label: 'Nintendo 64',
+        buildIdForm: N64_BUILD_ID,
         emulatorPrograms: [RETROARCH_PROGRAM, /^(?:gopher64|mupen64plus)(?:\.exe)?$/i],
         launcherHint: "for ChimeraOS's N64 launcher, use ~/.local/bin/n64-mabel",
         identify: args => {
