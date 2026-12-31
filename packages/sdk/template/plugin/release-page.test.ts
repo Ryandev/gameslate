@@ -568,6 +568,29 @@ feat(red): doors (RED-01)
             expect(privateIn(text, []), text).toBeUndefined();
     });
 
+    it('RELPAGE-05: only a small four-number version after its word is a version, whatever the case', () => {
+        for (const text of [
+            'Version 1.0.0.12',
+            'v2.0.0.5',
+            'build 9.99.99.99',
+            'Release 2.0.0.5',
+            'Version 3.1.4.1',
+        ])
+            expect(privateIn(text, []), text).toBeUndefined();
+        for (const text of [
+            'Version 10.0.0.1',
+            'release 192.168.1.20',
+            'build 172.16.0.5',
+            'v192.168.0.9',
+            'v 10.1.2.3',
+            'release 100.64.0.1',
+            'Version 1.0.0.100',
+            'Version 1.100.0.1',
+            'Version 169.254.1.1',
+        ])
+            expect(privateIn(text, []), text).toBe('a network address');
+    });
+
     it('RELPAGE-05: an address is still one when a version number sits beside it', () => {
         expect(privateIn('Version 1.0.0.12 and 10.1.2.3', [])).toBe('a network address');
         expect(privateIn('at 10.1.2.3 in Version 1.0.0.12', [])).toBe('a network address');
@@ -585,6 +608,34 @@ feat(red): doors (RED-01)
         expect(edge.length).toBeLessThanOrEqual(MAX_LINE_CHARS);
         expect(privateIn(edge, [spy])).toBe('a machine’s name');
         expect(seen).toEqual([edge.length]);
+    });
+
+    it('RELPAGE-05: a notes line too long to check is refused as one, and no word pattern runs on it', () => {
+        const long = `https://example.com ${'x'.repeat(MAX_LINE_CHARS)}`;
+        const facts = {
+            noun: 'game',
+            previous: '1.0.0',
+            games: [{ id: 'a', title: 'Alpha' }],
+            changed: ['a'],
+            shared: [],
+            mapsMoved: [],
+            idPrefixes: [],
+            secretPatterns: [],
+        };
+        /* the word checks are handed the text directly: only the length may be said of it */
+        const problems = notesProblems(
+            { title: 'T', sections: [{ name: 'Alpha', bullets: [long] }], leftOut: [] },
+            facts,
+        );
+        expect(problems).toHaveLength(1);
+        expect(problems[0]).toContain('a line too long to check');
+        /* a bullet carried on by indented lines is one line, and the limit is on the whole */
+        const carried = `# T\n\n## Alpha\n\n- start\n${'  more words here\n'.repeat(200)}`;
+        expect(() => parseNotes(carried)).toThrow(/too long to check/);
+        /* one raw line over the limit is no different */
+        expect(() => parseNotes(`# T\n\n## Alpha\n\n- ${'a-'.repeat(30_000)}\n`)).toThrow(
+            /too long to check/,
+        );
     });
 
     describe('RELPAGE-05: what a bullet may say', () => {
@@ -611,10 +662,18 @@ feat(red): doors (RED-01)
                 expect(problemsOf(bullet), bullet).toEqual([]);
         });
 
+        it('lets a small place in a list through, and no more', () => {
+            expect(problemsOf('Player #1 and Slot #12 match.')).toEqual([]);
+            expect(problemsOf('Player #1155 is a ticket.').join()).toContain('a ticket number');
+        });
+
         it('still refuses what the check is for', () => {
             for (const [bullet, what] of [
                 ['Fixes #1155.', 'a ticket number'],
                 ['Player #1 and #1155.', 'a ticket number'],
+                ['Part #1155 is done.', 'a ticket number'],
+                ['Fix save #123.', 'a ticket number'],
+                ['No #123 here.', 'a ticket number'],
                 ['See example.com/x.', 'a link'],
                 ['See example.COM/x.', 'a link'],
                 ['See foo.bar/x.', 'a link'],
@@ -722,6 +781,38 @@ describe('the command', () => {
         } finally {
             fs.rmSync(origin, { recursive: true, force: true });
         }
+    });
+
+    it('RELPAGE-13: the listed-tags check asks origin with the git settings it is given', () => {
+        released();
+        const origin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-release-origin-'));
+        try {
+            execFileSync('git', ['init', '-q', '--bare', origin], { env: outsideGit });
+            git('push', '-q', origin, 'HEAD:refs/heads/main', 'v1.0.0');
+            commit('docs: the list', {
+                'release-notes/never-released.json': '{ "v1.0.0": "its run failed" }',
+            });
+            /* origin names nothing here: only the given setting leads to the tag */
+            const nowhere = path.join(origin, 'nowhere');
+            git('remote', 'set-url', 'origin', nowhere);
+            expect(run('check-listed-tags').status).toBe(1);
+            /* url is a list in git: a rewrite is the setting that wins over the repo's own */
+            const given = run(
+                ...['check-listed-tags', '--git-config', `url.${origin}.insteadOf=${nowhere}`],
+            );
+            expect(given.stderr).toBe('');
+            expect(given.status).toBe(0);
+        } finally {
+            fs.rmSync(origin, { recursive: true, force: true });
+        }
+    });
+
+    it('RELPAGE-13: a listed key that is no vX.Y.Z tag is refused, not handed to ls-remote as a pattern', () => {
+        released();
+        commit('docs: the list', { 'release-notes/never-released.json': '{ "v1.*": "a glob" }' });
+        const bad = run('check-listed-tags');
+        expect(bad.status).toBe(1);
+        expect(bad.stderr).toMatch(/"v1\.\*" is no vX\.Y\.Z tag/);
     });
 
     it('RELPAGE-09: gathers the log and changed games into a new file, and prints the prompt with its rules', () => {

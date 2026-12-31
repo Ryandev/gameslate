@@ -5,6 +5,16 @@
 import { parseNotes } from './release-notes.mjs';
 import { NEVER_RELEASED } from './release-page.mjs';
 
+/*
+ * Git with gh's login, as pin-plugin's `gh` calls use: the global helper here is Windows'
+ * credential manager, which waits on a dialog no one sees from an agent's shell. Pull, push and
+ * the listed-tags check's ls-remote all go through it.
+ */
+export const PUSH_AUTH = [
+    ...['-c', 'credential.helper='],
+    ...['-c', 'credential.helper=!gh auth git-credential'],
+];
+
 /** Stops unless the notes are there and fit. The core's own copy of the check, so a repo on an older
  * one is held to today's rules. */
 export function checkNotes({ id, dir, version, maps }, { must, coreDir, log }) {
@@ -36,7 +46,11 @@ function checkListedTags({ id, dir }, { must, coreDir }) {
     must(
         `${id}: the tags in ${NEVER_RELEASED}`,
         'node',
-        ['tools/release-page.mjs', 'check-listed-tags', '--repo', dir],
+        [
+            ...['tools/release-page.mjs', 'check-listed-tags', '--repo', dir],
+            /* the login the pull and push use: origin may be a private repo */
+            ...PUSH_AUTH.filter(a => a !== '-c').flatMap(setting => ['--git-config', setting]),
+        ],
         coreDir,
     );
 }

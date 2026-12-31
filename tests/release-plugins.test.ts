@@ -421,7 +421,7 @@ describe('release-plugins', () => {
         const check = (id: string, v: string) =>
             `mabelguide: node tools/release-page.mjs check ${v} --repo /home/user/src/gameslate-${id}`;
         const listed = (id: string) =>
-            `mabelguide: node tools/release-page.mjs check-listed-tags --repo /home/user/src/gameslate-${id}`;
+            `mabelguide: node tools/release-page.mjs check-listed-tags --repo /home/user/src/gameslate-${id} --git-config credential.helper= --git-config credential.helper=!gh auth git-credential`;
         const status = (id: string) =>
             `gameslate-${id}: git status --porcelain -- package.json plugin/manifest.json release-notes/never-released.json`;
         const release = (id: string, v: string, note: string) => [
@@ -606,6 +606,22 @@ describe('release-plugins', () => {
         );
         expect(w.calls.some(c => c.args.includes('check-and-commit'))).toBe(false);
         expect(w.calls.some(c => c.args.includes('push'))).toBe(false);
+    });
+
+    it('RELPLUG-10: the listed-tags check reaches origin with the login the pull and push use', async () => {
+        const w = world();
+        await releasePlugins(args, w.deps);
+        const listed = w.calls.filter(c => c.args[1] === 'check-listed-tags');
+        expect(listed).toHaveLength(2);
+        for (const call of listed) {
+            const at = call.args.indexOf('--git-config');
+            expect(call.args.slice(at)).toEqual([
+                '--git-config',
+                'credential.helper=',
+                '--git-config',
+                'credential.helper=!gh auth git-credential',
+            ]);
+        }
     });
 
     it('RELPLUG-10: tells the check which maps this release says changed', async () => {

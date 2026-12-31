@@ -26,8 +26,17 @@ const PERSON = /[\w%+-]@(?!v?\d)[A-Za-z]/;
 
 /* the examples our rules give, and addresses that name no machine */
 const EXAMPLE_ADDRESSES = new Set(['192.168.1.250', '127.0.0.1', '0.0.0.0', '::1']);
-/* "Version 1.0.0.12" is a version, though four numbers with dots are an address's shape too */
-const V4 = /(?<!\b(?:v|ver|version|build|release)\.?\s?)\b(?:\d{1,3}\.){3}\d{1,3}\b/gi;
+/* not `\b` before the first number: "v192.168.0.9" has none, and is an address all the same */
+const V4 = /(?<!\d|\d\.)(?:\d{1,3}\.){3}\d{1,3}(?!\d)/g;
+const VERSION_WORD = /\b(?:v|ver|version|build|release)\.?\s?$/i;
+
+/* "Version 1.0.0.12" is a version, though four numbers with dots are an address's shape too. Only
+ * a small one is let through (the first number under 10, the rest under 100): no LAN, loopback,
+ * link-local, CGNAT or public address fits, so a word before an address spares nothing. */
+function isVersion(quad, before) {
+    const [first, ...rest] = quad.split('.').map(Number);
+    return VERSION_WORD.test(before) && first < 10 && rest.every(n => n < 100);
+}
 
 /* Without a digit, "a::b" and "ab::cd" are code: only a run with three groups, or two of three
  * letters or more ("dead::beef"), is taken for an address. */
@@ -43,7 +52,10 @@ function addressesIn(text) {
     const v6 = [...text.matchAll(/(?<![\w.])[\da-f:]{3,}(?!\w)/gi)]
         .map(([run]) => run.replace(/(?<!:):$/, ''))
         .filter(run => looksLikeAddress(run) || looksLikeAddress(run.replace(/^:(?!:)/, '')));
-    return [...(text.match(V4) ?? []), ...v6];
+    const v4 = [...text.matchAll(V4)]
+        .filter(m => !isVersion(m[0], text.slice(0, m.index)))
+        .map(m => m[0]);
+    return [...v4, ...v6];
 }
 
 const KINDS = [

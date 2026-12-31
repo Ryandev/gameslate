@@ -30,7 +30,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lockEntry } from './pin-plugin.mjs';
 import { NEVER_RELEASED, notesFile } from './release-page.mjs';
-import { checkFirst, checkNotes, releaseSubject } from './release-plugins-notes.mjs';
+import { PUSH_AUTH, checkFirst, checkNotes, releaseSubject } from './release-plugins-notes.mjs';
 import { folderNamesOf, sameRepoName } from './plugin-repo-names.mjs';
 import {
     checkMapsAgainstManifest,
@@ -50,11 +50,6 @@ const VERSIONED_FILES = ['package.json', 'plugin/manifest.json'];
 /* the release workflow builds, audits and uploads in about 3 minutes; 30 leaves room for a queue */
 export const RELEASE_WAIT_MS = 30 * 60 * 1000;
 export const POLL_MS = 15 * 1000;
-/*
- * Push with gh's login, as pin-plugin's `gh` calls use: the global helper here is Windows'
- * credential manager, which waits on a dialog no one sees from an agent's shell.
- */
-const PUSH_AUTH = ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential'];
 const USAGE =
     'usage: release-plugins [--remote] --summary "<text>" [--trailer "<line>"]... [--maps <id>/<game>=changed|same]... <id>...';
 

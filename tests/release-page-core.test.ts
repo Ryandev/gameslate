@@ -166,7 +166,9 @@ describe("the core's notes", () => {
 
     it('RELPAGE-11: a tag message over what Settings takes is refused before the tag', () => {
         core();
-        const long = NOTES.replace('It opens at once.', `It opens. ${'Yes. '.repeat(900)}`);
+        /* five bullets each under the line limit (RELPAGE-05), together over the tag's */
+        const bullets = Array.from({ length: 5 }, () => `- It opens. ${'Yes. '.repeat(180)}`);
+        const long = NOTES.replace('- It opens at once.', bullets.join('\n'));
         fs.writeFileSync(path.join(repo, 'release-notes/2.5.0.md'), long);
         const r = run('tag-message', '2.5.0');
         expect(r.status).toBe(1);

@@ -68,14 +68,14 @@ the signed manifests are held to the repo's by the job that signs (RELPAGE-11, 1
 - **RELPAGE-04** A heading is a game's full name from the manifest, once, with 1 to 5 bullets.
 - **RELPAGE-05** The title, "Do this first", the bullets and "Nothing you'll notice" hold no criterion id (by
   the prefixes the repo's specs and log use, so a gun called AK-47 is none; a release's own subject, which holds
-  these words, isn't read for them), no `#` with a number (but not after a word like "Player" or "Slot": "Player #1" is a place in a list), commit type, commit or Markdown, no source file's name
+  these words, isn't read for them), no `#` with a number (but not a number of one or two digits after a word like "Player" or "Slot": "Player #1" is a place in a list, "part #1155" is a ticket), commit type, commit or Markdown, no source file's name
   by the endings the check lists (a player's own `.wad` or `.exe` may be named), and no link: anything with
   `://` or `www.`, a site ending in com, org, net, io, dev or gg, or a lower case name with a dot and a path ("Dr.Mario/Luigi" is a pair of names). `_word_` is Markdown, after any mark that is no letter, digit or `_` ("(_word_)"). Nor what is
   private (`tools/release-private.mjs`): a token, a home folder on Linux, macOS or Windows whatever the case of
-  its name, a mounted drive's or a drive letter's path, an IPv4 or IPv6 address (one straight after a colon, "ip:fe80::1", too; an IPv4-shaped version after "v", "Version", "build" or "release" is a version), a machine's name (`.lan`,
+  its name, a mounted drive's or a drive letter's path, an IPv4 or IPv6 address (one straight after a colon, "ip:fe80::1", too; a four-number version after "v", "Version", "build" or "release" is a version only when its first number is under 10 and the others under 100: "Version 10.0.0.1" and "release 192.168.1.20" are addresses), a machine's name (`.lan`,
   `.local`), or `name@host`. `mabel.local` and version numbers (`sdk@0.8.0`) are neither. Marks that show
-  nothing are dropped before any of it is looked for. A line over 2,000 characters is left out unread, so a hostile one sets no work.
-  **Can't be caught:** an IPv6 address with no digit that has fewer than three groups and fewer than two of three letters or more ("a::b", "ab::cd": code reads like that), and an address written as "1.0.0.12" right after "Version".
+  nothing are dropped before any of it is looked for. A line over 2,000 characters (a bullet with its indented continuation lines counts as one) is refused: "a line too long to check", with no pattern run on it, so a hostile one sets no work.
+  **Can't be caught:** an IPv6 address with no digit that has fewer than three groups and fewer than two of three letters or more ("a::b", "ab::cd": code reads like that), and a version written as four small numbers right after "Version" (it reads as a version, not an address).
 - **RELPAGE-06** When a game's `mapsSince` moved, "Do this first" says "maps" and names the game (a plugin's
   one game needs no name), each in full. A game the last release didn't have asks for nothing, even when the
   release command is told its maps changed: nobody has built them.
@@ -110,7 +110,7 @@ the signed manifests are held to the repo's by the job that signs (RELPAGE-11, 1
 - **RELPAGE-13** A tag whose release failed reached nobody, so its changes, and the maps it asked for, belong to
   the next release that players get. Such tags are listed in the repo's `release-notes/never-released.json`, each
   with why (`{ "v2.4.0": "…" }`), and counting passes over them; it is read as committed, which is what the release's own run sees. A name
-  that is no `vX.Y.Z`, names no tag of the repo, or has an empty reason, is refused. A tag the list names that was deleted on origin stays refused (nothing is left to skip: remove the entry), and `release-page.mjs check-listed-tags` says so before the release, which `yarn release-plugins` runs (RELPLUG-10); the release run's own checkout would refuse it after the tag was pushed. `check` says which tag it counts from, and prints
+  that is no `vX.Y.Z`, names no tag of the repo, or has an empty reason, is refused. A tag the list names that was deleted on origin stays refused (nothing is left to skip: remove the entry), and `release-page.mjs check-listed-tags` says so before the release, which `yarn release-plugins` runs (RELPLUG-10) with the same gh login its pull and push use (`--git-config`), and with no prompt; a key of the list that is no `vX.Y.Z` is refused before any is asked of origin; the release run's own checkout would refuse it after the tag was pushed. `check` says which tag it counts from, and prints
   every "Left out" line, so whoever releases sees what the page won't say, and `yarn release-plugins` prints those lines, and names `never-released.json` when a check or the release run fails.
 - **RELPAGE-14** A plugin whose zip would hold no licence is refused before the tag: its repo has no `LICENSE`, or its
   sdk is from before 0.52.0, the first whose build copies it in. The core refuses to pin such a zip (LICENCE-05), when
