@@ -10,9 +10,12 @@ import {
     writeRigPlugin,
     type RigCode,
 } from '../testing/open-rig.js';
+import { sessionOn } from '@mabelguide/sources';
 import { settle } from '../testing/fake-opener.js';
 import type { LoadedPlugins } from './loader.js';
-import { CLOSE_AFTER_MS } from './engine-opener.js';
+import { createHash } from 'node:crypto';
+import { CLOSE_AFTER_MS, RETRY_FAILED_OPEN_AFTER_MS } from './engine-opener.js';
+import { SessionDoor } from './plugin-opener.js';
 
 /* The opener's states, its close and its collection, over real plugin folders and real engines, on a
  * clock the test steps (docs/specs/plugin-loading.md, step 2). */
@@ -435,5 +438,105 @@ describe('a reload keeps a running game (PLUGINLOAD-01, 02)', () => {
         h.opener.reloaded(empty);
         expect(h.opener.stateOf('demo')).toBe('described');
         expect(await h.opener.open('demo')).toMatchObject({ success: false, kind: 'not-loaded' });
+    });
+});
+
+describe('a plugin that fails to open tells the player (PLUGINLOAD-08)', () => {
+    async function failing() {
+        const h = await started();
+        const original = fs.readFileSync(path.join(h.dir, 'live.js'), 'utf8');
+        fs.appendFileSync(path.join(h.dir, 'live.js'), '// changed\n');
+        const tryOnce = async () => {
+            h.clock.advance(RETRY_FAILED_OPEN_AFTER_MS);
+            return h.opener.open('demo');
+        };
+        return { h, original, tryOnce };
+    }
+
+    it('PLUGINLOAD-08: nothing is said at two failures, one notice at the third, and one log line for a reason', async () => {
+        const { h, tryOnce } = await failing();
+        await tryOnce();
+        await tryOnce();
+        expect(h.rig.notices).toEqual([]);
+        await tryOnce();
+        await tryOnce();
+        await tryOnce();
+        expect(h.rig.notices).toHaveLength(1);
+        expect(h.rig.notices[0]).toContain('demo');
+        expect(h.rig.lines.filter(l => l.includes('could not be opened'))).toHaveLength(1);
+    });
+
+    it('PLUGINLOAD-08: the notice is taken back when the plugin opens again', async () => {
+        const { h, original, tryOnce } = await failing();
+        for (let i = 0; i < 3; i++) await tryOnce();
+        fs.writeFileSync(path.join(h.dir, 'live.js'), original);
+        expect((await tryOnce()).success).toBe(true);
+        expect(h.rig.notices).toEqual([expect.stringContaining('demo'), null]);
+    });
+
+    it('PLUGINLOAD-08: a failure of an old file does not hold up an update (the wait is by plugin and file)', async () => {
+        const { h, tryOnce } = await failing();
+        await tryOnce();
+        const live = fs.readFileSync(path.join(h.dir, 'live.js'), 'utf8');
+        const manifestFile = path.join(h.dir, 'manifest.json');
+        const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+        /* an update: new bytes under a manifest that names them, loaded again */
+        const updated = `${live}// updated\n`;
+        fs.writeFileSync(path.join(h.dir, 'live.js'), updated);
+        manifest.code.sha256 = createHash('sha256').update(updated).digest('hex');
+        manifest.version = '1.0.1';
+        fs.writeFileSync(manifestFile, JSON.stringify(manifest));
+        const next = await loadRigPlugins(h.root);
+        h.setLoaded(next);
+        h.opener.reloaded(next);
+        expect((await h.opener.open('demo')).success).toBe(true);
+    });
+});
+
+describe('a reader holds the engine while it reads (PLUGINLOAD-12)', () => {
+    it('PLUGINLOAD-12: a plugin that declines for 60 seconds after a restart is read again, on the one engine', async () => {
+        const root = newRigRoot();
+        writeRigPlugin(root);
+        const door = new SessionDoor();
+        const loaded = await loadRigPlugins(root, undefined, door);
+        const rig = openRigOver(() => loaded);
+        door.bind(rig.opener);
+        const routed = loaded.sources[0];
+        if (!routed) throw new Error('no source');
+        /* the first session is real, then it dies and new ones are declined for 60 s, which outlasts
+         * the 30 s close */
+        let dead = false;
+        let declineUntil = 0;
+        const plugin = {
+            ...routed,
+            createSession: (m: Parameters<typeof routed.createSession>[0]) => {
+                if (rig.clock.now() < declineUntil) {
+                    /* the call still goes through the route, as a plugin's own decline does */
+                    routed.createSession(m)?.close();
+                    return null;
+                }
+                const made = routed.createSession(m);
+                return made && { ...made, switchedOff: () => (dead ? { retryInMs: 0 } : null) };
+            },
+        };
+        expect((await rig.opener.open('demo')).success).toBe(true);
+        const session = sessionOn(plugin, { ...rigMemory(), isGone: () => false }, () =>
+            rig.clock.now(),
+        );
+        if (!session) throw new Error('the first session was declined');
+        dead = true;
+        declineUntil = rig.clock.now() + 60_000;
+        let read = false;
+        for (let at = 0; at < 300_000 && !read; at += 200) {
+            rig.clock.advance(200);
+            await settle();
+            if (rig.clock.now() >= declineUntil) dead = false;
+            read = session.poll() !== null;
+        }
+        expect(read).toBe(true);
+        expect(rig.engines).toHaveLength(1);
+        session.close();
+        rig.clock.advance(CLOSE_AFTER_MS);
+        expect(rig.opener.stateOf('demo')).toBe('described');
     });
 });

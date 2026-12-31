@@ -249,6 +249,7 @@ function partOf(
               createSession: (memory: GameMemory) =>
                   route.createSession({ pluginId, gameId: source.gameId }, memory),
               switchedOff: () => route.switchedOff(pluginId),
+              holdWhileRead: () => route.holdWhileRead(pluginId),
           }))
         : inspected.live.sources;
     const part: LoadedPlugins = {

@@ -9,6 +9,7 @@ import { LIVE_ENGINE_MAX_BYTES, loadQuickJs } from '@mabelguide/sdk/host';
 import { posixHost } from '../game-folders/folder-host.js';
 import { EnginePluginOpener, type OpenClock } from '../plugins/engine-opener.js';
 import { loadPlugins, type LoadedPlugins } from '../plugins/loader.js';
+import type { SessionRoute } from '../plugins/plugin-opener.js';
 
 /* A real plugin folder with a small script, loaded as the daemon loads it, and an opener over it on
  * a clock the test steps, making real engines it can count (docs/specs/plugin-loading.md, step 2). */
@@ -117,12 +118,13 @@ const GAME_FOLDERS = {
     buildFoldersProblem: null,
 };
 
-export const loadRigPlugins = (root: string, previous?: LoadedPlugins) =>
+export const loadRigPlugins = (root: string, previous?: LoadedPlugins, route?: SessionRoute) =>
     loadPlugins([root], {
         coreVersion: '9.9.9',
         log: () => undefined,
         gameFolders: GAME_FOLDERS,
         ...(previous ? { previous } : {}),
+        ...(route ? { route } : {}),
     });
 
 /** A memory that reads one byte at any address. */
@@ -191,6 +193,8 @@ export interface OpenRig {
     collected: { count: number };
     lines: string[];
     problems: string[];
+    /** what the opener told the player, in order: a notice, or null when it was taken back */
+    notices: Array<string | null>;
 }
 
 /** An opener over `loaded`, with real engines it counts. */
@@ -200,9 +204,11 @@ export function openRigOver(loaded: () => LoadedPlugins): OpenRig {
     const collected = { count: 0 };
     const lines: string[] = [];
     const problems: string[] = [];
+    const notices: Array<string | null> = [];
     const opener = new EnginePluginOpener({
         loaded,
         log: line => lines.push(line),
+        say: notice => notices.push(notice),
         onProblem: (record, _said, call) => problems.push(`${record.source}:${call}`),
         clock,
         collect: () => {
@@ -214,5 +220,5 @@ export function openRigOver(loaded: () => LoadedPlugins): OpenRig {
             return engine;
         },
     });
-    return { opener, clock, engines, collected, lines, problems };
+    return { opener, clock, engines, collected, lines, problems, notices };
 }

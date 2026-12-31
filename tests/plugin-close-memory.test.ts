@@ -41,26 +41,30 @@ interface Run {
 }
 
 describe('the memory of a closed engine (PLUGINLOAD-13)', () => {
-    it('PLUGINLOAD-13: plugins opened and closed in the shipped daemon, with no --expose-gc, give back their engines', async () => {
-        const child = await bundleChild();
-        const env = { ...process.env };
-        delete env.NODE_OPTIONS;
-        const out = execFileSync(process.execPath, [child], {
-            env,
-            encoding: 'utf8',
-            timeout: 120_000,
-        });
-        const line = out.trim().split('\n').at(-1) ?? '';
-        const run: Run = JSON.parse(line);
-        /* shipped: no flag on the command line, so no `gc` to call */
-        expect(run.hadGcFlag).toBe(false);
-        expect(run.states).toEqual(Array(6).fill('described'));
-        const held = run.open - run.baseline;
-        fs.writeFileSync(path.join(OUT_DIR, 'last-run.json'), line);
-        /* six engines of 16 MB each were there to give back (a little short for the rounding) */
-        expect(held).toBeGreaterThan(80);
-        /* about the closed engines' size comes back */
-        expect(run.open - run.after).toBeGreaterThan(0.7 * held);
-        expect(run.reopened).toBe(true);
-    }, 150_000);
+    it.each([[[]], [['polled']]])(
+        'PLUGINLOAD-13: plugins opened and closed in the shipped daemon, with no --expose-gc, give back their engines (child args %j)',
+        async (args: string[]) => {
+            const child = await bundleChild();
+            const env = { ...process.env };
+            delete env.NODE_OPTIONS;
+            const out = execFileSync(process.execPath, [child, ...args], {
+                env,
+                encoding: 'utf8',
+                timeout: 120_000,
+            });
+            const line = out.trim().split('\n').at(-1) ?? '';
+            const run: Run = JSON.parse(line);
+            /* shipped: no flag on the command line, so no `gc` to call */
+            expect(run.hadGcFlag).toBe(false);
+            expect(run.states).toEqual(Array(6).fill('described'));
+            const held = run.open - run.baseline;
+            fs.writeFileSync(path.join(OUT_DIR, 'last-run.json'), line);
+            /* six engines of 16 MB each were there to give back (a little short for the rounding) */
+            expect(held).toBeGreaterThan(80);
+            /* about the closed engines' size comes back */
+            expect(run.open - run.after).toBeGreaterThan(0.7 * held);
+            expect(run.reopened).toBe(true);
+        },
+        150_000,
+    );
 });

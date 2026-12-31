@@ -971,6 +971,10 @@ describe('a route for the sessions', () => {
                 calls.push(`off ${pluginId}`);
                 return { retryInMs: 7 };
             },
+            holdWhileRead: (pluginId: string) => {
+                calls.push(`hold ${pluginId}`);
+                return () => undefined;
+            },
         };
         const lines: string[] = [];
         const loaded = await loadPlugins([root], {

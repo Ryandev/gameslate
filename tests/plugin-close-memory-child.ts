@@ -5,6 +5,7 @@ import {
 import {
     loadRigPlugins,
     newRigRoot,
+    rigMemory,
     StepClock,
     writeRigPlugin,
 } from '../packages/daemon/src/testing/open-rig.js';
@@ -40,6 +41,18 @@ async function main(): Promise<void> {
         const opened = await opener.open(id);
         if (!opened.success) throw new Error(`${id} did not open: ${opened.kind}`);
     }
+    /* the variant where each plugin made a session and was polled before it ended: the memory must
+     * come back whatever the sessions held */
+    if (process.argv[2] === 'polled')
+        for (const id of ids) {
+            const session = opener.createSession(
+                { pluginId: id, gameId: `${id}-game` },
+                rigMemory(),
+            );
+            if (!session) throw new Error(`${id} declined a session`);
+            for (let i = 0; i < 5; i++) session.poll();
+            session.close();
+        }
     const open = external();
     clock.advance(CLOSE_AFTER_MS);
     const states = ids.map(id => opener.stateOf(id));

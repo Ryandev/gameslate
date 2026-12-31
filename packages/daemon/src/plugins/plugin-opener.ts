@@ -37,6 +37,9 @@ export interface SessionRoute {
         memory: GameMemory,
     ): PluginSession | null;
     switchedOff(pluginId: string): SwitchedOff | null;
+    /** keeps the plugin's engine open for as long as a reader's session on it lives, whether or not
+     * the plugin has a session at that moment (PLUGINLOAD-12); the returned call lets go, once */
+    holdWhileRead(pluginId: string): () => void;
 }
 
 /** A route made before the opener it ends in: the loader runs before the daemon's readers exist. */
@@ -56,6 +59,10 @@ export class SessionDoor implements SessionRoute {
 
     switchedOff(pluginId: string): SwitchedOff | null {
         return this.bound(pluginId).switchedOff(pluginId);
+    }
+
+    holdWhileRead(pluginId: string): () => void {
+        return this.bound(pluginId).holdWhileRead(pluginId);
     }
 
     private bound(pluginId: string): SessionRoute {

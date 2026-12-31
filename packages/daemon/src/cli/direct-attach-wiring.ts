@@ -35,6 +35,7 @@ export function newDirectAttach(
     const opener = new EnginePluginOpener({
         loaded: () => control().loadedPlugins(),
         log,
+        say: (notice, onlyIf) => daemon.reportUnsupported(notice, onlyIf),
         ...(onProblem ? { onProblem } : {}),
     });
     door.bind(opener);
