@@ -260,9 +260,9 @@ None. No page has a form, stores anything or loads anything from another address
 - **SITE-37** The drawn device round a picture is at its full size from the start, on every page: each
   kind of device has its own fixed shape, and the picture fills it from the top. Until a picture comes its
   screen is dark, with nothing turning; when it lands nothing moves, and one that never comes leaves the
-  frame as it was. _(the maintainer, 2026-12-29: "they start with no height & then grow (looks weird)";
-  checked in Chromium and WebKit, at 390 and 1280 px, by `node tools/ui-check-frames.mjs`; the demo
-  page's check runs its Chromium half)_
+  frame as it was. No picture runs past the hole in its frame. _(the maintainer, 2026-12-29: "they start with no height & then grow (looks weird)";
+  checked in Chromium and WebKit, at 390 and 1280 px, by `node tools/ui-check-frames.mjs`, which a pull
+  request that touches the site runs in both; the demo page's check runs its Chromium half)_
 - **SITE-38** The published site's tab pictures come from the public repository `mabelguide/site-pictures`,
   which holds nothing else: the 8 files by name, at one commit named here, each held to the sha256 kept here
   (`tools/site/fetch-tab-pictures.mjs`). A file that differs or is missing stops the publishing, with
@@ -285,6 +285,9 @@ None. No page has a form, stores anything or loads anything from another address
 - **SITE-45** Back closes a game's window and stays on the page. Closed any other way, the window leaves no step
   in the history.
 - **SITE-46** On a phone a "partly" line has at least 24 px to press, and 34 where no other is beside it.
+
+- **SITE-47** No page of the site, nor a game's window, asks the site for a picture that is not there. It is served
+  below a folder, as GitHub Pages does it. _(the lead session, 2026-12-31: a game's window in WebKit asked for seven)_
 
 SITE-41 to 46 are checked in Chromium and WebKit, at 360, 390 and 430 px, by `node tools/ui-check-site-phone.mjs`; the
 demo page's check runs it at 390 px, with the Back of SITE-45 held 300 ms and each next page 600 at 390 and 820 px, so

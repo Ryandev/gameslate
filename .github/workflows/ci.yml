@@ -171,6 +171,26 @@ jobs:
         working-directory: mabel
         run: node tools/ui-check-demo-page.mjs
 
+      # the site in Safari's engine too (SITE-37, SITE-41 to 47): WebKit is fetched only for a pull
+      # request that touches the site or these checks, as above (#1005)
+      - name: Install WebKit, when the site is touched
+        id: site
+        if: github.event_name == 'pull_request'
+        working-directory: mabel
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          touched="$(git diff --name-only "$PR_BASE...HEAD" -- tools/site 'tools/ui-check-site*' tools/ui-check-frames.mjs)"
+          if [ -z "$touched" ]; then echo "The site is not touched."; exit 0; fi
+          echo "touched=yes" >> "$GITHUB_OUTPUT"
+          yarn playwright install --with-deps webkit
+        timeout-minutes: 5
+
+      - name: Check the site in Chromium and WebKit
+        if: steps.site.outputs.touched == 'yes'
+        working-directory: mabel
+        run: node tools/ui-check-frames.mjs && node tools/ui-check-site-phone.mjs
+
   # the unit tests, each file in exactly one shard (vitest deals them out by a hash of the path).
   # Some tests skip themselves when what they read is missing, so every shard has what a whole run
   # had: the history and its tags (SITE-12), `dist`, the demo build's Freedoom 1 and Chromium
