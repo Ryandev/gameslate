@@ -571,9 +571,9 @@ describe('the Ship of Harkinian page', () => {
 });
 
 describe('the AI statement', () => {
-    const full = sectionOf('README.md', 'How AI is used here');
+    const full = sectionOf('docs/how-ai-is-used.md', 'How AI is used here');
 
-    it('SITE-17: the README says what Claude did, what the maintainer does, and what to check', () => {
+    it('SITE-17: the statement says what Claude did, what the maintainer does, and what to check', () => {
         for (const said of [
             /^How AI is used here Most of Mabel is written with AI/,
             /written with Claude Code, Anthropic's coding assistant/,

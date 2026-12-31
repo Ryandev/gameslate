@@ -32,6 +32,10 @@
     {
       "path": "^tools/site/assets/(both\\.(jpg|mp4)|game\\.jpg|map\\.jpg)$",
       "why": "the front page's opening: our own recording of our demo playing Freedoom (BSD), whose licence and credits the site serves (DEMO-10)"
+    },
+    {
+      "path": "^docs/pictures/devices\\.png$",
+      "why": "the README's picture: the site's own drawn screens showing Freedoom (BSD), a free game, and Mabel's own pages of it (README-03)"
     }
   ]
 }

@@ -45,7 +45,7 @@ const p = (...sentences) => `<p>${sentences.join(' ')}</p>`;
 const ol = (...items) => `<ol>${items.map(i => `<li>${i}</li>`).join('')}</ol>`;
 const ul = (...items) => `<ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
 
-/* sources: README.md "Install", deploy/windows/Mabel.iss (WelcomeLabel2), README-tester.md,
+/* sources: README.md "Install", docs/install-windows.md, deploy/windows/Mabel.iss (WelcomeLabel2), README-tester.md,
  * deploy/linux/install.sh, install-release.sh (the entry in Steam: STEAMENTRY-07) */
 const install = release => ({
     id: 'install',
@@ -110,7 +110,7 @@ ${p('Tap a game there to see what you get, which version you need and how it was
 ${p(`Yours isn’t there? ${link(DISCORD_URL, 'Vote for it on Discord')}.`)}`,
 });
 
-/* sources: README.md "Install" (Windows), windows-games.md, windows-memory.md; the PC games and
+/* sources: docs/install-windows.md, windows-games.md, windows-memory.md; the PC games and
  * their versions are the support data's (SITE-11), and the emulators' only while the app reads them */
 function windows(support, { readsEmulators }) {
     const ports = windowsPcGames(support).map(g => `${esc(g.name)} ${inWords(g.versions)}`);
@@ -147,7 +147,7 @@ const copy = () => ({
 ${p('No game files are included either. The maps and pictures are made on your PC, from your copy.')}`,
 });
 
-/* sources: game-notes.mjs, README.md "Install" ("It doesn't check mods") */
+/* sources: game-notes.mjs, docs/install-windows.md ("It doesn't check mods") */
 const mods = () => ({
     id: 'mods',
     q: 'Can I use mods or a randomizer?',
@@ -200,7 +200,7 @@ ${ul(
 ${p(`Both ways, ${n} checks that the new version is really ours. ${link(SAFETY_URL.updates, 'How it checks')}`)}`,
 });
 
-/* sources: the README's "How AI is used here", which holds the whole statement and its figures.
+/* sources: docs/how-ai-is-used.md, which holds the whole statement and its figures.
  * SITE-36's tests hold each check below to a run the repository has. */
 const ai = () => ({
     id: 'ai',

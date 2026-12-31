@@ -413,7 +413,7 @@ describe("a new plugin's machine settings", () => {
 
     it("TEMPLATE-11: its README carries the core's disclaimer and a link to its own issues", () => {
         const readme = fs.readFileSync(path.join(scaffold('claim'), 'README.md'), 'utf8');
-        const core = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+        const core = fs.readFileSync(path.join(ROOT, 'docs/credits.md'), 'utf8');
         const disclaimer =
             /## Disclaimer\n\n([\s\S]*?)\n\nIf you hold rights/.exec(core)?.[1] ?? '';
         expect(disclaimer).toContain('unofficial');
