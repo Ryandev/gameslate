@@ -40,6 +40,7 @@ import {
     inspectForInstall,
     loadPlugins,
     packProvidersOf,
+    packSourceOf,
     type LoadedPlugins,
     type LoadOptions,
 } from '../plugins/loader.js';
@@ -93,7 +94,7 @@ function savedHidden(paths: Paths): ReadonlySet<string> {
 /** The loaded packs, served with the mission labels extracted on this PC. */
 function packCatalogOf(plugins: LoadedPlugins, paths: Paths): PackCatalog {
     return new PackCatalog(
-        plugins.packs,
+        packSourceOf(plugins),
         plugins.assets.keys(),
         localMissionLabels(paths.localAssetsDir),
         packProvidersOf(plugins.plugins),

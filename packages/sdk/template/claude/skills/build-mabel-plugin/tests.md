@@ -147,9 +147,6 @@ Read before you write the plugin's tests.
   directly, and let a route's `expect` check what the daemon actually sends.
 - **Pin known-undrawn maps in the projection test** by name rather than loosening the bound, so a
   new failure still names its map (2026-12-05).
-- **Mutation scripts: check each run loaded its test file and reports a test count.** A file that
-  fails to load reads as a caught mutant (2026-12-25), and zsh doesn't word-split unquoted
-  variables, so a script given `$T="a b"` ran zero tests and looked like a pass (2026-12-05).
 - **Env-var names for ROM-gated tests are per game:** `BH_ROM` was taken by Body Harvest when
   Bomberman Hero needed one (2026-12-05).
 - **A mutation never uses an empty replacement.** Reverting it matches the empty string at offset
@@ -160,9 +157,10 @@ Read before you write the plugin's tests.
 - **Expected pixels in tests follow the port's rounding.** A Python-faithful port rounds half to
   even (401.25 → 401.2): write the expected numbers out rather than computing them with
   `Math.round` (2026-12-05).
-- **Run a mutation's test green first, and alone.** A test that already fails "kills" every mutant (TS2, 2026-12-05; two more
-  games since), so the script stops on a red run. Nothing else tests, builds or probes in that folder meanwhile, or it reads the broken code
-  (2026-12-30).
+- **A script that breaks the code to prove a test stops on a red start, on a text it can't find and on a run with no test count.** A test that already fails
+  "catches" everything, and so does a file that fails to load; a run from the wrong folder catches nothing. Give it a long test timeout, a way to stop one
+  case, and the folder to itself: a disc test or a probe beside it reads the broken code. Run it again after the last fix. At least six games have made one
+  of these slips (by 2026-12-31).
 - **`describe.skipIf` still runs the describe body.** Work done there (opening the gated input)
   throws on a fresh clone before the skip applies. Build gated data lazily inside the tests.
 - **Round as the published data did.** Means of integer corners land exactly on .x5; JavaScript's
@@ -210,7 +208,6 @@ Read before you write the plugin's tests.
   distance test needs a row per axis, up and down included (2026-12-23).
 - **A test over a run checks that the run finished,** or a replay that lost its way passes. Compare
   with the game's own totals, and note when a menu shows only its first page.
-- **A mutation run on a loaded machine needs a long test timeout,** or timeouts count as caught.
 - **"Another X near here" needs the case where the only X near is the thing itself,** and "leads to
   another floor" the case that lands on the same floor. A pit beside its own start read "Way through",
   and the test asked for that (mabelguide-shipofharkinian, 2026-12-25).
@@ -264,8 +261,10 @@ Read before you write the plugin's tests.
   wording stopped a release at its last step (2026-12-26).
 - **Try a mark or a name at the normal spoiler level, on an early save,** not only at "everything": the
   ring round Next passed every test there and was missing on three of six real saves (2026-12-26).
-- **A test that skips places by a pattern lists what it skipped.** One left out every place ending in
-  `_lair`, and with them a throne room whose label still named its king (2026-12-26).
+- **A test that skips something lists what it skipped.** One left out every place ending in `_lair`, and with them a throne room whose label still named its
+  king; one that passed over whatever is held back passed over every spoiler: read each row at the very count that opens it (2026-12-31).
+- **`evaluate` answers `met`, `unmet` or `unknown`, never true or false,** so `=== true` holds nothing. A test that something is absent first finds something
+  present (Spyro the Dragon, 2026-12-31).
 - **Hold the pack's JSON under a named size in a test.** An entry per pickup took one pack from 314 to
   1,313 KB, which a phone reads at every wake, and no check saw it (2026-12-26).
 - **A sweep over cards tests the reveals, not the words:** assert each number, each text and each "any of
@@ -395,8 +394,9 @@ Read before you write the plugin's tests.
 - **Made-up data holds one of each case a rule tells apart, with its lists far from each other.** Final Fantasy VI's cartridge had only
   the plainest kind of dark, Super Metroid's only one state a room, and rules broken on purpose passed; two rooms' lists that overlapped
   put pins in the wrong room (2026-12-30).
-- **A made-up game in a test never takes its behaviour from the table the code reads** (Metroid Prime, 2026-12-29): it can't
-  show that table wrong. Give it a list of its own, read off the disc: what raises and what drops each flag.
+- **A test never takes what it expects, or a made-up game's behaviour, from the table or constant the code reads:** it can't show that wrong. Write the
+  number the run or the disc showed. With its constant gone, one became `undefined`, a default stepped in and it passed (Metroid Prime, Resident
+  Evil, Breath of Fire IV, by 2026-12-31).
 - **A tip's words and its Needs say one fact twice, so test one against the other** (Metroid Prime, 2026-12-29): a list of
   phrases ("charged beam", "white door") with the item each takes, held against every place, found eight that listed too little.
 - **Every step of the walkthrough has a place on the Map or a reason written in a test's list.** Late in Metroid Prime, Next
@@ -416,7 +416,6 @@ Read before you write the plugin's tests.
 - **A search cut short by `head` can't say "nothing clears it":** count the matches first, then read them all (2026-12-29). A script
   whose list is meant to be read whole prints all of it, or says how many lines it left out.
 - **The gaming PC's check has no `node_modules` folder:** a test that needs a file of the sdk asks `createRequire(...).resolve` for it (2026-12-29).
-- **A mutation that passes may not have been made:** nine did, run from the wrong folder. Have the script stop when its text isn't found (2026-12-29).
 - **A last step the save has no mark for needs a `done` that can't hold while its story is played,** where detours come after it in the list: with no
   `done` at all, Next loses it once a detour is done (Resident Evil 2, 2026-12-29).
 - **Tally keys against locks over recorded saves:** keys taken less doors opened must be the game's own count. It found a door

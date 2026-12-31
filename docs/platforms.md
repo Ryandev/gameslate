@@ -319,7 +319,7 @@ installs it, started through `deploy/xbox360-mabel`. One game proves it: Sonic U
   and community cheat tables are leads, each address confirmed on the game's own screen in three
   snapshots from shared saves; attract demos count too.
 
-## Super Nintendo (Snes9x): a proposal
+## Super Nintendo (Snes9x)
 
 `platforms/snes/` reads the console's 128 KB of work RAM inside Snes9x, RetroArch's core:
 
@@ -332,6 +332,13 @@ installs it, started through `deploy/xbox360-mabel`. One game proves it: Sonic U
   through the cartridge's own header: its blocks for 00:8000 to 00:FFFF must lead to the bytes the
   header was found in. The table then names RAM three ways (7E, 7F and 00:0000 to 00:1FFF), which
   must agree. It is the table the emulator itself reads through, so it names the live RAM, not a copy.
+- **An SA-1 cartridge** (`sa1-areas.ts`) has two areas more, which a plugin reads by the console's own
+  addresses, like work RAM: the chip's 2 KB, `0x003000` to `0x0037FF`, and the cartridge's RAM from
+  `0x400000`, as much as its header says (32 KB in Super Mario RPG). The same table names them: block 3
+  of banks 00 to 3F and 80 to BF, and banks 40 to 43. Snes9x keeps both in rooms it asks for anew with
+  each cartridge, so their place is taken from the table for every read, never kept as work RAM's is.
+  Only Snes9x 1.63 was checked. Others lay the banks past the cartridge's RAM out differently, so only the banks its size needs are
+  looked at. A header that says more than 128 KB is refused: Snes9x 1.60 has no more room than that.
 - **Another game loaded**, or the same one again, in the same RetroArch: every read checks that the
   table still names the same RAM and leads to this cartridge's header, wherever that is now. It reads
   on when only the cartridge moved. Otherwise it gives nothing, and after five seconds in a row says
@@ -343,13 +350,19 @@ installs it, started through `deploy/xbox360-mabel`. One game proves it: Sonic U
 - **Checked** on 2026-12-30, the same RetroArch on Linux: a game closed and loaded again. The cartridge
   moved and the work RAM didn't. The session ended about five seconds after the close, and the game
   was read again about five seconds after it was back.
+- **Checked** on 2026-12-31 with Super Mario RPG, on Linux. In Snes9x 1.63's core alone, at six points from power-on to the name's
+  page, all of the three areas equal what the core itself gives (its save memory and its save state), the first and last byte of each
+  among them. In RetroArch on the gaming PC, from a save of our own, the room, where he stands and a mark of the story agreed with the
+  game's screen in three pictures, and nothing beside the areas was read. Both areas took 0.14 ms a time.
 - **Not checked:** RetroArch on Windows, standalone Snes9x on Linux, a HiROM cartridge in a real
   emulator (a fake one only).
 - **Not read:** standalone Snes9x on Windows, though its program's name is known, so that no plugin takes it
   for a game.
 - **Not handled:** other emulators (bsnes, Mesen), cartridges in a `.zip` or `.7z`, attaching over
-  network commands, SA-1 and Super FX cartridges (refused, by the header's chips byte), ExHiROM (its
+  network commands, Super FX cartridges (refused, by the header's chips byte), ExHiROM (its
   header is elsewhere in the file), a HiROM cartridge of 256 KB or less (its address repeats in the
-  table more often than a search may answer), and RetroArch's run-ahead with a second instance: the
+  table more often than a search may answer), a game that pages another megabyte of its cartridge into
+  00:8000 (an SA-1's can: it isn't found, or reads as gone, and nothing wrong is given), and RetroArch's run-ahead with a second instance: the
   game then runs in two cores, and the message says so.
-- Its row in `memory-offsets.md` is a draft and waits on the maintainer; until then no Super Nintendo plugin ships.
+- Its row in `memory-offsets.md` was agreed by the maintainer on 2026-12-31. The first two releases (0.1.0 and
+  0.2.0) went out before that, on a yes to the repo alone: before a new console's first tag, look for its row's "Decided".

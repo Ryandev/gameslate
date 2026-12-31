@@ -20,6 +20,7 @@ export const SNES_HEADER_ADDRESS = 0xffc0;
 const TITLE_BYTES = 21;
 const MAP_MODE = 0x15;
 const CHIPS = 0x16;
+const RAM_SIZE = 0x18;
 const VERSION = 0x1b;
 const COMPLEMENT = 0x1c;
 const CHECKSUM = 0x1e;
@@ -50,6 +51,8 @@ export interface SnesRom {
     readonly version: number;
     /** a second processor that maps memory its own way, or null */
     readonly coprocessor: string | null;
+    /** how much RAM the cartridge has of its own, as the header says */
+    readonly cartridgeRamBytes: number;
     /** the 64 bytes the console sees at 00:FFC0 */
     readonly header: Uint8Array;
 }
@@ -65,12 +68,15 @@ function headerAt(head: Uint8Array, at: number, modes: readonly number[]): SnesR
         .replace(/[^A-Za-z0-9]+/g, '-')
         .replace(/^-|-$/g, '');
     const chips = v.getUint8(CHIPS);
+    const ramSize = v.getUint8(RAM_SIZE);
     return {
         title: title || UNTITLED,
         checksum,
         version: v.getUint8(VERSION),
         coprocessor:
             (chips & 0xf) >= FIRST_COPROCESSOR ? (COPROCESSORS.get(chips >> 4) ?? null) : null,
+        /* a power of two, in kilobytes: 5 is 32 KB, and 0 is none */
+        cartridgeRamBytes: ramSize === 0 ? 0 : 1024 * 2 ** ramSize,
         header,
     };
 }

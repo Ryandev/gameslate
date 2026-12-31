@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Platform } from '@mabelguide/sources';
+import type { ConsoleImage, Platform } from '@mabelguide/sources';
 import { CODES_FLAGS } from './common/codes-report.js';
 import { FIND_FLAGS, runFind } from './common/find-run.js';
 import { platformOfSeries, type SeriesReading } from './common/snapshot-series.js';
@@ -50,19 +50,26 @@ export function driveConsole(
     return known;
 }
 
+/** The game image `file` is; undefined when no console reads it. */
+export function findImage(file: string, platforms: readonly Platform[]): ConsoleImage | undefined {
+    const args = [path.resolve(file)];
+    for (const platform of platforms) {
+        const image = platform.identify(args);
+        if (image) return image;
+    }
+    return undefined;
+}
+
 /** What a plugin's manifest pins `file` by, as a build of kind `image` (SETTINGS-49): its build
  * id and its sha1 in the console's own form (an N64 ROM's in big-endian order whatever the dump's,
- * a PS1 disc's data track); throws when no console reads it. */
+ * a PS1 disc's data track). */
 export async function imagePinOf(
     file: string,
     platforms: readonly Platform[],
 ): Promise<{ id: string; sha1: string }> {
-    const args = [path.resolve(file)];
-    for (const platform of platforms) {
-        const image = platform.identify(args);
-        if (image) return { id: image.buildId, sha1: await image.sha1() };
-    }
-    throw new Error(`${path.basename(file)} isn't a game image any console reads`);
+    const image = findImage(file, platforms);
+    guard(image, `${path.basename(file)} isn't a game image any console reads`);
+    return { id: image.buildId, sha1: await image.sha1() };
 }
 
 /** The platform whose game `file` is ("n64", "psx"), or undefined when none reads it. */
