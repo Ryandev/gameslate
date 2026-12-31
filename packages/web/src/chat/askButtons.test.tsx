@@ -10,6 +10,8 @@ import { AskAction } from '../widgets/GuideBits.js';
 import { MissionsPanel } from '../panels/MissionsPanel.js';
 import { CollectiblesSheet } from '../panels/CollectiblesSheet.js';
 import { NudgeCard } from './NudgeCard.js';
+import { MapTopBar } from '../map/MapChrome.js';
+import { MapPlaceholder } from '../panels/ShellChrome.js';
 import { SpotPopover } from '../map/SpotPopover.js';
 import { packData, pin, state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';
@@ -239,6 +241,41 @@ const ASKING: readonly Asking[] = [
         ),
         words: /Continue in Chat|Where next\?/,
     },
+    {
+        site: 'the Map: Nudge',
+        page: () => (
+            <MapTopBar
+                floors={[]}
+                activeFloorId="f1"
+                onSelectFloor={noop}
+                noteActive={false}
+                onNote={noop}
+                nudgeActive={false}
+                onNudge={noop}
+                place={{ title: 'Town' }}
+                optionsOpen={false}
+                onToggleOptions={noop}
+            />
+        ),
+        words: /^Nudge$/,
+    },
+    {
+        site: 'a place with no map: Nudge',
+        page: () => (
+            <MapPlaceholder
+                locationTitle="Forest"
+                locationLabel="Forest"
+                hasGame
+                phase="in_stage"
+                mapStatus="ready"
+                mapBuild="not-offered"
+                mapsJob={null}
+                nudgeCard={null}
+                onNudge={noop}
+            />
+        ),
+        words: /^Nudge$/,
+    },
 ];
 
 function drawn(c: Asking, around: (page: ReactElement) => ReactElement) {
@@ -300,7 +337,7 @@ describe('CHAT-13: a button that only asks the chat needs an AI', () => {
  * a tap by one of the chat-asking callbacks must be drawn inside <AskOnly>, or in a function that
  * calls useCanAsk: checked per element, not per file. Chat's own panel is the one place that asks. */
 const ASKING_HANDLER =
-    /\b(onAsk|askCompanion|onContinueNudgeInChat|onAskAiAboutSpot|askAiAboutSpot|guide\.ask)\b/;
+    /\b(onAsk|askCompanion|onContinueNudgeInChat|onAskAiAboutSpot|askAiAboutSpot|onNudge|guide\.ask)\b/;
 const CHATS_OWN = ['panels/ChatPanel.tsx'];
 
 function sources(dir: string): string[] {

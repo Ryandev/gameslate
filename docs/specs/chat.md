@@ -62,8 +62,10 @@
   feeds once for the page; the buttons come as soon as an AI is set up, and go when it is
   removed, with no reload. The room a hidden button leaves closes up: a row left with nothing in
   it takes no height, margin or rule (no empty row at a card's foot). Chat's own tab stays, with
-  its note (CHAT-05): that is where a player learns the chat exists. The Map's Nudge button stays
-  too: with no AI it still answers, with the registry's offline hint and the note (CHAT-05).
+  its note (CHAT-05): that is where a player learns the chat exists. The Map's Nudge button, and
+  the one a place with no map draws, wait for an AI too. _(the maintainer, 2026-12-31, "like hide
+  it behind an AI api key being set", replacing the earlier choice to keep it with an offline
+  hint: 50 of 58 games had no such hint, and Next says what to do without an AI.)_
   A test lists every asking button (`chat/askButtons.test.tsx`), and a scan fails a file that
   draws one without reading the decision; `tools/ui-check-ask-hidden.mjs` measures it in the
   built CSS. _(#692: "do you think we should hide the ask in chat if its not setup?")_
