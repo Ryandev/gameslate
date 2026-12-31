@@ -608,7 +608,8 @@ describe('the command line', () => {
         } finally {
             /* by the recorded pid, never by name */
             if (pidExists(waiterPid)) process.kill(waiterPid, 'SIGTERM');
-            if (pidExists(parent.pid)) process.kill(parent.pid, 'SIGTERM');
+            if (parent.pid !== undefined && pidExists(parent.pid))
+                process.kill(parent.pid, 'SIGTERM');
         }
     }, 90_000);
 
