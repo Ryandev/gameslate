@@ -11,8 +11,12 @@ import {
 
 const WASM_FILE = 'quickjs.wasm';
 
-/** The QuickJS engine: the copy next to the daemon's bundle, else the installed package's. */
-export async function loadQuickJs(): Promise<QuickJSWASMModule> {
+/* The engine's bytes, read once: every open makes a module of its own from them (PLUGINLOAD-15), so
+ * an open does not read the file again. */
+let engineBytes: ArrayBuffer | null = null;
+
+function readEngineBytes(): ArrayBuffer {
+    if (engineBytes) return engineBytes;
     const here = path.dirname(fileURLToPath(import.meta.url));
     const bundled = path.join(here, WASM_FILE);
     const file = fs.existsSync(bundled)
@@ -26,6 +30,34 @@ export async function loadQuickJs(): Promise<QuickJSWASMModule> {
               'dist/emscripten-module.wasm',
           );
     const bytes = fs.readFileSync(file);
-    const wasmBinary = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-    return newQuickJSWASMModuleFromVariant(newVariant(releaseSync, { wasmBinary }));
+    engineBytes = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    return engineBytes;
+}
+
+/** The most WebAssembly memory a live plugin's engine may have: the runtime's heap is capped at
+ * 32 MB (`SANDBOX_LIMITS.memoryBytes`), and the engine's own memory holds that and what the engine
+ * keeps beside it. **A proposal: the maintainer chooses it with the figure of PLUGINLOAD-17.** */
+export const LIVE_ENGINE_MAX_BYTES = 64 * 1024 * 1024;
+
+/* the pages the engine's build starts with (16 MB): a memory handed in must start there */
+const ENGINE_INITIAL_PAGES = 256;
+const PAGE_BYTES = 65_536;
+
+/** A QuickJS engine: the copy next to the daemon's bundle, else the installed package's. Each call
+ * makes a module with a WebAssembly memory of its own, which is freed once nothing refers to it
+ * (a memory never shrinks, so one shared by every plugin could not be given back: PLUGINLOAD-14).
+ * With `maxBytes` the memory may not grow past it (PLUGINLOAD-15); without, it grows as the engine
+ * asks, which asset jobs need. */
+export async function loadQuickJs(opts: { maxBytes?: number } = {}): Promise<QuickJSWASMModule> {
+    const wasmBinary = readEngineBytes();
+    const wasmMemory =
+        opts.maxBytes === undefined
+            ? undefined
+            : new WebAssembly.Memory({
+                  initial: ENGINE_INITIAL_PAGES,
+                  maximum: Math.ceil(opts.maxBytes / PAGE_BYTES),
+              });
+    return newQuickJSWASMModuleFromVariant(
+        newVariant(releaseSync, { wasmBinary, ...(wasmMemory ? { wasmMemory } : {}) }),
+    );
 }

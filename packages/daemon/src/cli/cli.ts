@@ -8,13 +8,12 @@ import type { ConsentDesk } from '../attach/consent-desk.js';
 import { type DirectAttach, DIRECT_POLL_MS } from '../attach/direct-attach.js';
 import { daemonLoop } from '../loop-watch.js';
 import { InstallRoutes } from '../install/install-routes.js';
-import { hiddenAtStart, pcProblemHere } from '../install/install-start.js';
-import { readInstallState } from '../install/install-state.js';
+import { pcProblemHere } from '../install/install-start.js';
 import { hiddenPresets } from '../install/install-files.js';
 import { PluginInstaller } from '../install/installer.js';
 import { publicOnlyFetch } from '../install/public-host.js';
 import { runDriveCommand } from './drive-command.js';
-import { pluginLogFor } from './plugin-log.js';
+import { loadAtStart } from './start-load.js';
 import { startingConfig, startOrStop, stopForSocketPath } from './start-notes.js';
 import { runLaunchWrapper, type WrapperProblems } from '../attach/launch-wrapper.js';
 import { attachProblems, problemsFor } from '../problems/daemon-problems.js';
@@ -62,7 +61,7 @@ import { wireListChecks } from '../plugin-list/list-wiring.js';
 import type { Tray } from '../tray/tray.js';
 import { startWindowsTray } from '../tray/windows-tray.js';
 import { schedulePluginUpdates } from '../install/update-timers.js';
-import { LoadedPluginOpener } from '../plugins/plugin-opener.js';
+import { LoadedPluginOpener, SessionDoor } from '../plugins/plugin-opener.js';
 import { gameTitle, newDirectAttach } from './direct-attach-wiring.js';
 
 declare const __MABEL_VERSION__: string | undefined;
@@ -79,19 +78,6 @@ const terminalFor = (paths: Paths) => ({
 
 /* a plugin's download gives up after */
 const FETCH_TIMEOUT_MS = 60 * 1000;
-
-/** The presets the player hid, from the install record. A damaged record hides none here; the
- * daemon's cog reports it (PluginInstaller.damaged). */
-function savedHidden(paths: Paths): ReadonlySet<string> {
-    try {
-        return new Set(readInstallState(paths.installedRoot).hidden);
-    } catch (e) {
-        /* Recovered: unreadable install state hides no presets here; the installer reports it as
-         * damaged and refuses changes, so the daemon still starts */
-        console.error(`[plugins] ${e instanceof Error ? e.message : String(e)}`);
-        return new Set();
-    }
-}
 
 /* a game by its id, or by an alias its plugin's manifest gives it (`oot`) */
 /** The loaded packs, served with the mission labels extracted on this PC. */
@@ -227,12 +213,16 @@ async function pluginInstaller(
     paths: Paths,
     daemon: MabelDaemon,
     control: () => PluginControl,
-    loading: Pick<LoadOptions, 'onProblem' | 'known' | 'only'>,
+    loadingAnd: Pick<LoadOptions, 'onProblem' | 'known' | 'only' | 'route'> & {
+        /** told of each reload, once the daemon runs on it */
+        reloaded: (loaded: LoadedPlugins) => void;
+    },
 ): Promise<{
     installer: PluginInstaller;
     routes: InstallRoutes;
     record: ReturnType<typeof wireListChecks>;
 }> {
+    const { reloaded, ...loading } = loadingAnd;
     const quickJs = await loadQuickJs();
     const log = (line: string) => console.error(line);
     const installer: PluginInstaller = new PluginInstaller({
@@ -268,6 +258,7 @@ async function pluginInstaller(
             daemon.setRegistry(loaded.registry, loaded.registryManifests);
             control().setLoaded(loaded);
             disposeReplaced(previous, loaded);
+            reloaded(loaded);
             log(
                 `[plugins] reloaded: ${loaded.plugins.map(p => `${p.manifest.id} ${p.manifest.version}`).join(', ') || 'none'}`,
             );
@@ -347,14 +338,6 @@ function startDaemonTimers(
     };
 }
 
-/* this PC's game folders as Mabel starts: on Windows, once Windows has said where the
- * player's own files are, before any folder is judged (FILES-19). The launch wrapper builds
- * nothing and starts with every game, so it doesn't wait for Windows. */
-async function startingFolders(sub: string) {
-    if (sub !== 'run') await refreshKnownFolders();
-    return gameFolderRoots(os.homedir(), line => console.error(line));
-}
-
 export async function main(given: Os | undefined, dev?: DevWindows) {
     pickOs(given);
     const paths = startPaths(dev);
@@ -370,14 +353,8 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     /* where a plugin's failures go: the daemon's problem log, or a wrapper's link to it; the
      * other commands keep none (docs/specs/reports.md) */
     const problems = problemsFor(sub, paths, CORE_VERSION);
-    const plugins = await loadPlugins(paths.pluginDirs, {
-        coreVersion: CORE_VERSION,
-        log: pluginLogFor(sub, line => console.error(line)),
-        onProblem: problems.add,
-        isHidden: await hiddenAtStart(sub, paths, savedHidden(paths)),
-        gameFolders: await startingFolders(sub),
-        ...devLoad(dev),
-    });
+    const door = new SessionDoor();
+    const plugins = await loadAtStart({ sub, paths, problems, door, dev, version: CORE_VERSION });
 
     stopForSocketPath(paths);
     if (sub === 'run') process.exit(await runWrapped(args, paths, plugins, problems.wrapper));
@@ -396,7 +373,11 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     announceStart({ port: paths.port, daemon, plugins, firstRun }, line => console.log(line));
 
     const hashes = imageHashes(paths);
-    const { direct, opener } = newDirectAttach(daemon, () => control, hashes, console.log);
+    const { direct, opener } = newDirectAttach(daemon, () => control, hashes, {
+        door,
+        log: console.log,
+        onProblem: problems.add,
+    });
     const deps = ownReaderDeps({
         hashes,
         opener,
@@ -408,6 +389,8 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     const own = startOwnReaders(daemon, deps, currentOs());
     const install = await pluginInstaller(paths, daemon, () => control, {
         onProblem: problems.add,
+        route: door,
+        reloaded: loaded => opener.reloaded(loaded),
         ...devLoad(dev),
     });
     const control = pluginControl(paths, plugins, daemon.consent, {

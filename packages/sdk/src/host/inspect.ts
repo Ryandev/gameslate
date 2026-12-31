@@ -7,7 +7,7 @@ import { contractProblemOfRaw, minSdkProblemOfRaw } from '../plugin-package/min-
 import type { PluginModule } from '../plugin/index.js';
 import { ASSET_LIMITS, AssetSandbox, assetWasmFunctions, InputSet } from './asset-sandbox.js';
 import { describedProblem } from './described-problem.js';
-import { PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
+import { PluginSandbox, SANDBOX_LIMITS, type PluginLimits } from './live-sandbox.js';
 import { wasmImportNames, wasmModuleProblem, type WasmFile } from './wasm-host.js';
 import { inspectPluginRegistry } from './plugin-registry.js';
 import type { GameManifest } from '../registry.js';
@@ -114,6 +114,8 @@ export interface InspectedPlugin {
     registryManifests: Record<string, GameManifest>;
     /** things that don't stop it loading (built for other core versions) */
     warnings: string[];
+    /** the hash of what `describe` said, which a reopen must meet again (PLUGINLOAD-23) */
+    describedSha256: string;
     /** frees the live code's sandbox (a few MB): call it once the plugin is no longer used, or
      * right away when it was only inspected */
     dispose: () => void;
@@ -130,6 +132,8 @@ export interface InspectOptions {
      * the plugin's error said, for the PC's own page alone (REPORTS-26), and the call it
      * failed in: a failed `poll` stops the game's reading (REPORTS-25) */
     onProblem?: (record: ProblemRecord, said: string | undefined, call: SandboxCall) => void;
+    /** what the plugin may spend, kept by whoever opens it again and again (PLUGINLOAD-21) */
+    limits?: PluginLimits;
 }
 
 function loadLive(
@@ -141,9 +145,10 @@ function loadLive(
         log,
         now,
         onProblem,
+        limits,
     }: { code: string; wasm: readonly WasmFile[] } & Pick<
         InspectOptions,
-        'log' | 'now' | 'onProblem'
+        'log' | 'now' | 'onProblem' | 'limits'
     >,
 ) {
     const plugin = { id: manifest.id, version: manifest.version, sdkApi: manifest.sdkApi };
@@ -151,6 +156,7 @@ function loadLive(
         log,
         wasm,
         ...(now ? { now } : {}),
+        ...(limits ? { limits } : {}),
         ...(onProblem
             ? {
                   onProblem: (problem, said, call) =>
@@ -159,9 +165,13 @@ function loadLive(
             : {}),
     });
     try {
-        const description = sandbox.describe();
+        const text = sandbox.describeText();
+        const description = sandbox.parseDescription(text);
         const problem = describedProblem(manifest, description);
-        if (!problem) return { module: sandbox.module(description), sandbox };
+        if (!problem) {
+            const describedSha256 = createHash('sha256').update(text).digest('hex');
+            return { module: sandbox.module(description), sandbox, describedSha256 };
+        }
         sandbox.dispose();
         return problem;
     } catch (e) {
@@ -232,6 +242,7 @@ export function inspectPlugin(
         log: opts.log,
         ...clock,
         ...(opts.onProblem ? { onProblem: opts.onProblem } : {}),
+        ...(opts.limits ? { limits: opts.limits } : {}),
     });
     if (typeof loadedLive === 'string') return loadedLive;
     let assets: ReturnType<typeof loadAssets>;
@@ -257,6 +268,33 @@ export function inspectPlugin(
         registryGames: registry.games,
         registryManifests: registry.manifests,
         warnings,
+        describedSha256: loadedLive.describedSha256,
         dispose: () => loadedLive.sandbox.dispose(),
     };
+}
+
+/** A plugin's live code opened again, from the files as they are now (PLUGINLOAD-23): the manifest on
+ * disk is the one the load kept, the code and every module match their hashes and run those very
+ * bytes, and `describe` says what it said at the load. Anything else is the reason it is refused. */
+export function openPluginLive(
+    quickJs: QuickJSWASMModule,
+    dir: string,
+    kept: { manifest: PluginManifest; describedSha256: string },
+    opts: Pick<InspectOptions, 'log' | 'now' | 'onProblem'> & { limits: PluginLimits },
+): { module: PluginModule; sandbox: PluginSandbox } | string {
+    const onDisk = readPluginManifest(dir);
+    if ('problem' in onDisk) return `its manifest changed: ${onDisk.problem}`;
+    if (JSON.stringify(onDisk.manifest) !== JSON.stringify(kept.manifest))
+        return 'its manifest changed since it was loaded';
+    const live = pinnedFile(dir, kept.manifest.code);
+    if (typeof live === 'string') return live;
+    const wasm = loadWasm(dir, kept.manifest);
+    if (typeof wasm === 'string') return wasm;
+    const opened = loadLive(quickJs, kept.manifest, { code: textOf(live), wasm, ...opts });
+    if (typeof opened === 'string') return opened;
+    if (opened.describedSha256 !== kept.describedSha256) {
+        opened.sandbox.dispose();
+        return 'its describe() says something else than it did when it was loaded';
+    }
+    return { module: opened.module, sandbox: opened.sandbox };
 }

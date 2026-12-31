@@ -819,7 +819,11 @@ describe('PLUGINLOAD-04: the emulator reader opens the plugin before the emulato
         const during = vi.spyOn(opener, 'open');
         during.mockImplementation(id => {
             rig.calls.push('open');
-            return Promise.resolve({ success: true, kind: 'opened', value: { pluginId: id } });
+            return Promise.resolve({
+                success: true,
+                kind: 'opened',
+                value: { pluginId: id, hold: () => () => undefined },
+            });
         });
         await rig.tick();
         expect(rig.calls.slice(0, 5)).toEqual([
