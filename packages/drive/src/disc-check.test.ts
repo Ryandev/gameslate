@@ -6,6 +6,7 @@ import { inspect } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeGameCubeDisc } from '../../sources/src/platforms/gamecube/testing/gamecube-fakes.js';
 import { fakePsxImage } from '../../sources/src/platforms/psx/testing/psx-fakes.js';
+import type { DiscReport } from './common/disc-report.js';
 import { runDrive } from './drive.js';
 import { checkGameCubeDisc } from './gamecube/gamecube-disc-check.js';
 import { checkPsxDisc } from './psx/psx-disc-check.js';
@@ -49,22 +50,24 @@ function sector(at: number, form: 'form1' | 'form2'): Buffer {
 }
 const disc = () => [sector(0, 'form1'), sector(1, 'form2'), sector(2, 'form1'), sector(3, 'form2')];
 const check = (sectors: Buffer[]) => checkPsxDisc(written(Buffer.concat(sectors)));
-const sha1s = (facts: string[]) =>
-    facts.filter(f => /^(sha1|to look up)/.test(f)).map(f => f.replace(/^.*: /, ''));
+const sha1s = ({ sha1: own, facts }: DiscReport) =>
+    [`sha1: ${own}`, ...facts]
+        .filter(f => /^(sha1|to look up)/.test(f))
+        .map(f => f.replace(/^.*: /, ''));
 
 describe('checkPsxDisc', () => {
     it('TEMPLATE-26: works the codes out as another program does', () => {
         /* what a separate C program, written apart from this one, says of the same bytes */
         expect(sha1(Buffer.concat(disc()))).toBe('d02eaffd0a63e2e653a0123c3452b0fcc0169c7a');
-        const { facts, wrong } = check(disc());
-        expect(wrong).toEqual([]);
-        expect(sha1s(facts)).toEqual([
+        const report = check(disc());
+        expect(report.wrong).toEqual([]);
+        expect(sha1s(report)).toEqual([
             'd02eaffd0a63e2e653a0123c3452b0fcc0169c7a',
             '394056bd50a05826376e10028e2bcc1e9a5fe326',
             'd02eaffd0a63e2e653a0123c3452b0fcc0169c7a',
             '394056bd50a05826376e10028e2bcc1e9a5fe326',
         ]);
-        expect(facts).toContain(
+        expect(report.facts).toContain(
             'video and sound sectors in them: 2 with their optional checksum, 0 without',
         );
     });
@@ -76,13 +79,13 @@ describe('checkPsxDisc', () => {
         const ours = disc();
         if (ours[1]) writeSum(ours[1], 'form2', 0);
         ours[2]?.fill(0, 2076);
-        const { facts, wrong } = check(ours);
-        expect(wrong).toEqual([]);
-        expect(facts).toContain("sectors whose repair codes aren't the standard ones: 1");
-        expect(facts).toContain(
+        const report = check(ours);
+        expect(report.wrong).toEqual([]);
+        expect(report.facts).toContain("sectors whose repair codes aren't the standard ones: 1");
+        expect(report.facts).toContain(
             'video and sound sectors in them: 1 with their optional checksum, 1 without',
         );
-        const sums = sha1s(facts);
+        const sums = sha1s(report);
         expect(sums[0]).toBe(sha1(Buffer.concat(ours)));
         expect(sums[3]).toBe(sha1(Buffer.concat(cleared)));
         expect(sums[1]).not.toBe(sums[3]);
@@ -103,9 +106,9 @@ describe('checkPsxDisc', () => {
 
     it('TEMPLATE-26: tells an image cut inside a sector', () => {
         const cut = Buffer.concat(disc()).subarray(0, 3 * SECTOR + 100);
-        const { facts, wrong } = checkPsxDisc(written(cut));
-        expect(wrong).toEqual(['the file ends 100 bytes into a sector']);
-        expect(sha1s(facts)[0]).toBe(sha1(cut));
+        const report = checkPsxDisc(written(cut));
+        expect(report.wrong).toEqual(['the file ends 100 bytes into a sector']);
+        expect(sha1s(report)[0]).toBe(sha1(cut));
     });
 
     it('TEMPLATE-26: says when a disc’s own size can’t be read', () => {
@@ -116,10 +119,10 @@ describe('checkPsxDisc', () => {
 
     it('reads a disc larger than one read', () => {
         const many = Array.from({ length: 1100 }, (_, i) => sector(i, 'form1'));
-        const { facts, wrong } = check(many);
-        expect(wrong).toEqual([]);
-        expect(facts[0]).toBe('data sectors: 1100');
-        expect(sha1s(facts)[0]).toBe(sha1(Buffer.concat(many)));
+        const report = check(many);
+        expect(report.wrong).toEqual([]);
+        expect(report.facts[0]).toBe('data sectors: 1100');
+        expect(sha1s(report)[0]).toBe(sha1(Buffer.concat(many)));
         expect(kindOfSector(many[0] ?? Buffer.alloc(SECTOR))).toBe('form1');
     });
 });
@@ -150,10 +153,12 @@ const CUT = 'a whole disc is 1459978240 bytes: this one is cut or repacked';
 describe('checkGameCubeDisc', () => {
     it('TEMPLATE-26: gives the program’s sha1 and counts the files', () => {
         const image = gameCube();
-        const { facts, wrong } = checkGameCubeDisc(written(image));
-        expect(facts).toContain(`program (main.dol) sha1: ${sha1(image.subarray(0x500, 0x620))}`);
-        expect(facts).toContain('files: 3');
-        expect(wrong).toEqual([CUT]);
+        const report = checkGameCubeDisc(written(image));
+        expect(report.facts).toContain(
+            `program (main.dol) sha1: ${sha1(image.subarray(0x500, 0x620))}`,
+        );
+        expect(report.facts).toContain('files: 3');
+        expect(report.wrong).toEqual([CUT]);
     });
 
     it('TEMPLATE-26: names a file the console can’t start a read at, and one past the end', () => {
@@ -332,7 +337,7 @@ describe('drive disc-check on a PlayStation disc', () => {
         at(disc, 40).fill(9, 0, 12);
         const { text } = await said(image(disc));
         const own = sha1(Buffer.concat(disc));
-        expect(text).toContain(`sha1 of this copy, the one to pin: ${own}`);
+        expect(text).toContain(`sha1 of this copy: ${own}`);
         expect(text).toContain(`to look up, with the standard repair codes: ${own}`);
     });
 
@@ -355,6 +360,12 @@ describe('drive disc-check on a PlayStation disc', () => {
         expect(code).toBe(0);
         expect(last).toContain('the sound tracks in 1 other files');
         expect(last).toContain("its length wasn't held to the size the disc states");
+    });
+
+    it('TEMPLATE-26: calls a copy the one to pin only when it passes', async () => {
+        const { text } = await said(image(wholeDisc().slice(0, 40)));
+        expect(text).toMatch(/^sha1 of this copy: [0-9a-f]{40}$/m);
+        expect(text).not.toContain('to pin');
     });
 
     it('TEMPLATE-26: says plainly that a 2048-byte image can’t be checked', async () => {

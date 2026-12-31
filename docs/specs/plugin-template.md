@@ -85,11 +85,11 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   exports no pack is told. `yarn plugins:claude` brings the file to the existing repos. _(the lead session, 2026-12-31: Suikoden was built for a
   day with 200 names its text gave away, for the shared tests read only listed games)_
 - **TEMPLATE-26** `mabel drive disc-check <disc>`, the command the build skill asks for on a game's first day, says whether a copy is shown to be whole. Its
-  last line claims only what was looked at, and it exits 1 when something is wrong or couldn't be checked. It prints no path and no file name.
+  last line claims only what was looked at, and it exits 1 when something is wrong or couldn't be checked. It prints neither the disc file's path nor its name.
   A PlayStation disc: each data sector against its own checksum and address, a header lost on the way, the copy's length against the size the disc states and where its
   files end; the first 12 of each fault by number. Sectors of another mode, blank ones after the data and a 2048-byte image are named as not checked; blank
   sectors, video and sound without a checksum, sound tracks in other files and up to 150 missing blank closing sectors (which the sums to look up have put back) are said on a copy that passes.
-  It prints the copy's own sha1, the one to pin, and apart from it the data track's sums to look up in a published list: with the optional checksums of
+  It prints the copy's own sha1, called the one to pin only on a copy that passes, and apart from it the data track's sums to look up in a published list: with the optional checksums of
   video and sound empty, with the standard repair codes, and with both. A GameCube image: its size, its sha1, `main.dol`'s sha1, and each file that starts where
   the console can't read (not on a multiple of 4) or ends past the image. `pin-provenance.test.ts` takes `drive disc-check` as a pin's source. _(the lead
   session, 2026-12-31: a damaged disc and a repacked one each held up a finished game, a good one was called unproven for a day, and the first

@@ -226,7 +226,6 @@ function factsOf(dataEnd: number, counts: Counts, sums: Sums): string[] {
         `data sectors: ${dataEnd}`,
         `video and sound sectors in them: ${counts.summed} with their optional checksum, ${counts.unsummed} without`,
         `sectors whose repair codes aren't the standard ones: ${counts.ownCodes}`,
-        `sha1 of this copy, the one to pin: ${sums.copy.digest('hex')}`,
         ...when(
             counts.sound > 0,
             `to look up, the data track as it is: ${sums.track.digest('hex')}`,
@@ -254,6 +253,7 @@ function reportOf(fd: number, otherFiles: number): DiscReport {
     }
     return {
         facts: factsOf(dataEnd, counts, sums),
+        sha1: sums.copy.digest('hex'),
         wrong: [
             ...length.wrong,
             ...named('sectors with no data header', counts.noHeader),

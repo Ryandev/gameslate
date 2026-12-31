@@ -30,10 +30,11 @@ function reportOf(file: string): { buildId: string; report: DiscReport } {
 /** `disc-check <disc>`: whether a copy is whole, its sha1 and the sums to look up; exits 1 when it isn't shown to be. */
 export function discCheck(file: string): number {
     const { buildId, report } = withoutPath('the disc', () => reportOf(file));
-    const { facts, wrong, notChecked, checked } = report;
+    const { facts, sha1, wrong, notChecked, checked } = report;
     const passes = wrong.length === 0 && notChecked.length === 0;
     const lines = [
         `build id: ${buildId}`,
+        ...(sha1 ? [`sha1 of this copy${passes ? ', the one to pin' : ''}: ${sha1}`] : []),
         ...facts,
         ...wrong.map(p => `WRONG: ${p}`),
         ...notChecked.map(p => `NOT CHECKED: ${p}`),

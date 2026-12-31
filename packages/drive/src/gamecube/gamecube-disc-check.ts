@@ -106,8 +106,8 @@ export function checkGameCubeDisc(file: string): DiscReport {
                 `size: ${size} bytes${size === DISC_BYTES ? ', a whole disc' : ''}`,
                 `program (main.dol) sha1: ${createHash('sha1').update(program).digest('hex')}`,
                 `files: ${files.length}`,
-                `sha1 of this copy, the one to pin: ${sha1Of(fd)}`,
             ],
+            sha1: sha1Of(fd),
             wrong: [
                 ...(size === DISC_BYTES
                     ? []
