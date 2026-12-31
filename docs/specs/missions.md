@@ -32,7 +32,7 @@
   maintainer approved, 2026-12-09: "section titles on the gold, items on dark panels"; found by
   the review of Missions)_
 - **MISSIONS-12** A game with no written guide (the N64 games) shows its place's objectives card
-  on Missions; when the place has none, the card says so in words on a dark plate, never as pale
+  on Missions; when the place has none and nothing else stands on the page (MISSIONS-74), the card says so in words on a dark plate, never as pale
   text on the gold. _(the UI checklist, 2026-12-09; found in the N64 skin screenshots,
   2026-12-10)_
 - **MISSIONS-13** The objectives card doesn't repeat the name the page's heading gives: with
@@ -424,3 +424,6 @@
   `revealWhen` withholds (SPOILERS-36) is passed over, as the Map's floor list passes it over. With no such floor the step has
   no picture of its place (SPOILERS-85's stand-in on a card and a trail stop, nothing on the Next card).
   A floor whose cells are all held back is SPOILERS-85's own cut and is not chosen between here. _(2026-12-31, #1170)_
+- **MISSIONS-74** Narrows MISSIONS-13: on Main Quests an area with no objectives draws no objectives card when other sections
+  (main missions or a main timeline) stand on the page; with nothing else on the page the card stays and says "No objectives
+  here yet". _(#1282, 2026-12-31: Pikmin 2 opened Missions on an empty box above eight sections)_
