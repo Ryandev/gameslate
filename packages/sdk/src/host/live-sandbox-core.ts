@@ -92,6 +92,7 @@ export class PluginSandbox {
         }
     >();
     private readonly onProblem: OnProblem;
+    private readonly callMs: number;
     private nextHandle = 1;
     private readBudget = PluginSandbox.newReadBudget();
     /* each state's views, so a pack's three view accessors cost one call */
@@ -113,12 +114,16 @@ export class PluginSandbox {
              * (REPORTS-26): never put in the record; and the call it failed in, since a failed
              * `poll` stops the game's reading (REPORTS-25) */
             onProblem?: OnProblem;
+            /** how long one call may take, where the PC's own limit isn't the right one: the demo
+             * page's (DEMO-79) */
+            callMs?: number;
         },
     ) {
         this.log = opts.log;
         this.onProblem = opts.onProblem ?? (() => undefined);
         this.now = opts.now ?? monotonicMs;
         this.wasm = opts.wasm ?? [];
+        this.callMs = opts.callMs ?? SANDBOX_LIMITS.callMs;
         this.guest = this.newGuest();
     }
 
@@ -205,7 +210,7 @@ export class PluginSandbox {
         fn: ProblemContext['call'],
         args: ReadonlyArray<string | number>,
         served: Omit<ProblemContext, 'call'> = {},
-        budgetMs: number = SANDBOX_LIMITS.callMs,
+        budgetMs: number = this.callMs,
     ): unknown {
         const at: ProblemContext = { ...served, call: fn };
         let result: unknown;

@@ -1528,14 +1528,14 @@
         {
             "id": "ps1",
             "repo": "mabelguide/mabelguide-ps1",
-            "version": "0.14.0",
-            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.14.0/ps1-0.14.0.zip",
-            "sha256": "0f2fa1ca72da2f0c55d89b4e3fa46cf8e23e9bf4f03df7d41a9ddee5035326f0",
+            "version": "0.15.0",
+            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.15.0/ps1-0.15.0.zip",
+            "sha256": "000bb6d6061cb344a19bcc395eae2b0a6bc158c4af2a3ddf24bd2b5c97e93227",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.14.0",
+                "version": "0.15.0",
                 "sdkApi": 5,
                 "minSdk": "0.56.0",
                 "games": [
@@ -1958,6 +1958,49 @@
                                 "sha1": "3392de8f304bc05ed7c845c1eb6d91b4021ecd2b"
                             }
                         ]
+                    },
+                    {
+                        "id": "metal-gear-solid",
+                        "title": "Metal Gear Solid",
+                        "aliases": [
+                            "mgs"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Metal Gear Solid (US, SLUS-00594 or SLUS-00776)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SLUS-00594.b8fabd8e",
+                                "name": "SLUS-00594 (Metal Gear Solid US, disc 1)",
+                                "kind": "image",
+                                "sha1s": [
+                                    "848fcd22794526bfd093030c6d6ae6b632d87e4b"
+                                ]
+                            },
+                            {
+                                "id": "SLUS-00776.b8fabd8e",
+                                "name": "SLUS-00776 (Metal Gear Solid US, disc 2)",
+                                "kind": "image",
+                                "sha1s": [
+                                    "48be04a1310cb53fb46e2d2865f39ed9be95be9b"
+                                ]
+                            }
+                        ],
+                        "mapsSince": "0.13.2"
                     }
                 ],
                 "credits": [
@@ -2042,6 +2085,11 @@
                         "url": "https://github.com/Pezz82/MemCard-Pro-Packs"
                     },
                     {
+                        "name": "mgs_reversing (FoxdieTeam)",
+                        "for": "Metal Gear Solid decompilation: what the fields of its memory and files mean (facts only)",
+                        "url": "https://github.com/FoxdieTeam/mgs_reversing"
+                    },
+                    {
                         "name": "RetroArch",
                         "for": "the emulator the plugin reads live on the PC, with its PS1 cores",
                         "url": "https://github.com/libretro/RetroArch"
@@ -2087,11 +2135,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "a99cf367aae99f6aaa78a9a76359b7f445da1eeb3f629b43419462fa84022307"
+                    "sha256": "756589e8531c6083f69278fbc684a123c53d634072197364fa9ce69f8fbcfcdc"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "da5ba4e163348b1e1977020dbfe4bc2a801924b9ca8f3b91195fa88025620bc9"
+                    "sha256": "453280b9155a4b79c5dd46f39a30d6208063a005ad6da8e51d60974cb2a387c0"
                 }
             }
         },
