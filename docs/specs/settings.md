@@ -2912,6 +2912,26 @@ only hex, from the plugin's list or from the player's own file, is ever shown.)_
   667 x 375) as on a phone upright or a Steam Deck; where the window is too short the page scrolls
   and the code does not shrink. _(the lead, 2026-12-29, #1096, on the pop-up it was in then: on a
   phone on its side the code was 0 px high, so there was nothing to scan)_
+- **SETTINGS-887** The PC says on which systems each game can be read, Windows and Linux, made from
+  three things and never typed: the plugin's manifest (a program build named `*.exe` is a Windows
+  program, any other a Linux one, SETTINGS-833; an image build is a console's, told by the form of its
+  build id, which each console in `PLATFORMS` names), the consoles that are read on Windows (a
+  console says which emulator programs Windows opens for it, and only a name `EMULATOR_EXECUTABLES`
+  opens counts), and the core's Windows list (`windows-programs.json`). A listed program reads on
+  Windows, an unlisted `*.exe` only on Linux, through Proton; every console is read on Linux, and on
+  Windows only one with an emulator Windows opens (today the PlayStation). A game's systems are
+  those of all its builds. The function is `gameSystems` (`packages/daemon/src/plugins/game-systems.ts`);
+  `readsOnWindows` (FIRSTRUN-32) is true for a plugin when any of its games reads on Windows, so an
+  N64 or GameCube plugin no longer says so. _(#1313)_
+- **SETTINGS-888** A game that says a system it cannot be read on fails a test: over every pinned
+  plugin, each image build's id has the form of exactly one console, no game is read on no system, a
+  game the Windows list names reads on Windows, and one reads on Windows only through a listed program or
+  a console with a Windows emulator; a console that names a Windows emulator Windows does not open
+  is refused. _(#1313)_
+- _SETTINGS-889 (not built: a picture of the list goes to the maintainer first, design-calls.md) On
+  Windows, Settings → Games lists the games that read on Windows first and the rest under "On Linux"
+  (the two groups, each game with its system line, the count of each beside the total); on Linux the
+  list is as it is. It reads `gameSystems`, which the plugin listing does not carry yet. (#1313)_
 
 ## Setting up Chat AI in steps
 
