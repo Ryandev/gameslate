@@ -353,6 +353,10 @@ Read before you write the plugin's tests.
   somebody who isn't there. Next passes such a step over (Super Metroid, Resident Evil 3), a pin's `hiddenWhen: { not: … }` hides nothing
   (Pikmin), and a slot grid draws all of it (EarthBound). Each side passes its own tests, so give `unreadConditions`
   (`@mabelguide/sdk/testing`) the state your reader makes of a save in play, with the places your map build writes: it names each (2026-12-31).
+  Give it two saves. One well into the game, with every kind of thing held and every world begun: a thin one names conditions no
+  player meets (194 in Blasphemous). And one just begun, where a line is a fault to follow to the screen: Resident Evil 4 left out
+  a room's marks while none was set, so fifteen medallions read "not tracked" until one was shot in each room. "Read, and none"
+  is sent; only what couldn't be read is left out (2026-12-31).
 - **A sign is only good beside the steps before it.** "The first one's gun is back in hand" stood for a late step, was true from the
   first minute, and named its secret at the start. Ask each `done` of a new game (Resident Evil 3, 2026-12-30).
 - **Try more than one save, one with nothing read and one finished,** each opening every page: a made-up save

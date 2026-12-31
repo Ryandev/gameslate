@@ -75,7 +75,8 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   say, with the first place that asks and how many more do. `places` are the game's places, whose own conditions (reached, floors, cells,
   pins, things to use, and each flag and item that completes an objective) are asked too, and `sharedLayers` the floors they share;
   what `sentElsewhere` names, an item in `inventoryUnread` and a `revealOnly` gate are left out. The template's live test
-  asserts there is none in the state its reader gives, with the registry's places and shared floors. _(the lead session, 2026-12-31:
+  asserts there is none in the state its reader gives, with the registry's places and shared floors, and that the state sends every
+  flag set the pack declares: maps built on the player's PC ask those, and no test in the repo has them. _(the lead session, 2026-12-31:
   a pin's `hiddenWhen` on a flag its reader left out drew every Onion of Pikmin twice, with the reader's tests and the pins' tests green)_
 - **TEMPLATE-25** A plugin repo's check (`plugin/unlisted-games.test.ts`) runs `checkCatalogue`, `spoilerProblems` and `themeProblems` on every
   folder of `plugin/` with a `pack.ts`, and the repo's `src/` with one, whose pack `live.ts` doesn't list, naming the game. A plugin with packs and
