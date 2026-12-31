@@ -1,3 +1,4 @@
+export const SEA_CONFIG: { execArgv: string[]; main: string; output: string };
 export const SEA_FUSE: string;
 export const SEA_RESOURCE: string;
 export function exeVersion(version: string): [number, number, number, number];

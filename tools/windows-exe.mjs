@@ -28,14 +28,20 @@ export const SEA_FUSE = 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2';
 /** The resource Node reads the blob from: RT_RCDATA, by this name. */
 export const SEA_RESOURCE = 'NODE_SEA_BLOB';
 const RT_RCDATA = 10;
-/* Node's own blob config fields; none of the code cache, snapshot or extra flags: import() needs
- * no code cache, and a blob made on Linux must run on Windows (Node's docs) */
-const SEA_CONFIG = {
+/* the launch flags every way of starting Mabel carries (MEMORY-01) */
+const NODE_FLAGS = JSON.parse(
+    fs.readFileSync(new URL('../deploy/node-flags.json', import.meta.url), 'utf8'),
+);
+/* Node's own blob config fields; none of the code cache or snapshot: import() needs no code
+ * cache, and a blob made on Linux must run on Windows (Node's docs). `execArgv` is the launch
+ * flags, which the exe has no command line to carry. */
+export const SEA_CONFIG = {
     main: 'sea-main.cjs',
     output: 'sea.blob',
     disableExperimentalSEAWarning: true,
     useSnapshot: false,
     useCodeCache: false,
+    execArgv: [`--max-semi-space-size=${NODE_FLAGS.maxSemiSpaceMb}`],
 };
 
 /** The four numbers of a version resource, from `x.y.z`. */
