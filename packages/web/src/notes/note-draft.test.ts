@@ -55,6 +55,26 @@ describe('playerNotePoint', () => {
     });
 });
 
+describe('MAP-626: a note on the player, with another floor shown', () => {
+    const shifted = { ...layer, id: 'wing', roomShift: { '8': [100, 0] } } as unknown as MapLayer;
+    const shiftedView = { ...view, layer: shifted };
+    const at = { x: 20, y: 0, z: 30, headingDeg: 0, roomId: 8 };
+
+    it('is on the player where the shown floor is the one they are on', () => {
+        expect(playerNotePoint(shiftedView, at, shifted)).toMatchObject({ world: [120, 0, 30] });
+    });
+
+    it('is not offered when either floor shifts its rooms and the shown one is not theirs', () => {
+        expect(playerNotePoint(view, at, shifted)).toBeNull();
+        expect(playerNotePoint(shiftedView, at, layer)).toBeNull();
+    });
+
+    it('is as before for floors that shift nothing', () => {
+        const other = { ...layer, id: 'upper' };
+        expect(playerNotePoint(view, at, other)).toMatchObject({ world: [20, 0, 30] });
+    });
+});
+
 describe('noteDraftToPin', () => {
     const draft = newNoteDraft({
         view,
