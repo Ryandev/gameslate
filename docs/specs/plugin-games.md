@@ -138,13 +138,19 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
 
 ## Budgets
 
-- **GAMECODE-18** The restart budget (REPORTS-55), the memory read budget and the remembered
-  failures belong to the plugin and live outside its sandboxes (`PluginLimits`, handed to each
-  sandbox): closing a game and opening it again, or opening another, renews none of them. Held by:
-  `packages/sdk/src/host/plugin-limits.test.ts`, the read budget, the restart budget and the
-  remembered failure each run with the sandbox closed and another opened between two calls, and the
-  reads shared by two sandboxes open at once. A restart of one sandbox still gives the plugin a fresh
-  read budget, as a restart does today.
+- **GAMECODE-18** The restart budget (REPORTS-55), the memory read budget, the remembered
+  failures and whether the plugin is switched off (why, and since when) belong to the plugin and
+  live outside its sandboxes (`PluginLimits`, handed to each sandbox): closing a game and opening it
+  again, or opening another, renews none of them except that a restart renews the reads. A sandbox
+  opened during a wait opens no session and answers `switchedOff` with the time left; one opened
+  after it spends a restart. A breach in one sandbox switches the plugin off, so its other open
+  sandbox answers `switchedOff` too and its sessions stop reading: the limits are the plugin's, and
+  one runaway plugin is one fault. A restart (by whichever sandbox) ends the switch-off for all.
+  Held by: `packages/sdk/src/host/plugin-limits.test.ts`, the read budget, the restart budget and
+  the remembered failure each run with the sandbox closed and another opened between two calls; the
+  reads shared by two sandboxes open at once; a sandbox opened at the same clock after a breach
+  starts no session, and one opened past the wait starts one and spends a restart; a breach in one
+  of two open sandboxes switches the other off.
 - _GAMECODE-19 (not built) A plugin's open games together get what one plugin gets today: at most two
   open, 16 MB of memory each (32 MB in all). The one used longest ago is closed for a third, never one
   being read; with two being read, a third isn't opened, and the log says why. Held by: the third open in

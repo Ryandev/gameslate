@@ -152,14 +152,50 @@ describe('PluginLimits', () => {
         expect(wait).toBeGreaterThan(29_000);
         first.sandbox.dispose();
         const second = sandboxOf(stallingGuest, { limits, now, mem: stall });
-        const session = second.open();
-        session?.poll();
-        expect(session?.switchedOff?.()?.retryInMs).toBeGreaterThan(29_000);
+        /* switched off for the plugin, so no session opens during the wait (see the next test) */
+        expect(second.open()).toBeNull();
+        expect(second.source.switchedOff?.()?.retryInMs).toBeGreaterThan(29_000);
         /* with limits of their own the new sandbox's first stall may restart at once */
         const fresh = sandboxOf(stallingGuest, { limits: new PluginLimits(), now, mem: stall });
         const freshSession = fresh.open();
         freshSession?.poll();
         expect(freshSession?.switchedOff?.()?.retryInMs).toBe(0);
+    }, 60_000);
+
+    it('GAMECODE-18: a sandbox opened during the wait starts no session, and one opened after it spends a restart', () => {
+        const limits = new PluginLimits();
+        const clock = { ms: 0 };
+        const now = () => (clock.ms += 1);
+        const stall = memory({ commandLine: ['stall'] });
+        const first = sandboxOf(stallingGuest, { limits, now, mem: stall });
+        first.open()?.poll();
+        first.open()?.poll();
+        first.sandbox.dispose();
+        /* closed and reopened at the same clock: the plugin is still told to wait */
+        const during = sandboxOf(stallingGuest, { limits, now, mem: stall });
+        expect(during.open()).toBeNull();
+        expect(during.source.switchedOff?.()?.retryInMs).toBeGreaterThan(29_000);
+        clock.ms += 31_000;
+        const after = sandboxOf(stallingGuest, { limits, now, mem: stall });
+        const session = after.open();
+        expect(session).not.toBeNull();
+        /* its restart was spent: the next stall waits twice as long */
+        session?.poll();
+        expect(session?.switchedOff?.()?.retryInMs).toBeGreaterThan(59_000);
+    }, 60_000);
+
+    it("GAMECODE-18: a breach in one sandbox switches off the plugin's other open sandbox too", () => {
+        const limits = new PluginLimits();
+        const now = () => 0;
+        const a = sandboxOf(reader(readsInBudget + 1), { limits, now });
+        /* B reads nothing, so only the plugin's switch-off can stop it */
+        const b = sandboxOf(guest('return JSON.stringify(base);'), { limits, now });
+        const sessionB = b.open();
+        expect(sessionB?.switchedOff?.()).toBeNull();
+        expect(a.open()?.poll()).toBeNull();
+        expect(sessionB?.poll()).toBeNull();
+        expect(sessionB?.switchedOff?.()).not.toBeNull();
+        expect(b.source.switchedOff?.()).not.toBeNull();
     }, 60_000);
 
     it('GAMECODE-18: a failed start is remembered by the plugin, so a reopened sandbox does not say it again', () => {

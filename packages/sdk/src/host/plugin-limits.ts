@@ -1,3 +1,4 @@
+import type { SwitchOff } from './quickjs-guest-core.js';
 import { ReadBudget } from './read-budget.js';
 import { RestartBudget } from './restart-budget.js';
 import { SANDBOX_LIMITS } from './sandbox-limits.js';
@@ -16,6 +17,7 @@ export class PluginLimits {
     /** each game's last failed start as logged: a reader asks again at every poll */
     readonly startFailures = new Map<string, string>();
     private reads = PluginLimits.newReadBudget();
+    private off: SwitchOff | null = null;
 
     constructor(
         /** the most memory one WebAssembly module of the plugin may have: still each module's own,
@@ -25,6 +27,22 @@ export class PluginLimits {
 
     get readBudget(): ReadBudget {
         return this.reads;
+    }
+
+    /** why the plugin is switched off and since when, or null: the plugin's, so a sandbox opened
+     * during the wait sees it, and every open sandbox of the plugin answers it (GAMECODE-18) */
+    get switchedOffFor(): SwitchOff | null {
+        return this.off;
+    }
+
+    /** the plugin broke a limit, or a restart's load failed: the first breach stands until a restart */
+    switchOff(off: SwitchOff, replace = false): void {
+        if (replace || this.off === null) this.off = off;
+    }
+
+    /** a restart made a fresh runtime */
+    clearSwitchOff(): void {
+        this.off = null;
     }
 
     /** a fresh runtime after a restart starts its reads again */

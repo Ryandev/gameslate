@@ -160,10 +160,12 @@ export class PluginSandbox {
         } catch (e) {
             /* Recovered: logged; the plugin stays switched off, now for what broke the load. */
             this.failedLoad = failedLoadOff(e, now, this.now());
+            this.limits.switchOff(this.failedLoad, true);
             this.log(`[plugins] ${this.name}: restart failed: ${logLine(errorText(e))}`);
             return;
         }
         this.failedLoad = null;
+        this.limits.clearSwitchOff();
         this.guest.dispose();
         this.guest = fresh;
         this.memories.clear();
@@ -173,7 +175,9 @@ export class PluginSandbox {
     }
 
     private get switchedOffFor(): SwitchOff | null {
-        return this.failedLoad ?? this.guest.switchedOffFor;
+        const own = this.failedLoad ?? this.guest.switchedOffFor;
+        if (own) this.limits.switchOff(own);
+        return own ?? this.limits.switchedOffFor;
     }
 
     /* why no session of this plugin can read now, or null when it isn't switched off */
@@ -220,6 +224,8 @@ export class PluginSandbox {
         } finally {
             const late = this.guest.takeLateFault();
             if (late) this.record(late, at);
+            /* told to the plugin's limits at once: its other sandboxes see the breach */
+            if (this.guest.switchedOffFor) this.limits.switchOff(this.guest.switchedOffFor);
         }
         /* a host-enforced limit broken during the call voids its result, though the guest caught
          * the error (a call that merely ran slow keeps its result: QuickJsGuest.call) */
@@ -241,7 +247,7 @@ export class PluginSandbox {
 
     /* a session's reading ended by a fault outside its own polls, told as a failed poll is */
     private tellReadingStopped(guest: QuickJsGuest, gameId: string, buildId: string | null): void {
-        const kind = guest.switchedOffFor?.kind;
+        const kind = (guest.switchedOffFor ?? this.limits.switchedOffFor)?.kind;
         guard(kind, `${this.name}: its reading of ${gameId} stopped, but it isn't switched off`);
         this.record(new PluginFault('switched off', kind), { call: 'poll', gameId, buildId });
     }
@@ -283,7 +289,7 @@ export class PluginSandbox {
         this.restartIfSwitchedOff();
         const { guest } = this;
         /* no restart allowed yet: said when it was switched off */
-        if (guest.switchedOff) return null;
+        if (this.switchedOffFor !== null) return null;
         const handle = this.nextHandle++;
         this.memories.set(handle, memory);
         this.sessionGames.set(handle, {
@@ -318,7 +324,7 @@ export class PluginSandbox {
         }
         this.limits.startFailures.delete(gameId);
         /* dead with its own runtime, which stays switched off once a fresh one replaced it */
-        const dead = () => guest.switchedOff;
+        const dead = () => guest.switchedOff || this.limits.switchedOffFor !== null;
         /* its stopped reading was told: a poll that breaks a limit tells its own fault */
         let stopTold = false;
         let lastProblem: string | null = null;
