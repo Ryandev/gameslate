@@ -189,6 +189,9 @@ Linux, CI's `vitest`. Why: on 2026-12-29 #1090 passed on a Mac and failed four t
 
 - Never delete, skip or loosen a test to get green. Fix the code.
 - Never change an assertion to match broken behaviour.
+- When a new check replaces an old one, list what the old one covered first. Why: `unreadConditions` took the place of
+  a check of flags, and the line beside it, that a state sends every flag set its pack declares, was dropped with it;
+  nothing else asked that for the maps built on the player's PC (#1238, put back in #1246, 2026-12-31).
 - Golden fixtures are never reformatted. Prettier ignores `tests/fixtures`.
 
 ## Tests that can fail

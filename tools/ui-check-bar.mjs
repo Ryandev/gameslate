@@ -9,7 +9,7 @@ import { contrast } from './css-colour.mjs';
 import { openPanel, PANEL_LABEL } from './ui-check-nav.mjs';
 import { checkTitleStrips } from './ui-check-titles.mjs';
 
-const PHONE_WIDTHS = [360, 390];
+const PHONE_WIDTHS = [320, 360, 390];
 /* a picture the shape of a game's logo: the demo has no game art */
 const LOGO =
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='38'/%3E";
@@ -30,7 +30,7 @@ const cutTabs = page =>
             .map(t => t.getAttribute('aria-label'));
     }, SLACK_PX);
 
-/** SHELL-74: every tab whole on a phone, with no guide open, in a game with no logo. */
+/** SHELL-74 and SHELL-75 (320 px): every tab whole on a phone, with no guide open, in a game with no logo. */
 async function checkTabsFit(page, game, expect) {
     const size = page.viewportSize();
     const setLogo = src =>

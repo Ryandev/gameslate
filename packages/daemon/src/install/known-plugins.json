@@ -176,14 +176,14 @@
         {
             "id": "gamecube",
             "repo": "mabelguide/mabelguide-gamecube",
-            "version": "0.10.0",
-            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.10.0/gamecube-0.10.0.zip",
-            "sha256": "5bbe6586e974742fc0dd846e89f8f62fb9ffba75d3994973a8ff2246c01d9fe9",
+            "version": "0.10.1",
+            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.10.1/gamecube-0.10.1.zip",
+            "sha256": "6c7a07c8349b434e9d0fdf3e03acc2bf2cac64ce275e68a469a146b68f4f14c4",
             "manifest": {
                 "id": "gamecube",
                 "name": "GameCube",
                 "author": "Ryandev",
-                "version": "0.10.0",
+                "version": "0.10.1",
                 "minSdk": "0.46.0",
                 "sdkApi": 5,
                 "credits": [
@@ -447,7 +447,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "e2f3a4cf234692bdcf0f03734fbe627e4cf13a43e4b33bf979b6d9b4d54ba639"
+                    "sha256": "d2773e64d8de2f9fbecdcb1396499df32f592f562e5060f70a673a159b022381"
                 },
                 "wasm": [
                     {
@@ -1700,14 +1700,14 @@
         {
             "id": "ps1",
             "repo": "mabelguide/mabelguide-ps1",
-            "version": "0.16.0",
-            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.16.0/ps1-0.16.0.zip",
-            "sha256": "634f629f6a027d14bc911fead5ee1adef1a371bc3b94f9c5a006722ac608c8ef",
+            "version": "0.19.0",
+            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.19.0/ps1-0.19.0.zip",
+            "sha256": "40c1ba4022d543cdfa42b98abcad675388040ee391961a31b7840adb818d3d8f",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.16.0",
+                "version": "0.19.0",
                 "sdkApi": 5,
                 "minSdk": "0.59.0",
                 "games": [
@@ -2206,6 +2206,129 @@
                             }
                         ],
                         "mapsSince": "0.16.0"
+                    },
+                    {
+                        "id": "suikoden",
+                        "title": "Suikoden",
+                        "aliases": [
+                            "suikoden1"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Suikoden (US, first release, SLUS-00292)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SLUS-00292.6050fac7",
+                                "name": "SLUS-00292 (Suikoden US, first release)",
+                                "kind": "image",
+                                "sha1s": [
+                                    "266be2ffcabffb83431cc8b68694e43adada48d8",
+                                    "150bd9ab729aba465ce18e3a7044d62b5be3c028"
+                                ]
+                            }
+                        ],
+                        "mapsSince": "0.17.0"
+                    },
+                    {
+                        "id": "final-fantasy-viii",
+                        "title": "Final Fantasy VIII",
+                        "aliases": [
+                            "ff8"
+                        ],
+                        "mapsSince": "0.19.0",
+                        "inputs": [
+                            {
+                                "label": "Final Fantasy VIII (US Discs 1 to 4, SLUS-00892 / 00908 / 00909 / 00910)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SLUS-00892.0c172592",
+                                "name": "SLUS-00892 (Final Fantasy VIII US Disc 1)",
+                                "kind": "image",
+                                "sha1": "5028a4f815a50d6ffe16f9c3e44ec6235a81f3f5"
+                            },
+                            {
+                                "id": "SLUS-00908.0c172592",
+                                "name": "SLUS-00908 (Final Fantasy VIII US Disc 2)",
+                                "kind": "image",
+                                "sha1": "2af26ce916c1b5bbb74fbacb0a8ca1a5171dc510"
+                            },
+                            {
+                                "id": "SLUS-00909.0c172592",
+                                "name": "SLUS-00909 (Final Fantasy VIII US Disc 3)",
+                                "kind": "image",
+                                "sha1": "9417003499803d9a9c3d26783570a967b0e4fba2"
+                            },
+                            {
+                                "id": "SLUS-00910.0c172592",
+                                "name": "SLUS-00910 (Final Fantasy VIII US Disc 4)",
+                                "kind": "image",
+                                "sha1": "68a3e8e96eb63018f728014a8044959bcb1b2272"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "spyro-the-dragon",
+                        "title": "Spyro the Dragon",
+                        "aliases": [
+                            "spyro1"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Spyro the Dragon (US, SCUS-94228)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SCUS-94228.c56eb4ee",
+                                "name": "SCUS-94228 (Spyro the Dragon US)",
+                                "kind": "image",
+                                "sha1s": [
+                                    "cf3ce6bedeb89dfbc40990336180f3b9b0f40d9f",
+                                    "1e08ae8df01acf7ee5d9cb6931b5f8c1bc905fcb"
+                                ]
+                            }
+                        ],
+                        "mapsSince": "0.19.0"
                     }
                 ],
                 "credits": [
@@ -2300,6 +2423,21 @@
                         "url": "https://github.com/MeganGrass/bio1-ds"
                     },
                     {
+                        "name": "opensuiko (juhuanan)",
+                        "for": "Suikoden: how its places, pictures and World Map are laid out on the disc",
+                        "url": "https://github.com/juhuanan/opensuiko"
+                    },
+                    {
+                        "name": "retro-save-docs (Rodrigo F. Nascimento)",
+                        "for": "Suikoden: the layout of its save, the orders of its scripts and the names in it",
+                        "url": "https://github.com/RodrigoFNascimento/retro-save-docs"
+                    },
+                    {
+                        "name": "open-spyro (theMagicalKarp)",
+                        "for": "Spyro the Dragon: the decompilation its addresses, its levels' layout and its rules were read from",
+                        "url": "https://github.com/theMagicalKarp/open-spyro"
+                    },
+                    {
                         "name": "RetroArch",
                         "for": "the emulator the plugin reads live on the PC, with its PS1 cores",
                         "url": "https://github.com/libretro/RetroArch"
@@ -2345,11 +2483,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "d79848aee1212d3e4c12d49f3640bc2f2288c177ca57542431e2cb5091215b40"
+                    "sha256": "ceed2f56959800f0f7449f6801917640495559521216b1f3dca47bd1a2cd73bc"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "05ff8d76301346decad9134473d2368b8f103fea5062b52f5fd1678a264f57c4"
+                    "sha256": "ded57892337e685222ee3a7feb82e950d2893adada742116e5e1d7154bfec919"
                 }
             }
         },
@@ -2765,14 +2903,14 @@
         {
             "id": "snes",
             "repo": "mabelguide/mabelguide-snes",
-            "version": "0.1.0",
-            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.1.0/snes-0.1.0.zip",
-            "sha256": "508ec271b720b69b27bb18566b3e45c3251aca0588c7fd2a90ef2a5a216737c1",
+            "version": "0.2.0",
+            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.2.0/snes-0.2.0.zip",
+            "sha256": "4cef12dd00af76b239a36f14949c10b2721f84a28423ad9e12be1c95f0da5055",
             "manifest": {
                 "id": "snes",
                 "name": "Super Nintendo",
                 "author": "Ryandev",
-                "version": "0.1.0",
+                "version": "0.2.0",
                 "sdkApi": 5,
                 "minSdk": "0.55.0",
                 "credits": [
@@ -2800,6 +2938,31 @@
                         "name": "ff6wc/WorldsCollide (MIT licence)",
                         "for": "Final Fantasy VI: doors, chests and shops, read a second time against it. No code",
                         "url": "https://github.com/ff6wc/WorldsCollide"
+                    },
+                    {
+                        "name": "monofuel/decompbound (MIT licence)",
+                        "for": "EarthBound: how the drawings are packed and a block is put together, rewritten from its code; and where the running game keeps things",
+                        "url": "https://github.com/monofuel/decompbound"
+                    },
+                    {
+                        "name": "clickysteve/Oh-Mother-Earthbound-Save-File-Editor (MIT licence)",
+                        "for": "EarthBound: how a save is laid out, read a second time against it. No code",
+                        "url": "https://github.com/clickysteve/Oh-Mother-Earthbound-Save-File-Editor"
+                    },
+                    {
+                        "name": "Herringway/ebsrc (no licence)",
+                        "for": "EarthBound: where the game keeps things and what the numbers mean. Facts only, no code or text",
+                        "url": "https://github.com/Herringway/ebsrc"
+                    },
+                    {
+                        "name": "pk-hack/CoilSnake (GPL-3.0)",
+                        "for": "EarthBound: how the world is laid out. Facts only, no code or text",
+                        "url": "https://github.com/pk-hack/CoilSnake"
+                    },
+                    {
+                        "name": "iSynic/earthbound-decomp-codex (MPL-2.0)",
+                        "for": "EarthBound: the same facts, read a second time. Facts only, no code or text",
+                        "url": "https://github.com/iSynic/earthbound-decomp-codex"
                     },
                     {
                         "name": "RetroArch and its Snes9x core",
@@ -2903,6 +3066,38 @@
                                 "sha1": "057ada1c641e3e0b3ca34e6e4f4eb1b05a87143a"
                             }
                         ]
+                    },
+                    {
+                        "id": "earthbound",
+                        "title": "EarthBound",
+                        "aliases": [
+                            "eb",
+                            "mother2"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "EarthBound (US) cartridge file: .sfc or .smc",
+                                "folders": [
+                                    "~/ROMs/snes",
+                                    "~/roms/snes",
+                                    "~/Emulation/roms/snes",
+                                    "~/retrodeck/roms/snes",
+                                    "~/.local/share/chimera/content/snes"
+                                ],
+                                "extensions": [
+                                    ".sfc",
+                                    ".smc"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SNES-EARTH-BOUND.4048.v0",
+                                "name": "EARTH BOUND",
+                                "kind": "image",
+                                "sha1": "d67a8ef36ef616bc39306aa1b486e1bd3047815a"
+                            }
+                        ]
                     }
                 ],
                 "testedWith": [
@@ -2910,11 +3105,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "fa4781954d3f475259bb78d79bf9171950fa7224f99afc13f8d9c34c9334f8d7"
+                    "sha256": "653bb07b414df20d8588516f57dea18d430a5142aa75829e9285df2eceb4ad95"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "6e122cdd23bc735a077653f85ba54365bafdbb189f83e414f1da9d75cb4de1cd"
+                    "sha256": "9f8bae0c8a909181155b5dd5770e4a3982b916744c028a3a12102ff1e16dd9cd"
                 }
             }
         },

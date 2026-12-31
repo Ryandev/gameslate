@@ -24,7 +24,7 @@ export function jobSummary(job: JobStatus): string {
         return `Building ${job.done} of ${job.total || '…'}${now ? `: ${now}` : ''}`;
     }
     if (job.state === 'done' && job.built === 0 && job.failed === 0 && job.upToDate > 0) {
-        return 'Up to date';
+        return 'Your maps are already built. Nothing needed changing.';
     }
     const upToDate = job.upToDate > 0 ? `, ${job.upToDate} up to date` : '';
     return `${FINISHED_LABEL[job.state]}: ${job.built} built${upToDate}, ${job.failed} failed`;

@@ -317,7 +317,15 @@ export class MemorySearches {
     ): void {
         const worker = new Worker(WORKER_SOURCE, { eval: true, workerData: job });
         worker.unref();
-        worker.once('message', (raw: unknown) => {
+        /* a worker answers once, and its end comes after its answer, when the key may already hold the next
+         * search: only the first thing it says counts, and only for its own search */
+        let answered = false;
+        const first = (answer: () => void) => {
+            if (answered) return;
+            answered = true;
+            answer();
+        };
+        const read = (raw: unknown) => {
             const reply = ReplySchema.safeParse(raw);
             if (!reply.success) {
                 fail('the memory search sent a malformed reply');
@@ -338,12 +346,10 @@ export class MemorySearches {
                     region: { start, end, ...(shared ? { shared } : {}) },
                 })),
             });
-        });
-        worker.once('error', e => fail(e.message));
-        worker.once('exit', () => {
-            if (this.searches.get(key)?.state === 'running')
-                fail('the memory search stopped early');
-        });
+        };
+        worker.once('message', (raw: unknown) => first(() => read(raw)));
+        worker.once('error', e => first(() => fail(e.message)));
+        worker.once('exit', () => first(() => fail('the memory search stopped early')));
     }
 }
 

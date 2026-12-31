@@ -100,7 +100,6 @@ export function MapChromeLayer({
     const noMap = useNoMapYet(p, activeLayer, v);
     return (
         <>
-            <NoMapYet p={p} activeLayer={activeLayer} v={v} />
             <MapTopBar
                 floors={floors}
                 activeFloorId={activeLayer.id}
@@ -118,6 +117,7 @@ export function MapChromeLayer({
                 onToggleOptions={p.onToggleOptions}
             >
                 <MapStatusBars p={p} />
+                <NoMapYet p={p} activeLayer={activeLayer} v={v} />
                 {!noMap && (
                     <MapFloorUnvisited
                         p={p}

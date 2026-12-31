@@ -3946,23 +3946,6 @@ select {
     min-width: 0;
     pointer-events: none;
 }
-/* MAP-582: the words in the middle of a Map none of whose floors shows anything yet */
-.map-no-map-yet {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    pointer-events: none;
-    padding: 0 16px;
-}
-.map-no-map-yet .empty-note {
-    margin: 0;
-    padding: 6px 12px;
-    border-radius: 6px;
-    text-align: center;
-    background: var(--surface, rgba(0, 0, 0, 0.7));
-}
 .map-floor-unvisited {
     width: max-content;
     max-width: 100%;
@@ -7353,6 +7336,22 @@ button.guide-need {
 /* a game with no logo gives that room to the tabs, so five fit on a phone (SHELL-74) */
 .fm-topbar-logo:empty {
     min-width: 0;
+}
+/* SHELL-75: at 320 px (the narrowest phones) the bar's own room goes first, so five 44 px tabs fit with
+ * no logo: a little less padding and gap round them, every tab and the cog and + keeping their 44 px */
+@media (max-width: 340px) {
+    .fm-topbar {
+        padding-left: max(4px, env(safe-area-inset-left, 4px));
+        padding-right: max(4px, env(safe-area-inset-right, 4px));
+        gap: 0;
+    }
+    .fm-panel-tabs {
+        gap: 0;
+    }
+    .fm-topbar-end {
+        min-width: 90px;
+        gap: 2px;
+    }
 }
 /* on a phone the row scrolls: its edges fade to say there is more */
 @media (max-width: 600px) {

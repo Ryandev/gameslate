@@ -10,6 +10,7 @@
 
 import { checkMapPinch } from './ui-check-map-pinch.mjs';
 import { checkMapCloseUp } from './ui-check-map-closeup.mjs';
+import { checkMapNoMap } from './ui-check-map-no-map.mjs';
 import { checkMapRoom } from './ui-check-map-room.mjs';
 import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
 import path from 'node:path';
@@ -76,6 +77,7 @@ async function checkGameScreens({ browser, safari, game, port, expect, root, out
         await checkPad({ browser: b, engine, game, url, ready, expect });
         await checkMapPinch({ browser: b, engine, game, url, ready, expect });
         await checkMapCloseUp({ browser: b, engine, game, url, expect });
+        await checkMapNoMap({ browser: b, engine, game, url, expect });
         if (game in DEMO_LOCAL_ASSETS)
             await checkMapRoom({ browser: b, engine, game, url, ready, expect });
         await checkFloorList({ browser: b, engine, game, url, ready, expect, outDir });

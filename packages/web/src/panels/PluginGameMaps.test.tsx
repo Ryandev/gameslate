@@ -18,12 +18,12 @@ const job = (over: Partial<JobStatus>): JobStatus => ({
     ...over,
 });
 
-describe('jobSummary', () => {
+describe('SETTINGS-871: jobSummary', () => {
     it.each([
         [
             'nothing changed since the last build',
             { built: 0, upToDate: 33, failed: 0 },
-            'Up to date',
+            'Your maps are already built. Nothing needed changing.',
         ],
         [
             'some rebuilt, some skipped',
