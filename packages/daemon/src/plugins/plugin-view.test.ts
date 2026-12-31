@@ -3,25 +3,32 @@ import type { PluginManifest } from '@mabelguide/sdk';
 import type { WindowsProgram } from '../attach/windows-programs.js';
 import { readsOnWindows, worksWhere } from './plugin-view.js';
 
-const manifest = (id: string, kinds: Array<'program' | 'image' | undefined>) =>
-    ({
-        id,
-        games: [{ id: 'g', builds: kinds.map((kind, i) => ({ id: `b${i}`, name: 'x', kind })) }],
-    }) as unknown as PluginManifest;
-const listed = (pluginId: string) => [{ pluginId }] as unknown as WindowsProgram[];
+type TestBuild = { id: string; name: string; kind: 'program' | 'image' };
+const manifest = (id: string, builds: TestBuild[]) =>
+    ({ id, games: [{ id: 'g', builds }] }) as unknown as PluginManifest;
+const program = (name: string): TestBuild => ({ id: 'w1', name, kind: 'program' });
+const image = (id: string): TestBuild => ({ id, name: 'x', kind: 'image' });
+const listed = (pluginId: string) =>
+    [{ pluginId, gameId: 'g', buildId: 'w1' }] as unknown as WindowsProgram[];
 
-describe('readsOnWindows (FIRSTRUN-32)', () => {
-    it('is true for a game read inside an emulator', () => {
-        expect(readsOnWindows(manifest('ps1', ['image']), [])).toBe(true);
+describe('readsOnWindows (FIRSTRUN-32, SETTINGS-887)', () => {
+    it('is true for a PlayStation game, which an emulator Windows opens reads', () => {
+        expect(readsOnWindows(manifest('ps1', [image('SLUS-01041.3d7086f2')]), [])).toBe(true);
+    });
+
+    it('is false for a console no Windows emulator is known for, and for a build no console claims', () => {
+        expect(readsOnWindows(manifest('n64', [image('CZLE.2')]), [])).toBe(false);
+        expect(readsOnWindows(manifest('gc', [image('GZLE01.00')]), [])).toBe(false);
+        expect(readsOnWindows(manifest('new', [image('NOT-A-KNOWN-FORM')]), [])).toBe(false);
     });
 
     it('is true for a plugin the core lists a Windows program for, and only that plugin', () => {
-        expect(readsOnWindows(manifest('port', ['program']), listed('port'))).toBe(true);
-        expect(readsOnWindows(manifest('port', ['program']), listed('other'))).toBe(false);
+        expect(readsOnWindows(manifest('port', [program('soh.exe')]), listed('port'))).toBe(true);
+        expect(readsOnWindows(manifest('port', [program('soh.exe')]), listed('other'))).toBe(false);
     });
 
     it('is false for a plugin of native programs with none listed', () => {
-        expect(readsOnWindows(manifest('port', ['program', 'program']), [])).toBe(false);
+        expect(readsOnWindows(manifest('port', [program('soh.exe')]), [])).toBe(false);
     });
 });
 

@@ -6,6 +6,7 @@ import { unverifiedDiscRevision } from '../common/disc-revision.js';
 import { readFileStart } from '../common/file-start.js';
 import type { ConsoleImage, Platform } from '../platform.js';
 import {
+    DREAMCAST_BUILD_ID,
     dreamcastBuildId,
     firstSectorData,
     highDensityDataTracks,
@@ -148,6 +149,7 @@ export function createDreamcastPlatform(files: DreamcastFiles = {}): Platform<Dr
     const platform: Platform<DreamcastImage> = {
         id: 'dreamcast',
         label: 'Dreamcast',
+        buildIdForm: DREAMCAST_BUILD_ID,
         emulatorPrograms: [RETROARCH_PROGRAM, /^flycast(?:\.exe)?$/i],
         launcherHint: "for ChimeraOS's Dreamcast launcher, use ~/.local/bin/dreamcast-mabel",
         identify: args => {

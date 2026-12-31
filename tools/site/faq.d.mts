@@ -15,4 +15,3 @@ export function faqGroups(
     app: AppReads,
 ): readonly { title: string; questions: readonly Question[] }[];
 export function renderFaqPage(support: SupportData, app: AppReads): string;
-export function faqLink(id: string): string;

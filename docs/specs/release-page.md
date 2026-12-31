@@ -115,3 +115,14 @@ the signed manifests are held to the repo's by the job that signs (RELPAGE-11, 1
 - **RELPAGE-14** A plugin whose zip would hold no licence is refused before the tag: its repo has no `LICENSE`, or its
   sdk is from before 0.52.0, the first whose build copies it in. The core refuses to pin such a zip (LICENCE-05), when
   the release is already public. _(2026-12-30: TimeSplitters 2 0.4.14)_
+- **RELPAGE-15** The core's page, and no plugin's, starts with how to install it, under "Install", and has the rest
+  under "What's new". For Windows: a red button, a picture that links to that very release's
+  `Mabel-<version>-Setup.exe`, and one line on what to press when Windows says "unknown publisher". For Linux: the
+  README's line with that release's version, in a code block, which GitHub gives its copy button. The picture
+  (`docs/pictures/download-windows.png`) names no version or size, is linked at the release's own tag, so it can't
+  change later, and a release whose commit lacks it is refused. The tag's message (RELPAGE-11) has none of this.
+  _(the maintainer, 2026-12-31: an actual button for the exe; "split it by 'install' and 'whats new'")_
+- **RELPAGE-16** The core's `node tools/release-print.mjs <version>` prints the page of a release already out, read at its tag, for
+  putting on GitHub by hand; it changes nothing itself. Its links have the
+  project's own name, whatever the clone's origin says. A release from before the picture links it at the commit that
+  brought it in. A version with no tag, or one never released (RELPAGE-13), is refused.
