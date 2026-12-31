@@ -176,7 +176,7 @@ describe('ui-check-ring: how a banner link draws its ring', () => {
             new URL('../packages/web/src/panels/settings-shell.css', import.meta.url),
             'utf8',
         );
-        expect(css).toContain('html .no-game-steps :focus-visible,');
-        expect(css).toContain("html[data-input='pad'] .no-game-steps :focus,");
+        expect(css).toContain('html .no-game-page :focus-visible,');
+        expect(css).toContain("html[data-input='pad'] .no-game-page :focus,");
     });
 });
