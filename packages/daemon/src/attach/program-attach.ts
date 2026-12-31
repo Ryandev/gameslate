@@ -15,6 +15,9 @@ import type { RunIdentity } from './consent-view.js';
 import { PROCESS_LOOK_MS } from './process-attach.js';
 import type { ReadingNow } from './reading-now.js';
 import { waitsToRestart } from './restart-wait.js';
+import { afterOpen, openStep } from './open-step.js';
+import { LOOP_TASK } from '../loop-watch.js';
+import type { PluginOpener } from '../plugins/plugin-opener.js';
 import { listedCandidates, type Candidate } from './windows-program-gate.js';
 import type { Identified, NotIdentified } from './windows-program-identity.js';
 import type { WindowsProgram } from './windows-programs.js';
@@ -93,6 +96,7 @@ export class ProgramAttach {
     /* by process id; null for a program that was looked at and isn't one to read */
     private readonly runs = new Map<number, Known | null>();
     private lookedAt = -Infinity;
+    private looking = false;
     private notice: string | null = null;
     private lastLogged: string | null = null;
     /* the process whose notice is on the screen: it goes when that program leaves */
@@ -108,6 +112,8 @@ export class ProgramAttach {
         private plugins: readonly PinnedSource[],
         private readonly host: {
             access: ProgramAccess;
+            /** the one door to a plugin's code, awaited before a program's memory is opened */
+            opener: PluginOpener;
             /** the core's list (a test gives its own) */
             programs?: readonly WindowsProgram[];
             ownPid: number;
@@ -137,11 +143,17 @@ export class ProgramAttach {
     }
 
     /** One step: a sample while a game streams, else a look for one. */
-    tick(): void {
+    async tick(): Promise<void> {
         if (this.streamingNow) return this.sample(this.streamingNow);
-        if (this.now() - this.lookedAt < PROCESS_LOOK_MS) return;
+        /* a look awaits the plugin's open: a tick that comes meanwhile does nothing */
+        if (this.looking || this.now() - this.lookedAt < PROCESS_LOOK_MS) return;
         this.lookedAt = this.now();
-        this.look();
+        this.looking = true;
+        try {
+            await this.look();
+        } finally {
+            this.looking = false;
+        }
     }
 
     close(): void {
@@ -155,7 +167,7 @@ export class ProgramAttach {
         return (this.host.now ?? monotonicMs)();
     }
 
-    private look(): void {
+    private async look(): Promise<void> {
         const { access, programs, ownPid } = this.host;
         const processes = access.list();
         const listed = new Set(processes.map(p => p.pid));
@@ -178,7 +190,7 @@ export class ProgramAttach {
                 buildId: run.buildId,
                 run: { startTime: run.startTime, path: run.path },
             });
-            if (this.desk.mayReadRun(run) && this.start(known, plugin, run)) return;
+            if (this.desk.mayReadRun(run) && (await this.start(known, plugin, run))) return;
         }
     }
 
@@ -254,8 +266,23 @@ export class ProgramAttach {
     }
 
     /* opens the allowed run for reading and starts the plugin's session on it */
-    private start(known: Known, plugin: PinnedSource, run: ProgramRun): boolean {
+    private async start(known: Known, plugin: PinnedSource, run: ProgramRun): Promise<boolean> {
         if (waitsToRestart(plugin)) return false;
+        /* the plugin is opened before the program's memory, then the gate and the run are asked
+         * again (PLUGINLOAD-04) */
+        const step = await openStep(this.host.opener, plugin, {
+            stillAllowed: () =>
+                this.plugins.includes(plugin) &&
+                !waitsToRestart(plugin) &&
+                this.desk.mayReadRun(run),
+            stillTheSame: () => this.runs.get(run.pid) === known,
+        });
+        if (step !== 'ready') return false;
+        return afterOpen(LOOP_TASK.programRead, () => this.readOpened(known, plugin, run));
+    }
+
+    /* what follows the open: the program's memory, then the plugin's session on it */
+    private readOpened(known: Known, plugin: PinnedSource, run: ProgramRun): boolean {
         const { found } = known;
         const { exeName } = found.entry;
         const reader = this.openedOrFailed(found);

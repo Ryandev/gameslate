@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import createDebug from 'debug';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeOpener } from '../testing/fake-opener.js';
 import type * as Sources from '@mabelguide/sources';
 import type { PinnedSource } from '../config/build-pins.js';
 import { IMAGE_SHA1, KnownImageHashes } from '../testing/known-image-hashes.js';
@@ -57,6 +58,7 @@ vi.mock('@mabelguide/sources', async importOriginal => {
                 executableBuildId: () => null,
                 mappedPeExecutables: (pid: number) => processes.pe.get(pid) ?? [],
                 isRunning: () => true,
+                stat: () => ({ ppid: 1, startTime: '1' }),
                 openMemory: (pid: number) => {
                     opened.push(pid);
                     return { pid, close() {} };
@@ -78,7 +80,7 @@ const source = (hints: string[]): PinnedSource => ({
     pins: new Map([['GAME-PE', { kind: 'program' }]]),
 });
 
-function scan(hints: string[], extra: PinnedSource[] = [], ticks = 1, gameBuild = 'GAME-PE') {
+async function scan(hints: string[], extra: PinnedSource[] = [], ticks = 1, gameBuild = 'GAME-PE') {
     opened.length = 0;
     processes.pe.set(12, [{ exePath: STUB, pe: { buildId: 'GAME-PE' } }]);
     processes.pe.set(13, [{ exePath: GAME, pe: { buildId: gameBuild } }]);
@@ -88,11 +90,12 @@ function scan(hints: string[], extra: PinnedSource[] = [], ticks = 1, gameBuild 
         providers: new Map(),
         hashes: new KnownImageHashes(),
         problems: new WrapperProblems(),
+        opener: new FakeOpener(),
         gate: { refused: () => false, titleOf: (id: string) => id },
     };
     const link = { send: (m: { type: string }) => sent.push(m) };
     const wrapped = new WrappedGame(reading, link as never);
-    for (let i = 0; i < ticks; i++) wrapped.tick(10);
+    for (let i = 0; i < ticks; i++) await wrapped.tick(10);
     return sent;
 }
 
@@ -101,22 +104,22 @@ describe.each(STUBS)('a launch wrapper, then the steam.exe stub at %s, then the 
         STUB = stub;
     });
 
-    it('SETTINGS-104: the game is read and the stub is not opened', () => {
-        const sent = scan([]);
+    it('SETTINGS-104: the game is read and the stub is not opened', async () => {
+        const sent = await scan([]);
         expect(opened).toEqual([13]);
         expect(sent.filter(m => m.type === 'bridge:reading')).toEqual([
             expect.objectContaining({ gameId: 'g', pid: 13 }),
         ]);
     });
 
-    it('SETTINGS-105: the stub leaves no Reading-now record and, unnamed by a plugin, no notice', () => {
-        const sent = scan([]);
+    it('SETTINGS-105: the stub leaves no Reading-now record and, unnamed by a plugin, no notice', async () => {
+        const sent = await scan([]);
         expect(sent.some(m => m.type === 'bridge:reading' && m.pid === 12)).toBe(false);
         expect(sent.some(m => m.type === 'bridge:unsupported')).toBe(false);
     });
 
-    it('SETTINGS-105: a plugin naming the stub gets the "Not read" notice, with no path, and the game is still read', () => {
-        const sent = scan(['steam.exe']);
+    it('SETTINGS-105: a plugin naming the stub gets the "Not read" notice, with no path, and the game is still read', async () => {
+        const sent = await scan(['steam.exe']);
         expect(sent).toContainEqual({
             type: 'bridge:unsupported',
             detail: 'Not read: steam.exe is never read by Mabel.',
@@ -156,31 +159,31 @@ describe('a refused process whose arguments name a console game', () => {
         createDebug.disable();
     });
 
-    it('SETTINGS-104: a Wine process mapping steam.exe is not opened as the console game its arguments name', () => {
+    it('SETTINGS-104: a Wine process mapping steam.exe is not opened as the console game its arguments name', async () => {
         processes.pe.set(14, [{ exePath: STUB, pe: { buildId: 'OTHER' } }]);
-        const sent = scan([], [n64]);
+        const sent = await scan([], [n64]);
         expect(opened).not.toContain(14);
         expect(sent.some(m => m.type === 'bridge:reading' && m.pid === 14)).toBe(false);
     });
 
-    it('SETTINGS-105: a refused native program no plugin names is not opened by the unclaimed-game log either', () => {
+    it('SETTINGS-105: a refused native program no plugin names is not opened by the unclaimed-game log either', async () => {
         processes.exe.set(14, '/usr/lib/firefox/firefox');
         createDebug.enable('mabel:unclaimed');
-        scan([]);
+        await scan([]);
         expect(opened).not.toContain(14);
     });
 
-    it('SETTINGS-105: the unclaimed-game log does open a program that is not refused (the control)', () => {
+    it('SETTINGS-105: the unclaimed-game log does open a program that is not refused (the control)', async () => {
         processes.exe.set(14, '/usr/lib/wine/wine64-preloader');
         processes.pe.set(14, [{ exePath: '/x/other.exe', pe: { buildId: 'OTHER' } }]);
         createDebug.enable('mabel:unclaimed');
-        scan([]);
+        await scan([]);
         expect(opened).toContain(14);
     });
 
-    it('SETTINGS-105: the Not read notice is sent once, not on every scan tick', () => {
+    it('SETTINGS-105: the Not read notice is sent once, not on every scan tick', async () => {
         /* no game to open, so every tick scans */
-        const sent = scan(['steam.exe'], [], 3, 'NOT-A-BUILD');
+        const sent = await scan(['steam.exe'], [], 3, 'NOT-A-BUILD');
         expect(sent.filter(m => m.type === 'bridge:unsupported')).toHaveLength(1);
     });
 });

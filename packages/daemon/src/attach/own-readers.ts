@@ -23,9 +23,11 @@ import type { SourceGate } from './source-gate.js';
 import { osPrograms } from './program-access.js';
 import { ProgramAttach } from './program-attach.js';
 import { osEmulators } from './emulator-access.js';
+import { LOOP_TASK } from '../loop-watch.js';
 import { ProcessAttach, runProcessAttach, type DiscAnswer } from './process-attach.js';
 import type { WindowsProgram } from './windows-programs.js';
 import type { MabelDaemon } from '../server.js';
+import type { PluginOpener } from '../plugins/plugin-opener.js';
 
 /*
  * The reader the daemon runs itself: on Windows the emulator's memory, read directly
@@ -56,6 +58,8 @@ export interface ReaderDeps {
     /** why a file every reader depends on can't be used, or null (SETTINGS-367) */
     problem: () => string | null;
     now?: () => number;
+    /** the one door to a plugin's code, awaited before a game's memory is opened (PLUGINLOAD-04) */
+    opener: PluginOpener;
     /** the PC games to read (the developer build's own list); absent, the core's */
     programs?: readonly WindowsProgram[];
 }
@@ -65,7 +69,7 @@ export interface ReaderDeps {
 export function ownReaderDeps({
     control,
     ...rest
-}: Pick<ReaderDeps, 'hashes' | 'problems' | 'log' | 'programs'> & {
+}: Pick<ReaderDeps, 'hashes' | 'problems' | 'log' | 'programs' | 'opener'> & {
     control: () => {
         manifests(): ReadonlyArray<{ manifest: PluginManifest }>;
         gate(): Pick<SourceGate, 'problem'>;
@@ -193,6 +197,7 @@ function newProcessAttach(
     os: Os,
 ): OwnReader {
     const attach = new ProcessAttach(daemon, daemon.consent, [], {
+        opener: deps.opener,
         disc: () => discs.disc(),
         hashes: deps.hashes,
         problem: deps.problem,
@@ -222,6 +227,7 @@ function newProgramAttach(daemon: MabelDaemon, deps: ReaderDeps, os: Os): OwnRea
     const access = osPrograms(os, () => ({ pc: deps.pc(), ownNode: process.execPath }));
     if (access === null) return [];
     const attach = new ProgramAttach(daemon, daemon.consent, [], {
+        opener: deps.opener,
         access,
         programs: deps.programs,
         ownPid: process.pid,
@@ -230,7 +236,7 @@ function newProgramAttach(daemon: MabelDaemon, deps: ReaderDeps, os: Os): OwnRea
     daemon.onUnread(gameId => attach.unread(gameId));
     const stop = runProcessAttach(attach, DIRECT_POLL_MS, undefined, {
         said: "a PC game's memory",
-        label: 'PC game memory read',
+        label: LOOP_TASK.programRead,
     });
     deps.log("  Reading a listed PC game's memory, once it is allowed");
     return [{ setPlugins: sources => attach.setPlugins(sources), stop }];
@@ -247,6 +253,7 @@ function newNetcmdAttach(
     deps: ReaderDeps,
 ): OwnReader {
     const netcmd = new NetcmdAttach(daemon, daemon.consent, [], {
+        opener: deps.opener,
         settings,
         hashes: deps.hashes,
         problem: deps.problem,

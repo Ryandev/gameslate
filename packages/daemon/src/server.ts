@@ -33,6 +33,7 @@ import type { BuildQuestion } from './plugins/build-question.js';
 import { NO_MISSION_LABELS } from './pack/mission-labels.js';
 import { PackCatalog } from './pack/pack-views.js';
 import type { PluginControl } from './plugins/control.js';
+import type { PluginOpener } from './plugins/plugin-opener.js';
 import { ReadingNow } from './attach/reading-now.js';
 import { ReadingBlocks } from './attach/reading-blocks.js';
 import type { ConsentDesk } from './attach/consent-desk.js';
@@ -108,6 +109,8 @@ export class MabelDaemon {
         gameId => this.packs.findCatalogue(gameId),
     );
     private pluginControl: PluginControl | null = null;
+    private pluginOpener: PluginOpener | null = null;
+    private readonly openedForGames = new Set<string>();
     /** what the readers are reading now (SETTINGS-71) */
     readonly readingNow = new ReadingNow(wallClockMs);
     private problems: { routes: ProblemRoutes; log: ProblemLog } | null = null;
@@ -219,6 +222,30 @@ export class MabelDaemon {
 
     setBridgeStateEnricher(fn: ((gameId: string, state: GameState) => GameState) | null): void {
         this.bridgeStateEnricher = fn;
+    }
+
+    /** The one door to a plugin's code (PLUGINLOAD-04). The daemon asks it for a wrapped game
+     * only, when it accepts that game's first state; a page never does (PLUGINLOAD-05, 22). */
+    setPluginOpener(opener: PluginOpener | null): void {
+        this.pluginOpener = opener;
+    }
+
+    /* a wrapped game's plugin is opened once, for its first accepted state, until the game stops */
+    private openForFirstState(gameId: string): void {
+        if (this.openedForGames.has(gameId)) return;
+        this.openedForGames.add(gameId);
+        const owner = this.pluginControl
+            ?.manifests()
+            .find(p => p.manifest.games.some(g => g.id === gameId));
+        if (!owner || !this.pluginOpener) return;
+        const pluginId = owner.manifest.id;
+        /* a failed open is logged in the handler; no state waits on it */
+        void this.pluginOpener.open(pluginId).then(opened => {
+            if (!opened.success)
+                console.error(
+                    `[plugins] ${pluginId} could not be opened for ${gameId}: ${opened.kind}`,
+                );
+        });
     }
 
     constructor(opts: DaemonOptions) {
@@ -479,6 +506,7 @@ export class MabelDaemon {
 
     ingestGameStopped(gameId: string): void {
         /* a game whose first reads failed stops without ever streaming */
+        this.openedForGames.delete(gameId);
         this.reading.clear(gameId);
         this.readingNow.end(gameId);
         this.consent.gameStopped(gameId);
@@ -499,6 +527,7 @@ export class MabelDaemon {
         /* before anything of it is kept: a blocked game's state, or one no answer lets a plugin
          * read, changes nothing (SETTINGS-74, 107, 113, 666) */
         if (this.gameBlocked(msg.gameId) || !this.consent.mayRead(msg.gameId, opened)) return;
+        this.openForFirstState(msg.gameId);
         const state = this.bridgeStateEnricher?.(msg.gameId, msg.state) ?? msg.state;
         this.keptUnder = sessionReader(msg.gameId, msg.plugin ?? 'unknown', this.packs);
         this.ingestSample(
