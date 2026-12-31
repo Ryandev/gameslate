@@ -179,6 +179,7 @@ and in a plugin repo: CI runs with `CI` and `FORCE_COLOR` set, which the local c
 test can pass here and fail there. Why: from 2026-12-12 08:20 to 12-13 15:35 the core's CI failed
 on 53 pushes in a row (a child vitest's colour codes broke an assertion) and nobody looked.
 
+`vitest` checks no types: run `yarn typecheck` before a check on the PC, or a missing import costs a whole round (2026-12-31).
 A targeted run for a web change takes `tests/no-outbound-requests.test.ts` and
 `tests/spec-trace.test.ts` too: a new request or a criterion fails only there (#871, 2026-12-28).
 
@@ -252,6 +253,9 @@ see if the code were wrong.
 - **A wait is tested with an event longer than the wait,** or one counted from the wrong moment passes (2026-12-28).
 - **Something shared is broken by another caller too,** not only by the one under test: a pack's views switched
   off the sandbox its session read through, and nothing said so (2026-12-28).
+- **A verdict claims only what was looked at,** and what couldn't be looked at fails it. `disc-check` said
+  "nothing wrong found" of a disc with its end missing: its made-up discs had four sectors and no stated size, so no
+  test could show one. Give the made-up one what the rule depends on, and measure real ones before writing it (2026-12-31).
 - **A judge that sorts by a value fails on one it doesn't know,** and settles before it reads on every
   branch: the no-game page's check passed an unknown system, and on Windows read too soon (#994, 2026-12-29).
 - **A check on a ring, a colour or a size measures what the player needs, not only the width.** The

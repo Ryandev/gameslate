@@ -17,7 +17,8 @@ attach** (fail loud). Never "try the nearest offsets".
 
 - A native PC game is pinned by its **ELF/PE build id**.
 - An emulated game is pinned by its image's **header id and its sha1**, both taken from
-  `mabel drive sha1 <image>`, which prints them as the core reads them. The game's README
+  `mabel drive sha1 <image>` or `mabel drive disc-check <disc>` (its "one to pin", not the sums
+  to look up), which print them as the core reads them. The game's README
   names the full sha1 on a line saying where it came from, with the date
   (`plugin/pin-provenance.test.ts` checks the line). What the id is and what the sha1 covers
   differ per console (the table).

@@ -512,14 +512,9 @@ Script the route per game as inputs plus checks, such as "Start until game state
 - **A snapshot test claims only what its frames show.** When a guard's reason comes from the decomp
   (stale pointers between battles), say so in the comment, and assert the frames that do show it
   (the gate's `[null, null]` at the next battle's set-up frame).
-- **A blind recipe replays exactly; extend it from a known frame.** The same presses give the same
-  frames, so `--resume <frame> --every 15` on the same steps file gives dense frames of one moment in
-  minutes (keep the movie length, or `--resume` refuses). Mario Party (U) reached DK's Jungle
-  Adventure from an empty save with `wait 20s, Start, wait 5s, Start`, then A every 3 s; its first
-  mini-game's rules screen leaves only on Start, and Start on a board opens a pause menu that later A
-  presses walk into: time the way out of such a menu from dense frames (2026-12-08).
-  Scout headless with a shot after each press, then record one run. Allow a press to close each
-  message box (Final Fantasy Tactics, 2026-12-24).
+- **A blind recipe replays exactly; extend it from a known frame.** `--resume <frame> --every 15` on the same steps file gives dense frames of one moment in
+  minutes (keep the movie length, or `--resume` refuses). Scout headless with a shot after each press, then record one run. Allow a press to close each
+  message box, and time the way out of a pause menu that later presses would walk into (Mario Party, 2026-12-08; Final Fantasy Tactics, 2026-12-24).
 - **Poke the way there, never the record under test** (Chrono Cross, Xenogears, 2026-12-24):
   - reach a far room by changing where the loaded room's door leads;
   - stand the player beside the thing (position, facing, walkmesh triangle and layer), again after
@@ -602,27 +597,27 @@ Script the route per game as inputs plus checks, such as "Start until game state
   Navigating blind, poll the game's menu id (`gCurrentMenuId`) after each press so you know
   which screen you're on. Its `RESET` network command did nothing on 1.22.2: to start over, quit
   RetroArch and launch it again.
-- **No TAS for your build? Drive RetroArch and check against the game's own numbers.** Super
-  Mario 64 US had no `.bk2` (TASVideos' only one is the Japanese ROM). With the network RetroPad
-  and `drive ra READ_CORE_MEMORY` it was checked in minutes: title → file select → in level, the
-  spawn against the level script's `MARIO_POS`, Start for pause. For save bits nobody can earn
-  by pressing buttons blind, write known bits into the save buffer at file select (after the
-  boot load, before the file is entered), enter the file, and compare your count with the one
-  the game computes from them (SM64's `numStars`, shown on the HUD). Two traps: mupen64plus-next
-  answers `READ_CORE_MEMORY` and takes `WRITE_CORE_MEMORY` in host order (little-endian words),
-  so read and write aligned words and swap them (drive's `n64/core-memory.ts` does for reads); and in
-  JavaScript `0x8033bac6 & ~3` is negative, so align with `(a & ~3) >>> 0`. A second Start on
-  SM64's file select already enters file A: check the "in a level" pointer is still null before
-  writing.
+- **No TAS for your build? Drive RetroArch and check against the game's own numbers.** With the network RetroPad and `drive ra READ_CORE_MEMORY` Super Mario 64 US
+  was checked in minutes: title, file select, in level, the spawn against the level script's `MARIO_POS`. For save bits nobody can earn blind, write known
+  bits into the save buffer at file select, enter the file, and compare your count with the one the game shows (`numStars`). Two traps: mupen64plus-next answers and
+  takes host order (little-endian words), so swap aligned words (`n64/core-memory.ts` does for reads); and in JavaScript `0x8033bac6 & ~3` is negative, so
+  align with `(a & ~3) >>> 0`. A second Start on file select already enters file A: check the "in a level" pointer is still null before writing.
 - **PC games:** a save file at that moment, loaded by hand. Then the tool only reads; leave
   `retroarch` out of the spec.
 
 - **A shared save is proof before any run.** The game's own save routine says which memory goes where, so the real decoder can read the save on the laptop. Try the
   card as it is first; a changed one keeps its block and file name, or the game hangs while checking it. A save names its disc. A card with many
   saves opens the load list elsewhere: take the others out of its index only (Final Fantasy IX, 2026-12-31).
+- **Rehearse a recipe on the emulator's core alone, here, before asking for the PC.** A small host that loads the core with no window or sound plays it up to 36
+  times faster than real time. It finds the menus' timing, its state is a second witness for every byte, and the pack's own reader runs over its memory;
+  make the run's starting save there too. A way that works in one rehearsal of several is dropped (EarthBound, Spyro the Dragon, Super Mario RPG, 2026-12-31).
 - **What a blind recipe trips on:** the first answer of a choice box is often the refusal, so read the choice in the script; a stranger's save brings its own
-  button settings, so take a picture after the first press in a menu and let the recipe try the other button; and a scene wants a press at every
-  text box. The recipe's clock starts with its own program, so match pictures to reads by what changes in both (Suikoden, Final Fantasy VIII and IX, 2026-12-31).
+  button settings, so take a picture after the first press in a menu and let the recipe try the other button; a scene wants a press at every
+  text box; and a turn depends on the walls, so go the way he already looks. Wait for `in_stage` (`wait until`), not for seconds. The recipe's clock starts with
+  its own program, so match pictures to reads by what changes in both (Suikoden, Final Fantasy VIII and IX, Spyro the Dragon, 2026-12-31).
+- **Before the PC's turn, start the kit's own program there once with a harmless command,** and have every wait give up on a frozen picture: four starts were refused
+  in 28 seconds by a bundle nobody had loaded. In the run, stand in every screen a player can open: only that shows a menu no source names
+  (EarthBound, Pikmin, Breath of Fire IV, 2026-12-31).
 - **A save edited in place starts a run anywhere:** its room, spot and story number changed and its sums made again put each moment under a minute from
   a cold start (Metal Gear Solid, Paper Mario, Resident Evil 4, Super Metroid, by 2026-12-31). Make one for each question. Trust it for where things are read, not
   for what it holds: a story number set back leaves a late game's other marks behind. Read how the game itself gets into a state before

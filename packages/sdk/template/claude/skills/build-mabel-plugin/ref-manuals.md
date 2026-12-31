@@ -453,3 +453,15 @@ Read when you write a walkthrough, a Ref manual or hint text.
 - **Write each source into the README's table as you fetch it,** with its owner, licence and version. Written from memory at the end, one had the
   wrong owner and hid that it is for another version of the game (Final Fantasy VI, 2026-12-30).
 - **Where a puzzle's answer is random, give the way to find it,** not a list of answers (Resident Evil 3, 2026-12-30).
+- **Before writing the steps, list what can be lost for good and what shuts each way.** Then, for every step (2026-12-31):
+  - a warning stands in the last step where the player can still act on it, and doesn't say why: "Fill your bags first" came past the point of no return (EarthBound);
+  - ask what shuts the way there on a first visit. Lists, tests and finished saves all had it open, and four of Spyro the Dragon's 28 portals stood behind a
+    wall: flood the ground from the start, with each moving piece where it first stands;
+  - what it leaves the player with is what the next one needs: a flower used up the Pikmin the next part takes;
+  - a thing that may be done early proves nothing about the steps before it, and a mark that opens or ends a step may be cleared again: search
+    for what clears it, and see that the next step's is set first (EarthBound).
+- **With a walkthrough, Missions draws no `main` mission,** only the chapters: 25 of Pikmin's ship parts were in the pack and on no page, with every test green.
+  What is left to find in each place goes in `ui.timelines`, which costs the plugin's description nothing (2026-12-31).
+- **An id in `inventory` that no layout shows is listed under Gear by its inner name** ("Person 1"): send it as a flag instead (EarthBound, 2026-12-31).
+- **An enemy's "Where" can't be held back line by line:** name only places the story has reached by the time the enemy is named. Hold each word on elements to the
+  game's own table: a guide was wrong four times (Final Fantasy VIII, 2026-12-31).
