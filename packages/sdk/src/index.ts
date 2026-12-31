@@ -71,6 +71,8 @@ export * from './game-support/game-support.js';
 export * from './game-support/support-features.js';
 export * from './game-support/support-features-schema.js';
 export * from './game-support/support-file.js';
+export * from './game-support/support-proof-schema.js';
+export * from './game-support/support-proof.js';
 export * from './game-support/support-render.js';
 export * from './game-support/support-stars.js';
 export * from './theme/colours.js';

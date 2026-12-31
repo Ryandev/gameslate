@@ -512,3 +512,11 @@ html[data-input='pad'] [data-banners] :is(a, .text-link-btn):focus {
     outline-offset: -3px;
     box-shadow: none;
 }
+
+/* SETTINGS-870: the Chat row of the Tabs page waiting for an AI reads like the rows above it (name,
+ * then the state as a mark and a word), and its link is a 44 px touch box */
+.settings-own .tabs-waiting a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+}

@@ -222,6 +222,12 @@ Three new data sections, picked on the player's device: GUIDE, ROOM and REF.
   (a spot code, an internal id), and no pack says which, so nothing is made up and nothing is guessed:
   there is never a "Room 0". The prompt's state block still carries `roomId` as the game gave it.
   _(#1198; the lead, 2026-12-30: "no ready-made question says a room number at all")_
+- **CHAT-38** A question about what is left to collect here is one plain sentence made with the list's noun, as the
+  pins on the Map are labelled: "Any Gold Skulltula left here?". The list's title is a heading and never part of it, and
+  two lists of the same thing ask once. _(found on Super Metroid, 2026-12-31: "Missiles. Hidden ones aren't counted
+  until found here")_
+- **CHAT-39** The questions a game's plugin wrote for the moment come before the ones made from its lists, so four lists
+  with something left here don't push them out.
 
 ### Everything a question sends, who writes it, who gets it
 

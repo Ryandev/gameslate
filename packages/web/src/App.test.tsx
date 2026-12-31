@@ -129,6 +129,8 @@ interface Link {
     sheetOpen?: boolean;
     /** the page shown, when not the Map (it is enabled too) */
     panel?: 'inventory' | 'reference' | 'missions' | 'chat';
+    /** Chat is among the shown tabs (SETTINGS-868) */
+    chatTab?: boolean;
     /** the device's AI settings (none set up unless a test gives them) */
     llm?: LlmSettings;
     /** the plugin whose newer asset code the game's maps lack (MAP-101) */
@@ -148,6 +150,12 @@ interface Link {
     };
 }
 
+/* the tabs the fake bar shows: the Map and one more, and Chat only when the test asks */
+function shownTabsOf(link: Link): string[] {
+    const tabs = link.panel ? ['map', link.panel] : ['map', 'inventory'];
+    return link.chatTab === true ? [...tabs, 'chat'] : tabs;
+}
+
 function modelFor(link: Link): AppModel {
     const setActivePanel = vi.fn();
     return {
@@ -163,6 +171,8 @@ function modelFor(link: Link): AppModel {
                 hideFinishedChapters: false,
             },
             setMissionsOptions: vi.fn(),
+            hiddenTabs: [],
+            toggleTab: vi.fn(),
         },
         chat: { askCompanion: vi.fn() },
         way: { sendSpotlight: vi.fn(), plotRouteToLandmark: vi.fn() },
@@ -215,7 +225,8 @@ function modelFor(link: Link): AppModel {
             activeTrail: null,
         },
         nav: {
-            enabledPanels: link.panel ? ['map', link.panel] : ['map', 'inventory'],
+            enabledPanels: shownTabsOf(link),
+            offeredPanels: shownTabsOf({ ...link, chatTab: false }),
             activePanel: link.panel ?? 'map',
             openPanelOptions: null,
             setOpenPanelOptions: () => undefined,
@@ -599,7 +610,7 @@ describe('CHAT-13: the app tells every page whether an AI is set up', () => {
         [...c.querySelectorAll('button')].filter(b => b.textContent?.trim() === 'Ask Guide');
 
     it('draws Missions\u2019 Ask Guide with an AI set up, and none with no AI', () => {
-        model.current = modelFor({ ...STREAMING, panel: 'missions', llm: keyed });
+        model.current = modelFor({ ...STREAMING, panel: 'missions', llm: keyed, chatTab: true });
         const withAi = render(<App />);
         expect(asks(withAi.container)).toHaveLength(1);
         withAi.unmount();
@@ -608,6 +619,14 @@ describe('CHAT-13: the app tells every page whether an AI is set up', () => {
         expect(without.container.textContent).toContain('Escort the convoy');
         expect(asks(without.container)).toHaveLength(0);
         without.unmount();
+    });
+
+    it('SETTINGS-868: draws none with an AI set up and the Chat tab hidden', () => {
+        model.current = modelFor({ ...STREAMING, panel: 'missions', llm: keyed });
+        const r = render(<App />);
+        expect(r.container.textContent).toContain('Escort the convoy');
+        expect(asks(r.container)).toHaveLength(0);
+        r.unmount();
     });
 
     it('draws none for a key whose usage limit is missing, where Chat itself would stop', () => {

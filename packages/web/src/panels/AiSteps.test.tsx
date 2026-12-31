@@ -681,6 +681,15 @@ describe('Start chatting (SETTINGS-841)', () => {
         expect(setup(ready, noFetch()).text()).not.toContain(WORDS);
         await flush();
     });
+
+    it('SETTINGS-868: with Chat hidden by the player, Start chatting and its line are not drawn', async () => {
+        const hidden = setup(ready, noFetch(), { isGameRunning: false, chatTabHidden: true });
+        expect(startButton(hidden)).toBeUndefined();
+        expect(hidden.text()).not.toContain('Chat opens once a game is running.');
+        /* the test question is still there: it is the only way left to save what was typed */
+        expect(hidden.text()).toContain('Ask it a test question');
+        await flush();
+    });
 });
 
 describe('a busy model in Settings (SETTINGS-840)', () => {

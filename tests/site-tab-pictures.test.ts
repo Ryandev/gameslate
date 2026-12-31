@@ -18,17 +18,24 @@ interface Listed {
     sha256: string;
 }
 type Both = Record<'tablet' | 'phone', Listed>;
+const VIEW_IDS = ['map', 'items', 'missions', 'manual'] as const;
+/* the views a game has no agreed picture of; every other game has all four */
+const WITHOUT: Record<string, readonly string[]> = {
+    'paper-mario-ttyd': ['manual'],
+    'sonic-adventure': ['missions', 'manual'],
+};
+const viewsOf = (id: string) => VIEW_IDS.filter(v => !WITHOUT[id]?.includes(v));
 const GAMES = Object.entries(
     JSON.parse(
         fs.readFileSync(
             path.resolve(import.meta.dirname, '../tools/site/game-pictures.json'),
             'utf8',
         ),
-    ) as Record<string, { game: Listed } & Record<'map' | 'items' | 'missions' | 'manual', Both>>,
+    ) as Record<string, { game: Listed } & Partial<Record<(typeof VIEW_IDS)[number], Both>>>,
 );
 const ofGames = GAMES.flatMap(([, g]) => [
     g.game,
-    ...[g.map, g.items, g.missions, g.manual].flatMap(v => [v.tablet, v.phone]),
+    ...VIEW_IDS.flatMap(v => (g[v] ? [g[v].tablet, g[v].phone] : [])),
 ]);
 const pinned = { ...SHA256 };
 const bodyOf = (name: string) => `the picture ${name}`;
@@ -99,40 +106,39 @@ describe('the tab pictures the published site is given', () => {
         expect(fs.existsSync(folder)).toBe(false);
     });
 
-    it('SITE-38: only the twelve games the maintainer agreed to have pictures, each its own nine and all seen', async () => {
+    it('SITE-38: only the sixteen games the maintainer agreed to have pictures, each its own and all seen', async () => {
         /* a game is added here only once the maintainer has seen its pictures and said yes */
         expect(GAMES.map(([id]) => id).sort()).toEqual([
+            '2ship2harkinian',
             'a-link-to-the-past',
             'blasphemous',
             'castlevania-sotn',
             'chrono-trigger',
+            'demons-souls',
             'earthbound',
             'final-fantasy-vi',
             'final-fantasy-vii',
             'metal-gear-solid',
+            'paper-mario-ttyd',
             'ship-of-harkinian',
             'silent-hill',
+            'sonic-adventure',
             'super-mario-sunshine',
             'super-metroid',
         ]);
         for (const [id, g] of GAMES)
             expect([
                 g.game.file,
-                ...(['map', 'items', 'missions', 'manual'] as const).flatMap(v => [
-                    g[v].tablet.file,
-                    g[v].phone.file,
-                ]),
+                ...VIEW_IDS.flatMap(v => [g[v]?.tablet.file, g[v]?.phone.file]).filter(Boolean),
             ]).toEqual([
                 `${id}-game.webp`,
-                ...['map', 'items', 'missions', 'manual'].flatMap(v => [
-                    `${id}-${v}-tablet.webp`,
-                    `${id}-${v}-phone.webp`,
-                ]),
+                ...viewsOf(id).flatMap(v => [`${id}-${v}-tablet.webp`, `${id}-${v}-phone.webp`]),
             ]);
         await fetchTabPictures(folder, url => Promise.resolve(new Response(bodyOf(nameIn(url)))));
         const read = readPictures(folder);
         expect(Object.keys(read).sort()).toEqual(['doom', ...GAMES.map(([id]) => id)].sort());
-        for (const [id] of GAMES) expect(galleryPages(read[id])).toHaveLength(5);
+        for (const [id] of GAMES)
+            expect(galleryPages(read[id])).toHaveLength(1 + viewsOf(id).length);
         const known = new Set(
             siteGames(readSupport(), { readsEmulators: true }).entries.map(e => e.gameId),
         );

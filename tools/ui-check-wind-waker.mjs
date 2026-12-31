@@ -1,3 +1,4 @@
+import { withChat } from './demo-ai.mjs';
 import { openPanel } from './ui-check-nav.mjs';
 
 /* The Wind Waker's guide from the gamecube plugin (its TWW-16 to TWW-20), on the demo's save past
@@ -60,8 +61,8 @@ export async function checkWindWaker(page, game, expect) {
         whereText.includes('Aryll'),
         `Inventory: the telescope's entry said "${whereText}"`,
     );
-    await openPanel(page, 'Chat');
-    await page.waitForTimeout(300);
-    const chat = await page.locator('body').innerText();
-    expect(game, chat.includes('Stuck in'), 'Chat: no dungeon chip in Dragon Roost Cavern');
+    await withChat(page, game, expect, async () => {
+        const chat = await page.locator('body').innerText();
+        expect(game, chat.includes('Stuck in'), 'Chat: no dungeon chip in Dragon Roost Cavern');
+    });
 }

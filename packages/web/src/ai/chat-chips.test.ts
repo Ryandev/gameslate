@@ -538,3 +538,58 @@ describe('chip words by width', () => {
         for (const c of chips) expect(c.label).not.toContain('…');
     });
 });
+
+describe('what is left to collect here', () => {
+    const pins = ['Missiles', 'Tank', 'Coin'].map((label, i) => pin(`p${i}`, { label }));
+    const set = (id: string, noun: string, title: string) => ({ id, noun, title });
+    const chips = (own: PackData['catalogue']['chips']) =>
+        buildContextualChatPrompts({
+            pack: {
+                ...pack,
+                catalogue: {
+                    ...pack.catalogue,
+                    chips: own,
+                    collectibles: [
+                        set(
+                            'missiles',
+                            'Missiles',
+                            'Missiles. Hidden ones aren’t counted until found',
+                        ),
+                        set('tanks', 'Tank', 'Tanks of the west (12)'),
+                        set('more-tanks', 'Tank', 'Tanks of the east'),
+                        set('coins', 'Coin', 'Coins'),
+                        set('keys', 'Key', 'Keys'),
+                    ],
+                },
+            },
+            manifest: {
+                ...manifest('temple', 'Temple'),
+                locations: { temple: { name: 'Temple', map: oneLayerMap(pins) } },
+            },
+            state: baseState(),
+            chatCount: 0,
+            currentTier: 1,
+            categoryShown: () => true,
+            spoilers: EVERYTHING_SCOPE,
+        });
+
+    it('CHAT-38: is asked by the noun, never the heading, and once for two lists of one thing', () => {
+        const [first, ...rest] = chips([]);
+        expect(first?.label).toBe('Any Missiles left here?');
+        expect(first?.prompt).toMatch(/^Any Missiles left in [^.?]+\? Where, and can I get there/);
+        expect(rest.map(c => c.label).slice(0, 2)).toEqual([
+            'Any Tank left here?',
+            'Any Coin left here?',
+        ]);
+    });
+
+    it('CHAT-39: comes after the questions the pack wrote for the moment', () => {
+        const own = ['one', 'two'].map(id => ({ id, label: `Ask ${id}`, prompt: `Ask ${id}` }));
+        expect(chips(own).map(c => c.label)).toEqual([
+            'Ask one',
+            'Ask two',
+            'Any Missiles left here?',
+            'Any Tank left here?',
+        ]);
+    });
+});

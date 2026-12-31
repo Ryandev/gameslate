@@ -2,7 +2,7 @@
     "id": "gamecube",
     "name": "GameCube",
     "author": "Ryandev",
-    "version": "0.12.0",
+    "version": "0.13.0",
     "minSdk": "0.46.0",
     "sdkApi": 5,
     "credits": [
@@ -272,7 +272,7 @@
         },
         {
             "id": "pikmin",
-            "mapsSince": "0.11.0",
+            "mapsSince": "0.13.0",
             "title": "Pikmin",
             "aliases": [],
             "inputs": [
@@ -336,7 +336,7 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "610456f0fcc127ea8a1976fa7cdc0d97e9180409b075e784992a686b1fae0373"
+        "sha256": "f355dc5a90f96f5edf78873ee3454afa258574bfb18e1fdbd56d0a31b088a4e3"
     },
     "wasm": [
         {
@@ -350,6 +350,6 @@
     ],
     "assets": {
         "file": "assets.js",
-        "sha256": "447a57994a2bb13c97af729f41ea91d3cb77b9133041995838df0c39bf61fa0b"
+        "sha256": "02b6bd04a5ec78e452dd5ea433f447b4fbbb3717c52c19fbd75abf23d02a7964"
     }
 }

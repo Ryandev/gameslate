@@ -161,8 +161,8 @@ Read before you write the plugin's tests.
   "catches" everything, and so does a file that fails to load; a run from the wrong folder catches nothing. Give it a long test timeout, a way to stop one
   case, and the folder to itself: a disc test or a probe beside it reads the broken code. Run it again after the last fix. At least six games have made one
   of these slips (by 2026-12-31).
-- **`describe.skipIf` still runs the describe body.** Work done there (opening the gated input)
-  throws on a fresh clone before the skip applies. Build gated data lazily inside the tests.
+- **`describe.skipIf` and `describe.runIf(false)` still run the describe's body.** Open the disc, the run or the save inside each test, or a
+  fresh clone and CI fail before the skip applies. Run a gated file once with its variables unset (Pikmin 2, Final Fantasy VIII, 2026-12-31).
 - **Round as the published data did.** Means of integer corners land exactly on .x5; JavaScript's
   `Math.round` goes up where Python's `round` goes to even, and 4 of 189 exit pins moved by 0.1.
 - **A test that fails only under load: keep its numbers, and ask what wrong input gives exactly
@@ -373,6 +373,8 @@ Read before you write the plugin's tests.
 - **Walk the whole walkthrough step by step in a test,** once doing everything and once for each step that can be missed, from there on: seven places where Silent Hill's Next stuck or went back (2026-12-29).
   Play each `orDone` too, and end every chapter on a step the story can't go on without: one ending on a relic nobody needs holds Next there
   for good (Castlevania, four chapters, 2026-12-30).
+  Then play whole games with a player who does only what Next says, and check its words (which colour, how many): one who gathered every colour
+  by himself hid advice that named a useless one (Pikmin, 2026-12-31).
 - **Every mark that ticks is held against the game's scripts, and the template test asks for the proof.** The kit can't read scripts, so
   your disc or cartridge test loops over `HELD_MARKS[<pack id>]` (`plugin/held-marks.ts`, each mark named by kind and id: `step:<chapter>/<step>`,
   `mission:<id>`, `mission-step:<mission>/<step>`, `chest:<set>`, `ref:<section>/<entry>`) and `plugin/marks-held.test.ts` names every step,
@@ -406,13 +408,18 @@ Read before you write the plugin's tests.
 - **A test never takes what it expects, or a made-up game's behaviour, from the table or constant the code reads:** it can't show that wrong. Write the
   number the run or the disc showed. With its constant gone, one became `undefined`, a default stepped in and it passed (Metroid Prime, Resident
   Evil, Breath of Fire IV, by 2026-12-31).
+- **A made-up memory written through the reader's own offsets proves none of them.** Pikmin 2 passed 46 tests and gave "Pack error" in its first minute.
+  Write one value of each struct at the literal place a real run showed, or run the reader over a real run's memory, before calling a decoder done.
+  Turn a made-up heading by 45 degrees: 90 reads the same mirrored (Soul Reaver, 2026-12-31).
+- **A test that imitates the app follows its whole rule, the fallback too,** and two things it tells apart look different: ours cut by area only, and two rooms of one
+  colour hid that their colours were mixed (Hollow Knight, 2026-12-31).
+- **With the title screen's state, the walkthrough names no chapter:** nothing is known there, and Soul Reaver's listed all seven (2026-12-31).
 - **A tip's words and its Needs say one fact twice, so test one against the other** (Metroid Prime, 2026-12-29): a list of
   phrases ("charged beam", "white door") with the item each takes, held against every place, found eight that listed too little.
 - **Every step of the walkthrough has a place on the Map or a reason written in a test's list.** Late in Metroid Prime, Next
   said "Find the way down" and nothing on the Map showed where.
 - **A rule that removes marks needs a test listing what it removed,** each with why: Legend of Mana lost four real doors
   to a rule whose test only looked at what was left (mabelguide-ps1 LOM-27, 2026-12-29).
-- **`describe.runIf(false)` still runs its body.** Open a disc or a run inside the tests, or CI fails where there is none (2026-12-29).
 - **What was read off a run's screen by eye goes in a file beside its snapshot,** and the test holds the state to it. Let it say which steps
   the picture shows done and still to do, so one run proves a step ticks (Resident Evil 2, 2026-12-29).
 - **One evaluation context per state:** it keeps its answers, so a shared one gave every later state the first one's (2026-12-29).
@@ -430,8 +437,9 @@ Read before you write the plugin's tests.
 - **Tally keys against locks over recorded saves:** keys taken less doors opened must be the game's own count. It found a door
   listed twice and a kind of key left out, which every other test had passed (A Link to the Past, 2026-12-29).
 - **Run the steps over a whole recorded game:** what is next may only move on, and must be the last step at the end.
-- **Run `yarn support` before a remote check:** the README's Limitations labels and order fail only there. After taking main
-  in, typecheck and lint here first too.
+- **Before a remote check, run the repo's shared tests here too,** `yarn vitest run plugin/*.test.ts` and `yarn support`, not only the game's own
+  folder: five games lost a round to one of them. Some wake only once a game is listed (the manifest, pin categories, pin provenance, the
+  themes), so add an unlisted game to those tests' lists in its first round. After taking main in, typecheck and lint here first (2026-12-31).
 - **A saved state goes on playing:** one left beside an enemy read 0 hearts a minute later, and was right. Take the game's
   screen and the app's in the same seconds before calling a value wrong.
 - **A test save isn't done until the game itself has loaded it,** and the load list has been looked at as the player sees it: Chrono
@@ -443,7 +451,7 @@ Read before you write the plugin's tests.
   Look at a download's size first, for a page of saves can hold whole games, and at the site's robots.txt before a script fetches. Write down where each
   was found and its sha1 the same day: `verification-evidence.test.ts` asks for them. Saves of another region or release do where the layout is the same, and
   a set one player kept chapter by chapter is worth more than ten finished games: it checks Next in story order. A cheated one shows as things taken in places never
-  entered. They don't prove when a mark is set, or what only the screen shows
+  entered, or a value over the game's own cap. They don't prove when a mark is set, or what only the screen shows
   (2026-12-30).
 - **Give a check its control:** the same count with the numbers one out, and eight out. Each thing marked taken lay in a room entered with 0
   strays of 1,312, and 20 to 60 when wrong. For the order of the bits, count how many set marks belong to a real thing: in Resident Evil 4 all
@@ -502,3 +510,18 @@ Read before you write the plugin's tests.
   other tests that loop over the games (lettering, pads, pin kinds, README, names told on a title screen) and the loader's own rules see only
   listed ones. Left to the end, three to eight faults came at once in each of five games (2026-12-31).
 - **A branch that ever held a table off a disc is never pushed.** The public one is a single clean commit on `main`: the history publishes too.
+- **Where the way on has a price counted over the whole game, walk the whole game in one test,** each step giving what its place holds and every
+  count carried over, once finding all and once a tenth. Assert that Next never stands before a price he can't meet. Counts typed in for each world passed
+  world by world, while who followed Next had 36 of the 50 the fourth asked for. A step that can't be won and pays nothing of the price
+  doesn't hold him up (Spyro the Dragon, 2026-12-31).
+- **"Where to get it" is held both ways round, and "can be reached" at every step of the story.** The pages were held to the shops but not the
+  shops to the pages: seven things on sale had no word of it. Seven samples of "reachable" passed while a prison and the moon each led to
+  a town. A quest's mark lies in a place whose name shares a word with its "where" (Final Fantasy VIII, 2026-12-31).
+- **A line about the game's screen names the number it tells of,** and a disc test finds that very address in the routine that draws it. A comment in the
+  decomp said "world eggs", the code draws the whole total, and Reference was wrong (Spyro the Dragon, 2026-12-31).
+- **A chat question is tested with its answer:** where it is offered, and that `describeState` then holds the words that answer it (2026-12-31).
+- **A rule copied from the game's own checks says what it does with one it doesn't know.** Super Metroid's took an unknown check of a room for
+  "always" and named an enemy from an empty room in the first minutes. An unknown one stops the build, with its number (2026-12-31).
+- **A list made from the game's files is counted against the names we wrote, on the real files:** one enemy of 73 had no page, and nothing said so.
+- **`not` of a counter the state lacks is unknown, never true.** Ask the save's own bit (Super Metroid's chat questions, 2026-12-31).
+- **A number in a sentence comes from the constant it is about,** and a test holds that to the game: a tank read as 99 where it is 100.

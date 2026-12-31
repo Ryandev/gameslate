@@ -37,6 +37,7 @@ import { useSettingsInput } from './useSettingsInput.js';
 import { useKeptPlace } from './useKeptPlace.js';
 import { ReportSection } from './ReportSection.js';
 import { StoragePage } from './StoragePage.js';
+import { TabsPage } from './TabsPage.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
 import { HelpPage } from './HelpPage.js';
 import { SharePage } from './SharePage.js';
@@ -360,8 +361,19 @@ function firstRows(
 /** Chat AI to About (Updates is its own). */
 function lastRows(
     p: SettingsPageProps,
-): RowsOf<'ai' | 'help' | 'reading' | 'storage' | 'report' | 'about'> {
+): RowsOf<'ai' | 'tabs' | 'help' | 'reading' | 'storage' | 'report' | 'about'> {
     return {
+        tabs: {
+            title: 'Tabs',
+            body: (
+                <TabsPage
+                    {...p.tabs}
+                    onSetUpAi={() => {
+                        window.location.hash = hashOfPlace('ai');
+                    }}
+                />
+            ),
+        },
         ai: {
             title: 'Chat AI',
             badge: limitNeeded(p.llmSettings) ? 'Limit needed' : undefined,

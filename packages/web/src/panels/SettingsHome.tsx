@@ -20,7 +20,7 @@ export interface HomeRow {
 
 /** The home list's groups, in order (SETTINGS-157): the page ids each holds. */
 export const GROUPS: readonly { name: string; ids: readonly SettingsPageId[] }[] = [
-    { name: 'This device', ids: ['spoilers', 'ai'] },
+    { name: 'This device', ids: ['spoilers', 'ai', 'tabs'] },
     { name: 'Your PC', ids: ['connection', 'games', 'plugins', 'permissions', 'share', 'updates'] },
     { name: 'Help', ids: ['help', 'reading', 'storage', 'report', 'about'] },
 ];

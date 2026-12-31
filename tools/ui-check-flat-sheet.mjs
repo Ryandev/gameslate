@@ -3,8 +3,9 @@
  * Offline check of a paper map (docs/specs/map.md, MAP-598): the real MapPanel over a made-up flat
  * sheet, in the real built CSS, at an old iPad's 1080 x 810, in Chromium and WebKit. The paper and
  * the mark drawn on it are read off the screen, the mark the game hasn't drawn yet is not there,
- * and all of it stands with the device's 3D graphics refused, flat and tilted. No screenshot is
- * kept. Run `yarn build:web` first, then `node tools/ui-check-flat-sheet.mjs`.
+ * and all of it stands with the device's 3D graphics refused, flat, tilted and turned: turned, the
+ * paper is whole outside its own box too, and beyond its edge is bare Map (MAP-630). No screenshot
+ * is kept. Run `yarn build:web` first, then `node tools/ui-check-flat-sheet.mjs`.
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -129,6 +130,7 @@ async function spotColours(page, spots) {
         box.x + (x / 200) * box.width,
         box.y + (z / 150) * box.height,
     ]);
+    if (process.env.ZZ) await page.screenshot({ path: '/tmp/claude-1000/sm/smr/ft.png' });
     const png = `data:image/png;base64,${(await page.screenshot()).toString('base64')}`;
     return page.evaluate(coloursAt, [png, points]);
 }
@@ -169,6 +171,89 @@ async function checkTilted(page, at, need) {
     );
 }
 
+/* the paper's corners, a little in from each, and spots a little beyond the middle of each side */
+const CORNERS = {
+    topLeft: [4, 4],
+    topRight: [196, 4],
+    bottomLeft: [4, 146],
+    bottomRight: [196, 146],
+};
+const BEYOND = [
+    [100, -4],
+    [204, 75],
+    [100, 154],
+    [-4, 75],
+];
+/* a spot this far outside the sheet's box is one that box would cut off, in CSS pixels */
+const OUTSIDE_PX = 8;
+
+/* runs in the page: where the paper's points are on the screen, by the place of its left half */
+function onScreen(points) {
+    const sheet = document.querySelector('.map-flat-sheet');
+    const placed = sheet.querySelector('g').getScreenCTM();
+    const box = sheet.getBoundingClientRect();
+    const spots = points.map(([x, y]) => {
+        const at = new window.DOMPoint(x, y).matrixTransform(placed);
+        return [at.x, at.y];
+    });
+    const outside = ([x, y]) => Math.max(box.left - x, x - box.right, box.top - y, y - box.bottom);
+    const ground = window.getComputedStyle(document.querySelector('.map-stage')).backgroundColor;
+    return { spots, outside: spots.map(outside), ground: ground.match(/\d+/g).map(Number) };
+}
+
+/* what is drawn at each point that is on the screen now, and how far outside the sheet's box it is */
+async function lookAt(page, points) {
+    const { spots, outside, ground } = await page.evaluate(onScreen, points);
+    const { width, height } = page.viewportSize();
+    const png = `data:image/png;base64,${(await page.screenshot()).toString('base64')}`;
+    const colours = await page.evaluate(coloursAt, [png, spots]);
+    const isSeen = ([x, y]) => x >= 0 && y >= 0 && x < width && y < height;
+    return spots.map((spot, i) =>
+        isSeen(spot) ? { colour: colours[i], outside: outside[i], ground } : null,
+    );
+}
+
+/* turned about its middle, the paper's corners leave the box it filled when flat: two of them to the
+ * sides, seen on a wide screen, and two above and below, seen on a tall one */
+async function checkTurned(page, at, need) {
+    const points = [...Object.values(CORNERS), ...BEYOND];
+    const looks = [];
+    await page.keyboard.down('Shift');
+    await page.mouse.move(500, 400);
+    await page.mouse.down();
+    await page.mouse.move(560, 400, { steps: 6 });
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+    for (const [width, height] of [
+        [1500, 810],
+        [810, 1080],
+    ]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(400);
+        looks.push(await lookAt(page, points));
+    }
+    const seen = points.map((_, i) => looks.map(look => look[i]).find(spot => spot !== null));
+    Object.entries(CORNERS).forEach(([name], i) => {
+        const spot = seen[i];
+        need(
+            spot && spot.outside > OUTSIDE_PX,
+            `${at}, turned: ${name} was never on the screen outside the box, so it wasn't looked at`,
+        );
+        if (spot)
+            need(
+                isColour(spot.colour, COLOURS[name]),
+                `${at}, turned: ${name} is drawn ${spot.colour}`,
+            );
+    });
+    BEYOND.forEach((point, i) => {
+        const spot = seen[Object.keys(CORNERS).length + i];
+        need(
+            spot && isColour(spot.colour, spot.ground),
+            `${at}, turned: ${spot?.colour ?? 'never on the screen'} beyond the paper at ${point}`,
+        );
+    });
+}
+
 async function pageFiles(browser) {
     const page = await browser.newPage();
     await page.addScriptTag({ content: await sheetScript() });
@@ -201,6 +286,9 @@ async function main() {
                 await checkFlat(page, at, need);
                 await checkTilted(page, at, need);
                 await page.close();
+                const turned = await openMap(browser, pages, { refused });
+                await checkTurned(turned, at, need);
+                await turned.close();
             }
         } finally {
             await browser.close();
@@ -213,7 +301,7 @@ async function main() {
         process.exit(1);
     }
     console.log(
-        `ui-check-flat-sheet: ${engines.map(([e]) => e).join(' and ')}, a paper map and the marks on it are drawn, flat and tilted, with 3D graphics or none (MAP-598)`,
+        `ui-check-flat-sheet: ${engines.map(([e]) => e).join(' and ')}, a paper map and the marks on it are drawn, flat, tilted and turned, with 3D graphics or none (MAP-598, MAP-630)`,
     );
 }
 

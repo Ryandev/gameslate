@@ -52,6 +52,12 @@ function props(over: Partial<SettingsPageProps> = {}): SettingsPageProps {
         aiUsage: emptyUsage(new Date()),
         onReplyUsage: () => undefined,
         onStartChat: () => undefined,
+        chatTabHidden: false,
+        tabs: {
+            offered: ['map', 'inventory', 'missions', 'reference', 'chat'],
+            rules: { hidden: [], aiSetUp: true },
+            onToggle: () => undefined,
+        },
         chatOptions: { hintTier: 1, drawMapTrails: false },
         onChangeChatOptions: () => undefined,
         plugins,
@@ -439,6 +445,7 @@ describe('SettingsPage', () => {
         expect(heads(tester).map(h => h[0])).toEqual([
             'Spoilers',
             'Chat AI',
+            'Tabs',
             'Connection',
             'Supported games',
             'Plugins',
@@ -470,6 +477,7 @@ describe('SettingsPage', () => {
         expect(heads(settings())).toEqual([
             ['Spoilers', 'What’s left'],
             ['Chat AI', null],
+            ['Tabs', null],
             ['Connection', '● Connected'],
             ['Supported games', null],
             ['Plugins', null],
@@ -567,6 +575,38 @@ describe('SettingsPage', () => {
         ]);
         expect(r.text()).toContain('Mabel uses 5.0 MB on your PC.');
         expect(fetcher).toHaveBeenCalledWith('/api/storage', expect.anything());
+    });
+
+    it('SETTINGS-862: Tabs is under This device after Chat AI, with its own address, title and breadcrumbs', () => {
+        const r = settings();
+        const device = [...r.container.querySelectorAll('.settings-group')].find(
+            g => g.querySelector('.settings-group-title')?.textContent === 'This device',
+        );
+        expect(
+            [...(device?.querySelectorAll('.settings-row-title') ?? [])].map(t => t.textContent),
+        ).toEqual(['Spoilers', 'Chat AI', 'Tabs', 'Keep the screen awake']);
+        open(r, 'Tabs');
+        expect(window.location.hash).toBe('#settings/tabs');
+        expect(shown(r)).toBe('Tabs on this device');
+        const crumbs = r.container.querySelector('nav[aria-label="Breadcrumbs"]');
+        expect([...(crumbs?.querySelectorAll('li') ?? [])].map(li => li.textContent)).toEqual([
+            'Settings',
+            'Tabs',
+        ]);
+        expect(r.container.querySelectorAll('[data-tab-row]')).toHaveLength(5);
+    });
+
+    it('SETTINGS-867: through Settings, "Set up an AI" opens the Chat AI page', () => {
+        const r = settings({
+            tabs: {
+                offered: ['map', 'chat'],
+                rules: { hidden: [], aiSetUp: false },
+                onToggle: () => undefined,
+            },
+        });
+        open(r, 'Tabs');
+        r.click([...r.container.querySelectorAll('a')].find(a => a.textContent === 'Set up an AI'));
+        expect(window.location.hash).toBe('#settings/ai');
     });
 
     it('SETTINGS-412: through Settings, a game shows its plugin’s title; before the plugin list arrives nothing is claimed about its plugin', async () => {
@@ -1014,7 +1054,7 @@ describe('SettingsPage', () => {
             const r = settings();
             expect(shown(r)).toBeNull();
             expect(r.container.querySelector('img')).toBeNull();
-            expect(heads(r)).toHaveLength(12);
+            expect(heads(r)).toHaveLength(13);
         },
     );
 
@@ -1399,7 +1439,7 @@ describe('SettingsPage', () => {
         const rows = [...(group?.querySelectorAll('.settings-list > li') ?? [])];
         expect(
             rows.map(li => li.querySelector('.settings-row-title, .opt-row-label')?.textContent),
-        ).toEqual(['Spoilers', 'Chat AI', 'Keep the screen awake']);
+        ).toEqual(['Spoilers', 'Chat AI', 'Tabs', 'Keep the screen awake']);
         expect(rows.at(-1)?.querySelector('.settings-row-icon svg')).not.toBeNull();
         expect(heads(r).map(h => h[0])).not.toContain('This screen');
     });
