@@ -171,4 +171,12 @@ describe('ui-check-ring: how a banner link draws its ring', () => {
             ringProblems([control('banner link', ['rgb(13, 13, 12)'], [['rgb(255, 255, 255)']])]),
         ).toEqual([]);
     });
+    it('SHELL-76: the ring rule that draws the dark ring and its band covers the no-game page for a keyboard and for a pad', () => {
+        const css = readFileSync(
+            new URL('../packages/web/src/panels/settings-shell.css', import.meta.url),
+            'utf8',
+        );
+        expect(css).toContain('html .no-game-steps :focus-visible,');
+        expect(css).toContain("html[data-input='pad'] .no-game-steps :focus,");
+    });
 });

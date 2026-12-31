@@ -84,7 +84,7 @@ async function script() {
         format: 'iife',
         platform: 'browser',
         jsx: 'automatic',
-        define: { 'process.env.NODE_ENV': '"production"' },
+        define: { 'process.env.NODE_ENV': '"production"', __MABEL_VERSION__: '"check"' },
         loader: { '.svg': 'dataurl', '.png': 'dataurl' },
         logLevel: 'silent',
     });
