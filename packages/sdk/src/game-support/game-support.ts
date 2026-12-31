@@ -177,9 +177,12 @@ function checkPanelsAgainstCode(
         );
     }
     const hasSide = counted['missions.side'] !== 'no';
-    /* a walkthrough alone stands in for the story's goals as a half (`partial`): yes from partial
-     * is `compareWithCount`'s to say */
-    if (support.panels.missions.main && counted['missions.main'] === 'no') {
+    /* the panel flag is as strict as before the count: a walkthrough alone (`partial` to the count)
+     * does not stand for main missions here */
+    const hasMain =
+        catalogue.missions.some(m => m.group !== 'side') ||
+        ctx.sources.some(s => s.capabilities.includes('objectives'));
+    if (support.panels.missions.main && !hasMain) {
         problems.push(
             'panels.missions.main is true but neither main missions nor objectives capability exist',
         );

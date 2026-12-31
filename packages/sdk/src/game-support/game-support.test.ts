@@ -419,6 +419,28 @@ describe('game-support', () => {
         );
     });
 
+    it('SUPPORT-40: panels.missions.main stays refused for a pack with a walkthrough but no main missions or objectives', () => {
+        const { support } = parseGameSupportReadme(SAMPLE_README);
+        const walkthrough = {
+            chapters: [{ id: 'c', title: 'C', steps: [{ id: 's', title: 'S', text: 'T' }] }],
+        };
+        const catalogue = { ...SAMPLE_PACK.catalogue, missions: [], walkthrough };
+        const drift = checkSupportAgainstCode(
+            {
+                ...support,
+                panels: { ...support.panels, missions: { ...support.panels.missions, main: true } },
+            },
+            {
+                pack: { ...SAMPLE_PACK, catalogue },
+                sources: [{ capabilities: ['location'], supportedBuildIds: new Map() }],
+                hasAssetExtractor: false,
+            },
+        );
+        expect(drift).toEqual(
+            expect.arrayContaining([expect.stringMatching(/panels.missions.main is true/)]),
+        );
+    });
+
     /* 2026-12-05: Castlevania LoD shipped a position with no drawing as "partial", which took it
      * off the list of games owed a map */
     it('refuses a partial or done map that draws nothing', () => {

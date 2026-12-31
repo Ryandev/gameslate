@@ -304,9 +304,7 @@ describe('countedMarks: what a pack alone settles', () => {
     });
 
     it('SUPPORT-41: the app marks its own ids yes in every game', () => {
-        expect(APP_GIVES_IDS).toEqual(
-            expect.arrayContaining(['map.rotate', 'map.follow', 'map.notes']),
-        );
+        expect([...APP_GIVES_IDS].sort()).toEqual(['map.follow', 'map.notes', 'map.rotate']);
         const marks = count({});
         for (const id of APP_GIVES_IDS) expect(marks[id]).toBe('yes');
     });
