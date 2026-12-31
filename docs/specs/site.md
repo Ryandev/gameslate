@@ -264,12 +264,13 @@ None. No page has a form, stores anything or loads anything from another address
   checked in Chromium and WebKit, at 390 and 1280 px, by `node tools/ui-check-frames.mjs`, which a pull
   request that touches the site runs in both; the demo page's check runs its Chromium half)_
 - **SITE-38** The published site's pictures of commercial games come from the public repository
-  `mabelguide/site-pictures`, which holds nothing else: the front page's 8 for its tabs and nine for each game
+  `mabelguide/site-pictures`, which holds nothing else: the front page's 8 for its tabs and up to nine for each game
   listed in `tools/site/game-pictures.json`, by name, at one commit named here, each held to the sha256 kept
   here (`tools/site/fetch-tab-pictures.mjs`). A file that differs or is missing stops the publishing, with
   nothing written. Nothing there is run, and no key is needed, so a pull request's page has them too. Only what the maintainer has seen
-  and agreed to is there: the tabs' pictures (2026-12-30), and twelve games' (2026-12-31: "sure, upload those
-  images"). A game not listed keeps its page without a gallery (SITE-26).
+  and agreed to is there: the tabs' pictures (2026-12-30), twelve games' (2026-12-31: "sure, upload those
+  images") and four more (2026-12-31: "sheet-4.png looks ok"). A view with no agreed picture has no page in its
+  game's gallery. A game not listed keeps its page without a gallery (SITE-26).
 - **SITE-39** The tool that takes the front page's pictures tells the demo page where the app goes only once the
   page listens, however late its `demo-data.json` comes. _(the lead session, 2026-12-31: sent once as the page had
   loaded, the layout was lost whenever that file came later, and the site couldn't be published)_
