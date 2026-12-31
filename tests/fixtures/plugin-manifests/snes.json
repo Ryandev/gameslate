@@ -2,9 +2,9 @@
     "id": "snes",
     "name": "Super Nintendo",
     "author": "Ryandev",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "sdkApi": 5,
-    "minSdk": "0.55.0",
+    "minSdk": "0.61.0",
     "credits": [
         {
             "name": "snesrev/zelda3 (MIT licence)",
@@ -55,6 +55,51 @@
             "name": "iSynic/earthbound-decomp-codex (MPL-2.0)",
             "for": "EarthBound: the same facts, read a second time. Facts only, no code or text",
             "url": "https://github.com/iSynic/earthbound-decomp-codex"
+        },
+        {
+            "name": "verdite-project/super-mario-rpg-disasm (MIT licence)",
+            "for": "Super Mario RPG: how drawings are packed, a room is drawn and scripts are written, from its documents; and where the running game keeps things",
+            "url": "https://github.com/verdite-project/super-mario-rpg-disasm"
+        },
+        {
+            "name": "Stef Kischak's smrpgpatchbuilder (MIT licence)",
+            "for": "Super Mario RPG: names of rooms and marks, each tried on the cartridge. No code",
+            "url": "https://github.com/pidgezero-one/smrpgpatchbuilder"
+        },
+        {
+            "name": "DorkmasterFlek/smrpg_web_randomizer (MIT licence)",
+            "for": "Super Mario RPG: which chests there are, read a second time against it. No code",
+            "url": "https://github.com/DorkmasterFlek/smrpg_web_randomizer"
+        },
+        {
+            "name": "Seto10987/SMRPG-AP-Tracker (MIT licence)",
+            "for": "Super Mario RPG: the same, a third time. No code",
+            "url": "https://github.com/Seto10987/SMRPG-AP-Tracker"
+        },
+        {
+            "name": "LazyShell (AGPL-3.0)",
+            "for": "Super Mario RPG: the same facts, read a second time. Facts only, no code or text",
+            "url": "https://github.com/jpmac26/LazyShell"
+        },
+        {
+            "name": "Data Crystal",
+            "for": "Super Mario RPG: where the running game keeps things, read a second time. Facts only, no text",
+            "url": "https://datacrystal.tcrf.net/wiki/Super_Mario_RPG:RAM_map"
+        },
+        {
+            "name": "jeff-strutb/secretofmana (CC0 for its author’s own work)",
+            "for": "Secret of Mana: where the game keeps things, what the numbers mean and how maps are packed. Facts only, no code or text",
+            "url": "https://github.com/jeff-strutb/secretofmana"
+        },
+        {
+            "name": "travismills82/decompiled_secret_of_mana (MIT and AGPL-3.0)",
+            "for": "Secret of Mana: the same facts, read a second time against it. No code",
+            "url": "https://github.com/travismills82/decompiled_secret_of_mana"
+        },
+        {
+            "name": "Moppu/SecretOfManaRandomizer (LGPL-2.1)",
+            "for": "Secret of Mana: which map is which, checked against its list. No code",
+            "url": "https://github.com/Moppu/SecretOfManaRandomizer"
         },
         {
             "name": "RetroArch and its Snes9x core",
@@ -190,6 +235,71 @@
                     "sha1": "d67a8ef36ef616bc39306aa1b486e1bd3047815a"
                 }
             ]
+        },
+        {
+            "id": "super-mario-rpg",
+            "mapsSince": "0.3.0",
+            "title": "Super Mario RPG",
+            "aliases": [
+                "smrpg"
+            ],
+            "inputs": [
+                {
+                    "label": "Super Mario RPG (US) cartridge file: .sfc or .smc",
+                    "folders": [
+                        "~/ROMs/snes",
+                        "~/roms/snes",
+                        "~/Emulation/roms/snes",
+                        "~/retrodeck/roms/snes",
+                        "~/.local/share/chimera/content/snes"
+                    ],
+                    "extensions": [
+                        ".sfc",
+                        ".smc"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SNES-SUPER-MARIO-RPG.3BB4.v0",
+                    "name": "SUPER MARIO RPG",
+                    "kind": "image",
+                    "sha1": "a4f7539054c359fe3f360b0e6b72e394439fe9df"
+                }
+            ]
+        },
+        {
+            "id": "secret-of-mana",
+            "mapsSince": "0.3.0",
+            "title": "Secret of Mana",
+            "aliases": [
+                "som",
+                "seiken-densetsu-2"
+            ],
+            "inputs": [
+                {
+                    "label": "Secret of Mana (US) cartridge file: .sfc or .smc",
+                    "folders": [
+                        "~/ROMs/snes",
+                        "~/roms/snes",
+                        "~/Emulation/roms/snes",
+                        "~/retrodeck/roms/snes",
+                        "~/.local/share/chimera/content/snes"
+                    ],
+                    "extensions": [
+                        ".sfc",
+                        ".smc"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SNES-Secret-of-MANA.51FC.v0",
+                    "name": "Secret of MANA",
+                    "kind": "image",
+                    "sha1": "8133041a363e3cc68cedef40b49b6d20d03c505d"
+                }
+            ]
         }
     ],
     "testedWith": [
@@ -197,10 +307,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "653bb07b414df20d8588516f57dea18d430a5142aa75829e9285df2eceb4ad95"
+        "sha256": "ceb34bdd59954a6bab90da16b3b7d9458a0eecb1cc9364acc9c391a1ba5f4ae3"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "9f8bae0c8a909181155b5dd5770e4a3982b916744c028a3a12102ff1e16dd9cd"
+        "sha256": "d1703a9d1a06478ea07a8a6116e31b410ac24454000ce4c03b5babe60fa58994"
     }
 }
