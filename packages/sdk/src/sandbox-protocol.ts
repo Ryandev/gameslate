@@ -81,7 +81,8 @@ const charsAtMost = (most: number) =>
  * (builds, program names, what a launch wrapper may leave out). It holds no code and needs no
  * sandbox; for now it is filled from the plugin's `describe`. The one type of the readers.
  */
-export const SourceFactsSchema = SandboxSourceSchema.extend({
+/** The facts as plain data, as a manifest carries them (GAMECODE-01); `SourceFactsSchema` is this with the builds as a map. */
+export const SourceFactsShape = SandboxSourceSchema.extend({
     executableHints: z
         .array(charsAtMost(SOURCE_FACTS_LIMITS.programChars))
         .max(SOURCE_FACTS_LIMITS.hintsPerSource)
@@ -96,7 +97,8 @@ export const SourceFactsSchema = SandboxSourceSchema.extend({
         .max(SOURCE_FACTS_LIMITS.unsupportedExecutablesPerSource)
         .readonly()
         .optional(),
-}).transform(s => {
+});
+export const SourceFactsSchema = SourceFactsShape.transform(s => {
     const supportedBuildIds: ReadonlyMap<string, SandboxSource['supportedBuildIds'][number][1]> =
         new Map(s.supportedBuildIds);
     return { ...s, supportedBuildIds };

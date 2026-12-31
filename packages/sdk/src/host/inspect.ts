@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
@@ -8,6 +7,7 @@ import type { PluginModule } from '../plugin/index.js';
 import { ASSET_LIMITS, AssetSandbox, assetWasmFunctions, InputSet } from './asset-sandbox.js';
 import { describedProblem } from './described-problem.js';
 import { PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
+import { pinnedFile, textOf } from './pinned-file.js';
 import { wasmImportNames, wasmModuleProblem, type WasmFile } from './wasm-host.js';
 import { inspectPluginRegistry } from './plugin-registry.js';
 import type { GameManifest } from '../registry.js';
@@ -44,33 +44,24 @@ export function readPluginManifest(dir: string): ManifestResult {
     return { problem: `invalid manifest: ${issues}` };
 }
 
-/** A code file's bytes, or why it can't be trusted (missing, or not the file the manifest
- * hashed). */
-function pinnedFile(
-    dir: string,
-    code: { file: string; sha256: string },
-): Uint8Array<ArrayBuffer> | string {
-    const file = path.join(dir, code.file);
-    if (!fs.existsSync(file)) return `code file ${code.file} is missing`;
-    const bytes = new Uint8Array(fs.readFileSync(file));
-    const sha = createHash('sha256').update(bytes).digest('hex');
-    return sha === code.sha256 ? bytes : `${code.file} doesn't match its hash`;
-}
-
-/* The live code's bytes, and the asset code's when there is some, each as it was hashed. */
+/* The live code's bytes, and the asset code's when there is some, each as it was hashed. A plugin
+ * by game has no one file for all its games: it is opened a game at a time (`openGame`). */
 function pinnedCode(
     dir: string,
     manifest: PluginManifest,
 ): { live: Uint8Array; assetBytes: Uint8Array | null } | string {
+    if (manifest.code === undefined) return BY_GAME_NOT_HERE;
     const live = pinnedFile(dir, manifest.code);
     if (typeof live === 'string') return live;
     const assetBytes = manifest.assets ? pinnedFile(dir, manifest.assets) : null;
     return typeof assetBytes === 'string' ? assetBytes : { live, assetBytes };
 }
 
-/* The text of a code file whose bytes were hashed: the bytes that run are the bytes that were
- * hashed (WINGAME-02), never a second read of the file. */
-const textOf = (bytes: Uint8Array): string => Buffer.from(bytes).toString('utf8');
+/** Why a plugin by game isn't loaded as one whole: its games open one at a time, and the core's
+ * loader doesn't open them yet (#1249 step 6, second half), so it refuses the plugin rather than
+ * run half of it. */
+export const BY_GAME_NOT_HERE =
+    "this plugin's games are opened one at a time, which this core can't do yet";
 
 /* What the plugin's modules may import and how much memory they may start with: asset code's
  * allow-list when it has asset code (live code's is empty), checked again per sandbox when a
@@ -88,7 +79,7 @@ function wasmAllowance(manifest: PluginManifest) {
 }
 
 /** The plugin's WebAssembly modules, each matching its hash and the allow-list, or why not. */
-function loadWasm(dir: string, manifest: PluginManifest): WasmFile[] | string {
+export function loadWasm(dir: string, manifest: PluginManifest): WasmFile[] | string {
     const { allowed, maxMemoryBytes } = wasmAllowance(manifest);
     const modules: WasmFile[] = [];
     for (const entry of manifest.wasm ?? []) {
