@@ -411,8 +411,16 @@ describe("a game's pictures", () => {
             '../../m-t.png',
             '../../r-p.png',
         ]);
+        /* SITE-42: asked for as the page opens; SITE-43: a view with both is told from one with a tablet alone */
+        expect(page.querySelector('.gal img[loading]')).toBeNull();
+        expect([...page.querySelectorAll('.pg .scene')].map(s => s.matches('.pair'))).toEqual([
+            false,
+            true,
+            true,
+        ]);
         /* a view with one device only draws that one */
         const one = { credit: 'c', map: { tablet: picture('m-t.png') } };
+        expect(renderGamePage(e, one)).not.toContain(' pair"');
         const alone = parse(renderGamePage(e, one));
         expect(alone.querySelectorAll('.dev')).toHaveLength(1);
         expect(alone.querySelector('.mon')).toBeNull();

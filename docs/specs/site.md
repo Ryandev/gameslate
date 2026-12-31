@@ -123,7 +123,7 @@ None. No page has a form, stores anything or loads anything from another address
   at 20 px; body text has a contrast of at least 4.5:1 with its background; nothing runs off the side at 390, 820 or 1440 px.
 - **SITE-07** The front page has a page for each of the app's tabs, in the app's order, and two more:
   Map, Items, Missions, Manual, Chat, Your guide, Plugins. The bar above and the dots below move to one,
-  and a swipe moves both. Every tab has one frame of one size, so nothing moves from one to the next.
+  and a swipe moves both. Every tab has one frame of one size, so nothing moves from one to the next (but for a phone's heights, SITE-41).
   Plugins has the command that starts one in it; each other shows the app beside a different game, never
   Freedoom, with that game's credit under it: a tablet's screen, or a phone's on a phone where the
   tablet's words are too small to read. The pictures come from the folder `MABEL_SITE_PICTURES`
@@ -230,7 +230,7 @@ None. No page has a form, stores anything or loads anything from another address
   the app reads PlayStation games on Windows, as the approved words say, and the build has the tabs'
   pictures (SITE-07) (`tools/site/ready.mjs`, run on `main` before the build).
 - **SITE-29** Quick answers has the page's one button to `faq/`, beside its heading, and
-  three tabs, "Fix a problem", "Good to know" and "Does it work with…?", all of one height, moved by a press or the arrow keys, and opened by `#fix`, `#know` and `#works`. The
+  three tabs, "Fix a problem", "Good to know" and "Does it work with…?", all of one height (but on a phone, SITE-41), moved by a press or the arrow keys, and opened by `#fix`, `#know` and `#works`. The
   chosen one reads white on black with the pointer on it too. The
   labels it names are the app's.
 - **SITE-30** The house style holds on every page: nobody is promised anything, no headline ends in a full
@@ -272,3 +272,18 @@ None. No page has a form, stores anything or loads anything from another address
   page listens, however late its `demo-data.json` comes. _(the lead session, 2026-12-31: sent once as the page had
   loaded, the layout was lost whenever that file came later, and the site couldn't be published)_
 - **SITE-40** A wait of that tool that runs out says what it waited for, how far the page was, and the words on it.
+- **SITE-41** On a phone (760 px and narrower) the page goes on right under the open tab: each of the front page's tabs,
+  and each of Quick answers' three, takes its own height. The tab pressed stays where it was on the screen.
+  _(the lead session, 2026-12-31, from the maintainer's asking for a review on a phone: up to 430 px stood empty)_
+- **SITE-42** No picture of the front page or Doom's window is over 300 KB, and those of the front page's tabs are all fetched by the time
+  the tabs are a screen away, the ones off to the side too. A game's pictures are fetched as its page or window opens.
+- **SITE-43** On a phone a game's pictures are one device at a time, each at least half as wide as the window: the
+  game over the tablet, then the phone alone for each view (the tablet where there is no phone's). On a
+  game's own page the next picture shows at the side.
+- **SITE-44** From 360 px up a phone shows all seven tabs of the bar, whole. It shows which is open, so a phone has no row of dots under them.
+- **SITE-45** Back closes a game's window and stays on the page. Closed any other way, the window leaves no step
+  in the history.
+- **SITE-46** On a phone a "partly" line has at least 24 px to press, and 34 where no other is beside it.
+
+SITE-41 to 46 are checked in Chromium and WebKit, at 360, 390 and 430 px, by `node tools/ui-check-site-phone.mjs`; the
+demo page's check runs it at 390 px.

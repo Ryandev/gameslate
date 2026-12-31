@@ -4,6 +4,7 @@
 import { contrast } from './css-colour.mjs';
 import { TABS } from './site/page.mjs';
 import { checkOpening } from './ui-check-site-opening.mjs';
+import { PHONE_PX, checkPhone } from './ui-check-site-phone.mjs';
 
 /* WCAG's minimum for body text */
 const BODY_CONTRAST = 4.5;
@@ -98,6 +99,8 @@ export async function checkSite(page, width, expect) {
             `SITE-22: unseen, the number of games reads ${said.shown}`,
         );
     }
+    /* before the pictures are all asked for below */
+    if (width <= PHONE_PX) await checkPhone(page, `at ${width}px`, expect);
     await checkOpening(page, width, { wide, tablet: width >= TABLET_PX }, expect);
     await checkPage(page, width, 'the front page', expect);
     await checkTabs(page, width, expect);
@@ -137,8 +140,11 @@ async function checkTabs(page, width, expect) {
             ];
         });
     for (const [n, tab] of TABS.entries()) {
+        /* a phone has the bar alone (SITE-44) */
         const press =
-            n % 2 ? page.locator('.dots button').nth(n) : page.locator('.tabbar a').nth(n);
+            n % 2 && width > PHONE_PX
+                ? page.locator('.dots button').nth(n)
+                : page.locator('.tabbar a').nth(n);
         await press.click();
         const moved = await comes(
             page,
@@ -178,7 +184,12 @@ async function checkHelp(page, width, expect) {
         );
         expect(seen.shown.join() === id, `SITE-29: at ${width}px ${id} shows ${seen.shown}`);
     }
-    expect(new Set(heights).size === 1, `SITE-29: at ${width}px the tabs are ${heights}px tall`);
+    /* on a phone each is as tall as itself (SITE-41) */
+    if (width > PHONE_PX)
+        expect(
+            new Set(heights).size === 1,
+            `SITE-29: at ${width}px the tabs are ${heights}px tall`,
+        );
     await page.keyboard.press('ArrowRight');
     const chosen = await page
         .locator('.htabs [aria-selected="true"]')

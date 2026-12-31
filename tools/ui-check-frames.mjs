@@ -148,7 +148,8 @@ const TYPES = {
     '.webp': 'image/webp',
     '.mp4': 'video/mp4',
 };
-function serveFolder(root) {
+/** A built site on a port of its own. */
+export function serveFolder(root) {
     const server = http.createServer((req, res) => {
         const rel = new URL(req.url ?? '/', 'http://x').pathname;
         const file = path.join(root, rel.endsWith('/') ? `${rel}index.html` : rel);
