@@ -1,8 +1,9 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import type { SpoilerLevel, UpdatesResponse } from '@mabelguide/sdk';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { postConsentAnswer } from '../session/consent-answer.js';
 import { limitNeeded } from '../ai/ai-settings.js';
+import { useNowCard } from '../hooks/useNowCard.js';
 import { useSettingsPlace } from '../hooks/useSettingsPlace.js';
 import {
     hashOfPlace,
@@ -66,12 +67,22 @@ export { type SettingsPageProps } from './SettingsSections.js';
 /** What the shell tells Settings beyond its prefs: where a stopped line or a pause's link opened it, and the PC's first-time read prompt. */
 export function shellSettingsProps(
     m: AppModel,
-): Pick<SettingsPageProps, 'problemFocus' | 'consent' | 'pluginFocus' | 'onAnswerConsent'> {
+): Pick<
+    SettingsPageProps,
+    'problemFocus' | 'consent' | 'pluginFocus' | 'onAnswerConsent' | 'now' | 'onFront'
+> {
     return {
         problemFocus: m.shell.problemFocus,
         consent: m.live.consent,
         pluginFocus: m.shell.pluginFocus,
         onAnswerConsent: postConsentAnswer,
+        now: {
+            stream: m.live.stream,
+            pageStale: m.live.pageIsStale,
+            unreadNotice: m.live.unsupportedGame,
+            readingStopped: m.live.readingStopped !== null,
+        },
+        onFront: m.shell.setSettingsFront,
     };
 }
 
@@ -118,6 +129,14 @@ function useOnNewSeq(seq: number | undefined, onNew: () => void) {
         seen.current = seq;
         onNew();
     }, [seq, onNew]);
+}
+
+/* tells the shell the front page is on screen, before it is painted: the strip above says less then */
+function useToldFront(front: boolean, tell: ((front: boolean) => void) | undefined) {
+    useLayoutEffect(() => {
+        tell?.(front);
+        return () => tell?.(false);
+    }, [front, tell]);
 }
 
 /** The page the shell asked Settings to start at: a pause's link opens Plugins (SETTINGS-115),
@@ -217,6 +236,8 @@ export function SettingsPage(props: SettingsPageProps) {
     const page = useRef<HTMLDivElement>(null);
     useKeptGameRow(permissions.place.gameId, place === 'permissions', page);
     const row = place === null ? undefined : rows.get(place);
+    const now = useNowCard(props);
+    useToldFront(row === undefined, props.onFront);
     const { busy } = useBusy(props.plugins.data, props.connStatus === 'live');
     const later = laterCrumbs(place, {
         plugin,
@@ -247,8 +268,7 @@ export function SettingsPage(props: SettingsPageProps) {
                 ) : (
                     <SettingsHome
                         rows={rows}
-                        playing={props.isGameRunning ? (props.gameTitle ?? props.gameId) : null}
-                        devices={props.connStatus === 'live' ? props.connectedClients : 0}
+                        now={now}
                         needs={needs}
                         pairing={props.pairing}
                         awake={awakeOf(props)}

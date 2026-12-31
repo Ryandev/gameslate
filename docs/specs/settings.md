@@ -1368,8 +1368,8 @@ no sub-pages" (`docs/game-skins.md`).
 - **SETTINGS-165** A state is a mark and a word, never a colour alone: a row's state shows
   "●" and its word; a plugin that isn't installed shows "○" and its word.
 - **SETTINGS-167** The list opens with a header card: what is playing ("Playing" and the game's
-  title, or "No game playing"), how many devices are connected, and the page's one lead action,
-  "Add a phone or tablet", solid red, which opens Share with another device.
+  title, or why nothing is, SETTINGS-896 to 900), how many devices are connected, and the page's one
+  lead action, "Add a phone or tablet", solid red, which opens Share with another device.
 - **SETTINGS-168** Under the header card, "Needs you" lists only what the app knows waits on the
   player now: a plugin update that wants a new permission ("Review the <plugin> update", "It wants
   to read something new"), and the plugin updates that are ready to install ("Install <n>
@@ -1807,6 +1807,35 @@ missing is the number on the cog.
   opened from the list (Settings, then the page's title); the home has none.
 - **SETTINGS-301** The green dot in the header card ("Playing <game>") is a circle whatever the
   game's name does: with a name long enough for two lines it keeps its width equal to its height.
+- **SETTINGS-896** With no game running the header card says so and what to do: "No game running",
+  "Start a game and it’ll appear here.", an outlined button "How to set up a game" that opens Help
+  in the app, then "Add a phone or tablet", and the devices line under the buttons. The two buttons
+  stand side by side where both fit and one under the other on a phone. The words are announced to a
+  screen reader when they change (`role="status"`). With a game playing the card is as SETTINGS-167
+  says. _(the maintainer, 2026-12-31: "What makes more sense is rolling it into the display where we
+  show what game is currently playing & if no game is playing, we say that along with a hint/message
+  to the help to set it up"; the drawing: "mock up looks good")_
+- **SETTINGS-897** The card never says "No game running" when that isn't known or isn't so. While the
+  page is still waiting for its first answer it says "Connecting…"; when the PC can't be reached,
+  "Can’t reach your PC" and "Trying again…"; when this page can't read the PC's Mabel (SHELL-20),
+  "Can’t read your PC"; when a game was allowed and its first data is on its way (FIRSTRUN-22),
+  "Waiting for <game>…"; and when a game runs that isn't being read (started without Mabel, blocked,
+  waiting for an answer, an unsupported version, its plugin stopped), "A game is running, but Mabel
+  isn’t reading it", with the reason in the strip above. "How to set up a game" is in that last one only
+  for a game started without Mabel. _(the maintainer, 2026-12-31, "mock up looks good"; the cases
+  agreed the same day)_
+- **SETTINGS-898** A dropped link changes nothing on the card for 5 seconds (SHELL-26), the number of
+  devices included; after that, and before the first answer, the number isn't known and isn't said.
+- **SETTINGS-899** While Settings is open the no-game strip above it doesn't say what the card does. On
+  the front page it is empty; on the pages under it, it says only that the PC can't be reached and
+  that no plugin is installed or could be (PLUGINS-94, 95). The strips about something else (a game that isn't read, a question, a
+  stopped plugin, a page to reload) stay on every page. _(the maintainer, 2026-12-31: "I also think we
+  need a rethink for this toast notification, its not that useful as we are stuck on the settings page
+  anyway")_
+- **SETTINGS-900** With no plugin installed the card says that instead of "No game running", since no
+  game would appear: "No game plugins", why ("Mabel needs one to read a game." or "They couldn’t be
+  installed.") and "Open Plugins", which opens Settings → Plugins; while the chosen ones are on their
+  way, "No game plugins yet" and "They’re on their way.", with no such button.
 - **SETTINGS-302** "Needs you" follows the cog's number (SETTINGS-202, 204): where the page may
   not change things (a visitor's phone that is not paired, or a page the PC has not answered
   yet) the list shows no items, no amber dot on a row and no "Needs you" wording.

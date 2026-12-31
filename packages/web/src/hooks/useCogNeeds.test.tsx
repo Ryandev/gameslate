@@ -110,8 +110,10 @@ function CogAndList() {
             <output data-cog>{count}</output>
             <SettingsHome
                 rows={new Map()}
-                playing={null}
-                devices={0}
+                now={{
+                    card: { playing: false, title: 'No game running', hint: null, action: null },
+                    devices: 0,
+                }}
                 needs={needs}
                 pairing={pairingApi()}
                 onGo={() => undefined}

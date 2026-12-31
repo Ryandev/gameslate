@@ -78,7 +78,7 @@ window.mountAsked = () => {
             blocks: { problem: null, games: [], folders: [] } }, error: null }),
         pairing: everything({ view: { asker: 'pc', hasMain: true, devices: [], pending: [] }, error: null, code: null }),
         spoilers: { gameTitle: null, level: 'left', revealed: 0, onLevel: noop, onHideRevealed: noop },
-        consent: { type: 'consent:state', problem: null, prompts: [prompt], paused: [], blockedAllowed: [] },
+        consent: { type: 'consent:state', problem: null, prompts: [prompt], paused: [], blockedAllowed: [], waiting: [], reading: [] },
         onAnswerConsent: noop,
         pluginFocus: { pluginId: 'p8', seq: 1 },
     };

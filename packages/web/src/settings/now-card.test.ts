@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { consentState, pausedEntry, prompt } from '../testing/consent.js';
+import { nowCard, type NowFacts } from './now-card.js';
+
+const facts = (over: Partial<NowFacts> = {}): NowFacts => ({
+    stream: 'not-streaming',
+    live: true,
+    pageStale: false,
+    gameTitle: 'Doom',
+    unreadNotice: null,
+    readingStopped: false,
+    consent: null,
+    noPlugins: null,
+    ...over,
+});
+const LAUNCH = 'Launch Doom through Mabel to read it: in Steam, set its launch options to x';
+const UNREAD = 'A game is running, but Mabel isn’t reading it';
+const doom = { ...pausedEntry(), game: { id: 'doom', name: 'Doom' } };
+
+describe('what the card at the top of Settings says', () => {
+    it('SETTINGS-896: with no game, that none runs, what to do and how to set one up; the last game is not named', () => {
+        expect(nowCard(facts())).toEqual({
+            playing: false,
+            title: 'No game running',
+            hint: 'Start a game and it’ll appear here.',
+            action: 'set-up',
+        });
+    });
+
+    it('SETTINGS-167: a game that streams is named, with nothing else to do about it', () => {
+        expect(nowCard(facts({ stream: 'streaming' }))).toEqual({
+            playing: true,
+            title: 'Playing Doom',
+            hint: null,
+            action: null,
+        });
+    });
+
+    it.each<[string, Partial<NowFacts>, string, string | null]>([
+        ['still connecting', { stream: 'unknown', live: false }, 'Connecting…', null],
+        ['the PC out of reach', { live: false }, 'Can’t reach your PC', null],
+        [
+            'a page that can’t read the PC',
+            { live: false, pageStale: true },
+            'Can’t read your PC',
+            null,
+        ],
+        [
+            'a game allowed and on its way',
+            { consent: consentState({ reading: [doom] }) },
+            'Waiting for Doom…',
+            null,
+        ],
+        ['a game started without Mabel', { unreadNotice: LAUNCH }, UNREAD, 'set-up'],
+        [
+            'the same, paused for an update, which its own strip says',
+            { unreadNotice: LAUNCH, consent: consentState({ paused: [doom] }) },
+            UNREAD,
+            null,
+        ],
+        [
+            'a game in an unsupported version',
+            { unreadNotice: 'Doom 9.9 is not supported' },
+            UNREAD,
+            null,
+        ],
+        ['a plugin that stopped', { readingStopped: true }, UNREAD, null],
+        ['a first question', { consent: consentState({ prompts: [prompt()] }) }, UNREAD, null],
+        [
+            'a game put off with Not now',
+            { consent: consentState({ waiting: [doom] }) },
+            UNREAD,
+            null,
+        ],
+        ['a blocked game', { consent: consentState({ blockedAllowed: [doom] }) }, UNREAD, null],
+    ])('SETTINGS-897: %s is never "No game running"', (_what, over, title, action) => {
+        const said = nowCard(facts({ ...over, noPlugins: 'add' }));
+        expect(said.title).toBe(title);
+        expect(said.action).toBe(action);
+        expect(said.playing).toBe(false);
+    });
+
+    it('SETTINGS-897: a pause or an update’s question with no game running is still "No game running"', () => {
+        const consent = consentState({ paused: [doom], prompts: [prompt({ kind: 'update' })] });
+        expect(nowCard(facts({ consent })).title).toBe('No game running');
+    });
+
+    it.each([
+        ['add', 'No game plugins', 'Mabel needs one to read a game.', 'plugins'],
+        ['failed', 'No game plugins', 'They couldn’t be installed.', 'plugins'],
+        ['coming', 'No game plugins yet', 'They’re on their way.', null],
+    ] as const)(
+        'SETTINGS-900: with no plugin (%s) it says so',
+        (noPlugins, title, hint, action) => {
+            expect(nowCard(facts({ noPlugins }))).toEqual({ playing: false, title, hint, action });
+        },
+    );
+});

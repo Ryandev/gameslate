@@ -52,6 +52,10 @@ export function useStreamStatus(connStatus: ConnStatus, gameRunning: boolean): S
     return next === 'unknown' ? known : next;
 }
 
+/** The PC can't be reached, and nothing else on the screen says so or stands for it. */
+const cantReach = (s: { connStatus: ConnStatus; pageStale: boolean; noGame: boolean }): boolean =>
+    s.connStatus !== 'live' && !s.pageStale && !s.noGame;
+
 /**
  * Whether the no-game line was the last thing said with the link up, held while the link is down
  * for LINK_GRACE_MS (SHELL-26): a blip must not swap the line for "can't reach" and back, which a
@@ -102,6 +106,31 @@ function PluginsLine(props: { noPlugins: NoPluginsLine; onOpenPlugins: (() => vo
     );
 }
 
+/** Where Settings is while it is open: its front page, whose card says what is happening, or one of
+ * the pages under it. */
+export type SettingsWhere = 'front' | 'page';
+
+interface BarLines {
+    reading: string | null;
+    noPlugins: NoPluginsLine;
+    unreachable: boolean;
+}
+
+/** What of it the bar says in Settings (SETTINGS-899): nothing on the front page, where the card says
+ * it all, and on the pages under it only that the PC can't be reached or that no plugin is there. */
+function saidFrom(settings: SettingsWhere | undefined, lines: BarLines): BarLines {
+    switch (settings) {
+        case undefined:
+            return lines;
+        case 'front':
+            return { reading: null, noPlugins: null, unreachable: false };
+        case 'page': {
+            const noPlugins = lines.noPlugins === 'coming' ? null : lines.noPlugins;
+            return { ...lines, reading: null, noPlugins };
+        }
+    }
+}
+
 /**
  * What the bar says when no game streams to it (SHELL-25): what the plugins are doing, or that the
  * PC can't be reached (the daemon may still miss a game launched outside Mabel, so it doesn't claim
@@ -116,6 +145,7 @@ export function NoGameBanner({
     reading = null,
     noPlugins = null,
     onOpenPlugins,
+    settings,
 }: {
     stream: StreamStatus;
     connStatus: ConnStatus;
@@ -131,18 +161,21 @@ export function NoGameBanner({
     noPlugins?: NoPluginsLine;
     /** opens Settings at Plugins */
     onOpenPlugins?: () => void;
+    /** Settings is open: its card says most of this (SETTINGS-899) */
+    settings?: SettingsWhere | undefined;
 }) {
     const noGameNow = stream === 'not-streaming' && connStatus === 'live' && !gameUnread;
     const held = useNoGameHeld(connStatus, noGameNow);
     if (stream !== 'not-streaming') return null;
     const noGame = (noGameNow || (held && !pageStale)) && !asked;
-    const unreachable = connStatus !== 'live' && !pageStale && !noGame;
+    const unreachable = cantReach({ connStatus, pageStale, noGame });
+    const said = saidFrom(settings, { reading, noPlugins: noGame ? noPlugins : null, unreachable });
     /* SHELL-31: the live region is there, empty, before its first line */
     return (
         <div className="no-game" role="status">
-            <WaitingLine reading={reading} live={connStatus === 'live'} />
-            {noGame && <PluginsLine noPlugins={noPlugins} onOpenPlugins={onOpenPlugins} />}
-            {unreachable && <p>Can't reach Mabel on your PC. Trying again…</p>}
+            <WaitingLine reading={said.reading} live={connStatus === 'live'} />
+            <PluginsLine noPlugins={said.noPlugins} onOpenPlugins={onOpenPlugins} />
+            {said.unreachable && <p>Can't reach Mabel on your PC. Trying again…</p>}
         </div>
     );
 }
