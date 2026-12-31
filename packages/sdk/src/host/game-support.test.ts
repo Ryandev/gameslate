@@ -137,6 +137,60 @@ describe('a game read from its support.json', () => {
         ]);
     });
 
+    it('SUPPORT-39: fails a yes the pack shows only as partial, naming the id', () => {
+        const oneChip = {
+            ...SAMPLE_CONTEXT,
+            pack: {
+                ...SAMPLE_CONTEXT.pack,
+                catalogue: {
+                    ...SAMPLE_CONTEXT.pack.catalogue,
+                    chips: SAMPLE_CONTEXT.pack.catalogue.chips.slice(0, 1),
+                },
+            },
+        };
+        const folder = fileFolder();
+        const { problems } = verifyOrWriteSupportDocs({
+            gamesDir: folder.games,
+            topReadmePath: folder.top,
+            codeByGame: new Map([['sample-game', oneChip]]),
+        });
+        expect(problems).toEqual([
+            expect.stringMatching(
+                /support\.json: chat\.suggestions is "yes" but the pack shows only "partial"/,
+            ),
+        ]);
+    });
+
+    it('SUPPORT-40: reports a mismatch on any other counted id as a note, and fails nothing', () => {
+        const file = sampleFile();
+        /* the sample's pack has no picture of any item: a record saying yes is a note only */
+        const claiming = {
+            ...file,
+            features: {
+                ...file.features,
+                'items.gamePictures': { state: 'yes' as const, seen: 'looked at' },
+            },
+        };
+        const { problems, notes } = verify(fileFolder(claiming, readmeWithBlock(claiming)), true);
+        expect(problems).toEqual([]);
+        expect(notes).toContain(
+            'plugin/sample-game/support.json: items.gamePictures is "yes" but the pack shows "no"',
+        );
+    });
+
+    it("SUPPORT-41: a record that marks the app's rotate no gets a note", () => {
+        const file = sampleFile();
+        const rotateNo = {
+            ...file,
+            features: { ...file.features, 'map.rotate': { state: 'no' as const } },
+        };
+        const { problems, notes } = verify(fileFolder(rotateNo, readmeWithBlock(rotateNo)), true);
+        expect(problems).toEqual([]);
+        expect(notes).toContain(
+            'plugin/sample-game/support.json: map.rotate is "no" but the pack shows "yes": it can be marked more',
+        );
+    });
+
     it('SUPPORT-01: still holds the README to its five sections and its Limitations', () => {
         const folder = fileFolder(
             sampleFile(),

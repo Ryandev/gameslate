@@ -26,13 +26,13 @@ import {
     loseFirstRequestOf,
     showOtherFloor,
 } from './ui-check-map-closeup-flow.mjs';
+import { FLOOR_NAME, pickCloseRooms } from './ui-check-map-closeup-floor.mjs';
 
 export const SIZES = [
     ['iPad', { width: 1180, height: 820 }],
     ['phone', { width: 390, height: 844 }],
 ];
 export const CLOSEUP_GAME = '2ship2harkinian';
-const FLOOR_NAME = 'Close Rooms';
 /* the layer's `from` is 2, and a zoom under 0.9 x from is "back out" (MAP-606) */
 const ZOOMED_IN = 3.2;
 const ZOOMED_OUT = 1.05;
@@ -242,16 +242,7 @@ async function waitFor(page, ok, timeoutMs = PICTURE_WAIT_MS) {
 }
 
 async function showCloseRooms(page) {
-    const select = page.locator('.map-floors select.fl-select');
-    if (await select.count()) {
-        const label = await select
-            .locator('option', { hasText: FLOOR_NAME })
-            .first()
-            .getAttribute('value');
-        await select.selectOption(label);
-    } else {
-        await page.locator('.map-floors button.fl-btn', { hasText: FLOOR_NAME }).first().click();
-    }
+    await pickCloseRooms(page, PICTURE_WAIT_MS);
     await page.waitForSelector('.map-ground > svg.map-rendered-cells', {
         timeout: PICTURE_WAIT_MS,
     });

@@ -116,3 +116,7 @@ Read for a PS1 game. Its build ids are in `addresses.md`.
   was how a disk is freed, until the room file's text was read (Resident Evil 2, 2026-12-30).
 - **In a Chrono Cross script an item's number has its top bit set;** the same number without it is a variable. Counting both put relics in
   rooms that give none, so match the whole word (2026-12-30).
+- **A role-playing game may keep a fight's HP elsewhere, and lose the place's number while the winnings show.** Compare HP in the middle of a fight, and
+  look at the place during the winnings, before either is called proved (Breath of Fire IV, 2026-12-31).
+- **Measure the load limits before a game is built and first thing after a rebase:** `yarn vitest run plugin/load.test.ts` takes seconds and can
+  stop everything else. A `display` map is paid for once per counter: give each only its own names (2026-12-31).

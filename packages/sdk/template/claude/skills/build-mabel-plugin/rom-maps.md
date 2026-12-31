@@ -455,3 +455,7 @@ Read before you decode a ROM or disc: its tables, packed data, collision, textur
 - **One floor's rooms may be moved by different amounts** from where their numbers put them: he and every pin need the same move.
 - **Its menu is where the item pictures are:** the list of tilemap words, the menu's tiles and its colours. Clear the page's black
   from the edges inward, so black inside a picture stays.
+- **A strange tile on water is a picture the game copies in as it runs:** 103 maps of Breath of Fire IV had the maker's mark there. No test could
+  see it; a sheet of every map did, and the map's own header lists the copies (2026-12-31).
+- **Before trusting how far apart a console's lists lie, find the game's own table of their addresses.** One documented as four lists in a
+  row had another party's behind each (Breath of Fire IV, 2026-12-31).

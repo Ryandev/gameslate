@@ -525,3 +525,10 @@ Read before you write the plugin's tests.
 - **A list made from the game's files is counted against the names we wrote, on the real files:** one enemy of 73 had no page, and nothing said so.
 - **`not` of a counter the state lacks is unknown, never true.** Ask the save's own bit (Super Metroid's chat questions, 2026-12-31).
 - **A number in a sentence comes from the constant it is about,** and a test holds that to the game: a tank read as 99 where it is 100.
+- **Somebody marked on the Map is there from the first count of the story to the last:** run the room's opening script at both ends and at every count it
+  asks about. Read once, at count 0, it put three marks in rooms the story had left (Final Fantasy VIII, 2026-12-31).
+- **"Never names a later place" is held to who was beaten in real saves,** not only to the marks of places: a save that had beaten three enemies
+  of a cove had never been there. A step being over is no proof of its fight either: find the script that begins it (Breath of Fire IV).
+- **`! grep …` never stops a script under `set -e`.** Write `if grep …; then exit 1; fi`: a commit went on past a failing test (2026-12-31).
+- **Do what Next says and see that it ends.** Leave one thing to do at a time, start from several states, follow Next, and ask for a real goal within a few
+  turns. "Grow more blue Pikmin" passed every test, though what was short has no Onion to grow it (Pikmin 2, 2026-12-31).

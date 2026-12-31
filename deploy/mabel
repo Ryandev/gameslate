@@ -3,4 +3,4 @@
 # (~/.local/share/mabel/node), so it runs where no system Node is on PATH (Steam, systemd).
 DIR="$HOME/.local/share/mabel"
 export MABEL_WEB_DIR="$DIR/web"
-exec "$DIR/node/bin/node" "$DIR/mabel.mjs" "$@"
+exec "$DIR/node/bin/node" --max-semi-space-size=4 "$DIR/mabel.mjs" "$@"

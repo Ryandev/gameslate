@@ -2444,8 +2444,8 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
   folders a build could read), what its maps folder says is built and whether a plugin has notices are
   kept for 2 seconds: 50 requests in that time, one after another or at once, look at the disk
   once, not 50 times. What the list says of a build's progress (`job`) is never read from them. The
-  Permissions page's list and every decision whether a game may be read or built are not kept: they
-  look each time. The list may be up to 2 seconds behind the disk (SETTINGS-679); a build's start
+  Permissions page's list is made from that look too (SETTINGS-890); every decision whether a game may
+  be read or built is not kept: it looks each time. The list may be up to 2 seconds behind the disk (SETTINGS-679); a build's start
   always looks again. _(#919)_
 - **SETTINGS-643** What is kept never outlives a change to it. A folder the player agreed to or
   forgot, a game's remembered folders, and plugins installed, updated, rolled back or removed show
@@ -2480,7 +2480,9 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
   only some of them. _(#919)_
 - **SETTINGS-701** One answer of the Permissions page's list, or one question whether a game is
   blocked, finds the PC's own folders, and looks at each folder and file, once, however many games it covers; the next answer
-  finds them again (SETTINGS-642), so nothing a decision reads is older than the decision. _(2026-12-28:
+  finds them again (SETTINGS-642), so nothing a decision reads is older than the decision. The page's
+  list holds this from the look it is made from (SETTINGS-890), which asks each thing once and whose
+  making of the list asks the disk nothing. _(2026-12-28:
   with 45 games it found them 46 times, about 11,000 looks at the disk; a game's page in Settings asks
   every 5 seconds, and on a Windows PC building maps each held every page for about half a second)_
 - **SETTINGS-655** A look that takes longer than the 2 seconds serves every request made in its first
@@ -2507,6 +2509,22 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
 - **SETTINGS-860** A look under way is not given to a request made after the PC's word on where the
   player's own folders are changed (FILES-19), on Windows too: a folder Windows now names differently,
   not only whether it can say. That request waits for the next look. _(#1134)_
+- **SETTINGS-890** The Permissions page's list is made from the same look as the plugin list
+  (SETTINGS-851, 852): the folders it names are found on the look's thread, the daemon answers
+  every other request while that look is under way, and a look that fails is said to the page
+  (500) and in the log, the next request looking again. A change made on the page answers with the
+  list made the same way. The list may be as old as the look (SETTINGS-679, at most 2 seconds);
+  the player's own answers are read after the wait, and a decision (whether a game may be read or
+  built) still looks each time, on the daemon's own thread. _(#1134)_
+- **SETTINGS-891** The daemon stops even when a look at the disk is held by a drive that stopped
+  answering (a look under way, or given up on and its thread not ended): at the end of its
+  shutdown it waits up to 5 seconds for the look to end, and exits as it always did, with the exit
+  code asked for (75 to restart, 98), when it does. Only a look still held after that is ended by
+  force, without waiting for its thread, with a line in the log. Ended so, the process's exit code
+  is the system's: on Windows `Mabel.cmd` restarts only for exit code 75, so Restart or an update
+  during a really stuck look stops Mabel in place of restarting it, where before it never stopped
+  at all (the lead, #1305: that loss is accepted). _(#1134)_
+- _SETTINGS-892 (not built: Windows, where a look already running notices the player's own folders moved, needs the stamp to ask Windows for them, `listing-looks.ts` `stamp`, #1134 item 3) A look under way on Windows is not given to a request made after the player's own folders moved._
 
 ### One place changes a permission: a plugin's page is links (#895 item 7)
 

@@ -374,3 +374,5 @@ just the slot list (mabelguide-n64, 2026-12-07).
   found one a search by name had missed after every address was worked out by hand (Final Fantasy IX, 2026-12-30). Compare all you find. A decomp's
   table names its build: hash the disc's program against it, then count one of its lists on the disc, for a table can be one off (Soul Reaver,
   Luigi's Mansion, Pikmin, 2026-12-31). A repository's licence file may be its page template's: read whose name is in it.
+- **Read the function that makes a thing before writing where to get it.** Near the top of a cave no purple or white flower grows once he has twenty,
+  and creatures of some days are in files of their own: a disc test goes over every file in the folder (Pikmin 2, 2026-12-31).

@@ -165,6 +165,28 @@ describe('validatePlugin', () => {
         );
     });
 
+    it('CHAT-34, CHAT-35: reports a hint when reading what the pack lacks, and the minSdk it needs', async () => {
+        const dir = builtPlugin(['keys', 'secrets']);
+        const hint = {
+            id: 'late',
+            locationIds: [],
+            requires: { when: { counter: 'chapter', gte: 3 } },
+            excludes: {},
+            reveals: [],
+            isPlotSpoiler: false,
+            tiers: { '1': 'a', '2': 'b' },
+        };
+        fs.writeFileSync(
+            path.join(dir, 'registry', 'games', 'g', 'hints.json'),
+            JSON.stringify({ schemaVersion: 1, gameId: 'g', hints: [hint] }),
+        );
+        const v = await validatePlugin(dir, { log: () => {} });
+        expect(v.problems).toEqual([
+            expect.stringMatching(/^hint: g: its hints use `when`.*"minSdk": "0\.\d+\.0"/),
+            'hint: g hint "late" when: unknown counter "chapter"',
+        ]);
+    });
+
     /* the core refuses code reading a build the manifest lacks; this is the other way */
     it('reports a listed build no source reads', async () => {
         const v = await validatePlugin(

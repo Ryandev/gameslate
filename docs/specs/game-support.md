@@ -159,3 +159,53 @@ score does not use it yet (SUPPORT-34): a repo meets the check when it takes the
 - **SUPPORT-37** A look holds only when its day is not after today (given to the function) and its
   words pass SUPPORT-32 when the function reads them again, for a record built by hand rather than
   parsed.
+
+## Counted marks (#1284, step 2)
+
+The maintainer, 2026-12-31, on the stars: "the sum is fine, as long as you cannot game that." What each
+mark means is written in the ticket's tables; this part is the code that counts them from the pack.
+
+- **SUPPORT-38** `countedMarks` (sdk) gives, for each id a pack alone can settle, the highest mark the
+  pack supports: `yes` at 80% or more of the things of that kind, `partial` at 10% or more, `no` below
+  (`markForShare`: 8 of 10 is `yes`, 79 of 100 is `partial`, 1 of 10 is `partial`, 9 of 100 is `no`,
+  nothing to count is `no`). It counts against what the pack lists: the game's own totals are not
+  declared yet. It reads nothing from disk.
+- **SUPPORT-39** The six ids the check compared as something or nothing (`items.carried`,
+  `missions.main`, `missions.side`, `missions.collectibles`, `missions.timeline`, `chat.suggestions`)
+  take their flags from `countedMarks`, with the same results as before, and now tell `yes` from
+  `partial`: a record that says `yes` where the pack shows only `partial` (a walkthrough with no main
+  missions; one or two chips) fails, naming the id. The seventh, `map.tilt3d`, stays held to the map's
+  geometry. A walkthrough with no missions is a half in every game, and `objectives` alone gives a half
+  at most. For a support.json record a `partial` (which is `main: true` to the code check) stands on
+  either; only a README's YAML keeps the old flag, true for missions or objectives and not for a
+  walkthrough. Three different questions of at least 10 characters each make `yes` for chips (two that
+  read the same are one).
+- **SUPPORT-40** The other ids `countedMarks` gives (`map.nextMarked`, `items.counts`, `items.level`,
+  `items.gamePictures`, `items.details`, `items.whereToFind`, `items.showOnMap`, `missions.walkthrough`,
+  `missions.showOnMap`, `ref.controllerPicture`, `ref.onScreen`, `ref.moveButtons`, `ref.enemyFilters`,
+  `ref.storySoFar`, `ref.backstory`, `ref.people`, `ref.fillsInAsYouPlay`, `chat.knowsYourGame`) report a
+  record that claims more than the count as a note on the check's result (`notes`), never a problem. So
+  does a record that marks less where the count has a share to say so. A `na` is not compared.
+  What the count reads, so that it cannot be raised with nothing new to see:
+  a summary of at least 15 characters and a place of at least 8 (a thing with only a pin has a place);
+  `items.counts` counts a counter drawn in a layout or the top row, as a slot's count (the item in a
+  slot), by the level progress, or as another shown counter's `max`; `items.level` counts a level
+  drawn as a counter by its label, whole words (a half at most: only `levelProgress` gives a yes); with no manual the app draws
+  the Reference as it is, so `ref.controllerPicture` reads the sections that name a pad, and the ids
+  that need a page's kind (`ref.moveButtons`, `ref.people`, `ref.backstory`, `ref.storySoFar`,
+  `ref.fillsInAsYouPlay`) are left out; `ref.people` counts the entries with a portrait, and is left out when
+  the page has entries but none has one (can't tell); `ref.fillsInAsYouPlay` counts every entry of a
+  people page but the how-to-play ones, and the story so far, that wait (never the
+  backstory), and an enemies' page of `actorNotes` that does not name every one is a half at least;
+  a `revealWhen` or `when` that holds on an empty save (a missing counter read as 0, a missing flag
+  as false) is not waiting; a pack's named conditions (`{ ref }`) are resolved first; only filters on the enemies'
+  page are enemy filters.
+- _SUPPORT-40a (not built: #1284 step 3) A pin no built map holds counts as opened for `items.showOnMap`
+  and `missions.showOnMap`._
+- _SUPPORT-40b (not built: #1284 step 4) A short list passes as the whole, as there is no total yet._
+- **SUPPORT-41** What the app gives is one list, `APP_GIVES_IDS` (the sdk's own `appGives` ids and
+  `map.rotate`), and `countedMarks` marks each `yes`: a builder cannot mark them otherwise unseen. A record's
+  `no` there is a note.
+- _SUPPORT-42 (not built: #1284 step 3) The 17 ids a built map settles are counted from a file of counts the build writes._
+- _SUPPORT-43 (not built: #1284 step 4) A game declares its own totals, with their source, so a short list cannot pass as the whole.
+  Until then `chat.hints` (its hints are a registry file, not the pack) and the ids that need a total are not counted._

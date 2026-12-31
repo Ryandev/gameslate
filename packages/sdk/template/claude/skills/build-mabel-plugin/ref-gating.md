@@ -444,3 +444,7 @@ Read with `ref-manuals.md`, before you gate any part of a manual on the player's
   `revealWhen`, even where its `when` hides it today (2026-12-27).
 - **What a tool adds to a tip goes in a row of its own, gated on holding it;** the tip itself says what works without it (Twilight Princess,
   2026-12-30).
+- **A page that waits for the story keeps its title back everywhere,** so an Inventory group or quest whose title holds that name turns into
+  "Not seen yet": pages called "Edea" and "Irvine" hid the party's own lines. Give people their full name, and never get
+  `spoilerProblems` green through `allowedNames`: it had warned of this 521 times (Final Fantasy VIII, 2026-12-31).
+- **What can be missed is a side quest with `failed`, not a Reference card:** as cards, two stood on "Not seen yet" for good (2026-12-31).
