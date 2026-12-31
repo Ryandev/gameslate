@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { closeRouted } from '../tools/close-routed.mjs';
 
 const TOOLS = path.resolve(import.meta.dirname, '../tools');
 /* serve a page another check opens and closes: ui-check-facts.mjs and ui-check-demo.mjs close theirs with closeRouted */
@@ -37,5 +38,36 @@ describe('a check whose route handler fetches', () => {
         ['no fetch in a route', 'await ctx.close();', false],
     ])('finds the unsafe ones: %s', (_, source, unsafe) => {
         expect(mayCrashOnClose(source)).toBe(unsafe);
+    });
+});
+
+describe('closeRouted', () => {
+    const routed = (name: string, calls: string[]) => ({
+        unrouteAll: ({ behavior }: { behavior: string }) => {
+            calls.push(`${name} unrouted, ${behavior}`);
+            return Promise.resolve();
+        },
+        close: () => {
+            calls.push(`${name} closed`);
+            return Promise.resolve();
+        },
+    });
+
+    it("takes the routes off every page of a context, for the context's own call leaves them on", async () => {
+        const calls: string[] = [];
+        const pages = [routed('first page', calls), routed('second page', calls)];
+        await closeRouted({ ...routed('context', calls), pages: () => pages });
+        expect(calls).toEqual([
+            'first page unrouted, ignoreErrors',
+            'second page unrouted, ignoreErrors',
+            'context unrouted, ignoreErrors',
+            'context closed',
+        ]);
+    });
+
+    it('takes them off a page before it closes', async () => {
+        const calls: string[] = [];
+        await closeRouted(routed('page', calls));
+        expect(calls).toEqual(['page unrouted, ignoreErrors', 'page closed']);
     });
 });
