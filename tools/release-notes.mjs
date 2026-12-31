@@ -310,12 +310,31 @@ function changeLog({ subjects, secretPatterns }) {
     return lines;
 }
 
+/** Where a release of the core is got: the Windows Setup program and the Linux line, for its page here
+ * and the site's popup alike (RELPAGE-15, SITE-50). `slug` is the repo's `owner/name`. */
+export const installWays = ({ slug, version }) => ({
+    setupUrl: `https://github.com/${slug}/releases/download/v${version}/Mabel-${version}-Setup.exe`,
+    linuxLine: `curl -fsSL https://raw.githubusercontent.com/${slug}/v${version}/deploy/linux/install.sh | sh`,
+});
+
+/* GitHub adds the button that copies a code block by itself */
+const installPart = ({ setupUrl, linuxLine, pictureUrl }) => [
+    '## Install',
+    '**Windows**',
+    `<a href="${setupUrl}"><img src="${pictureUrl}" alt="Download Mabel for Windows" width="290" height="52"></a>`,
+    'Windows says "unknown publisher": click **More info**, then **Run anyway**.',
+    '**Linux:** paste this line into a terminal.',
+    `\`\`\`\n${linuxLine}\n\`\`\``,
+    "## What's new",
+];
+
 /**
- * The page's Markdown. `release` is `{ previous?, version, subjects, compareUrl?, secretPatterns }`;
- * the subjects go in a `<pre>`, where GitHub reads no Markdown, link or mention.
+ * The page's Markdown. `release` is `{ previous?, version, subjects, compareUrl?, install?,
+ * secretPatterns }`; the subjects go in a `<pre>`, where GitHub reads no Markdown, link or mention.
+ * `install` is the core's alone: a plugin is installed from the app.
  */
 export function pageBody(notes, release) {
-    const parts = [];
+    const parts = release.install ? installPart(release.install) : [];
     if (notes.doFirst) parts.push(`**Do this first:** ${asMarkdown(notes.doFirst)}`);
     for (const { name, bullets } of sorted(notes.sections))
         parts.push(

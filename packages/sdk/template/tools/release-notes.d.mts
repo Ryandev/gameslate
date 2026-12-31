@@ -29,6 +29,12 @@ export function parseNotes(text: string): ReleaseNotes;
 export function notesProblems(notes: ReleaseNotes, facts: ReleaseFacts): string[];
 export function plainText(notes: ReleaseNotes): string;
 export function pageTitle(notes: ReleaseNotes, release: { name: string; version: string }): string;
+/** Where a release of the core is got. */
+export interface InstallWays {
+    setupUrl: string;
+    linuxLine: string;
+}
+export function installWays(release: { slug: string; version: string }): InstallWays;
 export function pageBody(
     notes: ReleaseNotes,
     release: {
@@ -36,6 +42,7 @@ export function pageBody(
         previous?: string | undefined;
         subjects: string[];
         compareUrl?: string | undefined;
+        install?: (InstallWays & { pictureUrl: string }) | undefined;
         secretPatterns: RegExp[];
     },
 ): string;
