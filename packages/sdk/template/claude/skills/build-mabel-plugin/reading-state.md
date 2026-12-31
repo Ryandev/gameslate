@@ -360,3 +360,7 @@ Read before you write the decoder: phases, menus, stale values, saves and what t
 - **As the place changes, the new number comes before the player's new spot,** for a second or two, and a fight keeps the last field's number wherever
   it began. Look for the number the scripts or the ground were loaded for (Final Fantasy IX, 2026-12-30).
 - **A bit named "menu" may also be set as a fight begins.** Check a flag's meaning there too, not only with the menu open and shut.
+- **Give every number of what the game is doing a real picture, one from the middle of a load too.** One named "arrival" was a flight between two places, and put the player in the
+  Map's corner for some seconds (Spyro 2). A shared save has the same gap: parts named only as an area loads read 0 of 30 on the screen before it (Pikmin, 2026-12-31).
+- **Two ids alike prove nothing about their order, nor one save a list:** a weapon and an armour were both 32, and a list of names had grown in the next save. Compare records and
+  saves whose bytes differ (Breath of Fire IV, 2026-12-31).

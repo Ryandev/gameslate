@@ -293,5 +293,9 @@ Read before you decide from a save bit, a spawn mark or a freed object that some
 - **"Held" means the bag and what is worn or in hand,** in every role-playing game: worn gear leaves the bag's list and read as not found
   (Final Fantasy IX, 2026-12-30).
 - **A deed is ticked by the mark its own script sets, not by owning its prize:** the mark is set beside the give order.
+- **Count a thing on the disc before a mark ticks with it.** Pikmin has three snagrets and one ship part, and all three marks ticked: the tick belongs to the
+  one that held it (2026-12-31).
+- **A list that reads "none" in every shared save is the reader's fault first:** Pikmin 2's table began one entry too late, and a place was missing from five
+  late games. Hold the entries to the game's own order, and a file's list to the count the game reads: what follows it can be a test (2026-12-31).
 - **What the story shuts is checked by walking the disc's own ways in,** and what is behind a shut way reads as missed, never as next
   (Final Fantasy IX, Metal Gear Solid, 2026-12-30).

@@ -197,5 +197,9 @@ Read before you name anything the player may not have met: missions, checklist r
 - **A place told of in a flashback isn't reached by it.** Final Fantasy VII's World Map named Nibelheim as the player left Midgar, for its
   fields are "reached" from Kalm's story on. Hold each name on a world map against the step that first sends the player there (2026-12-30).
 - **A page that waits holds its title back everywhere:** every Inventory group, counter and quest whose title has that name in it reads "Not seen yet"
-  too. Pages called "Edea" and "Irvine" did it to the party's own lines. Use the full name, or a title nobody else has, never `allowedNames` to
+  too. Pages called "Edea" and "Irvine" did it to the party's own lines, and a Ref entry titled with a level's bare name did it to Missions ("In Stone Hill"
+  doesn't, Spyro the Dragon). Use the full name, or a title nobody else has, never `allowedNames` to
   quiet the check, and test that no group's title holds the title of a waiting page (Final Fantasy VIII, 2026-12-31).
+- **"Met" has one answer, in the reader.** Ref, the Map's mark and the live creature each had a rule of their own, and disagreed. Then read every text at an early state,
+  the pins' too: two pin texts named colours not met yet, beside counters that were hidden (Pikmin, Pikmin 2, 2026-12-31).
+- **A chat question never quotes `{location}` where two places share a name:** it is held back while either is unseen, so nearly everywhere (Final Fantasy VIII, 2026-12-31).

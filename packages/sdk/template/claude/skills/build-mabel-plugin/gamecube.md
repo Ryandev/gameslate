@@ -56,4 +56,5 @@ Read for a GameCube game.
   points, then use a table of 256. Draw the highest triangles first and pass over what they cover. A colour register keeps its low eight
   bits, so a number over 255 wraps: held at 255 it made ponds black (Pikmin, 2026-12-31).
 - **A surface code may say which ground the player slides off.** Look for it before guessing by steepness, then keep the pieces the game's own
-  paths touch (Pikmin 2, 2026-12-31).
+  paths touch. Read what the game does with each value: one of Pikmin 2's two only carries down whoever stands still, and leaving it out took the way to a cave
+  off the Map. A disc test asks that every pin has ground under it (2026-12-31).

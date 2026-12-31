@@ -80,6 +80,8 @@ lived in the chat and fixes were checked by screenshot; listing them found two p
 behaviours never built and the map ignoring beaten enemies' "hide" rule.
 
 - A report becomes a criterion (or a corrected one), then a failing test, then the fix.
+- Before a criterion is retired, read the reason its test gives: the next design may need the same promise. HK-48 went with an old
+  drawing, and the Map then uncovered parts not found yet (Hollow Knight, 2026-12-31).
 - A visual fix gets an offline check (`tools/ui-check-specs.mjs`, `ui-check-slots.mjs`) or an
   approved screenshot (`tools/ui-baselines.mjs`), proved to fail without it, as a logic fix gets
   a unit test. Prove a CSS check by appending the breakage to the built CSS for one run,
@@ -253,6 +255,9 @@ see if the code were wrong.
 - **A wait is tested with an event longer than the wait,** or one counted from the wrong moment passes (2026-12-28).
 - **Something shared is broken by another caller too,** not only by the one under test: a pack's views switched
   off the sandbox its session read through, and nothing said so (2026-12-28).
+- **What is held back leaves no trace in a size or a scale.** Next's picture was enlarged up to a limit counted from the
+  whole floor, so a small room looked different on a big one. Add a room not found yet, change the floor's size, and
+  assert that nothing on the page changes (2026-12-31).
 - **A verdict claims only what was looked at,** and what couldn't be looked at fails it. `disc-check` said
   "nothing wrong found" of a disc with its end missing: its made-up discs had four sectors and no stated size, so no
   test could show one. Give the made-up one what the rule depends on, and measure real ones before writing it (2026-12-31).
