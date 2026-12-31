@@ -1,5 +1,6 @@
-/* The Pages site on a phone held upright (docs/specs/site.md, SITE-41 to 46, 49), part of ui-check-site.mjs, or
- * by itself over any built copy of the site, in Chromium and WebKit at 360, 390 and 430 px:
+/* The Pages site on a phone held upright (docs/specs/site.md, SITE-41 to 46, 49 to 51), part of ui-check-site.mjs, or
+ * by itself over any built copy of the site, in Chromium and WebKit at 360, 390 and 430 px, with the popup of
+ * SITE-50 on an iPad and a computer too:
  *
  *   node tools/ui-check-site-phone.mjs [folder, default packages/web/dist-demo]
  */
@@ -8,11 +9,16 @@ import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
 import { launchWebkit } from './demo-webkit.mjs';
 import { serveFolder, siteUrl } from './ui-check-frames.mjs';
+import { checkGet, checkGetFrom } from './ui-check-site-get.mjs';
 import { closeWindow, openWindow } from './ui-check-site-window.mjs';
 import { checkSystems } from './ui-check-site-systems.mjs';
 
 export const PHONE_PX = 760;
 const NARROW = { width: 360, height: 740 };
+const LARGER = [
+    { width: 820, height: 1180 },
+    { width: 1440, height: 900 },
+];
 const WAIT_MS = 5000;
 /* as the browser rounds, and the space under the last line of a list */
 const NEAR_PX = 2;
@@ -234,9 +240,18 @@ async function main(folder) {
                 await page.goto(siteUrl(server));
                 await checkPhone(page, `${engine} at ${viewport.width}px`, expect);
                 await checkSystems(page, `${engine} at ${viewport.width}px`, expect);
+                await checkGet(page, `${engine} at ${viewport.width}px`, expect);
                 await page.goto(new URL('games/doom/', siteUrl(server)).href);
                 await checkNextSeen(page, `${engine} at ${viewport.width}px`, expect);
                 await context.close();
+            }
+            for (const viewport of LARGER) {
+                const at = `${engine} at ${viewport.width}px`;
+                const page = await browser.newPage({ viewport });
+                await page.goto(siteUrl(server));
+                await checkGet(page, at, expect);
+                await checkGetFrom(page, new URL('faq/', siteUrl(server)).href, at, expect);
+                await page.close();
             }
             await browser.close();
         }

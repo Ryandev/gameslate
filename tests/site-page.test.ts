@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PRODUCT_NAME } from '../tools/brand.mjs';
@@ -9,6 +10,8 @@ import { siteGames } from '../tools/site/games.mjs';
 import { BROWSERS, DEMO_MB, PLUGIN_COMMAND, renderSitePage } from '../tools/site/page.mjs';
 import { notReady } from '../tools/site/ready.mjs';
 import { renderFaqPage } from '../tools/site/faq.mjs';
+import { getPopup, offeredVersion } from '../tools/site/get.mjs';
+import { byName, parseNotes } from '../tools/release-notes.mjs';
 import * as shell from '../tools/site/shell.mjs';
 import { renderSohPage } from '../tools/site/soh.mjs';
 import { readSupport } from '../tools/site/support.mjs';
@@ -107,9 +110,14 @@ describe("the site's front page", () => {
         expect(unqualified).toEqual([]);
     });
 
-    it('SITE-03: it leads to the release, to the Linux steps and to the source', () => {
-        const get = [...doc.querySelectorAll('#install .dl a')].map(a => a.getAttribute('href'));
-        expect(get).toEqual([`${shell.FAQ_PATH}#linux`, shell.RELEASES_URL]);
+    it('SITE-03: one button gets it, the release with scripts off, and it links the source', () => {
+        const get = [...doc.querySelectorAll('#install li a')];
+        expect(get.map(a => [words(a), a.id, a.getAttribute('href')])).toEqual([
+            [`Get ${PRODUCT_NAME}`, 'get', shell.RELEASES_URL],
+        ]);
+        expect(words(doc.querySelector('#install small'))).toBe(
+            'For Linux and Windows. Windows is in testing.',
+        );
         expect(words(parse(PAGES['the questions']).querySelector('#linux + ol code'))).toMatch(
             /^curl .*install\.sh \| sh$/,
         );
@@ -227,7 +235,7 @@ describe('every page of the site', () => {
         );
         expect(links.filter(h => /(^|\/)details\//.test(h))).toEqual([]);
         const asked = links.filter(h => /^(\.\.\/)*faq\//.test(h));
-        expect(asked).toEqual(expect.arrayContaining(['faq/', 'faq/#linux']));
+        expect(asked).toContain('faq/');
         const ids = asked.filter(h => h.includes('#')).map(h => h.split('#')[1]);
         for (const id of ids) expect(faq.querySelector(`.faq details [id="${id}"]`)).not.toBeNull();
     });
@@ -280,6 +288,94 @@ describe('every page of the site', () => {
     });
 });
 
+describe('the popup that gets it', () => {
+    const popup = (html: string) => {
+        const held = parse(html).querySelector<HTMLTemplateElement>('#get-popup');
+        if (!held) throw new Error('no popup in the page');
+        return held.content;
+    };
+    const shown = popup(PAGES['the front page']);
+    const version = support.release.slice(1);
+    const at = (rel: string) => `https://github.com/mabelguide/mabelguide/${rel}`;
+
+    /* a repo with the notes of two releases, the second main's own */
+    const withRepo = (check: (root: string) => void) => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-site-get-'));
+        try {
+            fs.mkdirSync(path.join(root, 'release-notes'));
+            const put = (rel: string, body: string) => fs.writeFileSync(path.join(root, rel), body);
+            put('package.json', '{"version":"9.1.0"}');
+            put(
+                'release-notes/9.0.0.md',
+                '# T\n\nDo this first: Unpack <it>.\n\n## The Map\n\n- It opens.\n\n## Chat & more\n\n- One.\n- Two.\n\nLeft out: a: b\nLessons: c\n',
+            );
+            put('release-notes/9.1.0.md', "# T\n\nNothing you'll notice: a rename.\n");
+            check(root);
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    };
+
+    it('SITE-50: installs the release the support data names, by its own files', () => {
+        expect(words(shown.querySelector('h1'))).toBe(`Get ${PRODUCT_NAME} ${version}`);
+        expect([...shown.querySelectorAll('h2')].map(words)).toEqual(['Install', 'What’s new']);
+        expect([...shown.querySelectorAll('a')].map(a => a.getAttribute('href'))).toEqual([
+            at(`releases/download/v${version}/Mabel-${version}-Setup.exe`),
+            at(`releases/tag/v${version}`),
+        ]);
+        for (const a of shown.querySelectorAll('a'))
+            expect(a.getAttribute('rel')).toContain('noreferrer');
+        const line = words(shown.querySelector('.line code'));
+        expect(read('README.md').split('\n')).toContain(line);
+        expect(words(parse(PAGES['the questions']).querySelector('#linux + ol code'))).toBe(line);
+        expect(words(shown.querySelector('h3 small'))).toBe('in testing');
+        expect(shown.textContent).toContain('click More info, then Run anyway');
+    });
+
+    it('SITE-50: says what is new in the words of that release’s notes, and asks for nothing', () => {
+        const { sections } = parseNotes(read(`release-notes/${version}.md`));
+        expect(sections.length).toBeGreaterThan(3);
+        const said = [...shown.querySelectorAll('.new ~ h3')].map(h => ({
+            name: words(h),
+            bullets: [...(h.nextElementSibling?.children ?? [])].map(words),
+        }));
+        /* in the order of its page on GitHub: by name */
+        expect(said).toEqual(byName(sections));
+        expect(shown.querySelectorAll('img, iframe, link, script, style, [style]')).toHaveLength(0);
+        expect(shown.textContent).not.toMatch(/Left out|Lessons|promise/i);
+    });
+
+    it('SITE-50: takes only a release’s name, puts the headings in the order GitHub has, and shows what to do first or that there is nothing', () => {
+        withRepo(root => {
+            const first = popup(getPopup('v9.0.0', root));
+            expect(words(first.querySelector('.new + p'))).toBe('Do this first: Unpack <it>.');
+            expect([...first.querySelectorAll('.new ~ h3')].map(words)).toEqual([
+                'Chat & more',
+                'The Map',
+            ]);
+            expect(first.textContent).not.toMatch(/Left out|Lessons/);
+            for (const name of ['9.0.0', 'v9.0', 'v9.0.0"><b>'])
+                expect(() => offeredVersion(name, root)).toThrow(/names no release/);
+            /* never published so (SITE-52) */
+            expect(words(popup(getPopup('main', root)).querySelector('.new + p'))).toBe(
+                'Nothing you’ll notice: a rename.',
+            );
+        });
+    });
+
+    it('SITE-51: the icons at the top and the foot of every page lead to it', () => {
+        for (const [name, html] of Object.entries(PAGES)) {
+            const ways = [
+                ...parse(html).querySelectorAll(
+                    `:is(header, footer) nav a[aria-label="Get ${PRODUCT_NAME}"]`,
+                ),
+            ].map(a => a.getAttribute('href') ?? '');
+            expect(ways, name).toHaveLength(2);
+            for (const href of ways) expect(href, name).toMatch(/^(\.\/|(\.\.\/)*)#get$/);
+        }
+    });
+});
+
 describe('the page about the warning', () => {
     const page = parse(PAGES['the warning page']);
 
@@ -323,18 +419,12 @@ describe('the page about the warning', () => {
 
 describe('whether it may be published', () => {
     const fine = {
-        release: 'v2.5.0',
-        version: '2.5.0',
         readsEmulators: true,
         missingPictures: [],
     };
 
-    it('SITE-28: only with the release’s own support data, and once Windows reads PlayStation games, and with the tabs’ pictures', () => {
+    it('SITE-28: only once Windows reads PlayStation games, with the tabs’ pictures', () => {
         expect(notReady(fine)).toEqual([]);
-        expect(notReady({ ...fine, release: 'main' })).toHaveLength(1);
-        expect(notReady({ ...fine, release: 'v2.4.2' })[0]).toMatch(
-            /support-refresh\.mjs v2\.5\.0/,
-        );
         expect(notReady({ ...fine, readsEmulators: false })[0]).toMatch(/PlayStation/);
         expect(notReady({ ...fine, missingPictures: ['tab-map.webp'] })[0]).toMatch(
             /tab-map\.webp/,
