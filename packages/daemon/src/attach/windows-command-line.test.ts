@@ -59,6 +59,7 @@ const sha1 = (bytes: Buffer) => createHash('sha1').update(bytes).digest('hex');
 
 const source = (gameId: string, buildId: string): PinnedSource => ({
     gameId,
+    pluginId: 'p',
     stateSchemaVersion: 1,
     capabilities: [],
     supportedBuildIds: new Map([[buildId, { region: 'x' }]]),

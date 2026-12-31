@@ -25,6 +25,7 @@ vi.mock('./never-read.js', async importOriginal => ({
 
 const plugin: PinnedSource = {
     gameId: 'g',
+    pluginId: 'p',
     stateSchemaVersion: 2,
     capabilities: [],
     supportedBuildIds: new Map(),

@@ -17,8 +17,8 @@ import { currentOs, type GamePlugin } from '@mabelguide/sources';
 /** A memory source with the builds its game's manifest entry lists, by build id. */
 export interface PinnedSource extends GamePlugin {
     readonly pins: ReadonlyMap<string, BuildPin>;
-    /** the plugin this source came from, set by the loader */
-    readonly pluginId?: string;
+    /** the plugin this source came from: required, so no load path can leave it out (GAMECODE-06) */
+    readonly pluginId: string;
     /** true only when the loaded manifest is this release's own for that plugin (WINGAME-02);
      * absent means not pinned: a PC game on Windows is never read through it */
     readonly releasePinned?: boolean;
@@ -33,7 +33,11 @@ export function pinnedSources(
     return sources.map(source => {
         const game = manifest.games.find(g => g.id === source.gameId);
         guard(game?.builds, `${manifest.id}'s manifest lists no builds for ${source.gameId}`);
-        return { ...source, pins: new Map(game.builds.map(b => [b.id, buildPin(b)])) };
+        return {
+            ...source,
+            pluginId: manifest.id,
+            pins: new Map(game.builds.map(b => [b.id, buildPin(b)])),
+        };
     });
 }
 

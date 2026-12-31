@@ -1,11 +1,15 @@
 import path from 'node:path';
-import { plainPluginText, type ProgramSystem, type ReaderReason } from '@mabelguide/sdk';
+import {
+    plainPluginText,
+    type ProgramSystem,
+    type ReaderReason,
+    type SourceFacts,
+} from '@mabelguide/sdk';
 import {
     currentOs,
     PLATFORMS,
     processesOf,
     type ConsoleImage,
-    type GamePlugin,
     type Platform,
 } from '@mabelguide/sources';
 import type { PinnedSource } from '../config/build-pins.js';
@@ -14,13 +18,8 @@ import type { ImageHashes } from '../pack/image-hashes.js';
 import { readFailureOf, type PathRefused } from './path-refused.js';
 import { gameCodeBeside, type GameCode } from './game-code.js';
 import { isUnreadableProgram, platformsRunning } from './unreadable-programs.js';
-import {
-    isMabelItself,
-    isHinted,
-    neverReadRefusal,
-    ownNodePath,
-    withoutDeleted,
-} from './never-read.js';
+import { readsProgram } from './program-readers.js';
+import { isMabelItself, neverReadRefusal, ownNodePath, withoutDeleted } from './never-read.js';
 
 /**
  * The plugin whose verified build id matches a running process: its native ELF, or a Wine/Proton
@@ -34,13 +33,20 @@ export const UNSUPPORTED_EXECUTABLE_SENTENCE = "Mabel can't read this version of
  * most 300 characters (SHELL-43): the plugin's words are hostile, so the core cleans them here,
  * once, before any screen or log holds them. */
 export function knownUnsupported(
-    plugins: readonly GamePlugin[],
+    plugins: readonly (SourceFacts & { pluginId: string })[],
     exeName: string,
 ): string | undefined {
     const lower = exeName.toLowerCase();
     for (const plugin of plugins) {
         const hit = plugin.unsupportedExecutables?.find(u => u.executable.toLowerCase() === lower);
-        if (hit) return plainPluginText(hit.reason) ?? UNSUPPORTED_EXECUTABLE_SENTENCE;
+        if (!hit) continue;
+        /* a plugin can't call another's game unsupported (GAMECODE-06): a program another loaded
+         * plugin reads (names it, with builds to match) is that plugin's to read. Asked only of
+         * a hit. */
+        const another = plugins.some(
+            q => q.pluginId !== plugin.pluginId && readsProgram(q, exeName),
+        );
+        if (!another) return plainPluginText(hit.reason) ?? UNSUPPORTED_EXECUTABLE_SENTENCE;
     }
     return undefined;
 }
@@ -331,7 +337,7 @@ function programPlugin(
         matches.find(m => m.plugin) ?? matches.find(m => m.unsupportedReason === 'checking');
     if (settled) return settled;
     const program = path.basename(withoutDeleted(exePath));
-    const named = plugins.find(p => isHinted(p, program));
+    const named = plugins.find(p => readsProgram(p, program));
     if (named && code.kind === 'sha1')
         return {
             unsupportedDetail: `${named.gameId}: this version isn't one its plugin reads (build ${buildId}, game code sha1 ${code.sha1})`,
@@ -368,7 +374,7 @@ export function matchElfProgram(
     if (!buildId) return null;
     const match = programPlugin({ exePath, buildId, system: 'Linux' }, plugins, gameCode);
     if (match) return match;
-    const hinted = plugins.find(p => isHinted(p, baseName));
+    const hinted = plugins.find(p => readsProgram(p, baseName));
     return hinted
         ? {
               unsupportedDetail: `${baseName} (buildId ${buildId} not in verified offset table)`,
@@ -413,7 +419,7 @@ export function matchPeImages(
                   );
         if (match) return match.plugin ? { ...match, peExePath: img.exePath } : match;
         for (const plugin of plugins) {
-            if (isHinted(plugin, peBase)) {
+            if (readsProgram(plugin, peBase)) {
                 unsupportedDetail = `${peBase} (PE buildId ${img.pe.buildId ?? 'none'} not in verified offset table)`;
                 unsupportedVersion = {
                     gameId: plugin.gameId,

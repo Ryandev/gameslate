@@ -240,7 +240,6 @@ function partOf(
         packs: [...inspected.live.packs],
         sources: pinnedSources(candidate.manifest, inspected.live.sources).map(source => ({
             ...source,
-            pluginId: candidate.manifest.id,
             releasePinned: pinned,
         })),
         assets: new Map(),

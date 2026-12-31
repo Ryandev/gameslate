@@ -85,6 +85,7 @@ describe('gameCodeBeside', () => {
 
 const plugin = (gameId: string, pin: BuildPin): PinnedSource => ({
     gameId,
+    pluginId: gameId,
     stateSchemaVersion: 1,
     capabilities: [],
     supportedBuildIds: new Map([['stock-player', { region: 'any' }]]),

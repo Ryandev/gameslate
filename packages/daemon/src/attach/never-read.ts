@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import createDebug from 'debug';
-import { isNeverRead } from '@mabelguide/sdk';
-import type { PinnedSource } from '../config/build-pins.js';
+import { isNeverRead, type SourceFacts } from '@mabelguide/sdk';
 import { shownProgramName } from './reading-now.js';
 
 /*
@@ -21,7 +20,7 @@ const DELETED_SUFFIX = / \(deleted\)$/;
 export const withoutDeleted = (exePath: string): string => exePath.replace(DELETED_SUFFIX, '');
 
 /** Whether a plugin names the program of file name `program`, in any case of letters. */
-export const isHinted = (plugin: Pick<PinnedSource, 'executableHints'>, program: string): boolean =>
+export const isHinted = (plugin: Pick<SourceFacts, 'executableHints'>, program: string): boolean =>
     plugin.executableHints.some(h => h.toLowerCase() === program.toLowerCase());
 
 /** The program's name as a notice shows it: no path, no arguments, plain text, cut at 64
@@ -51,7 +50,7 @@ export function logRefused(program: string): void {
  * silent: every browser on the PC is not news. */
 export function namedRefusal(
     names: readonly string[],
-    plugins: readonly Pick<PinnedSource, 'executableHints'>[],
+    plugins: readonly Pick<SourceFacts, 'executableHints'>[],
 ): string | undefined {
     for (const name of names) {
         if (!isNeverRead(name)) continue;
@@ -73,7 +72,7 @@ export interface Refusal {
  * one of them is on the list, decided once, before any way of matching it runs (SETTINGS-104). */
 export function neverReadRefusal(
     names: readonly string[],
-    plugins: readonly Pick<PinnedSource, 'executableHints'>[],
+    plugins: readonly Pick<SourceFacts, 'executableHints'>[],
 ): Refusal | null {
     if (!names.some(isNeverRead)) return null;
     const refusedProgram = namedRefusal(names, plugins);
