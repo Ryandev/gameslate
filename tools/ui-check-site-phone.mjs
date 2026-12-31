@@ -69,6 +69,17 @@ async function checkBar(page, at, expect) {
     expect(cut.length === 0, `SITE-44: ${at}: tabs cut off or off the side: ${cut}`);
 }
 
+/* A press and nothing else. Playwright's own click scrolls the page when the button was not still for two
+ * frames, as the last of a swipe above it leaves it for one: smoothly, as the page's style says, so it went on
+ * under the check (2 px once, 8 px in another run, 2026-12-31). */
+async function pressWhereItIs(page, button) {
+    const { x, y } = await button.evaluate(b => {
+        const { left, top, width, height } = b.getBoundingClientRect();
+        return { x: left + width / 2, y: top + height / 2 };
+    });
+    await page.mouse.click(x, y);
+}
+
 /* SITE-41: the page goes on right under the tab shown, and the tab pressed stays under the finger */
 async function checkHeights(page, at, expect) {
     const links = page.locator('.tabbar a');
@@ -100,8 +111,18 @@ async function checkHeights(page, at, expect) {
         const tab = page.locator(`.htabs [aria-controls="${id}"]`);
         await tab.evaluate(e => e.scrollIntoView({ block: 'start', behavior: 'instant' }));
         const top = () => tab.evaluate(e => e.getBoundingClientRect().top);
+        const isOpen = i =>
+            document
+                .querySelector(`.htabs [aria-controls="${i}"]`)
+                .getAttribute('aria-selected') === 'true';
+        expect(
+            !(await page.evaluate(isOpen, id)),
+            `SITE-41: ${at}: ${id} was open before its press`,
+        );
         const before = await top();
-        await tab.click();
+        await pressWhereItIs(page, tab);
+        /* a press lands on whatever is there: the tab says whether it was the one pressed */
+        expect(await comes(page, isOpen, id), `SITE-41: ${at}: a press on ${id} doesn't open it`);
         const moved = Math.abs((await top()) - before);
         const gap = await page.evaluate(i => {
             const lines = [...document.getElementById(i).querySelectorAll('td, p')];
