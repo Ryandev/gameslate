@@ -3009,3 +3009,18 @@ place your accordian & maybe we add an i button next to 'Turn this off on public
   not reset, its row keeps its place, icon and chevron, greyed, and a press says under it "Only the
   primary device or the PC can do this." and opens nothing; that line is there, empty, before the
   press, so a screen reader reads the words out. Replaces SETTINGS-422's sentence.
+- **SETTINGS-882** The models we have tried are one small table (`ai/tried-models.ts`): the type, the
+  model, the date, what was asked, one line on why, and whether it did well. The table holds only
+  what a test showed (Gemini 3.8 Flash worked out a Majora's Mask switch room; the smaller 3.5
+  Flash-Lite, given the same facts, still missed the block in the doorway), parses, and has a date
+  on every row, so an old name is easy to see and replace. No model is named that we have not tried.
+  _(the maintainer, 2026-12-30, #1173; logic only, no screen yet)_
+- **SETTINGS-883** In a type's model list the tried models that the provider still lists come first,
+  in the table's order, each with its line on why; every other model follows unchanged and is still
+  free to pick. A tried name the provider no longer lists is never shown.
+- **SETTINGS-884** A device with no model yet starts on a tried model that did well, when the provider
+  lists one; a model the player chose is never replaced.
+- **SETTINGS-885** A type we have not tried says so plainly: "We haven't tried these. Pick a bigger
+  one for puzzles." A type with a tried model has no such line.
+- **SETTINGS-886** The price beside a model is the price table's, as before; the tried table adds no
+  price and no claim about one.
