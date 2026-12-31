@@ -419,3 +419,8 @@
   check still allows any name, but the story may name only a variant some `when` of the walkthrough does.
   Beside it, `unseenRows(catalogue, story?)` (TEMPLATE-21) plays every item and every mission and Ref entry done and names the
   Missions and Ref rows that still read "Not seen yet" at the strictest level. _(#1129)_
+- **MISSIONS-73** A step with no pin (or whose pin isn't on the map) takes, for its place's picture,
+  the first of the place's built floors the Map draws at the player's level and state: a floor its
+  `revealWhen` withholds (SPOILERS-36) is passed over, as the Map's floor list passes it over. With no such floor the step has
+  no picture of its place (SPOILERS-85's stand-in on a card and a trail stop, nothing on the Next card).
+  A floor whose cells are all held back is SPOILERS-85's own cut and is not chosen between here. _(2026-12-31, #1170)_
