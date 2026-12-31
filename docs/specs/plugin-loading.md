@@ -122,27 +122,38 @@ much". Only one game is played at a time.
 
 ## Opening (2, 4)
 
-- _PLUGINLOAD-04 (not built) Every reader reaches a plugin's code only through one opener, which takes
-  the plugin and returns its open sandbox, or the reason it can't. A described plugin's source has its
+- **PLUGINLOAD-04** Every reader reaches a plugin's code only through one opener, which takes
+  the plugin and returns its open sandbox, or the reason it can't (`PluginOpener`,
+  `plugins/plugin-opener.ts`; today's `LoadedPluginOpener` returns the sandbox the load made, so nothing
+  changes for a player). A described plugin's source has its
   facts as data; its `createSession` opens nothing and calls only the sandbox already open. **The open
   is a step of its own in each reader, in this order:** match the program by the facts and ask the gate
   (`source-gate.ts`); await the open, one in flight; ask the gate again and check the process id and its
   start time are still the ones matched; only then open the game's memory, and make a `createSession`
-  that opens nothing. It cannot be a call inside `createSession`: every reader already holds the game's
+  that opens nothing (`openStep`, `attach/open-step.ts`). It cannot be a call inside `createSession`: every reader already holds the game's
   memory before it calls it (`launch-wrapper.ts:394`, `direct-attach.ts:385`, `process-attach.ts:317`,
   `program-attach.ts:270`, `netcmd-memory.ts:198`), `sessionOn` calls it again on memory it holds
   (`sources/src/memory.ts:158` and 183), and it is synchronous while an engine's load is not. Never for
-  a program that only matched the facts. Held by: for each of the five readers, a test with a described
-  plugin that records the calls in order (gate, opener, gate, `openMemory`, `createSession`); one where
-  the player blocks the game during the open, after which no memory is opened and the sandbox is
-  closed; and one in which the program does not match: the opener is never called (finding a game
-  opens nothing)._
-- _PLUGINLOAD-05 (not built) A plugin is opened for two reasons and no other: its game was found
+  a program that only matched the facts. The network-command reader's step comes once RetroArch has
+  handed over the game, before its session is made (its memory is a socket, opened by the platform in
+  `sources`, which cannot call the daemon). Held by: for each of the five readers, a test that records the
+  calls in order (gate, opener, gate, `openMemory`, `createSession`), in `launch-wrapper-scan.test.ts`,
+  `direct-attach-scan.test.ts`, `process-attach.test.ts`, `program-attach.test.ts` and
+  `netcmd-attach.test.ts`; one where the player blocks the game, or the program starts again, during the
+  open, after which no memory is read and no session made (the second ask repeats the first's: the
+  network-command reader's answer of the player, the direct reader's wrapper still connected); one where the opener refuses; one where a
+  look comes while the open is awaited and does not ask again; and one in which the program does not
+  match: the opener is never called (finding a game opens nothing). Closing the sandbox after such a
+  block waits for PLUGINLOAD-11, as nothing closes yet._
+- **PLUGINLOAD-05** A plugin is opened for two reasons and no other: its game was found
   running (PLUGINLOAD-04), and an install check. **Nothing opens for a page:** the plugin list,
   permissions, Settings, the disc search, map jobs, `/api/packs`, `/api/plugins`, the welcome, Ref and
-  the views of a state all open nothing. Held by: GAMECODE-09's test that names each caller and counts
-  the opens, extended with the callers here, with every pinned plugin described and no game running:
-  the opens are 0._
+  the views of a state all open nothing. Held by: `plugin-open-daemon.test.ts`, which counts the opens
+  (0) across the pages that exist in a daemon with a real pack for the listed game and no game running:
+  the pack (Ref and the views come from it, 200), the plugin list, the answers Permissions and Settings
+  read, the disc search, the built-maps list and a map build's start, each asked 100 times, and the
+  welcome and resyncs (PLUGINLOAD-22), and the readers' tests above, in which a program
+  that only matched the facts opens nothing._
 - _PLUGINLOAD-06 (not built) What a page gets, by the kind of ask: (a) a fact, the list, a pack, the
   catalogue: the answer at once from the description, no wait; (b) a game the manifest does not list:
   refused as today, opening nothing. Views (`describeState`, `statusStrip`, `timelines`) are computed
@@ -259,7 +270,7 @@ much". Only one game is played at a time.
 
 ## Security (8)
 
-- _PLUGINLOAD-19 (not built) Opening a plugin cannot make it run code the player did not pick. A
+- **PLUGINLOAD-19** Opening a plugin cannot make it run code the player did not pick. A
   game is found by the core from the manifests it loaded (a game no manifest lists opens nothing); the
   file that runs is the one the core hashed at the start (GAMECODE-10, for the one file today the
   manifest's `code`); a page can never name a plugin, a file, a hook or an argument, and **a page cannot
@@ -267,7 +278,7 @@ much". Only one game is played at a time.
   the PC can send (the same reason as GAMECODE-14). What an open runs is `describe` and nothing a page
   sent. Held by: a request for an unlisted id, for an id with `..`, a plugin's own id and a file name:
   all answered with the opener's count 0; and 1000 requests for one listed game in a row with no game
-  running: 0 opens._
+  running: 0 opens (`plugin-open-daemon.test.ts`).
 - _PLUGINLOAD-20 (not built) Every field that goes anywhere, and who controls it (security-design.md).
   Nothing new leaves the PC._
 
@@ -293,12 +304,13 @@ earlier game, no hidden store. A plugin still chooses when its code fails.
   minutes of a plugin that opens and declines, and one that runs over time, on an injected clock: a
   bounded number of opens (the count the gaps allow, stated in the test), not one for each look; and a
   plugin switched off before a close is still switched off after the reopen._
-- _PLUGINLOAD-22 (not built) **A wrapped game.** Its session lives in the launch wrapper and the daemon
+- **PLUGINLOAD-22** **A wrapped game.** Its session lives in the launch wrapper and the daemon
   only runs the views, so a welcome or `resync` from a screen that is not paired reaches that call. The
-  daemon opens the plugin when it accepts that game's first state, after `gameBlocked` and `mayRead`;
-  closes it when the game stops or the wrapper goes (PLUGINLOAD-11); and `viewsMessage` never opens. Held
-  by: 1,000 welcomes and resyncs with the plugin closed: 0 opens; a first state from a blocked game: 0
-  opens; the first accepted state: one._
+  daemon opens the plugin when it accepts that game's first state, after `gameBlocked` and `mayRead`
+  (`openForFirstState`, `server.ts`); closes it when the game stops or the wrapper goes (PLUGINLOAD-11:
+  today a stop only forgets the game, so a restart opens again, and nothing closes); and `viewsMessage`
+  never opens. Held by: 1,000 welcomes and resyncs with the plugin closed: 0 opens; a first state from
+  a blocked game: 0 opens; the first accepted state: one (`plugin-open-daemon.test.ts`).
 - _PLUGINLOAD-23 (not built) **What a reopen checks, for a plugin of one file.** It uses the manifest
   held since the load; hashes `code` and every `wasm` and runs those same bytes; refuses when the raw
   `describe` differs from the one kept; and matches a game only by the kept facts. A plugin updated in
