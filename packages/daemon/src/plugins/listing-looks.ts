@@ -28,7 +28,7 @@ export interface ListingDisk {
     /** one look; asked for one at a time */
     look(ask: LookAsk): Promise<LookFound>;
     /** whether a thread is still held by the disk, a look under way or given up on and not ended:
-     * a process that ends then waits for it for ever (SETTINGS-863). A disk with no thread has none. */
+     * a process that ends then waits for it for ever (SETTINGS-891). A disk with no thread has none. */
     held?(): boolean;
 }
 
@@ -62,7 +62,7 @@ export class ListingLooks {
         private readonly now: () => number = monotonicMs,
     ) {}
 
-    /** Whether a look is under way, or its thread is still held by a drive (SETTINGS-863). */
+    /** Whether a look is under way, or its thread is still held by a drive (SETTINGS-891). */
     held(): boolean {
         return (this.last !== null && !this.last.done) || (this.disk.held?.() ?? false);
     }

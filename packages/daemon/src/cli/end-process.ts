@@ -1,5 +1,5 @@
 /*
- * The last step of the daemon's shutdown (docs/specs/settings.md, SETTINGS-863). `process.exit` waits
+ * The last step of the daemon's shutdown (docs/specs/settings.md, SETTINGS-891). `process.exit` waits
  * for every thread to end, and a look at the disk that is stuck on a drive that stopped answering
  * never does, so the daemon would never stop. The thread cannot be told to end: it is inside the
  * system's call. With a look held the process is killed instead.

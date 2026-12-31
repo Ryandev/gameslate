@@ -497,8 +497,8 @@ describe('SETTINGS-851: the list waits for the disk, the daemon does not', () =>
     });
 });
 
-describe("SETTINGS-862: the Permissions page's list is made from the look, off the event loop", () => {
-    it('SETTINGS-862: while the disk answers nothing, other requests are answered, and the list once it does', async () => {
+describe("SETTINGS-890: the Permissions page's list is made from the look, off the event loop", () => {
+    it('SETTINGS-890: while the disk answers nothing, other requests are answered, and the list once it does', async () => {
         const { disk, next, waiting } = heldDisk();
         const { control } = rig(undefined, { listingDisk: disk });
         const { get, close } = await served(control);
@@ -522,14 +522,14 @@ describe("SETTINGS-862: the Permissions page's list is made from the look, off t
         }
     });
 
-    it('SETTINGS-862: the list made from the look is the list made on the spot', async () => {
+    it('SETTINGS-890: the list made from the look is the list made on the spot', async () => {
         const { control } = rig();
         const made = await answerPermissions(control);
         expect(JSON.stringify(made)).toBe(JSON.stringify(permissionListing(control)));
         expect(made.games).toHaveLength(1);
     });
 
-    it('SETTINGS-862: a look that fails is said to the page, and the next request looks again', async () => {
+    it('SETTINGS-890: a look that fails is said to the page, and the next request looks again', async () => {
         const { disk, next } = heldDisk();
         const log = vi.fn();
         const { control } = rig(undefined, { listingDisk: disk, log });
@@ -550,7 +550,7 @@ describe("SETTINGS-862: the Permissions page's list is made from the look, off t
 });
 
 describe("SETTINGS-701: the Permissions page's list, made from the look, asks the disk each thing once", () => {
-    it('SETTINGS-701, SETTINGS-862: the look asks about each folder, listing and file once, and making the list asks nothing', async () => {
+    it('SETTINGS-701, SETTINGS-890: the look asks about each folder, listing and file once, and making the list asks nothing', async () => {
         const asked = new Map<string, number>();
         const counted =
             <R>(seam: string, answer: (p: string) => R) =>

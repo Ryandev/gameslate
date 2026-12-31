@@ -7,7 +7,7 @@ import type { LookAsk, LookFound } from '../plugins/listing-look.js';
 import { posixHost } from '../game-folders/folder-host.js';
 import { endProcess, LOOK_GRACE_MS } from './end-process.js';
 
-/* The end of the daemon's shutdown (docs/specs/settings.md, SETTINGS-863): a look stuck on a drive
+/* The end of the daemon's shutdown (docs/specs/settings.md, SETTINGS-891): a look stuck on a drive
  * that stopped answering would make process.exit wait for its thread for ever. */
 
 const NOTHING: LookAsk = { games: [], plugins: [], blockedFolders: [] };
@@ -24,8 +24,8 @@ const clock = () => {
     return { now: () => at, sleep: (ms: number) => Promise.resolve(void (at += ms)) };
 };
 
-describe('SETTINGS-863: the daemon ends even when a look at the disk is held', () => {
-    it('SETTINGS-863: a look still held after the grace is ended by force, with the exit code it was given', async () => {
+describe('SETTINGS-891: the daemon ends even when a look at the disk is held', () => {
+    it('SETTINGS-891: a look still held after the grace is ended by force, with the exit code it was given', async () => {
         const looks = new ListingLooks(stuckDisk(), () => 0);
         /* never answered: the look stays held for the test */
         void looks.current(() => NOTHING);
@@ -36,7 +36,7 @@ describe('SETTINGS-863: the daemon ends even when a look at the disk is held', (
         expect(exit).not.toHaveBeenCalled();
     });
 
-    it('SETTINGS-863: a look that ends within the grace is waited for, and the code is kept', async () => {
+    it('SETTINGS-891: a look that ends within the grace is waited for, and the code is kept', async () => {
         let held = true;
         const c = clock();
         const sleeps: number[] = [];
@@ -61,7 +61,7 @@ describe('SETTINGS-863: the daemon ends even when a look at the disk is held', (
         expect(forceExit).not.toHaveBeenCalled();
     });
 
-    it('SETTINGS-863: the wait is no longer than the grace', async () => {
+    it('SETTINGS-891: the wait is no longer than the grace', async () => {
         const c = clock();
         await endProcess(
             0,
@@ -76,7 +76,7 @@ describe('SETTINGS-863: the daemon ends even when a look at the disk is held', (
         expect(c.now()).toBe(LOOK_GRACE_MS);
     });
 
-    it('SETTINGS-863: the force is said in the log', async () => {
+    it('SETTINGS-891: the force is said in the log', async () => {
         const looks = new ListingLooks(stuckDisk(), () => 0);
         /* never answered: the look stays held for the test */
         void looks.current(() => NOTHING);
@@ -85,7 +85,7 @@ describe('SETTINGS-863: the daemon ends even when a look at the disk is held', (
         expect(log).toHaveBeenCalledOnce();
     });
 
-    it('SETTINGS-863: with nothing held it exits at once, as it always did', async () => {
+    it('SETTINGS-891: with nothing held it exits at once, as it always did', async () => {
         const looks = new ListingLooks(stuckDisk(), () => 0);
         const exit = vi.fn();
         const forceExit = vi.fn();
@@ -96,7 +96,7 @@ describe('SETTINGS-863: the daemon ends even when a look at the disk is held', (
         expect(c.now()).toBe(0);
     });
 
-    it('SETTINGS-863: the daemon ends its shutdown through it, with its own looks', () => {
+    it('SETTINGS-891: the daemon ends its shutdown through it, with its own looks', () => {
         const source = fs.readFileSync(path.join(import.meta.dirname, 'cli.ts'), 'utf8');
         expect(source).toMatch(/await endProcess\(exitCode, control\.looks\)/);
         expect(source).not.toMatch(/daemon\.stop\(\);\s*process\.exit\(exitCode\)/);

@@ -171,7 +171,7 @@ describe('SETTINGS-851: the look on its own thread', () => {
         }
     });
 
-    it('SETTINGS-863: the thread says it is held while a look is under way, and after it was given up until it ends', async () => {
+    it('SETTINGS-891: the thread says it is held while a look is under way, and after it was given up until it ends', async () => {
         const { running, ask } = world();
         const file = await entryFile(
             "import { parentPort } from 'node:worker_threads'; parentPort.on('message', () => {});",
