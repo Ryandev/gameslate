@@ -34,7 +34,7 @@ export interface WorldSpot {
     roomId?: number | null;
 }
 
-/** A live thing in a room's own units: on a floor with `roomShift` it needs its room (MAP-618). */
+/** A live thing in a room's own units: on a floor with `roomShift` it needs its room (MAP-624). */
 export const inRoomUnits = <T extends object>(
     spot: T & { roomId?: number | undefined },
 ): T & { roomId: number | null } => ({ ...spot, roomId: spot.roomId ?? null });
@@ -46,7 +46,7 @@ export const inRoomUnits = <T extends object>(
 export function projectWorldToMap3D(view: MapView3D, world: WorldSpot): CameraProjection {
     const { layer, vbW, vbH, angles, pivotY = 0 } = view;
     if (layer.camera) return projectOnCameraFloor(layer, view, world);
-    /* MAP-617, MAP-618: the room's own shift, and nothing drawn for a room the floor's table lacks */
+    /* MAP-623, MAP-624: the room's own shift, and nothing drawn for a room the floor's table lacks */
     const place = roomPlaceOn(layer, world);
     if (place.kind === 'unplaced') {
         /* `behindCamera` is reused here: it means "not on this picture", which every caller already

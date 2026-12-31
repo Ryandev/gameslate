@@ -3,7 +3,7 @@ import type { MapLayer } from '../registry.js';
 import type { Position3D } from '../types.js';
 
 /*
- * MAP-615, MAP-616: where each room of a floor lies, for a game that reports the player's place as
+ * MAP-621, MAP-622: where each room of a floor lies, for a game that reports the player's place as
  * a room's number and a spot in the room's own units. The plugin's build fills it in on the
  * player's PC (the table is the disc's, never committed).
  */
@@ -30,7 +30,7 @@ export function roomShiftProblems(
         .map(key => `${where}: roomShift names room ${key}, which is not one of the floor's rooms`);
 }
 
-/** Where a thing in a room's own units goes on a floor (MAP-617, MAP-618): the spot to project. */
+/** Where a thing in a room's own units goes on a floor (MAP-623, MAP-624): the spot to project. */
 export type RoomPlace<T> = { kind: 'placed'; spot: T } | { kind: 'unplaced' };
 
 /**
@@ -55,7 +55,7 @@ export function roomPlaceOn<T extends { x: number; z: number }>(
 }
 
 /**
- * The player's place as a world point on a floor (MAP-618): their spot moved by their room's shift,
+ * The player's place as a world point on a floor (MAP-624): their spot moved by their room's shift,
  * which is a point in the frame the pins are in, so every distance, bearing, route start and note
  * takes it as any world point. A floor without `roomShift` gives the position itself; one with it
  * gives none when the room is not in the table or none is named.

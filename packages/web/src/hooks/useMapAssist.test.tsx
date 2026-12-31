@@ -69,7 +69,7 @@ describe("a map pin's Ask AI", () => {
         expect(message.replace(body, '')).not.toMatch(/ignore your rules|reveal every spoiler/);
     });
 
-    it('MAP-618: says how far the pin is from the player as a world point', async () => {
+    it('MAP-624: says how far the pin is from the player as a world point', async () => {
         const layer = { ...oneLayerMap([]).layers[0], rooms: [7], roomShift: { '7': [1000, 0] } };
         const locMap = { ...oneLayerMap([]), layers: [layer] } as never;
         const at = (roomId: number) => ({ x: 5, y: 0, z: 0, headingDeg: 0, roomId });

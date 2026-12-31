@@ -4,7 +4,7 @@ import type { NavMap } from '../nav/navMap.js';
 import { renderHook } from '../testing/renderHook.js';
 import { useMapRouting } from './useMapRouting.js';
 
-/* MAP-618 (#1169): whether a route goes up or down a floor is asked of the player as a world point,
+/* MAP-624 (#1169): whether a route goes up or down a floor is asked of the player as a world point,
  * where a floor shifts its rooms. */
 
 const plan = vi.fn((_from: unknown, _to: unknown, _canPass: unknown) => null);
@@ -83,7 +83,7 @@ function routeFrom(position: Position3D) {
     return plan.mock.calls[0]?.[0];
 }
 
-describe('MAP-618: a route is asked from the player as a world point', () => {
+describe('MAP-624: a route is asked from the player as a world point', () => {
     it('starts at the shifted spot', () => {
         expect(routeFrom(at(7))).toEqual({ layer: 'f1', world: [1005, 2, 3] });
     });

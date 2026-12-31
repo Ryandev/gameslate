@@ -216,7 +216,7 @@ function nearestFirst(p: SystemPromptParams, pins: readonly PromptLandmark[]): P
     const { state, question = '', focusedLandmark, spoilers } = p;
     const map = p.manifest.locations[state.locationId]?.map;
     const player = state.position;
-    /* MAP-618: nearness is in the world the pins are in; none where the room isn't placed */
+    /* MAP-624: nearness is in the world the pins are in; none where the room isn't placed */
     const at = playerWorld(map, player);
     const floorId = map && player && selectMapLayer(map, player, null, 0).layerId;
     const floor = floorNameFor(

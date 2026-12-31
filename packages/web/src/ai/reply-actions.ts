@@ -447,7 +447,7 @@ export function resolveTrailFromReplyOrQuery(ctx: ReplyContext): ReplyResult {
     if (!manifest || !state) return { cleanText, trail: null, actions: [] };
     const map = manifest.locations[state.locationId]?.map;
     const targets = collectTargets(ctx, state, map);
-    /* MAP-618: the route's start, the distances and the bearing are from the player as a world
+    /* MAP-624: the route's start, the distances and the bearing are from the player as a world
      * point; where their room isn't placed there is none */
     const player = playerWorld(map, state.position);
     const routeState = state.position ? { ...state, position: player } : state;

@@ -244,7 +244,7 @@ export function worldToMapPoint(
     layer: MapLayer,
     pos: Omit<Position3D, 'roomId'> & { roomId?: number | null },
 ): ProjectedPin {
-    /* MAP-617, MAP-618: a thing in a room's own units is moved by its room's shift (in those
+    /* MAP-623, MAP-624: a thing in a room's own units is moved by its room's shift (in those
      * units, before the floor's affine), and is not placed at all where the floor has a table
      * without that room (`behindCamera` is reused for "not on this picture", which the callers already
      * skip, though no camera is involved on this floor).

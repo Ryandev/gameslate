@@ -6,7 +6,7 @@ import { mapPanelProps as props } from '../testing/mapPanelProps.js';
 import { render } from '../testing/render.js';
 import { oneLayerMap, state } from '../testing/fixtures.js';
 
-/* MAP-618 (#1169): the nudge card's "N m" is from the player as a world point, where a floor shifts
+/* MAP-624 (#1169): the nudge card's "N m" is from the player as a world point, where a floor shifts
  * its rooms: room 7 lies 1000 along, and the player is at its (5, 0), the world's (1005, 0). */
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"></svg>';
@@ -35,7 +35,7 @@ const card: NudgeCardState = {
 };
 const at = (roomId: number): Position3D => ({ x: 5, y: 0, z: 0, headingDeg: 0, roomId });
 
-describe('MAP-618: the nudge card says how far from the player as a world point', () => {
+describe('MAP-624: the nudge card says how far from the player as a world point', () => {
     beforeEach(() => {
         vi.stubGlobal(
             'fetch',

@@ -10,7 +10,7 @@ type LocationMap = NonNullable<GameManifest['locations'][string]['map']>;
 
 /**
  * Where the player is as a world point on the floor they are on, the frame the pins are in
- * (MAP-618): on a floor with `roomShift` their spot moved by their room's shift, and none when
+ * (MAP-624): on a floor with `roomShift` their spot moved by their room's shift, and none when
  * the room is not in the table. Every distance, bearing, route start and note takes this and
  * never `state.position`, which is in the room's own units there. Without the field it is the
  * position itself.

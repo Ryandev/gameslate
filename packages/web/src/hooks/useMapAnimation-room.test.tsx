@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { drawFrame, type AnimationEnv, type LoopState } from './useMapAnimation.js';
 import type { NavMap } from '../nav/navMap.js';
 
-/* MAP-618 (#1169): on a floor with `roomShift` the player's room-unit spot is moved by their
+/* MAP-624 (#1169): on a floor with `roomShift` the player's room-unit spot is moved by their
  * room's shift to the world the pins are in, and the route, the arrow and the readout take that. */
 
 const base: MapLayer = {
@@ -75,7 +75,7 @@ function frame(layer: MapLayer, at: Position3D, nav: NavMap | null = null) {
 }
 const fake = (env: object) => env as unknown as AnimationEnv;
 
-describe('MAP-618: the route, the arrow and the readout are from the player as a world point', () => {
+describe('MAP-624: the route, the arrow and the readout are from the player as a world point', () => {
     it('the readout is the distance from the shifted spot, not from the room-unit one', () => {
         /* from (1005, 0) to (1005, 100): 100 units, 10 m; from the room's own (5, 0) it was 1000 away */
         expect(frame(base, player(7)).label.textContent).toBe('10m');

@@ -20,7 +20,7 @@ import {
     type MapView3D,
 } from './map-projection.js';
 
-/* MAP-617, MAP-618 (#1169): a floor with `roomShift` places what the game gives in a room's own
+/* MAP-623, MAP-624 (#1169): a floor with `roomShift` places what the game gives in a room's own
  * units by that room's shift, and draws nothing for a room it lacks. */
 
 const base = oneLayerMap([]).layers[0];
@@ -36,7 +36,7 @@ const viewOf = (layer: MapLayer, yawDeg = 0, pitchDeg = 90): MapView3D => ({
 });
 const spot = { x: 20, y: 0, z: 30, headingDeg: 0 };
 
-describe('MAP-617: the projection moves a room by its shift', () => {
+describe('MAP-623: the projection moves a room by its shift', () => {
     it.each([
         ['looking straight down', 0, 90],
         ['tilted and turned', 30, 50],
@@ -61,7 +61,7 @@ describe('MAP-617: the projection moves a room by its shift', () => {
     );
 });
 
-describe('MAP-618: no room, no mark', () => {
+describe('MAP-624: no room, no mark', () => {
     it('a room the table lacks, or none named, is not placed', () => {
         const view = viewOf(table);
         expect(findProjectWorldToMap3D(view, { ...spot, roomId: 9 })).toBeUndefined();
@@ -87,7 +87,7 @@ describe('MAP-618: no room, no mark', () => {
     );
 });
 
-describe('MAP-618: the Map uses it', () => {
+describe('MAP-624: the Map uses it', () => {
     const SVG = 'http://www.w3.org/2000/svg';
     const env = (layer: MapLayer, at: Position3D, trail: Position3D[] = [at]) => {
         const pinEl = document.createElement('div');
@@ -247,7 +247,7 @@ describe('MAP-618: the Map uses it', () => {
     });
 });
 
-describe('MAP-618: what keeps a world point is given the player as one', () => {
+describe('MAP-624: what keeps a world point is given the player as one', () => {
     it('a note on the player keeps their shifted spot, where the pins are, and is as before without', () => {
         const at = { ...spot, roomId: 3 };
         expect(playerNotePoint(viewOf(table), at)).toEqual({ u: 240, v: 60, world: [120, 0, 30] });

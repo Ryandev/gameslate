@@ -5,7 +5,7 @@ import { oneLayerMap, packData, pin, pos, state } from '../testing/fixtures.js';
 import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
 import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
 
-/* MAP-618 (#1169): what the AI is told of how far things are and which is nearest is measured from
+/* MAP-624 (#1169): what the AI is told of how far things are and which is nearest is measured from
  * the player as a world point, where a floor shifts its rooms. Room 8 lies 1000 along; the player
  * stands at its (5, 0), which is the world's (1005, 0). */
 
@@ -66,7 +66,7 @@ function promptAt(manifest: GameManifest, roomId: number): string {
 const part = (text: string, name: string) => promptParts(text).find(p => p.name === name)?.text;
 const json = (text: string, name: string): unknown => JSON.parse(part(text, name) ?? 'null');
 
-describe('MAP-618: how far, and what is nearest, is from the player as a world point', () => {
+describe('MAP-624: how far, and what is nearest, is from the player as a world point', () => {
     it('ROOM says how far each thing is from the shifted spot, nearest first', () => {
         const room = json(promptAt(shifted, 8), 'ROOM') as {
             things: { thing: string; where: string }[];

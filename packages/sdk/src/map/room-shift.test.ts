@@ -31,13 +31,13 @@ const manifestOf = (l: object) => ({
     items: {},
 });
 
-describe('MAP-615: a layer may carry roomShift', () => {
-    it('MAP-615: keeps roomShift, and a layer without it reads as before', () => {
+describe('MAP-621: a layer may carry roomShift', () => {
+    it('MAP-621: keeps roomShift, and a layer without it reads as before', () => {
         expect(MapLayerSchema.parse(shifted(TABLE)).roomShift).toEqual(TABLE);
         expect(MapLayerSchema.parse(layer)).not.toHaveProperty('roomShift');
     });
 
-    it('MAP-615: a shared floor may carry it', () => {
+    it('MAP-621: a shared floor may carry it', () => {
         const parsed = GameManifestSchema.safeParse({
             ...manifestOf(layer),
             sharedLayers: [{ ...shifted(TABLE), id: 'whole', viewBox: [1000, 500] }],
@@ -46,7 +46,7 @@ describe('MAP-615: a layer may carry roomShift', () => {
     });
 });
 
-describe('MAP-616: what the registry refuses', () => {
+describe('MAP-622: what the registry refuses', () => {
     it.each([
         ['a key that is not a whole number', shifted({ r3: [1, 2] })],
         ['a key with a fraction', shifted({ '3.5': [1, 2] })],
@@ -56,30 +56,30 @@ describe('MAP-616: what the registry refuses', () => {
         ['a key of minus zero', shifted({ '-0': [1, 2] })],
         ['a key of 01', shifted({ '01': [1, 2] })],
         ['a shift that is not finite', shifted({ '3': [1, null] })],
-    ])('MAP-616: refuses %s', (_name, l) => {
+    ])('MAP-622: refuses %s', (_name, l) => {
         expect(MapLayerSchema.safeParse(l).success).toBe(false);
     });
 
-    it('MAP-616: refuses an Infinity the JSON can not carry but a plugin object can', () => {
+    it('MAP-622: refuses an Infinity the JSON can not carry but a plugin object can', () => {
         expect(MapLayerSchema.safeParse(shifted({ '3': [Infinity, 0] })).success).toBe(false);
     });
 
-    it('MAP-616: a manifest refuses a room the floor does not list, and takes one it lists', () => {
+    it('MAP-622: a manifest refuses a room the floor does not list, and takes one it lists', () => {
         const bad = GameManifestSchema.safeParse(manifestOf(shifted({ '9': [1, 1] })));
         expect(bad.success).toBe(false);
         expect(JSON.stringify(bad.error?.issues)).toContain('room 9');
         expect(GameManifestSchema.safeParse(manifestOf(shifted(TABLE))).success).toBe(true);
     });
 
-    it('MAP-616: roomShiftProblems names the floor and the room', () => {
+    it('MAP-622: roomShiftProblems names the floor and the room', () => {
         expect(roomShiftProblems({ '9': [1, 1] }, [3], 'a f1')).toEqual([
             "a f1: roomShift names room 9, which is not one of the floor's rooms",
         ]);
     });
 });
 
-describe('MAP-617: a room is placed by its own shift', () => {
-    it('MAP-617: the same spot in two rooms lies apart by the difference of their shifts', () => {
+describe('MAP-623: a room is placed by its own shift', () => {
+    it('MAP-623: the same spot in two rooms lies apart by the difference of their shifts', () => {
         const l = shifted(TABLE);
         const a = worldToMapPoint(l, { ...spot, roomId: 3 });
         const b = worldToMapPoint(l, { ...spot, roomId: 7 });
@@ -89,7 +89,7 @@ describe('MAP-617: a room is placed by its own shift', () => {
         expect(a.screenHeadingDeg).toBe(b.screenHeadingDeg);
     });
 
-    it('MAP-617: roomPlaceOn gives the spot moved by the room, as it was, or not placed', () => {
+    it('MAP-623: roomPlaceOn gives the spot moved by the room, as it was, or not placed', () => {
         const l = shifted(TABLE);
         expect(roomPlaceOn(l, { ...spot, roomId: 3 })).toEqual({
             kind: 'placed',
@@ -106,15 +106,15 @@ describe('MAP-617: a room is placed by its own shift', () => {
         expect(roomPlaceOn(layer, { ...spot, roomId: null }).kind).toBe('placed');
     });
 
-    it('MAP-617: a tap on the map is not shifted back: it gives the affine-only world point', () => {
+    it('MAP-623: a tap on the map is not shifted back: it gives the affine-only world point', () => {
         const l = shifted(TABLE);
         const p = worldToMapPoint(l, { ...spot, roomId: 3 });
         expect(mapPointToWorld(l, p.u, p.v)).toEqual([105, 0, 6]);
     });
 });
 
-describe('MAP-618: no room, no mark', () => {
-    it('MAP-618: a room that is not in the table, or none named, is not placed', () => {
+describe('MAP-624: no room, no mark', () => {
+    it('MAP-624: a room that is not in the table, or none named, is not placed', () => {
         const l = shifted(TABLE);
         for (const roomId of [9, null]) {
             const p = worldToMapPoint(l, { ...spot, roomId });
@@ -123,11 +123,11 @@ describe('MAP-618: no room, no mark', () => {
         }
     });
 
-    it('MAP-618: a point that names no room (a pin) is placed by the world, never shifted', () => {
+    it('MAP-624: a point that names no room (a pin) is placed by the world, never shifted', () => {
         expect(worldToMapPoint(shifted(TABLE), spot)).toEqual(worldToMapPoint(layer, spot));
     });
 
-    it('MAP-618: an old map is placed as before, with or without a room named', () => {
+    it('MAP-624: an old map is placed as before, with or without a room named', () => {
         const before = { u: 20, v: 32, screenHeadingDeg: 90 };
         expect(worldToMapPoint(layer, spot)).toEqual(before);
         expect(worldToMapPoint(layer, { ...spot, roomId: 3 })).toEqual(before);
@@ -135,7 +135,7 @@ describe('MAP-618: no room, no mark', () => {
     });
 });
 
-describe('MAP-617: on a floor with a camera the shift goes before the camera', () => {
+describe('MAP-623: on a floor with a camera the shift goes before the camera', () => {
     /* a camera at the origin looking down +z: u = 100 x / z + 200, v = -100 y / z + 150 */
     const CAMERA: NonNullable<MapLayer['camera']> = [100, 0, 200, 0, 0, -100, 150, 0, 0, 0, 1, 0];
     const cam = (roomShift?: object): MapLayer => ({
@@ -144,7 +144,7 @@ describe('MAP-617: on a floor with a camera the shift goes before the camera', (
         ...(roomShift ? { roomShift: roomShift as never } : {}),
     });
 
-    it('MAP-617: a room is placed as the spot moved by its shift would be, in the camera’s own world', () => {
+    it('MAP-623: a room is placed as the spot moved by its shift would be, in the camera’s own world', () => {
         const at = { x: 5, y: 1, z: 100, headingDeg: 0 };
         const moved = worldToMapPoint(cam(), { ...at, x: 55, z: 200 });
         const placed = worldToMapPoint(cam({ '3': [50, 100] }), { ...at, roomId: 3 });
@@ -154,7 +154,7 @@ describe('MAP-617: on a floor with a camera the shift goes before the camera', (
         expect(placed.u).not.toBeCloseTo(flat.u + 50, 3);
     });
 
-    it('MAP-618: a room the table lacks is not on the picture, and says so by behindCamera', () => {
+    it('MAP-624: a room the table lacks is not on the picture, and says so by behindCamera', () => {
         const p = worldToMapPoint(cam({ '3': [50, 100] }), {
             x: 5,
             y: 1,
@@ -167,10 +167,10 @@ describe('MAP-617: on a floor with a camera the shift goes before the camera', (
     });
 });
 
-describe('MAP-618: the player as a world point', () => {
+describe('MAP-624: the player as a world point', () => {
     const player = { ...spot, roomId: 3 };
 
-    it('MAP-618: the spot moved by the room is the point the pins are in', () => {
+    it('MAP-624: the spot moved by the room is the point the pins are in', () => {
         const l = shifted(TABLE);
         expect(playerWorldPosition(l, player)).toEqual({ x: 105, y: 0, z: 6, headingDeg: 90 });
         expect(playerWorldPosition(l, { ...player, roomId: 7 })).toEqual({
@@ -181,18 +181,18 @@ describe('MAP-618: the player as a world point', () => {
         });
     });
 
-    it('MAP-618: no position where the room is not in the table, or none is named', () => {
+    it('MAP-624: no position where the room is not in the table, or none is named', () => {
         const l = shifted(TABLE);
         expect(playerWorldPosition(l, { ...player, roomId: 9 })).toBeUndefined();
         expect(playerWorldPosition(l, spot)).toBeUndefined();
     });
 
-    it('MAP-618: a floor without the field gives the position itself', () => {
+    it('MAP-624: a floor without the field gives the position itself', () => {
         expect(playerWorldPosition(layer, player)).toBe(player);
         expect(playerWorldPosition(layer, spot)).toBe(spot);
     });
 
-    it('MAP-618: the world point lands where the shifted room does, with no shift left to add', () => {
+    it('MAP-624: the world point lands where the shifted room does, with no shift left to add', () => {
         const world = playerWorldPosition(shifted(TABLE), player);
         expect(world).toBeDefined();
         expect(worldToMapPoint(layer, { ...world!, roomId: undefined })).toEqual(

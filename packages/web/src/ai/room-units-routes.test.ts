@@ -6,7 +6,7 @@ import { buildSpoilerSafeSystemPrompt } from '../prompt/system-prompt.js';
 import { oneLayerMap, packData, pin, pos, state } from '../testing/fixtures.js';
 import { block, type LiveState } from '../testing/promptState.js';
 
-/* MAP-618 (#1169): on a floor with `roomShift` the player's position is in a room's own units; the
+/* MAP-624 (#1169): on a floor with `roomShift` the player's position is in a room's own units; the
  * route's start, the distances and the bearing, and the coordinates the AI is given are of the
  * player as a world point, the frame the pins are in, and none where their room has no shift. */
 
@@ -74,7 +74,7 @@ const coords = (manifest: GameManifest, roomId: number) =>
         ) as LiveState
     ).playerCoords;
 
-describe('MAP-618: the AI is given the player as a world point', () => {
+describe('MAP-624: the AI is given the player as a world point', () => {
     it('a route starts at the shifted spot, and has no start from a room the table lacks', () => {
         const start = (roomId: number) =>
             route(shifted, roomId)?.waypoints.filter(w => w.label === 'Start');

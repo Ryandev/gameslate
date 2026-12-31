@@ -219,7 +219,7 @@ export function roomThingsHere(p: RoomInput): { shown: Placed[]; keptBack: numbe
     if (!pack || !player || player.roomId === undefined || spoilers.here !== state.locationId)
         return { shown: [], keptBack: 0 };
     const ctx = createEvaluationContext(pack.catalogue, state);
-    /* MAP-618: nearness is in the world the things are in */
+    /* MAP-624: nearness is in the world the things are in */
     const at = playerWorld(p.manifest.locations[state.locationId]?.map, player);
     const all = thingsIn(p, player.roomId, ctx);
     const away = ({ thing: { world } }: Placed) =>

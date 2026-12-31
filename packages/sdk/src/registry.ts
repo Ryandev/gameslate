@@ -195,7 +195,7 @@ export const MapLayerSchema = z.object({
      * in (MAP-603, MAP-604, sdk NEXT); an older core drops it and draws as before */
     closeUp: CloseUpSchema.optional(),
     /** how far each room (a key of `rooms`) lies from where the floor's one scale and shift put it,
-     * for a game that reports a room's number and a spot in its own units (MAP-615, sdk NEXT); an
+     * for a game that reports a room's number and a spot in its own units (MAP-621, sdk NEXT); an
      * older core drops it and draws as before */
     roomShift: RoomShiftSchema.optional(),
 });
@@ -330,7 +330,7 @@ function manifestCloseUpProblems(
     return [...own, ...shared, ...manifestRoomShiftProblems(m)];
 }
 
-/* MAP-616: a shifted room is one of its floor's rooms */
+/* MAP-622: a shifted room is one of its floor's rooms */
 function manifestRoomShiftProblems(
     m: Pick<z.infer<typeof GameManifestObjectSchema>, 'locations' | 'sharedLayers'>,
 ): string[] {

@@ -80,7 +80,7 @@ export function playerNotePoint(
     view: { layer: MapView3D['layer']; vbW: number; vbH: number },
     pos: Position3D | null,
 ): { u: number; v: number; world: [number, number, number] } | null {
-    /* MAP-618: a note keeps a world point: the player's, where a floor shifts its rooms */
+    /* MAP-624: a note keeps a world point: the player's, where a floor shifts its rooms */
     const at = playerWorldOn(view.layer, pos);
     if (!at) return null;
     const p = worldToMapPoint(view.layer, at);

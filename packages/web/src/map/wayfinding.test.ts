@@ -60,7 +60,7 @@ describe('wayfinding on a screen without the map', () => {
     });
 });
 
-describe('MAP-618: a route starts from the player as a world point', () => {
+describe('MAP-624: a route starts from the player as a world point', () => {
     type Way = ReturnType<typeof wayfinding>;
     const lm = { id: 'door', label: 'Door', world: [1055, 0, 0] as [number, number, number] };
     const layer = { id: 'f1', rooms: [7, 8], landmarks: [lm], roomShift: { '7': [1000, 0] } };

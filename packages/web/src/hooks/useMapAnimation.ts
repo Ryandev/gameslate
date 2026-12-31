@@ -296,7 +296,7 @@ export function updateWayfind(env: AnimationEnv, pos: Position3D | null, walk: R
 }
 
 /** One frame: the marker and trail from the position as the game gives it, and the route and the
- * wayfinding from the player as a world point, the frame the pins are in (MAP-618). */
+ * wayfinding from the player as a world point, the frame the pins are in (MAP-624). */
 export function drawFrame(e: AnimationEnv, st: LoopState): void {
     const pos = e.positionRef.current;
     const world = playerWorldOn(e.playerLayer, pos);

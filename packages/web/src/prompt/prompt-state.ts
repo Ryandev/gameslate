@@ -272,7 +272,7 @@ function equippedName(state: GameState, names: ReadonlyMap<string, string>): str
 }
 
 /* The block's fields that aren't lists: registry names or core words, and numbers. */
-/* MAP-618: the player as a world point beside the pins' coordinates; none where no room is placed */
+/* MAP-624: the player as a world point beside the pins' coordinates; none where no room is placed */
 const coordsOf = (at: { x: number; y: number; z: number } | null) =>
     at ? [at.x, at.y, at.z] : null;
 

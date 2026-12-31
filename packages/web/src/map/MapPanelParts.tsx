@@ -196,7 +196,7 @@ function heldContextFor(
         : null;
 }
 
-/** The nudge card; its metres are from the player as a world point, as the pins are (MAP-618). */
+/** The nudge card; its metres are from the player as a world point, as the pins are (MAP-624). */
 function NudgeOverMap({
     p,
     playerLayer,
