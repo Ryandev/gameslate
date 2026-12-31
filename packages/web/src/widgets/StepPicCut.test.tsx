@@ -46,6 +46,8 @@ interface Draw {
     layer?: Layer;
     svg?: string;
     wide?: boolean;
+    /** the floor's size, in its drawing's units */
+    size?: number;
     /** the pin names no cell (a Castlevania relic's pin) */
     noPinCell?: boolean;
     fetch?: (url: string) => Promise<Response>;
@@ -53,13 +55,19 @@ interface Draw {
 
 const fetched: string[] = [];
 
-function realGuide(s: ReturnType<typeof state>, layer: Layer, pinCell: string | undefined) {
+function realGuide(
+    s: ReturnType<typeof state>,
+    layer: Layer,
+    pinCell: string | undefined,
+    size = 100,
+) {
     const base = oneLayerMap([
         pin('pin_b', { world: [40, 0, 50], ...(pinCell === undefined ? {} : { cell: pinCell }) }),
     ]);
     const [first] = base.layers;
     if (!first) throw new Error('no layer');
-    const map = { ...base, layers: [{ ...first, ...layer }] };
+    const viewBox: [number, number] = [size, size];
+    const map = { ...base, viewBox, layers: [{ ...first, ...layer }] };
     return guideContext({
         catalogue: undefined,
         gameId: 'oot',
@@ -87,6 +95,7 @@ async function draw(o: Draw = {}) {
         s,
         o.layer ?? { exploredWhen: flag('a', 'b', 'c') },
         o.noPinCell ? undefined : 'b',
+        o.size,
     );
     vi.stubGlobal('fetch', (url: string) => {
         fetched.push(url);
@@ -265,8 +274,12 @@ describe('SPOILERS-85: the spot is kept only where the pin’s own room is drawn
 });
 
 describe('SPOILERS-85: a whole picture is fitted in its card, a pinned one keeps its shape', () => {
-    const fitOf = async (step: typeof oldStep, flags: Record<string, boolean> = { a: true }) => {
-        const { s, guide } = await draw({ flags });
+    const fitOf = async (
+        step: typeof oldStep,
+        flags: Record<string, boolean> = { a: true },
+        floor: Pick<Draw, 'svg' | 'size'> = {},
+    ) => {
+        const { s, guide } = await draw({ flags, ...floor });
         const art = guide.stepArt?.(step, 'deku_tree') ?? null;
         const r = render(
             underSpoilers(
@@ -296,6 +309,25 @@ describe('SPOILERS-85: a whole picture is fitted in its card, a pinned one keeps
         /* a and c, x 0 to 90, with b between them left out of the picture */
         expect(found.svg?.getAttribute('viewBox')).toBe('-6 -6 102 112');
         expect(found.svg?.querySelectorAll('clipPath [data-cell="b"]')).toHaveLength(0);
+    });
+
+    it('MISSIONS-75: a room not found, added to the drawing, leaves the picture as it was, however small the found one', async () => {
+        const small = '<rect data-cell="a" x="10" y="10" width="4" height="4"/>';
+        const far = '<rect data-cell="c" x="900" y="700" width="90" height="90"/>';
+        const alone = await fitOf(noPin, { a: true }, { size: 20, svg: SVG(small) });
+        const withMore = await fitOf(noPin, { a: true }, { size: 1000, svg: SVG(small + far) });
+        const box = alone.svg?.getAttribute('viewBox');
+        expect(box?.split(' ').map(Number)).toEqual([9.76, 9.76, 4.48, 4.48]);
+        expect(withMore.svg?.getAttribute('viewBox')).toBe(box);
+    });
+
+    it('MISSIONS-75: a found room that can’t be measured has no picture: the whole floor’s would tell its size', async () => {
+        const { cut } = await fitOf(
+            noPin,
+            { a: true },
+            { svg: SVG('<path data-cell="a" d="M0 0 Q 5 5 9 0 Z"/>' + rect('c', 60)) },
+        );
+        expect(cut).toBeNull();
     });
 
     it('SPOILERS-85: a pin: the floor’s own shape, drawn as the Map draws it', async () => {

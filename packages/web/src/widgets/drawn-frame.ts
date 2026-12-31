@@ -17,19 +17,16 @@ export interface Frame {
 
 /* the air on each side, as a share of the longer side */
 const AIR = 0.06;
-/* one small room alone isn't blown up more than a pinned step's picture is (`--zoom`: 4) */
-const MOST_ENLARGED = 4;
 
-/** `shapes` are only those drawn for the player: a room held back must not shape the picture. */
-export function frameOf(
-    shapes: readonly VectorShape[],
-    [vbW, vbH]: readonly [number, number],
-): Frame {
+/**
+ * Null when a shape can't be measured, or there is none. Only `shapes`, those drawn for the player,
+ * say what the frame is: the floor's own size has no part in it, or the picture would tell how big a
+ * place he has hardly seen is.
+ */
+export function frameOf(shapes: readonly VectorShape[]): Frame | null {
     const box = boxOf(shapes);
-    if (!box) return { x: 0, y: 0, w: vbW, h: vbH };
+    if (!box) return null;
     const [bw, bh] = [box.right - box.left, box.bottom - box.top];
-    const air = 2 * AIR * Math.max(bw, bh);
-    const w = Math.max(bw + air, vbW / MOST_ENLARGED);
-    const h = Math.max(bh + air, vbH / MOST_ENLARGED);
-    return { x: (box.left + box.right - w) / 2, y: (box.top + box.bottom - h) / 2, w, h };
+    const air = AIR * Math.max(bw, bh);
+    return { x: box.left - air, y: box.top - air, w: bw + 2 * air, h: bh + 2 * air };
 }

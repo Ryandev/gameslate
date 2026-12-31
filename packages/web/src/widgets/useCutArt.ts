@@ -67,12 +67,15 @@ function cutOf({ art, place, cells, plan, spot, level }: CutInput): StepArt | nu
     /* the picture is centred on the pin only where the pin's own room is drawn: otherwise it is
      * the drawn rooms whole, with no ring on a room the Map keeps back (MAP-172) */
     const pinned = place.at !== null && shown.some(s => s.cell === pinCell);
+    /* rooms that can't be measured have no picture: the whole floor's would tell its size */
+    const part = pinned ? undefined : frameOf(shown);
+    if (part === null) return withoutPlace(art);
     const cut = {
         plan,
         cellView: view,
         layer: cells.layer,
         viewBox: cells.viewBox,
-        ...(pinned ? {} : { part: frameOf(shown, cells.viewBox) }),
+        ...(part ? { part } : {}),
     };
     return { place: { ...rest, ...(pinned ? {} : { at: null }), cut }, subjects: art.subjects };
 }
@@ -92,7 +95,8 @@ function framedOf(art: StepArt, place: PlacePicture, read: VectorFloorplanResult
     });
     if (!read.plan) return framed(read.settled ? undefined : 'waiting');
     const { viewBox } = outline;
-    return framed({ part: frameOf(read.plan.shapes, viewBox), viewBox });
+    const part = frameOf(read.plan.shapes);
+    return framed(part ? { part, viewBox } : undefined);
 }
 
 /* the drawing a picture is cut or fitted by; none for one about a pin on a floor that holds nothing back */

@@ -428,9 +428,10 @@
   drawn for this player, as large as fits and with a little air, never the middle of the floor's picture: that is often
   margin, or rooms not found yet, and looked like an empty dark card. On a floor that holds rooms back the size and place
   of the picture come from the rooms the Map draws now, and nothing else, so it tells no more than the Map; a floor that
-  holds nothing back is fitted to all its drawing holds. One small room isn't enlarged more than four times. While the
-  floor's drawing is read the picture's box waits empty; one that can't be read, or holds nothing to measure, leaves the
-  whole floor's picture inside the box. With none of the rooms drawn it is SPOILERS-85's stand-in, as before.
+  holds nothing back is fitted to all its drawing holds. The floor's own size has no part in it: a room not found, added
+  to a floor, leaves the picture as it was. While the floor's drawing is read the picture's box waits empty; one that can't
+  be read, or holds nothing to measure, leaves the whole floor's picture inside the box, where nothing is held back. With
+  none of the rooms drawn, or found rooms that can't be measured, it is SPOILERS-85's stand-in, as before.
   _(2026-12-31: Metroid Prime's Next card was black at the frigate's start, its first room being a tenth of the picture)_
 - **MISSIONS-76** On a wide screen that picture stands at the card's right, clear of the words, and has no shade over it; on
   a phone it stands above them, shaded only at its foot. _(2026-12-31: on an iPad a whole place lay under the shade that
