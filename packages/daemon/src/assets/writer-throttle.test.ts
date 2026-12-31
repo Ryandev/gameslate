@@ -138,16 +138,16 @@ describe('ASSETS-72: written whole at the end and on a stop, so a restart resume
         const t = setup();
         t.writer.write(part(1), []);
         t.writer.flush();
-        const before = fs.statSync(path.join(t.dir, MANIFEST), { bigint: true }).mtimeNs;
         t.writer.write(part(2), []);
         t.writer.write(part(3), []);
+        expect(listed(t.dir)).toEqual(['c.map001']);
         t.writer.flush();
         expect(listed(t.dir)).toEqual(['c.map001', 'c.map002', 'c.map003']);
-        const after = fs.statSync(path.join(t.dir, MANIFEST), { bigint: true }).mtimeNs;
-        expect(after).toBeGreaterThan(before);
-        /* nothing new since: no rewrite */
+        /* nothing new since: no rewrite (the file is taken away, and a flush must not bring it back;
+         * a modification time can tie on a fast disk) */
+        fs.rmSync(path.join(t.dir, MANIFEST));
         t.writer.flush();
-        expect(fs.statSync(path.join(t.dir, MANIFEST), { bigint: true }).mtimeNs).toBe(after);
+        expect(fs.existsSync(path.join(t.dir, MANIFEST))).toBe(false);
     });
 
     it('a build stopped midway keeps what finished, and a restarted one skips those', () => {
