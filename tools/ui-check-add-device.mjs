@@ -17,6 +17,7 @@ import {
     renameProblems,
 } from './ui-check-add-device-judge.mjs';
 import { openSettingsPage } from './ui-check-nav.mjs';
+import { plugInPad } from './made-up-pad.mjs';
 
 const STEP_MS = 10_000;
 const SETTLED_MS = 700;
@@ -91,42 +92,6 @@ export async function answerAsPc(page) {
         return json(route, view);
     });
     return pc;
-}
-
-/* A controller the page can read: `__pad.press(button)` holds a button of the standard mapping
- * for a few frames, then lets it go. Runs before the page's own scripts.
- * It presses only once the page takes a press, by the page's own clock: a controller is ignored for
- * 500 ms after the window gains the focus (STEAMENTRY-04) and a press for 300 ms after the focus was
- * placed (STEAMENTRY-28), and on a busy computer the window's focus comes well after the page (#1218). */
-function plugInPad() {
-    const WINDOW_QUIET_MS = 650;
-    const FOCUS_QUIET_MS = 400;
-    let quietUntil = 0;
-    const quietFor = ms => () => {
-        quietUntil = Math.max(quietUntil, window.performance.now() + ms);
-    };
-    window.addEventListener('focus', quietFor(WINDOW_QUIET_MS));
-    window.addEventListener('pageshow', quietFor(WINDOW_QUIET_MS));
-    document.addEventListener('focusin', quietFor(FOCUS_QUIET_MS), true);
-    const buttons = Array.from({ length: 17 }, () => ({
-        pressed: false,
-        touched: false,
-        value: 0,
-    }));
-    const pad = { index: 0, id: 'check', connected: true, mapping: 'standard', axes: [0, 0, 0, 0] };
-    navigator.getGamepads = () => [{ ...pad, buttons }, null, null, null];
-    const frames = async n => {
-        for (let i = 0; i < n; i++) await new Promise(done => requestAnimationFrame(done));
-    };
-    window.__pad = {
-        press: async button => {
-            while (!document.hasFocus() || window.performance.now() < quietUntil) await frames(1);
-            buttons[button].pressed = true;
-            await frames(3);
-            buttons[button].pressed = false;
-            await frames(3);
-        },
-    };
 }
 
 const PAD = { press: 0, back: 1, up: 12, down: 13, left: 14, right: 15 };
