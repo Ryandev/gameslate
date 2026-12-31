@@ -54,6 +54,8 @@ describe('host routes on a running daemon', () => {
             .toLowerCase();
         expect(await res.json()).toEqual({
             names: [`${host}.local`, `mabel-${host}.local`],
+            /* no https yet: the network switch is off */
+            httpsName: null,
         });
     });
 

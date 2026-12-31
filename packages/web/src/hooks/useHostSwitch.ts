@@ -1,13 +1,8 @@
 import { useEffect, useState } from 'react';
-import {
-    ASKED_KEY,
-    lookForName,
-    openReplacing,
-    shouldOfferHostname,
-} from '../banners/hostSwitch.js';
+import { lookForName, shouldOfferHostname, STAYED_KEY } from '../banners/hostSwitch.js';
 
 export type HostSwitchState =
-    /** asking the PC for its names, and trying them */
+    /** asking the PC for its name, and trying it */
     | { kind: 'looking' }
     /** nothing to recommend: not looked for, not found, or answered */
     | { kind: 'none' }
@@ -30,7 +25,7 @@ const browserEnv: HostSwitchEnv = {
         return localStorage;
     },
     fetch: (input, init) => fetch(input, init),
-    navigate: url => openReplacing(url),
+    navigate: url => window.location.assign(url),
 };
 
 const originAt = ({ protocol, port }: HostSwitchEnv['location'], name: string) =>
@@ -65,14 +60,15 @@ export function useHostSwitch(
         };
     }, [env, looking, sending]);
 
-    /** Opens the name in place of this page, with nothing in the address: no settings, no code. */
+    /** Opens the name, with nothing in the address: no settings, no code. A step in the history, for the
+     * name was tried when the page opened and may be out of reach by now: Back returns here. */
     const open = () => {
         if (state.kind !== 'found' || sending) return;
         const { location } = env;
         env.navigate(`${originAt(location, state.name)}${location.pathname}${location.search}`);
     };
     const stay = () => {
-        env.storage.setItem(ASKED_KEY, '1');
+        env.storage.setItem(STAYED_KEY, '1');
         setState({ kind: 'none' });
     };
     return { state, open, stay };

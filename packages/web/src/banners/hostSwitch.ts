@@ -17,8 +17,10 @@ import { guard } from '@mabelguide/sdk';
  * without the key, which is typed again on the new address (SETTINGS-27).
  */
 
-/** Set once the player has chosen to stay at this address: it is never recommended again here. */
-export const ASKED_KEY = 'mabel.hostnameAsked';
+/** Set once the player has chosen to stay at this address: the name is never recommended again here.
+ * Not `mabel.hostnameAsked`, which pages before 2026-12-31 set on their Check too, so on a device
+ * whose player wanted the name. */
+export const STAYED_KEY = 'mabel.stayedAtAddress';
 
 /* Settings that move with the player. Not the caches (last state) or the pins: the daemon keeps
  * those and sends them on connect. The landing page (the daemon's `tls/landing-page.ts`) carries
@@ -42,7 +44,7 @@ const CarriedSchema = z.record(
     z.enum([...CARRIED_KEYS, AI_PARAM, LEGACY_CARRIED_LLM_KEY, LEGACY_TOKEN_KEY]),
     z.string(),
 );
-const HostNamesSchema = z.object({ names: z.array(z.string().min(1)).min(1) });
+const HttpsNameSchema = z.object({ httpsName: z.string().min(1).nullable() });
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -55,50 +57,24 @@ export function isLanIpHost(hostname: string): boolean {
 }
 
 export function shouldOfferHostname(hostname: string, storage: Pick<Storage, 'getItem'>): boolean {
-    return isLanIpHost(hostname) && storage.getItem(ASKED_KEY) === null;
+    return isLanIpHost(hostname) && storage.getItem(STAYED_KEY) === null;
 }
 
-/** How long the whole look may take, the PC's names and the tries together: the unpaired page waits
+/** How long the whole look may take, asking the PC its name and trying it: the unpaired page waits
  * for it, so that nothing moves once it is drawn (PAIRING-100). Over the first resend of a lost
  * `.local` question (1 s, RFC 6762); a name this device can't open mostly fails at once. */
 export const LOOK_LIMIT_MS = 3000;
 
-/** The PC's own names. */
-export async function fetchHostNames(fetchFn: typeof fetch, stop: AbortSignal): Promise<string[]> {
+/** The PC's one https name, or null while it has none. */
+async function fetchHttpsName(fetchFn: typeof fetch, stop: AbortSignal): Promise<string | null> {
     const res = await fetchFn('/api/hostnames', { signal: stop });
     guard(res.ok, `/api/hostnames answered ${res.status}`);
-    return HostNamesSchema.parse(await res.json()).names;
+    return HttpsNameSchema.parse(await res.json()).httpsName;
 }
 
-/** The name Mabel answers at from this device, or null when none does. All are tried at once: the
- * PC serves its page at one of them only (PAIRING-05), so the first to answer is that one, and no
- * try waits for another to give up. Nothing of this device's goes along (PAIRING-101). */
-export async function findReachableName(
-    names: readonly string[],
-    origin: (name: string) => string,
-    fetchFn: typeof fetch,
-    stop: AbortSignal,
-): Promise<string | null> {
-    const tryName = async (name: string) => {
-        const res = await fetchFn(`${origin(name)}/api/ping`, {
-            cache: 'no-store',
-            credentials: 'omit',
-            signal: stop,
-        });
-        guard(res.ok, `${name} answered ${res.status}`);
-        return name;
-    };
-    try {
-        return await Promise.any(names.map(tryName));
-    } catch {
-        /* Reported: no name can be opened from here (not found on this network, its certificate not
-         * trusted, or stopped): the answer is "no". */
-        return null;
-    }
-}
-
-/** The name to recommend opening Mabel at, or null: none reachable, or no answer in `limitMs` (the
- * timer is the browser's, which doesn't run backwards). `stop` ends the look early. */
+/** The PC's https name when this device can open Mabel there, or null: it has none, it can't be opened,
+ * or there was no answer in `limitMs` (the timer is the browser's, which doesn't run backwards).
+ * `stop` ends the look early. Nothing of this device's goes along (PAIRING-101). */
 export async function lookForName(
     origin: (name: string) => string,
     fetchFn: typeof fetch,
@@ -112,17 +88,26 @@ export async function lookForName(
             resolve(null);
         }, limitMs);
     });
-    const look = fetchHostNames(fetchFn, stop.signal).then(
-        names => findReachableName(names, origin, fetchFn, stop.signal),
-        /* Recovered: a PC that can't say its names: nothing to recommend, and the page goes on here. */
-        () => null,
-    );
+    const look = async () => {
+        try {
+            const name = await fetchHttpsName(fetchFn, stop.signal);
+            if (name === null) return null;
+            const res = await fetchFn(`${origin(name)}/api/ping`, {
+                cache: 'no-store',
+                credentials: 'omit',
+                signal: stop.signal,
+            });
+            return res.ok ? name : null;
+        } catch {
+            /* Reported: the PC can't say its name, or it can't be opened from here (not found on this
+             * network, its certificate not trusted, or stopped): the answer is "no". */
+            return null;
+        }
+    };
     try {
-        return await Promise.race([look, late]);
+        return await Promise.race([look(), late]);
     } finally {
         clearTimeout(timer);
-        /* a name still being tried is let go */
-        stop.abort();
     }
 }
 
@@ -190,8 +175,7 @@ export function importCarried(
 /**
  * At startup: stores settings a `#carry=…` brought and takes them out of the address bar at once,
  * read or not, so a reload can't trip on it again. They hold the AI settings (SETTINGS-17), so
- * the address is replaced, not pushed: the history keeps no entry with the fragment, on either
- * side (`openReplacing` sends it).
+ * the address is replaced, not pushed: the history keeps no entry with the fragment.
  */
 export function applyCarriedSettings(
     loc: Pick<Location, 'hash' | 'pathname' | 'search' | 'hostname'> = window.location,
@@ -216,9 +200,3 @@ export const CARRY_UNREADABLE =
 
 /** What the page says when a `#carry=…` arrives at an address with settings of its own. */
 export const CARRY_KEPT = 'This address already has its own settings, so it keeps them.';
-
-/** Moves to a `#carry=…` address in place of this one, so the page left keeps no history entry
- * pointing at the fragment's settings. */
-export function openReplacing(url: string, loc: Pick<Location, 'replace'> = window.location): void {
-    loc.replace(url);
-}

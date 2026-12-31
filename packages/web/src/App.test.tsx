@@ -1240,7 +1240,7 @@ describe('SHELL-70: no offer to move to the .local name inside the app', () => {
                     new Response(
                         JSON.stringify(
                             url === '/api/hostnames'
-                                ? { names: ['n64mini.local'] }
+                                ? { httpsName: 'n64mini.local' }
                                 : { asker: 'paired', name: 'iPad', hasMain: true },
                         ),
                     ),

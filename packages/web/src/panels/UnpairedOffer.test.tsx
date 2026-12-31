@@ -1,8 +1,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { guardNotNull } from '@mabelguide/sdk';
-import { ASKED_KEY, LOOK_LIMIT_MS } from '../banners/hostSwitch.js';
-import type * as HostSwitch from '../banners/hostSwitch.js';
+import { STAYED_KEY, LOOK_LIMIT_MS } from '../banners/hostSwitch.js';
 import type * as SecurePage from '../connection/secure-page.js';
 import { render } from '../testing/render.js';
 import { CONNECTING_LINE } from './PairingGate.js';
@@ -18,11 +17,7 @@ vi.mock('../connection/secure-page.js', async importOriginal => ({
     pageOriginNow: () => secure.origin,
 }));
 vi.mock('../connection/reload-document.js', () => ({ reloadDocument: () => {} }));
-const opened = vi.hoisted(() => ({ urls: [] as string[] }));
-vi.mock('../banners/hostSwitch.js', async importOriginal => ({
-    ...(await importOriginal<typeof HostSwitch>()),
-    openReplacing: (url: string) => void opened.urls.push(url),
-}));
+const opened = { urls: [] as string[] };
 
 const { PairingGate } = await import('./PairingGate.js');
 
@@ -42,7 +37,7 @@ function stubPc(opts: {
         vi.fn((url: string, init?: RequestInit) => {
             calls.push(`${init?.method ?? 'GET'} ${url}`);
             if (url === '/api/hostnames')
-                return Promise.resolve(json({ names: ['n64mini.local'] }));
+                return Promise.resolve(json({ httpsName: 'n64mini.local' }));
             if (url.endsWith('/api/ping') && opts.pingHeld)
                 return opts.pingHeld.then(() => json({ ok: true }));
             if (url.endsWith('/api/ping'))
@@ -66,6 +61,8 @@ function openedAt(href: string) {
         configurable: true,
         value: {
             ...real,
+            /* a step in the history, so Back returns when the name is out of reach by then */
+            assign: (to: string) => void opened.urls.push(to),
             protocol: url.protocol,
             hostname: url.hostname,
             port: url.port,
@@ -137,7 +134,7 @@ describe('PAIRING-100: the name recommended on the unpaired page', () => {
         ]);
         /* found is not chosen */
         expect(opened.urls).toEqual([]);
-        expect(localStorage.getItem(ASKED_KEY)).toBeNull();
+        expect(localStorage.getItem(STAYED_KEY)).toBeNull();
     });
 
     it('PAIRING-100: while it looks the page is not drawn yet, so nothing on it can move', async () => {
@@ -184,7 +181,7 @@ describe('PAIRING-100: the name recommended on the unpaired page', () => {
         ['on plain http, where no code can be typed', 'http://192.168.1.20:4310/', {}],
     ])('PAIRING-100: not looked for %s', async (_why, href, extra: { asked?: boolean }) => {
         openedAt(href);
-        if (extra.asked) localStorage.setItem(ASKED_KEY, '1');
+        if (extra.asked) localStorage.setItem(STAYED_KEY, '1');
         const calls = stubPc({ nameReachable: true });
         const r = door();
         await settle();
@@ -221,7 +218,7 @@ describe('PAIRING-100: the name recommended on the unpaired page', () => {
         expect(offerOf(r.container)).toBeNull();
         expect(fieldOf(r.container).value).toBe('1234');
         expect(document.activeElement).toBe(fieldOf(r.container));
-        expect(localStorage.getItem(ASKED_KEY)).toBe('1');
+        expect(localStorage.getItem(STAYED_KEY)).toBe('1');
         expect(opened.urls).toEqual([]);
     });
 });

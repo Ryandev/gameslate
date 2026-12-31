@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEYS } from '../settings/appConfig.js';
-import { ASKED_KEY } from '../banners/hostSwitch.js';
+import { STAYED_KEY } from '../banners/hostSwitch.js';
 import { renderHook } from '../testing/renderHook.js';
 import { useHostSwitch, type HostSwitchEnv } from './useHostSwitch.js';
 
@@ -13,11 +13,11 @@ const urlOf = (input: RequestInfo | URL) =>
 
 function setup(opts: { hostname?: string; reachable: boolean; asked?: boolean; may?: boolean }) {
     const store = new Map<string, string>([[STORAGE_KEYS.activePanel, 'map']]);
-    if (opts.asked) store.set(ASKED_KEY, '1');
+    if (opts.asked) store.set(STAYED_KEY, '1');
     const navigate = vi.fn<(url: string) => void>();
     const fetchFn = vi.fn<typeof fetch>(input => {
         if (urlOf(input) === '/api/hostnames') {
-            return Promise.resolve(json({ names: ['n64mini.local'] }));
+            return Promise.resolve(json({ httpsName: 'n64mini.local' }));
         }
         if (opts.reachable) return Promise.resolve(json({ ok: true }));
         return Promise.reject(new TypeError('Failed to fetch'));
@@ -54,7 +54,7 @@ describe('useHostSwitch', () => {
             expect(hook.result.current.state).toEqual({ kind: 'found', name: 'n64mini.local' });
             expect(navigate).not.toHaveBeenCalled();
             /* unanswered: a reload asks again */
-            expect(store.get(ASKED_KEY)).toBeUndefined();
+            expect(store.get(STAYED_KEY)).toBeUndefined();
         },
     );
 
@@ -73,7 +73,7 @@ describe('useHostSwitch', () => {
         const { hook, store } = setup({ reachable: false });
         await settle();
         expect(hook.result.current.state).toEqual({ kind: 'none' });
-        expect(store.get(ASKED_KEY)).toBeUndefined();
+        expect(store.get(STAYED_KEY)).toBeUndefined();
     });
 
     it('SHELL-11: staying ends the offer and is remembered', async () => {
@@ -81,7 +81,7 @@ describe('useHostSwitch', () => {
         await settle();
         act(() => hook.result.current.stay());
         expect(hook.result.current.state).toEqual({ kind: 'none' });
-        expect(store.get(ASKED_KEY)).toBe('1');
+        expect(store.get(STAYED_KEY)).toBe('1');
         expect(navigate).not.toHaveBeenCalled();
     });
 });

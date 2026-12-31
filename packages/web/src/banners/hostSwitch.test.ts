@@ -2,14 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEYS } from '../settings/appConfig.js';
 import { settingsForKind } from '../ai/ai-settings.js';
 import {
-    ASKED_KEY,
+    STAYED_KEY,
     carryHash,
     LOOK_LIMIT_MS,
     lookForName,
     importCarried,
     applyCarriedSettings,
     isLanIpHost,
-    openReplacing,
     shouldOfferHostname,
 } from './hostSwitch.js';
 
@@ -50,7 +49,11 @@ describe('shouldOfferHostname', () => {
         expect(shouldOfferHostname('192.168.1.20', memoryStore())).toBe(true);
     });
     it('never offers once asked on this origin', () => {
-        expect(shouldOfferHostname('192.168.1.20', memoryStore({ [ASKED_KEY]: '1' }))).toBe(false);
+        expect(shouldOfferHostname('192.168.1.20', memoryStore({ [STAYED_KEY]: '1' }))).toBe(false);
+    });
+    it('PAIRING-100: still offers where an older page’s Check or × was pressed', () => {
+        const old = memoryStore({ 'mabel.hostnameAsked': '1' });
+        expect(shouldOfferHostname('192.168.1.20', old)).toBe(true);
     });
     it('never offers on a .local name', () => {
         expect(shouldOfferHostname('n64mini.local', memoryStore())).toBe(false);
@@ -59,36 +62,28 @@ describe('shouldOfferHostname', () => {
 
 describe('lookForName', () => {
     const origin = (n: string) => `https://${n}:4310`;
-    /** A PC that gives `names`; `ping` answers at each. */
-    const pc = (names: string[], ping: (url: string) => Promise<Response>) =>
+    /** A PC whose https name isn't its host name's (avahi's, when another PC has that one); `ping`
+     * answers at whatever is tried. */
+    const pc = (ping: () => Promise<Response>, httpsName: string | null = 'pc-2.local') =>
         vi.fn<typeof fetch>(input =>
             urlOf(input) === '/api/hostnames'
-                ? Promise.resolve(json({ names }))
-                : ping(urlOf(input)),
+                ? Promise.resolve(json({ names: ['pc.local', 'mabel-pc.local'], httpsName }))
+                : ping(),
         );
+    const answers = () => Promise.resolve(json({ ok: true }));
     const refused = () => Promise.reject(new TypeError('Failed to fetch'));
     const never = () => new Promise<Response>(() => {});
-    const look = (f: typeof fetch, limitMs?: number) =>
-        lookForName(origin, f, new AbortController(), limitMs);
+    const look = (f: typeof fetch) => lookForName(origin, f, new AbortController());
+    const asked = (f: ReturnType<typeof pc>) => f.mock.calls.map(c => urlOf(c[0]));
 
-    it('PAIRING-100: asks the PC for its names, then gives the one that answers', async () => {
-        const f = pc(['a.local'], () => Promise.resolve(json({ ok: true })));
-        await expect(look(f)).resolves.toBe('a.local');
-        expect(f.mock.calls.map(c => urlOf(c[0]))).toEqual([
-            '/api/hostnames',
-            'https://a.local:4310/api/ping',
-        ]);
+    it('PAIRING-100: tries the PC’s one https name, and never another PC’s that has its host name', async () => {
+        const f = pc(answers);
+        await expect(look(f)).resolves.toBe('pc-2.local');
+        expect(asked(f)).toEqual(['/api/hostnames', 'https://pc-2.local:4310/api/ping']);
     });
 
-    it('PAIRING-100: of a PC with two names, one that hangs holds up nothing', async () => {
-        const f = pc(['a.local', 'b.local'], url =>
-            url.startsWith('https://a.local') ? never() : Promise.resolve(json({ ok: true })),
-        );
-        await expect(look(f)).resolves.toBe('b.local');
-    });
-
-    it('PAIRING-101: a try carries no cookie and no body', async () => {
-        const f = pc(['a.local'], () => Promise.resolve(json({ ok: true })));
+    it('PAIRING-101: the try carries no cookie, no header and no body', async () => {
+        const f = pc(answers);
         await look(f);
         const init = f.mock.calls[1]?.[1];
         expect(init?.credentials).toBe('omit');
@@ -96,19 +91,27 @@ describe('lookForName', () => {
         expect(init?.headers).toBeUndefined();
     });
 
+    it.each<[string, () => Response]>([
+        ['has no https name yet', () => json({ names: ['pc.local'], httpsName: null })],
+        ['sends none', () => json({ names: ['pc.local'] })],
+        ['has no such route', () => json({}, 404)],
+    ])('PAIRING-100: tries nothing when the PC %s', async (_why, answer) => {
+        const f = vi.fn<typeof fetch>(() => Promise.resolve(answer()));
+        await expect(look(f)).resolves.toBeNull();
+        expect(f).toHaveBeenCalledOnce();
+    });
+
     it.each<[string, typeof fetch]>([
-        ['no name answers', pc(['a.local', 'b.local'], refused)],
-        ['a name answers with an error', pc(['a.local'], () => Promise.resolve(json({}, 502)))],
-        ['the PC has no such route', () => Promise.resolve(json({}, 404))],
-        ['the PC gives no names', pc([], refused)],
+        ['the name can’t be opened', pc(refused)],
+        ['the name answers with an error', pc(() => Promise.resolve(json({}, 502)))],
         ['the PC is gone', refused],
     ])('PAIRING-100: is null when %s', async (_why, f) => {
         await expect(look(f)).resolves.toBeNull();
     });
 
     it.each<[string, typeof fetch]>([
-        ['the names', never],
-        ['a name', pc(['a.local'], never)],
+        ['the PC', never],
+        ['the name', pc(never)],
     ])(
         'PAIRING-100: gives up at the limit, waiting for %s, even on a request that ignores the abort',
         async (_what, f) => {
@@ -138,7 +141,7 @@ describe('carrying settings to the new origin', () => {
             [STORAGE_KEYS.activePanel]: 'map',
             [LLM]: JSON.stringify({ ...settingsForKind('openrouter', 'pc'), apiKey: 'sk-or-x' }),
             [STORAGE_KEYS.lastState]: '{"big":"cache"}',
-            [ASKED_KEY]: '1',
+            [STAYED_KEY]: '1',
         });
         const to = memoryStore();
         expect(importCarried(carryHash(from), to, 'pc')).toBe('stored');
@@ -193,7 +196,7 @@ describe('a carry into an address with settings of its own (PAIRING-45)', () => 
     });
 
     it('PAIRING-45: still arrives on an address that holds only caches', () => {
-        const to = memoryStore({ [STORAGE_KEYS.lastState]: '{}', [ASKED_KEY]: '1' });
+        const to = memoryStore({ [STORAGE_KEYS.lastState]: '{}', [STAYED_KEY]: '1' });
         expect(importCarried(tier3, to, 'pc')).toBe('stored');
         expect(to.all()[STORAGE_KEYS.chatOptions]).toBe('{"hintTier":3}');
     });
@@ -361,12 +364,6 @@ describe('the carried settings leave no history entry', () => {
         applyCarriedSettings(loc, { replaceState }, store);
         expect(Object.keys(store.all())).toEqual([LLM]);
         expect(replaceState).toHaveBeenCalledWith(null, '', '/?x=1');
-    });
-
-    it('SETTINGS-17: the page left is replaced by the new address, not kept behind it', () => {
-        const replace = vi.fn<(url: string) => void>();
-        openReplacing('http://gamingpc.local:4555/#carry=x', { replace });
-        expect(replace).toHaveBeenCalledWith('http://gamingpc.local:4555/#carry=x');
     });
 
     it('a page that brought nothing keeps its address', () => {

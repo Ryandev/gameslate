@@ -62,7 +62,9 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   6. **`GET /api/app-build`**, the build's id (a string the core made), so an icon that holds an
      old build reloads after an update (PAIRING-78) instead of staying on the old page.
   7. **`GET /api/hostnames`, `GET` and `OPTIONS /api/ping`**: the PC's own names (the ones the
-     browser already used to reach it; the landing page already shows them) and `{ ok: true }`.
+     browser already used to reach it; the landing page already shows them), its one https name
+     (`httpsName`, PAIRING-100: the certificate that any device is shown already holds it) and
+     `{ ok: true }`.
   **`GET /healthz` is not on the list: its level is `pc`** (the lead's answer, 2026-12-28). It
   answers `activeGameId` and `seq` today to anyone (`serveHealth`); every caller (`install-open.ts`,
   `loop-watch.ts`, the `tools/*` scripts, `mabel status`) asks through loopback, which is the
@@ -141,8 +143,8 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   and, through the real `App`, in `App.test.tsx`; the app is not mounted for an unpaired device, so
   it has no socket.)
 - **PAIRING-100** The unpaired page, opened at the PC's IP address over https, looks by itself for
-  the PC's `.local` name: it asks the PC for its names and tries each from this device, with no
-  press. **A name this device can open is recommended above the code**, directly under the page's
+  the PC's `.local` name: it asks the PC for its one https name (PAIRING-05) and tries it from this
+  device, with no press. **A name this device can open is recommended above the code**, directly under the page's
   head (PAIRING-130): "Pair at your PC’s name instead. It keeps working if the PC’s address
   changes.", then **Open <name>**, the main button, and **Stay here and pair**, the plain one. **A
   name that can't be opened, or doesn't answer in 3 seconds, is not mentioned.** Finding it opens
@@ -157,9 +159,14 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
     the name.
   - It is not looked for at a `.local` name, on plain http, with a code in the page's link
     (PAIRING-101), or on the page that says Mabel was reset, which is shown at once.
-  - All of the PC's names are tried at once and the first to answer is the one: the PC serves its
-    page at one name only (PAIRING-05), so no other can answer first, and none waits for another to
-    give up. An IPv6 address is an IP address here too.
+  - Only the https name the PC gives is tried, never one made from its host name: where another PC on
+    the network had that first, this PC is `<pc>-2.local`, and `<pc>.local` is the other one, where the
+    code would then be typed. A PC with no https name, or that gives none, is no offer. An IPv6
+    address is an IP address here too.
+  - Open is a step in the browser's history, so Back returns when the name, tried as the page opened,
+    can't be reached any more.
+  - What an older page kept when its Check or × was pressed doesn't count as staying: Check was for
+    the name.
   - **A device that went past the browser's warning at the IP address, and doesn't trust Mabel's
     certificate, is offered nothing:** that yes was for the address alone, so the try at the name
     fails. That is as it should be: at the name it would meet the warning again. The page can't tell
@@ -551,9 +558,9 @@ its own route and criteria.
 | The app's own files (HTML, scripts, styles, fonts, icons) | the core (the build) | any device that can connect, as today; they hold nothing of the player |
 | `{ asker: 'unpaired', hasMain }` from `GET /api/pairing` | the core | the device that asked: one bit that says whether Mabel has a primary device (which tells it it may claim) |
 | The refusal "Only a paired device can do this" / the 404 of an unknown `/api/` path | the core's own words | the device that asked |
-| `{ ok: true }` from `/api/ping`, the build id of `/api/app-build`, the PC's names of `/api/hostnames` | the core; the names hold the PC's hostname, which the player chose | any device that can connect |
-| The question "who is `<pc>.local`?", for each of the PC's names (PAIRING-100), asked with no press each time an unpaired page opens at an IP address, until the player stays there | the names: the core, from the PC's hostname; the asking: the core | everyone on the local network, as every `.local` question is (multicast DNS). They learn that this device looks for that name, which the PC itself already announces there. A device with no multicast DNS of its own may ask its ordinary DNS server instead, which so sees the PC's name: the browser's and the system's doing, not Mabel's to choose |
-| The try at each name: `GET /api/ping` over TLS, with the page's own address (scheme, IP address, port) as its `Origin`, and what the browser puts in every request (`User-Agent`, languages); no cookie, body, path or referrer of the page's | the browser; Mabel adds nothing | whatever answers at that name. The name itself is readable in the TLS greeting; the request is sent only once the answerer has shown a certificate this device trusts, so another machine taking the name gets none of it, and no offer is made |
+| `{ ok: true }` from `/api/ping`, the build id of `/api/app-build`, the PC's names of `/api/hostnames`, and beside them `httpsName`, the one it serves https at or null (PAIRING-100) | the core; the names hold the PC's hostname, which the player chose, and `httpsName` a number after it where another PC had the name first | any device that can connect. `httpsName` tells it nothing new: it is in the certificate every https answer starts with |
+| The question "who is `<pc>.local`?", for the PC's https name (PAIRING-100), asked with no press each time an unpaired page opens at an IP address, until the player stays there | the name: the core, as the PC publishes it; the asking: the core | everyone on the local network, as every `.local` question is (multicast DNS). They learn that this device looks for that name, which the PC itself already announces there. A device with no multicast DNS of its own may ask its ordinary DNS server instead, which so sees the PC's name: the browser's and the system's doing, not Mabel's to choose |
+| The try at that name: `GET /api/ping` over TLS, with the page's own address (scheme, IP address, port) as its `Origin`, and what the browser puts in every request (`User-Agent`, languages); no cookie, body, path or referrer of the page's | the browser; Mabel adds nothing | whatever answers at that name. The name itself is readable in the TLS greeting; the request is sent only once the answerer has shown a certificate this device trusts, so a machine that takes the name without one gets none of it, and no offer is made. One that has a certificate this device trusts for that name (another Mabel PC of the player's that took the name) would get it |
 | The move: the `.local` name, the page's path and query | the core; the player, who pressed Open | the PC at that name, over TLS |
 | `/healthz` (`activeGameId`, `seq`) | the core, from the live session | the PC only (level `pc`): never a device on the network |
 | Mabel's certificate and the probe image | the core | any device, as today (PAIRING-30, 33) |

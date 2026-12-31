@@ -78,7 +78,7 @@ async function onPage(at, look, { scheme = 'https', pairing = unpaired } = {}) {
         deviceScaleFactor: 2,
     });
     try {
-        await serveAtHost(ctx, { host: HOST, port, pairing, names: [] });
+        await serveAtHost(ctx, { host: HOST, port, pairing, httpsName: null });
         await ctx.route('**/api/pairing/pair', route => {
             sent.push(route.request().postDataJSON().code);
             return route.fulfill({ status: 403, json: { error: REFUSAL } });

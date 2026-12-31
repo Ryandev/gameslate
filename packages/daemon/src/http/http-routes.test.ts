@@ -460,10 +460,25 @@ describe('the host routes', () => {
         const names = await request('/api/hostnames');
         expect(JSON.parse(names.body)).toEqual({
             names: ['testhost.local', 'mabel-testhost.local'],
+            httpsName: null,
         });
         expect(names.headers['cache-control']).toBe('no-store');
         expect((await request('/api/ping', { method: 'OPTIONS' })).status).toBe(204);
         expect((await request('/api/ping', { method: 'POST' })).status).toBe(404);
+    });
+
+    it('PAIRING-100: give the one https name, as avahi publishes it when another PC has this one’s', async () => {
+        const before = ctx.https;
+        ctx = { ...ctx, https: { ...before, httpsName: 'testhost-2.local' } };
+        try {
+            expect(JSON.parse((await request('/api/hostnames')).body)).toEqual({
+                /* what `mabel open` compares is unchanged (TRAY-14) */
+                names: ['testhost.local', 'mabel-testhost.local'],
+                httpsName: 'testhost-2.local',
+            });
+        } finally {
+            ctx = { ...ctx, https: before };
+        }
     });
 });
 
