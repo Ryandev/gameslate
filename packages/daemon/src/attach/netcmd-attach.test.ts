@@ -10,7 +10,9 @@ import {
 } from '@mabelguide/sources';
 import { describe, expect, it, vi } from 'vitest';
 import { FakeOpener } from '../testing/fake-opener.js';
+import { daemonLoop } from '../loop-watch.js';
 import { allowingDesk } from '../testing/consent.js';
+import type { EmulatorDesk } from './emulator-question.js';
 import { switchedOffSource } from '../testing/switched-off-source.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import { directAttachOn } from '../cli/commands.js';
@@ -103,12 +105,13 @@ function attachWith(
         answers?: () => boolean;
         source?: PinnedSource;
         opener?: FakeOpener;
+        desk?: EmulatorDesk;
     } = {},
 ) {
     const daemon = fakeDaemon();
     let clock = 0;
     const log = vi.fn();
-    const attach = new NetcmdAttach(daemon, allowingDesk(), [opts.source ?? plugin], {
+    const attach = new NetcmdAttach(daemon, opts.desk ?? allowingDesk(), [opts.source ?? plugin], {
         settings: { disc: DISC, port: 55355 },
         opener: opts.opener ?? new FakeOpener(),
         hashes: new KnownImageHashes(),
@@ -504,6 +507,54 @@ describe('PLUGINLOAD-04: the network-command reader opens the plugin once RetroA
         expect(memory.closed).toBe(true);
     });
 
+    it('REPORTS-28: what follows the open, the session and the listing, runs under a name', async () => {
+        const calls: string[] = [];
+        const run = vi.spyOn(daemonLoop, 'run').mockImplementation((name, task) => {
+            calls.push(`in:${name}`);
+            try {
+                return task();
+            } finally {
+                calls.push(`out:${name}`);
+            }
+        });
+        try {
+            const { tick } = ordered(new FakeOpener(), calls);
+            await tick();
+        } finally {
+            run.mockRestore();
+        }
+        expect(calls.filter(c => c !== 'gate')).toEqual([
+            'openMemory',
+            'in:RetroArch memory read',
+            'createSession',
+            'out:RetroArch memory read',
+        ]);
+    });
+
+    it('PLUGINLOAD-04: the player forgetting or pausing the game while the plugin opens makes no session', async () => {
+        let allowed = true;
+        const desk: EmulatorDesk = { ...allowingDesk(), mayReadRun: () => allowed };
+        const opener = new FakeOpener(() => (allowed = false));
+        const calls: string[] = [];
+        const source: PinnedSource = {
+            ...plugin,
+            createSession: () => {
+                calls.push('createSession');
+                return { poll: () => null, close: () => {} };
+            },
+        };
+        const memory = memoryGiving([state('a')]);
+        const { tick, daemon } = attachWith(
+            platformFor(() => Promise.resolve(memory)),
+            { source, opener, desk },
+        );
+        await tick();
+        expect(opener.asked).toEqual(['p']);
+        expect(calls).toEqual([]);
+        expect(memory.closed).toBe(true);
+        expect(daemon.readingNow.begin).not.toHaveBeenCalled();
+    });
+
     it('PLUGINLOAD-04: a look while the open is awaited does not ask again', async () => {
         const opener = new FakeOpener();
         const memory = memoryGiving([state('a')]);
@@ -512,6 +563,6 @@ describe('PLUGINLOAD-04: the network-command reader opens the plugin once RetroA
             { opener },
         );
         await Promise.all([attach.tick(), attach.tick(), attach.tick()]);
-        expect(opener.asked.length).toBeLessThanOrEqual(1);
+        expect(opener.asked).toEqual(['p']);
     });
 });

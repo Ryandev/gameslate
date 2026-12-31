@@ -1,4 +1,4 @@
-import { daemonLoop } from '../loop-watch.js';
+import { daemonLoop, LOOP_TASK } from '../loop-watch.js';
 
 export const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -9,7 +9,7 @@ export function runProcessAttach(
     log: (line: string) => void = line => console.error(line),
     what: { said: string; label: string } = {
         said: "the emulator's memory",
-        label: 'emulator memory read',
+        label: LOOP_TASK.emulatorRead,
     },
 ): () => void {
     /* the same failure recurs at every look: said once, and again only when it changes */

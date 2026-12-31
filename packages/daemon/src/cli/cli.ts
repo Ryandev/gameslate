@@ -6,7 +6,7 @@ import { extractInputs, readsText, runExtractJob } from '../assets/extract-cli.j
 import { downloadInputsOrReport, publicDownloadCache } from '../assets/downloads.js';
 import type { ConsentDesk } from '../attach/consent-desk.js';
 import { type DirectAttach, DIRECT_POLL_MS } from '../attach/direct-attach.js';
-import { daemonLoop } from '../loop-watch.js';
+import { daemonLoop, LOOP_TASK } from '../loop-watch.js';
 import { InstallRoutes } from '../install/install-routes.js';
 import { pcProblemHere } from '../install/install-start.js';
 import { hiddenPresets } from '../install/install-files.js';
@@ -314,7 +314,7 @@ function startDirectAttach(
         daemonLoop.run('direct attach', () => direct.enrich(gameId, state)),
     );
     return setInterval(
-        () => daemonLoop.run('process scan', () => direct.pollTick()),
+        () => daemonLoop.run(LOOP_TASK.processScan, () => direct.pollTick()),
         DIRECT_POLL_MS,
     );
 }

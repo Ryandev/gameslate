@@ -24,7 +24,8 @@ import type { RunIdentity } from './consent-view.js';
 import { EmulatorQuestion, type EmulatorDesk } from './emulator-question.js';
 import type { ReadingNow } from './reading-now.js';
 import { waitsToRestart } from './restart-wait.js';
-import { openStep } from './open-step.js';
+import { afterOpen, openStep } from './open-step.js';
+import { LOOP_TASK } from '../loop-watch.js';
 import type { PluginOpener } from '../plugins/plugin-opener.js';
 import type { MabelDaemon } from '../server.js';
 import { guard } from '@mabelguide/sdk';
@@ -236,12 +237,28 @@ export class NetcmdAttach {
          * gate and the run are asked again (PLUGINLOAD-04); no process is known, so "the same" is
          * the same run */
         const step = await openStep(this.host.opener, plugin, {
-            stillAllowed: () => this.stillMine(plugin) && !waitsToRestart(plugin),
+            stillAllowed: () =>
+                this.stillMine(plugin) &&
+                !waitsToRestart(plugin) &&
+                this.question.mayRead(run, PROGRAM),
             stillTheSame: () => this.runNumber === runThen,
         });
         if (step !== 'ready') return memory.close();
+        const started = afterOpen(LOOP_TASK.netcmdRead, () =>
+            this.startSession(plugin, memory, run, buildId),
+        );
+        if (started) await this.warnIfExposed();
+    }
+
+    /* what follows the open: the plugin's session on RetroArch's memory, and the listing */
+    private startSession(
+        plugin: PinnedSource,
+        memory: NetcmdMemory,
+        run: RunIdentity,
+        buildId: string,
+    ): boolean {
         const session = openNetcmdSession(plugin, memory);
-        if (!session) return;
+        if (!session) return false;
         this.say(null);
         this.streaming = { plugin, session, run, failures: 0 };
         this.daemon.readingNow.begin(plugin.gameId, {
@@ -251,7 +268,7 @@ export class NetcmdAttach {
             how: "through RetroArch's network commands",
         });
         this.host.log(`Reading ${plugin.gameId} through RetroArch's network commands`);
-        await this.warnIfExposed();
+        return true;
     }
 
     /* closed, or a wrapper came: nothing more is said or read here */

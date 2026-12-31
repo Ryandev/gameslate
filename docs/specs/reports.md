@@ -219,7 +219,11 @@ release was installed when it failed, a few bits more for a plugin that updates 
   how long (adding "or the computer slept" from 60 s, which Windows' clock counts), and the core's name for the periodic task that held it when
   one ran that long (the process scan, direct attach, the emulator memory read), or for the route whose
   answer did ("the answer to /api/permissions": the core's own route table's path, never the
-  request's). The line holds
+  request's). A look that awaits a plugin's open runs what comes after the open (the memory and
+  the session) under the same name, since a name times only to a look's first `await`
+  (`afterOpen`, `attach/open-step.ts`; held by the REPORTS-28 tests of `process-attach.test.ts`,
+  `direct-attach-scan.test.ts` and `netcmd-attach.test.ts`; the program reader shares the helper,
+  untested on its own). The line holds
   only that name and numbers, never a plugin's text. Not a record. _(2026-12-19: the process scan
   held the loop for seconds at a time, a static file stalled mid-response, and nothing said so
   until the daemon was paused in the inspector, f57f2d35)_

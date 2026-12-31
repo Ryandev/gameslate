@@ -23,6 +23,7 @@ import type { SourceGate } from './source-gate.js';
 import { osPrograms } from './program-access.js';
 import { ProgramAttach } from './program-attach.js';
 import { osEmulators } from './emulator-access.js';
+import { LOOP_TASK } from '../loop-watch.js';
 import { ProcessAttach, runProcessAttach, type DiscAnswer } from './process-attach.js';
 import type { WindowsProgram } from './windows-programs.js';
 import type { MabelDaemon } from '../server.js';
@@ -231,7 +232,7 @@ function newProgramAttach(daemon: MabelDaemon, deps: ReaderDeps, os: Os): OwnRea
     daemon.onUnread(gameId => attach.unread(gameId));
     const stop = runProcessAttach(attach, DIRECT_POLL_MS, undefined, {
         said: "a PC game's memory",
-        label: 'PC game memory read',
+        label: LOOP_TASK.programRead,
     });
     deps.log("  Reading a listed PC game's memory, once it is allowed");
     return [{ setPlugins: sources => attach.setPlugins(sources), stop }];

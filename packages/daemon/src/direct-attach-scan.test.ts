@@ -6,6 +6,7 @@ import type * as Consoles from '@mabelguide/sources/consoles';
 import type * as Sources from '@mabelguide/sources';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeOpener, settle } from './testing/fake-opener.js';
+import { daemonLoop } from './loop-watch.js';
 import type { KnownWrapper, ProcStat } from './attach/launch-descent.js';
 
 /*
@@ -588,6 +589,39 @@ describe('PLUGINLOAD-04: the direct attach opens the plugin before the game’s 
         const opener = new FakeOpener(() => (tree[40] = [20, 401]));
         match = { plugin };
         const { direct } = setup({ ...wrapped, opener });
+        expect(await enriched(direct)).toBe(wrapperState);
+        expect(opener.asked).toEqual(['p']);
+        expect(opened).toEqual([]);
+    });
+
+    it('REPORTS-28: what follows the open, the memory and the session, runs under the name of the scan', async () => {
+        const { direct } = setup({ ...wrapped });
+        const run = vi.spyOn(daemonLoop, 'run').mockImplementation((name, task) => {
+            calls.push(`in:${name}`);
+            try {
+                return task();
+            } finally {
+                calls.push(`out:${name}`);
+            }
+        });
+        try {
+            await enriched(direct);
+        } finally {
+            run.mockRestore();
+        }
+        expect(calls).toEqual([
+            'in:process scan',
+            'openMemory',
+            'createSession',
+            'out:process scan',
+        ]);
+    });
+
+    it('PLUGINLOAD-04: a wrapper that disconnects during the open leaves its game unopened', async () => {
+        const wrappers = [wrapper];
+        const opener = new FakeOpener(() => wrappers.splice(0));
+        match = { plugin };
+        const { direct } = setup({ bridge: true, wrappers, pids: ['40'], opener });
         expect(await enriched(direct)).toBe(wrapperState);
         expect(opener.asked).toEqual(['p']);
         expect(opened).toEqual([]);
