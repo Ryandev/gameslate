@@ -346,7 +346,8 @@ PE image (`packages/sources/src/platforms/xbox360/`), read in Xenia Canary under
 *Draft (2026-12-29), waiting on the maintainer.*
 
 Guest addresses are work RAM's, `0x7E0000` to `0x7FFFFF`, little-endian
-(`packages/sources/src/platforms/snes/`), read in Snes9x.
+(`packages/sources/src/platforms/snes/`), read in Snes9x. A cartridge with an SA-1 chip (Super
+Mario RPG) has two areas more: the chip's 2 KB from `0x003000`, and the cartridge's RAM from `0x400000`.
 
 - **The id** is the cartridge header's title, checksum and version byte. The checksum is only 16 bits,
   so the sha1 of the whole cartridge is pinned beside it, a copier's header left out.
