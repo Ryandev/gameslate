@@ -94,7 +94,7 @@ file was downloaded, not by whom.
 | The request's headers | the core: none are set (`install/public-host.ts:114` passes only the redirect mode and a timeout), so Node's own defaults go out | the same |
 | The PC's IP address, the time, TLS client details, the DNS question for the host | the network and the PC | the same, and the resolver |
 | That a Mabel was installed, or asked for a list (a download count rises) | the player's choice and asking | the repository's owner, as a number; for a plugin zip that is the plugin's author, who learns that a copy was fetched and when, not by whom |
-| What the list says, as it reaches the PC: ids, versions, URLs, sha256, sizes, and each plugin's manifest copy (its name, its games' names, its permission keys and labels) | the maintainer, through the signing job; the **manifest copy's words are the plugin's** (hostile text) | the daemon, which checks them (PLUGINS-15), and then the player, as plain text of at most 120 characters, never as markup |
+| What the list says, as it reaches the PC: ids, versions, URLs, sha256, sizes, and each plugin's manifest copy (its name, its games' names, its permission keys and labels) | the maintainer, through the signing job; the **manifest copy's words are the plugin's** (hostile text) | the daemon, which checks them (PLUGINS-15), and then the player, as plain text of at most 120 characters (a credit's "for" text 160, the manifest schema's own limit, `CREDIT_FOR_MAX`: the longest real one is 151), never as markup |
 | The reason a plugin or the list was not used (a closed list of outcomes in the core's words, PLUGINS-22, around the network's own words) | the core | the screens that may see Settings (a paired device or the PC), at the plugin or at the list |
 | `installed.json` (`kind: 'index'`, URL, sha256, accepted permissions, the choice, PLUGINS-26) and `plugin-list-state.json` (the highest `sequence` seen, its sha256, the statement's serial, the time it was fetched) and the last verified `plugin-list.json` | the daemon | itself; never sent anywhere |
 | Nothing else: no game, path, build, image hash, save data, installed-plugin list, device name or PC name | - | - |
@@ -556,26 +556,48 @@ no list, or a list that fails a check, nothing changes and every install works a
   plugin, "needs a newer Mabel", pointing at that update. An id the core doesn't know, a URL of
   another shape or a list over its size refuses the entry or the list as said in PLUGINS-20. A new
   plugin is added by a core release, not by a list. (the maintainer, 2026-12-25, #547)_
-- _PLUGINS-16 (not built: #547) Order of checks, none used before the one before it passes: the
+- **PLUGINS-16** Order of checks, none used before the one before it passes: the
   statement against the root key and the shared record (PLUGINS-14); the list's signature against
   the release key; the product; `expires` by this PC's clock (a list past it is refused);
   (statement serial, `sequence`) against the stored pair: **lower is refused; the same pair with the
   same bytes is the current list, accepted again** (so an update waiting for its game still installs
-  at the next check); the same pair with other bytes is refused; a higher pair is accepted, and a
-  higher statement serial starts a new count at any `sequence`; each entry's shape. An entry is used
+  at the next check); the same pair with other bytes is refused; a higher pair is accepted; **the
+  statement's serial never goes down, whatever the key, and the count of `sequence` goes on under
+  one release key: a statement re-issued for the same key lets no older list back, a statement that
+  names another key starts a new count at any `sequence`** (the lead's decision on PR 1271, 2026-12-31,
+  replacing "a higher statement serial starts a new count"); each entry's shape. A list whose
+  `expires` is more than 60 days after its `issuedAt`, or whose `issuedAt` is more than a day ahead
+  of this PC's clock, is refused as another shape. **A kept list is offered only while the newest
+  statement either road verified names the key that signed it** (its fingerprint, never the key, is
+  kept beside the pair): after a statement that names another key or none, nothing of it is
+  offered and its plugins don't count as pinned (PLUGINS-22) until a good list names them again;
+  a renewal for the same key keeps it. An entry is used
   only when its version is **higher than the core's index pin and higher than the installed
   version** (the list can never lower a pin), and the zip still has to match its sha256, its
   manifest and its permissions as for any index install (SETTINGS-92). (the maintainer, 2026-12-25,
-  #547)_
-- _PLUGINS-17 (not built: #547) `plugin-list-state.json` in the install folder holds the highest
+  #547) Built as the reading side (`plugin-list/`): the checks, the state and the entry rule; an
+  installer's use of an entry, and PLUGINS-20's words, come later.
+- **PLUGINS-17** `plugin-list-state.json` in the install folder holds the highest
   (statement serial, `sequence`) seen, that list's sha256 and the time it was last checked, written
   to a new file and renamed (as UPDATES-20), before any entry of the list is used; the last verified
   list is kept beside it so that its entries stay known after a restart. A list below the pair is
   refused after a restart too: that is what stops an old list being put back. A state file that
   can't be read refuses the list and says so, and is never reset by itself (`fail-loud.md`). A
-  fresh PC has none: the first list seen sets it. A removed plugin installed again gets the version
+  fresh PC has none: the first list seen sets it. **The shared record of the newest statement is a
+  file of its own** (`statement.json`, never inside the updater's `update/`), read when either road
+  checks and only ever raised, so the updater's whole-state saves of `state.json` (which keeps its
+  shape for older builds) can't put an older statement back; the record, the list's state and its
+  files are all read before any request, and a damaged one, or a write the disk refuses, is an
+  outcome in the core's words (`state-unreadable`, `state-unwritable`), never a throw. A list
+  entry that needs a newer Mabel (`minSdk`, or another plugin contract) is read as such before the
+  manifest's shape, so a key this core doesn't know doesn't make it "malformed". A list and its
+  signature that straddle a publish are fetched once more before the list is refused. The last
+  check's time and outcome (what makes an expired or old list asked for once a day, not at every
+  start) are kept by whatever schedules checks (PLUGINS-21) in a file of its own, never in this
+  state; `listCheckDue` reads a time ahead of the clock as due. The updater is given the same record
+  (`UpdaterOptions.record`) by whatever wires both; left out, it keeps only `state.json`. A removed plugin installed again gets the version
   then published: the list's if it has a verified higher one, else the core's pin. (the maintainer,
-  2026-12-25, #547)_
+  2026-12-25, #547)
 - _PLUGINS-18 (not built: #547) Who may start the job, and what the number is. The job starts from a
   pushed tag `plugin-list-<sequence>` (a whole number, no leading zero) under the same tag rules as
   `v*` (`docs/signing.md`), never from `main` by hand: the `release` environment today admits only
@@ -625,7 +647,10 @@ no list, or a list that fails a check, nothing changes and every install works a
   are never re-read on a timer" stays true. **`PRINCIPLES.md` 4's list of what goes online gains
   this fetch in the same change that builds it**, linking this criterion. (the maintainer,
   2026-12-25, #547)_
-- _PLUGINS-22 (not built: #547) What an update of one plugin does: a newer verified version with
+- _PLUGINS-22 (not built: #547; built so far: the step a newer verified version takes, by
+  permissions, game and `minSdk`, and a kept list's entries counting as the pinned one for
+  WINGAME-02; not built: the swap, its second look at the game, the per-plugin switch, the card)
+  What an update of one plugin does: a newer verified version with
   **no new permission** is installed by itself at a check when its game is not running, and
   otherwise waits and is installed at the next check after the game stops; one that adds a
   permission (SETTINGS-95's difference, memory and downloads both) **always waits for the player's
@@ -644,7 +669,8 @@ no list, or a list that fails a check, nothing changes and every install works a
 - _PLUGINS-23 (not built: #547) The list changes nothing about a plugin added by URL: those keep
   today's rules, the published sha256 must match, and an id the list names is not touched while a
   URL install holds it (SETTINGS-94). (the maintainer, 2026-12-25, #547)_
-- _PLUGINS-24 (not built: #547) Tests: a throwaway root and release key made in a temp folder
+- _PLUGINS-24 (not built: #547; built so far: the list refusals, the same list again, restarts
+  and the throwaway keys, in `plugin-list/`; not built: the workflow test, the swap tests) Tests: a throwaway root and release key made in a temp folder
   (never the maintainer's); lists that are unsigned, altered, expired, of a lower pair (also after
   the daemon restarts), of the same pair with other bytes, of the wrong product, over its size,
   with an unknown id, with a lower version than the core's pin, with a new permission, and signed

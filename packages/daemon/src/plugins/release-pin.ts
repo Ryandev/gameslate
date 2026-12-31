@@ -19,10 +19,15 @@ function canonical(value: unknown): string {
     return JSON.stringify(value) ?? 'null';
 }
 
+/* `listed` is the kept verified plugin list's entries (PLUGINS-22): a plugin updated from the
+ * list is the pinned one when its manifest equals the list's entry as well. */
 export function releasePinned(
     manifest: PluginManifest,
     known: readonly KnownEntry[] = KNOWN_PLUGINS,
+    listed: readonly KnownEntry[] = [],
 ): boolean {
-    const entry = knownEntry(manifest.id, known);
-    return entry !== undefined && canonical(entry.manifest) === canonical(manifest);
+    const mine = canonical(manifest);
+    return [knownEntry(manifest.id, known), knownEntry(manifest.id, listed)].some(
+        entry => entry !== undefined && canonical(entry.manifest) === mine,
+    );
 }

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
     checkManifest,
     checkStatement,
+    signedBy,
     UpdateRefused,
 } from '../packages/daemon/src/updates/signed-files.js';
 import { zipEntries } from '../tools/package-windows-tester.mjs';
@@ -195,6 +196,18 @@ describe('signing-keys.mjs', () => {
                 Date.parse('2027-03-18T00:00:00Z'),
             ),
         ).toThrow(UpdateRefused);
+    });
+
+    it('UPDATES-02: a plugin list signed by the tools verifies in the daemon as a list only, never as a statement or a manifest', () => {
+        const pair = crypto.generateKeyPairSync('ed25519');
+        const publicText = publicKeyText(pair.privateKey);
+        const bytes = Buffer.from('{"product":"mabel-plugin-list"}\n');
+        const signature = Buffer.from(signFile('pluginList', bytes, pair.privateKey));
+        expect(signedBy('pluginList', bytes, signature, publicText)).toBe(true);
+        expect(signedBy('statement', bytes, signature, publicText)).toBe(false);
+        expect(signedBy('manifest', bytes, signature, publicText)).toBe(false);
+        const asStatement = Buffer.from(signFile('statement', bytes, pair.privateKey));
+        expect(signedBy('pluginList', bytes, asStatement, publicText)).toBe(false);
     });
 
     it('UPDATES-01: a statement needs the root key in root.json and its passphrase', async () => {

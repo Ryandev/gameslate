@@ -883,8 +883,11 @@ describe('verify-release.mjs', () => {
             manifest: 'mabel-update-manifest-v1',
             linuxManifest: 'mabel-linux-manifest-v1',
         });
-        /* both copies of the format hold the same kinds */
-        expect(SIGNED_KINDS).toEqual(TOOL_KINDS);
+        /* both copies hold the same kinds an installer reads: the installer never verifies the plugin
+         * list, so its copy leaves that one label out and the tools' copy has it */
+        const { pluginList, ...readByAnInstaller } = TOOL_KINDS;
+        expect(pluginList).toBe('mabel-plugin-list-v1');
+        expect(SIGNED_KINDS).toEqual(readByAnInstaller);
         const entry = Buffer.from('{}');
         const linuxSig = signFile('linuxManifest', entry, releaseKey);
         expect(() =>
