@@ -11,11 +11,16 @@
   the cog. _(2026-12-10; replaces 2026-12-09's "the logo goes first", which tab names needed)_
 - **SHELL-74** In a game with no logo to show, the logo's empty place gives its room to the tabs, so the
   five pages' icons all stand whole in the bar at 360 px and at 390 px, with no guide open. A
-  game with a logo is still short of room there (Chat is cut off at the edge until the bar is scrolled):
-  known, and waiting for the maintainer's choice. _(2026-12-30)_
+  game with a logo is as in SHELL-80. _(2026-12-30)_
 - **SHELL-75** At 320 px wide too, in a game with no logo, the five pages' icons all stand whole in the
   bar with no guide open: below 340 px the bar's padding and gaps shrink, and no touch box does (a tab,
-  the cog and the + stay 44 px). A game with a logo is as in SHELL-74. _(2026-12-31, #1177)_
+  the cog and the + stay 44 px). A game with a logo is as in SHELL-80. _(2026-12-31, #1177)_
+- **SHELL-80** On a screen under 402 px wide the game's logo is not drawn, so a game with a logo and five
+  pages shows all five icons whole in the bar, none under the cog, at 320, 360, 375, 390 and 400 px
+  with no guide open. At 402 px and wider the logo shows as before and the five icons are whole too,
+  so nothing moves there. The logo's name stays for a screen reader. _(the maintainer, 2026-12-31:
+  "hide the logo on the narrowest phones so all five tabs fit"; 402 is where the row first holds five
+  tabs beside a logo, measured on 2026-12-30, #1177)_
 - **SHELL-05** A tab shows the game's icon where the theme names one, and the app's own icon
   where it doesn't or the art isn't built. _(the maintainer, 2026-12-09)_
 - **SHELL-06** Settings is a plain cog with no name beside it. _(the maintainer, 2026-12-09)_

@@ -76,7 +76,8 @@ function checkTabs(bar, game, expect) {
             `the + (${Math.round(bar.add.left)}-${Math.round(bar.add.right)}) is not clear of the cog (${Math.round(bar.cog.left)}-${Math.round(bar.cog.right)}) on a ${bar.viewport}px screen`,
         );
     }
-    expect(game, bar.logoWidth >= TOUCH_PX - 1, `the logo has ${bar.logoWidth}px at 360px`);
+    /* SHELL-80: at 360 px the logo gives its room to the tabs */
+    expect(game, bar.logoWidth < 1, `the logo still has ${bar.logoWidth}px at 360px`);
 }
 
 export async function checkGuides(page, game, expect) {
