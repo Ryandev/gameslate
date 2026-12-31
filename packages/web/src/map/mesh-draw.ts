@@ -154,13 +154,14 @@ function padCanvas(canvas: HTMLCanvasElement, view: MeshView): TurnPadding {
     const parent = canvas.parentElement;
     if (!parent) return { x: 0, y: 0 };
     const pad = turnPadding(view.vbW, view.vbH, view.angles.yawDeg, view.angles.pitchDeg);
-    const [padX, padY] = [parent.clientWidth * pad.x, parent.clientHeight * pad.y];
+    /* percentages of the box, so a resized box (a turned iPad, a panel beside the map) moves the
+     * canvas with it and the watcher on the canvas fires: pixels measured now would go stale */
     const { style } = canvas;
     style.position = pad.x + pad.y > 0 ? 'relative' : '';
-    style.left = pad.x > 0 ? `${-padX}px` : '';
-    style.top = pad.y > 0 ? `${-padY}px` : '';
-    style.width = pad.x > 0 ? `${parent.clientWidth + 2 * padX}px` : '';
-    style.height = pad.y > 0 ? `${parent.clientHeight + 2 * padY}px` : '';
+    style.left = pad.x > 0 ? `${-100 * pad.x}%` : '';
+    style.top = pad.y > 0 ? `${-100 * pad.y}%` : '';
+    style.width = pad.x > 0 ? `${100 * (1 + 2 * pad.x)}%` : '';
+    style.height = pad.y > 0 ? `${100 * (1 + 2 * pad.y)}%` : '';
     return pad;
 }
 

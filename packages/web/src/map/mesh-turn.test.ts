@@ -61,14 +61,15 @@ describe('MAP-631: a turned 3D floor is drawn whole', () => {
             atlasH: 64,
         };
         const style = { position: '', left: '', top: '', width: '', height: '' };
+        const box = { w: 400, h: 300, clientWidth: 400, clientHeight: 300 };
         const canvas = {
-            parentElement: { clientWidth: 400, clientHeight: 300 },
+            parentElement: box,
             style,
             get clientWidth() {
-                return style.width ? parseFloat(style.width) : 400;
+                return (box.w * (style.width ? parseFloat(style.width) : 100)) / 100;
             },
             get clientHeight() {
-                return style.height ? parseFloat(style.height) : 300;
+                return (box.h * (style.height ? parseFloat(style.height) : 100)) / 100;
             },
             width: 0,
             height: 0,
@@ -88,9 +89,19 @@ describe('MAP-631: a turned 3D floor is drawn whole', () => {
         const pad = turnPadding(200, 150, 45, 90);
         expect(canvas.width).toBe(Math.round(400 * (1 + 2 * pad.x)));
         expect(canvas.height).toBe(Math.round(300 * (1 + 2 * pad.y)));
-        expect(parseFloat(style.left)).toBeCloseTo(-400 * pad.x);
+        expect(style.left).toBe(`${-100 * pad.x}%`);
         expect(uniforms.at(-1)?.[0]).toBeCloseTo(200 * pad.x);
         expect(uniforms.at(-1)?.[1]).toBeCloseTo(150 * pad.y);
+
+        /* MAP-631: the box resized with no new angle (a turned iPad): the canvas follows by itself */
+        drawMesh(st, canvas, { ...view, angles: { yawDeg: 45, pitchDeg: 90 } });
+        const turned = style.width;
+        box.w = 800;
+        box.clientWidth = 800;
+        expect(style.width).toBe(turned);
+        expect(canvas.clientWidth).toBeCloseTo(800 * (1 + 2 * pad.x));
+        box.w = 400;
+        box.clientWidth = 400;
 
         drawMesh(st, canvas, view);
         expect([canvas.width, canvas.height, style.width, style.left]).toEqual([400, 300, '', '']);

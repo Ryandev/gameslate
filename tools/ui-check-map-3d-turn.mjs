@@ -161,6 +161,23 @@ async function checkTurned(page, at, need) {
     });
 }
 
+/* turned, the box then changes size with no new turn (an iPad turned on its side): the canvas still
+ * covers the box and is larger than it, as the turn needs, and its corners are still drawn */
+async function checkFollows(page, at, need, size) {
+    await page.setViewportSize({ width: size[1], height: size[0] });
+    await page.waitForTimeout(700);
+    const box = await page.locator('.map-viewport').boundingBox();
+    const canvas = await page.locator('.map-webgl-canvas').boundingBox();
+    need(
+        canvas !== null &&
+            canvas.x < box.x - 1 &&
+            canvas.y < box.y - 1 &&
+            canvas.x + canvas.width > box.x + box.width + 1 &&
+            canvas.y + canvas.height > box.y + box.height + 1,
+        `${at}: after the box was resized the canvas no longer reaches past it on every side (${JSON.stringify(canvas)} against ${JSON.stringify(box)})`,
+    );
+}
+
 async function pageFiles(browser) {
     const page = await browser.newPage();
     await page.addScriptTag({ content: await sheetScript() });
@@ -190,6 +207,7 @@ async function main() {
             for (const [name, width, height] of SIZES) {
                 const page = await openMap(browser, pages, [width, height]);
                 await checkTurned(page, `${engine}, ${name}`, need);
+                await checkFollows(page, `${engine}, ${name} resized`, need, [width, height]);
                 await page.close();
             }
         } finally {
