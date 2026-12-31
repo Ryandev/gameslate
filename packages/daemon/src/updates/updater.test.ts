@@ -47,12 +47,12 @@ function setup(
     const zipFetches: string[] = [];
     /* runs as the zip's download starts */
     const onZip = { run: () => {} };
-    const make = () =>
+    const make = (floor: { serial: number; sha256: string } | null = opts.floor ?? null) =>
         new Updater({
             updateDir,
             installed: opts.installed ?? '2.3.0',
             rootKey: opts.rootKey === 'none' ? null : root.publicKey,
-            floor: opts.floor ?? null,
+            floor,
             fetch: net.fetch,
             fetchZip: url => {
                 zipFetches.push(url);
@@ -590,13 +590,31 @@ describe('Updater: versions and statements', () => {
             expect(taken.view().status.kind).toBe('available');
         });
 
-        it('UPDATES-35: above the floor is taken, and what it raises then outranks the floor', async () => {
-            const s = setup({ floor: floorAt(2) });
+        it('UPDATES-35: above the floor is taken, and what it raises then outranks the floor, the floor’s own statement too', async () => {
+            const world = setup();
+            const pinned = statementFile(2, world.release.publicKey);
+            const s = setup({ floor: { serial: 2, sha256: sha256Hex(pinned) } });
             s.publish(testerRelease('2.4.0'), { statement: statementFile(3, s.release.publicKey) });
             const updater = s.make();
             await updater.checkNow();
             expect(updater.view().status.kind).toBe('available');
-            s.publish(testerRelease('2.4.0'), { statement: statementFile(2, s.release.publicKey) });
+            /* the very statement the floor names, offered after serial 3 was seen: older */
+            s.publish(testerRelease('2.4.0'), { statement: pinned, manifestKey: world.release });
+            await updater.checkNow();
+            expect(updater.view().status).toEqual({ kind: 'refused', reason: 'statement-older' });
+        });
+
+        it('UPDATES-35: at the floor’s serial the floor’s statement is the one taken, whatever else was seen there', async () => {
+            const s = setup();
+            const other = statementFile(2, s.release.publicKey, '2099-12-30');
+            s.publish(testerRelease('2.4.0'), { statement: other });
+            await s.make().checkNow();
+            const pinned = statementFile(2, s.release.publicKey);
+            const updater = s.make({ serial: 2, sha256: sha256Hex(pinned) });
+            s.publish(testerRelease('2.4.0'), { statement: pinned });
+            await updater.checkNow();
+            expect(updater.view().status.kind).toBe('available');
+            s.publish(testerRelease('2.4.0'), { statement: other });
             await updater.checkNow();
             expect(updater.view().status).toEqual({ kind: 'refused', reason: 'statement-older' });
         });

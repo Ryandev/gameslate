@@ -13,7 +13,8 @@ import {
     publishList,
     type PublishedList,
 } from '../testing/plugin-list-release.js';
-import { newKey } from '../testing/tester-release.js';
+import { newKey, statementFile } from '../testing/tester-release.js';
+import { sha256Hex } from '../updates/signed-files.js';
 import { MAX_LIST_BYTES } from './list-file.js';
 import { updateStatementRecord } from './list-state.js';
 import { loadKeptList, readPluginList, type ReadListOptions } from './read-list.js';
@@ -183,6 +184,24 @@ describe('the signed plugin list is read in order (PLUGINS-16)', () => {
         const floor = BUILT_IN_STATEMENT_FLOOR;
         expect(await t.read({ floor })).toEqual({ kind: 'refused', reason: 'statement-older' });
         expect(t.record.seen()).toBeNull();
+    });
+
+    it('UPDATES-35: the floor’s own statement, offered after a higher serial was seen, is older', async () => {
+        const t = rig();
+        const floor = { serial: 2, sha256: sha256Hex(statementFile(2, t.release.publicKey)) };
+        t.record.raise({ serial: 3, sha256: 'b'.repeat(64) });
+        t.publish({ statementSerial: 2 });
+        expect(await t.read({ floor })).toEqual({ kind: 'refused', reason: 'statement-older' });
+    });
+
+    it('UPDATES-35: at the floor’s serial the floor’s statement is taken, another seen there is refused', async () => {
+        const t = rig();
+        const floor = { serial: 2, sha256: sha256Hex(statementFile(2, t.release.publicKey)) };
+        t.record.raise({ serial: 2, sha256: 'b'.repeat(64) });
+        t.publish({ statementSerial: 2 });
+        expect((await t.read({ floor })).kind).toBe('current');
+        t.publish({ statementSerial: 2, named: newKey() });
+        expect(await t.read({ floor })).toEqual({ kind: 'refused', reason: 'statement-older' });
     });
 
     it('PLUGINS-16: a lower pair is old, the same list again is current, other bytes at the same pair are refused, a higher pair is taken', async () => {

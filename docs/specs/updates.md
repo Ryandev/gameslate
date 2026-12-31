@@ -577,8 +577,8 @@ makes an update ours is the signature (UPDATES-11, UPDATES-13), never the addres
   - the pinned statement at the floor is taken, and so is a higher serial, which then raises what the install has seen;
   - an install that has seen a newer statement keeps refusing older ones (UPDATES-13);
   - the updater and the plugin list are given the same floor;
-  - the floor is raised by hand, in the change that makes a new statement, and is never below the statement in `deploy/update-keys/release-key.json` (a test fails when it is).
-  _(the lead's audit of 2026-12-31, #8365)_
+  - the floor is raised by hand, in the change that makes a new statement, and is exactly the statement in `deploy/update-keys/release-key.json`, its serial and its sha256 (a test fails when either differs: a floor above it, or a mistyped sha256, would make every install of the build refuse its updates).
+  _(the lead's audit of 2026-12-31)_
 
 ### Not built yet
 

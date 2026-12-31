@@ -13,13 +13,12 @@ describe('the lowest statement this build accepts (UPDATES-35)', () => {
         expect(BUILT_IN_STATEMENT_FLOOR.sha256).toMatch(/^[0-9a-f]{64}$/);
     });
 
-    it('UPDATES-35: it is not below the newest statement the release tools hold, and is that one at its serial', () => {
+    it('UPDATES-35: it is exactly the newest statement the release tools hold: its serial and its sha256', () => {
         const bytes = fs.readFileSync(COMMITTED);
         const committed = StatementSchema.parse(JSON.parse(bytes.toString('utf8')));
-        expect(BUILT_IN_STATEMENT_FLOOR.serial).toBeGreaterThanOrEqual(committed.serial);
-        const pinned = BUILT_IN_STATEMENT_FLOOR.serial === committed.serial;
-        expect(pinned ? BUILT_IN_STATEMENT_FLOOR.sha256 : null).toBe(
-            pinned ? sha256Hex(bytes) : null,
-        );
+        expect(BUILT_IN_STATEMENT_FLOOR).toEqual({
+            serial: committed.serial,
+            sha256: sha256Hex(bytes),
+        });
     });
 });
