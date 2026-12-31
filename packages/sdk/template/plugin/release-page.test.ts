@@ -426,7 +426,7 @@ describe('what a release changed', () => {
 });
 
 describe("a release's page", () => {
-    it('RELPAGE-08: the title, what to do first, the games by name, and the log folded with its link', () => {
+    it('RELPAGE-08, 15: the title, what to do first, the games by name, and the log folded with its link; a plugin has no install part', () => {
         released();
         commit('feat(red): doors (RED-01)', { 'plugin/red/pack.ts': 'x' });
         commit('feat(blue): doors', { 'plugin/blue/pack.ts': 'x' });

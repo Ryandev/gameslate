@@ -2029,3 +2029,9 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   flat is cut by the Map's own edge and by nothing before it. Beyond the paper's edge is the bare Map: no
   other piece of its picture and no mark the game hasn't drawn yet. _(found on Super Metroid, 2026-12-31:
   turned with two fingers, its outer rooms were missing and their pins stood on nothing)_
+- **MAP-631** A floor drawn in 3D that is turned is drawn whole, as a flat sheet is (MAP-630): what leaves the
+  box it filled when it lay straight is cut by the Map's own edge and by nothing before it, at a phone's and
+  an iPad's size. A map that isn't turned draws on the canvas it had, so the old iPad pays for the larger one
+  only while a map is turned. The larger canvas is sized in percentages of the box, so a box that changes (the iPad
+  turned on its side, a panel opened beside the Map) takes the canvas with it with no new turn; at the 2048 px cap a
+  turned map on an iPad is drawn a little softer than a straight one. _(found on Silent Hill's school floor, 2026-12-31, #1331)_

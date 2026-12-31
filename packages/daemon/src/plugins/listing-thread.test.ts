@@ -171,6 +171,34 @@ describe('SETTINGS-851: the look on its own thread', () => {
         }
     });
 
+    it('SETTINGS-891: the thread says it is held while a look is under way, and after it was given up until it ends', async () => {
+        const { running, ask } = world();
+        const file = await entryFile(
+            "import { parentPort } from 'node:worker_threads'; parentPort.on('message', () => {});",
+        );
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            const terminate = vi
+                .spyOn(Worker.prototype, 'terminate')
+                .mockReturnValue(Promise.resolve(0));
+            const thread = listingThread({ entryFile: file, home, running, log: () => {} });
+            expect(thread.held?.()).toBe(false);
+            const asked = thread.look(ask).catch((e: unknown) => e);
+            await vi.waitFor(() => expect(thread.held?.()).toBe(true));
+            await vi.advanceTimersByTimeAsync(LOOK_LIMIT_MS);
+            await asked;
+            /* given up, but the drive has not let the thread go */
+            expect(thread.held?.()).toBe(true);
+            const old = terminate.mock.contexts[0];
+            if (!(old instanceof Worker)) throw new Error('no thread');
+            terminate.mockRestore();
+            await old.terminate();
+            await vi.waitFor(() => expect(thread.held?.()).toBe(false));
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('SETTINGS-851: the daemon gives its list the thread, and its entry file runs it', () => {
         const read = (file: string) =>
             fs.readFileSync(path.join(import.meta.dirname, '../cli', file), 'utf8');

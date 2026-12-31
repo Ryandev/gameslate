@@ -105,3 +105,4 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [review-gate.md](review-gate.md) | `GATE-`: the `review-gate` commit status: a PR's head has the owner's `ready` review (#182) |
 | [display-name.md](display-name.md) | `BRAND-`: the product's display name, written once per package and held by a test (#904) |
 | [spec-next-id.md](spec-next-id.md) | `SPECID-`: `yarn spec:next-id`, the next free criterion id across open branches, and its `--check` for ids two branches took |
+| [memory.md](memory.md) | `MEMORY-`: the cap on V8's new-object space, one value for every way of starting Mabel (#339) |

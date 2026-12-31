@@ -404,6 +404,14 @@
 .pad-also {
     border-style: dashed;
 }
+/* a need known not to be held: its name, and the words that say so (PADREF-100) */
+.pad-need.is-missing {
+    column-gap: 6px;
+    flex-wrap: wrap;
+}
+.pad-need-not {
+    color: var(--muted);
+}
 .pad-need.is-unseen {
     min-width: 24px;
     justify-content: center;

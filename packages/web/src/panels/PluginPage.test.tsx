@@ -382,7 +382,7 @@ describe('known plugins (#36)', () => {
         });
         const r = render(<OnPluginPage mayChange api={a} />);
         type(r.container.querySelector('input[type="url"]'), preview.url);
-        await clickAsync(r.button('Look up'));
+        await clickAsync(r.button('Add'));
         expect(r.text()).toContain(
             'Uses the id of the known plugin Nintendo 64; it is not that plugin.',
         );
@@ -453,9 +453,9 @@ describe('a plugin page: plugins added by URL', () => {
     it('looks a URL up, shows what the plugin may do, and installs only on confirmation', async () => {
         const a = api({ data: data([]), preview: vi.fn(() => Promise.resolve(preview)) });
         const r = render(<OnPluginPage mayChange api={a} />);
-        expect(r.button('Look up')?.disabled).toBe(true);
+        expect(r.button('Add')?.disabled).toBe(true);
         type(r.container.querySelector('input[type="url"]'), ` ${preview.url} `);
-        await clickAsync(r.button('Look up'));
+        await clickAsync(r.button('Add'));
         expect(a.preview).toHaveBeenCalledWith(preview.url);
         expect(a.install).not.toHaveBeenCalled();
         expect(r.text()).toContain('Nintendo 64');
@@ -475,7 +475,7 @@ describe('a plugin page: plugins added by URL', () => {
         const a = api({ preview: vi.fn(() => Promise.resolve(preview)) });
         const r = render(<OnPluginPage at={null} api={a} mayChange />);
         type(r.container.querySelector('input[type="url"]'), preview.url);
-        await clickAsync(r.button('Look up'));
+        await clickAsync(r.button('Add'));
         expect(r.text()).toContain('~/Games/N64: every .z64 file');
     });
 
@@ -484,7 +484,7 @@ describe('a plugin page: plugins added by URL', () => {
         const a = api({ data: data([]), preview: vi.fn(() => Promise.resolve(zip)) });
         const r = render(<OnPluginPage mayChange api={a} />);
         type(r.container.querySelector('input[type="url"]'), 'https://example.com/p.zip');
-        await clickAsync(r.button('Look up'));
+        await clickAsync(r.button('Add'));
         expect(r.text()).toContain('A plain zip: it gets no updates.');
         expect(r.text()).toContain('No checksum is published');
         r.click(r.button('Cancel'));
@@ -502,7 +502,7 @@ describe('a plugin page: plugins added by URL', () => {
         });
         const r = render(<OnPluginPage mayChange api={a} />);
         type(r.container.querySelector('input[type="url"]'), preview.url);
-        await clickAsync(r.button('Look up'));
+        await clickAsync(r.button('Add'));
         const said = [...r.container.querySelectorAll('.plugin-job-note')]
             .map(p => p.textContent ?? '')
             .filter(t => t.startsWith('Replaces'));
@@ -662,7 +662,7 @@ describe('a plugin page: plugins added by URL', () => {
         });
         const r = render(<OnPluginPage mayChange api={a} />);
         type(r.container.querySelector('input[type="url"]'), 'http://example.com/m.json');
-        await clickAsync(r.button('Look up'));
+        await clickAsync(r.button('Add'));
         expect(r.text()).toContain('only https URLs are fetched');
         expect(r.button('Install')).toBeUndefined();
     });
@@ -746,7 +746,7 @@ describe('a plugin page: plugins added by URL', () => {
         const a = api({ data: data([], { installError: 'installed.json is damaged' }) });
         const r = render(<OnPluginPage mayChange api={a} />);
         expect(r.text()).toContain('installed.json is damaged');
-        expect(r.button('Look up')).toBeUndefined();
+        expect(r.button('Add')).toBeUndefined();
         /* whether a plugin is built in or added is unknown: neither set of controls */
         const both = render(
             <OnPluginPage

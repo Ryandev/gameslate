@@ -34,6 +34,7 @@ import {
 } from './ui-check-demo-layout.mjs';
 import { checkIslands } from './ui-check-demo-islands.mjs';
 import { inventoryNamesShown } from './ui-check-demo-names.mjs';
+import { checkGetFrom } from './ui-check-site-get.mjs';
 import { checkFaq, checkFaqLinks } from './ui-check-faq.mjs';
 import { checkFrames } from './ui-check-frames.mjs';
 import { checkNoScript, checkPage, checkPlay, checkSite } from './ui-check-site.mjs';
@@ -391,6 +392,7 @@ try {
             await site.goto(new URL(rel, siteBase).href);
             await checkPage(site, width, rel, expect);
         }
+        await checkGetFrom(site, new URL('faq/', siteBase).href, `at ${width}px`, expect);
         await checkFaq(site, new URL('faq/', siteBase).href, width, expect);
         await site.goto(siteBase);
         if (width === 390) {

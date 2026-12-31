@@ -1,7 +1,6 @@
 import {
     padSets,
     padTapTargets,
-    padUses,
     type PadId,
     type PadSet,
     type ReferenceEntry,
@@ -14,6 +13,7 @@ import { PadDrawing } from './PadDrawing.js';
 import { PadLabelButton, PadRow } from './PadLabelButtons.js';
 import { PadUseBox, boxLabel } from './PadUseBox.js';
 import { padLabels } from './padLabels.js';
+import { padUsesDrawn } from './padWaiting.js';
 import { figureWidth, padLayout } from './padLayout.js';
 import { useMeasuredWidth } from './useMeasuredWidth.js';
 
@@ -31,21 +31,25 @@ export interface PadPanelProps {
     entries: readonly ReferenceEntry[];
     /** each entry's spoiler view as the page works it out: only `shown` rows count (PADREF-07) */
     view: (entry: ReferenceEntry) => SpoilerView;
-    /** each row's, for its `revealWhen`; none given, every row of a shown entry is (PADREF-43) */
+    /** each row's, for its `revealWhen`; none given, every row of a shown entry is (PADREF-43).
+     * A masked one is "?" on a button with nothing else (PADREF-101) */
     rowView?: (row: ReferenceRow, entry: ReferenceEntry) => SpoilerView;
     /** the name an item need is drawn with, or null where it is kept back: drawn "?" (PADREF-39) */
     needName: (itemId: string) => string | null;
+    /** whether an item need is known not to be held: said on its chip (PADREF-100) */
+    needMissing?: ((itemId: string) => boolean) | undefined;
     /** the drawing's width in px; measured when not given (tests give it) */
     width?: number;
 }
 
-type SetProps = Pick<PadPanelProps, 'view' | 'rowView' | 'needName'>;
+type SetProps = Pick<PadPanelProps, 'view' | 'rowView' | 'needName' | 'needMissing'>;
 
 function SetView({
     set,
     view,
     rowView,
     needName,
+    needMissing,
     width,
 }: SetProps & { set: PadSet; width: number }) {
     /* the target open, and the place it was tapped from: a second tap on the same place closes it,
@@ -53,7 +57,7 @@ function SetView({
     const [pick, setPick] = useState<{ id: string; from: string } | null>(null);
     const picked = pick?.id ?? null;
     const box = useRef<HTMLElement>(null);
-    const { byButton } = padUses(set.pad, set.entries, view, rowView);
+    const { byButton } = padUsesDrawn(set.pad, set.entries, view, rowView);
     const targets = padTapTargets(set.pad, byButton);
     /* a button whose uses went away (the level changed) is no longer tapped */
     const open = targets.find(t => t.id === picked && t.tappable);
@@ -100,6 +104,7 @@ function SetView({
                     buttons={open.buttons}
                     byButton={byButton}
                     needName={needName}
+                    needMissing={needMissing}
                 />
             )}
             {layout.mode === 'narrow' && labels.length > 0 && (
@@ -124,7 +129,15 @@ function SetView({
 }
 
 /** The pad of some entries, or nothing where they name none (PADREF-18, PADREF-25). */
-export function PadPanel({ pad, entries, view, rowView, needName, width }: PadPanelProps) {
+export function PadPanel({
+    pad,
+    entries,
+    view,
+    rowView,
+    needName,
+    needMissing,
+    width,
+}: PadPanelProps) {
     /* a set the level withholds (its own entry, or all its rows) is no set: no switch for it,
      * no title, and no pad drawn with every button faint (PADREF-07, PADREF-08) */
     /* a held-back entry with a pad of its own is dropped before the sets are made, so the shared
@@ -134,7 +147,7 @@ export function PadPanel({ pad, entries, view, rowView, needName, width }: PadPa
         title: 'Pad',
         ...(pad ? { pad } : {}),
         entries: entries.filter(e => e.pad === undefined || view(e) === 'shown'),
-    }).filter(s => padUses(s.pad, s.entries, view, rowView).uses.length > 0);
+    }).filter(s => padUsesDrawn(s.pad, s.entries, view, rowView).uses.length > 0);
     const [setId, setSetId] = useState<string | null>(null);
     const [measureRef, measured] = useMeasuredWidth<HTMLDivElement>();
     const set = sets.find(s => s.id === setId) ?? sets[0];
@@ -164,6 +177,7 @@ export function PadPanel({ pad, entries, view, rowView, needName, width }: PadPa
                 view={view}
                 rowView={rowView}
                 needName={needName}
+                needMissing={needMissing}
                 width={width ?? figureWidth(w, BLEED)}
             />
         </div>

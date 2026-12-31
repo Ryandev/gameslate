@@ -8,7 +8,11 @@ import { PROGRESS_COUNTS_REFUSED, progressCountProblems } from '../counter-opens
 import { inspectPlugin, readPluginManifest, type InspectedPlugin } from './inspect.js';
 import { loadQuickJs } from './quickjs-guest.js';
 import type { WasmFile } from './wasm-host.js';
-import { registryPinCategoryProblems, registryPinCellProblems } from './plugin-registry.js';
+import {
+    registryHintWhenProblems,
+    registryPinCategoryProblems,
+    registryPinCellProblems,
+} from './plugin-registry.js';
 
 /*
  * `mabel-plugin validate`: the core's own checks (inspect.ts), then the author's, which the
@@ -53,6 +57,9 @@ export async function validatePlugin(
         const problems = [
             ...(refuseCounts ? countProblems.map(w => `design rule 12: ${w}`) : []),
             ...mapDataProblems(builtDir, result),
+            ...registryHintWhenProblems(builtDir, registryGames, live.packs, manifest.minSdk).map(
+                p => `hint: ${p}`,
+            ),
             ...manifestProblems(result),
         ];
         const sources = live.sources.map(s => `${s.gameId} (${s.supportedBuildIds.size} builds)`);

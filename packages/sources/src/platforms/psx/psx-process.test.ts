@@ -387,6 +387,21 @@ describe('reading disc files', () => {
         expect(() => discFileFromCommandLine(['emu', bin])).toThrow(/EACCES/);
     });
 
+    it("DISC-24: the image gives the disc's own serial, the one its SYSTEM.CNF names", () => {
+        const { image } = fakePsxImage();
+        const platform = createPsxPlatform({
+            discFs: {
+                readText: () => null,
+                stamp: () => ({ size: image.length, mtimeMs: 1 }),
+                openSliceReader: (_p, run) => run(sliceReaderOf(image)),
+            },
+        });
+        const identified = platform.identify(['retroarch', '/roms/game.bin']);
+        if (!identified) throw new Error('not identified');
+        expect(identified.discSerial).toBeDefined();
+        expect(identified.buildId.startsWith(`${identified.discSerial}.`)).toBe(true);
+    });
+
     it('identifies a disc once until its file changes', () => {
         const { image } = fakePsxImage();
         const files = { size: image.length, mtimeMs: 1 };

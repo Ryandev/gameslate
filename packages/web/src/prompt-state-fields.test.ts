@@ -201,6 +201,28 @@ describe('CHAT-08: knownFlagIds', () => {
     });
 });
 
+describe('CHAT-36: knownFlagIds and a hint when', () => {
+    it("counts the flags a hint's when reads, whatever it nests them in", () => {
+        const hints: HintGraph = {
+            schemaVersion: 1,
+            gameId: 'game',
+            hints: [
+                {
+                    ...hint('h', 'Look'),
+                    locationIds: [],
+                    requires: {
+                        when: {
+                            all: [{ flag: 'story_3' }, { not: { any: [{ flag: 'story_9' }] } }],
+                        },
+                    },
+                },
+            ],
+        };
+        const known = knownFlagIds(undefined, manifest, hints);
+        expect([...known].sort()).toEqual(['story_3', 'story_9']);
+    });
+});
+
 describe('CHAT-08: the cap covers every list', () => {
     const named = (n: number) => ({
         items: many(n, i => ({ id: `item${i}`, label: `Item ${i}` })),

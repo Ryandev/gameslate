@@ -129,7 +129,11 @@ export function namedDiscSource(named: NonNullable<ReturnType<typeof namedDisc>>
 function noDiscYet(status: DiscStatus): boolean {
     switch (status.kind) {
         case 'none':
-            return status.unreadable.length === 0 && status.otherVersions.length === 0;
+            return (
+                status.unreadable.length === 0 &&
+                status.otherVersions.length === 0 &&
+                status.otherRegions.length === 0
+            );
         case 'cant-tell':
             return true;
         case 'found':

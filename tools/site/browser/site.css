@@ -1563,8 +1563,79 @@ html:has(dialog[open]) {
 .dl svg {
     width: 26px;
     height: 26px;
-    fill: currentColor;
-    stroke: none;
+}
+
+/* the popup of its button: how to install it, and what is new */
+dialog:has(.get) {
+    width: min(820px, 94vw);
+}
+.get h1 {
+    margin: 0 60px 22px 0;
+    font-size: 36px;
+    line-height: 1.1;
+}
+.get h2 {
+    font-size: 28px;
+}
+.get h3 {
+    margin: 18px 0 8px;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0;
+}
+.get h3 small {
+    margin-left: 6px;
+    color: var(--soft);
+    font-size: 16px;
+    font-weight: 400;
+}
+.get > .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+.get .soft {
+    margin-top: 10px;
+}
+.get .line {
+    display: flex;
+    gap: 10px;
+}
+/* one line, cut by its own box, which scrolls */
+.get code {
+    flex: 1;
+    min-width: 0;
+    padding: 14px;
+    overflow-x: auto;
+    border: 1px solid var(--rule);
+    background: #fff;
+    font-size: 15px;
+    line-height: 26px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    scrollbar-width: none;
+}
+/* as wide for each of its words, so nothing moves */
+.get .line .btn {
+    flex: none;
+    width: 116px;
+    padding: 14px 8px;
+}
+.get .new {
+    margin-top: 28px;
+    padding-top: 22px;
+    border-top: 2px solid var(--ink);
+}
+.get ul {
+    margin: 0;
+    padding-left: 20px;
+}
+.get .see {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 14px;
+    font-size: 16px;
 }
 
 /* 6. quick answers */

@@ -2,7 +2,7 @@ import createDebug from 'debug';
 import { fileSha1 } from '../common/file-sha1.js';
 import { readFileAt } from '../common/file-start.js';
 import type { ConsoleImage, Platform } from '../platform.js';
-import { readXbox360Disc, xbox360BuildId } from './xbox360-disc.js';
+import { readXbox360Disc, XBOX360_BUILD_ID, xbox360BuildId } from './xbox360-disc.js';
 import { xbox360MemoryOf } from './xbox360-memory.js';
 import { xexVersionText, type Xex } from './xex.js';
 import { guard } from '@mabelguide/sdk';
@@ -88,6 +88,7 @@ export function createXbox360Platform(files: Xbox360Files = {}): Platform<Xbox36
     const platform: Platform<Xbox360Image> = {
         id: 'xbox360',
         label: 'Xbox 360',
+        buildIdForm: XBOX360_BUILD_ID,
         emulatorPrograms: [XENIA_EXE],
         launcherHint: 'for Xenia (EmuDeck), use ~/.local/bin/xbox360-mabel',
         identify: args => {

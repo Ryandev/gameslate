@@ -33,8 +33,8 @@ from can see your PC's internet address, as with any download.
   fingerprint Mabel carries. If the network is down it tries again up to five times over about an
   hour and a half, and again at its next start. A plugin of ours that you add or update later in
   Settings is fetched the same way, once you confirm.
-- **A plugin you add by its address.** When you look up a URL under the settings' "Add plugin", it
-  fetches that URL (a plugin's `manifest.json`, or a zip and the `.zip.sha256` beside it). When you confirm,
+- **A plugin you add by its address.** When you type or scan an address under the settings' "Add
+  plugin" and press Add, it fetches that URL (a plugin's `manifest.json`, or a zip and the `.zip.sha256` beside it). When you confirm,
   it fetches the zip the manifest names.
 - **Updates for plugins you added by a manifest URL.** It re-reads each of those URLs when you open the
   settings (at most once a minute) and, except in the Windows tester build, a minute after it
