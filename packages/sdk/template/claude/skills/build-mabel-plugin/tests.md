@@ -345,11 +345,14 @@ Read before you write the plugin's tests.
   (Twilight Princess, 2026-12-30). Build the save before each step from the steps' own `done`s and list all that is drawn in it: names, notes,
   floors, pins, the names of places and rooms, and any page open from the start. Look for a tool's plain words too ("a claw", "arrows"), not only its label.
   `spoilerProblems` compares conditions word for word, so it can't say when a name is really told: this found four real leaks in
-  Super Mario Sunshine. Suikoden's were names on the Map, Metal Gear Solid's a How to Play page (2026-12-30).
-- **A condition on something the state doesn't send is `unknown`, not "no":** send every flag you read, true or false. A `done` like that, in an
-  `any` beside a false one too, makes Next pass the step over (Super Metroid, Resident Evil 3, 2026-12-30), and a pin's `hiddenWhen: { not: … }`
-  hides nothing, so one thing is drawn twice (Pikmin, 2026-12-31). Rest a step on the item's own bit, not on a count that may be left out.
-  Try the pins on the reader's own state: each side had passed alone.
+  Super Mario Sunshine. Metal Gear Solid's was a How to Play page (2026-12-30).
+- **Hold every place, floor, room and pin name your map build writes against the names your lists keep back,** in a test of the game's own:
+  the app keeps back an item's, a quest's and a Ref title's name on the Map, never a checklist row's, and two houses in Suikoden's first town
+  were named for people not met. Only you know which are meant ("Impa's House"), so no shared test can (2026-12-31).
+- **A condition on something the state doesn't send is `unknown`, not "no":** send every flag you read, true or false, and an empty set for
+  somebody who isn't there. Next passes such a step over (Super Metroid, Resident Evil 3), a pin's `hiddenWhen: { not: … }` hides nothing
+  (Pikmin), and a slot grid draws all of it (EarthBound). Each side passes its own tests, so give `unreadConditions`
+  (`@mabelguide/sdk/testing`) the state your reader makes of a save in play, with the places your map build writes: it names each (2026-12-31).
 - **A sign is only good beside the steps before it.** "The first one's gun is back in hand" stood for a late step, was true from the
   first minute, and named its secret at the start. Ask each `done` of a new game (Resident Evil 3, 2026-12-30).
 - **Try more than one save, one with nothing read and one finished,** each opening every page: a made-up save
@@ -423,7 +426,8 @@ Read before you write the plugin's tests.
   Trigger refused one that every reader of ours took, and Final Fantasy VII's stood under empty rows (2026-12-29).
 - **Read shared saves in the first round, before any emulator run.** A save often holds the marks as RAM has them, so the pack's reader
   runs on the file; the game's own save routine says which memory goes where. 38 settled Final Fantasy VI's layout; seven proved every item bit of Super Metroid, by adding up what the taken items
-  give; Resident Evil 3's showed that every sign a step ends on really comes. archive.org's "GameFAQs Saves" opens one file at a time.
+  give; Resident Evil 3's showed that every sign a step ends on really comes. archive.org's "GameFAQs Saves" opens one file at a time,
+  and players' own card backups on GitHub hold more: one had a whole playthrough. Search without case, and run a search that finds none on a file known to match.
   Look at a download's size first, for a page of saves can hold whole games, and at the site's robots.txt before a script fetches. Write down where each
   was found and its sha1 the same day: `verification-evidence.test.ts` asks for them. Saves of another region or release do where the layout is the same, and
   a set one player kept chapter by chapter is worth more than ten finished games: it checks Next in story order. A cheated one shows as things taken in places never
@@ -475,7 +479,7 @@ Read before you write the plugin's tests.
 - **Draw every one, not a sample.** Eight enemies were perfect; the sheet of all 174 found eleven with parts hidden. A sheet of thumbnails hides small
   faults in its turn: list by code the ones that took a fallback, and look at those large (Final Fantasy VIII and IX, 2026-12-30).
 - **From the first day, a game not listed yet is also run in a copy of the plugin that lists it:** the whole suite, a full asset build, and
-  the app. `yarn build` checks an unlisted game's own code (TEMPLATE-19), but the tests that loop over the games (theme, lettering, pads, pin kinds,
-  README, names told on a title screen) and the loader's own rules see only listed ones. Left to the end, three to eight faults came at once in each of
-  five games (Resident Evil 4, Metal Gear Solid, Super Mario Sunshine, Paper Mario, Suikoden, 2026-12-31).
+  the app. Its code (TEMPLATE-19), catalogue, theme colours and given-away names (`unlisted-games.test.ts`) are checked without that, but the
+  other tests that loop over the games (lettering, pads, pin kinds, README, names told on a title screen) and the loader's own rules see only
+  listed ones. Left to the end, three to eight faults came at once in each of five games (2026-12-31).
 - **A branch that ever held a table off a disc is never pushed.** The public one is a single clean commit on `main`: the history publishes too.

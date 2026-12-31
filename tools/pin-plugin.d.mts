@@ -24,3 +24,24 @@ export function requireLicence(
     release: { id: string; version: string },
 ): void;
 export function parsePins(argv: readonly string[]): { id: string; version: string }[];
+export interface PluginRelease {
+    id: string;
+    version: string;
+    zipBytes: Uint8Array;
+    shaFileText: string;
+    entryNames: readonly string[];
+    manifestText: string;
+}
+export function pinnedFiles(
+    lock: PluginLock,
+    releases: readonly PluginRelease[],
+    copyOf: (id: string) => string | undefined,
+): { lock: PluginLock; copies: Record<string, string>; index: string };
+export function pinAll(
+    argv: readonly string[],
+    io?: {
+        download: (repo: string, pin: { id: string; version: string }) => PluginRelease;
+        read: (file: string) => string | undefined;
+        write: (file: string, text: string) => void;
+    },
+): string[];

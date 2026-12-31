@@ -1996,6 +1996,15 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   room is not in the table (or none is named) they have no such point: a route has no Start, no
   distance or bearing is given, and the prompt gives no player coordinates. A floor without `roomShift`
   is drawn and measured exactly as before.
+- **MAP-625** On a floor with `roomShift`, a person the game lists (the AI's MAP_LANDMARKS) is placed by their
+  own room like the player: their spot moved by that room's shift, given as a world point and ordered by how
+  near it is to the player's world point. A person whose room is not in the table (or none) has no coordinates
+  and comes after all the others. A floor without `roomShift` gives and orders them as before. (#1213)
+- **MAP-626** "Add note on me" is offered only on the floor the player's room is on when either that floor or
+  the one shown has `roomShift`; with another floor shown there the note opens at the view's centre. (Decided
+  in the code: a spot in a room's units has no meaning on another floor, and a note belongs where the player
+  is, so it is not projected through the player's floor onto the shown one.) Floors without `roomShift` act
+  as before. (#1213)
 - **MAP-627** Where a place has more than one floor and the Map lists only one (the others wait to be
   found), the corner says the place and the floor shown, as text and not a button: "Laboratory, B4",
   the floor named as its button would be. It says nothing of how many floors wait. A floor with no

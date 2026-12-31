@@ -15,10 +15,11 @@ Read for any game whose state is read from memory, before you look for or write 
   build id after a swap, so a reader for a later disc can't key on the build id alone. Pin the
   sha1 of the disc image's data track beside it (each `drive attract` run records it in
   `run.json`, `dataTrackSha1`): the EXE's CRC doesn't cover the rest of the disc.
-  **Compare that sha1 with the published dump's for the serial before the release** (the Redump list, as
-  libretro's database copies it), and write any difference in the README. The core refuses every other
-  image, so a pin made from an unusual copy turns ordinary players away: Final Fantasy VII went out with
-  two discs of three pinned so (2026-12-29, core #1059).
+  **On the first day, compare the image's sha1 with the published dump's for the serial** (the Redump list, as
+  libretro's database copies it), and check each sector against the checksum it carries itself: a copy with
+  damaged sectors held a finished game back (2026-12-31). Every file can be right in a copy whose sum differs, so
+  compare the files too, pin the standard image, and write the difference in the README. The core refuses every
+  other image: Final Fantasy VII went out with two discs of three pinned to an unusual copy (2026-12-29, core #1059).
 
 An unknown build means refuse to attach, never "try the nearest offsets".
 
