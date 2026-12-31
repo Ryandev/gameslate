@@ -2009,5 +2009,7 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   found), the corner says the place and the floor shown, as text and not a button: "Laboratory, B4",
   the floor named as its button would be. It says nothing of how many floors wait. A floor with no
   name leaves the corner as the place's name. A place with one floor reads as before (MAP-06, MAP-09),
-  and with several listed floors the buttons are there as before. _(#1144, Resident Evil 2's
+  and with several listed floors the buttons are there as before. No name is said twice: a floor named
+  as its place, or beginning with it, is said once, and a place whose name begins with the floor's (as a
+  whole word) says the place alone. _(#1144, Resident Evil 2's
   laboratory on an iPad: the corner said "LABORATORY" while Next said "B4")_

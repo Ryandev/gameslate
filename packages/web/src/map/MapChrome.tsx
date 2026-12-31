@@ -181,6 +181,9 @@ function heldBackCaption(place: string, floor: string): string {
         a.localeCompare(b, undefined, { sensitivity: 'accent' }) === 0;
     if (same(floor, place)) return place;
     if (same(floor.slice(0, place.length), place)) return floor;
+    /* the place's name begins with the floor's, as a whole word ("Indoors, Old Silent Hill" and "Indoors") */
+    if (same(place.slice(0, floor.length), floor) && !/\p{L}/u.test(place.charAt(floor.length)))
+        return place;
     return `${place}, ${floor}`;
 }
 

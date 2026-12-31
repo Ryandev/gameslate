@@ -345,7 +345,7 @@ function floorsNamed(...names: string[]): MapLayer[] {
     return names.map((name, i) => ({ ...layer, id: `f${i + 1}`, name }));
 }
 
-function topBar(floors: MapLayer[], otherFloorsHeldBack: boolean) {
+function topBar(floors: MapLayer[], otherFloorsHeldBack: boolean, title = 'Laboratory') {
     return render(
         <MapTopBar
             floors={floors}
@@ -356,7 +356,7 @@ function topBar(floors: MapLayer[], otherFloorsHeldBack: boolean) {
             onNote={() => undefined}
             nudgeActive={false}
             onNudge={() => undefined}
-            place={{ title: 'Laboratory' }}
+            place={{ title }}
             optionsOpen={false}
             onToggleOptions={() => undefined}
         />,
@@ -377,6 +377,18 @@ describe('MAP-627: the corner names the floor when a place’s other floors are 
         const begins = topBar(floorsNamed('laboratory, east side'), true);
         expect(begins.container.querySelector('.map-place-caption')?.textContent).toBe(
             'laboratory, east side',
+        );
+    });
+
+    it('a place whose name begins with the floor’s, as a whole word, says its own name once', () => {
+        const r = topBar(floorsNamed('Indoors'), true, 'Indoors, Old Silent Hill');
+        expect(r.container.querySelector('.map-place-caption')?.textContent).toBe(
+            'Indoors, Old Silent Hill',
+        );
+        /* not a whole word: "Indoor" begins "Indoors" but is another word, so both names are said */
+        const r2 = topBar(floorsNamed('Indoor'), true, 'Indoors, Old Silent Hill');
+        expect(r2.container.querySelector('.map-place-caption')?.textContent).toBe(
+            'Indoors, Old Silent Hill, Indoor',
         );
     });
 
