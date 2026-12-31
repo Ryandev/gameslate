@@ -17,6 +17,8 @@ import {
     MAX_FOLDER_CHARS,
 } from './files.js';
 import { guard } from '../guard.js';
+import { FileName, Sha256Schema } from './file-name.js';
+import { addLiveProblems, LIVE_FILES_SDK, LiveFileSchema } from './live-file-problems.js';
 import { BuildVersionSchema } from '../unsupported-version.js';
 
 /*
@@ -102,9 +104,6 @@ export function dataFolderEnvProblem(name: string): string | null {
         return 'a variable whose name says it holds a secret';
     return null;
 }
-/* a file next to the manifest, never a path out of the plugin's folder */
-const FileName = z.string().regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/, 'a plain file name');
-
 /* characters a screen draws as nothing (U+3164, a variation selector), as FILES-27 refuses them */
 const UNDRAWN = /\p{Default_Ignorable_Code_Point}/u;
 
@@ -170,7 +169,6 @@ const InputLocation = z
         path: ['files'],
     });
 
-export const Sha256Schema = z.string().regex(/^[0-9a-f]{64}$/, 'a sha256 in lower-case hex');
 const Sha256 = Sha256Schema;
 
 /* An exact https URL, the same string a browser would show for it: no templates, no credentials,
@@ -366,8 +364,9 @@ export const PluginManifestSchema = z
             atLeastFloor,
             `minSdk is for features added in ${MIN_SDK_FLOOR} or later: a lower one only locks out cores that would load the plugin`,
         ).optional(),
-        /** the live code (packs and memory sources), run in the core's sandbox */
-        code: CodeFile,
+        /** the live code of every game (packs and memory sources), run in the core's sandbox; a
+         * plugin by game has none, and each game says its own `live` (GAMECODE-01) */
+        code: CodeFile.optional(),
         /** asset extractors, run in the core's sandbox by extraction jobs */
         assets: CodeFile.optional(),
         /** WebAssembly modules the live and asset code may call, pinned like the code files */
@@ -415,6 +414,8 @@ export const PluginManifestSchema = z
                          * so a text-only release asks nobody to rebuild (SETTINGS-151). A number
                          * to compare, nothing shown. */
                         mapsSince: PluginVersionSchema.optional(),
+                        /** this game's own file of live code, in a plugin with no `code` (GAMECODE-01) */
+                        live: LiveFileSchema.optional(),
                         /** the builds its live code reads memory from: required of a game its
                          * live code reads (SETTINGS-47, checked against the code at load) */
                         builds: z
@@ -446,6 +447,7 @@ export const PluginManifestSchema = z
         path: ['games'],
     })
     .superRefine((m, ctx) => {
+        addLiveProblems(m, atLeast(m.minSdk, LIVE_FILES_SDK), ctx);
         const problem = buildKindProblem(m.sdkApi, m.games);
         if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['games'] });
         /* the player's yes carries every pair back, and the record keeps them (FILES-07) */
@@ -539,6 +541,8 @@ export const FILES_SDK = '0.15.0';
 /** The sdk whose core first reads a build's `version`, the label shown as a version that works
  * (SHELL-34): a core without it refuses the whole manifest. */
 export const BUILD_VERSION_SDK = '0.31.0';
+
+export { LIVE_FILES_SDK, Sha256Schema };
 
 export type PluginManifest = z.infer<typeof PluginManifestSchema>;
 

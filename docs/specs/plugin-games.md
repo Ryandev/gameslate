@@ -54,26 +54,30 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
 
 ## The manifest
 
-- _GAMECODE-01 (not built) A manifest has either `code`, or a `live` for every one of its games: never
+- **GAMECODE-01** A manifest has either `code`, or a `live` for every one of its games: never
   both, never neither, never `live` for some. `live` is `{ file, sha256, sources, pinCategories }`,
   strict, and written by `mabel-plugin build`, never by hand. Held by: a table over the manifest's
-  schema, one row for each mix, each refused with a reason that names the game._
+  schema, one row for each mix, each refused with a reason that names the game
+  (`manifest-live.test.ts`), and `live-file-games.test.ts` (a game with a `live` runs it). The key is
+  accepted from sdk NEXT; the loader opens such a plugin in the next change (#1249 step 6, second half), and
+  until then `inspectPlugin` refuses it whole, so no half of one runs.
 - **GAMECODE-02** Wherever reviewed or pinned code is checked for a game, what is checked is
   the file that runs for that game, found by one function that takes the manifest and the game
-  (`liveFileFor`; built for the `code` answer alone, as a manifest has no `live` yet). The
+  (`liveFileFor`: a game's own `live` file, else the plugin's `code`). The
   Windows list of PC games (WINGAME-02, WINGAME-03) is one such place: it compares `liveCodeSha256` with
   that function's answer, so a manifest with an old reviewed `code` beside new `live` files could not
   pass on a file nobody runs. Held by: `windows-programs.test.ts` ("GAMECODE-02: a game whose file
   differs from the reviewed one is reported"), `live-file.test.ts` (the function), and
   `tests/live-file-scan.test.ts`, a scan that fails on `manifest.code` read anywhere but in that
   function (and `host/inspect.ts`, which loads the plugin's one file for no one game).
-- _GAMECODE-03 (not built) `live.file` keeps the manifest's plain file name rule, and two games never
+- **GAMECODE-03** `live.file` keeps the manifest's plain file name rule, and two games never
   name one file, letter case ignored, nor the asset code's or a WebAssembly module's. Held by: rows in
-  GAMECODE-01's table (`A.js` beside `a.js`, `../a.js`, `assets.js`)._
-- _GAMECODE-04 (not built) A manifest with `live` and no `minSdk`, or one older than the sdk that first
-  opens such files, is refused, by the build and by the core. A core from before says "This plugin needs
-  a newer Mabel" (SETTINGS-66, SETTINGS-147) and keeps the version it has. Held by: the schema's test,
-  and `minSdkProblemOfRaw` asked as sdk 0.58.0 (Mabel 2.5.0) about a built plugin by game._
+  `manifest-live.test.ts` (`A.js` beside `a.js`, `../a.js`, `assets.js`, a `.wasm`).
+- **GAMECODE-04** A manifest with `live` and no `minSdk`, or one older than the sdk that first
+  opens such files, is refused by the core (the build's side waits for step 7). A core from before says "This plugin needs
+  a newer Mabel" (SETTINGS-66, SETTINGS-147) and keeps the version it has. Held by: `manifest-live.test.ts`
+  (the schema, and `minSdkProblemOfRaw` asked as the sdk before about a built plugin by game) and
+  `live-files-sdk.test.ts` (`LIVE_FILES_SDK` is the version the change ships in).
 - _GAMECODE-05 (not built: the most are in the schema, `SourceFactsSchema` and `PluginFactsSchema`, held
   by `packages/sdk/src/host/source-facts.test.ts`; the test that every pinned manifest passes waits for
   the manifest's facts) The facts are plugin text and have a most, in the schema: 100 games a plugin;
@@ -121,13 +125,14 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   a game runs on" in `loader.test.ts`. There is no open to count until step 6) A game is opened when it is found running, or when its pack is asked for, and
   at no other time. The core decides when; the plugin can't. Held by: a test that names each caller that
   opens and counts the opens while the plugin list, permissions, disc search and map jobs are asked._
-- _GAMECODE-10 (not built) The bytes that are hashed at the open are the bytes that run: a file changed
+- **GAMECODE-10** The bytes that are hashed at the open are the bytes that run: a file changed
   since the start is refused, and never read a second time. Held by: a file replaced between the start and
-  the open, and one replaced during the open's read._
-- _GAMECODE-11 (not built) What an opened file describes must be that plugin, that one game, and sources
+  the open, and one replaced during the open's read (`open-game.test.ts`, `openGame`).
+- **GAMECODE-11** What an opened file describes must be that plugin, that one game, and sources
   equal in every fact to the manifest's, pin categories included. Otherwise that game is refused, with
   the reason in the log, and the plugin's other games go on. Held by: a table with each fact changed in
-  turn, another game's pack, two packs, and none._
+  turn, another game's pack, two packs, and none (`open-game.test.ts`). The log line and the other games
+  going on are the caller's, in the next change.
 - _GAMECODE-12 (not built) A game's file is opened, and every fact compared, before the core opens the
   game's memory for that plugin (`openMemory`), in every reader: the launch wrapper, the direct attach,
   the emulator and program readers on Windows, and RetroArch's network commands. The core's own look at
