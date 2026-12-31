@@ -46,11 +46,16 @@ as proposed, pictures field empty". Part B (what the website and the app draw fr
 The maintainer decided on 2026-12-26: "the stars are worked out from the feature list, never
 typed in". One sdk function, `supportStars`, serves the site, the README table and the gap table.
 
-- **SUPPORT-11** A feature is `yes` (1), `partial` (0.5), `no` (0) or `na` (left
-  out). A group's share is its features' mean, and the score is the groups' shares weighted Map 50,
-  Items 15, Missions 15, Manual 15, Chat 5. A group whose features are all `na` drops out
-  and the others are scaled up to fill its weight.
-- **SUPPORT-12** The score gives stars: 5 at 95%, 4.5 at 88%, 4 at 78%, 3.5 at 68%, 3 at 56%, 2.5
+- **SUPPORT-11** A feature is `yes` (1), `partial` (0.5), `no` (0) or `na` (left out of the
+  total). Each feature is worth a fixed number of points: its group's weight divided by all of that
+  group's features (Map 50, Items 15, Missions 15, Manual 15, Chat 5, so a Map feature is worth
+  50/32), whether or not the game has it. The score is the points a game earns over the points of
+  the features it has: a feature the game doesn't have (`na`) leaves the total, and nothing is
+  scaled up to fill its group, so the others are worth what they always were. A record with no `na`
+  scores as it did under the old rule (the groups' mean shares, weighted); one with `na` can score
+  a little differently. A group whose features are all `na` has no points in the total. Held by:
+  `support-stars.test.ts`.
+- **SUPPORT-12** The score (points earned over points possible, SUPPORT-11) gives stars: 5 at 95%, 4.5 at 88%, 4 at 78%, 3.5 at 68%, 3 at 56%, 2.5
   at 45%, 2 at 34%, 1.5 at 23%, 1 at 12%, 0.5 for anything above 0, else 0. A score exactly at a
   cut-off earns it; just under does not. The weights and cut-offs are named constants in one module.
 - **SUPPORT-13** A game gets 5 stars only with a `playthrough` in its record (a real date, a full
@@ -96,9 +101,10 @@ The maintainer decided on 2026-12-26 (issue 427): 66 ids, each its own entry, ev
   old flags the code check compares (`yes` and `partial` are true), so a `partial` feature the pack
   has passes.
 - **SUPPORT-24** A `partial` needs a `note` in words for players. A `yes` on an id no pack can show
-  (`readFromPack` false) needs a `seen` saying where it was looked at. What the app gives every
-  game (`map.notes`, `map.follow`) is filled in as `yes` by the sdk, and a file may not say
-  otherwise.
+  (`readFromPack` false) needs a `seen` saying where it was looked at, until the proof check is on
+  (SUPPORT-33): a `proof` (SUPPORT-30) then stands in for `seen` on a `yes` or a `partial` that
+  code can't count. What the app gives every game (`map.notes`, `map.follow`) is filled in as
+  `yes` by the sdk, and a file may not say otherwise.
 - **SUPPORT-25** `supportGroups` lists every id by group in the list's order, `na` left out; a `no`
   reads "not yet", a `partial` shows its note, and each group is counted ("Map 27 of 32").
 - **SUPPORT-26** `move-support` does not stop on a YAML with `items: partial`, which has no words
@@ -117,3 +123,39 @@ The maintainer decided on 2026-12-26 (issue 427): 66 ids, each its own entry, ev
   both a game's timeline (Majora's Mask's three days) and a list of best results per level
   (Doom). One entry, not two, because the record's 66 ids are fixed (SUPPORT-22) and the old
   `panels.timelines` flag the code check compares is one flag.
+
+## Proof
+
+The maintainer decided on 2026-12-31 ("perhaps we need documented proof or a reference test for
+each point then? so its harder to game?"): a mark code can't count carries its proof, and with no
+proof it reads `no`. This part holds the proof's shape and the function that applies it. The
+score does not use it yet (SUPPORT-34): a repo meets the check when it takes the sdk that turns it on.
+
+- **SUPPORT-30** A feature's entry may carry a `proof`, optional so a record without one still
+  loads. It is `{ kind: 'test', file, name, ranWithPlayersDisc? }` or `{ kind: 'look', date, on:
+  { point, device }, by, pluginVersion }`, and nothing else: another kind, or a key the kind
+  doesn't have, is refused, naming the id. Held by: `support-proof.test.ts`.
+- **SUPPORT-31** A test proof's `file` is a plain path inside the repo (no `..`, no leading `/` or
+  `~`, no backslash) and not a picture; `name` is the test's exact name. A `ranWithPlayersDisc` is
+  `{ date, pluginVersion }`: a real day and a version written `x.y.z`.
+- **SUPPORT-32** A look proof's `date` is a real day, `pluginVersion` is written `x.y.z`, and its
+  `point`, `device` and `by` are read by players, so they are held to SUPPORT-27's rules for
+  `seen` (no file, spec id or working word) and may not name a picture file either: no screenshot
+  of a game is committed (SUPPORT-07).
+- **SUPPORT-33** `markWithProof` returns the mark the rules give: a `yes` or `partial` with no proof
+  reads `no`, and says why; what the app gives every game and what the code already reads from the
+  pack (`readFromPack`) need none; `no` and `na` stay as they are.
+- **SUPPORT-34** The score does not read proofs: a record with none scores the same as before this
+  change. `applyProofs` returns the record with every mark as `markWithProof` gives it, for the
+  caller that has the check on, and the stars read that.
+- **SUPPORT-35** A test proof holds only when the injected reader (`file` and `name` in; `exists`,
+  `skipped`, `game`, `needsPlayersDisc` out) says the test exists, is not skipped and belongs to
+  this game; any of the three failing reads `no`, naming which. A test that needs the player's own
+  disc holds only with a `ranWithPlayersDisc`.
+- **SUPPORT-36** A proof older than a change to what it proves reads `no`: a look's `pluginVersion`,
+  and a disc test's recorded `pluginVersion`, must not be older than the version in which the
+  feature last changed (given by the caller). An ordinary test is run by every check and has no
+  age.
+- **SUPPORT-37** A look holds only when its day is not after today (given to the function) and its
+  words pass SUPPORT-32 when the function reads them again, for a record built by hand rather than
+  parsed.
