@@ -2,7 +2,7 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.18.0",
+    "version": "0.19.0",
     "sdkApi": 5,
     "minSdk": "0.59.0",
     "games": [
@@ -537,6 +537,93 @@
                 }
             ],
             "mapsSince": "0.17.0"
+        },
+        {
+            "id": "final-fantasy-viii",
+            "title": "Final Fantasy VIII",
+            "aliases": [
+                "ff8"
+            ],
+            "mapsSince": "0.19.0",
+            "inputs": [
+                {
+                    "label": "Final Fantasy VIII (US Discs 1 to 4, SLUS-00892 / 00908 / 00909 / 00910)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-00892.0c172592",
+                    "name": "SLUS-00892 (Final Fantasy VIII US Disc 1)",
+                    "kind": "image",
+                    "sha1": "5028a4f815a50d6ffe16f9c3e44ec6235a81f3f5"
+                },
+                {
+                    "id": "SLUS-00908.0c172592",
+                    "name": "SLUS-00908 (Final Fantasy VIII US Disc 2)",
+                    "kind": "image",
+                    "sha1": "2af26ce916c1b5bbb74fbacb0a8ca1a5171dc510"
+                },
+                {
+                    "id": "SLUS-00909.0c172592",
+                    "name": "SLUS-00909 (Final Fantasy VIII US Disc 3)",
+                    "kind": "image",
+                    "sha1": "9417003499803d9a9c3d26783570a967b0e4fba2"
+                },
+                {
+                    "id": "SLUS-00910.0c172592",
+                    "name": "SLUS-00910 (Final Fantasy VIII US Disc 4)",
+                    "kind": "image",
+                    "sha1": "68a3e8e96eb63018f728014a8044959bcb1b2272"
+                }
+            ]
+        },
+        {
+            "id": "spyro-the-dragon",
+            "title": "Spyro the Dragon",
+            "aliases": [
+                "spyro1"
+            ],
+            "inputs": [
+                {
+                    "label": "Spyro the Dragon (US, SCUS-94228)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SCUS-94228.c56eb4ee",
+                    "name": "SCUS-94228 (Spyro the Dragon US)",
+                    "kind": "image",
+                    "sha1s": [
+                        "cf3ce6bedeb89dfbc40990336180f3b9b0f40d9f",
+                        "1e08ae8df01acf7ee5d9cb6931b5f8c1bc905fcb"
+                    ]
+                }
+            ],
+            "mapsSince": "0.19.0"
         }
     ],
     "credits": [
@@ -641,6 +728,11 @@
             "url": "https://github.com/RodrigoFNascimento/retro-save-docs"
         },
         {
+            "name": "open-spyro (theMagicalKarp)",
+            "for": "Spyro the Dragon: the decompilation its addresses, its levels' layout and its rules were read from",
+            "url": "https://github.com/theMagicalKarp/open-spyro"
+        },
+        {
             "name": "RetroArch",
             "for": "the emulator the plugin reads live on the PC, with its PS1 cores",
             "url": "https://github.com/libretro/RetroArch"
@@ -686,10 +778,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "5adcc4ba709769e22aa29443868462304ef43a7b409ce02b3a74b2e73b987cb6"
+        "sha256": "ceed2f56959800f0f7449f6801917640495559521216b1f3dca47bd1a2cd73bc"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "f168c3f38ee1d5df1d2785f30c785b9bcb718d64d55c10dd17621acf1183c404"
+        "sha256": "ded57892337e685222ee3a7feb82e950d2893adada742116e5e1d7154bfec919"
     }
 }
