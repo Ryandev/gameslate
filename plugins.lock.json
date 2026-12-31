@@ -18,9 +18,9 @@
     {
       "id": "gamecube",
       "repo": "mabelguide/mabelguide-gamecube",
-      "version": "0.10.1",
-      "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.10.1/gamecube-0.10.1.zip",
-      "sha256": "6c7a07c8349b434e9d0fdf3e03acc2bf2cac64ce275e68a469a146b68f4f14c4"
+      "version": "0.11.0",
+      "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.11.0/gamecube-0.11.0.zip",
+      "sha256": "139cf7a6655fc759b9ca325ab2f8d969126c1e7f5913283039210452ba782d3a"
     },
     {
       "id": "hollow-knight",
