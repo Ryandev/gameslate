@@ -270,6 +270,10 @@ feat(web): the Map
             expect(r.stderr).toContain(`no ${DOWNLOAD_PICTURE}`);
         }
         expect(fs.existsSync(out)).toBe(false);
+        /* and said before the tag, when it is checked */
+        const checked = run('check', '2.5.0');
+        expect([checked.status, checked.stdout]).toEqual([1, '']);
+        expect(checked.stderr).toContain(`no ${DOWNLOAD_PICTURE}`);
     });
 
     it('RELPAGE-15: the picture is here, and the Linux line is the README’s', () => {

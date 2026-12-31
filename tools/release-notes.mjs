@@ -259,14 +259,15 @@ export function notesProblems(notes, facts) {
     return [...problems, ...staleProblems(notes, facts), ...mapsProblems(notes, facts)];
 }
 
-const sorted = sections =>
+/** The headings' order wherever they are shown: by name. */
+export const byName = sections =>
     [...sections].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
 
 /** The notes as plain text: the core's tag message, which Settings shows as written (UPDATES-19). */
 export function plainText(notes) {
     const parts = [/[.!?]$/.test(notes.title) ? notes.title : `${notes.title}.`];
     if (notes.doFirst) parts.push(`Do this first: ${notes.doFirst}`);
-    for (const { name, bullets } of sorted(notes.sections))
+    for (const { name, bullets } of byName(notes.sections))
         parts.push([`${name}:`, ...bullets.map(b => `- ${b}`)].join('\n'));
     if (notes.nothing) parts.push(`Nothing you'll notice: ${notes.nothing}`);
     return `${parts.join('\n\n')}\n`;
@@ -336,7 +337,7 @@ const installPart = ({ setupUrl, linuxLine, pictureUrl }) => [
 export function pageBody(notes, release) {
     const parts = release.install ? installPart(release.install) : [];
     if (notes.doFirst) parts.push(`**Do this first:** ${asMarkdown(notes.doFirst)}`);
-    for (const { name, bullets } of sorted(notes.sections))
+    for (const { name, bullets } of byName(notes.sections))
         parts.push(
             `### ${asMarkdown(name)}\n\n${bullets.map(b => `- ${asMarkdown(b)}`).join('\n')}`,
         );

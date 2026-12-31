@@ -34,6 +34,7 @@ export interface InstallWays {
     setupUrl: string;
     linuxLine: string;
 }
+export function byName<T extends { name: string }>(sections: readonly T[]): T[];
 export function installWays(release: { slug: string; version: string }): InstallWays;
 export function pageBody(
     notes: ReleaseNotes,

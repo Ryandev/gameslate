@@ -5,25 +5,24 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { installWays, parseNotes } from '../release-notes.mjs';
-import { NEVER_RELEASED, notesFile } from '../release-page.mjs';
+import { byName, installWays, parseNotes } from '../release-notes.mjs';
+import { notesFile } from '../release-page.mjs';
 import { icon } from './icons.mjs';
 import { NAME, REPO_URL, esc, to } from './shell.mjs';
+import { isVersion } from './support.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const read = (root, rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const SLUG = new URL(REPO_URL).pathname.slice(1);
 
 /** The version offered: the release the support data names. Between releases that is `main`, which the site
- * is never published with (SITE-28), so a look at such a build offers package.json's. */
+ * is never published with (SITE-52), so a look at such a build offers package.json's. */
 export function offeredVersion(release, root = ROOT) {
     const version =
         release === 'main'
             ? JSON.parse(read(root, 'package.json')).version
-            : /^v(\d+\.\d+\.\d+)$/.exec(release)?.[1];
-    if (!version) throw new Error(`the support data names no release: "${release}"`);
-    if (Object.hasOwn(JSON.parse(read(root, NEVER_RELEASED)), `v${version}`))
-        throw new Error(`v${version} was never released, so the site can't offer it`);
+            : release.startsWith('v') && release.slice(1);
+    if (!isVersion(version)) throw new Error(`the support data names no release: "${release}"`);
     return version;
 }
 
@@ -34,7 +33,7 @@ const ul = bullets => `<ul>${bullets.map(b => `<li>${esc(b)}</li>`).join('')}</u
 const whatsNew = ({ doFirst, sections, nothing }) =>
     [
         doFirst && `<p><b>Do this first:</b> ${esc(doFirst)}</p>`,
-        ...sections.map(({ name, bullets }) => `<h3>${esc(name)}</h3>${ul(bullets)}`),
+        ...byName(sections).map(({ name, bullets }) => `<h3>${esc(name)}</h3>${ul(bullets)}`),
         nothing && `<p>Nothing you’ll notice: ${esc(nothing)}</p>`,
     ]
         .filter(Boolean)

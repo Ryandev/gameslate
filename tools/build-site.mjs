@@ -39,6 +39,11 @@ const write = (rel, text) => {
     fs.writeFileSync(file, text);
 };
 const support = readSupport();
+console.log(
+    process.env.MABEL_SITE_PUBLISH
+        ? `the site offers ${support.release}, the newest release that is out`
+        : `the site offers ${support.release}, by the support data kept here: GitHub wasn't asked what is out. Not fit to publish.`,
+);
 const app = { readsEmulators: await readsEmulatorsOnWindows() };
 const pictures = readPictures();
 

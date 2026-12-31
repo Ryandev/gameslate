@@ -11,7 +11,7 @@ import { BROWSERS, DEMO_MB, PLUGIN_COMMAND, renderSitePage } from '../tools/site
 import { notReady } from '../tools/site/ready.mjs';
 import { renderFaqPage } from '../tools/site/faq.mjs';
 import { getPopup, offeredVersion } from '../tools/site/get.mjs';
-import { parseNotes } from '../tools/release-notes.mjs';
+import { byName, parseNotes } from '../tools/release-notes.mjs';
 import * as shell from '../tools/site/shell.mjs';
 import { renderSohPage } from '../tools/site/soh.mjs';
 import { readSupport } from '../tools/site/support.mjs';
@@ -298,17 +298,16 @@ describe('the popup that gets it', () => {
     const version = support.release.slice(1);
     const at = (rel: string) => `https://github.com/mabelguide/mabelguide/${rel}`;
 
-    /* a repo with the notes of two releases, the second not out */
+    /* a repo with the notes of two releases, the second main's own */
     const withRepo = (check: (root: string) => void) => {
         const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-site-get-'));
         try {
             fs.mkdirSync(path.join(root, 'release-notes'));
             const put = (rel: string, body: string) => fs.writeFileSync(path.join(root, rel), body);
             put('package.json', '{"version":"9.1.0"}');
-            put('release-notes/never-released.json', '{ "v9.0.1": "its run failed" }');
             put(
                 'release-notes/9.0.0.md',
-                '# T\n\nDo this first: Unpack <it>.\n\n## Chat & more\n\n- One.\n- Two.\n\nLeft out: a: b\nLessons: c\n',
+                '# T\n\nDo this first: Unpack <it>.\n\n## The Map\n\n- It opens.\n\n## Chat & more\n\n- One.\n- Two.\n\nLeft out: a: b\nLessons: c\n',
             );
             put('release-notes/9.1.0.md', "# T\n\nNothing you'll notice: a rename.\n");
             check(root);
@@ -340,20 +339,24 @@ describe('the popup that gets it', () => {
             name: words(h),
             bullets: [...(h.nextElementSibling?.children ?? [])].map(words),
         }));
-        expect(said).toEqual(sections);
+        /* in the order of its page on GitHub: by name */
+        expect(said).toEqual(byName(sections));
         expect(shown.querySelectorAll('img, iframe, link, script, style, [style]')).toHaveLength(0);
         expect(shown.textContent).not.toMatch(/Left out|Lessons|promise/i);
     });
 
-    it('SITE-50: offers no release that isn’t out, and shows what to do first or that there is nothing', () => {
+    it('SITE-50: takes only a release’s name, puts the headings in the order GitHub has, and shows what to do first or that there is nothing', () => {
         withRepo(root => {
             const first = popup(getPopup('v9.0.0', root));
             expect(words(first.querySelector('.new + p'))).toBe('Do this first: Unpack <it>.');
-            expect(words(first.querySelector('.new ~ h3'))).toBe('Chat & more');
+            expect([...first.querySelectorAll('.new ~ h3')].map(words)).toEqual([
+                'Chat & more',
+                'The Map',
+            ]);
             expect(first.textContent).not.toMatch(/Left out|Lessons/);
-            expect(() => getPopup('v9.0.1', root)).toThrow(/v9\.0\.1 was never released/);
-            expect(() => offeredVersion('9.0.0', root)).toThrow(/names no release/);
-            /* never published so (SITE-28) */
+            for (const name of ['9.0.0', 'v9.0', 'v9.0.0"><b>'])
+                expect(() => offeredVersion(name, root)).toThrow(/names no release/);
+            /* never published so (SITE-52) */
             expect(words(popup(getPopup('main', root)).querySelector('.new + p'))).toBe(
                 'Nothing you’ll notice: a rename.',
             );
@@ -416,18 +419,12 @@ describe('the page about the warning', () => {
 
 describe('whether it may be published', () => {
     const fine = {
-        release: 'v2.5.0',
-        version: '2.5.0',
         readsEmulators: true,
         missingPictures: [],
     };
 
-    it('SITE-28: only with the release’s own support data, and once Windows reads PlayStation games, and with the tabs’ pictures', () => {
+    it('SITE-28: only once Windows reads PlayStation games, with the tabs’ pictures', () => {
         expect(notReady(fine)).toEqual([]);
-        expect(notReady({ ...fine, release: 'main' })).toHaveLength(1);
-        expect(notReady({ ...fine, release: 'v2.4.2' })[0]).toMatch(
-            /support-refresh\.mjs v2\.5\.0/,
-        );
         expect(notReady({ ...fine, readsEmulators: false })[0]).toMatch(/PlayStation/);
         expect(notReady({ ...fine, missingPictures: ['tab-map.webp'] })[0]).toMatch(
             /tab-map\.webp/,
