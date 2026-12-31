@@ -30,7 +30,8 @@ export const SAFETY_URL = {
     leaves: `${SAFETY_DOC}#what-else-leaves-your-pc`,
     updates: `${SAFETY_DOC}#how-updates-are-checked`,
 };
-export const WINDOWS_URL = `${REPO_URL}#install`;
+export const WINDOWS_URL =
+    'https://github.com/mabelguide/mabelguide/blob/main/docs/install-windows.md';
 export const PLUGIN_GUIDE_URL = `${REPO_URL}/tree/main/packages/sdk#readme`;
 export const SOH_REPO_URL = `${REPO_URL}-shipofharkinian`;
 export const DISCORD_URL = 'https://discord.gg/nb8NW72Skd';

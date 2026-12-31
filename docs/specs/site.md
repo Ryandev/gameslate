@@ -51,8 +51,9 @@ one wins). `tools/build-site.mjs` writes it all from `tools/site/`.
   replaced `details/`. An answer is the plain answer first and only what a player needs. The exact
   facts it had are in the repository, where they are kept once and held by the same tests, and the
   answer links them: what is read, fetched and sent and how updates are checked in `docs/safety.md`,
-  what Windows reads in the README's "Install". The AI statement and its figures are in the README's
-  "How AI is used here", which the short answer doesn't link. Opening one question leaves the others as they are, so answers can be compared.
+  what Windows reads in `docs/install-windows.md`. The AI statement and its figures
+  are in `docs/how-ai-is-used.md`, which the short answer doesn't link. Opening one question leaves
+  the others as they are, so answers can be compared.
 - **The release is the one the page speaks of.** `main` runs ahead of what a player downloads, so what
   is published is made from a release's support data (SITE-12, SITE-28).
 - **The Ship of Harkinian page is read against its plugin** at the version `READ_AGAINST` names
@@ -146,7 +147,7 @@ None. No page has a form, stores anything or loads anything from another address
   doesn't, and the PC games whose records have a
   Windows build that was run and checked, which are those on the core's list of Windows programs, each version. A build nobody has run is in the game's table as untested, and Windows stays "missing". A game's Windows
   mark reads "in testing" or "missing". `faq/`, "Does it work on Windows?", names both and says which
-  PlayStation game was tried; the README's "Install" says the rest (health bars, mods, what wasn't watched).
+  PlayStation game was tried; `docs/install-windows.md` says the rest (health bars, mods, what wasn't watched).
 - **SITE-12** `tools/site/support.json` is the support data of the release it names: `v` and
   `package.json`'s version, or `main` between releases. Where a release's tag is in the checkout, its
   plugin ids and versions are the tag's `plugins.lock.json`'s. `tools/site/support-refresh.mjs` writes it
@@ -176,7 +177,7 @@ None. No page has a form, stores anything or loads anything from another address
 - **SITE-16** `shipofharkinian/` says: the versions of Ship of Harkinian and 2 Ship 2 Harkinian seen
   working, each with its system, from the data; that no other version is read and randomizer files are
   not supported; what it shows; what it does not track yet; and how to report a problem.
-- **SITE-17** The README's "How AI is used here" says that most of Mabel is written with AI (Claude
+- **SITE-17** `docs/how-ai-is-used.md` says that most of Mabel is written with AI (Claude
   Code, Anthropic's coding assistant); that commits carry a `Co-Authored-By: Claude` line; that the
   maintainer directs the work and approves each release; what stands between AI-written code and
   a release; that this does not mean the code is free of mistakes; and that the hint chat is an AI
