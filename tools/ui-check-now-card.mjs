@@ -10,22 +10,20 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
-import { chromium, webkit } from 'playwright';
 import { contrast } from './css-colour.mjs';
-import { WEBKIT_PATH_ENV, launchWebkit } from './demo-webkit.mjs';
 import { builtStylesheet } from './ui-check-built-css.mjs';
+import {
+    arg,
+    ASSETS,
+    bundleScene,
+    FONT,
+    inEachEngine,
+    openScene,
+    ROOT,
+    typefaceLoaded,
+} from './ui-check-scene.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const ASSETS = path.join(ROOT, 'packages/web/dist/assets');
-const FONTS = path.join(ROOT, 'packages/web/dist/fonts');
 const SRC_SHELL_CSS = path.join(ROOT, 'packages/web/src/panels/settings-shell.css');
-const SITE = 'http://settings.test';
-const arg = name => {
-    const at = process.argv.indexOf(name);
-    return at > 0 ? process.argv[at + 1] : undefined;
-};
 const WINDOWS = [
     { width: 320, height: 568, stacked: true },
     { width: 360, height: 780, stacked: true },
@@ -36,7 +34,6 @@ const TAP_PX = 44;
 const BUTTON_GAP_PX = 8;
 const TEXT_CONTRAST = 4.5;
 const EDGE_CONTRAST = 3;
-const FONT = 'Plus Jakarta Sans';
 
 /* what the card is asked to say, and the words and buttons it must then hold */
 const ADD = 'Add a phone or tablet';
@@ -110,25 +107,6 @@ window.mountCard = name => {
     ));
 };
 `;
-
-async function script() {
-    const out = await build({
-        stdin: { contents: ENTRY, resolveDir: ROOT, loader: 'tsx', sourcefile: 'now-card.tsx' },
-        bundle: true,
-        write: false,
-        format: 'iife',
-        platform: 'browser',
-        jsx: 'automatic',
-        define: {
-            'process.env.NODE_ENV': '"production"',
-            __MABEL_VERSION__: '"check"',
-            'import.meta.env.BASE_URL': '"/"',
-        },
-        loader: { '.svg': 'dataurl', '.png': 'dataurl' },
-        logLevel: 'silent',
-    });
-    return out.outputFiles[0].text;
-}
 
 /** In the page: the card, its lines and buttons as drawn, and the strip above it. */
 const measure = () => {
@@ -227,41 +205,12 @@ function judgeDrawing(m, want, stacked) {
     return out;
 }
 
-async function openPage(browser, win, { sheet, live }) {
-    const page = await browser.newPage({
-        viewport: { width: win.width, height: win.height },
-        deviceScaleFactor: 2,
-    });
-    await page.route(`${SITE}/**`, route => {
-        const { pathname } = new URL(route.request().url());
-        if (pathname.startsWith('/fonts/'))
-            return route.fulfill({ path: path.join(FONTS, path.basename(pathname)) });
-        if (pathname.startsWith('/api/'))
-            return route.fulfill({ json: { updater: false }, status: 200 });
-        return route.fulfill({
-            contentType: 'text/html',
-            body: `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/fonts/fonts.css"><style>${sheet}</style></head><body></body></html>`,
-        });
-    });
-    await page.goto(`${SITE}/`);
-    await page.addScriptTag({ content: live });
-    return page;
-}
-
 /** One case on one page: what is wrong with it. */
 async function checkCase(page, want, win, shot) {
     await page.evaluate(name => window.mountCard(name), want.name);
-    await page.evaluate(
-        font =>
-            Promise.all(['400', '600', '700'].map(w => document.fonts.load(`${w} 20px "${font}"`))),
-        FONT,
-    );
+    const loaded = await typefaceLoaded(page);
     await page.waitForTimeout(100);
     if (shot) await page.screenshot({ path: shot });
-    const loaded = await page.evaluate(
-        font => [...document.fonts].some(f => f.family.includes(font) && f.status === 'loaded'),
-        FONT,
-    );
     const m = await page.evaluate(measure);
     if (m.head === null) return ['no card'];
     return [
@@ -274,44 +223,33 @@ async function checkCase(page, want, win, shot) {
 async function main() {
     const made = {
         sheet: builtStylesheet(ASSETS, SRC_SHELL_CSS) + (arg('--and-css') ?? ''),
-        live: await script(),
+        live: await bundleScene(ENTRY, 'now-card.tsx'),
+        api: { '/api/updates': { updater: false } },
     };
     const out = arg('--out');
     if (out) fs.mkdirSync(out, { recursive: true });
-    /* in a remote demo the laptop's WebKit takes one client, the demo's own (REMOTE-12) */
-    const engines = [
-        ['chromium', () => chromium.launch()],
-        ...(process.env[WEBKIT_PATH_ENV] ? [] : [['webkit', () => launchWebkit(webkit)]]),
-    ];
     const failures = [];
     let measured = 0;
-    for (const [engine, launch] of engines) {
-        const browser = await launch();
-        try {
-            for (const win of WINDOWS) {
-                const page = await openPage(browser, win, made);
-                for (const want of CASES) {
-                    const at = `${engine}-${win.width}-${want.name}`;
-                    const shot = out && path.join(out, `card-built-${at}.png`);
-                    const wrong = await checkCase(page, want, win, shot);
-                    failures.push(...wrong.map(w => `${at}: ${w}`));
-                    measured++;
-                }
-                await page.close();
+    const engines = await inEachEngine(async (browser, engine) => {
+        for (const win of WINDOWS) {
+            const page = await openScene(browser, win, made);
+            for (const want of CASES) {
+                const at = `${engine}-${win.width}-${want.name}`;
+                const shot = out && path.join(out, `card-built-${at}.png`);
+                const wrong = await checkCase(page, want, win, shot);
+                failures.push(...wrong.map(w => `${at}: ${w}`));
+                measured++;
             }
-        } finally {
-            await browser.close();
+            await page.close();
         }
-    }
+    });
     if (failures.length > 0) {
         console.error(
             `ui-check-now-card (SETTINGS-896 to 900): ${failures.length} failures\n  ${failures.join('\n  ')}`,
         );
         process.exit(1);
     }
-    console.log(
-        `ui-check-now-card: ${measured} cards measured in ${engines.map(e => e[0]).join(' and ')}`,
-    );
+    console.log(`ui-check-now-card: ${measured} cards measured in ${engines.join(' and ')}`);
 }
 
 await main();

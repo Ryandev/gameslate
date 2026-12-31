@@ -298,6 +298,21 @@ function stillTold(told: string | null | undefined, on: boolean, pressed: boolea
     return told && !on && !pressed ? [told] : [];
 }
 
+/** The card's title. Opened from the small button, which goes as it opens, it takes the focus the
+ * button had, so the keyboard, a pad and a screen reader go on from the card and not from the top of
+ * the page (FIRSTRUN-01). */
+function CardTitle({ opened }: { opened: boolean }) {
+    const title = useRef<HTMLHeadingElement>(null);
+    useEffect(() => {
+        if (opened) title.current?.focus();
+    }, [opened]);
+    return (
+        <h2 ref={title} tabIndex={-1}>
+            {CONNECT_LABEL}
+        </h2>
+    );
+}
+
 /** What the PC's page offers a player: the button with what it does said first, or, once pressed
  * (or while the network is on already), the code. The empty page offers a small button that opens
  * it (`small`; so does any page once a device is paired), and the whole card says what the press
@@ -354,7 +369,7 @@ function PcCard(props: {
     if (view === undefined)
         return refused === null ? null : (
             <section className="connect-card" data-connect-card="" aria-label={CONNECT_LABEL}>
-                <h2>{CONNECT_LABEL}</h2>
+                <CardTitle opened={opened} />
                 <Problems lines={lines} />
                 <button type="button" className="tool-btn" onClick={refresh}>
                     Try again
@@ -363,7 +378,7 @@ function PcCard(props: {
         );
     return (
         <section className="connect-card" data-connect-card="" aria-label={CONNECT_LABEL}>
-            <h2>{CONNECT_LABEL}</h2>
+            <CardTitle opened={opened} />
             {view.lan ? (
                 <Code
                     network={network}

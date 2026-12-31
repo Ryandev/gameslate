@@ -1,0 +1,192 @@
+#!/usr/bin/env node
+/*
+ * Offline check of the no-game page (docs/specs/shell.md, SHELL-57, 77, 78, 81; first-run.md,
+ * FIRSTRUN-01), in the built CSS with
+ * the app's own typeface, in Chromium and WebKit, on two phones and an iPad: every question is opened
+ * in turn, and every control is a finger's size, clear of the next one, inside the window and with its
+ * words unbroken. `--out <folder>` keeps a picture of each; `--and-css <rules>` adds rules to the built
+ * CSS, to prove that a breakage fails. Run `yarn build:web` first.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { builtStylesheet } from './ui-check-built-css.mjs';
+import {
+    arg,
+    ASSETS,
+    bundleScene,
+    FONT,
+    inEachEngine,
+    openScene,
+    ROOT,
+    typefaceLoaded,
+} from './ui-check-scene.mjs';
+
+const SRC_CSS = path.join(ROOT, 'packages/web/src/styles.css');
+const WINDOWS = [
+    { width: 360, height: 780 },
+    { width: 412, height: 915 },
+    { width: 820, height: 1180 },
+];
+const TAP_PX = 44;
+/* a word's letters stand closer than this; the space a flex gap puts between two halves is 6 px */
+const LETTER_GAP_PX = 2;
+
+const NO_GAME = ['Is my game supported?', 'How do I set up Mabel with my game?', 'Still stuck?'];
+
+const ENTRY = `
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import { NoGameSteps } from './packages/web/src/banners/NoGameSteps.tsx';
+import { NetworkProvider } from './packages/web/src/panels/NetworkSwitch.tsx';
+
+const PC = { asker: 'pc', devices: [], pending: [], main: 'pc' };
+const SCENES = {
+    'no-game': () => <NoGameSteps pairing={PC} away={0} />,
+};
+let root;
+window.mountScene = name => {
+    root?.unmount();
+    document.body.replaceChildren();
+    const host = document.createElement('div');
+    host.id = 'root';
+    document.body.append(host);
+    root = createRoot(host);
+    flushSync(() => root.render(<NetworkProvider told={null}>{SCENES[name]()}</NetworkProvider>));
+};
+`;
+
+const network = pcOs => ({
+    lan: false,
+    fixed: false,
+    link: null,
+    pcOs,
+    windowsGames: true,
+    here: true,
+    problem: null,
+});
+
+/** In the page: every control on it, and the halves of a word that stand apart. */
+const measure = () => {
+    const box = r => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+    const controls = [...document.querySelectorAll('button, a')];
+    /* two texts side by side with no space written between them: how far apart they are drawn */
+    const split = el => {
+        const walk = document.createTreeWalker(el, window.NodeFilter.SHOW_TEXT);
+        const texts = [];
+        while (walk.nextNode()) texts.push(walk.currentNode);
+        return texts.slice(1).flatMap((next, i) => {
+            const before = texts[i];
+            if (/\s$/.test(before.data) || /^\s/.test(next.data)) return [];
+            const of = node => {
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                return [...range.getClientRects()];
+            };
+            const [a, b] = [of(before).at(-1), of(next)[0]];
+            return a && b && Math.abs(a.top - b.top) < 4 ? [b.left - a.right] : [];
+        });
+    };
+    return {
+        width: document.documentElement.clientWidth,
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+        controls: controls.map(el => ({
+            text: el.textContent.trim(),
+            box: box(el.getBoundingClientRect()),
+            gaps: split(el),
+        })),
+        open: [...document.querySelectorAll('[aria-expanded="true"]')].map(b =>
+            b.textContent.trim(),
+        ),
+    };
+};
+
+const apart = (a, b) =>
+    a.right <= b.left + 0.5 ||
+    b.right <= a.left + 0.5 ||
+    a.bottom <= b.top + 0.5 ||
+    b.bottom <= a.top + 0.5;
+
+function judge(m, question) {
+    const out = [];
+    if (JSON.stringify(m.open) !== JSON.stringify([question]))
+        out.push(`the questions open are ${JSON.stringify(m.open)}`);
+    if (m.overflow > 0) out.push(`the page is ${m.overflow}px wider than the window`);
+    m.controls.forEach((c, i) => {
+        const [w, h] = [c.box.right - c.box.left, c.box.bottom - c.box.top];
+        if (w < TAP_PX - 0.5 || h < TAP_PX - 0.5)
+            out.push(`"${c.text}" is ${w.toFixed(0)}x${h.toFixed(0)}px to tap`);
+        if (c.box.left < 0 || c.box.right > m.width) out.push(`"${c.text}" leaves the window`);
+        for (const gap of c.gaps)
+            if (gap > LETTER_GAP_PX)
+                out.push(`"${c.text}" is broken by a space of ${gap.toFixed(1)}px`);
+        for (const d of m.controls.slice(i + 1))
+            if (!apart(c.box, d.box)) out.push(`"${c.text}" lies over "${d.text}"`);
+    });
+    return out;
+}
+
+/** SHELL-81: the small Connect button is in the middle, and the card it opens takes the focus. */
+async function checkConnect(page) {
+    const out = [];
+    const off = await page.evaluate(() => {
+        const r = document.querySelector('.connect-small')?.getBoundingClientRect();
+        const whole = document.querySelector('.no-game-questions').getBoundingClientRect();
+        return r ? (r.left + r.right) / 2 - (whole.left + whole.right) / 2 : null;
+    });
+    if (off === null) return ['no small Connect button'];
+    if (Math.abs(off) > 1) out.push(`the Connect button is ${off.toFixed(0)}px off the middle`);
+    await page.click('.connect-small');
+    await page.waitForSelector('.connect-card');
+    const focus = await page.evaluate(() => document.activeElement?.textContent ?? '');
+    if (focus !== 'Connect a phone or tablet')
+        out.push(`the card opened with the focus on "${focus.slice(0, 40)}"`);
+    return out;
+}
+
+/** Opens each question of a scene in turn: what is wrong, by question. */
+async function checkScene(page, scene, questions, shotAt) {
+    const out = [];
+    await page.evaluate(name => window.mountScene(name), scene);
+    if (!(await typefaceLoaded(page))) out.push(`${FONT} was not loaded`);
+    await page.waitForTimeout(100);
+    for (const [i, question] of questions.entries()) {
+        await page.getByRole('button', { name: question, exact: true }).click();
+        const shot = shotAt(`${scene}-${i + 1}`);
+        if (shot) await page.screenshot({ path: shot, fullPage: true });
+        out.push(...judge(await page.evaluate(measure), question).map(w => `${question}: ${w}`));
+    }
+    return out;
+}
+
+async function main() {
+    const made = {
+        sheet: builtStylesheet(ASSETS, SRC_CSS) + (arg('--and-css') ?? ''),
+        live: await bundleScene(ENTRY, 'help.tsx'),
+    };
+    const out = arg('--out');
+    if (out) fs.mkdirSync(out, { recursive: true });
+    const failures = [];
+    const engines = await inEachEngine(async (browser, engine) => {
+        for (const win of WINDOWS) {
+            const at = `${engine}-${win.width}`;
+            const shotAt = name => out && path.join(out, `help-built-${at}-${name}.png`);
+            const page = await openScene(browser, win, {
+                ...made,
+                api: { '/api/network': network('other') },
+            });
+            const wrong = [
+                ...(await checkScene(page, 'no-game', NO_GAME, shotAt)),
+                ...(await checkConnect(page)),
+            ];
+            failures.push(...wrong.map(w => `${at}: ${w}`));
+            await page.close();
+        }
+    });
+    if (failures.length > 0) {
+        console.error(`ui-check-help: ${failures.length} failures\n  ${failures.join('\n  ')}`);
+        process.exit(1);
+    }
+    console.log(`ui-check-help: ${WINDOWS.length} widths measured in ${engines.join(' and ')}`);
+}
+
+await main();

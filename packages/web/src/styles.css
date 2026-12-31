@@ -1492,6 +1492,7 @@ html[data-input='pad'] [data-banners] .no-game-run .text-link-btn:focus {
     max-width: 30rem;
 }
 .no-game-page > .connect-small {
+    align-self: center;
     width: auto;
 }
 .no-game-head {
@@ -1573,7 +1574,11 @@ html[data-input='pad'] [data-banners] .no-game-run .text-link-btn:focus {
     font-size: 14px;
     font-weight: 600;
 }
+/* a finger's 44 px over and under the words, taking no more room than they do */
 .no-game-link {
+    display: inline-block;
+    padding: 13px 0;
+    margin: -13px 0;
     color: var(--accent-text);
     text-decoration: underline;
 }
