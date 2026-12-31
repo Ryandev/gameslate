@@ -9,6 +9,7 @@ import {
 } from './credits.js';
 import { gamesFileGrants } from './file-grants.js';
 import {
+    everyFileProblems,
     filePatternProblem,
     filePatternsProblem,
     MAX_FILE_GRANTS,
@@ -464,6 +465,7 @@ export const PluginManifestSchema = z
                 message: `a build's version needs minSdk ${BUILD_VERSION_SDK} or later`,
                 path: ['minSdk'],
             });
+        everyFileProblems(m.games, ctx, atLeast(m.minSdk, NO_EVERY_FILE_SDK));
         if (usesFiles && !atLeast(m.minSdk, FILES_SDK))
             ctx.addIssue({
                 code: 'custom',
@@ -498,6 +500,11 @@ export const PluginManifestSchema = z
                 path: ['minSdk'],
             });
     });
+
+/** The sdk from which a manifest (by its `minSdk`) may not ask for every file of a folder
+ * (FILES-45, FILES-46, #1182). A plugin made for an older sdk still loads (FILES-47). Written
+ * before that version is out. */
+export const NO_EVERY_FILE_SDK = '0.62.0';
 
 /** The sdk whose core first reads a game's `mapsSince` (SETTINGS-151); an older core's strict
  * schema refuses the key. */

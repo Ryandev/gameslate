@@ -252,6 +252,16 @@ lines of FILES-06 stay for the terminal, an install's preview and a game's page.
   A contract-5 plugin is refused by a contract-6 core, as a plugin of any other contract is
   (SETTINGS-50, SETTINGS-832): the previous contract no longer loads._
 
+- **FILES-45** (#1182) A manifest made for sdk 0.62.0 or later (its `minSdk`) is refused when a location's `files`
+  holds a pattern whose file name has no letter and no digit: `*`, `*.*`, `*_*`, `Bin64/*` and `*/*`. Nearly every
+  file has a dot, so `*.*` asks for every file as `*` does, and the player can judge it no better. The words name
+  the pattern and tell the author to name the kinds (`*.pak`) or the files. A pattern that names a start or an end
+  (`level*`, `*.pak`, `a*b`) is still allowed: Hollow Knight names numbered files as `hollow_knight_Data/level*`.
+- **FILES-46** (#1182) The same manifest is refused when a location names neither `files` nor `extensions`, which
+  FILES-12 reads as `*` (and `<sub>/*`): the words tell the author to list `files`.
+- **FILES-47** (#1182) A manifest for an older sdk (no `minSdk`, or one below 0.62.0) with such a pattern, or such a
+  location, still loads, and its page still puts "every file" first (FILES-34).
+
 ### The folder rule still comes first (`packages/daemon/src/game-folders/game-folders.ts`, `game-folders/disc-search.ts`)
 
 - **FILES-15** A declaration only narrows. The picked folder and every subfolder
@@ -472,6 +482,9 @@ first form left out. The pattern's text is unchanged; the folders it reaches are
 - **FILES-12..13:** a contract-5 manifest's derived patterns, with and without `extensions`;
   a plugin installed by URL under the folder-only wording lists its file lines at its next
   update.
+- **FILES-45..47:** `manifest.test.ts` ("no every file"): `*`, `*.*`, `*_*`, `Bin64/*` and the any-folder form refused naming the
+  pattern; `level*`, `*.pak` and a plain name allowed; a location with neither `files` nor `extensions` refused;
+  the same manifests with no `minSdk` or one below 0.62.0 still load.
 - **FILES-15..16:** a pattern matching `user.reg` in a prefix root hands nothing; a refused
   folder with an accepted grant stays refused; a subfolder a pattern names that leads to
   `~/.ssh` refuses the plugin; the disc search takes `*.cue` from a declaration and finds
