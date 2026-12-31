@@ -1175,6 +1175,7 @@ the recipe is written before the run and followed blind, and its screenshots are
 ```sh
 ssh "$MABEL_PC" .local/bin/gs-game press "<name>" "Cross"              # now: buttons and waits, no shots
 ssh "$MABEL_PC" .local/bin/gs-game recipe "<name>" <file.steps>        # a timed recipe; prints its run folder
+ssh "$MABEL_PC" .local/bin/gs-game recipe "<name>" <file.steps> <log>  # the same, with the reader's log for `wait until in_stage 90s`
 ssh "$MABEL_PC" .local/bin/gs-game save-import <PS3 save folder>        # a save into the headless RPCS3 profile
 ssh "$MABEL_PC" .local/bin/gs-game save-import <save.gci>               # a GameCube save onto the headless card
 ssh "$MABEL_PC" .local/bin/gs-game save-import <save.VMS>               # a Dreamcast save (its .VMI beside it) onto the headless VMU
@@ -1233,6 +1234,15 @@ the run prints each press and shot with its time from the start. There's no RAM 
 recipe: under `ptrace_scope=1` only the launch wrapper may ptrace the emulator. For a GameCube or
 Dreamcast game, dump the RAM beside the run instead (below); for the others, read memory through
 the daemon while the recipe holds the game still.
+
+**`wait until in_stage 90s`** waits until the game's reader says it is in that phase (`title`,
+`menu`, `loading`, `cutscene`, `in_stage`, `paused`), 90 s at most, and then stops the run with
+nothing more pressed. A load takes longer on one run than on the next, and a press on the clock
+then lands in the wrong place (Spyro, 2026-12-31). It reads the log that the program the game was
+started under writes (`gs-game headless "<name>" --under <reader>`), a line of JSON a sample,
+`{"state": {"phase": "in_stage"}}`, or `"state": null` for none; give its path after the recipe's.
+Only what is said after the step began counts. Without a log the recipe is refused before its
+first press.
 
 **A program that draws only when something changes** (a browser, a menu) needs a nudge for its
 picture: gamescope writes a screenshot with the next frame it draws, so on a still screen the file

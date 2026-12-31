@@ -657,6 +657,30 @@ describe('gs-game stop', () => {
     );
 
     it(
+        "hands a recipe the reader's log it is given, and refuses one that isn't there",
+        () => {
+            const h = home();
+            headlessGame(h);
+            fs.writeFileSync(path.join(h, 'emulator'), 'retroarch:dolphin 4243\n');
+            const recipe = path.join(h, 'boot.steps');
+            fs.writeFileSync(recipe, 'wait until in_stage 9s\n');
+            const log = path.join(h, "the reader's log.jsonl");
+            try {
+                const refused = gs(h, 'recipe', 'Perfect', recipe, log);
+                expect(refused.status).toBe(1);
+                expect(refused.stderr).toContain(`no reader's log ${log}`);
+                fs.writeFileSync(log, '');
+                const run = gs(h, 'recipe', 'Perfect', recipe, log);
+                expect(run.status, run.stderr).toBe(0);
+                expect(calls(h).at(-1)).toMatch(new RegExp(` ${gsGame} Perfect ${log}$`));
+            } finally {
+                stop(h, 'Perfect');
+            }
+        },
+        STOP_TIMEOUT_MS * 2,
+    );
+
+    it(
         'refuses to press in a game with no emulator it knows, or one not running headless',
         () => {
             const h = home();
