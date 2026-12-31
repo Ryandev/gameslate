@@ -9,6 +9,7 @@ import { renderHook } from '../testing/renderHook.js';
 import { createRoot } from 'react-dom/client';
 import { ChatOffContext } from '../chat/chatOff.js';
 import { reloadIsHeld } from '../session/reloadHold.js';
+import { keepDraft } from '../chat/draftKept.js';
 
 function setup(complete: ChatDeps['complete']) {
     const gameIdRef = { current: 'g' as string | null };
@@ -52,6 +53,17 @@ describe('useChat holds a reload for a new web app (SHELL-65)', () => {
         expect(reloadIsHeld()).toBe(true);
         act(() => hook.result.current.setInputDraft(''));
         expect(reloadIsHeld()).toBe(false);
+    });
+});
+
+describe('useChat and a draft kept over a load (GUIDES-22)', () => {
+    it('comes back in the box, for that one load', () => {
+        keepDraft('where do I');
+        const { hook } = setup(() => Promise.resolve(reply('')));
+        expect(hook.result.current.inputDraft).toBe('where do I');
+        expect(sessionStorage).toHaveLength(0);
+        const next = setup(() => Promise.resolve(reply('')));
+        expect(next.hook.result.current.inputDraft).toBe('');
     });
 });
 

@@ -394,6 +394,11 @@ Read when you write a walkthrough, a Ref manual or hint text.
   - From 0.37.0 a row says what a move takes: `needs` (items, all of them; another way is another
     row), `also` (what isn't an item: "a shield in that hand"), `revealWhen` (not shown until
     learnt) and `sequence` (the motion before the press, written for facing right).
+  - **Write no "?" row for a button that waits for an item:** Mabel draws it (PADREF-100 to 103), from a
+    row whose `revealWhen` holds a `has` of every item in its `needs`. Whatever else holds the move
+    back goes in the same `revealWhen` (a story flag, a cast, or that another
+    hero is played): that part stays back at every spoiler level, with no "?". Why: a pack's own
+    "?" rows also hid the moves of a player who had asked for everything (2026-12-31).
   - A `sequence` step (a row's or an entry's, a song's included) may be `c-up`, `c-down`, `c-left`
     or `c-right` for the N64's C buttons: drawn as the arrow, named "C-Up" and so on. `up` and the
     rest are the D-pad, so an ocarina song written `up` reads as the D-pad. The sdk that adds
