@@ -12,6 +12,7 @@ import {
     statementFile,
     testerRelease,
 } from '../testing/tester-release.js';
+import { BUILT_IN_STATEMENT_FLOOR } from '../updates/statement-floor.js';
 import { UpdateRoutes } from '../updates/update-routes.js';
 import { testerUpdater } from '../updates/tester-updater.js';
 import type { InstallRoutes } from '../install/install-routes.js';
@@ -54,7 +55,7 @@ describe('the checker and the updater share one record', () => {
             activeGame: () => null,
             port: 0,
         } as unknown as MabelDaemon;
-        /* open before the list is read: its memory holds no statement */
+        /* serials start above the built-in floor (UPDATES-35); open before the list is read: its memory holds no statement */
         const { updater, timer } = testerUpdater({
             appDir: dir,
             installed: '2.3.0',
@@ -62,23 +63,24 @@ describe('the checker and the updater share one record', () => {
             fetch: () => net.fetch,
             restart: () => {},
             rootKey: root.publicKey,
+            floor: BUILT_IN_STATEMENT_FLOOR,
             record,
         });
         clearInterval(timer);
 
-        publishList(routes, { statementKey: root, named: release, statementSerial: 2 });
+        publishList(routes, { statementKey: root, named: release, statementSerial: 3 });
         expect(await checker.check('start')).toMatchObject({
             asked: true,
             outcome: { kind: 'current' },
         });
-        expect(record.seen()?.serial).toBe(2);
+        expect(record.seen()?.serial).toBe(3);
 
         updater.setOn(true); /* a save: the whole memory goes back to state.json */
-        expect(record.seen()?.serial).toBe(2);
+        expect(record.seen()?.serial).toBe(3);
 
         /* the updater's own road, opened before the list raised the record: an older statement is
          * refused there too, which only the shared record can tell it */
-        const older = statementFile(1, release.publicKey);
+        const older = statementFile(2, release.publicKey);
         const build = testerRelease('2.4.0');
         publishRelease(routes, build, {
             statement: older,
@@ -87,14 +89,14 @@ describe('the checker and the updater share one record', () => {
         });
         await updater.checkNow();
         expect(updater.view().status).toEqual({ kind: 'refused', reason: 'statement-older' });
-        expect(record.seen()?.serial).toBe(2);
+        expect(record.seen()?.serial).toBe(3);
 
-        publishList(routes, { statementKey: root, named: release, statementSerial: 1 });
+        publishList(routes, { statementKey: root, named: release, statementSerial: 2 });
         expect(await checker.check('check-now')).toEqual({
             asked: true,
             outcome: { kind: 'refused', reason: 'statement-older' },
         });
-        expect(record.seen()?.serial).toBe(2);
+        expect(record.seen()?.serial).toBe(3);
     });
 
     it('PLUGINS-21: the daemon’s wiring gives the routes their checker, and the switch is read from config.json at each ask', async () => {
@@ -146,5 +148,29 @@ describe('the checker and the updater share one record', () => {
         expect(record.current()?.serial).toBe(3);
         expect(fs.existsSync(path.join(dir, 'statement.json'))).toBe(true);
         expect(fs.existsSync(path.join(dir, 'update'))).toBe(false);
+    });
+
+    it('UPDATES-35: the real wiring gives the list the built-in floor: a fresh install offered an older statement records nothing', async () => {
+        const root = newKey();
+        const release = newKey();
+        const routes = new Map<string, FakeRoute>();
+        const net = fakeFetch(routes);
+        publishList(routes, {
+            statementKey: root,
+            named: release,
+            statementSerial: BUILT_IN_STATEMENT_FLOOR.serial - 1,
+        });
+        const { checker, record } = pluginListWiring({
+            dir,
+            updateDir: null,
+            fetch: net.fetch,
+            rootKey: root.publicKey,
+            installer: { indexInstalled: () => true, wanted: () => ({}) },
+            switchOn: () => true,
+            testerBuild: false,
+            now: () => Date.parse('2026-12-31T12:00:00Z'),
+        });
+        await checker.check('start');
+        expect(record.current()).toBeNull();
     });
 });
