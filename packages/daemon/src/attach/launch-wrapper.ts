@@ -17,6 +17,7 @@ import type { PackProvider } from '../pack/pack-views.js';
 import { buildIdOf } from './process-match.js';
 import { matchedWalk } from './process-walk.js';
 import type { PinnedSource } from '../config/build-pins.js';
+import { debugLog, openedOrReloaded } from './open-first.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { plainBuildId, type FoundVersion } from '../unsupported-version.js';
 import { logRefused, neverReadNotice } from './never-read.js';
@@ -226,6 +227,10 @@ export class ReadingAnnouncer {
 /** What a wrapper reads its game with, and where the plugins' failures go. */
 export interface WrapperReading {
     plugins: readonly PinnedSource[];
+    /** the plugin's folder read again, when it holds another version than the one this wrapper
+     * started with: its sources, which replace the wrapper's (GAMECODE-13); null when the folder
+     * holds the same manifest, so a changed file is a refusal (GAMECODE-10) */
+    reload?: (pluginId: string) => readonly PinnedSource[] | null;
     providers: ReadonlyMap<string, PackProvider>;
     /** the sha1s of the game images emulators run, checked against their pins */
     hashes: ImageHashes;
@@ -391,6 +396,7 @@ export class WrappedGame {
             else if (!plugin) this.unclaimed.check(pid);
             if (!plugin) continue;
             if (!this.mayOpen(plugin)) continue;
+            if (!openedOrReloaded(plugin, this.reading, debugLog)) continue;
             const reader = processesOf(currentOs()).openMemory(pid, peExePath);
             if ('refused' in reader) continue;
             const created = this.open(plugin, reader, emulated);

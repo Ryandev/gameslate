@@ -4,15 +4,24 @@ import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { PluginManifestSchema, SDK_API, type PluginManifest } from '../plugin-package/manifest.js';
 import { contractProblemOfRaw, minSdkProblemOfRaw } from '../plugin-package/min-sdk.js';
 import type { PluginModule } from '../plugin/index.js';
-import { ASSET_LIMITS, AssetSandbox, assetWasmFunctions, InputSet } from './asset-sandbox.js';
-import { describedProblem } from './described-problem.js';
-import { PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
+import { AssetSandbox, InputSet } from './asset-sandbox.js';
+import { describedProblem, factsProblem, undeclaredBuilds } from './described-problem.js';
+import { PluginSandbox } from './live-sandbox.js';
 import { pinnedFile, textOf } from './pinned-file.js';
-import { wasmImportNames, wasmModuleProblem, type WasmFile } from './wasm-host.js';
+import type { WasmFile } from './wasm-host.js';
+import { loadWasm } from './load-wasm.js';
+import { sourcesByGame } from './by-game-sources.js';
+import { OpenGames } from './open-games.js';
+import { liveFileFor } from '../plugin-package/live-file.js';
+import type { GamePlugin } from '../plugin/index.js';
+import { SourceFactsShape } from '../sandbox-protocol.js';
+import { PinCategorySchema, type PinCategory } from '../catalogue/pin-categories.js';
 import { inspectPluginRegistry } from './plugin-registry.js';
 import type { GameManifest } from '../registry.js';
 import type { ProblemRecord } from '../problems.js';
 import type { SandboxCall } from './sandbox-problems.js';
+
+export { loadWasm };
 
 /*
  * Checks a built plugin folder exactly as the Mabel core does before running it: the manifest
@@ -25,7 +34,7 @@ import type { SandboxCall } from './sandbox-problems.js';
 
 export type ManifestResult = { manifest: PluginManifest } | { problem: string };
 
-export function readPluginManifest(dir: string): ManifestResult {
+export function readPluginManifest(dir: string, coreSdk?: string): ManifestResult {
     let raw: unknown;
     try {
         raw = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
@@ -36,7 +45,7 @@ export function readPluginManifest(dir: string): ManifestResult {
         };
     }
     /* before the schema: an older core can't read a newer manifest's shape (SETTINGS-147) */
-    const tooNew = minSdkProblemOfRaw(raw) ?? contractProblemOfRaw(raw);
+    const tooNew = minSdkProblemOfRaw(raw, coreSdk) ?? contractProblemOfRaw(raw);
     if (tooNew) return { problem: tooNew };
     const parsed = PluginManifestSchema.safeParse(raw);
     if (parsed.success) return { manifest: parsed.data };
@@ -44,52 +53,16 @@ export function readPluginManifest(dir: string): ManifestResult {
     return { problem: `invalid manifest: ${issues}` };
 }
 
-/* The live code's bytes, and the asset code's when there is some, each as it was hashed. A plugin
- * by game has no one file for all its games: it is opened a game at a time (`openGame`). */
+/* The live code's bytes, and the asset code's when there is some, each as it was hashed. */
 function pinnedCode(
     dir: string,
     manifest: PluginManifest,
+    code: { file: string; sha256: string },
 ): { live: Uint8Array; assetBytes: Uint8Array | null } | string {
-    if (manifest.code === undefined) return BY_GAME_NOT_HERE;
-    const live = pinnedFile(dir, manifest.code);
+    const live = pinnedFile(dir, code);
     if (typeof live === 'string') return live;
     const assetBytes = manifest.assets ? pinnedFile(dir, manifest.assets) : null;
     return typeof assetBytes === 'string' ? assetBytes : { live, assetBytes };
-}
-
-/** Why a plugin by game isn't loaded as one whole: its games open one at a time, and the core's
- * loader doesn't open them yet (#1249 step 6, second half), so it refuses the plugin rather than
- * run half of it. */
-export const BY_GAME_NOT_HERE =
-    "this plugin's games are opened one at a time, which this core can't do yet";
-
-/* What the plugin's modules may import and how much memory they may start with: asset code's
- * allow-list when it has asset code (live code's is empty), checked again per sandbox when a
- * module is instantiated. */
-function wasmAllowance(manifest: PluginManifest) {
-    if (!manifest.assets)
-        return { allowed: new Set<string>(), maxMemoryBytes: SANDBOX_LIMITS.wasmMemoryBytes };
-    const none = new InputSet([]);
-    try {
-        const allowed = wasmImportNames(assetWasmFunctions(none));
-        return { allowed, maxMemoryBytes: ASSET_LIMITS.wasmMemoryBytes };
-    } finally {
-        none.close();
-    }
-}
-
-/** The plugin's WebAssembly modules, each matching its hash and the allow-list, or why not. */
-export function loadWasm(dir: string, manifest: PluginManifest): WasmFile[] | string {
-    const { allowed, maxMemoryBytes } = wasmAllowance(manifest);
-    const modules: WasmFile[] = [];
-    for (const entry of manifest.wasm ?? []) {
-        const bytes = pinnedFile(dir, entry);
-        if (typeof bytes === 'string') return bytes;
-        const problem = wasmModuleProblem(bytes, allowed, maxMemoryBytes);
-        if (problem) return `${entry.file}: ${problem}`;
-        modules.push({ file: entry.file, bytes });
-    }
-    return modules;
 }
 
 export interface InspectedPlugin {
@@ -105,6 +78,9 @@ export interface InspectedPlugin {
     registryManifests: Record<string, GameManifest>;
     /** things that don't stop it loading (built for other core versions) */
     warnings: string[];
+    /** a plugin by game: its games are opened one at a time, when found running or asked for
+     * their pack, and nothing of its code ran at its load (GAMECODE-07) */
+    byGame?: ByGamePlugin;
     /** frees the live code's sandbox (a few MB): call it once the plugin is no longer used, or
      * right away when it was only inspected */
     dispose: () => void;
@@ -204,7 +180,8 @@ export function inspectPlugin(
     if (manifest.sdkApi !== SDK_API) {
         return `built for plugin contract ${manifest.sdkApi}, this core speaks ${SDK_API}`;
     }
-    const pinned = pinnedCode(dir, manifest);
+    if (manifest.code === undefined) return inspectByGame(quickJs, dir, manifest, opts);
+    const pinned = pinnedCode(dir, manifest, manifest.code);
     if (typeof pinned === 'string') return pinned;
     const { live, assetBytes } = pinned;
     const wasm = loadWasm(dir, manifest);
@@ -249,5 +226,76 @@ export function inspectPlugin(
         registryManifests: registry.manifests,
         warnings,
         dispose: () => loadedLive.sandbox.dispose(),
+    };
+}
+
+/** What a plugin by game holds in place of one running sandbox. */
+export interface ByGamePlugin {
+    /** the games of the plugin that are open now, and how a game is opened */
+    games: OpenGames;
+    /** each game's pin categories as its manifest holds them, for the map builds */
+    pinCategories: Map<string, PinCategory[]>;
+}
+
+export function inspectByGame(
+    quickJs: QuickJSWASMModule,
+    dir: string,
+    manifest: PluginManifest,
+    opts: InspectOptions,
+): InspectedPlugin | string {
+    for (const game of manifest.games) {
+        const hashed = pinnedFile(dir, liveFileFor(manifest, game.id));
+        if (typeof hashed === 'string') return `${game.id}: ${hashed}`;
+    }
+    const assetBytes = manifest.assets ? pinnedFile(dir, manifest.assets) : null;
+    if (typeof assetBytes === 'string') return assetBytes;
+    const wasm = loadWasm(dir, manifest);
+    if (typeof wasm === 'string') return wasm;
+    const registry = inspectPluginRegistry(dir, manifest);
+    if (typeof registry === 'string') return registry;
+    const facts = manifest.games.flatMap(g =>
+        (g.live?.sources ?? []).map(s => SourceFactsShape.parse(s)),
+    );
+    const problem = undeclaredBuilds(manifest, facts) ?? factsProblem(facts);
+    if (problem) return `its manifest's facts: ${problem}`;
+    const clock = opts.now ? { now: opts.now } : {};
+    const assets = loadAssets(quickJs, manifest, {
+        code: assetBytes === null ? null : textOf(assetBytes),
+        wasm,
+        log: opts.log,
+        ...clock,
+    });
+    if (typeof assets === 'string') return assets;
+    const games = new OpenGames(
+        quickJs,
+        { dir, manifest },
+        {
+            log: opts.log,
+            ...clock,
+            ...(opts.onProblem ? { onProblem: opts.onProblem } : {}),
+        },
+    );
+    const sources: GamePlugin[] = sourcesByGame(manifest, games);
+    const pinCategories = new Map(
+        manifest.games.flatMap(g =>
+            g.live
+                ? [[g.id, g.live.pinCategories.map(c => PinCategorySchema.parse(c))] as const]
+                : [],
+        ),
+    );
+    const tested = manifest.testedWith.includes(opts.coreVersion);
+    return {
+        manifest,
+        live: { id: manifest.id, packs: [], sources },
+        assets,
+        registryGames: registry.games,
+        registryManifests: registry.manifests,
+        warnings: tested
+            ? []
+            : [
+                  `${manifest.id} ${manifest.version} wasn't tested with core ${opts.coreVersion} (tested: ${manifest.testedWith.join(', ') || 'none'}); it may not work`,
+              ],
+        byGame: { games, pinCategories },
+        dispose: () => games.dispose(),
     };
 }

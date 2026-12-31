@@ -1,0 +1,57 @@
+import debug from 'debug';
+import type { GamePlugin } from '@mabelguide/sources';
+import type { PinnedSource } from '../config/build-pins.js';
+
+const log = debug('mabel:open-first');
+
+/** Where a reader without a host log says a game's file wouldn't open. */
+export const debugLog = (line: string): void => log('%s', line);
+
+/* what each source was last refused with, so a reader that looks again every tick says it once */
+const told = new WeakMap<GamePlugin, string>();
+
+/**
+ * Opens a plugin by game's file for the game a reader found, and asks again whether the game is
+ * still wanted, all before the reader opens the game's memory (GAMECODE-12): the open takes tens
+ * of milliseconds, in which a switch may have been turned off. A one-file plugin has nothing to
+ * open and is wanted as it was asked. False: no memory is to be opened (the refusal is logged once).
+ */
+export function openedFirst(
+    plugin: GamePlugin,
+    log: (line: string) => void,
+    stillWanted: () => boolean,
+): boolean {
+    if (plugin.open === undefined) return true;
+    const refusal = plugin.open();
+    if (refusal !== null) {
+        if (told.get(plugin) !== refusal) log(`[plugins] ${refusal}`);
+        told.set(plugin, refusal);
+        return false;
+    }
+    told.delete(plugin);
+    return stillWanted();
+}
+
+/** What a launch wrapper reads with, as far as a reload goes: see `WrapperReading`. */
+export interface Reloadable {
+    plugins: readonly PinnedSource[];
+    reload?: (pluginId: string) => readonly PinnedSource[] | null;
+    gate: { refused(gameId: string): boolean };
+}
+
+/**
+ * A wrapper's `openedFirst`. A file that no longer matches its manifest, with another version in
+ * the plugin's folder, is a plugin updated while the game ran: the wrapper reads the folder again
+ * and finds the game at its next tick with the new sources, with no problem recorded and no
+ * restart spent (GAMECODE-13). Without another version the refusal stands (GAMECODE-10).
+ */
+export function openedOrReloaded(
+    plugin: PinnedSource,
+    reading: Reloadable,
+    log: (line: string) => void,
+): boolean {
+    if (openedFirst(plugin, log, () => !reading.gate.refused(plugin.gameId))) return true;
+    const fresh = plugin.open === undefined ? null : reading.reload?.(plugin.pluginId);
+    if (fresh) reading.plugins = fresh;
+    return false;
+}

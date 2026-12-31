@@ -12,6 +12,7 @@ import {
 } from '@mabelguide/sources';
 import { isNeverRead, type ProblemRecord } from '@mabelguide/sdk';
 import type { PinnedSource } from '../config/build-pins.js';
+import { openedFirst } from './open-first.js';
 import { isPlainWindowsPath } from '../game-folders/windows-rule.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { daemonLoop } from '../loop-watch.js';
@@ -309,6 +310,8 @@ export class ProcessAttach {
         game: DiscGame,
     ): 'streaming' | { notice: string } | null {
         const { image, plugin, disc } = game;
+        const wanted = () => this.mayLook(plugin, image.buildId);
+        if (!openedFirst(plugin, line => this.host.log(line), wanted)) return null;
         const emulator = this.openOrRefuse(entry, run);
         if (emulator === null) return null;
         if (typeof emulator === 'string') return { notice: emulator };

@@ -45,6 +45,7 @@ import {
 } from '../plugins/loader.js';
 import { inspectGamesForInstall } from '../plugins/install-check.js';
 import { loadQuickJs } from '@mabelguide/sdk/host';
+import { wrapperReload } from '../plugins/reload-plugin.js';
 import type { DaemonConfigFile } from '../config/boundaries.js';
 import { MabelDaemon } from '../server.js';
 import { runLoopbackCommand } from '../loopback-commands.js';
@@ -326,6 +327,7 @@ async function runWrapped(
         /* every source whose plugin reads live: the gate judges each against the blocks as the
          * wrapper goes (SETTINGS-74) */
         plugins: control.gate().switchedOn(),
+        reload: wrapperReload(await loadQuickJs(), plugins, CORE_VERSION, control),
         gate: wrapperGate(control),
         providers,
         hashes: imageHashes(paths),

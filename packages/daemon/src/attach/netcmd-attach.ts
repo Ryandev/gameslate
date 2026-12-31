@@ -16,6 +16,7 @@ import {
 } from '@mabelguide/sources';
 import type { ProblemRecord } from '@mabelguide/sdk';
 import type { PinnedSource } from '../config/build-pins.js';
+import { openedFirst } from './open-first.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { exposedPortWarning, portExposure, type PortExposure } from './netcmd-exposure.js';
 import type { FoundVersion } from '../unsupported-version.js';
@@ -211,6 +212,14 @@ export class NetcmdAttach {
         attach: () => Promise<NetcmdMemory | null> | undefined,
     ): Promise<void> {
         const { gameId } = plugin;
+        if (
+            !openedFirst(
+                plugin,
+                line => this.host.log(line),
+                () => this.stillMine(plugin),
+            )
+        )
+            return;
         let memory: NetcmdMemory | null | undefined;
         try {
             memory = await attach();

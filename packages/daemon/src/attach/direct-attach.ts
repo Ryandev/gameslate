@@ -7,6 +7,7 @@ import {
     processesOf,
 } from '@mabelguide/sources';
 import type { PinnedSource } from '../config/build-pins.js';
+import { openedFirst } from './open-first.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import type { FoundVersion } from '../unsupported-version.js';
 import { bridgeStateNeedsEnrich, enrichBridgeState } from '../pack/enrich-bridge-state.js';
@@ -382,6 +383,14 @@ export class DirectAttach {
         if (plugin?.gameId !== gameId || waitsToRestart(plugin)) return false;
         const startTime = this.readStat(pid)?.startTime;
         if (startTime === undefined) return false;
+        if (
+            !openedFirst(
+                plugin,
+                line => this.host.log(line),
+                () => this.plugins.includes(plugin),
+            )
+        )
+            return false;
         const reader = processesOf(currentOs()).openMemory(pid, peExePath);
         if ('refused' in reader) return false;
         let created: ReturnType<typeof openPluginSession>;

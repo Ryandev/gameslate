@@ -86,6 +86,8 @@ export class PluginSandbox {
     >();
     private readonly onProblem: OnProblem;
     private readonly callMs: number;
+    private readonly game: string | undefined;
+    private readonly memoryBytes: number;
     private nextHandle = 1;
     /* each state's views, so a pack's three view accessors cost one call */
     /* a names object is serialized once: the daemon hands the same object until the manifest
@@ -112,6 +114,12 @@ export class PluginSandbox {
             /** what the plugin may spend, shared by every sandbox opened for it (GAMECODE-18);
              * one of its own when none is given */
             limits?: PluginLimits;
+            /** the one game of a plugin by game this sandbox serves: its manifest id is on every
+             * record of a fault that no session or pack named (GAMECODE-21) */
+            game?: string;
+            /** the most memory its runtime may have: a plugin's open games get 16 MB each
+             * (GAMECODE-19) */
+            memoryBytes?: number;
         },
     ) {
         this.log = opts.log;
@@ -120,6 +128,8 @@ export class PluginSandbox {
         this.limits = opts.limits ?? new PluginLimits();
         this.wasm = opts.wasm ?? [];
         this.callMs = opts.callMs ?? SANDBOX_LIMITS.callMs;
+        this.game = opts.game;
+        this.memoryBytes = opts.memoryBytes ?? SANDBOX_LIMITS.memoryBytes;
         this.guest = this.newGuest();
     }
 
@@ -129,7 +139,7 @@ export class PluginSandbox {
             name,
             code,
             file: 'live.js',
-            limits: SANDBOX_LIMITS,
+            limits: { ...SANDBOX_LIMITS, memoryBytes: this.memoryBytes },
             apiGlobal: '__gs',
             host: { __gsHost: this.memoryCapabilities() },
             wasm: {
@@ -257,7 +267,9 @@ export class PluginSandbox {
     }
 
     private record(fault: PluginFault, at: ProblemContext, path?: string): void {
-        this.onProblem(problemOf(fault, at, path), fault.said, at.call);
+        const named = at.gameId === undefined && this.game !== undefined;
+        const where = named ? { ...at, gameId: this.game } : at;
+        this.onProblem(problemOf(fault, where, path), fault.said, at.call);
     }
 
     private source(facts: SourceFacts): GamePlugin {
