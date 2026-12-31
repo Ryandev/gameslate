@@ -1,15 +1,17 @@
 /*
- * The top bar's criteria at the phone width the demo runs at (SHELL-03, 04, 09, 13, 16, 74), split from
+ * The top bar's criteria at the phone width the demo runs at (SHELL-03, 04, 09, 13, 16, 74, 75, 80), split from
  * ui-check-specs.mjs. `expect(game, ok, message)` records a failure.
  */
 /* SHELL-16's bounds come from the sdk, which holds plugin themes to the same ones (themeProblems);
  * Node strips the file's types, and its only import is a type */
 import { TAB_PLATE_LIFT as PLATE_LIFT } from '../packages/sdk/src/theme/colours.ts';
 import { contrast } from './css-colour.mjs';
+import { withChat } from './demo-ai.mjs';
 import { openPanel, PANEL_LABEL } from './ui-check-nav.mjs';
 import { checkTitleStrips } from './ui-check-titles.mjs';
 
-const PHONE_WIDTHS = [320, 360, 390];
+const PHONE_WIDTHS = [320, 360, 375, 390, 400];
+const WIDE_WIDTHS = [402, 414, 430];
 /* a picture the shape of a game's logo: the demo has no game art */
 const LOGO =
     "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='38'/%3E";
@@ -30,7 +32,13 @@ const cutTabs = page =>
             .map(t => t.getAttribute('aria-label'));
     }, SLACK_PX);
 
-/** SHELL-74 and SHELL-75 (320 px): every tab whole on a phone, with no guide open, in a game with no logo. */
+/** The width of the logo's picture as drawn: one that is not drawn is clipped to 1 px. Runs in the page. */
+const logoWidth = page =>
+    page.evaluate(
+        () => document.querySelector('.fm-topbar-logo img').getBoundingClientRect().width,
+    );
+
+/** SHELL-74, SHELL-75 and SHELL-80: every tab whole on a phone, with no guide open, with no logo and with one. */
 async function checkTabsFit(page, game, expect) {
     const size = page.viewportSize();
     const setLogo = src =>
@@ -46,21 +54,37 @@ async function checkTabsFit(page, game, expect) {
     const hasLogo = await page.locator('.fm-topbar-logo img').count();
     expect(game, hasLogo === 0, 'the demo game has a logo of its own: SHELL-74 needs one without');
     if (hasLogo) return;
+    /* Chat is on the bar only with an AI set up (SETTINGS-867): the five tabs these criteria are about need one */
+    await withChat(page, game, expect, () => checkFiveTabs({ page, game, expect, size, setLogo }));
+}
+
+async function checkFiveTabs({ page, game, expect, size, setLogo }) {
     for (const width of PHONE_WIDTHS) {
         await page.setViewportSize({ ...size, width });
         const cut = await cutTabs(page);
         expect(game, cut.length === 0, `no logo, ${width} px: tabs cut off: ${cut.join(', ')}`);
-        /* KNOWN, not a pass: with a logo the last tab is cut, until the maintainer picks what gives
-         * way. Named here so that whoever fixes it is told to hold it like the case above. */
+        /* SHELL-80: with a logo mounted the tabs are whole as well, and the logo is not drawn */
         await setLogo(LOGO);
         const five = (await page.locator('.fm-panel-tabs .fm-tab').count()) >= 5;
+        expect(game, five, 'the bar has fewer than five tabs: SHELL-80 has nothing to hold');
         const cutByLogo = await cutTabs(page);
-        if (five)
-            expect(
-                game,
-                cutByLogo.length > 0,
-                `a logo, ${width} px: the tabs fit now, so SHELL-74's known case is fixed: check it`,
-            );
+        expect(
+            game,
+            cutByLogo.length === 0,
+            `a logo, ${width} px: tabs cut off: ${cutByLogo.join(', ')}`,
+        );
+        const drawn = await logoWidth(page);
+        expect(game, drawn <= 1, `a logo, ${width} px: still drawn, ${drawn} px wide`);
+        await setLogo(null);
+    }
+    /* SHELL-80: from 402 px the logo shows and the five tabs are whole beside it: nothing jumps there */
+    for (const width of WIDE_WIDTHS) {
+        await page.setViewportSize({ ...size, width });
+        await setLogo(LOGO);
+        const cut = await cutTabs(page);
+        expect(game, cut.length === 0, `a logo, ${width} px: tabs cut off: ${cut.join(', ')}`);
+        const drawn = await logoWidth(page);
+        expect(game, drawn > 1, `a logo, ${width} px: not drawn`);
         await setLogo(null);
     }
     await page.setViewportSize(size);

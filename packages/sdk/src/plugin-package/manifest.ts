@@ -9,6 +9,7 @@ import {
 } from './credits.js';
 import { gamesFileGrants } from './file-grants.js';
 import {
+    everyFileProblems,
     filePatternProblem,
     filePatternsProblem,
     MAX_FILE_GRANTS,
@@ -16,9 +17,9 @@ import {
     MAX_FILE_PATTERNS,
     MAX_FOLDER_CHARS,
 } from './files.js';
-import { guard } from '../guard.js';
 import { FileName, Sha256Schema } from './file-name.js';
 import { addLiveProblems, LIVE_FILES_SDK, LiveFileSchema } from './live-file-problems.js';
+import { DISC_REGION_FIELDS, DISC_REGION_SDK, discRegionIssues } from './disc-regions.js';
 import { BuildVersionSchema } from '../unsupported-version.js';
 
 /*
@@ -426,6 +427,7 @@ export const PluginManifestSchema = z
                                 "a game's build ids are unique",
                             )
                             .optional(),
+                        ...DISC_REGION_FIELDS,
                     })
                     /* a misspelt key (`download`) is refused, not dropped with what it declared */
                     .strict(),
@@ -466,6 +468,7 @@ export const PluginManifestSchema = z
                 message: `a build's version needs minSdk ${BUILD_VERSION_SDK} or later`,
                 path: ['minSdk'],
             });
+        everyFileProblems(m.games, ctx, atLeast(m.minSdk, NO_EVERY_FILE_SDK));
         if (usesFiles && !atLeast(m.minSdk, FILES_SDK))
             ctx.addIssue({
                 code: 'custom',
@@ -492,6 +495,9 @@ export const PluginManifestSchema = z
                 path: ['minSdk'],
             });
         sha1sNeedTheirSdk(m, ctx);
+        discRegionIssues(m.games, atLeast(m.minSdk, DISC_REGION_SDK)).forEach(issue =>
+            ctx.addIssue({ code: 'custom', ...issue }),
+        );
         const pinsGameCode = m.games.some(g => g.builds?.some(b => b.gameCodeSha1 !== undefined));
         if (pinsGameCode && !atLeast(m.minSdk, GAME_CODE_SDK))
             ctx.addIssue({
@@ -500,6 +506,11 @@ export const PluginManifestSchema = z
                 path: ['minSdk'],
             });
     });
+
+/** The sdk from which a manifest (by its `minSdk`) may not ask for every file of a folder
+ * (FILES-45, FILES-46, #1182). A plugin made for an older sdk still loads (FILES-47). Written
+ * before that version is out. */
+export const NO_EVERY_FILE_SDK = '0.62.0';
 
 /** The sdk whose core first reads a game's `mapsSince` (SETTINGS-151); an older core's strict
  * schema refuses the key. */
@@ -532,6 +543,12 @@ function sha1sNeedTheirSdk(
  * schema refuses the key. Written before that version is out, like `MABEL_IMPORT_SDK`. */
 export const SHA1S_SDK = '0.54.0';
 
+/** The sdk whose core first reads a written hint's `requires.when` (CHAT-32, CHAT-35). An older
+ * core drops the field, so a hint that lists places would show at the wrong moment; a plugin whose
+ * hints use it sets `minSdk` this high, and `mabel-plugin validate` asks for it. Written before
+ * that version is out: plugin-registry.test.ts fails if it ships as another. */
+export const HINT_WHEN_SDK = '0.62.0';
+
 /** The sdk whose core first checks a build's `gameCodeSha1` (MONO-01). */
 export const GAME_CODE_SDK = '0.29.0';
 
@@ -562,27 +579,4 @@ function buildKindProblem(
         : `built for plugin contract ${sdkApi}, this core speaks ${SDK_API}`;
 }
 
-/** How the core matches a build (SETTINGS-48): a program by its build id; an image by its
- * header id and sha1. */
-export type BuildPin =
-    | { kind: 'program'; gameCodeSha1?: readonly string[] }
-    | { kind: 'image'; sha1s: readonly string[] };
-
-export function buildPin(build: GameBuild): BuildPin {
-    switch (build.kind) {
-        case 'program':
-            return {
-                kind: 'program',
-                ...(build.gameCodeSha1 ? { gameCodeSha1: build.gameCodeSha1 } : {}),
-            };
-        case 'image': {
-            /* GameBuildSchema refuses an image build with neither */
-            const sha1s = build.sha1s ?? (build.sha1 === undefined ? undefined : [build.sha1]);
-            guard(sha1s !== undefined, `image build ${build.id} has no sha1`);
-            return { kind: 'image', sha1s };
-        }
-        case undefined:
-            /* the manifest's own check (buildKindProblem) refuses a build that says no kind */
-            throw new TypeError(`build ${build.id} says no kind`);
-    }
-}
+export { buildPin, type BuildPin } from './build-pin.js';

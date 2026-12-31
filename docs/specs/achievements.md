@@ -45,15 +45,21 @@ done or passed, makes an achievement unreachable in that playthrough.
   validates exactly as before. Held by: an sdk catalogue test, `achievements.test.ts` beside the
   schema._
 - _ACHIEVE-02 (not built: #1172) Each achievement may also hold: `follow`, how the save shows it
-  (ACHIEVE-03); `place`, a map pin's id; `enemy`, the id of the Ref entry (the enemy's page) it is
-  about; `easyToMiss`, a yes/no (absent is no); and `closesAfter`, the id of the walkthrough step
-  after which the chance closes (ACHIEVE-13, ACHIEVE-25); and `group`, a short name (a part of the story, a kind) that folds a long list (ACHIEVE-26). No other field is allowed: a field the contract
+  (ACHIEVE-03); `place`, a map pin and its map (ACHIEVE-29); `enemy`, the id of the Ref entry (the enemy's page) it is
+  about; `easyToMiss`, a yes/no (absent is no); `safe`, a yes/no that its words hide nothing (absent is
+  no, ACHIEVE-18); `closesAfter`, the id of the walkthrough step after which the chance closes
+  (ACHIEVE-13, ACHIEVE-25), or `closes`, for a chance no step ends (ACHIEVE-36), never both;
+  `group`, a short name, a kind, that folds a long list (ACHIEVE-26, ACHIEVE-31); `whyNot`
+  (ACHIEVE-34); and `note` (ACHIEVE-35). The list itself may hold `offWhen` and `offWhy`
+  (ACHIEVE-37) beside `credit`. No other field is allowed: a field the contract
   doesn't name fails the pack check, so a trigger, a badge picture or an address can't come in
   beside the words. Held by: the same test (an unknown field fails the strict schema)._
-- _ACHIEVE-03 (not built: #1172) `follow` is what makes an achievement followable: it lists the
+- _ACHIEVE-03 (not built: #1172) `follow` is what makes an achievement followable: it holds the
   items, marks or counters the pack already reads that show it met, written as the pack's own
-  conditions (the missions' `Condition`, evaluated by the sdk's `evaluate`), and names what is left
-  in the player's words, each thing still to get resolved from the save. Absent means "Mabel can't follow it" (ACHIEVE-12). An empty `follow` fails the pack check. Held by: the same test, and a
+  conditions (the missions' `Condition`, evaluated by the sdk's `evaluate`), in one of the three
+  shapes of ACHIEVE-30, and names what is left in the player's words, each thing still to get
+  resolved from the save. Absent means "Mabel can't follow it" (ACHIEVE-12), and then `whyNot` is
+  required (ACHIEVE-34). An empty `follow`, or one of no shape of ACHIEVE-30, fails the pack check. Held by: the same test, and a
   table test of `evaluate` over the links._
 - _ACHIEVE-04 (not built: #1172) The list may carry one `credit`: who the words come from
   (`RetroAchievements`, only where the list was taken from them) and the date taken
@@ -70,7 +76,7 @@ done or passed, makes an achievement unreachable in that playthrough.
   pack's own tests, not by this comparison, so a "refreshed" list can't carry anything else along.
   Held by: a tool test over two made-up lists, one with a link changed alone reporting nothing._
 - _ACHIEVE-07 (not built: #1172) The pack check reports an achievement whose `follow` names an
-  item, mark or counter the pack doesn't have, a `place` that is not a pin of the pack's registry,
+  item, mark or counter the pack doesn't have, a `place` of the wrong shape (ACHIEVE-29) or, where the pin is in the pack's own registry, not a pin of it,
   an `enemy` that is not a Ref entry, a `closesAfter` that is not a walkthrough step, and two
   achievements with one id. Held by: the pack check's test, one case per refusal, on made-up
   packs._
@@ -97,9 +103,9 @@ done or passed, makes an achievement unreachable in that playthrough.
   then the rest in the pack's order. Each row gives its title, what is left in the player's words
   (ACHIEVE-03), and where, as the pack's `place` names it. A row whose `place` is a pin on the map
   has "Show on map", which opens that pin as a mission's does (MISSIONS-55); one with no pin has
-  none. Its count is one of three shapes of `follow`, each shown as the drawing does ("15/18 · 3 left" with a bar): a list of things to get gives "n/m · k left" (the four Pearls: "2/4 · 2 left"); a yes-or-no gives no count, only "not yet" or the met line (clear the Forest Temple); a number to reach gives "n/target" (20 heart containers: "14/20 · 6 left"). The plugin's author writes each from these. A row the save shows as met goes last, quietly, saying so in words (ACHIEVE-16), with no
+  none. Its count is one of the three shapes of `follow` (ACHIEVE-30), each shown as the drawing does ("15/18 · 3 left" with a bar): `things` gives "n/m · k left" (the four Pearls: "2/4 · 2 left"); `once` gives no count, only the pack's own words for what is left (clear the Forest Temple: the words say what remains), never a bare "not yet", or the met line; `number` gives "n/target" with its noun (20 heart containers: "14/20 · 6 left"). The plugin's author writes each from these. A row the save shows as met goes last, quietly, saying so in words (ACHIEVE-16), with no
   "Show on map". Held by: a web test of the order and of Show on map with and without a pin._
-- _ACHIEVE-12 (not built: #1172) In "Mabel can't follow", each row gives its title and description and,
+- _ACHIEVE-12 (not built: #1172) In "Mabel can't follow", each row gives its title and description, its `whyNot` (ACHIEVE-34) and,
   where the pack names one, the place (by name, with "Show on map" when it is a pin) or the
   enemy's page (it opens that Ref entry). It never shows a count, a tick, a ring or a total for
   the part: the save can't show these, and a number there would read as a score. Held by: a web test that the app's own words and marks in the part (not the list's titles or descriptions, which may say "75 Rupees") draw no digit, tick or ring, and an approved picture of it._
@@ -107,20 +113,95 @@ done or passed, makes an achievement unreachable in that playthrough.
 ## The warning above Next
 
 - _ACHIEVE-13 (not built: #1172) When the step that is Next (`walkthroughNow`, MISSIONS-69) is the
-  `closesAfter` of an achievement the save doesn't yet show as met, the Next card has one warning
+  `closesAfter` of an achievement the save doesn't yet show as met (or of one thing of its list, ACHIEVE-27; or of one that can't be followed, ACHIEVE-33; a `closes` chance warns by its own `soon`, ACHIEVE-36), the Next card has one warning
   above it, one line of words, that doing this step closes a chance for good. Several achievements
   closing at one step still give one warning. A game with no list, a Next that closes nothing and a
   Next that can't be read show none. Held by: a web test through the real Missions page, and an
   sdk table test of the step match._
-- _ACHIEVE-14 (not built: #1172) The warning is the one drawn, with two buttons, "Show which" and "Not now": a line that says something is about to be lost and has nothing to press only worries a player. It names the achievement when the tab names it at the spoiler level chosen (ACHIEVE-17), and otherwise says the plain line that a chance is about to close, naming nothing the player hasn't met. "Show which" opens the Achievements tab with that one row revealed; "Not now" puts the warning away for that step, also after a reload. Held by: a web test of each button, of the reload, and of the words at two levels._
+- _ACHIEVE-14 (not built: #1172) The warning is the one drawn, with two buttons, "Show which" and "Not now": a line that says something is about to be lost and has nothing to press only worries a player. It names the achievement when the tab names it at the spoiler level chosen (ACHIEVE-17), and otherwise says the plain line that a chance is about to close, naming nothing the player hasn't met. "Show which" opens the Achievements tab with that one row revealed; "Not now" puts the warning away for that game, that achievement and that closing, also after a reload (the one thing remembered: nothing else about achievements is, ACHIEVE-32). It ends when that closing ends: for `closesAfter`, when Next leaves that step; for `closes`, when `soon` stops holding. The next time it holds, in another playthrough or round, the warning is there again. Held by: a web test of each button, of the words at two levels, and one that puts it away, reloads (still away), leaves the step or lets `soon` go false, and comes back (shown)._
 - _ACHIEVE-15 (not built: #1172) The warning goes once the step is done or passed over
   (MISSIONS-37) and does not come back for it, and it is not drawn for an achievement the save
   already shows as met. It never hides or blocks the step's directions: Next draws as before with
-  one more line above it. "Not now" is remembered per step and is not the same as the step being done. Held by: a web test that steps the save across the step, and one with the
+  one more line above it. "Not now" is remembered per game, achievement and closing (ACHIEVE-14) and is not the same as the step being done. Held by: a web test that steps the save across the step, and one with the
   achievement already met._
 
 - _ACHIEVE-25 (not built: #1172) A chance already gone (past its `closesAfter` and not met) stops offering what is left and "Show on map": the row says the chance has passed in this playthrough and goes to the end with the met ones. When the pack can't tell (steps done out of order), it says nothing. Held by: a web test with the save past the step and one with steps done out of order._
-- _ACHIEVE-26 (not built: #1172) A long list is folded by `group`: a group per part of the story or per kind, closed but for the easy to miss. A list of 207 is never one wall of rows. Held by: a web test with a list of 200 that only the easy-to-miss rows and the group headings are drawn closed._
+- _ACHIEVE-26 (not built: #1172) A long list is folded by `group`: a group per kind (its heading: ACHIEVE-31), closed but for the easy to miss. A list of 207 is never one wall of rows. Held by: a web test with a list of 200 that only the easy-to-miss rows and the group headings are drawn closed._
+
+## Changes decided for the contract (the lead, 2026-12-31, #1172)
+
+Written from the first two lists (The Wind Waker, 126, of which 70 can be followed; Majora's Mask,
+96, of which 70). None is built, and no count has yet been compared with a game's screen
+(ACHIEVE-22). The field names are the lead's; a limit marked "my pick" is the writer's, for the lead
+to confirm. Every word a plugin gives here is hostile text (ACHIEVE-21): plain text, never markup
+or a link. The number in brackets is the lead's item.
+
+- _ACHIEVE-27 (not built: #1172) (1) `closesAfter` may also sit on one thing of a `things` list
+  (ACHIEVE-30), as well as on the achievement: one figurine of a set can be lost while the rest
+  can't. The warning (ACHIEVE-13) then comes only while that one thing is missing, and names it
+  only as the tab does (ACHIEVE-17). The id is a walkthrough step, checked as ACHIEVE-07. Held by:
+  an sdk schema test, a pack check case, and a web test with one thing of three missing and then
+  found._
+- _ACHIEVE-28 (not built: #1172) (2) Each thing of a `things` list may hold `revealWhen`, a
+  condition (the checklists' own `Condition`, evaluated by `evaluate`). Until it holds, what is
+  left never names that thing: it counts as "1 more not seen yet". Absent means it is named as
+  ACHIEVE-17 says. Held by: an sdk test of the condition, and a web test of a list with one thing
+  unseen (nobody named, "1 more not seen yet") and then seen._
+- _ACHIEVE-29 (not built: #1172) (3) `place` is `{ pinId, locationId }`, a pin and its map, as a
+  mission's row gives them (MISSIONS-55). A pin made only when the player's maps are built can't
+  be looked up by the pack check: the check asks for the shape (and, for a pin in the pack's own
+  registry, that it exists), and the plugin's own test holds the id. "Show on map" opens that pin
+  on that map. Held by: pack check cases (a wrong shape refused, a built-later pin left to the
+  plugin's test) and a web test of Show on map._
+- _ACHIEVE-30 (not built: #1172) (4) `follow` has three exact shapes, and no other: `things` (a
+  list: each thing has its words and its condition, and optionally `revealWhen` and
+  `closesAfter`); `once` (`left`, the words for what is left, up to 120 characters, my pick, and a
+  condition that shows it met); `number` (`counter`, which the pack reads, `target`, and `noun`,
+  up to 40 characters, my pick). A yes or no draws its own `left` words, never a bare "not yet"
+  (ACHIEVE-11). Held by: the strict schema test, one case per shape and one per refusal._
+- _ACHIEVE-31 (not built: #1172) (6) A group's heading is seen while the group is closed, so it
+  is a kind ("Bosses", "Figurines"), never a part of the story, or the group has a `revealWhen` of
+  its own (a condition: until it holds, the group is not drawn and its rows count in "more not
+  seen yet", ACHIEVE-17). A heading follows the title's limit (ACHIEVE-21). The check can only
+  ask that a `revealWhen` is given where the plugin says its heading is not a kind; reading the
+  words is the plugin's review. Held by: a web test that a closed group at the default level draws
+  a kind or nothing, and a pack check case for the limit._
+- _ACHIEVE-32 (not built: #1172) (7) The tab shows what the save shows now, and nothing is
+  remembered about achievements. A mark that can go away again (a thing held for a while, items
+  swapped in a rematch) is not a link of `follow`; where a link does go back, the row goes back
+  with it. Held by: a web test that steps a save to met and back and sees the row return, and a
+  test that nothing about achievements is saved but the "Not now" of ACHIEVE-14._
+- _ACHIEVE-33 (not built: #1172) (8) One that can't be followed can still close: it may hold
+  `closesAfter` or `closes` (ACHIEVE-36) with no `follow`. Mabel can't know whether it is done,
+  so the warning (ACHIEVE-13) says "If you haven't already", and "Not now" puts it away
+  (ACHIEVE-14). Its row in "Mabel can't follow" says what it had to be done before, by the
+  spoiler level (ACHIEVE-17), and never that the chance has passed (ACHIEVE-25 is for the
+  followable). Held by: a web test of the warning's words, of Not now, and of the row at two
+  levels with the save past the step._
+- _ACHIEVE-34 (not built: #1172) (9) `whyNot`: one that can't be followed says why, in a sentence
+  of up to 200 characters (my pick), as plain text. Required when there is no `follow`, refused
+  when there is one; the row draws it (ACHIEVE-12). Held by: a pack check case for each, and a
+  web test of the row._
+- _ACHIEVE-35 (not built: #1172) (10) `note`: one line for a doubt ("A smaller prize may count
+  too"), up to 300 characters (the lead's, from the longest real note, 266), plain text, on either kind of row. Held by: a pack check
+  case for the limit and a web test of the line._
+- _ACHIEVE-36 (not built: #1172) (11) `closes: { by, soon, gone? }` sits beside `closesAfter`, for a
+  chance the player can end at any time and not at a step of the story: `by`, what to keep from
+  doing (words, up to 160 characters, the lead's, from the longest real one, 123); `soon`, when to warn (a condition: true once the
+  player is close); and `gone`, the condition that shows it is over, left out where the save
+  can't tell. A pack gives one or the other, never both. The warning shows while `soon` holds and
+  the achievement isn't met; with `gone` true the row stops offering what is left (as ACHIEVE-25);
+  with `gone` left out the row says nothing of it. Held by: a pack check case for both given, an
+  sdk test of the conditions, and a web test of the warning and of `gone`._
+- _ACHIEVE-37 (not built: #1172) (12) A list can be off for a file it doesn't fit (a
+  randomizer's): an optional condition on the whole list, `offWhen`, with `offWhy`, one line (up
+  to 160 characters, my pick; both field names are my pick too). While it holds, the tab says
+  that line in place of the two parts, and no warning and no prompt line comes from the list
+  (ACHIEVE-19). Held by: a web test with the condition held and not, and a prompt test._
+- _ACHIEVE-38 (not built: #1172) (13) After a win some rows go back (another Heart Container
+  after a win without any): nothing is remembered (ACHIEVE-32), and the row's `note`
+  (ACHIEVE-35) says so. Held by: a web test that such a row returns when the save does, with its
+  note drawn; which rows they are is the plugin's own test._
 
 ## Wording
 
@@ -184,6 +265,8 @@ on the PC (ACHIEVE-20).
 | An achievement's id, title, description | the plugin: hostile text | plain text on the player's own screens only, with length and character limits, one row at a time (ACHIEVE-21) |
 | The credit's name and date | the plugin | plain text, no link (ACHIEVE-04, ACHIEVE-20) |
 | A `place` pin id, an `enemy` Ref id, a `closesAfter` step id | the plugin | looked up in the catalogue, by the pack check and again before opening anything (ACHIEVE-07) |
+| `follow`'s counters, a thing's `revealWhen` and `closesAfter`, `closes`' conditions, `offWhen`, `place`'s `pinId` and `locationId` | the plugin | evaluated by the core's own `evaluate` over the save, or looked up in the catalogue; never run as code (ACHIEVE-27 to ACHIEVE-38) |
+| `follow`'s words (`left`, `noun`, each thing's words), `whyNot`, `note`, `offWhy`, a group's heading, `closes.by` | the plugin: hostile text | plain text, length-limited (my picks, ACHIEVE-30 to ACHIEVE-37), one row at a time, never in a report |
 | What is left, and met | the core, from the save through the pack's own conditions | the player's own screens; never in a report, never sent |
 
 Assumptions applied: anything a plugin controls is hostile (a title could carry what the plugin

@@ -16,6 +16,7 @@ export function GuideInFront({ guides }: { guides: GuideTabs }) {
             guide={open}
             needsReload={guides.needsReload(open)}
             problem={removeProblem ?? guides.listError}
+            onLoad={() => guides.loadFor(open.id)}
             onRemove={() => guides.remove(open.id)}
         />
     );
@@ -29,11 +30,7 @@ export function GuideAddSlot(props: { guides: GuideTabs; gameTitle: string }) {
         <AddGuideDialog
             gameTitle={props.gameTitle}
             error={guides.addError}
-            onAdd={async (url, name) => {
-                const saved = await guides.add(url, name);
-                if (saved) guides.openGuide(saved.id);
-                return saved !== null;
-            }}
+            onAdd={guides.add}
             onClose={() => guides.setAdding(false)}
         />
     );

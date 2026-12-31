@@ -92,6 +92,9 @@ export function readSnesRom(head: Uint8Array): SnesRom | null {
     return null;
 }
 
+/** snesBuildId's form: `SNES-`, the title, four hex digits of checksum, `.v` and the version. */
+export const SNES_BUILD_ID = /^SNES-.+\.[0-9A-F]{4}\.v\d+$/;
+
 /** "SNES-THE-LEGEND-OF-ZELDA.AF0D.v0": the title, the header's checksum and its version byte. */
 export const snesBuildId = (rom: SnesRom): string =>
     `${snesGameId(rom)}.${rom.checksum.toString(16).toUpperCase().padStart(4, '0')}.v${rom.version}`;

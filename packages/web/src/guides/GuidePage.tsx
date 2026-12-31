@@ -45,12 +45,16 @@ export function GuidePage(props: {
     needsReload?: boolean;
     /** why the last removal (or the list) failed, shown here where it was tried */
     problem?: string | null;
+    /** loads Mabel again and comes back here (GUIDES-22) */
+    onLoad: () => void;
     /** resolves true once the PC has removed it */
     onRemove: () => Promise<boolean>;
 }) {
     const { guide } = props;
     const [reloads, setReloads] = useState(0);
-    const inFrame = opensInFrame(guide) && !props.needsReload;
+    /* a site that refuses keeps its own note: no load would show it (GUIDES-14) */
+    const refused = !opensInFrame(guide);
+    const inFrame = !refused && !props.needsReload;
     const openInBrowser = (
         <a
             className="tool-btn guide-open"
@@ -95,10 +99,19 @@ export function GuidePage(props: {
                 />
             ) : (
                 <div className="guide-refused">
-                    {props.needsReload ? (
-                        <p>Reload Mabel to show this guide here.</p>
-                    ) : (
+                    {refused ? (
                         <p>This site doesn’t let other apps show it.</p>
+                    ) : (
+                        <>
+                            <p>Mabel has to load again to show this guide.</p>
+                            <button
+                                type="button"
+                                className="tool-btn guide-load"
+                                onClick={props.onLoad}
+                            >
+                                Show it here
+                            </button>
+                        </>
                     )}
                     {openInBrowser}
                 </div>

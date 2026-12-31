@@ -9,12 +9,14 @@ import {
     isCoreInput,
     BUILD_VERSION_SDK,
     FILES_SDK,
+    NO_EVERY_FILE_SDK,
     GAME_CODE_SDK,
     SHA1S_SDK,
     MAPS_SINCE_SDK,
     MIN_SDK_FLOOR,
     PluginManifestSchema,
 } from './manifest.js';
+import { DISC_REGION_SDK } from './disc-regions.js';
 import { SDK_VERSION } from './min-sdk.js';
 import { compareVersions } from './permissions.js';
 import { homeFolderProblem } from '../game-folders.js';
@@ -258,6 +260,43 @@ describe('the manifest', () => {
         expect(issues(manifest())).toEqual([]);
     });
 
+    it('DISC-24: a game lists other regions by serial, from a fixed list of regions, with the sdk that reads them', () => {
+        expect(DISC_REGION_SDK).toBe('0.62.0');
+        const ok = { minSdk: DISC_REGION_SDK };
+        const lists = {
+            region: 'US',
+            otherRegions: [{ region: 'Europe', serials: ['SLES-00001', 'SLES-00002'] }],
+        };
+        expect(issues(manifest(ok, lists))).toEqual([]);
+        const needs = [expect.stringContaining(`needs minSdk ${DISC_REGION_SDK}`)];
+        expect(issues(manifest({}, lists))).toEqual(needs);
+        expect(issues(manifest({ minSdk: '0.61.0' }, lists))).toEqual(needs);
+        /* a region nobody listed, a free-text one, a bad serial, none, or the same twice */
+        const bad = (otherRegions: unknown) =>
+            issues(manifest(ok, { region: 'US', otherRegions })).length;
+        expect(bad([{ region: 'Mars', serials: ['SLES-00001'] }])).toBeGreaterThan(0);
+        expect(bad([{ region: 'Europe', serials: ['<b>x</b>'] }])).toBeGreaterThan(0);
+        expect(bad([{ region: 'Europe', serials: [] }])).toBeGreaterThan(0);
+        expect(
+            bad([
+                { region: 'Europe', serials: ['A-1'] },
+                { region: 'Europe', serials: ['A-2'] },
+            ]),
+        ).toBeGreaterThan(0);
+        /* the region it reads is named when others are, and is not one of the others */
+        expect(
+            issues(manifest(ok, { otherRegions: [{ region: 'Europe', serials: ['SLES-00001'] }] })),
+        ).toEqual([expect.stringContaining('the region it reads')]);
+        expect(
+            issues(
+                manifest(ok, {
+                    region: 'Europe',
+                    otherRegions: [{ region: 'Europe', serials: ['SLES-00001'] }],
+                }),
+            ),
+        ).toEqual([expect.stringContaining('the region it reads')]);
+    });
+
     it.each([
         '~/Games/a\tb',
         '~/Games/a\nb',
@@ -309,6 +348,59 @@ describe('the manifest', () => {
             expect(
                 issues(manifest({ minSdk: FILES_SDK }, { inputs: [{ ...rom, ...old }] })),
             ).toEqual([expect.stringContaining('not both')]);
+    });
+
+    describe('#1182: no "every file" for a manifest made for the sdk that refuses it', () => {
+        const rom = { label: 'ROM', folders: ['~/Games/soh'] };
+        const top = { minSdk: NO_EVERY_FILE_SDK };
+
+        it.each(['*', 'Bin64/*', '*/*', '*.*', '*_*', 'Bin64/*-*'])(
+            'FILES-45: refuses the pattern %s, naming it',
+            pattern => {
+                expect(
+                    issues(manifest(top, { inputs: [{ ...rom, files: ['*.pak', pattern] }] })),
+                ).toEqual([expect.stringContaining(`${pattern}: names no kind of file`)]);
+            },
+        );
+
+        it.each(['level*', '*.pak', 'Bin64/*.pak', '*/*.pak', 'a*b', 'x.json'])(
+            'FILES-45: allows %s, which names a start, an end or a file',
+            pattern => {
+                expect(issues(manifest(top, { inputs: [{ ...rom, files: [pattern] }] }))).toEqual(
+                    [],
+                );
+            },
+        );
+
+        it.each([
+            ['no files and no extensions', {}],
+            ['subfolders only', { subfolders: ['Bin64'] }],
+        ])('FILES-46: refuses a location with %s', (_, extra) => {
+            expect(issues(manifest(top, { inputs: [{ ...rom, ...extra }] }))).toEqual([
+                expect.stringContaining('names neither files nor extensions'),
+            ]);
+        });
+
+        it('FILES-46: a location with extensions is allowed', () => {
+            expect(issues(manifest(top, { inputs: [{ ...rom, extensions: ['.z64'] }] }))).toEqual(
+                [],
+            );
+        });
+
+        it.each([{}, { minSdk: FILES_SDK }, { minSdk: '0.61.0' }])(
+            'FILES-47: a manifest for an older sdk (%j) with such a pattern or location still loads',
+            old => {
+                const every = { ...rom, files: ['*', 'Bin64/*', '*/*'] };
+                expect(
+                    issues(manifest({ minSdk: FILES_SDK, ...old }, { inputs: [every] })),
+                ).toEqual([]);
+                expect(issues(manifest(old, { inputs: [rom] }))).toEqual([]);
+            },
+        );
+
+        it('FILES-45: the sdk that refuses it is the one after 0.61.0, which no pinned plugin names', () => {
+            expect(NO_EVERY_FILE_SDK).toBe('0.62.0');
+        });
     });
 
     it('takes downloads, each read as downloads/<id>', () => {

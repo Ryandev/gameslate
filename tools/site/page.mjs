@@ -5,7 +5,7 @@
  * and play.js add the snapping, the game windows, the list by system and the demo in place. Where its words differ from the
  * approved ones, the spec's "Words changed" table says which and why.
  */
-import { faqLink } from './faq.mjs';
+import { getPopup } from './get.mjs';
 import { icon } from './icons.mjs';
 import { gamePath, scene } from './game-page.mjs';
 import { TAB_PICTURES } from './tab-pictures.mjs';
@@ -194,7 +194,7 @@ const INSTALL_SCENE = {
 const install =
     () => `<section class="screen need" id="install" aria-labelledby="install-t"><div class="w"><h2 id="install-t">Three steps and you’re playing</h2><p class="soft">No second computer needed. ${esc(NAME)} is just a web page: your phone, tablet or spare monitor can show it, or all of them at once.</p>
 <div class="pic">${scene('', INSTALL_SCENE).replaceAll('<img ', '<img loading="lazy" ')}</div>
-<ol><li><strong>Install</strong>Free, on your gaming PC.<span class="dl"><a class="btn" href="${faqLink('linux')}">${icon('linux')}Linux</a><a class="btn" ${to(RELEASES_URL)}>${icon('windows')}Windows</a></span><small>Windows is in testing.</small></li><li><strong>Scan</strong>${esc(NAME)} opens on your PC when it’s installed. Press <b>Connect a phone or tablet</b> there, and scan the code with your phone. Then press <b>Add a device</b>, and type its eight digits on the phone.</li><li><strong>Play</strong>Start your game. ${esc(NAME)} asks to read it, then to build its maps. Allow both, and the map follows you.</li></ol></div></section>`;
+<ol><li><strong>Install</strong>Free, on your gaming PC.<span class="dl"><a class="btn" id="get" ${to(RELEASES_URL)}>${icon('install')}Get ${esc(NAME)}</a></span><small>For Linux and Windows. Windows is in testing.</small></li><li><strong>Scan</strong>${esc(NAME)} opens on your PC when it’s installed. Press <b>Connect a phone or tablet</b> there, and scan the code with your phone. Then press <b>Add a device</b>, and type its eight digits on the phone.</li><li><strong>Play</strong>Start your game. ${esc(NAME)} asks to read it, then to build its maps. Allow both, and the map follows you.</li></ol></div></section>`;
 
 const table = (caption, small, rows, cls) =>
     `<table${cls ? ` class="${cls}"` : ''}><caption>${caption}<small>${small}</small></caption><tbody>${rows.join('')}</tbody></table>`;
@@ -371,7 +371,7 @@ export function renderSitePage(support, { readsEmulators }, missingPictures = []
         title: `${NAME}: a second screen for the game you’re playing`,
         description:
             'Know where to go and what you’ve missed, live on your phone, tablet or any second screen while you play on your PC.',
-        scripts: ['site.js', 'systems.js', 'play.js'],
+        scripts: ['site.js', 'get.js', 'systems.js', 'play.js'],
         bodyClass: 'front',
         body: `<main id="main">
 ${opening()}
@@ -382,6 +382,7 @@ ${install()}
 <div class="screen last">${help(windowsReads(support, { readsEmulators }))}
 ${siteFooter('')}</div>
 </main>
-${furniture()}`,
+${furniture()}
+${getPopup(support.release)}`,
     });
 }

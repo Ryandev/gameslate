@@ -7,6 +7,7 @@ import type { ConsoleImage, Platform } from '../platform.js';
 import { snesMemoryOf } from './snes-memory.js';
 import {
     readSnesRom,
+    SNES_BUILD_ID,
     SNES_HEAD_BYTES,
     snesBuildId,
     snesGameId,
@@ -77,6 +78,7 @@ export function createSnesPlatform(files: SnesFiles = {}): Platform<SnesImage> {
     const platform: Platform<SnesImage> = {
         id: 'snes',
         label: 'Super Nintendo',
+        buildIdForm: SNES_BUILD_ID,
         emulatorPrograms: [RETROARCH_PROGRAM, /^snes9x(?:-gtk|-qt|-x64)?(?:\.exe)?$/i],
         identify: args => {
             for (const arg of args) {

@@ -161,6 +161,20 @@ export function folderInputs(
     keep?: (subdir: string) => boolean,
     disk: FolderDisk = liveDisk,
 ): string[] {
+    const files = folderFiles(dir, patterns, keep, disk);
+    checkLimits(files, patternsNameTheirFiles(patterns), disk);
+    return files;
+}
+
+/** The same files by name alone: no file is looked at and no limit on how many or how big (a
+ * folder over MAX_ANY_SUBFOLDERS still throws an InputLimitError). For a search that only
+ * names files and reads none. */
+export function folderFiles(
+    dir: string,
+    patterns: readonly string[],
+    keep?: (subdir: string) => boolean,
+    disk: FolderDisk = liveDisk,
+): string[] {
     /* a named folder takes only the patterns that name it: `*` reaches the real folders listed
      * here and no link, so a named link never gets a `*` pattern's files (FILES-25) */
     const named = patterns.filter(p => !p.startsWith('*/'));
@@ -172,7 +186,6 @@ export function folderInputs(
             filesIn(path.join(dir, s), { sub: s, patterns: any.has(s) ? patterns : named }, disk),
         ),
     ].sort();
-    checkLimits(files, patternsNameTheirFiles(patterns), disk);
     return files;
 }
 

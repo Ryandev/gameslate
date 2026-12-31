@@ -63,8 +63,13 @@ async function checkNoGameScreen(page, game, expect) {
     );
     const problem = bodyProblem(await readBody(page));
     expect(game, problem === null, problem ?? '');
-    expect(game, /No game streaming/.test(s.banner), `no message: "${s.banner}"`);
-    expect(game, /Last played: \S/.test(s.banner), `no last played game: "${s.banner}"`);
+    /* SHELL-25: the bar names no last game and says nothing of starting one; the page says it (bodyProblem) */
+    expect(
+        game,
+        !/No game streaming|How to set up/.test(s.banner),
+        `the bar still says how to start a game: "${s.banner}"`,
+    );
+    expect(game, !/Last played/.test(s.banner), `the bar still names the last game: "${s.banner}"`);
     expect(game, !/not live/.test(s.banner), `the old "(not live)" wording: "${s.banner}"`);
 
     /* readable: the dimmed tab against the stock background is at least 3:1 (WCAG 1.4.11) */
@@ -90,7 +95,7 @@ async function checkNoGameScreen(page, game, expect) {
     const after = await page.evaluate(readScreen);
     expect(
         game,
-        bodyProblem(await readBody(page)) === null && /No game streaming/.test(after.banner),
+        bodyProblem(await readBody(page)) === null && !/Last played/.test(after.banner),
         'a tap on a disabled tab changed the screen',
     );
 
@@ -165,10 +170,10 @@ export async function checkGameQuits(page, game, demo, expect) {
     }
     demo.kill('SIGUSR1');
     try {
-        await page.waitForSelector('.no-game', { timeout: 5000 });
+        await page.waitForSelector('.no-game-steps .no-game-q', { timeout: 5000 });
     } catch (err) {
         if (!(err instanceof playwrightErrors.TimeoutError)) throw err;
-        return expect(game, false, 'no "No game streaming" banner after the game quit');
+        return expect(game, false, 'no "Ready when you are" page after the game quit');
     }
     await checkNoGameScreen(page, game, expect);
     await checkEmptyRegion(page, game, expect);

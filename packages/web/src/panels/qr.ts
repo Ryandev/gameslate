@@ -76,7 +76,7 @@ export async function readQr(
 /** The longest text taken into the field (a manifest URL is at most 2000 characters). */
 export const MAX_TEXT = 2000;
 
-/** The web address in a QR's text, or null when the text isn't one (the field stays as it was); http passes, Look up refuses it as it does a typed one. */
+/** The web address in a QR's text, or null when the text isn't one (the field stays as it was); http passes, Add refuses it as it does a typed one. */
 export function planAddress(text: string): string | null {
     const trimmed = text.trim();
     /* a control character (a newline in a URL) is dropped by the field, so the two would differ */

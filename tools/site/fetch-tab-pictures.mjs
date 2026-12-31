@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 export const REPOSITORY = 'mabelguide/site-pictures';
 /** The commit of REPOSITORY the pictures are taken at. */
-export const COMMIT = '97cf93cef36619ce771b107d967933c9949e7d24';
+export const COMMIT = 'ea17bae147e302c3e80a75a21b7731487056aade';
 const GAMES = path.join(import.meta.dirname, 'game-pictures.json');
 const ofGames = Object.values(JSON.parse(fs.readFileSync(GAMES, 'utf8'))).flatMap(
     ({ game, map, items, missions, manual }) => [
