@@ -32,3 +32,7 @@ export function ringOverlapProblems(
         texts: readonly (Rect & { own?: boolean })[];
     }[],
 ): string[];
+export function unmetSubjects(
+    measured: readonly { name: string }[],
+    required: readonly { what: string; fragment: string }[],
+): string[];

@@ -5,7 +5,6 @@ import { MapHost } from './map/MapSlot.js';
 import {
     contextNotInStrip,
     guideFor,
-    lastPlayedOf,
     logoOf,
     themeShown,
     tabTitlesOf,
@@ -247,7 +246,6 @@ function PageBody(props: {
                         />
                     ) : (
                         <NoGameSteps
-                            lastPlayed={lastPlayedOf(m, m.live.stream)}
                             pairing={pairing.view}
                             away={m.live.screensAway}
                             recheck={pairing.recheck}
@@ -371,7 +369,6 @@ function Shell({ m, door }: { m: AppModel; door?: PairingDoor | undefined }) {
     };
     const known = pairing.view !== undefined;
     const pops = usePopUps(m, { live, adding: guides.adding, page, mayChange, known });
-    const lastPlayed = lastPlayedOf(m, stream);
 
     return (
         <AddDeviceContext.Provider value={addDeviceIn(openSettings, pairing.add)}>
@@ -395,7 +392,6 @@ function Shell({ m, door }: { m: AppModel; door?: PairingDoor | undefined }) {
                 <ShellBanners
                     m={m}
                     stream={stream}
-                    lastPlayed={lastPlayed}
                     mayChange={mayChange}
                     pairing={pairing.view}
                     recheck={pairing.recheck}

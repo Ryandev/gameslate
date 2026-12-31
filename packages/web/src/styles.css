@@ -1441,13 +1441,25 @@ select {
 .no-game .no-game-run {
     white-space: nowrap;
 }
+/* a button, so not underlined: underline is only for what opens the browser (SHELL-57, #1317) */
 .no-game .no-game-run .text-link-btn {
     min-height: 0;
-    padding: 0;
+    padding: 2px 8px;
     font: inherit;
     font-weight: 600;
     color: inherit;
-    text-decoration: underline;
+    border: 1px solid currentColor;
+    border-radius: 6px;
+    text-decoration: none;
+}
+
+/* its ring is drawn inside its own box, like the banner links', but the pill keeps its padding: the
+ * banner rule's 2 px padding and -2 px margin shrank it and moved the words beside it, so the ring
+ * measured over them (STEAMENTRY-03) */
+html [data-banners] .no-game-run .text-link-btn:focus-visible,
+html[data-input='pad'] [data-banners] .no-game-run .text-link-btn:focus {
+    padding: 2px 8px;
+    margin: 0;
 }
 
 /* SHELL-57: the next steps in the body while no game is live, plain ink on the page like the
@@ -1467,10 +1479,170 @@ select {
     font-size: 17px;
 }
 
-.no-game-steps-list {
+/* SHELL-57, 76, 77, 78: the no-game page: the mark, what it waits for, and three questions that open
+ * in place, in one column that the Connect card sits under. Every control is 44 px or more. */
+.no-game-page {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+}
+.no-game-page > * {
+    width: 100%;
+    max-width: 30rem;
+}
+.no-game-page > .connect-small {
+    width: auto;
+}
+.no-game-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding-top: 12px;
+    text-align: center;
+}
+.no-game-head .no-game-steps-title {
+    margin: 10px 0 0;
+    font-size: 26px;
+    font-weight: 600;
+}
+.no-game-sub {
     margin: 0;
-    padding-left: 22px;
-    max-width: 34rem;
+    color: var(--muted);
+}
+.no-game-questions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.no-game-q {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+.no-game-q-head {
+    margin: 0;
+    font-size: 15px;
+}
+.no-game-q-button {
+    width: 100%;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    background: none;
+    border: 0;
+    border-radius: 12px;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+.no-game-q-icon {
+    display: inline-flex;
+    color: var(--accent-text);
+}
+.no-game-q-title {
+    flex: 1;
+}
+.no-game-q-chevron {
+    display: inline-flex;
+    color: var(--muted);
+}
+.no-game-q.is-open .no-game-q-chevron {
+    transform: rotate(180deg);
+}
+.no-game-q-body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 2px 14px 14px 40px;
+    color: var(--muted);
+    font-size: 14px;
+}
+.no-game-q-body p {
+    margin: 0;
+}
+.no-game-step-title {
+    margin: 4px 0 0;
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 600;
+}
+.no-game-link {
+    color: var(--accent-text);
+    text-decoration: underline;
+}
+.no-game-link svg,
+.no-game-action svg {
+    margin-left: 4px;
+}
+.no-game-q-body .no-game-run {
+    white-space: nowrap;
+}
+.no-game-switches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+}
+.no-game-switch {
+    flex: 1 1 8rem;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 8px;
+    /* "Show Windows Steps" stays on one line at 390 px */
+    white-space: nowrap;
+}
+/* the other system's button is the live one: brighter, with the stronger edge */
+.no-game-switch[aria-pressed='false'] {
+    background: color-mix(in srgb, var(--ink) 6%, var(--surface));
+    border-color: var(--border-strong);
+}
+/* the steps shown: greyed, edge and all, still readable (muted ink is above 4.5:1 on the page's
+ * ground), and it does not light up under a pointer: pressing it changes nothing */
+.no-game-switch[aria-pressed='true'],
+.no-game-switch[aria-pressed='true']:hover {
+    background: color-mix(in srgb, var(--app-bg) 30%, var(--surface));
+    border-color: var(--border-subtle);
+    box-shadow: none;
+    color: var(--muted);
+    cursor: default;
+}
+.no-game-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.no-game-action {
+    min-height: 44px;
+    padding: 8px 14px;
+    text-decoration: none;
+}
+.no-game-launch {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 4px 4px 4px 10px;
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+.no-game-launch-line {
+    flex: 1;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+}
+.no-game-launch .no-game-copy {
+    min-height: 44px;
+}
+.no-game-note {
+    color: var(--muted);
 }
 
 /* PAIRING-135: what stands in for the app before a device is let in, in the middle of the screen.
@@ -7440,14 +7612,6 @@ button.guide-need {
 }
 .uninstall-commands-copy {
     min-height: 44px;
-}
-
-/* SHELL-71: the launch line's Copy is a phone tap target (44 px), and a long line wraps inside the screen */
-.no-game-steps-launch .no-game-steps-copy {
-    min-height: 44px;
-}
-.no-game-steps-launch-line {
-    overflow-wrap: anywhere;
 }
 
 /* The same offer on the unpaired page (SHELL-21): in the page's flow, there is no bar to lie over. */

@@ -50,11 +50,14 @@ window.mount = async (network, away) => {
     root = createRoot(host);
     const draw = n => flushSync(() => root.render(
         <div id="scene" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-            <NoGameSteps lastPlayed={null} pairing={PC} away={n} />
+            <NoGameSteps pairing={PC} away={n} />
         </div>));
     draw(0);
     await new Promise(r => setTimeout(r, 50));
     draw(away);
+    await new Promise(r => setTimeout(r, 50));
+    /* the empty page offers the small button, whether or not a device is paired (FIRSTRUN-01): the card is what is measured */
+    document.querySelector('.connect-small')?.click();
     await new Promise(r => setTimeout(r, 50));
 };
 window.popup = async network => {
@@ -84,7 +87,7 @@ async function script() {
         format: 'iife',
         platform: 'browser',
         jsx: 'automatic',
-        define: { 'process.env.NODE_ENV': '"production"' },
+        define: { 'process.env.NODE_ENV': '"production"', __MABEL_VERSION__: '"check"' },
         loader: { '.svg': 'dataurl', '.png': 'dataurl' },
         logLevel: 'silent',
     });
