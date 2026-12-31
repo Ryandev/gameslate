@@ -2025,3 +2025,7 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   as its place, or beginning with it, is said once, and a place whose name begins with the floor's (as a
   whole word) says the place alone. _(#1144, Resident Evil 2's
   laboratory on an iPad: the corner said "LABORATORY" while Next said "B4")_
+- **MAP-630** A flat sheet (MAP-598) that is turned or tilted is drawn whole: what leaves the box it filled when
+  flat is cut by the Map's own edge and by nothing before it. Beyond the paper's edge is the bare Map: no
+  other piece of its picture and no mark the game hasn't drawn yet. _(found on Super Metroid, 2026-12-31:
+  turned with two fingers, its outer rooms were missing and their pins stood on nothing)_

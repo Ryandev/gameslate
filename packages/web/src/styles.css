@@ -1383,6 +1383,12 @@ select {
     pointer-events: none;
 }
 
+/* turned, a sheet's corners leave its box, and an SVG cuts them off there unless told not to (MAP-630):
+ * each piece is still cut to its own rectangle of the picture, and the stage cuts at the Map's edge */
+.map-flat-sheet {
+    overflow: visible;
+}
+
 /* a paper map's pieces stay sharp close up, as a lifted mesh's texels do (MAP-216, MAP-598); a blend
  * would also draw a line of the next piece's pixels along each edge */
 .map-flat-sheet image {
