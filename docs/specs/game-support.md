@@ -234,7 +234,8 @@ and the cut-offs stay the maintainer's.
   the Manual's 15 points, what the app gives every game earns nothing, and an id with no answer is `no`.
 - **SUPPORT-47** What a side quest gives you and how far along it is are part of having side quests: they
   are `na` only when `missions.side` is, and are refused otherwise, naming it. In a record with
-  `featureList: 2`, a `na` on a feature the list says every game could have is refused too.
+  `featureList: 2`, a `na` on a feature the list says every game could have is refused too, but for a
+  game with no Map at all (a puzzle game), which marks every one of the Map's `na` (what the app gives stays `yes`).
 - **SUPPORT-48** What a game can give the app is read from the contract's own schemas, words of closed
   lists included (a kind of manual page, a kind of picture). Each field is named by a feature of the
   full list or stands on the exempt list (`testing/exempt-fields.ts`) with a reason, never both. A

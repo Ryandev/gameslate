@@ -81,6 +81,13 @@ function entryProblems(def: FullFeatureDef, entry: Features[string]): Problem[] 
     return problems;
 }
 
+/* a puzzle game has no places to draw: its record marks the whole Map `na`, but for what the app
+ * gives, which is always `yes` */
+const hasNoMap = (features: Features): boolean =>
+    FULL_FEATURE_LIST.every(
+        f => f.group !== 'map' || f.count.kind === 'app' || features[f.id]?.state === 'na',
+    );
+
 /* A `na` the list never allows, for a record that answers the full list; and one on a part of a
  * feature the game does have (SUPPORT-47), whichever list it answers. */
 function notInGameProblems(
@@ -90,6 +97,7 @@ function notInGameProblems(
 ): Problem[] {
     if (features[def.id]?.state !== 'na') return [];
     const at = ['features', def.id];
+    if (def.group === 'map' && hasNoMap(features)) return [];
     if (list === 2 && def.notInGame === null) {
         return [[at, 'is never "na": every game could have it, so it is "no"']];
     }

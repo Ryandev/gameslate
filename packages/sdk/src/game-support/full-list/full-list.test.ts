@@ -181,6 +181,15 @@ describe('not in this game', () => {
         expect(na(['map.render']).features['map.render']?.state).toBe('na');
     });
 
+    it('SUPPORT-47: a game with no Map at all may mark all of it na, and none of it by halves', () => {
+        const map = FULL_FEATURE_LIST.filter(f => f.group === 'map' && f.count.kind !== 'app').map(
+            f => f.id,
+        );
+        expect(na(map, 2).features['map.outline']?.state).toBe('na');
+        expect(() => na(map.slice(1), 2)).toThrow(/features\.map\.outline: is never "na"/);
+        expect(() => na([...map, 'look.logo'], 2)).toThrow(/features\.look\.logo: is never "na"/);
+    });
+
     it('SUPPORT-47: a feature that is part of another names one of the list', () => {
         const parts = FULL_FEATURE_LIST.flatMap(f => ('comesWith' in f ? [f.comesWith] : []));
         expect(parts).toEqual(['missions.side', 'missions.side']);
