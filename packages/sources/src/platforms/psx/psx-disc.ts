@@ -51,6 +51,9 @@ export interface PsxDisc {
     ramAnchor?: N64RamAnchor & { code: Uint8Array };
 }
 
+/** psxBuildId's form: the serial (letters, a dash, digits), then eight lower-case hex digits. */
+export const PSX_BUILD_ID = /^[A-Z0-9]+-[A-Z0-9]+\.[0-9a-f]{8}$/;
+
 /** A PSX build id: `<SERIAL>.<8-hex-exe-crc32>` (e.g. `SLUS-01041.a1b2c3d4`). */
 export const psxBuildId = (disc: Pick<PsxDisc, 'serial' | 'exeCrc32'>): string =>
     `${disc.serial}.${(disc.exeCrc32 >>> 0).toString(16).padStart(8, '0')}`;

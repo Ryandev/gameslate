@@ -27,6 +27,7 @@ import { RunningFolders } from '../game-folders/running-folders.js';
 import { BuildQuestion } from '../plugins/build-question.js';
 import { assetJobFor, PluginControl } from '../plugins/control.js';
 import { listingThread } from '../plugins/listing-thread.js';
+import { endProcess } from './end-process.js';
 import { coalescedAssetsUpdated } from '../plugins/assets-announcer.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { fileGrantsForgettingFolders } from '../plugins/found-folders.js';
@@ -455,7 +456,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         for (const t of updateTimers) clearTimeout(t);
         direct.close();
         await daemon.stop();
-        process.exit(exitCode);
+        await endProcess(exitCode, control.looks);
     };
     const tester = { ...TESTER, record: install.record };
     updateTimers.push(...startTesterUpdates(tester, daemon, publicFetchFor, shutdown));

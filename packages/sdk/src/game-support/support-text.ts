@@ -58,6 +58,7 @@ export const SPEC_PREFIXES = [
     'LICENCE',
     'LINUXINSTALL',
     'MAP',
+    'MEMORY',
     'MISSIONS',
     'MONO',
     'MUTATION',

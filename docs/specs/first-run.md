@@ -113,9 +113,11 @@ Linux the launch option is the player's yes to it, and the build question then f
   is drawn as a scrolling pop-up, so on a short screen its buttons are
   reached by scrolling and never lie off it. The button is offered only once the page's claim
   (PAIRING-59) has been answered (FIRSTRUN-04), and a press within half a second of the window
-  getting focus is ignored (a page of another site cannot get it pressed by a double-click). Once a
-  device has been paired the empty page offers a small button that opens the card instead of the
-  whole card. The page reads the network's state once for everything on it, and again when the PC
+  getting focus is ignored (a page of another site cannot get it pressed by a double-click). The
+  empty page always offers a small button, paired or not (#1317: "stays, small, only on the screen
+  of the computer Mabel runs on"), and it opens the whole card, which says what the press does
+  before it is pressed, so no warning is lost; the page has no whole card of its own, but for the
+  tray's ask (FIRSTRUN-04). The page reads the network's state once for everything on it, and again when the PC
   says in its heartbeat that it changed and when the window gets focus, so the card never says "will
   be" of a network that is on.
 - **FIRSTRUN-02** The install ends by opening that page on the PC, on Windows
@@ -405,10 +407,10 @@ Linux the launch option is the player's yes to it, and the build question then f
   question puts it away again, never beside it.
 - **FIRSTRUN-22** After the read question's Allow, until the first data of the game arrives, or
   30 seconds, the page says "Waiting for <game>…" (the game's name as text; two games "A and B",
-  more "A, B and 2 more") in place of "No game streaming" and the next steps, which would tell a
+  more "A, B and 2 more") in place of the no-game page's body (SHELL-57), which would tell a
   player who just pressed Allow to start the game they started. After 30 seconds with no data (a
-  plugin that fails, a build it can't read) the page says what it did before: no game streams, and
-  what to start; and while a game the PC can't read is running, or its reading has stopped, that
+  plugin that fails, a build it can't read) the page shows that body again, which says what to
+  start; and while a game the PC can't read is running, or its reading has stopped, that
   line says so, not this one. The PC says it: the first-time state names, as `reading`, each game it has allowed and is
   reading (nothing for Not now or Never, and nothing while it still asks); the line goes when the
   game streams, and with the link (a dropped link forgets it, FIRSTRUN-16). So that a screen can
@@ -443,10 +445,10 @@ Linux the launch option is the player's yes to it, and the build question then f
   error (a permission, a file where a folder should be read as a folder) is a folder it couldn't
   read. On a home folder with none of the folders the plugins look in, no plugin's patterns make
   the disc search say "couldn't read" (#870).
-- **FIRSTRUN-31** While no Windows program is listed, the first-time steps say what works there:
-  "Start a PlayStation game in RetroArch or DuckStation. The first time, Mabel asks to read
-  it." instead of asking to start a game through Mabel. When programs are listed the wording
-  of FIRSTRUN-01's steps takes over (#870).
+- **FIRSTRUN-31** While no Windows program is listed, the Windows steps of the no-game page
+  (SHELL-76) say what works there: "Start a PlayStation game in RetroArch or DuckStation. The first
+  time, Mabel asks to read it." in place of "Nothing to set up". When programs are listed,
+  SHELL-58's words take over (#870; the page of #1317).
 - **FIRSTRUN-32** On Windows, a plugin that has no game read inside an emulator and no program in
   the core's list of Windows programs says "Not read on Windows yet." on each of its games'
   permissions pages (Settings → Permissions), in place of "Follow the game live" and its on-state. The PC says it per plugin (`readsOnWindows` in

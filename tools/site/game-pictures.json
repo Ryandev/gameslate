@@ -381,12 +381,12 @@
     "manual": {
       "tablet": {
         "file": "metal-gear-solid-manual-tablet.webp",
-        "sha256": "62220a3cf447f873f146361a3ebec46315a159603e10b3b2fecaffed598d2d7c",
+        "sha256": "42836459bc0e96295e394190e0fa7387a8912528af9452a9f0a2dfaf88b8771a",
         "alt": "The Manual, open at how to play: what each button does, on a drawn pad."
       },
       "phone": {
         "file": "metal-gear-solid-manual-phone.webp",
-        "sha256": "554f0c64539350449d4063dc5d3a6c4524498219aafa88f3a2ac9320856cc396",
+        "sha256": "759f53c7b83d16b8deeb9a7b9e218d89ad70471dd1d67d18da7e07d3a2ab6d8e",
         "alt": "The Manual, open at how to play: what each button does, on a drawn pad."
       }
     }
@@ -437,12 +437,12 @@
     "manual": {
       "tablet": {
         "file": "silent-hill-manual-tablet.webp",
-        "sha256": "a8386c34e6da84730803fa04121459b3f15d80c58f07e5b7a3cf4d55e90ec163",
+        "sha256": "bb6408967ebd26558ffcf891622282f15035a1a5aadcae6bdd7d07594408785a",
         "alt": "The Manual, open at how to play: what each button does, on a drawn pad."
       },
       "phone": {
         "file": "silent-hill-manual-phone.webp",
-        "sha256": "70059f77e384624e0ca729a8e6596726d36378d7f515492394304043c5ef4181",
+        "sha256": "e84ce959f146a81239e783622510e824994849ea60088be618b5331694102292",
         "alt": "The Manual, open at how to play: what each button does, on a drawn pad."
       }
     }

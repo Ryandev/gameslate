@@ -3,6 +3,7 @@
  * place. Requests and console errors are gathered by the check's own `openAt`. */
 import { contrast } from './css-colour.mjs';
 import { TABS } from './site/page.mjs';
+import { checkGet } from './ui-check-site-get.mjs';
 import { checkOpening } from './ui-check-site-opening.mjs';
 import { PHONE_PX, checkPhone } from './ui-check-site-phone.mjs';
 import { closeWindow, openWindow } from './ui-check-site-window.mjs';
@@ -109,6 +110,7 @@ export async function checkSite(page, width, expect) {
     await checkHelp(page, width, expect);
     await checkSystems(page, `at ${width}px`, expect);
     await checkGame(page, width, expect);
+    await checkGet(page, `at ${width}px`, expect);
     if (wide) await checkSections(page, expect);
 }
 

@@ -190,8 +190,9 @@ Read before you name anything the player may not have met: missions, checklist r
   the whole arsenal in the first minute. Open every Ref section at the first minute and read it as a newcomer; a list with the last weapon in it,
   or shells for a gun not found yet, is the fault (2026-12-30).
 - **A pin that opens a place carries its name:** give a dungeon's door `revealWhen` he has been in, or a new game's map names them all.
-- **A group with nothing in it outside a dungeon needs a `revealWhen` that always holds** and a `when` on each slot: gated on
-  the dungeon, it leaves a "?" with a Reveal on the page all game.
+- **Look at a group that is often empty while it is empty, in the app.** Gated on its own slots it leaves a "?" with a Reveal on the page
+  all game: a dungeon's keys outside it, or "Switched off" while all is on, with every test green (Super Metroid, 2026-12-31). Give it
+  a `revealWhen` that always holds and a `when` on each slot, or make it a `counters` row with `hideMissing`.
 - **An unnamed mark still gives a place away:** a boss not met hides its mark as well as its name (`hiddenWhen` beside
   `revealWhen`), or a diamond on the unseen part of a dungeon says which room is his (A Link to the Past, 2026-12-30).
 - **A place told of in a flashback isn't reached by it.** Final Fantasy VII's World Map named Nibelheim as the player left Midgar, for its
@@ -203,3 +204,5 @@ Read before you name anything the player may not have met: missions, checklist r
 - **"Met" has one answer, in the reader.** Ref, the Map's mark and the live creature each had a rule of their own, and disagreed. Then read every text at an early state,
   the pins' too: two pin texts named colours not met yet, beside counters that were hidden (Pikmin, Pikmin 2, 2026-12-31).
 - **A chat question never quotes `{location}` where two places share a name:** it is held back while either is unseen, so nearly everywhere (Final Fantasy VIII, 2026-12-31).
+- **Every new page gets the test on a state that has met nothing:** no place, person, colour or creature is named. Next hid an area that the page of
+  equipment, made later, named; the Map named a big creature the Manual hid, and two people passed the picture (Pikmin 2, 2026-12-31).

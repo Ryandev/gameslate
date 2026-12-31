@@ -5,6 +5,7 @@ import {
     effectiveLandmarkKind,
     LandmarkSchema,
     GameManifestSchema,
+    HintGraphSchema,
     usesRetiredPinFields,
     LocalManifestSchema,
     mergeLocalAssets,
@@ -494,5 +495,36 @@ describe('MAP-31: a map layer’s place names', () => {
     it('refuses a name with no text, or an empty area', () => {
         expect(local([{ label: '', world: [1, 0, 1] }]).success).toBe(false);
         expect(local([{ label: 'Hangar', world: [1, 0, 1], area: '' }]).success).toBe(false);
+    });
+});
+
+describe('CHAT-32, CHAT-33: a written hint', () => {
+    const node = (over: object) => ({
+        id: 'h',
+        locationIds: ['cave'],
+        requires: {},
+        excludes: {},
+        reveals: [],
+        isPlotSpoiler: false,
+        tiers: { '1': 'a', '2': 'b' },
+        ...over,
+    });
+    const read = (over: object) =>
+        HintGraphSchema.safeParse({ schemaVersion: 1, gameId: 'g', hints: [node(over)] });
+
+    it('CHAT-32: keeps a requires.when, and refuses one that is not a condition', () => {
+        const when = { counter: 'chapter', gte: 3 };
+        const parsed = read({ requires: { when } });
+        expect(parsed.success && parsed.data.hints[0]?.requires.when).toEqual(when);
+        expect(read({ requires: { when: { chapter: 3 } } }).success).toBe(false);
+        expect(read({ requires: { when: { ref: 'story' } } }).success).toBe(false);
+    });
+
+    it('CHAT-33: an empty locationIds is read with a when, and refused without one, saying why', () => {
+        expect(read({ locationIds: [], requires: { when: { flag: 'f' } } }).success).toBe(true);
+        const refused = read({ locationIds: [] });
+        expect(refused.success).toBe(false);
+        expect(refused.error?.issues[0]?.message).toMatch(/never show.*when/);
+        expect(refused.error?.issues[0]?.path).toEqual(['hints', 0, 'locationIds']);
     });
 });

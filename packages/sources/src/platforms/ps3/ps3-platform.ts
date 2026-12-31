@@ -8,6 +8,7 @@ import type { ConsoleImage, Platform } from '../platform.js';
 import {
     MAX_SFO_BYTES,
     parseParamSfo,
+    PS3_BUILD_ID,
     ps3BuildId,
     ps3TitleOf,
     type Ps3Title,
@@ -188,6 +189,7 @@ export function createPs3Platform(files: Ps3Files = {}): Platform<Ps3Image> {
     const platform: Platform<Ps3Image> = {
         id: 'ps3',
         label: 'PlayStation 3',
+        buildIdForm: PS3_BUILD_ID,
         emulatorPrograms: [RPCS3_PROGRAM],
         launcherHint: 'for RPCS3, use ~/.local/bin/ps3-mabel <game folder>',
         identify: (args, pid) => {

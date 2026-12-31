@@ -9,6 +9,7 @@ import {
     roomOfPicture,
     type CloseUpRun,
 } from '../tools/ui-check-map-closeup.mjs';
+import { pickCloseRooms } from '../tools/ui-check-map-closeup-floor.mjs';
 import {
     judgeAsks,
     judgeLostRequest,
@@ -242,5 +243,71 @@ describe('MAP-616: the drop is timed on the page, not on the test process', () =
         p.zoomOut();
         p.run(3000);
         expect(p.watch.dropMs()).toBeNull();
+    });
+});
+
+describe('MAP-620: the floor is picked from whatever the page shows it as', () => {
+    type Button = { first: () => Button; click: (o: { timeout: number }) => Promise<void> };
+    type Option = { first: () => Option; getAttribute: () => Promise<string> };
+    /* a page with no dropdown for the first `looks` looks, then with one (MAP-16) */
+    const pageTurning = (looks: number) => {
+        const done: string[] = [];
+        let seen = 0;
+        const button: Button = {
+            first: () => button,
+            click: ({ timeout }) => {
+                /* without a limit of its own a press waits two minutes, and nothing looks again */
+                expect(timeout).toBeLessThanOrEqual(2000);
+                if (seen > looks || looks === 0) return Promise.reject(new Error('no such button'));
+                /* the button was replaced between the look and the press */
+                if (seen === looks) return Promise.reject(new Error('button gone'));
+                done.push('button');
+                return Promise.resolve();
+            },
+        };
+        const option: Option = {
+            first: () => option,
+            getAttribute: () => Promise.resolve('close'),
+        };
+        const select = {
+            count: () => Promise.resolve(++seen > looks ? 1 : 0),
+            locator: () => option,
+            selectOption: (value: string) => {
+                done.push(`select ${value}`);
+                return Promise.resolve();
+            },
+        };
+        return {
+            done,
+            page: { locator: (css: string) => (css.includes('select') ? select : button) },
+        };
+    };
+
+    it('MAP-620: a dropdown that comes after the first look is picked from', async () => {
+        const { page, done } = pageTurning(1);
+        await pickCloseRooms(page, 15_000);
+        expect(done).toEqual(['select close']);
+    });
+
+    it('MAP-620: a button there to press is pressed once', async () => {
+        const { page, done } = pageTurning(5);
+        await pickCloseRooms(page, 15_000);
+        expect(done).toEqual(['button']);
+    });
+
+    it('MAP-620: a floor that is never there fails, by its name, when the time is up', async () => {
+        const { page } = pageTurning(1000);
+        let clock = 0;
+        const gone = {
+            locator: (css: string) => {
+                const found = page.locator(css);
+                return css.includes('select')
+                    ? found
+                    : { first: () => ({ click: () => Promise.reject(new Error('timed out')) }) };
+            },
+        };
+        await expect(pickCloseRooms(gone, 15_000, () => (clock += 2000))).rejects.toThrow(
+            /"Close Rooms" could not be picked/,
+        );
     });
 });

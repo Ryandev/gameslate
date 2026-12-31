@@ -161,6 +161,9 @@ Read before you write the plugin's tests.
   "catches" everything, and so does a file that fails to load; a run from the wrong folder catches nothing. Give it a long test timeout, a way to stop one
   case, and the folder to itself: a disc test or a probe beside it reads the broken code. Run it again after the last fix. At least six games have made one
   of these slips (by 2026-12-31).
+- **A proof that some things have a property is run over all of them, and the answer for each is written out.** "She can finish without
+  these four bosses" passed for the four, and would have passed for a fifth nobody can skip; a way out walked backwards had made part of
+  it empty. Name each one that passes and isn't on the list, with why (Super Metroid, 2026-12-31).
 - **`describe.skipIf` and `describe.runIf(false)` still run the describe's body.** Open the disc, the run or the save inside each test, or a
   fresh clone and CI fail before the skip applies. Run a gated file once with its variables unset (Pikmin 2, Final Fantasy VIII, 2026-12-31).
 - **Round as the published data did.** Means of integer corners land exactly on .x5; JavaScript's
@@ -530,3 +533,7 @@ Read before you write the plugin's tests.
 - **"Never names a later place" is held to who was beaten in real saves,** not only to the marks of places: a save that had beaten three enemies
   of a cove had never been there. A step being over is no proof of its fight either: find the script that begins it (Breath of Fire IV).
 - **`! grep …` never stops a script under `set -e`.** Write `if grep …; then exit 1; fi`: a commit went on past a failing test (2026-12-31).
+- **Do what Next says and see that it ends.** Leave one thing to do at a time, start from several states, follow Next, and ask for a real goal within a few
+  turns. "Grow more blue Pikmin" passed every test, though what was short has no Onion to grow it (Pikmin 2, 2026-12-31).
+- **After a change to what every game does at load, measure processor time too,** the versions taking turns: the counted steps don't see time
+  spent inside one built-in call (2026-12-31).

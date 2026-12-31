@@ -16,6 +16,7 @@ import {
     ringOverlapProblems,
     ringProblems,
     ringReach,
+    unmetSubjects,
 } from './ui-check-ring-judge.mjs';
 
 const PAGES = [null, 'share', 'spoilers', 'storage', 'permissions', 'plugins'];
@@ -61,7 +62,7 @@ function measureRings(pageName) {
     };
     const found = [];
     const controls = document.querySelectorAll(
-        '[data-banners] a[href], [data-banners] button:not([disabled]), .settings-own a[href], .settings-own button:not([disabled]), .settings-own input:not([disabled]), .settings-own summary',
+        '[data-banners] a[href], [data-banners] button:not([disabled]), .no-game-steps a[href], .no-game-steps button:not([disabled]), .settings-own a[href], .settings-own button:not([disabled]), .settings-own input:not([disabled]), .settings-own summary',
     );
     for (const el of controls) {
         const box = el.getBoundingClientRect();
@@ -122,9 +123,19 @@ async function reach(page, what, step) {
     }
 }
 
-/* the PC says no game runs: its hello is rewritten, the game's state and events held back and the
- * consent's lists emptied, so the "No game streaming" bar and its link are on the page */
+/* the PC says no game runs and no plugin is installed: its hello is rewritten, the game's state and
+ * events held back, the consent's lists and the plugin list emptied, so the no-game page, its
+ * games-list link and the bar's "Settings → Plugins" button (a control in a sentence) are on the page */
 async function showNoGame(page) {
+    await page.route('**/api/plugins', async route => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        const real = await route.fetch();
+        const { chosen: _chosen, ...list } = await real.json();
+        return route.fulfill({
+            response: real,
+            json: { ...list, plugins: [], hidden: [], refused: [] },
+        });
+    });
     await page.routeWebSocket('**/ws', ws => {
         const server = ws.connectToServer();
         server.onMessage(m => {
@@ -141,6 +152,20 @@ async function showNoGame(page) {
         ws.onMessage(m => server.send(m));
     });
 }
+
+/* what the no-game page's run must have measured: the bar's button that stands in a sentence, and
+ * the controls of each question (the step buttons, Copy, and the two under "Still stuck?") */
+export const NO_GAME_SUBJECTS = [
+    {
+        what: "the bar's Settings → Plugins button",
+        fragment: 'button.text-link-btn "Settings → Plugins"',
+    },
+    { what: 'the games-list link', fragment: 'a.no-game-link' },
+    { what: 'the "Show Windows Steps" button', fragment: '"Show Windows Steps"' },
+    { what: "the launch line's Copy button", fragment: 'no-game-copy' },
+    { what: '"Ask on Discord"', fragment: '"Ask on Discord"' },
+    { what: '"Report a problem"', fragment: '"Report a problem"' },
+];
 
 /** One page's measures, the judge's inputs; the banner's link must be among them when asked. */
 async function measurePage(page, what, id) {
@@ -173,18 +198,40 @@ async function measureEngine(browser, { port, game }) {
             );
             all.push(...(await measurePage(page, what, id)));
         }
-        /* the yellow bar: a second page with no game, where its link is on the page */
+        /* a second page with no game: its games-list link, on a line of its own under a question
+         * (SHELL-77), is measured with the question open, and then Settings over it */
         const bare = await ctx.newPage();
         await showNoGame(bare);
         await bare.goto(`http://localhost:${port}/`);
-        await reach(bare, 'the no-game page', () => bare.waitForSelector('.no-game a'));
-        await reach(bare, 'Settings home (no game)', () => openSettingsHome(bare));
-        const bar = await measurePage(bare, 'Settings home (no game)', null);
-        if (!bar.some(m => m.name.includes('How to set up Mabel')))
-            throw new Error(
-                "the ring check never met its subject: the yellow bar's link was not measured",
+        await reach(bare, 'the no-game page', () =>
+            bare.waitForSelector('.no-game-steps .no-game-q'),
+        );
+        /* each question open in turn, one at a time, so every control it holds is measured; the bar's
+         * button is measured with the first */
+        const body = [];
+        for (const question of [
+            'Is my game supported?',
+            'How do I set up Mabel with my game?',
+            'Still stuck?',
+        ]) {
+            await reach(bare, `the question "${question}"`, () =>
+                bare.getByRole('button', { name: question }).click(),
             );
-        all.push(...bar);
+            body.push(...(await measurePage(bare, 'the no-game page', null)));
+        }
+        /* the other system's steps, so both step buttons and the Linux steps' Copy have been met */
+        await reach(bare, 'the setup question', () =>
+            bare.getByRole('button', { name: 'How do I set up Mabel with my game?' }).click(),
+        );
+        await reach(bare, 'the Linux steps', () =>
+            bare.getByRole('button', { name: 'Show Linux Steps' }).click(),
+        );
+        body.push(...(await measurePage(bare, 'the no-game page', null)));
+        const unmet = unmetSubjects(body, NO_GAME_SUBJECTS);
+        if (unmet.length > 0) throw new Error(unmet.join('; '));
+        all.push(...body);
+        await reach(bare, 'Settings home (no game)', () => openSettingsHome(bare));
+        all.push(...(await measurePage(bare, 'Settings home (no game)', null)));
         return all;
     } finally {
         await closeRouted(ctx);
