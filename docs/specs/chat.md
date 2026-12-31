@@ -223,6 +223,23 @@ Three new data sections, picked on the player's device: GUIDE, ROOM and REF.
   there is never a "Room 0". The prompt's state block still carries `roomId` as the game gave it.
   _(#1198; the lead, 2026-12-30: "no ready-made question says a room number at all")_
 
+- **CHAT-32** A written hint (`hints.json`) may carry `requires.when`, a condition the rest of a pack
+  uses, read by the sdk's `evaluate` over the game's state: only `met` shows the hint, `unmet` and
+  `unknown` leave it out. A hint without one is chosen as before. _(#1310)_
+- **CHAT-33** A hint whose `locationIds` is empty shows anywhere, but only when it has a `when`: with
+  none, an empty list is refused when the file is read (which `mabel-plugin validate` reports),
+  saying that such a hint would never show. The chooser shows an empty-list hint with no `when` nowhere.
+  _(#1310; before it, an empty list silently showed nothing)_
+- **CHAT-34** `mabel-plugin validate` names a hint's `when` that reads an item, counter, mission,
+  flag set or variant the game's pack doesn't declare, as it does for the pack's own conditions. _(#1310)_
+- **CHAT-35** A plugin whose hints use `when` sets `minSdk` to `HINT_WHEN_SDK` or later, and
+  `mabel-plugin validate` says so when it doesn't: an older core drops the field, and a hint with
+  places listed would show at the wrong moment. _(#1310)_
+- **CHAT-36** What the chat sends names a flag only once the pack data reads it, and a flag a hint's
+  `when` reads counts as read, so its events are named in the prompt. _(#1310)_
+- **CHAT-37** Two hints that hold at once, one anywhere by its `when` and one for the place, are both
+  in the offline answer, joined in the file's order. _(#1310)_
+
 ### Everything a question sends, who writes it, who gets it
 
 The receiver of every row is the AI the player set up, straight from their device (CHAT-03), and

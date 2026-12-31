@@ -530,6 +530,12 @@ function sha1sNeedTheirSdk(
  * schema refuses the key. Written before that version is out, like `MABEL_IMPORT_SDK`. */
 export const SHA1S_SDK = '0.54.0';
 
+/** The sdk whose core first reads a written hint's `requires.when` (CHAT-32, CHAT-35). An older
+ * core drops the field, so a hint that lists places would show at the wrong moment; a plugin whose
+ * hints use it sets `minSdk` this high, and `mabel-plugin validate` asks for it. Written before
+ * that version is out: plugin-registry.test.ts fails if it ships as another. */
+export const HINT_WHEN_SDK = '0.62.0';
+
 /** The sdk whose core first checks a build's `gameCodeSha1` (MONO-01). */
 export const GAME_CODE_SDK = '0.29.0';
 

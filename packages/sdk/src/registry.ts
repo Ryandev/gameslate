@@ -350,31 +350,40 @@ function manifestRoomShiftProblems(
 }
 export type GameManifest = z.infer<typeof GameManifestSchema>;
 
-export const HintNodeSchema = z.object({
-    id: z.string(),
-    locationIds: z.array(z.string()),
-    requires: z.object({
-        minDifficulty: z.string().optional(),
-        difficulties: z.array(z.string()).optional(),
-        age: z.string().optional(),
-        objectivesIncomplete: z.array(z.string()).optional(),
-        objectivesComplete: z.array(z.string()).optional(),
-        inventory: z.array(z.string()).optional(),
-        flags: z.array(z.string()).optional(),
-    }),
-    excludes: z.object({
-        inventory: z.array(z.string()).optional(),
-        flags: z.array(z.string()).optional(),
-        objectivesComplete: z.array(z.string()).optional(),
-    }),
-    reveals: z.array(z.string()),
-    isPlotSpoiler: z.boolean(),
-    tiers: z.object({
-        '1': z.string(),
-        '2': z.string(),
-        '3': z.string().optional(),
-    }),
-});
+export const HintNodeSchema = z
+    .object({
+        id: z.string(),
+        /** the places it shows in; empty means anywhere, and only with `requires.when` (CHAT-33) */
+        locationIds: z.array(z.string()),
+        requires: z.object({
+            /** only `met` shows the hint (CHAT-32, sdk 0.62.0; an older core drops it) */
+            when: ConditionSchema.optional(),
+            minDifficulty: z.string().optional(),
+            difficulties: z.array(z.string()).optional(),
+            age: z.string().optional(),
+            objectivesIncomplete: z.array(z.string()).optional(),
+            objectivesComplete: z.array(z.string()).optional(),
+            inventory: z.array(z.string()).optional(),
+            flags: z.array(z.string()).optional(),
+        }),
+        excludes: z.object({
+            inventory: z.array(z.string()).optional(),
+            flags: z.array(z.string()).optional(),
+            objectivesComplete: z.array(z.string()).optional(),
+        }),
+        reveals: z.array(z.string()),
+        isPlotSpoiler: z.boolean(),
+        tiers: z.object({
+            '1': z.string(),
+            '2': z.string(),
+            '3': z.string().optional(),
+        }),
+    })
+    .refine(h => h.locationIds.length > 0 || h.requires.when !== undefined, {
+        message:
+            'a hint with no locationIds would never show: name its places, or give it a requires.when to show anywhere',
+        path: ['locationIds'],
+    });
 export type HintNode = z.infer<typeof HintNodeSchema>;
 
 export const HintGraphSchema = z.object({

@@ -9,6 +9,7 @@ import {
     type GameManifest,
     type GameState,
     type HintGraph,
+    type HintNode,
     type ObjectiveMeta,
     type ObjectiveView,
     type PackData,
@@ -136,13 +137,17 @@ export function knownFlagIds(
     for (const loc of Object.values(manifest.locations)) {
         for (const obj of loc.objectives ?? []) for (const f of objectiveFlags(obj)) known.add(f);
     }
-    for (const hint of hintGraph?.hints ?? []) {
-        for (const f of [...(hint.requires.flags ?? []), ...(hint.excludes.flags ?? [])])
-            known.add(f);
-        if (hint.requires.age) for (const f of hintAgeFlags(hint.requires.age)) known.add(f);
-    }
+    for (const hint of hintGraph?.hints ?? []) for (const f of hintFlags(hint)) known.add(f);
     return known;
 }
+
+/* the flags a hint reads: its lists, its age and its `when` (CHAT-36) */
+const hintFlags = ({ requires, excludes }: HintNode): string[] => [
+    ...(requires.flags ?? []),
+    ...(excludes.flags ?? []),
+    ...(requires.age ? hintAgeFlags(requires.age) : []),
+    ...(requires.when ? collectReferences(requires.when).flags : []),
+];
 
 /** Item names from the registry, then the catalogue. */
 export function itemNames(manifest: GameManifest, catalogue: Catalogue | undefined) {
