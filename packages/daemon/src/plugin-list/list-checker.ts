@@ -34,7 +34,14 @@ const outcomeRecord = (outcome: ListOutcome, at: number): LastCheck => ({
     reason: outcome.kind === 'refused' ? outcome.reason : null,
 });
 
+const newest = (a: number | null, b: number | null): number | null =>
+    a === null ? b : b === null ? a : Math.max(a, b);
+
 export class PluginListChecker {
+    /* when this run last asked, kept in memory too: a disk that refuses the last-check file, or a
+     * read that throws, must not make every Settings open a request (PLUGINS-21) */
+    private lastAskedAt: number | null = null;
+
     constructor(private readonly o: ListCheckerOptions) {}
 
     /** Asks for the list when the rules of PLUGINS-21 say this moment should. Never throws on a
@@ -47,7 +54,7 @@ export class PluginListChecker {
             now,
             /* Recovered: a damaged file says nothing of when, so the check is due and its write
              * puts a good file over it */
-            lastCheck: last.kind === 'read' ? last.check.at : null,
+            lastCheck: newest(last.kind === 'read' ? last.check.at : null, this.lastAskedAt),
             installedFromIndex: this.o.installedFromIndex(),
             firstStartWanted: moment === 'start' && this.o.firstStartWanted(),
             checkNow: moment === 'check-now',
@@ -56,6 +63,7 @@ export class PluginListChecker {
             dailyCheckDue: moment === 'daily-check',
         });
         if (wanted !== 'ask') return { asked: false, why: wanted };
+        this.lastAskedAt = now;
         const outcome = await readPluginList(read);
         const written = writeLastCheck(read.dir, outcomeRecord(outcome, read.now()));
         if (written === 'unwritable') log('the time of the plugin list check was not kept');

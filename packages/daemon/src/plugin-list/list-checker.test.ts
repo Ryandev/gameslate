@@ -154,4 +154,14 @@ describe('the checker asks for the list as PLUGINS-21 says', () => {
             check: { outcome: 'refused', reason: 'state-unreadable' },
         });
     });
+
+    it('PLUGINS-21: a last-check file the disk refuses does not make every Settings open a request', async () => {
+        const t = rig();
+        /* a folder where the file should go: the write is refused, as a full or read-only disk does */
+        fs.mkdirSync(path.join(dir, 'plugin-list-last-check.json'));
+        expect((await t.checker.check('settings-opened')).asked).toBe(true);
+        const requests = t.net.requests.length;
+        expect(await t.checker.check('settings-opened')).toEqual({ asked: false, why: 'not-due' });
+        expect(t.net.requests).toHaveLength(requests);
+    });
 });
