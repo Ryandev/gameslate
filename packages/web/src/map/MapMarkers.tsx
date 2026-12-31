@@ -20,7 +20,7 @@ import { LiveActors } from './MapLiveActors.js';
 import { actorNotesKey } from '../notes/actorNotes.js';
 import type { NoteDraft } from '../notes/note-draft.js';
 import { glyphFor } from './map-glyphs.js';
-import { foughtBossPins } from './bossPins.js';
+import { bossNotesKeys, foughtBossPins } from './bossPins.js';
 import { clearOfPins, clusterPins, type PlacedCluster } from './map-clusters.js';
 import { spreadNumbered, type NumberedSpread } from './numbered-pins.js';
 import { MapPlaceNames } from './MapPlaceNames.js';
@@ -74,18 +74,28 @@ export const localPinArt = (
     actorNotes: p.actorNotes,
 });
 
-/** A pin's token image: the actor's model render, else the pack's icon for it, else none. */
-export function pinTokenUrl(
-    art: LocalPinArt,
-    pin: { id: string; kind: string; label: string; notes?: string },
-): string | null {
-    if (!art.gameId) return null;
-    /* an enemy or NPC that names its own entry draws that entry's picture, as its card draws its
-     * facts (MAP-457); else its label's */
+type TokenPin = { id: string; kind: string; label: string; notes?: string; category?: string };
+
+/* The built actor picture of a pin: the one kept under its entry's key or its name's (MAP-457), else
+ * the one its entry gives as its `picture`, as its card draws (MAP-632). A boss's pin of two bosses
+ * has two on its card and room for neither here. */
+function findActorPicture(art: LocalPinArt, pin: TokenPin): string | undefined {
+    const notes = art.actorNotes ?? {};
     const isActor = pin.kind === 'enemy' || pin.kind === 'npc';
-    const key = isActor && art.actorNotes ? actorNotesKey(art.actorNotes, pin) : undefined;
-    const slug = key ?? actorLabelToSlug(pin.label);
-    if (art.actors?.has(slug)) return `/local-assets/${art.gameId}/actors/${slug}.${art.imageExt}`;
+    const own = isActor ? actorNotesKey(notes, pin) : undefined;
+    const slug = own ?? actorLabelToSlug(pin.label);
+    if (art.actors?.has(slug)) return slug;
+    const keys = own === undefined ? bossNotesKeys(notes, pin) : [own];
+    const [key] = keys;
+    const picture = key !== undefined && keys.length === 1 ? notes[key]?.picture : undefined;
+    return picture !== undefined && art.actors?.has(picture) ? picture : undefined;
+}
+
+/** A pin's token image: the actor's model render, else the pack's icon for it, else none. */
+export function pinTokenUrl(art: LocalPinArt, pin: TokenPin): string | null {
+    if (!art.gameId) return null;
+    const actor = findActorPicture(art, pin);
+    if (actor !== undefined) return `/local-assets/${art.gameId}/actors/${actor}.${art.imageExt}`;
     const icon = art.gameState ? findPinIcon(pin, art.pinRules, art.gameState) : undefined;
     if (icon && art.icons?.has(icon))
         return `/local-assets/${art.gameId}/icons/${icon}.${art.imageExt}`;
@@ -136,11 +146,7 @@ function LandmarkPin(props: {
             kind={kind}
             left={`${((p.u / view.vbW) * 100).toFixed(2)}%`}
             top={`${((p.v / view.vbH) * 100).toFixed(2)}%`}
-            tokenUrl={
-                unseen
-                    ? null
-                    : pinTokenUrl(props.art, { id: lm.id, kind, label: lm.label, notes: lm.notes })
-            }
+            tokenUrl={unseen ? null : pinTokenUrl(props.art, { ...lm, kind })}
             isSpotlighted={props.isSpotlighted}
             isOpen={props.isOpen}
             next={props.next}

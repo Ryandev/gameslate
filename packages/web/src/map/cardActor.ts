@@ -1,5 +1,5 @@
-import { actorLabelToSlug, type ActorFacts, type MapLandmark } from '@mabelguide/sdk';
-import { isBossPin } from './bossPins.js';
+import type { ActorFacts, MapLandmark } from '@mabelguide/sdk';
+import { bossNotesKeys } from './bossPins.js';
 import { findActorFacts, makeActorPictureSrc } from '../notes/actorNotes.js';
 import type { MapPanelProps } from './map-types.js';
 
@@ -34,21 +34,10 @@ export function actorsFor(lm: MapLandmark | undefined, p: CardProps, hidden: boo
     });
     const own = findActorFacts(notes, lm);
     if (own) return [card(own.key, own.facts)];
-    if (!isBossPin(lm)) return [];
-    /* the keys are `actorLabelToSlug`'s, so the pin's name is slugged the same way, and a key
-     * belongs to it when its words are a run of the name's (MAP-386) */
-    const slug = `_${actorLabelToSlug(lm.label)}_`;
-    const matched = Object.entries(notes).filter(
-        ([key]) => key !== '' && slug.includes(`_${key}_`),
-    );
-    const wordsOf = (key: string) => new Set(key.split('_'));
-    const within = (a: string, b: string) => [...wordsOf(a)].every(w => wordsOf(b).has(w));
-    return matched
-        .filter(
-            ([key]) =>
-                !matched.some(([o]) => wordsOf(o).size > wordsOf(key).size && within(key, o)),
-        )
-        .map(([key, facts]) => card(key, facts));
+    return bossNotesKeys(notes, lm).flatMap(key => {
+        const facts = notes[key];
+        return facts === undefined ? [] : [card(key, facts)];
+    });
 }
 
 /** `actorsFor` for a card's pin, "hidden" being a "?" pin of the level (`unseen`, SPOILERS-12). */

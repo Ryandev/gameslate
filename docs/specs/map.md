@@ -1658,6 +1658,14 @@ Nothing is read from a game or a plugin.
   pin's card only when the pin itself is shown (a hidden or unseen pin draws none: a plugin that
   names another entry on its own pin reaches no more than its label does). The note it names is
   never sent to the chat. _(#626 item 4)_
+- **MAP-632** An enemy or person on the Map, live or placed, whose entry in the actor notes gives a
+  `picture` is drawn with it when no picture is kept under the entry's own key, so its mark and its
+  card show the same one: Super Metroid's Geemer is `geemer` in the notes and `enemy-geemer` among
+  the pictures, and was a plain mark beside a card that drew it. A boss's pin (category `bosses`)
+  is drawn the same way with the picture of the one entry its name holds (MAP-386), and keeps its
+  skull when its name holds two, whose card shows both. The pack's icon for the pin comes after it, then
+  the glyph. A "?" pin (SPOILERS-12) draws none of it, nor does one the game itself calls "?" (MAP-302),
+  even one that names its entry, and its card then has no facts either. _(#1346)_
 
 
 ### A plan with heights has no stroke Hybrid draws at every height (#584)
