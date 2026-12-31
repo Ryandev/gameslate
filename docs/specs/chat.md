@@ -130,7 +130,7 @@ Three new data sections, picked on the player's device: GUIDE, ROOM and REF.
   goes first, then the pack's own order, but ROOM's go in ROOM's order, nearest first. An item that Ref
   and the item guide both have an entry of goes once, Ref's, whatever the two are titled.
 - **CHAT-18** An entry goes only where Ref draws it by name at the level (SPOILERS-11, its
-  `when`, a row's `revealWhen`), and any line of it that names something unseen (SPOILERS-07) stays
+  `when`, a row's `revealWhen` as the pad reads it: PADREF-100), and any line of it that names something unseen (SPOILERS-07) stays
   behind, stricter than the page. A question that names an entry kept back gets nothing of it and
   isn't told there is one.
 - **CHAT-19** What an enemy's card says from the player's own game files (HP, weaknesses,
