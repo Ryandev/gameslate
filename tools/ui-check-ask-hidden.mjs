@@ -3,7 +3,7 @@
  * Offline check that a button which only asks the chat is drawn only while the chat can be asked
  * (docs/specs/chat.md, CHAT-13), and that the room it leaves closes up, at a phone (390 px) and iPad
  * landscape (1180 x 820), in the real built CSS. The real MissionList, InventoryLayouts (an item's
- * detail), a Ref card's action row (AskAction) and the Map's NudgeCard are drawn twice, with an AI
+ * detail), a Ref card's action row (AskAction), the Map's tools (Nudge) and its NudgeCard are drawn twice, with an AI
  * set up and with none (the provider the app gives the page), and measured with
  * getBoundingClientRect: with an AI each page draws its ask button; with none no button asks the chat
  * and no action row is left empty with a height of its own. No screenshot is taken, so no baseline
@@ -25,7 +25,8 @@ const WINDOWS = [
 ];
 
 /* the buttons that only ask the chat, by their words */
-const ASKING = /^Ask Guide$|Ask about this|^Ask AI$|Ask in Chat|Continue in Chat|Where next\?/;
+const ASKING =
+    /^Ask Guide$|Ask about this|^Ask AI$|Ask in Chat|Continue in Chat|Where next\?|^Nudge$/;
 
 const ENTRY = `
 import { flushSync } from 'react-dom';
@@ -35,6 +36,7 @@ import { MissionList } from './packages/web/src/widgets/MissionList.tsx';
 import { InventoryLayouts } from './packages/web/src/widgets/InventoryLayouts.tsx';
 import { AskAction } from './packages/web/src/widgets/GuideBits.tsx';
 import { NudgeCard } from './packages/web/src/chat/NudgeCard.tsx';
+import { MapTopBar } from './packages/web/src/map/MapChrome.tsx';
 import { AskThis } from './packages/web/src/manual/AskThis.tsx';
 
 const noop = () => undefined;
@@ -62,6 +64,8 @@ function Scene({ id }) {
                 onOpenCounter={noop} guide={guide} checklistSets={new Set()} hideFound={false} />
             <div className="guide-entry-body"><div className="guide-acts"><AskAction guide={guide} prompt="What?" /></div></div>
             <div className="ref-manual"><div className="ref-page"><AskThis guide={guide} title="The Lamp" /></div></div>
+            <MapTopBar floors={[]} activeFloorId="f" onSelectFloor={noop} noteActive={false} onNote={noop}
+                nudgeActive={false} onNudge={noop} place={{ title: 'Town' }} optionsOpen={false} onToggleOptions={noop} />
             <NudgeCard card={{ title: 'Nudge', text: 'Go on.', loading: false, tier: 1,
                 actions: [{ kind: 'followup', id: 'a', label: 'Where next?', prompt: 'next' }] }}
                 trail={null} position={null} unitsPerMeter={undefined} onTriggerWayfind={noop}
@@ -107,16 +111,18 @@ function measure(asking) {
     ]
         .filter(row => row.children.length === 0)
         .map(row => ({ cls: row.className, height: row.getBoundingClientRect().height }));
-    return { buttons, rows };
+    /* MAP-10: the button's word, drawn or dropped to its icon */
+    const word = scene.querySelector('.tool-btn[aria-label="Nudge"] > span');
+    return { buttons, rows, nudgeWord: word ? word.getClientRects().length > 0 : null };
 }
 
 /* what is wrong with one drawing of the pages */
 function judge(at, ai, m) {
     if (ai)
-        return m.buttons.length >= 6
+        return m.buttons.length >= 7
             ? []
             : [
-                  `${at}: only ${m.buttons.length} asking buttons drawn (${m.buttons.join(', ')}), want a mission, an item, Ask about this, a manual card's, the nudge's two`,
+                  `${at}: only ${m.buttons.length} asking buttons drawn (${m.buttons.join(', ')}), want a mission, an item, Ask about this, a manual card's, the nudge's two and the Map's Nudge`,
               ];
     return [
         ...(m.buttons.length > 0 ? [`${at}: asking buttons drawn: ${m.buttons.join(', ')}`] : []),
@@ -145,6 +151,8 @@ async function main() {
                 await page.evaluate(on => window.mount(on), ai);
                 const m = await page.evaluate(measure, ASKING.source);
                 measured++;
+                if (ai && m.nudgeWord !== win.width > 520)
+                    failures.push(`${win.name}: MAP-10: Nudge's word is ${m.nudgeWord}`);
                 failures.push(...judge(`${win.name}, ${ai ? 'an AI set up' : 'no AI'}`, ai, m));
             }
             await page.close();
