@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
 import { launchWebkit } from './demo-webkit.mjs';
 import { serveFolder } from './ui-check-frames.mjs';
+import { closeWindow, openWindow } from './ui-check-site-window.mjs';
 
 export const PHONE_PX = 760;
 const NARROW = { width: 360, height: 740 };
@@ -115,8 +116,8 @@ async function checkHeights(page, at, expect) {
 /* SITE-43, 45 and 46, in Doom's window: the one game with pictures in the repository */
 async function checkWindow(page, at, expect) {
     const url = page.url();
-    await page.locator('.sys a[data-game="doom"]').click();
-    const opened = await comes(page, () => document.querySelector('dialog[open] .gt'));
+    const opened =
+        (await openWindow(page)) && (await page.locator('dialog[open] .gt').count()) === 1;
     expect(opened, `SITE-43: ${at}: Doom's window has no pictures`);
     if (!opened) return;
     const small = await page.evaluate(share => {
@@ -146,20 +147,16 @@ async function checkWindow(page, at, expect) {
         fingers.length > 0 && Math.min(...fingers) >= FINGER_PX,
         `SITE-46: ${at}: "partly" lines are ${fingers.map(Math.round)}px to a finger`,
     );
-    await page.goBack();
-    const closed = await comes(page, () => !document.querySelector('dialog[open]'));
+    const closed = await closeWindow(page, () => page.goBack());
     expect(
         closed && page.url() === url,
         `SITE-45: ${at}: Back with a game open goes to ${page.url()}`,
     );
     if (!closed || page.url() !== url) return;
     /* closed by its button, it leaves no step behind */
-    const steps = () => page.evaluate(() => window.history.state);
-    await page.locator('.sys a[data-game="doom"]').click();
-    await comes(page, () => document.querySelector('dialog[open]'));
-    const inside = await steps();
-    await page.locator('dialog .x button').click();
-    const left = await comes(page, () => window.history.state === null);
+    await openWindow(page);
+    const inside = await page.evaluate(() => window.history.state);
+    const left = await closeWindow(page, () => page.locator('dialog .x button').click());
     expect(inside !== null && left, `SITE-45: ${at}: the window's own step stays when it closes`);
 }
 

@@ -286,4 +286,5 @@ None. No page has a form, stores anything or loads anything from another address
 - **SITE-46** On a phone a "partly" line has at least 24 px to press, and 34 where no other is beside it.
 
 SITE-41 to 46 are checked in Chromium and WebKit, at 360, 390 and 430 px, by `node tools/ui-check-site-phone.mjs`; the
-demo page's check runs it at 390 px.
+demo page's check runs it at 390 px, with the Back of SITE-45 held 300 ms and each next page 600 at 390 and 820 px, so
+that a check which moves on before the Back lands fails every time.

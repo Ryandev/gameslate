@@ -5,6 +5,7 @@ import { contrast } from './css-colour.mjs';
 import { TABS } from './site/page.mjs';
 import { checkOpening } from './ui-check-site-opening.mjs';
 import { PHONE_PX, checkPhone } from './ui-check-site-phone.mjs';
+import { closeWindow, openWindow } from './ui-check-site-window.mjs';
 
 /* WCAG's minimum for body text */
 const BODY_CONTRAST = 4.5;
@@ -199,10 +200,8 @@ async function checkHelp(page, width, expect) {
 
 /* Doom: the one game with pictures in the repository */
 async function checkGame(page, width, expect) {
-    const link = page.locator('.sys a[data-game="doom"]');
-    await link.click();
     const dialog = page.locator('dialog[open]');
-    const opened = await comes(page, () => document.querySelector('dialog[open] article.game'));
+    const opened = await openWindow(page);
     expect(opened, `SITE-24: at ${width}px a press on Doom opened no window`);
     if (!opened) return;
     const seen = await page.evaluate(async () => {
@@ -254,14 +253,9 @@ async function checkGame(page, width, expect) {
         await dialog.locator('.vm tbody tr').first().isVisible(),
         'SITE-24: "Verified" opens no table',
     );
-    await page.keyboard.press('Escape');
-    const back = await comes(
-        page,
-        () =>
-            !document.querySelector('dialog[open]') &&
-            document.activeElement?.dataset.game === 'doom',
-    );
-    expect(back, `SITE-24: at ${width}px Escape does not go back to the game's name`);
+    const closed = await closeWindow(page, () => page.keyboard.press('Escape'));
+    const back = await comes(page, () => document.activeElement?.dataset.game === 'doom');
+    expect(closed && back, `SITE-24: at ${width}px Escape does not go back to the game's name`);
 }
 
 /* the number of games as it stands, and as the heading's label has it */
