@@ -58,7 +58,8 @@ Read for a PS1 game. Its build ids are in `addresses.md`.
 - **Read a shared save's clock, level and money before counting it as proof.** Of 19 saves, one was edited
   outright, three were boosted, and fourteen were one player's game: say how many players, not how many files.
 - **Overlay the read spot on our own picture beside the game's screen** (find the scroll by matching the
-  two): it shows a wrong spot, facing or picture at once, where numbers alone show none.
+  two): it shows a wrong spot or picture at once, where numbers alone show none. Then press all four ways, in a place and on the World Map, and hold the
+  drawn person to the facing read: a number that followed his walk said left for right. List every second the spot is null, and explain each (Suikoden, 2026-12-31).
 - **`plugin.extractors` is a Map:** ask it with `.has`, for `Object.keys` is always empty.
 - **Look at every built picture once, small, on one sheet.** Final Fantasy VII's painters filled the gap
   under a door or a lamp a script switches with a flat green, blue or yellow; leaving switched tiles out
@@ -102,6 +103,8 @@ Read for a PS1 game. Its build ids are in `addresses.md`.
   text: name the place too ("The Mime cave") (2026-12-29).
 - **Blank a rip's unreadable sectors by region before calling a disc unproven:** two good copies of one disc can differ
   only in sectors no file uses, so compare the files' bytes, not the whole image (Silent Hill, 2026-12-29).
+- **A colour over 128 brightens a picture, and the app can only darken:** keep each picture brightened by what its faces have on the whole, one
+  measure a picture. A copy for each step of brightness showed as pale squares (Spyro the Dragon, 2026-12-31).
 - **Room scripts give more than the things lying about** (Resident Evil 2, 2026-12-29). What is handed over comes by a "give" or
   "rewrite" step with a mark of its own; skip scripts nothing starts, filler after the last one, and an end inside a branch. Hold the reader
   with a disc test that each script ends exactly where the next begins.

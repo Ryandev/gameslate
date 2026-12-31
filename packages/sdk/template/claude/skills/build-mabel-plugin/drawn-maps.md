@@ -79,6 +79,8 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
 - **Look at whole pictures of every area before writing a test.** Five drawing faults of Super Metroid's, and Final
   Fantasy IX's title cards, showed only there; three chosen places would have missed them. With several discs, try
   each: the last one numbered its files differently (2026-12-30).
+- **Two lists of one kind side by side in a format: prove with numbers which is which before drawing.** The wrong one of Spyro's two colours a
+  corner looked "a little strong" in 18 levels, and only the darkest gave it away. Through the picture one list gives the other, not the other way round (2026-12-31).
 - **Compare the drawing with the live position on every map and in every room, not a few:** one building stood 174 m
   off. After a change to how a map is drawn, compare every floor before and after, and photograph the places the
   measure says lost most (Silent Hill, 2026-12-30).
