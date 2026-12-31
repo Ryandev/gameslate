@@ -319,7 +319,7 @@ export function readRelease({ repo, version, at = 'HEAD', mapsChanged = [] }) {
 }
 
 /* `owner/name`, from the clone's origin, which a workflow's checkout sets too */
-export function slugOf(repo) {
+function slugOf(repo) {
     const url = git(repo, 'remote', 'get-url', 'origin').trim();
     const named = url
         .replace(/\/+$/, '')

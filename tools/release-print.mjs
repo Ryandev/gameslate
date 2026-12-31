@@ -19,8 +19,11 @@ import {
     readRelease,
     releasePage,
     requirePicture,
-    slugOf,
 } from './release-page.mjs';
+import { REPO_URL } from './site/shell.mjs';
+
+/* not the clone's origin, as in the release's own run: one made before the rename still has the old name */
+const SLUG = new URL(REPO_URL).pathname.slice(1);
 
 /* A release from before the picture links it at the commit that brought it in, which no more changes
  * than a tag does. */
@@ -42,7 +45,7 @@ function printed(repo, version) {
     const text = fileAt(repo, tag, notesFile(version));
     if (text === undefined) throw new Error(`${tag} has no ${notesFile(version)}`);
     const release = readRelease({ repo, version, at: tag });
-    return releasePage(parseNotes(text), release, slugOf(repo), pictureAt(repo, tag)).body;
+    return releasePage(parseNotes(text), release, SLUG, pictureAt(repo, tag)).body;
 }
 
 try {

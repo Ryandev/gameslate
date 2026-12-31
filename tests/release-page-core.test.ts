@@ -209,18 +209,19 @@ describe("the core's page says how to install it", () => {
             'package.json': '{"version":"2.5.0"}',
             'release-notes/2.5.0.md': NOTES,
         });
-    const PAGE = (at: string) => `## Install
+    const PAGE = (at: string, slug = 'o/r') =>
+        `## Install
 
 **Windows**
 
-<a href="https://github.com/o/r/releases/download/v2.5.0/Mabel-2.5.0-Setup.exe"><img src="https://raw.githubusercontent.com/o/r/${at}/docs/pictures/download-windows.png" alt="Download Mabel for Windows" width="290" height="52"></a>
+<a href="https://github.com/${slug}/releases/download/v2.5.0/Mabel-2.5.0-Setup.exe"><img src="https://raw.githubusercontent.com/${slug}/${at}/docs/pictures/download-windows.png" alt="Download Mabel for Windows" width="290" height="52"></a>
 
 Windows says "unknown publisher": click **More info**, then **Run anyway**.
 
 **Linux:** paste this line into a terminal.
 
 \`\`\`
-curl -fsSL https://raw.githubusercontent.com/o/r/v2.5.0/deploy/linux/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/${slug}/v2.5.0/deploy/linux/install.sh | sh
 \`\`\`
 
 ## What's new
@@ -243,7 +244,7 @@ chore(release): 2.5.0
 feat(web): the Map
 </pre>
 
-[Compare 2.4.2 with 2.5.0](https://github.com/o/r/compare/v2.4.2...v2.5.0)
+[Compare 2.4.2 with 2.5.0](https://github.com/${slug}/compare/v2.4.2...v2.5.0)
 
 </details>
 `;
@@ -289,7 +290,8 @@ feat(web): the Map
         });
         const r = print('2.5.0');
         expect(r.stderr).toBe('');
-        expect(r.stdout).toBe(PAGE('v2.5.0'));
+        /* under the project's own name, whatever the clone's origin still says */
+        expect(r.stdout).toBe(PAGE('v2.5.0', 'mabelguide/mabelguide'));
     });
 
     it('RELPAGE-16: a release from before the picture links it at the commit that brought it in', () => {
@@ -300,7 +302,7 @@ feat(web): the Map
         commit('feat(tools): the button', { [DOWNLOAD_PICTURE]: 'a picture' });
         const brought = git('rev-parse', 'HEAD').trim();
         commit('docs: later', { 'docs/x.md': 'x' });
-        expect(print('2.5.0').stdout).toBe(PAGE(brought));
+        expect(print('2.5.0').stdout).toBe(PAGE(brought, 'mabelguide/mabelguide'));
     });
 
     it('RELPAGE-16: refuses a version that is no release, and one that never reached anybody', () => {

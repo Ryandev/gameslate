@@ -123,5 +123,6 @@ the signed manifests are held to the repo's by the job that signs (RELPAGE-11, 1
   change later, and a release whose commit lacks it is refused. The tag's message (RELPAGE-11) has none of this.
   _(the maintainer, 2026-12-31: an actual button for the exe; "split it by 'install' and 'whats new'")_
 - **RELPAGE-16** The core's `node tools/release-print.mjs <version>` prints the page of a release already out, read at its tag, for
-  putting on GitHub by hand; it changes nothing itself. A release from before the picture links it at the commit that
+  putting on GitHub by hand; it changes nothing itself. Its links have the
+  project's own name, whatever the clone's origin says. A release from before the picture links it at the commit that
   brought it in. A version with no tag, or one never released (RELPAGE-13), is refused.
