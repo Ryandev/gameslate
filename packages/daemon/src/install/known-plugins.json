@@ -176,14 +176,14 @@
         {
             "id": "gamecube",
             "repo": "mabelguide/mabelguide-gamecube",
-            "version": "0.11.0",
-            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.11.0/gamecube-0.11.0.zip",
-            "sha256": "139cf7a6655fc759b9ca325ab2f8d969126c1e7f5913283039210452ba782d3a",
+            "version": "0.12.0",
+            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.12.0/gamecube-0.12.0.zip",
+            "sha256": "88f475f17943afdcc1fdc7fc5dfd80518f948b37004a5c2261682c3dbcf8b887",
             "manifest": {
                 "id": "gamecube",
                 "name": "GameCube",
                 "author": "Ryandev",
-                "version": "0.11.0",
+                "version": "0.12.0",
                 "minSdk": "0.46.0",
                 "sdkApi": 5,
                 "credits": [
@@ -243,6 +243,11 @@
                         "url": "https://github.com/projectPiki/pikmin"
                     },
                     {
+                        "name": "projectPiki/pikmin2",
+                        "for": "The Pikmin 2 decompilation (CC0-1.0): RAM addresses, struct layouts, ids and file formats, read at commit 33278d4",
+                        "url": "https://github.com/projectPiki/pikmin2"
+                    },
+                    {
                         "name": "RetroArch and its Dolphin core",
                         "for": "The emulator the reads were confirmed in",
                         "url": "https://github.com/libretro/dolphin"
@@ -284,7 +289,7 @@
                     },
                     {
                         "id": "metroid-prime",
-                        "mapsSince": "0.10.0",
+                        "mapsSince": "0.12.0",
                         "title": "Metroid Prime",
                         "aliases": [
                             "mp1"
@@ -475,6 +480,36 @@
                                 "sha1": "ddad408847f76dcbdd542b54329fca0c02fc4fd8"
                             }
                         ]
+                    },
+                    {
+                        "id": "pikmin-2",
+                        "mapsSince": "0.12.0",
+                        "title": "Pikmin 2",
+                        "aliases": [],
+                        "inputs": [
+                            {
+                                "label": "Pikmin 2 (US, GPVE01), as a plain disc image: .iso or .gcm",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ngc",
+                                    "~/Emulation/roms/gc",
+                                    "~/ROMs/gc",
+                                    "~/roms/gc",
+                                    "~/Games/GameCube"
+                                ],
+                                "extensions": [
+                                    ".iso",
+                                    ".gcm"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "GPVE01.00",
+                                "name": "GPVE01 rev 0 (Pikmin 2 US)",
+                                "kind": "image",
+                                "sha1": "63a68c656d654388e096d27a768e85823dcf3327"
+                            }
+                        ]
                     }
                 ],
                 "testedWith": [
@@ -482,7 +517,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "0d2658f16277a44f543d2f7e0758a12941d2c6789fedcb42ddc436589a37a78a"
+                    "sha256": "610456f0fcc127ea8a1976fa7cdc0d97e9180409b075e784992a686b1fae0373"
                 },
                 "wasm": [
                     {
@@ -496,7 +531,7 @@
                 ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "87bc6b8afe24f6c84c1cbd76f50425f2eaa95d5d53455ddffd728a17f69258fe"
+                    "sha256": "447a57994a2bb13c97af729f41ea91d3cb77b9133041995838df0c39bf61fa0b"
                 }
             }
         },
@@ -1735,14 +1770,14 @@
         {
             "id": "ps1",
             "repo": "mabelguide/mabelguide-ps1",
-            "version": "0.19.0",
-            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.19.0/ps1-0.19.0.zip",
-            "sha256": "40c1ba4022d543cdfa42b98abcad675388040ee391961a31b7840adb818d3d8f",
+            "version": "0.20.0",
+            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.20.0/ps1-0.20.0.zip",
+            "sha256": "6692cf4fc77c4e8bdb0aca4959d591a2c044db3f873bdf0e19f7a23e78d906f1",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.19.0",
+                "version": "0.20.0",
                 "sdkApi": 5,
                 "minSdk": "0.59.0",
                 "games": [
@@ -2364,6 +2399,79 @@
                             }
                         ],
                         "mapsSince": "0.19.0"
+                    },
+                    {
+                        "id": "suikoden-ii",
+                        "title": "Suikoden II",
+                        "aliases": [
+                            "suikoden2"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Suikoden II (US, SLUS-00958)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SLUS-00958.9eaa9ae8",
+                                "name": "SLUS-00958 (Suikoden II US)",
+                                "kind": "image",
+                                "sha1s": [
+                                    "123ad3a15b3f634afd2ba0144405f9d156417907",
+                                    "5a1c6314fb79c2cdab90ccae72f1e7e6fcb89cc4"
+                                ]
+                            }
+                        ],
+                        "mapsSince": "0.20.0"
+                    },
+                    {
+                        "id": "final-fantasy-iv",
+                        "title": "Final Fantasy IV",
+                        "aliases": [
+                            "ffiv",
+                            "ff4",
+                            "final-fantasy-chronicles"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Final Fantasy Chronicles, first disc (US, first release, SLUS-01360)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SLUS-01360.29b021c5",
+                                "name": "SLUS-01360 (Final Fantasy Chronicles US, first release: Final Fantasy IV)",
+                                "kind": "image",
+                                "sha1s": [
+                                    "a84f64d3281b8b5122536a8954629629d0efd9a5"
+                                ]
+                            }
+                        ],
+                        "mapsSince": "0.20.0"
                     }
                 ],
                 "credits": [
@@ -2459,12 +2567,12 @@
                     },
                     {
                         "name": "opensuiko (juhuanan)",
-                        "for": "Suikoden: how its places, pictures and World Map are laid out on the disc",
+                        "for": "Suikoden and Suikoden II: how their places, pictures and World Maps are laid out on the disc",
                         "url": "https://github.com/juhuanan/opensuiko"
                     },
                     {
                         "name": "retro-save-docs (Rodrigo F. Nascimento)",
-                        "for": "Suikoden: the layout of its save, the orders of its scripts and the names in it",
+                        "for": "Suikoden and Suikoden II: the layout of their saves, the orders of their scripts and the names in them",
                         "url": "https://github.com/RodrigoFNascimento/retro-save-docs"
                     },
                     {
@@ -2508,6 +2616,16 @@
                         "url": "https://tasvideos.org/6684M"
                     },
                     {
+                        "name": "ff4 (everything8215)",
+                        "for": "Final Fantasy IV disassembly of the Super Nintendo game: where values are and how its data is laid out (facts only)",
+                        "url": "https://github.com/everything8215/ff4"
+                    },
+                    {
+                        "name": "AetherKnight and Caves of Narshe",
+                        "for": "a shared save used to verify addresses: Final Fantasy IV",
+                        "url": "https://www.cavesofnarshe.com/ff4/downloads/"
+                    },
+                    {
                         "name": "Zod",
                         "for": "data validation, bundled in the plugin's code",
                         "url": "https://github.com/colinhacks/zod"
@@ -2518,11 +2636,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "ceed2f56959800f0f7449f6801917640495559521216b1f3dca47bd1a2cd73bc"
+                    "sha256": "81ba257a132a39078fc6e1640fae13560d0ab94222460a1b7ee2ca4ee0d59db3"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "ded57892337e685222ee3a7feb82e950d2893adada742116e5e1d7154bfec919"
+                    "sha256": "7725fb2d057fa261b9e79995bd75423a92afea058d5553cdf1067b6d9ae88418"
                 }
             }
         },
@@ -2938,16 +3056,16 @@
         {
             "id": "snes",
             "repo": "mabelguide/mabelguide-snes",
-            "version": "0.2.0",
-            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.2.0/snes-0.2.0.zip",
-            "sha256": "4cef12dd00af76b239a36f14949c10b2721f84a28423ad9e12be1c95f0da5055",
+            "version": "0.3.0",
+            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.3.0/snes-0.3.0.zip",
+            "sha256": "f8f397ddf900ba5fc06be4a140d143d619b26e247be427d5c0889de8af1293b1",
             "manifest": {
                 "id": "snes",
                 "name": "Super Nintendo",
                 "author": "Ryandev",
-                "version": "0.2.0",
+                "version": "0.3.0",
                 "sdkApi": 5,
-                "minSdk": "0.55.0",
+                "minSdk": "0.61.0",
                 "credits": [
                     {
                         "name": "snesrev/zelda3 (MIT licence)",
@@ -2998,6 +3116,51 @@
                         "name": "iSynic/earthbound-decomp-codex (MPL-2.0)",
                         "for": "EarthBound: the same facts, read a second time. Facts only, no code or text",
                         "url": "https://github.com/iSynic/earthbound-decomp-codex"
+                    },
+                    {
+                        "name": "verdite-project/super-mario-rpg-disasm (MIT licence)",
+                        "for": "Super Mario RPG: how drawings are packed, a room is drawn and scripts are written, from its documents; and where the running game keeps things",
+                        "url": "https://github.com/verdite-project/super-mario-rpg-disasm"
+                    },
+                    {
+                        "name": "Stef Kischak's smrpgpatchbuilder (MIT licence)",
+                        "for": "Super Mario RPG: names of rooms and marks, each tried on the cartridge. No code",
+                        "url": "https://github.com/pidgezero-one/smrpgpatchbuilder"
+                    },
+                    {
+                        "name": "DorkmasterFlek/smrpg_web_randomizer (MIT licence)",
+                        "for": "Super Mario RPG: which chests there are, read a second time against it. No code",
+                        "url": "https://github.com/DorkmasterFlek/smrpg_web_randomizer"
+                    },
+                    {
+                        "name": "Seto10987/SMRPG-AP-Tracker (MIT licence)",
+                        "for": "Super Mario RPG: the same, a third time. No code",
+                        "url": "https://github.com/Seto10987/SMRPG-AP-Tracker"
+                    },
+                    {
+                        "name": "LazyShell (AGPL-3.0)",
+                        "for": "Super Mario RPG: the same facts, read a second time. Facts only, no code or text",
+                        "url": "https://github.com/jpmac26/LazyShell"
+                    },
+                    {
+                        "name": "Data Crystal",
+                        "for": "Super Mario RPG: where the running game keeps things, read a second time. Facts only, no text",
+                        "url": "https://datacrystal.tcrf.net/wiki/Super_Mario_RPG:RAM_map"
+                    },
+                    {
+                        "name": "jeff-strutb/secretofmana (CC0 for its author’s own work)",
+                        "for": "Secret of Mana: where the game keeps things, what the numbers mean and how maps are packed. Facts only, no code or text",
+                        "url": "https://github.com/jeff-strutb/secretofmana"
+                    },
+                    {
+                        "name": "travismills82/decompiled_secret_of_mana (MIT and AGPL-3.0)",
+                        "for": "Secret of Mana: the same facts, read a second time against it. No code",
+                        "url": "https://github.com/travismills82/decompiled_secret_of_mana"
+                    },
+                    {
+                        "name": "Moppu/SecretOfManaRandomizer (LGPL-2.1)",
+                        "for": "Secret of Mana: which map is which, checked against its list. No code",
+                        "url": "https://github.com/Moppu/SecretOfManaRandomizer"
                     },
                     {
                         "name": "RetroArch and its Snes9x core",
@@ -3133,6 +3296,71 @@
                                 "sha1": "d67a8ef36ef616bc39306aa1b486e1bd3047815a"
                             }
                         ]
+                    },
+                    {
+                        "id": "super-mario-rpg",
+                        "mapsSince": "0.3.0",
+                        "title": "Super Mario RPG",
+                        "aliases": [
+                            "smrpg"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Super Mario RPG (US) cartridge file: .sfc or .smc",
+                                "folders": [
+                                    "~/ROMs/snes",
+                                    "~/roms/snes",
+                                    "~/Emulation/roms/snes",
+                                    "~/retrodeck/roms/snes",
+                                    "~/.local/share/chimera/content/snes"
+                                ],
+                                "extensions": [
+                                    ".sfc",
+                                    ".smc"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SNES-SUPER-MARIO-RPG.3BB4.v0",
+                                "name": "SUPER MARIO RPG",
+                                "kind": "image",
+                                "sha1": "a4f7539054c359fe3f360b0e6b72e394439fe9df"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "secret-of-mana",
+                        "mapsSince": "0.3.0",
+                        "title": "Secret of Mana",
+                        "aliases": [
+                            "som",
+                            "seiken-densetsu-2"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Secret of Mana (US) cartridge file: .sfc or .smc",
+                                "folders": [
+                                    "~/ROMs/snes",
+                                    "~/roms/snes",
+                                    "~/Emulation/roms/snes",
+                                    "~/retrodeck/roms/snes",
+                                    "~/.local/share/chimera/content/snes"
+                                ],
+                                "extensions": [
+                                    ".sfc",
+                                    ".smc"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SNES-Secret-of-MANA.51FC.v0",
+                                "name": "Secret of MANA",
+                                "kind": "image",
+                                "sha1": "8133041a363e3cc68cedef40b49b6d20d03c505d"
+                            }
+                        ]
                     }
                 ],
                 "testedWith": [
@@ -3140,11 +3368,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "653bb07b414df20d8588516f57dea18d430a5142aa75829e9285df2eceb4ad95"
+                    "sha256": "ceb34bdd59954a6bab90da16b3b7d9458a0eecb1cc9364acc9c391a1ba5f4ae3"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "9f8bae0c8a909181155b5dd5770e4a3982b916744c028a3a12102ff1e16dd9cd"
+                    "sha256": "d1703a9d1a06478ea07a8a6116e31b410ac24454000ce4c03b5babe60fa58994"
                 }
             }
         },
