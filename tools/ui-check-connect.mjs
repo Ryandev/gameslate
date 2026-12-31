@@ -56,6 +56,9 @@ window.mount = async (network, away) => {
     await new Promise(r => setTimeout(r, 50));
     draw(away);
     await new Promise(r => setTimeout(r, 50));
+    /* the empty page offers the small button, whether or not a device is paired (FIRSTRUN-01): the card is what is measured */
+    document.querySelector('.connect-small')?.click();
+    await new Promise(r => setTimeout(r, 50));
 };
 window.popup = async network => {
     window.fetch = () => Promise.resolve(new Response(JSON.stringify(network)));

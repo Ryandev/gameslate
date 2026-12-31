@@ -172,13 +172,14 @@ describe('ui-check-ring: how a banner link draws its ring', () => {
             ringProblems([control('banner link', ['rgb(13, 13, 12)'], [['rgb(255, 255, 255)']])]),
         ).toEqual([]);
     });
-    it('SHELL-76: the ring rule that draws the dark ring and its band covers the no-game page for a keyboard; no pad reads this page (only Settings does)', () => {
+    it('SHELL-76: the ring rule that draws the dark ring and its band covers the no-game page for a keyboard and for the ring check', () => {
         const css = readFileSync(
             new URL('../packages/web/src/panels/settings-shell.css', import.meta.url),
             'utf8',
         );
         expect(css).toContain('html .no-game-page :focus-visible,');
-        expect(css).not.toContain("html[data-input='pad'] .no-game-page");
+        /* the ring check measures every page through the pad's data-input (tools/ui-check-ring.mjs), so the page needs the rule to be measured */
+        expect(css).toContain("html[data-input='pad'] .no-game-page :focus,");
     });
 });
 

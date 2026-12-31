@@ -474,6 +474,7 @@ html [data-banners] :focus-visible,
 html .no-game-page :focus-visible,
 html[data-input='pad'] .settings-own :focus,
 html[data-input='pad'] [data-banners] :focus,
+html[data-input='pad'] .no-game-page :focus,
 html[data-input='pad'] .settings-popup :focus {
     outline: 3px solid var(--ring-dark);
     outline-offset: 3px;
