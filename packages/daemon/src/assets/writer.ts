@@ -1,5 +1,9 @@
-import { encodePng, monotonicMs } from '@mabelguide/sources';
-import { AssetWriter as CoreWriter, type AssetStore } from '@mabelguide/sdk/assets-core';
+import { encodePng } from '@mabelguide/sources';
+import {
+    AssetWriter as CoreWriter,
+    type AssetStore,
+    type ListsGap,
+} from '@mabelguide/sdk/assets-core';
 import { FsAssetStore } from './store.js';
 import type { WebpEncoder } from './webp.js';
 
@@ -17,13 +21,13 @@ export class AssetWriter extends CoreWriter {
         to: string | AssetStore,
         gameId: string,
         webp: WebpEncoder | null = null,
-        now: () => number = monotonicMs,
+        listsGap?: ListsGap,
     ) {
         super(
             typeof to === 'string' ? new FsAssetStore(to) : to,
             gameId,
             { png: encodePng, webp },
-            now,
+            listsGap,
         );
     }
 }

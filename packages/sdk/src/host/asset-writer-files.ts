@@ -42,29 +42,43 @@ export function namesIn(value: unknown, key: string): string[] {
     return Array.isArray(list) ? list.filter((m): m is string => typeof m === 'string') : [];
 }
 
-/** the least time between two writes of the lists while parts land (ASSETS-71) */
-const LISTS_WRITE_GAP_MS = 1000;
+/** How the lists are written while parts land: `gapMs` is the least time between two writes
+ * (ASSETS-71), on a monotonic clock a test steps. With none given there is no gap: every part is
+ * listed as it lands, which a caller that never flushes (the web demo) needs. */
+export interface ListsGap {
+    gapMs: number;
+    now: () => number;
+}
 
-/* Lets the lists be written at once for the first part and then at most once a gap (ASSETS-71),
- * on a monotonic clock a test steps; what was held back is `pending` until the next write. */
+/* Lets the lists be written at once for the first part and then at most once a gap; what was held
+ * back is `pending` until the next write. */
 export class WriteGate {
     private writtenAt: number | null = null;
     private stale = false;
+    private readonly gap: ListsGap;
 
-    constructor(private readonly now: () => number) {}
+    constructor(gap: ListsGap = { gapMs: 0, now: () => 0 }) {
+        this.gap = gap;
+    }
 
     /** a part landed: whether the lists are due now */
     landed(): boolean {
         this.stale = true;
-        return this.writtenAt === null || this.now() - this.writtenAt >= LISTS_WRITE_GAP_MS;
+        return this.writtenAt === null || this.gap.now() - this.writtenAt >= this.gap.gapMs;
     }
 
     get pending(): boolean {
         return this.stale;
     }
 
+    /** ms until the lists are due again; 0 when due now */
+    waitMs(): number {
+        if (this.writtenAt === null) return 0;
+        return Math.max(0, this.gap.gapMs - (this.gap.now() - this.writtenAt));
+    }
+
     wrote(): void {
-        this.writtenAt = this.now();
+        this.writtenAt = this.gap.now();
         this.stale = false;
     }
 }

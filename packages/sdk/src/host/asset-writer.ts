@@ -22,6 +22,7 @@ import {
     namesIn,
     removeStale,
     WriteGate,
+    type ListsGap,
     binaryAt,
     earlierFormat,
 } from './asset-writer-files.js';
@@ -48,6 +49,7 @@ export interface ImageEncoders {
     webp: { encode(img: Rgba, quality: number | 'lossless'): Uint8Array } | null;
 }
 
+export type { ListsGap } from './asset-writer-files.js';
 export const ASSETS_MANIFEST = 'assets-manifest.json';
 export const MANIFEST = 'manifest.json';
 
@@ -209,10 +211,11 @@ export class AssetWriter {
         private readonly store: AssetStore,
         gameId: string,
         private readonly encoders: ImageEncoders,
-        /** a monotonic clock in milliseconds (the daemon passes its own); a test steps it */
-        now: () => number = () => performance.now(),
+        /** the least time between two writes of the lists; none by default (every part is listed as
+         * it lands), the daemon passes one (ASSETS-71) */
+        listsGap?: ListsGap,
     ) {
-        this.gate = new WriteGate(now);
+        this.gate = new WriteGate(listsGap);
         const dirs = ['maps', 'navs', 'meshes', 'notes', 'labels', ...Object.values(IMAGE_FOLDERS)];
         store.makeFolders(dirs);
         this.before = readJson(store, ASSETS_MANIFEST);
@@ -312,6 +315,11 @@ export class AssetWriter {
         if (this.gate.pending) void this.writeIndexes({ complete: false });
     }
 
+    /** ms until the lists held back are due, or null when none are held back (ASSETS-73) */
+    heldBackMs(): number | null {
+        return this.gate.pending ? this.gate.waitMs() : null;
+    }
+
     /**
      * Writes the index files for good. A complete run lists exactly what the plugin's current
      * assets built or kept, so renamed and dropped assets leave the index; a cancelled one adds to
@@ -348,7 +356,6 @@ export class AssetWriter {
     }
 
     private writeIndexes({ complete }: { complete: boolean }): LocalManifest {
-        this.gate.wrote();
         const earlier = this.earlierLocations();
         const kept = complete
             ? Object.fromEntries(
@@ -391,6 +398,8 @@ export class AssetWriter {
         /* with no images anywhere, no extension: the web app's default stands */
         const assets = { ...lists, ...(format ? { imageExt: format } : {}) };
         this.store.writeAtomic(ASSETS_MANIFEST, `${JSON.stringify(assets)}\n`);
+        /* only after both writes: a throw above leaves the lists due, for the next flush */
+        this.gate.wrote();
         return manifest;
     }
 

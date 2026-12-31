@@ -24,6 +24,7 @@ import { listedNavs, unjoinedNavs } from './nav-check.js';
 import { AssetStamps, runKey } from './stamps.js';
 import type { WebpEncoder } from './webp.js';
 import { AssetWriter } from './writer.js';
+import { daemonListsGap, TrailingFlush, type Later } from './trailing-flush.js';
 
 export { rest, restMs };
 const debug = createDebug('mabel:assets');
@@ -72,6 +73,9 @@ export interface AssetJob {
     gentle?: boolean;
     /** a monotonic clock in ms for the once-a-second write of the lists (ASSETS-71); a test steps it */
     now?: () => number;
+    /** runs `fn` after `ms` and returns what cancels it (the trailing write, ASSETS-73); a test
+     * holds it. The default is an unref'd timer. */
+    later?: Later;
 }
 
 export type JobEvent =
@@ -163,6 +167,8 @@ interface Run {
     builtIds: Set<string>;
     /** locations this plugin's asset code built: written this run, or kept as up to date */
     current: Set<string>;
+    /** the timer that lists a part the once-a-second write held back (ASSETS-73) */
+    trailing: TrailingFlush;
 }
 
 /* builds stale assets off a shared queue until it's empty or the run is cancelled */
@@ -211,6 +217,7 @@ function store(run: Run, asset: AssetDescriptor, built: BuiltAsset): boolean {
         /* with the part, not at the run's end: a killed process keeps the parts it stored (MAP-323) */
         run.stamps.save();
         for (const id of written.index.locations) run.current.add(id);
+        run.trailing.arm();
     } catch (e) {
         /* Recovered: a failed write is recorded against the asset (fail) and the caller is told
          * it was not stored (false) */
@@ -265,6 +272,22 @@ function fail(run: Run, asset: AssetDescriptor, error: string): void {
         done: doneCount(run),
         total: run.total,
     });
+}
+
+/* A stop or a failure still lists the parts the once-a-second write held back, so a restart skips
+ * them (ASSETS-72); the trailing timer is cleared with it. */
+async function buildAndFlush(
+    run: Run,
+    queue: AssetDescriptor[],
+    kept: readonly AssetDescriptor[],
+    builders: readonly AssetBuilder[],
+): Promise<void> {
+    try {
+        await buildQueued(run, queue, kept, builders);
+    } finally {
+        run.trailing.stop();
+        run.writer.flush();
+    }
 }
 
 /* Builds the stale parts, then those whose pictures are in another format than this run's code
@@ -404,10 +427,12 @@ export async function runAssetJob(
         const hadMaps = hasMaps(job.outDir);
         /* before the first part is written: a run cut short from here on is found unfinished */
         recordStarted(job.outDir, job.assetCode, new Date());
+        const writer = new AssetWriter(job.outDir, job.gameId, webp, daemonListsGap(job.now));
         const run: Run = {
             job,
             hooks,
-            writer: new AssetWriter(job.outDir, job.gameId, webp, job.now),
+            writer,
+            trailing: new TrailingFlush(writer, job.later),
             stamps: new AssetStamps(job.outDir, runKey(job)),
             result: nothingBuilt(),
             total: assets.length,
@@ -445,15 +470,7 @@ export async function runAssetJob(
         const count = Math.min(parallel?.count ?? 1, queue.length);
         for (let i = 0; i < count; i++)
             builders.push(parallel ? parallel.spawn() : localBuilder(quickJs, job, hooks.log));
-        if (queue.length) {
-            /* a stop or a failure still lists the parts held back by the once-a-second write, so a
-             * restart skips them (ASSETS-72) */
-            try {
-                await buildQueued(run, queue, kept, builders);
-            } finally {
-                run.writer.flush();
-            }
-        }
+        if (queue.length) await buildAndFlush(run, queue, kept, builders);
         const written = run.writer.finish({ complete: replacesIndex(run) });
         failUnjoinedNavs(run, assets, written);
         run.result.undeclaredPinCategories = pinCategoryReport(run, written);

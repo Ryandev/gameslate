@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { LocalManifestSchema, type AssetOutputWire } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
+import { MemoryAssetStore } from '@mabelguide/sdk/assets-core';
 import { AssetStamps } from './stamps.js';
 import { AssetWriter, MANIFEST } from './writer.js';
 
@@ -56,7 +57,7 @@ const part = (n: number): AssetOutputWire[] => {
 function setup() {
     const dir = tmp();
     let ms = 5_000;
-    const writer = new AssetWriter(dir, 'game', null, () => ms);
+    const writer = new AssetWriter(dir, 'game', null, { gapMs: 1000, now: () => ms });
     return {
         dir,
         writer,
@@ -163,7 +164,7 @@ describe('ASSETS-72: written whole at the end and on a stop, so a restart resume
         for (let n = 1; n <= 5; n++) expect(restarted.isUpToDate(`a${n}`)).toBe(true);
     });
 
-    it('a process killed with no flush loses only parts the lists never named, which rebuild', () => {
+    it('a process killed with no flush loses only parts the lists never named: a restart rebuilds them, for a stamp counts only once its places are listed', () => {
         const t = setup();
         const stamps = new AssetStamps(t.dir, 'key');
         for (let n = 1; n <= 3; n++) stamps.built(`a${n}`, t.writer.write(part(n), []));
@@ -172,5 +173,42 @@ describe('ASSETS-72: written whole at the end and on a stop, so a restart resume
         expect(restarted.isUpToDate('a1')).toBe(true);
         expect(restarted.isUpToDate('a2')).toBe(false);
         expect(restarted.isUpToDate('a3')).toBe(false);
+    });
+});
+
+const manifestOf = (store: MemoryAssetStore) =>
+    Object.keys(LocalManifestSchema.parse(JSON.parse(store.readText(MANIFEST) ?? '')).locations);
+
+describe('ASSETS-70: the sdk writer has no gap unless one is given', () => {
+    it('lists every part as it lands with the default options, in the same millisecond', () => {
+        const store = new MemoryAssetStore();
+        const writer = new AssetWriter(store, 'game');
+        for (let n = 1; n <= 5; n++) {
+            writer.write(part(n), []);
+            expect(manifestOf(store)).toHaveLength(n);
+        }
+    });
+});
+
+describe('ASSETS-72: a failed write of the lists leaves them due', () => {
+    it('a flush after one that threw writes them, for they were not marked fresh', () => {
+        let failNext = false;
+        class FlakyStore extends MemoryAssetStore {
+            override writeAtomic(file: string, text: string): void {
+                if (failNext && file === 'manifest.json') {
+                    failNext = false;
+                    throw new Error('disk full');
+                }
+                super.writeAtomic(file, text);
+            }
+        }
+        const store = new FlakyStore();
+        const writer = new AssetWriter(store, 'game', null, { gapMs: 1000, now: () => 0 });
+        writer.write(part(1), []);
+        writer.write(part(2), []);
+        failNext = true;
+        expect(() => writer.flush()).toThrow('disk full');
+        writer.flush();
+        expect(manifestOf(store).sort()).toEqual(['c.map001', 'c.map002']);
     });
 });

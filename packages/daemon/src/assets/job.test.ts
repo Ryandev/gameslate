@@ -61,6 +61,8 @@ async function run(
         firstLocation?: string | null;
         /* the lists' clock (ASSETS-71) */
         now?: () => number;
+        /* the trailing write's timer (ASSETS-73) */
+        later?: (fn: () => void, ms: number) => () => void;
         /* told each event as it happens, with the folder the run writes to */
         onEvent?: (e: JobEvent, out: string) => void;
     } = {},
@@ -87,6 +89,7 @@ async function run(
             outDir: out,
             firstLocation: opts.firstLocation,
             now: opts.now,
+            later: opts.later,
         },
         {
             onEvent: e => {
@@ -1640,6 +1643,44 @@ globalThis.__gsAssets = {
             { built: 'm3', listed: ['m1', 'm2', 'm3'], places: ['m3'] },
         ]);
         expect(listed(out)).toEqual(['m1', 'm2', 'm3']);
+    });
+
+    it('ASSETS-73: a part held back by the once-a-second write is listed when the gap ends, with no later part, and the timer is cleared at the end', async () => {
+        let ms = 0;
+        const armed: Array<{ fn: () => void; ms: number; cancelled: boolean }> = [];
+        const later = (fn: () => void, wait: number) => {
+            const timer = { fn, ms: wait, cancelled: false };
+            armed.push(timer);
+            return () => {
+                timer.cancelled = true;
+            };
+        };
+        const seen: Array<{ built: string; listed: string[] }> = [];
+        let afterGap: string[] = [];
+        await run({
+            code: PLACES,
+            firstLocation: 'm2',
+            /* every part lands inside the gap of the one before */
+            now: () => (ms += 100),
+            later,
+            onEvent: (e, dir) => {
+                if (e.kind !== 'built') return;
+                seen.push({ built: e.id, listed: listed(dir) });
+                if (seen.length === 3) {
+                    /* the last part has landed and none follows: the gap ends */
+                    ms += 1000;
+                    armed[0]?.fn();
+                    afterGap = listed(dir);
+                }
+            },
+        });
+        expect(seen[1]?.listed).toEqual(['m2']);
+        expect(seen[2]?.listed).toEqual(['m2']);
+        expect(afterGap).toEqual(['m1', 'm2', 'm3']);
+        /* one timer while parts are held back, not one a part, and none left armed */
+        expect(armed[0]?.ms).toBeGreaterThan(0);
+        expect(armed[0]?.ms).toBeLessThanOrEqual(1000);
+        expect(armed.filter(t => !t.cancelled && t !== armed[0])).toEqual([]);
     });
 
     it('MAP-140: a part that lists walk data and no place says how many entries it listed, and a map part says none', async () => {
