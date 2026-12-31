@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     BUDGET_BYTES,
     DROP_WITHIN_MS,
@@ -14,6 +14,7 @@ import {
     judgeLostRequest,
     judgeNothingHeld,
 } from '../tools/ui-check-map-closeup-judges.mjs';
+import { installWatch } from '../tools/ui-check-map-closeup-page.mjs';
 
 const verdicts = (run: (expect: (ok: boolean, msg: string) => void) => void): string[] => {
     const out: string[] = [];
@@ -140,5 +141,106 @@ describe('MAP-620: the close-picture check judges what the Map did', () => {
         const all = new Set(['chrome, iPad', 'chrome, phone', 'webkit, iPad', 'webkit, phone']);
         expect(mapCloseUpUnreached(undefined, all)).toEqual([]);
         expect(mapCloseUpUnreached('doom', new Set())).toEqual([]);
+    });
+});
+
+/* The page's own clock for the drop (MAP-616, MAP-611): installWatch run against a made-up window whose
+ * clock, timer and pictures the test moves. */
+describe('MAP-616: the drop is timed on the page, not on the test process', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    function pageWith() {
+        let now = 1000;
+        let tick: () => void = () => undefined;
+        let changed: () => void = () => undefined;
+        const page = { width: '300px', images: 3 };
+        class Img {
+            private value = '';
+            get src() {
+                return this.value;
+            }
+            set src(v: string) {
+                this.value = v;
+            }
+        }
+        const fake = {
+            Image: class {},
+            HTMLImageElement: Img,
+            performance: { now: () => now },
+            setInterval: (fn: () => void) => void (tick = fn),
+            MutationObserver: class {
+                constructor(fn: () => void) {
+                    changed = fn;
+                }
+                observe() {}
+            },
+        };
+        const doc = {
+            querySelector: () => ({ style: { width: page.width }, getAttribute: () => null }),
+            querySelectorAll: () => ({ length: page.images }),
+        };
+        vi.stubGlobal('window', fake);
+        vi.stubGlobal('document', doc);
+        installWatch({ fitted: 100 });
+        changed(); /* the page has drawn once */
+        const watch = (fake as unknown as { closeUpWatch: { dropMs: () => number | null } })
+            .closeUpWatch;
+        return {
+            watch,
+            zoomOut: () => {
+                page.width = '100px';
+                changed();
+            },
+            /* real time passing with the page's timer running every 50 ms */
+            run: (ms: number) => {
+                for (let i = 0; i < ms / 50; i++) {
+                    now += 50;
+                    tick();
+                }
+            },
+            /* real time passing with the page given no time (a held test process, a paused runner) */
+            hold: (ms: number) => void (now += ms),
+            drop: () => void (page.images = 0),
+        };
+    }
+
+    it('MAP-616: a drop a little after the zoom out is timed in page milliseconds', () => {
+        const p = pageWith();
+        p.run(100);
+        p.zoomOut();
+        p.run(300);
+        p.drop();
+        p.run(50);
+        const ms = p.watch.dropMs();
+        expect(ms).not.toBeNull();
+        expect(ms).toBeGreaterThanOrEqual(300);
+        expect(ms).toBeLessThanOrEqual(400);
+    });
+
+    it('MAP-616: 1.5 s in which the page was given no time does not count against the second', () => {
+        const p = pageWith();
+        p.zoomOut();
+        p.drop();
+        p.hold(1500);
+        p.run(50);
+        expect(p.watch.dropMs()).toBeLessThanOrEqual(DROP_WITHIN_MS);
+    });
+
+    it('MAP-616: a drop put off by 1.5 s of page time fails the second', () => {
+        const p = pageWith();
+        p.zoomOut();
+        p.run(1500);
+        p.drop();
+        p.run(50);
+        const ms = p.watch.dropMs();
+        expect(ms).toBeGreaterThan(DROP_WITHIN_MS);
+        expect(said({ droppedMs: ms })).toEqual([expect.stringContaining('MAP-611')]);
+    });
+
+    it('MAP-616: a drop that never comes is null, not a time', () => {
+        const p = pageWith();
+        p.zoomOut();
+        p.run(3000);
+        expect(p.watch.dropMs()).toBeNull();
     });
 });
