@@ -1,4 +1,4 @@
-import { AskOnly } from '../chat/canAsk.js';
+import { useCanAsk } from '../chat/canAsk.js';
 import { useEffect, useRef, type ComponentType } from 'react';
 import {
     isGuidePage,
@@ -330,6 +330,29 @@ function buildShown(p: MapPlaceholderProps): boolean {
     return p.mapsJob?.state === 'running';
 }
 
+/** The nudge's buttons where there is no map: only "Hide Nudge" is left of an open one with no AI (CHAT-13). */
+function NoMapNudge({ nudgeCard, onNudge }: Pick<MapPlaceholderProps, 'nudgeCard' | 'onNudge'>) {
+    const canAsk = useCanAsk();
+    if (!canAsk && !nudgeCard) return null;
+    return (
+        <div className="empty-restore-row">
+            <button
+                type="button"
+                className={`tool-btn ${nudgeCard ? 'active' : ''}`}
+                onClick={() => onNudge(1)}
+            >
+                <IconCompass />
+                <span>{nudgeCard ? 'Hide Nudge' : 'Nudge'}</span>
+            </button>
+            {canAsk && nudgeCard?.tier === 1 && !nudgeCard.loading && (
+                <button type="button" className="tool-btn" onClick={() => onNudge(2)}>
+                    <span>Clearer direction</span>
+                </button>
+            )}
+        </div>
+    );
+}
+
 /** The Map panel for a location without a floorplan: the nudge still works, as text, with an AI set up. */
 export function MapPlaceholder(props: MapPlaceholderProps) {
     const { nudgeCard, onNudge } = props;
@@ -340,27 +363,7 @@ export function MapPlaceholder(props: MapPlaceholderProps) {
                 <h2>{props.locationTitle}</h2>
                 <p role={building ? 'status' : undefined}>{placeholderText(props)}</p>
                 {props.hasGame && props.mapStatus === 'ready' && (
-                    <AskOnly>
-                        <div className="empty-restore-row">
-                            <button
-                                type="button"
-                                className={`tool-btn ${nudgeCard ? 'active' : ''}`}
-                                onClick={() => onNudge(1)}
-                            >
-                                <IconCompass />
-                                <span>{nudgeCard ? 'Hide Nudge' : 'Nudge'}</span>
-                            </button>
-                            {nudgeCard && nudgeCard.tier === 1 && !nudgeCard.loading && (
-                                <button
-                                    type="button"
-                                    className="tool-btn"
-                                    onClick={() => onNudge(2)}
-                                >
-                                    <span>Clearer direction</span>
-                                </button>
-                            )}
-                        </div>
-                    </AskOnly>
+                    <NoMapNudge nudgeCard={nudgeCard} onNudge={onNudge} />
                 )}
             </div>
         </div>

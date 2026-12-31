@@ -63,7 +63,9 @@
   removed, with no reload. The room a hidden button leaves closes up: a row left with nothing in
   it takes no height, margin or rule (no empty row at a card's foot). Chat's own tab stays, with
   its note (CHAT-05): that is where a player learns the chat exists. The Map's Nudge button, and
-  the one a place with no map draws, wait for an AI too. _(the maintainer, 2026-12-31, "like hide
+  the one a place with no map draws, wait for an AI too, and go with Chat's tab like every asking
+  button (SETTINGS-868). A nudge already open when the AI goes can still be closed, and nothing on it
+  asks. _(the maintainer, 2026-12-31, "like hide
   it behind an AI api key being set", replacing the earlier choice to keep it with an offline
   hint: 50 of 58 games had no such hint, and Next says what to do without an AI.)_
   A test lists every asking button (`chat/askButtons.test.tsx`), and a scan fails a file that
