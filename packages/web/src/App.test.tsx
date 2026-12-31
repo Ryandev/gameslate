@@ -319,8 +319,10 @@ describe('the shell with no game live', () => {
             'Chat',
             'IGN',
         ]);
-        expect(s.text()).toContain('No game streaming. Launch a game through Mabel to start.');
-        expect(s.text()).toContain('How to set up Mabel');
+        /* the page says it, not the bar (SHELL-25, 57) */
+        expect(s.text()).toContain('Ready when you are');
+        expect(s.text()).not.toContain('No game streaming');
+        expect(s.text()).not.toContain('How to set up Mabel');
         expect(s.text()).toContain('Last played: The Game');
         expect(s.text()).not.toContain('Forest');
         expect(s.r.container.querySelector('[data-testid="spoiler-question"]')).toBeNull();
@@ -328,7 +330,9 @@ describe('the shell with no game live', () => {
 
     it('SHELL-60, SHELL-61: a first-time question holds the steps back; with none, or only a plugin update’s, they are drawn', () => {
         const steps = (consent?: ConsentState) =>
-            shell({ ...NO_GAME, consent }).r.container.querySelector('main.no-game-steps ol');
+            shell({ ...NO_GAME, consent }).r.container.querySelector(
+                'main.no-game-steps .no-game-questions',
+            );
         expect(steps(consentState({ prompts: [prompt()] }))).toBeNull();
         expect(steps()).not.toBeNull();
         expect(steps(consentState({ prompts: [prompt({ kind: 'update' })] }))).not.toBeNull();
@@ -345,23 +349,25 @@ describe('the shell with no game live', () => {
         'FIRSTRUN-27: with a game running that is not read (%s) the body does not list the steps to start a game',
         (_why, link) => {
             const s = shell({ ...NO_GAME, ...link });
-            expect(s.r.container.querySelector('main.no-game-steps ol')).toBeNull();
-            expect(s.text()).not.toContain('start a game');
+            expect(s.r.container.querySelector('main.no-game-steps .no-game-questions')).toBeNull();
+            expect(s.text()).not.toContain("Start a game and it'll appear here");
             expect(
-                shell(NO_GAME).r.container.querySelector('main.no-game-steps ol'),
+                shell(NO_GAME).r.container.querySelector('main.no-game-steps .no-game-questions'),
             ).not.toBeNull();
         },
     );
 
-    it('SHELL-57: with no game live the Map is not an empty page: the body gives the next steps, and a streaming game or Settings has none', () => {
+    it('SHELL-57: with no game live the Map is not an empty page: the body is the no-game page, and a streaming game or Settings has none', () => {
         const s = shell(NO_GAME);
         const body = s.r.container.querySelector('main.no-game-steps');
         expect(body?.textContent).toContain(
-            'On your PC, start a game through Mabel, such as The Game.',
+            "Ready when you areStart a game and it'll appear here.",
         );
-        expect(body?.textContent).toContain('it switches to the game by itself');
-        /* beside, not instead of, the banner's message */
-        expect(s.text()).toContain('No game streaming. Launch a game through Mabel to start.');
+        expect(body?.textContent).toContain('Is my game supported?');
+        expect(body?.textContent).toContain('Still stuck?');
+        /* the bar beside it names the last game and says nothing of starting one (SHELL-25) */
+        expect(s.text()).toContain('Last played: The Game');
+        expect(s.text()).not.toContain('No game streaming');
         const inSettings = shell({ ...NO_GAME, settingsOpen: true });
         expect(inSettings.r.container.querySelector('main.no-game-steps')).toBeNull();
         s.show(STREAMING);
@@ -386,7 +392,7 @@ describe('the shell with no game live', () => {
         /* the one screen in the body: the steps wait while a known game's version is said (SHELL-57) */
         expect(s.r.container.querySelector('main.no-game-steps')).toBeNull();
         expect(s.r.container.querySelectorAll('.unsupported-game')).toHaveLength(0);
-        expect(s.text()).not.toContain('No game streaming');
+        expect(s.text()).not.toContain('Ready when you are');
 
         /* Settings in front: the body is Settings', so the sentence is the line under the bar */
         const inSettings = shell({ ...NO_GAME, unsupportedVersion, settingsOpen: true });
@@ -451,7 +457,8 @@ describe('the shell with no game live', () => {
         expect(s.r.container.querySelector('[data-testid="settings-page"]')).not.toBeNull();
         expect(s.r.button('Build maps')).toBeDefined();
         expect(colour()).toBe('');
-        expect(s.text()).toContain('No game streaming');
+        /* Settings is the body: the no-game page is not drawn under it */
+        expect(s.text()).not.toContain('Ready when you are');
     });
 
     it('SHELL-27: a game that starts brings its theme and tabs back, and one that stops takes them away, with no reload', () => {
@@ -461,10 +468,10 @@ describe('the shell with no game live', () => {
         expect(colour()).toBe('#123456');
         expect(s.tabs().every(t => !t.hasAttribute('aria-disabled'))).toBe(true);
         expect(s.r.container.querySelector('[data-testid="map-page"]')).not.toBeNull();
-        expect(s.text()).not.toContain('No game streaming');
+        expect(s.text()).not.toContain('Ready when you are');
         s.show(NO_GAME);
         expect(colour()).toBe('');
-        expect(s.text()).toContain('No game streaming');
+        expect(s.text()).toContain('Ready when you are');
         expect(s.r.container.querySelector('[data-testid="map-page"]')).toBeNull();
     });
 
@@ -498,14 +505,12 @@ describe('the shell with no game live', () => {
         });
         expect(colour()).toBe('');
         expect(s.text()).toContain("Can't reach Mabel on your PC");
-        expect(s.text()).not.toContain('No game streaming');
         expect(s.tabs().every(t => t.getAttribute('aria-disabled') === 'true')).toBe(true);
     });
 
     it('SHELL-25: before the first answer the screen claims nothing, in the stock theme', () => {
         const s = shell({ conn: 'connecting', running: false });
         expect(colour()).toBe('');
-        expect(s.text()).not.toContain('No game streaming');
         expect(s.text()).not.toContain('Last played');
         expect(s.tabs().every(t => t.getAttribute('aria-disabled') === 'true')).toBe(true);
     });
@@ -856,11 +861,11 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
         const s = shell(NO_GAME, reading);
         await settle();
         expect(s.r.text()).toContain('Waiting for The Game…');
-        expect(s.r.text()).not.toContain('No game streaming');
-        expect(s.r.text()).not.toContain('Nothing to show yet');
+        expect(s.r.text()).not.toContain('Ready when you are');
+        expect(s.r.text()).not.toContain('Is my game supported?');
         s.show(NO_GAME, consentState());
         await settle();
-        expect(s.r.text()).toContain('No game streaming');
+        expect(s.r.text()).toContain('Ready when you are');
         expect(s.r.text()).not.toContain('Waiting for');
         s.show(STREAMING, reading);
         await settle();

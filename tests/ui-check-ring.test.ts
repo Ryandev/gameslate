@@ -104,7 +104,8 @@ describe('ui-check-ring: the colours Settings draws the ring in', () => {
 });
 
 describe('ui-check-ring: a ring stays clear of the words beside its control', () => {
-    /* the yellow bar on a phone: a 156 x 16 link at the end of a sentence, as the Thinkpad measured */
+    /* a link at the end of a sentence on a phone, 156 x 16, as the Thinkpad measured it in the old
+     * yellow bar: the shape the check judges, now met on the no-game page's games-list link */
     const link = { left: 100, top: 40, right: 256, bottom: 56 };
     const words = { left: 14, top: 40, right: 98, bottom: 56 };
     const wrapped = { left: 14, top: 58, right: 60, bottom: 74 };
@@ -112,10 +113,10 @@ describe('ui-check-ring: a ring stays clear of the words beside its control', ()
         const reach = ringReach({ outlineOffset: 3, outlineWidth: 3, shadowSpread: 9 });
         expect(reach).toBe(9);
         const out = ringOverlapProblems([
-            { name: 'How to set up Mabel', box: link, reach, texts: [words, wrapped] },
+            { name: 'the games link', box: link, reach, texts: [words, wrapped] },
         ]);
         expect(out).toHaveLength(1);
-        expect(out[0]).toContain('How to set up Mabel');
+        expect(out[0]).toContain('the games link');
     });
     it('STEAMENTRY-03: passes a ring drawn inside the box, which reaches nothing', () => {
         const reach = ringReach({ outlineOffset: -3, outlineWidth: 3, shadowSpread: 0 });

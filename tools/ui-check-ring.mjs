@@ -61,7 +61,7 @@ function measureRings(pageName) {
     };
     const found = [];
     const controls = document.querySelectorAll(
-        '[data-banners] a[href], [data-banners] button:not([disabled]), .settings-own a[href], .settings-own button:not([disabled]), .settings-own input:not([disabled]), .settings-own summary',
+        '[data-banners] a[href], [data-banners] button:not([disabled]), .no-game-steps a[href], .no-game-steps button:not([disabled]), .settings-own a[href], .settings-own button:not([disabled]), .settings-own input:not([disabled]), .settings-own summary',
     );
     for (const el of controls) {
         const box = el.getBoundingClientRect();
@@ -123,7 +123,7 @@ async function reach(page, what, step) {
 }
 
 /* the PC says no game runs: its hello is rewritten, the game's state and events held back and the
- * consent's lists emptied, so the "No game streaming" bar and its link are on the page */
+ * consent's lists emptied, so the no-game page and its games-list link are on the page */
 async function showNoGame(page) {
     await page.routeWebSocket('**/ws', ws => {
         const server = ws.connectToServer();
@@ -173,18 +173,25 @@ async function measureEngine(browser, { port, game }) {
             );
             all.push(...(await measurePage(page, what, id)));
         }
-        /* the yellow bar: a second page with no game, where its link is on the page */
+        /* a second page with no game: its games-list link, on a line of its own under a question
+         * (SHELL-77), is measured with the question open, and then Settings over it */
         const bare = await ctx.newPage();
         await showNoGame(bare);
         await bare.goto(`http://localhost:${port}/`);
-        await reach(bare, 'the no-game page', () => bare.waitForSelector('.no-game a'));
-        await reach(bare, 'Settings home (no game)', () => openSettingsHome(bare));
-        const bar = await measurePage(bare, 'Settings home (no game)', null);
-        if (!bar.some(m => m.name.includes('How to set up Mabel')))
+        await reach(bare, 'the no-game page', () =>
+            bare.waitForSelector('.no-game-steps .no-game-q'),
+        );
+        await reach(bare, 'the games question', () =>
+            bare.getByRole('button', { name: 'Is my game supported?' }).click(),
+        );
+        const body = await measurePage(bare, 'the no-game page', null);
+        if (!body.some(m => m.name.includes('a.no-game-link')))
             throw new Error(
-                "the ring check never met its subject: the yellow bar's link was not measured",
+                "the ring check never met its subject: the no-game page's games-list link was not measured",
             );
-        all.push(...bar);
+        all.push(...body);
+        await reach(bare, 'Settings home (no game)', () => openSettingsHome(bare));
+        all.push(...(await measurePage(bare, 'Settings home (no game)', null)));
         return all;
     } finally {
         await closeRouted(ctx);

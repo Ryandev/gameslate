@@ -1,19 +1,21 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SETUP_URL } from '../settings/appConfig.js';
 import {
     LINK_GRACE_MS,
     lastPlayedTitle,
     NoGameBanner,
     streamStatus,
     useStreamStatus,
+    type NoPluginsLine,
     type StreamStatus,
 } from './NoGameBanner.js';
 import { PlaceCaption } from '../panels/PlaceCaption.js';
 import type { ConnStatus } from '../session/liveMessages.js';
 import { render } from '../testing/render.js';
 
-const NO_GAME = 'No game streaming. Launch a game through Mabel to start. How to set up Mabel';
+/* the bar says nothing of how to start a game (SHELL-25): the line these tests hold through a blip
+ * and a quit is the plugins' own (PLUGINS-94), the one no-game line the bar still has */
+const NO_GAME = "Mabel's game plugins are on their way.";
 const LAST_PLAYED = 'Last played: Test Game';
 const UNREACHABLE = "Can't reach Mabel on your PC. Trying again…";
 
@@ -26,6 +28,7 @@ const banner = (
         gameUnread: boolean;
         pageStale: boolean;
         lastPlayed: string | null;
+        noPlugins: NoPluginsLine;
     }> = {},
 ) => {
     const p = {
@@ -35,6 +38,7 @@ const banner = (
         pageStale: false,
         lastPlayed: 'Test Game',
         stream: undefined,
+        noPlugins: 'coming' as NoPluginsLine,
         ...over,
     };
     return (
@@ -44,6 +48,7 @@ const banner = (
             gameUnread={p.gameUnread}
             pageStale={p.pageStale}
             lastPlayed={p.lastPlayed}
+            noPlugins={p.noPlugins}
         />
     );
 };
@@ -88,10 +93,16 @@ describe('lastPlayedTitle', () => {
 });
 
 describe('NoGameBanner', () => {
-    it('SHELL-12: says no game streams, links the setup steps, and names the last game played', () => {
+    it('SHELL-25: with plugins as they should be the bar names only the last game played: no "No game streaming" line and no link', () => {
+        const r = render(banner({ noPlugins: null }));
+        expect(r.text()).toBe(LAST_PLAYED);
+        expect(r.container.querySelector('a')).toBeNull();
+        expect(render(banner({ noPlugins: null, lastPlayed: null })).text()).toBe('');
+    });
+
+    it('SHELL-25: the plugins line and the last game played are both said', () => {
         const r = render(banner());
         expect(r.text()).toBe(NO_GAME + LAST_PLAYED);
-        expect(r.container.querySelector('a')?.getAttribute('href')).toBe(SETUP_URL);
     });
 
     it('goes away while a game runs, and comes back when it quits', () => {
@@ -246,6 +257,7 @@ describe('useStreamStatus', () => {
                     gameUnread={false}
                     pageStale={false}
                     lastPlayed={lastPlayed}
+                    noPlugins="coming"
                 />
             </div>
         );
@@ -350,29 +362,25 @@ describe("the map's place caption", () => {
     });
 });
 
-describe('SHELL-58: the no-game line on a Windows PC', () => {
+describe('the bar and what it says of starting a game', () => {
     afterEach(() => vi.unstubAllGlobals());
-    const line = async (pcOs: string | null, windowsGames = true, asked = false) => {
-        vi.stubGlobal(
-            'fetch',
-            vi.fn(() =>
-                Promise.resolve(
-                    pcOs === null
-                        ? new Response('{}', { status: 500 })
-                        : new Response(
-                              JSON.stringify({
-                                  lan: false,
-                                  fixed: false,
-                                  link: null,
-                                  pcOs,
-                                  windowsGames,
-                                  here: true,
-                                  problem: null,
-                              }),
-                          ),
+    const bar = async (pcOs: string, asked = false) => {
+        const fetchMock = vi.fn(() =>
+            Promise.resolve(
+                new Response(
+                    JSON.stringify({
+                        lan: false,
+                        fixed: false,
+                        link: null,
+                        pcOs,
+                        windowsGames: true,
+                        here: true,
+                        problem: null,
+                    }),
                 ),
             ),
         );
+        vi.stubGlobal('fetch', fetchMock);
         const r = render(
             <NoGameBanner
                 stream="not-streaming"
@@ -381,29 +389,25 @@ describe('SHELL-58: the no-game line on a Windows PC', () => {
                 pageStale={false}
                 lastPlayed={null}
                 asked={asked}
+                noPlugins="coming"
             />,
         );
         await act(async () => {
             await new Promise(resolve => setTimeout(resolve, 0));
         });
-        return r.text();
+        return { text: r.text(), fetchMock };
     };
 
-    it('SHELL-58: windows with listed games says to start a game Mabel supports, which asks the first time', async () => {
-        expect(await line('windows')).toBe(
-            'No game streaming. Start a game Mabel supports. The first time, it asks to read it. How to set up Mabel',
-        );
-    });
-
-    it('SHELL-58: another system, a Windows PC with no listed game, and a PC that does not say, keep the launch line', async () => {
-        const linux =
-            'No game streaming. Launch a game through Mabel to start. How to set up Mabel';
-        expect(await line('other')).toBe(linux);
-        expect(await line('windows', false)).toBe(linux);
-        expect(await line(null)).toBe(linux);
+    it('SHELL-25: on every system the bar says nothing of how to start a game, and does not ask the PC what it is', async () => {
+        for (const pcOs of ['windows', 'other']) {
+            const { text, fetchMock } = await bar(pcOs);
+            expect(text).toBe(NO_GAME);
+            expect(text).not.toMatch(/No game streaming|How to set up|Launch a game|Start a game/);
+            expect(fetchMock).not.toHaveBeenCalled();
+        }
     });
 
     it('SHELL-60: with a game running that waits for an answer there is no no-game line', async () => {
-        expect(await line('windows', true, true)).toBe('');
+        expect((await bar('windows', true)).text).toBe('');
     });
 });

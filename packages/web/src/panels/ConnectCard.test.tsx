@@ -307,7 +307,7 @@ describe('a device connecting', () => {
 describe('where the page shows it', () => {
     it('FIRSTRUN-01: the empty page the install opens holds the card, beside its steps', async () => {
         stubPc({ network: OFF, calls: [] });
-        const r = render(<NoGameSteps lastPlayed={null} pairing={PC} away={1} />);
+        const r = render(<NoGameSteps pairing={PC} away={1} />);
         await settle();
         expect(r.container.querySelector('.no-game-steps .connect-card')).not.toBeNull();
     });
@@ -582,7 +582,7 @@ describe('the card’s other looks', () => {
             devices: [{ id: 'd', main: true, name: 'Phone', lastSeen: 1, connected: false }],
         };
         stubPc({ network: OFF, calls: [] });
-        const quiet = render(<NoGameSteps lastPlayed={null} pairing={paired} away={0} />);
+        const quiet = render(<NoGameSteps pairing={paired} away={0} />);
         await settle();
         expect(quiet.container.querySelector('.connect-small')).not.toBeNull();
         quiet.unmount();
@@ -594,7 +594,7 @@ describe('the card’s other looks', () => {
         });
         const told = render(
             <CardAskProvider>
-                <NoGameSteps lastPlayed={null} pairing={paired} away={0} />
+                <NoGameSteps pairing={paired} away={0} />
             </CardAskProvider>,
         );
         await settle();

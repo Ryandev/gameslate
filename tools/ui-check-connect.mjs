@@ -50,7 +50,7 @@ window.mount = async (network, away) => {
     root = createRoot(host);
     const draw = n => flushSync(() => root.render(
         <div id="scene" style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-            <NoGameSteps lastPlayed={null} pairing={PC} away={n} />
+            <NoGameSteps pairing={PC} away={n} />
         </div>));
     draw(0);
     await new Promise(r => setTimeout(r, 50));

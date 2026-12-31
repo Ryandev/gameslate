@@ -211,8 +211,7 @@ commands (`netcmd.md`) still take a named disc.
 - **DISC-20** The screens' "Mabel didn't find a game disc…" notice (and "Mabel has no game
   folder to look for a disc in…") shows only while an emulator Mabel reads (the programs
   `Os.processes.emulators()` lists, WINMEM-02) is running and no usable disc was found: that is
-  when the player needs it. Until then the page keeps its other lines (FIRSTRUN-31's steps and the
-  "How to set up Mabel" link). It goes again when the emulator closes. Settings goes on saying
+  when the player needs it. Until then the page keeps its other lines (FIRSTRUN-31's steps). It goes again when the emulator closes. Settings goes on saying
   it all the time (DISC-03): this changes the screens' notice only. _(the lead, 2026-12-28, #870;
   replaces "from the first start")_
 - **DISC-21** What DISC-03 says about a disc Mabel did find but can't use shows at once, with no

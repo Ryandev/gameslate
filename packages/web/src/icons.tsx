@@ -122,6 +122,35 @@ export function IconChat({ size = 14 }: { size?: number }) {
     );
 }
 
+export function IconGamepad({ size = 16 }: { size?: number }) {
+    return (
+        <StrokeIcon size={size} strokeWidth="1.8">
+            <path d="M6 8h12a4 4 0 0 1 4 4v3a3 3 0 0 1-5.4 1.8L15 15H9l-1.6 1.8A3 3 0 0 1 2 15v-3a4 4 0 0 1 4-4z" />
+            <path d="M7 11v3M5.5 12.5h3" />
+            <circle cx="15.5" cy="11.5" r=".6" />
+            <circle cx="17.5" cy="13" r=".6" />
+        </StrokeIcon>
+    );
+}
+
+export function IconWrench({ size = 16 }: { size?: number }) {
+    return (
+        <StrokeIcon size={size} strokeWidth="1.8">
+            <path d="M14.7 6.3a4 4 0 0 0 5 5L21 12.6 12.6 21a2.1 2.1 0 0 1-3-3L18 9.6z" />
+            <path d="M14.7 6.3 17 4l3 3" />
+        </StrokeIcon>
+    );
+}
+
+/** The arrow that marks a link which opens the browser. */
+export function IconExternal({ size = 11 }: { size?: number }) {
+    return (
+        <StrokeIcon size={size} strokeWidth="2.2">
+            <path d="M7 17 17 7M8 7h9v9" />
+        </StrokeIcon>
+    );
+}
+
 export function IconSend({ size = 15 }: { size?: number }) {
     return (
         <StrokeIcon size={size} strokeWidth="2">

@@ -104,7 +104,8 @@ describe('the shell banners with the first-time read prompt', () => {
     });
 });
 
-describe('the shell banners with no game live (SHELL-60, SHELL-61)', () => {
+describe('the shell banners with no game live (SHELL-25, SHELL-60, SHELL-61)', () => {
+    /* the bar no longer says it (SHELL-25): the page's body does, and App.test holds when it is drawn */
     const NO_GAME = 'No game streaming.';
     const said = (consent: ConsentState | null) => {
         vi.stubGlobal(
@@ -116,13 +117,16 @@ describe('the shell banners with no game live (SHELL-60, SHELL-61)', () => {
         return text;
     };
 
-    it('SHELL-60: a first-time question for a running game replaces the no-game line', () => {
-        expect(said(consentState({ prompts: [prompt()] }))).not.toContain(NO_GAME);
-    });
-
-    it('SHELL-61: with nothing asked, or only a plugin update’s question, the no-game line is said', () => {
-        expect(said(null)).toContain(NO_GAME);
-        expect(said(consentState({ prompts: [prompt({ kind: 'update' })] }))).toContain(NO_GAME);
+    it('SHELL-25: whatever is asked, the bar has no "No game streaming" line and no setup link', () => {
+        for (const consent of [
+            null,
+            consentState({ prompts: [prompt()] }),
+            consentState({ prompts: [prompt({ kind: 'update' })] }),
+        ]) {
+            const text = said(consent);
+            expect(text).not.toContain(NO_GAME);
+            expect(text).not.toContain('How to set up Mabel');
+        }
     });
 });
 

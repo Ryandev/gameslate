@@ -34,7 +34,7 @@ describe('PLUGINS-94: the no-game line when no plugin is installed', () => {
         expect(open).toHaveBeenCalledTimes(1);
     });
 
-    it('PLUGINS-94: with a plugin installed the line is the usual one', () => {
+    it('PLUGINS-94: with a plugin installed the bar says nothing of plugins, and no "No game streaming" (SHELL-25)', () => {
         const r = render(
             <NoGameBanner
                 stream="not-streaming"
@@ -44,8 +44,7 @@ describe('PLUGINS-94: the no-game line when no plugin is installed', () => {
                 lastPlayed={null}
             />,
         );
-        expect(r.text()).toContain('No game streaming');
-        expect(r.text()).not.toContain('plugins are installed');
+        expect(r.text()).toBe('');
     });
 });
 

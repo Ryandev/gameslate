@@ -247,7 +247,6 @@ function PageBody(props: {
                         />
                     ) : (
                         <NoGameSteps
-                            lastPlayed={lastPlayedOf(m, m.live.stream)}
                             pairing={pairing.view}
                             away={m.live.screensAway}
                             recheck={pairing.recheck}
