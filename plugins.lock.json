@@ -53,9 +53,9 @@
     {
       "id": "ps1",
       "repo": "mabelguide/mabelguide-ps1",
-      "version": "0.15.0",
-      "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.15.0/ps1-0.15.0.zip",
-      "sha256": "000bb6d6061cb344a19bcc395eae2b0a6bc158c4af2a3ddf24bd2b5c97e93227"
+      "version": "0.17.0",
+      "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.17.0/ps1-0.17.0.zip",
+      "sha256": "5f577eeab962f57eee27e865b8db6c0a371b5ca03e5d30492ebe926f8b0c5ef4"
     },
     {
       "id": "ps3",
@@ -74,9 +74,9 @@
     {
       "id": "snes",
       "repo": "mabelguide/mabelguide-snes",
-      "version": "0.1.0",
-      "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.1.0/snes-0.1.0.zip",
-      "sha256": "508ec271b720b69b27bb18566b3e45c3251aca0588c7fd2a90ef2a5a216737c1"
+      "version": "0.2.0",
+      "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.2.0/snes-0.2.0.zip",
+      "sha256": "4cef12dd00af76b239a36f14949c10b2721f84a28423ad9e12be1c95f0da5055"
     },
     {
       "id": "timesplitters-2",

@@ -113,6 +113,7 @@ export function MapChromeLayer({
                     p.onRequestNudge();
                 }}
                 place={p.place}
+                otherFloorsHeldBack={p.mapConfig.layers.length > floors.length}
                 optionsOpen={p.optionsOpen}
                 onToggleOptions={p.onToggleOptions}
             >

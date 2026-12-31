@@ -2,9 +2,9 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.15.0",
+    "version": "0.17.0",
     "sdkApi": 5,
-    "minSdk": "0.56.0",
+    "minSdk": "0.59.0",
     "games": [
         {
             "id": "chrono-cross",
@@ -468,6 +468,75 @@
                 }
             ],
             "mapsSince": "0.13.2"
+        },
+        {
+            "id": "resident-evil-1",
+            "title": "Resident Evil: Director’s Cut",
+            "inputs": [
+                {
+                    "label": "Resident Evil: Director’s Cut, Dual Shock Ver. (US, SLUS-00747)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-00747.437c968a",
+                    "name": "SLUS-00747 (Resident Evil: Director’s Cut, Dual Shock Ver., US)",
+                    "kind": "image",
+                    "sha1s": [
+                        "b25935416666d276cb6d539d0e1c53f7e1596798",
+                        "08fbc01ae9c3d47aa93d2a99d69fa67a54e4982b"
+                    ]
+                }
+            ],
+            "mapsSince": "0.16.0"
+        },
+        {
+            "id": "suikoden",
+            "title": "Suikoden",
+            "aliases": [
+                "suikoden1"
+            ],
+            "inputs": [
+                {
+                    "label": "Suikoden (US, first release, SLUS-00292)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-00292.6050fac7",
+                    "name": "SLUS-00292 (Suikoden US, first release)",
+                    "kind": "image",
+                    "sha1s": [
+                        "266be2ffcabffb83431cc8b68694e43adada48d8",
+                        "150bd9ab729aba465ce18e3a7044d62b5be3c028"
+                    ]
+                }
+            ],
+            "mapsSince": "0.17.0"
         }
     ],
     "credits": [
@@ -557,6 +626,21 @@
             "url": "https://github.com/FoxdieTeam/mgs_reversing"
         },
         {
+            "name": "bio1-ds (MeganGrass)",
+            "for": "Resident Evil: Director’s Cut decompilation: how its files, scripts and saves are laid out, and its addresses (facts only)",
+            "url": "https://github.com/MeganGrass/bio1-ds"
+        },
+        {
+            "name": "opensuiko (juhuanan)",
+            "for": "Suikoden: how its places, pictures and World Map are laid out on the disc",
+            "url": "https://github.com/juhuanan/opensuiko"
+        },
+        {
+            "name": "retro-save-docs (Rodrigo F. Nascimento)",
+            "for": "Suikoden: the layout of its save, the orders of its scripts and the names in it",
+            "url": "https://github.com/RodrigoFNascimento/retro-save-docs"
+        },
+        {
             "name": "RetroArch",
             "for": "the emulator the plugin reads live on the PC, with its PS1 cores",
             "url": "https://github.com/libretro/RetroArch"
@@ -602,10 +686,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "756589e8531c6083f69278fbc684a123c53d634072197364fa9ce69f8fbcfcdc"
+        "sha256": "5b3f57c478b1a3ed5659a9b37a7b8d2956454c74728e8c5f174bda654bd9c8d6"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "453280b9155a4b79c5dd46f39a30d6208063a005ad6da8e51d60974cb2a387c0"
+        "sha256": "865b73f740e4c8f9d90a4da31148df71d4d6d03695afe8204f6f084060e661a4"
     }
 }

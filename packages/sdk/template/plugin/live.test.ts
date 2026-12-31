@@ -69,6 +69,9 @@ it(
             ? GameManifestSchema.parse(JSON.parse(fs.readFileSync(registry, 'utf8')))
             : { locations: {}, sharedLayers: [] };
         expect(unreadConditions(played.catalogue, state, { places, sharedLayers })).toEqual([]);
+        /* maps built on the player's PC ask the pack's sets too, and aren't here to be asked */
+        const { flagSets = {} } = state;
+        expect(played.catalogue.flagSets.filter(s => !(s in flagSets))).toEqual([]);
         /* the pack contract: every condition, slot and counter names something the catalogue has */
         for (const pack of plugin.live.packs) expect(checkCatalogue(pack.catalogue)).toEqual([]);
         /* always-drawn text (a chip, a title) names nothing the pack gates with revealWhen: the

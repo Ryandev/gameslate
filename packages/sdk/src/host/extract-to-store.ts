@@ -4,6 +4,7 @@ import { guard } from '../guard.js';
 import { heldFailure, waitsForParts, type Held } from './asset-held.js';
 import { AssetSandbox, type AssetInputs, type BuiltAsset } from './asset-sandbox-core.js';
 import type { AssetStore } from './asset-store.js';
+import type { ListsGap } from './asset-writer-files.js';
 import { currentLocationFirst } from './asset-order.js';
 import { ASSETS_MANIFEST, AssetWriter, MANIFEST, type ImageEncoders } from './asset-writer.js';
 import { errorText } from './quickjs-guest-core.js';
@@ -42,6 +43,9 @@ export interface ExtractRequest {
     /** the files (relative to the game's folder, the two index files among them) one part has just
      * written, as it lands, so a page can draw its place before the run ends (MAP-52, DEMO-36) */
     onStored?: (files: readonly string[]) => void;
+    /** the least time between two writes of the lists; none by default, so every part is listed as it
+     * lands (the web demo never flushes); the daemon's build passes one (ASSETS-71) */
+    listsGap?: ListsGap;
 }
 
 export interface ExtractResult {
@@ -149,7 +153,7 @@ export function openExtraction(req: ExtractRequest): ExtractSession {
         /* made when first used: nothing recognised says nothing about what an earlier run built, and
          * the writer makes the store's folders, so a list that finds nothing makes none */
         get writer() {
-            writer ??= new AssetWriter(req.store, req.gameId, req.encoders);
+            writer ??= new AssetWriter(req.store, req.gameId, req.encoders, req.listsGap);
             return writer;
         },
         result,
