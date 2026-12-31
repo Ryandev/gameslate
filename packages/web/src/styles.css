@@ -7354,6 +7354,22 @@ button.guide-need {
 .fm-topbar-logo:empty {
     min-width: 0;
 }
+/* SHELL-75: at 320 px (the narrowest phones) the bar's own room goes first, so five 44 px tabs fit with
+ * no logo: a little less padding and gap round them, every tab and the cog and + keeping their 44 px */
+@media (max-width: 340px) {
+    .fm-topbar {
+        padding-left: max(4px, env(safe-area-inset-left, 4px));
+        padding-right: max(4px, env(safe-area-inset-right, 4px));
+        gap: 0;
+    }
+    .fm-panel-tabs {
+        gap: 0;
+    }
+    .fm-topbar-end {
+        min-width: 90px;
+        gap: 2px;
+    }
+}
 /* on a phone the row scrolls: its edges fade to say there is more */
 @media (max-width: 600px) {
     .fm-panel-tabs {
