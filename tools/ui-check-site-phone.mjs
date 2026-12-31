@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
 import { launchWebkit } from './demo-webkit.mjs';
-import { serveFolder } from './ui-check-frames.mjs';
+import { serveFolder, siteUrl } from './ui-check-frames.mjs';
 import { closeWindow, openWindow } from './ui-check-site-window.mjs';
 
 export const PHONE_PX = 760;
@@ -197,7 +197,7 @@ async function main(folder) {
                     isMobile: true,
                 });
                 const page = await context.newPage();
-                await page.goto(`http://127.0.0.1:${server.address().port}/`);
+                await page.goto(siteUrl(server));
                 await checkPhone(page, `${engine} at ${viewport.width}px`, expect);
                 await context.close();
             }
