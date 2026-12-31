@@ -10,3 +10,20 @@
  * fails on every mark of a listed pack that is not named.
  */
 export const HELD_MARKS: Record<string, readonly string[]> = {};
+
+/*
+ * The standing lists live here, in the repo's own file, so a sync that brings `caveats.test.ts` and
+ * `marks-held.test.ts` up to date never touches them. Each only shrinks: a new repo's is empty and a
+ * game or pack is never added to it; one on it that now passes, or is gone, fails its test until it is
+ * taken off. Put an id on its own line between the brackets.
+ */
+
+/* by game id (`support.json`'s `gameId`): games whose README has no `## Caveats` and no line saying all was seen */
+export const GAMES_WITHOUT_CAVEATS: readonly string[] = [
+    // 'a-game-id',
+];
+
+/* by pack id: older games' packs that hold no marks against their scripts yet */
+export const MARKS_NOT_HELD_YET: readonly string[] = [
+    // 'a-pack-id',
+];

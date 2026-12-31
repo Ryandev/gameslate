@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { GAMES_WITHOUT_CAVEATS } from './held-marks.js';
 
 /*
  * A listed game's README says what ships with values nobody has seen: a `## Caveats` section with
@@ -17,13 +18,6 @@ import { z } from 'zod';
  * Final Fantasy IV every "(untested)" was deleted from the README with no test noticing.
  */
 export const SEEN_LINE = 'Every value read was seen on screen.';
-
-/*
- * The games of this repo that lack it, by game id (`support.json`'s `gameId`). A new repo's list
- * is empty and a game is never added to it. It only shrinks: a game here that now passes, or whose
- * README is gone, fails the test until it is taken off.
- */
-const GAMES_WITHOUT_CAVEATS: readonly string[] = [];
 
 /* the marker forms the build skill prescribes, not the same words in a sentence ("there is no run button") */
 const UNSEEN =
@@ -115,7 +109,9 @@ export function caveatProblems(readme: string): string[] {
         const said = UNSEEN.exec(line)?.[0].trim();
         const linked = entries > 0 && /#caveats/i.test(line);
         if (said !== undefined && !inCaveats(i) && !linked)
-            problems.push(`line ${i + 1} says "${said}" outside ## Caveats: ${line.trim()}`);
+            problems.push(
+                `line ${i + 1} says "${said}" outside ## Caveats: ${line.trim()} (move this line to ## Caveats)`,
+            );
     });
     return problems;
 }
@@ -245,6 +241,12 @@ describe('a listed game says what ships unseen', () => {
         ],
     ])('TEMPLATE-27: refuses %s', (_, text, problem) => {
         expect(caveatProblems(text).join('\n')).toContain(problem);
+    });
+
+    it('TEMPLATE-27: a marker left in Limitations is told to move to ## Caveats', () => {
+        expect(caveatProblems(SEEN.replace('- none', '- **Not seen**: Gold')).join('\n')).toContain(
+            '(move this line to ## Caveats)',
+        );
     });
 
     it('TEMPLATE-27: a game on the list that passes now, or has no README, is told to come off it', () => {

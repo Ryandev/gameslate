@@ -1,15 +1,8 @@
 import type { Catalogue } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
-import { HELD_MARKS } from './held-marks.js';
+import { HELD_MARKS, MARKS_NOT_HELD_YET } from './held-marks.js';
 import plugin from './live.js';
 import { marksNotHeld } from './marks-held.js';
-
-/*
- * The packs of older games that hold no marks against their scripts yet, by pack id. A new repo's
- * list is empty and a pack is never added to it. It only shrinks: a pack here that now passes, or
- * that isn't listed any more, fails the test until it is taken off.
- */
-const MARKS_NOT_HELD_YET: readonly string[] = [];
 
 const EMPTY: Catalogue = {
     items: [],

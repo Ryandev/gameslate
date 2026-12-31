@@ -378,8 +378,9 @@ Read before you write the plugin's tests.
   `mission:<id>`, `mission-step:<mission>/<step>`, `chest:<set>`, `ref:<section>/<entry>`) and `plugin/marks-held.test.ts` names every step,
   side quest, mission step, chest list (one read from a runtime file too: it can't be looked at here, so only your test can hold it) and Ref or item-guide entry (boss, "come back for this") with a `done` that isn't there. Super Mario RPG's side quests were
   left out of the cartridge test: one ticked on entering a town, one a chapter late (2026-12-31).
-- **A README with values nobody has seen has `## Caveats`,** before `## Limitations`; one where every value was seen says
-  "Every value read was seen on screen." there, and never both, nor an empty `## Caveats`. `plugin/caveats.test.ts` fails on the markers "(untested)", "(not seen)", "(no run)"
+- **A README with values nobody has seen has `## Caveats`,** before `## Limitations`, and a new game's README starts with it, every value "(untested)". Only a person
+  who has looked at each value on a real screen replaces it with "Every value read was seen on screen." (never both, nor an empty `## Caveats`): never write that line to pass the check.
+  The standing lists for older games, `GAMES_WITHOUT_CAVEATS` and `MARKS_NOT_HELD_YET`, are in your own `plugin/held-marks.ts`. `plugin/caveats.test.ts` fails on the markers "(untested)", "(not seen)", "(no run)"
   or a bullet starting "not seen" / "no run" anywhere else, unless the line links to a Caveats that has entries (`#caveats`). Deleting the markers is not the fix (Final Fantasy IV, 2026-12-31).
 - **Walk it by the game's own scripts too:** doors, keys, what shuts and opens, what is given, with later steps' marks held back. It found a step
   whose mark only the other story sets, so a player would have been stuck (Resident Evil 2, 2026-12-30). Say in its header what it can't see.

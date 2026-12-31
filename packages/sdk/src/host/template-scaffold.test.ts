@@ -116,10 +116,12 @@ describe("a new plugin's own check", () => {
         const readme = path.join(dir, 'plugin/README.md');
         const original = fs.readFileSync(readme, 'utf8');
         expect(vitestOn(dir, 'plugin/caveats.test.ts').status).toBe(0);
-        fs.writeFileSync(
-            readme,
-            original.replace('Every value read was seen on screen.', 'Gold is (untested).'),
+        /* a new game starts by saying what is unseen: the line that says all was seen is a person's, after looking */
+        expect(original).toContain('(untested)');
+        expect(original.split('\n').map(l => l.trim())).not.toContain(
+            'Every value read was seen on screen.',
         );
+        fs.writeFileSync(readme, original.replace('## Caveats\n\n', ''));
         const refused = vitestOn(dir, 'plugin/caveats.test.ts');
         expect(refused.status).toBe(1);
         expect(`${refused.stdout}${refused.stderr}`).toContain('demo-game: no ## Caveats before');
@@ -128,10 +130,7 @@ describe("a new plugin's own check", () => {
         /* a link to a Caveats section that isn't there excuses nothing */
         fs.writeFileSync(
             readme,
-            original.replace(
-                'Every value read was seen on screen.',
-                'Every value read was seen on screen.\n\nGold (untested), see [Caveats](#caveats).',
-            ),
+            original.replace(/## Caveats\n\n- .*\n/, 'Gold (untested), see [Caveats](#caveats).\n'),
         );
         const linked = vitestOn(dir, 'plugin/caveats.test.ts');
         expect(linked.status).toBe(1);
