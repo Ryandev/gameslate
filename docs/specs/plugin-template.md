@@ -95,3 +95,24 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   the console can't read (not on a multiple of 4) or ends past the image. `pin-provenance.test.ts` takes `drive disc-check` as a pin's source. _(the lead
   session, 2026-12-31: a damaged disc and a repacked one each held up a finished game, a good one was called unproven for a day, and the first
   version passed a disc with its end missing)_
+- **TEMPLATE-27** A plugin repo's check (`plugin/caveats.test.ts`) fails, naming the game, when a game's README (the one its
+  `support.json` names, or else its frontmatter's `gameId`, or else its folder's name; READMEs in nested game folders count too) has neither a
+  `## Caveats` section with entries before `## Limitations` nor, before `## Limitations`, the one fixed line
+  `Every value read was seen on screen.`; when it has both, or an empty `## Caveats`; and when "(untested)", "(not seen)" or "(no run)",
+  or a bullet starting "not seen" or "no run" (`- Gold: not seen`), stands in the README outside `## Caveats`
+  (HTML comments and code blocks aside, an unclosed one failing the check) on a line that doesn't link to a `## Caveats` that has entries (`#caveats`);
+  the same words in a sentence ("there is no run button") are not markers. CRLF READMEs read the same. The template's own README ships `## Caveats` with its one value marked "(untested)", never the fixed line: a person writes that line after looking, so a new game can't claim it unseen-checked. A repo's games that lack it stand on a
+  list, `GAMES_WITHOUT_CAVEATS`, in the repo's own `plugin/held-marks.ts` (a companion the sync never writes, so a filled list survives it), which the template ships empty and which only shrinks: a game on it that now
+  passes, or whose README is gone, fails the test until it is taken off. `yarn plugins:claude` brings the file to the existing
+  repos. _(the lead session, 2026-12-31: a listed game with values nobody had seen and no Caveats was sent back four times in one
+  day, and in a copy of Final Fantasy IV every "(untested)" was deleted from the README with no test noticing)_
+- **TEMPLATE-28** A plugin repo's check (`plugin/marks-held.test.ts`, with the helper `plugin/marks-held.ts`) fails, naming each one, for every
+  walkthrough step, mission, mission step, chest list (a collectible set with a `collectedBy`, or one read from a runtime file, `localSource`,
+  which is named "not checkable here" and in `notCheckable`) and Ref or item-guide entry with a `done` of a listed game
+  that its name isn't among `HELD_MARKS[<pack id>]` (`plugin/held-marks.ts`: the marks the game's own disc or cartridge test holds, the
+  list that test loops over). A name is the mark's kind and id (`step:<chapter>/<step>`, `mission:<id>`, `mission-step:<mission>/<step>`,
+  `chest:<set>`, `ref:<section>/<entry>`), so rows that share an id never clear each other. A pack none of whose rows ticks anything passes, and `marksNotHeld` says so in its `said`. A pack
+  on `MARKS_NOT_HELD_YET` (in `plugin/held-marks.ts` too, empty in the template, only shrinks) is left out until it passes. The kit can't read a game's scripts,
+  so it asks for the proof, not for the marks to be right. _(the lead session, 2026-12-31: Super Mario RPG's story marks were checked
+  against the cartridge's scripts and its side quests' weren't: one ticked on entering a town, one a chapter late, and three wrong
+  marks passed all 163 tests)_

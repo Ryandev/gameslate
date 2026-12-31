@@ -170,7 +170,7 @@ went in anyway (mabelguide-n64, 2026-12-06). Two traps: when a parent folder has
   `notices.test.ts` (every `/*! Derived from` file is named in `THIRD_PARTY_NOTICES.md`),
   `env-example.test.ts` (every variable the code reads is in `.env.local.example`),
   `machine-paths.test.ts`, `pin-categories.test.ts`, `next-step.test.ts` (Next names nothing held back),
-  `list-counts.test.ts` (a count is of as many as its list), `verification-evidence.test.ts` (a `shared_save` game's README names its save), `sandbox-globals.test.ts` (no
+  `list-counts.test.ts` (a count is of as many as its list), `verification-evidence.test.ts` (a `shared_save` game's README names its save), `caveats.test.ts` (a README has `## Caveats`, or the line saying every value read was seen, and "(untested)" stands nowhere else), `marks-held.test.ts` (every step, quest, boss and chest list that ticks is named in `plugin/held-marks.ts`, the list your disc or cartridge test loops over), `sandbox-globals.test.ts` (no
   `TextDecoder` in what `live.ts` and `assets.ts` reach), `decomp-search.test.ts`,
   `tracked-documents.test.ts`, `spec-trace.test.ts` with `docs/specs/README.md`, and
   `tools/verify-specs.test.ts` with `verify/README.md`;
