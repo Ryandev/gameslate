@@ -42,7 +42,7 @@ import {
     sendShots,
 } from './remote-check-demo.mjs';
 import { pluginsEnv } from './remote-check-plugins.mjs';
-import { keptEnv, resultRecord, takeUp } from './remote-check-resume.mjs';
+import { keptEnv, resultRecord, takeUp, writeRecord } from './remote-check-resume.mjs';
 import {
     mtimeOf,
     makeRunnerFolders,
@@ -450,7 +450,7 @@ async function main(argv) {
     };
     const io = { out, say: line => out(`${line}\n`), abandoned };
     const keep = result => {
-        fs.writeFileSync(layout.result(args.runId), resultRecord(args, result), { mode: 0o600 });
+        writeRecord(layout.result(args.runId), resultRecord(args, result));
         forgetRun(layout, args.runId);
     };
     const end = result => {

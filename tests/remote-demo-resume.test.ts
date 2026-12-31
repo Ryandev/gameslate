@@ -7,8 +7,11 @@ import {
     judgeParts,
     resultRecord,
     resumeFrom,
+    sealed,
     takeShots,
     takeUp,
+    wholeRecord,
+    writeRecord,
 } from '../tools/remote-check-resume.mjs';
 import { LAPTOP_CLOSED } from '../tools/remote-check-group.mjs';
 import { parseRunnerArgs, runnerLayout, type RunArgs } from '../tools/remote-check-runner.mjs';
@@ -51,8 +54,8 @@ const progressOf = (passed: string[], more: Partial<Progress> = {}): Progress =>
 interface Script {
     ssh: number;
     status?: number;
-    /* what ended the step on the PC; 'itself' when the demo ran to its end */
-    by?: 'itself' | 'closed' | 'lease';
+    /* what ended the step on the PC; 'itself' when the demo ran to its end, 'signal' the PC restarting */
+    by?: 'itself' | 'closed' | 'lease' | 'signal';
     /* undefined: cut off before its demo began */
     progress?: (kept: string[]) => Progress;
     /* the run never reached the PC */
@@ -82,12 +85,14 @@ const cut = (...passed: string[]): Script => ({
 function recordOf(run: RunArgs, { status = 1, by = 'closed', progress }: Script): string {
     const wrote = progress?.((run.kept?.passed ?? []).map(p => p.name));
     const judged = status === 0 && judgeParts(run, wrote) !== undefined ? 1 : status;
-    const ended = { itself: undefined, closed: LAPTOP_CLOSED, lease: 'lease' }[by];
+    const ended = { itself: undefined, signal: undefined, closed: LAPTOP_CLOSED, lease: 'lease' }[
+        by
+    ];
     const attempt = { status: judged, signal: null, ended, pausedMs: 0 };
     return resultRecord(run, {
         ...{ status: judged, tree: TREE, demo: sha256(LOCK_TEXT), progress: wrote },
         attempts: progress === undefined ? [] : [attempt],
-        ended: by === 'itself' ? undefined : by,
+        ended: { itself: undefined, signal: 'closed', closed: 'closed', lease: 'lease' }[by],
     });
 }
 
@@ -305,6 +310,49 @@ describe('a remote demo whose connection drops', () => {
         });
     });
 
+    it('REMOTE-36, REMOTE-37: the PC restarting: only whole passes are kept, and a check that had failed fails the demo, named', async () => {
+        const restarted = (progress: Progress): Script => ({
+            ...{ ssh: SSH_FAILED, status: 143, by: 'signal' as const },
+            progress: () => progress,
+        });
+        const pc = twoSides([restarted(progressOf(['doom'])), passes], drop(/^ssh cancel/));
+        expect(await remoteDemo(pc.deps)).toEqual({ passed: true });
+        expect(pc.given[1]).toEqual({ from: runName(1), kept: ['doom'] });
+        expect(pc.said()).toContain('started again: the shell, oot');
+        const failed = [{ part: 'oot', line: '[oot] tabs were Map' }];
+        const bad = twoSides([restarted(progressOf(['doom'], { failed }))]);
+        expect(await remoteDemo(bad.deps)).toMatchObject({
+            passed: false,
+            reason: expect.stringContaining('[oot] tabs were Map'),
+        });
+        expect(bad.given).toHaveLength(1);
+    });
+
+    it.each([
+        ['none', { 'ssh cancel': 'gone\n' }, () => undefined],
+        ['half of one', {}, (whole: string) => whole.slice(0, -30)],
+        ['a damaged one', {}, (whole: string) => whole.replace('"doom"', '"moon"')],
+    ])(
+        'REMOTE-39: the PC went down and left %s of its record: every part runs again, and the last words say so',
+        async (_, told: { 'ssh cancel'?: string }, left) => {
+            const pc = twoSides([cut('doom', 'oot'), passes]);
+            const ssh = pc.deps.ssh;
+            pc.deps.ssh = (words, options) => {
+                if (words[0] === 'cancel') {
+                    const text = left(pc.records.get(runName(1)) ?? '');
+                    if (text === undefined) pc.records.delete(runName(1));
+                    else pc.records.set(runName(1), text);
+                    if (told['ssh cancel'])
+                        return { status: 0, stdout: told['ssh cancel'], why: 'exit 0' };
+                }
+                return ssh(words, options);
+            };
+            expect(await remoteDemo(pc.deps)).toEqual({ passed: true });
+            expect(pc.given[1]).toEqual({ from: runName(1), kept: [] });
+            expect(pc.said()).toContain('no whole record of it: no part was kept, all ran again');
+        },
+    );
+
     it('REMOTE-41: goes on twice, keeping what each run passed, and not a third time', async () => {
         const kept = (...more: string[]): Script => ({
             ...cut(),
@@ -365,6 +413,20 @@ describe('a remote demo whose connection drops', () => {
         expect(pc.clock()).toBeGreaterThan(ENDING_WAIT_MS);
     });
 
+    it('REMOTE-41: a record read as it is being written is asked for again', async () => {
+        const pc = twoSides([cut('doom'), passes]);
+        const ssh = pc.deps.ssh;
+        let reads = 0;
+        pc.deps.ssh = (words, options) => {
+            const got = ssh(words, options);
+            /* the first read is whyLost's, the second the cut-off run's */
+            const half = words[0] === 'result' && ++reads === 2;
+            return half ? { ...got, stdout: got.stdout.slice(0, 20) } : got;
+        };
+        expect(await remoteDemo(pc.deps)).toEqual({ passed: true });
+        expect(pc.given.map(g => g.kept)).toEqual([[], ['doom']]);
+    });
+
     it('REMOTE-42: a PC whose runner is from before this fails the demo, naming the setup', async () => {
         const pc = twoSides([cut('doom')]);
         const ssh = pc.deps.ssh;
@@ -402,7 +464,6 @@ describe('what the PC lets a run go on from', () => {
         expect(resumeFrom(args, was())).toMatchObject({
             kept: { build: BUILD, passed: [{ name: 'doom' }] },
         });
-        expect(resumeFrom(args, undefined)).toContain('no record of run');
         expect(resumeFrom(args, was({}, 0))).toBe('it passed');
         const plugins = [{ id: 'ps3', files: [{ path: 'a.js', base64: 'YQ==' }] }];
         const others: Partial<RunArgs>[] = [
@@ -420,14 +481,63 @@ describe('what the PC lets a run go on from', () => {
         expect(resumeFrom({ ...local, plugins: other }, was(local))).toMatch(/sent is not this/);
     });
 
+    it('REMOTE-39: from a record that is missing, cut short, zeroed or changed nothing is kept, and all run again', () => {
+        const whole = was();
+        expect(wholeRecord(whole)).toMatchObject({ run: runName(1), status: 143 });
+        const damaged = [
+            undefined,
+            '',
+            'null',
+            whole.slice(0, -40),
+            whole.slice(0, 60) + '\0'.repeat(whole.length - 60),
+            whole.replace('"doom"', '"moon"'),
+        ];
+        for (const text of damaged)
+            expect(resumeFrom(args, text)).toEqual({
+                kept: {},
+                restarts: [{ run: runName(1), why: 'unrecorded', again: [], setAside: [] }],
+            });
+    });
+
+    it('REMOTE-39: a record is put in place whole, over nothing half written', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'demo-resume-'));
+        dirs.push(dir);
+        const file = path.join(dir, 'run.json');
+        fs.writeFileSync(`${file}.part`, 'x'.repeat(9999));
+        writeRecord(file, was());
+        expect(wholeRecord(fs.readFileSync(file, 'utf8'))).toBeDefined();
+        expect(fs.readdirSync(dir)).toEqual(['run.json']);
+        expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+    });
+
     it('REMOTE-39: a run the runner itself broke in, or one stopped for its budget, is not', () => {
-        const record = JSON.parse(was());
+        const record = wholeRecord(was());
         expect(
-            resumeFrom(args, JSON.stringify({ ...record, attempts: [], broke: 'a bad file' })),
+            resumeFrom(args, sealed({ ...record, attempts: [], broke: 'a bad file' })),
         ).toContain('a bad file');
         const attempts = [{ ended: 'it ran past its 7200 s budget' }];
-        expect(resumeFrom(args, JSON.stringify({ ...record, attempts }))).toContain(
-            'ended by itself',
+        expect(resumeFrom(args, sealed({ ...record, attempts }))).toContain('ended by itself');
+    });
+
+    it('REMOTE-37: a demo stopped by a signal as its connection went (the PC restarting) was cut off; a failed or budget-stopped one was not', () => {
+        const ended = (attempt: object, how: string | undefined, progress = progressOf(PARTS)) =>
+            resumeFrom(
+                args,
+                sealed({ ...wholeRecord(was()), attempts: [attempt], ended: how, progress }),
+            );
+        expect(ended({ status: 143, signal: 'SIGTERM' }, 'closed')).toHaveProperty(
+            'kept.passed.length',
+            3,
+        );
+        expect(ended({ status: 129, signal: 'SIGHUP' }, 'closed')).toHaveProperty('kept');
+        /* the connection still up; its own exit; out of memory; a limit of the runner's */
+        expect(ended({ status: 143, signal: 'SIGTERM' }, undefined)).toContain('ended by itself');
+        expect(ended({ status: 1 }, 'closed')).toContain('ended by itself');
+        expect(ended({ status: 137, signal: 'SIGKILL' }, 'closed')).toContain('ended by itself');
+        expect(ended({ status: 143, ended: 'silence' }, 'closed')).toContain('ended by itself');
+        const failed = progressOf(PARTS, { failed: [{ line: '[doom] wrong' }] });
+        expect(ended({ status: 143, signal: 'SIGTERM' }, 'closed', failed)).toContain(
+            '[doom] wrong',
         );
     });
 

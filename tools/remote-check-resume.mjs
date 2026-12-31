@@ -4,7 +4,8 @@
  * as a passed one by a road nobody looked at:
  *
  *   whyNotResumable   a run goes on only when the lost connection ended it and no check really failed;
- *   resumeFrom        and only as the same thing: tree, commits, job and plugin builds;
+ *   resumeFrom        and only as the same thing: tree, commits, job and plugin builds, by a record that
+ *                     is whole; with none, nothing is kept and every part runs again;
  *   judgeParts        a demo that exited 0 passed only when every part has a whole pass, and a part
  *                     kept from the run before is one the runner gave, on the same build.
  *
@@ -27,6 +28,16 @@ export const sumOfSent = plugins =>
         ? undefined
         : createHash('sha256').update(JSON.stringify(plugins)).digest('hex');
 
+/* what a process ended by SIGHUP or SIGTERM leaves; the demo's own exits are 0 and 1 */
+const STOPPED = [129, 143];
+
+/* whether the lost connection, and nothing of the demo's or the runner's, ended a run's demo */
+function wasCutOff({ ended }, last) {
+    if (last.ended === 'lease' || last.ended === LAPTOP_CLOSED) return true;
+    /* the PC shutting down stops the demo and its connection at once, before the runner does */
+    return last.ended === undefined && ended === 'closed' && STOPPED.includes(last.status);
+}
+
 /** Why the demo of `record` can't go on in another run, or undefined when it can. */
 export function whyNotResumable(record) {
     if (record.restarts === undefined)
@@ -34,17 +45,34 @@ export function whyNotResumable(record) {
     if (record.status === 0) return 'it passed';
     const failed = record.progress?.failed ?? [];
     if (failed.length > 0) return `it had failed: ${failed.map(f => f.line).join('; ')}`;
-    const last = record.attempts[record.attempts.length - 1];
     if (record.broke !== undefined) return `it had failed: ${record.broke}`;
+    const last = record.attempts[record.attempts.length - 1];
     if (last === undefined)
-        return record.ended === 'lease' || record.ended === 'closed'
+        return ['lease', 'closed'].includes(record.ended)
             ? undefined
             : 'it had failed before its demo began';
-    if (last.ended === 'lease' || last.ended === LAPTOP_CLOSED) return undefined;
     /* it ended by itself: only failures that were the lost WebKit's explain that */
-    return (record.progress?.setAside.length ?? 0) > 0
+    return wasCutOff(record, last) || (record.progress?.setAside ?? []).length > 0
         ? undefined
         : 'it had ended by itself, not for the connection';
+}
+
+const sumOf = record => createHash('sha256').update(JSON.stringify(record)).digest('hex');
+
+/** A record's text, with a sum of itself: a PC that went down as it was written shows (`wholeRecord`). */
+export const sealed = record => JSON.stringify({ ...record, sum: sumOf(record) });
+
+/** The record in `text`, or undefined when there is none or it isn't as it was written. */
+export function wholeRecord(text) {
+    let read;
+    try {
+        read = JSON.parse(text ?? 'null');
+    } catch {
+        /* Recovered: half a record is no record, so nothing of its run is kept */
+        return undefined;
+    }
+    const { sum, ...record } = read ?? {};
+    return sum === sumOf(record) ? record : undefined;
 }
 
 /* the parts a run leaves passed: its demo's own list, or, cut off before its demo began, what it was given */
@@ -70,11 +98,16 @@ function restartOf(runId, record) {
 
 /**
  * What `args`' run takes over from run `args.from`, by the PC's own record of it: `{ kept, restarts }`;
- * or why it may not, as a string. `record` is that record's text.
+ * or why it may not, as a string. `record` is that record's text. With no whole record nothing can be
+ * shown to have passed: nothing is kept, and the whole demo runs again.
  */
 export function resumeFrom(args, record) {
-    if (record === undefined) return `the PC has no record of run ${args.from}`;
-    const was = JSON.parse(record);
+    const was = wholeRecord(record);
+    if (was === undefined)
+        return {
+            kept: {},
+            restarts: [{ run: args.from, why: 'unrecorded', again: [], setAside: [] }],
+        };
     const why = whyNotResumable(was);
     if (why !== undefined) return why;
     if (was.restarts.length >= MOST_RESUMES)
@@ -126,10 +159,21 @@ export function takeShots(layout, args) {
 const listed = failures =>
     failures.map(f => `  ${f.part ?? 'no part'}: ${f.line.replace(/\s+/g, ' ')}`);
 
+const CUT_OFF_BY = {
+    lease: 'the PC heard nothing from the laptop for 90 s',
+    closed: 'the connection closed',
+};
+
+function restartLine({ run, why, again }) {
+    return why === 'unrecorded'
+        ? `run ${run} was cut off, and the PC has no whole record of it: no part was kept, all ran again`
+        : `run ${run} was cut off (${CUT_OFF_BY[why]}); started again: ${again.join(', ') || 'nothing had begun'}`;
+}
+
 /** The lines that say what was started again and why, for a run's last words. */
 export function restartLines({ restarts = [], progress }) {
-    const lines = restarts.flatMap(({ run, why, again, setAside }) => [
-        `run ${run} was cut off (${why === 'lease' ? 'the PC heard nothing from the laptop for 90 s' : 'the connection closed'}); started again: ${again.join(', ') || 'nothing had begun'}`,
+    const lines = restarts.flatMap(({ setAside, ...restart }) => [
+        restartLine(restart),
         ...(setAside.length === 0
             ? []
             : [
@@ -162,7 +206,7 @@ export function resultRecord(args, result) {
                   broke,
               }
             : {};
-    return JSON.stringify({
+    return sealed({
         ...demos,
         run: args.runId,
         job: args.job,
@@ -191,6 +235,20 @@ export function takeUp(layout, args, record) {
     if (typeof taken === 'string') return taken;
     args.kept = taken.kept;
     args.restarts = taken.restarts;
-    takeShots(layout, args);
+    if ((taken.kept.passed ?? []).length > 0) takeShots(layout, args);
     return undefined;
+}
+
+/** Writes a run's record so that a PC going down leaves the whole of it or none. */
+export function writeRecord(file, text) {
+    const part = `${file}.part`;
+    fs.rmSync(part, { force: true });
+    const fd = fs.openSync(part, 'wx', 0o600);
+    try {
+        fs.writeFileSync(fd, text);
+        fs.fsyncSync(fd);
+    } finally {
+        fs.closeSync(fd);
+    }
+    fs.renameSync(part, file);
 }

@@ -23,14 +23,15 @@ export interface KeptParts {
 }
 export interface Restart {
     run: string;
-    why: 'lease' | 'closed';
+    /* 'unrecorded': the PC went down before it had a whole record */
+    why: 'lease' | 'closed' | 'unrecorded';
     again: string[];
     setAside: Failure[];
 }
 export interface DemoRecord {
     status: number;
     ended?: string;
-    attempts: { ended?: string }[];
+    attempts: { status?: number; ended?: string }[];
     restarts?: Restart[];
     kept?: KeptParts;
     progress?: Progress;
@@ -39,6 +40,9 @@ export interface DemoRecord {
 }
 export function sumOfSent(plugins?: readonly SentPlugin[]): string | undefined;
 export function whyNotResumable(record: DemoRecord): string | undefined;
+export function sealed(record: object): string;
+export function wholeRecord(text: string | undefined): DemoRecord | undefined;
+export function writeRecord(file: string, text: string): void;
 export function resumeFrom(
     args: RunArgs,
     record: string | undefined,

@@ -5,7 +5,12 @@
  * worth is not decided here: remote-check-resume.mjs says it, and the PC's runner holds to it.
  */
 import { performance } from 'node:perf_hooks';
-import { MOST_RESUMES, restartLines, whyNotResumable } from './remote-check-resume.mjs';
+import {
+    MOST_RESUMES,
+    restartLines,
+    wholeRecord,
+    whyNotResumable,
+} from './remote-check-resume.mjs';
 import { SSH_FAILED } from './remote-check.mjs';
 
 /* in all, over the whole demo */
@@ -55,19 +60,24 @@ function parsed(text) {
 
 /**
  * Ends run `runId`, which the connection cut off, and reads what the PC recorded of it:
- * `{ kind: 'recorded', record }`, `{ kind: 'never-started' }` or `{ kind: 'unknown', why }`.
+ * `{ kind: 'recorded', record }`, `{ kind: 'never-started' }`, `{ kind: 'unrecorded' }` (the PC went down
+ * before it had a whole record, and the run is gone) or `{ kind: 'unknown', why }`.
  */
 export async function endCutRun(link, runId) {
-    const told = await link.ask(['cancel', runId]);
-    if (told.stdout.trim() === 'marked') return { kind: 'never-started' };
+    const told = (await link.ask(['cancel', runId])).stdout.trim();
+    if (told === 'marked') return { kind: 'never-started' };
+    let halves = 0;
     for (const until = link.now() + ENDING_WAIT_MS; ;) {
         const answer = await link.ask(['result', runId]);
         if (answer.status === SSH_FAILED)
             return { kind: 'unknown', why: "the PC's record of it can't be read" };
         const record = answer.status === 0 ? parsed(answer.stdout) : undefined;
-        if (record !== undefined) return { kind: 'recorded', record };
-        if (answer.status === 0 || told.stdout.trim() === 'gone')
-            return { kind: 'unknown', why: 'it left no record on the PC' };
+        /* one of an older runner has no sum: whyNotResumable names it */
+        if (record && (record.restarts === undefined || wholeRecord(answer.stdout)))
+            return { kind: 'recorded', record };
+        /* read as it was being written, by an older runner: asked for once more */
+        if (answer.status === 0) halves++;
+        if (halves === 2 || (answer.status !== 0 && told === 'gone')) return { kind: 'unrecorded' };
         if (link.now() > until) return { kind: 'unknown', why: "the PC hasn't ended it yet" };
         await link.sleep(ASK_EVERY_MS);
     }
@@ -102,8 +112,9 @@ export async function throughDrops({ first, nextRun, attempt, finish, link, log 
                     const status = cut.record.status ?? 1;
                     return finish(run, { status, why: `${got.why}, but ${why}` });
                 }
-                from = run.runId;
             }
+            /* unrecorded too: the PC finds no whole record and keeps nothing */
+            if (cut.kind !== 'never-started') from = run.runId;
         }
         if (resumes === MOST_RESUMES)
             return fail(`${got.why}, after ${MOST_RESUMES} resumes: run it again`);

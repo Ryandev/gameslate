@@ -23,7 +23,7 @@ export function endCutRun(
     runId: string,
 ): Promise<
     | { kind: 'recorded'; record: DemoRecord }
-    | { kind: 'never-started' }
+    | { kind: 'never-started' | 'unrecorded' }
     | { kind: 'unknown'; why: string }
 >;
 export interface DemoRun {

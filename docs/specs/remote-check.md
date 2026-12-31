@@ -200,13 +200,16 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   its part started over, only when the check had WebKit in use and the laptop's WebKit no longer
   answers, or when it came as the run was being stopped (within 250 ms). A failure in a check with no
   WebKit in use stands, link or no link. One that can't be laid to a part and is set aside costs every
-  part its pass. A run that ended by itself with no failure set aside is a failed run.
+  part its pass. A run that ended by itself with no failure set aside is a failed run; one stopped by a
+  signal as its connection went (the PC restarting) is a cut-off one. _(2026-12-31: the PC restarted in
+  a demo whose six parts had passed)_
 - **REMOTE-38** A check that met its subject in no game (`... reached no ...`) is judged over the kept
   parts and the new ones together: what a check met is kept with the part that met it, and what it met
   in a part cut off counts as not met.
 - **REMOTE-39** The PC decides whether a run may go on from another, by its own record of that run: not
-  from one it has no record of, one that passed or failed, one of another repo, commit, tree or job,
-  or one sent other plugin builds.
+  from one that passed or failed, one of another repo, commit, tree or job, or one sent other plugin
+  builds. The record carries a sum of itself and is on the disk whole or not at all; where the PC went
+  down before it had one, or its sum is wrong, nothing is kept, every part runs again, and it says so.
 - **REMOTE-40** The new run installs and builds again. The demo sums what it tests (the web build, the
   daemon's bundle, the plugins' folders) in every run; when the sum isn't the first's, no part is kept,
   all start over, and it says so.
