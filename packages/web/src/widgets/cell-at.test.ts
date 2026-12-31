@@ -38,6 +38,21 @@ describe('SPOILERS-85: findCellAt', () => {
         expect(findCellAt(p, 30, 30, all)).toBeUndefined();
     });
 
+    it('SPOILERS-85: a room drawn as separate loops is found in each of them', () => {
+        const p = plan(
+            '<path data-cell="a" d="M0 0H20V20H0Z M60 0H80V20H60Z M30 60H50V80H30Z"/>' +
+                '<path data-cell="b" d="M30 0H50V20H30Z"/>',
+        );
+        for (const [u, v] of [
+            [10, 10],
+            [70, 10],
+            [40, 70],
+        ] as const)
+            expect(findCellAt(p, u, v, all)).toBe('a');
+        expect(findCellAt(p, 40, 10, all)).toBe('b');
+        expect(findCellAt(p, 40, 40, all)).toBeUndefined();
+    });
+
     it('SPOILERS-85: a path with a curve names no cell, and a line holds none', () => {
         const p = plan(
             '<path data-cell="a" d="M0 0 C 10 0 20 10 20 20 L0 20 Z"/>' +
