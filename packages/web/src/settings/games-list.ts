@@ -81,7 +81,7 @@ export interface MapsHeadline {
 const BUILD_NOW = 'Your PC builds them slowly while you play, starting with where you are.';
 const BUILD_WORDS =
     'Makes every map now, so there’s no waiting later. It takes a while and uses more disk space.';
-const REBUILD_WORDS = 'Makes every map again. It takes a while.';
+const REBUILD_WORDS = 'Checks every map, and makes again any that need it.';
 
 /** Whether the PC can build this game's maps: it names the files it looks for, or has a folder,
  * one it can't offer, or one it found. A game that can't has no `lookedFor` (FILES-33). */
@@ -116,6 +116,10 @@ function lastBuildEndedBadly(game: PluginGame, job: JobStatus | null): boolean {
     return game.maps.state !== 'unknown' && game.maps.lastBuildFailed === true;
 }
 
+/** SETTINGS-872: the Rebuild just pressed found everything built (nothing built, none failed). */
+export const checkedNothing = (job: JobStatus | null): boolean =>
+    job !== null && job.state === 'done' && job.built === 0 && job.failed === 0 && job.upToDate > 0;
+
 /** The headline of built maps, and what is true now under it (SETTINGS-45, SETTINGS-676). */
 function builtWords(
     game: PluginGame,
@@ -125,7 +129,13 @@ function builtWords(
     if (lastBuildEndedBadly(game, job)) {
         return { headline: 'The last build ended with failures', now: null };
     }
-    return { headline: 'Every map is built', now: 'Every map is already built.' };
+    return {
+        headline: 'Every map is built',
+        now:
+            job?.gameId === game.id && checkedNothing(job)
+                ? 'Checked. Nothing needed changing.'
+                : 'Every map is already built.',
+    };
 }
 
 /** How a game's maps are being made now, and the one button that follows (SETTINGS-376). A folder
