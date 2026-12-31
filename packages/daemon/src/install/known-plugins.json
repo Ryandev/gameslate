@@ -176,14 +176,14 @@
         {
             "id": "gamecube",
             "repo": "mabelguide/mabelguide-gamecube",
-            "version": "0.10.1",
-            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.10.1/gamecube-0.10.1.zip",
-            "sha256": "6c7a07c8349b434e9d0fdf3e03acc2bf2cac64ce275e68a469a146b68f4f14c4",
+            "version": "0.11.0",
+            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.11.0/gamecube-0.11.0.zip",
+            "sha256": "139cf7a6655fc759b9ca325ab2f8d969126c1e7f5913283039210452ba782d3a",
             "manifest": {
                 "id": "gamecube",
                 "name": "GameCube",
                 "author": "Ryandev",
-                "version": "0.10.1",
+                "version": "0.11.0",
                 "minSdk": "0.46.0",
                 "sdkApi": 5,
                 "credits": [
@@ -236,6 +236,11 @@
                         "name": "LLCOOLT/ttyd",
                         "for": "The Thousand-Year Door decompilation (MIT): RAM addresses, struct layouts, the story's steps, flags and file formats, read at commit 555085a",
                         "url": "https://github.com/LLCOOLT/ttyd"
+                    },
+                    {
+                        "name": "projectPiki/pikmin",
+                        "for": "The Pikmin decompilation (CC0-1.0): RAM addresses, struct layouts, ids and file formats, read at commit bf264c8",
+                        "url": "https://github.com/projectPiki/pikmin"
                     },
                     {
                         "name": "RetroArch and its Dolphin core",
@@ -440,6 +445,36 @@
                                 "sha1": "53fbbb64f1965389f76072f46afdfd4dcd5b0bc2"
                             }
                         ]
+                    },
+                    {
+                        "id": "pikmin",
+                        "mapsSince": "0.11.0",
+                        "title": "Pikmin",
+                        "aliases": [],
+                        "inputs": [
+                            {
+                                "label": "Pikmin (US, GPIE01, revision 1), as a plain disc image: .iso or .gcm",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ngc",
+                                    "~/Emulation/roms/gc",
+                                    "~/ROMs/gc",
+                                    "~/roms/gc",
+                                    "~/Games/GameCube"
+                                ],
+                                "extensions": [
+                                    ".iso",
+                                    ".gcm"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "GPIE01.01",
+                                "name": "GPIE01 rev 1 (Pikmin US)",
+                                "kind": "image",
+                                "sha1": "ddad408847f76dcbdd542b54329fca0c02fc4fd8"
+                            }
+                        ]
                     }
                 ],
                 "testedWith": [
@@ -447,7 +482,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "d2773e64d8de2f9fbecdcb1396499df32f592f562e5060f70a673a159b022381"
+                    "sha256": "0d2658f16277a44f543d2f7e0758a12941d2c6789fedcb42ddc436589a37a78a"
                 },
                 "wasm": [
                     {
@@ -461,7 +496,7 @@
                 ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "ef4f7183bb80fbf31293d55ddabb9ee0f128966b66e69b3e521ddc1c3831bed9"
+                    "sha256": "87bc6b8afe24f6c84c1cbd76f50425f2eaa95d5d53455ddffd728a17f69258fe"
                 }
             }
         },
