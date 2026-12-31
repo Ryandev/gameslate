@@ -48,6 +48,29 @@ describe('SPOILERS-07: the names a level keeps back', () => {
         },
     );
 
+    it.each<[string, { visited: string[]; here?: string }, boolean]>([
+        ['the player is in one of them', { visited: [], here: 'hall_1' }, false],
+        ['one of them was visited', { visited: ['hall_1'] }, false],
+        ['neither was', { visited: [] }, true],
+    ])('SPOILERS-86: a name two areas share, when %s', (_n, { visited, here = 'temple' }, kept) => {
+        const locations = {
+            ...manifest.locations,
+            hall_1: { name: 'Great Hall' },
+            hall_2: { name: 'Great Hall' },
+        };
+        const scope = scopeAt('left', {
+            catalogue,
+            state: s,
+            manifest: { ...manifest, locations },
+            reveals: [],
+            visited,
+            here,
+        });
+        expect(scope.namesUnseen('What is in the Great Hall?')).toBe(kept);
+        /* an area nobody has been to keeps its own name back all the same */
+        expect(scope.namesUnseen('Down to the Shadow Cellar')).toBe(true);
+    });
+
     it('SPOILERS-30: the place an attract demo plays before play is no area visited', () => {
         const demo = { ...s, phase: 'title' as const };
         const scope = scopeAt('left', {
