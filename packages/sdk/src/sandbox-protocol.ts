@@ -67,7 +67,14 @@ export const SOURCE_FACTS_LIMITS = {
     unsupportedExecutablesPerSource: 20,
     programChars: 100,
     reasonChars: 300,
+    /* proposed, like the rest: generous, as the pinned plugins' real hint counts can't be built here */
+    hintsPerSource: 50,
 } as const;
+
+/* Counted in characters (code points), as `plainPluginText` and the spec count them: `.max()` counts
+ * UTF-16 units, so a 300-character reason of emoji would be refused at 150. */
+const charsAtMost = (most: number) =>
+    z.string().refine(text => Array.from(text).length <= most, `at most ${most} characters`);
 
 /**
  * What a source says of itself without running: the facts the readers find a running game by
@@ -75,12 +82,15 @@ export const SOURCE_FACTS_LIMITS = {
  * sandbox; for now it is filled from the plugin's `describe`. The one type of the readers.
  */
 export const SourceFactsSchema = SandboxSourceSchema.extend({
-    executableHints: z.array(z.string()).readonly(),
+    executableHints: z
+        .array(charsAtMost(SOURCE_FACTS_LIMITS.programChars))
+        .max(SOURCE_FACTS_LIMITS.hintsPerSource)
+        .readonly(),
     unsupportedExecutables: z
         .array(
             z.object({
-                executable: z.string().max(SOURCE_FACTS_LIMITS.programChars),
-                reason: z.string().max(SOURCE_FACTS_LIMITS.reasonChars),
+                executable: charsAtMost(SOURCE_FACTS_LIMITS.programChars),
+                reason: charsAtMost(SOURCE_FACTS_LIMITS.reasonChars),
             }),
         )
         .max(SOURCE_FACTS_LIMITS.unsupportedExecutablesPerSource)

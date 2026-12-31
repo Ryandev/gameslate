@@ -43,14 +43,15 @@ export function knownUnsupported(
 ): string | undefined {
     const lower = exeName.toLowerCase();
     for (const plugin of plugins) {
+        const hit = plugin.unsupportedExecutables?.find(u => u.executable.toLowerCase() === lower);
+        if (!hit) continue;
         /* a plugin can't call another's game unsupported (GAMECODE-06): a program another loaded
-         * plugin names is that plugin's to read */
+         * plugin names is that plugin's to read. Asked only of a hit, and a source with no
+         * pluginId is one owner with every other (the loader always sets it). */
         const another = plugins.some(
             q => (q.pluginId ?? '') !== (plugin.pluginId ?? '') && isHinted(q, exeName),
         );
-        if (another) continue;
-        const hit = plugin.unsupportedExecutables?.find(u => u.executable.toLowerCase() === lower);
-        if (hit) return plainPluginText(hit.reason) ?? UNSUPPORTED_EXECUTABLE_SENTENCE;
+        if (!another) return plainPluginText(hit.reason) ?? UNSUPPORTED_EXECUTABLE_SENTENCE;
     }
     return undefined;
 }

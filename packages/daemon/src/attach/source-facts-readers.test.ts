@@ -70,6 +70,29 @@ describe('GAMECODE-06: a plugin calling a program unsupported', () => {
         expect(matchWith([pinned(refuses)])).toEqual({ unsupportedDetail: 'Closed source.' });
     });
 
+    it('asks no other plugin about a program nobody refuses', () => {
+        let looked = 0;
+        const watched = (id: string) => ({
+            ...owned(id, { gameId: id }),
+            get executableHints() {
+                looked++;
+                return ['x.exe'];
+            },
+        });
+        const many = Array.from({ length: 30 }, (_, i) => watched(`p${i}`));
+        expect(knownUnsupported(many, 'shared.exe')).toBeUndefined();
+        expect(looked).toBe(0);
+    });
+
+    it('treats sources with no plugin id as one plugin, so a hint among them silences nothing', () => {
+        const anon = (over: Partial<SourceFacts>) => facts({ gameId: 'a', ...over });
+        const refusing = anon({
+            unsupportedExecutables: [{ executable: 'shared.exe', reason: 'Closed source.' }],
+        });
+        const hinting = anon({ executableHints: ['shared.exe'] });
+        expect(knownUnsupported([refusing, hinting], 'shared.exe')).toBe('Closed source.');
+    });
+
     it("still holds for the plugin's own program, and for another plugin that names none", () => {
         const bystander = owned('bystander', { gameId: 'b', executableHints: ['other.exe'] });
         expect(knownUnsupported([refuses, bystander], 'shared.exe')).toBe('Closed source.');

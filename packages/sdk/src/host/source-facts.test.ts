@@ -1,6 +1,7 @@
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { PluginFactsSchema, SOURCE_FACTS_LIMITS, SourceFactsSchema } from '../index.js';
+import { describedProblem, factsProblem } from './described-problem.js';
 import { loadQuickJs, PluginSandbox } from './live-sandbox.js';
 
 /*
@@ -62,8 +63,51 @@ describe('facts of a source', () => {
                 { executable: 'a.exe', reason: 'x'.repeat(SOURCE_FACTS_LIMITS.reasonChars + 1) },
             ],
         });
-        expect(() => moduleOf([longReason])).toThrow(/reason/);
-        expect(() => moduleOf([wire({ executableHints: [3] })])).toThrow(/executableHints/);
+        expect(factsProblem([longReason])).toMatch(/at 0\.unsupportedExecutables\.0\.reason/);
+        expect(factsProblem([wire({ executableHints: [3] })])).toMatch(/executableHints/);
+        expect(factsProblem([wire()])).toBeNull();
+    });
+
+    it('are refused as a problem string the plugin cannot write into', () => {
+        const hostile = wire({
+            gameId: 'SECRET-TOKEN',
+            unsupportedExecutables: [{ executable: 'a.exe', reason: 'x'.repeat(301) }],
+        });
+        const said = factsProblem([hostile]);
+        expect(said).toMatch(/limits or malformed/);
+        expect(said).not.toContain('SECRET-TOKEN');
+        const crowd = Array.from({ length: 21 }, () => wire({ gameId: 'SECRET-TOKEN' }));
+        expect(factsProblem(crowd)).not.toContain('SECRET-TOKEN');
+        expect(factsProblem(crowd)).toMatch(/too many sources/);
+    });
+
+    it('count characters, not UTF-16 units, and hold hints to a most', () => {
+        const L = SOURCE_FACTS_LIMITS;
+        const ok = (over: Record<string, unknown>) =>
+            SourceFactsSchema.safeParse(wire(over)).success;
+        const emoji = (n: number) => '😀'.repeat(n);
+        const reasoned = (n: number) => [{ executable: 'a', reason: emoji(n) }];
+        expect(ok({ unsupportedExecutables: reasoned(L.reasonChars) })).toBe(true);
+        expect(ok({ unsupportedExecutables: reasoned(L.reasonChars + 1) })).toBe(false);
+        expect(ok({ executableHints: [emoji(L.programChars)] })).toBe(true);
+        expect(ok({ executableHints: [emoji(L.programChars + 1)] })).toBe(false);
+        const hints = (n: number) => Array.from({ length: n }, () => 'a.exe');
+        expect(ok({ executableHints: hints(L.hintsPerSource) })).toBe(true);
+        expect(ok({ executableHints: hints(L.hintsPerSource + 1) })).toBe(false);
+    });
+
+    it('are checked where the plugin is judged, so the load refuses and does not throw', () => {
+        const manifest = {
+            id: 'demo',
+            games: [{ id: 'g', builds: [{ id: 'abc' }] }],
+        };
+        const described = (sources: unknown[]) => ({ id: 'demo', packs: [], sources });
+        const problem = describedProblem(
+            manifest as never,
+            described([wire({ executableHints: [3] })]) as never,
+        );
+        expect(problem).toMatch(/^its facts are over their limits or malformed/);
+        expect(describedProblem(manifest as never, described([wire()]) as never)).toBeNull();
     });
 
     it('hold at their most and are refused one past it', () => {
@@ -95,6 +139,6 @@ describe('facts of a source', () => {
         expect(PluginFactsSchema.safeParse(games(L.gamesPerPlugin + 1)).success).toBe(false);
         expect(PluginFactsSchema.safeParse(sourcesOf(L.sourcesPerGame)).success).toBe(true);
         expect(PluginFactsSchema.safeParse(sourcesOf(L.sourcesPerGame + 1)).success).toBe(false);
-        expect(() => moduleOf(sourcesOf(L.sourcesPerGame + 1))).toThrow(/at most 20/);
+        expect(factsProblem(sourcesOf(L.sourcesPerGame + 1))).toMatch(/too many sources/);
     });
 });

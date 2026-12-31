@@ -179,6 +179,8 @@ describe('loadPlugins', () => {
         const { loaded, lines, ids } = await load([root]);
         expect(ids).toEqual(['demo']);
         expect(loaded.sources.map(s => s.gameId)).toEqual(['demo-game']);
+        /* GAMECODE-06 tells plugins apart by this: a source without it is one owner with every other */
+        expect(loaded.sources.map(s => s.pluginId)).toEqual(['demo']);
         expect(lines).toEqual([]);
         /* each game's pack is known to come from this plugin build */
         expect(packProvidersOf(loaded.plugins)).toEqual(
