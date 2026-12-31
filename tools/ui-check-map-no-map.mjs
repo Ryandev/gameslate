@@ -15,6 +15,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { closeRouted } from './close-routed.mjs';
+import { reach, reachedBy } from './demo-reach.mjs';
 import { seedSpoilers, spoilerPrefs } from './demo-spoilers.mjs';
 import { withRoom } from './demo-room.mjs';
 import { openPanel } from './ui-check-nav.mjs';
@@ -29,11 +30,10 @@ const WORDS = '.map-no-map-yet .empty-note';
 /* the pins, the place names and the door markers of the Map, which the words may not cover */
 const MARKS = '.map-landmark, .map-place-name';
 const WAIT_MS = 10_000;
-const reachedAt = new Set();
 const where = (engine, size) => `${engine}, ${size}`;
 
 /** The run's failures when, in a full run, an engine at a size never met the empty Map (MAP-582). */
-export function mapNoMapUnreached(onlyGames, reached = reachedAt) {
+export function mapNoMapUnreached(onlyGames, reached = reachedBy('map-no-map')) {
     if (onlyGames) return [];
     return ENGINES.flatMap(engine => SIZES.map(([size]) => where(engine, size)))
         .filter(at => !reached.has(at))
@@ -133,7 +133,7 @@ export async function checkMapNoMap({ browser, engine, game, url, expect }) {
                 `${at}: the place whose every floor is held back showed no words (MAP-582)`,
             );
             if (!met) continue;
-            reachedAt.add(where(engine, size));
+            reach('map-no-map', where(engine, size));
             await page.waitForTimeout(500);
             const seen = await page.evaluate(measureWords, [WORDS, MARKS]);
             expect(

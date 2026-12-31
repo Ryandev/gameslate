@@ -23,7 +23,7 @@ export function watchWebkit(
 ): WebkitUse;
 export interface Kept {
     build?: string;
-    passed?: { name: string; reach: Reached[] }[];
+    passed?: { name: string; reach: Reached[]; checks: number }[];
 }
 export function readKept(env?: Record<string, string | undefined>): Kept | undefined;
 export interface DemoPart {
@@ -36,17 +36,21 @@ export function demoProgress(run: {
     kept?: Kept;
     webkit: WebkitUse;
     write(text: string): void;
+    say?(line: string): void;
     stopHeardMs?: number;
 }): DemoProgress;
 export interface DemoProgress {
     rebuilt: boolean;
     kept: string[];
     stop(): void;
+    checked(): void;
+    checksMade(): number;
     failed(line: string): void;
     failedAfter(line: string): void;
     everyPartPassed(): boolean;
     part(part: DemoPart): DemoPart;
     settled(): Promise<void>;
+    closeWebkit(close: () => Promise<void>): Promise<string[]>;
 }
 export function progressHere(
     root: string,

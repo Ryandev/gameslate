@@ -205,7 +205,9 @@ as a pass is there. The demo writes what happened to `.cache/demo-progress.json`
 could be the link's: if the check had WebKit in use and WebKit doesn't answer within 10 s, it is set aside and
 named, and its part starts over. A new check that must meet something in some game says so with
 `reach` (`tools/demo-reach.mjs`), never a variable of its own, or a kept part's count is lost. A plain
-check (`check-and-commit --remote`) has no parts to keep: run it again.
+check (`check-and-commit --remote`) has no parts to keep: run it again. **A pass is final only when nothing
+more can be heard of it**: a wait a check leaves on a WebKit page is heard when the page closes, so a part
+that ends with one open gets its pass at the end. A new check closes its pages, or its part is never kept.
 
 The approved screenshots (`tests/ui-baselines/`, Chromium) match on the PC as here: the web app
 carries its own fonts. Never approve new baselines from a PC run to get round a difference; say so

@@ -13,13 +13,13 @@ export interface Progress {
     rebuilt: boolean;
     parts: string[];
     started: string[];
-    passed: { name: string; reach: Reached[]; kept?: boolean }[];
+    passed: { name: string; reach: Reached[]; checks: number; kept?: boolean }[];
     failed: Failure[];
     setAside: Failure[];
 }
 export interface KeptParts {
     build?: string;
-    passed?: { name: string; reach: Reached[] }[];
+    passed?: { name: string; reach: Reached[]; checks: number }[];
 }
 export interface Restart {
     run: string;

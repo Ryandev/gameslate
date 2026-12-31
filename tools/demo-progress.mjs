@@ -8,10 +8,14 @@
  * down, a check that uses the laptop's WebKit fails too. So a failure is first written as set aside,
  * and a moment later as a real one, unless the run is being stopped, or the check was using WebKit and
  * WebKit no longer answers. A real one stands for good. A part with either never counts as passed.
+ *
+ * A promise a check left behind is heard only when its page closes (DEMO-71). So a part that ends with
+ * WebKit open has no pass yet: it gets one after the shared WebKit is closed, at the end (`closeWebkit`).
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { setImmediate } from 'node:timers';
 import { currentPart, inPart, keepReach, reachOf } from './demo-reach.mjs';
 
 /* the runner's names for them too (remote-check-resume.mjs: its files are copied alone; a test holds
@@ -27,7 +31,10 @@ const MAX_LINE = 400;
 const MAX_LINES = 100;
 
 const sha256 = data => createHash('sha256').update(data).digest('hex');
+const wordsOf = err => (err instanceof Error ? err.message : String(err));
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+/* a promise already rejected has been heard after this, as in `verdict` (demo-parts.mjs) */
+const heardAll = () => new Promise(resolve => setImmediate(resolve));
 
 /** One sum over every file of the build in `root`: its path and its bytes. */
 export function buildSum(root, dirs = BUILT_DIRS) {
@@ -101,18 +108,93 @@ function takeKept(parts, build, kept) {
 }
 
 /**
+ * The failures heard, each set aside until judged (this file's head). `changed()` is called when one is
+ * found real; `closing(answered)` says whether WebKit answered just before the demo closes it on purpose.
+ */
+function judgedFailures({ webkit, stopHeardMs, changed }) {
+    let setAside = [];
+    const failed = [];
+    const waiting = new Set();
+    let stopping = false;
+    /* undefined until WebKit is closed on purpose */
+    let atClose;
+    const judge = async (entry, usedWebkit) => {
+        await sleep(stopHeardMs);
+        /* once closed on purpose it can't answer: what it said just before decides */
+        if (stopping || (usedWebkit && !(atClose ?? (await webkit.answers()))) || stopping) return;
+        setAside = setAside.filter(e => e !== entry);
+        failed.push(entry);
+        changed();
+    };
+    return {
+        lists: () => ({
+            failed: failed.slice(0, MAX_LINES),
+            setAside: setAside.slice(0, MAX_LINES),
+        }),
+        add: (entry, usedWebkit) => {
+            setAside.push(entry);
+            const judged = judge(entry, usedWebkit).finally(() => waiting.delete(judged));
+            waiting.add(judged);
+        },
+        stop: () => void (stopping = true),
+        closing: answered => void (atClose = answered),
+        settled: async () => {
+            while (waiting.size > 0) await Promise.all(waiting);
+        },
+    };
+}
+
+/* how many checks each part made, and all of them with those of the parts kept */
+function checkCounts(kept) {
+    const made = new Map();
+    const of = name => made.get(name) ?? 0;
+    return {
+        of,
+        add: () => void made.set(currentPart(), of(currentPart()) + 1),
+        total: () =>
+            [...made.values(), ...kept.map(p => p.checks)].reduce((all, some) => all + some, 0),
+    };
+}
+
+/* `closeWebkit`'s work: the held passes given, or the parts that lose theirs as WebKit had gone */
+async function closeShared({ close, webkit, failures, unclosed, passed }) {
+    await failures.settled();
+    const answered = await webkit.answers();
+    failures.closing(answered);
+    await close();
+    await heardAll();
+    await failures.settled();
+    const held = [...unclosed];
+    unclosed.clear();
+    if (answered) for (const [name, pass] of held) passed.set(name, pass);
+    return answered
+        ? []
+        : held.map(([name]) => ({
+              name,
+              line: `[${name}] left a page open on WebKit, which had gone before it was closed`,
+          }));
+}
+
+/**
  * The run's record. `parts` are every part's names, `build` this build's sum, `kept` what the runner
- * gave (readKept), `webkit` a watchWebkit, `write(text)` puts the file in place. Kept parts are taken only
+ * gave (readKept), `webkit` a watchWebkit, `write(text)` puts the file in place, `say(line)` tells the log. Kept parts are taken only
  * on the same build; a kept part this demo doesn't have is refused.
  */
-export function demoProgress({ parts, build, kept, webkit, write, stopHeardMs = STOP_HEARD_MS }) {
+export function demoProgress({
+    parts,
+    build,
+    kept,
+    webkit,
+    write,
+    say = () => undefined,
+    stopHeardMs = STOP_HEARD_MS,
+}) {
     const { rebuilt, passed } = takeKept(parts, build, kept);
     const started = new Set();
     const failedIn = new Set();
-    let setAside = [];
-    const failed = [];
-    let stopping = false;
-    const waiting = new Set();
+    /* parts that ended with WebKit open, by name: the pass each gets at the end, if nothing more is heard */
+    const unclosed = new Map();
+    const checks = checkCounts([...passed.values()]);
 
     const save = () =>
         write(
@@ -122,34 +204,40 @@ export function demoProgress({ parts, build, kept, webkit, write, stopHeardMs = 
                 parts,
                 started: [...started],
                 passed: [...passed.values()],
-                failed: failed.slice(0, MAX_LINES),
-                setAside: setAside.slice(0, MAX_LINES),
+                ...failures.lists(),
             }),
         );
-    const judge = async (entry, usedWebkit) => {
-        await sleep(stopHeardMs);
-        if (stopping || (usedWebkit && !(await webkit.answers())) || stopping) return;
-        setAside = setAside.filter(e => e !== entry);
-        failed.push(entry);
-        save();
-    };
+    const failures = judgedFailures({ webkit, stopHeardMs, changed: save });
     const note = (line, part, usedWebkit) => {
         const entry = { ...(part === undefined ? {} : { part }), line: line.slice(0, MAX_LINE) };
-        setAside.push(entry);
+        failures.add(entry, usedWebkit);
         /* a failure no part can be named for could be any part's: none has passed for certain */
-        if (part === undefined) passed.clear();
-        else passed.delete(part);
+        for (const passes of [passed, unclosed])
+            for (const name of part === undefined ? parts : [part]) passes.delete(name);
         failedIn.add(part);
         save();
-        const judged = judge(entry, usedWebkit).finally(() => waiting.delete(judged));
-        waiting.add(judged);
+    };
+    const passOf = name => ({ name, reach: reachOf(name), checks: checks.of(name) });
+    /* a part's checks have all run: its pass now, or at the end when it left WebKit open */
+    const ended = async name => {
+        /* its own browser has closed: what a check left behind there is heard now */
+        await heardAll();
+        if (failedIn.has(name) || failedIn.has(undefined)) return;
+        const open = webkit.inUse(name);
+        (open ? unclosed : passed).set(name, passOf(name));
+        if (open) say(`ui:demo: part ${name} left a WebKit page open: its pass waits for the end`);
+        save();
     };
     save();
     return {
         rebuilt,
         kept: [...passed.keys()],
+        /** A check was made, in the part now running. */
+        checked: checks.add,
+        /** The checks made in this run and in the parts it kept. */
+        checksMade: checks.total,
         /** The run is being stopped: whatever fails from now on is the stop's doing. */
-        stop: () => void (stopping = true),
+        stop: failures.stop,
         /** A check failed, in the part now running. */
         failed: line => note(line, currentPart(), webkit.inUse(currentPart())),
         /** A check that uses no WebKit failed, after the parts. */
@@ -169,24 +257,25 @@ export function demoProgress({ parts, build, kept, webkit, write, stopHeardMs = 
                 inPart(name, async () => {
                     started.add(name);
                     save();
-                    try {
-                        await run();
-                    } catch (err) {
-                        note(
-                            `[${name}] ${err instanceof Error ? err.message : String(err)}`,
-                            name,
-                            webkit.inUse(name),
-                        );
+                    await run().catch(err => {
+                        note(`[${name}] ${wordsOf(err)}`, name, webkit.inUse(name));
                         throw err;
-                    }
-                    if (failedIn.has(name) || failedIn.has(undefined)) return;
-                    passed.set(name, { name, reach: reachOf(name) });
-                    save();
+                    });
+                    await ended(name);
                 }),
         }),
         /** Once every failure so far has been judged. */
-        settled: async () => {
-            while (waiting.size > 0) await Promise.all(waiting);
+        settled: failures.settled,
+        /**
+         * Ends every part: closes the shared WebKit with `close()`, hears what the checks left behind on
+         * it, and gives the parts that had left it open their pass. Resolves to a failure for each of
+         * those when WebKit had gone before: what they left was never heard, so they run again.
+         */
+        closeWebkit: async close => {
+            const lost = await closeShared({ close, webkit, failures, unclosed, passed });
+            save();
+            for (const { name, line } of lost) note(line, name, true);
+            return lost.map(({ line }) => line);
         },
     };
 }
@@ -211,6 +300,7 @@ export function progressHere(root, parts, webkit) {
         kept,
         webkit,
         write: text => kept && writeProgress(root, text),
+        say: line => kept && console.log(line),
     });
     if (kept)
         process.on('SIGTERM', () => {

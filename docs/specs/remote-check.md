@@ -190,7 +190,9 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   file for file ("build here first"); the check then takes that build's own version, not the pin's.
 - **REMOTE-36** A remote demo whose connection to the laptop drops goes on when the PC answers again,
   in a new run that starts the parts (DEMO-69) without a whole pass over from their beginning. A part
-  that had ended with a pass keeps it; one cut off midway counts for nothing. Only a lost connection
+  that had ended with a pass keeps it, and one that ended with a page open on the shared WebKit has
+  none until the demo closes it, when what a check left behind is heard (DEMO-71); one cut off midway
+  counts for nothing. Only a lost connection
   (ssh's own failure, or a lapsed lease) leads to this, before the run, while it waits its turn,
   installs, builds or tests, or as it ends; a run that had already passed when only its last word was
   lost has passed. Each run has a connection, a socket, a token and a WebKit of its own (REMOTE-12).
@@ -200,7 +202,8 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   its part started over, only when the check had WebKit in use and the laptop's WebKit no longer
   answers, or when it came as the run was being stopped (within 250 ms). A failure in a check with no
   WebKit in use stands, link or no link. One that can't be laid to a part and is set aside costs every
-  part its pass. A run that ended by itself with no failure set aside is a failed run; one stopped by a
+  part its pass. A failure heard as the demo itself closes WebKit is judged by whether WebKit answered
+  just before. A run that ended by itself with no failure set aside is a failed run; one stopped by a
   signal as its connection went (the PC restarting) is a cut-off one. _(2026-12-31: the PC restarted in
   a demo whose six parts had passed)_
 - **REMOTE-38** A check that met its subject in no game (`... reached no ...`) is judged over the kept

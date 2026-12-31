@@ -55,6 +55,7 @@ import { checkAiSetup } from './ui-check-ai-setup.mjs';
 import { checkAiUsageBars } from './ui-check-ai-usage.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
 import { mapPinchUnreached } from './ui-check-map-pinch.mjs';
+import { mapNoMapUnreached } from './ui-check-map-no-map.mjs';
 import { mapCloseUpUnreached } from './ui-check-map-closeup.mjs';
 import { checkBusy } from './ui-check-busy.mjs';
 import { checkVitals } from './ui-check-vitals.mjs';
@@ -71,7 +72,7 @@ import { checkRing } from './ui-check-ring.mjs';
 import { checkAddDevice } from './ui-check-add-device.mjs';
 import { checkSteamSound } from './ui-check-steam-sound.mjs';
 import { checkSteamSettings } from './ui-check-steam-settings.mjs';
-import { demoRun, partsAtOnce, verdict } from './demo-parts.mjs';
+import { demoRun, partsAtOnce, partsLine, verdict } from './demo-parts.mjs';
 import { progressHere, watchWebkit } from './demo-progress.mjs';
 import { reach, reachedBy } from './demo-reach.mjs';
 import { endDemo } from './demo-stamp.mjs';
@@ -83,11 +84,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
 fs.mkdirSync(OUT_DIR, { recursive: true });
 const failures = [];
-let checks = 0;
 /* what ui-check-marks and ui-check-facts reached: the run fails on any no game offered */
 const REACHED = ['checklists', 'rowFacts', 'blankSlots', ...FACTS_REACHED];
 const expect = (game, cond, msg) => {
-    checks++;
+    progress.checked();
     if (cond) return;
     failures.push(`[${game}] ${msg}`);
     progress.failed(`[${game}] ${msg}`);
@@ -455,7 +455,8 @@ const parts = everyPart.filter(p => !progress.kept.includes(p.name)).map(progres
 const atOnce = partsAtOnce();
 console.log(`ui:demo: ${parts.length} parts, ${atOnce} at once`);
 
-await demoRun({ parts, atOnce, failures, close: () => safari.close(), heard: progress.failed });
+const close = () => progress.closeWebkit(() => safari.close());
+await demoRun({ parts, atOnce, failures, close, heard: progress.failed });
 await progress.settled();
 
 const only = process.env.MABEL_DEMO_GAMES;
@@ -463,7 +464,7 @@ const ofParts = failures.length;
 failures.push(...unmeasured(), ...counterRowUnreached(only), ...placeNamesUnreached(only));
 failures.push(...pluginFilesUnreached(only), ...partnersUnreached(only), ...specsMissed(only));
 failures.push(...mapPinchUnreached(only), ...mapsBuildUnreached(only));
-failures.push(...mapCloseUpUnreached(only));
+failures.push(...mapCloseUpUnreached(only), ...mapNoMapUnreached(only));
 if (!process.env.MABEL_DEMO_GAMES)
     for (const what of REACHED)
         if (!reachedBy('marks').has(what))
@@ -479,7 +480,7 @@ await progress.settled();
 
 await verdict(() => {
     console.log(
-        `ui:demo: ${checks} checks made in ${parts.length} parts, ${failures.length} failed`,
+        `ui:demo: ${progress.checksMade()} checks made in ${partsLine(everyPart, progress.kept)}, ${failures.length} failed`,
     );
     endDemo({ root: ROOT, outDir: OUT_DIR, failures, onlyGames: only });
 });

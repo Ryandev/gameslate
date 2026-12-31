@@ -203,7 +203,10 @@ const MAX_PROGRESS_BYTES = 1024 * 1024;
 const isText = value => typeof value === 'string';
 const isTexts = value => Array.isArray(value) && value.every(isText);
 const isPassed = p =>
-    isText(p?.name) && Array.isArray(p.reach) && p.reach.every(r => isTexts(r) && r.length === 2);
+    isText(p?.name) &&
+    Number.isInteger(p.checks) &&
+    Array.isArray(p.reach) &&
+    p.reach.every(r => isTexts(r) && r.length === 2);
 const isFailure = f => isText(f?.line) && (f.part === undefined || isText(f.part));
 
 /** What the run's demo wrote down, checked; undefined when it had not begun (still building). */

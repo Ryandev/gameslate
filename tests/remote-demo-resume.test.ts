@@ -45,7 +45,7 @@ const runName = (n: number) => String(n).repeat(16);
 
 const progressOf = (passed: string[], more: Partial<Progress> = {}): Progress => ({
     ...{ build: BUILD, rebuilt: false, parts: PARTS, started: PARTS },
-    passed: passed.map(name => ({ name, reach: [] })),
+    passed: passed.map(name => ({ name, reach: [], checks: 3 })),
     ...{ failed: [], setAside: [] },
     ...more,
 });
@@ -70,6 +70,7 @@ const passes: Script = {
             passed: PARTS.map(name => ({
                 name,
                 reach: [],
+                checks: 3,
                 ...(kept.includes(name) ? { kept: true } : {}),
             })),
         }),
@@ -581,10 +582,10 @@ describe("how a run's end is recorded", () => {
 });
 
 describe('what an exit 0 of the demo is worth', () => {
-    const kept = { build: BUILD, passed: [{ name: 'doom', reach: [] }] };
+    const kept = { build: BUILD, passed: [{ name: 'doom', reach: [], checks: 3 }] };
     const whole = progressOf(PARTS);
     const tookDoom = progressOf([], {
-        passed: PARTS.map(name => ({ name, reach: [], kept: name === 'doom' })),
+        passed: PARTS.map(name => ({ name, reach: [], checks: 3, kept: name === 'doom' })),
     });
 
     it('REMOTE-42: a pass, when every part has one', () => {

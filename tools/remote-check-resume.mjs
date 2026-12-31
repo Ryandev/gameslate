@@ -81,7 +81,11 @@ const passedIn = record =>
         ? (record.kept ?? {})
         : {
               build: record.progress.build,
-              passed: record.progress.passed.map(({ name, reach }) => ({ name, reach })),
+              passed: record.progress.passed.map(({ name, reach, checks }) => ({
+                  name,
+                  reach,
+                  checks,
+              })),
           };
 
 /* what run `runId` leaves to be done again, and why, for the next run's record */

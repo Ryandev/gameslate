@@ -1,8 +1,10 @@
+import { AsyncResource } from 'node:async_hooks';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { partsLine } from '../tools/demo-parts.mjs';
 import * as demoSide from '../tools/demo-progress.mjs';
 import type { DemoPart, Kept } from '../tools/demo-progress.mjs';
 import { PROGRESS_FILE, readProgress } from '../tools/remote-check-demo.mjs';
@@ -102,8 +104,9 @@ describe('the parts a demo writes down', () => {
 
 describe('whose fault a failure is', () => {
     const failing = async (options: Options, stop = false) => {
-        const d = demo(['a', 'b'], options);
+        const d = demo(['a', 'b'], { up: options.up });
         await d.run({ name: 'b', run: () => Promise.resolve() });
+        d.link.inUse = options.inUse === true;
         await d.run({ name: 'a', run: () => Promise.resolve(d.progress.failed('[a] wrong')) });
         const before = d.wrote();
         if (stop) d.progress.stop();
@@ -132,8 +135,10 @@ describe('whose fault a failure is', () => {
     });
 
     it('REMOTE-37: one no part can be named for costs every part its pass', async () => {
-        const { progress, wrote, run, passed } = demo(['a', 'b'], { inUse: true, up: false });
+        const { progress, link, wrote, run, passed } = demo(['a', 'b'], { up: false });
         await run({ name: 'a', run: () => Promise.resolve() });
+        expect(passed()).toEqual(['a']);
+        link.inUse = true;
         progress.failed('from nowhere');
         await run({ name: 'b', run: () => Promise.resolve() });
         await progress.settled();
@@ -142,8 +147,9 @@ describe('whose fault a failure is', () => {
     });
 
     it('REMOTE-37: one after the parts is real, whatever the link, and the parts keep their passes', async () => {
-        const { progress, wrote, run, passed } = demo(['a'], { inUse: true, up: false });
+        const { progress, link, wrote, run, passed } = demo(['a'], { up: false });
         await run({ name: 'a', run: () => Promise.resolve() });
+        link.inUse = true;
         progress.failedAfter('ui-check-manual.mjs exited 1');
         await progress.settled();
         expect(passed()).toEqual(['a']);
@@ -178,7 +184,9 @@ describe('whose fault a failure is', () => {
             open.clear();
             setTimeout(() => (link.connected = false), 0);
         };
-        return { link, browser, drop };
+        /* closed on purpose, it goes the same way */
+        const close = () => Promise.resolve(drop());
+        return { link, browser, drop, close };
     }
 
     it('REMOTE-37: WebKit is in use from the asking for a page until the check closed it with the link up, by part', async () => {
@@ -203,6 +211,93 @@ describe('whose fault a failure is', () => {
         expect(use.inUse('c')).toBe(false);
         await expect(browser.newContext()).rejects.toThrow('Target closed');
         expect(use.inUse('c')).toBe(true);
+    });
+
+    /*
+     * The demo's own wiring over one part that leaves a WebKit page open, with a wait on it or without,
+     * up to the point where its WebKit is closed: a run cut off there wrote down what `cut` says.
+     */
+    async function leavingOpen({ wait }: { wait: boolean }) {
+        const { currentPart } = await import('../tools/demo-reach.mjs');
+        const fresh = await import('../tools/demo-progress.mjs');
+        const root = tmp();
+        const webkit = fakeWebkit();
+        const progress = fresh.demoProgress({
+            ...{ parts: ['a', 'b'], build: B1, kept: {}, stopHeardMs: 5 },
+            webkit: fresh.watchWebkit(webkit.browser, 20),
+            write: text => fresh.writeProgress(root, text),
+        });
+        const wrote = () => readProgress(root);
+        await progress
+            .part({
+                name: 'a',
+                run: async () => {
+                    const ctx = await webkit.browser.newContext();
+                    progress.checked();
+                    const heard = AsyncResource.bind(() => progress.failed('left behind'));
+                    expect(currentPart()).toBe('a');
+                    if (wait) ctx.once('close', heard);
+                },
+            })
+            .run();
+        await progress.part({ name: 'b', run: () => Promise.resolve() }).run();
+        return { ...webkit, progress, wrote, cut: wrote() };
+    }
+
+    it('REMOTE-36: a part that left a WebKit page open has no pass in a run cut off before it is closed', async () => {
+        const { cut } = await leavingOpen({ wait: true });
+        expect(cut).toMatchObject({ started: ['a', 'b'], passed: [{ name: 'b' }] });
+        /* the run that takes it up is not given that part */
+        const { resumeFrom, resultRecord } = await import('../tools/remote-check-resume.mjs');
+        const args = {
+            ...{ kind: 'run' as const, repo: 'x', runId: '2'.repeat(16), commitPaths: '' },
+            ...{ base: 'a', commit: 'c', tree: 't', job: 'demo' as const, from: '1'.repeat(16) },
+        };
+        const record = resultRecord(
+            { ...args, runId: '1'.repeat(16) },
+            {
+                ...{ status: 143, ended: 'lease', progress: cut },
+                attempts: [{ status: 143, signal: null, ended: 'lease', pausedMs: 0 }],
+            },
+        );
+        expect(resumeFrom(args, record)).toMatchObject({
+            kept: { passed: [{ name: 'b' }] },
+            restarts: [{ again: ['a'] }],
+        });
+    });
+
+    it('REMOTE-36: it gets its pass once WebKit is closed with nothing more heard', async () => {
+        const { progress, close, wrote } = await leavingOpen({ wait: false });
+        expect(progress.everyPartPassed()).toBe(false);
+        expect(await progress.closeWebkit(close)).toEqual([]);
+        expect(progress.everyPartPassed()).toBe(true);
+        expect(wrote()?.passed).toEqual([
+            { name: 'b', reach: [], checks: 0 },
+            { name: 'a', reach: [], checks: 1 },
+        ]);
+    });
+
+    it('REMOTE-37: what is heard as the demo closes WebKit is real when it answered just before', async () => {
+        const { progress, close, wrote } = await leavingOpen({ wait: true });
+        await progress.closeWebkit(close);
+        expect(wrote()).toMatchObject({
+            failed: [{ part: 'a', line: 'left behind' }],
+            setAside: [],
+            passed: [{ name: 'b' }],
+        });
+    });
+
+    it('REMOTE-37: with WebKit gone before the close, a part that left it open is set aside, never passed', async () => {
+        const { progress, link, close, wrote } = await leavingOpen({ wait: false });
+        link.up = false;
+        const failures = await progress.closeWebkit(close);
+        expect(failures).toEqual([expect.stringContaining('[a] left a page open on WebKit')]);
+        await progress.settled();
+        expect(wrote()).toMatchObject({
+            failed: [],
+            setAside: [{ part: 'a', line: failures[0] }],
+            passed: [{ name: 'b' }],
+        });
     });
 
     it('REMOTE-37: WebKit answers with a page opened and closed; one that throws or hangs has not', async () => {
@@ -268,12 +363,21 @@ describe('what the checks met', () => {
 });
 
 describe('a kept part and the build', () => {
-    const kept: Kept = { build: B1, passed: [{ name: 'a', reach: [] }] };
+    const kept: Kept = { build: B1, passed: [{ name: 'a', reach: [], checks: 7 }] };
 
     it('REMOTE-40: is kept on the same build', () => {
         const { progress, wrote } = demo(['a', 'b'], { kept });
         expect(progress.kept).toEqual(['a']);
         expect(wrote()).toMatchObject({ rebuilt: false, passed: [{ name: 'a', kept: true }] });
+    });
+
+    it('DEMO-69: the checks of a kept part are counted with this run’s, those of a dropped one are not', async () => {
+        const counted = async (d: ReturnType<typeof demo>) => {
+            await d.run({ name: 'b', run: () => Promise.resolve(d.progress.checked()) });
+            return [d.progress.checksMade(), partsLine(['a', 'b'], d.progress.kept)];
+        };
+        expect(await counted(demo(['a', 'b'], { kept }))).toEqual([8, '2 parts (1 kept)']);
+        expect(await counted(demo(['a', 'b'], { kept, build: B2 }))).toEqual([1, '2 parts']);
     });
 
     it('REMOTE-40: starts over with the rest on another, which is written down', () => {
@@ -332,6 +436,7 @@ describe("the runner's reading of it", () => {
         const steps = [
             '    progress.failed(`[${game}] ${msg}`);',
             '.map(progress.part);',
+            'progress.closeWebkit(() => safari.close());',
             'heard: progress.failed',
             'if (progress.everyPartPassed()) failures.slice(ofParts).forEach(progress.failedAfter);',
             'failures.slice(beforeAlone).forEach(progress.failedAfter);\nawait progress.settled();',

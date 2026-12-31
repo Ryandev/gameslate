@@ -407,7 +407,7 @@ describe('the demo job on the PC', () => {
         const demoOf = async (passed: string[]) => {
             const progress = {
                 ...{ build: 'd'.repeat(64), rebuilt: false, parts: ['a', 'b'], started: ['a'] },
-                passed: passed.map(name => ({ name, reach: [] })),
+                passed: passed.map(name => ({ name, reach: [], checks: 3 })),
                 ...{ failed: [], setAside: [] },
             };
             const step: Step = () => {
