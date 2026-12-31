@@ -267,7 +267,9 @@ describe('what the site says of Windows', () => {
 describe('where each game is read (#1313)', () => {
     const doc = parse(renderSitePage(support, READS));
     const linkOf = (e: GameEntry) => doc.querySelector(`.sys a[data-game="${e.slug}"]`);
-    const listSays = (e: GameEntry) => words(linkOf(e)?.querySelector('small'));
+    const listSays = (e: GameEntry) =>
+        linkOf(e)?.querySelector('small[role="img"]')?.getAttribute('aria-label');
+    const iconsOf = (e: GameEntry) => linkOf(e)?.querySelectorAll('small svg.os').length;
     const chipsOf = (e: GameEntry) =>
         [...pageOf(e).querySelectorAll('.chips > span')].slice(0, 2).map(c => words(c));
     const listedPrograms = new Set(WINDOWS_PROGRAMS.map(p => p.gameId));
@@ -292,6 +294,8 @@ describe('where each game is read (#1313)', () => {
             const proton = e.system === 'PC' && files.every(f => /\.exe$/i.test(f));
             const linux = proton ? 'Linux, through Proton' : 'Linux';
             expect(listSays(e), e.title).toBe(onWindows ? `Windows and ${linux}` : linux);
+            expect(iconsOf(e), e.title).toBe(onWindows ? 2 : 1);
+            expect(words(linkOf(e)?.querySelector('small')), e.title).toBe('');
             expect(chipsOf(e), e.title).toEqual([
                 proton ? 'Linux through Proton' : 'Linux',
                 onWindows ? 'Windows in testing' : 'Windows missing',
@@ -331,27 +335,38 @@ describe('where each game is read (#1313)', () => {
         expect(guide).toMatch(/^Mabel reads PlayStation games in RetroArch or DuckStation/m);
     });
 
-    it('SITE-49: counts what Windows reads beside the total, each game once', () => {
-        const onWindows = (app: typeof READS) =>
-            new Set([
+    it('SITE-49: a button for all, Windows and Linux, each game marked with what reads it', () => {
+        for (const app of [READS, NOT_YET]) {
+            const page = parse(renderSitePage(support, app));
+            const pick = page.querySelector('.pick');
+            const buttons = [...page.querySelectorAll('.pick button')];
+            expect(buttons.map(b => [words(b), b.getAttribute('data-system')])).toEqual([
+                ['All', ''],
+                ['Windows', 'windows'],
+                ['Linux', 'linux'],
+            ]);
+            expect(buttons.map(b => b.getAttribute('aria-pressed'))).toEqual([
+                'true',
+                'false',
+                'false',
+            ]);
+            /* a script makes them work: without one there is no control to see */
+            expect(pick?.hasAttribute('hidden')).toBe(true);
+            const markedFor = (system: string) =>
+                [...page.querySelectorAll('.sys li')]
+                    .filter(li => li.getAttribute('data-on')?.split(' ').includes(system))
+                    .map(li => li.querySelector('a')?.getAttribute('data-game'));
+            const onWindows = new Set([
                 ...WINDOWS_PROGRAMS.map(p => p.gameId),
                 ...(app.readsEmulators
                     ? support.plugins
                           .filter(p => p.id === 'ps1')
                           .flatMap(p => p.games.map(g => g.gameId))
                     : []),
-            ]).size;
-        for (const app of [READS, NOT_YET]) {
-            const page = parse(renderSitePage(support, app));
-            expect(words(page.querySelector('.pick'))).toBe(`${onWindows(app)} on Windows`);
-            /* a script makes it something to press: without one there is no control */
-            expect(page.querySelector('.pick button')).toBeNull();
-            const marked = [...page.querySelectorAll('.sys li.win a')].map(a =>
-                a.getAttribute('data-game'),
-            );
-            expect(marked).toHaveLength(onWindows(app));
+            ]);
+            expect(markedFor('windows')).toHaveLength(onWindows.size);
+            expect(markedFor('linux')).toHaveLength(page.querySelectorAll('.sys li').length);
         }
-        expect(onWindows(READS)).toBeGreaterThan(onWindows(NOT_YET));
     });
 });
 

@@ -735,7 +735,7 @@ html:has(.zoom.on) {
     margin: 18px 0 34px;
     font-size: 19px;
 }
-/* the number Windows reads, and with a script the two to press */
+/* the list by system: there only with a script */
 .pick {
     display: flex;
     flex-wrap: wrap;
@@ -745,6 +745,9 @@ html:has(.zoom.on) {
     font-weight: 700;
 }
 .pick button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     min-height: 48px;
     padding: 10px 18px;
     border: 0;
@@ -821,10 +824,19 @@ details[open] > summary .chev {
 .sys li a:hover {
     background: var(--hover);
 }
+.pick svg {
+    width: 18px;
+    height: 18px;
+}
 .sys li small {
-    display: block;
-    color: var(--soft);
-    font-size: 15px;
+    display: flex;
+    gap: 8px;
+    margin-top: 5px;
+    color: var(--dim);
+}
+.sys li small svg {
+    width: 17px;
+    height: 17px;
 }
 .sys li a:hover span:first-child {
     color: var(--acc-text);

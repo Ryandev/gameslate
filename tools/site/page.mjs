@@ -1,8 +1,8 @@
 /*
  * The site's front page (docs/specs/site.md), the page the maintainer approved (#428, 2026-12-28), a
  * screen a section: the opening, the app's tabs, the games, read-only by design, the install, and
- * Quick answers with the footer. It is plain HTML that reads whole with no script; site.js, windows.js
- * and play.js add the snapping, the game windows, the games Windows reads and the demo in place. Where its words differ from the
+ * Quick answers with the footer. It is plain HTML that reads whole with no script; site.js, systems.js
+ * and play.js add the snapping, the game windows, the list by system and the demo in place. Where its words differ from the
  * approved ones, the spec's "Words changed" table says which and why.
  */
 import { faqLink } from './faq.mjs';
@@ -121,14 +121,24 @@ const starsText = n => `${n} out of 5 stars`;
 const stars = n =>
     `<span class="stars" role="img" aria-label="${starsText(n)}"><i class="s${n * 10}"></i></span>`;
 
+/* the systems by the names the list's script asks for, Windows first as on the buttons */
+const systemsOf = e => (e.windows === 'Missing' ? ['linux'] : ['windows', 'linux']);
+
+/* the icons are one picture to a screen reader, which says the words they stand for (SITE-48) */
 const gameRow = e =>
-    `<li${e.windows === 'Missing' ? '' : ' class="win"'}><a href="${gamePath(e)}" data-game="${esc(e.slug)}"><div><span>${esc(e.title)}</span><small>${esc(readOn(e))}</small></div>${stars(e.stars)}</a></li>`;
+    `<li data-on="${systemsOf(e).join(' ')}"><a href="${gamePath(e)}" data-game="${esc(e.slug)}"><div><span>${esc(e.title)}</span><small role="img" aria-label="${esc(readOn(e))}">${systemsOf(
+        e,
+    )
+        .map(s => icon(s, 'os'))
+        .join('')}</small></div>${stars(e.stars)}</a></li>`;
+
+/* hidden until systems.js can act on a press (SITE-49) */
+const PICK = `<div class="pick" role="group" aria-label="Which games" hidden><button type="button" data-system="" aria-pressed="true">All</button><button type="button" data-system="windows" aria-pressed="false">${icon('windows', 'os')}Windows</button><button type="button" data-system="linux" aria-pressed="false">${icon('linux', 'os')}Linux</button></div>`;
 
 const games = ({
     systems,
     count,
-    onWindows,
-}) => `<section class="screen w games" id="games" aria-labelledby="games-t"><div class="gl"><h2 id="games-t" aria-label="${count} games supported"><span id="count" aria-hidden="true">${count}</span><span aria-hidden="true"> games supported</span></h2><p class="soft how">Stars show how much of ${esc(NAME)} each game supports, not how good the game is. Tap a game to see what you get in every tab.</p><div class="pick" role="group" aria-label="Which games"><span>${onWindows} on Windows</span></div></div>
+}) => `<section class="screen w games" id="games" aria-labelledby="games-t"><div class="gl"><h2 id="games-t" aria-label="${count} games supported"><span id="count" aria-hidden="true">${count}</span><span aria-hidden="true"> games supported</span></h2><p class="soft how">Stars show how much of ${esc(NAME)} each game supports, not how good the game is. Tap a game to see what you get in every tab.</p>${PICK}</div>
 <div class="gr"><div class="sys" tabindex="-1">${systems
     .map(
         (s, i) =>
@@ -361,7 +371,7 @@ export function renderSitePage(support, { readsEmulators }, missingPictures = []
         title: `${NAME}: a second screen for the game you’re playing`,
         description:
             'Know where to go and what you’ve missed, live on your phone, tablet or any second screen while you play on your PC.',
-        scripts: ['site.js', 'windows.js', 'play.js'],
+        scripts: ['site.js', 'systems.js', 'play.js'],
         bodyClass: 'front',
         body: `<main id="main">
 ${opening()}

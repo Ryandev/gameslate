@@ -257,8 +257,7 @@ const gamesIn = entries => new Set(entries.map(e => e.gameId)).size;
 export const readOn = ({ windows, proton }) =>
     `${windows === 'Missing' ? '' : 'Windows and '}Linux${proton ? ', through Proton' : ''}`;
 
-/** The list: `systems` with their entries, most stars first, and, each game once, `count` and how
- * many of them Windows reads. */
+/** The list: `systems` with their entries, most stars first, and `count`, each game once. */
 export function siteGames(support, { readsEmulators }) {
     const entries = support.plugins.flatMap(p =>
         p.games.flatMap(g => entriesOf(p, g, readsEmulators)),
@@ -269,8 +268,7 @@ export function siteGames(support, { readsEmulators }) {
             .filter(e => e.system === system)
             .sort((a, b) => b.stars - a.stars || a.title.localeCompare(b.title)),
     })).filter(s => s.entries.length > 0);
-    const onWindows = gamesIn(entries.filter(e => e.windows !== 'Missing'));
-    return { systems, entries, count: gamesIn(entries), onWindows };
+    return { systems, entries, count: gamesIn(entries) };
 }
 
 /** The PC games Windows reads, each with its versions: the builds a record says ran there and were checked. */

@@ -9,7 +9,7 @@ import { chromium, webkit } from 'playwright';
 import { launchWebkit } from './demo-webkit.mjs';
 import { serveFolder, siteUrl } from './ui-check-frames.mjs';
 import { closeWindow, openWindow } from './ui-check-site-window.mjs';
-import { checkWindowsOnly } from './ui-check-site-windows.mjs';
+import { checkSystems } from './ui-check-site-systems.mjs';
 
 export const PHONE_PX = 760;
 const NARROW = { width: 360, height: 740 };
@@ -233,7 +233,7 @@ async function main(folder) {
                 const page = await context.newPage();
                 await page.goto(siteUrl(server));
                 await checkPhone(page, `${engine} at ${viewport.width}px`, expect);
-                await checkWindowsOnly(page, `${engine} at ${viewport.width}px`, expect);
+                await checkSystems(page, `${engine} at ${viewport.width}px`, expect);
                 await page.goto(new URL('games/doom/', siteUrl(server)).href);
                 await checkNextSeen(page, `${engine} at ${viewport.width}px`, expect);
                 await context.close();

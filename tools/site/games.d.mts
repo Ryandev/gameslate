@@ -36,7 +36,6 @@ export function siteGames(
     systems: { system: string; entries: GameEntry[] }[];
     entries: GameEntry[];
     count: number;
-    onWindows: number;
 };
 export function readOn(entry: Pick<GameEntry, 'windows' | 'proton'>): string;
 export function windowsPcGames(
