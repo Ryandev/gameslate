@@ -351,10 +351,12 @@ Read before you write the decoder: phases, menus, stale values, saves and what t
   and magic value with the screen in each part of the game that shows it, a fight included, and load one place twice. A list the game packs for a while (a fight's units) has no
   entry for an empty place: match by the pointer or id inside it, never by its index, and test a gap in the middle and in the first place (2026-12-31).
 - **Tell the title by what is loaded** (the first word of the program's overlay), not by where the last journey was: the place, the party and the program's
-  number stay after a Game Over. Test it with each old number still there. The list of saves may load each save in turn, and read as play
+  number stay after a Game Over. A game may play real rooms by itself before its title, with a party and a spot (Super Mario RPG); what every begun game
+  has in its bag can tell the two apart (Final Fantasy IV). Test it with each old number still there. The list of saves may load each save in turn, and read as play
   (Final Fantasy VIII, EarthBound, 2026-12-31).
 - **A save can hold the party twice,** in the order they joined and in the menu's, and a game may cut the list while one person's page is open. Being in the
-  party's bytes isn't having been met (Final Fantasy VIII, Breath of Fire IV, 2026-12-31).
+  party's bytes isn't having been met (Final Fantasy VIII, Breath of Fire IV, 2026-12-31). A party of one proves no order: Mario's HP vanished when a
+  fight put the second fighter first. See each list once with two or more in it, out of a fight and in one.
 - **As the place changes, the new number comes before the player's new spot,** for a second or two, and a fight keeps the last field's number wherever
   it began. Look for the number the scripts or the ground were loaded for (Final Fantasy IX, 2026-12-30).
 - **A bit named "menu" may also be set as a fight begins.** Check a flag's meaning there too, not only with the menu open and shut.

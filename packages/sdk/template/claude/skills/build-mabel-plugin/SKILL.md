@@ -87,7 +87,7 @@ belongs to, and here only when every plugin needs it.
    the key, so the schema refuses a `minSdk` below 0.14.0: older features need no `minSdk`.
 8. **Notes for players**: `release-notes/<version>.md`, written before the tag, says per game what a player
    notices (`.claude/rules/commits-and-releases.md`); `node tools/release-page.mjs check <version>` passes.
-   The release stops without them.
+   The release stops without them. A game the manifest doesn't list has no heading there; `mapsSince` moves with the version.
 
 ## 1. Pick the state source
 
@@ -435,7 +435,8 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **Run `yarn validate` on a build before copying it anywhere.** `build` passed a Wind Waker
   registry `manifest.json` with no `items` (it is required, even `{}`); `validate` refuses it, but
   it was skipped for an evidence build, and the PC's daemon refused the plugin (2026-12-14).
-- **`check-and-commit` takes only `-m`.** It has no `-F`: put a long message in `-m "$(cat file)"`.
+- **`check-and-commit` takes only `-m`:** a long message is `-m "$(cat file)"`. In a cherry-pick, solve the conflicts and run
+  `git cherry-pick --quit` first (it keeps the files). Read `git log` after it: a wrapper ending in `tail` said 0 with nothing committed.
 - **A README's frontmatter feeds the support table.** `check` runs `mabel-plugin support plugin --built dist/<id>`, or the two drift for a release; after a
   change of build status, missions, items or map, run it with `--write` (without the folder it only prints its usage) and commit the root README too.
 - **Code that follows a decomp's routines step by step is derived from it**, even with no lines

@@ -353,7 +353,9 @@ just the slot list (mabelguide-n64, 2026-12-07).
   taken from a port were wrong for Xenogears, which hid nine chests and made up pins (2026-12-24).
 - **A decomp's maximum beats a cheat tool's.** ScriptHawk gave SSSV's energy maximum as 0x82; the
   decomp sets 0x7F for every species and clamps to it. Read the setter before committing a max
-  (mabelguide-n64, 2026-12-06).
+  (mabelguide-n64, 2026-12-06). The disc's own parameter file beats the decomp's defaults (Pikmin 2, 2026-12-31).
+- **An offset in a header's comment (`// _9B8`) may count from the outermost struct,** inside a nested one too: adding the nested struct's own offset
+  read Pikmin 2's health 0x27c too far, and 46 tests written through the same constants passed (2026-12-31).
 - **Read each mission's text overrides before naming items.** Generate the test's expected table
   from the decomp by script, so our own list can't vouch for itself (mabelguide-perfectdark,
   2026-12-23).

@@ -10,7 +10,7 @@ Read before you write the plugin's tests.
 - **The sandbox bundle:** the template's test runs the built `live.js` in the core's sandbox. Keep
   it, and keep an extraction test in the core's asset sandbox on files the test writes
   (`plugin/assets.sandbox.test.ts`, the example's): vitest's Node has `TextDecoder` and fast
-  spreads the sandbox doesn't. Name no export `then`: it breaks the module's import. `sandbox-globals.test.ts` follows the imports out of `live.ts`
+  spreads the sandbox doesn't, nor has it `Intl`: `toLocaleString` loses a number's comma there. Name no export `then`: it breaks the module's import. `sandbox-globals.test.ts` follows the imports out of `live.ts`
   and `assets.ts`, so a helper file can't hide a `TextDecoder`.
 - **A source's reads, without a console:** `fakeN64Memory` / `fakePsxMemory` from
   `@mabelguide/sdk/host` give a `GameMemory` over an 8 MB (or 4 MB) big-endian RDRAM or a 2 MB
@@ -455,12 +455,19 @@ Read before you write the plugin's tests.
   (Final Fantasy VII, Xenogears, 2026-12-30).
 - **Two jobs in one step hide the second.** One step ran over five trips between three eras. When a story number changes in the middle of a
   step and sends the player elsewhere, it is two steps.
+- **Hold each step's mark at every earlier step, all pairs: Next must stay on the earlier one.** "Done once a later step is done" ticked twelve
+  steps when one later mark could be had on a first visit (Secret of Mana). A walk through the marks in story order never shows it. So a step ends by its
+  own mark, and by a later one only where a place has shut behind the player. Also leave out, one at a time, each thing a later step uses: Next, or
+  that step, says where it is (Resident Evil 3, 2026-12-31). One counter that the game only raises is safe; a mark that comes down again isn't for "at least".
+- **Every mark that ticks is held against the game's scripts, not only the story's:** side quests, bosses, chests, "come back for this". Exactly
+  the event that gives the reward sets it, and no room's entry event does. Three wrong ones passed 163 tests in Super Mario RPG, one of them set on walking into
+  a town. A mark that shuts a thing isn't one that it was had: a chest the game closes for good stood ticked (2026-12-31; a shared test is ticket #1280 in the core repo).
 - **"Next never goes back" passes on wrong numbers.** The app takes the furthest step done, so a step that ticks late swallows the next one's turn
   instead. Sweep every story number and also assert that each step gets its turn as Next, against a table of which step each number is in.
 - **An exit is read from where the player stands.** Sweep every exit for one named after its own place ("To North Corel", in North Corel: 420 of
   1,036) and for two in one place with the same words.
 - **Read a disc's path with `node --env-file=.env.local`, never by sourcing the file in a shell:** a path with a space in it is run as a command, and
-  the error prints it (2026-12-29). No disc's copy lives in `/tmp`, which a restart empties: every worktree's variable then named nothing, and the
+  the error prints it (2026-12-29). A test that can't open its disc names the path too: keep its output off the screen. No disc's copy lives in `/tmp`, which a restart empties: every worktree's variable then named nothing, and the
   disc tests had to wait for new copies (2026-12-30). Keep it in `~/.local/share/mabel-dev/discs/<game>/`.
 - **A memory is played in the real place's own rooms.** A place's number there says when it may be spoken of, not when the way to it opens: Nibelheim
   stood on the World Map as the player left Midgar. Hold every name on a map to the first step that sends the player there, and one the story never

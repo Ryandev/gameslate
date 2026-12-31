@@ -21,6 +21,8 @@ Read for a PS1 game. Its build ids are in `addresses.md`.
 - **A comparison with the game's screen that skips poor matches must also list the rooms that never
   matched.** Otherwise a room drawn wrong everywhere reads as one no recording visited (Legend of
   Mana's drawn scenes, 2026-12-25).
+- **A port of an older console's game may keep the old addresses:** look at what its helpers are called with. Final Fantasy IV's take the Super Nintendo's,
+  so one helper's answer placed every value, and the older game's documented memory held (2026-12-31).
 - **Count a documented file layout against the disc before writing its fixtures.** A made-up fixture
   repeats the document's mistake and passes. Final Fantasy VII's wiki had the ground's tile runs in the
   wrong order and left out what 0 texts means and the 4-bit tiles; a sweep of every file, collecting what

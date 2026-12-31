@@ -262,7 +262,9 @@ Read before you decide from a save bit, a spawn mark or a freed object that some
   one, so the second's pin was named before the player had been near it. Ask for its own square of the
   map too, and test every pin whose flag another shares (SOTN-57, 2026-12-24).
 - **Read each yes or no field in a brand-new save before it ticks anything:** one that is already set there
-  ticks a thing the player has never seen (Hollow Knight, 2026-12-29).
+  ticks a thing the player has never seen (Hollow Knight, 2026-12-29). A list of things too: Secret of Mana's holds the sword from power-on.
+- **Read what makes a thing appear before giving it a tick.** 21 of Secret of Mana's chests stand while a count is low, so opening one shuts another:
+  they say until how many they stand, and never "missing" (2026-12-31).
 - **Look for the game's own register before mapping flags by hand** (Twilight Princess, 2026-12-29). A fortune teller, a
   map seller or a 100% screen needs one bit a thing: its 45 Pieces of Heart, thought to be kept only as a count,
   have six bytes of their own. Where there is none, what stops a thing coming back is a bit too: a Poe's switch.
