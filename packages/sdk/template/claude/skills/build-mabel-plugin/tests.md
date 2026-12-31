@@ -502,3 +502,13 @@ Read before you write the plugin's tests.
   other tests that loop over the games (lettering, pads, pin kinds, README, names told on a title screen) and the loader's own rules see only
   listed ones. Left to the end, three to eight faults came at once in each of five games (2026-12-31).
 - **A branch that ever held a table off a disc is never pushed.** The public one is a single clean commit on `main`: the history publishes too.
+- **Where the way on has a price counted over the whole game, walk the whole game in one test,** each step giving what its place holds and every
+  count carried over, once finding all and once a tenth. Assert that Next never stands before a price he can't meet. Counts typed in for each world passed
+  world by world, while who followed Next had 36 of the 50 the fourth asked for. A step that can't be won and pays nothing of the price
+  doesn't hold him up (Spyro the Dragon, 2026-12-31).
+- **"Where to get it" is held both ways round, and "can be reached" at every step of the story.** The pages were held to the shops but not the
+  shops to the pages: seven things on sale had no word of it. Seven samples of "reachable" passed while a prison and the moon each led to
+  a town (Final Fantasy VIII, 2026-12-31).
+- **A line about the game's screen names the number it tells of,** and a disc test finds that very address in the routine that draws it. A comment in the
+  decomp said "world eggs", the code draws the whole total, and Reference was wrong (Spyro the Dragon, 2026-12-31).
+- **A chat question is tested with its answer:** where it is offered, and that `describeState` then holds the words that answer it (2026-12-31).

@@ -196,3 +196,6 @@ Read before you name anything the player may not have met: missions, checklist r
   `revealWhen`), or a diamond on the unseen part of a dungeon says which room is his (A Link to the Past, 2026-12-30).
 - **A place told of in a flashback isn't reached by it.** Final Fantasy VII's World Map named Nibelheim as the player left Midgar, for its
   fields are "reached" from Kalm's story on. Hold each name on a world map against the step that first sends the player there (2026-12-30).
+- **A page that waits holds its title back everywhere:** every Inventory group, counter and quest whose title has that name in it reads "Not seen yet"
+  too. Pages called "Edea" and "Irvine" did it to the party's own lines. Use the full name, or a title nobody else has, never `allowedNames` to
+  quiet the check, and test that no group's title holds the title of a waiting page (Final Fantasy VIII, 2026-12-31).
