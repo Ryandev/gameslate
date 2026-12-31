@@ -25,6 +25,7 @@ export interface FloorCamera {
 /** The floor leaving is a picture of what was drawn: it takes no part in the new floor's 3D pivot. */
 export const leavingProps = (props: BaseMapProps): BaseMapProps => ({
     ...props,
+    closeUp: undefined,
     onCenterYLoaded: () => undefined,
 });
 

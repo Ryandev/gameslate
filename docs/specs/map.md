@@ -529,9 +529,9 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   cells, too. _(#329)_
 - **MAP-99** A pin can name the map cell it is in (`cell`, the same ids as MAP-19's `exploredWhen`).
   Where its layer hides that cell at "Only what I've found" (not explored), the pin is not drawn,
-  nor counted in a group of pins, whatever its kind, unless the player has it done, routed to it
+  nor counted in a group of pins, whatever its kind, unless the player ticked it by hand, routed to it
   or spotlit it (the spotlight on the pin or its objective, or a route that goes through it; a
-  nudge-only trail spotlights no pin, so it brings none back); their own notes are drawn by the notes' own
+  nudge-only trail spotlights no pin, so it brings none back); a pin the game ticked goes with its room like any other the level keeps back, and is drawn, ticked, the moment the room is (a routed or spotlit one is the "?" of SPOILERS-60, as an unfound one is); what a list counts as found does not change _(#1197)_; their own notes are drawn by the notes' own
   settings (Show notes, Hide completed), not by their cell. The pin's name goes nowhere
   either: a spot card's link ("Opens: ..."), the chat's map list and chips, and the buttons and
   follow-ups under a reply leave it out, as they leave out any pin the level keeps back
@@ -562,7 +562,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   as for any done pin) and its own text (its needs or context) instead of "already collected". A pin the player marked done by hand is "Done" and no longer offers
   the route. A category without it is unchanged: a done pin is gone from the route. Such a pin is no
   find even once ticked, so where the level leaves its map cell out (MAP-99) it stays out with it
-  until the cell is entered (a pin the player ticked by hand is found, and stays). _(#271: Doom's
+  until the cell is entered (a pin the player ticked by hand stays; since #1197 every pin the game ticked goes with its room, not doors alone). _(#271: Doom's
   doors, lifts and shortcuts; the name and this reading are the builder's picks, for the maintainer to overrule)_
 - **MAP-190** One rule for a pin both the player and the game have ticked: the player's tick wins
   everywhere. Its card and its title on the map say "Done" (not the category's word, "Opened"),
@@ -1940,4 +1940,27 @@ one pure choice of what to draw, load and drop; the drawing of it on the Map is 
 - **MAP-613** An id the build has not listed is not asked for. One that is listed and failed is asked for
   again at MAP-585's pace (`retryDelayMs`), never sooner. A chosen size that is not built leaves its room
   flat, however small a size is built, and takes no part of the budget.
-- _MAP-614 (not built: part 2): the Map draws the plan: the flat drawing of a cell stays until its close picture is decoded, a fade of about 150 ms (none with reduced motion), dropped pictures are out of the page with `src` cleared, and everything else on the Map is as before._
+- **MAP-614** The Map draws what the plan says to draw: a close picture is drawn over its cell only once it
+  is decoded, fading in over about 150 ms (none with reduced motion). The flat drawing of that cell stays
+  until the picture has faded in and is then cut away, so no moment has a room with neither drawing. A
+  size that replaces a picture already covering its room takes over at once: the flat drawing stays cut and
+  there is no second fade.
+- **MAP-615** A close picture is asked for only because the plan's load list names it: no request names
+  the picture of a cell that is held back, in fog, not drawn, or whose id the build has not listed. A
+  picture of a cell that opens while the Map is up is asked for then, and a build that adds one needs no reload.
+- **MAP-616** A dropped picture is out of the page and its `src` cleared. A change of floor, game or mode,
+  or a zoom back out under the line, drops all within a second, and nothing runs on a timer after the Map is left.
+- **MAP-617** A close picture that does not come is asked for again at MAP-585's pace, the flat drawing
+  staying, with no message. A retry timer that fires a little before the clock says the ask is due is set
+  again for the rest, so the room is not left flat.
+- **MAP-618** In Hybrid the close pictures lie under the lines; in Outline none is drawn; a tilted or turned
+  map keeps its flat drawing.
+- **MAP-619** A layer without `closeUp` makes the same page as before, and pins, dots, names, the arrow,
+  taps and the pieces of a map on Next and step cards are as they were.
+- **MAP-620** The offline demo has a floor of made-up rooms with close pictures, and a check in Chromium and
+  WebKit, at a phone's and an iPad's size, zooms in, pans to the far side and back and zooms out: pictures
+  are asked for only for the shown rooms, all go within a second of the zoom out, what is held stays under
+  the budget, no frame has a room with neither drawing, and Outline draws none. Each ask is judged where
+  the page makes it (not under the layer's `from`, not while zooming); after the zoom out and after a
+  change of floor no picture the page made still holds its `src`, one still decoding included; and when the
+  first request for one picture is lost, a retry under its own address follows and the room is drawn.

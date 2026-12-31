@@ -93,7 +93,7 @@ this network connect" in Settings, Share with another device, and open the link 
 
 - Mabel reads a game's memory while you play, as speedrun timers do. The daemon only
   reads a game you are playing; it never writes to it. (`mabel drive`, a developer command that
-  ships with it, can press keys into a window, send RetroArch any command it takes, pause and
+  the builds players install leave out, can press keys into a window, send RetroArch any command it takes, pause and
   resume a program, put a save into an emulator's own profile, and change memory in an emulator it
   starts itself, to test a plugin. It does nothing unless the developer types it.) On Linux it reads only games you start through its launch wrapper,
   which is your consent. As a project rule, Mabel does not read the memory of games with
@@ -131,17 +131,27 @@ For Ocarina of Time and Majora's Mask, that is
 Most of Mabel is written with AI. The code is written with Claude Code, Anthropic's coding
 assistant, and the commits credit it: as of 23 December 2026 (main at 017f4c9), 1,560 of this
 repository's 1,793 commits carry a `Co-Authored-By: Claude` line (Claude Opus and Claude Sonnet). The maintainer,
-Ryan Powell, directs the work, owns the project, and is responsible for what ships; he approves
-each release on GitHub.
+Ryan Powell, directs the work, owns the project, and is responsible for what ships, and
+approves each release on GitHub.
 
 What stands between AI-written code and a release, all of it in this repository:
 
-- Tests live beside the code, and every bug fix gets a regression test; CI runs them on every
-  push and pull request, and a nightly run mutates the code to find tests that cannot fail.
+- Tests live beside the code, and a bug fix is meant to come with a test that fails without it.
+  CI runs them on every push to main and every pull request; a full run on 29 December 2026 passed
+  18,087. Every night, mutation tests change the code to find tests that cannot fail.
+- Types and strict code rules are checked on the same runs. The known warnings are counted, and
+  a change that raises a count is refused ([the counts](lint-caps.json)).
+- Every outside package is checked for known security problems and for its licence, on the same runs
+  and again every night ([what fails it](docs/specs/audit.md)).
+- Every night, broken and random input is fed to the code that reads files and messages
+  Mabel doesn't control ([how](docs/specs/fuzz.md)).
 - What the app must do is written as numbered criteria in [docs/specs](docs/specs/), and a test
   fails if a criterion has no test naming it.
 - Changes are read by separate review agents with their own checklists (correctness, security,
   data licensing, tests and more: [.claude/agents](.claude/agents/)).
+- AI has audited the whole of this repository for security, on dates we list
+  ([the audits](docs/security-audits.md)). On 23 December 2026 the public repositories and their history
+  were searched for games' files, and none were found; written text has not been compared yet (#306).
 - A game's memory addresses are never guessed: they are checked against the game's decompiled
   source or against the game's own screen ([the rule](.claude/rules/memory-offsets.md)).
 - No game's files, art or text are committed: they are built on your PC from your own copy
