@@ -388,7 +388,7 @@ describe("an SA-1 cartridge's two areas", () => {
         expect(await sa1({ spoil, ramSize })).toBe('none');
     });
 
-    it('SETTINGS-880: a size of cartridge RAM no SA-1 has is refused, not read past', () => {
+    it('SETTINGS-880: more cartridge RAM than is read is refused, not read past', () => {
         const rom = romOf({ ...SA1, ramSize: 8 });
         expect(() =>
             snesMemoryOf(processOf(fakeSnes9x(START)), rom, [], { memPath: 'win32:8' }),
