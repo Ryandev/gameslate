@@ -12,6 +12,8 @@ const LEAST_FILL = 0.6;
 /* of 255, over the drawn room's pixels: the shade that hid it left about 40 */
 const LEAST_GREEN = 200;
 
+const WORDS_AWAY = '.guide-next > :not(.step-pic) { visibility: hidden !important; }';
+
 /* runs in the page: where the green is in a picture of the card, and how bright */
 async function greenIn({ shot, scale }) {
     const img = new window.Image();
@@ -93,7 +95,8 @@ export async function wholePlaceProblems(page, wide) {
             .waitForSelector('.guide-next .step-pic-place', { timeout: 20_000 })
             .catch(() => undefined);
         const card = page.locator('.guide-next');
-        const shot = (await card.screenshot()).toString('base64');
+        /* without the words: Chromium edges its letters in colour, green among them */
+        const shot = (await card.screenshot({ style: WORDS_AWAY })).toString('base64');
         const boxes = await page.evaluate(cardBoxes);
         const scale = await page.evaluate(() => window.devicePixelRatio);
         const found = await page.evaluate(greenIn, { shot, scale });
