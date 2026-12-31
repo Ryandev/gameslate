@@ -191,3 +191,52 @@ describe('ITEMS-102: a step with its own pin on its own place map is unchanged',
         expect(log.opened).toEqual(['castle:gate:c1']);
     });
 });
+
+describe('ITEMS-102: a ring the Map would not draw is not pointed at', () => {
+    const goneRing = pin('castle_entrance', { goal: GOAL, hiddenWhen: { flag: 'gone' } });
+    const hiddenNames = {
+        ...names,
+        world: { name: 'The world', map: oneLayerMap([goneRing], 'w1') },
+        field: { name: 'Truce Field' },
+    };
+
+    it('a stand-in the pack hides now (hiddenWhen) is not pointed at, here or by name', () => {
+        const log = fresh();
+        const s = state({ locationId: 'world', flags: { gone: true } });
+        const r = step(
+            { gameState: s, locationNames: hiddenNames, locMap: hiddenNames.world.map },
+            log,
+        );
+        expect(r.button(/Show on map/)).toBeUndefined();
+        expect(r.container.querySelector('.guide-where')?.textContent).toBe(
+            'On the map in Guardia Castle',
+        );
+    });
+
+    it('an `always` stand-in is pointed at only while Next names its step (MAP-421, MAP-427)', () => {
+        const log = fresh();
+        const always = pin('castle_entrance', { goal: { ...GOAL, always: true } });
+        const r = step(
+            { nextGoal: null, locMap: oneLayerMap([always], 'w1'), locationNames: names },
+            log,
+        );
+        expect(r.button(/Show on map/)).toBeUndefined();
+    });
+
+    it('a stand-in on a map with no name is skipped for a later one the player can open', () => {
+        const log = fresh();
+        const r = step(
+            {
+                ...OFF_WORLD,
+                locationNames: {
+                    ...names,
+                    world: { map: worldMap },
+                    field: { name: 'Truce Field', map: fieldMap },
+                },
+            },
+            log,
+        );
+        r.click(r.button(/Show on map/));
+        expect(log.opened).toEqual(['field:castle_entrance:g1']);
+    });
+});

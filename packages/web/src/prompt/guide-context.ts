@@ -1,4 +1,4 @@
-import { createEvaluationContext, goalPinVisible } from '@mabelguide/sdk';
+import { createEvaluationContext, goalPinMarked } from '@mabelguide/sdk';
 import type {
     Catalogue,
     GameState,
@@ -184,7 +184,7 @@ function ringPinOf(
     const standsIn = (lm: MapLandmark) =>
         lm.goal?.locationId === step.locationId &&
         lm.goal.pinId === step.pinId &&
-        goalPinVisible(lm, deps.nextGoal) &&
+        goalPinMarked(lm, deps.nextGoal) &&
         !isHidden(lm);
     const here = deps.gameState?.locationId;
     const onShown = deps.locMap && findPinOnMap(deps.locMap, standsIn);
@@ -192,11 +192,12 @@ function ringPinOf(
         return { placeId: here, lm: onShown.lm, here: true, open: null };
     }
     for (const [placeId, area] of Object.entries(deps.locationNames ?? {})) {
-        const found = placeId !== here && area?.map && findPinOnMap(area.map, standsIn);
+        /* a map with no name can neither be opened from here nor named: the next one may be */
+        if (placeId === here || !area?.name || !area.map) continue;
+        const found = findPinOnMap(area.map, standsIn);
         if (!found) continue;
         const { showInArea } = deps;
-        const open =
-            showInArea && area.name ? () => showInArea(placeId, found.lm, found.layerId) : null;
+        const open = showInArea ? () => showInArea(placeId, found.lm, found.layerId) : null;
         return { placeId, lm: found.lm, here: false, open };
     }
     return null;
