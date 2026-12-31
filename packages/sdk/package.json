@@ -4,7 +4,10 @@
   "description": "Build plugins for Mabel, the second-screen companion for PC games: the plugin contract, game-state and catalogue schemas, and the plugin builder.",
   "license": "MIT",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./src/host/wasm-host.ts",
+    "./lib/host/wasm-host.js"
+  ],
   "keywords": [
     "mabel",
     "game",

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import * as esbuild from 'esbuild';
 import { describe, expect, it } from 'vitest';
 import { buildPlugin } from '../../build/build-plugin.mjs';
 import { schemaUseProblems } from '../../build/live-schemas.mjs';
@@ -132,5 +133,65 @@ describe('a plugin build and the live bundle', { timeout: BUILD_BUDGET_MS }, () 
             ),
         });
         expect(built.id).toBe('demo');
+    });
+});
+
+describe('TEMPLATE-29: what `sideEffects` keeps', () => {
+    const sdkRoot = path.join(ROOT, 'packages/sdk');
+    const listed = (): string[] => {
+        const parsed: unknown = JSON.parse(
+            fs.readFileSync(path.join(sdkRoot, 'package.json'), 'utf8'),
+        );
+        const effects =
+            typeof parsed === 'object' && parsed !== null && 'sideEffects' in parsed
+                ? parsed.sideEffects
+                : null;
+        return Array.isArray(effects) ? effects.map(String) : [];
+    };
+
+    it.each(['quickjs-guest.ts', 'asset-sandbox.ts'])(
+        'TEMPLATE-29: the built %s still installs the plugin WebAssembly watchdog',
+        async entry => {
+            const built = await esbuild.build({
+                entryPoints: [path.join(sdkRoot, 'src/host', entry)],
+                bundle: true,
+                write: false,
+                platform: 'node',
+                format: 'esm',
+                logLevel: 'silent',
+                packages: 'external',
+            });
+            expect(built.outputFiles[0]?.text).toContain('ERR_SCRIPT_EXECUTION_TIMEOUT');
+        },
+    );
+
+    it('TEMPLATE-29: every file the sdk imports only for what it does is listed, in the sources and in lib', () => {
+        const bare: string[] = [];
+        const walk = (dir: string) => {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) walk(full);
+                else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
+                    const text = fs.readFileSync(full, 'utf8');
+                    for (const m of text.matchAll(/^import\s+['"]([^'"]+)['"]/gm)) {
+                        const target = m[1] ?? '';
+                        if (target.startsWith('.'))
+                            bare.push(
+                                path.relative(sdkRoot, path.resolve(path.dirname(full), target)),
+                            );
+                    }
+                }
+            }
+        };
+        walk(path.join(sdkRoot, 'src'));
+        const imported = new Set(bare.map(file => `./${file.replace(/\.js$/, '.ts')}`));
+        const effects = listed();
+        for (const file of imported) {
+            expect(effects, `${file} is imported for what it does`).toContain(file);
+            expect(effects).toContain(file.replace('./src/', './lib/').replace(/\.ts$/, '.js'));
+        }
+        expect(effects.filter(file => file.startsWith('./src/')).sort()).toEqual(
+            [...imported].sort(),
+        );
     });
 });
