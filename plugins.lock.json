@@ -25,9 +25,9 @@
     {
       "id": "hollow-knight",
       "repo": "mabelguide/mabelguide-hollow-knight",
-      "version": "0.1.1",
-      "url": "https://github.com/mabelguide/mabelguide-hollow-knight/releases/download/v0.1.1/hollow-knight-0.1.1.zip",
-      "sha256": "4cb1f8ac2947dcdbec89a4ca066f1e35830f64c35e2eccd07708e4974ef72245"
+      "version": "0.2.0",
+      "url": "https://github.com/mabelguide/mabelguide-hollow-knight/releases/download/v0.2.0/hollow-knight-0.2.0.zip",
+      "sha256": "2d82dd22e2e7ec9d3f81e2ed55911c94f3d85e958bbbb582f46745c2f2a7152b"
     },
     {
       "id": "idtech1",
@@ -53,9 +53,9 @@
     {
       "id": "ps1",
       "repo": "mabelguide/mabelguide-ps1",
-      "version": "0.20.0",
-      "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.20.0/ps1-0.20.0.zip",
-      "sha256": "6692cf4fc77c4e8bdb0aca4959d591a2c044db3f873bdf0e19f7a23e78d906f1"
+      "version": "0.21.0",
+      "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.21.0/ps1-0.21.0.zip",
+      "sha256": "45d14462d05df8c11bf1480e15c1dfd1728206891913d6e300b3f82bd3cc5665"
     },
     {
       "id": "ps3",
