@@ -51,7 +51,7 @@ describe('the stars: the score', () => {
         expect(supportStars(items).percent).toBeCloseTo(100 - 15 * (0.5 / 9), 9);
     });
 
-    it('SUPPORT-11: a group that is all not_in_this_game drops out and the rest are scaled up', () => {
+    it('SUPPORT-11: a group that is all not_in_this_game has no points in the total', () => {
         const reasons = Object.fromEntries(
             GROUP_PATHS.chat.map(p => [p, 'a puzzle game has nothing to ask']),
         );
@@ -300,5 +300,64 @@ describe('the popup lists', () => {
         expect(text('map.rotate')).toBe('Rotate: not yet');
         expect(text('map.hybrid')).toBe('Outline over the picture: partial, Not everywhere');
         expect(text('map.outline')).toBe('Outline map');
+    });
+});
+
+describe('the stars: fixed points per feature', () => {
+    /* the rule before the points: each group's mean share, the groups weighted, a group with
+     * nothing counted dropped and the rest scaled up */
+    const oldPercent = (states: Record<string, FeatureValue>): number => {
+        let points = 0;
+        let weight = 0;
+        for (const group of ['map', 'items', 'missions', 'ref', 'chat'] as const) {
+            const counted = idsOf(group).filter(id => states[id] !== 'na');
+            if (counted.length === 0) continue;
+            const share = counted.reduce(
+                (sum, id) => sum + (states[id] === 'yes' ? 1 : states[id] === 'partial' ? 0.5 : 0),
+                0,
+            );
+            points += (GROUP_WEIGHT_PERCENT[group] * share) / counted.length;
+            weight += GROUP_WEIGHT_PERCENT[group];
+        }
+        return (points / weight) * 100;
+    };
+    const cycle: FeatureValue[] = ['yes', 'partial', 'no', 'yes', 'no', 'partial', 'yes'];
+    const mixed = (shift: number): Record<string, FeatureValue> =>
+        Object.fromEntries(
+            Object.keys(all('yes')).map((id, i) => [
+                id,
+                id === 'map.follow' || id === 'map.notes'
+                    ? 'yes'
+                    : (cycle[(i + shift) % cycle.length] ?? 'no'),
+            ]),
+        );
+
+    it.each([0, 1, 2, 3, 4, 5, 6])(
+        'SUPPORT-11: with no na the score is the old rule (mixed record %i)',
+        shift => {
+            const states = mixed(shift);
+            expect(supportStars(withFeatures(states)).percent).toBeCloseTo(oldPercent(states), 9);
+        },
+    );
+
+    it('SUPPORT-11: a feature the game lacks leaves the total and nothing is scaled up to fill its group', () => {
+        /* Map has 32 features worth 50/32 each; one is na, so 31 stay in the total. Chat is all
+         * no. The old rule gave the 31 map features 50/31 each: 95 of 100. */
+        const states = {
+            ...all('yes'),
+            ...Object.fromEntries(GROUP_PATHS.chat.map(p => [p, 'no' as const])),
+            'map.tilt3d': 'na' as const,
+        };
+        const file = withFeatures(states, { notInGameReasons: { 'map.tilt3d': 'drawn flat' } });
+        const possible = 100 - 50 / 32;
+        expect(supportStars(file).percent).toBeCloseTo(((possible - 5) / possible) * 100, 9);
+        expect(Math.abs(supportStars(file).percent - 95)).toBeGreaterThan(0.001);
+    });
+
+    it('SUPPORT-11: each Map feature is worth 50/32 and each Chat feature 5/3', () => {
+        const map = { ...all('yes'), 'map.tilt3d': 'no' as const };
+        expect(supportStars(withFeatures(map)).percent).toBeCloseTo(100 - 50 / 32, 9);
+        const chat = { ...all('yes'), 'chat.hints': 'no' as const };
+        expect(supportStars(withFeatures(chat)).percent).toBeCloseTo(100 - 5 / 3, 9);
     });
 });
