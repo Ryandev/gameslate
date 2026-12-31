@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { BUILT_IN_STATEMENT_FLOOR } from '../updates/statement-floor.js';
 import { KNOWN_PLUGINS } from '../install/known-plugins.js';
 import { fakeFetch, type FakeRoute } from '../testing/plugin-release.js';
 import {
@@ -12,7 +13,8 @@ import {
     publishList,
     type PublishedList,
 } from '../testing/plugin-list-release.js';
-import { newKey } from '../testing/tester-release.js';
+import { newKey, statementFile } from '../testing/tester-release.js';
+import { sha256Hex } from '../updates/signed-files.js';
 import { MAX_LIST_BYTES } from './list-file.js';
 import { updateStatementRecord } from './list-state.js';
 import { loadKeptList, readPluginList, type ReadListOptions } from './read-list.js';
@@ -173,6 +175,32 @@ describe('the signed plugin list is read in order (PLUGINS-16)', () => {
         const t = rig();
         t.publish({ statementSerial: 2 });
         const floor = { serial: 5, sha256: 'c'.repeat(64) };
+        expect(await t.read({ floor })).toEqual({ kind: 'refused', reason: 'statement-older' });
+    });
+
+    it('UPDATES-35: the floor built into the app, the updater’s too, refuses a statement below it on a fresh install', async () => {
+        const t = rig();
+        t.publish({ statementSerial: BUILT_IN_STATEMENT_FLOOR.serial - 1 });
+        const floor = BUILT_IN_STATEMENT_FLOOR;
+        expect(await t.read({ floor })).toEqual({ kind: 'refused', reason: 'statement-older' });
+        expect(t.record.seen()).toBeNull();
+    });
+
+    it('UPDATES-35: the floor’s own statement, offered after a higher serial was seen, is older', async () => {
+        const t = rig();
+        const floor = { serial: 2, sha256: sha256Hex(statementFile(2, t.release.publicKey)) };
+        t.record.raise({ serial: 3, sha256: 'b'.repeat(64) });
+        t.publish({ statementSerial: 2 });
+        expect(await t.read({ floor })).toEqual({ kind: 'refused', reason: 'statement-older' });
+    });
+
+    it('UPDATES-35: at the floor’s serial the floor’s statement is taken, another seen there is refused', async () => {
+        const t = rig();
+        const floor = { serial: 2, sha256: sha256Hex(statementFile(2, t.release.publicKey)) };
+        t.record.raise({ serial: 2, sha256: 'b'.repeat(64) });
+        t.publish({ statementSerial: 2 });
+        expect((await t.read({ floor })).kind).toBe('current');
+        t.publish({ statementSerial: 2, named: newKey() });
         expect(await t.read({ floor })).toEqual({ kind: 'refused', reason: 'statement-older' });
     });
 

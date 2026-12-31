@@ -32,6 +32,7 @@ async function serve(withUpdater: boolean, o: { noKey?: boolean } = {}) {
               updateDir: path.join(tmp, 'update'),
               installed: '2.3.0',
               rootKey: o.noKey ? null : newKey().publicKey,
+              floor: null,
               fetch: net.fetch,
               fetchZip: net.fetch,
               now: () => 0,

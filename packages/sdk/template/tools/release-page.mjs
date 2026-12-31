@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * A release's page on GitHub, made from `release-notes/<version>.md` and git's log (RELPAGE-01 to
- * 12, `docs/specs/release-page.md` (in the core repo)). What the notes may hold and how they are
+ * 15, `docs/specs/release-page.md` (in the core repo)). What the notes may hold and how they are
  * written out is `release-notes.mjs`; this reads what changed, and is the command:
  *
  *   gather <version> --out <file> [--maps-changed <game id>]...
@@ -28,6 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
     EVERY_GAME,
+    installWays,
     notesProblems,
     pageBody,
     pageTitle,
@@ -43,20 +44,25 @@ export const AREAS_FILE = 'release-notes/areas.json';
 const MANIFEST = 'plugin/manifest.json';
 /** Tags whose release failed, so nobody got them, each with why: `{ "v1.2.3": "…" }` (RELPAGE-13). */
 export const NEVER_RELEASED = 'release-notes/never-released.json';
+/** The core's download button on its page, linked at the release's own tag (RELPAGE-15). */
+export const DOWNLOAD_PICTURE = 'docs/pictures/download-windows.png';
 const REHEARSAL = parseNotes("# Rehearsal, not a release\n\nNothing you'll notice: a rehearsal.\n");
 
 export const notesFile = version => `release-notes/${version}.md`;
 
-const git = (repo, ...args) =>
+export const git = (repo, ...args) =>
     execFileSync('git', ['-C', repo, '-c', 'core.quotePath=false', ...args], {
         encoding: 'utf8',
         maxBuffer: 1 << 28,
         stdio: ['ignore', 'pipe', 'pipe'],
     });
 
+export const holds = (repo, ref, file) =>
+    git(repo, 'ls-tree', '--name-only', ref, '--', file).trim() !== '';
+
 /* a file at a commit, or undefined where the commit has none (a first release, a new file) */
-function fileAt(repo, ref, file) {
-    if (!git(repo, 'ls-tree', '--name-only', ref, '--', file).trim()) return undefined;
+export function fileAt(repo, ref, file) {
+    if (!holds(repo, ref, file)) return undefined;
     return git(repo, 'show', `${ref}:${file}`);
 }
 
@@ -67,7 +73,7 @@ function byVersion(a, b) {
 }
 
 /* as committed at `at`, which is what the release's own run reads */
-function neverReleased(repo, at) {
+export function neverReleased(repo, at) {
     /* expected: a repo whose every tag was released has no list */
     const list = JSON.parse(fileAt(repo, at, NEVER_RELEASED) ?? '{}');
     const tags = Object.keys(list);
@@ -213,6 +219,7 @@ function coreChanges({ repo, files }) {
     const inArea = file => areas.some(a => a.paths.some(p => file.startsWith(p)));
     return {
         name,
+        installs: true,
         noun: 'area',
         every: counts.every(inArea) ? undefined : `Everywhere in ${name}`,
         maxTagChars: MAX_TAG_CHARS,
@@ -324,11 +331,24 @@ function slugOf(repo) {
     return named;
 }
 
-/** The page: `{ title, body }`. */
-export function releasePage(notes, release, slug) {
+/** The page: `{ title, body }`. `pictureAt` is the tag or commit its button's picture is linked at. */
+export function releasePage(notes, release, slug, pictureAt = `v${release.version}`) {
     const { previous, version } = release;
     const compareUrl = previous && `https://github.com/${slug}/compare/v${previous}...v${version}`;
-    return { title: pageTitle(notes, release), body: pageBody(notes, { ...release, compareUrl }) };
+    const install = release.installs && {
+        ...installWays({ slug, version }),
+        pictureUrl: `https://raw.githubusercontent.com/${slug}/${pictureAt}/${DOWNLOAD_PICTURE}`,
+    };
+    return {
+        title: pageTitle(notes, release),
+        body: pageBody(notes, { ...release, compareUrl, install }),
+    };
+}
+
+/* the page of a release being made: its own commit holds the picture, or the button would be broken */
+export function requirePicture(repo, release, at = 'HEAD') {
+    if (release.installs && !holds(repo, at, DOWNLOAD_PICTURE))
+        throw new Error(`${at} has no ${DOWNLOAD_PICTURE}, which the page's button is drawn from`);
 }
 
 function readNotes(repo, version, file = path.join(repo, notesFile(version))) {
@@ -399,6 +419,7 @@ function writePage(repo, options) {
     const { notes, release } = tag
         ? checkedRelease({ ...options, repo, version: tag.slice(1) })
         : rehearsal(repo);
+    requirePicture(repo, release, options.at);
     const { title, body } = releasePage(notes, release, slugOf(repo));
     fs.mkdirSync(options.out, { recursive: true });
     fs.writeFileSync(path.join(options.out, 'title.txt'), `${title}\n`);
@@ -462,6 +483,7 @@ function main(argv) {
     if (command === 'gather') return gather(options);
     if (command === 'check') {
         const { notes, release } = checkedRelease(options);
+        requirePicture(repo, release, options.at);
         const since = release.previous ? `since v${release.previous}` : 'in a first release';
         console.log(`the notes for ${version} fit what changed ${since}`);
         for (const { names, why } of notes.leftOut)

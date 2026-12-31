@@ -9,6 +9,7 @@ import {
 } from './credits.js';
 import { gamesFileGrants } from './file-grants.js';
 import {
+    everyFileProblems,
     filePatternProblem,
     filePatternsProblem,
     MAX_FILE_GRANTS,
@@ -466,6 +467,7 @@ export const PluginManifestSchema = z
                 message: `a build's version needs minSdk ${BUILD_VERSION_SDK} or later`,
                 path: ['minSdk'],
             });
+        everyFileProblems(m.games, ctx, atLeast(m.minSdk, NO_EVERY_FILE_SDK));
         if (usesFiles && !atLeast(m.minSdk, FILES_SDK))
             ctx.addIssue({
                 code: 'custom',
@@ -504,6 +506,11 @@ export const PluginManifestSchema = z
             });
     });
 
+/** The sdk from which a manifest (by its `minSdk`) may not ask for every file of a folder
+ * (FILES-45, FILES-46, #1182). A plugin made for an older sdk still loads (FILES-47). Written
+ * before that version is out. */
+export const NO_EVERY_FILE_SDK = '0.62.0';
+
 /** The sdk whose core first reads a game's `mapsSince` (SETTINGS-151); an older core's strict
  * schema refuses the key. */
 export const MAPS_SINCE_SDK = '0.44.0';
@@ -534,6 +541,12 @@ function sha1sNeedTheirSdk(
 /** The sdk whose core first reads an image build's `sha1s` (SETTINGS-827); an older core's strict
  * schema refuses the key. Written before that version is out, like `MABEL_IMPORT_SDK`. */
 export const SHA1S_SDK = '0.54.0';
+
+/** The sdk whose core first reads a written hint's `requires.when` (CHAT-32, CHAT-35). An older
+ * core drops the field, so a hint that lists places would show at the wrong moment; a plugin whose
+ * hints use it sets `minSdk` this high, and `mabel-plugin validate` asks for it. Written before
+ * that version is out: plugin-registry.test.ts fails if it ships as another. */
+export const HINT_WHEN_SDK = '0.62.0';
 
 /** The sdk whose core first checks a build's `gameCodeSha1` (MONO-01). */
 export const GAME_CODE_SDK = '0.29.0';

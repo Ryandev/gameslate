@@ -20,7 +20,7 @@ import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 /*
  * The 3-4 suggested questions above the chat composer, from the player's room, boss fight,
- * objectives, uncollected pins on this map, the pack's own chips, and the hint tier.
+ * objectives, uncollected pins on this map, the pack's own chips, its collectible sets, and the hint tier.
  *
  * Follow-up for the architecture goal: the boss-arena, magic-meter and Small Key heuristics below
  * are Zelda knowledge and belong in the packs as chips once a condition kind can say "an
@@ -208,21 +208,23 @@ function pinChips(list: ChipList, { state, locName, uncollected, catalogue }: Sc
     }
 }
 
-/* The pack's collectible sets with pins left on this map, then the pack's own chips. */
+/* The pack's own chips, which it wrote for this moment, then its collectible sets with pins left on
+ * this map (CHAT-39). A set is asked of by its noun, for its title is a heading and may say more
+ * than a name (CHAT-38). */
 function packChips(list: ChipList, pack: PackData, scene: Scene, diffLabel?: string): void {
     const { state, locName, uncollected } = scene;
-    for (const set of pack.catalogue.collectibles) {
-        if (!uncollected.some(lm => lm.label === set.noun)) continue;
-        list.push({
-            id: `collectible-${set.id}`,
-            label: `${set.title} here`,
-            prompt: `Where are the ${set.title} in ${locName} and can I get them right now?`,
-        });
-    }
     const vars = { location: locName, ...(diffLabel ? { difficulty: diffLabel } : {}) };
     for (const chip of getActiveChips(pack.catalogue, state, vars)) {
         if (!list.offersChip(chip.id, pack.catalogue, state)) continue;
         list.push(chip);
+    }
+    for (const set of pack.catalogue.collectibles) {
+        if (!uncollected.some(lm => lm.label === set.noun)) continue;
+        list.push({
+            id: `collectible-${set.id}`,
+            label: `Any ${set.noun} left here?`,
+            prompt: `Any ${set.noun} left in ${locName}? Where, and can I get there right now?`,
+        });
     }
 }
 

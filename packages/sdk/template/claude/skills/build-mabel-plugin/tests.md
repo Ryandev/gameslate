@@ -520,3 +520,15 @@ Read before you write the plugin's tests.
 - **A line about the game's screen names the number it tells of,** and a disc test finds that very address in the routine that draws it. A comment in the
   decomp said "world eggs", the code draws the whole total, and Reference was wrong (Spyro the Dragon, 2026-12-31).
 - **A chat question is tested with its answer:** where it is offered, and that `describeState` then holds the words that answer it (2026-12-31).
+- **A rule copied from the game's own checks says what it does with one it doesn't know.** Super Metroid's took an unknown check of a room for
+  "always" and named an enemy from an empty room in the first minutes. An unknown one stops the build, with its number (2026-12-31).
+- **A list made from the game's files is counted against the names we wrote, on the real files:** one enemy of 73 had no page, and nothing said so.
+- **`not` of a counter the state lacks is unknown, never true.** Ask the save's own bit (Super Metroid's chat questions, 2026-12-31).
+- **A number in a sentence comes from the constant it is about,** and a test holds that to the game: a tank read as 99 where it is 100.
+- **Somebody marked on the Map is there from the first count of the story to the last:** run the room's opening script at both ends and at every count it
+  asks about. Read once, at count 0, it put three marks in rooms the story had left (Final Fantasy VIII, 2026-12-31).
+- **"Never names a later place" is held to who was beaten in real saves,** not only to the marks of places: a save that had beaten three enemies
+  of a cove had never been there. A step being over is no proof of its fight either: find the script that begins it (Breath of Fire IV).
+- **`! grep …` never stops a script under `set -e`.** Write `if grep …; then exit 1; fi`: a commit went on past a failing test (2026-12-31).
+- **Do what Next says and see that it ends.** Leave one thing to do at a time, start from several states, follow Next, and ask for a real goal within a few
+  turns. "Grow more blue Pikmin" passed every test, though what was short has no Onion to grow it (Pikmin 2, 2026-12-31).

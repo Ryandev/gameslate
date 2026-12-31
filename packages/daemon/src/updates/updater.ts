@@ -14,6 +14,7 @@ import {
     keyIdOf,
     sha256Hex,
     UpdateRefused,
+    type SeenStatement,
     type UpdateManifest,
 } from './signed-files.js';
 import { clearPutBack, wasPutBack } from './put-back.js';
@@ -59,6 +60,9 @@ export interface UpdaterOptions {
     installed: string;
     /** the built-in root public key, or null (UPDATES-07) */
     rootKey: string | null;
+    /** the lowest statement this build accepts (UPDATES-35): what a fresh install holds before it
+     * has seen any. `null` is said on purpose, never left out */
+    floor: SeenStatement | null;
     /** for the signed files: a short timeout */
     fetch: FetchFn;
     /** for the zip, tens of megabytes: a timeout a slow link can meet */
@@ -344,7 +348,10 @@ export class Updater {
         const statement = checkStatement(
             { bytes: statementBytes, signature: statementSig },
             rootKey,
-            higherStatement(this.state.statement, record?.seen() ?? null),
+            higherStatement(
+                this.opts.floor,
+                higherStatement(this.state.statement, record?.seen() ?? null),
+            ),
             this.opts.now(),
         );
         const verified = { serial: statement.serial, sha256: sha256Hex(statementBytes) };

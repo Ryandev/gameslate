@@ -15,7 +15,7 @@ import { ASSET_CODE, grantsFor, loaded } from '../testing/plugin-control.js';
 import { PluginControl } from './control.js';
 import { lookForListing, type LookAsk, type LookFound } from './listing-look.js';
 import { ListingLooks, type ListingDisk } from './listing-looks.js';
-import { gameIsBlocked, permissionListing } from './permission-host.js';
+import { answerPermissions, gameIsBlocked, permissionListing } from './permission-host.js';
 import { answerListing } from './plugins-listing.js';
 import { mapsDeleteDepsOf } from '../http/maps-delete-routes.js';
 import { deleteMaps } from './delete-maps.js';
@@ -376,16 +376,16 @@ function heldDisk() {
 
 const NOTHING: LookAsk = { games: [], plugins: [], blockedFolders: [] };
 
-describe('SETTINGS-851: the list waits for the disk, the daemon does not', () => {
-    async function served(control: PluginControl, isPaired = () => true) {
-        const server = routeServer(control.routes(isPaired));
-        await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
-        const address = server.address();
-        if (address === null || typeof address === 'string') throw new Error('no port');
-        const get = (at: string) => fetch(`http://127.0.0.1:${address.port}${at}`);
-        return { get, close: () => server.close() };
-    }
+async function served(control: PluginControl, isPaired = () => true) {
+    const server = routeServer(control.routes(isPaired));
+    await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+    const address = server.address();
+    if (address === null || typeof address === 'string') throw new Error('no port');
+    const get = (at: string) => fetch(`http://127.0.0.1:${address.port}${at}`);
+    return { get, close: () => server.close() };
+}
 
+describe('SETTINGS-851: the list waits for the disk, the daemon does not', () => {
     it('SETTINGS-851: while the disk answers nothing, other requests are answered, and the list once it does', async () => {
         const { disk, next, waiting } = heldDisk();
         const { control } = rig(undefined, { listingDisk: disk });
@@ -494,6 +494,122 @@ describe('SETTINGS-851: the list waits for the disk, the daemon does not', () =>
         } finally {
             server.close();
         }
+    });
+});
+
+describe("SETTINGS-890: the Permissions page's list is made from the look, off the event loop", () => {
+    it('SETTINGS-890: while the disk answers nothing, other requests are answered, and the list once it does', async () => {
+        const { disk, next, waiting } = heldDisk();
+        const { control } = rig(undefined, { listingDisk: disk });
+        const { get, close } = await served(control);
+        try {
+            let listed = false;
+            const page = get('/api/permissions').then(res => {
+                listed = true;
+                return res;
+            });
+            const look = await next();
+            expect((await get('/api/maps-built/g')).status).toBe(200);
+            expect(listed).toBe(false);
+            look.answer();
+            const body: { games: Array<{ gameId: string }> } = JSON.parse(
+                await (await page).text(),
+            );
+            expect(body.games.map(g => g.gameId)).toEqual(['g']);
+            expect(waiting).toHaveLength(0);
+        } finally {
+            close();
+        }
+    });
+
+    it('SETTINGS-890: the list made from the look is the list made on the spot', async () => {
+        const { control } = rig();
+        const made = await answerPermissions(control);
+        expect(JSON.stringify(made)).toBe(JSON.stringify(permissionListing(control)));
+        expect(made.games).toHaveLength(1);
+    });
+
+    it('SETTINGS-890: a look that fails is said to the page, and the next request looks again', async () => {
+        const { disk, next } = heldDisk();
+        const log = vi.fn();
+        const { control } = rig(undefined, { listingDisk: disk, log });
+        const { get, close } = await served(control);
+        try {
+            const failed = get('/api/permissions');
+            (await next()).fail(new Error('the disk went away'));
+            const res = await failed;
+            expect(res.status).toBe(500);
+            expect(await res.text()).not.toContain('went away');
+            const again = get('/api/permissions');
+            (await next()).answer();
+            expect((await again).status).toBe(200);
+        } finally {
+            close();
+        }
+    });
+});
+
+describe("SETTINGS-701: the Permissions page's list, made from the look, asks the disk each thing once", () => {
+    it('SETTINGS-701, SETTINGS-890: the look asks about each folder, listing and file once, and making the list asks nothing', async () => {
+        const asked = new Map<string, number>();
+        const counted =
+            <R>(seam: string, answer: (p: string) => R) =>
+            (p: string): R => {
+                const key = `${seam} ${p}`;
+                asked.set(key, (asked.get(key) ?? 0) + 1);
+                return answer(p);
+            };
+        const counting = () => {
+            const pc = gameFolderRoots(home, () => {});
+            const disk = pc.disk ?? liveDisk;
+            return {
+                ...pc,
+                disk: {
+                    entries: counted('entries', d => disk.entries(d)),
+                    stat: counted('stat', p => disk.stat(p)),
+                },
+                host: {
+                    ...pc.host,
+                    realFolder: counted('realFolder', f => pc.host.realFolder(f)),
+                    list: counted('list', f => pc.host.list(f)),
+                },
+            };
+        };
+        /* held, as the daemon holds its own: finding the PC's folders is not part of making the list */
+        const live = gameFolderRoots(home, () => {});
+        const disk: ListingDisk = {
+            live: () => live,
+            look: a => Promise.resolve(lookForListing(counting(), a, () => {})),
+        };
+        const { control, world } = rig(undefined, { listingDisk: disk });
+        const plugin = world.plugins[0];
+        const [game] = plugin?.manifest.games ?? [];
+        const assets = world.assets.get('g');
+        if (!plugin || !game || !assets) throw new Error('no game');
+        for (const id of ['h', 'i']) {
+            /* each also reads game g's folder, so a folder several games name is asked for once */
+            plugin.manifest.games.push({
+                ...game,
+                id,
+                inputs: [
+                    { label: 'Copy', folders: [`~/Games/${id}`, '~/Games/g'], files: ['*.bin'] },
+                ],
+            });
+            world.assets.set(id, assets);
+            fs.mkdirSync(path.join(home, 'Games', id), { recursive: true });
+            fs.writeFileSync(path.join(home, 'Games', id, `${id}.bin`), 'x');
+        }
+        const list = await answerPermissions(control);
+        expect(list.games.map(g => g.gameId)).toEqual(['g', 'h', 'i']);
+        for (const id of ['g', 'h', 'i'])
+            expect([...asked.keys()].some(k => k.endsWith(path.join('Games', id)))).toBe(true);
+        expect([...asked].filter(([, count]) => count > 1)).toEqual([]);
+        /* and the list itself, made from the look, asks the disk nothing more */
+        const before = [...asked.values()].reduce((a, b) => a + b, 0);
+        const looks = diskLooks();
+        await answerPermissions(control);
+        expect(looks()).toBe(0);
+        expect([...asked.values()].reduce((a, b) => a + b, 0)).toBe(before);
     });
 });
 

@@ -58,6 +58,7 @@ export const SPEC_PREFIXES = [
     'LICENCE',
     'LINUXINSTALL',
     'MAP',
+    'MEMORY',
     'MISSIONS',
     'MONO',
     'MUTATION',
@@ -135,3 +136,22 @@ export const markdownText = (text: string): string =>
         .replace(/\s+/g, ' ')
         .trim()
         .replace(/[\\|[\]<>`]/g, c => `\\${c}`);
+
+/** A day that exists, written YYYY-MM-DD: 2026-02-30 is refused, not rolled over to March. */
+export const isRealDay = (text: string): boolean => {
+    const day = new Date(`${text}T00:00:00Z`);
+    return (
+        /^\d{4}-\d{2}-\d{2}$/.test(text) &&
+        !Number.isNaN(day.getTime()) &&
+        day.toISOString().startsWith(text)
+    );
+};
+
+/* a picture file by its extension: no screenshot of a game is committed (SUPPORT-07) */
+const PICTURE_NAME = /\.(?:png|jpe?g|gif|webp|bmp|tiff?|avif|heic|svg)\b/i;
+
+/** What is wrong with a text that must not point at a picture, or undefined. */
+export const pictureProblem = (text: string): string | undefined =>
+    PICTURE_NAME.test(text)
+        ? 'must not name a picture: no screenshot of a game is committed'
+        : undefined;

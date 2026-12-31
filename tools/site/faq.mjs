@@ -5,9 +5,9 @@
  * PRINCIPLES.md), so a fact is kept exact in one place. The `sources` comments say what an answer rests on.
  */
 import { inWords, siteGames, windowsPcGames } from './games.mjs';
+import { offeredVersion, waysOf } from './get.mjs';
 import {
     DISCORD_URL,
-    FAQ_PATH,
     LINUX_BY_HAND_URL,
     NAME,
     PRINCIPLES_URL,
@@ -58,7 +58,7 @@ const install = release => ({
         `Press <b>Install</b>. To choose which games it adds, press <b>Advanced install</b> instead.`,
     )}
 <h4 id="linux">Linux</h4>${ol(
-        `Run this line in a terminal: <code>curl -fsSL https://raw.githubusercontent.com/mabelguide/mabelguide/${esc(release)}/deploy/linux/install.sh | sh</code>`,
+        `Run this line in a terminal: <code>${esc(waysOf(offeredVersion(release)).linuxLine)}</code>`,
         `If you have Steam, it may ask to add ${n} there. That’s up to you.`,
     )}
 ${p(link(LINUX_BY_HAND_URL, 'Install on Linux by hand'))}`,
@@ -262,6 +262,3 @@ export function renderFaqPage(support, app) {
             .join('')}</div>`,
     });
 }
-
-/** Where a link to one question goes, from the site's root. */
-export const faqLink = id => `${FAQ_PATH}#${id}`;

@@ -1,6 +1,6 @@
 import { fileSha1 } from '../common/file-sha1.js';
 import type { ConsoleImage, Platform } from '../platform.js';
-import { psxBuildId, type PsxDisc } from './psx-disc.js';
+import { PSX_BUILD_ID, psxBuildId, type PsxDisc } from './psx-disc.js';
 import { psxNetcmdMemory } from './psx-netcmd.js';
 import {
     discFileFromCommandLine,
@@ -66,6 +66,10 @@ export function createPsxPlatform(files: PsxFiles = {}): Platform<PsxImage> {
     const platform: Platform<PsxImage> = {
         id: 'psx',
         label: 'PlayStation',
+        buildIdForm: PSX_BUILD_ID,
+        /* the emulators Windows opens (windows-memory.ts); the only console read on Windows so
+         * far (SETTINGS-887) */
+        windowsEmulators: ['duckstation-qt-x64-ReleaseLTCG.exe', 'retroarch.exe'],
         emulatorPrograms: [RETROARCH_PROGRAM],
         launcherHint: "for ChimeraOS's PS1 launcher, use ~/.local/bin/ps1-mabel",
         identify: args => {

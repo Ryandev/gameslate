@@ -18,6 +18,7 @@ import {
     startTesterUpdates,
     ZIP_FETCH_TIMEOUT_MS,
 } from './tester-updater.js';
+import { BUILT_IN_STATEMENT_FLOOR } from './statement-floor.js';
 import { updateStatementRecord } from './statement-record.js';
 import { UpdateRoutes } from './update-routes.js';
 import { FIRST_STATE, writeUpdateState } from './update-state.js';
@@ -106,7 +107,7 @@ describe('startTesterUpdates, wired to the daemon and the launcher', () => {
         const key = newKey();
         const routes = new Map<string, FakeRoute>();
         const release = testerRelease('2.4.0');
-        const statement = statementFile(1, key.publicKey);
+        const statement = statementFile(BUILT_IN_STATEMENT_FLOOR.serial + 1, key.publicKey);
         publishRelease(routes, release, {
             statement,
             statementSig: signed('statement', statement, root),
@@ -135,6 +136,36 @@ describe('startTesterUpdates, wired to the daemon and the launcher', () => {
             game.id = null;
             await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
             expect(codes).toEqual([RESTART_TO_UPDATE]);
+        } finally {
+            for (const t of timers) clearInterval(t);
+        }
+    });
+
+    it('UPDATES-35: the tester build’s updater refuses a statement below the floor built into it, on an install that has seen none', async () => {
+        vi.useFakeTimers({ now: Date.parse('2026-12-17T12:00:00Z') });
+        writeUpdateState(path.join(tmp, 'update'), { ...FIRST_STATE, on: true });
+        const root = newKey();
+        const key = newKey();
+        const routes = new Map<string, FakeRoute>();
+        const release = testerRelease('2.4.0');
+        const statement = statementFile(BUILT_IN_STATEMENT_FLOOR.serial - 1, key.publicKey);
+        publishRelease(routes, release, {
+            statement,
+            statementSig: signed('statement', statement, root),
+            manifestSig: signed('manifest', release.manifest, key),
+        });
+        const daemon = fakeDaemon();
+        const timers = startTesterUpdates(
+            { appDir: tmp, installed: '2.3.0', rootKey: root.publicKey, record: recordOf() },
+            daemon,
+            () => fakeFetch(routes).fetch,
+            () => Promise.resolve(),
+        );
+        try {
+            await vi.advanceTimersByTimeAsync(FIRST_CHECK_AFTER_MS + 60 * 1000);
+            expect(daemon.updates.view()).toMatchObject({
+                status: { kind: 'refused', reason: 'statement-older' },
+            });
         } finally {
             for (const t of timers) clearInterval(t);
         }

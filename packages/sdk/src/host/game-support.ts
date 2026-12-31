@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
     checkSupportAgainstCode,
     checkSupportBody,
+    countedMarksOf,
     parseGameSupportReadme,
     spliceSupportTable,
     type GameSupport,
@@ -20,6 +21,7 @@ import {
     spliceGameSupportBlock,
     splitSupportFrontmatter,
 } from '../game-support/support-render.js';
+import { compareWithCount } from '../game-support/support-counted.js';
 import { isSafeGameId } from '../game-support/support-text.js';
 import { inspectPlugin, readPluginManifest, type InspectedPlugin } from './inspect.js';
 import { loadQuickJs } from './quickjs-guest.js';
@@ -54,6 +56,8 @@ export interface VerifySupportOptions {
 export interface SupportCheckResult {
     entries: LoadedSupportEntry[];
     problems: string[];
+    /** where the record and the code's count differ and the check does not fail yet (#1284 step 2) */
+    notes: string[];
     /** one line per game: which of its two possible records the check read */
     reads: string[];
 }
@@ -122,6 +126,7 @@ export function supportContextsFromPlugin(
 interface LoadedOne {
     entry: LoadedSupportEntry | null;
     problems: string[];
+    notes: string[];
     read: string;
 }
 
@@ -160,11 +165,11 @@ function loadFromReadmeYaml(place: Place): LoadedOne {
             support: parsed.support,
             source: 'readme',
         } as const;
-        return { entry, problems, read };
+        return { entry, problems, notes: [], read };
     } catch (e) {
         /* Recovered: the problem is reported against this README, and the others are still read. */
         problems.push(`${rel}: ${e instanceof Error ? e.message : String(e)}`);
-        return { entry: null, problems, read };
+        return { entry: null, problems, notes: [], read };
     }
 }
 
@@ -203,7 +208,7 @@ function loadFromRecord(
     } catch (e) {
         /* Recovered: the problem is reported against this file, and the others are still read. */
         problems.push(`${recordRel}: ${e instanceof Error ? e.message : String(e)}`);
-        return { entry: null, problems, read: `${gameId}: read ${recordRel}` };
+        return { entry: null, problems, notes: [], read: `${gameId}: read ${recordRel}` };
     }
     if (file.gameId !== gameId) {
         problems.push(`${recordRel}: gameId "${file.gameId}" != folder "${gameId}"`);
@@ -213,11 +218,15 @@ function loadFromRecord(
     for (const p of checkSupportBody(body)) problems.push(`${readmeRel}: ${p}`);
     const support = supportFromFile(file);
     for (const p of [
-        ...(ctx ? checkSupportAgainstCode(support, ctx) : []),
+        ...(ctx ? checkSupportAgainstCode(support, ctx, { record: true }) : []),
         ...checkSupportFileExtras(file, today),
     ]) {
         problems.push(`${recordRel}: ${p}`);
     }
+    /* yes from partial, by what the pack shows; the ids not compared yet are notes only */
+    const compared = ctx ? compareWithCount(file.features, countedMarksOf(ctx)) : undefined;
+    for (const p of compared?.problems ?? []) problems.push(`${recordRel}: ${p}`);
+    const notes = (compared?.notes ?? []).map(n => `${recordRel}: ${n}`);
     const blockProblem = checkReadmeBlock(place, file, readme, { write, today });
     if (blockProblem !== undefined) problems.push(blockProblem);
     const read =
@@ -231,7 +240,7 @@ function loadFromRecord(
         support,
         source: 'support.json',
     } as const;
-    return { entry, problems, read };
+    return { entry, problems, notes, read };
 }
 
 function syncSupportTable(
@@ -269,6 +278,7 @@ export function verifyOrWriteSupportDocs(opts: VerifySupportOptions): SupportChe
     const entries: LoadedSupportEntry[] = [];
     const problems: string[] = [];
     const reads: string[] = [];
+    const notes: string[] = [];
 
     const today = opts.today ?? new Date().toISOString().slice(0, 10);
     for (const gameId of gameIds) {
@@ -288,6 +298,7 @@ export function verifyOrWriteSupportDocs(opts: VerifySupportOptions): SupportChe
             ? loadFromRecord(place, recordPath, Boolean(opts.write), today)
             : loadFromReadmeYaml(place);
         problems.push(...loaded.problems);
+        notes.push(...loaded.notes);
         reads.push(loaded.read);
         if (loaded.entry) entries.push(loaded.entry);
     }
@@ -295,7 +306,7 @@ export function verifyOrWriteSupportDocs(opts: VerifySupportOptions): SupportChe
     if (problems.length === 0) {
         syncSupportTable(opts.topReadmePath, entries, Boolean(opts.write), problems);
     }
-    return { entries, problems, reads };
+    return { entries, problems, notes, reads };
 }
 
 /**
@@ -316,13 +327,14 @@ export async function checkPluginSupport(opts: {
     const docs = { gamesDir: opts.gamesDir, topReadmePath: opts.topReadmePath, write: opts.write };
     if (opts.builtDir === undefined) return verifyOrWriteSupportDocs(docs);
     const read = readPluginManifest(opts.builtDir);
-    if ('problem' in read) return { entries: [], problems: [read.problem], reads: [] };
+    if ('problem' in read) return { entries: [], problems: [read.problem], notes: [], reads: [] };
     const inspected = inspectPlugin(await loadQuickJs(), opts.builtDir, read.manifest, {
         coreVersion: opts.coreVersion ?? read.manifest.testedWith[0] ?? '0.0.0',
         log: opts.log,
         ...(opts.now ? { now: opts.now } : {}),
     });
-    if (typeof inspected === 'string') return { entries: [], problems: [inspected], reads: [] };
+    if (typeof inspected === 'string')
+        return { entries: [], problems: [inspected], notes: [], reads: [] };
     try {
         return verifyOrWriteSupportDocs({
             ...docs,

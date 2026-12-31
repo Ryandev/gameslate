@@ -168,7 +168,7 @@ async function check(o: ReadListOptions): Promise<ListOutcome> {
     const statement = checkStatement(
         { bytes: statementBytes, signature: statementSig },
         o.rootKey,
-        higherStatement(seen, o.floor),
+        higherStatement(o.floor, seen),
         o.now(),
     );
     const releaseKey = statement.releaseKey;

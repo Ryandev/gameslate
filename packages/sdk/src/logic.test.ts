@@ -68,6 +68,75 @@ describe('filterHintGraph and the inventory', () => {
     });
 });
 
+describe('CHAT-32: a hint with a when', () => {
+    const story = { counter: 'chapter', gte: 3 };
+    const choose = (hints: HintNode[], state: GameState) =>
+        filterHintGraph({ schemaVersion: 1, gameId: 'g', hints }, state, 2, {
+            shuffled: false,
+            objectives: new Map(),
+        }).map(h => h.id);
+
+    it.each<[string, GameState, string[]]>([
+        ['met: shown', { ...held, counters: { chapter: 3 } }, ['late']],
+        ['unmet: left out', { ...held, counters: { chapter: 2 } }, []],
+        ['unknown (the counter is not streamed): left out', held, []],
+    ])('%s', (_name, state, expected) => {
+        expect(choose([hint('late', { requires: { when: story } })], state)).toEqual(expected);
+    });
+
+    it('is read with the other requirements, and with the exclusions', () => {
+        const state = { ...held, counters: { chapter: 3 } };
+        expect(choose([hint('a', { requires: { when: story, flags: ['x'] } })], state)).toEqual([]);
+        expect(
+            choose(
+                [hint('b', { requires: { when: story }, excludes: { inventory: ['lamp'] } })],
+                state,
+            ),
+        ).toEqual([]);
+    });
+});
+
+describe('CHAT-33: a hint with no places', () => {
+    const state = { ...held, counters: { chapter: 3 } };
+    const choose = (hints: HintNode[]) =>
+        filterHintGraph({ schemaVersion: 1, gameId: 'g', hints }, state, 2, {
+            shuffled: false,
+            objectives: new Map(),
+        }).map(h => h.id);
+
+    it('shows anywhere when it has a when', () => {
+        const anywhere = hint('anywhere', {
+            locationIds: [],
+            requires: { when: { counter: 'chapter', gte: 3 } },
+        });
+        expect(choose([anywhere])).toEqual(['anywhere']);
+        expect(
+            filterHintGraph(
+                { schemaVersion: 1, gameId: 'g', hints: [anywhere] },
+                { ...state, locationId: 'far_away' },
+                2,
+                { shuffled: false, objectives: new Map() },
+            ).map(h => h.id),
+        ).toEqual(['anywhere']);
+    });
+
+    it('shows nowhere without one', () => {
+        expect(choose([hint('nowhere', { locationIds: [] })])).toEqual([]);
+    });
+
+    it('with places listed, still shows only there', () => {
+        const there = hint('there', { requires: { when: { counter: 'chapter', gte: 3 } } });
+        expect(
+            filterHintGraph(
+                { schemaVersion: 1, gameId: 'g', hints: [there] },
+                { ...state, locationId: 'far_away' },
+                2,
+                { shuffled: false, objectives: new Map() },
+            ),
+        ).toEqual([]);
+    });
+});
+
 describe('getObjectiveStatus by items', () => {
     const obj = {
         id: 'light',

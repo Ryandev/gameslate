@@ -46,11 +46,16 @@ as proposed, pictures field empty". Part B (what the website and the app draw fr
 The maintainer decided on 2026-12-26: "the stars are worked out from the feature list, never
 typed in". One sdk function, `supportStars`, serves the site, the README table and the gap table.
 
-- **SUPPORT-11** A feature is `yes` (1), `partial` (0.5), `no` (0) or `na` (left
-  out). A group's share is its features' mean, and the score is the groups' shares weighted Map 50,
-  Items 15, Missions 15, Manual 15, Chat 5. A group whose features are all `na` drops out
-  and the others are scaled up to fill its weight.
-- **SUPPORT-12** The score gives stars: 5 at 95%, 4.5 at 88%, 4 at 78%, 3.5 at 68%, 3 at 56%, 2.5
+- **SUPPORT-11** A feature is `yes` (1), `partial` (0.5), `no` (0) or `na` (left out of the
+  total). Each feature is worth a fixed number of points: its group's weight divided by all of that
+  group's features (Map 50, Items 15, Missions 15, Manual 15, Chat 5, so a Map feature is worth
+  50/32), whether or not the game has it. The score is the points a game earns over the points of
+  the features it has: a feature the game doesn't have (`na`) leaves the total, and nothing is
+  scaled up to fill its group, so the others are worth what they always were. A record with no `na`
+  scores as it did under the old rule (the groups' mean shares, weighted); one with `na` can score
+  a little differently. A group whose features are all `na` has no points in the total. Held by:
+  `support-stars.test.ts`.
+- **SUPPORT-12** The score (points earned over points possible, SUPPORT-11) gives stars: 5 at 95%, 4.5 at 88%, 4 at 78%, 3.5 at 68%, 3 at 56%, 2.5
   at 45%, 2 at 34%, 1.5 at 23%, 1 at 12%, 0.5 for anything above 0, else 0. A score exactly at a
   cut-off earns it; just under does not. The weights and cut-offs are named constants in one module.
 - **SUPPORT-13** A game gets 5 stars only with a `playthrough` in its record (a real date, a full
@@ -96,9 +101,10 @@ The maintainer decided on 2026-12-26 (issue 427): 66 ids, each its own entry, ev
   old flags the code check compares (`yes` and `partial` are true), so a `partial` feature the pack
   has passes.
 - **SUPPORT-24** A `partial` needs a `note` in words for players. A `yes` on an id no pack can show
-  (`readFromPack` false) needs a `seen` saying where it was looked at. What the app gives every
-  game (`map.notes`, `map.follow`) is filled in as `yes` by the sdk, and a file may not say
-  otherwise.
+  (`readFromPack` false) needs a `seen` saying where it was looked at, until the proof check is on
+  (SUPPORT-33): a `proof` (SUPPORT-30) then stands in for `seen` on a `yes` or a `partial` that
+  code can't count. What the app gives every game (`map.notes`, `map.follow`) is filled in as
+  `yes` by the sdk, and a file may not say otherwise.
 - **SUPPORT-25** `supportGroups` lists every id by group in the list's order, `na` left out; a `no`
   reads "not yet", a `partial` shows its note, and each group is counted ("Map 27 of 32").
 - **SUPPORT-26** `move-support` does not stop on a YAML with `items: partial`, which has no words
@@ -117,3 +123,89 @@ The maintainer decided on 2026-12-26 (issue 427): 66 ids, each its own entry, ev
   both a game's timeline (Majora's Mask's three days) and a list of best results per level
   (Doom). One entry, not two, because the record's 66 ids are fixed (SUPPORT-22) and the old
   `panels.timelines` flag the code check compares is one flag.
+
+## Proof
+
+The maintainer decided on 2026-12-31 ("perhaps we need documented proof or a reference test for
+each point then? so its harder to game?"): a mark code can't count carries its proof, and with no
+proof it reads `no`. This part holds the proof's shape and the function that applies it. The
+score does not use it yet (SUPPORT-34): a repo meets the check when it takes the sdk that turns it on.
+
+- **SUPPORT-30** A feature's entry may carry a `proof`, optional so a record without one still
+  loads. It is `{ kind: 'test', file, name, ranWithPlayersDisc? }` or `{ kind: 'look', date, on:
+  { point, device }, by, pluginVersion }`, and nothing else: another kind, or a key the kind
+  doesn't have, is refused, naming the id. Held by: `support-proof.test.ts`.
+- **SUPPORT-31** A test proof's `file` is a plain path inside the repo (no `..`, no leading `/` or
+  `~`, no backslash) and not a picture; `name` is the test's exact name. A `ranWithPlayersDisc` is
+  `{ date, pluginVersion }`: a real day and a version written `x.y.z`.
+- **SUPPORT-32** A look proof's `date` is a real day, `pluginVersion` is written `x.y.z`, and its
+  `point`, `device` and `by` are read by players, so they are held to SUPPORT-27's rules for
+  `seen` (no file, spec id or working word) and may not name a picture file either: no screenshot
+  of a game is committed (SUPPORT-07).
+- **SUPPORT-33** `markWithProof` returns the mark the rules give: a `yes` or `partial` with no proof
+  reads `no`, and says why; what the app gives every game and what the code already reads from the
+  pack (`readFromPack`) need none; `no` and `na` stay as they are.
+- **SUPPORT-34** The score does not read proofs: a record with none scores the same as before this
+  change. `applyProofs` returns the record with every mark as `markWithProof` gives it, for the
+  caller that has the check on, and the stars read that.
+- **SUPPORT-35** A test proof holds only when the injected reader (`file` and `name` in; `exists`,
+  `skipped`, `game`, `needsPlayersDisc` out) says the test exists, is not skipped and belongs to
+  this game; any of the three failing reads `no`, naming which. A test that needs the player's own
+  disc holds only with a `ranWithPlayersDisc`.
+- **SUPPORT-36** A proof older than a change to what it proves reads `no`: a look's `pluginVersion`,
+  and a disc test's recorded `pluginVersion`, must not be older than the version in which the
+  feature last changed (given by the caller). An ordinary test is run by every check and has no
+  age.
+- **SUPPORT-37** A look holds only when its day is not after today (given to the function) and its
+  words pass SUPPORT-32 when the function reads them again, for a record built by hand rather than
+  parsed.
+
+## Counted marks (#1284, step 2)
+
+The maintainer, 2026-12-31, on the stars: "the sum is fine, as long as you cannot game that." What each
+mark means is written in the ticket's tables; this part is the code that counts them from the pack.
+
+- **SUPPORT-38** `countedMarks` (sdk) gives, for each id a pack alone can settle, the highest mark the
+  pack supports: `yes` at 80% or more of the things of that kind, `partial` at 10% or more, `no` below
+  (`markForShare`: 8 of 10 is `yes`, 79 of 100 is `partial`, 1 of 10 is `partial`, 9 of 100 is `no`,
+  nothing to count is `no`). It counts against what the pack lists: the game's own totals are not
+  declared yet. It reads nothing from disk.
+- **SUPPORT-39** The six ids the check compared as something or nothing (`items.carried`,
+  `missions.main`, `missions.side`, `missions.collectibles`, `missions.timeline`, `chat.suggestions`)
+  take their flags from `countedMarks`, with the same results as before, and now tell `yes` from
+  `partial`: a record that says `yes` where the pack shows only `partial` (a walkthrough with no main
+  missions; one or two chips) fails, naming the id. The seventh, `map.tilt3d`, stays held to the map's
+  geometry. A walkthrough with no missions is a half in every game, and `objectives` alone gives a half
+  at most. For a support.json record a `partial` (which is `main: true` to the code check) stands on
+  either; only a README's YAML keeps the old flag, true for missions or objectives and not for a
+  walkthrough. Three different questions of at least 10 characters each make `yes` for chips (two that
+  read the same are one).
+- **SUPPORT-40** The other ids `countedMarks` gives (`map.nextMarked`, `items.counts`, `items.level`,
+  `items.gamePictures`, `items.details`, `items.whereToFind`, `items.showOnMap`, `missions.walkthrough`,
+  `missions.showOnMap`, `ref.controllerPicture`, `ref.onScreen`, `ref.moveButtons`, `ref.enemyFilters`,
+  `ref.storySoFar`, `ref.backstory`, `ref.people`, `ref.fillsInAsYouPlay`, `chat.knowsYourGame`) report a
+  record that claims more than the count as a note on the check's result (`notes`), never a problem. So
+  does a record that marks less where the count has a share to say so. A `na` is not compared.
+  What the count reads, so that it cannot be raised with nothing new to see:
+  a summary of at least 15 characters and a place of at least 8 (a thing with only a pin has a place);
+  `items.counts` counts a counter drawn in a layout or the top row, as a slot's count (the item in a
+  slot), by the level progress, or as another shown counter's `max`; `items.level` counts a level
+  drawn as a counter by its label, whole words (a half at most: only `levelProgress` gives a yes); with no manual the app draws
+  the Reference as it is, so `ref.controllerPicture` reads the sections that name a pad, and the ids
+  that need a page's kind (`ref.moveButtons`, `ref.people`, `ref.backstory`, `ref.storySoFar`,
+  `ref.fillsInAsYouPlay`) are left out; `ref.people` counts the entries with a portrait, and is left out when
+  the page has entries but none has one (can't tell); `ref.fillsInAsYouPlay` counts every entry of a
+  people page but the how-to-play ones, and the story so far, that wait (never the
+  backstory), and an enemies' page of `actorNotes` that does not name every one is a half at least;
+  a `revealWhen` or `when` that holds on an empty save (a missing counter read as 0, a missing flag
+  as false) is not waiting; a pack's named conditions (`{ ref }`) are resolved first; only filters on the enemies'
+  page are enemy filters.
+- _SUPPORT-40a (not built: #1284 step 3) A pin no built map holds counts as opened for `items.showOnMap`
+  and `missions.showOnMap`._
+- _SUPPORT-40b (not built: #1284 step 4) A short list passes as the whole, as there is no total yet._
+- **SUPPORT-41** What the app gives is one list, `APP_GIVES_IDS` (the sdk's own `appGives` ids and
+  `map.rotate`), and `countedMarks` marks each `yes`: a builder cannot mark them otherwise unseen. A record's
+  `no` there is a note.
+- _SUPPORT-42 (not built: #1284 step 3) The 17 ids a built map settles are counted from a file of counts the build writes._
+- _SUPPORT-43 (not built: #1284 step 4) A game declares its own totals, with their source, so a short list cannot pass as the whole.
+  Until then `chat.hints` (its hints are a registry file, not the pack) and the ids that need a total are not counted._

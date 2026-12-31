@@ -6,6 +6,7 @@ import {
     type FeatureDef,
     type FeatureValue,
 } from './support-features.js';
+import { ProofSchema } from './support-proof-schema.js';
 import { NAME_MAX_CHARS, playerText, REASON_MAX_CHARS } from './support-text.js';
 
 /*
@@ -32,6 +33,8 @@ export const FeatureEntrySchema = z
         note: playerText(NAME_MAX_CHARS).optional(),
         /** for a `yes` no pack can show: the test or the run that showed it */
         seen: playerText(REASON_MAX_CHARS).optional(),
+        /** a test or a look that shows the mark (SUPPORT-30); optional, so older records load */
+        proof: ProofSchema.optional(),
     })
     .strict();
 export type FeatureEntryRecord = z.infer<typeof FeatureEntrySchema>;

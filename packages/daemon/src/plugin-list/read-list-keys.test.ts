@@ -70,6 +70,7 @@ describe('one shared record of the newest statement (PLUGINS-16)', () => {
             record: t.record,
             installed: '2.3.0',
             rootKey: t.root.publicKey,
+            floor: null,
             fetch: t.net.fetch,
             fetchZip: t.net.fetch,
             now: () => t.clock.now,

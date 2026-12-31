@@ -100,7 +100,7 @@ const SAMPLE_PACK: GamePack = {
         missions: [{ id: 'm1', title: 'Main', group: 'main', done: { flag: 'done' }, steps: [] }],
         collectibles: [],
         reference: [{ id: 'guide', title: 'Guide', entries: [] }],
-        chips: [{ id: 'c1', label: 'Where?', prompt: 'Where?' }],
+        chips: [{ id: 'c1', label: 'Where?', prompt: 'Where do I go from here?' }],
         pinRules: [],
     },
 };
@@ -417,6 +417,65 @@ describe('game-support', () => {
                 expect.stringMatching(/tilt3d/),
             ]),
         );
+    });
+
+    it('SUPPORT-40: panels.missions.main stays refused for a pack with a walkthrough but no main missions or objectives', () => {
+        const { support } = parseGameSupportReadme(SAMPLE_README);
+        const walkthrough = {
+            chapters: [{ id: 'c', title: 'C', steps: [{ id: 's', title: 'S', text: 'T' }] }],
+        };
+        const catalogue = { ...SAMPLE_PACK.catalogue, missions: [], walkthrough };
+        const drift = checkSupportAgainstCode(
+            {
+                ...support,
+                panels: { ...support.panels, missions: { ...support.panels.missions, main: true } },
+            },
+            {
+                pack: { ...SAMPLE_PACK, catalogue },
+                sources: [{ capabilities: ['location'], supportedBuildIds: new Map() }],
+                hasAssetExtractor: false,
+            },
+        );
+        expect(drift).toEqual(
+            expect.arrayContaining([expect.stringMatching(/panels.missions.main is true/)]),
+        );
+    });
+
+    describe('SUPPORT-39: panels.missions.main from a support.json record', () => {
+        const { support } = parseGameSupportReadme(SAMPLE_README);
+        const walkthrough = {
+            chapters: [{ id: 'c', title: 'C', steps: [{ id: 's', title: 'S', text: 'T' }] }],
+        };
+        const withMain = {
+            ...support,
+            panels: { ...support.panels, missions: { ...support.panels.missions, main: true } },
+        };
+        const ctx = (capabilities: string[], catalogue: object): SupportCodeContext => ({
+            pack: { ...SAMPLE_PACK, catalogue: { ...SAMPLE_PACK.catalogue, ...catalogue } },
+            sources: [
+                { capabilities: ['location', ...capabilities], supportedBuildIds: new Map() },
+            ] as SupportCodeContext['sources'],
+            hasAssetExtractor: false,
+        });
+        const mainProblems = (code: SupportCodeContext, record: boolean) =>
+            checkSupportAgainstCode(withMain, code, { record }).filter(p =>
+                /panels.missions.main/.test(p),
+            );
+
+        it('a partial there (main: true) stands on a walkthrough alone', () => {
+            const code = ctx([], { missions: [], walkthrough });
+            expect(mainProblems(code, true)).toEqual([]);
+            expect(mainProblems(code, false)).toHaveLength(1);
+        });
+
+        it('a partial there stands on objectives alone', () => {
+            const code = ctx(['objectives'], { missions: [] });
+            expect(mainProblems(code, true)).toEqual([]);
+        });
+
+        it('is still refused where there is neither', () => {
+            expect(mainProblems(ctx([], { missions: [] }), true)).toHaveLength(1);
+        });
     });
 
     /* 2026-12-05: Castlevania LoD shipped a position with no drawing as "partial", which took it
