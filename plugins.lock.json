@@ -53,9 +53,9 @@
     {
       "id": "ps1",
       "repo": "mabelguide/mabelguide-ps1",
-      "version": "0.18.0",
-      "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.18.0/ps1-0.18.0.zip",
-      "sha256": "26d63413d517c30b34e73e43adb5f30632a18ad751782fc492facf256fde8c8b"
+      "version": "0.19.0",
+      "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.19.0/ps1-0.19.0.zip",
+      "sha256": "40c1ba4022d543cdfa42b98abcad675388040ee391961a31b7840adb818d3d8f"
     },
     {
       "id": "ps3",
