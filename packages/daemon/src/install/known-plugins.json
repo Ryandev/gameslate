@@ -3142,14 +3142,14 @@
         {
             "id": "snes",
             "repo": "mabelguide/mabelguide-snes",
-            "version": "0.4.0",
-            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.4.0/snes-0.4.0.zip",
-            "sha256": "d918ff4d1642f7cdd6894ec493852cc127a985f00928f1062062a81667f1ad24",
+            "version": "0.5.0",
+            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.5.0/snes-0.5.0.zip",
+            "sha256": "d869891b81c5b3581b7489cd6d1af2346db75d7f1284f0a356a6f81c21165bde",
             "manifest": {
                 "id": "snes",
                 "name": "Super Nintendo",
                 "author": "Ryandev",
-                "version": "0.4.0",
+                "version": "0.5.0",
                 "sdkApi": 5,
                 "minSdk": "0.61.0",
                 "credits": [
@@ -3289,7 +3289,7 @@
                     },
                     {
                         "id": "super-metroid",
-                        "mapsSince": "0.4.0",
+                        "mapsSince": "0.5.0",
                         "title": "Super Metroid",
                         "aliases": [
                             "sm"
@@ -3455,11 +3455,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "523d20b9f67b7f7672c56eb365098a513fca4586c47b3713bc2f26030ca2b067"
+                    "sha256": "18829ab7edff45488d3bc27f3ea4c8f6442915d0232a33b5b285dc22d92daad8"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "549356abd2326372088147954235cb137f9747f33a043219cde277ffd25410ea"
+                    "sha256": "75e1f1aec0a7587d5d43761eada14fd13ee0e873c61f1d2a8798a07265a0d680"
                 }
             }
         },
