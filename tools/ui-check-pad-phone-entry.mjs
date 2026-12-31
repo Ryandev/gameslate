@@ -74,6 +74,13 @@ window.mountPad = (node) =>
 
 /* each pad with one button used, so all its others are the ones nothing uses (PADREF-98) */
 window.PAD_IDS = Object.keys(PADS);
+/* a pad with every button in use, so every line it has is drawn (PADREF-04) */
+window.mountAll = (node, pad) => {
+    const rows = PADS[pad].buttons.map(b => row(b.name, [b.id]));
+    createRoot(node).render(
+        <PadPanel pad={pad} entries={[ReferenceEntrySchema.parse({ id: 'all', title: 'All', pad, rows })]} view={() => 'shown'} needName={() => null} />,
+    );
+};
 window.mountUnused = (node, pad) => {
     const rows = [row('Go', [PADS[pad].buttons[0].id])];
     createRoot(node).render(

@@ -181,6 +181,8 @@ export function measureCentres() {
     const box = body.getBBox();
     /* a pad with one such button (an N64's Start) has no pair to line up */
     if (!svg.querySelector('[data-button="select"]')) return [];
+    /* the Super Nintendo's (a Select beside a Y): at their true place, held by pad-shapes.test.ts */
+    if (svg.querySelector('[data-button="Y"]')) return [];
     const square = svg.querySelector('[data-button="Square"] .pad-k-outline')?.getBBox();
     return ['select', 'start'].flatMap(id => {
         const el = svg.querySelector(`[data-button="${id}"] .pad-k-outline`);

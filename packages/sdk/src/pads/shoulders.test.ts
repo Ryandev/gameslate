@@ -1,24 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import type { PadId } from './index.js';
-import { PADS } from './index.js';
+import { PAD_IDS, PADS, type PadId } from './index.js';
 import type { Pad, PadButton } from './types.js';
 
 type Point = readonly [number, number];
 
-/** The pad shoulder paths use only absolute M, C and Z: sample each curve into a polygon. */
 function outlinePolygon(button: PadButton): Point[] {
     const outline = button.shapes.find(s => s.kind === 'outline');
     expect(outline?.attrs['d']).toBeTypeOf('string');
-    const tokens = String(outline?.attrs['d']).match(/[MCZ]|-?\d+(?:\.\d+)?/g) ?? [];
+    return polygon(String(outline?.attrs['d']));
+}
+
+/** Bodies and shoulders use only absolute M, L, C and Z: sample each curve into a polygon. */
+function polygon(d: string): Point[] {
+    const tokens = d.match(/[A-Za-z]|-?\d+(?:\.\d+)?/g) ?? [];
     const points: Point[] = [];
     let at: Point = [0, 0];
     for (let i = 0; i < tokens.length;) {
         const command = tokens[i++];
         if (command === 'Z') continue;
-        const n = (command === 'M' ? 2 : 6) / 2;
+        const n = command === 'C' ? 3 : 1;
         const pairs: Point[] = [];
         for (let k = 0; k < n; k++) pairs.push([Number(tokens[i++]), Number(tokens[i++])]);
-        if (command === 'M') {
+        if (command === 'M' || command === 'L') {
             at = pairs[0] ?? at;
             points.push(at);
         } else {
@@ -101,5 +104,37 @@ describe.each(PAIRS)("PADREF-75: the %s pad's %s runs down under %s", (padId, se
         const ids = pad.buttons.map(b => b.id);
         expect(ids.indexOf(second)).toBeGreaterThanOrEqual(0);
         expect(ids.indexOf(first)).toBeGreaterThan(ids.indexOf(second));
+    });
+});
+
+/* the N64's end a hair outside, as it was approved: under the two lines, where nothing shows */
+const TUCKED = PAD_IDS.filter(id => id !== 'n64');
+
+describe.each(TUCKED)("PADREF-75: the %s pad's shoulder buttons", padId => {
+    it('end inside the body, so no corner of one shows beside it', () => {
+        const pad = PADS[padId];
+        const body = polygon(pad.body);
+        const second = new Set(PAIRS.filter(p => p[0] === padId).map(p => p[1]));
+        const shoulders = pad.buttons.filter(b => b.layer === 'behind' && !second.has(b.id));
+        expect(shoulders.length).toBeGreaterThanOrEqual(2);
+        const loose = shoulders.flatMap(b => {
+            const points = outlinePolygon(b);
+            /* where its two sides stop: the path's first point and its last */
+            return [points[0], points.at(-1)]
+                .filter(p => p === undefined || !inside(p, body))
+                .map(p => `${b.id} ends at ${String(p)}`);
+        });
+        expect(loose).toEqual([]);
+    });
+
+    it('start their lines on themselves, not in the air beside', () => {
+        const away = PADS[padId].buttons
+            .filter(b => b.layer === 'behind')
+            .flatMap(b => {
+                const points = outlinePolygon(b);
+                const near = Math.min(...points.map(([x, y]) => Math.hypot(x - b.x, y - b.y)));
+                return inside([b.x, b.y], points) || near <= 2 ? [] : [`${b.id}: ${near} away`];
+            });
+        expect(away).toEqual([]);
     });
 });

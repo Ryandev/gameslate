@@ -31,16 +31,20 @@ const step = (over: Partial<WalkthroughStep> = {}): WalkthroughStep => ({
     ...over,
 });
 
+/* MISSIONS-75: where a whole place's picture reads what of it is drawn */
+const outline = { planUrl: expect.stringMatching(/x\.svg$/), viewBox: [100, 100] };
+
 describe('MISSIONS-42: the place of a step', () => {
     it("MISSIONS-42: the pin's spot in its floor's built picture", () => {
         expect(stepArtFor(deps(), step(), 'here')?.place).toEqual({
             url: '/local-assets/oot/maps/f1.webp?r=r7',
             at: { fu: 0.25, fv: 0.25 },
+            outline,
         });
     });
 
     it('MISSIONS-42: a step with no pin, or one not on the map, gets the whole place, no spot', () => {
-        const whole = { url: '/local-assets/oot/maps/f1.webp?r=r7', at: null };
+        const whole = { url: '/local-assets/oot/maps/f1.webp?r=r7', at: null, outline };
         expect(stepArtFor(deps(), step({ pinId: undefined }), 'here')?.place).toEqual(whole);
         expect(stepArtFor(deps(), step({ pinId: 'gone' }), 'here')?.place).toEqual(whole);
     });
@@ -98,6 +102,7 @@ describe("MISSIONS-59: the piece of map around a row's pin", () => {
         expect(pinPlaceOf(deps(), row, drawn)).toEqual({
             url: '/local-assets/oot/maps/f1.webp?r=r7',
             at: { fu: 0.25, fv: 0.25 },
+            outline,
         });
         expect(pinPlaceOf(deps({ localMaps: new Set() }), row, drawn)).toBeNull();
         expect(pinPlaceOf(deps({ mapOf: () => undefined }), row, drawn)).toBeNull();
