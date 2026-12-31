@@ -302,9 +302,14 @@ async function runAt(page, trace) {
     /* zoomed out: how long until nothing is left of them; the sampler looks until the drop is judged */
     for (let i = 0; i < 30 && (await viewportWidth(page)) > fitted * ZOOMED_OUT; i++)
         await zoomByKeys(page, '-', 1);
-    const out = globalThis.performance.now();
-    const gone = await waitFor(page, async () => (await imagesOnPage(page)) === 0, 3000);
-    const droppedMs = gone ? Math.round(globalThis.performance.now() - out) : null;
+    /* timed on the page's clock (closeUpWatch.dropMs), so a held test process or a slow socket adds
+     * nothing; the wait here only gives the page time to get there and then says never */
+    const gone = await waitFor(
+        page,
+        async () => (await page.evaluate(() => window.closeUpWatch.dropMs())) !== null,
+        8000,
+    );
+    const droppedMs = gone ? await page.evaluate(() => window.closeUpWatch.dropMs()) : null;
     const heldAfterZoomOut = await heldNow(page);
     const seen = await page.evaluate(() => {
         window.closeUpSampler.stopped = true;
