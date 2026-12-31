@@ -13,6 +13,7 @@ import {
     type TestKey,
     type TesterRelease,
 } from '../testing/tester-release.js';
+import { sha256Hex } from './signed-files.js';
 import { FIRST_STATE, writeUpdateState } from './update-state.js';
 import { CHECK_EVERY_MS, FIRST_CHECK_AFTER_MS, RETRY_FAILED_AFTER_MS, Updater } from './updater.js';
 
@@ -29,7 +30,9 @@ const isZip = (url: string) => url.endsWith('-windows.zip?sig=x');
 
 /* The tester's folder with build 2.3.0 running, a fake GitHub, and an
  * updater over them; `publish` signs and serves a release with throwaway keys. */
-function setup(opts: { installed?: string; rootKey?: 'none' } = {}) {
+function setup(
+    opts: { installed?: string; rootKey?: 'none'; floor?: { serial: number; sha256: string } } = {},
+) {
     const updateDir = path.join(appDir, 'update');
     fs.mkdirSync(path.join(appDir, 'app'), { recursive: true });
     fs.writeFileSync(path.join(appDir, 'app', 'mabel.mjs'), '/* 2.3.0 */\n');
@@ -44,11 +47,12 @@ function setup(opts: { installed?: string; rootKey?: 'none' } = {}) {
     const zipFetches: string[] = [];
     /* runs as the zip's download starts */
     const onZip = { run: () => {} };
-    const make = () =>
+    const make = (floor: { serial: number; sha256: string } | null = opts.floor ?? null) =>
         new Updater({
             updateDir,
             installed: opts.installed ?? '2.3.0',
             rootKey: opts.rootKey === 'none' ? null : root.publicKey,
+            floor,
             fetch: net.fetch,
             fetchZip: url => {
                 zipFetches.push(url);
@@ -311,6 +315,7 @@ describe('Updater: the checks, in order', () => {
             updateDir: s.updateDir,
             installed: '2.3.0',
             rootKey: s.root.publicKey,
+            floor: null,
             fetch: url => {
                 if (url === sigUrl && ++sigFetches === 2 && good) s.routes.set(sigUrl, good);
                 return realFetch(url);
@@ -538,6 +543,7 @@ describe('Updater: versions and statements', () => {
             updateDir: s.updateDir,
             installed: '2.4.0',
             rootKey: s.root.publicKey,
+            floor: null,
             fetch: s.net.fetch,
             fetchZip: s.net.fetch,
             now: () => s.clock.now,
@@ -546,6 +552,72 @@ describe('Updater: versions and statements', () => {
         });
         expect(s.staged()).toBe(false);
         expect(restarted.view().status).toEqual({ kind: 'up-to-date' });
+    });
+
+    describe('the lowest statement this build accepts (UPDATES-35)', () => {
+        /* a floor naming some statement of `serial`: not any this world publishes */
+        const floorAt = (serial: number) => ({
+            serial,
+            sha256: sha256Hex(statementFile(serial, newKey().publicKey)),
+        });
+
+        it('UPDATES-35: a fresh install is refused a statement below the floor, before the manifest', async () => {
+            const s = setup({ floor: floorAt(2) });
+            s.publish(testerRelease('2.4.0'), { statement: statementFile(1, s.release.publicKey) });
+            const updater = s.make();
+            await updater.checkNow();
+            expect(updater.view().status).toEqual({ kind: 'refused', reason: 'statement-older' });
+            expect(s.net.requests).not.toContain(MANIFEST);
+        });
+
+        it('UPDATES-35: at the floor another statement is refused, the pinned one is taken', async () => {
+            const world = setup();
+            const pinned = statementFile(2, world.release.publicKey);
+            const floor = { serial: 2, sha256: sha256Hex(pinned) };
+            const s = setup({ floor });
+            s.publish(testerRelease('2.4.0'), {
+                statement: statementFile(2, world.release.publicKey, '2099-12-30'),
+            });
+            const refused = s.make();
+            await refused.checkNow();
+            expect(refused.view().status).toEqual({ kind: 'refused', reason: 'statement-older' });
+
+            const t = setup({ floor });
+            /* the world's release key signs the manifest and the pinned statement names it */
+            t.publish(testerRelease('2.4.0'), { statement: pinned, manifestKey: world.release });
+            const taken = t.make();
+            await taken.checkNow();
+            expect(taken.view().status.kind).toBe('available');
+        });
+
+        it('UPDATES-35: above the floor is taken, and what it raises then outranks the floor, the floor’s own statement too', async () => {
+            const world = setup();
+            const pinned = statementFile(2, world.release.publicKey);
+            const s = setup({ floor: { serial: 2, sha256: sha256Hex(pinned) } });
+            s.publish(testerRelease('2.4.0'), { statement: statementFile(3, s.release.publicKey) });
+            const updater = s.make();
+            await updater.checkNow();
+            expect(updater.view().status.kind).toBe('available');
+            /* the very statement the floor names, offered after serial 3 was seen: older */
+            s.publish(testerRelease('2.4.0'), { statement: pinned, manifestKey: world.release });
+            await updater.checkNow();
+            expect(updater.view().status).toEqual({ kind: 'refused', reason: 'statement-older' });
+        });
+
+        it('UPDATES-35: at the floor’s serial the floor’s statement is the one taken, whatever else was seen there', async () => {
+            const s = setup();
+            const other = statementFile(2, s.release.publicKey, '2099-12-30');
+            s.publish(testerRelease('2.4.0'), { statement: other });
+            await s.make().checkNow();
+            const pinned = statementFile(2, s.release.publicKey);
+            const updater = s.make({ serial: 2, sha256: sha256Hex(pinned) });
+            s.publish(testerRelease('2.4.0'), { statement: pinned });
+            await updater.checkNow();
+            expect(updater.view().status.kind).toBe('available');
+            s.publish(testerRelease('2.4.0'), { statement: other });
+            await updater.checkNow();
+            expect(updater.view().status).toEqual({ kind: 'refused', reason: 'statement-older' });
+        });
     });
 
     it('UPDATES-13: a lower serial, or another statement at the same serial, is refused', async () => {
@@ -818,6 +890,7 @@ describe('Updater: installing', () => {
             updateDir: s.updateDir,
             installed: '2.3.0',
             rootKey: s.root.publicKey,
+            floor: null,
             fetch: s.net.fetch,
             fetchZip: s.net.fetch,
             now: () => s.clock.now,
@@ -1007,6 +1080,7 @@ describe('Updater: a build the launcher put back (UPDATES-25, 26)', () => {
             updateDir: s.updateDir,
             installed: '2.3.0',
             rootKey: s.root.publicKey,
+            floor: null,
             fetch: s.net.fetch,
             fetchZip: s.net.fetch,
             now: () => s.clock.now,

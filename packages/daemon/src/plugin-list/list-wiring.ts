@@ -5,6 +5,7 @@ import type { FetchFn } from '../install/fetch-plugin.js';
 import type { InstallRoutes } from '../install/install-routes.js';
 import type { PluginInstaller } from '../install/installer.js';
 import { KNOWN_PLUGINS } from '../install/known-plugins.js';
+import { BUILT_IN_STATEMENT_FLOOR } from '../updates/statement-floor.js';
 import { updateStatementRecord, type StatementRecord } from '../updates/statement-record.js';
 import { UPDATE_ROOT_KEY } from '../updates/tester-updater.js';
 import { PluginListChecker } from './list-checker.js';
@@ -66,8 +67,8 @@ export function pluginListWiring(o: ListWiringOptions): {
             rootKey: o.rootKey,
             dir: o.dir,
             record,
-            /* this build commits no statement of its own yet: said on purpose (PLUGINS-14) */
-            floor: null,
+            /* the statement this build was made with is the lowest it accepts (UPDATES-35) */
+            floor: BUILT_IN_STATEMENT_FLOOR,
             index: KNOWN_PLUGINS,
             now: o.now,
         },

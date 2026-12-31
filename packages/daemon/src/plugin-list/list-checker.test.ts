@@ -45,7 +45,8 @@ function rig(
     const net = fakeFetch(routes);
     const clock = { now: START };
     const state = { index: over.index ?? true, wanted: over.wanted ?? false, on: over.on ?? true };
-    if (over.published !== false) publishList(routes, { statementKey: root, named: release });
+    if (over.published !== false)
+        publishList(routes, { statementKey: root, named: release, statementSerial: 3 });
     const { checker, record } = pluginListWiring({
         dir,
         updateDir: path.join(dir, 'update'),
