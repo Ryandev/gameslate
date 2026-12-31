@@ -339,3 +339,5 @@ Read before you read the game's actor list, or put enemies or people on a map or
   pin where he is met, and beaten by the last one's mark (Spyro the Dragon, 2026-12-31).
 - **A live enemy and the pin of what he carries don't share a name:** side by side they read as two enemies, one of them beaten. Name the pin
   for the treasure. Look at a new kind of pin at the zoom that shows names (Spyro the Dragon, 2026-12-31).
+- **"Hidden" has more than one form.** For each kind read the state it starts in and where the program clears the mark, not only where it sets it:
+  some wait in the ground with their gauge on, and one mark stays on after they come up (Pikmin 2, 2026-12-31).

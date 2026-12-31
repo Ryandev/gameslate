@@ -530,3 +530,5 @@ Read before you write the plugin's tests.
 - **"Never names a later place" is held to who was beaten in real saves,** not only to the marks of places: a save that had beaten three enemies
   of a cove had never been there. A step being over is no proof of its fight either: find the script that begins it (Breath of Fire IV).
 - **`! grep …` never stops a script under `set -e`.** Write `if grep …; then exit 1; fi`: a commit went on past a failing test (2026-12-31).
+- **Do what Next says and see that it ends.** Leave one thing to do at a time, start from several states, follow Next, and ask for a real goal within a few
+  turns. "Grow more blue Pikmin" passed every test, though what was short has no Onion to grow it (Pikmin 2, 2026-12-31).
