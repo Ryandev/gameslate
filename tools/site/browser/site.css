@@ -1972,8 +1972,9 @@ html:has(.zoom.on) .ud {
     .pg .scene {
         height: calc(var(--u) * 2200);
     }
+    /* a game's own page has no dots or arrows: the next picture shows at the side */
     .one-game .pg {
-        flex-basis: 92%;
+        flex-basis: 88%;
     }
     .pg .mon {
         bottom: calc(var(--u) * 1200);
@@ -1995,6 +1996,14 @@ html:has(.zoom.on) .ud {
     .pg .duo .phon {
         left: calc(var(--u) * 285);
         width: calc(var(--u) * 940);
+    }
+    .one-game .pg .duo .phon {
+        left: calc(var(--u) * 55);
+    }
+    /* its word stays under the phone */
+    .one-game .pg:has(.duo) figcaption {
+        width: calc(100% * 940 / 1510);
+        margin-left: calc(100% * 55 / 1510);
     }
     .notes dl,
     .sub,

@@ -20,6 +20,7 @@ const PICTURE_KB = 300;
 const SEEN_SHARE = 0.5;
 /* the least WCAG 2.2 asks for (2.5.8); two such lines in a row share what is between them */
 const FINGER_PX = 24;
+const NEXT_PX = 16;
 
 const comes = (page, question, arg) =>
     page
@@ -181,6 +182,17 @@ async function checkWindow(page, at, expect) {
     expect(inside !== null && left, `SITE-45: ${at}: the window's own step stays when it closes`);
 }
 
+/** SITE-43: a game's own page has no dots or arrows, so a part of the next picture says there is one. */
+export async function checkNextSeen(page, at, expect) {
+    const seen = await page.evaluate(() => {
+        const right = document.querySelector('.one-game .gt').getBoundingClientRect().right;
+        const next = document.querySelectorAll('.one-game .pg')[1];
+        const device = [...next.querySelectorAll('.dev')].find(d => d.getClientRects().length > 0);
+        return Math.round(right - device.getBoundingClientRect().left);
+    });
+    expect(seen >= NEXT_PX, `SITE-43: ${at}: ${seen}px of the next picture show at the side`);
+}
+
 /** The front page as it was opened, before anything has scrolled it. */
 export async function checkPhone(page, at, expect) {
     await checkFetched(page, at, expect);
@@ -220,6 +232,8 @@ async function main(folder) {
                 const page = await context.newPage();
                 await page.goto(siteUrl(server));
                 await checkPhone(page, `${engine} at ${viewport.width}px`, expect);
+                await page.goto(new URL('games/doom/', siteUrl(server)).href);
+                await checkNextSeen(page, `${engine} at ${viewport.width}px`, expect);
                 await context.close();
             }
             await browser.close();
