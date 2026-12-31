@@ -18,6 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { DEMO_PLUGIN } from './demo-snapshot.mjs';
+import { placeApp, sayingWhatShows } from './site/open-app.mjs';
 import { DEVICES, SHOTS, shotFile, shotProblems, textInPicture } from './site/shots.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -26,6 +27,7 @@ const OUT = path.join(DIST, 'shots');
 /* the map is built in the browser from the WAD: the demo's own limit, and a margin */
 const MAP_MS = 210_000;
 const SETTLE_MS = 1500;
+const FIRST_LEVEL = 'E1M1: OUTER PRISON';
 /* a tablet is drawn smaller on the page than a phone is, so its picture needs less */
 const SHARPNESS = { phone: 2, tablet: 1.5 };
 const TYPES = {
@@ -91,20 +93,15 @@ const browser = await chromium.launch();
 async function openApp(device, size) {
     const page = await browser.newPage({ viewport: size, deviceScaleFactor: SHARPNESS[device] });
     await page.goto(`${base}?stage`);
-    await page.evaluate(({ width, height }) => {
-        const app = { left: 0, top: 0, width, height };
-        const type = 'mabel-stage:layout';
-        window.postMessage(
-            { type, app, game: { ...app, width: 0, height: 0 } },
-            window.location.origin,
-        );
-    }, size);
-    await page.locator('html[data-stage="placed"][data-app="ready"]').waitFor({ timeout: MAP_MS });
+    await sayingWhatShows(page, 'the page to take its layout', placeApp(page, size, MAP_MS));
+    const ready = page.locator('html[data-stage="placed"][data-app="ready"]');
+    await sayingWhatShows(page, 'the app to be ready', ready.waitFor({ timeout: MAP_MS }));
     /* the first level draws as soon as its part is built (MAP-52), well before the build ends */
-    await page
-        .locator('[data-testid=demo-loading]')
-        .waitFor({ state: 'detached', timeout: MAP_MS });
-    await page.getByText('E1M1: OUTER PRISON').first().waitFor({ timeout: MAP_MS });
+    const loading = page.locator('[data-testid=demo-loading]');
+    const gone = loading.waitFor({ state: 'detached', timeout: MAP_MS });
+    await sayingWhatShows(page, 'the loading list to go', gone);
+    const level = page.getByText(FIRST_LEVEL).first();
+    await sayingWhatShows(page, `"${FIRST_LEVEL}"`, level.waitFor({ timeout: MAP_MS }));
     return page;
 }
 

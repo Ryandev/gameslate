@@ -268,3 +268,7 @@ None. No page has a form, stores anything or loads anything from another address
   nothing written. Nothing there is run, and no key is needed, so a pull request's page has them too. Only the
   tabs' pictures were agreed: with no list of games' own (`pictures.json`) no game but Doom has a
   gallery (SITE-26). _(the maintainer, 2026-12-30)_
+- **SITE-39** The tool that takes the front page's pictures tells the demo page where the app goes only once the
+  page listens, however late its `demo-data.json` comes. _(the lead session, 2026-12-31: sent once as the page had
+  loaded, the layout was lost whenever that file came later, and the site couldn't be published)_
+- **SITE-40** A wait of that tool that runs out says what it waited for, how far the page was, and the words on it.
