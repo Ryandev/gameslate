@@ -61,7 +61,7 @@ export class FirstStartInstall {
 
     /** Reads the choice and tries every wanted plugin. It never throws: a failure is kept at the
      * plugin (PLUGINS-64). */
-    async start(): Promise<void> {
+    async start(afterChoice: () => void = () => {}): Promise<void> {
         try {
             await this.installer.adoptChoice(this.file);
         } catch (e) {
@@ -71,8 +71,10 @@ export class FirstStartInstall {
                 'the installer choice was not read: %s',
                 e instanceof Error ? e.message : String(e),
             );
+            afterChoice();
             return;
         }
+        afterChoice();
         for (const id of Object.keys(this.installer.wanted())) {
             if (this.stopped) return;
             /* its outcome is kept at the plugin and planned for by `attempt` itself */
