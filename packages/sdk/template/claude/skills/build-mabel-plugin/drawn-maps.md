@@ -89,6 +89,8 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
   differently (2026-12-31).
 - **Two lists of one kind side by side in a format: prove with numbers which is which before drawing.** The wrong one of Spyro's two colours a
   corner looked "a little strong" in 18 levels, and only the darkest gave it away. Through the picture one list gives the other, not the other way round (2026-12-31).
+- **A strange tile on water (a number, an arrow, a letter) is a picture the game copies in as it runs:** look for the list of copies in the map's header. It stood in 103 of
+  Breath of Fire IV's maps, and no test could see it (2026-12-31).
 - **Compare the drawing with the live position on every map and in every room, not a few:** one building stood 174 m
   off. After a change to how a map is drawn, compare every floor before and after, and photograph the places the
   measure says lost most (Silent Hill, 2026-12-30).

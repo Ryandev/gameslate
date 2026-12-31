@@ -251,8 +251,8 @@
 - **MISSIONS-42** The walkthrough's next step is a big picture card. Behind its words sits the
   piece of the step's place's own map (the Render picture) around the step's pin; in front, at the
   right, who or what the step is about (MISSIONS-44); with nobody to show, a gold ring marks the
-  spot; a step with no pin but a known place gets that place's whole map, no ring. A dark fade
-  under the words keeps them readable. On a phone the picture is on top and
+  spot; a step with no pin but a known place gets that place's whole map, no ring (MISSIONS-75). A
+  dark fade under the words keeps them readable, where the picture is under them (MISSIONS-76). On a phone the picture is on top and
   the words under it. However long the directions, "Next" keeps the space above it that the last
   line has below: the card grows. _(the maintainer, 2026-12-26, #731: Missions is "a bit of a slab of text";
   sketched and approved: "looks good, I'm happy with that")_
@@ -427,3 +427,15 @@
 - **MISSIONS-74** Narrows MISSIONS-13: on Main Quests an area with no objectives draws no objectives card when other sections
   (main missions or a main timeline) stand on the page; with nothing else on the page the card stays and says "No objectives
   here yet". _(#1282, 2026-12-31: Pikmin 2 opened Missions on an empty box above eight sections)_
+- **MISSIONS-75** A step's picture with no spot (before Show how, or a step with no pin) shows all of its place that is
+  drawn for this player, as large as fits and with a little air, never the middle of the floor's picture: that is often
+  margin, or rooms not found yet, and looked like an empty dark card. On a floor that holds rooms back the size and place
+  of the picture come from the rooms the Map draws now, and nothing else, so it tells no more than the Map; a floor that
+  holds nothing back is fitted to all its drawing holds. The floor's own size has no part in it: a room not found, added
+  to a floor, leaves the picture as it was. While the floor's drawing is read the picture's box waits empty; one that can't
+  be read, or holds nothing to measure, leaves the whole floor's picture inside the box, where nothing is held back. With
+  none of the rooms drawn, or found rooms that can't be measured, it is SPOILERS-85's stand-in, as before.
+  _(2026-12-31: Metroid Prime's Next card was black at the frigate's start, its first room being a tenth of the picture)_
+- **MISSIONS-76** On a wide screen that picture stands at the card's right, clear of the words, and has no shade over it; on
+  a phone it stands above them, shaded only at its foot. _(2026-12-31: on an iPad a whole place lay under the shade that
+  keeps the words readable, and couldn't be made out)_

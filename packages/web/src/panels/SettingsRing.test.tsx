@@ -1,31 +1,17 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SETTINGS_PAGES } from '../settings/settings-route.js';
+import { appSheets, readSheet } from '../testing/appSheets.js';
 import { render } from '../testing/render.js';
 import { settingsProps } from '../testing/settingsProps.js';
 import { SettingsPage } from './SettingsPage.js';
 
 /* STEAMENTRY-03: the ring on the control in focus is 3 px on every control of every Settings page,
- * whatever later rule in the stylesheets the app loads (main.tsx, in its order) also names it */
+ * whatever later rule in the stylesheets the app loads (app-styles.ts, in its order) also names it */
 
-const SHEETS = [
-    '../styles.css',
-    '../widgets/guide.css',
-    '../widgets/step-pictures.css',
-    '../manual/manual.css',
-    '../pad/pad.css',
-    './settings-shell.css',
-    './ai-setup.css',
-    './settings-plugins.css',
-    './needs-you.css',
-    './settings-share.css',
-];
-
-const load = (files: readonly string[]) => {
+const load = (sheets: readonly string[]) => {
     const style = document.createElement('style');
-    style.textContent = files.map(f => readFileSync(path.resolve(__dirname, f), 'utf8')).join('\n');
+    style.textContent = sheets.map(readSheet).join('\n');
     document.head.append(style);
 };
 beforeEach(() => {
@@ -56,8 +42,8 @@ const bandOf = (ring: Element | null, inside: unknown): boolean => {
 
 describe('the focus ring is 3 px on every Settings page (STEAMENTRY-03)', () => {
     it.each([null, ...SETTINGS_PAGES])('STEAMENTRY-03: %s', async place => {
-        /* jsdom applies the rules in the order of the sheets, as the app loads them (main.tsx) */
-        load(SHEETS);
+        /* jsdom applies the rules in the order of the sheets, as the app loads them */
+        load(appSheets());
         const r = render(<SettingsPage {...settingsProps()} />, { attached: true });
         window.location.hash = place === null ? '' : `#settings/${place}`;
         await act(async () => {
@@ -94,18 +80,8 @@ describe('the focus ring is 3 px on every Settings page (STEAMENTRY-03)', () => 
 describe('no other rule draws a different ring (STEAMENTRY-03)', () => {
     it('STEAMENTRY-03: every focus rule of the Settings sheets and the choice rows that draws an outline is the one 3 px ring', () => {
         const rules: Array<{ sel: string; body: string }> = [];
-        for (const f of [
-            './settings-shell.css',
-            './ai-setup.css',
-            './settings-plugins.css',
-            './needs-you.css',
-            './settings-share.css',
-            '../styles.css',
-        ]) {
-            const css = readFileSync(path.resolve(__dirname, f), 'utf8').replace(
-                /\/\*[\s\S]*?\*\//g,
-                '',
-            );
+        for (const sheet of appSheets()) {
+            const css = readSheet(sheet).replace(/\/\*[\s\S]*?\*\//g, '');
             for (const m of css.matchAll(/([^{}@]+)\{([^{}]*)\}/g))
                 rules.push({ sel: m[1] ?? '', body: m[2] ?? '' });
         }

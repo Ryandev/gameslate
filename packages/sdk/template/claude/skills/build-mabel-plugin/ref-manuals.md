@@ -467,3 +467,13 @@ Read when you write a walkthrough, a Ref manual or hint text.
 - **An id in `inventory` that no layout shows is listed under Gear by its inner name** ("Person 1"): send it as a flag instead (EarthBound, 2026-12-31).
 - **An enemy's "Where" can't be held back line by line:** name only places the story has reached by the time the enemy is named. Hold each word on elements to the
   game's own table: a guide was wrong four times (Final Fantasy VIII, 2026-12-31).
+- **Next reads a step's `done`, never its `revealWhen`:** it lands on the first step not done, held back or not. Say what shuts the way in the step's own words
+  (Spyro 2, 2026-12-31).
+- **A step that ends on being somewhere ends at that place's first room,** which may lie before the door the step is about: end it on a room behind the thing it
+  tells the player to do. One that ends on a thing held needs a mark that stays once a script takes the thing, and "has the copy" isn't "has read it": ask which
+  mark the next scene looks for. Go over every such step, not the one reported: Resident Evil 3 had one reported and five found, Soul Reaver two of
+  twelve (2026-12-31).
+- **What can be missed goes in Side Quests with `failed`,** not on Ref cards: hidden before its time, open, then ticked or missed. Two "While you can" cards read
+  "Not seen yet" for good (Breath of Fire IV, 2026-12-31).
+- **A review or a brief never repeats a facts-only source's words.** It names the place by its id or coordinates and the file to check. Five sentences came in through a
+  finding that quoted them. Run `overlap` on each text commit before its review (Breath of Fire IV, 2026-12-31).

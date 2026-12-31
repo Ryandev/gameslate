@@ -56,7 +56,7 @@ Mabel is public, so data goes in three tiers:
   limit, a health maximum or a cap a code doubles (Banjo-Kazooie's eggs 100/200, feathers 50/100)
   is a rule the player reads off the screen, not a copied asset. Copied assets (graphics, models,
   audio, text dumps) and the gameplay tables above stay local.
-- **Pad drawings are ours, or traced from a source whose licence allows it and that is credited (the N64's outline: `THIRD_PARTY_NOTICES.md`): no logo, no maker's name or colours.** The four PlayStation
+- **Pad drawings are ours, or traced from a source whose licence allows it and that is credited (each pad's outline: `THIRD_PARTY_NOTICES.md`): no logo, no maker's name or colours.** The four PlayStation
   shapes only label buttons, never decorate. Why: a pad's look and marks are its maker's (#537,
   2026-12-25).
 - Registry data lives in the plugin repos, never in the engine, so a takedown of one game can't take
@@ -69,7 +69,8 @@ Mabel is public, so data goes in three tiers:
   core #427. **Six games since 2026-12-30 (the maintainer):** Silent Hill, Final Fantasy VII and Chrono
   Trigger too, only the front page's eight tab pictures, in `mabelguide/site-pictures` (SITE-38). **Twelve
   games' pages since 2026-12-31 (the maintainer, having seen them: "sure, upload those images"):** nine
-  pictures each, the games of `tools/site/game-pictures.json` and no other without a new yes. Why
+  pictures each, and four more games the same day ("sheet-4.png looks ok"): the games of
+  `tools/site/game-pictures.json` and no other without a new yes. Why
   apart: in 2024 GitHub answered a notice about one project's picture and sound
   folders by removing the whole repository and its forks.
 

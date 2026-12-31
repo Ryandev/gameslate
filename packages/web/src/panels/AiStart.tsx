@@ -23,6 +23,8 @@ export interface AiStartProps {
     /** counts the test question like any reply (SETTINGS-11) */
     onReplyUsage: OnReplyUsage;
     onStartChat: () => void;
+    /** the player hid Chat: Start chatting is not drawn (SETTINGS-868) */
+    chatTabHidden: boolean;
 }
 
 /** One short question, asked only when the player taps: "Connected", or the provider's own words.
@@ -101,20 +103,24 @@ export function AiStart(props: AiStartProps) {
         );
     return (
         <div className="ai-start-block" ref={root}>
-            <button
-                type="button"
-                className="ai-wide-btn ai-start is-main"
-                disabled={!done}
-                onClick={() => {
-                    /* saving what was typed is all that is wanted here */
-                    void props.commit();
-                    props.onStartChat();
-                }}
-            >
-                Start chatting
-            </button>
-            {done && !props.gameRunning && (
-                <p className="ai-small">Chat opens once a game is running.</p>
+            {!props.chatTabHidden && (
+                <>
+                    <button
+                        type="button"
+                        className="ai-wide-btn ai-start is-main"
+                        disabled={!done}
+                        onClick={() => {
+                            /* saving what was typed is all that is wanted here */
+                            void props.commit();
+                            props.onStartChat();
+                        }}
+                    >
+                        Start chatting
+                    </button>
+                    {done && !props.gameRunning && (
+                        <p className="ai-small">Chat opens once a game is running.</p>
+                    )}
+                </>
             )}
             {done && <TestQuestion shown={shown} onTest={() => start(props.commit())} />}
         </div>

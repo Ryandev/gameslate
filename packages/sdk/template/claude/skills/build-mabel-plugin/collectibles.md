@@ -493,6 +493,7 @@ leave the placeholders out of the names, and prove each one with an unequip in a
   near it, using only what every spoiler level may show (mabelguide-ps1, 2026-12-26).
 - **Print a list's words before building the maps that carry them,** at their longest and beside the row's
   buttons on a phone: a build cost six minutes to show an overflow (2026-12-26).
+  Text is never cut to fit: the build stops, and a test runs the longest real one (Final Fantasy VIII, 2026-12-31).
 - **An item's card names its pin's place wherever the player stands** ("On the map in ..."): put the
   condition that the place is reached on each of the entry's `pins`, beside what else that pin waits for.
   With none reached there is no button, so the list needs no last entry (2026-12-26).

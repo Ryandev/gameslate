@@ -620,6 +620,13 @@ Script the route per game as inputs plus checks, such as "Start until game state
 - **Before the PC's turn, start the kit's own program there once with a harmless command,** remove an old "my turn is over" file, and have every wait give up on a frozen picture: four starts were refused
   in 28 seconds by a bundle nobody had loaded. In the run, stand in every screen a player can open: only that shows a menu no source names
   (EarthBound, Pikmin, Breath of Fire IV, 2026-12-31).
+- **Getting somewhere blind:** hold one direction into a corner and slide along the walls; walk by the game's own way points where it has them, or by a grid of the
+  ground's heights from the disc; walk on with one list of presses while a second keeps attacking. A long climb drifts, so start from a save beyond it: in a finished
+  one every way is open (Breath of Fire IV, Pikmin 2, Spyro the Dragon, Spyro 2, 2026-12-31).
+- **A run counts as play only when Mabel's phase says so, or its picture was looked at:** "played 200 s, pictures change" was a menu, a game over and a save question. Watch for a
+  freeze by whether any of the game's memory changes, for a counter stands still in menus (Pikmin 2, 2026-12-31).
+- **To show Next moving on, ask first what Next names on that save:** run the reader over it. Then print which bits changed between the two memories before writing what ticked: one
+  of two "ticks" was only remembered from a picture (Pikmin, Breath of Fire IV, 2026-12-31).
 - **A save edited in place starts a run anywhere:** its room, spot and story number changed and its sums made again put each moment under a minute from
   a cold start (Metal Gear Solid, Paper Mario, Resident Evil 4, Super Metroid, by 2026-12-31). Make one for each question. Trust it for where things are read, not
   for what it holds: a story number set back leaves a late game's other marks behind. Read how the game itself gets into a state before
@@ -791,6 +798,8 @@ What made its pictures wrong on 2026-12-26:
 - **A before and after sheet is cut from the build being released,** never from an earlier set. Have the
   script refuse an identical pair and an after from another build: five of eight pairs were stale.
 - **Check something that moves** before calling a picture current: the same memory can sit under an old one.
+- **The sheet itself says what was changed in a save,** and each caption how far apart the game's picture and the app's are: a changed save was judged as a plain
+  one (Pikmin, 2026-12-31).
 
 **Before filing a fault in a shared tool or test,** read the newest template and `main`'s history: it
 may be fixed there and only need a sync.

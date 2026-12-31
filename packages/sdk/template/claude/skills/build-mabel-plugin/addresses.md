@@ -24,6 +24,9 @@ Read for any game whose state is read from memory, before you look for or write 
 
 An unknown build means refuse to attach, never "try the nearest offsets".
 
+**Look for the program's own table of addresses before trusting a stride:** another party's list lay behind each of what a source called four lists of 128
+(Breath of Fire IV, 2026-12-31).
+
 **Declare the same builds in the manifest**, each with what the player knows it as (the
 executable's file name or the ROM's title) and, since contract 5, its `kind`:
 

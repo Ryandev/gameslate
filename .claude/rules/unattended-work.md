@@ -282,6 +282,11 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
 - **After a scripted edit, read `git diff --stat` before anything else**, and match both ends of a cut
   by text that occurs once. Why: a cut in a stylesheet whose end mark was found too late took out
   3,100 lines, and only the numbers showed it (2026-12-29).
+- **A worktree is one agent's:** before using one that is there, check that no job runs in it (its owner's note, `git worktree list`, a
+  build log being written), or make your own. Why: on 2026-12-31 a lessons branch was checked out in a folder where a page test
+  was waiting to build, which would have passed on code without the change.
+- **`! grep …` never stops a script under `set -e`:** write `if grep …; then exit 1; fi`, or read the test's own exit code. One went on to
+  commit with a test failing (2026-12-31).
 - **`set -e` typed into an agent's shell tool does nothing**: the tool runs the command inside a list, where
   the shell ignores it, so the lines after a failure still run. Put steps that depend on each other in a
   script file and run it with `bash`, or join them with `&&`. Start the file with `set -eo pipefail`: a pipe to `tail`

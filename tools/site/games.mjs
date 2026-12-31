@@ -4,7 +4,22 @@
  * one table kept by hand is what no record says yet: the system a plugin's games are for, what they
  * run in, and where to get that. A record's own name for a game wins over it.
  */
-import { FEATURE_LIST, supportGroups, supportStars } from './sdk.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import { FEATURE_LIST, supportGroups, supportStars, worksWhere } from './sdk.mjs';
+
+const DAEMON = path.resolve(import.meta.dirname, '../../packages/daemon/src');
+const json = file => JSON.parse(fs.readFileSync(path.join(DAEMON, file), 'utf8'));
+/* every build of the pinned plugins' manifests, by its id: the program's name says its system */
+const MANIFEST_BUILDS = new Map(
+    Object.values(json('install/known-plugins.json').plugins).flatMap(p =>
+        p.manifest.games.flatMap(g => g.builds.map(b => [b.id, b])),
+    ),
+);
+/* the core's own list of the PC programs it reads on Windows */
+const WINDOWS_BUILDS = new Set(json('attach/windows-programs.json').map(p => p.buildId));
+/* the one console whose emulators the app reads on Windows, while it reads any (SITE-11) */
+const WINDOWS_CONSOLE = 'PlayStation';
 
 const EMULATORS = {
     RetroArch: { emulator: true, links: [['Get RetroArch', 'https://www.retroarch.com/']] },
@@ -152,7 +167,7 @@ const slugOf = s =>
 /** Whether Windows reads this entry: a build of it was seen there, or its system's reader runs there. */
 const windowsRow = (entry, readsEmulators) => {
     if (entry.rows.some(r => r.system === 'Windows')) return null;
-    const testing = entry.system === 'PlayStation' && readsEmulators;
+    const testing = entry.system === WINDOWS_CONSOLE && readsEmulators;
     return {
         version: 'Any',
         system: 'Windows',
@@ -160,6 +175,15 @@ const windowsRow = (entry, readsEmulators) => {
         level: 'off',
         tested: testing ? 'In testing' : 'Missing',
     };
+};
+
+/** Whether its one way onto Linux is a Windows program, which Proton runs (SITE-48). */
+const throughProton = builds => {
+    const where = worksWhere(
+        builds.flatMap(b => MANIFEST_BUILDS.get(b.id) ?? []),
+        id => WINDOWS_BUILDS.has(id),
+    );
+    return where !== undefined && where.includes('proton') && !where.includes('linux');
 };
 
 function entryOf(game, { system, runsIn, title, builds, links }, readsEmulators) {
@@ -183,6 +207,7 @@ function entryOf(game, { system, runsIn, title, builds, links }, readsEmulators)
     const missing = windowsRow(entry, readsEmulators);
     if (missing) entry.rows.push(missing);
     entry.windows = missing?.tested ?? (builds.some(runsOnWindows) ? 'In testing' : 'Missing');
+    entry.proton = throughProton(builds);
     return entry;
 }
 
@@ -226,6 +251,12 @@ function entriesOf(plugin, game, readsEmulators) {
     return entries;
 }
 
+const gamesIn = entries => new Set(entries.map(e => e.gameId)).size;
+
+/** Where Mabel reads this entry, in words: "Windows and Linux", "Linux, through Proton". */
+export const readOn = ({ windows, proton }) =>
+    `${windows === 'Missing' ? '' : 'Windows and '}Linux${proton ? ', through Proton' : ''}`;
+
 /** The list: `systems` with their entries, most stars first, and `count`, each game once. */
 export function siteGames(support, { readsEmulators }) {
     const entries = support.plugins.flatMap(p =>
@@ -237,7 +268,7 @@ export function siteGames(support, { readsEmulators }) {
             .filter(e => e.system === system)
             .sort((a, b) => b.stars - a.stars || a.title.localeCompare(b.title)),
     })).filter(s => s.entries.length > 0);
-    return { systems, entries, count: new Set(entries.map(e => e.gameId)).size };
+    return { systems, entries, count: gamesIn(entries) };
 }
 
 /** The PC games Windows reads, each with its versions: the builds a record says ran there and were checked. */
@@ -262,5 +293,5 @@ export const inWords = list =>
 /** What Windows reads, in words: the emulators' games only while the app does read them. */
 export function windowsReads(support, { readsEmulators }) {
     const ports = windowsPcGames(support).map(g => g.name);
-    return inWords([...(readsEmulators ? ['PlayStation games'] : []), ...ports]);
+    return inWords([...(readsEmulators ? [`${WINDOWS_CONSOLE} games`] : []), ...ports]);
 }

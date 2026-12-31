@@ -193,6 +193,10 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
 - **DEMO-06** The AI chat is off: the chat panel and Settings → Chat AI say so and offer no
   question box, no suggested questions, no setup links and no field for a key, so no key is ever
   stored on the shared origin; the app's ask buttons (inventory, missions, the map) post nothing either. Nothing else in the app changes; outside the demo page the chat is as it was.
+- **DEMO-80** Every page of the app is drawn here as on the PC, Settings and the pages inside it too: both entries take the app's
+  sheets from one file (`app-styles.ts`), and the only other sheet is the demo's own. This page keeps the cog (DEMO-06 says
+  what Chat AI tells there); only the front page's stage has none (SITE-25). Why: the demo's own list lacked seven sheets,
+  so Settings was a list of bare links on a phone and a tablet. Found 2026-12-31.
 - **DEMO-24** The page links how to install Mabel (in the hero) and the latest release (in the footer). A film slot
   (`hero/hero.mp4`, from `MABEL_HERO_VIDEO` at build) appears only when the build has one, with
   no autoplay and no preload, and the page's data says whether there is one so no request is made to find out; a build without one shows no slot, as it is built until a film is

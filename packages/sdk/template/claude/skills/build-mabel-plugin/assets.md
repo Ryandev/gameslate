@@ -420,6 +420,8 @@ bundles; a package without a licence file fails the build) and copies the repo's
     cure that helped in Node did nothing there. Profile first: the part blamed was a sixth of it.
   - Slow there: map keys above 31 bits, unpacking arrays in inner loops, a function call or a queue entry per byte or pixel. A timed log piped
     through `sed` needs `sed -u`, or its lines come late with wrong times.
+  - Before a long build waits for its turn, start it once on a disc that isn't there: a core too old for the plugin, or no `node` on the path, cost 44 minutes in
+    the queue (Final Fantasy VIII, 2026-12-31).
 - **A game's disc must be copied where the player keeps their discs before its maps can build,** every disc of a set, as a file and not a symbolic link,
   which `extract-assets` doesn't follow. Do it before anyone is asked to look, and check that it is the region and dump the asset step accepts: Perfect
   Dark 0.5.9 took only the US ROM, and the PC has the European one (2026-12-31).

@@ -670,5 +670,193 @@
         "alt": "The Manual, open at the bosses."
       }
     }
+  },
+  "2ship2harkinian": {
+    "credit": "The Legend of Zelda: Majora’s Mask © Nintendo, running in 2 Ship 2 Harkinian",
+    "game": {
+      "file": "2ship2harkinian-game.webp",
+      "sha256": "ca8db11e4344979ab8788517afad48cd8932be2202b2e94ee05197f4c2582583",
+      "alt": "Link beside a green Chuchu on the Road to Southern Swamp."
+    },
+    "map": {
+      "tablet": {
+        "file": "2ship2harkinian-map-tablet.webp",
+        "sha256": "78f803cb6bc562cba629cbeebb7a76d614510855aadaee83144a38cd73f14db5",
+        "alt": "The Map of the Road to Southern Swamp: Link’s arrow with a Chuchu beside him, named and with its health."
+      },
+      "phone": {
+        "file": "2ship2harkinian-map-phone.webp",
+        "sha256": "6ec9bcef3fc6c0d4f5f322eb21b4f5392a53e3bf1e39c33145e80b32c0fdf103",
+        "alt": "The Map of the Road to Southern Swamp: Link’s arrow with a Chuchu beside him, named and with its health."
+      }
+    },
+    "items": {
+      "tablet": {
+        "file": "2ship2harkinian-items-tablet.webp",
+        "sha256": "7ae00efa5c52fe36a397bd5cbec7244b74e1891705f982f19261d1e538449868",
+        "alt": "Items: three hearts, with the Ocarina, sword and shield lit and what is still to find in the dark."
+      },
+      "phone": {
+        "file": "2ship2harkinian-items-phone.webp",
+        "sha256": "b9af0caff1bc14c8ea29b57bdbe71363e73da06e7ef469c95afbb15415ab2d2e",
+        "alt": "Items: three hearts, with the Ocarina, sword and shield lit and what is still to find in the dark."
+      }
+    },
+    "missions": {
+      "tablet": {
+        "file": "2ship2harkinian-missions-tablet.webp",
+        "sha256": "d57e0179844265e19d92f036743488c419e5d92b60b550f26a9c28177e8e430f",
+        "alt": "Missions: next is the way south to the swamp, with what to do there."
+      },
+      "phone": {
+        "file": "2ship2harkinian-missions-phone.webp",
+        "sha256": "d26d8a10d6976a5e259348ee8f4b76324e069b97c1380bfe6848f70c203ccd77",
+        "alt": "Missions: next is the way south to the swamp, with what to do there."
+      }
+    },
+    "manual": {
+      "tablet": {
+        "file": "2ship2harkinian-manual-tablet.webp",
+        "sha256": "fb24fd97fe9cef6657f20e071a912a83579071582ca980eca13893af2f8abb3d",
+        "alt": "The Manual, open on the Chuchu: its picture, where it is found and how to beat it."
+      },
+      "phone": {
+        "file": "2ship2harkinian-manual-phone.webp",
+        "sha256": "34fa977e9478278684875695712b83c26db4b8da67c0ba87bdb0352a9738cced",
+        "alt": "The Manual, open on the Chuchu: its picture, where it is found and how to beat it."
+      }
+    }
+  },
+  "demons-souls": {
+    "credit": "Demon’s Souls © Sony Interactive Entertainment",
+    "game": {
+      "file": "demons-souls-game.webp",
+      "sha256": "488869429796e31b5f4d893362a79607b2ab0e323062d597bcb77d1efa6e59c1",
+      "alt": "A knight faces two soldiers on the bridge of the Boletarian Palace."
+    },
+    "map": {
+      "tablet": {
+        "file": "demons-souls-map-tablet.webp",
+        "sha256": "29d2bf728a67b3fafd502e0feee740490beb392c05a23c616cd71c8e6b8f0976",
+        "alt": "The Map of the Boletarian Palace: the player’s arrow on the bridge, the enemies round it with their health, treasures and the Archstone."
+      },
+      "phone": {
+        "file": "demons-souls-map-phone.webp",
+        "sha256": "494a1bf7b7c94eeca4840d480e038e926466ea91a0a4578e8d7e65f75e0b80ed",
+        "alt": "The Map of the Boletarian Palace: the player’s arrow on the bridge, the enemies round it with their health, treasures and the Archstone."
+      }
+    },
+    "items": {
+      "tablet": {
+        "file": "demons-souls-items-tablet.webp",
+        "sha256": "7ad1b0bfbb7fc51d6847b2030185231fc1a3310ed28eef0ddbe97b269a4b63e5",
+        "alt": "Items: Soul Level 33, 2140 souls, full HP, and each stat."
+      },
+      "phone": {
+        "file": "demons-souls-items-phone.webp",
+        "sha256": "44dc564befdf0ae4d522e26646d4d9640d35a705166f27abaf5db48eb83aad6b",
+        "alt": "Items: Soul Level 33, 2140 souls, full HP, and each stat."
+      }
+    },
+    "missions": {
+      "tablet": {
+        "file": "demons-souls-missions-tablet.webp",
+        "sha256": "585ba2dd368832d7c1421f7d42013e66a1bccd57198748be8f962c2c7afd2a2c",
+        "alt": "Missions: next is Stonefang Tunnel, with how to get there from the Nexus."
+      },
+      "phone": {
+        "file": "demons-souls-missions-phone.webp",
+        "sha256": "3b4fb86fe84bfe66413b5a642aa5302644ea6eb469c8f91c9e4a6dc6cc73d59c",
+        "alt": "Missions: next is Stonefang Tunnel, with how to get there from the Nexus."
+      }
+    },
+    "manual": {
+      "tablet": {
+        "file": "demons-souls-manual-tablet.webp",
+        "sha256": "174240c2895b50ea8b71612a6ba6a373611ad5e0b8cfb6b6c39bda80ad20a376",
+        "alt": "The Manual, open at the backstory."
+      },
+      "phone": {
+        "file": "demons-souls-manual-phone.webp",
+        "sha256": "d9c4e54a07ee2828354565751d66abff640500344f880d5053cd02de1b0dd312",
+        "alt": "The Manual, open at the backstory."
+      }
+    }
+  },
+  "sonic-adventure": {
+    "credit": "Sonic Adventure © SEGA",
+    "game": {
+      "file": "sonic-adventure-game.webp",
+      "sha256": "41ed7a95916933cc2c0a3614ea3c4c2841b1601c8fce30d53d3dbaf62428ddde",
+      "alt": "Sonic and Tails run along the beach of Emerald Coast towards a row of rings."
+    },
+    "map": {
+      "tablet": {
+        "file": "sonic-adventure-map-tablet.webp",
+        "sha256": "db0c1fe49cf822addf37919b8df0fda0675e6945640bdea6ba0f284e2c4cbb82",
+        "alt": "The Map of Emerald Coast: Sonic’s arrow at the start of the beach, and each robot ahead by name."
+      },
+      "phone": {
+        "file": "sonic-adventure-map-phone.webp",
+        "sha256": "7701c5f5fbd6001c3820b1b772ff040a3136f83d18da879307f07b8cad84869b",
+        "alt": "The Map of Emerald Coast: Sonic’s arrow at the start of the beach, and each robot ahead by name."
+      }
+    },
+    "items": {
+      "tablet": {
+        "file": "sonic-adventure-items-tablet.webp",
+        "sha256": "eb7e2eaa641bf16f8151b79498089694fc3a7ce19d0bce76dd5ca2671c205b83",
+        "alt": "Items: rings, lives, time, 37 of 130 emblems, and each character’s upgrades."
+      },
+      "phone": {
+        "file": "sonic-adventure-items-phone.webp",
+        "sha256": "97e88069669498a607c9a9fa374484e3f1dbf62111b077ffd9bea29216b1f60d",
+        "alt": "Items: rings, lives, time, 37 of 130 emblems, and each character’s upgrades."
+      }
+    }
+  },
+  "paper-mario-ttyd": {
+    "credit": "Paper Mario: The Thousand-Year Door © Nintendo",
+    "game": {
+      "file": "paper-mario-ttyd-game.webp",
+      "sha256": "a5a4d05149f66032dbf0e1fe88a28652c1fb6f63982be9d57efdb50fee19bd46",
+      "alt": "Mario and Goombella on a ledge outside a castle."
+    },
+    "map": {
+      "tablet": {
+        "file": "paper-mario-ttyd-map-tablet.webp",
+        "sha256": "36245a7f33984659176d92c7e68aacbbc857b73871b5e4f2c309ac11f068fcec",
+        "alt": "The Map of Hooktail Castle’s tower bridge: Mario’s arrow on the ledge, with the save block, the heart block and the way up the tower."
+      },
+      "phone": {
+        "file": "paper-mario-ttyd-map-phone.webp",
+        "sha256": "c19619d42aaa17da26fca2614018e24f00dda279590d5501f4919356a2443207",
+        "alt": "The Map of Hooktail Castle’s tower bridge: Mario’s arrow on the ledge, with the save block, the heart block and the way up the tower."
+      }
+    },
+    "items": {
+      "tablet": {
+        "file": "paper-mario-ttyd-items-tablet.webp",
+        "sha256": "a75c333d9dbd6ef4cc2b683dca0083213f1f631a78b0fd18bd695b10770c275d",
+        "alt": "Items: level 5, 184 coins, 10 of 100 Star Pieces, and two of seven partners."
+      },
+      "phone": {
+        "file": "paper-mario-ttyd-items-phone.webp",
+        "sha256": "ed46f88141c5a862386226a0ae468193c4913b1172c7f9be15894b956e6e7cd9",
+        "alt": "Items: level 5, 184 coins, 10 of 100 Star Pieces, and two of seven partners."
+      }
+    },
+    "missions": {
+      "tablet": {
+        "file": "paper-mario-ttyd-missions-tablet.webp",
+        "sha256": "9bfa772a7c703168c9e6bc8eb5478ac89808480fb26287349a58cdc75858972d",
+        "alt": "Missions: next is the climb up the tower, with the steps of the first chapter ticked behind it."
+      },
+      "phone": {
+        "file": "paper-mario-ttyd-missions-phone.webp",
+        "sha256": "3479bb003b55606fc2e5d5dad4528f1848820d7217e186f2236fc1f056c51fee",
+        "alt": "Missions: next is the climb up the tower, with the steps of the first chapter ticked behind it."
+      }
+    }
   }
 }

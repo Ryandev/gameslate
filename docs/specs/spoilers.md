@@ -490,8 +490,8 @@ device and never sent anywhere but as the filter above.
   never filled in. The pin's room is lifted only from what the level holds back: a room the floor
   keeps shut (`secretWhen`) or the game hasn't marked (`drawnWhen`) stays out, as on the Map. The
   picture is centred on the pin, with its ring, only where a drawn room is the pin's own; otherwise
-  (its room is held back, or it names no room the drawing holds) it is the drawn rooms whole with no
-  ring, since the Map withholds that pin (MAP-172). What counts as drawn is what the Map's own cut draws, so a floor whose
+  (its room is held back, or it names no room the drawing holds) it is the drawn rooms whole
+  (MISSIONS-75) with no ring, since the Map withholds that pin (MAP-172). What counts as drawn is what the Map's own cut draws, so a floor whose
   only drawn cells cut nothing out has no picture. A floor with a `drawnWhen` is cut at every
   level, "Everything" too, as the Map's is (MAP-581); at "Everything" a floor with neither
   `exploredWhen` nor `secretWhen`, or none of them held back, is drawn as before. If the drawing
@@ -529,3 +529,7 @@ device and never sent anywhere but as the filter above.
 - **SPOILERS-82** The first-open question and Settings say the level in one line: "Shows where to
   go next. How to do it is one tap away." The words are defined once, in `SPOILER_LEVEL_HELP`.
   _(#840)_
+- **SPOILERS-86** A name that several areas share is known once the player has been to one of them, or is in
+  one: a text that says it is no longer kept back for the others. Until then "Where do I go next?" was missing
+  from Chat in Squall's room in Final Fantasy VIII, where 816 of 851 places share a name with another.
+  _(the lead, 2026-12-31)_
