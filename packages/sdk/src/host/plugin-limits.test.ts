@@ -78,6 +78,7 @@ function sandboxOf(
         now: () => number;
         wasm?: { file: string; bytes: Uint8Array<ArrayBuffer> }[];
         mem?: GameMemory;
+        onProblem?: (problem: unknown) => void;
     },
 ): Opened {
     const { mem = memory(), ...given } = opts;
@@ -240,6 +241,32 @@ describe('PluginLimits', () => {
         expect(limits.switchedOffFor).not.toBeNull();
         sessionB?.close();
         expect(b.lines.join('\n')).toMatch(/close failed: .*closed in guest/);
+    }, 60_000);
+
+    it("GAMECODE-18: a healthy sandbox's old session, after its runtime was replaced, says it is over and records no problem", () => {
+        const limits = new PluginLimits();
+        const now = () => 0;
+        const problems: unknown[] = [];
+        const a = sandboxOf(reader(readsInBudget + 1), { limits, now });
+        /* B has no way to fail on its own: only the plugin's switch-off and restart touch it */
+        const b = sandboxOf(guest('return JSON.stringify(base);'), {
+            limits,
+            now,
+            onProblem: p => problems.push(p),
+        });
+        const old = b.open();
+        expect(old?.switchedOff?.()).toBeNull();
+        a.open()?.poll();
+        expect(limits.switchedOffFor).not.toBeNull();
+        /* B's next session spends the restart and replaces B's runtime under the old session */
+        expect(b.open()).not.toBeNull();
+        expect(limits.switchedOffFor).toBeNull();
+        expect(old?.switchedOff?.()).toEqual({ retryInMs: 0 });
+        expect(old?.poll()).toBeNull();
+        expect(old?.poll()).toBeNull();
+        expect(problems).toEqual([]);
+        old?.close();
+        expect(problems).toEqual([]);
     }, 60_000);
 
     it('GAMECODE-18: a failed start is remembered by the plugin, so a reopened sandbox does not say it again', () => {

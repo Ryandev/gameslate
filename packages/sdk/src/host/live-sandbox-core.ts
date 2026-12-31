@@ -34,7 +34,6 @@ import {
     PluginFault,
     QuickJsGuest,
     type HostFunction,
-    type SwitchOff,
 } from './quickjs-guest-core.js';
 import { PluginLimits, READ_WINDOW_MS } from './plugin-limits.js';
 import { failedLoadOff } from './restart-budget.js';
@@ -146,7 +145,7 @@ export class PluginSandbox {
     /* A fresh runtime for a plugin that broke a limit, when one is allowed. Its old sessions die
      * with the old runtime (they already failed every call). */
     private restartIfSwitchedOff(): void {
-        const off = this.switchedOffFor;
+        const off = this.limits.switchedOffFor;
         const now = this.now();
         if (off === null) {
             /* another sandbox's restart already served this guest's breach: only the runtime is
@@ -182,15 +181,11 @@ export class PluginSandbox {
         return true;
     }
 
-    /* Read only: a breach is told to the limits where it happens (`call`, a failed restart), so
-     * asking writes nothing and an old guest's breach can't return after a restart ended it. */
-    private get switchedOffFor(): SwitchOff | null {
-        return this.limits.switchedOffFor;
-    }
-
-    /* why no session of this plugin can read now, or null when it isn't switched off */
+    /* why no session of this plugin can read now, or null when it isn't switched off. Read only: a
+     * breach is told to the limits where it happens (`call`, a failed restart), so asking writes
+     * nothing and an old guest's breach can't return after a restart ended it. */
     private switchedOff(): SwitchedOff | null {
-        const off = this.switchedOffFor;
+        const off = this.limits.switchedOffFor;
         return off === null ? null : { retryInMs: this.limits.restarts.waitMs(off, this.now()) };
     }
 
@@ -297,7 +292,7 @@ export class PluginSandbox {
         this.restartIfSwitchedOff();
         const { guest } = this;
         /* no restart allowed yet: said when it was switched off */
-        if (this.switchedOffFor !== null) return null;
+        if (this.limits.switchedOffFor !== null) return null;
         const handle = this.nextHandle++;
         this.memories.set(handle, memory);
         this.sessionGames.set(handle, {
@@ -332,7 +327,11 @@ export class PluginSandbox {
         }
         this.limits.startFailures.delete(gameId);
         /* dead with its own runtime, which stays switched off once a fresh one replaced it */
-        const dead = () => guest.switchedOff || this.limits.switchedOffFor !== null;
+        const replaced = () => guest !== this.guest;
+        const dead = () => guest.switchedOff || this.limits.switchedOffFor !== null || replaced();
+        /* a healthy runtime a restart replaced (another sandbox's breach served): no fault of this
+         * session's to tell, only that it is over, so a new session opens at once */
+        const replacedHealthy = () => replaced() && !guest.switchedOff;
         /* its stopped reading was told: a poll that breaks a limit tells its own fault */
         let stopTold = false;
         let lastProblem: string | null = null;
@@ -345,7 +344,8 @@ export class PluginSandbox {
             poll: () => {
                 if (dead()) {
                     /* another call (the pack's views, another game) switched the plugin off */
-                    if (!stopTold) this.tellReadingStopped(guest, gameId, memory.buildId);
+                    if (!stopTold && !replacedHealthy())
+                        this.tellReadingStopped(guest, gameId, memory.buildId);
                     stopTold = true;
                     return null;
                 }
