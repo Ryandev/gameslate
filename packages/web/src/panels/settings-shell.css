@@ -446,6 +446,10 @@ html.settings-popup-open .settings-page {
 .settings-own .ai-section :is(.fm-input, .tool-btn) {
     min-height: 44px;
 }
+/* SETTINGS-861: the Report a problem button is a 44 px box too */
+.settings-own .about-text .tool-btn {
+    min-height: 44px;
+}
 
 /* STEAMENTRY-03: the ring on the control in focus is 3 px and high contrast, drawn from a couch, on
  * every control of Settings and of a question over it; after a controller's move it shows whatever
