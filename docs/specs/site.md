@@ -73,7 +73,7 @@ Each was true when written, or nearly. The page has the second column.
 | Tap **Games**, then your game, then **Build**. | Tap **Supported games**, then your game, then **Build** or **Review files**. | The row’s name in the app, and its button before the files are agreed to |
 | PlayStation games so far (Windows) | PlayStation games, 2 Ship 2 Harkinian and Ship of Harkinian so far | Both ports are read there since plugin 0.8.50 |
 | mabel-plugin init | mabel-plugin init mabelguide-mygame --id mygame --name "My Game" | The command needs all three |
-| 39 games supported | Counted from the records: every game the release carries, once each, tested or not (51 in 2.5.0) | SITE-10 |
+| 39 games supported | Counted from the records: every game the release carries, once each, tested or not (51 in 2.5.0, 65 in 2.6.0) | SITE-10 |
 | Every game is a plugin, and you can add one at any time without waiting for a new version of Mabel. | Any game can be added. Each one is a plugin, so there’s no waiting for a new version of Mabel. | The maintainer, 2026-12-30 |
 | … your phone, your tablet or a spare monitor can show it. | … your phone, tablet or spare monitor can show it, or all of them at once. | The maintainer, 2026-12-30 |
 | Know where to go and what you’ve missed, without spoilers. Live on your phone, tablet or any second screen, while you play on your PC. | Your missing game guide. See where to go and what you’ve missed, without spoilers, as you play along. | The maintainer, 2026-12-30: say what it is |
