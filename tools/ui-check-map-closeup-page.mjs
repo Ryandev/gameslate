@@ -5,7 +5,7 @@
  */
 
 /** `window.closeUpWatch`: `made` (every Image the page made), `asks` (each close picture's address
- * as it is set: its id, the zoom as a multiple of the whole map, whether a zoom is going), and
+ * as it is set: its id, the zoom as a multiple of the whole map, whether the viewport's width changed in the last 140 ms), and
  * `held()` (the ids of the made close pictures that still hold a src, one decoding included; the
  * page's other pictures, the base map's among them, are not the Map's close ones and are left out). */
 export function installWatch({ fitted }) {
@@ -19,6 +19,17 @@ export function installWatch({ fitted }) {
         }
     };
     const idOf = value => /\/maps\/(close-[\w.-]+)\.\w+/.exec(String(value))?.[1];
+    /* The page's own quiet time (useCloseUp's ZOOM_QUIET_MS, 150 ms) is counted from the last change of
+     * the viewport's width. The stand-in's `is-zooming` class lasts longer, by a wait for a sharp
+     * picture that a slow frame stretches, so it can't say when a zoom is under way (MAP-612). */
+    const QUIET_FLOOR_MS = 140;
+    let lastWidth = null;
+    let zoomChangedAt = -Infinity;
+    new window.MutationObserver(() => {
+        const width = document.querySelector('.map-viewport')?.style.width ?? '';
+        if (lastWidth !== null && width !== lastWidth) zoomChangedAt = window.performance.now();
+        lastWidth = width;
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['style'] });
     const nativeSrc = Object.getOwnPropertyDescriptor(window.HTMLImageElement.prototype, 'src');
     Object.defineProperty(window.HTMLImageElement.prototype, 'src', {
         ...nativeSrc,
@@ -31,7 +42,7 @@ export function installWatch({ fitted }) {
                 asks.push({
                     id,
                     zoom: width / fitted,
-                    zooming: document.querySelector('.is-zooming') !== null,
+                    zooming: window.performance.now() - zoomChangedAt < QUIET_FLOOR_MS,
                 });
             }
             nativeSrc.set.call(this, value);
