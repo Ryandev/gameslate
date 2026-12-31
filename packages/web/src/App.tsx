@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useAppModel, type AppModel } from './hooks/useAppModel.js';
 import { PANEL_ORDER, type PanelId } from './settings/appConfig.js';
 
@@ -5,7 +6,6 @@ import { MapHost } from './map/MapSlot.js';
 import {
     contextNotInStrip,
     guideFor,
-    lastPlayedOf,
     logoOf,
     themeShown,
     tabTitlesOf,
@@ -247,7 +247,6 @@ function PageBody(props: {
                         />
                     ) : (
                         <NoGameSteps
-                            lastPlayed={lastPlayedOf(m, m.live.stream)}
                             pairing={pairing.view}
                             away={m.live.screensAway}
                             recheck={pairing.recheck}
@@ -348,7 +347,12 @@ function Shell({ m, door }: { m: AppModel; door?: PairingDoor | undefined }) {
     useApplyTheme(themeShown(m, live));
     useBarColour(themeShown(m, live));
     const toast = toastMsg && <div className="floating-toast">{toastMsg}</div>;
-    const guides = useGuideTabs(m.gameId, m.live.guidesTick);
+    const guides = useGuideTabs(m.gameId, m.live.guidesTick, m.chat.inputDraft);
+    /* a guide asked for (added, or come back to) is in front of Settings too (GUIDES-20) */
+    const { setShowGlobalSettings } = shell;
+    useEffect(() => {
+        if (guides.openId) setShowGlobalSettings(false);
+    }, [guides.openId, setShowGlobalSettings]);
     const mayChange = mayChangeOf(pairing.view) === true;
     const cog = useCogNeeds(m.live.connStatus === 'live', mayChange, m.live.consent);
     const { currentPanel, page } = pageShown({
@@ -371,7 +375,6 @@ function Shell({ m, door }: { m: AppModel; door?: PairingDoor | undefined }) {
     };
     const known = pairing.view !== undefined;
     const pops = usePopUps(m, { live, adding: guides.adding, page, mayChange, known });
-    const lastPlayed = lastPlayedOf(m, stream);
 
     return (
         <AddDeviceContext.Provider value={addDeviceIn(openSettings, pairing.add)}>
@@ -395,7 +398,6 @@ function Shell({ m, door }: { m: AppModel; door?: PairingDoor | undefined }) {
                 <ShellBanners
                     m={m}
                     stream={stream}
-                    lastPlayed={lastPlayed}
                     mayChange={mayChange}
                     pairing={pairing.view}
                     recheck={pairing.recheck}

@@ -16,6 +16,13 @@ on:
     # that starts to read one fails here. Any other .md runs it (two are served with the page)
     paths-ignore: ['docs/**', '.claude/**', AGENTS.md, CLAUDE.md, PRINCIPLES.md, README.md]
   workflow_dispatch:
+  # a release that comes out changes what the site offers (SITE-52) with no push to main, so the page is
+  # made again when the Release workflow ends. That workflow's rehearsals end here too, and are skipped
+  # below: only a pushed v* tag's run that passed goes on. GitHub runs this from main, on main's code: the
+  # tag's is never checked out, and of the run nothing is read but the three facts of the `if`.
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
 
 # nothing is writable by default; the deploy job adds only what Pages needs
 permissions:
@@ -23,9 +30,11 @@ permissions:
 
 # one deploy at a time; a newer push replaces one still waiting, never one running. A run from
 # another branch has its own group: it must never cancel the deploy main is waiting on. A newer push
-# to a pull request stops the older push's run, which nobody waits for any more.
+# to a pull request stops the older push's run, which nobody waits for any more. A Release run that is
+# no release has a group of its own too: in main's, it would take the place of a waiting deploy and
+# then do nothing.
 concurrency:
-  group: ${{ github.ref == 'refs/heads/main' && 'pages' || format('pages-{0}', github.ref) }}
+  group: ${{ !(github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v'))) && format('pages-none-{0}', github.run_id) || github.ref == 'refs/heads/main' && 'pages' || format('pages-{0}', github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -40,7 +49,7 @@ jobs:
   # built instead, which would hide it: delete the `demo-engine-*` cache to go on. GitHub lets a run read only its own branch's caches and main's,
   # so what a pull request saves is never main's to read.
   engine:
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    if: (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v'))) && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout mabel
@@ -103,7 +112,7 @@ jobs:
   # Only four files and the source tarball cross, checked against tools/demo-plugin/PINNED, and the commit must be on the
   # plugin repository's main (build.sh).
   plugin:
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    if: (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v'))) && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout mabel
@@ -160,12 +169,23 @@ jobs:
       - name: Take the tabs' and the games' pictures
         run: node tools/site/fetch-tab-pictures.mjs "$RUNNER_TEMP/site-pictures"
 
-      # the front page speaks of the release a player downloads: what main publishes is that
-      # release's, or nothing (docs/specs/site.md, SITE-28)
+      # what main publishes offers the newest release GitHub has out, not the version main carries,
+      # and with no answer nothing is published (SITE-52). The token only reads, and is here because
+      # GitHub answers few questions without one
+      - name: Ask which release is out
+        id: released
+        if: github.ref == 'refs/heads/main'
+        run: node tools/site/released.mjs "$RUNNER_TEMP/site-release"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      # the rest that must hold before main's page is built (docs/specs/site.md, SITE-28)
       - name: Check the site may be published
         if: github.ref == 'refs/heads/main'
         run: node tools/site/ready.mjs
         env:
+          MABEL_SITE_RELEASE: ${{ steps.released.outputs.version }}
+          MABEL_SITE_SUPPORT: ${{ steps.released.outputs.support }}
           MABEL_SITE_PICTURES: ${{ runner.temp }}/site-pictures
 
       # the daemon bundle and the preset plugins (each release checked against its sha256): the
@@ -201,6 +221,10 @@ jobs:
         env:
           MABEL_ENGINE_DIR: ${{ runner.temp }}/engine-out
           MABEL_DEMO_PLUGIN_DIR: ${{ runner.temp }}/plugin-out/idtech1
+          # a build for publishing fails without the release; a pull request's takes the kept one
+          MABEL_SITE_PUBLISH: ${{ github.ref == 'refs/heads/main' && '1' || '' }}
+          MABEL_SITE_RELEASE: ${{ steps.released.outputs.version }}
+          MABEL_SITE_SUPPORT: ${{ steps.released.outputs.support }}
           MABEL_SITE_PICTURES: ${{ runner.temp }}/site-pictures
 
       # the built page crosses to the next jobs as a plain artifact: the page, the web app's own

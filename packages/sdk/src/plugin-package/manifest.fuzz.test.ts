@@ -141,7 +141,12 @@ describe('plugin manifest properties', () => {
                     if (!result.success) return;
                     accepted++;
                     const m = result.data;
-                    const names = [m.code.file, m.assets?.file, ...(m.wasm ?? []).map(w => w.file)];
+                    const names = [
+                        m.code?.file,
+                        ...m.games.map(g => g.live?.file),
+                        m.assets?.file,
+                        ...(m.wasm ?? []).map(w => w.file),
+                    ];
                     for (const name of names.filter((n): n is string => n !== undefined))
                         expect(isPlainName(name)).toBe(true);
                     for (const game of m.games)

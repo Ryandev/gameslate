@@ -18,10 +18,16 @@ interface BoxProps {
     byButton: ReadonlyMap<string, readonly PadUse[]>;
     /** an item need's name, or null where the level keeps it back: drawn "?" (PADREF-39) */
     needName: (itemId: string) => string | null;
+    /** whether an item need is known not to be held (PADREF-100) */
+    needMissing?: ((itemId: string) => boolean) | undefined;
 }
 
 /** A use's needs: its items (a name or "?", never an id) and its plain needs (PADREF-41, 42). */
-function UseNeeds({ use, needName }: { use: PadUse; needName: BoxProps['needName'] }) {
+function UseNeeds({
+    use,
+    needName,
+    needMissing,
+}: { use: PadUse } & Pick<BoxProps, 'needName' | 'needMissing'>) {
     if (use.needs.length === 0 && use.also.length === 0) return null;
     return (
         <span className="pad-use-needs">
@@ -38,8 +44,12 @@ function UseNeeds({ use, needName }: { use: PadUse; needName: BoxProps['needName
                         ?
                     </span>
                 ) : (
-                    <span key={i} className="pad-chip pad-need">
+                    <span
+                        key={i}
+                        className={`pad-chip pad-need${needMissing?.(id) ? ' is-missing' : ''}`}
+                    >
                         {name}
+                        {needMissing?.(id) && <span className="pad-need-not">not found yet</span>}
                     </span>
                 );
             })}
@@ -62,7 +72,7 @@ export const boxLabel = (pad: PadId, buttons: readonly string[], byButton: BoxPr
         .join(', ')}: what it does`;
 
 export const PadUseBox = forwardRef<HTMLElement, BoxProps>(function PadUseBox(
-    { pad, buttons, byButton, needName },
+    { pad, buttons, byButton, needName, needMissing },
     ref,
 ) {
     const shown = shownButtons(pad, buttons, byButton);
@@ -101,7 +111,11 @@ export const PadUseBox = forwardRef<HTMLElement, BoxProps>(function PadUseBox(
                                         {!repeatsPicture(pad, u) && (
                                             <span className="pad-use-detail">{u.detail}</span>
                                         )}
-                                        <UseNeeds use={u} needName={needName} />
+                                        <UseNeeds
+                                            use={u}
+                                            needName={needName}
+                                            needMissing={needMissing}
+                                        />
                                     </span>
                                 </li>
                             ))}

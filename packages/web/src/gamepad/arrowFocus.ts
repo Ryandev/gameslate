@@ -68,7 +68,7 @@ function visibleOf(scope: Element | null | undefined): HTMLElement[] {
 export const pageControlsOf = (page: Element | null): HTMLElement[] => visibleOf(page);
 
 /** The controls the focus may move between: the open question's, else the banners above the page
- * (the yellow bar's links, each in page order before it) and the page's. */
+ * (the bar's links, each in page order before it) and the page's. */
 export function controlsOf(page: Element | null): HTMLElement[] {
     const modal = openModal(page);
     if (modal !== null) return visibleOf(modal);

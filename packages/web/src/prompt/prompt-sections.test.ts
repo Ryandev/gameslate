@@ -460,6 +460,21 @@ describe('REF', () => {
         expect(refOf(lamp, { game: { flags } })[0]?.says).toContain('Shine: Hold it up.');
     });
 
+    it('CHAT-18: a row that waits only for its item goes at "everything", as the pad draws it', () => {
+        const row = {
+            label: 'Shine',
+            detail: 'Hold it up.',
+            needs: ['horn'],
+            revealWhen: { has: 'horn' },
+        };
+        const lamp = [{ summary: 'Lights the way.', rows: [row] }];
+        const game = { inventory: [] };
+        expect(refOf(lamp, { game })[0]?.says).toEqual(['Lights the way.']);
+        expect(refOf(lamp, { game, level: 'all' })[0]?.says).toContain(
+            'Shine: Hold it up. Needs: Horn.',
+        );
+    });
+
     it('CHAT-18: a row that needs an item kept back stays behind whole', () => {
         const row = { label: 'Shine', detail: 'Hold it up.', needs: ['horn'] };
         const lamp = [{ summary: 'Lights the way.', rows: [row] }];

@@ -11,11 +11,16 @@
   the cog. _(2026-12-10; replaces 2026-12-09's "the logo goes first", which tab names needed)_
 - **SHELL-74** In a game with no logo to show, the logo's empty place gives its room to the tabs, so the
   five pages' icons all stand whole in the bar at 360 px and at 390 px, with no guide open. A
-  game with a logo is still short of room there (Chat is cut off at the edge until the bar is scrolled):
-  known, and waiting for the maintainer's choice. _(2026-12-30)_
+  game with a logo is as in SHELL-80. _(2026-12-30)_
 - **SHELL-75** At 320 px wide too, in a game with no logo, the five pages' icons all stand whole in the
   bar with no guide open: below 340 px the bar's padding and gaps shrink, and no touch box does (a tab,
-  the cog and the + stay 44 px). A game with a logo is as in SHELL-74. _(2026-12-31, #1177)_
+  the cog and the + stay 44 px). A game with a logo is as in SHELL-80. _(2026-12-31, #1177)_
+- **SHELL-80** On a screen under 402 px wide the game's logo is not drawn, so a game with a logo and five
+  pages shows all five icons whole in the bar, none under the cog, at 320, 360, 375, 390 and 400 px
+  with no guide open. At 402 px and wider the logo shows as before and the five icons are whole too,
+  so nothing moves there. The logo's name stays for a screen reader. _(the maintainer, 2026-12-31:
+  "hide the logo on the narrowest phones so all five tabs fit"; 402 is where the row first holds five
+  tabs beside a logo, measured on 2026-12-30, #1177)_
 - **SHELL-05** A tab shows the game's icon where the theme names one, and the app's own icon
   where it doesn't or the art isn't built. _(the maintainer, 2026-12-09)_
 - **SHELL-06** Settings is a plain cog with no name beside it. _(the maintainer, 2026-12-09)_
@@ -86,15 +91,18 @@
   doing nothing when tapped, and still readable on the stock theme (at least 3:1 against the bar).
   The five pages show, whatever the last game offered. _(the maintainer, 2026-12-19, #74: "every
   tab except Settings is disabled, guide and chat tabs included")_
-- **SHELL-25** The message with no game live is, in the body's banner: "No game streaming. Launch a
-  game through Mabel to start." with the "How to set up Mabel" link, and "Last played:
-  <title>" where there is a last game. When the PC can't be reached (the link is down, or still
-  connecting after a status was known) it says "Can't reach Mabel on your PC. Trying again…"
-  instead of that no-game line, since it can't tell whether a game runs, and keeps "Last played";
-  a page that can't read the PC leaves the saying to its own banner (SHELL-20). A page still
-  waiting for its first answer says nothing and shows the same stock, disabled screen. A game
-  running that Mabel can't read keeps its own banner, in place of the no-game line.
-  _(the maintainer, 2026-12-19, #74; the unreachable case decided in #74's build)_
+- **SHELL-25** With no game live the bar above the page has no "No game streaming" line and no
+  "How to set up Mabel" link: the page's body says it all (SHELL-57). The bar keeps what is not about
+  starting a game: the plugins' own lines (PLUGINS-94, 95). It has no "Last played" line: the gold
+  strip that said it is gone from this page (the lead's review of #1317: the maintainer's approved
+  picture has none; SHELL-25 recorded keeping it, and #1317 doesn't say that). When the PC can't be
+  reached (the link is down, or still connecting after a status
+  was known) it says "Can't reach Mabel on your PC. Trying again…", since the page can't tell
+  whether a game runs; a page that can't read the PC leaves the saying to
+  its own banner (SHELL-20). A page still waiting for its first answer says nothing and shows the
+  same stock, disabled screen. A game running that Mabel can't read keeps its own banner.
+  _(the maintainer, 2026-12-19, #74; the unreachable case decided in #74's build; the no-game line
+  and its link replaced by SHELL-57's page, the maintainer, 2026-12-31, #1317)_
 - **SHELL-26** "Not live" is the stream status the status line already uses: connected and no
   game running, or the link down. A streaming game is held through a reconnect: the link may be
   down for 5 seconds, across the attempts' "connecting", before the screen counts the game as
@@ -162,7 +170,7 @@
   its attract demos, the file select, the load into the first stage) and on the title at any time
   (phase `title`), screens show the state live while it streams (the Map follows a demo's player,
   the status strip shows the pack's text), but the PC keeps none of it as the last session, and
-  "Last played" (SHELL-25) names the game last played, from the PC and from the device's own
+  "Last played" (Settings' line for it, SHELL-28) names the game last played, from the PC and from the device's own
   memory, never one only seen before play; a game stopped before play leaves the one before
   named. The title ends play: the file select and the load that follow it are before play again,
   until the next stage. When play goes back to the title, the state played last is the one the PC
@@ -305,16 +313,18 @@
   Settings shows it again while the maps are still older and it was not dismissed; opening
   Settings is not a dismissal (SHELL-55 holds), and on every other page it shows as SHELL-53
   says. _(the maintainer, 2026-12-25)_
-- **SHELL-58** On a PC that says it is Windows and whose core list holds a Windows game
-  (`/api/network`: `pcOs` and `windowsGames`, read by one hook), the no-game line says "No game
-  streaming. Start a game Mabel supports. The first time, it asks to read it." and the first step
-  "On your PC, start a game Mabel supports. The first time, it asks to read it." (", such as
-  <last played>" after "supports"). A Windows PC whose list is empty, any other system, a PC that
-  has not answered: both keep the words of SHELL-25 and SHELL-57, since "start a game and it asks"
-  is true only for a listed game, and an unknown PC is never taken for Windows. _(#741 item 1; the
-  lead's review)_
+- **SHELL-58** The Windows steps of "How do I set up Mabel with my game?" (SHELL-76) say "Nothing
+  to set up": "Start the game as you always do, from Steam or anywhere else. The first time, Mabel
+  asks to read it: press Allow." That is true only where the PC says it is Windows and its core
+  list holds a Windows game (`/api/network`: `pcOs` and `windowsGames`, read by one hook). Where
+  the PC is Windows and `windowsGames` is false the Windows steps say only what works there
+  (FIRSTRUN-31), never "Nothing to set up". On a PC that is not Windows the list says nothing of
+  Windows, so the Windows steps, asked for there, say "Nothing to set up" (a test holds it). _(#741 item 1; the lead's review; the words the maintainer's, 2026-12-31, #1317)_
 - **SHELL-59** The page asks the PC what it is each time the link goes live, not once, so a page that
-  opened before the PC came up is not left on the old words. _(the lead's review of #741)_
+  opened before the PC came up is not left on the old words. Its steps start on the system the PC
+  says it runs (`pcOs`): Windows steps on a Windows PC, Linux steps on any other, and on a PC that
+  has not answered, which is never taken for Windows; a choice the player made (SHELL-76) is kept
+  when the PC's answer comes. _(the lead's review of #741; the maintainer, 2026-12-31, #1317)_
 - **SHELL-60** While a game is running that the first-time question or its waiting line is about
   (SETTINGS-175), the no-game line and the steps are not drawn: they would say there is no game.
   _(the lead's review of #741)_
@@ -325,22 +335,46 @@
   "Not now", "Never", and the like) looks off while it is: dimmed and with no pointer, as the
   filled buttons beside it are, so a tap in that moment reads as waited on and not as ignored.
   _(the lead's review of #748, #764)_
-- **SHELL-71** Where the PC says its system is not Windows (`pcOs` `other`, from `/api/network`),
-  the first step of the no-game page's body is followed by the line to set as a Steam game's launch
-  options, "In Steam, set the game's launch options to `~/.local/bin/mabel run -- %command%`",
-  with a Copy button. It is the line the daemon's own notice gives (`STEAM_LAUNCH_OPTION`) and
+- **SHELL-71** The Linux steps of "How do I set up Mabel with my game?" (SHELL-76) are "From
+  Steam": "Paste this into the game's launch options.", the line `~/.local/bin/mabel run --
+  %command%` with a Copy button, and then "Using an emulator? Start the game itself, not the
+  emulator's menu." The line is the one the daemon's own notice gives (`STEAM_LAUNCH_OPTION`) and
   `docs/install-linux-manual.md` step 5. The clipboard is written only on the tap, and nothing is
-  sent. A Windows PC, and a PC that has not said yet, show no line. (the lead's order, #988,
-  2026-12-29) Proved by: a web test that renders the steps for a PC that says `other` and finds
-  the line (a direct child of the body marked `data-launch-line`) and Copy writing it to the
-  clipboard on a tap, one with `windows` and one with no
-  answer that find none; and a test that the line is the daemon's.
+  sent. The line is drawn only in the Linux steps, once, marked `data-launch-line`, so a Windows
+  PC's page, and the page of a PC that has not said yet while it shows the Windows steps, hold none.
+  (the lead's order, #988, 2026-12-29; the words the maintainer's, 2026-12-31, #1317) Proved by: a
+  web test that opens the steps for a PC that says `other` and finds the line and Copy writing it
+  to the clipboard on a tap, one with `windows` that finds none until Linux steps are asked for;
+  and a test that the line is the daemon's. A second line, for a game started from Heroic, Lutris
+  or a shortcut, is not part of this until the lead has tried it.
 - **SHELL-57** With no game live (and no known game in an unchecked version to say, SHELL-32), the
-  page's body under the banner's message is not empty: "Nothing to show yet" and three short
-  steps: "On your PC, start a game through Mabel" (", such as <last played>" where there is
-  one, drawn as text), "Keep this page open: it switches to the game by itself.", and "The Map
-  then shows where you are, with the other pages beside it." No link, button or step beyond
-  these, except the Connect card on the PC's own page (FIRSTRUN-01), which the checks count apart
-  and allow once, and the launch line of SHELL-71, counted apart the same way (marked `data-launch-line`) and wanted
-  exactly once where the PC says `other` and not at all elsewhere; a live game and Settings have
-  none of it. _(#707)_
+  page's body is the round piece of map from Mabel's icon with the cursor on it, "Ready when you
+  are", "Start a game and it'll appear here." (the word PC left out on purpose: a Steam Deck's
+  owner doesn't call it one), and three questions, each a button that opens in place under itself
+  (`aria-expanded`): "Is my game supported?", "How do I set up Mabel with my game?" and "Still
+  stuck?". All are closed at first, and opening one closes the one that was open. Nothing else is in
+  the body but the Connect card on the PC's own page (FIRSTRUN-01), which the checks count apart
+  (marked `data-connect-card`) and allow once; a live game and Settings have none of it. Only what
+  opens the browser is underlined text (SHELL-77); anything that changes the page is a button (so is
+  the bar's "Settings → Plugins", PLUGINS-94). The question icons and the games link are in the
+  page's accent text, the gold of the approved picture. A
+  game running that is not read, or waits for an answer or is about to show, has none of this
+  (FIRSTRUN-22, 27, SHELL-60). _(#707; replaced by the maintainer's approved page, 2026-12-31, #1317)_
+- **SHELL-76** "How do I set up Mabel with my game?" opens on two buttons, always in the same place
+  and with the same words: "Show Windows Steps" and "Show Linux Steps". The one whose steps are
+  shown is greyed out (its edge too, and it does not light up under a pointer), still readable (at
+  least 4.5:1 on its card) and says so to a screen reader (`aria-pressed`); the other, brighter,
+  shows its steps when pressed. It starts on the system the PC runs
+  (SHELL-59). _(the maintainer, 2026-12-31, #1317)_
+- **SHELL-77** "Is my game supported?" opens to "New games are always being added. For the full list,
+  please check the online games list:" and one link, `mabelguide.github.io/mabelguide/#games`, which
+  opens the site's list in a new tab on a tap (`rel="noopener noreferrer"`), with nothing about
+  the player or their game in the address. No search and no list of games is on this page: the
+  list is kept in one place. _(the maintainer, 2026-12-31, #1317)_
+- **SHELL-78** "Still stuck?" opens to "Tell us which game it is and how you start it." and two
+  buttons: **Ask on Discord**, which opens the Discord invite in a new tab on a tap
+  (`rel="noopener noreferrer"`, nothing about the player in the address), and **Report a problem**,
+  which opens the sheet Settings has (REPORTS-01 to 04), unchanged. _(the maintainer, 2026-12-31, #1317)_
+- **SHELL-79** The two addresses the page opens, the games list and the Discord invite, are one
+  constant each in the web app, and equal the site's own (`DISCORD_URL` in `tools/site/shell.mjs`;
+  the games list is the site's front page at its `games` section). _(#1317)_

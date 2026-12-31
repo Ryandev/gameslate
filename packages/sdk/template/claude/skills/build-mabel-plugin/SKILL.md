@@ -327,7 +327,8 @@ Mario Party 3 filed them under `collectiblesOrItems` and Body Harvest under `obj
 
 `## Limitations` is written for the player: what they'll see that is incomplete or can be wrong,
 with the developer detail (the reason, the address, the decomp symbol) after the player sentence
-in the same bullet. Every top-level bullet starts with one of `**Not tracked:**` (shown, but its
+in the same bullet. After each feature, search it for the feature's words: "pictures not shown" stood in the
+commit that showed them (Pikmin 2, 2026-12-31). Every top-level bullet starts with one of `**Not tracked:**` (shown, but its
 done or collected state isn't read; give counts and say which), `**Not shown:**` (in the game,
 nowhere in the app), `**Can be wrong:**` (when it misreads, and what the player sees) or
 `**Not supported:**` (builds, regions, modes, menus), in that order; leave out a label with

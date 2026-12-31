@@ -1,5 +1,6 @@
 import { gameOpener, osFor, programOpener, type Os } from '@mabelguide/sources';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FakeOpener } from '../testing/fake-opener.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { windowsHost } from '../game-folders/windows-rule.js';
@@ -62,6 +63,7 @@ function start() {
         daemon,
         {
             hashes: new ImageHashes({ file: null, log: () => {} }),
+            opener: new FakeOpener(),
             problems: { add: vi.fn() } as unknown as ProblemLog,
             log: () => {},
             games: () => [],
@@ -78,11 +80,11 @@ function start() {
 describe('WINGAME-05: the PC-game reader the daemon starts', () => {
     afterEach(() => vi.clearAllMocks());
 
-    it('WINGAME-05: it looks for the programs it is given, through the OS’s own openers', () => {
+    it('WINGAME-05: it looks for the programs it is given, through the OS’s own openers', async () => {
         const { loop, pc, game } = start();
         const attach = loop?.[0];
         expect(attach).toBeInstanceOf(ProgramAttach);
-        (attach as ProgramAttach).tick();
+        await (attach as ProgramAttach).tick();
         /* a listed program's identification asks for this PC's folders; none listed asks nothing */
         expect(pc).toHaveBeenCalled();
         expect(game.log.opened.length).toBeGreaterThan(0);

@@ -16,7 +16,7 @@ import {
     type ReferenceEntry,
     type ReferenceRow,
 } from '@mabelguide/sdk';
-import { padNeedName, rowRevealed } from '../pad/padSpoilers.js';
+import { padNeedName, padRowView } from '../pad/padSpoilers.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { sectionViews } from '../widgets/ReferenceSections.js';
 import { promptJson } from './prompt-data.js';
@@ -137,7 +137,8 @@ function linesOf(
     needName: (id: string) => string | null,
     ctx: EvaluationContext,
 ): string[] {
-    const rows = (entry.rows ?? []).filter(r => rowRevealed(r, p.state, ctx));
+    const viewOf = padRowView(p.spoilers.level, p.state, ctx);
+    const rows = (entry.rows ?? []).filter(r => viewOf(r) === 'shown');
     const rowLines = rows.flatMap(r => {
         const needs = (r.needs ?? []).map(needName);
         /* a use whose item the level keeps back would hint at it: the row stays behind */

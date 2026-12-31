@@ -17,7 +17,9 @@ import {
     MAX_FILE_PATTERNS,
     MAX_FOLDER_CHARS,
 } from './files.js';
-import { guard } from '../guard.js';
+import { FileName, Sha256Schema } from './file-name.js';
+import { addLiveProblems, LIVE_FILES_SDK, LiveFileSchema } from './live-file-problems.js';
+import { DISC_REGION_FIELDS, DISC_REGION_SDK, discRegionIssues } from './disc-regions.js';
 import { BuildVersionSchema } from '../unsupported-version.js';
 
 /*
@@ -103,9 +105,6 @@ export function dataFolderEnvProblem(name: string): string | null {
         return 'a variable whose name says it holds a secret';
     return null;
 }
-/* a file next to the manifest, never a path out of the plugin's folder */
-const FileName = z.string().regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/, 'a plain file name');
-
 /* characters a screen draws as nothing (U+3164, a variation selector), as FILES-27 refuses them */
 const UNDRAWN = /\p{Default_Ignorable_Code_Point}/u;
 
@@ -171,7 +170,6 @@ const InputLocation = z
         path: ['files'],
     });
 
-export const Sha256Schema = z.string().regex(/^[0-9a-f]{64}$/, 'a sha256 in lower-case hex');
 const Sha256 = Sha256Schema;
 
 /* An exact https URL, the same string a browser would show for it: no templates, no credentials,
@@ -367,8 +365,9 @@ export const PluginManifestSchema = z
             atLeastFloor,
             `minSdk is for features added in ${MIN_SDK_FLOOR} or later: a lower one only locks out cores that would load the plugin`,
         ).optional(),
-        /** the live code (packs and memory sources), run in the core's sandbox */
-        code: CodeFile,
+        /** the live code of every game (packs and memory sources), run in the core's sandbox; a
+         * plugin by game has none, and each game says its own `live` (GAMECODE-01) */
+        code: CodeFile.optional(),
         /** asset extractors, run in the core's sandbox by extraction jobs */
         assets: CodeFile.optional(),
         /** WebAssembly modules the live and asset code may call, pinned like the code files */
@@ -416,6 +415,8 @@ export const PluginManifestSchema = z
                          * so a text-only release asks nobody to rebuild (SETTINGS-151). A number
                          * to compare, nothing shown. */
                         mapsSince: PluginVersionSchema.optional(),
+                        /** this game's own file of live code, in a plugin with no `code` (GAMECODE-01) */
+                        live: LiveFileSchema.optional(),
                         /** the builds its live code reads memory from: required of a game its
                          * live code reads (SETTINGS-47, checked against the code at load) */
                         builds: z
@@ -426,6 +427,7 @@ export const PluginManifestSchema = z
                                 "a game's build ids are unique",
                             )
                             .optional(),
+                        ...DISC_REGION_FIELDS,
                     })
                     /* a misspelt key (`download`) is refused, not dropped with what it declared */
                     .strict(),
@@ -447,6 +449,7 @@ export const PluginManifestSchema = z
         path: ['games'],
     })
     .superRefine((m, ctx) => {
+        addLiveProblems(m, atLeast(m.minSdk, LIVE_FILES_SDK), ctx);
         const problem = buildKindProblem(m.sdkApi, m.games);
         if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['games'] });
         /* the player's yes carries every pair back, and the record keeps them (FILES-07) */
@@ -492,6 +495,9 @@ export const PluginManifestSchema = z
                 path: ['minSdk'],
             });
         sha1sNeedTheirSdk(m, ctx);
+        discRegionIssues(m.games, atLeast(m.minSdk, DISC_REGION_SDK)).forEach(issue =>
+            ctx.addIssue({ code: 'custom', ...issue }),
+        );
         const pinsGameCode = m.games.some(g => g.builds?.some(b => b.gameCodeSha1 !== undefined));
         if (pinsGameCode && !atLeast(m.minSdk, GAME_CODE_SDK))
             ctx.addIssue({
@@ -553,6 +559,8 @@ export const FILES_SDK = '0.15.0';
  * (SHELL-34): a core without it refuses the whole manifest. */
 export const BUILD_VERSION_SDK = '0.31.0';
 
+export { LIVE_FILES_SDK, Sha256Schema };
+
 export type PluginManifest = z.infer<typeof PluginManifestSchema>;
 
 /* Every build says its kind. One that says none is a contract-4 build, which a core no longer
@@ -571,27 +579,4 @@ function buildKindProblem(
         : `built for plugin contract ${sdkApi}, this core speaks ${SDK_API}`;
 }
 
-/** How the core matches a build (SETTINGS-48): a program by its build id; an image by its
- * header id and sha1. */
-export type BuildPin =
-    | { kind: 'program'; gameCodeSha1?: readonly string[] }
-    | { kind: 'image'; sha1s: readonly string[] };
-
-export function buildPin(build: GameBuild): BuildPin {
-    switch (build.kind) {
-        case 'program':
-            return {
-                kind: 'program',
-                ...(build.gameCodeSha1 ? { gameCodeSha1: build.gameCodeSha1 } : {}),
-            };
-        case 'image': {
-            /* GameBuildSchema refuses an image build with neither */
-            const sha1s = build.sha1s ?? (build.sha1 === undefined ? undefined : [build.sha1]);
-            guard(sha1s !== undefined, `image build ${build.id} has no sha1`);
-            return { kind: 'image', sha1s };
-        }
-        case undefined:
-            /* the manifest's own check (buildKindProblem) refuses a build that says no kind */
-            throw new TypeError(`build ${build.id} says no kind`);
-    }
-}
+export { buildPin, type BuildPin } from './build-pin.js';

@@ -1616,7 +1616,7 @@ describe('SettingsPage', () => {
             const r = settings({ pairing: asker });
             open(r, 'Plugins');
             await act(async () => {});
-            expect(r.text().includes('Majora with Plugin A: Allowed to read')).toBe(lists);
+            expect(r.text().includes('MajoraPlugin A · Allowed to read')).toBe(lists);
             expect(r.text().includes('Forget answer')).toBe(lists);
             expect(fetched.mock.calls.some(c => c[0] === '/api/plugins/answers')).toBe(lists);
         },
@@ -1861,5 +1861,24 @@ describe('Settings → Permissions, through the page (SETTINGS-390, 392, 394, 39
         await settle();
         act(() => r.click(r.button('Agree to these files')));
         expect(acceptFiles).toHaveBeenCalledWith('soh', grants, 'oot');
+    });
+
+    it.each([
+        ['while its game runs', true],
+        ['never for the last game played', false],
+    ])('SETTINGS-893: a plugin says Playing %s', (_when, running) => {
+        const listed = pluginView();
+        const gameId = listed.games[0]?.id ?? '';
+        expect(gameId).not.toBe('');
+        const r = settings({
+            isGameRunning: running,
+            gameId,
+            plugins: pluginsApi({ plugins: [listed] }),
+        });
+        open(r, 'Plugins');
+        expect(r.container.querySelectorAll('.plugin-row')).toHaveLength(1);
+        expect(r.container.querySelectorAll('.plugin-row .plugin-playing')).toHaveLength(
+            running ? 1 : 0,
+        );
     });
 });

@@ -1,7 +1,7 @@
 import type { ManualSection, ReferenceEntry, ReferenceRow } from '@mabelguide/sdk';
 import { spoilerKey } from '@mabelguide/sdk';
 import { PadPanel } from '../pad/PadPanel.js';
-import { padNeedName, padRowView } from '../pad/padSpoilers.js';
+import { padNeedMissing, padNeedName, padRowView } from '../pad/padSpoilers.js';
 import { listedViews, sectionViews } from '../widgets/ReferenceSections.js';
 import { EntryDetails } from '../widgets/EntryDetails.js';
 import { RevealButton, useSpoilers } from '../widgets/Spoilers.js';
@@ -42,8 +42,9 @@ export function ControlsPage({
                 pad={section.pad ?? sec.pad}
                 entries={sec.entries}
                 view={e => views.find(v => v.entry.id === e.id)?.view ?? 'withheld'}
-                rowView={padRowView(state, ctx)}
+                rowView={padRowView(scope.level, state, ctx)}
                 needName={padNeedName(scope, guide.itemLabel, state, ctx)}
+                needMissing={padNeedMissing(state, ctx)}
             />
             {shown
                 .filter(v => hasWords(v.entry))

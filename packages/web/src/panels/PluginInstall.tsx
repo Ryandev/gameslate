@@ -82,7 +82,7 @@ function PreviewCard(props: {
     );
 }
 
-/** The field, the camera button and Look up. */
+/** The field, the camera button and Add. */
 function UrlRow(props: {
     url: string;
     busy: boolean;
@@ -120,7 +120,7 @@ function UrlRow(props: {
                     props.onLookUp();
                 }}
             >
-                Look up
+                Add
             </button>
         </form>
     );

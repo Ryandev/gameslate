@@ -7,7 +7,7 @@
 import { channels } from './css-colour.mjs';
 import { openPanel, PANEL_LABEL } from './ui-check-nav.mjs';
 
-/* a phone held upright, and the same phone on its side: Note and Nudge's words go only upright */
+/* a phone held upright, and the same phone on its side: Note's word goes only upright */
 const PHONE_UPRIGHT = { width: 360, height: 780 };
 const PHONE_ON_ITS_SIDE = { width: 844, height: 390 };
 
@@ -19,8 +19,9 @@ async function toolWords(page, placeInCorner) {
         ([bar], corner) => {
             const had = bar.classList.contains('has-place-in-corner');
             bar.classList.toggle('has-place-in-corner', corner);
-            /* by name: another tool joining the bar isn't MAP-10's business */
-            const words = ['Note', 'Nudge'].map(name => {
+            /* by name: another tool joining the bar isn't MAP-10's business. Nudge waits for an AI,
+             * which the demo has none of: ui-check-ask-hidden holds its word */
+            const words = ['Note'].map(name => {
                 const s = bar.querySelector(`.tool-btn[aria-label="${name}"] > span`);
                 return [name, Boolean(s) && s.getClientRects().length > 0];
             });
@@ -31,7 +32,7 @@ async function toolWords(page, placeInCorner) {
     );
 }
 
-/** MAP-10: Note and Nudge show their words, except on a phone held upright, wherever the place sits. */
+/** MAP-10: Note shows its word, except on a phone held upright, wherever the place sits. */
 async function checkMapToolWords(page, game, expect) {
     const back = page.viewportSize();
     await openPanel(page, 'Map');
