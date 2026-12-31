@@ -185,6 +185,7 @@ attribute vec2 a_wrap;
 uniform vec4 u_affine_ab_tx_c;
 uniform vec2 u_affine_d_ty;
 uniform vec2 u_view_box;
+uniform vec2 u_view_pad;        // view box units added beyond each side, so a turned floor is whole (MAP-631)
 uniform vec3 u_pivot_and_scale; // (pivotY, scaleUv, invDepthRange)
 uniform vec4 u_angles;          // (cosYaw, sinYaw, sinPitch, cosPitch)
 
@@ -223,8 +224,8 @@ void main() {
   // Higher world Y / closer foreground rz -> smaller gl_Position.z so GL_LEQUAL keeps upper floors on top!
   float depthUv = -rz * cp - hUv * sp;
 
-  float ndcX = (uProj / u_view_box.x) * 2.0 - 1.0;
-  float ndcY = 1.0 - (vProj / u_view_box.y) * 2.0;
+  float ndcX = ((uProj + u_view_pad.x) / (u_view_box.x + 2.0 * u_view_pad.x)) * 2.0 - 1.0;
+  float ndcY = 1.0 - ((vProj + u_view_pad.y) / (u_view_box.y + 2.0 * u_view_pad.y)) * 2.0;
   float ndcZ = clamp(depthUv * u_pivot_and_scale.z, -0.98, 0.98);
 
   gl_Position = vec4(ndcX, ndcY, ndcZ, 1.0);
