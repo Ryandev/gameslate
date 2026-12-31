@@ -82,6 +82,8 @@ export const STORAGE_KEYS = {
     customPins: 'mabel.customPins',
     /* the player's yes or no to "Keep the screen awake"; absent until they choose (SETTINGS-361) */
     stayAwake: 'mabel.stayAwake',
+    /* the tabs the player switched off, the same for every game (SETTINGS-863) */
+    hiddenTabs: 'mabel.hiddenTabs',
 };
 
 /** The plugin version whose rebuild toast the player dismissed for this game (SHELL-55). */

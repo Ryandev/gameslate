@@ -40,6 +40,8 @@ export interface AiSectionProps {
     isGameRunning: boolean;
     /** opens Chat (SETTINGS-841) */
     onStartChat: () => void;
+    /** the player hid Chat: there is nowhere for Start chatting to go (SETTINGS-868) */
+    chatTabHidden: boolean;
     /** the provider calls go through this (a test's fake); the browser's fetch otherwise */
     fetchFn?: FetchFn;
     /** the PC's host name, which a self-hosted server's address starts from */
@@ -279,6 +281,7 @@ function AiSectionBody(props: AiSectionProps) {
                     onReplyUsage={props.onReplyUsage}
                     onChangeSettings={onSet}
                     onStartChat={props.onStartChat}
+                    chatTabHidden={props.chatTabHidden}
                 />
             </>
         );

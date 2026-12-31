@@ -27,6 +27,8 @@ const PATHS: Record<
         <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6" />
     ),
     ai: <path d="M4 5h16v11H9l-5 4z" />,
+    /* three tabs along a bar */
+    tabs: <path d="M3 8h18v11H3zM3 8V5h6v3M9 8V5h6v3" />,
     /* the life ring of the approved picture */
     help: (
         <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5.6 5.6l3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9" />

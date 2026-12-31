@@ -66,6 +66,7 @@ describe('the AI chat in the demo page', () => {
                     pageHost="gamingpc.local"
                     isGameRunning={false}
                     onStartChat={() => undefined}
+                    chatTabHidden={false}
                 />
             </ChatOffContext.Provider>,
         );

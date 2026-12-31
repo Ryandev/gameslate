@@ -100,5 +100,6 @@ export function headingOf(
     later: ReturnType<typeof pluginCrumbs>,
     row: { title: string } | undefined,
 ): string | undefined {
+    if (place === 'tabs') return 'Tabs on this device';
     return place === 'games' || place === 'share' ? (later[0]?.label ?? row?.title) : row?.title;
 }

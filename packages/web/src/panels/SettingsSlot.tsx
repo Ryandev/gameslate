@@ -19,6 +19,12 @@ export function SettingsSlot(props: {
             pairing={pairing}
             plugins={plugins}
             onStartChat={props.onStartChat}
+            chatTabHidden={prefs.hiddenTabs.includes('chat')}
+            tabs={{
+                offered: m.nav.offeredPanels,
+                rules: prefs.tabRules,
+                onToggle: prefs.toggleTab,
+            }}
             titleStrip={titleStrip}
             connStatus={live.connStatus}
             isGameRunning={live.isGameRunning}

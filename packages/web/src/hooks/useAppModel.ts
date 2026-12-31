@@ -116,7 +116,7 @@ function useCore() {
         [gameId, mapOptions, pack],
     );
     const actorLoad = useActorNotes(gameId, pack?.catalogue.actorNotes?.file, registrySyncTick);
-    const nav = usePanelNav(pack, actorLoad.notes !== null, gameState);
+    const nav = usePanelNav(pack, actorLoad.notes !== null, gameState, prefs.tabRules);
     const { setActivePanel } = nav;
     const enemies = useEnemyFocus(
         setActivePanel,

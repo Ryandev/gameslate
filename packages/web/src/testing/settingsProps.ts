@@ -23,6 +23,12 @@ export function settingsProps(over: Partial<SettingsPageProps> = {}): SettingsPa
         chatOptions: { hintTier: 1, drawMapTrails: false },
         onChangeChatOptions: () => undefined,
         onStartChat: () => undefined,
+        chatTabHidden: false,
+        tabs: {
+            offered: ['map', 'inventory', 'missions', 'reference', 'chat'],
+            rules: { hidden: [], aiSetUp: true },
+            onToggle: () => undefined,
+        },
         plugins: pluginsApi(),
         pairing: pairingApi(),
         spoilers: {

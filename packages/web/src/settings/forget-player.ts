@@ -42,6 +42,7 @@ export const DEVICE_KEYS: readonly string[] = [
     STORAGE_KEYS.missionsOptions,
     STORAGE_KEYS.chatOptions,
     STORAGE_KEYS.stayAwake,
+    STORAGE_KEYS.hiddenTabs,
     AI_USAGE_KEY,
     'mabel.hostnameAsked',
     'mabel.refOpen',

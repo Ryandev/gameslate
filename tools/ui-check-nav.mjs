@@ -39,6 +39,7 @@ export const SETTINGS_PAGE_IDS = [
     'share',
     'spoilers',
     'ai',
+    'tabs',
     'help',
     'reading',
     'storage',

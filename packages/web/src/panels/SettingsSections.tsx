@@ -10,6 +10,7 @@ import type { PluginFocus } from '../hooks/useShellState.js';
 import type { ConsentAnswer, ConsentState } from '../session/consent-messages.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import type { SpoilerSettings } from './SpoilerSection.js';
+import type { TabsSettings } from './TabsPage.js';
 
 export type ConnStatus = 'connecting' | 'live' | 'offline';
 
@@ -34,6 +35,10 @@ export interface SettingsPageProps {
     onChangeChatOptions: (next: ChatOptions) => void;
     /** opens Chat, from Chat AI's Start chatting (SETTINGS-841) */
     onStartChat: () => void;
+    /** the player hid Chat: "Start chatting" is not drawn (SETTINGS-868) */
+    chatTabHidden: boolean;
+    /** the Tabs page's tabs and switches (SETTINGS-862) */
+    tabs: TabsSettings;
     plugins: PluginsApi;
     /** who this page is to the PC (docs/specs/pairing.md) */
     pairing: PairingApi;

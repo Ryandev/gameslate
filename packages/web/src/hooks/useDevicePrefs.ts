@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { loadJson, readSaved, STORAGE_KEYS } from '../settings/appConfig.js';
+import { loadJson, readSaved, STORAGE_KEYS, type PanelId } from '../settings/appConfig.js';
+import { aiAsk } from '../chat/canAsk.js';
 import { loadLlmSettings, saveLlmSettings, type LlmSettings } from '../ai/ai-settings.js';
 import type { TokenUsage } from '../ai/ai-protocols.js';
 import {
@@ -16,6 +17,7 @@ import {
     mapOptionsFromSaved,
     missionsOptionsFromSaved,
 } from '../settings/prefs.js';
+import { hiddenTabsFromSaved, toggledHidden } from '../settings/tabs-shown.js';
 import {
     SPOILERS_KEY,
     spoilerPrefsFromSaved,
@@ -108,6 +110,10 @@ export function useDevicePrefs() {
         setLlmSettingsState(next);
         saveLlmSettings(next);
     };
+    const [hiddenTabs, setHiddenTabs] = useSavedJson(STORAGE_KEYS.hiddenTabs, () =>
+        hiddenTabsFromSaved(readSaved(STORAGE_KEYS.hiddenTabs)),
+    );
+    const toggleTab = (tab: PanelId) => setHiddenTabs(toggledHidden(hiddenTabs, tab));
     const { refOpen, toggleRefSection } = useRefOpen();
     const { aiUsage, addAiUsage } = useAiUsage();
     const { spoilers, updateSpoilers } = useSpoilerPrefs();
@@ -126,6 +132,9 @@ export function useDevicePrefs() {
         setChatOptions,
         llmSettings,
         setLlmSettings,
+        hiddenTabs,
+        toggleTab,
+        tabRules: { hidden: hiddenTabs, aiSetUp: aiAsk(llmSettings).setUp },
         refOpen,
         toggleRefSection,
     };

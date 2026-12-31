@@ -25,6 +25,7 @@ interface HarnessProps {
     chatOptions?: ChatOptions;
     onChange?: (s: LlmSettings) => void;
     onStartChat?: () => void;
+    chatTabHidden?: boolean;
     onReplyUsage?: OnReplyUsage;
     isGameRunning?: boolean;
 }
@@ -45,6 +46,7 @@ function Harness(props: HarnessProps) {
             fetchFn={props.fetchFn}
             isGameRunning={props.isGameRunning ?? true}
             onStartChat={props.onStartChat ?? (() => undefined)}
+            chatTabHidden={props.chatTabHidden ?? false}
             pageHost={HOST}
         />
     );
