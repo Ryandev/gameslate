@@ -176,14 +176,14 @@
         {
             "id": "gamecube",
             "repo": "mabelguide/mabelguide-gamecube",
-            "version": "0.13.0",
-            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.13.0/gamecube-0.13.0.zip",
-            "sha256": "69565121cf85c9871b3c3c322e09ab6c28ca84da7163cdcdcf04b9a2c3648fab",
+            "version": "0.14.0",
+            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.14.0/gamecube-0.14.0.zip",
+            "sha256": "869b1694c1d6c8493fa119d3ccda9ae4ab545dbb94f4aa7890d51013d6d5f351",
             "manifest": {
                 "id": "gamecube",
                 "name": "GameCube",
                 "author": "Ryandev",
-                "version": "0.13.0",
+                "version": "0.14.0",
                 "minSdk": "0.46.0",
                 "sdkApi": 5,
                 "credits": [
@@ -483,7 +483,7 @@
                     },
                     {
                         "id": "pikmin-2",
-                        "mapsSince": "0.12.0",
+                        "mapsSince": "0.14.0",
                         "title": "Pikmin 2",
                         "aliases": [],
                         "inputs": [
@@ -517,7 +517,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "f355dc5a90f96f5edf78873ee3454afa258574bfb18e1fdbd56d0a31b088a4e3"
+                    "sha256": "33bd85c5a601f98cdc16c6c023d10a649fa6856e3212e8e09205c7002e9b6cbe"
                 },
                 "wasm": [
                     {
@@ -531,7 +531,7 @@
                 ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "02b6bd04a5ec78e452dd5ea433f447b4fbbb3717c52c19fbd75abf23d02a7964"
+                    "sha256": "de7473b8d74c3a0a8c83e982d0413630e15eb8f665c3cd5d06aca91137b4e2f7"
                 }
             }
         },
@@ -1778,14 +1778,14 @@
         {
             "id": "ps1",
             "repo": "mabelguide/mabelguide-ps1",
-            "version": "0.22.0",
-            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.22.0/ps1-0.22.0.zip",
-            "sha256": "99a91b36975c8d6582174985a70a65700a2ec8c4a1db09949c1b2db5093a0ce4",
+            "version": "0.23.0",
+            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.23.0/ps1-0.23.0.zip",
+            "sha256": "3a281af9aaf3e387f9db2735ad80f07f04d214114566bf66ababcc732d4673ac",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.22.0",
+                "version": "0.23.0",
                 "sdkApi": 5,
                 "minSdk": "0.59.0",
                 "games": [
@@ -2327,7 +2327,7 @@
                         "aliases": [
                             "ff8"
                         ],
-                        "mapsSince": "0.22.0",
+                        "mapsSince": "0.23.0",
                         "inputs": [
                             {
                                 "label": "Final Fantasy VIII (US Discs 1 to 4, SLUS-00892 / 00908 / 00909 / 00910)",
@@ -2543,6 +2543,42 @@
                                 "sha1": "a7b4a52966db2576995c7b8236ca6d472dc33bcb"
                             }
                         ]
+                    },
+                    {
+                        "id": "breath-of-fire-iv",
+                        "title": "Breath of Fire IV",
+                        "aliases": [
+                            "bof4"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Breath of Fire IV (US, SLUS-01324)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SLUS-01324.33c88cff",
+                                "name": "SLUS-01324 (Breath of Fire IV US)",
+                                "kind": "image",
+                                "sha1s": [
+                                    "ccf902616e6275adec54392302d6cbde9b3b1380",
+                                    "24be71b32aeb52a930bc08dccda5db61e904de8a"
+                                ]
+                            }
+                        ],
+                        "mapsSince": "0.23.0"
                     }
                 ],
                 "credits": [
@@ -2712,6 +2748,26 @@
                         "url": "https://www.cavesofnarshe.com/ff4/downloads/"
                     },
                     {
+                        "name": "plaught-armor, and nadiv",
+                        "for": "Breath of Fire IV: where its values are kept in memory, and how its lists of who is there and its enemies are laid out (facts only)",
+                        "url": "https://github.com/plaught-armor/bof4-recomp"
+                    },
+                    {
+                        "name": "Red Herring",
+                        "for": "Breath of Fire IV: a character’s record, who fights, the masters, and how much each kind of harm does (facts only)",
+                        "url": "https://github.com/glitch-in-the-herring/bof4-notes"
+                    },
+                    {
+                        "name": "ChimeraGaming",
+                        "for": "Breath of Fire IV: the masters, fishing and what is held (facts only)",
+                        "url": "https://github.com/ChimeraGaming/BreathOfFireKnowledgeBase"
+                    },
+                    {
+                        "name": "rages4calm",
+                        "for": "Breath of Fire IV: the order of the story’s marks, and where the dragons’ crystals lie (facts only)",
+                        "url": "https://github.com/rages4calm/BreathOfFire4PSXRecomp"
+                    },
+                    {
                         "name": "Zod",
                         "for": "data validation, bundled in the plugin's code",
                         "url": "https://github.com/colinhacks/zod"
@@ -2722,11 +2778,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "3de781f5723917bf51f726c8f980b19331423a2e003c925d64721a44850bc414"
+                    "sha256": "22fe4bf6dc170cdf5d4d0e825faba1348756a6aec19bd4ae2fe51f5ba99d5cc9"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "6a37f29ef3c2e6de590c03569b54af494856c372a3650c1634a81ea13e3a22b2"
+                    "sha256": "bfeaff466b988bbe2621cacdc9e5cebbde45389efc6e3abbbf0f1dc66c1dc8b1"
                 }
             }
         },
