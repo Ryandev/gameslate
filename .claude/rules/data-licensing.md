@@ -66,7 +66,9 @@ Mabel is public, so data goes in three tiers:
   (Castlevania: Symphony of the Night, Ocarina of Time, Majora's Mask), of the game and of Mabel,
   few and credited. They live in a repository that holds nothing but pictures, never in this one, a
   plugin's, a release, npm or a ticket, and the maintainer sees each before it's uploaded. Terms:
-  core #427. Why apart: in 2024 GitHub answered a notice about one project's picture and sound
+  core #427. **Six games since 2026-12-30 (the maintainer):** Silent Hill, Final Fantasy VII and Chrono
+  Trigger too, only the front page's eight tab pictures, in `mabelguide/site-pictures` (SITE-38). Why
+  apart: in 2024 GitHub answered a notice about one project's picture and sound
   folders by removing the whole repository and its forks.
 
 ## Walkthroughs and guides

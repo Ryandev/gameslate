@@ -252,7 +252,7 @@ export function parseArgs(argv) {
         const arg = argv[i];
         if (arg === '--') {
             const rest = argv.slice(i + 1);
-            opts.wait = !rest.includes(NO_WAIT);
+            if (rest.includes(NO_WAIT)) opts.wait = false;
             opts.command = rest.filter(a => a !== NO_WAIT);
             break;
         }

@@ -416,4 +416,6 @@
   played (or a `{ ref }` to one of the catalogue's) held from the start. It throws when a step still
   waits for a story at the end, when no step is there at all, and on a variant the catalogue
   doesn't declare: a test that never played a step would pass. With no `variants` declared the pack
-  check still allows any name, but the story may name only a variant some `when` of the walkthrough does. _(#1129)_
+  check still allows any name, but the story may name only a variant some `when` of the walkthrough does.
+  Beside it, `unseenRows(catalogue, story?)` (TEMPLATE-21) plays every item and every mission and Ref entry done and names the
+  Missions and Ref rows that still read "Not seen yet" at the strictest level. _(#1129)_

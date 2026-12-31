@@ -55,6 +55,7 @@ import { checkAiSetup } from './ui-check-ai-setup.mjs';
 import { checkAiUsageBars } from './ui-check-ai-usage.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
 import { mapPinchUnreached } from './ui-check-map-pinch.mjs';
+import { mapCloseUpUnreached } from './ui-check-map-closeup.mjs';
 import { checkBusy } from './ui-check-busy.mjs';
 import { checkVitals } from './ui-check-vitals.mjs';
 import { openPanel, openSettingsPage, panelTabs } from './ui-check-nav.mjs';
@@ -475,6 +476,7 @@ const only = process.env.MABEL_DEMO_GAMES;
 failures.push(...unmeasured(), ...counterRowUnreached(only), ...placeNamesUnreached(only));
 failures.push(...pluginFilesUnreached(only), ...partnersUnreached(only), ...specsMissed(only));
 failures.push(...mapPinchUnreached(only), ...mapsBuildUnreached(only));
+failures.push(...mapCloseUpUnreached(only));
 if (!process.env.MABEL_DEMO_GAMES)
     for (const [what, n] of Object.entries(marksReached))
         if (n === 0) failures.push(`ui-check-marks reached no ${what} in any demo game`);

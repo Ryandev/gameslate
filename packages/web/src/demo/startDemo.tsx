@@ -17,6 +17,7 @@ import { downloads, getSize } from './downloads.js';
 import { ENGINE_JS_PATH, ENGINE_WASM_PATH } from './engineGuard.js';
 import { EnginePane, type EngineFiles } from './EnginePane.js';
 import { createLevelQueue } from './levelQueue.js';
+import { isStage, startStage } from './stage.js';
 import { loadSteps, type StepId } from './loadSteps.js';
 import type { MapBuilder } from './buildMap.js';
 import { staticTransport } from './staticTransport.js';
@@ -211,6 +212,9 @@ export async function startDemo(deps: DemoDeps): Promise<void> {
         /* Recovered: no storage at all: the question shows */
     }
     const got = startDownloads(deps, data);
+    /* on the front page's own screens nothing but the game and the app shows (SITE-25) */
+    const onStage = isStage(window.location.search);
+    if (onStage) startStage(data.sizes);
     createRoot(mountInto('demo-top')).render(
         <StrictMode>
             <DemoIntro film={data.hero === true} />
@@ -218,7 +222,7 @@ export async function startDemo(deps: DemoDeps): Promise<void> {
     );
     createRoot(mountInto('engine-pane')).render(
         <StrictMode>
-            <EnginePane files={got.files} />
+            <EnginePane files={got.files} onStage={onStage} />
         </StrictMode>,
     );
     createRoot(mountInto('demo-foot')).render(

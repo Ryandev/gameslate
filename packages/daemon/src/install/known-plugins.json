@@ -1528,14 +1528,14 @@
         {
             "id": "ps1",
             "repo": "mabelguide/mabelguide-ps1",
-            "version": "0.13.2",
-            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.13.2/ps1-0.13.2.zip",
-            "sha256": "94e9a78b14a7d7a50247cf61f1ffcbe5038c93e8c60c118067b62f62594ac8b5",
+            "version": "0.14.0",
+            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.14.0/ps1-0.14.0.zip",
+            "sha256": "0f2fa1ca72da2f0c55d89b4e3fa46cf8e23e9bf4f03df7d41a9ddee5035326f0",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.13.2",
+                "version": "0.14.0",
                 "sdkApi": 5,
                 "minSdk": "0.56.0",
                 "games": [
@@ -1907,6 +1907,57 @@
                             }
                         ],
                         "mapsSince": "0.13.2"
+                    },
+                    {
+                        "id": "final-fantasy-ix",
+                        "title": "Final Fantasy IX",
+                        "aliases": [
+                            "ff9"
+                        ],
+                        "mapsSince": "0.13.2",
+                        "inputs": [
+                            {
+                                "label": "Final Fantasy IX (US Discs 1 to 4, SLUS-01251 / 01295 / 01296 / 01297)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SLUS-01251.44df2df8",
+                                "name": "SLUS-01251 (Final Fantasy IX US Disc 1)",
+                                "kind": "image",
+                                "sha1": "4bbd0132b25ee1cc436b45f2a665a21db0d6e9b4"
+                            },
+                            {
+                                "id": "SLUS-01295.44df2df8",
+                                "name": "SLUS-01295 (Final Fantasy IX US Disc 2)",
+                                "kind": "image",
+                                "sha1": "afdfe5f846909d7dfbee03cd09175ba76d31b070"
+                            },
+                            {
+                                "id": "SLUS-01296.44df2df8",
+                                "name": "SLUS-01296 (Final Fantasy IX US Disc 3)",
+                                "kind": "image",
+                                "sha1": "eb85348d88fce2c76bf6f3b616f54242878f5a46"
+                            },
+                            {
+                                "id": "SLUS-01297.44df2df8",
+                                "name": "SLUS-01297 (Final Fantasy IX US Disc 4)",
+                                "kind": "image",
+                                "sha1": "3392de8f304bc05ed7c845c1eb6d91b4021ecd2b"
+                            }
+                        ]
                     }
                 ],
                 "credits": [
@@ -1966,6 +2017,31 @@
                         "url": "https://github.com/biorand/biohazard-utils"
                     },
                     {
+                        "name": "ff9-decomp (maurizi)",
+                        "for": "Final Fantasy IX decompilation: addresses, struct layouts and file formats (facts only)",
+                        "url": "https://github.com/maurizi/ff9-decomp"
+                    },
+                    {
+                        "name": "Hades Workshop (Tirlititi)",
+                        "for": "Final Fantasy IX: file layouts and the orders of its scripts (facts only)",
+                        "url": "https://github.com/Tirlititi/Hades-Workshop"
+                    },
+                    {
+                        "name": "Memoria (Albeoris)",
+                        "for": "Final Fantasy IX: how its cameras see a place and what its scripts’ orders do (facts only)",
+                        "url": "https://github.com/Albeoris/Memoria"
+                    },
+                    {
+                        "name": "trivia.ff9 (arcanis)",
+                        "for": "Final Fantasy IX: how the disc’s big file is laid out (facts only)",
+                        "url": "https://github.com/arcanis/trivia.ff9"
+                    },
+                    {
+                        "name": "XtraT",
+                        "for": "a save of Final Fantasy IX shared on GameFAQs, loaded to check the addresses",
+                        "url": "https://github.com/Pezz82/MemCard-Pro-Packs"
+                    },
+                    {
                         "name": "RetroArch",
                         "for": "the emulator the plugin reads live on the PC, with its PS1 cores",
                         "url": "https://github.com/libretro/RetroArch"
@@ -2011,11 +2087,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "3903f5f44946f8a63faec12ac0fe41864a70842b9e402fb208e486c25dc7e6bc"
+                    "sha256": "a99cf367aae99f6aaa78a9a76359b7f445da1eeb3f629b43419462fa84022307"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "ce6d732b048eb67fedcd2d11f36d3f68b271a121b68e7fa84fb0c6390b47e991"
+                    "sha256": "da5ba4e163348b1e1977020dbfe4bc2a801924b9ca8f3b91195fa88025620bc9"
                 }
             }
         },

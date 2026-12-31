@@ -90,6 +90,28 @@ describe('baseMapKind', () => {
         ],
         ['rendered image', { showRendered: true, hasRenderedUrl: true }, 'rendered'],
         [
+            'MAP-614: a floor with close pictures, nothing held back, plan loaded: the render through its cells',
+            { showRendered: true, hasRenderedUrl: true, hasVector: true, hasCloseUp: true },
+            'rendered-cells',
+        ],
+        [
+            'MAP-614: ... its plan not yet loaded: the plain render meanwhile',
+            { showRendered: true, hasRenderedUrl: true, hasCloseUp: true },
+            'rendered',
+        ],
+        [
+            'MAP-614: ... tilted with a mesh: still the mesh',
+            {
+                hasMesh: true,
+                tilted: true,
+                showRendered: true,
+                hasRenderedUrl: true,
+                hasVector: true,
+                hasCloseUp: true,
+            },
+            'mesh',
+        ],
+        [
             'flat, a mesh but no rendered image (Doom)',
             { hasMesh: true, showRendered: true, hasVector: true },
             'mesh',

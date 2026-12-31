@@ -1,0 +1,264 @@
+/*
+ * The site's games (docs/specs/site.md, SITE-10, 11, 24): which are listed, under which system, with
+ * how many stars, and what was checked, all from tools/site/support.json by the sdk's own rules. The
+ * one table kept by hand is what no record says yet: the system a plugin's games are for, what they
+ * run in, and where to get that. A record's own name for a game wins over it.
+ */
+import { FEATURE_LIST, supportGroups, supportStars } from './sdk.mjs';
+
+const EMULATORS = {
+    RetroArch: { emulator: true, links: [['Get RetroArch', 'https://www.retroarch.com/']] },
+    RPCS3: { emulator: true, links: [['Get RPCS3', 'https://rpcs3.net/']] },
+    'Xenia Canary': {
+        emulator: true,
+        links: [['Get Xenia Canary', 'https://github.com/xenia-canary/xenia-canary']],
+    },
+};
+const PORTS = {
+    'Ship of Harkinian': [['Get Ship of Harkinian', 'https://www.shipofharkinian.com/']],
+    '2 Ship 2 Harkinian': [
+        ['Get 2 Ship 2 Harkinian', 'https://github.com/2ship2harkinian/2ship2harkinian'],
+    ],
+    Dusklight: [['Get Dusklight', 'https://github.com/TwilitRealm/dusklight']],
+    'dsda-doom': [['Get dsda-doom', 'https://github.com/dsda-org/dsda-doom']],
+    'Perfect Dark PC port': [
+        ['Get the PC port', 'https://github.com/perfect-dark-pc-port/perfect_dark'],
+    ],
+    'TimeSplitters 2 Redux': [
+        ['Homefront: The Revolution on Steam', 'https://store.steampowered.com/app/223100/'],
+        ['Get TS2 Redux', 'https://github.com/HFTSRedux/TS2Redux/releases/latest'],
+    ],
+};
+
+/** The systems, in the page's order. */
+export const SYSTEMS = [
+    'PC',
+    'Nintendo 64',
+    'PlayStation',
+    'GameCube',
+    'Dreamcast',
+    'PlayStation 3',
+    'Xbox 360',
+];
+
+/* a plugin's games: the system, and what they run in */
+const PLUGIN_SYSTEM = {
+    n64: ['Nintendo 64', 'RetroArch'],
+    ps1: ['PlayStation', 'RetroArch'],
+    gamecube: ['GameCube', 'RetroArch'],
+    dreamcast: ['Dreamcast', 'RetroArch'],
+    ps3: ['PlayStation 3', 'RPCS3'],
+    xbox360: ['Xbox 360', 'Xenia Canary'],
+};
+/* a PC game: the port it is read from, its name on the list where that is the port's, and the console
+ * its own disc or cartridge is for where the plugin reads that too */
+const NINTENDO_64 = PLUGIN_SYSTEM.n64;
+const PC_GAME = {
+    doom: { runsIn: 'dsda-doom', title: 'Doom' },
+    'perfect-dark': { runsIn: 'Perfect Dark PC port' },
+    'timesplitters-2': { runsIn: 'TimeSplitters 2 Redux' },
+    'ship-of-harkinian': {
+        runsIn: 'Ship of Harkinian',
+        title: 'Ship of Harkinian',
+        console: NINTENDO_64,
+    },
+    '2ship2harkinian': {
+        runsIn: '2 Ship 2 Harkinian',
+        title: '2 Ship 2 Harkinian',
+        console: NINTENDO_64,
+    },
+    'twilight-princess': {
+        runsIn: 'Dusklight',
+        title: 'Dusklight',
+        console: PLUGIN_SYSTEM.gamecube,
+    },
+    blasphemous: {
+        runsIn: 'Steam',
+        links: [['Blasphemous on Steam', 'https://store.steampowered.com/app/774361/']],
+    },
+    'hollow-knight': {
+        runsIn: 'Steam',
+        links: [['Hollow Knight on Steam', 'https://store.steampowered.com/app/367520/']],
+    },
+};
+
+/* What each `verification` says, in the player's words (memory-offsets.md, "What each verification
+ * label means"): played by a person, or run and checked against the screen by an agent. */
+const TESTED = {
+    live_played: ['ok', 'Human tested'],
+    live_route: ['ok', 'AI tested'],
+    tas_verified: ['mid', 'AI tested, in part'],
+    shared_save: ['mid', 'AI tested, in part'],
+    attract_only: ['mid', 'AI tested, in part'],
+    unit_only: ['off', 'Untested'],
+};
+/** The verifications that mean a run of the build was checked against its screen: what a Windows mark
+ * rests on. Every game a release carries is on the list, checked or not (SITE-10). */
+export const CHECKED_ON_SCREEN = ['live_played', 'live_route', 'tas_verified', 'shared_save'];
+
+/* how the records write where a build runs: "(Linux x64)", or ", Windows (not run)" */
+const IN_EMULATOR = /(?: in emulator|, in RetroArch's \w+ core(?: \([^)]*\))?)$/;
+const ON = /(?: \((Linux|Windows) x64\)|, (Linux|Windows)(?: \(not run\))?)$/;
+const systemOf = build => {
+    const on = ON.exec(build.label);
+    return on?.[1] ?? on?.[2] ?? 'Linux';
+};
+/* the app opens a program on Windows only when it was run and checked there */
+const runsOnWindows = build =>
+    systemOf(build) === 'Windows' && CHECKED_ON_SCREEN.includes(build.verification);
+
+/* a build as the table shows it: its version without the system in brackets, or a checksum */
+const buildRow = (build, runsIn) => {
+    const demo = /WebAssembly/.test(build.label);
+    const [level, tested] = TESTED[build.verification];
+    return {
+        version: build.label
+            .replace(ON, '')
+            .replace(IN_EMULATOR, '')
+            .replace(/^GameCube, /, '')
+            .replace(/ \((?:sha1|md5) [^)]*\)$/, ''),
+        system: demo ? 'Any' : systemOf(build),
+        runsIn: demo ? 'Website demo' : runsIn,
+        level,
+        tested,
+    };
+};
+
+/* what the sdk's rules want of a game: an id the record says nothing of counts neither way */
+const recordOf = game => {
+    const { yes, partial, no } = game.features;
+    const stateOf = id => {
+        if (yes.includes(id)) return { state: 'yes' };
+        if (id in partial) return { state: 'partial', note: partial[id] };
+        return { state: no.includes(id) ? 'no' : 'na' };
+    };
+    return {
+        features: Object.fromEntries(FEATURE_LIST.map(f => [f.id, stateOf(f.id)])),
+        notInGameReasons: {},
+        ...(game.playthrough ? { playthrough: game.playthrough } : {}),
+    };
+};
+
+const slugOf = s =>
+    s
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f'’.]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+
+/** Whether Windows reads this entry: a build of it was seen there, or its system's reader runs there. */
+const windowsRow = (entry, readsEmulators) => {
+    if (entry.rows.some(r => r.system === 'Windows')) return null;
+    const testing = entry.system === 'PlayStation' && readsEmulators;
+    return {
+        version: 'Any',
+        system: 'Windows',
+        runsIn: entry.runsIn,
+        level: 'off',
+        tested: testing ? 'In testing' : 'Missing',
+    };
+};
+
+function entryOf(game, { system, runsIn, title, builds, links }, readsEmulators) {
+    const record = recordOf(game);
+    const entry = {
+        slug: slugOf(title),
+        gameId: game.gameId,
+        title,
+        gameTitle: game.displayName ?? game.title,
+        system,
+        runsIn,
+        emulator: runsIn in EMULATORS,
+        links: game.links
+            ? game.links.map(l => [l.label, l.url])
+            : (links ?? EMULATORS[runsIn]?.links ?? PORTS[runsIn]),
+        stars: supportStars(record).stars,
+        groups: supportGroups(record),
+        played: builds.some(b => b.verification === 'live_played'),
+        rows: builds.map(b => buildRow(b, runsIn)),
+    };
+    const missing = windowsRow(entry, readsEmulators);
+    if (missing) entry.rows.push(missing);
+    entry.windows = missing?.tested ?? (builds.some(runsOnWindows) ? 'In testing' : 'Missing');
+    return entry;
+}
+
+/* a plugin's game as the list has it: once, or, for a PC port that also reads the cartridge, once
+ * for each system */
+function entriesOf(plugin, game, readsEmulators) {
+    const name = game.displayName ?? game.title;
+    const pc = PC_GAME[game.gameId];
+    if (!pc) {
+        const where = PLUGIN_SYSTEM[plugin.id];
+        if (!where)
+            throw new Error(`${game.gameId}: tools/site/games.mjs does not say what it runs in`);
+        const [system, runsIn] = where;
+        return [
+            entryOf(game, { system, runsIn, title: name, builds: game.builds }, readsEmulators),
+        ];
+    }
+    const port = game.builds.filter(b => !IN_EMULATOR.test(b.label));
+    const cartridge = game.builds.filter(b => IN_EMULATOR.test(b.label));
+    const entries = [
+        entryOf(
+            game,
+            {
+                system: 'PC',
+                runsIn: pc.runsIn,
+                title: pc.title ?? name,
+                builds: port,
+                links: pc.links,
+            },
+            readsEmulators,
+        ),
+    ];
+    if (cartridge.length > 0) {
+        if (!pc.console)
+            throw new Error(`${game.gameId}: tools/site/games.mjs does not say its console`);
+        const [system, runsIn] = pc.console;
+        entries.push(
+            entryOf(game, { system, runsIn, title: name, builds: cartridge }, readsEmulators),
+        );
+    }
+    return entries;
+}
+
+/** The list: `systems` with their entries, most stars first, and `count`, each game once. */
+export function siteGames(support, { readsEmulators }) {
+    const entries = support.plugins.flatMap(p =>
+        p.games.flatMap(g => entriesOf(p, g, readsEmulators)),
+    );
+    const systems = SYSTEMS.map(system => ({
+        system,
+        entries: entries
+            .filter(e => e.system === system)
+            .sort((a, b) => b.stars - a.stars || a.title.localeCompare(b.title)),
+    })).filter(s => s.entries.length > 0);
+    return { systems, entries, count: new Set(entries.map(e => e.gameId)).size };
+}
+
+/** The PC games Windows reads, each with its versions: the builds a record says ran there and were checked. */
+export function windowsPcGames(support) {
+    return support.plugins
+        .flatMap(p => p.games)
+        .map(g => ({
+            name: PC_GAME[g.gameId]?.title ?? g.title,
+            gameId: g.gameId,
+            versions: g.builds
+                .filter(runsOnWindows)
+                .map(b => /(\d+(?:\.\d+)+)/.exec(b.label)?.[1])
+                .filter(Boolean),
+        }))
+        .filter(g => g.versions.length > 0);
+}
+
+/** A plain list in words: "a", "a and b", "a, b and c". */
+export const inWords = list =>
+    list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`;
+
+/** What Windows reads, in words: the emulators' games only while the app does read them. */
+export function windowsReads(support, { readsEmulators }) {
+    const ports = windowsPcGames(support).map(g => g.name);
+    return inWords([...(readsEmulators ? ['PlayStation games'] : []), ...ports]);
+}

@@ -1257,6 +1257,45 @@ select {
     z-index: 1;
 }
 
+/* MAP-614: the rooms' close pictures lie over the flat drawing (and under Hybrid's lines, which come
+ * after the ground); each fades in as it is put in the page, none with reduced motion */
+.map-ground > .map-closeup {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.map-closeup-room {
+    position: absolute;
+}
+
+.map-closeup-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    animation: map-closeup-in 150ms ease-out both;
+}
+
+/* a size taking over a picture that already covers its room: no second fade (MAP-614) */
+.map-closeup-img.is-swap {
+    animation: none;
+}
+
+@keyframes map-closeup-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .map-closeup-img {
+        animation: none;
+    }
+}
+
 .map-standin {
     /* painted all the time at one fixed layout size, so a pinch changes only its transform; seen
      * only while a zoom is under way: opacity near 0 when settled, never display or visibility,
