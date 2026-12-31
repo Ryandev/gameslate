@@ -3950,6 +3950,8 @@ select {
 .map-no-map-yet {
     position: absolute;
     inset: 0;
+    /* over the map's drawing, whose own background would otherwise hide the words (MAP-582) */
+    z-index: 7;
     display: flex;
     align-items: center;
     justify-content: center;

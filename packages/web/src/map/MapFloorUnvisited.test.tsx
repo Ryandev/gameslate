@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SpoilerLevel } from '@mabelguide/sdk';
@@ -417,5 +419,14 @@ describe('MAP-582: no map of the place yet, when every floor is held back', () =
             expect(r.text()).not.toContain(WORDS);
             expect(tools(r)).toContain('Follow');
         });
+    });
+});
+
+describe('MAP-582: the words are drawn over the map, not under it', () => {
+    it('gives the words a stacking order above the drawing (below the bars, which hold 8 and 9)', () => {
+        const css = fs.readFileSync(path.join(import.meta.dirname, '..', 'styles.css'), 'utf8');
+        const start = css.indexOf('\n.map-no-map-yet {');
+        const block = css.slice(start, css.indexOf('}', start));
+        expect(block).toMatch(/z-index:\s*7;/);
     });
 });
