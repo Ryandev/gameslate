@@ -29,6 +29,7 @@ Each system is a plugin in its own repository, and a plugin lists the games it c
 [mabelguide-ps1](https://github.com/mabelguide/mabelguide-ps1),
 [mabelguide-ps3](https://github.com/mabelguide/mabelguide-ps3),
 [mabelguide-shipofharkinian](https://github.com/mabelguide/mabelguide-shipofharkinian),
+[mabelguide-snes](https://github.com/mabelguide/mabelguide-snes),
 [mabelguide-timesplitters2](https://github.com/mabelguide/mabelguide-timesplitters2),
 [mabelguide-twilight-princess](https://github.com/mabelguide/mabelguide-twilight-princess) and
 [mabelguide-xbox360](https://github.com/mabelguide/mabelguide-xbox360). Each repository's README names
