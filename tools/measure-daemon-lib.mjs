@@ -25,14 +25,60 @@ export function parsePsLine(text) {
 
 const mb = bytes => (bytes / MB).toFixed(1);
 
+const NOT_MEASURED = 'n/a (not measured on this OS)';
+
+function smapsKb(text, key) {
+    const match = new RegExp(`^${key}:\\s+(\\d+) kB$`, 'm').exec(text);
+    return match === null ? undefined : Number(match[1]);
+}
+
+/**
+ * `/proc/<pid>/smaps_rollup` (Linux): the process's OWN memory is Private_Clean + Private_Dirty,
+ * the pages no other process shares (what the 100 MB target counts). Rss and Pss come with it.
+ */
+export function parseSmapsRollup(text) {
+    const privateCleanKb = smapsKb(text, 'Private_Clean');
+    const privateDirtyKb = smapsKb(text, 'Private_Dirty');
+    if (privateCleanKb === undefined) throw new Error('no Private_Clean line in smaps_rollup');
+    if (privateDirtyKb === undefined) throw new Error('no Private_Dirty line in smaps_rollup');
+    const rssKb = smapsKb(text, 'Rss');
+    const pssKb = smapsKb(text, 'Pss');
+    if (rssKb === undefined || pssKb === undefined)
+        throw new Error('no Rss or Pss line in smaps_rollup');
+    return { rssKb, pssKb, privateCleanKb, privateDirtyKb, ownKb: privateCleanKb + privateDirtyKb };
+}
+
+/** The node flags the measured daemon ran with, for a run's header. */
+export function nodeArgsLine(args) {
+    return `node args: ${args.length === 0 ? '(none)' : args.join(' ')}`;
+}
+
+/** V8's heap by space: one row per sample, a size and a used column (MB) per space.
+ * A sample's `spaces` is `[{ name, size, used }]` in bytes. */
+export function heapSpaceTable(samples) {
+    const names = (samples[0]?.spaces ?? []).map(space => space.name);
+    const head = ['sample', ...names.flatMap(name => [`${name} size`, `${name} used`])];
+    const rows = samples.map(s => [
+        s.label,
+        ...names.flatMap(name => {
+            const space = s.spaces?.find(candidate => candidate.name === name);
+            if (space === undefined) throw new Error(`sample ${s.label} lacks heap space ${name}`);
+            return [mb(space.size), mb(space.used)];
+        }),
+    ]);
+    return [head, head.map(() => '---'), ...rows].map(row => `| ${row.join(' | ')} |`).join('\n');
+}
+
 /** The markdown table of a run: one row per sample, in MB and seconds. A sample is
- * `{ label, atS, psRssKb, psCpuS, memory: { rss, heapTotal, heapUsed, external, arrayBuffers }, cpu }`. */
+ * `{ label, atS, psRssKb, ownKb (null where not measured), memory: { rss, heapTotal, heapUsed,
+ * external, arrayBuffers }, cpu }`. */
 export function summaryTable(samples) {
     const head = [
         'sample',
         'at (s)',
         'RSS ps (MB)',
         'RSS node (MB)',
+        'own memory (MB)',
         'heapUsed',
         'heapTotal',
         'external',
@@ -44,6 +90,7 @@ export function summaryTable(samples) {
         String(Math.round(s.atS)),
         mb(s.psRssKb * 1024),
         mb(s.memory.rss),
+        s.ownKb === null ? NOT_MEASURED : mb(s.ownKb * 1024),
         mb(s.memory.heapUsed),
         mb(s.memory.heapTotal),
         mb(s.memory.external),

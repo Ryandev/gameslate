@@ -22,7 +22,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
-import { growth, measuredEnv, parsePsLine, summaryTable } from './measure-daemon-lib.mjs';
+import {
+    growth,
+    heapSpaceTable,
+    measuredEnv,
+    nodeArgsLine,
+    parsePsLine,
+    parseSmapsRollup,
+    summaryTable,
+} from './measure-daemon-lib.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PROBE = path.join(ROOT, 'tools/measure-daemon-probe.mjs');
@@ -94,6 +102,13 @@ function psOf(pid) {
     return parsePsLine(r.stdout);
 }
 
+/* The process's own memory (Private_Clean + Private_Dirty), read from outside by the parent. Only
+ * Linux has it; elsewhere null, and the table says it is not measured (never a made-up number). */
+function ownMemoryOf(pid) {
+    if (os.platform() !== 'linux') return null;
+    return parseSmapsRollup(fs.readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8'));
+}
+
 function askProbe(child) {
     return new Promise((resolve, reject) => {
         const limit = setTimeout(
@@ -163,7 +178,12 @@ function report({ opts, ids, games, samples, errors }) {
     console.log(
         `node ${process.version} on ${os.platform()} ${os.arch()}, ${os.cpus().length} cores`,
     );
+    console.log(nodeArgsLine(opts.nodeArgs));
+    if (os.platform() !== 'linux')
+        console.log('own memory is not measured here (Linux only: smaps_rollup)');
     console.log(summaryTable(samples));
+    console.log('\nV8 heap by space (MB):');
+    console.log(heapSpaceTable(samples));
     const idle = samples.filter(s => s.label.startsWith('idle'));
     if (idle.length > 1)
         console.log(`idle growth, after start-up: ${JSON.stringify(growth(idle))}`);
@@ -203,8 +223,12 @@ async function main() {
     const take = async label => {
         const probe = await askProbe(child);
         const ps = psOf(child.pid);
+        const own = ownMemoryOf(child.pid);
         samples.push({
             label,
+            ownKb: own === null ? null : own.ownKb,
+            ownDetail: own,
+            spaces: probe.spaces,
             atS: (performance.now() - startedAt) / 1000,
             psRssKb: ps.rssKb,
             psVszKb: ps.vszKb,

@@ -12,6 +12,11 @@ process.on('message', message => {
         memory: process.memoryUsage(),
         cpu: process.cpuUsage(),
         uptimeS: process.uptime(),
+        spaces: v8.getHeapSpaceStatistics().map(space => ({
+            name: space.space_name,
+            size: space.space_size,
+            used: space.space_used_size,
+        })),
         heap: {
             totalAvailable: heap.total_available_size,
             mallocedMemory: heap.malloced_memory,

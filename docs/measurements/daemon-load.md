@@ -36,6 +36,14 @@ its own child, by its pid. A preloaded probe (`tools/measure-daemon-probe.mjs`) 
 over the child's IPC with the daemon's own `process.memoryUsage()` and `process.cpuUsage()`; `ps -o
 rss=,vsz=,time= -p <pid>` is read beside it (the two RSS columns agree).
 
+**Own memory** is what the 100 MB target counts: the pages only this process holds, `Private_Clean` +
+`Private_Dirty` from `/proc/<pid>/smaps_rollup`, read by the tool from outside. It leaves out pages shared with
+other processes and memory a module has set aside but never touched. Only Linux has it: on macOS and Windows the
+table's column says "n/a (not measured on this OS)", and the run says so. The tool also prints the V8 heap by
+space (`new_space`, `old_space`, `code_space`, `large_object_space`: size and used) and the exact node flags
+(`--node-args`) it ran with, in the table and in `--json`. The figures below were taken before this column
+existed, so they are RSS only.
+
 | Table | Command |
 |---|---|
 | 1, 2 and 4 (idle, then packs) | `node tools/measure-daemon.mjs --minutes 10 --interval 60 --packs --after-minutes 3` |
@@ -104,8 +112,11 @@ no-plugin run's 78 MB.
 | n64 | 28 | 220.7 | 150.6 | +72 | 79.7 | 144.7 |
 | ps1 | 16 | 290.2 | 170.0 | +92 | 92.3 | 171.3 |
 
-- The first plugin pays for the **QuickJS WebAssembly module** shared by all: external goes from 24.6 to 58.4 MB
-  at once, whichever plugin it is (about +34 MB). Each one after the first adds less: 14 together settle at
+- The first plugin brings the **QuickJS WebAssembly module** shared by all: `external` goes from 24.6 to 58.4 MB
+  at once, whichever plugin it is (about +34 MB). That is memory **set aside**, not memory used: on Linux the
+  gaming PC showed about 2 MB of the first 16 used in the process's own memory (Private_Clean + Private_Dirty,
+  below). The iMac's RSS counts set-aside pages as resident, so its figures overstate what a Linux process
+  holds. Each plugin after the first adds less: 14 together settle at
   394 MB (+316), not 14 times the +38 to +92 above.
 - The three biggest alone are ps1 (+92), n64 (+72) and gamecube (+65); the one-game plugins sit between +38 and +48.
 - Each plugin's start-up peak is far over its settled size (ps1: 290 against 170), so a machine short of
@@ -117,15 +128,16 @@ Ranked by what the Node counters say; they overlap, so they don't add up to the 
 
 | Rank | What | MB | Source |
 |---|---|---|---|
-| 1 | **WebAssembly memory outside the V8 heap** (`external`): the QuickJS module and one runtime per loaded plugin (14 live sandboxes), each capped at 32 MiB (`packages/sdk/src/host/sandbox-limits.ts:4`) | 296.5, of which 24.6 is there with no plugin | Tables 1 and 3 |
+| 1 | **WebAssembly memory outside the V8 heap** (`external`), mostly set aside rather than used: the QuickJS module and one runtime per loaded plugin (14 live sandboxes), each capped at 32 MiB (`packages/sdk/src/host/sandbox-limits.ts:4`) | 296.5, of which 24.6 is there with no plugin | Tables 1 and 3 |
 | 2 | **The V8 heap**: the plugins' packs as the daemon holds them (catalogues, maps, guides) plus the daemon's own objects | 84.3 used, 86.4 total; 16 used with no plugins | Table 1 |
 | 3 | **The rest of the process**: the Node binary, the daemon's code, other native memory | about 12 to 35 | RSS minus the two above (the no-plugin run: 78 − 18 − 25) |
 | 4 | **Packs asked for** (gzip bodies and answers) | +5 | Table 2 |
 
 Nothing here measures the time a plugin's sandbox holds more than it did at the start (a pack's views run on each
 live state); a played game may move rank 1 and 2. **Whether the 296 MB are all resident**, or are mostly
-reserved WebAssembly memory a plugin never touches, is not shown: RSS and `external` agree to within a few
-MB, so most of it is touched, but only on this machine.
+reserved WebAssembly memory a plugin never touches, is not shown by the iMac's figures (macOS counts set-aside
+pages in RSS). Own memory on Linux answers it: the gaming PC's first measurement found about 2 MB of the first
+16 used. Run the tool there for the real total (`MEMORY-02`).
 
 ## Long-lived holders with no bound, by reading
 

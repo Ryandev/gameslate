@@ -11,7 +11,19 @@ export interface Sample {
         arrayBuffers: number;
     };
     cpu: { user: number; system: number };
+    ownKb: number | null;
+    spaces?: { name: string; size: number; used: number }[];
 }
+
+export function parseSmapsRollup(text: string): {
+    rssKb: number;
+    pssKb: number;
+    privateCleanKb: number;
+    privateDirtyKb: number;
+    ownKb: number;
+};
+export function nodeArgsLine(args: readonly string[]): string;
+export function heapSpaceTable(samples: readonly Sample[]): string;
 
 export function parseCpuTime(text: string): number;
 export function parsePsLine(text: string): { rssKb: number; vszKb: number; cpuS: number };
