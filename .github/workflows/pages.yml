@@ -154,9 +154,10 @@ jobs:
           corepack enable
           yarn install --immutable
 
-      # the front page's tab pictures: 8 files by name from the public mabelguide/site-pictures, at the
-      # commit and with the sha256 kept in this repository; nothing there is run (SITE-38)
-      - name: Take the tabs' pictures
+      # the pictures of the front page's tabs and of the games' pages: files by name from the public
+      # mabelguide/site-pictures, at the commit and with the sha256 kept in this repository; nothing there
+      # is run (SITE-38)
+      - name: Take the tabs' and the games' pictures
         run: node tools/site/fetch-tab-pictures.mjs "$RUNNER_TEMP/site-pictures"
 
       # the front page speaks of the release a player downloads: what main publishes is that
