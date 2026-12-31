@@ -1,6 +1,7 @@
 import {
     evaluate,
     spoilerKey,
+    type Condition,
     type EvaluationContext,
     type GameState,
     type ReferenceRow,
@@ -23,12 +24,16 @@ export function rowRevealed(
     return state !== null && evaluate(row.revealWhen, state, ctx) === 'met';
 }
 
-/** The state as it would be with `items` held too. */
-const holding = (state: GameState, items: readonly string[]): GameState => ({
-    ...state,
-    inventory: [...(state.inventory ?? []), ...items],
-    inventoryUnread: (state.inventoryUnread ?? []).filter(id => !items.includes(id)),
-});
+/** The condition as it would read with `items` held. Any other item is left to the state, so one not
+ * read stays unknown. */
+function withHeld(c: Condition, items: readonly string[]): Condition {
+    if ('has' in c) return items.includes(c.has) ? { all: [] } : c;
+    if ('all' in c) return { all: c.all.map(part => withHeld(part, items)) };
+    if ('any' in c) return { any: c.any.map(part => withHeld(part, items)) };
+    if ('not' in c) return { not: withHeld(c.not, items) };
+    /* every other condition reads no item */
+    return c;
+}
 
 /**
  * A row's view on the pad. One held back by nothing but its own `needs` (its reveal is met as soon
@@ -44,9 +49,9 @@ export const padRowView =
         if (revealWhen === undefined || needs === undefined)
             return rowRevealed(row, state, ctx) ? 'shown' : 'withheld';
         if (state === null) return 'withheld';
-        /* `shared` holds the results of the state as it is, not of one with the needs held */
-        const assumed = { ...ctx, shared: new Map() };
-        if (evaluate(revealWhen, holding(state, needs), assumed) !== 'met') return 'withheld';
+        /* results are shared by condition object, and these are made anew on each draw */
+        const once = { ...ctx, shared: new Map() };
+        if (evaluate(withHeld(revealWhen, needs), state, once) !== 'met') return 'withheld';
         const now = evaluate(revealWhen, state, ctx);
         if (now === 'met' || level === 'all') return 'shown';
         /* not read is not "not found yet": the "?" would claim it */

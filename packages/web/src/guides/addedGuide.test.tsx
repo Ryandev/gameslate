@@ -1,5 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { keptDraft } from '../chat/draftKept.js';
 import { useReloadHold } from '../session/reloadHold.js';
 import { render } from '../testing/render.js';
 import type { Guide } from './guides.js';
@@ -28,15 +29,22 @@ const guideAt = (id: string, over: Partial<Guide> = {}): Guide => ({
 
 /** The PC: `allowed` is what its list says the page may frame, whatever is saved. */
 function pcWith(next: Guide | null) {
-    const pc = { guides: [] as Guide[], allowed: [] as string[] };
+    const pc = {
+        guides: [] as Guide[],
+        allowed: [] as string[],
+        /** the PC is still asking the site: a save is answered when this is let go */
+        asking: Promise.resolve(),
+    };
     const reply = (body: unknown, status = 200) =>
         Promise.resolve(new Response(JSON.stringify(body), { status }));
     vi.stubGlobal('fetch', (_url: string, init?: RequestInit) => {
         const now = () => ({ guides: { oot: pc.guides }, frameOrigins: pc.allowed });
         if (init?.method !== 'POST') return reply(now());
-        if (next === null) return reply({ error: 'that isn’t a web address' }, 400);
-        pc.guides = [...pc.guides, next];
-        return reply({ guide: next, ...now(), frameOrigins: [SITE] });
+        return pc.asking.then(() => {
+            if (next === null) return reply({ error: 'that isn’t a web address' }, 400);
+            pc.guides = [...pc.guides, next];
+            return reply({ guide: next, ...now(), frameOrigins: [SITE] });
+        });
     });
     return pc;
 }
@@ -53,9 +61,9 @@ const typeInto = (input: HTMLInputElement, value: string) =>
 
 const flush = () => act(() => new Promise<void>(done => setTimeout(done, 0)));
 
-async function load(held = false) {
+async function load(held = false, draft = '') {
     function Shell() {
-        const tabs = useGuideTabs('oot', 0);
+        const tabs = useGuideTabs('oot', 0, draft);
         useReloadHold(held);
         return (
             <>
@@ -88,6 +96,7 @@ async function load(held = false) {
     return {
         r,
         add,
+        address: () => r.container.querySelector<HTMLInputElement>('input[type="url"]'),
         inFront: () =>
             r.container.querySelector('[data-guide-page]')?.getAttribute('data-guide-page') ?? null,
         framed: () => r.container.querySelector('iframe') !== null,
@@ -180,6 +189,76 @@ describe('a guide added on this screen', () => {
     });
 });
 
+describe('an add answered after its box was closed', () => {
+    async function closed(
+        next: Guide | null,
+        close: (page: Awaited<ReturnType<typeof load>>) => void,
+    ) {
+        const pc = pcWith(next);
+        let answer = () => {};
+        pc.asking = new Promise<void>(resolve => (answer = resolve));
+        const page = await load();
+        await page.add();
+        close(page);
+        expect(page.address()).toBeNull();
+        return { page, answer: () => (answer(), flush()) };
+    }
+    const cancel = (page: Awaited<ReturnType<typeof load>>) =>
+        page.r.click(page.r.button('Cancel'));
+
+    it.each([
+        ['Cancel', cancel],
+        [
+            'Escape',
+            (page: Awaited<ReturnType<typeof load>>) =>
+                act(() => {
+                    page.address()?.dispatchEvent(
+                        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+                    );
+                }),
+        ],
+        [
+            'a press outside',
+            (page: Awaited<ReturnType<typeof load>>) =>
+                act(() => {
+                    page.r.container
+                        .querySelector('.settings-backdrop')
+                        ?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+                }),
+        ],
+    ])(
+        'GUIDES-20: after %s it only lists the guide: nothing loads or comes in front',
+        async (_, close) => {
+            const { page, answer } = await closed(guideAt('g1'), close);
+            await answer();
+            expect(reload.count).toBe(0);
+            expect(page.inFront()).toBeNull();
+            expect(sessionStorage).toHaveLength(0);
+            page.r.click(page.r.button('tab g1'));
+            page.r.click(page.r.button('Show it here'));
+            expect(reload.count).toBe(1);
+        },
+    );
+
+    it.each([
+        ['saved', guideAt('g1')],
+        ['refused', null],
+    ])(
+        'GUIDES-20: one %s leaves a box opened since, and its half-typed address, alone',
+        async (_, next) => {
+            const { page, answer } = await closed(next, cancel);
+            page.r.click(page.r.button('plus'));
+            const input = page.address();
+            if (input === null) throw new Error('no second box');
+            typeInto(input, 'https://other.exa');
+            await answer();
+            expect(reload.count).toBe(0);
+            expect(page.address()?.value).toBe('https://other.exa');
+            expect(page.r.container.querySelector('.guide-add-error')).toBeNull();
+        },
+    );
+});
+
 describe('a guide added on another screen', () => {
     it('GUIDES-22: this one doesn’t load; its button does, and comes back on the guide', async () => {
         const pc = pcWith(null);
@@ -195,5 +274,15 @@ describe('a guide added on another screen', () => {
         const after = await load();
         expect(after.inFront()).toBe('g1');
         expect(after.framed()).toBe(true);
+    });
+
+    it('GUIDES-22: its button keeps the Chat message not sent yet, for the page it loads', async () => {
+        const pc = pcWith(null);
+        pc.guides = [guideAt('g1')];
+        const page = await load(true, 'where do I');
+        page.r.click(page.r.button('tab g1'));
+        page.r.click(page.r.button('Show it here'));
+        expect(reload.count).toBe(1);
+        expect(keptDraft()).toBe('where do I');
     });
 });

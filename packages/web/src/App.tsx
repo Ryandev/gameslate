@@ -349,7 +349,7 @@ function Shell({ m, door }: { m: AppModel; door?: PairingDoor | undefined }) {
     useApplyTheme(themeShown(m, live));
     useBarColour(themeShown(m, live));
     const toast = toastMsg && <div className="floating-toast">{toastMsg}</div>;
-    const guides = useGuideTabs(m.gameId, m.live.guidesTick);
+    const guides = useGuideTabs(m.gameId, m.live.guidesTick, m.chat.inputDraft);
     /* a guide asked for (added, or come back to) is in front of Settings too (GUIDES-20) */
     const { setShowGlobalSettings } = shell;
     useEffect(() => {

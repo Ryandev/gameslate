@@ -35,16 +35,19 @@ const STAND_IN = {
 };
 const ALONE = { not: { flag: 'other_hero' } };
 
-const section = (rows: object[]) =>
+const section = (rows: object[], pad = 'ps') =>
     ReferenceSectionSchema.parse({
         id: 'moves',
         title: 'Moves',
-        pad: 'ps',
+        pad,
         entries: [
             {
                 id: 'foot',
                 title: 'On foot',
-                rows: [{ label: 'Jump', detail: 'Up.', buttons: ['Cross'] }, ...rows],
+                rows: [
+                    { label: 'Jump', detail: 'Up.', buttons: [pad === 'ps' ? 'Cross' : 'A'] },
+                    ...rows,
+                ],
             },
         ],
     });
@@ -64,8 +67,7 @@ const guide = stubGuide({ itemLabel: id => NAMES[id] ?? id });
 type Page = 'Controls' | 'Reference';
 const PAGES: Page[] = ['Controls', 'Reference'];
 
-function open(page: Page, level: SpoilerLevel, read: Read | null, rows: object[] = ROWS) {
-    const sec = section(rows);
+function open(page: Page, level: SpoilerLevel, read: Read | null, sec = section(ROWS)) {
     const now = read === null ? null : state({ flags: FLAGS, inventory: [], ...read });
     const ui =
         page === 'Controls' ? (
@@ -203,15 +205,55 @@ describe.each(PAGES)('%s: a button that waits for an item', page => {
 
     it('PADREF-103: a pack’s own "?" row is left out: one "?" below "everything", the move at it', () => {
         const rows = [...ROWS, STAND_IN];
-        const below = open(page, 'left', {}, rows);
+        const below = open(page, 'left', {}, section(rows));
         expect(below.words('L1')).toBe('?');
         const box = below.box('L1');
         expect(box?.querySelectorAll('.pad-use')).toHaveLength(1);
         expect(box?.textContent).not.toContain('says the pack');
-        const all = open(page, 'all', {}, rows);
+        const all = open(page, 'all', {}, section(rows));
         expect(all.words('L1')).toBe('Glide');
         expect(all.box('L1')?.querySelectorAll('.pad-use')).toHaveLength(1);
         expect(all.board().textContent).not.toContain('?');
+    });
+
+    it('PADREF-101: buttons that share a line (the N64’s left and right C) say one "?" between them', () => {
+        const together = waitsFor('Glide', ['cleft', 'cright'], ['thing-cape']);
+        const apart = [
+            waitsFor('Dive', ['cleft'], ['thing-pearl']),
+            waitsFor('Swim', ['cright'], ['thing-shell']),
+        ];
+        for (const rows of [[together], apart, [together, ...apart]]) {
+            const p = open(page, 'left', {}, section(rows, 'n64'));
+            expect(p.words('cleft')).toBe('?');
+            expect(p.more('cleft')).toBeNull();
+            const box = p.box('cleft');
+            expect(box?.textContent).toContain(
+                'Left and right C take something you haven’t found yet.',
+            );
+            expect(
+                [...(box?.querySelectorAll('.pad-box-count') ?? [])].map(c => c.textContent),
+            ).toEqual(['1 use', '1 use']);
+        }
+        const one = open(page, 'left', {}, section(apart.slice(0, 1), 'n64'));
+        expect(one.box('cleft')?.textContent).toContain('Left C takes something');
+    });
+
+    it('PADREF-101: a line that already does something gets no "?" for its other button', () => {
+        const rows = [
+            { label: 'Look', detail: 'Round.', also: ['daylight'], buttons: ['cleft'] },
+            waitsFor('Swim', ['cright'], ['thing-shell']),
+        ];
+        const p = open(page, 'left', {}, section(rows, 'n64'));
+        expect(p.words('cleft')).toBe('Look');
+        expect(p.more('cleft')).toBeNull();
+    });
+
+    it('PADREF-102: a reveal that needs another item missing stays back while that item isn’t read', () => {
+        const only = [waitsFor('Glide', ['L1'], ['thing-cape'], [{ not: has('thing-pearl') }])];
+        expect(open(page, 'all', {}, section(only)).words('L1')).toBe('Glide');
+        expect(open(page, 'all', { inventory: undefined }, section(only)).words('L1')).toBeNull();
+        const unread = { inventory: [], inventoryUnread: ['thing-pearl'] };
+        expect(open(page, 'all', unread, section(only)).words('L1')).toBeNull();
     });
 
     it('PADREF-43: with nothing read, a row with a reveal is held back at every level', () => {

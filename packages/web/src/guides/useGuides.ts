@@ -15,8 +15,8 @@ export interface GuidesApi {
     removeError: RemoveError | null;
     clearErrors: () => void;
     /** saves a guide; resolves to the saved guide and whether its site needs the page loaded
-     * again (GUIDES-20), or null with `addError` set */
-    add: (url: string, name: string) => Promise<AddedGuide | null>;
+     * again (GUIDES-20), or null with `addError` set, unless the box that asked is gone by then */
+    add: (url: string, name: string, stillUp?: () => boolean) => Promise<AddedGuide | null>;
     /** removes a guide; true once the PC has removed it */
     remove: (id: string) => Promise<boolean>;
     /** whether this guide's site is not yet allowed by the policy the page was served with, so its
@@ -107,7 +107,7 @@ export function useGuides(gameId: string | null, readAgain = 0): GuidesApi {
         removeError,
         clearErrors,
         needsReload,
-        add: async (url, name) => {
+        add: async (url, name, stillUp = () => true) => {
             if (gameId === null) {
                 setAddError('Open a game first: a guide belongs to a game.');
                 return null;
@@ -123,8 +123,9 @@ export function useGuides(gameId: string | null, readAgain = 0): GuidesApi {
                 served.current ??= [];
                 return { guide: done.guide, needsReload: needsReload(done.guide) };
             } catch (e) {
-                /* Recovered: a failed add is shown beside the form (addError); the list is not updated. */
-                setAddError(messageOf(e));
+                /* Recovered: a failed add is shown beside its own form (addError), never in one opened
+                 * since; the list is not updated. */
+                if (stillUp()) setAddError(messageOf(e));
                 return null;
             }
         },

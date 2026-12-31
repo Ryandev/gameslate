@@ -34,7 +34,7 @@ async function renderShell(onRemove: () => Promise<Response>) {
     );
     let latest: GuideTabs | null = null;
     function Shell() {
-        latest = useGuideTabs('oot', 0);
+        latest = useGuideTabs('oot', 0, '');
         return <GuideInFront guides={latest} />;
     }
     const tabs = (): GuideTabs => {

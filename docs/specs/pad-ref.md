@@ -355,7 +355,8 @@ views), so a manual's Controls page embeds it as it is.
   _(the maintainer, 2026-12-31: "ref->controls has question marks over controls even with spoilers
   set to everything")_
 - **PADREF-101** Below "everything" such a row is held back, and a button it is pressed with that has
-  no other use shown says "?" once, however many rows wait on it. Its box says "L1 takes something you
+  no other use shown says "?" once, however many rows wait on it; two buttons that share a line (the
+  N64's left and right C) are one here. Its box says "L1 takes something you
   haven't found yet." The page holds no id, name or label of the row or of what it needs, even one
   the player revealed elsewhere. A button that already does something gets no "?" and no count. With
   the inventory not read nothing is said, for "not found yet" isn't known.
