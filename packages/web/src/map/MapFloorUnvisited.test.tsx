@@ -215,8 +215,7 @@ describe('MAP-377: the Map says it', () => {
     });
 });
 
-const WORDS =
-    "You haven't found a map of this place yet. It shows here once you pick it up in the game.";
+const WORDS = 'Nothing of this place is drawn yet. It shows here as you find it in the game.';
 
 describe('MAP-582: no map of the place yet, when every floor is held back', () => {
     const floors = (...cells: string[][]) =>

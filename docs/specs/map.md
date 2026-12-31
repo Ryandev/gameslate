@@ -1012,8 +1012,7 @@ one opened) are its state, not a spoiler: a mark is drawn when its flag is on, a
 - **MAP-378** The line is the whole of MAP-377's change: it names nothing on the floor, and the
   player's arrow on a floor they are not on is not touched by it (left to the maintainer's call,
   #568 item 10). _(#568 item 10)_
-- **MAP-582** A place **every floor of which is held back** says "You haven't found a map of this
-  place yet. It shows here once you pick it up in the game." in the middle of the Map, and nothing
+- **MAP-582** A place **every floor of which is held back** says "Nothing of this place is drawn yet. It shows here as you find it in the game." in the middle of the Map, and nothing
   more: it names no place and no hint where the map is found, which would be a spoiler. Tilt,
   Render and Follow are not drawn there (they have nothing to act on), and the line of MAP-377 is not
   said under it. A floor is held back when it names cells (`exploredWhen`, `secretWhen` and
@@ -1026,7 +1025,9 @@ one opened) are its state, not a spoiler: a mark is drawn when its flag is on, a
   floor naming no cells and Everything are not held back:** the Map is as it was, with no words. Where the player stands is
   no matter. A place whose maps were not built keeps its own words (MAP-45, MAP-578). _(the lead,
   #1070, 2026-12-29; words changed 2026-12-31, #1119: the first words read as a fault to a player who
-  had no paper map yet, and Rebuild looked like the cure; item 2 of #1070, "the game has no map of this place", is not built)_
+  had no paper map yet, and Rebuild looked like the cure; the new ones hold for every way into the state
+  (a room not visited, a map not picked up, a secret not found, a part not drawn yet), one wording for
+  every pack, no pack field (the lead); item 2 of #1070, "the game has no map of this place", is not built)_
 - **MAP-371** Which cells are held back changes no route: the route line, its banner and its own
   floor tags (MAP-13) are the same whether or not a link's cell is explored. _(#604, #608)_
 - **MAP-315** Tapping such a tag shows the floor it names and follows the player's floor again once

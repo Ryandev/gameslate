@@ -66,8 +66,7 @@ export function NoMapYet(p: {
     return (
         <div className="map-no-map-yet">
             <p className="empty-note" role="status">
-                You haven't found a map of this place yet. It shows here once you pick it up in the
-                game.
+                Nothing of this place is drawn yet. It shows here as you find it in the game.
             </p>
         </div>
     );
