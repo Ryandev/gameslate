@@ -28,8 +28,7 @@ pictures stay out (the text doesn't name them). **Decided (the maintainer, 2026-
 parts of #1284); then The Wind Waker's links and marks in its plugin; Hollow Knight second (63
 achievements look followable, but 45 need a field read that isn't read today).
 
-**To do in the change that adds the first list** (not done here: a spec doesn't edit `.claude/`):
-`.claude/rules/data-licensing.md` gets a line under "Rules" saying the above, with the quote.
+**The clean-room rule** is in `.claude/rules/data-licensing.md`, "Achievement lists: a clean room": it also bars the code notes, and a link names the pack's ids, never an address. This spec points at it (ACHIEVE-05).
 
 ## Words
 
@@ -48,14 +47,13 @@ done or passed, makes an achievement unreachable in that playthrough.
 - _ACHIEVE-02 (not built: #1172) Each achievement may also hold: `follow`, how the save shows it
   (ACHIEVE-03); `place`, a map pin's id; `enemy`, the id of the Ref entry (the enemy's page) it is
   about; `easyToMiss`, a yes/no (absent is no); and `closesAfter`, the id of the walkthrough step
-  after which the chance closes (ACHIEVE-13). No other field is allowed: a field the contract
+  after which the chance closes (ACHIEVE-13, ACHIEVE-25); and `group`, a short name (a part of the story, a kind) that folds a long list (ACHIEVE-26). No other field is allowed: a field the contract
   doesn't name fails the pack check, so a trigger, a badge picture or an address can't come in
   beside the words. Held by: the same test (an unknown field fails the strict schema)._
 - _ACHIEVE-03 (not built: #1172) `follow` is what makes an achievement followable: it lists the
   items, marks or counters the pack already reads that show it met, written as the pack's own
   conditions (the missions' `Condition`, evaluated by the sdk's `evaluate`), and names what is left
-  in the player's words, each thing still to get resolved from the save. Absent means "The app can't
-  follow it" (ACHIEVE-12). An empty `follow` fails the pack check. Held by: the same test, and a
+  in the player's words, each thing still to get resolved from the save. Absent means "Mabel can't follow it" (ACHIEVE-12). An empty `follow` fails the pack check. Held by: the same test, and a
   table test of `evaluate` over the links._
 - _ACHIEVE-04 (not built: #1172) The list may carry one `credit`: who the words come from
   (`RetroAchievements`, only where the list was taken from them) and the date taken
@@ -64,9 +62,8 @@ done or passed, makes an achievement unreachable in that playthrough.
   plugin's credits (SETTINGS-53). Held by: the same test, and a web test of the credit line._
 - _ACHIEVE-05 (not built: #1172) The `follow` links are written from the achievement's description
   and our own data, never from RetroAchievements' conditions: nobody working on a list fetches or
-  opens those. Badge pictures are never in a list (no field takes one: ACHIEVE-02). Held by: the
-  strict schema (ACHIEVE-02), a line in the `review-data-licensing` lens, and the data-licensing
-  line the first list's change adds._
+  opens those, nor the code notes (`data-licensing.md`, "Achievement lists: a clean room"). A link names the pack's ids, never an address. Badge pictures are never in a list (no field takes one: ACHIEVE-02). Held by: the
+  strict schema (ACHIEVE-02), a line in the `review-data-licensing` lens, and that rule._
 - _ACHIEVE-06 (not built: #1172) When a list changes, the release check compares only ids,
   titles, descriptions and the credit's date against the version released before, and names each
   that was added, removed or reworded. A change to a link, a place or a flag is checked by the
@@ -93,20 +90,19 @@ done or passed, makes an achievement unreachable in that playthrough.
 ## Two parts
 
 - _ACHIEVE-10 (not built: #1172) The tab has two parts, in this order, each under its own heading:
-  "The app can follow" (the achievements with a `follow`) and "The app can't" (the rest). A part with
+  "Mabel can follow" (the achievements with a `follow`) and "Mabel can't follow" (the rest). A part with
   nothing in it isn't drawn. Each achievement is in exactly one. Held by: a web test with a list
   of both kinds and with each part empty._
-- _ACHIEVE-11 (not built: #1172) In "The app can follow", the ones flagged easy to miss come first,
+- _ACHIEVE-11 (not built: #1172) In "Mabel can follow", the ones flagged easy to miss come first,
   then the rest in the pack's order. Each row gives its title, what is left in the player's words
   (ACHIEVE-03), and where, as the pack's `place` names it. A row whose `place` is a pin on the map
   has "Show on map", which opens that pin as a mission's does (MISSIONS-55); one with no pin has
-  none. A row the save shows as met goes last, quietly, saying so in words (ACHIEVE-16), with no
+  none. Its count is one of three shapes of `follow`, each shown as the drawing does ("15/18 · 3 left" with a bar): a list of things to get gives "n/m · k left" (the four Pearls: "2/4 · 2 left"); a yes-or-no gives no count, only "not yet" or the met line (clear the Forest Temple); a number to reach gives "n/target" (20 heart containers: "14/20 · 6 left"). The plugin's author writes each from these. A row the save shows as met goes last, quietly, saying so in words (ACHIEVE-16), with no
   "Show on map". Held by: a web test of the order and of Show on map with and without a pin._
-- _ACHIEVE-12 (not built: #1172) In "The app can't", each row gives its title and description and,
+- _ACHIEVE-12 (not built: #1172) In "Mabel can't follow", each row gives its title and description and,
   where the pack names one, the place (by name, with "Show on map" when it is a pin) or the
   enemy's page (it opens that Ref entry). It never shows a count, a tick, a ring or a total for
-  the part: the save can't show these, and a number there would read as a score. Held by: a web
-  test that the part draws no digit, tick or ring, and an approved picture of it._
+  the part: the save can't show these, and a number there would read as a score. Held by: a web test that the app's own words and marks in the part (not the list's titles or descriptions, which may say "75 Rupees") draw no digit, tick or ring, and an approved picture of it._
 
 ## The warning above Next
 
@@ -116,29 +112,28 @@ done or passed, makes an achievement unreachable in that playthrough.
   closing at one step still give one warning. A game with no list, a Next that closes nothing and a
   Next that can't be read show none. Held by: a web test through the real Missions page, and an
   sdk table test of the step match._
-- _ACHIEVE-14 (not built: #1172) The warning names nothing the player hasn't met: its words are the
-  same for every achievement, and carry no title, no place and no count. The tab says which, at the
-  spoiler level that allows it (ACHIEVE-17). Held by: a web test with a real list that the warning's
-  text is equal for two different achievements._
+- _ACHIEVE-14 (not built: #1172) The warning is the one drawn, with two buttons, "Show which" and "Not now": a line that says something is about to be lost and has nothing to press only worries a player. It names the achievement when the tab names it at the spoiler level chosen (ACHIEVE-17), and otherwise says the plain line that a chance is about to close, naming nothing the player hasn't met. "Show which" opens the Achievements tab with that one row revealed; "Not now" puts the warning away for that step, also after a reload. Held by: a web test of each button, of the reload, and of the words at two levels._
 - _ACHIEVE-15 (not built: #1172) The warning goes once the step is done or passed over
   (MISSIONS-37) and does not come back for it, and it is not drawn for an achievement the save
   already shows as met. It never hides or blocks the step's directions: Next draws as before with
-  one more line above it. Held by: a web test that steps the save across the step, and one with the
+  one more line above it. "Not now" is remembered per step and is not the same as the step being done. Held by: a web test that steps the save across the step, and one with the
   achievement already met._
+
+- _ACHIEVE-25 (not built: #1172) A chance already gone (past its `closesAfter` and not met) stops offering what is left and "Show on map": the row says the chance has passed in this playthrough and goes to the end with the met ones. When the pack can't tell (steps done out of order), it says nothing. Held by: a web test with the save past the step and one with steps done out of order._
+- _ACHIEVE-26 (not built: #1172) A long list is folded by `group`: a group per part of the story or per kind, closed but for the easy to miss. A list of 207 is never one wall of rows. Held by: a web test with a list of 200 that only the easy-to-miss rows and the group headings are drawn closed._
 
 ## Wording
 
 - _ACHIEVE-16 (not built: #1172) The app never says "earned", "unlocked" or "achieved", in the tab,
   the warning or an AI prompt: it says what the save shows ("The save shows two of the four
   Pearls", "Nothing in the save yet"). It never says the achievement itself is done: only the
-  emulator or the platform knows that. Held by: a test that scans the tab's and the warning's text
-  and the prompt for those words, over every pinned plugin's list._
+  emulator or the platform knows that. Held by: a test that scans the app's own words in the tab, the warning and the prompt for those words, never the list's descriptions, which are not ours._
 
 ## Spoilers
 
 - _ACHIEVE-17 (not built: #1172) The tab follows the game's spoiler level (SPOILERS-01). At "Only
   what I've found" an achievement is named only once the save shows part of it met, or its place
-  or enemy met; at "Where to go next" the unmet are counted ("5 more") and not named; at
+  or enemy met; at "Where to go next" each unmet easy-to-miss one is a "?" row with its own Reveal, and the rest are one row, "31 more not seen yet", whose Reveal opens them; at
   "Everything" all are named. A row not named has a "Reveal" button, as other pages' do, for that
   one. Held by: a web test at each of the three levels, with Reveal, over a made-up list._
 - _ACHIEVE-18 (not built: #1172) An achievement whose words nobody has marked counts as a
