@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useAppModel, type AppModel } from './hooks/useAppModel.js';
 import { PANEL_ORDER, type PanelId } from './settings/appConfig.js';
 
@@ -349,6 +350,11 @@ function Shell({ m, door }: { m: AppModel; door?: PairingDoor | undefined }) {
     useBarColour(themeShown(m, live));
     const toast = toastMsg && <div className="floating-toast">{toastMsg}</div>;
     const guides = useGuideTabs(m.gameId, m.live.guidesTick);
+    /* a guide asked for (added, or come back to) is in front of Settings too (GUIDES-20) */
+    const { setShowGlobalSettings } = shell;
+    useEffect(() => {
+        if (guides.openId) setShowGlobalSettings(false);
+    }, [guides.openId, setShowGlobalSettings]);
     const mayChange = mayChangeOf(pairing.view) === true;
     const cog = useCogNeeds(m.live.connStatus === 'live', mayChange, m.live.consent);
     const { currentPanel, page } = pageShown({

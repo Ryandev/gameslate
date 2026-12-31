@@ -1,3 +1,4 @@
+import { GUIDE_TO_SHOW_KEY } from '../guides/guideToShow.js';
 import { forgetKeptPacks } from '../hooks/usePackData.js';
 import { AI_USAGE_KEY } from '../ai/llm-usage.js';
 import { VIEWED_AREA_KEY } from '../hooks/viewedAreaSaved.js';
@@ -71,6 +72,7 @@ export function forgetPlayer(
     }
     for (const key of keys) local.removeItem(key);
     session.removeItem(VIEWED_AREA_KEY);
+    session.removeItem(GUIDE_TO_SHOW_KEY);
     forgetKeptPacks();
     forgetKeptMeshes();
 }

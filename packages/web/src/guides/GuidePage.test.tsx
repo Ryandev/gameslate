@@ -55,7 +55,7 @@ async function renderShell(onRemove: () => Promise<Response>) {
 describe('a guide’s page', () => {
     it('GUIDES-13: frames the guide sandboxed, never allowed to navigate Mabel, with no referrer', () => {
         const { container } = render(
-            <GuidePage guide={guide()} onRemove={() => Promise.resolve(true)} />,
+            <GuidePage guide={guide()} onLoad={() => {}} onRemove={() => Promise.resolve(true)} />,
         );
         const frame = container.querySelector('iframe');
         expect(frame?.getAttribute('src')).toBe('https://www.ign.com/guides/x');
@@ -66,7 +66,7 @@ describe('a guide’s page', () => {
 
     it('GUIDES-11: has a thin bar with the site, Reload and Open in browser', () => {
         const { container } = render(
-            <GuidePage guide={guide()} onRemove={() => Promise.resolve(true)} />,
+            <GuidePage guide={guide()} onLoad={() => {}} onRemove={() => Promise.resolve(true)} />,
         );
         expect(container.querySelector('.guide-host')?.textContent).toBe('www.ign.com');
         const open = container.querySelector<HTMLAnchorElement>('.guide-open');
@@ -77,7 +77,9 @@ describe('a guide’s page', () => {
     });
 
     it('GUIDES-11: Reload loads the guide again from its saved address', () => {
-        const r = render(<GuidePage guide={guide()} onRemove={() => Promise.resolve(true)} />);
+        const r = render(
+            <GuidePage guide={guide()} onLoad={() => {}} onRemove={() => Promise.resolve(true)} />,
+        );
         const before = r.container.querySelector('iframe');
         r.click(
             [...r.container.querySelectorAll<HTMLElement>('button')].find(b =>
@@ -92,6 +94,7 @@ describe('a guide’s page', () => {
     it('GUIDES-14: a site that refuses is not framed: one note and a button that opens the browser', () => {
         const { container } = render(
             <GuidePage
+                onLoad={() => {}}
                 guide={guide({ frame: 'refused' })}
                 onRemove={() => Promise.resolve(true)}
             />,
@@ -108,6 +111,7 @@ describe('a guide’s page', () => {
     it('GUIDES-14: a site the check could not tell is tried in the frame, the browser one tap away', () => {
         const { container } = render(
             <GuidePage
+                onLoad={() => {}}
                 guide={guide({ frame: 'unknown' })}
                 onRemove={() => Promise.resolve(true)}
             />,
@@ -122,6 +126,7 @@ describe('a guide’s page', () => {
         let removed = 0;
         const r = render(
             <GuidePage
+                onLoad={() => {}}
                 guide={guide()}
                 onRemove={() => {
                     removed += 1;
@@ -192,6 +197,7 @@ describe('a guide’s page', () => {
         let removed = 0;
         const r = render(
             <GuidePage
+                onLoad={() => {}}
                 guide={guide()}
                 onRemove={() => {
                     removed += 1;
@@ -212,6 +218,7 @@ describe('a guide’s page', () => {
     it('GUIDES-11: the bar names the site first, and a removal that failed is said on this page', () => {
         const { container } = render(
             <GuidePage
+                onLoad={() => {}}
                 guide={guide()}
                 problem="no such guide"
                 onRemove={() => Promise.resolve(false)}
@@ -223,13 +230,36 @@ describe('a guide’s page', () => {
         expect(container.querySelector('.guide-problem')?.textContent).toBe('no such guide');
     });
 
-    it('GUIDES-16: a guide the page was not served a policy for is not framed: reload, or the browser', () => {
-        const { container } = render(
-            <GuidePage guide={guide()} needsReload onRemove={() => Promise.resolve(true)} />,
+    it('GUIDES-22: a guide the page was not served a policy for is not framed: a button that loads Mabel for it, or the browser', () => {
+        let loads = 0;
+        const r = render(
+            <GuidePage
+                guide={guide()}
+                needsReload
+                onLoad={() => (loads += 1)}
+                onRemove={() => Promise.resolve(true)}
+            />,
         );
-        expect(container.querySelector('iframe')).toBeNull();
-        expect(container.querySelector('.guide-refused')?.textContent).toContain('Reload Mabel');
-        expect(container.querySelector('.guide-refused a')?.getAttribute('href')).toBe(guide().url);
+        expect(r.container.querySelector('iframe')).toBeNull();
+        expect(r.container.querySelector('.guide-refused a')?.getAttribute('href')).toBe(
+            guide().url,
+        );
+        r.click(r.button('Show it here'));
+        expect(loads).toBe(1);
+    });
+
+    it('GUIDES-14: a site that refuses keeps its own note when the page was not served its policy either', () => {
+        const { container } = render(
+            <GuidePage
+                guide={guide({ frame: 'refused' })}
+                needsReload
+                onLoad={() => {}}
+                onRemove={() => Promise.resolve(true)}
+            />,
+        );
+        const note = container.querySelector('.guide-refused');
+        expect(note?.textContent).toContain('doesn’t let other apps show it');
+        expect(note?.querySelector('button')).toBeNull();
     });
 });
 

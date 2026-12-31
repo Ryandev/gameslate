@@ -36,10 +36,12 @@ describe('PAIRING-72: what a device found unpaired forgets', () => {
         const device = [STORAGE_KEYS.mapOptions, 'mabel.aiUsage', 'mabel.spoilers'];
         for (const k of [...player, ...device]) localStorage.setItem(k, '1');
         sessionStorage.setItem('mabel.viewedArea', '{}');
+        sessionStorage.setItem('mabel.guideToShow', 'g1');
         forgetPlayer();
         expect(player.filter(k => localStorage.getItem(k) !== null)).toEqual([]);
         expect(device.filter(k => localStorage.getItem(k) === null)).toEqual([]);
         expect(sessionStorage.getItem('mabel.viewedArea')).toBeNull();
+        expect(sessionStorage.getItem('mabel.guideToShow')).toBeNull();
         expect(caches).toEqual({ packs: 1, meshes: 1 });
     });
 
@@ -59,10 +61,11 @@ describe('PAIRING-72: what a device found unpaired forgets', () => {
             for (const m of readFileSync(f, 'utf8').matchAll(/['"`](mabel\.[A-Za-z.]*)/g))
                 if (m[1] !== undefined) found.add(m[1]);
         found.delete('mabel.local');
-        /* the bare prefix of a message or a comment, and the tab's own saved area, which
-         * forgetPlayer clears from the session */
+        /* the bare prefix of a message or a comment, and the tab's own saved area and guide,
+         * which forgetPlayer clears from the session */
         found.delete('mabel.');
         found.delete('mabel.viewedArea');
+        found.delete('mabel.guideToShow');
         /* the AI settings: named only by their own door (ai-settings.ts), never deleted */
         found.delete(['mabel', 'llmSettings'].join('.'));
         const unnamed = [...found].filter(

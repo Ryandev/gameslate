@@ -69,6 +69,7 @@ import { checkHostSwitch } from './ui-check-host-switch.mjs';
 import { checkUnpairedPage } from './ui-check-unpaired.mjs';
 import { checkRing } from './ui-check-ring.mjs';
 import { checkAddDevice } from './ui-check-add-device.mjs';
+import { checkAddedGuide } from './ui-check-added-guide.mjs';
 import { checkSteamSound } from './ui-check-steam-sound.mjs';
 import { checkSteamSettings } from './ui-check-steam-settings.mjs';
 import { demoRun, partsAtOnce, verdict } from './demo-parts.mjs';
@@ -438,6 +439,7 @@ async function checkShellPart(browser, demo, at) {
     await checkSteamSettings({ chromium: browser.raw, webkit: safari.raw }, where);
     await checkSteamSound({ chromium: browser.raw, webkit: safari.raw }, where);
     await checkAiSetup({ chromium: browser, webkit: safari }, where);
+    await checkAddedGuide({ chromium: browser, webkit: safari }, where);
 }
 
 const parts = [

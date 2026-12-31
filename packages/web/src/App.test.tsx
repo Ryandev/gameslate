@@ -22,7 +22,11 @@ const model = vi.hoisted(() => ({ current: undefined as AppModel | undefined }))
 /* whether the game's first-open spoiler question is due (SPOILERS-03) */
 const spoiler = vi.hoisted(() => ({ due: false, mounts: 0 }));
 /* a guide tab in front, or the add-a-guide pop-up up */
-const guideNow = vi.hoisted(() => ({ open: null as string | null, adding: false }));
+const guideNow = vi.hoisted(() => ({
+    open: null as string | null,
+    openId: null as string | null,
+    adding: false,
+}));
 /* the held stream status is the live session's, computed there once: the stand-in holds it too */
 vi.mock('./hooks/useAppModel.js', () => ({
     useAppModel: () => {
@@ -38,6 +42,7 @@ vi.mock('./guides/useGuideTabs.js', () => ({
             { id: 'g1', name: 'IGN', url: 'https://ign.com/g', frame: 'allowed', icon: false },
         ],
         open: guideNow.open,
+        openId: guideNow.openId,
         openGuide: () => undefined,
         adding: guideNow.adding,
         setAdding: () => undefined,
@@ -1033,6 +1038,22 @@ describe('FIRSTRUN-16, 17: the first-run pop-ups through the shell, in order, an
         adding.show(STREAMING);
         await settle();
         expect(dialogs()).toEqual(['Read The Game?']);
+    });
+
+    it('GUIDES-20: a guide asked for comes in front of Settings; with none asked for Settings stays', async () => {
+        stubPc();
+        const closes = () => vi.mocked(model.current?.shell.setShowGlobalSettings);
+        shell({ ...STREAMING, settingsOpen: true });
+        await settle();
+        expect(closes()).not.toHaveBeenCalled();
+        guideNow.openId = 'g1';
+        try {
+            shell({ ...STREAMING, settingsOpen: true });
+            await settle();
+            expect(closes()).toHaveBeenCalledWith(false);
+        } finally {
+            guideNow.openId = null;
+        }
     });
 
     it('FIRSTRUN-16: the read pop-up is up over the Map, not over Settings or Chat, where the banner’s line is the way on', async () => {
