@@ -6,6 +6,7 @@
  * Node strips the file's types, and its only import is a type */
 import { TAB_PLATE_LIFT as PLATE_LIFT } from '../packages/sdk/src/theme/colours.ts';
 import { contrast } from './css-colour.mjs';
+import { withChat } from './demo-ai.mjs';
 import { openPanel, PANEL_LABEL } from './ui-check-nav.mjs';
 import { checkTitleStrips } from './ui-check-titles.mjs';
 
@@ -53,6 +54,11 @@ async function checkTabsFit(page, game, expect) {
     const hasLogo = await page.locator('.fm-topbar-logo img').count();
     expect(game, hasLogo === 0, 'the demo game has a logo of its own: SHELL-74 needs one without');
     if (hasLogo) return;
+    /* Chat is on the bar only with an AI set up (SETTINGS-867): the five tabs these criteria are about need one */
+    await withChat(page, game, expect, () => checkFiveTabs({ page, game, expect, size, setLogo }));
+}
+
+async function checkFiveTabs({ page, game, expect, size, setLogo }) {
     for (const width of PHONE_WIDTHS) {
         await page.setViewportSize({ ...size, width });
         const cut = await cutTabs(page);
