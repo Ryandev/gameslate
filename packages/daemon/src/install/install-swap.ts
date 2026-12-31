@@ -14,7 +14,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export interface SwapDeps {
     root: string;
     /** the loader's checks on a staged folder: why it can't load, or null; may throw (its code runs) */
-    inspect: (dir: string, manifest: PluginManifest) => string | null;
+    inspect: (dir: string, manifest: PluginManifest) => string | null | Promise<string | null>;
     /** why this PC can't take the plugin, whatever its bytes (PLUGINS-38), or null */
     pcProblem: (manifest: PluginManifest) => string | null;
     reload: () => Promise<void>;
@@ -50,11 +50,15 @@ function workingVersion(root: string, id: string, recorded: string | null): stri
 
 /* the loader's checks on the staged folder, which run the plugin's code: after the mark, for a
  * plugin that stops the process there is settled by the next start (PLUGINS-40) */
-function checkStaged(deps: SwapDeps, staged: string, manifest: PluginManifest): void {
+async function checkStaged(
+    deps: SwapDeps,
+    staged: string,
+    manifest: PluginManifest,
+): Promise<void> {
     const { id, version } = manifest;
     let problem: string | null;
     try {
-        problem = deps.inspect(staged, manifest);
+        problem = await deps.inspect(staged, manifest);
     } catch (e) {
         /* Reported: a failed check, in the core's words at the plugin; what the plugin's code
          * threw goes to the log only (PLUGINS-35) */
@@ -117,7 +121,7 @@ export async function swapAndLoad(
         /* the mark first, before any of the plugin's code runs: a crash while it is checked or
          * while the new one loads leaves it for the next start (PLUGINS-40) */
         deps.write({ ...job.before, loading: { id, working, next: version, sha256: job.sha256 } });
-        checkStaged(deps, job.staged, manifest);
+        await checkStaged(deps, job.staged, manifest);
         /* whether a working copy was kept isn't needed: settling finds it by its folder */
         void swapIn(deps.root, job.staged, id, { keep: working !== null });
         try {

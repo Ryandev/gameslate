@@ -24,6 +24,7 @@ import {
     sameFolder,
 } from './loader.js';
 import { posixHost } from '../game-folders/folder-host.js';
+import { inspectGamesForInstall } from './install-check.js';
 import { NO_MISSION_LABELS } from '../pack/mission-labels.js';
 import { PackCatalog } from '../pack/pack-views.js';
 
@@ -902,5 +903,53 @@ describe('WINGAME-20: which folder `only` names', () => {
         expect(sameFolder('C:\\Dev\\SoH', 'c:\\dev\\soh', true)).toBe(true);
         expect(sameFolder('/dev/SoH', '/dev/soh', false)).toBe(false);
         expect(sameFolder('/dev/soh/', '/dev/soh', false)).toBe(true);
+    });
+});
+
+describe('the install check, game by game', () => {
+    async function installCheck(
+        root: string,
+        yieldToLoop: () => Promise<void>,
+    ): Promise<string | null> {
+        const dir = fs.readdirSync(root).map(d => path.join(root, d))[0] ?? '';
+        const read = readPluginManifest(dir);
+        if ('problem' in read) throw new Error(read.problem);
+        return inspectGamesForInstall(await loadQuickJs(), dir, read.manifest, {
+            coreVersion: '9.9.9',
+            log: () => {},
+            gameFolders: GAME_FOLDERS,
+            yieldToLoop,
+        });
+    }
+    const twoGames = { games: ['a', 'b'], sourceGames: ['a', 'b'], codeBuilds: ['aaaa'] };
+
+    it('a plugin of one file for two games passes, loads once, and lets pages through between the games', async () => {
+        const root = tmp();
+        writePlugin(root, twoGames);
+        let pages = 0;
+        const dispose = vi.spyOn(PluginSandbox.prototype, 'dispose');
+        try {
+            const result = await installCheck(root, () => {
+                pages += 1;
+                return Promise.resolve();
+            });
+            expect(result).toBeNull();
+            expect(pages).toBe(1);
+            expect(dispose).toHaveBeenCalledOnce();
+        } finally {
+            dispose.mockRestore();
+        }
+    });
+
+    it('a refused plugin is refused at its first game, which the answer names, with no page let through after', async () => {
+        const root = tmp();
+        writePlugin(root, { ...twoGames, tamper: true });
+        let pages = 0;
+        const result = await installCheck(root, () => {
+            pages += 1;
+            return Promise.resolve();
+        });
+        expect(result).toMatch(/^a: .*hash/);
+        expect(pages).toBe(0);
     });
 });

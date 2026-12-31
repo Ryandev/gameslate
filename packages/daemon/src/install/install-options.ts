@@ -13,8 +13,9 @@ export interface InstallerOptions {
     fetch: FetchFn;
     now: () => number;
     /** the checks the loader runs on a plugin folder: why it can't load, or null. It runs the
-     * plugin's code, so it may throw: that is a failed check (PLUGINS-35) */
-    inspect: (dir: string, manifest: PluginManifest) => string | null;
+     * plugin's code, so it may throw: that is a failed check (PLUGINS-35). It may answer later,
+     * game by game, so the daemon answers its pages meanwhile (GAMECODE-22) */
+    inspect: (dir: string, manifest: PluginManifest) => string | null | Promise<string | null>;
     /** why this PC can't take a manifest, whatever the zip's bytes (a game folder it lacks, a
      * contract this core doesn't speak): such a version isn't recorded as a bad zip (PLUGINS-38) */
     pcProblem?: (manifest: PluginManifest) => string | null;

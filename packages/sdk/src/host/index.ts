@@ -6,6 +6,7 @@ export * from './quickjs-guest.js';
 export * from './guest-command-line.js';
 export * from './live-sandbox.js';
 export * from './asset-sandbox.js';
+export * from './game-check.js';
 export * from './inspect.js';
 export * from './plugin-registry.js';
 export * from './verify.js';
