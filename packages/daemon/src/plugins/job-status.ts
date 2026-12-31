@@ -54,6 +54,7 @@ export function applyJobEvent(status: JobStatus, e: JobEvent): void {
         status.notes = e.notes;
         return;
     }
+    if (e.kind === 'listsWritten') return;
     if (e.kind === 'started') {
         status.building = [...(status.building ?? []), e.label];
         status.resting = false;

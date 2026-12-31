@@ -58,6 +58,10 @@ and other programs' (a virus scanner, a backup).
 - **ASSETS-73** A part whose write was held back by that gap is listed when the gap ends, by one
   timer armed for it, even if no part follows; the timer never keeps Mabel running and is
   cleared when the build ends. (#1235)
+- **ASSETS-74** An open page is told of a part's places only once the lists that name them are
+  written: after the write that lists the part, or the trailing write that ends the gap, never
+  when the part lands while its write is held back. So the page's last word after a build's
+  parts comes after the list holding every one of them. (#1235)
 - **ASSETS-64** Every other place the daemon replaces a file that is sent to a page or stays open
   while Mabel runs (the build's stamps and downloads, the problem log, the saved picture hashes, a
   plugin's install state and its folders) goes through it too; a test lists every other way the

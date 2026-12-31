@@ -92,8 +92,8 @@ export function builtEvent(
     };
 }
 
-/** Whether an event says a part put pictures or places in the index, so screens can draw them while
- * the rest build (MAP-52, MAP-140). */
+/** Whether an event says the lists now name the places and pictures of the parts built, so screens
+ * can draw them while the rest build (MAP-52, MAP-140, ASSETS-74). */
 export function announcesAssets(e: JobEvent): boolean {
-    return e.kind === 'built' && e.locations.length + e.entries > 0;
+    return e.kind === 'listsWritten';
 }
