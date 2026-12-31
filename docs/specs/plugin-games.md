@@ -168,11 +168,17 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
 
 ## Installing and checking
 
-- _GAMECODE-22 (not built) The install check opens every game, one at a time, and stops at the first it
+- _GAMECODE-22 (not built: the loop is built and wired into the installer, for the manifest's games of
+  today, each answered from the plugin's one file, which is loaded once. Built in
+  `packages/sdk/src/host/game-check.ts` and `packages/daemon/src/plugins/install-check.ts`, held by the
+  tests "the install check, game by game" in `packages/sdk/src/host/game-check.test.ts`,
+  `packages/daemon/src/plugins/loader.test.ts` and `packages/daemon/src/install/install-settle.test.ts`.
+  Left: a game with a file of its own, which waits for step 6, and the lead's decision on the 60 seconds)_
+  The install check opens every game, one at a time, and stops at the first it
   refuses, saying which. One time limit holds for the whole check (proposed: 60 seconds), not one for
   each game, and Mabel answers its pages between two games. Held by: on an injected clock, 100 games that
   each take the whole load budget: refused at the limit, with a page's request answered meanwhile; and
-  a second game that is broken, after which no third is opened._
+  a second game that is broken, after which no third is opened.
 - _GAMECODE-23 (not built) `mabel-plugin build` makes the files and facts from the plugin's games, by
   running them, and `mabel-plugin validate`, the support table and `yarn ui:demo` read every game as they
   do now. A built plugin by game describes, game for game, the same packs as the same games in one file. Held by: one

@@ -37,12 +37,12 @@ import { ReadingConsents } from '../attach/reading-consents.js';
 import { QUIET_HOOKS } from './quiet-hooks.js';
 import {
     disposeReplaced,
-    inspectForInstall,
     loadPlugins,
     packProvidersOf,
     type LoadedPlugins,
     type LoadOptions,
 } from '../plugins/loader.js';
+import { inspectGamesForInstall } from '../plugins/install-check.js';
 import { loadQuickJs } from '@mabelguide/sdk/host';
 import type { DaemonConfigFile } from '../config/boundaries.js';
 import { MabelDaemon } from '../server.js';
@@ -256,7 +256,7 @@ async function pluginInstaller(
         fetch: publicFetch(),
         now: wallClockMs,
         inspect: (dir, manifest) =>
-            inspectForInstall(quickJs, dir, manifest, {
+            inspectGamesForInstall(quickJs, dir, manifest, {
                 coreVersion: CORE_VERSION,
                 log,
                 gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
