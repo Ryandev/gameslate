@@ -218,7 +218,7 @@ function loadFromRecord(
     for (const p of checkSupportBody(body)) problems.push(`${readmeRel}: ${p}`);
     const support = supportFromFile(file);
     for (const p of [
-        ...(ctx ? checkSupportAgainstCode(support, ctx) : []),
+        ...(ctx ? checkSupportAgainstCode(support, ctx, { record: true }) : []),
         ...checkSupportFileExtras(file, today),
     ]) {
         problems.push(`${recordRel}: ${p}`);

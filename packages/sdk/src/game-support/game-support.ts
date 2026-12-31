@@ -168,6 +168,7 @@ function checkPanelsAgainstCode(
     support: GameSupport,
     ctx: SupportCodeContext,
     problems: string[],
+    fromRecord: boolean,
 ): void {
     const { catalogue } = ctx.pack;
     const counted = countedMarksOf(ctx);
@@ -177,11 +178,12 @@ function checkPanelsAgainstCode(
         );
     }
     const hasSide = counted['missions.side'] !== 'no';
-    /* the panel flag is as strict as before the count: a walkthrough alone (`partial` to the count)
-     * does not stand for main missions here */
-    const hasMain =
-        catalogue.missions.some(m => m.group !== 'side') ||
-        ctx.sources.some(s => s.capabilities.includes('objectives'));
+    /* a README's YAML flag is as strict as before the count. A record's `partial` is `main: true`
+     * (`flagsFromStates`), and the count already says `partial` for a walkthrough or objectives */
+    const hasMain = fromRecord
+        ? counted['missions.main'] !== 'no'
+        : catalogue.missions.some(m => m.group !== 'side') ||
+          ctx.sources.some(s => s.capabilities.includes('objectives'));
     if (support.panels.missions.main && !hasMain) {
         problems.push(
             'panels.missions.main is true but neither main missions nor objectives capability exist',
@@ -221,7 +223,12 @@ function checkPanelsAgainstCode(
 }
 
 /** Verifies that a game's README support spec agrees with its actual pack, sources, and extractor. */
-export function checkSupportAgainstCode(support: GameSupport, ctx: SupportCodeContext): string[] {
+export function checkSupportAgainstCode(
+    support: GameSupport,
+    ctx: SupportCodeContext,
+    /** `record`: the flags come from a support.json record's states, not a README's YAML */
+    from: { record: boolean } = { record: false },
+): string[] {
     const problems: string[] = [];
     if (support.gameId !== ctx.pack.id) {
         problems.push(`gameId "${support.gameId}" != pack.id "${ctx.pack.id}"`);
@@ -239,7 +246,7 @@ export function checkSupportAgainstCode(support: GameSupport, ctx: SupportCodeCo
     }
     checkMapAgainstCode(support, ctx, problems);
     checkPinsAgainstRegistry(support, ctx, problems);
-    checkPanelsAgainstCode(support, ctx, problems);
+    checkPanelsAgainstCode(support, ctx, problems, from.record);
     return problems;
 }
 

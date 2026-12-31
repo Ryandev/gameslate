@@ -93,9 +93,9 @@ export const SAMPLE_PACK: GamePack = {
         reference: [{ id: 'guide', title: 'Guide', entries: [] }],
         /* three questions: the sample's record says yes, and under three the count says partial */
         chips: [
-            { id: 'c1', label: 'Where?', prompt: 'Where?' },
-            { id: 'c2', label: 'What next?', prompt: 'What next?' },
-            { id: 'c3', label: 'How?', prompt: 'How?' },
+            { id: 'c1', label: 'Where?', prompt: 'Where do I go from here?' },
+            { id: 'c2', label: 'What next?', prompt: 'What should I do next?' },
+            { id: 'c3', label: 'How?', prompt: 'How do I beat this part?' },
         ],
         pinRules: [],
     },

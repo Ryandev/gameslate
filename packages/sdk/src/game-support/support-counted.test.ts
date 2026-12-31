@@ -76,7 +76,7 @@ describe('countedMarks: what a pack alone settles', () => {
         [2, 'partial'],
         [3, 'yes'],
     ] as const)('SUPPORT-38: %i suggested questions is %s', (n, mark) => {
-        const chips = many(n, i => ({ id: `c${i}`, label: 'L', prompt: 'P' }));
+        const chips = many(n, i => ({ id: `c${i}`, label: 'L', prompt: `Where is part ${i}?` }));
         expect(count({ chips })['chat.suggestions']).toBe(mark);
     });
 
@@ -87,9 +87,9 @@ describe('countedMarks: what a pack alone settles', () => {
         expect(count({ missions: [] })['missions.main']).toBe('no');
         expect(count({ missions: [], walkthrough })['missions.main']).toBe('partial');
         expect(count({})['missions.main']).toBe('yes');
-        /* a source that only says objectives still passes, as before the count */
+        /* a source that only says objectives is a half at most: no mission to read in the panel */
         expect(count({ missions: [] }, { capabilities: ['objectives'] })['missions.main']).toBe(
-            'yes',
+            'partial',
         );
     });
 
@@ -114,7 +114,7 @@ describe('countedMarks: what a pack alone settles', () => {
             id: `g${i}`,
             title: 'G',
             item: `i${i}`,
-            ...(i < 8 ? { summary: 'what it does' } : {}),
+            ...(i < 8 ? { summary: 'what it does and when to use it' } : {}),
             ...(i < 5 ? { where: 'in the cellar' } : {}),
             ...(i < 4 ? { pinId: 'p' } : {}),
         }));
@@ -211,7 +211,10 @@ describe('countedMarks: what a pack alone settles', () => {
                     entry('m2', { sequence: ['B'] }),
                     entry('m3'),
                 ]),
-                section('cast', [entry('p1', { revealWhen: { flag: 'f' } }), entry('p2')]),
+                section('cast', [
+                    entry('p1', { icon: 'p1', revealWhen: { flag: 'f' } }),
+                    entry('p2', { icon: 'p2' }),
+                ]),
                 section('lore', [entry('l1')]),
                 section('sofar', [entry('s1', { when: { flag: 'f' } })]),
             ],
@@ -238,20 +241,21 @@ describe('countedMarks: what a pack alone settles', () => {
         expect(marks['ref.backstory']).toBe('yes');
         expect(marks['ref.storySoFar']).toBe('yes');
         expect(marks['ref.onScreen']).toBe('yes');
-        /* one of two cast entries, none of the lore, the one so-far entry: 2 of 4 */
+        /* one of two people, the one so-far entry (the lore never waits, so it is not counted): 2 of 3 */
         expect(marks['ref.fillsInAsYouPlay']).toBe('partial');
         const bare = count({});
+        for (const id of ['ref.controllerPicture', 'ref.onScreen', 'ref.enemyFilters']) {
+            expect(bare[id]).toBe('no');
+        }
+        /* with no manual the page kinds are unknown: these are left out, not counted as none */
         for (const id of [
-            'ref.controllerPicture',
             'ref.moveButtons',
             'ref.people',
             'ref.backstory',
             'ref.storySoFar',
-            'ref.onScreen',
             'ref.fillsInAsYouPlay',
-            'ref.enemyFilters',
         ]) {
-            expect(bare[id]).toBe('no');
+            expect(bare).not.toHaveProperty(id);
         }
     });
 

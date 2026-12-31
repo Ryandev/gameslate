@@ -4,9 +4,12 @@ import type { ReferenceEntry, ReferenceSection } from '../guide.js';
 import type { ManualSection } from '../ref-manual.js';
 import type { Features } from './support-features-schema.js';
 import { APP_GIVES_IDS } from './support-features.js';
+import { slotItemIds } from '../catalogue/catalogue.js';
+import { evaluate, type Condition } from '../condition.js';
+import type { GameState } from '../types.js';
 
 /*
- * The marks a pack alone can settle (docs/specs/game-support.md, SUPPORT-30 to 34; #1284 step 2):
+ * The marks a pack alone can settle (docs/specs/game-support.md, SUPPORT-38 to 41; #1284 step 2):
  * what a player sees, counted. `yes` is at least 80% of the things of that kind, `partial` at least
  * 10%, `no` less. The count is the highest mark the pack supports: a record that claims more than
  * it fails the check or gets a note, one that claims less passes.
@@ -64,13 +67,52 @@ type Catalogue = CountInput['pack']['catalogue'];
 
 const present = (found: boolean): CountedMark => (found ? 'yes' : 'no');
 
+/* The least a text must hold to be something to read: a word or two raises nothing. Chosen by the
+ * lead's review (8374): a count that "ok" or "Hi" can raise is one that can be gamed. */
+const MIN_SUMMARY_CHARS = 20;
+const MIN_PLACE_CHARS = 8;
+const MIN_QUESTION_CHARS = 10;
+
+const longEnough = (text: string | undefined, least: number): boolean =>
+    text !== undefined && text.trim().length >= least;
+
 const guideEntries = (cat: Catalogue): ReferenceEntry[] => [
     ...cat.reference.flatMap(s => s.entries),
     ...(cat.itemGuide ?? []),
 ];
 
 const hasWords = (e: ReferenceEntry): boolean =>
-    e.summary !== undefined || (e.notes?.length ?? 0) > 0 || (e.uses?.length ?? 0) > 0;
+    [e.summary, ...(e.notes ?? []), ...(e.uses ?? [])].some(t => longEnough(t, MIN_SUMMARY_CHARS));
+
+/** A save with nothing in it: what a condition on a new game's first screen sees. */
+const EMPTY_STATE: GameState = {
+    phase: 'in_stage',
+    provenance: { source: 'save', asOf: 0 },
+    locationId: '',
+    position: null,
+    inventory: [],
+    counters: {},
+    flagSets: {},
+    objectives: {},
+    flags: {},
+};
+
+/* A condition not met on an empty save keeps the thing back. Unknown counts as unmet: a new save
+ * reads its flags as false, and the empty state here does not carry them. */
+const notMetWhenEmpty = (cond: Condition | undefined): boolean =>
+    cond !== undefined && evaluate(cond, EMPTY_STATE) !== 'met';
+
+/** Whether an entry of this page is drawn only once the save reaches it. */
+const waits = (
+    e: ReferenceEntry,
+    section: ReferenceSection,
+    manual: ManualSection | undefined,
+): boolean =>
+    notMetWhenEmpty(e.revealWhen) ||
+    notMetWhenEmpty(e.when) ||
+    notMetWhenEmpty(section.when) ||
+    notMetWhenEmpty(manual?.revealWhen) ||
+    notMetWhenEmpty(manual?.when);
 
 const manualSections = (cat: Catalogue, kind: ManualSection['kind']): ManualSection[] =>
     (cat.manual?.sections ?? []).filter(s => s.kind === kind);
@@ -82,14 +124,14 @@ const refSection = (cat: Catalogue, id: string): ReferenceSection | undefined =>
 function sectionsOfKind(
     cat: Catalogue,
     kind: ManualSection['kind'],
-): Array<{ manual: ManualSection; section: ReferenceSection }> {
+): Array<{ manual: ManualSection; section: ReferenceSection; soFar: boolean }> {
     return manualSections(cat, kind).flatMap(manual => {
         if (!('ref' in manual)) return [];
-        const ids =
-            manual.kind === 'story' && manual.soFar ? [manual.ref, manual.soFar] : [manual.ref];
-        return ids.flatMap(id => {
+        const pages = [{ id: manual.ref, soFar: false }];
+        if (manual.kind === 'story' && manual.soFar) pages.push({ id: manual.soFar, soFar: true });
+        return pages.flatMap(({ id, soFar }) => {
             const section = refSection(cat, id);
-            return section ? [{ manual, section }] : [];
+            return section ? [{ manual, section, soFar }] : [];
         });
     });
 }
@@ -99,32 +141,61 @@ function itemsCarried(input: CountInput): CountedMark {
     return present(input.pack.catalogue.items.length > 0 || hasInventory);
 }
 
-/* a source that only says `objectives` still passes, as it did before the count; step 4 asks more */
+/* Main missions are `yes`. A walkthrough with no missions is a half in every game, and a source
+ * that only says `objectives` is a half at most: it has no mission to read in the panel. */
 function mainMissions(input: CountInput): CountedMark {
     const cat = input.pack.catalogue;
-    if (cat.missions.some(m => m.group !== 'side') || input.capabilities.includes('objectives'))
-        return 'yes';
-    /* the walkthrough's chapters stand in: the same screen paid twice, so half in every game */
-    return cat.walkthrough ? 'partial' : 'no';
+    if (cat.missions.some(m => m.group !== 'side')) return 'yes';
+    return cat.walkthrough || input.capabilities.includes('objectives') ? 'partial' : 'no';
 }
 
+/* three different questions of some length: two that read the same are one */
 function suggestions(cat: Catalogue): CountedMark {
-    if (cat.chips.length >= 3) return 'yes';
-    return cat.chips.length > 0 ? 'partial' : 'no';
+    const asked = new Set(
+        cat.chips
+            .filter(c => longEnough(c.prompt, MIN_QUESTION_CHARS))
+            .map(c => c.prompt.trim().toLowerCase()),
+    );
+    if (asked.size >= 3) return 'yes';
+    return asked.size > 0 ? 'partial' : 'no';
+}
+
+/** The counters the Inventory panel draws: in a layout or the top row, as a slot's count, by the
+ * level progress, or as the maximum another one is drawn against. */
+function shownCounters(cat: Catalogue): Set<string> {
+    const inGrid = new Set(
+        cat.inventoryLayouts.flatMap(l =>
+            l.kind === 'slotGrid' ? l.slots.flatMap(slotItemIds) : [],
+        ),
+    );
+    const shown = new Set<string>([
+        ...cat.inventoryLayouts.flatMap(l => (l.kind === 'counters' ? l.counters : [])),
+        ...(cat.counterRow ?? []).flatMap(c => (c.kind === 'count' ? [c.counter] : [])),
+        ...cat.items.flatMap(i => (i.count !== undefined && inGrid.has(i.id) ? [i.count] : [])),
+        ...Object.values(cat.levelProgress ?? {}),
+    ]);
+    for (const c of cat.counters) {
+        if (shown.has(c.id) && typeof c.max === 'string') shown.add(c.max);
+    }
+    return shown;
 }
 
 function countsShown(cat: Catalogue): CountedMark {
-    const shown = new Set([
-        ...cat.inventoryLayouts.flatMap(l => (l.kind === 'counters' ? l.counters : [])),
-        ...(cat.counterRow ?? []).flatMap(c => (c.kind === 'count' ? [c.counter] : [])),
-    ]);
+    const shown = shownCounters(cat);
     return markForShare(cat.counters.filter(c => shown.has(c.id)).length, cat.counters.length);
 }
 
+const LEVEL_LABEL = /\b(level|lvl?)\b/i;
+const NEXT_LABEL = /\b(next|xp|exp|experience)\b/i;
+
+/* a level drawn as a counter says only what the label does: a half, and a yes with what the next needs */
 function levelShown(cat: Catalogue): CountedMark {
     const progress = cat.levelProgress;
-    if (!progress) return 'no';
-    return progress.level !== undefined ? 'yes' : 'partial';
+    if (progress) return progress.level !== undefined ? 'yes' : 'partial';
+    const shown = shownCounters(cat);
+    const labels = cat.counters.filter(c => shown.has(c.id)).map(c => c.label);
+    if (!labels.some(l => LEVEL_LABEL.test(l))) return 'no';
+    return labels.some(l => NEXT_LABEL.test(l)) ? 'yes' : 'partial';
 }
 
 /* the guide entry of each item, by item id */
@@ -142,16 +213,18 @@ function itemMarks(cat: Catalogue): CountedMarks {
     const total = cat.items.length;
     const count = (test: (item: Catalogue['items'][number], es: ReferenceEntry[]) => boolean) =>
         cat.items.filter(item => test(item, entries.get(item.id) ?? [])).length;
+    const hasPin = (e: ReferenceEntry) => e.pinId !== undefined || e.pins !== undefined;
     const withPlace = cat.items.filter(
         item =>
-            item.source !== undefined ||
+            longEnough(item.source, MIN_PLACE_CHARS) ||
             (entries.get(item.id) ?? []).some(
-                e => e.where !== undefined || e.droppedBy !== undefined,
+                e =>
+                    longEnough(e.where, MIN_PLACE_CHARS) ||
+                    longEnough(e.droppedBy, MIN_PLACE_CHARS) ||
+                    hasPin(e),
             ),
     );
-    const onMap = withPlace.filter(item =>
-        (entries.get(item.id) ?? []).some(e => e.pinId !== undefined || e.pins !== undefined),
-    );
+    const onMap = withPlace.filter(item => (entries.get(item.id) ?? []).some(hasPin));
     return {
         'items.gamePictures': markForShare(
             count(item => item.icon !== undefined),
@@ -186,19 +259,31 @@ function missionMarks(cat: Catalogue): CountedMarks {
     };
 }
 
-/* every row of the controls pages, and those that name buttons on a pad the page says */
-function controllerPicture(cat: Catalogue): CountedMark {
-    const rows = sectionsOfKind(cat, 'controls').flatMap(s => controlRows(s.manual, s.section));
-    return markForShare(rows.filter(Boolean).length, rows.length);
+/* The controls pages: a manual's, or with none (the app then draws the Reference as it is) the
+ * sections that name a pad, which is how the app knows to draw one. */
+function controlPages(
+    cat: Catalogue,
+): Array<{ section: ReferenceSection; pagePad: string | undefined }> {
+    if (cat.manual !== undefined) {
+        return sectionsOfKind(cat, 'controls').map(({ manual, section }) => ({
+            section,
+            pagePad: 'pad' in manual ? manual.pad : undefined,
+        }));
+    }
+    return cat.reference
+        .filter(s => s.pad !== undefined || s.entries.some(e => e.pad !== undefined))
+        .map(section => ({ section, pagePad: undefined }));
 }
 
-/* the rows of one controls page, each true when it names buttons on a pad the page says */
-function controlRows(manual: ManualSection, section: ReferenceSection): boolean[] {
-    const pagePad = 'pad' in manual ? manual.pad : undefined;
-    return section.entries.flatMap(e => {
-        const hasPad = (e.pad ?? section.pad ?? pagePad) !== undefined;
-        return (e.rows ?? []).map(row => hasPad && (row.buttons?.length ?? 0) > 0);
-    });
+/* every row of the controls pages, and those that name buttons on a pad the page says */
+function controllerPicture(cat: Catalogue): CountedMark {
+    const rows = controlPages(cat).flatMap(({ section, pagePad }) =>
+        section.entries.flatMap(e => {
+            const hasPad = (e.pad ?? section.pad ?? pagePad) !== undefined;
+            return (e.rows ?? []).map(row => hasPad && (row.buttons?.length ?? 0) > 0);
+        }),
+    );
+    return markForShare(rows.filter(Boolean).length, rows.length);
 }
 
 function moveButtons(cat: Catalogue): CountedMark {
@@ -210,38 +295,42 @@ function moveButtons(cat: Catalogue): CountedMark {
     return markForShare(withButtons.length, entries.length);
 }
 
+/* only the enemies' page has filters that mean enemies: a section's own could be on any page */
 function enemyFilters(cat: Catalogue): CountedMark {
-    const filtered =
-        (cat.actorNotes?.reference?.filters?.length ?? 0) > 0 ||
-        cat.reference.some(s => (s.filters?.length ?? 0) > 0);
-    return present(filtered);
+    return present((cat.actorNotes?.reference?.filters?.length ?? 0) > 0);
 }
 
+/* A person is an entry with a portrait: a people page also holds enemies, bosses and how to play,
+ * which the page's kind cannot tell from a person (a total of people waits for step 4). */
+const isPerson = (e: ReferenceEntry): boolean => e.icon !== undefined;
+
 function storySoFar(cat: Catalogue): CountedMark {
-    const grown = manualSections(cat, 'story').flatMap(manual =>
-        'soFar' in manual && manual.soFar !== undefined
-            ? [refSection(cat, manual.soFar)?.entries ?? []]
-            : [],
-    );
+    const grown = sectionsOfKind(cat, 'story').filter(s => s.soFar);
     if (grown.length === 0) return 'no';
     /* a page whose entries wait for the save to reach them is the one that fills in */
-    return grown.some(es => es.some(e => e.revealWhen !== undefined || e.when !== undefined))
+    return grown.some(({ manual, section }) => section.entries.some(e => waits(e, section, manual)))
         ? 'yes'
         : 'partial';
 }
 
+/* the people and the story so far wait for the save; the backstory never does, and the enemies'
+ * page of actorNotes waits unless the manual names every one (QUEST-14) */
 function fillsIn(cat: Catalogue): CountedMark {
-    const entries = [...sectionsOfKind(cat, 'people'), ...sectionsOfKind(cat, 'story')].flatMap(
-        ({ manual, section }) =>
-            section.entries.map(
-                e =>
-                    e.revealWhen !== undefined ||
-                    e.when !== undefined ||
-                    section.when !== undefined ||
-                    manual.revealWhen !== undefined,
-            ),
-    );
-    return markForShare(entries.filter(Boolean).length, entries.length);
+    const pages = [
+        ...sectionsOfKind(cat, 'people').map(({ manual, section }) => ({
+            manual,
+            section,
+            entries: section.entries.filter(isPerson),
+        })),
+        ...sectionsOfKind(cat, 'story')
+            .filter(s => s.soFar)
+            .map(({ manual, section }) => ({ manual, section, entries: section.entries })),
+    ];
+    const entries = pages.flatMap(p => p.entries.map(e => waits(e, p.section, p.manual)));
+    const share = markForShare(entries.filter(Boolean).length, entries.length);
+    const enemiesWait =
+        cat.actorNotes?.reference !== undefined && cat.actorNotes.reference.namesSafe !== true;
+    return share === 'no' && enemiesWait ? 'partial' : share;
 }
 
 function knowsYourGame(input: CountInput): CountedMark {
@@ -253,9 +342,7 @@ function knowsYourGame(input: CountInput): CountedMark {
 }
 
 function refMarks(cat: Catalogue): CountedMarks {
-    const listed = (kind: ManualSection['kind']) =>
-        present(sectionsOfKind(cat, kind).some(s => s.section.entries.length > 0));
-    return {
+    const base: CountedMarks = {
         'ref.controllerPicture': controllerPicture(cat),
         /* what each part means has no total to count against yet: one callout is the most it can say */
         'ref.onScreen': present(
@@ -263,11 +350,21 @@ function refMarks(cat: Catalogue): CountedMarks {
                 s => s.kind === 'onScreen' && s.callouts.length > 0,
             ),
         ),
-        'ref.moveButtons': moveButtons(cat),
         'ref.enemyFilters': enemyFilters(cat),
+    };
+    /* With no manual the app draws the Reference as it is, and a section's kind is not known: the
+     * ids that read the kind are left out, as `missions.timeline` is (the lead's review, 8374). */
+    if (cat.manual === undefined) return base;
+    return {
+        ...base,
+        'ref.moveButtons': moveButtons(cat),
         'ref.storySoFar': storySoFar(cat),
-        'ref.backstory': listed('story'),
-        'ref.people': listed('people'),
+        'ref.backstory': present(
+            sectionsOfKind(cat, 'story').some(s => !s.soFar && s.section.entries.length > 0),
+        ),
+        'ref.people': present(
+            sectionsOfKind(cat, 'people').some(s => s.section.entries.some(isPerson)),
+        ),
         'ref.fillsInAsYouPlay': fillsIn(cat),
     };
 }
