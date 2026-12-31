@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import {
     lockEntry,
     manifestCopy,
     parsePins,
+    pinnedFiles,
     pinnedLock,
     releaseZip,
     requireLicence,
@@ -128,6 +130,80 @@ describe('pin-plugin', () => {
         expect(() => manifestCopy(text, { id: 'idtech1', version: '1.1.0' })).toThrow(
             /not idtech1/,
         );
+    });
+
+    describe('RELPLUG-11: several pins in one call', () => {
+        const never = { url: '', sha256: '', version: '0.0.0' };
+        const three = {
+            plugins: [
+                ...lock.plugins,
+                { ...never, id: 'first', repo: 'Owner/first' },
+                { ...never, id: 'second', repo: 'Owner/second' },
+            ],
+        };
+        const release = (id: string, version: string) => ({
+            id,
+            version,
+            zipBytes,
+            shaFileText: sha,
+            entryNames: [`${id}/LICENSE`],
+            manifestText: JSON.stringify({ id, version }),
+        });
+        /* the two never pinned have no copy yet */
+        const copies: Record<string, string> = {
+            n64: '{"id":"n64","version":"0.1.0"}',
+            other: '{"id":"other","version":"1.0.0"}',
+        };
+        const pin = (...ids: string[]) =>
+            pinnedFiles(
+                three,
+                ids.map(id => release(id, '2.0.0')),
+                id => copies[id],
+            );
+        const IndexSchema = z.object({
+            plugins: z.array(
+                z.object({ id: z.string(), manifest: z.object({ version: z.string() }) }),
+            ),
+        });
+        const versions = (index: string) =>
+            IndexSchema.parse(JSON.parse(index)).plugins.map(p => [p.id, p.manifest.version]);
+
+        it.each([
+            [['n64', 'first', 'second']],
+            [['first', 'second', 'n64']],
+            [['second', 'n64', 'first']],
+        ])('takes a first pin anywhere among them: %j', ids => {
+            const files = pin(...ids);
+            expect(files.lock.plugins.map(p => p.version)).toEqual([
+                '2.0.0',
+                '1.0.0',
+                '2.0.0',
+                '2.0.0',
+            ]);
+            expect(Object.keys(files.copies).sort()).toEqual(['first', 'n64', 'second']);
+            expect(versions(files.index)).toEqual([
+                ['n64', '2.0.0'],
+                ['other', '1.0.0'],
+                ['first', '2.0.0'],
+                ['second', '2.0.0'],
+            ]);
+        });
+
+        it('names a plugin of the lock that was never pinned and is left out', () => {
+            expect(() => pin('n64', 'first')).toThrow(
+                '"second" was never pinned, so it has no manifest copy: name it too',
+            );
+        });
+
+        it.each([
+            ['no licence', { entryNames: [] }, /no second\/LICENSE/],
+            ['another hash', { shaFileText: '0'.repeat(64) }, /its \.sha256 says/],
+            ['another manifest', { manifestText: '{"id":"n64"}' }, /says n64/],
+        ])('gives nothing to write when the last has %s', (_, broken, why) => {
+            const bad = { ...release('second', '2.0.0'), ...broken };
+            const all = [release('first', '2.0.0'), bad];
+            expect(() => pinnedFiles(three, all, id => copies[id])).toThrow(why);
+        });
     });
 
     it('takes the old <id> <version> form', () => {
