@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { guard } from '@mabelguide/sdk';
 import createDebug from 'debug';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -621,6 +622,37 @@ describe('a search that fails to read a region and is tried again (WINMEM-18, 19
             searches.hits('k', job);
             await afterFailure(n);
             expect(searches.hits('k', job)).toBe('pending');
+        }
+    });
+
+    it('WINMEM-18: a worker that ends late says nothing of the search started after its own', async () => {
+        /* each worker's end is held until the test lets it be heard */
+        const ends: Array<(code: number) => void> = [];
+        const held = vi.spyOn(Worker.prototype, 'once').mockImplementation(function (
+            this: Worker,
+            event: string | symbol,
+            heard: (...args: unknown[]) => void,
+        ) {
+            if (event === 'exit') ends.push(heard);
+            else this.on(event, heard);
+            return this;
+        });
+        try {
+            const clock = retryClock();
+            const searches = new MemorySearches(clock.now);
+            const job = failing([BigInt(PAGE)]);
+            searches.hits('k', job);
+            await afterFailure(1);
+            clock.passRetryTime();
+            expect(searches.hits('k', job)).toBe('pending');
+            expect(ends).toHaveLength(2);
+            ends[0]?.(1);
+            expect(failedSearches()).toBe(1);
+            /* its own end, with no answer before it, is still a failure */
+            ends[1]?.(1);
+            expect(failedSearches()).toBe(2);
+        } finally {
+            held.mockRestore();
         }
     });
 

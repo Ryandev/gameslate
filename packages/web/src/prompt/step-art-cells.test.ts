@@ -25,6 +25,7 @@ const deps = (over: Partial<StepArtDeps> = {}): StepArtDeps => ({
     iconSrc: () => null,
     mapOf: () => held,
     state: now,
+    level: 'left',
     ...over,
 });
 const step = (over: Partial<WalkthroughStep> = {}): WalkthroughStep => ({

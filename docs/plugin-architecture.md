@@ -156,7 +156,9 @@ compiled to WebAssembly (e.g. `quickjs-emscripten`), inside a worker thread.
   stopped if one asset runs past a wall-clock deadline (`BUILD_DEADLINE_MS`), which catches a hang
   the interpreter's budget can't see. Live calls run on the daemon's thread and rely on the budget.
 - **One instance per plugin per job** (live decoding, or one extraction run). State lives only as
-  long as the instance.
+  long as the instance. A plugin's live code is one file, run whole as Mabel starts, so its load grows
+  with every game. The change to a file for each game, opened when that game runs, is designed and not
+  built: `docs/specs/plugin-games.md` (GAMECODE-01 to 24).
 - **Heavy work** that is too slow in an interpreter (BSP or mesh building, pixel loops,
   decompression) can go in WebAssembly modules the plugin bundles (Rust, C, AssemblyScript),
   pinned by hash like its code. The host's V8 runs them, with no imports beyond the sandbox's

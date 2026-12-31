@@ -5,6 +5,7 @@ import type {
     MapLandmark,
     ReferenceEntry,
     RowPin,
+    SpoilerLevel,
     WalkthroughStep,
 } from '@mabelguide/sdk';
 import type { LocationMap } from '../chat/nudge.js';
@@ -57,6 +58,8 @@ export interface GuideContextDeps {
     localIcons: ReadonlySet<string>;
     imageExt: ImageExt;
     gameState: GameState | null;
+    /** the player's spoiler level, for the floors a step's picture may take (MISSIONS-73) */
+    level: SpoilerLevel;
     locMap: LocationMap | undefined;
     locationNames:
         Readonly<Record<string, { name?: string; map?: LocationMap } | undefined>> | undefined;
@@ -76,6 +79,10 @@ export interface GuideContextDeps {
 export function guideContext(deps: GuideContextDeps): GuideContext {
     const items = new Map((deps.catalogue?.items ?? []).map(i => [i.id, i]));
     const iconSrc = makeIconUrl(deps.gameId, deps.localIcons, deps.imageExt);
+    const evalCtx =
+        deps.catalogue && deps.gameState
+            ? createEvaluationContext(deps.catalogue, deps.gameState)
+            : {};
     const artDeps = (here: string | undefined): StepArtDeps => ({
         gameId: deps.gameId,
         imageExt: deps.imageExt,
@@ -87,6 +94,8 @@ export function guideContext(deps: GuideContextDeps): GuideContext {
         iconSrc,
         mapOf: id => (id === here ? deps.locMap : deps.locationNames?.[id ?? '']?.map),
         state: deps.gameState ?? null,
+        level: deps.level,
+        ctx: evalCtx,
     });
     const stepArt = (step: WalkthroughStep, chapterLocationId: string | undefined) => {
         const here = deps.gameState?.locationId;

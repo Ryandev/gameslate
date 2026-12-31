@@ -1,0 +1,217 @@
+# A plugin's games, each in a file of its own (#1249, #1083)
+
+Design only: nothing here is built. Each criterion is in italics with "(not built)" after its id, as
+[README.md](README.md) asks; building it makes it bold, with its test, in the same pull request. Ids
+are `GAMECODE-01` onward (take the next with `yarn spec:next-id GAMECODE`). The first bold one also
+puts `GAMECODE` into `SPEC_PREFIXES`.
+
+**Decided (the lead, 2026-12-31),** after the security lens read the design ("build with these
+changes": one high, three medium and three low findings, all below).
+
+## Why
+
+Every game of a plugin is one `live.js`. Mabel runs the whole file as it starts, asks it to describe
+every game, and checks and keeps all of it. The PlayStation plugin has fifteen games and about
+twenty more are wanted.
+
+Measured on 2026-12-31 with those fifteen games, and with copies of them. Median milliseconds, the
+gaming PC / a quiet laptop:
+
+| | 15 games, 2.2 M letters | 30, 4.4 M | 45, 6.6 M | 60, 8.8 M | limit |
+|---|---|---|---|---|---|
+| Run the file | 265 / 454 | 521 / 899 | 854 / 1328 | 1188 / 1818 | 3000 |
+| `describe` | 42 / 66 | 85 / 128 | 128 / 193 | 170 / 248 | 3000 (250 in 2.5.0) |
+| The core checks the answer | 151 / 256 | 298 / 468 | 445 / 698 | 603 / 914 | none: Mabel answers nobody meanwhile |
+| Sandbox memory needed | 10 MB | 17 MB | 25 MB | 32.4 MB | 32 MB |
+
+- **Past 3 s the plugin is refused with every game.** Fifteen games still loaded on a machine 11 times
+  slower than the gaming PC, and were refused at 14; thirty loaded at 4 times and never at 8.
+- **At about 8.5 M letters it is refused on any machine:** the text no longer fits the sandbox and
+  comes back empty.
+- **Describing one game at a time from the same file would not help:** running the file is the larger
+  part, and would go on growing.
+
+A trial of the design below, checks included: a start with 60 games took 15 / 34 ms, and opening one
+game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2.5 to 4.5 MB.
+
+## Who needs what
+
+| Who | Needs |
+|---|---|
+| The plugin list, permissions, titles, whether a game has a pack, the last session's check | the manifest |
+| Finding the running game, wrong-version notices, the disc search | each source's facts: builds, program names, what a wrapper may leave out (5 thousand letters for 15 games) |
+| Building maps | that game's pin categories |
+| `/api/packs/<id>`, live views, objectives | the whole pack of one game |
+| The install check, `mabel-plugin validate`, the support table, a plugin's own tests | every pack, one after another |
+
+## Words
+
+- **One-file plugin:** a manifest with `code`, as today.
+- **Plugin by game:** a manifest whose every game has `live`, and no `code`.
+- **Facts:** what the manifest says of a game's sources, so that the core can find the running game
+  without running the plugin's code.
+- **To open a game:** read its file, check it, run it in a sandbox and check what it describes.
+
+## The manifest
+
+- _GAMECODE-01 (not built) A manifest has either `code`, or a `live` for every one of its games: never
+  both, never neither, never `live` for some. `live` is `{ file, sha256, sources, pinCategories }`,
+  strict, and written by `mabel-plugin build`, never by hand. Held by: a table over the manifest's
+  schema, one row for each mix, each refused with a reason that names the game._
+- **GAMECODE-02** Wherever reviewed or pinned code is checked for a game, what is checked is
+  the file that runs for that game, found by one function that takes the manifest and the game
+  (`liveFileFor`; built for the `code` answer alone, as a manifest has no `live` yet). The
+  Windows list of PC games (WINGAME-02, WINGAME-03) is one such place: it compares `liveCodeSha256` with
+  that function's answer, so a manifest with an old reviewed `code` beside new `live` files could not
+  pass on a file nobody runs. Held by: `windows-programs.test.ts` ("GAMECODE-02: a game whose file
+  differs from the reviewed one is reported"), `live-file.test.ts` (the function), and
+  `tests/live-file-scan.test.ts`, a scan that fails on `manifest.code` read anywhere but in that
+  function (and `host/inspect.ts`, which loads the plugin's one file for no one game).
+- _GAMECODE-03 (not built) `live.file` keeps the manifest's plain file name rule, and two games never
+  name one file, letter case ignored, nor the asset code's or a WebAssembly module's. Held by: rows in
+  GAMECODE-01's table (`A.js` beside `a.js`, `../a.js`, `assets.js`)._
+- _GAMECODE-04 (not built) A manifest with `live` and no `minSdk`, or one older than the sdk that first
+  opens such files, is refused, by the build and by the core. A core from before says "This plugin needs
+  a newer Mabel" (SETTINGS-66, SETTINGS-147) and keeps the version it has. Held by: the schema's test,
+  and `minSdkProblemOfRaw` asked as sdk 0.58.0 (Mabel 2.5.0) about a built plugin by game._
+- _GAMECODE-05 (not built) The facts are plugin text and have a most, in the schema: 100 games a plugin;
+  for a game 20 sources, 20 `unsupportedExecutables`, a program name of 100 characters and a reason of
+  300. Proposed numbers, to be checked against every pinned plugin before they are set. Held by: a row at
+  each most and one past it, and a test that every pinned manifest passes._
+- _GAMECODE-06 (not built) A plugin's `unsupportedExecutables` entry is ignored for a program another
+  loaded plugin reads, so that no plugin can call another's game unsupported. This holds for one-file
+  plugins too. Held by: two plugins, one reading a program and one refusing it, loaded in both orders._
+
+## At start
+
+- _GAMECODE-07 (not built) Starting Mabel, and reloading its plugins, runs no live code of a plugin by
+  game. The core checks the manifest, checks the facts' builds against the builds the game lists
+  (SETTINGS-47), and hashes each file. Held by: a plugin with one game whose file throws as it is run:
+  it loads, its other games open, and the sandboxes made at the start are counted, and none was. The
+  games listed are the same with one game and with sixty._
+- _GAMECODE-08 (not built) A one-file plugin loads, is refused and runs just as it did. Held by: today's
+  loader, sandbox and problem tests, unchanged._
+
+## Opening a game
+
+- _GAMECODE-09 (not built) A game is opened when it is found running, or when its pack is asked for, and
+  at no other time. The core decides when; the plugin can't. Held by: a test that names each caller that
+  opens and counts the opens while the plugin list, permissions, disc search and map jobs are asked._
+- _GAMECODE-10 (not built) The bytes that are hashed at the open are the bytes that run: a file changed
+  since the start is refused, and never read a second time. Held by: a file replaced between the start and
+  the open, and one replaced during the open's read._
+- _GAMECODE-11 (not built) What an opened file describes must be that plugin, that one game, and sources
+  equal in every fact to the manifest's, pin categories included. Otherwise that game is refused, with
+  the reason in the log, and the plugin's other games go on. Held by: a table with each fact changed in
+  turn, another game's pack, two packs, and none._
+- _GAMECODE-12 (not built) A game's file is opened, and every fact compared, before the core opens the
+  game's memory for that plugin (`openMemory`), in every reader: the launch wrapper, the direct attach,
+  the emulator and program readers on Windows, and RetroArch's network commands. The core's own look at
+  an emulator, to learn which game it runs, comes before and hands the plugin nothing. Held by: a test
+  for each reader that records the calls in order, with facts that differ: no memory is opened._
+- _GAMECODE-13 (not built) A plugin updated while a launch wrapper runs is a reload, not a failure. The
+  wrapper holds the manifest it started with; when a file no longer matches and the plugin's folder holds
+  another version, the wrapper reads the folder again and goes on with it. No problem is recorded and no
+  restart is spent. With the same manifest and other bytes, GAMECODE-10 refuses it. Held by: both cases,
+  with a real wrapper and a swapped folder._
+
+## Asking for a pack
+
+- _GAMECODE-14 (not built) A game's checked pack is kept, compressed, until the plugin is reloaded: at
+  most one open a game for each load to answer requests, whoever asks and in whatever order. A game
+  that starts is opened to be read, and that open fills the kept pack too. A page can have the PC asked
+  by a picture's address, from any website open on the PC, since a GET from the PC itself has no
+  own-page check. Held by: forty games asked for in turn, three times over and at the same moment: forty
+  opens._
+- _GAMECODE-15 (not built) A request for a pack never spends a restart, and never closes the sandbox of a
+  game being read. Held by: three games with broken packs asked for while a fourth is read: its session
+  goes on, and it may still restart as often as before._
+- _GAMECODE-16 (not built) A failed open is remembered by game and file hash, for as long as the plugin is
+  loaded, and is answered from memory. One that failed by time alone is tried once more, 30 seconds
+  later or after. The page says the game's pack couldn't be read, and never waits without a word. Held by: each
+  kind of failure asked for ten times, on an injected clock, and the page's test with each answer._
+- _GAMECODE-17 (not built) With no game running, Mabel runs no views for the last game: the page shows
+  none of it (SHELL-23). Its pack may still be asked for, once (GAMECODE-14). Held by: a welcome with a
+  saved session and no running game, which opens nothing._
+
+## Budgets
+
+- _GAMECODE-18 (not built) The restart budget (REPORTS-55), the memory read budget and the remembered
+  failures belong to the plugin and live outside its sandboxes: closing a game and opening it again, or
+  opening another, renews none of them. Held by: the budget tests of today, each run again with the
+  sandbox closed and reopened between two calls, and with the reads shared by two games._
+- _GAMECODE-19 (not built) A plugin's open games together get what one plugin gets today: at most two
+  open, 16 MB of memory each (32 MB in all). The one used longest ago is closed for a third, never one
+  being read; with two being read, a third isn't opened, and the log says why. Held by: the third open in
+  each case, and a guest that fills its memory at 16 MB._
+- _GAMECODE-20 (not built) The memory of WebAssembly modules is capped for the plugin, not for each
+  sandbox: two open games together get no more than one plugin gets today. Held by: two games whose
+  modules together pass the cap, each under it alone._
+- _GAMECODE-21 (not built) A problem record names the game by its manifest id, in the field it has already,
+  and a line of the code by game and line number, never by the plugin's file name. Held by: a fault in the second of two
+  games, and a report whose text holds no `live.file`._
+
+## Installing and checking
+
+- _GAMECODE-22 (not built) The install check opens every game, one at a time, and stops at the first it
+  refuses, saying which. One time limit holds for the whole check (proposed: 60 seconds), not one for
+  each game, and Mabel answers its pages between two games. Held by: on an injected clock, 100 games that
+  each take the whole load budget: refused at the limit, with a page's request answered meanwhile; and
+  a second game that is broken, after which no third is opened._
+- _GAMECODE-23 (not built) `mabel-plugin build` makes the files and facts from the plugin's games, by
+  running them, and `mabel-plugin validate`, the support table and `yarn ui:demo` read every game as they
+  do now. A built plugin by game describes, game for game, the same packs as the same games in one file. Held by: one
+  plugin built both ways and compared, and the template's own tests._
+- _GAMECODE-24 (not built) A plugin's work and letters at a load are limited for one game, not for the sum
+  of its games. Held by: the plugin template's load test, which fails on one game past the limit and not
+  on many below it._
+
+## What crosses the boundary
+
+Nothing new leaves the PC. As [security-design.md](../../.claude/rules/security-design.md) asks:
+
+| Field | Who controls it | Who receives it |
+|---|---|---|
+| `live.file`, `live.sha256` | the plugin (a plain name; the core hashes the bytes) | the core; never a page or a report |
+| the facts | the plugin, held to the agreed builds | the core's search for the running game |
+| an `unsupportedExecutables` reason | the plugin, cleaned and cut by the core (SHELL-43) | the player's paired screens, as today |
+| a problem's game and line | the core (the id is the manifest's) | the PC's problem log, and a report the player sends |
+
+A plugin still chooses when its code fails. It learns that its game was opened, as it learns today that it
+was started, and it has nowhere to send that.
+
+## Build order
+
+Each step lands alone and leaves `main` fit to ship. The key `live` is refused until step 6, so no
+plugin can use half of this.
+
+1. **One function for the file that runs a game** (GAMECODE-02), with `code` its only answer. The PC
+   games' list asks it. Nothing changes for a player.
+2. **Budgets, failures and the WebAssembly cap out of the sandbox** (GAMECODE-18, 20), into an object of
+   the plugin's that a sandbox is handed. One-file plugins behave as before (GAMECODE-08).
+3. **Packs by asking** (GAMECODE-09, 14 to 17): `LoadedPlugins` and `PackCatalog` hand out a pack through
+   one call, which for a one-file plugin answers at once from what it loaded. This is the largest step,
+   and where a mistake would stop live reading: a reload must go on keeping a running game's plugin.
+4. **Facts apart from code** (GAMECODE-05, 06): the readers take a source's facts from one type that
+   needs no sandbox, filled from `describe` for now.
+5. **The install check's limits** (GAMECODE-22), for the plugins of today.
+6. **The manifest's `live`, and opening on demand** (GAMECODE-01, 03, 04, 07, 10 to 13, 19, 21), in one
+   sdk version with the core that acts on it. Reviewed with every lens.
+7. **The build and the checks** (GAMECODE-23, 24), with the template.
+8. **PlayStation moves,** in its own repo: its packs the same to the letter before and after. Then
+   GameCube.
+9. **Ship of Harkinian moves last,** and never before steps 1 and 6 have shipped: its PC games are on
+   the Windows list, and its entries need the new files reviewed.
+
+## What could go wrong
+
+- **A game's first moment is slower,** by up to 0.35 s on a laptop, on Mabel's one thread. It is opened
+  as it is found, not at its first reading.
+- **A broken game shows as it starts,** not as Mabel does. The install check has opened it once by then.
+- **The unpacked code grows,** from 2.4 to 7.8 MB for fifteen games, since every file carries the sdk.
+- **A fix to shared code changes every game's hash.** `mapsSince` goes by version, so nobody is asked to
+  build maps again for that.
+- **A player on an older Mabel stays at the plugin version they have** until they update it.
+
+Until step 8 the PlayStation plugin holds itself to 3.3 million letters and 200 of the sandbox's steps, room for
+about six more games, and does not raise either again.

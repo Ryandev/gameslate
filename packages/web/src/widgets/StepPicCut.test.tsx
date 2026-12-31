@@ -66,6 +66,7 @@ function realGuide(s: ReturnType<typeof state>, layer: Layer, pinCell: string | 
         localIcons: new Set(),
         imageExt: 'webp',
         gameState: s,
+        level: 'left',
         locMap: undefined,
         locationNames: { deku_tree: { name: 'Deku Tree', map } },
         routeTo: () => undefined,

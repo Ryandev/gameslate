@@ -1,10 +1,12 @@
 import {
     layerViewBox,
     resolveLayerSvgUrl,
+    type EvaluationContext,
     type GameState,
     type MapLandmark,
     type MapLayer,
     type RowPin,
+    type SpoilerLevel,
     worldToMapPoint,
     type WalkthroughStep,
 } from '@mabelguide/sdk';
@@ -14,6 +16,7 @@ import { projectOnCameraFloor } from '../map/camera-view.js';
 import { makeActorPictureSrc, type ActorNotes } from '../notes/actorNotes.js';
 import type { ImageExt } from '../widgets/common.js';
 import { REGISTRY_URL } from '../settings/appConfig.js';
+import { floorWithheld } from '../spoilers/floorSpoilers.js';
 import type { PlaceCells, PlacePicture, StepArt } from '../widgets/step-art.js';
 
 /* MISSIONS-42 to 44: what a step's picture is made of, from the player's own built assets. */
@@ -32,6 +35,10 @@ export interface StepArtDeps {
     mapOf: (locationId: string | undefined) => LocationMap | undefined;
     /** the player's state, for the cells the Map draws (SPOILERS-85) */
     state?: GameState | null;
+    /** the spoiler level, and what resolves a `{ mission }` condition: which floors the Map draws
+     * (MISSIONS-73) */
+    level: SpoilerLevel;
+    ctx?: EvaluationContext;
 }
 
 const mapUrl = (deps: StepArtDeps, layerId: string): string | null =>
@@ -41,7 +48,8 @@ const mapUrl = (deps: StepArtDeps, layerId: string): string | null =>
 
 /**
  * The place: the Render picture of the pin's floor with the pin's spot in it; a step with no pin
- * (or whose pin isn't on the map) gets the whole place's first built floor, no spot (MISSIONS-42).
+ * (or whose pin isn't on the map) gets the first built floor of the place that the Map draws at
+ * the player's level, no spot (MISSIONS-42, MISSIONS-73).
  */
 function placeOf(
     deps: StepArtDeps,
@@ -51,7 +59,11 @@ function placeOf(
     const found = pinId === undefined ? null : findPinOnMap(map, lm => lm.id === pinId);
     const layer = found
         ? map.layers.find(l => l.id === found.layerId)
-        : map.layers.find(l => mapUrl(deps, l.id) !== null);
+        : map.layers.find(
+              l =>
+                  mapUrl(deps, l.id) !== null &&
+                  !floorWithheld(l, deps.level, deps.state ?? null, deps.ctx),
+          );
     const url = layer ? mapUrl(deps, layer.id) : null;
     if (!layer || !url) return null;
     const cells = cellsOf(deps, map, layer, found?.lm.cell);
