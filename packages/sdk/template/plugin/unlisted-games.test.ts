@@ -9,7 +9,7 @@ import plugin from './live.js';
 
 /*
  * The pack checks see the games `live.ts` lists. A game still being built, a folder here with a
- * `pack.ts`, gets them from its first line too: its catalogue fits together, its theme reads, and no
+ * `pack.ts` (or the repo's `src/`, where a plugin of one game may keep it), gets them from its first line too: its catalogue fits together, its theme reads, and no
  * text it always draws names what a reveal keeps back. A game that draws some names on purpose runs
  * `spoilerProblems` in a test of its own, with those as `allowedNames`; this one then leaves it to that.
  * Why: Suikoden was built for a day with 200 such names, seen by no check (2026-12-31).
@@ -38,13 +38,26 @@ function problemsOf(candidate: unknown, ownTests: string): string[] {
     ];
 }
 
+/** The folders with a `pack.ts`: a plugin folder's own, and the `src/` beside it. */
+const packFolders = (folder: string): string[] =>
+    [
+        ...fs.readdirSync(folder).map(name => path.join(folder, name)),
+        path.join(folder, '../src'),
+    ].filter(dir => fs.existsSync(path.join(dir, 'pack.ts')));
+
+/* a new plugin's one pack is written in live.ts itself, whatever that imports */
+const packInLive = (folder: string): boolean =>
+    /\bcatalogue:/.test(fs.readFileSync(path.join(folder, 'live.ts'), 'utf8'));
+
 /** What is wrong with the packs in a plugin folder that `listed` doesn't hold, a line each. */
 export async function unlistedProblems(folder: string, listed: readonly string[]) {
+    const dirs = packFolders(folder);
+    if (dirs.length === 0 && listed.length > 0 && !packInLive(folder))
+        return ['no pack.ts in a folder here or in src/, so this looked at no game'];
     const problems: string[] = [];
-    for (const { name } of fs.readdirSync(folder, { withFileTypes: true })) {
-        const dir = path.join(folder, name);
+    for (const dir of dirs) {
         const file = path.join(dir, 'pack.ts');
-        if (!fs.existsSync(file)) continue;
+        const name = path.basename(dir);
         const module: unknown = await import(/* @vite-ignore */ pathToFileURL(file).href);
         const packs = Object.values(z.object({}).passthrough().parse(module)).flatMap(value => {
             const pack = LooksLikePack.safeParse(value);
@@ -64,17 +77,23 @@ describe('a game not listed yet', () => {
         chips: [{ id: 'c', label: 'Orrin?', prompt: 'How do I beat Orrin?' }],
         reference: [{ id: 'r', title: 'Bosses', entries: [{ id: 'o', title: 'Orrin', revealWhen: { flag: 'met' } }] }],
     }`;
-    const told = async (source: string, listed: readonly string[] = [], ownTest = '') => {
-        const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'unlisted-games-'));
+    const toldIn = async (files: Record<string, string>, listed: readonly string[]) => {
+        const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'unlisted-games-'));
         try {
-            fs.mkdirSync(path.join(folder, 'next-game'));
-            fs.writeFileSync(path.join(folder, 'next-game/pack.ts'), source);
-            fs.writeFileSync(path.join(folder, 'next-game/pack.test.ts'), ownTest);
-            return (await unlistedProblems(folder, listed)).join('\n');
+            for (const [file, text] of Object.entries({ 'plugin/live.ts': '', ...files })) {
+                fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
+                fs.writeFileSync(path.join(repo, file), text);
+            }
+            return (await unlistedProblems(path.join(repo, 'plugin'), listed)).join('\n');
         } finally {
-            fs.rmSync(folder, { recursive: true });
+            fs.rmSync(repo, { recursive: true });
         }
     };
+    const told = (source: string, listed: readonly string[] = [], ownTest = '') =>
+        toldIn(
+            { 'plugin/next-game/pack.ts': source, 'plugin/next-game/pack.test.ts': ownTest },
+            listed,
+        );
     const pack = (more = '') =>
         `export const next = { id: 'next', title: 'Next', world: { unitsPerMeter: 1 }, catalogue: ${NAMES_BOSS}${more} };\n`;
 
@@ -94,6 +113,20 @@ describe('a game not listed yet', () => {
 
     it('is left to live.test.ts once it is listed', async () => {
         expect(await told(pack(), ['next'])).toBe('');
+    });
+
+    it('is found in the repo’s src/, where a plugin of one game may keep it', async () => {
+        expect(await toldIn({ 'src/pack.ts': pack() }, [])).toContain('next: chip c: "Orrin?"');
+    });
+
+    it('is told when no pack was found to look at, but in a new plugin, whose one is in live.ts', async () => {
+        const elsewhere = { 'plugin/live.ts': "import pack from '../games/doom.js';\n" };
+        expect(await toldIn(elsewhere, ['doom'])).toContain('this looked at no game');
+        const inLive = {
+            'plugin/live.ts':
+                "import { decode } from './decode.js';\nconst pack = { catalogue: {} };\n",
+        };
+        expect(await toldIn(inLive, ['doom'])).toBe('');
     });
 
     it('no such game of this plugin has a problem', async () => {

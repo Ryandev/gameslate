@@ -37,3 +37,11 @@ export function pinnedFiles(
     releases: readonly PluginRelease[],
     copyOf: (id: string) => string | undefined,
 ): { lock: PluginLock; copies: Record<string, string>; index: string };
+export function pinAll(
+    argv: readonly string[],
+    io?: {
+        download: (repo: string, pin: { id: string; version: string }) => PluginRelease;
+        read: (file: string) => string | undefined;
+        write: (file: string, text: string) => void;
+    },
+): string[];

@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { Catalogue } from '../catalogue/catalogue.js';
 import { resolveNamedConditions } from '../catalogue/resolve-named-conditions.js';
 import { conditionSites, type Site } from '../catalogue/sites.js';
@@ -17,18 +18,29 @@ export interface UnreadOptions {
     /** the game's places by id, from its registry manifest or as its map build writes them: every
      * condition in them is asked too, a place's, a floor's, a cell's and a pin's */
     places?: Readonly<Record<string, object>>;
+    /** the floors the manifest declares once for its places */
+    sharedLayers?: readonly object[];
     /** the flags, counters and flag sets only another moment sends (one level's, one story's);
      * each needs a test of its own there */
     sentElsewhere?: readonly string[];
 }
 
 /* the fields of a map file that hold a condition, or one for each cell */
-const HOLDS_CONDITION = /(?:When|By)$/;
+const HOLDS_CONDITION = /(?:^when|When|By)$/;
+/* an objective's lists of ids, each of which the core reads as a condition of its own */
+const Ids = z.array(z.string());
+const conditionsOfIds = (key: string, value: unknown): Condition[] => {
+    if (key === 'completedByFlags') return Ids.parse(value).map(flag => ({ flag }));
+    if (key === 'completedByItems') return Ids.parse(value).map(has => ({ has }));
+    return [];
+};
 
 function placeSites(where: string, value: object, inCells = false): Site[] {
     const fields: [string, unknown][] = Object.entries(value);
     return fields.flatMap(([key, child]): Site[] => {
         const at = `${where}.${key}`;
+        const ids = conditionsOfIds(key, child);
+        if (ids.length) return ids.map(cond => [at, cond]);
         const holds = HOLDS_CONDITION.test(key);
         const parsed = holds || inCells ? ConditionSchema.safeParse(child) : undefined;
         if (parsed?.success) return [[at, parsed.data]];
@@ -78,11 +90,12 @@ function askedFor(leaf: Condition, state: GameState): { id: string; says: string
 export function unreadConditions(
     input: Catalogue,
     state: GameState,
-    { places = {}, sentElsewhere = [] }: UnreadOptions = {},
+    { places = {}, sharedLayers = [], sentElsewhere = [] }: UnreadOptions = {},
 ): string[] {
     const sites = [
         ...conditionSites(resolveNamedConditions(input)),
         ...Object.entries(places).flatMap(([id, place]) => placeSites(`place ${id}`, place)),
+        ...placeSites('sharedLayers', sharedLayers),
     ];
     const asked = new Map<string, Set<string>>();
     for (const [where, cond] of sites)

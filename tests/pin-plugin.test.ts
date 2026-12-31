@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
     lockEntry,
     manifestCopy,
     parsePins,
+    pinAll,
     pinnedFiles,
     pinnedLock,
     releaseZip,
@@ -203,6 +205,43 @@ describe('pin-plugin', () => {
             const bad = { ...release('second', '2.0.0'), ...broken };
             const all = [release('first', '2.0.0'), bad];
             expect(() => pinnedFiles(three, all, id => copies[id])).toThrow(why);
+        });
+
+        /* the calls as they come: what is left at the end can't tell a write that was too early */
+        const calls: string[] = [];
+        const run = (releases: Record<string, () => ReturnType<typeof release>>) => {
+            calls.length = 0;
+            return pinAll(['first@2.0.0', 'second@2.0.0'], {
+                download: (repo, { id }) => {
+                    calls.push(`download ${repo}`);
+                    return (releases[id] ?? (() => release(id, '2.0.0')))();
+                },
+                read: file => {
+                    const name = path.basename(file, '.json');
+                    return name === 'plugins.lock' ? JSON.stringify(three) : copies[name];
+                },
+                write: file => void calls.push(`write ${path.basename(file)}`),
+            });
+        };
+        const DOWNLOADS = ['download Owner/first', 'download Owner/second'];
+
+        it('downloads every release before the first write, then writes each file once', () => {
+            expect(run({})).toEqual([`pinned first 2.0.0 ${sha}`, `pinned second 2.0.0 ${sha}`]);
+            expect(calls).toEqual([
+                ...DOWNLOADS,
+                'write plugins.lock.json',
+                'write first.json',
+                'write second.json',
+                'write known-plugins.json',
+            ]);
+        });
+
+        it.each([
+            ['can’t be downloaded', () => expect.unreachable('no such release')],
+            ['has no licence', () => ({ ...release('second', '2.0.0'), entryNames: [] })],
+        ])('writes nothing when the last %s', (_, second) => {
+            expect(() => run({ second })).toThrow();
+            expect(calls).toEqual(DOWNLOADS);
         });
     });
 

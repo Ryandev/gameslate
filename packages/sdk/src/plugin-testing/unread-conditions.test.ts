@@ -109,6 +109,7 @@ describe('TEMPLATE-24: what a pack asks that its reader doesn’t say', () => {
                         {
                             exploredWhen: { 'cell-1': { bit: { set: 'fog', index: 0, mask: 1 } } },
                             landmarks: [{ id: 'part', hiddenWhen: { not: { flag: 'found' } } }],
+                            things: [{ id: 'lever', kind: 'lever', when: { flag: 'built' } }],
                         },
                     ],
                 },
@@ -118,6 +119,27 @@ describe('TEMPLATE-24: what a pack asks that its reader doesn’t say', () => {
             'flag "came" is not in the state: place town.reachedWhen',
             'flag set "fog" is not in the state: place town.map.layers.0.exploredWhen.cell-1',
             'flag "found" is not in the state: place town.map.layers.0.landmarks.0.hiddenWhen',
+            'flag "built" is not in the state: place town.map.layers.0.things.0.when',
+        ]);
+    });
+
+    it('asks each flag and item that completes an objective', () => {
+        const { inventory: _none, ...bare } = STATE;
+        const objectives = [
+            { id: 'a', completedByFlags: ['met', 'won'] },
+            { id: 'b', completedByItems: ['lamp'] },
+        ];
+        const places = { town: { objectives } };
+        expect(unreadConditions(pack({ flag: 'met' }), bare, { places })).toEqual([
+            'flag "won" is not in the state: place town.objectives.0.completedByFlags',
+            'the inventory is not in the state: place town.objectives.1.completedByItems',
+        ]);
+    });
+
+    it('asks the floors the places share', () => {
+        const sharedLayers = [{ id: 'whole', revealWhen: { flag: 'map' }, landmarks: [] }];
+        expect(unreadConditions(pack({ flag: 'met' }), STATE, { sharedLayers })).toEqual([
+            'flag "map" is not in the state: sharedLayers.0.revealWhen',
         ]);
     });
 
@@ -130,7 +152,9 @@ describe('TEMPLATE-24: what a pack asks that its reader doesn’t say', () => {
 
     it('is what the template asks of its reader, with the game’s own places', () => {
         const text = fs.readFileSync(path.join(SDK, 'template/plugin/live.test.ts'), 'utf8');
-        expect(text).toContain('unreadConditions(played.catalogue, state, { places');
+        expect(text).toContain(
+            'unreadConditions(played.catalogue, state, { places, sharedLayers }',
+        );
         expect(text).not.toContain('catalogueFlagRefs');
     });
 });

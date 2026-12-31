@@ -70,14 +70,16 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   sha1. The sha1 of a build the manifest pins, or one on a line that says `drive sha1` or `run.json`, is the disc's and doesn't
   count. `yarn plugins:claude` brings the file to the existing repos. _(the lead session, 2026-12-31: a README that says "eight shared
   saves" gives nobody the file to load again)_
-- **TEMPLATE-24** `@mabelguide/sdk/testing` exports `unreadConditions(catalogue, state, { places?, sentElsewhere? })`: a line for each flag,
+- **TEMPLATE-24** `@mabelguide/sdk/testing` exports `unreadConditions(catalogue, state, { places?, sharedLayers?, sentElsewhere? })`: a line for each flag,
   counter, flag set (or byte past a set's end), the inventory, the variant and the difficulty that a condition asks and the state doesn't
   say, with the first place that asks and how many more do. `places` are the game's places, whose own conditions (reached, floors, cells,
-  pins) are asked too; what `sentElsewhere` names, an item in `inventoryUnread` and a `revealOnly` gate are left out. The template's live test
-  asserts there is none in the state its reader gives, with the registry's places. _(the lead session, 2026-12-31: a pin's `hiddenWhen` on
-  a flag its reader left out drew every Onion of Pikmin twice, with the reader's tests and the pins' tests green)_
+  pins, things to use, and each flag and item that completes an objective) are asked too, and `sharedLayers` the floors they share;
+  what `sentElsewhere` names, an item in `inventoryUnread` and a `revealOnly` gate are left out. The template's live test
+  asserts there is none in the state its reader gives, with the registry's places and shared floors. _(the lead session, 2026-12-31:
+  a pin's `hiddenWhen` on a flag its reader left out drew every Onion of Pikmin twice, with the reader's tests and the pins' tests green)_
 - **TEMPLATE-25** A plugin repo's check (`plugin/unlisted-games.test.ts`) runs `checkCatalogue`, `spoilerProblems` and `themeProblems` on every
-  folder of `plugin/` with a `pack.ts` whose pack `live.ts` doesn't list, naming the game. It leaves `spoilerProblems` to a test of the
+  folder of `plugin/` with a `pack.ts`, and the repo's `src/` with one, whose pack `live.ts` doesn't list, naming the game. A plugin with packs and
+  no such file fails, for nothing was looked at, but for a new one, whose pack is in `live.ts` itself. It leaves `spoilerProblems` to a test of the
   game's own that runs it, where names drawn on purpose are allowed, and says nothing of a theme that isn't there yet; a `pack.ts` that
   exports no pack is told. `yarn plugins:claude` brings the file to the existing repos. _(the lead session, 2026-12-31: Suikoden was built for a
   day with 200 names its text gave away, for the shared tests read only listed games)_

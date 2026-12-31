@@ -178,20 +178,26 @@ function downloadRelease(repo, { id, version }) {
     }
 }
 
-function main(argv) {
+const ON_DISK = {
+    download: downloadRelease,
+    read: file => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : undefined),
+    write: (file, text) => fs.writeFileSync(file, text),
+};
+
+/** Pins what `argv` names. Every release is downloaded and checked before the first file is written. */
+export function pinAll(argv, { download, read, write } = ON_DISK) {
     const pins = parsePins(argv);
-    const lock = JSON.parse(fs.readFileSync(LOCK, 'utf8'));
+    const lock = JSON.parse(read(LOCK));
     const copyFile = id => path.join(MANIFEST_COPIES, `${id}.json`);
-    /* every release is downloaded and checked before anything is written, so a bad one pins none */
-    const releases = pins.map(pin => downloadRelease(lockEntry(lock, pin.id).repo, pin));
-    const files = pinnedFiles(lock, releases, id =>
-        fs.existsSync(copyFile(id)) ? fs.readFileSync(copyFile(id), 'utf8') : undefined,
+    const releases = pins.map(pin => download(lockEntry(lock, pin.id).repo, pin));
+    const files = pinnedFiles(lock, releases, id => read(copyFile(id)));
+    write(LOCK, `${JSON.stringify(files.lock, null, 2)}\n`);
+    for (const [id, copy] of Object.entries(files.copies)) write(copyFile(id), copy);
+    write(INDEX_FILE, files.index);
+    return pins.map(
+        ({ id, version }) => `pinned ${id} ${version} ${lockEntry(files.lock, id).sha256}`,
     );
-    fs.writeFileSync(LOCK, `${JSON.stringify(files.lock, null, 2)}\n`);
-    for (const [id, copy] of Object.entries(files.copies)) fs.writeFileSync(copyFile(id), copy);
-    fs.writeFileSync(INDEX_FILE, files.index);
-    for (const { id, version } of pins)
-        console.log(`pinned ${id} ${version} ${lockEntry(files.lock, id).sha256}`);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv.slice(2));
+if (process.argv[1] === fileURLToPath(import.meta.url))
+    console.log(pinAll(process.argv.slice(2)).join('\n'));

@@ -65,10 +65,10 @@ it(
         if (!state || !played) throw new Error('no state, or no pack for the source');
         const registry = path.join(__dirname, 'registry/games', played.id, 'manifest.json');
         /* a game with no places of its own has no such file */
-        const { locations: places } = fs.existsSync(registry)
+        const { locations: places, sharedLayers = [] } = fs.existsSync(registry)
             ? GameManifestSchema.parse(JSON.parse(fs.readFileSync(registry, 'utf8')))
-            : { locations: {} };
-        expect(unreadConditions(played.catalogue, state, { places })).toEqual([]);
+            : { locations: {}, sharedLayers: [] };
+        expect(unreadConditions(played.catalogue, state, { places, sharedLayers })).toEqual([]);
         /* the pack contract: every condition, slot and counter names something the catalogue has */
         for (const pack of plugin.live.packs) expect(checkCatalogue(pack.catalogue)).toEqual([]);
         /* always-drawn text (a chip, a title) names nothing the pack gates with revealWhen: the
