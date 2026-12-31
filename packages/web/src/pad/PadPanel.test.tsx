@@ -1,4 +1,5 @@
 import {
+    PAD_IDS,
     ReferenceEntrySchema,
     ReferenceSectionSchema,
     type PadUse,
@@ -513,7 +514,7 @@ describe('PADREF-11: the drawing is valid React SVG', () => {
     it('renders every pad without a React warning (no hyphenated attributes)', () => {
         const warn = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         try {
-            for (const pad of ['n64', 'ps', 'xbox', 'gamecube', 'dreamcast']) {
+            for (const pad of PAD_IDS) {
                 board([entry('e', [row('Go', ['A'])])], { pad });
                 board([entry('e', [row('Go', ['A'])])], { pad, width: PHONE });
             }

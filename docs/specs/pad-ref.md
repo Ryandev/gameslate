@@ -20,7 +20,7 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (PADREF-01 to 11 
   "D-pad". (The sdk's pads say both: PADREF-16.)
 - **PADREF-04** No line crosses another line or another button, and no text lies over the
   drawing, from the pads' data (a unit test on the drawn geometry) and on the drawn page
-  (`tools/ui-check-pad.mjs`, PADREF-31).
+  (`tools/ui-check-pad.mjs`, PADREF-31; every pad with every button in use: `ui-check-pad-phone.mjs`).
 - **PADREF-05** The picture's text is at least 14 px, tap areas at least 44 px: the labels, rows
   and areas are padded to 44, a letter drawn on the pad is sized up so it is 14 px once the pad is
   scaled, and on a phone the pad takes the card's whole width (PADREF-29).
@@ -37,9 +37,10 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (PADREF-01 to 11 
 - **PADREF-10** A screen reader gets the same list of buttons and uses, and the keyboard reaches
   each button: each label (or, on a phone, row) is a button named by its button, plain use and
   count, the drawing is hidden from it, and the box is a polite live region.
-- **PADREF-11** The drawings are ours or, for the N64's outline and where its buttons
-  sit, traced from a scan whose licence allows it, credited in `THIRD_PARTY_NOTICES.md` (the
-  maintainer, 2026-12-26; it was "nothing traced"): no logo, no maker's name or colours (the
+- **PADREF-11** The drawings are ours, but each pad's outline and where its buttons sit are traced
+  from a scan, a photo or a drawing whose licence allows it, named with its licence in
+  `THIRD_PARTY_NOTICES.md` (the N64's since 2026-12-26, the others since 2026-12-31: drawn by hand,
+  they had shared one body): no logo, no maker's name or colours (the
   drawing's colours are the app's tokens, none of its own; its text is only button letters). The
   four PlayStation shapes only label buttons, never decorate.
 ## The contract (an sdk minor)
@@ -57,8 +58,8 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (PADREF-01 to 11 
   no `with`, or the first use when all have one.
 - **PADREF-14** The buttons that can be tapped are those with at least one shown use; the rest
   are faint (their letter or symbol, never their outline: PADREF-98). The N64's four C buttons share one tap area, which opens all four.
-- **PADREF-15** The pads are core data: five of them (`n64`, `ps`, `xbox`, `gamecube`,
-  `dreamcast`), each with its buttons' ids, its drawing, a route for each line and the side of
+- **PADREF-15** The pads are core data: six of them (`n64`, `ps`, `xbox`, `gamecube`,
+  `dreamcast`, `snes`), each with its buttons' ids, its drawing, a route for each line and the side of
   its label. No pad or button carries a game's id.
 - **PADREF-16** Every pad's shoulder buttons are labelled on top, the D-pad is called "D-pad",
   and a button underneath or behind the others says so in its `layer`.
@@ -274,7 +275,9 @@ views), so a manual's Controls page embeds it as it is.
 - **PADREF-75** A pad's second shoulder buttons (the PS pad's L2 and R2, the Xbox pad's LT and RT)
   run their sides down until they end under the first shoulder button's fill (L1 and R1, LB and
   RB), which is drawn over them, so the picture shows the second button's side curves and top and
-  no loose corner or gap where the two meet. The second button's sides stay inside the first's
+  no loose corner or gap where the two meet. On every pad but the N64's the first shoulder buttons end inside the
+  body, so no corner of one shows beside it, and each shoulder's
+  line starts on the shoulder. The second button's sides stay inside the first's
   width, nothing of it passes the first's lower edge or the drawing's box, and the first is drawn
   after it.
 - **PADREF-76** On a pad with both, Start and Select sit in the middle of the controller's centre
@@ -284,6 +287,10 @@ views), so a manual's Controls page embeds it as it is.
   **On the PlayStation pad they are level with Square instead,** and closer to each other than one
   of them is wide; the check measures them against Square's centre. _(the maintainer, later that day,
   on the PC)_
+  **On the Super Nintendo pad they sit where the real one has them,** level with each other and below
+  the middle, between Y's height and B's; the browser check leaves that pad out and a unit test holds
+  the places. _(the maintainer, 2026-12-31, on the sheet of the traced pads: "those controller
+  pictures, night and day differences. Looks good, well done.")_
 - **PADREF-77** The D-pad's cross has a touch of corner radius on its eight outer corners, an eighth
   of the arm's width, the four joins where the arms meet kept sharp. _(the maintainer, 2026-12-26)_
 - **PADREF-78** On the PlayStation pad, L2 and R2 are centred horizontally on L1 and R1 (the same

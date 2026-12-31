@@ -49,7 +49,7 @@ describe('a Ref row on the pad: the contract', () => {
         expect(e.rows?.[0]).toMatchObject({ buttons: ['A'], when: ['in the air'], short: 'Jump' });
         const sec = ReferenceSectionSchema.parse({ id: 's', title: 'S', pad: 'ps', entries: [e] });
         expect(sec.pad).toBe('ps');
-        expect(ReferenceEntrySchema.safeParse({ id: 'x', title: 'X', pad: 'snes' }).success).toBe(
+        expect(ReferenceEntrySchema.safeParse({ id: 'x', title: 'X', pad: 'wii' }).success).toBe(
             false,
         );
     });
@@ -231,8 +231,8 @@ describe('PADREF-17: the pack check', () => {
 describe('the pads are core data', () => {
     const ids = Object.keys(PADS) as PadId[];
 
-    it('PADREF-15: five pads, each with buttons, a route per line and no game id', () => {
-        expect(ids).toEqual(['n64', 'ps', 'xbox', 'gamecube', 'dreamcast']);
+    it('PADREF-15: six pads, each with buttons, a route per line and no game id', () => {
+        expect(ids).toEqual(['n64', 'ps', 'xbox', 'gamecube', 'dreamcast', 'snes']);
         for (const id of ids) {
             const pad = PADS[id];
             expect(pad.id).toBe(id);
