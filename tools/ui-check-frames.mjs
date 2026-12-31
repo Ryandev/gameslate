@@ -25,7 +25,8 @@ const FRAMES = '.dev .f, .scr, .tv, .stage .tab';
 const SAME_PX = 0.5;
 const WAIT_MS = 15_000;
 
-/* the frames as they stand, by their place on the page (scrolled or not) */
+/* the frames as they stand, by their place in what scrolls them: the page, or a game's window, which stays
+ * where it is while the page behind it scrolls */
 const measure = page =>
     page.evaluate(
         frames =>
@@ -33,11 +34,12 @@ const measure = page =>
                 .filter(f => f.getClientRects().length > 0)
                 .map(f => {
                     const box = f.getBoundingClientRect();
+                    const dialog = f.closest('dialog');
                     return {
                         of: f.querySelector('img')?.getAttribute('src') ?? f.className,
                         height: box.height,
                         width: box.width,
-                        top: box.top + window.scrollY,
+                        top: box.top + (dialog ? dialog.scrollTop : window.scrollY),
                     };
                 }),
         FRAMES,
@@ -68,12 +70,17 @@ const spilt = page =>
                     .map(([side, px]) => `${img.getAttribute('src')} ${Math.round(px)}px ${side}`);
             }),
     );
-const moved = (before, after) =>
+/* each frame that differs, by the sides that do and from what to what */
+const moved = (before, after, sides = ['height', 'width', 'top']) =>
     before.flatMap((b, i) => {
         const a = after[i];
-        return a && ['height', 'width', 'top'].every(k => Math.abs(a[k] - b[k]) <= SAME_PX)
+        if (!a) return [`${b.of} is gone`];
+        const off = sides.filter(k => Math.abs(a[k] - b[k]) > SAME_PX);
+        return off.length === 0
             ? []
-            : [`${b.of} ${Math.round(b.height)}px to ${Math.round(a?.height ?? 0)}px`];
+            : [
+                  `${b.of} ${off.map(k => `${k} ${b[k].toFixed(1)} to ${a[k].toFixed(1)}px`).join(', ')}`,
+              ];
     });
 
 /* the page with its pictures held; `open` brings up what is measured */
@@ -137,8 +144,13 @@ async function checkOne(browser, { url, size, open, at }, expect) {
     await landing.page.close();
 
     const failing = await heldPage(browser, url, size, open);
+    /* against itself for its place, and against the first load for its size: where a page stands may differ
+     * from one load to the next with nothing wrong */
+    const waited = await measure(failing.page);
+    const other = moved(before, waited, ['height', 'width']);
+    expect(other.length === 0, `SITE-37: ${at}: frames differ from one load to the next: ${other}`);
     await failing.settle(route => route.abort());
-    const lost = moved(before, await measure(failing.page));
+    const lost = moved(waited, await measure(failing.page));
     expect(lost.length === 0, `SITE-37: ${at}: frames change when pictures fail: ${lost}`);
     await failing.page.close();
     return before.length;
