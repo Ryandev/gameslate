@@ -1658,6 +1658,13 @@ Nothing is read from a game or a plugin.
   pin's card only when the pin itself is shown (a hidden or unseen pin draws none: a plugin that
   names another entry on its own pin reaches no more than its label does). The note it names is
   never sent to the chat. _(#626 item 4)_
+- **MAP-632** An enemy or person the game itself calls "?" (MAP-302) is drawn with no picture and no
+  icon of the pack's, and its card has no facts, even when it names its entry in the actor notes.
+  _(#1346, review)_
+- **MAP-635** A mark whose picture didn't come from the PC has its glyph in the picture's place (a
+  boss's skull, an enemy's, or a plain dot), never an empty ring. The picture is asked for again as
+  a floor's is (MAP-585's waits) while the mark is shown, and drawn when it comes; a mark drawn anew
+  asks for it at once. A mark off the screen asks for nothing. _(#1346, review)_
 
 
 ### A plan with heights has no stroke Hybrid draws at every height (#584)

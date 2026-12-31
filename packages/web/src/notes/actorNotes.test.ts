@@ -24,6 +24,11 @@ describe('findActorFacts and actorNotesKey', () => {
         expect(actorNotesKey(notes, { label: 'Nobody', notes: 'toString' })).toBeUndefined();
     });
 
+    it('MAP-632: one the game calls "?" has no facts, though it names its entry', () => {
+        const unknown = actor({ kind: 'enemy', label: '?', notes: 'axe_knight_2' });
+        expect(findActorFacts(notes, unknown)).toBeUndefined();
+    });
+
     it('MAP-457: a notes on a kind that is not an enemy or NPC is ignored', () => {
         expect(
             findActorFacts(notes, actor({ kind: 'poi', notes: 'axe_knight_2' })),

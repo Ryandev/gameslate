@@ -54,6 +54,21 @@ describe('pinTokenUrl, an actor naming its own entry (MAP-457)', () => {
     });
 });
 
+describe('pinTokenUrl, an enemy the game calls "?" (MAP-632)', () => {
+    const byKind = art({
+        actorNotes: { deku_baba: { tip: 'a' } },
+        pinRules: [{ id: 'k', match: { kind: 'enemy' }, icon: 'owl_statue' }],
+    });
+    const unknown = { id: 'e1', kind: 'enemy', label: '?' };
+    it('MAP-632: has no picture though it names its entry, nor an icon by a rule that asks for no name', () => {
+        expect(pinTokenUrl(byKind, { ...unknown, label: 'Knight' })).toBe(
+            '/local-assets/g/icons/owl_statue.webp',
+        );
+        expect(pinTokenUrl(byKind, unknown)).toBeNull();
+        expect(pinTokenUrl(byKind, { ...unknown, notes: 'deku_baba' })).toBeNull();
+    });
+});
+
 describe('pinTokenUrl', () => {
     it("prefers the actor's model render, then the pack's icon", () => {
         expect(pinTokenUrl(art(), { id: 'e1', kind: 'enemy', label: 'Deku Baba' })).toBe(
