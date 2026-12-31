@@ -45,6 +45,7 @@ export function RenderedCells({
     cellView,
     pictureOnly = false,
     fit = 'none',
+    covered,
 }: {
     url: string;
     plan: ParsedVectorFloorplan;
@@ -55,10 +56,14 @@ export function RenderedCells({
     /** how the drawing sits in its box: stretched to it (the Map's), or covering it and cropped
      * (a square card's whole picture of a floor that isn't square) */
     fit?: 'none' | 'xMidYMid slice';
+    /** cells whose close picture has faded in over this one: their flat drawing is cut away (MAP-614) */
+    covered?: ReadonlySet<string>;
 }) {
     const clipId = `map-cells-${useId().replace(/:/g, '')}`;
     const cut = cutShapes(plan, view.layer);
-    const shown = shownClipShapes(plan, view.layer, cellView);
+    const shown = shownClipShapes(plan, view.layer, cellView).filter(
+        s => !(covered && s.cell !== undefined && covered.has(s.cell)),
+    );
     const untagged = pictureOnly ? [] : plan.shapes.filter(s => s.cell === undefined);
     const fog = pictureOnly ? [] : cut.filter(s => cellView(s.cell) === 'masked');
     return (
