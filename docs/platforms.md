@@ -319,7 +319,7 @@ installs it, started through `deploy/xbox360-mabel`. One game proves it: Sonic U
   and community cheat tables are leads, each address confirmed on the game's own screen in three
   snapshots from shared saves; attract demos count too.
 
-## Super Nintendo (Snes9x): a proposal
+## Super Nintendo (Snes9x)
 
 `platforms/snes/` reads the console's 128 KB of work RAM inside Snes9x, RetroArch's core:
 
@@ -352,4 +352,5 @@ installs it, started through `deploy/xbox360-mabel`. One game proves it: Sonic U
   header is elsewhere in the file), a HiROM cartridge of 256 KB or less (its address repeats in the
   table more often than a search may answer), and RetroArch's run-ahead with a second instance: the
   game then runs in two cores, and the message says so.
-- Its row in `memory-offsets.md` is a draft and waits on the maintainer; until then no Super Nintendo plugin ships.
+- Its row in `memory-offsets.md` was agreed by the maintainer on 2026-12-31. The first two releases (0.1.0 and
+  0.2.0) went out before that, on a yes to the repo alone: before a new console's first tag, look for its row's "Decided".
