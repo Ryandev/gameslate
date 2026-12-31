@@ -3022,3 +3022,6 @@ the words and the picture are drawn in the real app and may change.
   this is CHAT-13's rule already. _(the lead's call for the first draft, 2026-12-31; not yet the maintainer's)_
 - **SETTINGS-869** Guide tabs the player added are their own: this list neither shows nor hides
   them.
+- **SETTINGS-870** The Chat row of the Tabs page, while it waits for an AI, reads like the rows above
+  it: the name, then its state as a mark and a word ("○ Hidden until you set up an AI."), and its
+  **Set up an AI** link is a touch box 44 px high.

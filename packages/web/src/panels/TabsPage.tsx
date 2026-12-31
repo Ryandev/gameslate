@@ -35,10 +35,14 @@ export function TabsPage(props: TabsSettings & { onSetUpAi: () => void }) {
                 {rows.map(row => (
                     <li key={row.id} data-tab-row={row.id}>
                         {row.waitingForAi ? (
-                            <p className="tabs-waiting">
-                                <span className="opt-row-label">{TAB_NAME[row.id]}</span>
-                                <span className="settings-row-note">
-                                    Hidden until you set up an AI.{' '}
+                            <div className="opt-row-btn tabs-waiting">
+                                <span className="plugin-row-text">
+                                    <span className="opt-row-label has-line">
+                                        {TAB_NAME[row.id]}
+                                    </span>
+                                    <span className="plugin-row-line">
+                                        ○ Hidden until you set up an AI.
+                                    </span>
                                     <a
                                         href={hashOfPlace('ai')}
                                         onClick={e => {
@@ -49,7 +53,7 @@ export function TabsPage(props: TabsSettings & { onSetUpAi: () => void }) {
                                         Set up an AI
                                     </a>
                                 </span>
-                            </p>
+                            </div>
                         ) : (
                             <>
                                 <OptionToggle

@@ -64,7 +64,7 @@ describe('Settings → Tabs', () => {
 
     it('SETTINGS-867: with no AI, Chat says it is hidden until one is set up, with a link and no switch', () => {
         const { row, goAi, r } = page({ hidden: [], aiSetUp: false });
-        expect(row('chat')?.textContent).toContain('Hidden until you set up an AI.');
+        expect(row('chat')?.textContent).toContain('○ Hidden until you set up an AI.');
         expect(row('chat')?.querySelector('[role=switch]')).toBeNull();
         const link = [...(row('chat')?.querySelectorAll('a') ?? [])].find(
             a => a.textContent === 'Set up an AI',
