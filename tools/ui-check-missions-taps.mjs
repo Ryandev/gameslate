@@ -33,7 +33,7 @@ async function main() {
         process.exit(1);
     }
     console.log(
-        `ui-check-missions-taps: ${engines.map(([engine]) => engine).join(' and ')}, what a tap opens reads and is in view (MISSIONS-42, MISSIONS-53, MISSIONS-54, SPOILERS-59, MAP-488)`,
+        `ui-check-missions-taps: ${engines.map(([engine]) => engine).join(' and ')}, what a tap opens reads and is in view (MISSIONS-42, MISSIONS-53, MISSIONS-54, MISSIONS-75, MISSIONS-76, SPOILERS-59, MAP-488)`,
     );
 }
 

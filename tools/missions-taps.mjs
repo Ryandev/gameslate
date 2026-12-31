@@ -2,12 +2,14 @@
  * What ui-check-missions-taps.mjs (a script of its own) and ui-check-screens.mjs (with the demo's
  * own WebKit) both measure: what a tap on Missions opens, on a phone's trail and an iPad's cards,
  * on the gold pages and on pale ones (docs/specs/missions.md, MISSIONS-42, 53, 54; SPOILERS-59),
- * and the Map's route bar that Show on map leads to (MAP-488).
+ * a whole place's picture on the Next card (missions-whole.mjs), and the Map's route bar that
+ * Show on map leads to (MAP-488).
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { builtStylesheet } from './ui-check-built-css.mjs';
 import { tapsScript } from './missions-taps-entry.mjs';
+import { wholePlaceProblems } from './missions-whole.mjs';
 import { howProblems, probeTouch, tapProblems } from './missions-how-problems.mjs';
 
 /* the steps this check's walkthrough draws after the Next one (missions-taps-entry.mjs: k3 to k8) */
@@ -297,6 +299,7 @@ export async function tapFailures(browser, engine) {
                     ...(await tapNextProblems(page)),
                     ...(await kickerProblems(page)),
                     ...(await routeProblems(page, layout)),
+                    ...(await wholePlaceProblems(page, layout !== 'phone')),
                 ];
                 failures.push(...found.map(f => `${engine}, ${layout}, ${skin}: ${f}`));
             } finally {

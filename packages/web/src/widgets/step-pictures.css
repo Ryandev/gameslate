@@ -32,13 +32,13 @@
     width: 100%;
     height: 100%;
 }
-/* a step with no pin: the whole place's picture, no ring */
+/* a step with no mark: all of the place that is drawn, inside its box (MISSIONS-75), no ring */
 .step-pic.is-whole .step-pic-place {
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+    left: var(--whole-left, 4%);
+    top: var(--whole-top, 4%);
+    width: var(--whole-w, 92%);
+    height: var(--whole-h, 92%);
+    object-fit: contain;
 }
 .step-pic-ring {
     position: absolute;
@@ -116,6 +116,15 @@
     z-index: 1;
     background: linear-gradient(90deg, #090a16f5 0, #090a16e0 45%, #090a1633 72%, #090a1600);
 }
+/* a whole place stands beside the words, not under them, so nothing need shade it (MISSIONS-75) */
+.guide-next.has-pic > .step-pic.is-whole {
+    --whole-left: 59%;
+    --whole-w: 38%;
+    background: none;
+}
+.guide-next.has-pic > .step-pic.is-whole::after {
+    background: none;
+}
 .guide-next.has-pic > .step-pic .step-pic-subjects {
     z-index: 2;
     inset: auto 4% 6% auto;
@@ -155,6 +164,12 @@
     }
     .guide-next.has-pic > .step-pic::after {
         background: linear-gradient(#090a1600 45%, #090a16);
+    }
+    .guide-next.has-pic > .step-pic.is-whole {
+        --whole-left: 4%;
+        --whole-top: 6%;
+        --whole-w: 92%;
+        --whole-h: 84%;
     }
     .guide-next.has-pic > .step-pic .step-pic-subjects {
         inset: auto 16% 18%;
@@ -228,6 +243,13 @@
     background-color: #0c0e1e;
     z-index: 1;
     --zoom: 5;
+}
+/* a circle cuts a square's corners: the place sits inside it */
+.step-trail .step-pic.is-round {
+    --whole-left: 12%;
+    --whole-top: 12%;
+    --whole-w: 76%;
+    --whole-h: 76%;
 }
 .step-trail .step-pic.is-round.is-bare {
     background: var(--surface);

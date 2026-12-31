@@ -1,22 +1,32 @@
 import type { CellView, GameState, MapLayer, SpoilerLevel } from '@mabelguide/sdk';
 import type { ParsedVectorFloorplan } from '../map/floorplan.js';
+import type { Frame } from './drawn-frame.js';
 
 /*
  * The picture of a walkthrough step (MISSIONS-42 to 44): the piece of its place's own map around
  * its pin, and who or what it is about in front. Pure, so what may be drawn is tested apart.
  */
 
-/** What a floor that names cells needs for the Map's own cut of its picture (SPOILERS-85). */
-export interface PlaceCells {
-    layer: MapLayer;
-    /** the floor's drawing, whose shapes tag the cells */
+/** Where a floor's drawing is, whose shapes tag its cells. */
+export interface PlaceOutline {
     planUrl: string;
     viewBox: readonly [number, number];
+}
+
+/** What a floor that names cells needs for the Map's own cut of its picture (SPOILERS-85). */
+export interface PlaceCells extends PlaceOutline {
+    layer: MapLayer;
     state: GameState | null;
     /** the cell the step's pin is in, drawn once its directions are open */
     pinCell?: string;
     /** the level to cut by when it isn't the page's: a revealed row is drawn as "Everything" does */
     level?: SpoilerLevel;
+}
+
+/** The part of the floor a whole place's picture shows, once its drawing is read. */
+export interface PlaceFrame {
+    part: Frame;
+    viewBox: readonly [number, number];
 }
 
 /** The picture cut to the cells the Map draws now: the drawing and which cells are shown. */
@@ -25,6 +35,8 @@ export interface PlaceCut {
     cellView: CellView;
     layer: MapLayer;
     viewBox: readonly [number, number];
+    /** a picture with no spot: the part of the floor it shows (MISSIONS-75) */
+    part?: Frame;
 }
 
 export interface PlacePicture {
@@ -35,6 +47,11 @@ export interface PlacePicture {
     at: { fu: number; fv: number } | null;
     /** set where the floor names cells: the picture is then cut by `useCutArt` (SPOILERS-85) */
     cells?: PlaceCells;
+    /** the floor's drawing: `useCutArt` reads from it what a whole place's picture shows */
+    outline?: PlaceOutline;
+    /** set by `useCutArt`: what a whole, uncut picture shows; `waiting` until its drawing is read,
+     * so the picture isn't drawn small and then moved; none: all of it (the drawing can't be read) */
+    frame?: PlaceFrame | 'waiting';
     /** set by `useCutArt`: what to draw instead of the whole picture */
     cut?: PlaceCut;
 }
