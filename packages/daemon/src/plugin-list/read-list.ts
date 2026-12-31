@@ -22,10 +22,9 @@ import {
     type ListEnvelope,
 } from './list-file.js';
 import {
-    keepList,
+    keepListIfNotLower,
     readKeptBytes,
     readListState,
-    type ListState,
     type StatementRecord,
 } from './list-state.js';
 
@@ -97,25 +96,23 @@ export function entriesOf(
     list: ListEnvelope,
     index: readonly KnownEntry[],
 ): { listed: ListedEntry[]; skipped: SkippedEntry[] } {
-    const ids = new Set(index.map(k => k.id));
+    const pins = new Map(index.map(k => [k.id, k]));
     const listed: ListedEntry[] = [];
     const skipped: SkippedEntry[] = [];
     for (const raw of list.plugins) {
-        const read = readEntry(raw, ids, raw.id);
+        const read = readEntry(raw, pins, raw.id);
         if (read.kind === 'ok') listed.push(read.listed);
         else skipped.push({ id: read.id, reason: read.reason });
     }
     return { listed, skipped };
 }
 
-const pairOrder = (a: { statement: number; sequence: number }, b: ListState): number =>
-    a.statement - b.statementSerial || a.sequence - b.sequence;
-
 async function check(o: ReadListOptions): Promise<ListOutcome> {
     if (o.rootKey === null) return { kind: 'refused', reason: 'no-root-key' };
-    let stored: ListState | null;
     try {
-        stored = readListState(o.dir);
+        /* the value is dropped on purpose: reading throws when the state is unreadable, which
+         * stops the check before anything is asked for; the pair is compared at the write */
+        void readListState(o.dir);
     } catch {
         /* Reported: the outcome says the state can't be read, and it is never reset by itself */
         return { kind: 'refused', reason: 'state-unreadable' };
@@ -142,27 +139,40 @@ async function check(o: ReadListOptions): Promise<ListOutcome> {
     if (typeof list === 'string') return { kind: 'refused', reason: list };
     if (o.now() > Date.parse(list.expires)) return { kind: 'expired' };
 
-    const sha256 = sha256Hex(bytes);
-    const order = stored
-        ? pairOrder({ statement: statement.serial, sequence: list.sequence }, stored)
-        : 1;
-    if (stored && order < 0) return { kind: 'old' };
-    if (stored && order === 0 && stored.sha256 !== sha256)
-        return { kind: 'refused', reason: 'list-conflict' };
-    /* before any entry is used (PLUGINS-17) */
-    keepList(o.dir, bytes, {
-        format: 1,
-        statementSerial: statement.serial,
-        sequence: list.sequence,
-        sha256,
-        checkedAt: o.now(),
-    });
+    /* before any entry is used (PLUGINS-17); the pair is compared with what is stored now, not
+     * with what was read before the fetches, which another check may since have raised */
+    let kept: ReturnType<typeof keepListIfNotLower>;
+    try {
+        kept = keepListIfNotLower(o.dir, bytes, {
+            format: 1,
+            statementSerial: statement.serial,
+            sequence: list.sequence,
+            sha256: sha256Hex(bytes),
+            checkedAt: o.now(),
+        });
+    } catch {
+        /* Reported: the outcome says the state can't be read, and it is never reset by itself */
+        return { kind: 'refused', reason: 'state-unreadable' };
+    }
+    if (kept === 'old') return { kind: 'old' };
+    if (kept === 'conflict') return { kind: 'refused', reason: 'list-conflict' };
     return { kind: 'current', sequence: list.sequence, ...entriesOf(list, o.index) };
 }
 
+const inFlight = new Map<string, Promise<ListOutcome>>();
+
 /** Asks for the list and checks it. A network failure is `unreachable`; a refused check is
- * `refused`; a bug throws. */
-export async function readPluginList(o: ReadListOptions): Promise<ListOutcome> {
+ * `refused`; a bug throws. One check runs per install folder at a time: a caller that comes
+ * while one is running gets its outcome (PLUGINS-17). */
+export function readPluginList(o: ReadListOptions): Promise<ListOutcome> {
+    const running = inFlight.get(o.dir);
+    if (running !== undefined) return running;
+    const run = readOnce(o).finally(() => inFlight.delete(o.dir));
+    inFlight.set(o.dir, run);
+    return run;
+}
+
+async function readOnce(o: ReadListOptions): Promise<ListOutcome> {
     try {
         return await check(o);
     } catch (e) {

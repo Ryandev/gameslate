@@ -27,10 +27,16 @@ import indexFile from './known-plugins.json' with { type: 'json' };
  * plugins.lock.json; tests/known-plugins.test.ts fails when they differ.
  */
 
+/* owner/name as GitHub writes them: nothing that could add a query, a fragment or a path */
+const RepoSchema = z
+    .string()
+    .regex(/^[\w.-]+\/[\w.-]+$/, 'owner/name')
+    .refine(r => r.split('/').every(part => !/^\.+$/.test(part)), 'owner/name, not . or ..');
+
 /* the fields of an index entry, which a signed list's entry shares (PLUGINS-15) */
 export const KnownEntryFieldsSchema = z.object({
     id: PluginIdSchema,
-    repo: z.string(),
+    repo: RepoSchema,
     version: z.string(),
     url: z.string(),
     sha256: Sha256Schema,

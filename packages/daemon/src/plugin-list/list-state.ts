@@ -63,6 +63,26 @@ export function keepList(dir: string, bytes: Buffer, state: ListState): void {
     );
 }
 
+/** Keeps `bytes` unless the state on disk now (read here, not earlier) holds a higher pair, or the
+ * same pair with other bytes (PLUGINS-16, 17): so two checks that read the state before their
+ * fetches can't put an older list back. Reads and writes with no await between. Throws when the
+ * state can't be read. */
+export function keepListIfNotLower(
+    dir: string,
+    bytes: Buffer,
+    state: ListState,
+): 'kept' | 'old' | 'conflict' {
+    const stored = readListState(dir);
+    if (stored !== null) {
+        const order =
+            state.statementSerial - stored.statementSerial || state.sequence - stored.sequence;
+        if (order < 0) return 'old';
+        if (order === 0 && stored.sha256 !== state.sha256) return 'conflict';
+    }
+    keepList(dir, bytes, state);
+    return 'kept';
+}
+
 /** The kept list's bytes when they are the ones `state` names, else null: a crash between the
  * two writes leaves a newer list beside the older state, which the next check puts right. */
 export function readKeptBytes(dir: string, state: ListState): Buffer | null {
