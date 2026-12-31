@@ -72,6 +72,8 @@ export const fakeCartridgeRamByte = (i: number): number => (i * 5 + (i >> 8) * 1
 export interface FakeSnes9xOptions {
     hiRom?: boolean;
     sa1?: boolean;
+    /** the header's byte for an SA-1 cartridge's RAM, when not 32 KB */
+    ramSize?: number;
     /** changes the table after it's built, as a table that isn't Snes9x's would be */
     spoil?: (table: BigUint64Array) => void;
 }
@@ -79,13 +81,13 @@ export interface FakeSnes9xOptions {
 /** A Snes9x's memory as it is at address `start` (a multiple of 8) of a process. */
 export function fakeSnes9x(
     start: bigint,
-    { hiRom, sa1, spoil }: FakeSnes9xOptions = {},
+    { hiRom, sa1, ramSize = SA1.ramSize, spoil }: FakeSnes9xOptions = {},
 ): Uint8Array {
     const out = new Uint8Array(FAKE_SNES9X_BYTES);
     out.set(FAKE_WRAM_MARK, RAM_AT + 0x100);
     const wram = start + BigInt(RAM_AT);
     const rom = start + BigInt(MAP_AT + MAP_BYTES);
-    out.set(fakeSnesRom({ hiRom, ...(sa1 ? SA1 : {}) }), MAP_AT + MAP_BYTES);
+    out.set(fakeSnesRom({ hiRom, ...(sa1 ? { ...SA1, ramSize } : {}) }), MAP_AT + MAP_BYTES);
     const table = new BigUint64Array(0x1000);
     /* the cartridge, 512 KB, again and again through every bank below 7E and from 80 up; a HiROM
      * one fills the whole of banks 40 to 7D and C0 up */

@@ -21,9 +21,8 @@ const CHIP_RAM_BANKS = [0x00, 0xbf];
 
 const CARTRIDGE_RAM_BANK = 0x40;
 const CARTRIDGE_RAM_ADDRESS = 0x400000n;
-/* banks 40 to 43: as much as an SA-1 can have */
-const CARTRIDGE_RAM_BANKS = 4;
-const MOST_CARTRIDGE_RAM_BYTES = CARTRIDGE_RAM_BANKS * Number(BANK_BYTES);
+/* Snes9x 1.60 maps 256 KB but has room for 128, and past that is somebody else's memory */
+const MOST_CARTRIDGE_RAM_BYTES = 2 * Number(BANK_BYTES);
 const KILOBYTE = 1024;
 
 /** A piece of the console's address space that the cartridge adds. */
@@ -52,13 +51,15 @@ const cartridgeRam = (bytes: number): CartridgeArea => ({
     address: CARTRIDGE_RAM_ADDRESS,
     bytes,
     hostIn(mem, table) {
+        /* only the banks it fills: past them, one Snes9x repeats it and another goes on */
+        const count = Math.ceil(bytes / Number(BANK_BYTES));
         const banks = entriesAt(mem, table, {
             first: CARTRIDGE_RAM_BANK * BLOCKS_PER_BANK,
-            count: CARTRIDGE_RAM_BANKS * BLOCKS_PER_BANK,
+            count: count * BLOCKS_PER_BANK,
         });
         const pointer = banks?.getBigUint64(0, true);
         if (!banks || !pointer) return null;
-        const isWhole = Array.from({ length: CARTRIDGE_RAM_BANKS }, (_, bank) =>
+        const isWhole = Array.from({ length: count }, (_, bank) =>
             allHold(
                 banks,
                 { first: bank * BLOCKS_PER_BANK, count: BLOCKS_PER_BANK },
@@ -76,7 +77,7 @@ export function cartridgeAreasOf(rom: SnesRom): CartridgeArea[] {
     guard(
         bytes <= MOST_CARTRIDGE_RAM_BYTES,
         () =>
-            `the cartridge's header says it has ${bytes / KILOBYTE} KB of RAM, more than an SA-1 can have`,
+            `the cartridge's header says it has ${bytes / KILOBYTE} KB of RAM, more than is read of an SA-1's`,
     );
     return bytes === 0 ? [chipRam] : [chipRam, cartridgeRam(bytes)];
 }

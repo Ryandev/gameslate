@@ -233,10 +233,21 @@ function progressIn(searches: MemorySearches): Map<string, Progress> {
     return known;
 }
 
-const notFound = (buildId: string, emptyMs: number, missing: string): RamNotFoundError =>
-    new RamNotFoundError(
-        `${buildId} is running, but its code wasn't found in the emulator's memory after ${Math.round(emptyMs / 1000)} s: only Snes9x is read (${missing} there)`,
+function notFound(
+    buildId: string,
+    emptyMs: number,
+    { hasCartridge, hasTable }: { readonly hasCartridge: boolean; readonly hasTable: boolean },
+): RamNotFoundError {
+    const seconds = Math.round(emptyMs / 1000);
+    if (hasTable)
+        return new RamNotFoundError(
+            `${buildId} is running, and Snes9x's address table was found, but not the cartridge's own memory after ${seconds} s: this Snes9x keeps it in a way Mabel doesn't know`,
+        );
+    const missing = hasCartridge ? 'no Snes9x address table' : 'no copy of the cartridge';
+    return new RamNotFoundError(
+        `${buildId} is running, but its code wasn't found in the emulator's memory after ${seconds} s: only Snes9x is read (${missing} there)`,
     );
+}
 
 /**
  * Work RAM in a Snes9x running `rom`, or null while it's being searched for or the core hasn't
@@ -291,14 +302,11 @@ export function snesMemoryOf(
     progress.delete(key);
     /* a cartridge smaller than its banks shows up again in later ones, so most hits aren't bank
      * 0's: wramNamedBy tells. A hit can be seconds old: isLoaded asks again. */
-    const live = [...known.tables.values()].flat().flatMap(table => {
+    const loaded = [...known.tables.values()].flat().flatMap(table => {
         const wram = wramNamedBy(mem, table);
-        const isGames =
-            wram !== null &&
-            isLoaded(mem, rom, { table, wram }) &&
-            areas.every(area => isReadable(mem, table, area));
-        return isGames ? [{ table, wram }] : [];
+        return wram !== null && isLoaded(mem, rom, { table, wram }) ? [{ table, wram }] : [];
     });
+    const live = loaded.filter(({ table }) => areas.every(a => isReadable(mem, table, a)));
     guard(
         new Set(live.map(l => l.wram)).size <= 1,
         `the game's RAM is in ${live.length} places in the emulator's memory: ${buildId} runs in more than one Super Nintendo there, as RetroArch's run-ahead with a second instance does`,
@@ -307,9 +315,10 @@ export function snesMemoryOf(
     if (!first) {
         const emptyMs = searches.emptyFor(key);
         if (emptyMs >= RAM_NOT_FOUND_MS) {
-            const missing =
-                known.headers.length === 0 ? 'no copy of the cartridge' : 'no Snes9x address table';
-            throw notFound(buildId, emptyMs, missing);
+            throw notFound(buildId, emptyMs, {
+                hasCartridge: known.headers.length > 0,
+                hasTable: loaded.length > 0,
+            });
         }
         return null;
     }

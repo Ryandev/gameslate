@@ -492,7 +492,8 @@
 - **SETTINGS-880** A Super Nintendo cartridge with an SA-1 chip has two areas more, read by the console's own
   addresses as work RAM is: the chip's 2 KB at `0x003000`, and the cartridge's RAM at `0x400000`, as much
   as its header says. Both are found through the table that names work RAM, and only where the table
-  names one place for the whole of each; nothing beside them is read. No other cartridge has them.
+  names one place for the whole of each; nothing beside them is read. No other cartridge has them. When the table is there and an area isn't, the
+  message says that, and not that Snes9x is missing.
   _(the lead, 2026-12-31)_
 - **SETTINGS-881** The emulator may move those two areas when a game is loaded again, so where they are is
   asked of the table for every read. While it names no place for one, or a new one during the read,

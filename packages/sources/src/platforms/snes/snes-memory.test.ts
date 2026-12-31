@@ -43,9 +43,14 @@ function romOf(options: FakeRomOptions = {}) {
 }
 
 /* what the searches end in: the memory, or 'none' once both have run and found nothing */
-async function attach(bytes: Uint8Array, options: FakeSnes9xOptions = {}) {
-    const mem = processOf(bytes);
-    const rom = romOf({ hiRom: options.hiRom, ...(options.sa1 ? SA1 : {}) });
+async function attach(
+    bytes: Uint8Array,
+    options: FakeSnes9xOptions = {},
+    unreadable?: (at: number) => boolean,
+) {
+    const mem = processOf(bytes, unreadable);
+    const { hiRom, sa1, ramSize = SA1.ramSize } = options;
+    const rom = romOf({ hiRom, ...(sa1 ? { ...SA1, ramSize } : {}) });
     const searches = new MemorySearches();
     const emptyFor = vi.spyOn(searches, 'emptyFor');
     return vi.waitFor(() => {
@@ -271,9 +276,12 @@ const CHIP_BYTES = 0x800;
 const CARTRIDGE_RAM = 0x400000n;
 const CARTRIDGE_RAM_BYTES = 0x8000;
 
+/* where a fake Snes9x has the cartridge's RAM, from its start */
+const CARTRIDGE_RAM_AT = FAKE_SNES9X_BYTES - 0x800000 + 0x700000;
+
 describe("an SA-1 cartridge's two areas", () => {
-    const sa1 = async (spoil?: (t: BigUint64Array) => void) =>
-        attach(fakeSnes9x(START, { sa1: true, ...(spoil ? { spoil } : {}) }), { sa1: true });
+    const sa1 = async (options: Pick<FakeSnes9xOptions, 'ramSize' | 'spoil'> = {}) =>
+        attach(fakeSnes9x(START, { sa1: true, ...options }), { sa1: true, ...options });
     const found = async () => {
         const memory = await sa1();
         if (memory === 'none') throw new Error('not found');
@@ -314,21 +322,77 @@ describe("an SA-1 cartridge's two areas", () => {
         expect(memory.read(CARTRIDGE_RAM, 1)).toBeNull();
     });
 
-    it.each<[string, (t: BigUint64Array) => void]>([
+    it('SETTINGS-880: a cartridge whose header gives it no RAM has only the chip’s', async () => {
+        const memory = await sa1({ ramSize: 0 });
+        if (memory === 'none') throw new Error('not found');
+        expect(memory.read(CHIP, 1)?.data).toEqual(Uint8Array.of(fakeChipByte(0)));
+        expect(memory.isValidRange(CARTRIDGE_RAM, 1)).toBe(false);
+        expect(memory.read(CARTRIDGE_RAM, 1)).toBeNull();
+    });
+
+    it.each([
+        ['32 KB', 5],
+        ['128 KB, the most', 7],
+    ])('SETTINGS-880: %s is read though the table repeats itself after it', async (_, ramSize) => {
+        /* as older Snes9x has it: banks 42 and 43 are 40 and 41 again */
+        const spoil = (t: BigUint64Array) => t.copyWithin(0x420, 0x400, 0x420);
+        const memory = await sa1({ ramSize, spoil });
+        if (memory === 'none') throw new Error('not found');
+        const last = 1024 * 2 ** ramSize - 1;
+        expect(memory.read(CARTRIDGE_RAM + BigInt(last), 1)?.data).toEqual(
+            Uint8Array.of(fakeCartridgeRamByte(last)),
+        );
+        expect(memory.isValidRange(CARTRIDGE_RAM + BigInt(last), 2)).toBe(false);
+    });
+
+    it('SETTINGS-880: is not taken while an area named can’t be read', async () => {
+        const at = CARTRIDGE_RAM_AT;
+        const isRam = (a: number) => a === at;
+        expect(await attach(fakeSnes9x(START, { sa1: true }), { sa1: true }, isRam)).toBe('none');
+    });
+
+    it('SETTINGS-880: says it is the cartridge’s own memory that is missing, not Snes9x', async () => {
+        const spoil = (t: BigUint64Array) => t.fill(0n, 0x400, 0x440);
+        const mem = processOf(fakeSnes9x(START, { sa1: true, spoil }));
+        const rom = romOf(SA1);
+        let now = 0;
+        const searches = new MemorySearches(() => now);
+        const emptyFor = vi.spyOn(searches, 'emptyFor');
+        const look = () =>
+            snesMemoryOf(mem, rom, [], { memPath: 'win32:9', readThroughMemory: true, searches });
+        /* the search answers in its own time; only its last look throws, and the words are what is under test */
+        const saidOnceAsked = async (times: number): Promise<string | null> =>
+            vi.waitFor(() => {
+                let said: string | null = null;
+                try {
+                    look();
+                } catch (error) {
+                    if (!(error instanceof Error)) throw error;
+                    said = error.message;
+                }
+                if (emptyFor.mock.calls.length < times) throw new Error('still searching');
+                return said;
+            }, SEARCH_WAIT);
+        expect(await saidOnceAsked(1)).toBeNull();
+        now = 60_000;
+        expect(await saidOnceAsked(2)).toMatch(/was found, but not the cartridge's own memory/);
+    });
+
+    it.each<[string, (t: BigUint64Array) => void, number?]>([
         ['the chip’s RAM in two places', t => (t[0xbf3] = START)],
         ['no RAM for the chip', t => [0x3, 0x3f3, 0x803, 0xbf3].forEach(i => (t[i] = 0n))],
         ['the cartridge’s RAM in two places', t => (t[0x40f] = START)],
-        ['its second bank somewhere else', t => t.fill(START, 0x410, 0x420)],
+        ['its second bank somewhere else', t => t.fill(START, 0x410, 0x420), 7],
         ['no RAM of the cartridge’s', t => t.fill(0n, 0x400, 0x440)],
-    ])('SETTINGS-880: is not taken from a table with %s', async (_, spoil) => {
-        expect(await sa1(spoil)).toBe('none');
+    ])('SETTINGS-880: is not taken from a table with %s', async (_, spoil, ramSize = 5) => {
+        expect(await sa1({ spoil, ramSize })).toBe('none');
     });
 
     it('SETTINGS-880: a size of cartridge RAM no SA-1 has is refused, not read past', () => {
-        const rom = romOf({ ...SA1, ramSize: 9 });
+        const rom = romOf({ ...SA1, ramSize: 8 });
         expect(() =>
             snesMemoryOf(processOf(fakeSnes9x(START)), rom, [], { memPath: 'win32:8' }),
-        ).toThrow(/512 KB/);
+        ).toThrow(/256 KB/);
     });
 });
 
@@ -448,11 +512,27 @@ describe('a game loaded again while it is read (SETTINGS-856)', () => {
         }
     });
 
-    it('SETTINGS-881: what was read while the areas moved is not given', async () => {
+    it('SETTINGS-881: another SA-1 game’s areas are never given as this one’s', async () => {
         const g = await reading({ sa1: true });
         try {
-            g.duringRead(() => (g.table[0x3] = FAR));
+            /* the table still names work RAM and both areas, but leads to another header */
+            const at = ROOM_AT + 0x7fc0;
+            g.bytes[at] = (g.bytes[at] ?? 0) + 1;
             expect(g.memory.read(CHIP, 1)).toBeNull();
+            expect(g.memory.read(CARTRIDGE_RAM, 1)).toBeNull();
+        } finally {
+            g.restore();
+        }
+    });
+
+    it.each<[string, bigint, (t: BigUint64Array) => void]>([
+        ['the chip’s RAM', CHIP, t => (t[0x3] = FAR)],
+        ['the cartridge’s RAM', CARTRIDGE_RAM, t => t.fill(FAR, 0x400, 0x410)],
+    ])('SETTINGS-881: what was read of %s while it moved is not given', async (_, at, move) => {
+        const g = await reading({ sa1: true });
+        try {
+            g.duringRead(() => move(g.table));
+            expect(g.memory.read(at, 1)).toBeNull();
         } finally {
             g.restore();
         }

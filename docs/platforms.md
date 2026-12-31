@@ -337,6 +337,8 @@ installs it, started through `deploy/xbox360-mabel`. One game proves it: Sonic U
   `0x400000`, as much as its header says (32 KB in Super Mario RPG). The same table names them: block 3
   of banks 00 to 3F and 80 to BF, and banks 40 to 43. Snes9x keeps both in rooms it asks for anew with
   each cartridge, so their place is taken from the table for every read, never kept as work RAM's is.
+  Only Snes9x 1.63 was checked. Others lay the banks past the cartridge's RAM out differently, so only the banks its size needs are
+  looked at. A header that says more than 128 KB is refused: Snes9x 1.60 has no more room than that.
 - **Another game loaded**, or the same one again, in the same RetroArch: every read checks that the
   table still names the same RAM and leads to this cartridge's header, wherever that is now. It reads
   on when only the cartridge moved. Otherwise it gives nothing, and after five seconds in a row says
@@ -359,6 +361,7 @@ installs it, started through `deploy/xbox360-mabel`. One game proves it: Sonic U
 - **Not handled:** other emulators (bsnes, Mesen), cartridges in a `.zip` or `.7z`, attaching over
   network commands, Super FX cartridges (refused, by the header's chips byte), ExHiROM (its
   header is elsewhere in the file), a HiROM cartridge of 256 KB or less (its address repeats in the
-  table more often than a search may answer), and RetroArch's run-ahead with a second instance: the
+  table more often than a search may answer), a game that pages another megabyte of its cartridge into
+  00:8000 (an SA-1's can: it isn't found, or reads as gone, and nothing wrong is given), and RetroArch's run-ahead with a second instance: the
   game then runs in two cores, and the message says so.
 - Its row in `memory-offsets.md` is a draft and waits on the maintainer; until then no Super Nintendo plugin ships.
