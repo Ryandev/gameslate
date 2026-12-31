@@ -153,6 +153,12 @@ async function checkWindow(page, at, expect) {
         `SITE-45: ${at}: Back with a game open goes to ${page.url()}`,
     );
     if (!closed || page.url() !== url) return;
+    await page.goForward();
+    const again = await comes(page, () => document.querySelector('dialog[open] article.game'));
+    expect(again, `SITE-45: ${at}: Forward, after Back closed a game, opens nothing`);
+    await page.goBack();
+    const shut = await comes(page, () => !document.querySelector('dialog[open]'));
+    expect(shut, `SITE-45: ${at}: Back doesn't close a game that Forward opened`);
     /* closed by its button, it leaves no step behind */
     const steps = () => page.evaluate(() => window.history.state);
     await page.locator('.sys a[data-game="doom"]').click();

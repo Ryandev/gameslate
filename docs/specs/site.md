@@ -281,8 +281,8 @@ None. No page has a form, stores anything or loads anything from another address
   game over the tablet, then the phone alone for each view (the tablet where there is no phone's). On a
   game's own page the next picture shows at the side.
 - **SITE-44** From 360 px up a phone shows all seven tabs of the bar, whole. It shows which is open, so a phone has no row of dots under them.
-- **SITE-45** Back closes a game's window and stays on the page. Closed any other way, the window leaves no step
-  in the history.
+- **SITE-45** Back closes a game's window and stays on the page, and Forward opens it again. Closed any other way,
+  the next Back goes where it went before the window was opened.
 - **SITE-46** On a phone a "partly" line has at least 24 px to press, and 34 where no other is beside it.
 
 SITE-41 to 46 are checked in Chromium and WebKit, at 360, 390 and 430 px, by `node tools/ui-check-site-phone.mjs`; the

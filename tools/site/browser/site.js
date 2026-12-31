@@ -356,41 +356,43 @@ function games() {
                 e.setAttribute(name, new URL(e.getAttribute(name), got.url).href);
         return article;
     };
-    const open = async href => {
+    const open = async (href, isInHistory) => {
         const mine = ++asked;
         const article = await articleOf(href);
         if (mine !== asked || dialog.open) return;
         into.replaceChildren(article);
         /* a phone's Back closes the window: it is a step of its own in the history */
-        history.pushState({ game: true }, '');
+        if (!isInHistory) history.pushState({ game: href }, '');
         dialog.showModal();
         dialog.scrollTop = 0;
         stop = gallery(dialog, article);
     };
+    /* Recovered: with no window to show, the game's own page opens */
+    const show = (href, isInHistory) => open(href, isInHistory).catch(() => location.assign(href));
     all('.sys a[data-game]').forEach(a =>
         a.addEventListener('click', e => {
             if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
             e.preventDefault();
-            /* Recovered: with no window to show, the game's own page opens */
-            open(a.href).catch(() => location.assign(a.href));
+            show(a.href);
         }),
     );
     one('.x button', dialog).addEventListener('click', () => dialog.close());
     dialog.addEventListener('click', e => {
         if (e.target !== dialog) return;
-        const r = dialog.getBoundingClientRect();
-        const inside =
-            e.clientX >= r.left &&
-            e.clientX <= r.right &&
-            e.clientY >= r.top &&
-            e.clientY <= r.bottom;
-        if (!inside) dialog.close();
+        const { left, right, top, bottom } = dialog.getBoundingClientRect();
+        const { clientX: x, clientY: y } = e;
+        if (x < left || x > right || y < top || y > bottom) dialog.close();
     });
     /* a link to a place on this page is a way out of the window */
     into.addEventListener('click', e => {
         if (e.target.closest('a')?.hash && !e.target.closest('a').target) dialog.close();
     });
-    addEventListener('popstate', () => dialog.close());
+    addEventListener('popstate', e => {
+        asked++;
+        /* Forward, onto a window's step, opens it again */
+        if (e.state?.game) show(e.state.game, true);
+        else dialog.close();
+    });
     dialog.addEventListener('close', () => {
         stop();
         into.replaceChildren();
