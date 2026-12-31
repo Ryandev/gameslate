@@ -19,7 +19,7 @@ commit is published and every release runs on someone's gaming PC.
    stats). Item, place and character names are fine. The rest is built on the player's PC by
    `plugin/assets.ts` (`.claude/rules/data-licensing.md`).
 2. **Every image pin traced.** An emulated game's build `sha1` comes from
-   `mabel drive sha1 <rom|disc.cue>` (or a run's `run.json` `dataTrackSha1`), and the game's
+   `mabel drive sha1 <rom|disc.cue>` or `disc-check` (or a run's `run.json` `dataTrackSha1`), and the game's
    README names the full sha1 on a line saying where it came from; `plugin/pin-provenance.test.ts`
    fails otherwise. Every memory address has its source beside it
    (`.claude/rules/memory-offsets.md`).

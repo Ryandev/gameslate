@@ -15,11 +15,12 @@ Read for any game whose state is read from memory, before you look for or write 
   build id after a swap, so a reader for a later disc can't key on the build id alone. Pin the
   sha1 of the disc image's data track beside it (each `drive attract` run records it in
   `run.json`, `dataTrackSha1`): the EXE's CRC doesn't cover the rest of the disc.
-  **On the first day, compare the image's sha1 with the published dump's for the serial** (the Redump list, as
-  libretro's database copies it), and check each sector against the checksum it carries itself: a copy with
-  damaged sectors held a finished game back (2026-12-31). Every file can be right in a copy whose sum differs, so
-  compare the files too, pin the standard image, and write the difference in the README. The core refuses every
-  other image: Final Fantasy VII went out with two discs of three pinned to an unusual copy (2026-12-29, core #1059).
+  **On the first day, run `mabel drive disc-check <disc.cue|.bin>`** on a raw image. It holds each sector to its own checksum and place, and the copy to
+  the size the disc states. "The one to pin" is the copy's own sha1, as the core reads it: a pin's README line may name it as its source. The sums "to
+  look up" are worked out, with the optional checksums empty and with the standard repair codes: find one in the Redump list (libretro's database copies
+  it). When only a worked-out sum is listed, pin both under `sha1s` ("Two dumps", below), or the core refuses every other player's image, and name in the README the
+  published disc each is of. When none is, compare the files: two good copies can differ in sectors no file uses. Why: a finished game was held back by a
+  damaged copy and another by a good one that "matched nothing", and Final Fantasy VII went out pinned to an unusual copy (core #1059, 2026-12-31).
 
 An unknown build means refuse to attach, never "try the nearest offsets".
 
