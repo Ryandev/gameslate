@@ -9,10 +9,13 @@ import { loadQuickJs } from '@mabelguide/sdk/host';
 import type * as SdkHost from '@mabelguide/sdk/host';
 import { openedOrReloaded } from '../attach/open-first.js';
 import { posixHost } from '../game-folders/folder-host.js';
+import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { byGamePacks } from '../pack/by-game-packs.js';
+import { NO_MISSION_LABELS } from '../pack/mission-labels.js';
+import { PackCatalog } from '../pack/pack-views.js';
 import { inspectGamesForInstall } from './install-check.js';
-import { loadPlugins, packSourceOf, type LoadedPlugins } from './loader.js';
-import { reloadPlugin } from './reload-plugin.js';
+import { loadPlugins, packProvidersOf, packSourceOf, type LoadedPlugins } from './loader.js';
+import { reloadPlugin, wrapperReload } from './reload-plugin.js';
 
 /*
  * Plugins by game, loaded the way the daemon loads them: nothing of their code runs at the load
@@ -76,13 +79,18 @@ const describing = (gameId: string, marker = '') =>
 const THROWS = 'throw new Error("this file fails as it runs");\n';
 
 /** Writes plugin `p` under a new root: each game's text, or its own describing text. */
-function writePlugin(games: Record<string, string | undefined>, version = '1.0.0') {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-by-game-load-'));
-    roots.push(root);
-    const dir = path.join(root, 'p');
+function writePlugin(
+    games: Record<string, string | undefined>,
+    version = '1.0.0',
+    more: { id?: string; into?: string; game?: object } = {},
+) {
+    const { id = 'p', into } = more;
+    const root = into ?? fs.mkdtempSync(path.join(os.tmpdir(), 'gs-by-game-load-'));
+    if (!into) roots.push(root);
+    const dir = path.join(root, id);
     fs.mkdirSync(dir);
     const manifest = {
-        id: 'p',
+        id,
         name: 'P',
         version,
         sdkApi: SDK_API,
@@ -93,6 +101,7 @@ function writePlugin(games: Record<string, string | undefined>, version = '1.0.0
             return {
                 id,
                 title: id,
+                ...more.game,
                 builds: [{ id: 'abc', name: 'abc.exe', kind: 'program' }],
                 live: {
                     file: `${id}.js`,
@@ -204,6 +213,62 @@ describe('the install check opens each game of a plugin by game', () => {
     });
 });
 
+const describedAs = (text: string) => `globalThis.__gs = { describe: () => ${text} };\n`;
+
+describe('GAMECODE-25: a game file that fails in any way is that game’s refusal, through the catalogue', () => {
+    const BAD_FILES: Array<[string, string]> = [
+        ['exposes no __gs', 'var nothing = 1;\n'],
+        ['describes with no text', describedAs('5')],
+        ['describes with bad JSON', describedAs('"not json"')],
+        ['describes what fails the schema', describedAs('JSON.stringify({ id: "p", packs: 3 })')],
+    ];
+    it.each(BAD_FILES)(
+        'GAMECODE-25: a file that %s gives no views and no pack, and throws nothing',
+        async (_name, text) => {
+            const { root } = writePlugin({ a: text, b: undefined });
+            const loaded = await loadPlugins([root], options());
+            const catalog = new PackCatalog(
+                packSourceOf(loaded),
+                [],
+                NO_MISSION_LABELS,
+                packProvidersOf(loaded.plugins),
+            );
+            const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            expect(catalog.viewsMessage('a', { gameId: 'a' } as never)).toBeNull();
+            expect(catalog.unreadableReason('a')).toBeDefined();
+            expect(catalog.viewsMessage('b', { gameId: 'b' } as never)).not.toBeNull();
+            quiet.mockRestore();
+            for (const s of loaded.sandboxes.values()) s.dispose();
+        },
+    );
+});
+
+describe('GAMECODE-27: a refusal that passes is kept by neither cache', () => {
+    it('GAMECODE-27: a third game asked for while two are read opens once they are let go', async () => {
+        const { root } = writePlugin({ a: undefined, b: undefined, c: undefined });
+        const loaded = await loadPlugins([root], options());
+        const games = loaded.byGame.get('a');
+        if (!games) throw new Error('not loaded by game');
+        const catalog = new PackCatalog(
+            packSourceOf(loaded),
+            [],
+            NO_MISSION_LABELS,
+            packProvidersOf(loaded.plugins),
+        );
+        const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        games.open('a');
+        games.open('b');
+        const release = [games.hold('a'), games.hold('b')];
+        expect(catalog.unreadableReason('c')).toMatch(/two games/);
+        for (const r of release) r();
+        /* both have stopped: the same game opens, through the catalogue that was told no */
+        expect(catalog.unreadableReason('c')).toBeUndefined();
+        expect(catalog.findData('c')?.id).toBe('c');
+        quiet.mockRestore();
+        for (const s of loaded.sandboxes.values()) s.dispose();
+    });
+});
+
 let quickJsOf: QuickJSWASMModule;
 beforeAll(async () => {
     quickJsOf = await loadQuickJs();
@@ -256,6 +321,80 @@ describe('GAMECODE-13: a plugin updated under a running wrapper is read again', 
         const freed = [...loaded.sandboxes.values()].map(sandbox => vi.spyOn(sandbox, 'dispose'));
         expect(reloadPlugin(await loadQuickJs(), loaded, 'p', options())).toBeNull();
         for (const spy of freed) expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('GAMECODE-28: an update that takes a game another plugin provides is not taken, as at a load', async () => {
+        const { root, dir } = writePlugin({ a: undefined });
+        writePlugin({ b: undefined }, '1.0.0', { id: 'q', into: root });
+        const loaded = await loadPlugins([root], options());
+        expect(loaded.plugins).toHaveLength(2);
+        const update = writePlugin({ a: undefined, b: undefined }, '2.0.0');
+        fs.cpSync(update.dir, dir, { recursive: true });
+        const lines: string[] = [];
+        expect(
+            reloadPlugin(quickJsOf, loaded, 'p', options({ log: (l: string) => lines.push(l) })),
+        ).toBeNull();
+        expect(loaded.plugins.find(p => p.manifest.id === 'p')?.manifest.version).toBe('1.0.0');
+        expect(lines.join('\n')).toMatch(/q already provides b/);
+    });
+
+    it('GAMECODE-28: an update that asks for a folder no plugin may read is not taken, as at a load', async () => {
+        /* a game folder that is a link into the player's SSH keys: only the PC's own look tells */
+        const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-by-game-home-'));
+        roots.push(home);
+        fs.mkdirSync(path.join(home, '.ssh'));
+        fs.mkdirSync(path.join(home, 'Games'));
+        fs.symlinkSync(path.join(home, '.ssh'), path.join(home, 'Games', 'g'));
+        const gameFolders = gameFolderRoots(home, () => undefined);
+        const { root, dir } = writePlugin({ a: undefined });
+        const loaded = await loadPlugins([root], options({ gameFolders }));
+        const update = writePlugin({ a: undefined }, '2.0.0', {
+            game: { inputs: [{ label: 'G', folders: ['~/Games/g'] }] },
+        });
+        fs.cpSync(update.dir, dir, { recursive: true });
+        const { refused } = await loadPlugins([update.root], options({ gameFolders }));
+        /* the premise: the loader refuses that manifest for its folder */
+        expect(refused).toHaveLength(1);
+        const lines: string[] = [];
+        const log = (l: string) => lines.push(l);
+        expect(reloadPlugin(quickJsOf, loaded, 'p', options({ log, gameFolders }))).toBeNull();
+        expect(loaded.plugins[0]?.manifest.version).toBe('1.0.0');
+        /* refused for the folder, in the loader's own words, not for another reason */
+        expect(lines.join('\n')).toContain(refused[0]?.reason);
+    });
+
+    it('GAMECODE-28: an update that will not load is tried once, not at every tick', async () => {
+        const { root, dir } = writePlugin({ a: undefined });
+        const loaded = await loadPlugins([root], options());
+        const update = writePlugin({ a: undefined }, '2.0.0');
+        fs.cpSync(update.dir, dir, { recursive: true });
+        /* its file no longer matches the hash its manifest holds: it won't load */
+        fs.writeFileSync(path.join(dir, 'a.js'), 'var other = 1;\n');
+        const lines: string[] = [];
+        const again = () =>
+            reloadPlugin(quickJsOf, loaded, 'p', options({ log: (l: string) => lines.push(l) }));
+        for (let i = 0; i < 5; i++) expect(again()).toBeNull();
+        expect(lines).toHaveLength(1);
+    });
+
+    it('GAMECODE-28: failures after the wrapper took an update are reported as before it', async () => {
+        const { root, dir } = writePlugin({ a: undefined });
+        const records: unknown[] = [];
+        const loaded = await loadPlugins(
+            [root],
+            options({ onProblem: (record: unknown) => records.push(record) }),
+        );
+        /* a failure of the file's code as it describes, which the sandbox records */
+        const update = writePlugin(
+            { a: 'globalThis.__gs = { describe: () => { throw new Error("no"); } };\n' },
+            '2.0.0',
+        );
+        fs.cpSync(update.dir, dir, { recursive: true });
+        const control = { gate: () => ({ switchedOn: () => [...loaded.sources] }) };
+        const reload = wrapperReload(quickJsOf, loaded, control);
+        const sources = reload('p');
+        expect(sources?.[0]?.open?.()).toMatch(/^a: its file failed/);
+        expect(records).toHaveLength(1);
     });
 
     it('GAMECODE-13: the same manifest with other bytes is a refusal (GAMECODE-10), not a reload', async () => {

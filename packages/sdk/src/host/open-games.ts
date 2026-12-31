@@ -1,7 +1,8 @@
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import type { PluginManifest } from '../plugin-package/manifest.js';
 import { openGame, type OpenedGame, type OpenGameOptions } from './open-game.js';
-import { PluginFault } from './quickjs-guest-core.js';
+import { liveFileFor } from '../plugin-package/live-file.js';
+import { monotonicMs, PluginFault, SwitchedOffError } from './quickjs-guest-core.js';
 import { PluginLimits } from './plugin-limits.js';
 
 /*
@@ -15,6 +16,16 @@ import { PluginLimits } from './plugin-limits.js';
 /** The most games of one plugin open at once. */
 export const MAX_OPEN_GAMES = 2;
 
+/** How long a game that failed to open is left alone before it is tried again (GAMECODE-26). */
+export const OPEN_RETRY_MS = 30_000;
+
+/** Why a game isn't open. `passing`: it may open if asked again (two games being read, an open
+ * that ran over its time), so no one keeps it (GAMECODE-27). */
+export interface Refusal {
+    reason: string;
+    passing: boolean;
+}
+
 interface Held {
     opened: OpenedGame;
     /** sessions reading through it now */
@@ -27,6 +38,9 @@ export class OpenGames {
     private readonly held = new Map<string, Held>();
     private readonly limits: PluginLimits;
     private uses = 0;
+    private readonly now: () => number;
+    /* games that failed to open, by game and file hash, until their wait is over */
+    private readonly failed = new Map<string, { refusal: Refusal; retryAt: number }>();
 
     constructor(
         private readonly quickJs: QuickJSWASMModule,
@@ -34,37 +48,60 @@ export class OpenGames {
         private readonly opts: OpenGameOptions,
     ) {
         this.limits = opts.limits ?? new PluginLimits();
+        this.now = opts.now ?? monotonicMs;
     }
 
     /** The game, open (a game already open is the same one), or why it can't be: a sentence in the core's words. */
     open(gameId: string): OpenedGame | string {
+        const answer = this.attempt(gameId);
+        return 'reason' in answer ? answer.reason : answer;
+    }
+
+    /** `open`, with whether a refusal passes. A game that failed is not run again until
+     * `OPEN_RETRY_MS` has gone, whoever asks: a reader looks every tick (GAMECODE-26). */
+    attempt(gameId: string): OpenedGame | Refusal {
         const have = this.held.get(gameId);
         if (have) {
             have.used = ++this.uses;
             return have.opened;
         }
+        const key = `${gameId}\0${liveFileFor(this.which.manifest, gameId).sha256}`;
+        const failed = this.failed.get(key);
+        if (failed && this.now() < failed.retryAt) return failed.refusal;
         const room = this.makeRoom(gameId);
-        if (room !== null) return room;
+        if (room !== null) return { reason: room, passing: true };
         const opened = this.tryOpen(gameId);
-        if (typeof opened === 'string') return opened;
+        if ('reason' in opened) {
+            this.failed.set(key, { refusal: opened, retryAt: this.now() + OPEN_RETRY_MS });
+            return opened;
+        }
+        this.failed.delete(key);
         this.held.set(gameId, { opened, reading: 0, used: ++this.uses });
         return opened;
     }
 
-    /* A plugin's own failure while its file loads is recorded by its sandbox (the problem
-     * record) and is the game's refusal here; the plugin's words are in neither. Any other error
-     * is the core's own bug and goes on. */
-    private tryOpen(gameId: string): OpenedGame | string {
+    /* Whatever running or describing the game's file does wrong is the game's refusal, never an
+     * error out of the caller's tick: the sandbox recorded a plugin's own fault, and the cause is
+     * logged here, on the PC only. The answer holds none of the plugin's words. */
+    private tryOpen(gameId: string): OpenedGame | Refusal {
         try {
-            return openGame(
+            const opened = openGame(
                 this.quickJs,
                 { ...this.which, gameId },
                 { ...this.opts, limits: this.limits },
             );
+            return typeof opened === 'string' ? { reason: opened, passing: false } : opened;
         } catch (e) {
-            if (!(e instanceof PluginFault)) throw e;
-            /* Reported: the sandbox recorded the fault, and the caller logs this refusal. */
-            return `${gameId}: its file failed as it was run`;
+            /* Reported: the refusal is the answer, and its cause is in the PC's log. */
+            const cause = e instanceof Error ? e.message : String(e);
+            this.opts.log(
+                `[plugins] ${this.which.manifest.id}: ${gameId} failed to open: ${cause}`,
+            );
+            /* a time or a switch-off is of the moment; the rest is the file */
+            const passing =
+                e instanceof SwitchedOffError ||
+                (e instanceof PluginFault && e.kind === 'over-time');
+            return { reason: `${gameId}: its file failed as it was run`, passing };
         }
     }
 

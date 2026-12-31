@@ -327,7 +327,7 @@ async function runWrapped(
         /* every source whose plugin reads live: the gate judges each against the blocks as the
          * wrapper goes (SETTINGS-74) */
         plugins: control.gate().switchedOn(),
-        reload: wrapperReload(await loadQuickJs(), plugins, CORE_VERSION, control),
+        reload: wrapperReload(await loadQuickJs(), plugins, control),
         gate: wrapperGate(control),
         providers,
         hashes: imageHashes(paths),

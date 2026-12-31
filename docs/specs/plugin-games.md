@@ -147,6 +147,31 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   recorded and no restart is spent. With the same manifest and other bytes, GAMECODE-10 refuses it. Held by:
   both cases, with real plugin folders swapped under a held load (`by-game-load.test.ts`, `reloadPlugin`
   and the wrapper's `openedOrReloaded`); a whole wrapper process is not started by a test.
+- **GAMECODE-25** Any error from running or describing a game's file (no `__gs`, a `describe` that returns
+  no text, bad JSON, a description that fails the schema, a throw as it loads) is that game's refusal:
+  `open` answers it, never throws it out of a reader's tick or a page's request. Its cause is logged on
+  the PC and is in no answer, no page and no report. Held by: the four files, and one that throws, through
+  `OpenGames` (`open-games-refusals.test.ts`), through `PackCatalog.viewsMessage` (`by-game-load.test.ts`)
+  and through `WrappedGame.tick` (`launch-wrapper-refused.test.ts`).
+- **GAMECODE-26** A game that failed to open is remembered by game and file hash, and not run again
+  for 30 seconds (`OPEN_RETRY_MS`), whoever asks: a reader looks at every tick. A launch wrapper says the
+  refusal once, as `bridge:unsupported`, and takes it back when the game opens. Held by: ten asks, one run, and
+  a second after the wait on an injected clock (`open-games-refusals.test.ts`); a wrapper's ten ticks with each
+  bad file send one notice and open no memory (`launch-wrapper-refused.test.ts`).
+- _GAMECODE-29 (not built) The daemon's own readers (the direct attach, RetroArch's network commands and the
+  emulator and program readers) say a refusal on screen once, as the wrapper does. Today they log it once, and
+  the 30 second wait of GAMECODE-26 stops them running the file at every look._
+- **GAMECODE-27** A refusal that may pass is a kind of its own (`passing`), kept by neither the plugin's
+  pack answers nor the catalogue: two games of the plugin being read, and an open that ran over its time (or
+  met a plugin switched off). The same game asked for again, after both games stopped, opens. (The open that ran over its
+  time is still left alone for the 30 seconds of GAMECODE-26.) Held by: a third game asked for through a
+  `PackCatalog` while two are held, then again after both are let go (`by-game-load.test.ts`), and the marks
+  on each kind of refusal (`open-games-refusals.test.ts`).
+- **GAMECODE-28** A wrapper that takes an updated plugin makes the checks a load makes and reports as a
+  load does: a game another plugin provides, or a folder no plugin may read, refuses the update; a failure of
+  the new version's code reaches the problem log as before. An update that won't load is tried and said once,
+  until the folder holds another manifest. Held by: `by-game-load.test.ts`, the four cases (`reloadPlugin`, and
+  `wrapperReload` with the first load's `onProblem`).
 
 ## Asking for a pack
 

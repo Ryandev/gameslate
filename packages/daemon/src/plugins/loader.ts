@@ -303,6 +303,10 @@ export function packProvidersOf(plugins: LoadedPlugins['plugins']): Map<string, 
     );
 }
 
+/* what each load was made with: a launch wrapper's reload of an updated plugin loads as the first
+ * load did, and tells its failures where the first did (GAMECODE-28) */
+export const loadedWith = new WeakMap<LoadedPlugins, LoadOptions>();
+
 export async function loadPlugins(
     dirs: readonly string[],
     opts: LoadOptions,
@@ -319,6 +323,7 @@ export async function loadPlugins(
         sandboxes: new Map(),
         byGame: new Map(),
     };
+    loadedWith.set(out, opts);
     const { found, refused } = discover(dirs, opts.log, opts.only, opts.sdkVersion);
     out.refused = refused;
     out.hidden = found.filter(c => opts.isHidden?.(c) ?? false);

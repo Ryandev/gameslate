@@ -27,15 +27,16 @@ export function byGamePacks(games: ReadonlyMap<string, OpenGames>): PackSource {
             const kept = answers.get(gameId);
             if (kept) return kept;
             const answer = answerFor(gameId, gameOf(gameId));
-            answers.set(gameId, answer);
+            if (answer.kind !== 'passing') answers.set(gameId, answer);
             return answer;
         },
     };
 }
 
 function answerFor(gameId: string, open: OpenGames): PackAnswer {
-    const opened = open.open(gameId);
-    if (typeof opened === 'string') return { kind: 'unreadable', reason: opened };
+    const opened = open.attempt(gameId);
+    if ('reason' in opened)
+        return { kind: opened.passing ? 'passing' : 'unreadable', reason: opened.reason };
     const [first] = opened.live.packs;
     guardNotNull(first, `${gameId}: an opened game has its pack`);
     const current = (): GamePack => {

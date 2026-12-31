@@ -9,6 +9,8 @@ export const debugLog = (line: string): void => log('%s', line);
 
 /* what each source was last refused with, so a reader that looks again every tick says it once */
 const told = new WeakMap<GamePlugin, string>();
+/* what the screens were last told of each source, until it opens and the word is taken back */
+const said = new WeakMap<GamePlugin, string>();
 
 /**
  * Opens a plugin by game's file for the game a reader found, and asks again whether the game is
@@ -20,16 +22,28 @@ export function openedFirst(
     plugin: GamePlugin,
     log: (line: string) => void,
     stillWanted: () => boolean,
+    notice?: RefusalNotice,
 ): boolean {
     if (plugin.open === undefined) return true;
     const refusal = plugin.open();
     if (refusal !== null) {
         if (told.get(plugin) !== refusal) log(`[plugins] ${refusal}`);
         told.set(plugin, refusal);
+        /* said until the daemon takes it: a daemon that is away hears it at a later tick */
+        if (said.get(plugin) !== refusal && notice?.say(refusal)) said.set(plugin, refusal);
         return false;
     }
     told.delete(plugin);
+    const before = said.get(plugin);
+    if (before !== undefined && notice?.clear(before)) said.delete(plugin);
     return stillWanted();
+}
+
+/** How a reader tells the player a game's file wouldn't open, once, and takes it back when it does (GAMECODE-26). */
+export interface RefusalNotice {
+    /* each answers whether the daemon took the word */
+    say(refusal: string): boolean;
+    clear(refusal: string): boolean;
 }
 
 /** What a launch wrapper reads with, as far as a reload goes: see `WrapperReading`. */
@@ -49,8 +63,9 @@ export function openedOrReloaded(
     plugin: PinnedSource,
     reading: Reloadable,
     log: (line: string) => void,
+    notice?: RefusalNotice,
 ): boolean {
-    if (openedFirst(plugin, log, () => !reading.gate.refused(plugin.gameId))) return true;
+    if (openedFirst(plugin, log, () => !reading.gate.refused(plugin.gameId), notice)) return true;
     const fresh = plugin.open === undefined ? null : reading.reload?.(plugin.pluginId);
     if (fresh) reading.plugins = fresh;
     return false;

@@ -3,7 +3,27 @@ import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import { readPluginManifest } from '@mabelguide/sdk/host';
-import { loadSafely, partOf, type LoadedPlugins, type LoadOptions } from './loader.js';
+import { pluginFolderProblem } from '../game-folders/game-folders.js';
+import { guardNotNull } from '@mabelguide/sdk';
+import {
+    claimProblem,
+    loadedWith,
+    loadSafely,
+    partOf,
+    type LoadedPlugins,
+    type LoadOptions,
+} from './loader.js';
+
+/* the manifest of each plugin that failed to reload, by held load, so a version that won't load
+ * is tried and said once, not at every tick (GAMECODE-28); a new version is tried again */
+const failedManifests = new WeakMap<LoadedPlugins, Map<string, string>>();
+function failedOf(held: LoadedPlugins): Map<string, string> {
+    const have = failedManifests.get(held);
+    if (have) return have;
+    const made = new Map<string, string>();
+    failedManifests.set(held, made);
+    return made;
+}
 
 /**
  * A plugin updated while a launch wrapper runs (GAMECODE-13): the wrapper holds the manifest it
@@ -24,12 +44,23 @@ export function reloadPlugin(
     const read = readPluginManifest(old.dir, opts.sdkVersion);
     if ('problem' in read) return null;
     if (JSON.stringify(read.manifest) === JSON.stringify(old.manifest)) return null;
+    const text = JSON.stringify(read.manifest);
+    const failed = failedOf(held);
+    if (failed.get(pluginId) === text) return null;
     const candidate = { manifest: read.manifest, dir: old.dir };
-    const loaded = loadSafely(quickJs, candidate, opts);
+    /* the same refusals a load makes: a game another plugin provides, a folder no plugin may read */
+    const refusal =
+        claimProblem(
+            read.manifest,
+            held.plugins.filter(p => p !== old),
+        ) ?? pluginFolderProblem(read.manifest, opts.gameFolders);
+    const loaded = refusal ?? loadSafely(quickJs, candidate, opts);
     if (typeof loaded === 'string') {
         opts.log(`[plugins] ${pluginId} not reloaded: ${loaded}`);
+        failed.set(pluginId, text);
         return null;
     }
+    failed.delete(pluginId);
     const part = partOf(candidate, loaded, opts.known);
     const games = new Set(old.manifest.games.map(g => g.id));
     held.sandboxes.get(pluginId)?.dispose();
@@ -60,18 +91,20 @@ export function reloadPlugin(
     return held.sources;
 }
 
-/** The wrapper's `reload` (`WrapperReading`): the plugin read again from its folder, and the
- * sources the wrapper may read now (what `switchedOn` says), or null when nothing was replaced. */
+/** The wrapper's `reload` (`WrapperReading`): the plugin read again from its folder, with what the
+ * first load was made with (so its failures are told where they were), and the sources the
+ * wrapper may read now (what `switchedOn` says), or null when nothing was replaced. */
 export function wrapperReload(
     quickJs: QuickJSWASMModule,
     held: LoadedPlugins,
-    coreVersion: string,
     control: { gate(): { switchedOn(): PinnedSource[] } },
 ): (pluginId: string) => PinnedSource[] | null {
+    const first = loadedWith.get(held);
+    guardNotNull(first, 'a wrapper reloads plugins that loadPlugins loaded');
     const log = (line: string) => console.error(line);
     return pluginId =>
         reloadPlugin(quickJs, held, pluginId, {
-            coreVersion,
+            ...first,
             log,
             gameFolders: gameFolderRoots(os.homedir(), log),
         })

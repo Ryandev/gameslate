@@ -17,7 +17,7 @@ import type { PackProvider } from '../pack/pack-views.js';
 import { buildIdOf } from './process-match.js';
 import { matchedWalk } from './process-walk.js';
 import type { PinnedSource } from '../config/build-pins.js';
-import { debugLog, openedOrReloaded } from './open-first.js';
+import { debugLog, openedOrReloaded, type RefusalNotice } from './open-first.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { plainBuildId, type FoundVersion } from '../unsupported-version.js';
 import { logRefused, neverReadNotice } from './never-read.js';
@@ -254,6 +254,12 @@ export class WrappedGame {
 
     private readonly announcer: ReadingAnnouncer;
 
+    /* a game's file that wouldn't open is said to the screens once, and taken back when it opens */
+    private readonly refusalNotice: RefusalNotice = {
+        say: detail => this.link.send({ type: 'bridge:unsupported', detail }),
+        clear: detail => this.link.send({ type: 'bridge:unsupported-gone', detail }),
+    };
+
     constructor(
         private readonly reading: WrapperReading,
         private readonly link: DaemonLink,
@@ -396,7 +402,7 @@ export class WrappedGame {
             else if (!plugin) this.unclaimed.check(pid);
             if (!plugin) continue;
             if (!this.mayOpen(plugin)) continue;
-            if (!openedOrReloaded(plugin, this.reading, debugLog)) continue;
+            if (!openedOrReloaded(plugin, this.reading, debugLog, this.refusalNotice)) continue;
             const reader = processesOf(currentOs()).openMemory(pid, peExePath);
             if ('refused' in reader) continue;
             const created = this.open(plugin, reader, emulated);
