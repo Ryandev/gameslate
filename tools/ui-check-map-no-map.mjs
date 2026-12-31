@@ -14,6 +14,7 @@
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { closeRouted } from './close-routed.mjs';
 import { seedSpoilers, spoilerPrefs } from './demo-spoilers.mjs';
 import { withRoom } from './demo-room.mjs';
 import { openPanel } from './ui-check-nav.mjs';
@@ -156,7 +157,7 @@ export async function checkMapNoMap({ browser, engine, game, url, expect }) {
                 `${at}: the words run outside the screen (${seen?.box}) (MAP-582)`,
             );
         } finally {
-            await ctx.close();
+            await closeRouted(ctx);
         }
     }
 }
