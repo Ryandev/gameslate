@@ -31,6 +31,7 @@ const feedOf = (over: Partial<CloseUpFeed> = {}): CloseUpFeed => ({
 });
 
 const decodes: Array<() => void> = [];
+const failures: Array<() => void> = [];
 /* what every render of the page was handed, by cell */
 const seen: string[][] = [];
 function Probe({ feed }: { feed: CloseUpFeed }) {
@@ -40,13 +41,18 @@ function Probe({ feed }: { feed: CloseUpFeed }) {
 
 beforeEach(() => {
     decodes.length = 0;
+    failures.length = 0;
     seen.length = 0;
     vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined }));
     class FakeImage {
         constructor() {
             const img = document.createElement('img');
             Object.defineProperty(img, 'decode', {
-                value: () => new Promise<void>(ok => decodes.push(ok)),
+                value: () =>
+                    new Promise<void>((ok, fail) => {
+                        decodes.push(ok);
+                        failures.push(() => fail(new Error('no')));
+                    }),
             });
             return img;
         }
@@ -66,5 +72,36 @@ describe('MAP-611: a picture is drawn only for a room the spoiler level shows', 
         seen.length = 0;
         view.rerender(<Probe feed={feedOf({ cellView: () => 'masked' })} />);
         expect(seen[0]).toEqual([]);
+    });
+});
+
+describe('MAP-628: the loader never plans from a frame older than the camera', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('MAP-628: a retry due after the zoom moved, before any camera frame, asks for nothing until the zoom is still', async () => {
+        vi.useFakeTimers();
+        let zoom = 3;
+        const live: CloseUpFeed['camera'] = {
+            onFrame: () => () => undefined,
+            screenView: () => ({
+                zoom,
+                cssPixelsPerUnit: 1,
+                view: { x: 300, y: 150, width: 200, height: 200 },
+            }),
+        };
+        render(<Probe feed={feedOf({ camera: live })} />);
+        expect(decodes).toHaveLength(1);
+        await act(async () => {
+            failures[0]?.();
+            await Promise.resolve();
+        });
+        /* the zoom moves 10 ms before the retry is due, and no camera frame is announced */
+        act(() => void vi.advanceTimersByTime(990));
+        zoom = 4;
+        act(() => void vi.advanceTimersByTime(10));
+        expect(decodes).toHaveLength(1);
+        /* once the zoom has been still, it asks */
+        act(() => void vi.advanceTimersByTime(150));
+        expect(decodes).toHaveLength(2);
     });
 });

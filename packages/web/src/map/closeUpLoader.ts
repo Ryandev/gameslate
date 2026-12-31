@@ -62,6 +62,9 @@ export class CloseUpLoader {
     constructor(
         private readonly env: CloseUpEnv,
         private readonly onChange: () => void,
+        /* the Map as it is this instant; the loader's own events (a decode, a retry, a flush) plan
+         * from it, never from the frame `update` last got, which the camera may have outrun */
+        private readonly liveFrame?: () => CloseUpFrame | null,
     ) {}
 
     /** The Map as it is now; `null`: nothing here has close pictures, so none is held. */
@@ -91,7 +94,7 @@ export class CloseUpLoader {
         if (this.queued.length === 0) return;
         for (const entry of this.queued) this.remove(entry);
         this.queued = [];
-        this.run();
+        this.runOnLiveFrame();
     }
 
     /** The Map is gone: everything is let go, no timer is left and nobody is told after. */
@@ -103,6 +106,12 @@ export class CloseUpLoader {
         for (const handle of this.timers) this.env.cancel(handle);
         this.timers.clear();
         this.drawList = [];
+    }
+
+    /* MAP-628: a run the loader starts itself (not from `update`) first looks at the live frame. */
+    private runOnLiveFrame(): void {
+        if (this.frame && this.liveFrame) this.frame = this.liveFrame();
+        this.run();
     }
 
     private run(): void {
@@ -198,7 +207,7 @@ export class CloseUpLoader {
             entry.covering = true;
             this.onChange();
         });
-        this.run();
+        this.runOnLiveFrame();
         this.onChange();
     }
 
@@ -210,13 +219,13 @@ export class CloseUpLoader {
         const failures = (this.failed[entry.imageId]?.failures ?? 0) + 1;
         this.failed[entry.imageId] = { failures, atMs: this.env.nowMs() };
         this.after(retryDelayMs(failures), () => this.retryDue(entry.imageId));
-        this.run();
+        this.runOnLiveFrame();
     }
 
     /* A timer may fire a little before `performance.now()` agrees it is due: the plan then holds
      * the picture back, so the timer is set again for the rest. */
     private retryDue(imageId: string): void {
-        this.run();
+        this.runOnLiveFrame();
         const failed = this.failed[imageId];
         if (!failed) return;
         const left = failed.atMs + retryDelayMs(failed.failures) - this.env.nowMs();
