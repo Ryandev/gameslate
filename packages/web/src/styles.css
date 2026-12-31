@@ -7343,6 +7343,20 @@ button.guide-need {
 .fm-topbar-logo:empty {
     min-width: 0;
 }
+/* SHELL-80: under 402 px the row cannot hold five tabs beside a logo (it first can at 402, measured), so the
+ * logo is not drawn: it stays in the page for a screen reader and its place gives its room to the tabs */
+@media (max-width: 401px) {
+    .fm-topbar-logo {
+        min-width: 0;
+    }
+    .fm-topbar-logo .fm-logo {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+}
 /* SHELL-75: at 320 px (the narrowest phones) the bar's own room goes first, so five 44 px tabs fit with
  * no logo: a little less padding and gap round them, every tab and the cog and + keeping their 44 px */
 @media (max-width: 340px) {
