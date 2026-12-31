@@ -156,5 +156,7 @@ describe('TEMPLATE-24: what a pack asks that its reader doesn’t say', () => {
             'unreadConditions(played.catalogue, state, { places, sharedLayers }',
         );
         expect(text).not.toContain('catalogueFlagRefs');
+        /* the maps built on the player's PC ask the declared sets, and the template has none of them */
+        expect(text).toContain('played.catalogue.flagSets.filter(s => !(s in flagSets))');
     });
 });
