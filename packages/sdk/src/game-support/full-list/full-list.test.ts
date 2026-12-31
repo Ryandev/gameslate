@@ -5,7 +5,7 @@ import { renderGameSupportBlock } from '../support-render.js';
 import { supportStars } from '../support-stars.js';
 import { playerTextProblem } from '../support-text.js';
 import { allIn, featuresOf, sampleFile } from '../testing/sample-file.js';
-import { FULL_FEATURE_IDS, FULL_FEATURE_LIST, FULL_GROUPS } from './full-list.js';
+import { findFullFeature, FULL_FEATURE_IDS, FULL_FEATURE_LIST, FULL_GROUPS } from './full-list.js';
 import { fullListPercent } from './full-score.js';
 
 const isNew = (id: string) => !FEATURE_IDS.includes(id);
@@ -16,8 +16,21 @@ const entryIn = (state: FeatureValue) => ({
     ...(state === 'partial' ? { note: 'Not everywhere' } : {}),
     ...(state === 'yes' ? { seen: 'a run of the game' } : {}),
 });
-const newOnes = (state: FeatureValue) =>
-    Object.fromEntries(NEW_IDS.map(id => [id, entryIn(state)]));
+const isOfTheGame = (id: string) => {
+    const count = findFullFeature(id)?.count;
+    return count?.kind === 'share' && count.total === 'game';
+};
+/* SUPPORT-49: a yes on a share of the game's own total carries it */
+const answered = (id: string, state: FeatureValue) => ({
+    ...entryIn(state),
+    ...(state === 'yes' && isOfTheGame(id)
+        ? { count: { have: 4, of: 4, from: "the game's own list" } }
+        : {}),
+});
+const answers = (ids: readonly string[], state: FeatureValue) =>
+    Object.fromEntries(ids.map(id => [id, answered(id, state)]));
+const newOnes = (state: FeatureValue) => answers(NEW_IDS, state);
+const SCORED_IDS = FULL_FEATURE_LIST.filter(f => f.count.kind !== 'app').map(f => f.id);
 
 /* the sample record as JSON, its 66 in one state, with these changes over it */
 const record = (
@@ -127,7 +140,7 @@ describe('a record and the two lists', () => {
     it('SUPPORT-46: the full list has the same five weights, the look inside the Manual', () => {
         const percentOf = (more: Record<string, unknown>) =>
             fullListPercent(parseSupportFile(record('yes', more, { featureList: 2 })));
-        const all = newOnes('yes');
+        const all = answers(SCORED_IDS, 'yes');
         expect(percentOf(all)).toBe(100);
         /* 21 of the Manual and 3 of the look share the 15 */
         expect(percentOf({ ...all, 'look.logo': entryIn('no') })).toBeCloseTo(100 - 15 / 24, 9);

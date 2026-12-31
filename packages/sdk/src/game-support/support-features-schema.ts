@@ -7,6 +7,7 @@ import {
 } from './support-features.js';
 import { findFullFeature, FULL_FEATURE_IDS, FULL_FEATURE_LIST } from './full-list/full-list.js';
 import type { FullFeatureDef } from './full-list/feature-def.js';
+import { countProblem, FeatureCountSchema } from './support-count-schema.js';
 import { ProofSchema } from './support-proof-schema.js';
 import { NAME_MAX_CHARS, playerText, REASON_MAX_CHARS } from './support-text.js';
 
@@ -36,6 +37,8 @@ export const FeatureEntrySchema = z
         seen: playerText(REASON_MAX_CHARS).optional(),
         /** a test or a look that shows the mark (SUPPORT-30); optional, so older records load */
         proof: ProofSchema.optional(),
+        /** how many, of how many, and which are missing (SUPPORT-49); optional, so older records load */
+        count: FeatureCountSchema.optional(),
     })
     .strict();
 export type FeatureEntryRecord = z.infer<typeof FeatureEntrySchema>;
@@ -127,6 +130,8 @@ export function featureProblems(
         }
         /* spread-ok: at most four problems for one entry */
         problems.push(...entryProblems(def, entry), ...notInGameProblems(def, features, list));
+        const miscounted = countProblem(def, entry, list === 2 || !OLD_LIST.has(def.id));
+        if (miscounted !== undefined) problems.push([['features', def.id, 'count'], miscounted]);
         if (entry.state === 'na' && wordCount(reasons[def.id] ?? '') < MIN_REASON_WORDS) {
             problems.push([
                 ['notInGameReasons', def.id],

@@ -1,0 +1,4 @@
+- **NEXT** (SUPPORT-49 to SUPPORT-52, #1346): an entry of `support.json` can carry its `count`: `have`, `of`, `from` (where the game's own total comes from) and `missing` (by name).
+  A `yes` on a share of the game's own total needs that total on the full list and for the 31 new ids; with no known total it is `partial` at most. Older records read as before.
+  `mabel-plugin open-list plugin --built dist/<id> --maps <built maps>` prints what each game doesn't have yet, counted and by name: start there to flesh out a game.
+  `countFullList`, `findPinPicture` and `bossNotesKeys` are the count and the app's own picture matching.

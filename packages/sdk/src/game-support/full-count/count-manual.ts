@@ -1,0 +1,165 @@
+import type { ReferenceEntry } from '../../guide.js';
+import type { ActorFacts } from '../../map/actor-notes.js';
+import { findPinPicture } from '../../map/pin-picture.js';
+import type { ManualKind } from '../../ref-manual.js';
+import { PANEL_IDS } from '../../theme/theme.js';
+import {
+    tally,
+    type BuiltGame,
+    type FoundCount,
+    type FoundCounts,
+    type FullCountInput,
+} from './count-input.js';
+
+/* The look's, the Manual's and Chat's features that the pack and the build settle (SUPPORT-50). */
+
+const BOSS_WORD = /\bboss(es)?\b/i;
+
+/* one page of an enemy or a boss, from the built enemy list or from the pack's own entries */
+interface FoePage {
+    /** its entry in the built list: what a live enemy names as its own */
+    notes?: string | undefined;
+    name: string;
+    isBoss: boolean;
+    hasPicture: boolean;
+    facts: ActorFacts;
+}
+
+/* the filter choices that mean "a boss": the pack's own words for them */
+function bossChoices({ catalogue }: FullCountInput): ReadonlyMap<string, ReadonlySet<string>> {
+    const filters = catalogue.actorNotes?.reference?.filters ?? [];
+    return new Map(
+        filters.map(f => [
+            f.id,
+            new Set(f.choices.filter(c => BOSS_WORD.test(c.label)).map(c => c.id)),
+        ]),
+    );
+}
+
+const entryPicture = ({ icon, item }: ReferenceEntry, input: FullCountInput): string | undefined =>
+    (item === undefined ? undefined : input.catalogue.items.find(i => i.id === item)?.icon) ?? icon;
+
+function foePages(input: FullCountInput, built: BuiltGame): FoePage[] {
+    const bossOf = bossChoices(input);
+    const listed = Object.entries(built.actorNotes ?? {}).flatMap(([notes, facts]): FoePage[] =>
+        facts.name === undefined
+            ? []
+            : [
+                  {
+                      notes,
+                      name: facts.name,
+                      isBoss: Object.entries(facts.filters ?? {}).some(([filter, chosen]) =>
+                          chosen.some(c => bossOf.get(filter)?.has(c) ?? false),
+                      ),
+                      hasPicture: facts.picture !== undefined && built.actors.has(facts.picture),
+                      facts,
+                  },
+              ],
+    );
+    const ownPages = input.catalogue.reference
+        .filter(s => BOSS_WORD.test(s.title))
+        .flatMap(s => s.entries)
+        .map((e): FoePage => {
+            const icon = entryPicture(e, input);
+            return {
+                name: e.title,
+                isBoss: true,
+                hasPicture: icon !== undefined && built.icons.has(icon),
+                facts: {},
+            };
+        });
+    return [...listed, ...ownPages];
+}
+
+function countFoes(input: FullCountInput, built: BuiltGame): FoundCounts {
+    const pages = foePages(input, built);
+    const name = (p: FoePage) => p.name;
+    const isListed = Object.keys(built.actorNotes ?? {}).length > 0;
+    const ordinary = pages.filter(p => !p.isBoss);
+    const bosses = pages.filter(p => p.isBoss);
+    /* a live enemy may name its entry or only itself: its mark is drawn by whichever it gives */
+    const onTheMap = ({ name: label, notes }: FoePage) =>
+        [undefined, notes].some(
+            own =>
+                findPinPicture({ id: '', kind: 'enemy', label, notes: own }, built, {
+                    pinRules: input.catalogue.pinRules,
+                    locationId: undefined,
+                }) !== undefined,
+        );
+    return {
+        ...(isListed && {
+            'map.enemyPictures': tally(ordinary, name, onTheMap),
+            'ref.enemies': tally(ordinary, name, () => true),
+            'ref.enemyPictures': tally(ordinary, name, p => p.hasPicture),
+            'ref.enemyStats': tally(pages, name, p => p.facts.hp !== undefined),
+            /* one with no drop on its page may drop nothing: only those that say so are told */
+            'ref.enemyDrops': tally(
+                pages.filter(p => p.facts.drops !== undefined),
+                name,
+                () => true,
+            ),
+            'ref.enemyPlaces': tally(pages, name, p => p.facts.where !== undefined),
+        }),
+        'ref.bosses': tally(bosses, name, () => true),
+        'ref.bossPictures': tally(bosses, name, p => p.hasPicture),
+    };
+}
+
+/* the entries of every page of a kind; undefined with no manual, which says of no page what it is */
+function entriesOf({ catalogue }: FullCountInput, kind: ManualKind): ReferenceEntry[] | undefined {
+    if (catalogue.manual === undefined) return undefined;
+    const refs = new Set(
+        catalogue.manual.sections.flatMap(s => (s.kind === kind && 'ref' in s ? [s.ref] : [])),
+    );
+    return catalogue.reference.filter(s => refs.has(s.id)).flatMap(s => s.entries);
+}
+
+const presence = (found: boolean, name: string): FoundCount =>
+    tally(
+        [name],
+        n => n,
+        () => found,
+    );
+
+function countLook({ theme }: FullCountInput, built: BuiltGame): FoundCounts {
+    const isBuilt = (icon: string | undefined) => icon !== undefined && built.icons.has(icon);
+    return {
+        'look.logo': presence(isBuilt(theme?.logo), 'the logo'),
+        'look.tabIcons': tally(
+            PANEL_IDS,
+            tab => tab,
+            tab => isBuilt(theme?.tabIcons?.[tab]),
+        ),
+    };
+}
+
+/** What is counted of the look, the Manual and Chat. */
+export function countManual(input: FullCountInput): FoundCounts {
+    const { catalogue, theme, built } = input;
+    const people = entriesOf(input, 'people');
+    const waysOn = entriesOf(input, 'obstacles');
+    const title = (e: ReferenceEntry) => e.title;
+    const rooms = Object.values(built?.locations ?? {})
+        .flatMap(l => l.map?.layers ?? [])
+        .flatMap(l => (l.things ?? []).map(t => `${l.id} ${t.room}`));
+    return {
+        ...(built && countLook(input, built)),
+        'look.colours': presence(Object.keys(theme?.colors ?? {}).length > 0, 'the colours'),
+        ...(built && countFoes(input, built)),
+        ...(built &&
+            people && {
+                'ref.peoplePictures': tally(people, title, e => {
+                    const icon = entryPicture(e, input);
+                    return icon !== undefined && built.icons.has(icon);
+                }),
+            }),
+        ...(waysOn && { 'ref.waysOn': tally(waysOn, title, () => true) }),
+        ...(built && {
+            'chat.roomThings': tally(
+                catalogue.roomThings === undefined ? [] : [...new Set(rooms)],
+                r => r,
+                () => true,
+            ),
+        }),
+    };
+}

@@ -8,6 +8,7 @@ import { slotItemIds } from '../catalogue/catalogue.js';
 import { collectReferences, evaluate, type Condition } from '../condition.js';
 import { resolveNamedConditions } from '../catalogue/resolve-named-conditions.js';
 import type { GameState } from '../types.js';
+import { markForShare, type CountedMark } from './counted-mark.js';
 
 /*
  * The marks a pack alone can settle (docs/specs/game-support.md, SUPPORT-38 to 41; #1284 step 2):
@@ -16,18 +17,7 @@ import type { GameState } from '../types.js';
  * it fails the check or gets a note, one that claims less passes.
  */
 
-export type CountedMark = 'yes' | 'partial' | 'no';
-
-/** The share of things that makes a `yes`, and a `partial`, in tenths (integers: no rounding at the edge). */
-const YES_TENTHS = 8;
-const PARTIAL_TENTHS = 1;
-
-/** The mark for `found` of `total` things; with none to count there is nothing to see: `no`. */
-export function markForShare(found: number, total: number): CountedMark {
-    if (total <= 0) return 'no';
-    if (found * 10 >= total * YES_TENTHS) return 'yes';
-    return found * 10 >= total * PARTIAL_TENTHS ? 'partial' : 'no';
-}
+export { markForShare, type CountedMark };
 
 /** What the count reads: the built pack and the facts of the sources that serve it. */
 export interface CountInput {

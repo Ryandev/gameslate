@@ -1,0 +1,89 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+    compareWithFullCount,
+    countFullList,
+    openFeatures,
+    openListLines,
+    parseSupportFile,
+    type GamePack,
+    type SupportFile,
+} from '../index.js';
+import { readBuiltGame } from './built-game.js';
+import { inspectPlugin, readPluginManifest } from './inspect.js';
+import { loadQuickJs } from './quickjs-guest.js';
+
+/*
+ * `mabel-plugin open-list <gamesDir> --built <builtDir> [--maps <dir>] [--game <id>]`: what each game
+ * doesn't have yet, by name (docs/specs/game-support.md, SUPPORT-52).
+ */
+
+export interface OpenListOptions {
+    /** the folder of the games' folders, each with its `support.json` */
+    gamesDir: string;
+    builtDir: string;
+    /** a folder of built maps, one folder a game (`local-assets`); without it only the pack is counted */
+    mapsDir?: string | undefined;
+    game?: string | undefined;
+    /** name every missing thing, not the first ten of each */
+    isWhole?: boolean | undefined;
+    coreVersion?: string | undefined;
+    log: (line: string) => void;
+    now?: () => number;
+}
+
+export type OpenListResult = { lines: string[] } | { problem: string };
+
+function recordOf(gamesDir: string, gameId: string): SupportFile | undefined {
+    const own = path.join(gamesDir, gameId, 'support.json');
+    /* a one-game plugin keeps its record in the folder itself */
+    const file = fs.existsSync(own) ? own : path.join(gamesDir, 'support.json');
+    if (!fs.existsSync(file)) return undefined;
+    const record = parseSupportFile(fs.readFileSync(file, 'utf8'));
+    return record.gameId === gameId ? record : undefined;
+}
+
+function linesFor(pack: GamePack, { gamesDir, mapsDir, isWhole }: OpenListOptions): string[] {
+    const { catalogue, theme } = pack;
+    const maps = mapsDir === undefined ? undefined : path.join(mapsDir, pack.id);
+    const hasMaps = maps !== undefined && fs.existsSync(path.join(maps, 'manifest.json'));
+    const built = maps !== undefined && hasMaps ? readBuiltGame(maps, catalogue) : undefined;
+    const record = recordOf(gamesDir, pack.id);
+    const found = countFullList({ catalogue, theme, built });
+    const open = openFeatures(record ?? { features: {} }, found);
+    const { problems, notes } = compareWithFullCount(record?.features ?? {}, found, () => false);
+    const tooHigh = [...problems, ...notes];
+    return [
+        ...openListLines(record?.displayName ?? pack.title, open, { isWhole }),
+        '',
+        ...(tooHigh.length > 0
+            ? ['Marked higher than the code finds:', ...tooHigh.map(line => `  ${line}`), '']
+            : []),
+        ...(record ? [] : ['No support.json yet: nothing is answered.']),
+        ...(built
+            ? []
+            : [
+                  'No built maps were given (--maps), so nothing about pictures and marks is counted.',
+              ]),
+    ];
+}
+
+/** The open list of one game, or of each game the plugin has. */
+export async function openLists(opts: OpenListOptions): Promise<OpenListResult> {
+    const read = readPluginManifest(opts.builtDir);
+    if ('problem' in read) return read;
+    const inspected = inspectPlugin(await loadQuickJs(), opts.builtDir, read.manifest, {
+        coreVersion: opts.coreVersion ?? read.manifest.testedWith[0] ?? '0.0.0',
+        log: opts.log,
+        ...(opts.now ? { now: opts.now } : {}),
+    });
+    if (typeof inspected === 'string') return { problem: inspected };
+    try {
+        const { game } = opts;
+        const packs = inspected.live.packs.filter(p => game === undefined || p.id === game);
+        if (packs.length === 0) return { problem: `the plugin has no game "${game}"` };
+        return { lines: packs.flatMap(pack => linesFor(pack, opts)) };
+    } finally {
+        inspected.dispose();
+    }
+}

@@ -38,8 +38,12 @@ export const MAP_MARKS = [
         label: 'Pictures of the bosses',
         group: 'map',
         subgroup: 'actors',
-        says: "A boss's mark on the Map is its own picture.",
-        count: share('bosses whose mark finds its picture by name', 'bosses of the game', 'game'),
+        says: 'A boss on the Map shows its own picture, on its mark or on its card.',
+        count: share(
+            'bosses whose mark or card finds its picture by name',
+            'bosses of the game',
+            'game',
+        ),
         notInGame: 'the game has no bosses',
         fields: ['actor.picture', 'pinRule.icon'],
     },
@@ -193,7 +197,7 @@ export const MAP_MARKS = [
         says: 'Tap a way out and the next place opens.',
         count: share('ways out that open their place', 'ways out with a mark', 'mabel'),
         notInGame: "places aren't joined",
-        fields: ['landmark.opensPlace', 'landmark.backTo=came-from'],
+        fields: ['landmark.opensPlace', 'landmark.backTo=came-from', 'landmark.area'],
     },
     {
         id: 'map.stairLinks',

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { PackThemeSchema } from '../../theme/theme.js';
+import { PackDataSchema } from '../../pack/pack.js';
 import { ManualKindSchema } from '../../ref-manual.js';
-import { contractPaths, fieldFaults } from '../testing/contract-paths.js';
+import { contractPaths, coveredBy, fieldFaults } from '../testing/contract-paths.js';
 import { gameContract } from '../testing/contract-roots.js';
-import { EXEMPT_FIELDS } from '../testing/exempt-fields.js';
+import { EXEMPT_FIELDS, EXEMPT_LEVELS } from '../testing/exempt-fields.js';
 import type { FullFeatureDef } from './feature-def.js';
 import { FULL_FEATURE_LIST } from './full-list.js';
 
@@ -16,7 +17,8 @@ import { FULL_FEATURE_LIST } from './full-list.js';
 
 const FEATURES: readonly FullFeatureDef[] = FULL_FEATURE_LIST;
 const named = FEATURES.flatMap(f => f.fields);
-const exempt = EXEMPT_FIELDS.flatMap(e => e.fields);
+const written = EXEMPT_FIELDS.flatMap(e => e.fields);
+const exempt = [...written, ...EXEMPT_LEVELS.map(l => l.level)];
 const NONE = { unnamed: [], stale: [], both: [] };
 
 describe('the contract and the full list', () => {
@@ -33,6 +35,15 @@ describe('the contract and the full list', () => {
             expect(fields.length, why).toBeGreaterThan(0);
         }
         expect(new Set(exempt).size).toBe(exempt.length);
+    });
+
+    it('SUPPORT-48: a whole level is exempt only by name, with a reason and how many fields it has now', () => {
+        expect(written.filter(f => f.includes('*'))).toEqual([]);
+        const paths = gameContract();
+        const now = EXEMPT_LEVELS.map(l => [l.level, coveredBy(l.level, paths).length]);
+        expect(now).toEqual(EXEMPT_LEVELS.map(l => [l.level, l.covers]));
+        for (const { why, level } of EXEMPT_LEVELS)
+            expect(why.split(' ').length, level).toBeGreaterThanOrEqual(4);
     });
 
     it('SUPPORT-48: only what the app gives and what somebody looks at has no field', () => {
@@ -68,7 +79,21 @@ describe('a contract that changes', () => {
 
     it('SUPPORT-48: a field that is gone leaves its name stale, on either list', () => {
         const theme = PackThemeSchema.omit({ logo: true, nav: true });
-        expect(faultsWith({ theme }).stale).toEqual(['theme.logo', 'theme.nav=*']);
+        expect(faultsWith({ theme }).stale).toEqual([
+            'theme.logo',
+            'theme.nav=plates',
+            'theme.nav=tabs',
+        ]);
+    });
+
+    it('SUPPORT-48: one more field in an exempt level changes its number', () => {
+        const pack = PackDataSchema.extend({
+            world: PackDataSchema.shape.world.extend({ gravity: z.number().optional() }),
+        });
+        const world = EXEMPT_LEVELS.find(l => l.level === 'pack.world.*');
+        expect(coveredBy('pack.world.*', gameContract({ pack }))).toHaveLength(
+            (world?.covers ?? 0) + 1,
+        );
     });
 
     it('SUPPORT-48: a field cannot be a feature and exempt at once', () => {

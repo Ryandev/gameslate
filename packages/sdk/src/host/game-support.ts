@@ -22,6 +22,8 @@ import {
     splitSupportFrontmatter,
 } from '../game-support/support-render.js';
 import { compareWithCount } from '../game-support/support-counted.js';
+import { compareWithFullCount, countFullList } from '../game-support/full-count/count-full.js';
+import { FEATURE_LIST } from '../game-support/support-features.js';
 import { isSafeGameId } from '../game-support/support-text.js';
 import { inspectPlugin, readPluginManifest, type InspectedPlugin } from './inspect.js';
 import { loadQuickJs } from './quickjs-guest.js';
@@ -192,6 +194,26 @@ function checkReadmeBlock(
     return undefined;
 }
 
+const OLD_IDS: ReadonlySet<string> = new Set(FEATURE_LIST.map(f => f.id));
+
+/* yes from partial, by what the pack shows (SUPPORT-39, SUPPORT-40), then the counts of the full list
+ * (SUPPORT-51); what needs the built maps isn't here: `open-list --maps` counts it */
+function compareWithCode(
+    file: SupportFile,
+    ctx: SupportCodeContext,
+): { problems: string[]; notes: string[] } {
+    const marks = compareWithCount(file.features, countedMarksOf(ctx));
+    const counts = compareWithFullCount(
+        file.features,
+        countFullList({ catalogue: ctx.pack.catalogue, theme: ctx.pack.theme }),
+        id => file.featureList === 2 || !OLD_IDS.has(id),
+    );
+    return {
+        problems: [...marks.problems, ...counts.problems],
+        notes: [...marks.notes, ...counts.notes],
+    };
+}
+
 function loadFromRecord(
     place: Place,
     recordPath: string,
@@ -223,10 +245,9 @@ function loadFromRecord(
     ]) {
         problems.push(`${recordRel}: ${p}`);
     }
-    /* yes from partial, by what the pack shows; the ids not compared yet are notes only */
-    const compared = ctx ? compareWithCount(file.features, countedMarksOf(ctx)) : undefined;
-    for (const p of compared?.problems ?? []) problems.push(`${recordRel}: ${p}`);
-    const notes = (compared?.notes ?? []).map(n => `${recordRel}: ${n}`);
+    const compared = ctx ? compareWithCode(file, ctx) : { problems: [], notes: [] };
+    for (const p of compared.problems) problems.push(`${recordRel}: ${p}`);
+    const notes = compared.notes.map(n => `${recordRel}: ${n}`);
     const blockProblem = checkReadmeBlock(place, file, readme, { write, today });
     if (blockProblem !== undefined) problems.push(blockProblem);
     const read =

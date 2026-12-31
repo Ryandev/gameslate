@@ -1,6 +1,7 @@
+import { actorNotesKey } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { pin } from '../testing/fixtures.js';
-import { actorNotesKey, findActorFacts } from './actorNotes.js';
+import { findActorFacts } from './actorNotes.js';
 
 /* MAP-457: an actor's entry in the actor notes: the one it names, else its label's. */
 

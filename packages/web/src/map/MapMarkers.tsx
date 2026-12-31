@@ -1,8 +1,7 @@
 import type { RefObject } from 'react';
 import {
-    actorLabelToSlug,
     effectiveLandmarkKind,
-    findPinIcon,
+    findPinPicture,
     goalPinMarked,
     type CustomMapPin,
     type PlacedActor,
@@ -17,7 +16,6 @@ import { autoDoneWord, isStillAPlace } from './pinDone.js';
 import { MapPinButton, NotePin, noteLandmark, pinLabel, pinNumber } from './MapPins.js';
 import type { NextPin } from './next-pin.js';
 import { LiveActors } from './MapLiveActors.js';
-import { actorNotesKey } from '../notes/actorNotes.js';
 import type { NoteDraft } from '../notes/note-draft.js';
 import { glyphFor } from './map-glyphs.js';
 import { foughtBossPins } from './bossPins.js';
@@ -80,16 +78,14 @@ export function pinTokenUrl(
     pin: { id: string; kind: string; label: string; notes?: string },
 ): string | null {
     if (!art.gameId) return null;
-    /* an enemy or NPC that names its own entry draws that entry's picture, as its card draws its
-     * facts (MAP-457); else its label's */
-    const isActor = pin.kind === 'enemy' || pin.kind === 'npc';
-    const key = isActor && art.actorNotes ? actorNotesKey(art.actorNotes, pin) : undefined;
-    const slug = key ?? actorLabelToSlug(pin.label);
-    if (art.actors?.has(slug)) return `/local-assets/${art.gameId}/actors/${slug}.${art.imageExt}`;
-    const icon = art.gameState ? findPinIcon(pin, art.pinRules, art.gameState) : undefined;
-    if (icon && art.icons?.has(icon))
-        return `/local-assets/${art.gameId}/icons/${icon}.${art.imageExt}`;
-    return null;
+    const picture = findPinPicture(pin, art, {
+        /* with no live state no rule is asked, as nothing says where the player is */
+        pinRules: art.gameState ? art.pinRules : [],
+        locationId: art.gameState?.locationId,
+    });
+    return picture
+        ? `/local-assets/${art.gameId}/${picture.folder}/${picture.id}.${art.imageExt}`
+        : null;
 }
 
 const pct = mapPercent;

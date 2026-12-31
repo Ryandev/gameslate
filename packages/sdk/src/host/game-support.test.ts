@@ -98,6 +98,16 @@ describe('a game read from its support.json', () => {
             'README.md': TOP,
         });
 
+    it("SUPPORT-51: a record's count is held to what the pack shows", () => {
+        const file = sampleFile();
+        /* the sample pack has no side quest, so none says what it gives */
+        const count = { have: 3, of: 3 };
+        const entry = { state: 'yes' as const, seen: 'a run', count };
+        const claims = { ...file, features: { ...file.features, 'missions.rewards': entry } };
+        const { problems } = verify(fileFolder(claims), true);
+        expect(problems.join()).toContain('missions.rewards says it has 3, but the code finds 0');
+    });
+
     it('SUPPORT-01: needs no YAML on the README, and agrees with the code it is checked against', () => {
         const folder = fileFolder();
         const { problems, entries } = verify(folder, true);

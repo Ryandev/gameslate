@@ -207,7 +207,7 @@ mark means is written in the ticket's tables; this part is the code that counts 
   `map.rotate`), and `countedMarks` marks each `yes`: a builder cannot mark them otherwise unseen. A record's
   `no` there is a note.
 - _SUPPORT-42 (not built: #1284 step 3) The 17 ids a built map settles are counted from a file of counts the build writes._
-- _SUPPORT-43 (not built: #1284 step 4) A game declares its own totals, with their source, so a short list cannot pass as the whole.
+- _SUPPORT-43 (not built: #1284 step 4) The marks of the 66 read the totals a record declares (SUPPORT-49 has the place for them).
   Until then `chat.hints` (its hints are a registry file, not the pack) and the ids that need a total are not counted._
 
 ## The full list (#1346)
@@ -240,4 +240,21 @@ and the cut-offs stay the maintainer's.
   lists included (a kind of manual page, a kind of picture). Each field is named by a feature of the
   full list or stands on the exempt list (`testing/exempt-fields.ts`) with a reason, never both. A
   field nobody named fails the test by its path; so does a name whose field is gone, and a kind of
-  schema the test can't read.
+  schema the test can't read. Each exempt field is written out. A whole level is left out only when it
+  is geometry or how a file is written, with its reason and the number of fields it has: one more
+  there fails the test.
+- **SUPPORT-49** An entry can carry its count: how many there are, of how many, where the game's own
+  total comes from, and the missing ones by name (each, or at least ten of a wide gap). The state can't
+  claim more than the count allows by SUPPORT-38's shares. While nobody knows the game's total the
+  count has none, reads "Mabel has 28, the game's total isn't known", and is a half at most. A yes on
+  a share of the game's own total needs the total and its source: in a record with `featureList: 2`,
+  and for any of the 31. A yes on one of the 66 in an older record is left as it is.
+- **SUPPORT-50** `countFullList` (sdk) counts what a pack and its built maps show, and names what is
+  missing. A picture counts when the app would find it: the Map, a card and the count ask one function
+  (`map/pin-picture.ts`). With no built maps, what needs them is not counted, never "none".
+- **SUPPORT-51** The support check compares a record's counts, and its marks on the 31, with what the
+  code finds in the pack: a wrong number, a total below what Mabel itself lists, or a mark above the
+  count is refused. For the 66 of an older record with no count it is a note, as in SUPPORT-40.
+- **SUPPORT-52** `mabel-plugin open-list` prints what a game doesn't have yet, feature by feature: how
+  many, the missing ones by name, what needs the game's total found, what an unanswered one can say,
+  and any mark that is higher than the code finds. With `--maps` it counts the built maps too. The build and add-game skills start from it.

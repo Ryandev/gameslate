@@ -14,6 +14,8 @@ export * from './addresses.js';
 export * from './udp-ports.js';
 export * from './game-support.js';
 export * from './move-support.js';
+export * from './built-game.js';
+export * from './open-list.js';
 export * from './wasm-host.js';
 export * from './validate.js';
 export * from './overlap.js';

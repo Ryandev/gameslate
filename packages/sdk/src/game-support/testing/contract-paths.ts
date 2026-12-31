@@ -107,6 +107,10 @@ function covers(name: string, path: string): boolean {
     return false;
 }
 
+/** The paths a name stands for: more than one only for a name with a star. */
+export const coveredBy = (name: string, paths: readonly string[]): string[] =>
+    paths.filter(p => covers(name, p));
+
 export interface FieldFaults {
     /** paths no feature names and nothing exempts */
     unnamed: string[];
