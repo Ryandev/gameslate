@@ -4,5 +4,6 @@
  * the Node half: QuickJS loaded from disk and the watchdog for plugin WebAssembly.
  */
 export * from './live-sandbox-core.js';
+export { PluginLimits } from './plugin-limits.js';
 export * from './sandbox-limits.js';
 export { loadQuickJs } from './quickjs-guest.js';

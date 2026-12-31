@@ -90,7 +90,9 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   it loads, its other games open, and the sandboxes made at the start are counted, and none was. The
   games listed are the same with one game and with sixty._
 - _GAMECODE-08 (not built) A one-file plugin loads, is refused and runs just as it did. Held by: today's
-  loader, sandbox and problem tests, unchanged._
+  loader, sandbox and problem tests, unchanged (`packages/sdk/src/host/live-sandbox.test.ts`,
+  `sandbox-bounds.test.ts`, `problem-records.test.ts`, `restart-budget.test.ts`,
+  `read-budget.test.ts`, and `packages/daemon/src/plugins/*.test.ts`)._
 
 ## Opening a game
 
@@ -136,17 +138,24 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
 
 ## Budgets
 
-- _GAMECODE-18 (not built) The restart budget (REPORTS-55), the memory read budget and the remembered
-  failures belong to the plugin and live outside its sandboxes: closing a game and opening it again, or
-  opening another, renews none of them. Held by: the budget tests of today, each run again with the
-  sandbox closed and reopened between two calls, and with the reads shared by two games._
+- **GAMECODE-18** The restart budget (REPORTS-55), the memory read budget and the remembered
+  failures belong to the plugin and live outside its sandboxes (`PluginLimits`, handed to each
+  sandbox): closing a game and opening it again, or opening another, renews none of them. Held by:
+  `packages/sdk/src/host/plugin-limits.test.ts`, the read budget, the restart budget and the
+  remembered failure each run with the sandbox closed and another opened between two calls, and the
+  reads shared by two sandboxes open at once. A restart of one sandbox still gives the plugin a fresh
+  read budget, as a restart does today.
 - _GAMECODE-19 (not built) A plugin's open games together get what one plugin gets today: at most two
   open, 16 MB of memory each (32 MB in all). The one used longest ago is closed for a third, never one
   being read; with two being read, a third isn't opened, and the log says why. Held by: the third open in
   each case, and a guest that fills its memory at 16 MB._
-- _GAMECODE-20 (not built) The memory of WebAssembly modules is capped for the plugin, not for each
-  sandbox: two open games together get no more than one plugin gets today. Held by: two games whose
-  modules together pass the cap, each under it alone._
+- _GAMECODE-20 (not built: only the cap's place is built, in `PluginLimits`, held by the test
+  "the WebAssembly cap: a sandbox caps its WebAssembly memory at what the plugin limits say" in
+  `packages/sdk/src/host/plugin-limits.test.ts`; the cap is still each module's own, and a sum over
+  two sandboxes would change what one sandbox with several modules gets today) The memory of
+  WebAssembly modules is capped for the plugin, not for each sandbox: two open games together get no
+  more than one plugin gets today. Held by: two games whose modules together pass the cap, each under
+  it alone._
 - _GAMECODE-21 (not built) A problem record names the game by its manifest id, in the field it has already,
   and a line of the code by game and line number, never by the plugin's file name. Held by: a fault in the second of two
   games, and a report whose text holds no `live.file`._
