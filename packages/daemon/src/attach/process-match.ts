@@ -1,11 +1,15 @@
 import path from 'node:path';
-import { plainPluginText, type ProgramSystem, type ReaderReason } from '@mabelguide/sdk';
+import {
+    plainPluginText,
+    type ProgramSystem,
+    type ReaderReason,
+    type SourceFacts,
+} from '@mabelguide/sdk';
 import {
     currentOs,
     PLATFORMS,
     processesOf,
     type ConsoleImage,
-    type GamePlugin,
     type Platform,
 } from '@mabelguide/sources';
 import type { PinnedSource } from '../config/build-pins.js';
@@ -34,11 +38,17 @@ export const UNSUPPORTED_EXECUTABLE_SENTENCE = "Mabel can't read this version of
  * most 300 characters (SHELL-43): the plugin's words are hostile, so the core cleans them here,
  * once, before any screen or log holds them. */
 export function knownUnsupported(
-    plugins: readonly GamePlugin[],
+    plugins: readonly (SourceFacts & { pluginId?: string })[],
     exeName: string,
 ): string | undefined {
     const lower = exeName.toLowerCase();
     for (const plugin of plugins) {
+        /* a plugin can't call another's game unsupported (GAMECODE-06): a program another loaded
+         * plugin names is that plugin's to read */
+        const another = plugins.some(
+            q => (q.pluginId ?? '') !== (plugin.pluginId ?? '') && isHinted(q, exeName),
+        );
+        if (another) continue;
         const hit = plugin.unsupportedExecutables?.find(u => u.executable.toLowerCase() === lower);
         if (hit) return plainPluginText(hit.reason) ?? UNSUPPORTED_EXECUTABLE_SENTENCE;
     }

@@ -74,13 +74,18 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   opens such files, is refused, by the build and by the core. A core from before says "This plugin needs
   a newer Mabel" (SETTINGS-66, SETTINGS-147) and keeps the version it has. Held by: the schema's test,
   and `minSdkProblemOfRaw` asked as sdk 0.58.0 (Mabel 2.5.0) about a built plugin by game._
-- _GAMECODE-05 (not built) The facts are plugin text and have a most, in the schema: 100 games a plugin;
+- _GAMECODE-05 (not built: the most are in the schema, `SourceFactsSchema` and `PluginFactsSchema`, held
+  by `packages/sdk/src/host/source-facts.test.ts`; the test that every pinned manifest passes waits for
+  the manifest's facts) The facts are plugin text and have a most, in the schema: 100 games a plugin;
   for a game 20 sources, 20 `unsupportedExecutables`, a program name of 100 characters and a reason of
   300. Proposed numbers, to be checked against every pinned plugin before they are set. Held by: a row at
   each most and one past it, and a test that every pinned manifest passes._
-- _GAMECODE-06 (not built) A plugin's `unsupportedExecutables` entry is ignored for a program another
-  loaded plugin reads, so that no plugin can call another's game unsupported. This holds for one-file
-  plugins too. Held by: two plugins, one reading a program and one refusing it, loaded in both orders._
+- **GAMECODE-06** A plugin's `unsupportedExecutables` entry is ignored for a program another
+  loaded plugin reads (names in its `executableHints`), so that no plugin can call another's game
+  unsupported. This holds for one-file plugins too. The readers of a running game take a source's facts
+  from one type (`SourceFacts`), which needs no sandbox and is filled from `describe` for now. Held by:
+  `source-facts-readers.test.ts` ("GAMECODE-06: …"): two plugins, one reading a program and one
+  refusing it, in both orders, through `knownUnsupported` and `matchElfProgram`.
 
 ## At start
 

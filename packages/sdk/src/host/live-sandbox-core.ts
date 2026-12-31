@@ -15,7 +15,8 @@ import {
     type PackViews,
     type SandboxDescription,
     type SandboxMemoryInfo,
-    type SandboxSource,
+    PluginFactsSchema,
+    type SourceFacts,
 } from '../index.js';
 import {
     UNREAD_POSITION_LOG,
@@ -200,7 +201,7 @@ export class PluginSandbox {
     module(description: SandboxDescription): PluginModule {
         return {
             id: description.id,
-            sources: description.sources.map(s => this.source(s)),
+            sources: PluginFactsSchema.parse(description.sources).map(f => this.source(f)),
             packs: description.packs.map(data => this.pack(data)),
         };
     }
@@ -259,18 +260,10 @@ export class PluginSandbox {
         this.onProblem(problemOf(fault, at, path), fault.said, at.call);
     }
 
-    private source(s: SandboxSource): GamePlugin {
+    private source(facts: SourceFacts): GamePlugin {
         return {
-            gameId: s.gameId,
-            stateSchemaVersion: s.stateSchemaVersion,
-            capabilities: s.capabilities,
-            supportedBuildIds: new Map(s.supportedBuildIds),
-            executableHints: s.executableHints,
-            ...(s.wrapperMayOmit ? { wrapperMayOmit: s.wrapperMayOmit } : {}),
-            ...(s.unsupportedExecutables
-                ? { unsupportedExecutables: s.unsupportedExecutables }
-                : {}),
-            createSession: memory => this.createSession(s.gameId, memory),
+            ...facts,
+            createSession: memory => this.createSession(facts.gameId, memory),
             switchedOff: () => this.switchedOff(),
         };
     }

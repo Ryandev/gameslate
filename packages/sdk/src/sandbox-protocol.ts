@@ -57,6 +57,59 @@ export const SandboxSourceSchema = z.object({
 });
 export type SandboxSource = z.infer<typeof SandboxSourceSchema>;
 
+/**
+ * The most a plugin's facts may hold (GAMECODE-05). Facts are plugin text, read before any of its
+ * code runs: the numbers are proposed and not yet checked against every pinned plugin.
+ */
+export const SOURCE_FACTS_LIMITS = {
+    gamesPerPlugin: 100,
+    sourcesPerGame: 20,
+    unsupportedExecutablesPerSource: 20,
+    programChars: 100,
+    reasonChars: 300,
+} as const;
+
+/**
+ * What a source says of itself without running: the facts the readers find a running game by
+ * (builds, program names, what a launch wrapper may leave out). It holds no code and needs no
+ * sandbox; for now it is filled from the plugin's `describe`. The one type of the readers.
+ */
+export const SourceFactsSchema = SandboxSourceSchema.extend({
+    executableHints: z.array(z.string()).readonly(),
+    unsupportedExecutables: z
+        .array(
+            z.object({
+                executable: z.string().max(SOURCE_FACTS_LIMITS.programChars),
+                reason: z.string().max(SOURCE_FACTS_LIMITS.reasonChars),
+            }),
+        )
+        .max(SOURCE_FACTS_LIMITS.unsupportedExecutablesPerSource)
+        .readonly()
+        .optional(),
+}).transform(s => {
+    const supportedBuildIds: ReadonlyMap<string, SandboxSource['supportedBuildIds'][number][1]> =
+        new Map(s.supportedBuildIds);
+    return { ...s, supportedBuildIds };
+});
+export type SourceFacts = z.output<typeof SourceFactsSchema>;
+
+/** A plugin's sources' facts: at most 100 games, and 20 sources for a game (GAMECODE-05). */
+export const PluginFactsSchema = z.array(SourceFactsSchema).superRefine((sources, ctx) => {
+    const perGame = new Map<string, number>();
+    for (const s of sources) perGame.set(s.gameId, (perGame.get(s.gameId) ?? 0) + 1);
+    if (perGame.size > SOURCE_FACTS_LIMITS.gamesPerPlugin)
+        ctx.addIssue({
+            code: 'custom',
+            message: `${perGame.size} games, at most ${SOURCE_FACTS_LIMITS.gamesPerPlugin}`,
+        });
+    for (const [gameId, n] of perGame)
+        if (n > SOURCE_FACTS_LIMITS.sourcesPerGame)
+            ctx.addIssue({
+                code: 'custom',
+                message: `${gameId} has ${n} sources, at most ${SOURCE_FACTS_LIMITS.sourcesPerGame}`,
+            });
+});
+
 export const SandboxDescriptionSchema = z.object({
     id: z.string().min(1),
     packs: z.array(PackDataSchema),
