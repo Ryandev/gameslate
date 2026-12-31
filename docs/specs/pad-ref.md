@@ -20,7 +20,7 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (PADREF-01 to 11 
   "D-pad". (The sdk's pads say both: PADREF-16.)
 - **PADREF-04** No line crosses another line or another button, and no text lies over the
   drawing, from the pads' data (a unit test on the drawn geometry) and on the drawn page
-  (`tools/ui-check-pad.mjs`, PADREF-31).
+  (`tools/ui-check-pad.mjs`, PADREF-31; every pad with every button in use: `ui-check-pad-phone.mjs`).
 - **PADREF-05** The picture's text is at least 14 px, tap areas at least 44 px: the labels, rows
   and areas are padded to 44, a letter drawn on the pad is sized up so it is 14 px once the pad is
   scaled, and on a phone the pad takes the card's whole width (PADREF-29).

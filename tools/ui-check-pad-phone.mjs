@@ -33,7 +33,7 @@ import {
 } from './ui-check-pad-box.mjs';
 import { builtStylesheet } from './ui-check-built-css.mjs';
 import { checkTextOnGold } from './ui-check-theme.mjs';
-import { measureWholePad, padPageProblems } from './ui-check-pad.mjs';
+import { measurePad, measureWholePad, padPageProblems } from './ui-check-pad.mjs';
 import { measureOutlines, outlineProblems } from './ui-check-pad-outlines.mjs';
 import { bundle } from './ui-check-pad-phone-entry.mjs';
 
@@ -156,6 +156,25 @@ async function checkOutlines(opts, failures) {
     await page.close();
 }
 
+/** Every pad with every button in use: no line crosses another or runs through a button (PADREF-04).
+ * The demo's games draw only some of the pads, and only the buttons they use. */
+async function checkEveryLine(opts, failures) {
+    const page = await openPage(opts);
+    for (const pad of await page.evaluate(() => window.PAD_IDS)) {
+        await page.evaluate(id => {
+            const root = document.getElementById('root');
+            root.innerHTML = '<div></div>';
+            window.mountAll(root.firstElementChild, id);
+        }, pad);
+        await page.waitForSelector('.pad-board .pad-line', { state: 'attached' });
+        const measured = await page.evaluate(measurePad, 0);
+        if (measured.lines.length < 8)
+            failures.push(`${pad} pad: ${measured.lines.length} lines measured, wanted 8 or more`);
+        for (const p of padPageProblems(measured)) failures.push(`${pad} pad, all in use: ${p}`);
+    }
+    await page.close();
+}
+
 /** The pad at one size: both sets tapped, the words checked, a picture when asked. */
 async function checkSize(opts, failures) {
     const { size, theme, shots } = opts;
@@ -206,6 +225,10 @@ async function main() {
                 );
         for (const theme of [...THEMES, { name: "a manual's paper", paper: true }])
             await checkOutlines({ browser, size: SIZES[1], theme, sheet, script }, failures);
+        await checkEveryLine(
+            { browser, size: SIZES[1], theme: THEMES[0], sheet, script },
+            failures,
+        );
     } finally {
         await browser.close();
     }

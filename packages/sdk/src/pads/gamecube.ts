@@ -180,10 +180,7 @@ export const GAMECUBE_PAD: Pad = {
             x: 304.5,
             y: 112,
             side: 'right',
-            route: [
-                [330.5, 88],
-                [402, 88],
-            ],
+            route: [[402, 112]],
             hit: { cx: 299.5, cy: 101, r: 28 },
             layer: 'front',
             shapes: [
@@ -256,8 +253,8 @@ export const GAMECUBE_PAD: Pad = {
             y: 174,
             side: 'right',
             route: [
-                [292.5, 208],
-                [402, 208],
+                [290.5, 201],
+                [402, 201],
             ],
             hit: { cx: 263.5, cy: 181, r: 28 },
             layer: 'front',
