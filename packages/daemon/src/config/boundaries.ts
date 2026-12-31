@@ -33,6 +33,8 @@ export const DaemonConfigFileSchema = z.object({
     /** Settings' "Let other devices on this network connect"; absent is off
      * (docs/specs/network-access.md) */
     lanAccess: z.boolean().optional(),
+    /** Settings → Plugins' "Check for plugin updates"; absent is on (PLUGINS-21) */
+    checkForPluginUpdates: z.boolean().optional(),
 });
 export type DaemonConfigFile = z.infer<typeof DaemonConfigFileSchema>;
 

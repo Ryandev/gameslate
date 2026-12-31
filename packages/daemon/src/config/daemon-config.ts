@@ -39,3 +39,18 @@ export function saveLanAccess(configDir: string, lan: boolean): void {
         mode: 0o600,
     });
 }
+
+/** Settings → Plugins' "Check for plugin updates": on unless the player turned it off
+ * (PLUGINS-21). The row that changes it is PLUGINS-96. */
+export const pluginUpdateChecksOn = (config: DaemonConfigFile): boolean =>
+    config.checkForPluginUpdates ?? true;
+
+/** The same, read from config.json now, so a change made while Mabel runs counts at the next ask.
+ * No file: on. A file that can't be read throws (the daemon's start refuses it too). */
+export function pluginUpdateChecksOnAt(configDir: string): boolean {
+    const cfgPath = path.join(configDir, 'config.json');
+    if (!fs.existsSync(cfgPath)) return true;
+    return pluginUpdateChecksOn(
+        DaemonConfigFileSchema.parse(JSON.parse(fs.readFileSync(cfgPath, 'utf8'))),
+    );
+}

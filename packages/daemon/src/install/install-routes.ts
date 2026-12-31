@@ -5,6 +5,7 @@ import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import { readRequestBody } from '../config/boundaries.js';
 import type { Route } from '../http/routes.js';
 import { FirstStartInstall, type RetryClock } from './first-start.js';
+import type { PluginListChecker } from '../plugin-list/list-checker.js';
 import type { PluginInstaller } from './installer.js';
 import { tryAgainRoute } from './try-again-route.js';
 import { monotonicMs } from '@mabelguide/sources';
@@ -84,11 +85,29 @@ export class InstallRoutes {
 
     readonly firstStart: FirstStartInstall | null;
 
+    /** Asked when the cog opens and after the start's choice is read (PLUGINS-21); none asks
+     * nothing. Set once by whatever wires the checker, which needs the installer first. */
+    listChecker: Pick<PluginListChecker, 'check'> | null = null;
+
     /** Reads the choice and installs it in the background; the start never waits for it or fails
      * on it (PLUGINS-64). */
     startFirstStart(): void {
+        /* the list is asked for once the choice is known, since a wanted install lets it be asked */
+        const afterChoice = () => this.askList('start');
+        if (this.firstStart === null) return afterChoice();
         /* the install reports each failure at its plugin and never rejects (first-start.ts) */
-        void this.firstStart?.start();
+        void this.firstStart.start(afterChoice);
+    }
+
+    /* the check decides by PLUGINS-21 whether this moment asks; a failure is logged, never the
+     * moment's own failure */
+    private askList(moment: 'start' | 'settings-opened'): void {
+        this.listChecker?.check(moment).catch((e: unknown) => {
+            /* Reported: logged on the PC; the next moment asks again */
+            console.error(
+                `[plugins] the plugin list: ${e instanceof Error ? e.message : String(e)}`,
+            );
+        });
     }
 
     /** The daemon is stopping: no timer is left and no further plugin is tried. */
@@ -98,6 +117,7 @@ export class InstallRoutes {
 
     /** Re-reads the manifest URLs unless that was done within the last minute. */
     private async checkSoon(): Promise<unknown> {
+        this.askList('settings-opened');
         if (this.now() - this.lastCheckAt >= CHECK_THROTTLE_MS) {
             this.lastCheckAt = this.now();
             await this.installer.checkForUpdates();

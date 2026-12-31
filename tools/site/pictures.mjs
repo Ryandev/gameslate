@@ -1,9 +1,9 @@
 /*
  * The pictures in a game's gallery (docs/specs/site.md, SITE-26). Doom's are Freedoom, taken from the
- * demo at build. Any other game's come from a folder with a `pictures.json`, which is not in the
- * repository: `MABEL_SITE_PICTURES` names it for a look on this machine. A view with no
- * picture gets no page, and a game with none gets no gallery. The folder the published site is built
- * with holds the tabs' pictures alone (SITE-38), so no list, and no gallery but Doom's.
+ * demo at build. Any other game's come from the folder `MABEL_SITE_PICTURES` names, with a
+ * `pictures.json`: fetch-tab-pictures.mjs fills it for the published site (SITE-38). A picture whose
+ * file the folder lacks is left out; a view with no picture gets no page, and a game with none gets no
+ * gallery.
  *
  *   { "<gameId>": { "credit": "…", "game": { "file": "x.webp", "alt": "…" },
  *       "map": { "tablet": { "file", "alt" }, "phone": { "file", "alt" } }, "items": …, … } }
@@ -65,14 +65,22 @@ export function readPictures(folder = picturesFolder()) {
             throw new Error(
                 `pictures.json: ${JSON.stringify(p)} needs a file name and an alt text`,
             );
-        return { src: `pictures/${p.file}`, alt: p.alt };
+        if (fs.existsSync(path.join(folder, p.file)))
+            return { src: `pictures/${p.file}`, alt: p.alt };
+        console.warn(`left out of the site: ${folder} has no ${p.file}`);
+        return undefined;
     };
-    const games = Object.entries(listed).map(([id, g]) => {
+    const viewsOf = g =>
+        VIEWS.map(([v]) => [
+            v,
+            { tablet: picture(g[v]?.tablet), phone: picture(g[v]?.phone) },
+        ]).filter(([, { tablet, phone }]) => tablet || phone);
+    const games = Object.entries(listed).flatMap(([id, g]) => {
         if (!g.credit) throw new Error(`pictures.json: ${id} has no credit`);
-        const views = VIEWS.flatMap(([v]) =>
-            g[v] ? [[v, { tablet: picture(g[v].tablet), phone: picture(g[v].phone) }]] : [],
-        );
-        return [id, { credit: g.credit, game: picture(g.game), ...Object.fromEntries(views) }];
+        const game = picture(g.game);
+        const views = viewsOf(g);
+        if (!game && views.length === 0) return [];
+        return [[id, { credit: g.credit, game, ...Object.fromEntries(views) }]];
     });
     return { ...FREEDOOM, ...Object.fromEntries(games) };
 }

@@ -152,6 +152,44 @@ describe('plugin-claude-sync: the core copies', () => {
         expect(read(repo, '.mailmap')).toBe('nobody\n');
     });
 
+    it("TEMPLATE-27: a repo's standing lists sit in its own held-marks.ts, so a sync keeps them and brings the tests up to date", () => {
+        const template = path.join(ROOT, 'packages/sdk/template');
+        const held = read(template, 'plugin/held-marks.ts');
+        expect(held).toContain('GAMES_WITHOUT_CAVEATS');
+        expect(held).toContain('MARKS_NOT_HELD_YET');
+        for (const file of ['plugin/caveats.test.ts', 'plugin/marks-held.test.ts']) {
+            const text = read(template, file);
+            expect(text).not.toMatch(
+                /(?:const|let)\s+(?:GAMES_WITHOUT_CAVEATS|MARKS_NOT_HELD_YET)\b/,
+            );
+            expect(text).toContain("from './held-marks.js'");
+        }
+        const filled = held
+            .replace(/(GAMES_WITHOUT_CAVEATS[^\n]*\[\n)/, "$1    'old-game',\n")
+            .replace(/(MARKS_NOT_HELD_YET[^\n]*\[\n)/, "$1    'old-pack',\n");
+        expect(filled).not.toBe(held);
+        const repo = path.join(mk(), 'mabelguide-x');
+        write(repo, 'plugin/manifest.json', '{}');
+        write(repo, 'plugin/held-marks.ts', filled);
+        const tests = CORE_COPIES.filter(([file]) =>
+            ['plugin/caveats.test.ts', 'plugin/marks-held.test.ts'].includes(file),
+        );
+        expect(tests).toHaveLength(2);
+        const result = syncRepo({
+            repo,
+            templateDir: template,
+            parts: [copiesPart({ base: ROOT, copies: tests, earlierOf: () => [] })],
+            earlierOf: () => [],
+            write: true,
+            commit: undefined,
+            companions: [['plugin/held-marks.ts', 'plugin/held-marks.ts']],
+        });
+        expect(read(repo, 'plugin/held-marks.ts')).toBe(filled);
+        for (const [file, core] of tests) expect(read(repo, file)).toBe(read(ROOT, core));
+        expect(result.lines.filter(l => l.includes('held-marks'))).toEqual([]);
+        expect(result.stale).toBe(0);
+    });
+
     it('PCSYNC-10: --repo names the folders to sync, a worktree included, and refuses a non-plugin', () => {
         const repo = path.join(mk(), 'mabelguide-x-wt');
         write(repo, 'plugin/manifest.json', '{}');
