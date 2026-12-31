@@ -176,14 +176,14 @@
         {
             "id": "gamecube",
             "repo": "mabelguide/mabelguide-gamecube",
-            "version": "0.10.0",
-            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.10.0/gamecube-0.10.0.zip",
-            "sha256": "5bbe6586e974742fc0dd846e89f8f62fb9ffba75d3994973a8ff2246c01d9fe9",
+            "version": "0.10.1",
+            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.10.1/gamecube-0.10.1.zip",
+            "sha256": "6c7a07c8349b434e9d0fdf3e03acc2bf2cac64ce275e68a469a146b68f4f14c4",
             "manifest": {
                 "id": "gamecube",
                 "name": "GameCube",
                 "author": "Ryandev",
-                "version": "0.10.0",
+                "version": "0.10.1",
                 "minSdk": "0.46.0",
                 "sdkApi": 5,
                 "credits": [
@@ -447,7 +447,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "e2f3a4cf234692bdcf0f03734fbe627e4cf13a43e4b33bf979b6d9b4d54ba639"
+                    "sha256": "d2773e64d8de2f9fbecdcb1396499df32f592f562e5060f70a673a159b022381"
                 },
                 "wasm": [
                     {
@@ -1700,14 +1700,14 @@
         {
             "id": "ps1",
             "repo": "mabelguide/mabelguide-ps1",
-            "version": "0.17.0",
-            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.17.0/ps1-0.17.0.zip",
-            "sha256": "5f577eeab962f57eee27e865b8db6c0a371b5ca03e5d30492ebe926f8b0c5ef4",
+            "version": "0.18.0",
+            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.18.0/ps1-0.18.0.zip",
+            "sha256": "26d63413d517c30b34e73e43adb5f30632a18ad751782fc492facf256fde8c8b",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.17.0",
+                "version": "0.18.0",
                 "sdkApi": 5,
                 "minSdk": "0.59.0",
                 "games": [
@@ -2391,11 +2391,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "5b3f57c478b1a3ed5659a9b37a7b8d2956454c74728e8c5f174bda654bd9c8d6"
+                    "sha256": "5adcc4ba709769e22aa29443868462304ef43a7b409ce02b3a74b2e73b987cb6"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "865b73f740e4c8f9d90a4da31148df71d4d6d03695afe8204f6f084060e661a4"
+                    "sha256": "f168c3f38ee1d5df1d2785f30c785b9bcb718d64d55c10dd17621acf1183c404"
                 }
             }
         },
