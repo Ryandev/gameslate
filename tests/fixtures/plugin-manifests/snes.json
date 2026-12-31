@@ -2,7 +2,7 @@
     "id": "snes",
     "name": "Super Nintendo",
     "author": "Ryandev",
-    "version": "0.5.0",
+    "version": "0.6.0",
     "sdkApi": 5,
     "minSdk": "0.61.0",
     "credits": [
@@ -142,7 +142,7 @@
         },
         {
             "id": "super-metroid",
-            "mapsSince": "0.5.0",
+            "mapsSince": "0.6.0",
             "title": "Super Metroid",
             "aliases": [
                 "sm"
@@ -308,10 +308,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "18829ab7edff45488d3bc27f3ea4c8f6442915d0232a33b5b285dc22d92daad8"
+        "sha256": "f698ff2098f3169888d70f54b928866fea32dba9719b65bf71430b9f63241224"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "75e1f1aec0a7587d5d43761eada14fd13ee0e873c61f1d2a8798a07265a0d680"
+        "sha256": "32e572624b68e794f87a7305509bcfec40c17a2681971191792d8d7624f89a03"
     }
 }
