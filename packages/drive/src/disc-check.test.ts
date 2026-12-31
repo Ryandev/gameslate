@@ -234,6 +234,15 @@ function withFileAt60(sectors: Buffer[], sound = false): Buffer[] {
     writeRepairCodes(root);
     return sectors;
 }
+/** The closing gap as some discs have it: blank video sectors with their optional checksum filled in. */
+function closeWithChecksums(sectors: Buffer[]): void {
+    for (const s of sectors.slice(-GAP_SECTORS)) {
+        s.fill(0, 16);
+        s.writeUInt8(0x20, 18);
+        s.writeUInt8(0x20, 22);
+        writeSum(s, 'form2', dataSum(s, 'form2'));
+    }
+}
 const image = (sectors: Buffer[], name = 'game.bin') => written(Buffer.concat(sectors), name);
 
 describe('drive disc-check on a PlayStation disc', () => {
@@ -250,7 +259,22 @@ describe('drive disc-check on a PlayStation disc', () => {
         [
             'its end missing',
             d => d.slice(0, 50),
+            'NOT CHECKED: it is 14 sectors short of the 64 the disc states, and no file lies past its end: nothing says what the missing ones held; give the cue sheet if the sound is in other files',
+        ],
+        [
+            'its end and a file with it missing',
+            d => withFileAt60(d).slice(0, 62),
+            'WRONG: 2 sectors fewer than the 64 the disc states',
+        ],
+        [
+            'its end missing and damaged data',
+            d => (at(d, 40).writeUInt8(77, 700), d.slice(0, 50)),
             'WRONG: 14 sectors fewer than the 64 the disc states',
+        ],
+        [
+            'closing sectors missing after blank ones that carry a checksum',
+            d => (closeWithChecksums(d), d.slice(0, 63)),
+            'NOT CHECKED: it is 1 sectors short of the 64 the disc states',
         ],
         [
             'its last half blank',
@@ -323,13 +347,31 @@ describe('drive disc-check on a PlayStation disc', () => {
     it('TEMPLATE-26: puts missing blank closing sectors back for the sums to look up', async () => {
         const { code, text, last } = await said(image(wholeDisc().slice(0, 63)));
         expect(code).toBe(0);
-        expect(last).toContain('it is 1 sectors short of the 64 the disc states');
+        expect(last).toContain(
+            'it is 1 sectors short of the 64 the disc states. It ends in blank sectors and no file lies past its end, so the missing ones may be blank too; the sums to look up take them as blank',
+        );
         expect(text).toContain(
             `to look up, with the standard repair codes: ${sha1(Buffer.concat(wholeDisc()))}`,
         );
         const cut = await said(image(wholeDisc().slice(0, 61)));
         expect(cut.code).toBe(1);
         expect((await said(image(wholeDisc({ stated: 215 })))).code).toBe(1);
+    });
+
+    it('TEMPLATE-26: gives a silent sound track’s lead-in as a likely reason, not a fact', async () => {
+        const silent = Array.from({ length: 100 }, () => Buffer.alloc(SECTOR));
+        const track = await said(image([...wholeDisc({ stated: 314 }), ...silent]));
+        expect(track.code).toBe(1);
+        expect(track.text).not.toContain('WRONG');
+        expect(track.text).toContain(
+            'NOT CHECKED: it is 150 sectors short of the 314 the disc states',
+        );
+        expect(track.text).toContain(
+            'a likely reason is a silent sound track whose two-second lead-in the rip left out',
+        );
+        const other = await said(image([...wholeDisc({ stated: 313 }), ...silent]));
+        expect(other.text).toContain('NOT CHECKED: it is 149 sectors short of the 313');
+        expect(other.text).not.toContain('likely reason');
     });
 
     it('TEMPLATE-26: a sector that lost its header is in every sum, as the file holds it', async () => {

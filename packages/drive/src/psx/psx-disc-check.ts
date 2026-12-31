@@ -32,6 +32,7 @@ const SECTORS_NAMED = 12;
 /* a data track closes with two seconds of blank sectors, and a rip can leave out the last of them:
  * a Suikoden copy lacks 3, and matches the published disc once they are put back (2026-12-31) */
 const CLOSING_GAP_SECTORS = 150;
+const LEAD_IN_SECTORS = 150;
 
 type Sums = Record<'copy' | 'track' | 'cleared' | 'repaired' | 'both', Hash>;
 
@@ -118,44 +119,64 @@ const named = (what: string, sectors: readonly number[]): string[] =>
               `${what}: ${sectors.length} (${sectors.slice(0, SECTORS_NAMED).join(' ')}${sectors.length > SECTORS_NAMED ? ' …' : ''})`,
           ]
         : [];
+const isSilent = (counts: Counts): boolean =>
+    counts.sound > 0 && counts.blankSound === counts.sound;
 const when = (holds: boolean, text: string): string[] => (holds ? [text] : []);
 
-/** The copy's length beside what the disc says of itself. */
+/* why a copy can be short with nothing else wrong; none of it is known, only likely */
+const whyShort = (short: number, counts: Counts): string[] => [
+    ...when(
+        short === LEAD_IN_SECTORS && isSilent(counts),
+        'a likely reason is a silent sound track whose two-second lead-in the rip left out',
+    ),
+    ...when(counts.sound === 0, 'give the cue sheet if the sound is in other files'),
+];
+
+interface Length {
+    wrong: string[];
+    notChecked: string[];
+    notes: string[];
+    closingMissing: number;
+}
+
+/** The copy's length beside what the disc says of itself; `faults` is whether anything else is wrong. */
 function lengthOf(
     sectors: number,
     extent: PsxDiscExtent | null,
-    { otherFiles, endsBlank }: { otherFiles: number; endsBlank: boolean },
-): { wrong: string[]; notChecked: string[]; notes: string[]; closingMissing: number } {
+    seen: { otherFiles: number; endsBlank: boolean; faults: boolean; counts: Counts },
+): Length {
+    const none: Length = { wrong: [], notChecked: [], notes: [], closingMissing: 0 };
     if (!extent || extent.volumeSectors === 0)
         return {
-            wrong: [],
+            ...none,
             notChecked: [
                 "the disc's own size or its folders can't be read, so nothing says what may be missing",
             ],
-            notes: [],
-            closingMissing: 0,
         };
     const { volumeSectors: stated, filesEnd } = extent;
-    const short = otherFiles > 0 ? 0 : stated - sectors;
-    const isGap = short > 0 && short <= CLOSING_GAP_SECTORS && endsBlank && filesEnd <= sectors;
-    return {
-        wrong: [
-            ...when(
-                short > 0 && !isGap,
-                `${short} sectors fewer than the ${stated} the disc states`,
-            ),
-            ...when(
-                filesEnd > sectors,
-                `a file on the disc ends at sector ${filesEnd}, past the ${sectors} this copy holds`,
-            ),
-        ],
-        notChecked: [],
-        notes: when(
-            isGap,
-            `it is ${short} sectors short of the ${stated} the disc states, all blank closing ones, which the sums to look up have put back`,
-        ),
-        closingMissing: isGap ? short : 0,
-    };
+    const short = seen.otherFiles > 0 ? 0 : stated - sectors;
+    const isFileLost = filesEnd > sectors;
+    const lost = when(
+        isFileLost,
+        `a file on the disc ends at sector ${filesEnd}, past the ${sectors} this copy holds`,
+    );
+    if (short <= 0) return { ...none, wrong: lost };
+    const shortOf = `it is ${short} sectors short of the ${stated} the disc states`;
+    if (!isFileLost && seen.endsBlank && short <= CLOSING_GAP_SECTORS)
+        return {
+            ...none,
+            notes: [
+                `${shortOf}. It ends in blank sectors and no file lies past its end, so the missing ones may be blank too; the sums to look up take them as blank`,
+            ],
+            closingMissing: short,
+        };
+    if (isFileLost || seen.faults)
+        return {
+            ...none,
+            wrong: [`${short} sectors fewer than the ${stated} the disc states`, ...lost],
+        };
+    const held = `${shortOf}, and no file lies past its end: nothing says what the missing ones held`;
+    return { ...none, notChecked: [[held, ...whyShort(short, seen.counts)].join('; ')] };
 }
 
 const checkedLine = (notes: readonly string[]): string =>
@@ -244,7 +265,18 @@ function reportOf(fd: number, otherFiles: number): DiscReport {
     );
     const dataEnd = dataEndOf(fd, sectors, extent);
     const { counts, sums, left, endsBlank } = lookThrough(fd, { size, dataEnd });
-    const length = lengthOf(sectors, extent, { otherFiles, endsBlank });
+    const faults = [
+        ...named('sectors with no data header', counts.noHeader),
+        ...named('sectors out of their place on the disc', counts.misplaced),
+        ...named("sectors whose data doesn't match their own checksum", counts.damaged),
+        ...when(left > 0, `the file ends ${left} bytes into a sector`),
+    ];
+    const length = lengthOf(sectors, extent, {
+        otherFiles,
+        endsBlank,
+        faults: faults.length > 0,
+        counts,
+    });
     for (let i = 0; i < length.closingMissing; i++) {
         /* the address is in neither of the sector's codes, so a blank one can be moved as it is */
         const blank = readSector(fd, sectors - 1);
@@ -254,18 +286,12 @@ function reportOf(fd: number, otherFiles: number): DiscReport {
     return {
         facts: factsOf(dataEnd, counts, sums),
         sha1: sums.copy.digest('hex'),
-        wrong: [
-            ...length.wrong,
-            ...named('sectors with no data header', counts.noHeader),
-            ...named('sectors out of their place on the disc', counts.misplaced),
-            ...named("sectors whose data doesn't match their own checksum", counts.damaged),
-            ...when(left > 0, `the file ends ${left} bytes into a sector`),
-        ],
+        wrong: [...length.wrong, ...faults],
         notChecked: [
             ...length.notChecked,
             ...named('sectors of another mode', counts.otherMode),
             ...when(
-                counts.sound > 0 && counts.blankSound === counts.sound,
+                isSilent(counts),
                 `${counts.sound} sectors after the data are all blank: a silent sound track, or a copy that lost its end`,
             ),
         ],
