@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { findSchemaUses } from './live-schemas.mjs';
 import { findUnboundedCalls } from './spread-limit.mjs';
 import { findTypeAssertions } from './type-assertions.mjs';
 import { renderLicences } from './third-party-licences.mjs';
@@ -91,13 +92,14 @@ const inputsOf = (srcDir, result) =>
 const contributorsOf = (srcDir, result) =>
     Object.values(result.metafile.outputs).flatMap(output =>
         Object.keys(output.inputs)
-            .filter(input => input !== SANDBOX_ENTRY)
+            /* by name: where the temp folder sits behind a symlink (macOS's /var), esbuild names the entry by a long relative path */
+            .filter(input => path.basename(input) !== SANDBOX_ENTRY)
             .map(input => path.resolve(srcDir, input)),
     );
 
 /* Bundles `contents`, a script in `srcDir`, as the sandbox takes it: into `outfile`, or with none only
  * to see that it would. The modules it read, and a report on each source check that failed. */
-async function bundleForSandbox({ srcDir, contents, outfile, alias }) {
+async function bundleForSandbox({ srcDir, contents, outfile, alias, live = false }) {
     const result = await esbuild.build({
         absWorkingDir: srcDir,
         stdin: {
@@ -120,7 +122,11 @@ async function bundleForSandbox({ srcDir, contents, outfile, alias }) {
     });
     const contributors = contributorsOf(srcDir, result);
     /* every source check runs before the build fails, so one build lists everything to fix */
-    const reports = [findUnboundedCalls, findTypeAssertions]
+    /* the sdk's schemas are refused in live code only: extraction jobs have sandboxes of their own */
+    const finds = live
+        ? [findUnboundedCalls, findTypeAssertions, findSchemaUses]
+        : [findUnboundedCalls, findTypeAssertions];
+    const reports = finds
         .map(find => find(contributors, path.dirname(srcDir)))
         .filter(report => report !== undefined);
     return { inputs: inputsOf(srcDir, result), reports };
@@ -133,7 +139,13 @@ async function buildSandboxed({ srcDir, entry, expose, outfile, alias }) {
         `import { ${expose} } from '@mabelguide/sdk/plugin';`,
         `${expose}(plugin);`,
     ];
-    const { inputs, reports } = await bundleForSandbox({ srcDir, contents, outfile, alias });
+    const { inputs, reports } = await bundleForSandbox({
+        srcDir,
+        contents,
+        outfile,
+        alias,
+        live: expose === 'exposeToHost',
+    });
     if (reports.length) throw new Error(reports.join('\n'));
     return inputs;
 }
