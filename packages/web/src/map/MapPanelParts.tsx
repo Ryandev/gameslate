@@ -41,6 +41,7 @@ import { GROUP_RADIUS_PX } from './numbered-pins.js';
 import { SpotPopover } from './SpotPopover.js';
 import { spotCardExtras } from './OpenMapButton.js';
 import { openPins, type MapPopovers } from '../hooks/useMapPopovers.js';
+import { playerWorldOn } from './room-units.js';
 import type { MapElements } from '../hooks/useMapRouting.js';
 import type { useMapView } from '../hooks/useMapView.js';
 import type { useVisiblePins } from '../hooks/useVisiblePins.js';
@@ -195,6 +196,29 @@ function heldContextFor(
         : null;
 }
 
+/** The nudge card; its metres are from the player as a world point, as the pins are (MAP-624). */
+function NudgeOverMap({
+    p,
+    playerLayer,
+    card,
+}: Pick<MapPartProps, 'p' | 'playerLayer'> & {
+    card: NonNullable<MapPartProps['p']['nudgeCard']>;
+}) {
+    const at = p.positionRef.current ?? p.gameState?.position;
+    return (
+        <NudgeCard
+            card={card}
+            trail={p.activeTrail?.trail ?? null}
+            position={playerWorldOn(playerLayer, at)}
+            unitsPerMeter={p.unitsPerMeter}
+            onTriggerWayfind={p.onTriggerWayfind}
+            onContinueNudgeInChat={p.onContinueNudgeInChat}
+            onUpgradeNudge={p.onUpgradeNudge}
+            onDismissNudgeCard={p.onDismissNudgeCard}
+        />
+    );
+}
+
 /** The nudge card, the note editor, or a pin's spot card: at most one shows. */
 export function MapPopoverLayer({
     p,
@@ -215,16 +239,7 @@ export function MapPopoverLayer({
     return (
         <>
             {p.nudgeCard && !spotCard && (
-                <NudgeCard
-                    card={p.nudgeCard}
-                    trail={p.activeTrail?.trail ?? null}
-                    position={p.positionRef.current ?? gameState?.position ?? null}
-                    unitsPerMeter={p.unitsPerMeter}
-                    onTriggerWayfind={p.onTriggerWayfind}
-                    onContinueNudgeInChat={p.onContinueNudgeInChat}
-                    onUpgradeNudge={p.onUpgradeNudge}
-                    onDismissNudgeCard={p.onDismissNudgeCard}
-                />
+                <NudgeOverMap p={p} playerLayer={playerLayer} card={p.nudgeCard} />
             )}
             {noteDraft && (
                 <NoteEditor
@@ -269,7 +284,7 @@ export function MapPopoverLayer({
                         categories: p.pinCategories,
                         nav,
                         canPass,
-                        from: p.positionRef.current,
+                        from: playerWorldOn(playerLayer, p.positionRef.current),
                         onRoute: p.onPlotRouteThrough,
                     })}
                 />

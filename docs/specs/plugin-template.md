@@ -65,3 +65,8 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   shown their titles, with every test green)_
 - **TEMPLATE-22** The template's next-step test asserts `unseenRows` is empty for every pack, so every new plugin repo gets the check,
   and it carries no copy of the play.
+- **TEMPLATE-23** A plugin repo's check (`plugin/verification-evidence.test.ts`) fails, naming the game, when a build is labelled
+  `shared_save` and the README's Verification section has no paragraph or list entry that names a save with where it was found and its full
+  sha1. The sha1 of a build the manifest pins, or one on a line that says `drive sha1` or `run.json`, is the disc's and doesn't
+  count. `yarn plugins:claude` brings the file to the existing repos. _(the lead session, 2026-12-31: a README that says "eight shared
+  saves" gives nobody the file to load again)_

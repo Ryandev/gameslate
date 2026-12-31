@@ -77,6 +77,33 @@ describe("a new plugin's own check", () => {
         expect(out).toContain('verify-specs.test.ts');
     }, 300_000);
 
+    it('TEMPLATE-23: its check fails on a shared_save game whose README names no save, and passes once it does', () => {
+        const dir = installed(scaffold());
+        const support = path.join(dir, 'plugin/support.json');
+        const labelled = fs.readFileSync(support, 'utf8').replace('unit_only', 'shared_save');
+        expect(labelled).toContain('"verification": "shared_save"');
+        fs.writeFileSync(support, labelled);
+        const evidence = () =>
+            spawnSync(
+                'node',
+                [
+                    'node_modules/vitest/vitest.mjs',
+                    'run',
+                    'plugin/verification-evidence.test.ts',
+                    '--testTimeout=60000',
+                ],
+                { cwd: dir, encoding: 'utf8', env: childEnv() },
+            );
+        const refused = evidence();
+        expect(refused.status).toBe(1);
+        expect(`${refused.stdout}${refused.stderr}`).toContain(
+            'demo-game: Verification names no save with its sha1',
+        );
+        const save = `\n- A shared save from https://example.org/late.zip (sha1 ${'a'.repeat(40)}).\n`;
+        fs.appendFileSync(path.join(dir, 'plugin/README.md'), save);
+        expect(evidence().status).toBe(0);
+    }, 300_000);
+
     /* core and plugin checks share the machine: each waits for the others and holds the marker */
     it('waits for a quiet machine before its full check, as the core does', () => {
         const s = scripts(scaffold());

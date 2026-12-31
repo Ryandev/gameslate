@@ -25,9 +25,29 @@ export function installWatch({ fitted }) {
     const QUIET_FLOOR_MS = 140;
     let lastWidth = null;
     let zoomChangedAt = -Infinity;
+    /* MAP-616's "within a second" is timed on the page's own clock: a tick every 50 ms adds the real
+     * time since the last one, but never more than a tick, so time the page was not given (the test's
+     * process held, a socket round trip, a paused runner) does not count. The drop is the page time
+     * from the last change of the viewport's width to the first moment no close picture is in it. */
+    const TICK_MS = 50;
+    let pageNow = 0;
+    let lastTick = window.performance.now();
+    let widthChangedAt = 0;
+    let goneAt = null;
+    const closeImages = () => document.querySelectorAll('.map-ground img.map-closeup-img').length;
+    window.setInterval(() => {
+        const t = window.performance.now();
+        pageNow += Math.min(t - lastTick, TICK_MS);
+        lastTick = t;
+        if (goneAt === null && closeImages() === 0) goneAt = pageNow;
+    }, TICK_MS);
     new window.MutationObserver(() => {
         const width = document.querySelector('.map-viewport')?.style.width ?? '';
-        if (lastWidth !== null && width !== lastWidth) zoomChangedAt = window.performance.now();
+        if (lastWidth !== null && width !== lastWidth) {
+            zoomChangedAt = window.performance.now();
+            widthChangedAt = pageNow;
+            goneAt = null;
+        }
         lastWidth = width;
     }).observe(document, { subtree: true, attributes: true, attributeFilter: ['style'] });
     const nativeSrc = Object.getOwnPropertyDescriptor(window.HTMLImageElement.prototype, 'src');
@@ -51,6 +71,8 @@ export function installWatch({ fitted }) {
     window.closeUpWatch = {
         made,
         asks,
+        /* page milliseconds from the last change of the width to no close picture in the page; null: not yet */
+        dropMs: () => (goneAt === null ? null : Math.max(0, Math.round(goneAt - widthChangedAt))),
         held: () =>
             made.map(img => idOf(img.getAttribute('src') ?? '')).filter(id => id !== undefined),
     };
