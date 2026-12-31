@@ -253,6 +253,11 @@ Read before you decide from a save bit, a spawn mark or a freed object that some
   - Know a chest by the shape of its talk script; the rest are gifts, named by what they give.
   - Find every way the scripts write a flag first (Xenogears has four).
   - Read the save's copy of the record: the field's own is junk while a room loads.
+- **A mark that gets set isn't a mark that stays set.** Three pins of Paper Mario's ticked by marks that every side job clears and uses again
+  (2026-12-31). Before one becomes a pin's `collectedBy`, search the source or the scripts for what clears it.
+- **The question a script asks before it puts a thing down is part of where the thing is.** Gathered without it, 14 rewards were marked before they
+  were there (Paper Mario), and a room the disc defines twice gave away a hidden way (Metal Gear Solid, 2026-12-31): keep it as the pin's
+  `hiddenWhen`, or the cell's `drawnWhen`. Then count pins per mark in each room: a count of different marks can't see a pin too many.
 - **Two things can set one flag:** a bookcase in each of Symphony of the Night's castles sets the same
   one, so the second's pin was named before the player had been near it. Ask for its own square of the
   map too, and test every pin whose flag another shares (SOTN-57, 2026-12-24).
