@@ -3083,10 +3083,11 @@ place your accordian & maybe we add an i button next to 'Turn this off on public
 - **SETTINGS-846** **Help** is a page of Settings, first in the Help group, `#settings/help`: questions
   under three titles, all closed, one answered at a time on the whole page. "Your games": "How do I set
   up Mabel with my game?", "My game doesn’t show up", "Where are my maps?". "Sharing with other
-  devices": "It won’t connect", "Is it safe on public Wi-Fi?", "What is the primary device?". "Anything
+  devices": "It won’t connect", "The browser says it isn’t safe" (PAIRING-146), "Is it safe on public Wi-Fi?",
+  "What is the primary device?". "Anything
   else": "What does Mabel read and send?", "Still stuck?". The i of Share opens it
   a step under Share, `#settings/share/help`, with the public Wi-Fi question open and in view; the step
-  before returns to Share. Mabel's certificate to compare is in an answer on the PC's own
+  before returns to Share. Mabel's certificate to compare is in the browser's answer on the PC's own
   page only, while other devices may connect (PAIRING-20). The answers hold on every device that can
   read them: a new code is made "on the PC or the primary device". Everything pressed is 44 px or more
   each way and lies over nothing else pressed; underlined text opens the browser, a button changes the

@@ -28,6 +28,7 @@ const WINDOWS = [
     { width: 820, height: 1180 },
 ];
 const TAP_PX = 44;
+const PICTURE_PX = 1240;
 /* a word's letters stand closer than this; the space a flex gap puts between two halves is 6 px */
 const LETTER_GAP_PX = 2;
 
@@ -38,6 +39,7 @@ const HELP = [
     'My game doesn’t show up',
     'Where are my maps?',
     'It won’t connect',
+    'The browser says it isn’t safe',
     'Is it safe on public Wi-Fi?',
     'What is the primary device?',
     'What does Mabel read and send?',
@@ -138,9 +140,9 @@ const apart = (a, b) =>
     a.bottom <= b.top + 0.5 ||
     b.bottom <= a.top + 0.5;
 
-function judge(m, question) {
+function judge(m, open) {
     const out = [];
-    if (JSON.stringify(m.open) !== JSON.stringify([question]))
+    if (JSON.stringify(m.open) !== JSON.stringify(open))
         out.push(`the questions open are ${JSON.stringify(m.open)}`);
     if (m.overflow > 0) out.push(`the page is ${m.overflow}px wider than the window`);
     m.controls.forEach((c, i) => {
@@ -175,17 +177,28 @@ async function checkConnect(page) {
     return out;
 }
 
+/* the page scrolls inside its own box, so a picture of the whole of it needs a taller window */
+async function picture(page, file) {
+    if (!file) return;
+    const { width, height } = page.viewportSize();
+    await page.setViewportSize({ width, height: Math.max(height, PICTURE_PX) });
+    await page.screenshot({ path: file });
+    await page.setViewportSize({ width, height });
+}
+
 /** Opens each question of a scene in turn: what is wrong, by question. */
 async function checkScene(page, scene, questions, shotAt) {
     const out = [];
     await page.evaluate(name => window.mountScene(name), scene);
     if (!(await typefaceLoaded(page))) out.push(`${FONT} was not loaded`);
     await page.waitForTimeout(100);
+    await picture(page, shotAt(`${scene}-0`));
+    out.push(...judge(await page.evaluate(measure), []).map(w => `all closed: ${w}`));
     for (const [i, question] of questions.entries()) {
         await page.getByRole('button', { name: question, exact: true }).click();
-        const shot = shotAt(`${scene}-${i + 1}`);
-        if (shot) await page.screenshot({ path: shot, fullPage: true });
-        out.push(...judge(await page.evaluate(measure), question).map(w => `${question}: ${w}`));
+        await picture(page, shotAt(`${scene}-${i + 1}`));
+        const wrong = judge(await page.evaluate(measure), [question]);
+        out.push(...wrong.map(w => `${question}: ${w}`));
     }
     return out;
 }

@@ -14,6 +14,7 @@ import {
     SENDS_QUESTION,
     SETUP_QUESTION,
     STUCK_QUESTION,
+    UNSAFE_QUESTION,
     WIFI_QUESTION,
 } from './HelpPage.js';
 import { NetworkProvider } from './NetworkSwitch.js';
@@ -23,7 +24,12 @@ import { NetworkProvider } from './NetworkSwitch.js';
 const settle = () => act(async () => new Promise(resolve => setTimeout(resolve, 0)));
 const GROUPS = {
     'Your games': [SETUP_QUESTION, NO_SHOW_QUESTION, MAPS_QUESTION],
-    'Sharing with other devices': [CONNECT_QUESTION, WIFI_QUESTION, PRIMARY_QUESTION],
+    'Sharing with other devices': [
+        CONNECT_QUESTION,
+        UNSAFE_QUESTION,
+        WIFI_QUESTION,
+        PRIMARY_QUESTION,
+    ],
     'Anything else': [SENDS_QUESTION, STUCK_QUESTION],
 };
 
@@ -160,21 +166,42 @@ describe('Help (SETTINGS-846)', () => {
         const wifi = r.answer(WIFI_QUESTION);
         expect(wifi).toContain('Turn the switch off there');
         expect(wifi).toContain('Only devices you pair can see your game');
-        expect(wifi).toContain('don’t continue');
-        expect(wifi).not.toContain('SHA-256');
         expect(wifi).not.toContain('disconnects');
+        expect(r.answer(UNSAFE_QUESTION)).not.toContain('compare');
     });
 
-    it('PAIRING-21, SETTINGS-846: says what the certificate gives away, and what going past the warning loses, on every page', async () => {
+    it('PAIRING-146: a warning is passed only on Mabel’s own page at the PC’s own address, and why, on every page', async () => {
         for (const network of [null, NETWORK_ON, { ...NETWORK_ON, here: false, fixed: true }]) {
-            const wifi = (await help(network)).answer(WIFI_QUESTION);
-            expect(wifi).toContain(
-                'Install the certificate only on your own devices: a device that has it trusts any site this PC signs for',
-            );
-            expect(wifi).toContain(
-                'A device that went past the browser’s warning can’t check it is really your PC',
-            );
+            const said = (await help(network)).answer(UNSAFE_QUESTION);
+            for (const part of [
+                'Expected on Mabel’s own page only: your PC makes its own certificate',
+                'Go on only if you scanned the code on your own PC, on your own Wi-Fi, and the address is the PC’s, as shown under that code. Anywhere else, don’t',
+                'the device can’t check it’s really your PC',
+                'iPhone and iPad need it',
+            ])
+                expect(said).toContain(part);
+            /* the limits come before the way past */
+            expect(said.indexOf('Anywhere else, don’t')).toBeLessThan(said.indexOf('Proceed'));
         }
+    });
+
+    it('PAIRING-21, PAIRING-146: says what the certificate gives away, and stops only a device that installed it at a later warning', async () => {
+        const r = await help(NETWORK_ON);
+        const said = r.answer(UNSAFE_QUESTION);
+        expect(said).toContain(
+            'Install it only on your own devices: a device that has it trusts any site this PC signs for',
+        );
+        expect(said).toContain(
+            'Installed it, and the browser warns about the certificate again later? Don’t go on',
+        );
+        expect(r.answer(WIFI_QUESTION)).not.toContain('certificate');
+    });
+
+    it('PAIRING-146: Android’s own refusal of the file is said to be expected, before the way that works', async () => {
+        const said = (await help(NETWORK_ON)).answer(UNSAFE_QUESTION);
+        expect(said).toMatch(
+            /Android says it can’t open the certificate\? That’s expected\. Open the phone’s own Settings, search for “CA certificate”, tap Install anyway/,
+        );
     });
 
     it('SETTINGS-846: a code that fails is answered truly on a device that has no Add a device', async () => {
@@ -186,11 +213,11 @@ describe('Help (SETTINGS-846)', () => {
 
     it("PAIRING-20, SETTINGS-846: the certificate to compare is on the PC's own page only, while devices may connect", async () => {
         const pc = await help({ ...NETWORK_ON, authority: AUTHORITY });
-        expect(pc.answer(WIFI_QUESTION)).toContain(AUTHORITY.fingerprint);
-        expect(pc.answer(WIFI_QUESTION)).toContain('2046-12-13');
+        expect(pc.answer(UNSAFE_QUESTION)).toContain(AUTHORITY.fingerprint);
+        expect(pc.answer(UNSAFE_QUESTION)).toContain('2046-12-13');
         for (const view of [NETWORK_ON, NETWORK_OFF]) {
             const r = await help(view);
-            expect(r.answer(WIFI_QUESTION)).not.toContain('SHA-256');
+            expect(r.answer(UNSAFE_QUESTION)).not.toContain('compare');
         }
     });
 

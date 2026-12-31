@@ -1,5 +1,5 @@
-/* Settings → Help (docs/specs/settings.md, SETTINGS-846, 901 to 905): the questions, by topic, one
- * answered at a time. Share's i opens it with the public Wi-Fi question open, and the card at the top
+/* Settings → Help (docs/specs/settings.md, SETTINGS-846, 901 to 904; pairing.md, PAIRING-21, 146):
+ * the questions, by topic, one answered at a time. Share's i opens it with the public Wi-Fi question open, and the card at the top
  * of Settings with how to set up a game. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { NetworkAccessResponse } from '@mabelguide/sdk';
@@ -19,6 +19,7 @@ export const SETUP_QUESTION = 'How do I set up Mabel with my game?';
 export const NO_SHOW_QUESTION = 'My game doesn’t show up';
 export const MAPS_QUESTION = 'Where are my maps?';
 export const CONNECT_QUESTION = 'It won’t connect';
+export const UNSAFE_QUESTION = 'The browser says it isn’t safe';
 /** The question Share's i asks, and its name to a screen reader. */
 export const WIFI_QUESTION = 'Is it safe on public Wi-Fi?';
 export const PRIMARY_QUESTION = 'What is the primary device?';
@@ -29,6 +30,7 @@ type Question =
     | typeof NO_SHOW_QUESTION
     | typeof MAPS_QUESTION
     | typeof CONNECT_QUESTION
+    | typeof UNSAFE_QUESTION
     | typeof WIFI_QUESTION
     | typeof PRIMARY_QUESTION
     | typeof SENDS_QUESTION
@@ -128,8 +130,52 @@ function ConnectAnswer({ pc }: { pc: Pc }) {
     );
 }
 
-function WifiAnswer({ pc }: { pc: Pc }) {
+/* PAIRING-21: past a warning only on Mabel's own page, at the PC's own address, and why; what installing
+ * the certificate gives away; and when a warning is one to stop at */
+function UnsafeAnswer({ pc }: { pc: Pc }) {
     const authority = authorityOf(pc);
+    return (
+        <ul>
+            <li>
+                Expected on Mabel’s own page only: your PC makes its own certificate, which the
+                browser doesn’t know
+            </li>
+            <li>
+                Go on only if you scanned the code on your own PC, on your own Wi-Fi, and the
+                address is the PC’s, as shown under that code. Anywhere else, don’t
+            </li>
+            <li>
+                Android or a computer: in Chrome, tap <Whole>Advanced</Whole>, then{' '}
+                <Whole>Proceed</Whole>. That’s enough to use Mabel, but the device can’t check it’s
+                really your PC
+            </li>
+            <li>
+                Installing the certificate stops the warning, and lets the device check. iPhone and
+                iPad need it: the page has 4 short steps
+            </li>
+            <li>
+                Android says it can’t open the certificate? That’s expected. Open the phone’s own
+                Settings, search for “CA certificate”, tap <Whole>Install anyway</Whole> and choose
+                the file you downloaded
+            </li>
+            <li>
+                Install it only on your own devices: a device that has it trusts any site this PC
+                signs for
+            </li>
+            <li>
+                Installed it, and the browser warns about the certificate again later? Don’t go on
+            </li>
+            {authority !== null && (
+                <li>
+                    To check a device has the right certificate, compare: {authority.fingerprint},{' '}
+                    valid until {authority.validUntil}
+                </li>
+            )}
+        </ul>
+    );
+}
+
+function WifiAnswer({ pc }: { pc: Pc }) {
     return (
         <ul>
             <li>
@@ -138,20 +184,8 @@ function WifiAnswer({ pc }: { pc: Pc }) {
                     : 'Turn the switch off there, and add devices only on your own Wi-Fi'}
             </li>
             <li>Only devices you pair can see your game, and what they send is encrypted</li>
-            <li>
-                Install the certificate only on your own devices: a device that has it trusts any
-                site this PC signs for
-            </li>
-            <li>A device that went past the browser’s warning can’t check it is really your PC</li>
-            <li>If a browser warns about the certificate again later, don’t continue</li>
             {pc !== undefined && !pc.here && !pc.fixed && (
                 <li>Turning it off disconnects this device too: only the PC can turn it back on</li>
-            )}
-            {authority !== null && (
-                <li>
-                    To check a device has the right certificate, compare: {authority.fingerprint},{' '}
-                    valid until {authority.validUntil}
-                </li>
             )}
         </ul>
     );
@@ -204,6 +238,9 @@ function Groups({ entry, pc }: { entry: EntryOf; pc: Pc }) {
             <Group id="help-sharing" title="Sharing with other devices">
                 <HelpEntry {...entry(CONNECT_QUESTION)}>
                     <ConnectAnswer pc={pc} />
+                </HelpEntry>
+                <HelpEntry {...entry(UNSAFE_QUESTION)}>
+                    <UnsafeAnswer pc={pc} />
                 </HelpEntry>
                 <HelpEntry {...entry(WIFI_QUESTION)}>
                     <WifiAnswer pc={pc} />
