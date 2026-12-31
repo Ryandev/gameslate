@@ -404,6 +404,8 @@ Read before you decode a ROM or disc: its tables, packed data, collision, textur
   with every corner -1. Skip only those. A record with kind -1 and real corners is the game's
   data, so follow it through every function that reads it. Mario Golf never draws one, but its
   hit test still counts it as water (2026-12-05).
+- **What people say can hold who gives what:** the first bytes of their text on Spyro 2's disc name the orb, talisman or price, so there is no list to write by hand
+  (2026-12-31).
 - **A format's own checksums can stand in for a reference decoder.** When no black-box binary can
   be run, check a clean-room decoder against the CRCs the format stores (RNC's two CRCs), on
   every file in the ROM (2026-12-05).
@@ -448,6 +450,8 @@ Read before you decode a ROM or disc: its tables, packed data, collision, textur
   tests passed (mabelguide-shipofharkinian, 2026-12-26).
 - **A cartridge can draw its own maps:** a small interpreter running the game's loading routines gives tiles, colours, doors and
   chests with no format decoded by hand. Keep it in the asset half: the live half has 3 s to load.
+- **A map that changes may renumber its doors,** so pins keyed by number moved. Compare the ways out under each value of each mark it hangs on, and
+  read the script behind a way before naming where it leads: some count the ways taken before (Secret of Mana, Super Mario RPG, 2026-12-31).
 - **One floor's rooms may be moved by different amounts** from where their numbers put them: he and every pin need the same move.
 - **Its menu is where the item pictures are:** the list of tilemap words, the menu's tiles and its colours. Clear the page's black
   from the edges inward, so black inside a picture stays.

@@ -383,11 +383,11 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   `pages.yml` has four jobs after the engine and plugin jobs: `build` builds the page and hands
   it on as the plain artifact `demo-page` and installs no browser; `check` (read-only token, no
   secrets) takes that artifact, installs the pinned Playwright browser, takes the front page's
-  pictures, runs the page check and hands on only `packages/web/dist-demo/shots/*.png` as
+  pictures, runs the page check and hands on only `packages/web/dist-demo/shots/*.jpg` as
   `demo-shots`; `package` (read-only token, main only, no checkout and no
   install: DEMO-50) takes the page and the pictures, stops unless each picture is a plain file
-  (no link, no folder) named with letters, digits, dots, dashes and underscores and ending `.png`,
-  with the PNG signature as its first eight bytes, and only then uploads the Pages artifact;
+  (no link, no folder) named with letters, digits, dots, dashes and underscores and ending `.jpg`,
+  with the JPEG signature as its first three bytes, and only then uploads the Pages artifact;
   `deploy` (the only job with a write permission, main only, no checkout and no install) deploys it. `tests/demo-pages-workflow.test.ts` fails when the job that installs the browser is not
   `check`, sets any permission, or uses the Pages upload, configure or deploy actions.
 - **DEMO-49** **A pull request that touches the page is checked as main is, and deploys nothing**

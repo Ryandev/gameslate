@@ -4,6 +4,8 @@
 import { contrast } from './css-colour.mjs';
 import { TABS } from './site/page.mjs';
 import { checkOpening } from './ui-check-site-opening.mjs';
+import { PHONE_PX, checkPhone } from './ui-check-site-phone.mjs';
+import { closeWindow, openWindow } from './ui-check-site-window.mjs';
 
 /* WCAG's minimum for body text */
 const BODY_CONTRAST = 4.5;
@@ -98,6 +100,8 @@ export async function checkSite(page, width, expect) {
             `SITE-22: unseen, the number of games reads ${said.shown}`,
         );
     }
+    /* before the pictures are all asked for below */
+    if (width <= PHONE_PX) await checkPhone(page, `at ${width}px`, expect);
     await checkOpening(page, width, { wide, tablet: width >= TABLET_PX }, expect);
     await checkPage(page, width, 'the front page', expect);
     await checkTabs(page, width, expect);
@@ -137,8 +141,11 @@ async function checkTabs(page, width, expect) {
             ];
         });
     for (const [n, tab] of TABS.entries()) {
+        /* a phone has the bar alone (SITE-44) */
         const press =
-            n % 2 ? page.locator('.dots button').nth(n) : page.locator('.tabbar a').nth(n);
+            n % 2 && width > PHONE_PX
+                ? page.locator('.dots button').nth(n)
+                : page.locator('.tabbar a').nth(n);
         await press.click();
         const moved = await comes(
             page,
@@ -178,7 +185,12 @@ async function checkHelp(page, width, expect) {
         );
         expect(seen.shown.join() === id, `SITE-29: at ${width}px ${id} shows ${seen.shown}`);
     }
-    expect(new Set(heights).size === 1, `SITE-29: at ${width}px the tabs are ${heights}px tall`);
+    /* on a phone each is as tall as itself (SITE-41) */
+    if (width > PHONE_PX)
+        expect(
+            new Set(heights).size === 1,
+            `SITE-29: at ${width}px the tabs are ${heights}px tall`,
+        );
     await page.keyboard.press('ArrowRight');
     const chosen = await page
         .locator('.htabs [aria-selected="true"]')
@@ -188,10 +200,8 @@ async function checkHelp(page, width, expect) {
 
 /* Doom: the one game with pictures in the repository */
 async function checkGame(page, width, expect) {
-    const link = page.locator('.sys a[data-game="doom"]');
-    await link.click();
     const dialog = page.locator('dialog[open]');
-    const opened = await comes(page, () => document.querySelector('dialog[open] article.game'));
+    const opened = await openWindow(page);
     expect(opened, `SITE-24: at ${width}px a press on Doom opened no window`);
     if (!opened) return;
     const seen = await page.evaluate(async () => {
@@ -243,14 +253,9 @@ async function checkGame(page, width, expect) {
         await dialog.locator('.vm tbody tr').first().isVisible(),
         'SITE-24: "Verified" opens no table',
     );
-    await page.keyboard.press('Escape');
-    const back = await comes(
-        page,
-        () =>
-            !document.querySelector('dialog[open]') &&
-            document.activeElement?.dataset.game === 'doom',
-    );
-    expect(back, `SITE-24: at ${width}px Escape does not go back to the game's name`);
+    const closed = await closeWindow(page, () => page.keyboard.press('Escape'));
+    const back = await comes(page, () => document.activeElement?.dataset.game === 'doom');
+    expect(closed && back, `SITE-24: at ${width}px Escape does not go back to the game's name`);
 }
 
 /* the number of games as it stands, and as the heading's label has it */

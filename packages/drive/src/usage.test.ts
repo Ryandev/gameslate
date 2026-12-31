@@ -16,6 +16,7 @@ const COMMANDS = [
     'codes',
     'm64',
     'sha1',
+    'disc-check',
     'headless',
 ];
 

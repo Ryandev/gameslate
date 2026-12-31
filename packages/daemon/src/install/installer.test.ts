@@ -1028,6 +1028,18 @@ describe('PluginInstaller: known plugins (#36)', () => {
         });
     });
 
+    it('PLUGINS-21: an index plugin installed lets the list be asked for; none, or one added by address, does not', async () => {
+        const { entry, release } = pinOf();
+        const s = setup({ known: [entry] });
+        s.routes.set(entry.url, release.zip);
+        const installer = s.make();
+        expect(installer.indexInstalled()).toBe(false);
+        await installer.installKnown('demo', entry.sha256);
+        expect(installer.indexInstalled()).toBe(true);
+        await installer.remove('demo');
+        expect(installer.indexInstalled()).toBe(false);
+    });
+
     it("SETTINGS-91: follows a redirect to GitHub's CDN, and refuses one to any other host", async () => {
         const { entry, release } = pinOf();
         const cdn = 'https://objects.githubusercontent.com/signed/demo-1.0.0.zip';

@@ -11,6 +11,7 @@ import {
 import {
     checkManifest,
     checkStatement,
+    keyIdOf,
     sha256Hex,
     UpdateRefused,
     type UpdateManifest,
@@ -30,6 +31,7 @@ import {
     writeUpdateState,
     type UpdateState,
 } from './update-state.js';
+import { higherStatement, type StatementRecord } from './statement-record.js';
 
 /*
  * The tester build's updater (docs/specs/updates.md, UPDATES-08..16). It checks the core's signed
@@ -49,6 +51,10 @@ const MANIFEST_MAX_BYTES = 4 * 1024 * 1024;
 export interface UpdaterOptions {
     /** `<MABEL_APP_DIR>/update` */
     updateDir: string;
+    /** the record of the newest statement, shared with the plugin list (PLUGINS-14): the one the
+     * list is given. Left out, the updater keeps only its own state.json (older behaviour). The
+     * record is never inside `update/`: the launcher removes what it does not know there. */
+    record?: StatementRecord;
     /** the version this build is */
     installed: string;
     /** the built-in root public key, or null (UPDATES-07) */
@@ -332,18 +338,22 @@ export class Updater {
     private async signedManifest(
         rootKey: string,
     ): Promise<{ manifest: UpdateManifest; sha256: string }> {
+        const { record } = this.opts;
         const statementBytes = await this.get('release-key.json', SMALL_FILE_BYTES);
         const statementSig = await this.get('release-key.json.sig', SMALL_FILE_BYTES);
         const statement = checkStatement(
             { bytes: statementBytes, signature: statementSig },
             rootKey,
-            this.state.statement,
+            higherStatement(this.state.statement, record?.seen() ?? null),
             this.opts.now(),
         );
-        this.save({
-            ...this.state,
-            statement: { serial: statement.serial, sha256: sha256Hex(statementBytes) },
+        const verified = { serial: statement.serial, sha256: sha256Hex(statementBytes) };
+        /* the record both roads share first: state.json is written back whole at every save */
+        record?.raise({
+            ...verified,
+            keyId: statement.releaseKey === null ? null : keyIdOf(statement.releaseKey),
         });
+        this.save({ ...this.state, statement: verified });
         const releaseKey = statement.releaseKey;
         if (releaseKey === null) throw new UpdateRefused('no-release-key');
         const fetchManifest = async () => {

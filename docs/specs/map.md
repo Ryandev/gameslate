@@ -1942,6 +1942,10 @@ one pure choice of what to draw, load and drop; the drawing of it on the Map is 
   their smaller image, and a room that still does not fit keeps its flat drawing.
 - **MAP-611** A zoom back out under the line, a change of floor, or a mode that draws none drops all.
 - **MAP-612** While zooming the plan loads nothing and changes no size: what is held stays.
+- **MAP-628** The loader never plans from a frame older than the camera: a decode, a retry that falls due
+  or a flush asks the camera for the Map as it is that instant (zoom, and whether a zoom is under way)
+  before it plans, so a retry due between a camera change and the next frame asks for nothing while the
+  zoom moves (MAP-612). _(#1287: the close-pictures check failed now and then in WebKit at iPad size)_
 - **MAP-613** An id the build has not listed is not asked for. One that is listed and failed is asked for
   again at MAP-585's pace (`retryDelayMs`), never sooner. A chosen size that is not built leaves its room
   flat, however small a size is built, and takes no part of the budget.

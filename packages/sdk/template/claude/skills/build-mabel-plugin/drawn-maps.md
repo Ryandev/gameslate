@@ -11,9 +11,11 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
   formats until one looks right.
 - **Copy the file that identifies the game along with its map files,** and run the real build on the copy the
   same day: without that file the build doesn't know the game (Sonic Unleashed, 2026-12-27).
-- **Ask which ground the recorded players stand on before drawing all of it:** the rest may be scenery.
-- **Pick a map's files by the state they are for** (the story, the time of day), never the first
-  listed: that one can be another visit's.
+- **Read the game's own rule for where one can stand before drawing an Outline,** and hold it to the ways out: 1,467 of Breath of Fire IV's 1,593 lay on
+  cells the rule marks so, before any picture was looked at. Then ask which ground recorded players stand on: the rest may be scenery (2026-12-31).
+- **Pick a map's files by the state they are for** (the story, the time of day), never the first listed: that one can be another visit's. A picture is what
+  the file holds, not what the player sees: apply the opening script whose marks are always set by then (Suikoden).
+  A world map changes with the story too, by a table in its program (2026-12-31).
 
 - **A whole room in pure green, yellow or blue is stand-in shapes:** the game shows a painted picture
   there. Lay that picture over the room through the camera it was painted from (Ocarina of Time's
@@ -73,14 +75,22 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
 - **Two surfaces in one place: ask which one is on top,** not only that they are apart. The smaller isn't always: a
   road's line can be a bigger face than the road under it, and the first fix for flicker hid 440 m2 of lines
   (Silent Hill, 2026-12-30).
+- **Have the disc test run `isValidAssetOutput` over every place it builds.** A drawing holds 100 layers: 7 of Soul Reaver's 20 places failed only in the real
+  build. Join by storey, not a layer set a level, and lay out by which gates join, not by file name; gates that don't meet are listed as seams
+  (2026-12-31).
+- **A fix of where marks stand moves marks everywhere.** Print every mark before and after and look at each place that changed. Where the player arrives
+  through a door says how high it is, and water's surface is not its ground (Super Mario RPG, 2026-12-31).
 
 ## Proof
 
-- **Look at whole pictures of every area before writing a test.** Five drawing faults of Super Metroid's, and Final
-  Fantasy IX's title cards, showed only there; three chosen places would have missed them. With several discs, try
-  each: the last one numbered its files differently (2026-12-30).
+- **Draw every map on the disc small, on one sheet, the first day, then look at each large before writing a test.** The sheet shows flat green, blue or yellow where
+  a script switches a tile (under a door or a lamp), left-over rooms and a whole kind drawn wrong (Final Fantasy VII, Breath of Fire IV); it hid a door from another camera on Final Fantasy VIII's classroom wall. So
+  have the code list each place that took a fallback, and look at those large. With several discs, try each: the last one can number its files
+  differently (2026-12-31).
 - **Two lists of one kind side by side in a format: prove with numbers which is which before drawing.** The wrong one of Spyro's two colours a
   corner looked "a little strong" in 18 levels, and only the darkest gave it away. Through the picture one list gives the other, not the other way round (2026-12-31).
+- **A strange tile on water (a number, an arrow, a letter) is a picture the game copies in as it runs:** look for the list of copies in the map's header. It stood in 103 of
+  Breath of Fire IV's maps, and no test could see it (2026-12-31).
 - **Compare the drawing with the live position on every map and in every room, not a few:** one building stood 174 m
   off. After a change to how a map is drawn, compare every floor before and after, and photograph the places the
   measure says lost most (Silent Hill, 2026-12-30).
@@ -94,6 +104,12 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
   missing, untextured, black or plain grey. A contact sheet hides a room that is half missing. Write
   the test with the game's first drawn map, gated on the player's files, and have it list the rooms
   over the limit (`plugin/zelda/tools/scenery-archive.test.ts`, mabelguide-shipofharkinian).
+- **Draw your mesh from the game's own camera, beside its screen.** The camera's place and matrix are in memory: one look checks shape, colours, his
+  spot, his facing and the pins, which hours of sheets from above didn't. Do it with the first dump (Spyro 2, 2026-12-31).
+- **Prove a unit over every spot in the game, not by marks that look right:** one table of each spot's height beside its ground's. Super Mario RPG's
+  were read at half size in 18 places, and Spyro 2's faces floated over its ground. A correction that needs exceptions means the reading under it is
+  wrong, and a test where every height is 0 holds none (2026-12-31).
+- **Walk by your own outline in the real program:** where he gets stuck, the outline is wrong (Secret of Mana's slanted edges and cut bushes, 2026-12-31).
 - **Check the height painted, not only that something is.** At every pin, path point and enemy, compare
   the painted ground's height with the floor it stands on: the highest ground that faces up is often a
   roof, and every test passed while roofs and snow covered rooms people walk through

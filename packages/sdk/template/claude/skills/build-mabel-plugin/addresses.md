@@ -15,13 +15,17 @@ Read for any game whose state is read from memory, before you look for or write 
   build id after a swap, so a reader for a later disc can't key on the build id alone. Pin the
   sha1 of the disc image's data track beside it (each `drive attract` run records it in
   `run.json`, `dataTrackSha1`): the EXE's CRC doesn't cover the rest of the disc.
-  **On the first day, compare the image's sha1 with the published dump's for the serial** (the Redump list, as
-  libretro's database copies it), and check each sector against the checksum it carries itself: a copy with
-  damaged sectors held a finished game back (2026-12-31). Every file can be right in a copy whose sum differs, so
-  compare the files too, pin the standard image, and write the difference in the README. The core refuses every
-  other image: Final Fantasy VII went out with two discs of three pinned to an unusual copy (2026-12-29, core #1059).
+  **On the first day, run `mabel drive disc-check <disc.cue|.bin>`** on a raw image. It holds each sector to its own checksum and place, and the copy to
+  the size the disc states. "The one to pin" is the copy's own sha1, as the core reads it: a pin's README line may name it as its source. The sums "to
+  look up" are worked out, with the optional checksums empty and with the standard repair codes: find one in the Redump list (libretro's database copies
+  it). When only a worked-out sum is listed, pin both under `sha1s` ("Two dumps", below), or the core refuses every other player's image, and name in the README the
+  published disc each is of. When none is, compare the files: two good copies can differ in sectors no file uses. Why: a finished game was held back by a
+  damaged copy and another by a good one that "matched nothing", and Final Fantasy VII went out pinned to an unusual copy (core #1059, 2026-12-31).
 
 An unknown build means refuse to attach, never "try the nearest offsets".
+
+**Look for the program's own table of addresses before trusting a stride:** another party's list lay behind each of what a source called four lists of 128
+(Breath of Fire IV, 2026-12-31).
 
 **Declare the same builds in the manifest**, each with what the player knows it as (the
 executable's file name or the ROM's title) and, since contract 5, its `kind`:
@@ -159,8 +163,9 @@ README, in one change. mabelguide-ps1 is the worked example.
   code that sets the value) may ship on before any screen has shown it, when the maintainer would
   rather have it with a caveat than wait. Each such thing gets a line marked "(untested)" in the
   game README's `## Caveats` (before `## Limitations`, one line each, linking to it) and a test
-  that requires the line; it is never called verified. The line comes off after a screen check,
-  recorded in `## Verification`, in the same change. A lead or an ambiguous read stays off.
+  that requires the line (`plugin/caveats.test.ts` fails on a README with none, and on "(untested)" outside Caveats); it is never called verified. Write both as the read goes in: four games were sent back for it in
+  one day (2026-12-31). Seen means the game changed it by itself, not
+  that an order given out of turn did. The line comes off after a screen check, recorded in `## Verification`, in the same change. A lead or an ambiguous read stays off.
   mabelguide-gamecube's Wind Waker (`source.test.ts`, TWW-46) is the worked example.
 
 Why: the mabelguide-ps1 v0.3.1 review (2026-12-14) found Chrono Trigger, Xenogears and Final Fantasy

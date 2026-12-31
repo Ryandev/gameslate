@@ -30,6 +30,7 @@ const SETTLE_MS = 1500;
 const FIRST_LEVEL = 'E1M1: OUTER PRISON';
 /* a tablet is drawn smaller on the page than a phone is, so its picture needs less */
 const SHARPNESS = { phone: 2, tablet: 1.5 };
+const SHOT_QUALITY = 82;
 const TYPES = {
     '.html': 'text/html',
     '.js': 'text/javascript',
@@ -134,6 +135,8 @@ async function take(page, shot) {
     await page.screenshot({
         path: path.join(OUT, shotFile(shot)),
         clip: { x: 0, y: 0, width, height },
+        type: 'jpeg',
+        quality: SHOT_QUALITY,
     });
     console.log(shotFile(shot));
 }

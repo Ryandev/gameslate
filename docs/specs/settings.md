@@ -478,8 +478,8 @@
 - **SETTINGS-854** A Super Nintendo game run in Snes9x is identified by its `.sfc` or `.smc`'s own
   header: the title, checksum and version (`SNES-<title>.<checksum>.v<version>`), the same with or
   without a copier's 512 bytes in front, and its sha1 too; a file whose checksum doesn't match its
-  complement is no game, and a cartridge with a second processor (Super FX, SA-1) is refused by its
-  name. _(#34, 2026-12-29)_
+  complement is no game, and a cartridge with a Super FX chip is refused by the chip's name. An SA-1
+  one is read (SETTINGS-880). _(#34, 2026-12-29, 2026-12-31)_
 - **SETTINGS-855** The core finds a running Super Nintendo game's work RAM (128 KB) through Snes9x's
   own table of the console's addresses, found by the cartridge's header, never by a copy of RAM no
   table names; a plugin reads it by `0x7E0000` address, little-endian, and nothing outside it. Two
@@ -489,6 +489,15 @@
   wherever the emulator put the cartridge this time. While the table names other RAM, or leads to
   another game or none, nothing is read; after five seconds of that in a row the game is said to
   have stopped, and is looked for afresh. _(#34, 2026-12-30)_
+- **SETTINGS-880** A Super Nintendo cartridge with an SA-1 chip has two areas more, read by the console's own
+  addresses as work RAM is: the chip's 2 KB at `0x003000`, and the cartridge's RAM at `0x400000`, as much
+  as its header says. Both are found through the table that names work RAM, and only where the table
+  names one place for the whole of each; nothing beside them is read. No other cartridge has them. When the table is there and an area isn't, the
+  message says that, and not that Snes9x is missing.
+  _(the lead, 2026-12-31)_
+- **SETTINGS-881** The emulator may move those two areas when a game is loaded again, so where they are is
+  asked of the table for every read. While it names no place for one, or a new one during the read,
+  nothing is given. _(the lead, 2026-12-31)_
 - **SETTINGS-63** "How to read Mabel", closed at first like every section, explains each mark
   the app uses in one short line beside the mark itself, drawn by the app's own code: the green
   tick (done), the to-do ring, the unknown mark (not tracked), a picture in colour, dimmed and
@@ -3000,6 +3009,21 @@ place your accordian & maybe we add an i button next to 'Turn this off on public
   not reset, its row keeps its place, icon and chevron, greyed, and a press says under it "Only the
   primary device or the PC can do this." and opens nothing; that line is there, empty, before the
   press, so a screen reader reads the words out. Replaces SETTINGS-422's sentence.
+- **SETTINGS-882** The models we have tried are one small table (`ai/tried-models.ts`): the type, the
+  model, the date, what was asked, one line on why, and whether it did well. The table holds only
+  what a test showed (Gemini 3.8 Flash worked out a Majora's Mask switch room; the smaller 3.5
+  Flash-Lite, given the same facts, still missed the block in the doorway), parses, and has a date
+  on every row, so an old name is easy to see and replace. No model is named that we have not tried.
+  _(the maintainer, 2026-12-30, #1173; logic only, no screen yet)_
+- **SETTINGS-883** In a type's model list the tried models that the provider still lists come first,
+  in the table's order, each with its line on why; every other model follows unchanged and is still
+  free to pick. A tried name the provider no longer lists is never shown.
+- **SETTINGS-884** A device with no model yet starts on a tried model that did well, when the provider
+  lists one; a model the player chose is never replaced.
+- **SETTINGS-885** A type we have not tried says so plainly: "We haven't tried these. Pick a bigger
+  one for puzzles." A type with a tried model has no such line.
+- **SETTINGS-886** The price beside a model is the price table's, as before; the tried table adds no
+  price and no claim about one.
 
 ## Settings: which tabs show on this device (#316)
 

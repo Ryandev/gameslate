@@ -35,6 +35,7 @@ export const SYSTEMS = [
     'PC',
     'Nintendo 64',
     'PlayStation',
+    'Super Nintendo',
     'GameCube',
     'Dreamcast',
     'PlayStation 3',
@@ -45,6 +46,7 @@ export const SYSTEMS = [
 const PLUGIN_SYSTEM = {
     n64: ['Nintendo 64', 'RetroArch'],
     ps1: ['PlayStation', 'RetroArch'],
+    snes: ['Super Nintendo', 'RetroArch'],
     gamecube: ['GameCube', 'RetroArch'],
     dreamcast: ['Dreamcast', 'RetroArch'],
     ps3: ['PlayStation 3', 'RPCS3'],

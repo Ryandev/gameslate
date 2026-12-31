@@ -342,9 +342,6 @@ just the slot list (mabelguide-n64, 2026-12-07).
 - **The addresses tool rewrites the header's decomp name.** Run it on a checkout under another
   folder name and the generated header names that folder and its commit: restore the line, or run
   it from the checkout the header names (2026-12-05).
-- **Search for a decomp even when the backlog says there is none.** Space Station Silicon Valley
-  had a CC0 decomp that builds the player's ROM (mkst/sssv); the backlog said "no decomp"
-  (2026-12-05).
 - **Debug strings left in the ROM name the globals.** Search for printf formats ("STAGE=%d…",
   "PLAY.POS X=%5d…") and read the code that passes them arguments: Bomberman Hero's stage index
   came from there after byte-diff searches found nothing (2026-12-05).
@@ -356,12 +353,16 @@ just the slot list (mabelguide-n64, 2026-12-07).
   taken from a port were wrong for Xenogears, which hid nine chests and made up pins (2026-12-24).
 - **A decomp's maximum beats a cheat tool's.** ScriptHawk gave SSSV's energy maximum as 0x82; the
   decomp sets 0x7F for every species and clamps to it. Read the setter before committing a max
-  (mabelguide-n64, 2026-12-06).
+  (mabelguide-n64, 2026-12-06). The disc's own parameter file beats the decomp's defaults (Pikmin 2, 2026-12-31).
+- **An offset in a header's comment (`// _9B8`) may count from the outermost struct,** inside a nested one too: adding the nested struct's own offset
+  read Pikmin 2's health 0x27c too far, and 46 tests written through the same constants passed (2026-12-31).
 - **Read each mission's text overrides before naming items.** Generate the test's expected table
   from the decomp by script, so our own list can't vouch for itself (mabelguide-perfectdark,
   2026-12-23).
 - **Check a decomp's spawn function is registered** (in the game's own table of them) before counting
   what it spawns: one nothing calls places nothing (2026-12-25).
+- **Hold a sentence to the code line, not to the comment above it.** "Each charge spins it" stood over code that tests a flame (Spyro the Dragon,
+  2026-12-31).
 - **Write down who read which routine of an unlicensed source, by name, in the format note.** A review asked whether one rule had
   been written from the C, and only the agents' transcripts could answer (Resident Evil 2, 2026-12-29).
 - **A decomp's own size checks may do nothing under our compiler.** Force them on, and prove it with a size that is wrong (Metroid Prime 2,
@@ -369,5 +370,7 @@ just the slot list (mabelguide-n64, 2026-12-07).
 - **A decomp of a debug build can still serve the shop's version:** look first for a public table of addresses made for the disc's own program,
   then list every load and store through each pointer, where a field that moved shows at once (Resident Evil 4, 2026-12-30).
 - **"Builds byte for byte" is written only of a build you ran,** never from the decomp's readme (2026-12-30).
-- **Search for a decompilation by the serial as code writes it,** not only by the game's name: `gh api -X GET search/code -f q='BASLUS-01251'` found one, byte for byte
-  the player's disc, that a search by name had missed after every address was worked out by hand (Final Fantasy IX, 2026-12-30).
+- **Search for a decompilation by the serial as code writes it,** whatever a backlog says, not only by the game's name: `gh api -X GET search/code -f q='BASLUS-01251'`
+  found one a search by name had missed after every address was worked out by hand (Final Fantasy IX, 2026-12-30). Compare all you find. A decomp's
+  table names its build: hash the disc's program against it, then count one of its lists on the disc, for a table can be one off (Soul Reaver,
+  Luigi's Mansion, Pikmin, 2026-12-31). A repository's licence file may be its page template's: read whose name is in it.

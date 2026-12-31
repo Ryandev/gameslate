@@ -2,7 +2,7 @@
     "id": "gamecube",
     "name": "GameCube",
     "author": "Ryandev",
-    "version": "0.10.1",
+    "version": "0.12.0",
     "minSdk": "0.46.0",
     "sdkApi": 5,
     "credits": [
@@ -57,6 +57,16 @@
             "url": "https://github.com/LLCOOLT/ttyd"
         },
         {
+            "name": "projectPiki/pikmin",
+            "for": "The Pikmin decompilation (CC0-1.0): RAM addresses, struct layouts, ids and file formats, read at commit bf264c8",
+            "url": "https://github.com/projectPiki/pikmin"
+        },
+        {
+            "name": "projectPiki/pikmin2",
+            "for": "The Pikmin 2 decompilation (CC0-1.0): RAM addresses, struct layouts, ids and file formats, read at commit 33278d4",
+            "url": "https://github.com/projectPiki/pikmin2"
+        },
+        {
             "name": "RetroArch and its Dolphin core",
             "for": "The emulator the reads were confirmed in",
             "url": "https://github.com/libretro/dolphin"
@@ -98,7 +108,7 @@
         },
         {
             "id": "metroid-prime",
-            "mapsSince": "0.10.0",
+            "mapsSince": "0.12.0",
             "title": "Metroid Prime",
             "aliases": [
                 "mp1"
@@ -259,6 +269,66 @@
                     "sha1": "53fbbb64f1965389f76072f46afdfd4dcd5b0bc2"
                 }
             ]
+        },
+        {
+            "id": "pikmin",
+            "mapsSince": "0.11.0",
+            "title": "Pikmin",
+            "aliases": [],
+            "inputs": [
+                {
+                    "label": "Pikmin (US, GPIE01, revision 1), as a plain disc image: .iso or .gcm",
+                    "folders": [
+                        "~/.local/share/chimera/content/ngc",
+                        "~/Emulation/roms/gc",
+                        "~/ROMs/gc",
+                        "~/roms/gc",
+                        "~/Games/GameCube"
+                    ],
+                    "extensions": [
+                        ".iso",
+                        ".gcm"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "GPIE01.01",
+                    "name": "GPIE01 rev 1 (Pikmin US)",
+                    "kind": "image",
+                    "sha1": "ddad408847f76dcbdd542b54329fca0c02fc4fd8"
+                }
+            ]
+        },
+        {
+            "id": "pikmin-2",
+            "mapsSince": "0.12.0",
+            "title": "Pikmin 2",
+            "aliases": [],
+            "inputs": [
+                {
+                    "label": "Pikmin 2 (US, GPVE01), as a plain disc image: .iso or .gcm",
+                    "folders": [
+                        "~/.local/share/chimera/content/ngc",
+                        "~/Emulation/roms/gc",
+                        "~/ROMs/gc",
+                        "~/roms/gc",
+                        "~/Games/GameCube"
+                    ],
+                    "extensions": [
+                        ".iso",
+                        ".gcm"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "GPVE01.00",
+                    "name": "GPVE01 rev 0 (Pikmin 2 US)",
+                    "kind": "image",
+                    "sha1": "63a68c656d654388e096d27a768e85823dcf3327"
+                }
+            ]
         }
     ],
     "testedWith": [
@@ -266,7 +336,7 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "d2773e64d8de2f9fbecdcb1396499df32f592f562e5060f70a673a159b022381"
+        "sha256": "610456f0fcc127ea8a1976fa7cdc0d97e9180409b075e784992a686b1fae0373"
     },
     "wasm": [
         {
@@ -280,6 +350,6 @@
     ],
     "assets": {
         "file": "assets.js",
-        "sha256": "ef4f7183bb80fbf31293d55ddabb9ee0f128966b66e69b3e521ddc1c3831bed9"
+        "sha256": "447a57994a2bb13c97af729f41ea91d3cb77b9133041995838df0c39bf61fa0b"
     }
 }

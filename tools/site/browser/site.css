@@ -611,9 +611,10 @@ html:has(.zoom.on) {
     border-radius: 18px;
     background: #130f0d;
 }
+/* its own shape, never `height: 100%`: WebKit counts the rim in it, and the picture runs past its frame */
 .scr img {
     width: 100%;
-    height: 100%;
+    aspect-ratio: 1180 / 820;
     object-fit: cover;
     object-position: top;
 }
@@ -1120,14 +1121,13 @@ html:has(dialog[open]) {
     box-sizing: content-box;
     min-height: 0;
 }
-.tabl .f {
+.tabl :is(.f, img) {
     aspect-ratio: 1180 / 820;
 }
-.phon .f {
+.phon :is(.f, img) {
     aspect-ratio: 390 / 844;
 }
 :is(.tabl, .phon) img {
-    height: 100%;
     object-fit: cover;
     object-position: top;
 }
@@ -1875,13 +1875,36 @@ html:has(.zoom.on) .ud {
         width: auto;
         max-width: none;
         margin: 0 -24px;
-        padding: 0 24px;
+        padding: 0 12px;
     }
+    /* all seven fit from 360 px up: each as wide as its word, and a share of what is left */
     .tabbar a {
+        flex: 1 0 auto;
         flex-direction: column;
         gap: 3px;
-        padding: 8px 7px;
-        font-size: 14px;
+        padding: 8px 2px;
+        font-size: clamp(12px, 3.35vw, 14px);
+    }
+    /* each tab as tall as itself: site.js gives the track the height of the one shown */
+    .track {
+        align-items: flex-start;
+        overflow-y: hidden;
+    }
+    /* the bar shows every tab and which is open */
+    .tour .dots {
+        display: none;
+    }
+    .panels.one .off {
+        display: none;
+    }
+    /* a finger's room on a line of a list: half of the lines above and below open nothing */
+    .sub .partial summary {
+        position: relative;
+    }
+    .sub .partial summary::after {
+        content: '';
+        position: absolute;
+        inset: -11px 0;
     }
     .track .about {
         position: static;
@@ -1944,16 +1967,43 @@ html:has(.zoom.on) .ud {
     .gal .ar {
         display: none;
     }
+    /* a game's pictures one device at a time, large enough to see: the game over the tablet, then
+     * a phone alone for each view (the tablet where there is no phone's) */
     .pg .scene {
-        height: calc(var(--u) * 830);
+        height: calc(var(--u) * 2200);
     }
-    .duo .tabl {
-        left: calc(var(--u) * 30);
-        width: calc(var(--u) * 1050);
+    /* a game's own page has no dots or arrows: the next picture shows at the side */
+    .one-game .pg {
+        flex-basis: 88%;
     }
-    .duo .phon {
-        left: calc(var(--u) * 1130);
-        width: calc(var(--u) * 345);
+    .pg .mon {
+        bottom: calc(var(--u) * 1200);
+        left: calc(var(--u) * 55);
+        width: calc(var(--u) * 1400);
+    }
+    .pg .tabl {
+        bottom: calc(var(--u) * 110);
+        left: calc(var(--u) * 55);
+        width: calc(var(--u) * 1400);
+    }
+    .pg .duo .tabl {
+        bottom: calc(var(--u) * 600);
+    }
+    .pg .mon ~ .tabl ~ .phon,
+    .pg .pair .tabl {
+        display: none;
+    }
+    .pg .duo .phon {
+        left: calc(var(--u) * 285);
+        width: calc(var(--u) * 940);
+    }
+    .one-game .pg .duo .phon {
+        left: calc(var(--u) * 55);
+    }
+    /* its word stays under the phone */
+    .one-game .pg:has(.duo) figcaption {
+        width: calc(100% * 940 / 1510);
+        margin-left: calc(100% * 55 / 1510);
     }
     .notes dl,
     .sub,

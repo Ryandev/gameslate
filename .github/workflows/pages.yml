@@ -154,9 +154,10 @@ jobs:
           corepack enable
           yarn install --immutable
 
-      # the front page's tab pictures: 8 files by name from the public mabelguide/site-pictures, at the
-      # commit and with the sha256 kept in this repository; nothing there is run (SITE-38)
-      - name: Take the tabs' pictures
+      # the pictures of the front page's tabs and of the games' pages: files by name from the public
+      # mabelguide/site-pictures, at the commit and with the sha256 kept in this repository; nothing there
+      # is run (SITE-38)
+      - name: Take the tabs' and the games' pictures
         run: node tools/site/fetch-tab-pictures.mjs "$RUNNER_TEMP/site-pictures"
 
       # the front page speaks of the release a player downloads: what main publishes is that
@@ -219,7 +220,7 @@ jobs:
   # The browser runs here and nowhere else (DEMO-48, #75): the Playwright download is not pinned
   # by any hash, so it gets a read-only token, nothing else to read, and no way to put anything on the
   # site: its only output is the front page's pictures, and the deploy job takes those only if
-  # they are PNGs.
+  # they are JPEGs.
   check:
     needs: build
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
@@ -279,18 +280,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      # the only thing that leaves this job for the site: the pictures, by the pattern *.png
+      # the only thing that leaves this job for the site: the pictures, by the pattern *.jpg
       - name: Hand the pictures on
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: demo-shots
-          path: packages/web/dist-demo/shots/*.png
+          path: packages/web/dist-demo/shots/*.jpg
           if-no-files-found: error
 
   # Puts the site together and uploads it as THE Pages artifact (#237), in a job before deploy, as
   # GitHub's own Pages template does. It has no write permission and runs nothing of the repo's
   # (no checkout, no install): it takes the page from the build job and, from the check job, only
-  # files that are plain PNGs. Why a job of its own: uploading in the deploy job made "Re-run
+  # files that are plain JPEGs. Why a job of its own: uploading in the deploy job made "Re-run
   # job" on deploy upload a second artifact called github-pages ("Multiple artifacts named
   # github-pages"), and deploy-pages could look for the artifact before it was listed ("No
   # artifacts named github-pages"). Here a re-run of deploy reuses this job's one artifact.
@@ -312,9 +313,9 @@ jobs:
           path: ${{ runner.temp }}/shots-in
 
       # a picture is a plain file (no link, no folder) named with letters, digits, dots, dashes
-      # and underscores and ending .png, and begins with the PNG signature; anything else stops
+      # and underscores and ending .jpg, and begins with the JPEG signature; anything else stops
       # the deploy. The page's own shots folder (the build job makes none) is replaced.
-      - name: Put the pictures in the page, if they are PNGs
+      - name: Put the pictures in the page, if they are JPEGs
         shell: bash
         run: |
           site="$RUNNER_TEMP/in/packages/web/dist-demo"
@@ -327,10 +328,10 @@ jobs:
           # rejects them, so a folder inside demo-shots fails this step. Do not "fix" it.
           while IFS= read -r -d '' f; do
             name="${f#"$src"/}"
-            [[ "$name" =~ ^[A-Za-z0-9._-]+\.png$ ]] || { echo "not a picture name: $name"; exit 1; }
+            [[ "$name" =~ ^[A-Za-z0-9._-]+\.jpg$ ]] || { echo "not a picture name: $name"; exit 1; }
             [ -f "$f" ] && [ ! -L "$f" ] || { echo "not a plain file: $name"; exit 1; }
-            magic="$(head -c 8 "$f" | od -An -tx1 | tr -d ' \n')"
-            [ "$magic" = "89504e470d0a1a0a" ] || { echo "not a PNG: $name"; exit 1; }
+            magic="$(head -c 3 "$f" | od -An -tx1 | tr -d ' \n')"
+            [ "$magic" = "ffd8ff" ] || { echo "not a JPEG: $name"; exit 1; }
             cp -- "$f" "$site/shots/$name"
             count=$((count + 1))
           done < <(find "$src" -mindepth 1 -print0)

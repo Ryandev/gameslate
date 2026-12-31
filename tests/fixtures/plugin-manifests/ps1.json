@@ -2,7 +2,7 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.19.0",
+    "version": "0.21.0",
     "sdkApi": 5,
     "minSdk": "0.59.0",
     "games": [
@@ -624,6 +624,142 @@
                 }
             ],
             "mapsSince": "0.19.0"
+        },
+        {
+            "id": "suikoden-ii",
+            "title": "Suikoden II",
+            "aliases": [
+                "suikoden2"
+            ],
+            "inputs": [
+                {
+                    "label": "Suikoden II (US, SLUS-00958)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-00958.9eaa9ae8",
+                    "name": "SLUS-00958 (Suikoden II US)",
+                    "kind": "image",
+                    "sha1s": [
+                        "123ad3a15b3f634afd2ba0144405f9d156417907",
+                        "5a1c6314fb79c2cdab90ccae72f1e7e6fcb89cc4"
+                    ]
+                }
+            ],
+            "mapsSince": "0.21.0"
+        },
+        {
+            "id": "final-fantasy-iv",
+            "title": "Final Fantasy IV",
+            "aliases": [
+                "ffiv",
+                "ff4",
+                "final-fantasy-chronicles"
+            ],
+            "inputs": [
+                {
+                    "label": "Final Fantasy Chronicles, first disc (US, first release, SLUS-01360)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-01360.29b021c5",
+                    "name": "SLUS-01360 (Final Fantasy Chronicles US, first release: Final Fantasy IV)",
+                    "kind": "image",
+                    "sha1s": [
+                        "a84f64d3281b8b5122536a8954629629d0efd9a5"
+                    ]
+                }
+            ],
+            "mapsSince": "0.20.0"
+        },
+        {
+            "id": "spyro-2",
+            "title": "Spyro 2: Ripto’s Rage!",
+            "aliases": [
+                "spyro2"
+            ],
+            "inputs": [
+                {
+                    "label": "Spyro 2: Ripto’s Rage! (US, SCUS-94425)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SCUS-94425.cdc0917c",
+                    "name": "SCUS-94425 (Spyro 2: Ripto’s Rage! US)",
+                    "kind": "image",
+                    "sha1": "b3a28f8c5ec02dfbd1f9bd47adbe1d75186a5d3f"
+                }
+            ],
+            "mapsSince": "0.21.0"
+        },
+        {
+            "id": "soul-reaver",
+            "title": "Legacy of Kain: Soul Reaver",
+            "mapsSince": "0.21.0",
+            "inputs": [
+                {
+                    "label": "Legacy of Kain: Soul Reaver (US, SLUS-00708)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-00708.3773b4d3",
+                    "name": "SLUS-00708 (Legacy of Kain: Soul Reaver US)",
+                    "kind": "image",
+                    "sha1": "a7b4a52966db2576995c7b8236ca6d472dc33bcb"
+                }
+            ]
         }
     ],
     "credits": [
@@ -719,18 +855,33 @@
         },
         {
             "name": "opensuiko (juhuanan)",
-            "for": "Suikoden: how its places, pictures and World Map are laid out on the disc",
+            "for": "Suikoden and Suikoden II: how their places, pictures and World Maps are laid out on the disc",
             "url": "https://github.com/juhuanan/opensuiko"
         },
         {
             "name": "retro-save-docs (Rodrigo F. Nascimento)",
-            "for": "Suikoden: the layout of its save, the orders of its scripts and the names in it",
+            "for": "Suikoden and Suikoden II: the layout of their saves, the orders of their scripts and the names in them",
             "url": "https://github.com/RodrigoFNascimento/retro-save-docs"
         },
         {
             "name": "open-spyro (theMagicalKarp)",
             "for": "Spyro the Dragon: the decompilation its addresses, its levels' layout and its rules were read from",
             "url": "https://github.com/theMagicalKarp/open-spyro"
+        },
+        {
+            "name": "spyro-2 (TheMobyCollective)",
+            "for": "Spyro 2: the decompilation its addresses, its levels' layout and its rules were read from",
+            "url": "https://github.com/TheMobyCollective/spyro-2"
+        },
+        {
+            "name": "S2AP (Uroogla)",
+            "for": "Spyro 2: what opens each way, which level each skill point is in, and what a life bottle is",
+            "url": "https://github.com/Uroogla/S2AP"
+        },
+        {
+            "name": "soul-re (fmil95)",
+            "for": "Legacy of Kain: Soul Reaver: the decompilation its addresses, its levels' layout and its save were read from",
+            "url": "https://github.com/fmil95/soul-re"
         },
         {
             "name": "RetroArch",
@@ -768,6 +919,16 @@
             "url": "https://tasvideos.org/6684M"
         },
         {
+            "name": "ff4 (everything8215)",
+            "for": "Final Fantasy IV disassembly of the Super Nintendo game: where values are and how its data is laid out (facts only)",
+            "url": "https://github.com/everything8215/ff4"
+        },
+        {
+            "name": "AetherKnight and Caves of Narshe",
+            "for": "a shared save used to verify addresses: Final Fantasy IV",
+            "url": "https://www.cavesofnarshe.com/ff4/downloads/"
+        },
+        {
             "name": "Zod",
             "for": "data validation, bundled in the plugin's code",
             "url": "https://github.com/colinhacks/zod"
@@ -778,10 +939,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "ceed2f56959800f0f7449f6801917640495559521216b1f3dca47bd1a2cd73bc"
+        "sha256": "483258f444be83f1c51e1eb06b0125528921be9f5ceac1c837e8353e31446483"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "ded57892337e685222ee3a7feb82e950d2893adada742116e5e1d7154bfec919"
+        "sha256": "ef3894c51ac855623cc9382524142b859c36f90a6c3c64dbcb0f1292cc6e58b8"
     }
 }

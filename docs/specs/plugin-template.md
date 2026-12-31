@@ -5,7 +5,7 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
 - **TEMPLATE-01** A new plugin repo's README carries, in one row under its title, a CI badge and a
   Release badge, each linking to its own workflow's runs (`mabelguide/mabelguide-<id>`), as the core's
   README does (#179).
-- **TEMPLATE-11** A new plugin repo's README carries the disclaimer of the core's README (unofficial,
+- **TEMPLATE-11** A new plugin repo's README carries the core's disclaimer (`docs/credits.md`: unofficial,
   not affiliated, trademarks of their owners, no games, ROMs or copied artwork or audio) and a link
   to that repo's own issues for rights holders (#306).
 - **TEMPLATE-12** A new plugin repo has a `LICENSE` file, the sdk's MIT licence, so `package.json`'s
@@ -67,7 +67,7 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   and it carries no copy of the play.
 - **TEMPLATE-23** A plugin repo's check (`plugin/verification-evidence.test.ts`) fails, naming the game, when a build is labelled
   `shared_save` and the README's Verification section has no paragraph or list entry that names a save with where it was found and its full
-  sha1. The sha1 of a build the manifest pins, or one on a line that says `drive sha1` or `run.json`, is the disc's and doesn't
+  sha1. The sha1 of a build the manifest pins, or one on a line that says `drive sha1`, `drive disc-check` or `run.json`, is the disc's and doesn't
   count. `yarn plugins:claude` brings the file to the existing repos. _(the lead session, 2026-12-31: a README that says "eight shared
   saves" gives nobody the file to load again)_
 - **TEMPLATE-24** `@mabelguide/sdk/testing` exports `unreadConditions(catalogue, state, { places?, sharedLayers?, sentElsewhere? })`: a line for each flag,
@@ -84,3 +84,35 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   game's own that runs it, where names drawn on purpose are allowed, and says nothing of a theme that isn't there yet; a `pack.ts` that
   exports no pack is told. `yarn plugins:claude` brings the file to the existing repos. _(the lead session, 2026-12-31: Suikoden was built for a
   day with 200 names its text gave away, for the shared tests read only listed games)_
+- **TEMPLATE-26** `mabel drive disc-check <disc>`, the command the build skill asks for on a game's first day, says whether a copy is shown to be whole. Its
+  last line claims only what was looked at, and it exits 1 when something is wrong or couldn't be checked. It prints neither the disc file's path nor its name.
+  A PlayStation disc: each data sector against its own checksum and address, a header lost on the way, the copy's length against the size the disc states and where its
+  files end; the first 12 of each fault by number. Sectors of another mode, blank ones after the data, a 2048-byte image, and a copy that is only short, with no
+  file past its end, are named as not checked; blank
+  sectors, video and sound without a checksum, sound tracks in other files and up to 150 sectors missing after blank ones (which the sums to look up take as blank) are said on a copy that passes.
+  It prints the copy's own sha1, called the one to pin only on a copy that passes, and apart from it the data track's sums to look up in a published list: with the optional checksums of
+  video and sound empty, with the standard repair codes, and with both. A GameCube image: its size, its sha1, `main.dol`'s sha1, and each file that starts where
+  the console can't read (not on a multiple of 4) or ends past the image. `pin-provenance.test.ts` takes `drive disc-check` as a pin's source. _(the lead
+  session, 2026-12-31: a damaged disc and a repacked one each held up a finished game, a good one was called unproven for a day, and the first
+  version passed a disc with its end missing)_
+- **TEMPLATE-27** A plugin repo's check (`plugin/caveats.test.ts`) fails, naming the game, when a game's README (the one its
+  `support.json` names, or else its frontmatter's `gameId`, or else its folder's name; READMEs in nested game folders count too) has neither a
+  `## Caveats` section with entries before `## Limitations` nor, before `## Limitations`, the one fixed line
+  `Every value read was seen on screen.`; when it has both, or an empty `## Caveats`; and when "(untested)", "(not seen)" or "(no run)",
+  or a bullet starting "not seen" or "no run" (`- Gold: not seen`), stands in the README outside `## Caveats`
+  (HTML comments and code blocks aside, an unclosed one failing the check) on a line that doesn't link to a `## Caveats` that has entries (`#caveats`);
+  the same words in a sentence ("there is no run button") are not markers. CRLF READMEs read the same. The template's own README ships `## Caveats` with its one value marked "(untested)", never the fixed line: a person writes that line after looking, so a new game can't claim it unseen-checked. A repo's games that lack it stand on a
+  list, `GAMES_WITHOUT_CAVEATS`, in the repo's own `plugin/held-marks.ts` (a companion the sync never writes, so a filled list survives it), which the template ships empty and which only shrinks: a game on it that now
+  passes, or whose README is gone, fails the test until it is taken off. `yarn plugins:claude` brings the file to the existing
+  repos. _(the lead session, 2026-12-31: a listed game with values nobody had seen and no Caveats was sent back four times in one
+  day, and in a copy of Final Fantasy IV every "(untested)" was deleted from the README with no test noticing)_
+- **TEMPLATE-28** A plugin repo's check (`plugin/marks-held.test.ts`, with the helper `plugin/marks-held.ts`) fails, naming each one, for every
+  walkthrough step, mission, mission step, chest list (a collectible set with a `collectedBy`, or one read from a runtime file, `localSource`,
+  which is named "not checkable here" and in `notCheckable`) and Ref or item-guide entry with a `done` of a listed game
+  that its name isn't among `HELD_MARKS[<pack id>]` (`plugin/held-marks.ts`: the marks the game's own disc or cartridge test holds, the
+  list that test loops over). A name is the mark's kind and id (`step:<chapter>/<step>`, `mission:<id>`, `mission-step:<mission>/<step>`,
+  `chest:<set>`, `ref:<section>/<entry>`), so rows that share an id never clear each other. A pack none of whose rows ticks anything passes, and `marksNotHeld` says so in its `said`. A pack
+  on `MARKS_NOT_HELD_YET` (in `plugin/held-marks.ts` too, empty in the template, only shrinks) is left out until it passes. The kit can't read a game's scripts,
+  so it asks for the proof, not for the marks to be right. _(the lead session, 2026-12-31: Super Mario RPG's story marks were checked
+  against the cartridge's scripts and its side quests' weren't: one ticked on entering a town, one a chapter late, and three wrong
+  marks passed all 163 tests)_

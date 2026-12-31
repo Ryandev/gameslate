@@ -1,32 +1,35 @@
 # The README, for players
 
-#313, part of the first-ten-minutes epic (#308). The README is for someone deciding whether to
-install Mabel and then installing it; developer detail is in `docs/development.md`. The
-maintainer, 2026-12-23: write the wording, including the AI statement, and he reviews it.
+#313, part of the first-ten-minutes epic (#308). **Decided (the maintainer, 2026-12-31):** "minimize
+duplication with the gh-pages, sell it but keep it brief & direct to gh-pages for details". So the
+README opens with the site's own line, links the site, and holds only what a visitor to the code needs.
+What it held until then is in `docs/`, word for word.
 
 ## Criteria
 
-- **README-01** The README's sections come in the ticket's order: what it does, a picture, supported
-  games and systems (a paragraph, no table), install, safety, how to report a problem; the AI statement, credits and
-  disclaimer follow.
-- **README-02** The README lists no games and no plugin version: it has no games table and no
-  `mabelguide-<system> <x.y.z>` pair, and says in one paragraph where the games are listed instead,
-  linking every pinned plugin's repository (from `plugins.lock.json`) by name. Why: the table named
-  each pinned version, so every pin rewrote the README (16 commits in a day, and conflicts). A pin
-  touches no `README.md`: `tools/pin-plugin.mjs` writes only the lock, the manifest copies and the
-  index, and `yarn release-plugins` neither checks nor commits the README.
-- **README-03** The picture is a file in the repo that shows Freedoom or Mabel's own screen,
-  never a commercial game's: it is one of the approved Freedoom screens in `tests/ui-baselines/`.
+- **README-01** Its sections come in order: what it is, the links, a picture, Install, Security, Help or
+  join in, How it's made, Licence; and it stays under 550 words.
+- **README-02** The README lists no games and no plugin version: the site has the games, the organisation's
+  page the plugin repositories, and it links both. Why: a table named each pinned version, so every pin
+  rewrote the README (16 commits in a day, and conflicts). A pin touches no `README.md`:
+  `tools/pin-plugin.mjs` writes only the lock, the manifest copies and the index, and
+  `yarn release-plugins` neither checks nor commits the README.
+- **README-03** Its one picture is `docs/pictures/devices.png`: the site's own three screens, of Freedoom,
+  never a commercial game's, and it says so.
 - **README-04** Install names both Windows and Linux, the Windows installer by the name the release
   carries, and gives the one-line Linux install (`docs/specs/linux-install.md`) beside the manual
-  steps, with no word that it is unfinished.
-- **README-05** Every project the Credits section links is one a pinned plugin's manifest credits,
-  by URL; the README says nothing is credited that no plugin uses.
-- **README-06** The README holds the AI statement (how AI is used, who is responsible, how it is
-  checked), the disclaimer's words from #306 and a way to reach the maintainer about rights that
-  is a link to this repository's issues, not an address.
+  steps, with no word that it is unfinished. It says that a Linux game is started through
+  `mabel run`, and that the phone is on the same network. Security names both things that can leave the PC, Chat
+  and a problem report.
+- **README-05** Every project `docs/credits.md` links is one a pinned plugin's manifest credits,
+  by URL; nothing is credited that no plugin uses.
+- **README-06** The README says that most of Mabel is written with AI and who directs it, and links the whole
+  statement (`docs/how-ai-is-used.md`: how AI is used, who is responsible, how it is checked) and the
+  disclaimer's words from #306 (`docs/credits.md`), whose way to reach the maintainer about rights is a
+  link to this repository's issues, not an address.
 - **README-07** The bug report form exists at `.github/ISSUE_TEMPLATE/bug_report.yml`, asks for what
   happened, the game and version, the operating system and the Mabel version, and the README
   links it.
-- **README-08** What the README's rewrite moved is where it was sent: `docs/development.md`,
-  `docs/install-linux-manual.md` and `docs/safety.md` exist, and the README links each.
+- **README-08** What the README's rewrites moved is where it was sent: `docs/development.md`,
+  `docs/install-linux-manual.md`, `docs/install-windows.md`, `docs/safety.md`, `docs/how-ai-is-used.md` and
+  `docs/credits.md` exist, the README links each, and every relative link on them names a file.

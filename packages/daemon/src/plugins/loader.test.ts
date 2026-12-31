@@ -20,9 +20,13 @@ import {
     inspectForInstall,
     loadPlugins,
     packProvidersOf,
+    packSourceOf,
     sameFolder,
 } from './loader.js';
 import { posixHost } from '../game-folders/folder-host.js';
+import { inspectGamesForInstall } from './install-check.js';
+import { NO_MISSION_LABELS } from '../pack/mission-labels.js';
+import { PackCatalog } from '../pack/pack-views.js';
 
 /* A plugin folder with a tiny sandbox script (and optional extractor module); each test bends
  * one thing about it. */
@@ -176,6 +180,8 @@ describe('loadPlugins', () => {
         const { loaded, lines, ids } = await load([root]);
         expect(ids).toEqual(['demo']);
         expect(loaded.sources.map(s => s.gameId)).toEqual(['demo-game']);
+        /* GAMECODE-06 tells plugins apart by this: a source without it is one owner with every other */
+        expect(loaded.sources.map(s => s.pluginId)).toEqual(['demo']);
         expect(lines).toEqual([]);
         /* each game's pack is known to come from this plugin build */
         expect(packProvidersOf(loaded.plugins)).toEqual(
@@ -821,6 +827,44 @@ describe('loadPlugins', () => {
         expect(spies.get('kept')).not.toHaveBeenCalled();
     });
 
+    it('a reload keeps the plugin a game runs on, and asking for packs closes no sandbox', async () => {
+        const root = tmp();
+        writePlugin(root, { id: 'kept', games: ['a'], sourceGames: ['a'] });
+        writePlugin(root, { id: 'other', games: ['b'], sourceGames: ['b'] });
+        const opts = { coreVersion: '9.9.9', log: () => {}, gameFolders: GAME_FOLDERS };
+        const first = await loadPlugins([root], opts);
+        const catalogue = {
+            items: [],
+            counters: [],
+            flagSets: [],
+            inventoryLayouts: [],
+            missions: [],
+            collectibles: [],
+            reference: [],
+            chips: [],
+            pinRules: [],
+        };
+        first.packs.push(
+            { id: 'a', title: 'A', world: { unitsPerMeter: 1 }, catalogue },
+            { id: 'b', title: 'B', world: { unitsPerMeter: 1 }, catalogue },
+        );
+        const spies = [...first.sandboxes.values()].map(s => vi.spyOn(s, 'dispose'));
+        const second = await loadPlugins([root], { ...opts, previous: first });
+        /* the catalogue the daemon builds after the reload, through the call the caller uses */
+        const catalog = new PackCatalog(
+            packSourceOf(second),
+            [],
+            NO_MISSION_LABELS,
+            packProvidersOf(second.plugins),
+        );
+        expect(second.sandboxes.get('kept')).toBe(first.sandboxes.get('kept'));
+        expect(catalog.findData('a')?.id).toBe('a');
+        expect(catalog.findData('b')?.id).toBe('b');
+        expect(catalog.findData('zzz')).toBeUndefined();
+        disposeReplaced(first, second);
+        for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    });
+
     /* Review fix: the sandbox `inspectPlugin` made for an install's checks was never freed */
     it("frees the installer's inspection sandbox at once", async () => {
         const root = tmp();
@@ -861,5 +905,53 @@ describe('WINGAME-20: which folder `only` names', () => {
         expect(sameFolder('C:\\Dev\\SoH', 'c:\\dev\\soh', true)).toBe(true);
         expect(sameFolder('/dev/SoH', '/dev/soh', false)).toBe(false);
         expect(sameFolder('/dev/soh/', '/dev/soh', false)).toBe(true);
+    });
+});
+
+describe('the install check, game by game', () => {
+    async function installCheck(
+        root: string,
+        yieldToLoop: () => Promise<void>,
+    ): Promise<string | null> {
+        const dir = fs.readdirSync(root).map(d => path.join(root, d))[0] ?? '';
+        const read = readPluginManifest(dir);
+        if ('problem' in read) throw new Error(read.problem);
+        return inspectGamesForInstall(await loadQuickJs(), dir, read.manifest, {
+            coreVersion: '9.9.9',
+            log: () => {},
+            gameFolders: GAME_FOLDERS,
+            yieldToLoop,
+        });
+    }
+    const twoGames = { games: ['a', 'b'], sourceGames: ['a', 'b'], codeBuilds: ['aaaa'] };
+
+    it('a plugin of one file for two games passes, loads once, and lets pages through between the games', async () => {
+        const root = tmp();
+        writePlugin(root, twoGames);
+        let pages = 0;
+        const dispose = vi.spyOn(PluginSandbox.prototype, 'dispose');
+        try {
+            const result = await installCheck(root, () => {
+                pages += 1;
+                return Promise.resolve();
+            });
+            expect(result).toBeNull();
+            expect(pages).toBe(1);
+            expect(dispose).toHaveBeenCalledOnce();
+        } finally {
+            dispose.mockRestore();
+        }
+    });
+
+    it('a refused plugin is refused at its first game, which the answer names, with no page let through after', async () => {
+        const root = tmp();
+        writePlugin(root, { ...twoGames, tamper: true });
+        let pages = 0;
+        const result = await installCheck(root, () => {
+            pages += 1;
+            return Promise.resolve();
+        });
+        expect(result).toMatch(/^a: .*hash/);
+        expect(pages).toBe(0);
     });
 });

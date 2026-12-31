@@ -23,7 +23,7 @@ import { STATE_FILE } from './install-state.js';
 const demo = () => pinFor('demo');
 
 describe('PLUGINS-61: reading plugins-wanted.json', () => {
-    it('PLUGINS-61: a missing file wants nothing: no request, nothing installed, never "all"', async () => {
+    it('PLUGINS-08, PLUGINS-61: a missing file wants nothing: no request, nothing installed, never "all"', async () => {
         const { s, requests, make } = firstStartRig([demo(), pinFor('other')]);
         const installer = make();
         await new FirstStartInstall(installer, wantedFile()).start();
@@ -121,7 +121,7 @@ describe('PLUGINS-62: the record of the choice', () => {
         expect(saved.wanted.demo?.permissions.length).toBeGreaterThan(0);
     });
 
-    it('PLUGINS-62: a choice of none is recorded as none, and wants nothing', async () => {
+    it('PLUGINS-08, PLUGINS-62: a choice of none is recorded as none, and wants nothing', async () => {
         const { requests, make } = firstStartRig([demo()]);
         writeChoice([], 'none-chosen');
         await new FirstStartInstall(make(), wantedFile()).start();
@@ -168,7 +168,7 @@ describe('PLUGINS-62: the record of the choice', () => {
 });
 
 describe('PLUGINS-63: a first-start install records no file line', () => {
-    it('PLUGINS-63: the plugin installs as an index install, and its files are still asked about', async () => {
+    it('PLUGINS-03, PLUGINS-63: the plugin installs as an index install, and its files are still asked about', async () => {
         const pin = pinFor('demo', { folders: ['~/Games/Demo'] });
         const { s, make } = firstStartRig([pin]);
         const grants = new FileGrants(path.join(root, 'config'), () => {});
@@ -204,7 +204,7 @@ describe('PLUGINS-67: only what the player chose, and never put back', () => {
         expect(requests.map(r => path.basename(r))).toEqual(['other-1.0.0.zip']);
     });
 
-    it('PLUGINS-67: a plugin removed, or installed by hand, is not put back by a later start', async () => {
+    it('PLUGINS-08, PLUGINS-67: a plugin removed, or installed by hand, is not put back by a later start', async () => {
         const pin = demo();
         const { requests, make } = firstStartRig([pin, pinFor('other')]);
         writeChoice(['demo', 'other']);

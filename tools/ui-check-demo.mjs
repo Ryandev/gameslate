@@ -75,6 +75,7 @@ import { demoRun, partsAtOnce, verdict } from './demo-parts.mjs';
 import { endDemo } from './demo-stamp.mjs';
 import { collectPageErrors } from './ui-check-csp.mjs';
 import { counterRowUnreached } from './ui-check-counters.mjs';
+import { checkNoGuide } from './ui-check-missions-no-guide.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
@@ -309,16 +310,11 @@ const GAME_CHECKS = {
         run: (page, game) => checkWindWaker(page, game, expect),
     },
     /* a game with no written guide: the N64 games' usual Missions, its empty card on the gold */
-    'super-mario-64': { tabs: ['Map', 'Inventory', 'Missions', 'Ref'], run: checkNoGuide },
+    'super-mario-64': {
+        tabs: ['Map', 'Inventory', 'Missions', 'Ref'],
+        run: (page, game) => checkNoGuide(page, game, expect),
+    },
 };
-
-/* MISSIONS-12: the empty card is there (its contrast is THEME-02's, checked on every game) */
-async function checkNoGuide(page, game) {
-    await openPanel(page, 'Missions');
-    await page.waitForTimeout(300);
-    const empty = page.locator('.goal-section .empty-note');
-    expect(game, (await empty.count()) > 0, "Missions' empty objectives line missing");
-}
 
 async function checkZeldaInventory(page, game) {
     // Inventory subscreen

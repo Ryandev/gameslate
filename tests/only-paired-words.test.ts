@@ -59,7 +59,7 @@ describe('the words that said an unpaired device may view are gone (PAIRING-80)'
  * device exists, so they carry no exception. */
 const PROMISES = [
     'PRINCIPLES.md',
-    'README.md',
+    'docs/safety.md',
     'docs/install-linux-manual.md',
     'docs/architecture.md',
     'docs/specs/pairing.md',

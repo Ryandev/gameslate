@@ -1,5 +1,11 @@
 import { RenderedCells } from '../map/MapRenderedCells.js';
-import { isSmallArt, type PlaceCut, type PlacePicture, type StepArt } from './step-art.js';
+import {
+    isSmallArt,
+    type PlaceCut,
+    type PlaceFrame,
+    type PlacePicture,
+    type StepArt,
+} from './step-art.js';
 import { useCutArt } from './useCutArt.js';
 
 /*
@@ -34,16 +40,47 @@ function CutPlace({ place, cut }: { place: PlacePicture; cut: PlaceCut }) {
                     : undefined
             }
         >
-            {/* the whole picture fills its card and covers it, as the picture it replaces did */}
             <RenderedCells
                 url={place.url}
                 plan={cut.plan}
                 view={{ layer: cut.layer, vbW, vbH, angles: TOP_DOWN }}
                 cellView={cut.cellView}
                 pictureOnly
-                fit={place.at ? 'none' : 'xMidYMid slice'}
+                frame={cut.part}
             />
         </span>
+    );
+}
+
+/* MISSIONS-75: a whole place cut from nothing, fitted to what its drawing holds */
+function FramedPlace({ url, frame }: { url: string; frame: PlaceFrame }) {
+    const { x, y, w, h } = frame.part;
+    const [vbW, vbH] = frame.viewBox;
+    return (
+        <svg className="step-pic-place" viewBox={`${x} ${y} ${w} ${h}`}>
+            <image href={url} width={vbW} height={vbH} preserveAspectRatio="none" />
+        </svg>
+    );
+}
+
+function UncutPlace({ place }: { place: PlacePicture }) {
+    if (place.frame === 'waiting') return null;
+    if (place.frame) return <FramedPlace url={place.url} frame={place.frame} />;
+    return (
+        <img
+            className="step-pic-place"
+            style={
+                place.at
+                    ? {
+                          transform: `translate(${-place.at.fu * 100}%, ${-place.at.fv * 100}%)`,
+                      }
+                    : undefined
+            }
+            src={place.url}
+            alt=""
+            loading="lazy"
+            decoding="async"
+        />
     );
 }
 
@@ -62,22 +99,7 @@ export function StepPic({ art: given, variant }: { art: StepArt | null; variant:
             aria-hidden="true"
         >
             {place?.cut && <CutPlace place={place} cut={place.cut} />}
-            {place && !place.cut && (
-                <img
-                    className="step-pic-place"
-                    style={
-                        place.at
-                            ? {
-                                  transform: `translate(${-place.at.fu * 100}%, ${-place.at.fv * 100}%)`,
-                              }
-                            : undefined
-                    }
-                    src={place.url}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                />
-            )}
+            {place && !place.cut && <UncutPlace place={place} />}
             {subjects.length > 0 ? (
                 <span className={`step-pic-subjects has-${subjects.length}`}>
                     {subjects.map(src => (

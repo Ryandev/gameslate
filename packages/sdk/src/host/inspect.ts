@@ -4,9 +4,9 @@ import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { PluginManifestSchema, SDK_API, type PluginManifest } from '../plugin-package/manifest.js';
 import { contractProblemOfRaw, minSdkProblemOfRaw } from '../plugin-package/min-sdk.js';
-import type { SandboxDescription } from '../sandbox-protocol.js';
 import type { PluginModule } from '../plugin/index.js';
 import { ASSET_LIMITS, AssetSandbox, assetWasmFunctions, InputSet } from './asset-sandbox.js';
+import { describedProblem } from './described-problem.js';
 import { PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
 import { wasmImportNames, wasmModuleProblem, type WasmFile } from './wasm-host.js';
 import { inspectPluginRegistry } from './plugin-registry.js';
@@ -99,38 +99,6 @@ function loadWasm(dir: string, manifest: PluginManifest): WasmFile[] | string {
         modules.push({ file: entry.file, bytes });
     }
     return modules;
-}
-
-function describedProblem(manifest: PluginManifest, d: SandboxDescription): string | null {
-    if (d.id !== manifest.id) return `its code says it is ${d.id}`;
-    const games = new Set(manifest.games.map(g => g.id));
-    const stray = [...d.sources.map(s => s.gameId), ...d.packs.map(p => p.id)].filter(
-        id => !games.has(id),
-    );
-    if (stray.length)
-        return `its code covers games its manifest doesn't list (${stray.join(', ')})`;
-    return undeclaredBuilds(manifest, d);
-}
-
-/* The builds a source matches are what the player consented to read (SETTINGS-47): a game its
- * live code reads must list its builds, and a source may match only builds its game lists. No
- * contract exempts a game: no plugin gets carte blanche access. */
-function undeclaredBuilds(manifest: PluginManifest, d: SandboxDescription): string | null {
-    const declared = new Map(manifest.games.map(g => [g.id, g.builds] as const));
-    const unlisted = [...new Set(d.sources.map(s => s.gameId))].filter(
-        id => declared.get(id) === undefined,
-    );
-    if (unlisted.length)
-        return `its code reads games whose builds its manifest doesn't list (${unlisted.join(', ')}): a game it reads must list them`;
-    const undeclared = d.sources.flatMap(s => {
-        const builds = new Set((declared.get(s.gameId) ?? []).map(b => b.id));
-        return s.supportedBuildIds
-            .filter(([id]) => !builds.has(id))
-            .map(([id]) => `${s.gameId} ${id}`);
-    });
-    return undeclared.length
-        ? `its code reads builds its manifest doesn't list (${undeclared.join(', ')})`
-        : null;
 }
 
 export interface InspectedPlugin {

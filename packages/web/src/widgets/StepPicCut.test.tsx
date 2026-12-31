@@ -46,6 +46,8 @@ interface Draw {
     layer?: Layer;
     svg?: string;
     wide?: boolean;
+    /** the floor's size, in its drawing's units */
+    size?: number;
     /** the pin names no cell (a Castlevania relic's pin) */
     noPinCell?: boolean;
     fetch?: (url: string) => Promise<Response>;
@@ -53,13 +55,19 @@ interface Draw {
 
 const fetched: string[] = [];
 
-function realGuide(s: ReturnType<typeof state>, layer: Layer, pinCell: string | undefined) {
+function realGuide(
+    s: ReturnType<typeof state>,
+    layer: Layer,
+    pinCell: string | undefined,
+    size = 100,
+) {
     const base = oneLayerMap([
         pin('pin_b', { world: [40, 0, 50], ...(pinCell === undefined ? {} : { cell: pinCell }) }),
     ]);
     const [first] = base.layers;
     if (!first) throw new Error('no layer');
-    const map = { ...base, layers: [{ ...first, ...layer }] };
+    const viewBox: [number, number] = [size, size];
+    const map = { ...base, viewBox, layers: [{ ...first, ...layer }] };
     return guideContext({
         catalogue: undefined,
         gameId: 'oot',
@@ -87,6 +95,7 @@ async function draw(o: Draw = {}) {
         s,
         o.layer ?? { exploredWhen: flag('a', 'b', 'c') },
         o.noPinCell ? undefined : 'b',
+        o.size,
     );
     vi.stubGlobal('fetch', (url: string) => {
         fetched.push(url);
@@ -264,9 +273,13 @@ describe('SPOILERS-85: the spot is kept only where the pin’s own room is drawn
     });
 });
 
-describe('SPOILERS-85: a whole picture covers its card, a pinned one keeps its shape', () => {
-    const fitOf = async (step: typeof oldStep) => {
-        const { s, guide } = await draw({ flags: { a: true } });
+describe('SPOILERS-85: a whole picture is fitted in its card, a pinned one keeps its shape', () => {
+    const fitOf = async (
+        step: typeof oldStep,
+        flags: Record<string, boolean> = { a: true },
+        floor: Pick<Draw, 'svg' | 'size'> = {},
+    ) => {
+        const { s, guide } = await draw({ flags, ...floor });
         const art = guide.stepArt?.(step, 'deku_tree') ?? null;
         const r = render(
             underSpoilers(
@@ -279,11 +292,42 @@ describe('SPOILERS-85: a whole picture covers its card, a pinned one keeps its s
         return { cut, svg: cut?.querySelector('svg') };
     };
 
-    it('SPOILERS-85: no pin: cropped to cover, not stretched, with no inline shape', async () => {
-        const { cut, svg } = await fitOf({ ...oldStep, pinId: undefined as never });
+    const noPin = { ...oldStep, pinId: undefined as never };
+
+    it('MISSIONS-75: no pin: all of the drawn rooms, not stretched, with no inline shape', async () => {
+        const { cut, svg } = await fitOf(noPin);
         expect(cut).not.toBeNull();
         expect(cut?.style.aspectRatio).toBe('');
-        expect(svg?.getAttribute('preserveAspectRatio')).toBe('xMidYMid slice');
+        expect(svg?.getAttribute('preserveAspectRatio')).toBe('xMidYMid meet');
+        /* room a is x 0 to 30, y 0 to 100: with its air it is centred on 15, 50 */
+        expect(svg?.getAttribute('viewBox')).toBe('-6 -6 42 112');
+    });
+
+    it('MISSIONS-75: a room held back does not shape the picture; found, it does', async () => {
+        const [held, found] = [await fitOf(noPin), await fitOf(noPin, { a: true, c: true })];
+        expect(held.svg?.getAttribute('viewBox')).toBe('-6 -6 42 112');
+        /* a and c, x 0 to 90, with b between them left out of the picture */
+        expect(found.svg?.getAttribute('viewBox')).toBe('-6 -6 102 112');
+        expect(found.svg?.querySelectorAll('clipPath [data-cell="b"]')).toHaveLength(0);
+    });
+
+    it('MISSIONS-75: a room not found, added to the drawing, leaves the picture as it was, however small the found one', async () => {
+        const small = '<rect data-cell="a" x="10" y="10" width="4" height="4"/>';
+        const far = '<rect data-cell="c" x="900" y="700" width="90" height="90"/>';
+        const alone = await fitOf(noPin, { a: true }, { size: 20, svg: SVG(small) });
+        const withMore = await fitOf(noPin, { a: true }, { size: 1000, svg: SVG(small + far) });
+        const box = alone.svg?.getAttribute('viewBox');
+        expect(box?.split(' ').map(Number)).toEqual([9.76, 9.76, 4.48, 4.48]);
+        expect(withMore.svg?.getAttribute('viewBox')).toBe(box);
+    });
+
+    it('MISSIONS-75: a found room that can’t be measured has no picture: the whole floor’s would tell its size', async () => {
+        const { cut } = await fitOf(
+            noPin,
+            { a: true },
+            { svg: SVG('<path data-cell="a" d="M0 0 Q 5 5 9 0 Z"/>' + rect('c', 60)) },
+        );
+        expect(cut).toBeNull();
     });
 
     it('SPOILERS-85: a pin: the floor’s own shape, drawn as the Map draws it', async () => {
@@ -410,4 +454,53 @@ describe('SPOILERS-85: a drawing that is not there leaves no picture, and the pa
             });
             expect(cells(r, '.guide-next')).toEqual(['a']);
         });
+});
+
+describe('MISSIONS-75: a floor that holds nothing back, before Show how', () => {
+    const ROOM = '<path d="M20 0H70V100H20Z" fill="none"/>';
+    const place = (r: { container: HTMLElement }) => ({
+        pic: r.container.querySelector('.guide-next .step-pic.is-whole'),
+        framed: r.container.querySelector('.guide-next svg.step-pic-place'),
+        whole: r.container.querySelector('.guide-next img.step-pic-place'),
+    });
+
+    it('MISSIONS-75: the picture is fitted to what the floor’s drawing holds', async () => {
+        const { r } = await draw({ layer: {}, svg: SVG(ROOM) });
+        const { framed, whole } = place(r);
+        expect(framed?.getAttribute('viewBox')).toBe('14 -6 62 112');
+        expect(framed?.querySelector('image')?.getAttribute('width')).toBe('100');
+        expect(whole).toBeNull();
+    });
+
+    it('MISSIONS-75: its box waits, empty, for the drawing, so nothing jumps', async () => {
+        let answer: (r: Response) => void = () => undefined;
+        const held = new Promise<Response>(resolve => (answer = resolve));
+        const { r } = await draw({ layer: {}, fetch: () => held });
+        const before = place(r);
+        expect(before.pic).not.toBeNull();
+        expect(before.framed ?? before.whole).toBeNull();
+        answer(new Response(SVG(ROOM), { status: 200 }));
+        await settle();
+        expect(place(r).framed).not.toBeNull();
+    });
+
+    it('MISSIONS-75: a drawing that can’t be read leaves the whole picture', async () => {
+        const { r } = await draw({
+            layer: {},
+            fetch: () => Promise.resolve(new Response('', { status: 404 })),
+        });
+        const { framed, whole } = place(r);
+        expect(framed).toBeNull();
+        expect(whole?.getAttribute('src')).toBe('/local-assets/oot/maps/f1.webp?r=r1');
+    });
+
+    it('MISSIONS-75: after Hint the picture is about the pin as before, its drawing not asked for', async () => {
+        const { r } = await draw({ layer: {}, svg: SVG(ROOM) });
+        fetched.length = 0;
+        act(() => r.container.querySelector<HTMLElement>('.guide-hint')?.click());
+        await settle();
+        const pic = r.container.querySelector<HTMLElement>('.guide-next img.step-pic-place');
+        expect(pic?.style.transform).toBe('translate(-40%, -40%)');
+        expect(fetched).toEqual([]);
+    });
 });

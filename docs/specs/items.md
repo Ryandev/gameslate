@@ -308,6 +308,15 @@
   not the player's. _(#565 item 4)_
 - **ITEMS-79** A checklist row's "Show on map" shuts the list over the Map whichever place its pin
   is in: the player's own (ITEMS-48) or another's (ITEMS-75), whose map is then in view. _(#614)_
+- **ITEMS-102** A walkthrough or NEXT step, Ref entry or checklist row whose pin has a stand-in on
+  another map (a pin there whose `goal` names the step's place and pin, MAP-420) is pointed at that
+  stand-in: where the stand-in is on the map being shown, "Show on map" routes to it; on another
+  place's map the player may open, the button opens it (ITEMS-75); on one they may not, the grey
+  text names that map ("On the map in <the map the stand-in is on>"), not the step's own place.
+  A step whose own pin is on the map shown, or on its own place's map, is unchanged. A stand-in
+  drawn only while Next is its goal (MAP-421) counts only then. _(#1032 item 2: "On the map in
+  Guardia Castle" for a ring on the world map)_ Held by: `widgets/PinRing.test.tsx`
+  (the Walkthrough step and the checklist row, through the real guide context).
 - **ITEMS-53** When the pack draws its own inventory (slot grids or counter cards on the page),
   a "Gear" list that is read and empty, or empty once what the grids show is left out
   (ITEMS-16), is left out of the page: no "Gear: 0 items" and "No gear recorded yet." under a

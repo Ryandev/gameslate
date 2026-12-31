@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FEATURE_LIST } from '../packages/sdk/src/game-support/support-features.js';
 import { WINDOWS_PROGRAMS } from '../packages/daemon/src/attach/windows-programs.js';
 import { galleryPages, gamePath, renderGamePage } from '../tools/site/game-page.mjs';
@@ -411,8 +411,16 @@ describe("a game's pictures", () => {
             '../../m-t.png',
             '../../r-p.png',
         ]);
+        /* SITE-42: asked for as the page opens; SITE-43: a view with both is told from one with a tablet alone */
+        expect(page.querySelector('.gal img[loading]')).toBeNull();
+        expect([...page.querySelectorAll('.pg .scene')].map(s => s.matches('.pair'))).toEqual([
+            false,
+            true,
+            true,
+        ]);
         /* a view with one device only draws that one */
         const one = { credit: 'c', map: { tablet: picture('m-t.png') } };
+        expect(renderGamePage(e, one)).not.toContain(' pair"');
         const alone = parse(renderGamePage(e, one));
         expect(alone.querySelectorAll('.dev')).toHaveLength(1);
         expect(alone.querySelector('.mon')).toBeNull();
@@ -422,7 +430,9 @@ describe("a game's pictures", () => {
         const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'site-pictures-'));
         const list = (json: unknown) =>
             fs.writeFileSync(path.join(folder, 'pictures.json'), JSON.stringify(json));
-        list({ 'made-up': { credit: 'c', map: { tablet: { file: 'a.webp', alt: 'A map' } } } });
+        const only = { credit: 'c', map: { tablet: { file: 'a.webp', alt: 'A map' } } };
+        list({ 'made-up': only });
+        fs.writeFileSync(path.join(folder, 'a.webp'), '');
         const read = readPictures(folder);
         expect(read['made-up'].map?.tablet).toEqual({ src: 'pictures/a.webp', alt: 'A map' });
         expect(read['made-up'].game).toBeUndefined();
@@ -433,6 +443,33 @@ describe("a game's pictures", () => {
         expect(() => readPictures(folder)).toThrow(/needs a file name/);
         list({ 'made-up': { credit: 'c', game: { file: 'a.webp' } } });
         expect(() => readPictures(folder)).toThrow(/alt text/);
+        fs.rmSync(folder, { recursive: true });
+    });
+
+    it('SITE-26: a listed picture the folder lacks is left out, and a game with none of its own has no gallery', () => {
+        const said = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'site-pictures-'));
+        const one = (file: string) => ({ file, alt: 'Words' });
+        fs.writeFileSync(path.join(folder, 'there.webp'), '');
+        fs.writeFileSync(
+            path.join(folder, 'pictures.json'),
+            JSON.stringify({
+                some: {
+                    credit: 'c',
+                    game: one('gone.webp'),
+                    map: { tablet: one('gone.webp'), phone: one('there.webp') },
+                    items: { tablet: one('gone.webp') },
+                },
+                none: { credit: 'c', game: one('gone.webp') },
+            }),
+        );
+        const read = readPictures(folder);
+        expect(galleryPages(read.some)).toEqual([
+            { name: 'Map', scene: { phone: { src: 'pictures/there.webp', alt: 'Words' } } },
+        ]);
+        expect(Object.keys(read)).not.toContain('none');
+        expect(said).toHaveBeenCalledWith(`left out of the site: ${folder} has no gone.webp`);
+        said.mockRestore();
         fs.rmSync(folder, { recursive: true });
     });
 

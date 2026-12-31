@@ -49,6 +49,12 @@ function servePack(
 ): void {
     const json = JSON_HEADERS;
     const data = packs.findData(gameId);
+    /* GAMECODE-16: a game whose pack couldn't be read says so at once; the reason is the log's, not the page's */
+    if (!data && packs.unreadableReason(gameId) !== undefined) {
+        res.writeHead(503, json);
+        res.end(JSON.stringify({ error: `The pack of ${gameId} couldn't be read` }));
+        return;
+    }
     if (!data) {
         res.writeHead(404, json);
         res.end(JSON.stringify({ error: `No plugin provides ${gameId}` }));

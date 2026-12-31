@@ -99,6 +99,12 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
 
 `0.5.x` to `0.60.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract.
 
+- **0.61.0** (SETTINGS-880, SETTINGS-881): Mabel reads a Super Nintendo cartridge with the SA-1 chip: the chip's own 2 KB at 0x003000 and the
+  cartridge's RAM (up to 128 KB) at 0x400000, by the console's own addresses, beside work RAM. An older Mabel refuses such a cartridge, so a
+  game that needs them asks for this sdk by `minSdk`. A cartridge with a Super FX chip is still refused.
+- **0.61.0** (GAMECODE-02): `liveFileFor(manifest, gameId)` names the file that runs for a game, with its sha256. It answers with the plugin's one file today.
+- **0.61.0**: the template's rules and skills carry the lessons of 30 and 31 December, with what proves a value on the Super Nintendo
+  (`memory-offsets.md`); `yarn plugins:claude --write` brings them to an existing repo.
 - **0.60.0** (TEMPLATE-24): `unreadConditions(catalogue, state, { places, sharedLayers, sentElsewhere })`, exported by `@mabelguide/sdk/testing`: what a pack's
   conditions, and its places' floors and pins, ask that the reader's state doesn't say. Such a condition is `unknown`, never "no", so a
   pin meant to go stays and a row reads "not tracked" for good. The template's live test asserts there is none.

@@ -1,6 +1,6 @@
 # What Mabel reads, fetches and sends
 
-The exact, complete facts behind the short answers in the README's "Is it safe?" and in the site's
+The exact, complete facts behind the short answers in the README's "Security" and in the site's
 FAQ. What we promise, and what holds each promise, is in [PRINCIPLES.md](../PRINCIPLES.md).
 
 ## What it reads
@@ -96,3 +96,12 @@ talks to your PC. Two things can leave, and you start both:
   in it. A download you unpack by hand has a checksum beside it to check.
 - **Plugins:** every plugin Mabel downloads is checked against a fingerprint before it is used. On Linux a plugin
   added by its address can install a newer version by itself when it asks for nothing new.
+
+## Who can reach it
+
+Out of the box only the PC itself can reach Mabel. Once you turn sharing on, anyone on your
+network can connect, but a device sees nothing and changes nothing until you pair it on the PC.
+Turn sharing off and only the PC reaches it again.
+
+The one exception is the very first device to open Mabel on a new install or after a factory reset: it
+becomes the primary device. Open Mabel on the PC first and that is the PC.

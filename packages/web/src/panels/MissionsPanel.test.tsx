@@ -311,6 +311,19 @@ describe('Missions while the pack loads (SHELL-30)', () => {
     });
 });
 
+describe('MISSIONS-74: no empty objectives box beside other sections', () => {
+    it('MISSIONS-74: an area without objectives draws no card when main missions stand beside it', () => {
+        const r = panel({ pack: mainOnly });
+        expect(r.text()).not.toContain('No objectives here yet');
+        expect(r.text()).not.toContain('Current Area Objectives');
+    });
+
+    it('MISSIONS-74: with nothing else on the page the line stays', () => {
+        const r = panel({ pack: packData({ missions: [] }) });
+        expect(r.text()).toContain('No objectives here yet');
+    });
+});
+
 describe('MISSIONS-49: the line under the title', () => {
     it('MISSIONS-49: the place and the day are not drawn under the page title', () => {
         const r = panel({ pack: mainOnly, locationTitle: 'Dracula’s Castle' });

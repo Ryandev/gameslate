@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
 import { launchWebkit } from './demo-webkit.mjs';
+import { openWindow } from './ui-check-site-window.mjs';
 
 const SIZES = [
     { width: 1280, height: 800 },
@@ -41,6 +42,32 @@ const measure = page =>
                 }),
         FRAMES,
     );
+/* every picture against the hole in its frame, inside the rim. WebKit gives a
+ * picture of `height: 100%` its frame's rims too (2026-12-31), and the frame itself measures right */
+const spilt = page =>
+    page.evaluate(() =>
+        [...document.querySelectorAll('.dev .s, .dev:not(.mon) .f, .scr')]
+            .filter(f => f.getClientRects().length > 0 && f.querySelector('img'))
+            .flatMap(f => {
+                const img = f.querySelector('img');
+                const [out, pic, css] = [
+                    f.getBoundingClientRect(),
+                    img.getBoundingClientRect(),
+                    window.getComputedStyle(f),
+                ];
+                const rim = side =>
+                    parseFloat(css[`border${side}Width`]) + parseFloat(css[`padding${side}`]);
+                const past = {
+                    left: out.left + rim('Left') - pic.left,
+                    top: out.top + rim('Top') - pic.top,
+                    right: pic.right - (out.right - rim('Right')),
+                    bottom: pic.bottom - (out.bottom - rim('Bottom')),
+                };
+                return Object.entries(past)
+                    .filter(([, px]) => px > 1)
+                    .map(([side, px]) => `${img.getAttribute('src')} ${Math.round(px)}px ${side}`);
+            }),
+    );
 const moved = (before, after) =>
     before.flatMap((b, i) => {
         const a = after[i];
@@ -53,6 +80,8 @@ const moved = (before, after) =>
 async function heldPage(browser, url, size, open) {
     const page = await browser.newPage({ viewport: size, reducedMotion: 'reduce' });
     const held = [];
+    const missing = [];
+    page.on('response', r => r.status() >= 400 && missing.push(r.url()));
     let answer = null;
     await page.route(PICTURE, route => (answer ? answer(route) : held.push(route)));
     /* what moved, as the browser itself counts it; only Chromium does */
@@ -86,7 +115,7 @@ async function heldPage(browser, url, size, open) {
         );
         await page.waitForTimeout(300);
     };
-    return { page, settle, held };
+    return { page, settle, held, missing };
 }
 
 /* one page: its frames before the pictures, with them, and with pictures that fail */
@@ -102,6 +131,9 @@ async function checkOne(browser, { url, size, open, at }, expect) {
     const grew = moved(before, after);
     expect(grew.length === 0, `SITE-37: ${at}: frames change as pictures land: ${grew}`);
     expect(shifts.length === 0, `SITE-37: ${at}: the page shifts by ${shifts}`);
+    const over = await spilt(landing.page);
+    expect(over.length === 0, `SITE-37: ${at}: pictures past their frame: ${over}`);
+    expect(landing.missing.length === 0, `SITE-47: ${at}: not there: ${landing.missing}`);
     await landing.page.close();
 
     const failing = await heldPage(browser, url, size, open);
@@ -115,10 +147,9 @@ async function checkOne(browser, { url, size, open, at }, expect) {
 /** Every page with pictures in frames, on a phone and a desktop. `games`: the game pages to open. */
 export async function checkFrames(browser, siteBase, { engine, games }, expect) {
     const still = async () => {};
-    const window = async page => {
-        await page.locator('.sys a[data-game="doom"]').click();
-        await page.locator('dialog[open] article.game').waitFor({ timeout: WAIT_MS });
-    };
+    /* left open: each measured page is closed whole, and never goes on to another */
+    const window = async page =>
+        expect(await openWindow(page), "SITE-37: Doom's window does not open");
     const pages = [
         ['the front page', '', still],
         ["Doom's window", '', window],
@@ -148,9 +179,13 @@ const TYPES = {
     '.webp': 'image/webp',
     '.mp4': 'video/mp4',
 };
-function serveFolder(root) {
+/* below a folder, as GitHub Pages serves it: at the root an address one folder too high still finds its file */
+const BELOW = '/mabel';
+/** A built site on a port of its own, at `siteUrl`. */
+export function serveFolder(root) {
     const server = http.createServer((req, res) => {
-        const rel = new URL(req.url ?? '/', 'http://x').pathname;
+        const asked = new URL(req.url ?? '/', 'http://x').pathname;
+        const rel = asked.startsWith(`${BELOW}/`) ? asked.slice(BELOW.length) : 'outside the site';
         const file = path.join(root, rel.endsWith('/') ? `${rel}index.html` : rel);
         if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) {
             res.writeHead(404).end();
@@ -161,6 +196,8 @@ function serveFolder(root) {
     });
     return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
+
+export const siteUrl = server => `http://127.0.0.1:${server.address().port}${BELOW}/`;
 
 /* over a folder: every game page that has pictures */
 async function main(folder) {
@@ -175,7 +212,7 @@ async function main(folder) {
             /class="gal"/.test(fs.readFileSync(path.join(folder, g, 'index.html'), 'utf8')),
         );
     const server = await serveFolder(folder);
-    const base = `http://127.0.0.1:${server.address().port}/`;
+    const base = siteUrl(server);
     try {
         for (const [engine, launch] of [
             ['chromium', () => chromium.launch()],

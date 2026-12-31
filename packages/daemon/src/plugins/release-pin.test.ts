@@ -87,6 +87,18 @@ describe('WINGAME-02: the loaded plugin is the one this release pins', () => {
         expect(releasePinned(other, knownFor(manifestOf()))).toBe(false);
     });
 
+    it('WINGAME-02: a manifest equal to an entry of the kept verified plugin list is the pinned one, any other is not', () => {
+        const pin = manifestOf();
+        const updated = manifestOf(CODE, '1.1.0');
+        const listed = knownFor(updated);
+        expect(releasePinned(updated, knownFor(pin), listed)).toBe(true);
+        expect(releasePinned(updated, knownFor(pin))).toBe(false);
+        expect(releasePinned(manifestOf(CODE, '1.2.0'), knownFor(pin), listed)).toBe(false);
+        expect(releasePinned(manifestOf('// other\n' + CODE, '1.1.0'), knownFor(pin), listed)).toBe(
+            false,
+        );
+    });
+
     it('WINGAME-02: a plugin the release does not list is not pinned', () => {
         expect(releasePinned(manifestOf(), [])).toBe(false);
     });

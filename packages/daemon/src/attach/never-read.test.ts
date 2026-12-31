@@ -4,6 +4,7 @@ import { neverReadNotice, namedRefusal, shownRefusedName } from './never-read.js
 
 const plugin = (hints: string[] = []): PinnedSource => ({
     gameId: 'g',
+    pluginId: 'p',
     stateSchemaVersion: 1,
     capabilities: [],
     supportedBuildIds: new Map(),

@@ -756,6 +756,7 @@ export default tseslint.config(
                     'addEventListener',
                     'clearInterval',
                     'getComputedStyle',
+                    'history',
                     'innerHeight',
                     'location',
                     'matchMedia',

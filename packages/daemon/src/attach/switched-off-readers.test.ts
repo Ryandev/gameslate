@@ -70,6 +70,7 @@ vi.mock('./process-match.js', async importOriginal => ({
 
 const SOURCE: PinnedSource = {
     gameId: 'g',
+    pluginId: 'p',
     stateSchemaVersion: 2,
     capabilities: [],
     supportedBuildIds: new Map([['abc', { region: 'any' }]]),
@@ -174,6 +175,7 @@ async function realSandbox() {
     const { ticks, said } = wrapped(
         {
             ...source,
+            pluginId: 'p',
             createSession: memory => source.createSession(stalls(memory)),
             pins: new Map(),
         },

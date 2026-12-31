@@ -104,6 +104,76 @@ describe("a new plugin's own check", () => {
         expect(evidence().status).toBe(0);
     }, 300_000);
 
+    const vitestOn = (dir: string, file: string) =>
+        spawnSync('node', ['node_modules/vitest/vitest.mjs', 'run', file, '--testTimeout=60000'], {
+            cwd: dir,
+            encoding: 'utf8',
+            env: childEnv(),
+        });
+
+    it('TEMPLATE-27: its check fails on a README with no Caveats and an "(untested)" outside them, and passes once mended', () => {
+        const dir = installed(scaffold());
+        const readme = path.join(dir, 'plugin/README.md');
+        const original = fs.readFileSync(readme, 'utf8');
+        expect(vitestOn(dir, 'plugin/caveats.test.ts').status).toBe(0);
+        /* a new game starts by saying what is unseen: the line that says all was seen is a person's, after looking */
+        expect(original).toContain('(untested)');
+        expect(original.split('\n').map(l => l.trim())).not.toContain(
+            'Every value read was seen on screen.',
+        );
+        fs.writeFileSync(readme, original.replace('## Caveats\n\n', ''));
+        const refused = vitestOn(dir, 'plugin/caveats.test.ts');
+        expect(refused.status).toBe(1);
+        expect(`${refused.stdout}${refused.stderr}`).toContain('demo-game: no ## Caveats before');
+        fs.writeFileSync(readme, original);
+        expect(vitestOn(dir, 'plugin/caveats.test.ts').status).toBe(0);
+        /* a link to a Caveats section that isn't there excuses nothing */
+        fs.writeFileSync(
+            readme,
+            original.replace(/## Caveats\n\n- .*\n/, 'Gold (untested), see [Caveats](#caveats).\n'),
+        );
+        const linked = vitestOn(dir, 'plugin/caveats.test.ts');
+        expect(linked.status).toBe(1);
+        expect(`${linked.stdout}${linked.stderr}`).toContain('says "(untested)" outside');
+        /* a README naming no game by record or frontmatter is read by its folder's name */
+        fs.writeFileSync(readme, original);
+        fs.mkdirSync(path.join(dir, 'plugin/extra'));
+        fs.writeFileSync(
+            path.join(dir, 'plugin/extra/README.md'),
+            '# Extra\n\n## Limitations\n\n- none\n',
+        );
+        const bare = vitestOn(dir, 'plugin/caveats.test.ts');
+        expect(bare.status).toBe(1);
+        expect(`${bare.stdout}${bare.stderr}`).toContain('extra: no ## Caveats before');
+    }, 300_000);
+
+    it('TEMPLATE-28: its check names a mission no test holds, and passes once its id is in held-marks.ts', () => {
+        const dir = installed(scaffold());
+        const live = path.join(dir, 'plugin/live.ts');
+        const mission = "{ id: 'rescue', title: 'Rescue', group: 'side', done: { flag: 'r' } }";
+        fs.writeFileSync(
+            live,
+            fs.readFileSync(live, 'utf8').replace('missions: [],', `missions: [${mission}],`),
+        );
+        const refused = vitestOn(dir, 'plugin/marks-held.test.ts');
+        expect(refused.status).toBe(1);
+        expect(`${refused.stdout}${refused.stderr}`).toContain(
+            "demo-game: side quest mission:rescue is held by no test of the game's own scripts",
+        );
+        const held = path.join(dir, 'plugin/held-marks.ts');
+        fs.writeFileSync(
+            held,
+            fs.readFileSync(held, 'utf8').replace('= {}', "= { 'demo-game': ['rescue'] }"),
+        );
+        /* a bare id names no kind, so it holds nothing */
+        expect(vitestOn(dir, 'plugin/marks-held.test.ts').status).toBe(1);
+        fs.writeFileSync(
+            held,
+            fs.readFileSync(held, 'utf8').replace("['rescue']", "['mission:rescue']"),
+        );
+        expect(vitestOn(dir, 'plugin/marks-held.test.ts').status).toBe(0);
+    }, 300_000);
+
     it('TEMPLATE-25: its check runs the pack checks on a game no list names yet, and passes once it is mended', () => {
         const dir = installed(scaffold());
         const pack = (chip: string) => `import type { GamePack } from '@mabelguide/sdk';
@@ -413,7 +483,7 @@ describe("a new plugin's machine settings", () => {
 
     it("TEMPLATE-11: its README carries the core's disclaimer and a link to its own issues", () => {
         const readme = fs.readFileSync(path.join(scaffold('claim'), 'README.md'), 'utf8');
-        const core = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+        const core = fs.readFileSync(path.join(ROOT, 'docs/credits.md'), 'utf8');
         const disclaimer =
             /## Disclaimer\n\n([\s\S]*?)\n\nIf you hold rights/.exec(core)?.[1] ?? '';
         expect(disclaimer).toContain('unofficial');

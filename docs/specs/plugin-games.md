@@ -74,13 +74,31 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   opens such files, is refused, by the build and by the core. A core from before says "This plugin needs
   a newer Mabel" (SETTINGS-66, SETTINGS-147) and keeps the version it has. Held by: the schema's test,
   and `minSdkProblemOfRaw` asked as sdk 0.58.0 (Mabel 2.5.0) about a built plugin by game._
-- _GAMECODE-05 (not built) The facts are plugin text and have a most, in the schema: 100 games a plugin;
-  for a game 20 sources, 20 `unsupportedExecutables`, a program name of 100 characters and a reason of
-  300. Proposed numbers, to be checked against every pinned plugin before they are set. Held by: a row at
-  each most and one past it, and a test that every pinned manifest passes._
-- _GAMECODE-06 (not built) A plugin's `unsupportedExecutables` entry is ignored for a program another
-  loaded plugin reads, so that no plugin can call another's game unsupported. This holds for one-file
-  plugins too. Held by: two plugins, one reading a program and one refusing it, loaded in both orders._
+- _GAMECODE-05 (not built: the most are in the schema, `SourceFactsSchema` and `PluginFactsSchema`, held
+  by `packages/sdk/src/host/source-facts.test.ts`; the test that every pinned manifest passes waits for
+  the manifest's facts) The facts are plugin text and have a most, in the schema: 100 games a plugin;
+  for a game 20 sources; for a source 20 `unsupportedExecutables` and 50 `executableHints`; a program
+  name of 100 characters and a reason of 300. Checked on 2026-12-31 against the 14 pinned plugins
+  (`tests/pinned-plugin-facts.test.ts` loads each built one and prints the most found): 28 games a plugin
+  (n64), 2 sources a game, 2 refusals a source (idtech1), 5 hints a source (perfect-dark), a program name
+  of 18 characters, a reason of 118 (idtech1); none is near its most. Held by: a row at each most and one
+  past it, and that test, which fails when a pinned plugin is refused or passes a most (it skips, saying
+  so, when `yarn build` hasn't fetched the plugins)._
+- **GAMECODE-06** A plugin's `unsupportedExecutables` entry is ignored for a program another
+  loaded plugin reads: one of its sources names the program in `executableHints` and that same source
+  has at least one build in `supportedBuildIds`. A source with builds can truly say "this build isn't one
+  I know", which is better than another plugin's "unsupported"; a source with none can never read the
+  program, so it has nothing to protect, and its refusal stands. For the same reason a source with no
+  builds is not credited with the program in "buildId not in verified offset table" (ELF and PE). A
+  plugin's own refusal of a program it also names stands. This holds for one-file plugins too. The
+  readers of a running game take a source's facts from one type (`SourceFacts`), which needs no sandbox
+  and is filled from `describe` for now; every source carries the id of its plugin (`PinnedSource.pluginId`
+  is required, so a load path without one doesn't compile). **Accepted weakness** (the lead, 2026-12-31): a
+  plugin can make up a build to hide another plugin's reason; the player then gets the plainer sentence,
+  and nothing is read or sent. Held by: `source-facts-readers.test.ts` ("GAMECODE-06: …"): a program named
+  with a build (the refusal is ignored) and without one (the refusal stands), both in both orders,
+  through `knownUnsupported` and `matchElfProgram`; the same plugin naming and refusing a program;
+  and the ELF and PE fallbacks of a plugin with no builds.
 
 ## At start
 
@@ -96,7 +114,11 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
 
 ## Opening a game
 
-- _GAMECODE-09 (not built) A game is opened when it is found running, or when its pack is asked for, and
+- _GAMECODE-09 (not built: only the call is built, `PackSource` in `packages/daemon/src/pack/pack-source.ts`,
+  which `PackCatalog` asks and `packSourceOf` hands out for the loaded plugins; whether a game has a pack and
+  which plugin gives it ask nothing, held by the test "whether a game has a pack, and which plugin gives it, open
+  nothing" in `pack-source.test.ts`, and a reload keeps a running game's plugin, held by "a reload keeps the plugin
+  a game runs on" in `loader.test.ts`. There is no open to count until step 6) A game is opened when it is found running, or when its pack is asked for, and
   at no other time. The core decides when; the plugin can't. Held by: a test that names each caller that
   opens and counts the opens while the plugin list, permissions, disc search and map jobs are asked._
 - _GAMECODE-10 (not built) The bytes that are hashed at the open are the bytes that run: a file changed
@@ -119,20 +141,27 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
 
 ## Asking for a pack
 
-- _GAMECODE-14 (not built) A game's checked pack is kept, compressed, until the plugin is reloaded: at
+- _GAMECODE-14 (not built: only the asking is built, a game asked of its source once while a catalogue lives, held
+  by "forty games asked for in turn, three times over, are forty asks" in `pack-source.test.ts`; the keeping
+  compressed and the open on a game that starts wait for step 6) A game's checked pack is kept, compressed, until the plugin is reloaded: at
   most one open a game for each load to answer requests, whoever asks and in whatever order. A game
   that starts is opened to be read, and that open fills the kept pack too. A page can have the PC asked
   by a picture's address, from any website open on the PC, since a GET from the PC itself has no
   own-page check. Held by: forty games asked for in turn, three times over and at the same moment: forty
   opens._
-- _GAMECODE-15 (not built) A request for a pack never spends a restart, and never closes the sandbox of a
+- _GAMECODE-15 (not built: a pack request of today touches no sandbox, held by "asking for packs closes no
+  sandbox" in `loader.test.ts`; the broken packs asked for while a fourth game is read need a second open game,
+  step 6) A request for a pack never spends a restart, and never closes the sandbox of a
   game being read. Held by: three games with broken packs asked for while a fourth is read: its session
   goes on, and it may still restart as often as before._
-- _GAMECODE-16 (not built) A failed open is remembered by game and file hash, for as long as the plugin is
+- _GAMECODE-16 (not built: built for a game, in `PackCatalog` and `/api/packs/<id>`: an unreadable answer is
+  remembered and logged once, and the page gets a 503 naming no reason, held by the tests under "a game whose pack could not be read says so, once" in
+  `pack-source.test.ts`; the file hash, the 30 seconds and the page's own words wait for step 6) A failed open is remembered by game and file hash, for as long as the plugin is
   loaded, and is answered from memory. One that failed by time alone is tried once more, 30 seconds
   later or after. The page says the game's pack couldn't be read, and never waits without a word. Held by: each
   kind of failure asked for ten times, on an injected clock, and the page's test with each answer._
-- _GAMECODE-17 (not built) With no game running, Mabel runs no views for the last game: the page shows
+- _GAMECODE-17 (not built: `last-session.test.ts` "is sent, with its views, when the build that saved it is loaded"
+  holds the opposite today, so building this changes that test's decision; left for the lead) With no game running, Mabel runs no views for the last game: the page shows
   none of it (SHELL-23). Its pack may still be asked for, once (GAMECODE-14). Held by: a welcome with a
   saved session and no running game, which opens nothing._
 
@@ -145,12 +174,15 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   opened during a wait opens no session and answers `switchedOff` with the time left; one opened
   after it spends a restart. A breach in one sandbox switches the plugin off, so its other open
   sandbox answers `switchedOff` too and its sessions stop reading: the limits are the plugin's, and
-  one runaway plugin is one fault. A restart (by whichever sandbox) ends the switch-off for all.
+  one runaway plugin is one fault. A restart (by whichever sandbox) ends the switch-off for all. A
+  session left on a runtime a restart replaced says it is over (`retryInMs: 0`, so its game is
+  reopened at once) and records no problem: it has no fault of its own.
   Held by: `packages/sdk/src/host/plugin-limits.test.ts`, the read budget, the restart budget and
   the remembered failure each run with the sandbox closed and another opened between two calls; the
   reads shared by two sandboxes open at once; a sandbox opened at the same clock after a breach
   starts no session, and one opened past the wait starts one and spends a restart; a breach in one
-  of two open sandboxes switches the other off.
+  of two open sandboxes switches the other off; the old session of a healthy sandbox whose runtime
+  another's breach had it replace answers `switchedOff`, and polls and closes with no problem record.
 - _GAMECODE-19 (not built) A plugin's open games together get what one plugin gets today: at most two
   open, 16 MB of memory each (32 MB in all). The one used longest ago is closed for a third, never one
   being read; with two being read, a third isn't opened, and the log says why. Held by: the third open in
@@ -168,11 +200,17 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
 
 ## Installing and checking
 
-- _GAMECODE-22 (not built) The install check opens every game, one at a time, and stops at the first it
+- _GAMECODE-22 (not built: the loop is built and wired into the installer, for the manifest's games of
+  today, each answered from the plugin's one file, which is loaded once. Built in
+  `packages/sdk/src/host/game-check.ts` and `packages/daemon/src/plugins/install-check.ts`, held by the
+  tests "the install check, game by game" in `packages/sdk/src/host/game-check.test.ts`,
+  `packages/daemon/src/plugins/loader.test.ts` and `packages/daemon/src/install/install-settle.test.ts`.
+  Left: a game with a file of its own, which waits for step 6, and the lead's decision on the 60 seconds)_
+  The install check opens every game, one at a time, and stops at the first it
   refuses, saying which. One time limit holds for the whole check (proposed: 60 seconds), not one for
   each game, and Mabel answers its pages between two games. Held by: on an injected clock, 100 games that
   each take the whole load budget: refused at the limit, with a page's request answered meanwhile; and
-  a second game that is broken, after which no third is opened._
+  a second game that is broken, after which no third is opened.
 - _GAMECODE-23 (not built) `mabel-plugin build` makes the files and facts from the plugin's games, by
   running them, and `mabel-plugin validate`, the support table and `yarn ui:demo` read every game as they
   do now. A built plugin by game describes, game for game, the same packs as the same games in one file. Held by: one

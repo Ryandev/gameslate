@@ -27,24 +27,31 @@ import indexFile from './known-plugins.json' with { type: 'json' };
  * plugins.lock.json; tests/known-plugins.test.ts fails when they differ.
  */
 
-const KnownEntrySchema = z
-    .object({
-        id: PluginIdSchema,
-        repo: z.string(),
-        version: z.string(),
-        url: z.string(),
-        sha256: Sha256Schema,
-        manifest: PluginManifestSchema,
-    })
-    /* the shape SETTINGS-86, 87 name, held at runtime as well as by the build's test */
-    .refine(
-        k =>
-            k.manifest.id === k.id &&
-            k.manifest.version === k.version &&
-            k.url ===
-                `https://github.com/${k.repo}/releases/download/v${k.version}/${k.id}-${k.version}.zip`,
-        'a known plugin names its own id, version and release zip',
-    );
+/* owner/name as GitHub writes them: nothing that could add a query, a fragment or a path */
+const RepoSchema = z
+    .string()
+    .regex(/^[\w.-]+\/[\w.-]+$/, 'owner/name')
+    .refine(r => r.split('/').every(part => !/^\.+$/.test(part)), 'owner/name, not . or ..');
+
+/* the fields of an index entry, which a signed list's entry shares (PLUGINS-15) */
+export const KnownEntryFieldsSchema = z.object({
+    id: PluginIdSchema,
+    repo: RepoSchema,
+    version: z.string(),
+    url: z.string(),
+    sha256: Sha256Schema,
+    manifest: PluginManifestSchema,
+});
+
+/* the shape SETTINGS-86, 87 name, held at runtime as well as by the build's test */
+export const namesItsOwnRelease = (k: z.infer<typeof KnownEntryFieldsSchema>): boolean =>
+    k.manifest.id === k.id &&
+    k.manifest.version === k.version &&
+    k.url ===
+        `https://github.com/${k.repo}/releases/download/v${k.version}/${k.id}-${k.version}.zip`;
+export const OWN_RELEASE_MESSAGE = 'a known plugin names its own id, version and release zip';
+
+const KnownEntrySchema = KnownEntryFieldsSchema.refine(namesItsOwnRelease, OWN_RELEASE_MESSAGE);
 export type KnownEntry = z.infer<typeof KnownEntrySchema>;
 
 export const KNOWN_PLUGINS: readonly KnownEntry[] = z

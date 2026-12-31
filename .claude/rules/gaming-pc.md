@@ -149,6 +149,12 @@ redirect on GitHub). No plugin repo is another agent's today.
   A deploy changes the built files, so an open page picks it up on its own; only a page that
   stays hidden keeps the old app until it wakes. When a deployed fix looks missing, check that the
   page woke and is on the served app before suspecting the fix.
+- **A new game's Steam entry goes in `~/.local/share/chimera/shortcuts/chimera.<console>.yaml`**, and Steam lists it after
+  the PC's next restart. ChimeraOS reads every file in that folder, a backup copy too, so backups go in
+  `~/.local/share/mabel-dev/shortcut-backups/`. It numbers a new entry by how many there are, so once one has been taken out
+  each new game overwrites the last one: never remove an entry or set `hidden`, and after a restart read the names in
+  Steam's own list, not the file you wrote. Why: on 2026-12-31 five new games were missing from Steam with every file right.
+- **An `ssh` to the PC has a `timeout`**, and nothing run there searches the home folder (2026-12-31).
 - "Homefront launched by itself" means a home-automation "launch last game" action (TS2 runs inside
   Homefront's install). It isn't Mabel. Check `journalctl | grep "Accepted publickey"`.
 - **Dolphin GPU hangs on the PC's AMD card.** RetroArch's Dolphin core under OpenGL (`glcore`:

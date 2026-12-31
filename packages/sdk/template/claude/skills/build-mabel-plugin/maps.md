@@ -402,6 +402,11 @@ Anything with a place to move through, a track or a board still gets one.
   exit `area`, not `opensPlace`, and mark who the player came in for (Majora's Moon trials, 2026-12-28). Every map also needs a way out: list those with none and say why.
 - **Every step has a pin, or a written reason it can't,** held by a test for each game. Look for a pin already there before writing the
   reason; somebody who moves by the day needs one a day (2026-12-28).
+- **A step's pin names a `cell` the outline draws,** or the step's picture on the Next card shows the floor's middle: every pinned step of Metroid Prime did. After "Show how",
+  look at that card for one step of each kind, not only at the Map (2026-12-31).
+- **A boss's pin needs a line of its own ("A boss."),** or its hint falls back to "Enemy in" and the place, which its card already says (Final Fantasy VIII, 2026-12-31).
+- **A copy of a map loaded for a scene is the same place.** Compare the cells and ways out of two alike maps first: a second place of one name, whose doors lead into the first,
+  is the sign (Breath of Fire IV, 2026-12-31).
 - **A way out to wherever the player came from carries `backTo: 'came-from'`** (MAP-553, sdk 0.52), or a tap only opens its card. A test over
   every built map holds that each exit worded so has it (2026-12-28).
 - **A door says the name of the map it opens.** Take its label from the maps' own list of names, never a second table: two drifted until "Haunted
@@ -465,10 +470,13 @@ Anything with a place to move through, a track or a board still gets one.
 - **A side (left, west) and a thing's name come from the game's own map and program, never from a guide.** Resident Evil 2's laboratory had its
   passages the wrong way round for the Map, and Next said "Lab Card Key" for what the bag calls "Umbrella Key Card". Two disc tests hold it: each
   side in the text against the map's own places, each label against the disc's list of names (2026-12-30).
+- **A spot read off the disc is never in the code, however it was found.** Name a pin by the place it leads to, or commit the event's or door's number,
+  and let the build find the square. A disc test looks for every such spot in the game's folder: 27 doors stood there as pin ids (Final Fantasy IV, 2026-12-31).
 - **Look at the pins on the map's own colours, in the app.** Most kinds are drawn in one blue, and so were one game's rooms: give each a `tint`,
-  look at the glyph before you choose its name (Pikmin's bomb rocks were a pistol), and give a category to each thing a player looks for by itself (2026-12-31).
+  and an `icon`, for a category without one draws as a chest (Final Fantasy VIII's save points did). Look at the glyph before you choose its name (Pikmin's bomb rocks were a pistol), and give a category to each thing a player looks for by itself (2026-12-31).
 - **A place named by a common word hides every sign with that word** until it is visited: one called "House" turned "To House 3" into "?". Give it a
-  `reachedWhen` that always holds and gate its floors one by one. A way out within the same town carries no `area`, or its name waits too (EarthBound, 2026-12-31).
+  `reachedWhen` that always holds and gate its floors one by one. So does a name inside another ("Baron" in "Castle Baron") and one shared by several
+  places: give each a `reachedWhen` from the story's marks, and let no mission's title name a place (Final Fantasy IV, 2026-12-31). A way out within the same town carries no `area`, or its name waits too (EarthBound, 2026-12-31).
 - **Ask first what the app remembers of where the player was: places, nothing finer.** To hold back rooms not visited in a game that keeps no
   record of them, each room has to be a place. Settle that before drawing, or every id and pin is done twice (Final Fantasy VI, 2026-12-30).
 - **The reader finds a room by the same code the map's builder does,** then a test sweeps every place: each one's own tiles laid in made-up

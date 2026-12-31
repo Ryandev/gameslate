@@ -18,16 +18,16 @@
     {
       "id": "gamecube",
       "repo": "mabelguide/mabelguide-gamecube",
-      "version": "0.10.1",
-      "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.10.1/gamecube-0.10.1.zip",
-      "sha256": "6c7a07c8349b434e9d0fdf3e03acc2bf2cac64ce275e68a469a146b68f4f14c4"
+      "version": "0.12.0",
+      "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.12.0/gamecube-0.12.0.zip",
+      "sha256": "88f475f17943afdcc1fdc7fc5dfd80518f948b37004a5c2261682c3dbcf8b887"
     },
     {
       "id": "hollow-knight",
       "repo": "mabelguide/mabelguide-hollow-knight",
-      "version": "0.1.1",
-      "url": "https://github.com/mabelguide/mabelguide-hollow-knight/releases/download/v0.1.1/hollow-knight-0.1.1.zip",
-      "sha256": "4cb1f8ac2947dcdbec89a4ca066f1e35830f64c35e2eccd07708e4974ef72245"
+      "version": "0.2.0",
+      "url": "https://github.com/mabelguide/mabelguide-hollow-knight/releases/download/v0.2.0/hollow-knight-0.2.0.zip",
+      "sha256": "2d82dd22e2e7ec9d3f81e2ed55911c94f3d85e958bbbb582f46745c2f2a7152b"
     },
     {
       "id": "idtech1",
@@ -53,9 +53,9 @@
     {
       "id": "ps1",
       "repo": "mabelguide/mabelguide-ps1",
-      "version": "0.19.0",
-      "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.19.0/ps1-0.19.0.zip",
-      "sha256": "40c1ba4022d543cdfa42b98abcad675388040ee391961a31b7840adb818d3d8f"
+      "version": "0.21.0",
+      "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.21.0/ps1-0.21.0.zip",
+      "sha256": "45d14462d05df8c11bf1480e15c1dfd1728206891913d6e300b3f82bd3cc5665"
     },
     {
       "id": "ps3",
@@ -74,9 +74,9 @@
     {
       "id": "snes",
       "repo": "mabelguide/mabelguide-snes",
-      "version": "0.2.0",
-      "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.2.0/snes-0.2.0.zip",
-      "sha256": "4cef12dd00af76b239a36f14949c10b2721f84a28423ad9e12be1c95f0da5055"
+      "version": "0.3.0",
+      "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.3.0/snes-0.3.0.zip",
+      "sha256": "f8f397ddf900ba5fc06be4a140d143d619b26e247be427d5c0889de8af1293b1"
     },
     {
       "id": "timesplitters-2",

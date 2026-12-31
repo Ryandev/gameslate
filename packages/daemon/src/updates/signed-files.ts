@@ -19,8 +19,10 @@ import { windowsManifestProblem } from '../game-folders/windows-rule.js';
 const SIGNED_KINDS = {
     statement: 'mabel-release-key-v1',
     manifest: 'mabel-update-manifest-v1',
+    /* the signed plugin list (PLUGINS-14): its own label, so it never verifies as another kind */
+    pluginList: 'mabel-plugin-list-v1',
 } as const;
-type SignedKind = keyof typeof SIGNED_KINDS;
+export type SignedKind = keyof typeof SIGNED_KINDS;
 
 export const PRODUCT = 'mabel-windows-tester';
 export const MAX_ZIP_BYTES = 512 * 1024 * 1024;
@@ -127,7 +129,12 @@ function parseJson(bytes: Buffer): unknown {
 }
 
 /** Whether `signatureFile` is `publicKey`'s signature of `bytes` as `kind`. */
-function signedBy(kind: SignedKind, bytes: Buffer, signatureFile: Buffer, publicKey: string) {
+export function signedBy(
+    kind: SignedKind,
+    bytes: Buffer,
+    signatureFile: Buffer,
+    publicKey: string,
+) {
     const sig = SignatureFileSchema.safeParse(parseJson(signatureFile));
     if (!sig.success || sig.data.keyId !== keyIdOf(publicKey)) return false;
     const key = createPublicKey({

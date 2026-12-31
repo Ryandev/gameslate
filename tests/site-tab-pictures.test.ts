@@ -5,11 +5,31 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 import { COMMIT, SHA256, fetchTabPictures, pictureUrl } from '../tools/site/fetch-tab-pictures.mjs';
+import { galleryPages } from '../tools/site/game-page.mjs';
+import { siteGames } from '../tools/site/games.mjs';
 import { readPictures } from '../tools/site/pictures.mjs';
+import { readSupport } from '../tools/site/support.mjs';
 import { missingTabPictures } from '../tools/site/tab-pictures.mjs';
 
-/* Where the published front page's tab pictures come from (docs/specs/site.md, SITE-38). */
+/* Where the published site's pictures of commercial games come from (docs/specs/site.md, SITE-38). */
 const NAMES = Object.keys(SHA256);
+interface Listed {
+    file: string;
+    sha256: string;
+}
+type Both = Record<'tablet' | 'phone', Listed>;
+const GAMES = Object.entries(
+    JSON.parse(
+        fs.readFileSync(
+            path.resolve(import.meta.dirname, '../tools/site/game-pictures.json'),
+            'utf8',
+        ),
+    ) as Record<string, { game: Listed } & Record<'map' | 'items' | 'missions' | 'manual', Both>>,
+);
+const ofGames = GAMES.flatMap(([, g]) => [
+    g.game,
+    ...[g.map, g.items, g.missions, g.manual].flatMap(v => [v.tablet, v.phone]),
+]);
 const pinned = { ...SHA256 };
 const bodyOf = (name: string) => `the picture ${name}`;
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -29,8 +49,11 @@ afterEach(() => {
 });
 
 describe('the tab pictures the published site is given', () => {
-    it('SITE-38: exactly the files the tabs need are kept here, each by a sha256, at one whole commit', () => {
-        expect([...NAMES].sort()).toEqual([...missingTabPictures(null)].sort());
+    it('SITE-38: exactly the files the tabs and the listed games need are kept here, each by a sha256, at one whole commit', () => {
+        expect([...NAMES].sort()).toEqual(
+            [...missingTabPictures(null), ...ofGames.map(p => p.file)].sort(),
+        );
+        for (const p of ofGames) expect(pinned[p.file]).toBe(p.sha256);
         for (const h of Object.values(pinned)) expect(h).toMatch(/^[0-9a-f]{64}$/);
         expect(COMMIT).toMatch(/^[0-9a-f]{40}$/);
         for (const n of NAMES)
@@ -43,7 +66,7 @@ describe('the tab pictures the published site is given', () => {
         const get = vi.fn((url: string) => Promise.resolve(new Response(bodyOf(nameIn(url)))));
         await fetchTabPictures(folder, get);
         expect(get.mock.calls.map(([url]) => url).sort()).toEqual(NAMES.map(pictureUrl).sort());
-        expect(fs.readdirSync(folder).sort()).toEqual([...NAMES].sort());
+        expect(fs.readdirSync(folder).sort()).toEqual([...NAMES, 'pictures.json'].sort());
         expect(missingTabPictures(folder)).toEqual([]);
         expect(fs.readFileSync(path.join(folder, 'tab-map.webp'), 'utf8')).toBe(
             bodyOf('tab-map.webp'),
@@ -74,6 +97,46 @@ describe('the tab pictures the published site is given', () => {
             /^tab-chat-phone\.webp: .* answered 404$/,
         );
         expect(fs.existsSync(folder)).toBe(false);
+    });
+
+    it('SITE-38: only the twelve games the maintainer agreed to have pictures, each its own nine and all seen', async () => {
+        /* a game is added here only once the maintainer has seen its pictures and said yes */
+        expect(GAMES.map(([id]) => id).sort()).toEqual([
+            'a-link-to-the-past',
+            'blasphemous',
+            'castlevania-sotn',
+            'chrono-trigger',
+            'earthbound',
+            'final-fantasy-vi',
+            'final-fantasy-vii',
+            'metal-gear-solid',
+            'ship-of-harkinian',
+            'silent-hill',
+            'super-mario-sunshine',
+            'super-metroid',
+        ]);
+        for (const [id, g] of GAMES)
+            expect([
+                g.game.file,
+                ...(['map', 'items', 'missions', 'manual'] as const).flatMap(v => [
+                    g[v].tablet.file,
+                    g[v].phone.file,
+                ]),
+            ]).toEqual([
+                `${id}-game.webp`,
+                ...['map', 'items', 'missions', 'manual'].flatMap(v => [
+                    `${id}-${v}-tablet.webp`,
+                    `${id}-${v}-phone.webp`,
+                ]),
+            ]);
+        await fetchTabPictures(folder, url => Promise.resolve(new Response(bodyOf(nameIn(url)))));
+        const read = readPictures(folder);
+        expect(Object.keys(read).sort()).toEqual(['doom', ...GAMES.map(([id]) => id)].sort());
+        for (const [id] of GAMES) expect(galleryPages(read[id])).toHaveLength(5);
+        const known = new Set(
+            siteGames(readSupport(), { readsEmulators: true }).entries.map(e => e.gameId),
+        );
+        expect(GAMES.filter(([id]) => !known.has(id))).toEqual([]);
     });
 
     it('SITE-38: with the tabs’ pictures alone, no game but Doom gets a gallery', () => {

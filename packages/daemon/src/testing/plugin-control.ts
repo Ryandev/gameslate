@@ -14,6 +14,7 @@ import { BuildQuestion } from '../plugins/build-question.js';
 
 const source = (gameId: string): PinnedSource => ({
     gameId,
+    pluginId: gameId,
     stateSchemaVersion: 2,
     capabilities: [],
     supportedBuildIds: new Map(),

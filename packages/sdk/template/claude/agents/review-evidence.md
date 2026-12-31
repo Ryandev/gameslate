@@ -18,7 +18,7 @@ Check:
   only: an address with only a lead behind it isn't shipped as tracked. No source is high.
 - **Every `kind: "image"` build's `sha1`** in `plugin/manifest.json` came from the image itself:
   the game's README names the full 40-hex sha1 on a line that says where it came from
-  (`mabel drive sha1`, or a run's `run.json` `dataTrackSha1` for a PS1 disc), with the date.
+  (`mabel drive sha1`, `drive disc-check`'s "one to pin", or a run's `run.json` `dataTrackSha1` for a PS1 disc), with the date.
   `plugin/pin-provenance.test.ts` checks the line is there; you check it is believable: a sha1
   from a database or a web page, or one that no run in the README used, is high.
 - **Every verification label** (the README frontmatter's `verification`, a "verified" in prose,

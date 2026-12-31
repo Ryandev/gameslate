@@ -43,7 +43,8 @@ Read when the game has checklists, pins, collectibles, item grids or mission ste
   its list read the same fact: a card that reads what is held, over rows that read a chest's flag, is
   tested on a save after the reset that clears one and not the other (its Compass card said Yes, its row
   missing). A list of hundreds (a castle's rooms) sets
-  `rows: 'left'` (only what's left is listed, and below level 3 what's kept back is one count);
+  `rows: 'left'` (only what's left is listed, and below level 3 what's kept back is one count), with rows named by
+  floor and `namesSafe`: chests named by what is inside gave it away, or were one bare number;
   a row that joins the list later (a second castle's rooms) takes `when` (ITEMS-41 to ITEMS-44).
   **Building the list checks the maximum.** Take the whole from the code that computes the
   game's own percentage, or fills its menu, never from a table's length: Vagrant Story's 409
@@ -492,6 +493,7 @@ leave the placeholders out of the names, and prove each one with an unequip in a
   near it, using only what every spoiler level may show (mabelguide-ps1, 2026-12-26).
 - **Print a list's words before building the maps that carry them,** at their longest and beside the row's
   buttons on a phone: a build cost six minutes to show an overflow (2026-12-26).
+  Text is never cut to fit: the build stops, and a test runs the longest real one (Final Fantasy VIII, 2026-12-31).
 - **An item's card names its pin's place wherever the player stands** ("On the map in ..."): put the
   condition that the place is reached on each of the entry's `pins`, beside what else that pin waits for.
   With none reached there is no button, so the list needs no last entry (2026-12-26).

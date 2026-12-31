@@ -51,7 +51,7 @@ function pluginsIn(folder: string, refuse: string | undefined) {
  * Reloading reads the installed folders back, as the daemon's loader would. */
 export function setup(
     opts: {
-        inspect?: (dir: string, manifest: PluginManifest) => string | null;
+        inspect?: (dir: string, manifest: PluginManifest) => string | null | Promise<string | null>;
         /** why this PC can't take a manifest (not a fault of the zip) */
         pcProblem?: (manifest: PluginManifest) => string | null;
         others?: PluginManifest[];

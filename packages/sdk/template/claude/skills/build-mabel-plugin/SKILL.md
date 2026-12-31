@@ -62,7 +62,7 @@ belongs to, and here only when every plugin needs it.
    finding: committed game text, traced positions or table values, unknown shown as 0, an
    untraced address.
 2. **`yarn audit:deps`**, and accept nothing without a reason and an expiry (§8).
-3. **Pins traced**: every `image` build's `sha1` is from `mabel drive sha1` (or a run's
+3. **Pins traced**: every `image` build's `sha1` is from `mabel drive sha1` or `disc-check` (or a run's
    `run.json` `dataTrackSha1`), named in full in the game's README on a line saying so (§4, "Pin
    the build"; `plugin/pin-provenance.test.ts` checks the line).
 4. **Labels match the evidence**: each build's `verification` is the run the README's
@@ -87,7 +87,7 @@ belongs to, and here only when every plugin needs it.
    the key, so the schema refuses a `minSdk` below 0.14.0: older features need no `minSdk`.
 8. **Notes for players**: `release-notes/<version>.md`, written before the tag, says per game what a player
    notices (`.claude/rules/commits-and-releases.md`); `node tools/release-page.mjs check <version>` passes.
-   The release stops without them.
+   The release stops without them. A game the manifest doesn't list has no heading there; `mapsSince` moves with the version.
 
 ## 1. Pick the state source
 
@@ -170,7 +170,7 @@ went in anyway (mabelguide-n64, 2026-12-06). Two traps: when a parent folder has
   `notices.test.ts` (every `/*! Derived from` file is named in `THIRD_PARTY_NOTICES.md`),
   `env-example.test.ts` (every variable the code reads is in `.env.local.example`),
   `machine-paths.test.ts`, `pin-categories.test.ts`, `next-step.test.ts` (Next names nothing held back),
-  `list-counts.test.ts` (a count is of as many as its list), `verification-evidence.test.ts` (a `shared_save` game's README names its save), `sandbox-globals.test.ts` (no
+  `list-counts.test.ts` (a count is of as many as its list), `verification-evidence.test.ts` (a `shared_save` game's README names its save), `caveats.test.ts` (a README has `## Caveats`, or the line saying every value read was seen, and "(untested)" stands nowhere else), `marks-held.test.ts` (every step, quest, boss and chest list that ticks is named in `plugin/held-marks.ts`, the list your disc or cartridge test loops over), `sandbox-globals.test.ts` (no
   `TextDecoder` in what `live.ts` and `assets.ts` reach), `decomp-search.test.ts`,
   `tracked-documents.test.ts`, `spec-trace.test.ts` with `docs/specs/README.md`, and
   `tools/verify-specs.test.ts` with `verify/README.md`;
@@ -429,25 +429,16 @@ the plugin repos) in the same change as the fix. The next game should not have t
   must be named in `THIRD_PARTY_NOTICES.md`, and a README's Limitations run in the order Not
   tracked, Not shown, Can be wrong, Not supported. Run `yarn support` and the notices test before
   the full check (mabelguide-n64#3, 2026-12-23).
-- **Raise the sdk past several minors in one change, then read the build's warnings too.** A
-  raise brings checks the pack never met: The Wind Waker's move from 0.7 to 0.12 failed
-  `spoilerProblems` on a Missions heading and a chip naming a held-back chapter, and `validate`
-  printed design rule 12 warnings (`progressCountProblems`) on rupees, arrows and bombs while
-  the check still exited 0. Fix both in the same raise (a section `revealWhen`, `amount: true`)
-  and hold each with a pack test asserting the list empty. Copy the new template's `.claude/`
-  files in too: they carry the rules the new checks enforce.
+- **Raise the sdk past several minors in one change, then read the build's warnings too:** a raise brings checks the pack never met, and `validate` prints
+  design rule 12's (`progressCountProblems`) while the check still exits 0. Fix them in the same raise, hold each with a pack test asserting the list
+  empty, and copy the new template's `.claude/` files in (The Wind Waker, 0.7 to 0.12).
 - **Run `yarn validate` on a build before copying it anywhere.** `build` passed a Wind Waker
   registry `manifest.json` with no `items` (it is required, even `{}`); `validate` refuses it, but
   it was skipped for an evidence build, and the PC's daemon refused the plugin (2026-12-14).
-- **`check-and-commit` takes only `-m`.** It has no `-F`: put a long message in `-m "$(cat file)"`.
-- **A README's frontmatter feeds the support table.** Changing a build status (`unit_only` →
-  `tas_verified`) or a feature flag (`npcs`, `enemies`) fails the check until `mabel-plugin support plugin --built dist/n64
-  --write` regenerates the root README; stage that README in the same commit.
-- **Run the support check in `check` once the repo has a support table.** Add `"support":
-  "mabel-plugin support plugin --built dist/<id>"` and `&& yarn support` to `check`. Without
-  it, mabelguide-n64's README frontmatter said Harvest Moon 64 had no missions for a release after
-  it gained 16, and three hand-edited table rows drifted from what the generator writes (2026-12-04).
-  Change a pack's missions, items or map, then rerun it with `--write`.
+- **`check-and-commit` takes only `-m`:** a long message is `-m "$(cat file)"`. In a cherry-pick, solve the conflicts and run
+  `git cherry-pick --quit` first (it keeps the files). Read `git log` after it: a wrapper ending in `tail` said 0 with nothing committed.
+- **A README's frontmatter feeds the support table.** `check` runs `mabel-plugin support plugin --built dist/<id>`, or the two drift for a release; after a
+  change of build status, missions, items or map, run it with `--write` (without the folder it only prints its usage) and commit the root README too.
 - **Code that follows a decomp's routines step by step is derived from it**, even with no lines
   copied: give each such file the `/*! Derived from … */` header so the notice ships in the
   bundle. A notices test that checks wording must slice out that decomp's own section, or

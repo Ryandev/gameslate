@@ -1,6 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { guardNotNull, type CellView, type CloseUp } from '@mabelguide/sdk';
-import { CloseUpLoader, type CloseUpEnv, type CloseUpPicture } from './closeUpLoader.js';
+import {
+    CloseUpLoader,
+    type CloseUpEnv,
+    type CloseUpFrame,
+    type CloseUpPicture,
+} from './closeUpLoader.js';
 import type { MapMode } from './map-mode.js';
 
 /*
@@ -76,33 +81,26 @@ export function useCloseUp(feed: CloseUpFeed | null): CloseUpPicture[] {
     }, [pictures]);
 
     useEffect(() => {
-        const loader = new CloseUpLoader(
-            browserEnv((id, tries) => {
-                const now = latest.current;
-                guardNotNull(now, 'a close picture was asked for with no Map to draw it');
-                return now.urlOf(id, tries);
-            }),
-            () => setPictures(loader.pictures()),
-        );
-        loaderRef.current = loader;
         let lastZoom: number | null = null;
         let zooming = false;
         let quiet: number | undefined;
         let frame = 0;
-        const evaluate = () => {
+        /* MAP-628: the Map as the camera has it this instant; the loader asks for it on its own
+         * events too (a decode, a retry), so none plans from a frame older than the camera */
+        const currentFrame = (): CloseUpFrame | null => {
             const now = latest.current;
-            if (!now?.closeUp) return loader.update(null);
+            if (!now?.closeUp) return null;
             const seen = now.camera.screenView();
             if (lastZoom !== null && seen.zoom !== lastZoom) {
                 zooming = true;
                 window.clearTimeout(quiet);
                 quiet = window.setTimeout(() => {
                     zooming = false;
-                    evaluate();
+                    evaluateRef.current();
                 }, ZOOM_QUIET_MS);
             }
             lastZoom = seen.zoom;
-            loader.update({
+            return {
                 floorKey: now.floorKey,
                 closeUp: now.closeUp,
                 cellView: now.cellView,
@@ -114,8 +112,19 @@ export function useCloseUp(feed: CloseUpFeed | null): CloseUpPicture[] {
                 mode: now.mode,
                 tilted: now.tilted,
                 built: now.built,
-            });
+            };
         };
+        const loader = new CloseUpLoader(
+            browserEnv((id, tries) => {
+                const now = latest.current;
+                guardNotNull(now, 'a close picture was asked for with no Map to draw it');
+                return now.urlOf(id, tries);
+            }),
+            () => setPictures(loader.pictures()),
+            currentFrame,
+        );
+        loaderRef.current = loader;
+        const evaluate = () => loader.update(currentFrame());
         evaluateRef.current = evaluate;
         const off = latest.current?.camera.onFrame(() => {
             if (frame === 0) {

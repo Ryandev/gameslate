@@ -51,8 +51,9 @@ one wins). `tools/build-site.mjs` writes it all from `tools/site/`.
   replaced `details/`. An answer is the plain answer first and only what a player needs. The exact
   facts it had are in the repository, where they are kept once and held by the same tests, and the
   answer links them: what is read, fetched and sent and how updates are checked in `docs/safety.md`,
-  what Windows reads in the README's "Install". The AI statement and its figures are in the README's
-  "How AI is used here", which the short answer doesn't link. Opening one question leaves the others as they are, so answers can be compared.
+  what Windows reads in `docs/install-windows.md`. The AI statement and its figures
+  are in `docs/how-ai-is-used.md`, which the short answer doesn't link. Opening one question leaves
+  the others as they are, so answers can be compared.
 - **The release is the one the page speaks of.** `main` runs ahead of what a player downloads, so what
   is published is made from a release's support data (SITE-12, SITE-28).
 - **The Ship of Harkinian page is read against its plugin** at the version `READ_AGAINST` names
@@ -123,7 +124,7 @@ None. No page has a form, stores anything or loads anything from another address
   at 20 px; body text has a contrast of at least 4.5:1 with its background; nothing runs off the side at 390, 820 or 1440 px.
 - **SITE-07** The front page has a page for each of the app's tabs, in the app's order, and two more:
   Map, Items, Missions, Manual, Chat, Your guide, Plugins. The bar above and the dots below move to one,
-  and a swipe moves both. Every tab has one frame of one size, so nothing moves from one to the next.
+  and a swipe moves both. Every tab has one frame of one size, so nothing moves from one to the next (but for a phone's heights, SITE-41).
   Plugins has the command that starts one in it; each other shows the app beside a different game, never
   Freedoom, with that game's credit under it: a tablet's screen, or a phone's on a phone where the
   tablet's words are too small to read. The pictures come from the folder `MABEL_SITE_PICTURES`
@@ -146,7 +147,7 @@ None. No page has a form, stores anything or loads anything from another address
   doesn't, and the PC games whose records have a
   Windows build that was run and checked, which are those on the core's list of Windows programs, each version. A build nobody has run is in the game's table as untested, and Windows stays "missing". A game's Windows
   mark reads "in testing" or "missing". `faq/`, "Does it work on Windows?", names both and says which
-  PlayStation game was tried; the README's "Install" says the rest (health bars, mods, what wasn't watched).
+  PlayStation game was tried; `docs/install-windows.md` says the rest (health bars, mods, what wasn't watched).
 - **SITE-12** `tools/site/support.json` is the support data of the release it names: `v` and
   `package.json`'s version, or `main` between releases. Where a release's tag is in the checkout, its
   plugin ids and versions are the tag's `plugins.lock.json`'s. `tools/site/support-refresh.mjs` writes it
@@ -176,7 +177,7 @@ None. No page has a form, stores anything or loads anything from another address
 - **SITE-16** `shipofharkinian/` says: the versions of Ship of Harkinian and 2 Ship 2 Harkinian seen
   working, each with its system, from the data; that no other version is read and randomizer files are
   not supported; what it shows; what it does not track yet; and how to report a problem.
-- **SITE-17** The README's "How AI is used here" says that most of Mabel is written with AI (Claude
+- **SITE-17** `docs/how-ai-is-used.md` says that most of Mabel is written with AI (Claude
   Code, Anthropic's coding assistant); that commits carry a `Co-Authored-By: Claude` line; that the
   maintainer directs the work and approves each release; what stands between AI-written code and
   a release; that this does not mean the code is free of mistakes; and that the hint chat is an AI
@@ -230,7 +231,7 @@ None. No page has a form, stores anything or loads anything from another address
   the app reads PlayStation games on Windows, as the approved words say, and the build has the tabs'
   pictures (SITE-07) (`tools/site/ready.mjs`, run on `main` before the build).
 - **SITE-29** Quick answers has the page's one button to `faq/`, beside its heading, and
-  three tabs, "Fix a problem", "Good to know" and "Does it work with…?", all of one height, moved by a press or the arrow keys, and opened by `#fix`, `#know` and `#works`. The
+  three tabs, "Fix a problem", "Good to know" and "Does it work with…?", all of one height (but on a phone, SITE-41), moved by a press or the arrow keys, and opened by `#fix`, `#know` and `#works`. The
   chosen one reads white on black with the pointer on it too. The
   labels it names are the app's.
 - **SITE-30** The house style holds on every page: nobody is promised anything, no headline ends in a full
@@ -259,16 +260,36 @@ None. No page has a form, stores anything or loads anything from another address
 - **SITE-37** The drawn device round a picture is at its full size from the start, on every page: each
   kind of device has its own fixed shape, and the picture fills it from the top. Until a picture comes its
   screen is dark, with nothing turning; when it lands nothing moves, and one that never comes leaves the
-  frame as it was. _(the maintainer, 2026-12-29: "they start with no height & then grow (looks weird)";
-  checked in Chromium and WebKit, at 390 and 1280 px, by `node tools/ui-check-frames.mjs`; the demo
-  page's check runs its Chromium half)_
-- **SITE-38** The published site's tab pictures come from the public repository `mabelguide/site-pictures`,
-  which holds nothing else: the 8 files by name, at one commit named here, each held to the sha256 kept here
-  (`tools/site/fetch-tab-pictures.mjs`). A file that differs or is missing stops the publishing, with
-  nothing written. Nothing there is run, and no key is needed, so a pull request's page has them too. Only the
-  tabs' pictures were agreed: with no list of games' own (`pictures.json`) no game but Doom has a
-  gallery (SITE-26). _(the maintainer, 2026-12-30)_
+  frame as it was. No picture runs past the hole in its frame. _(the maintainer, 2026-12-29: "they start with no height & then grow (looks weird)";
+  checked in Chromium and WebKit, at 390 and 1280 px, by `node tools/ui-check-frames.mjs`, which a pull
+  request that touches the site runs in both; the demo page's check runs its Chromium half)_
+- **SITE-38** The published site's pictures of commercial games come from the public repository
+  `mabelguide/site-pictures`, which holds nothing else: the front page's 8 for its tabs and nine for each game
+  listed in `tools/site/game-pictures.json`, by name, at one commit named here, each held to the sha256 kept
+  here (`tools/site/fetch-tab-pictures.mjs`). A file that differs or is missing stops the publishing, with
+  nothing written. Nothing there is run, and no key is needed, so a pull request's page has them too. Only what the maintainer has seen
+  and agreed to is there: the tabs' pictures (2026-12-30), and twelve games' (2026-12-31: "sure, upload those
+  images"). A game not listed keeps its page without a gallery (SITE-26).
 - **SITE-39** The tool that takes the front page's pictures tells the demo page where the app goes only once the
   page listens, however late its `demo-data.json` comes. _(the lead session, 2026-12-31: sent once as the page had
   loaded, the layout was lost whenever that file came later, and the site couldn't be published)_
 - **SITE-40** A wait of that tool that runs out says what it waited for, how far the page was, and the words on it.
+- **SITE-41** On a phone (760 px and narrower) the page goes on right under the open tab: each of the front page's tabs,
+  and each of Quick answers' three, takes its own height. The tab pressed stays where it was on the screen.
+  _(the lead session, 2026-12-31, from the maintainer's asking for a review on a phone: up to 430 px stood empty)_
+- **SITE-42** No picture of the front page or Doom's window is over 300 KB, and those of the front page's tabs are all fetched by the time
+  the tabs are a screen away, the ones off to the side too. A game's pictures are fetched as its page or window opens.
+- **SITE-43** On a phone a game's pictures are one device at a time, each at least half as wide as the window: the
+  game over the tablet, then the phone alone for each view (the tablet where there is no phone's). On a
+  game's own page the next picture shows at the side.
+- **SITE-44** From 360 px up a phone shows all seven tabs of the bar, whole. It shows which is open, so a phone has no row of dots under them.
+- **SITE-45** Back closes a game's window and stays on the page. Closed any other way, the window leaves no step
+  in the history.
+- **SITE-46** On a phone a "partly" line has at least 24 px to press, and 34 where no other is beside it.
+
+- **SITE-47** No page of the site, nor a game's window, asks the site for a picture that is not there. It is served
+  below a folder, as GitHub Pages does it. _(the lead session, 2026-12-31: a game's window in WebKit asked for seven)_
+
+SITE-41 to 46 are checked in Chromium and WebKit, at 360, 390 and 430 px, by `node tools/ui-check-site-phone.mjs`; the
+demo page's check runs it at 390 px, with the Back of SITE-45 held 300 ms and each next page 600 at 390 and 820 px, so
+that a check which moves on before the Back lands fails every time.

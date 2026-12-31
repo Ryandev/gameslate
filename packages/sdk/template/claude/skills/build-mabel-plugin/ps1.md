@@ -4,22 +4,14 @@ Read for a PS1 game. Its build ids are in `addresses.md`.
 
 ## Pitfalls seen in real plugins: PlayStation
 
-- **People from the stage's own entity layout, not from a guide's screenshot.** A PS1 stage
-  overlay lists each room's entities (`LayoutEntity`: x, y, id, slot, params); the id is the
-  `EntityUpdates` table index plus one, and sotn-decomp's `e_init.c` comments count from 0 in
-  some stages and from 1 in others, so compute the index, don't read the comment. A header
-  without a layout pointer (SotN's Castle Center) has its table where the build's splat config
-  names it; a boss overlay's room header gives a scene's room. Expect the count the game has,
-  inside the zone's rooms, and fail the asset otherwise: a params filter left out found the
-  Ferryman twice as often. Name a person once the game's own met flag is set (mabelguide-ps1
-  SOTN-19, 2026-12-17). Names over a whole map are `poi` pins with the area as `area`, so they
-  wait for the area like its pins (as Wind Waker's sea sectors).
-  Every reader of that layout (people, relics, pickups) takes the same table lookup: SotN's relic
-  pins read only the header's pointer and skipped eleven stages silently, so five relics had no
-  pin while the people reader found those stages' tables; a room that lists entities and has no
-  table found throws. An item can sit inside another entity (SotN's Alchemy Laboratory glass
-  cases: params index a relic table in the overlay), so a gated disc test lists what in play has
-  no placement, and names why each (bought, a boss's reward) (mabelguide-ps1 SOTN-36).
+- **People from the stage's own entity layout, not from a guide's screenshot.** A PS1 stage overlay lists each room's entities (`LayoutEntity`: x, y, id, slot,
+  params); the id is the `EntityUpdates` table index plus one, so compute it: the decomp's comments count from 0 in some stages and from 1 in others. A header
+  without a layout pointer (SotN's Castle Center) has its table where the build's splat config names it; a boss overlay's room header gives a scene's room. Expect the count the game has, inside the zone's rooms,
+  and fail the asset otherwise: a params filter left out found the Ferryman twice as often. Name a person once the game's own met flag is set (mabelguide-ps1
+  SOTN-19, 2026-12-17). Names over a whole map are `poi` pins with the area as `area`, so they wait for it like its pins.
+  Every reader of that layout (people, relics, pickups) takes the same table lookup, and a room that lists entities with no table found throws: SotN's relic
+  pins skipped eleven stages silently. An item can sit inside another entity (a glass case), so a gated disc test lists what in play has no placement, and
+  names why each (SOTN-36).
 - **Run the game's own routine off the disc when a formula or a place is unclear** (mabelguide-ps1's
   `plugin/psx-cpu.ts`). An entity's own code can stand it elsewhere than its layout record does
   (Symphony of the Night's Castle Keep lift, SOTN-55, 2026-12-25).
@@ -29,6 +21,8 @@ Read for a PS1 game. Its build ids are in `addresses.md`.
 - **A comparison with the game's screen that skips poor matches must also list the rooms that never
   matched.** Otherwise a room drawn wrong everywhere reads as one no recording visited (Legend of
   Mana's drawn scenes, 2026-12-25).
+- **A port of an older console's game may keep the old addresses:** look at what its helpers are called with. Final Fantasy IV's take the Super Nintendo's,
+  so one helper's answer placed every value, and the older game's documented memory held (2026-12-31).
 - **Count a documented file layout against the disc before writing its fixtures.** A made-up fixture
   repeats the document's mistake and passes. Final Fantasy VII's wiki had the ground's tile runs in the
   wrong order and left out what 0 texts means and the 4-bit tiles; a sweep of every file, collecting what
@@ -48,10 +42,9 @@ Read for a PS1 game. Its build ids are in `addresses.md`.
   script for the values it sets, leave out the makers' test rooms (they set any), and give no story point for
   a number outside that list. Where the number stands still over several steps, the place tells them apart.
   A thing that can be had out of turn ticks its own step only (Final Fantasy VII, 2026-12-28).
-- **Read every step beside the thing that ticks it.** The app folds a done step away, so whatever its text asks
-  for after that is lost: the held thing comes last, what follows goes in the next step, and a last chance is
-  told in the step before it. A step that ticks late is the same fault turned round: the directions out of it
-  stand in one not shown yet. Final Fantasy VII had about twenty (2026-12-28).
+- **Read every step beside the thing that ticks it.** The app folds a done step away, so whatever its text asks for after that is lost: the held
+  thing comes last, and what follows goes in the next step. A step that ticks late is the same fault turned round. Final Fantasy VII had about
+  twenty (2026-12-28).
 - **A gated title becomes a secret word across the whole app.** Every title that names a gated entry is held
   back too, so never gate a bare place name: "Mideel" in a list of fights would have hidden the step "Fly to
   Mideel". Title the line for what it is ("Fight: Mideel") (Final Fantasy VII, 2026-12-28).
@@ -61,9 +54,6 @@ Read for a PS1 game. Its build ids are in `addresses.md`.
   two): it shows a wrong spot or picture at once, where numbers alone show none. Then press all four ways, in a place and on the World Map, and hold the
   drawn person to the facing read: a number that followed his walk said left for right. List every second the spot is null, and explain each (Suikoden, 2026-12-31).
 - **`plugin.extractors` is a Map:** ask it with `.has`, for `Object.keys` is always empty.
-- **Look at every built picture once, small, on one sheet.** Final Fantasy VII's painters filled the gap
-  under a door or a lamp a script switches with a flat green, blue or yellow; leaving switched tiles out
-  showed such colours in 69 of 703 places (21 once fixed, some of them real signs and lamps), and no test or build failed. A contact sheet showed it in a minute.
 - **Check what the app holds back of Next.** It hides a line that names a thing not held or a place not visited,
   so a guide of named items and places hid 83 titles, texts and places of its own next steps. Run `unseenNames`
   over each step while it is next, with the disc's place names (`heldBack` in Final Fantasy VII's tests).
@@ -71,7 +61,8 @@ Read for a PS1 game. Its build ids are in `addresses.md`.
   A number that stands still over a mountain sent the player to the town behind it.
 - **One mode word can stand for several grounds.** The World Map's program has three; the same coordinates are
   somewhere else on each. Find the word that says which is loaded before drawing a marker.
-- **Give each step its own place.** Without a `locationId` the app draws the player's own place on every step.
+- **Give each step its own place:** without a `locationId` the app draws the player's own. Look at all those places on one sheet and ask what each tells:
+  one showed a place as a later scene leaves it (Suikoden, 2026-12-31).
 - **A field with no name keeps the last one in the game's menu.** Name it after the field beside it, or the Map
   says "Field 189" over a house the player spends an hour in.
 - **A person's name comes from the script they run when talked to, read from the running game.** Xenogears keeps
@@ -91,18 +82,15 @@ Read for a PS1 game. Its build ids are in `addresses.md`.
   Fantasy VII, 2026-12-29).
 - **A script that sets a bit and looks at the same bit again is a chest;** one that only sets it is a scene
   (Final Fantasy VII, 2026-12-29).
-- **A mark needs every order that writes its bit, in every place, clears included, and what each setter gives.** The rule
-  above reads one place. Elsewhere in Final Fantasy VII a coupon's bit was turned over when it was handed in, two chests
-  were filled again, and another way through the last cave set a lost weapon's bit while giving something else, so a
-  quest that was lost read as done. A disc test lists every writer (set, clear, toggle, whole byte or word) and fails on
-  one that isn't beside the same gift; each exception is one order, named with its reason (2026-12-29).
+- **A mark needs every order that writes its bit, in every place, clears included, and what each setter gives.** The rule above reads one place. Elsewhere in
+  Final Fantasy VII a bit was turned over as a coupon was handed in, two chests were filled again, and a second way through a cave set a lost weapon's bit, so a
+  lost quest read as done. A disc test lists every writer (set, clear, toggle, whole byte or word) and fails on one that isn't beside the same gift; each
+  exception is one order, named with its reason (2026-12-29).
 - **Two places spelt alike become one name to the spoiler rule.** Mending "Nothern" joined two gates; take the names
   again after a spelling is mended (2026-12-29).
 - **A quest in Missions and its line in Reference share one gate and one tick, from one table.** Held back in one and
   open in the other, the name is out. A quest named after its prize alone ("Mime") makes that word a secret in every
   text: name the place too ("The Mime cave") (2026-12-29).
-- **Blank a rip's unreadable sectors by region before calling a disc unproven:** two good copies of one disc can differ
-  only in sectors no file uses, so compare the files' bytes, not the whole image (Silent Hill, 2026-12-29).
 - **A colour over 128 brightens a picture, and the app can only darken:** keep each picture brightened by what its faces have on the whole, one
   measure a picture. A copy for each step of brightness showed as pale squares (Spyro the Dragon, 2026-12-31).
 - **Room scripts give more than the things lying about** (Resident Evil 2, 2026-12-29). What is handed over comes by a "give" or

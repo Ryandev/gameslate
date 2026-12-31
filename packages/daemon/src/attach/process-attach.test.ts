@@ -111,6 +111,7 @@ function emulatorsOf(entries: ProcessEntry[], refused = new Map<number, number>(
 function pluginPolling(states: Array<GameState | null | Error>): PinnedSource {
     return {
         gameId: 'g',
+        pluginId: 'p',
         stateSchemaVersion: 2,
         capabilities: ['location'],
         supportedBuildIds: new Map([[BUILD, { region: 'US' }]]),

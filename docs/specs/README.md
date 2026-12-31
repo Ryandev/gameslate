@@ -41,6 +41,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [coop.md](coop.md) | `COOP-`: co-op partners on the map |
 | [items.md](items.md) | `ITEMS-`: the items page and its checklists |
 | [missions.md](missions.md) | `MISSIONS-`: missions and the walkthrough |
+| [achievements.md](achievements.md) | `ACHIEVE-`: a game's achievements list in the pack, its Missions tab, the warning above Next, and nothing leaving the PC (#1172; spec only, not built) |
 | [quest.md](quest.md) | `QUEST-`: the reference page (Quest in a skinned game) |
 | [chat.md](chat.md) | `CHAT-`: the chat page and its suggested questions |
 | [guides.md](guides.md) | `GUIDES-`: the player's own guide tab |

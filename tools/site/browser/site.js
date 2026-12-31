@@ -111,6 +111,41 @@ function sections() {
     );
 }
 
+/* On a phone each tab is as tall as itself: between two, as far between their heights as the swipe is. */
+function ownHeight(track) {
+    const phone = matchMedia('(max-width: 760px)');
+    const pages = [...track.children];
+    const fit = () => {
+        if (!phone.matches) {
+            track.style.height = '';
+            return;
+        }
+        const x = Math.min(Math.max(track.scrollLeft / track.clientWidth, 0), pages.length - 1);
+        const [from, to] = [Math.floor(x), Math.ceil(x)].map(n => pages[n].offsetHeight);
+        track.style.height = `${from + (to - from) * (x % 1)}px`;
+    };
+    track.addEventListener('scroll', fit, { passive: true });
+    phone.addEventListener('change', fit);
+    const sizes = new ResizeObserver(fit);
+    pages.forEach(p => sizes.observe(p));
+}
+
+/* The pictures of a section are fetched a screen and a half before it is reached, those off to the
+ * side too: left to the browser, each comes only once it is swiped to. */
+function pictures() {
+    const near = new IntersectionObserver(
+        seen => {
+            for (const { isIntersecting, target } of seen) {
+                if (!isIntersecting) continue;
+                near.unobserve(target);
+                for (const i of all('img', target)) i.loading = 'eager';
+            }
+        },
+        { rootMargin: '150% 0px' },
+    );
+    all('.track, .pic').forEach(e => near.observe(e));
+}
+
 /* The app's tabs: the bar and a row of dots move the pages, and follow a swipe. */
 function tabs() {
     const track = one('.track');
@@ -139,6 +174,7 @@ function tabs() {
             link.offsetLeft - bar.offsetLeft - (bar.clientWidth - link.offsetWidth) / 2;
     });
     mark();
+    ownHeight(track);
 }
 
 /* The number of games counts up the first time it is seen. Until any of it is in view it stays the
@@ -314,17 +350,20 @@ function games() {
         const got = await fetch(href);
         if (!got.ok) throw new Error(`${href}: ${got.status}`);
         const page = new DOMParser().parseFromString(await got.text(), 'text/html');
-        const article = document.importNode(one('article.game', page), true);
+        const article = one('article.game', page);
         for (const name of ['href', 'src'])
             for (const e of all(`[${name}]`, article))
                 e.setAttribute(name, new URL(e.getAttribute(name), got.url).href);
-        return article;
+        /* only now into this page: WebKit asks for a picture the moment it arrives */
+        return document.importNode(article, true);
     };
     const open = async href => {
         const mine = ++asked;
         const article = await articleOf(href);
-        if (mine !== asked) return;
+        if (mine !== asked || dialog.open) return;
         into.replaceChildren(article);
+        /* a phone's Back closes the window: it is a step of its own in the history */
+        history.pushState({ game: true }, '');
         dialog.showModal();
         dialog.scrollTop = 0;
         stop = gallery(dialog, article);
@@ -352,9 +391,11 @@ function games() {
     into.addEventListener('click', e => {
         if (e.target.closest('a')?.hash && !e.target.closest('a').target) dialog.close();
     });
+    addEventListener('popstate', () => dialog.close());
     dialog.addEventListener('close', () => {
         stop();
         into.replaceChildren();
+        if (history.state?.game) history.back();
     });
 }
 
@@ -400,6 +441,7 @@ function help() {
 
 film();
 sections();
+pictures();
 tabs();
 count();
 games();

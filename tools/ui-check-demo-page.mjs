@@ -36,6 +36,7 @@ import { inventoryNamesShown } from './ui-check-demo-names.mjs';
 import { checkFaq, checkFaqLinks } from './ui-check-faq.mjs';
 import { checkFrames } from './ui-check-frames.mjs';
 import { checkNoScript, checkPage, checkPlay, checkSite } from './ui-check-site.mjs';
+import { slowBack } from './ui-check-site-window.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, 'packages/web/dist-demo');
@@ -379,6 +380,11 @@ try {
         [390, 844],
     ]) {
         const site = await openAt(browser, siteBase, { width, height }, seen);
+        /* a computer's size keeps the browser's own time */
+        if (width < 1000) {
+            await slowBack(site);
+            await site.reload();
+        }
         await checkSite(site, width, expect);
         for (const rel of BESIDE) {
             await site.goto(new URL(rel, siteBase).href);

@@ -27,7 +27,8 @@ export const SHOTS = [
     { id: 'items-tablet', device: 'tablet', panel: 'inventory' },
     { id: 'missions-tablet', device: 'tablet', panel: 'missions', quotes: MISSION_QUOTES },
 ];
-export const shotFile = shot => `${shot.id}.png`;
+/* a JPEG: the Map as a PNG is five times the size, and a phone waits for it (SITE-42) */
+export const shotFile = shot => `${shot.id}.jpg`;
 
 /**
  * The text of a picture, from the pieces of the app's text (each with how far down the app its box

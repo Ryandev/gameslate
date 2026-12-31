@@ -12,7 +12,7 @@ import { z } from 'zod';
  * the label named no save's sha1, or not where it came from, so nobody could load the same file again.
  */
 const SHA1 = /\b[0-9a-f]{40}\b/gi;
-const DISC_LINE = /drive sha1|run\.json/i;
+const DISC_LINE = /drive (?:sha1|disc-check)|run\.json/i;
 const SAVE = /\bsaves?\b|\bmemory[- ]cards?\b/i;
 const FOUND_AT = /https?:\/\/|\b[a-z0-9-]+\.(?:com|org|net|io|gg|info)\b|\b(?:GitHub|GameFAQs)\b/i;
 
@@ -104,6 +104,11 @@ describe('a shared_save label names its save', () => {
         [
             "a disc's sha1 no build pins",
             `- Saves from example.org, on ${CARD} (\`mabel drive sha1\`)`,
+            NO_SHA1,
+        ],
+        [
+            "TEMPLATE-26: a disc's sha1 by drive disc-check",
+            `- Saves from example.org, on ${CARD} (\`mabel drive disc-check\`)`,
             NO_SHA1,
         ],
         ['a sha1 of something else', `- The program from example.org is ${CARD}`, NO_SHA1],

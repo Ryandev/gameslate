@@ -31,6 +31,7 @@ import { padInput, pressPad } from './common/retroarch-pad.js';
 import { bizhawkSnapshotRoot, sha1 } from './n64/tas-run.js';
 import { retroArchPlan, tasInRetroArch } from './n64/retroarch-tas.js';
 import { X11Keyboard } from './common/x11-input.js';
+import { discCheck } from './disc-check.js';
 import { headless } from './headless.js';
 import { ramCommand } from './common/ram-dump.js';
 import { USAGE, helpFor } from './usage.js';
@@ -367,9 +368,7 @@ async function m64(args: readonly string[]): Promise<number> {
 }
 
 /** `sha1 <game file>`: the build id and sha1 a plugin's manifest pins the image by, as JSON. */
-async function imageSha1(args: readonly string[]): Promise<number> {
-    const [file] = args;
-    if (!file || args.length !== 1) return usage();
+async function imageSha1(file: string): Promise<number> {
     const pin = await imagePinOf(file, PLATFORMS);
     process.stdout.write(`${JSON.stringify({ ...pin, kind: 'image' })}\n`);
     return 0;
@@ -421,7 +420,8 @@ const LINE_COMMANDS: ReadonlyMap<string, (args: readonly string[]) => Promise<nu
         ['find', a => searchSnapshots('find', a)],
         ['codes', a => searchSnapshots('codes', a)],
         ['m64', m64],
-        ['sha1', imageSha1],
+        ['sha1', ([file, ...more]) => (file && !more.length ? imageSha1(file) : usage())],
+        ['disc-check', ([file, ...more]) => (file && !more.length ? discCheck(file) : usage())],
         ['headless', headless],
         ['ram', a => ramCommand(a, frozen) ?? usage()],
     ]);

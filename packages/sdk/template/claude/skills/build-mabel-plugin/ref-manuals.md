@@ -453,3 +453,27 @@ Read when you write a walkthrough, a Ref manual or hint text.
 - **Write each source into the README's table as you fetch it,** with its owner, licence and version. Written from memory at the end, one had the
   wrong owner and hid that it is for another version of the game (Final Fantasy VI, 2026-12-30).
 - **Where a puzzle's answer is random, give the way to find it,** not a list of answers (Resident Evil 3, 2026-12-30).
+- **Before writing the steps, list what can be lost for good and what shuts each way.** Then, for every step (2026-12-31):
+  - a warning stands in the last step where the player can still act on it, and doesn't say why: "Fill your bags first" came past the point of no return (EarthBound);
+  - ask what shuts the way there on a first visit. Lists, tests and finished saves all had it open, and four of Spyro the Dragon's 28 portals stood behind a
+    wall: flood the ground from the start, with each moving piece where it first stands;
+  - search for what shuts, don't guess: a script that follows every way on foot, once for each moment of the story, found a castle nobody had listed
+    (Secret of Mana). Ask of each side quest whether one can get there at the moment it is offered (Final Fantasy IV);
+  - what it leaves the player with is what the next one needs: a flower used up the Pikmin the next part takes;
+  - a thing that may be done early proves nothing about the steps before it, and a mark that opens or ends a step may be cleared again: search
+    for what clears it, and see that the next step's is set first (EarthBound).
+- **With a walkthrough, Missions draws no `main` mission,** only the chapters: 25 of Pikmin's ship parts were in the pack and on no page, with every test green.
+  What is left to find in each place goes in `ui.timelines`, which costs the plugin's description nothing (2026-12-31).
+- **An id in `inventory` that no layout shows is listed under Gear by its inner name** ("Person 1"): send it as a flag instead (EarthBound, 2026-12-31).
+- **An enemy's "Where" can't be held back line by line:** name only places the story has reached by the time the enemy is named. Hold each word on elements to the
+  game's own table: a guide was wrong four times (Final Fantasy VIII, 2026-12-31).
+- **Next reads a step's `done`, never its `revealWhen`:** it lands on the first step not done, held back or not. Say what shuts the way in the step's own words
+  (Spyro 2, 2026-12-31).
+- **A step that ends on being somewhere ends at that place's first room,** which may lie before the door the step is about: end it on a room behind the thing it
+  tells the player to do. One that ends on a thing held needs a mark that stays once a script takes the thing, and "has the copy" isn't "has read it": ask which
+  mark the next scene looks for. Go over every such step, not the one reported: Resident Evil 3 had one reported and five found, Soul Reaver two of
+  twelve (2026-12-31).
+- **What can be missed goes in Side Quests with `failed`,** not on Ref cards: hidden before its time, open, then ticked or missed. Two "While you can" cards read
+  "Not seen yet" for good (Breath of Fire IV, 2026-12-31).
+- **A review or a brief never repeats a facts-only source's words.** It names the place by its id or coordinates and the file to check. Five sentences came in through a
+  finding that quoted them. Run `overlap` on each text commit before its review (Breath of Fire IV, 2026-12-31).

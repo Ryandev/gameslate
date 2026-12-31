@@ -23,6 +23,7 @@ import { assetCodeHash, type InstalledAssetCode } from '../assets/build-record.j
 import { pinnedSources, type PinnedSource } from '../config/build-pins.js';
 import { pluginFolderProblem, type PcGameFolders } from '../game-folders/game-folders.js';
 import type { PackProvider } from '../pack/pack-views.js';
+import { packsSource, type PackSource } from '../pack/pack-source.js';
 import type { KnownEntry } from '../install/known-plugins.js';
 import { releasePinned } from './release-pin.js';
 
@@ -239,7 +240,6 @@ function partOf(
         packs: [...inspected.live.packs],
         sources: pinnedSources(candidate.manifest, inspected.live.sources).map(source => ({
             ...source,
-            pluginId: candidate.manifest.id,
             releasePinned: pinned,
         })),
         assets: new Map(),
@@ -265,6 +265,13 @@ function partOf(
     for (const [game, manifest] of Object.entries(inspected.registryManifests))
         part.registryManifests.set(game, manifest);
     return part;
+}
+
+/** The one call the loaded plugins hand a game's pack out through (GAMECODE-09). Every loaded plugin
+ * is a one-file plugin until #1249 step 6, so it answers at once from what the load described.
+ * Made for each load: a reload makes a new one, so nothing it kept outlives the plugins' reload. */
+export function packSourceOf(plugins: LoadedPlugins): PackSource {
+    return packsSource(plugins.packs);
 }
 
 /** Each loaded game's plugin id and version, for the PackCatalog. */

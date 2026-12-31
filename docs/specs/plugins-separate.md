@@ -94,7 +94,7 @@ file was downloaded, not by whom.
 | The request's headers | the core: none are set (`install/public-host.ts:114` passes only the redirect mode and a timeout), so Node's own defaults go out | the same |
 | The PC's IP address, the time, TLS client details, the DNS question for the host | the network and the PC | the same, and the resolver |
 | That a Mabel was installed, or asked for a list (a download count rises) | the player's choice and asking | the repository's owner, as a number; for a plugin zip that is the plugin's author, who learns that a copy was fetched and when, not by whom |
-| What the list says, as it reaches the PC: ids, versions, URLs, sha256, sizes, and each plugin's manifest copy (its name, its games' names, its permission keys and labels) | the maintainer, through the signing job; the **manifest copy's words are the plugin's** (hostile text) | the daemon, which checks them (PLUGINS-15), and then the player, as plain text of at most 120 characters, never as markup |
+| What the list says, as it reaches the PC: ids, versions, URLs, sha256, sizes, and each plugin's manifest copy (its name, its games' names, its permission keys and labels) | the maintainer, through the signing job; the **manifest copy's words are the plugin's** (hostile text) | the daemon, which checks them (PLUGINS-15), and then the player, as plain text of at most 120 characters (a credit's "for" text 160, the manifest schema's own limit, `CREDIT_FOR_MAX`: the longest real one is 151), never as markup |
 | The reason a plugin or the list was not used (a closed list of outcomes in the core's words, PLUGINS-22, around the network's own words) | the core | the screens that may see Settings (a paired device or the PC), at the plugin or at the list |
 | `installed.json` (`kind: 'index'`, URL, sha256, accepted permissions, the choice, PLUGINS-26) and `plugin-list-state.json` (the highest `sequence` seen, its sha256, the statement's serial, the time it was fetched) and the last verified `plugin-list.json` | the daemon | itself; never sent anywhere |
 | Nothing else: no game, path, build, image hash, save data, installed-plugin list, device name or PC name | - | - |
@@ -112,7 +112,7 @@ that fails a check is used, and a failed list never lowers what the core's own i
 
 ### The release
 
-- _PLUGINS-01 (not built: #547) The Windows zip, the Windows installer and the Linux tarball hold
+- _PLUGINS-01 (partly built: #547, #1093) The Windows zip, the Windows installer and the Linux tarball hold
   no plugin folder, and the loader's first folder (`<bundle>/plugins`) is no longer read for
   presets. The signed manifest names no plugin files (UPDATES-05's plugin line goes), and
   UPDATES-14's "or when the build adds a plugin" and UPDATES-11 step 6 go with them: a plugin the
@@ -120,7 +120,10 @@ that fails a check is used, and a failed list never lowers what the core's own i
   `<dataDir>/plugins` (the maintainer's gaming PC, put there by `tools/deploy-chimeraos.mjs:44`) is
   cleared by hand once, as a step of the release that stops bundling: delete the folders, then
   install from Known plugins; nothing is built for it, and SETTINGS-100 is withdrawn. (the
-  maintainer, 2026-12-25 and 2026-12-28, #547)_
+  maintainer, 2026-12-25 and 2026-12-28, #547) Built: the zip, the installer and the tarball hold
+  no plugin, the loader and the manifest too (PLUGINS-69 to 71, 93; commits `2ba99699c`, `dfd01a69f`,
+  PRs #1087, #1090, #1093). Not built or not verified: the by-hand clearing of the gaming PC's
+  `<dataDir>/plugins`, and `tools/deploy-chimeraos.mjs` still puts plugins there._
 - _PLUGINS-02 (not built: #547) The core still carries the index (SETTINGS-86 to 88) as its floor,
   and a test fails when an index entry has no sha256, a URL of another shape (SETTINGS-87) or no
   `size`, so every plugin the installer offers can be checked before it is opened. (the
@@ -128,21 +131,27 @@ that fails a check is used, and a failed list never lowers what the core's own i
 
 ### The installers
 
-- _PLUGINS-03 (not built: #547) Install (the default button, INSTALLER-02) adds every plugin the
+- **PLUGINS-03** Install (the default button, INSTALLER-02) adds every plugin the
   index holds, with no question, and the welcome page says so in one line: "Install also adds
   Mabel's game plugins; Advanced install lets you leave some out, and you can see what each may
   do in Settings → Plugins." **The click is not a yes to any plugin's files.** A plugin brought by
   the installer asks exactly what a bundled plugin asks today and no more: "Read this game?" (the
   first time a game of it runs) and the build question's file lines at the first build (FILES-09);
   none of them is answered by the installer (PLUGINS-06). That is also the answer to #547's "Asks
-  first". (the maintainer, 2026-12-25 and 2026-12-28, #547)_
-- _PLUGINS-04 (not built: #547) Advanced install gains a Plugins page after the desktop-icon page:
+  first". (the maintainer, 2026-12-25 and 2026-12-28, #547) Built in #1087, #1090 and #1093: the
+  welcome line and the first install's "all" are held by `tests/windows-installer-plugins.test.ts`
+  (the installer's script is read as text there; the compiled installer is run by
+  `tests/windows-installer.test.ts`), the Linux "all" by `tests/linux-install-verify.test.ts`, and
+  the files still asked about by `first-start-choice.test.ts`'s PLUGINS-63.
+- **PLUGINS-04** Advanced install gains a Plugins page after the desktop-icon page:
   one tickbox per plugin, all ticked, each with the plugin's name, its games and its permissions in
   the core's words (the same lines SETTINGS-90 shows), and "Select none" / "Select all". Leaving
   every box unticked is allowed: a barebones install. The page is made at build time from the
   index: the installer fetches nothing, so it works offline and holds no plugin code. (the
-  maintainer, 2026-12-25, #547)_
-- _PLUGINS-05 (not built: #547) The choice is one file, `plugins-wanted.json`, beside the install's
+  maintainer, 2026-12-25, #547) Built in #1087 (PLUGINS-82, 84): held by
+  `tests/windows-installer-plugins.test.ts` (the page, its boxes and buttons, the build-time include)
+  and `installer-offer.test.ts`.
+- **PLUGINS-05** The choice is one file, `plugins-wanted.json`, beside the install's
   top folder (outside `app\`, which an update replaces, UPDATES-16): `{"installId": "<random>",
   "ids": [...]}`, the ticked ids, an empty list for none. The installer writes it when it is a first
   install, or when the player used the Plugins page, or gave `/PLUGINS=<ids, comma separated>` or
@@ -155,7 +164,9 @@ that fails a check is used, and a failed list never lowers what the core's own i
   reinstall where they ticked boxes; the zip's own file, which names every id, never replaces a
   choice already recorded (the Windows installer's half, PLUGINS-80 to 83, and the reader's half,
   PLUGINS-81, are built). The uninstaller removes the file with the install's folder
-  (INSTALLER-07). (the maintainer, 2026-12-25, #547)_
+  (INSTALLER-07). (the maintainer, 2026-12-25, #547) Built in #1087, #1090 and #1093: the file's
+  writers are held by `tests/windows-installer-plugins.test.ts` (installer), `tests/package-windows-tester.test.ts`
+  (zip), `tests/linux-install-verify.test.ts` (Linux), and `tests/artifacts-have-plugins.test.ts`.
 - **PLUGINS-27** On Linux the one-line command takes the same choice, with the default
   still all and no question: `... | sh -s -- --plugins n64,idtech1` for a named list, `--plugins
   none` for a barebones install (or the environment variable `MABEL_PLUGINS`, `none` or a
@@ -193,7 +204,7 @@ that fails a check is used, and a failed list never lowers what the core's own i
 
 ### First start and the player's choice
 
-- _PLUGINS-06 (not built: #547) At its first start the daemon asks for the signed list once
+- _PLUGINS-06 (partly built: #547, #1093; the signed list is not built, PLUGINS-14 to 24) At its first start the daemon asks for the signed list once
   (PLUGINS-21), so a new player gets each plugin's published version and not the core's older pin
   (a list that fails any check is not used: the core's pin is), and then installs each wanted id the
   index holds and nothing loads, through `installKnown`: one GET of the pinned zip each, one at a
@@ -207,8 +218,12 @@ that fails a check is used, and a failed list never lowers what the core's own i
   than was kept waits for the player's yes, naming what is new. An id is dropped from what is wanted
   when installed, and kept, with its reason shown at the plugin (SETTINGS-97), when it fails. A hash
   or manifest mismatch is not retried by itself; a network failure is (PLUGINS-25). (the
-  maintainer, 2026-12-25, #547)_
-- _PLUGINS-25 (not built: #547) A PC often starts before its Wi-Fi is up, so a first start that
+  maintainer, 2026-12-25, #547) Built (PLUGINS-61 to 67): the install from the core's own index at
+  the daemon's start, one at a time, as `how = 'first-start'` (`installer.ts:279, 465`), with no file
+  line recorded (`first-start-choice.test.ts`, PLUGINS-63), the permissions kept and a later ask for
+  more waiting. Not built: the request for the signed list (no daemon code reads a plugin list).
+  A first start therefore installs the core's pin._
+- _PLUGINS-25 (partly built: #547, #1093, #1104) A PC often starts before its Wi-Fi is up, so a first start that
   finds no network is not final: while the daemon runs, a wanted plugin that failed on the network is
   tried again after 15 seconds, then 1, 5 and 15 minutes, then 1 hour, and no more (five retries; a
   later Mabel start begins again), each wait counted on the monotonic clock
@@ -217,8 +232,11 @@ that fails a check is used, and a failed list never lowers what the core's own i
   chose; they are not a check for updates and add no timer to the tester's build (UPDATES-17). While
   any wanted plugin is not installed yet, the first-run page says "Mabel's game plugins are on
   their way" where it would say "No game streaming", and the Plugins page says which are waiting
-  and why. (the maintainer, 2026-12-25, #547)_
-- _PLUGINS-26 (not built: #547) One record tells "the player chose none" from "the file is gone".
+  and why. (the maintainer, 2026-12-25, #547) Built: the retries and "Try again" (`first-start.ts:17-22`,
+  held by `first-start.test.ts`, PLUGINS-65, 66) and the front page's "Mabel's game plugins are on
+  their way." (PLUGINS-95, `NoGameBanner.tsx:103`). Not built (no such text found in
+  `packages/web/src`): the first-run page's words and the Plugins page saying which are waiting and why._
+- _PLUGINS-26 (partly built: #547, #1093) One record tells "the player chose none" from "the file is gone".
   When the daemon reads `plugins-wanted.json` it writes into `installed.json`: `chosen` (the file's
   `installId` and its ids, empty for none) and `wanted` (each id still to install, with the
   permissions shown for it). The file is read again only when its `installId` is not the recorded
@@ -229,17 +247,23 @@ that fails a check is used, and a failed list never lowers what the core's own i
   index's count) is reported at Settings → Plugins ("the plugin choice can't be read: <the
   reason>"), installs nothing, is left where it is, and is never read as "all". An unreadable
   `installed.json` is already refused whole and said (the installer's `damaged`). (the maintainer,
-  2026-12-25, #547)_
+  2026-12-25, #547) Built (PLUGINS-61, 62): `chosen` and `wanted` in `installed.json`, the new-`installId`
+  rule, a missing file wanting nothing, an unreadable one installing nothing and held as
+  `choiceProblem` (`installer.ts:251`, `first-start-choice.test.ts`). Not built: Settings → Plugins
+  saying "No plugin choice was found…" or "the plugin choice can't be read: <the reason>" (no web
+  code reads `choiceProblem`)._
 - _PLUGINS-07 (not built: #547) While plugins are being added, Settings → Plugins and the cog's
   busy bar (`notices.md`) say "Adding <name>…" with a count, and a plugin that finishes appears in
   the list at once; a game that one of them serves is found (FIRSTRUN-01 to 09) as soon as that
   plugin loads. A plugin that failed is in Known plugins with Install (SETTINGS-89). A plugin left
   out is under "Not installed". (the maintainer, 2026-12-25, #547)_
-- _PLUGINS-08 (not built: #547) The daemon makes no request for a plugin the player did not
+- **PLUGINS-08** The daemon makes no request for a plugin the player did not
   choose, and none while no plugin is wanted: a PC where every box was unticked makes no plugin
   request until the player presses Install on a Known plugin (a list check, PLUGINS-21, is a
   different request and follows its own rule). An update of Mabel keeps the choice and never
-  puts back a plugin the player left out or removed. (the maintainer, 2026-12-25, #547)_
+  puts back a plugin the player left out or removed. (the maintainer, 2026-12-25, #547) Built in
+  #1093: held by `first-start-choice.test.ts` (no file or a choice of none: no request; a removed
+  plugin is not put back by a later start).
 - _PLUGINS-10 (not built: #547) Remove deletes an index install's files, record and permissions
   and returns it to Known plugins (SETTINGS-96), also for a plugin the installer put in. A removed
   plugin is not wanted again at the next start, and can be installed again at whatever version is
@@ -249,8 +273,8 @@ that fails a check is used, and a failed list never lowers what the core's own i
 ### The first start, daemon side (step 2 of the build order)
 
 The criteria above that name the first run's page, the Plugins page, the cog's busy bar and the
-signed list (PLUGINS-06's list request, PLUGINS-07, the page lines of PLUGINS-25) stay italic until
-their screens are built. What the daemon does alone is held here, in narrower criteria that cite
+signed list (PLUGINS-06's list request, PLUGINS-07, the page lines of PLUGINS-25 and 26) stay italic
+until their screens are built. What the daemon does alone is held here, in narrower criteria that cite
 the ones they build on. The Windows installer (PLUGINS-80 to 84), the zip's own file (PLUGINS-85) and the Linux stub (PLUGINS-27, 86 to 90) write `plugins-wanted.json`. A
 wanted plugin's `permissions` are read from the daemon's own index when the file is read, so
 "it asks for more than you were shown" (PLUGINS-67) cannot catch a gap between the installer's
@@ -307,9 +331,8 @@ screen and the daemon until the shown list is put in the file.
 
 ### The Windows installer's choice (step 3, the Windows half)
 
-The criteria PLUGINS-03 to 05 stay italic: the zip still holds the plugins (PLUGINS-01), so a plugin
-the page leaves out is still there, and the welcome page's line is true of what Install adds only
-once that is built. What the installer and the daemon do with the file is held here.
+PLUGINS-03 to 05 are built, as the zip holds no plugin since #1093 (PLUGINS-69). What the installer
+and the daemon do with the file is held here.
 
 - **PLUGINS-80** The daemon looks for `plugins-wanted.json` beside the install's top folder when the
   launcher names it (`MABEL_APP_DIR`: outside `app\`, which an update replaces), and in the data
@@ -325,10 +348,8 @@ once that is built. What the installer and the daemon do with the file is held h
   for each plugin of the offer, all ticked, with its games and its permission lines, and "Select
   none" and "Select all"; a plugin that reads files has the file lines Settings shows under "It may:"
   (FILES-06). It is not shown when `/PLUGINS=` is given. The page is made at build time and
-  fetches nothing. **Until PLUGINS-01 lands the zip still holds every plugin, so one the player
-  unticks is still shipped; the choice is only recorded.** PLUGINS-01 must also handle an install
-  made before this (no `plugins-wanted.json`: the daemon reads that as "nothing wanted" and would
-  drop every plugin it holds). (PLUGINS-03, 04; the lead, #1087, 2026-12-29)
+  fetches nothing. (Written when the zip still held every plugin; since #1093 it holds none, and an
+  install made before the file existed keeps its plugins, PLUGINS-72.) (PLUGINS-03, 04; the lead, #1087, 2026-12-29)
 - **PLUGINS-83** The installer writes `plugins-wanted.json` beside the install's top folder, with a
   new `installId`, on a first install (every plugin of the offer, marked `"byDefault": true`: the
   first install after an uninstall that kept the data is one too, and must not bring back what the
@@ -386,8 +407,8 @@ once that is built. What the installer and the daemon do with the file is held h
 
 ### Stop bundling, the build's side (step 6 of the build order)
 
-PLUGINS-01 stays italic until the Windows installer's own files (`Mabel.iss`,
-`package-windows-installer.mjs`, the installer's tests, #1087) say the same; these hold the rest.
+PLUGINS-01 stays italic only for the gaming PC's by-hand clearing; the installer is built from the
+zip's folder, so it holds no plugin either (PLUGINS-93); these hold the rest.
 Built in step 6 of the build order: the zip, the tarball, the loader, the manifest and the updater.
 Not built here: the installer's files, and the Settings page's "Allow and install" for an update
 (the web's `needs-yes` and the `/api/updates/accept` route, now never produced), the sdk's
@@ -535,26 +556,48 @@ no list, or a list that fails a check, nothing changes and every install works a
   plugin, "needs a newer Mabel", pointing at that update. An id the core doesn't know, a URL of
   another shape or a list over its size refuses the entry or the list as said in PLUGINS-20. A new
   plugin is added by a core release, not by a list. (the maintainer, 2026-12-25, #547)_
-- _PLUGINS-16 (not built: #547) Order of checks, none used before the one before it passes: the
+- **PLUGINS-16** Order of checks, none used before the one before it passes: the
   statement against the root key and the shared record (PLUGINS-14); the list's signature against
   the release key; the product; `expires` by this PC's clock (a list past it is refused);
   (statement serial, `sequence`) against the stored pair: **lower is refused; the same pair with the
   same bytes is the current list, accepted again** (so an update waiting for its game still installs
-  at the next check); the same pair with other bytes is refused; a higher pair is accepted, and a
-  higher statement serial starts a new count at any `sequence`; each entry's shape. An entry is used
+  at the next check); the same pair with other bytes is refused; a higher pair is accepted; **the
+  statement's serial never goes down, whatever the key, and the count of `sequence` goes on under
+  one release key: a statement re-issued for the same key lets no older list back, a statement that
+  names another key starts a new count at any `sequence`** (the lead's decision on PR 1271, 2026-12-31,
+  replacing "a higher statement serial starts a new count"); each entry's shape. A list whose
+  `expires` is more than 60 days after its `issuedAt`, or whose `issuedAt` is more than a day ahead
+  of this PC's clock, is refused as another shape. **A kept list is offered only while the newest
+  statement either road verified names the key that signed it** (its fingerprint, never the key, is
+  kept beside the pair): after a statement that names another key or none, nothing of it is
+  offered and its plugins don't count as pinned (PLUGINS-22) until a good list names them again;
+  a renewal for the same key keeps it. An entry is used
   only when its version is **higher than the core's index pin and higher than the installed
   version** (the list can never lower a pin), and the zip still has to match its sha256, its
   manifest and its permissions as for any index install (SETTINGS-92). (the maintainer, 2026-12-25,
-  #547)_
-- _PLUGINS-17 (not built: #547) `plugin-list-state.json` in the install folder holds the highest
+  #547) Built as the reading side (`plugin-list/`): the checks, the state and the entry rule; an
+  installer's use of an entry, and PLUGINS-20's words, come later.
+- **PLUGINS-17** `plugin-list-state.json` in the install folder holds the highest
   (statement serial, `sequence`) seen, that list's sha256 and the time it was last checked, written
   to a new file and renamed (as UPDATES-20), before any entry of the list is used; the last verified
   list is kept beside it so that its entries stay known after a restart. A list below the pair is
   refused after a restart too: that is what stops an old list being put back. A state file that
   can't be read refuses the list and says so, and is never reset by itself (`fail-loud.md`). A
-  fresh PC has none: the first list seen sets it. A removed plugin installed again gets the version
+  fresh PC has none: the first list seen sets it. **The shared record of the newest statement is a
+  file of its own** (`statement.json`, never inside the updater's `update/`), read when either road
+  checks and only ever raised, so the updater's whole-state saves of `state.json` (which keeps its
+  shape for older builds) can't put an older statement back; the record, the list's state and its
+  files are all read before any request, and a damaged one, or a write the disk refuses, is an
+  outcome in the core's words (`state-unreadable`, `state-unwritable`), never a throw. A list
+  entry that needs a newer Mabel (`minSdk`, or another plugin contract) is read as such before the
+  manifest's shape, so a key this core doesn't know doesn't make it "malformed". A list and its
+  signature that straddle a publish are fetched once more before the list is refused. The last
+  check's time and outcome (what makes an expired or old list asked for once a day, not at every
+  start) are kept by whatever schedules checks (PLUGINS-21) in a file of its own, never in this
+  state; `listCheckDue` reads a time ahead of the clock as due. The updater is given the same record
+  (`UpdaterOptions.record`) by whatever wires both; left out, it keeps only `state.json`. A removed plugin installed again gets the version
   then published: the list's if it has a verified higher one, else the core's pin. (the maintainer,
-  2026-12-25, #547)_
+  2026-12-25, #547)
 - _PLUGINS-18 (not built: #547) Who may start the job, and what the number is. The job starts from a
   pushed tag `plugin-list-<sequence>` (a whole number, no leading zero) under the same tag rules as
   `v*` (`docs/signing.md`), never from `main` by hand: the `release` environment today admits only
@@ -592,19 +635,30 @@ no list, or a list that fails a check, nothing changes and every install works a
   (SETTINGS-95), and no request but the four of the list was made. **Settings → Plugins shows when
   the list was last checked** and how it went ("Plugin list checked 3 hours ago"), so a list that is
   never reached is visible. (design, #547)_
-- _PLUGINS-21 (not built: #547) When the list is asked for, with no new timer and one switch on both
+- **PLUGINS-21** When the list is asked for, with no new timer and one switch on both
   systems. Automatically it is asked for **at most once a day**: at the daemon's start and when
   Settings → Plugins opens, each only when the last check is older than a day, and in the tester's
   build also with Mabel's own daily check (UPDATES-09). It is **not asked for at all while no
   plugin of the index is installed** (a barebones install makes no list request), except once at
   the first start for a wanted install (PLUGINS-06) and on **Check now**, which always asks once.
-  One switch, "Check for plugin updates", in Settings → Plugins, on by default, turns the
-  automatic asks off on Windows and Linux alike. The hourly check of plugins added by link
-  (`update-timers.ts`) is untouched and is not used for the list. UPDATES-17's "plugins added by URL
-  are never re-read on a timer" stays true. **`PRINCIPLES.md` 4's list of what goes online gains
-  this fetch in the same change that builds it**, linking this criterion. (the maintainer,
-  2026-12-25, #547)_
-- _PLUGINS-22 (not built: #547) What an update of one plugin does: a newer verified version with
+  One switch, "Check for plugin updates", on by default and read from the daemon's settings,
+  turns the automatic asks off on Windows and Linux alike; Check now still asks. The hourly check
+  of plugins added by link (`update-timers.ts`) is untouched and is not used for the list.
+  UPDATES-17's "plugins added by URL are never re-read on a timer" stays true. **`PRINCIPLES.md` 4's
+  list of what goes online gains this fetch in the same change that builds it**, linking this
+  criterion. The updater is given the list's statement record in the change that first asks for the
+  list. (the maintainer, 2026-12-25, #547) Built as the daemon half: the decision, the daemon's
+  start and Settings → Plugins opening asking through one checker, and the switch read from the
+  settings file; the switch's row, the Check now button and the tester build's daily ask are
+  PLUGINS-96.
+- _PLUGINS-96 (not built: #547) PLUGINS-21's screens and its third moment: Settings → Plugins
+  shows the switch "Check for plugin updates" (drawn first, as a design call) and a **Check now**
+  button that asks for the list once whatever the switch says, and the tester build's own daily
+  check (UPDATES-09) asks for the list too. (the maintainer, 2026-12-25, #547)_
+- _PLUGINS-22 (not built: #547; built so far: the step a newer verified version takes, by
+  permissions, game and `minSdk`, and a kept list's entries counting as the pinned one for
+  WINGAME-02; not built: the swap, its second look at the game, the per-plugin switch, the card)
+  What an update of one plugin does: a newer verified version with
   **no new permission** is installed by itself at a check when its game is not running, and
   otherwise waits and is installed at the next check after the game stops; one that adds a
   permission (SETTINGS-95's difference, memory and downloads both) **always waits for the player's
@@ -623,7 +677,8 @@ no list, or a list that fails a check, nothing changes and every install works a
 - _PLUGINS-23 (not built: #547) The list changes nothing about a plugin added by URL: those keep
   today's rules, the published sha256 must match, and an id the list names is not touched while a
   URL install holds it (SETTINGS-94). (the maintainer, 2026-12-25, #547)_
-- _PLUGINS-24 (not built: #547) Tests: a throwaway root and release key made in a temp folder
+- _PLUGINS-24 (not built: #547; built so far: the list refusals, the same list again, restarts
+  and the throwaway keys, in `plugin-list/`; not built: the workflow test, the swap tests) Tests: a throwaway root and release key made in a temp folder
   (never the maintainer's); lists that are unsigned, altered, expired, of a lower pair (also after
   the daemon restarts), of the same pair with other bytes, of the wrong product, over its size,
   with an unknown id, with a lower version than the core's pin, with a new permission, and signed

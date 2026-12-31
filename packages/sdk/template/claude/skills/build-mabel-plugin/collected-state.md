@@ -262,7 +262,9 @@ Read before you decide from a save bit, a spawn mark or a freed object that some
   one, so the second's pin was named before the player had been near it. Ask for its own square of the
   map too, and test every pin whose flag another shares (SOTN-57, 2026-12-24).
 - **Read each yes or no field in a brand-new save before it ticks anything:** one that is already set there
-  ticks a thing the player has never seen (Hollow Knight, 2026-12-29).
+  ticks a thing the player has never seen (Hollow Knight, 2026-12-29). A list of things too: Secret of Mana's holds the sword from power-on.
+- **Read what makes a thing appear before giving it a tick.** 21 of Secret of Mana's chests stand while a count is low, so opening one shuts another:
+  they say until how many they stand, and never "missing" (2026-12-31).
 - **Look for the game's own register before mapping flags by hand** (Twilight Princess, 2026-12-29). A fortune teller, a
   map seller or a 100% screen needs one bit a thing: its 45 Pieces of Heart, thought to be kept only as a count,
   have six bytes of their own. Where there is none, what stops a thing coming back is a bit too: a Poe's switch.
@@ -291,5 +293,9 @@ Read before you decide from a save bit, a spawn mark or a freed object that some
 - **"Held" means the bag and what is worn or in hand,** in every role-playing game: worn gear leaves the bag's list and read as not found
   (Final Fantasy IX, 2026-12-30).
 - **A deed is ticked by the mark its own script sets, not by owning its prize:** the mark is set beside the give order.
+- **Count a thing on the disc before a mark ticks with it.** Pikmin has three snagrets and one ship part, and all three marks ticked: the tick belongs to the
+  one that held it (2026-12-31).
+- **A list that reads "none" in every shared save is the reader's fault first:** Pikmin 2's table began one entry too late, and a place was missing from five
+  late games. Hold the entries to the game's own order, and a file's list to the count the game reads: what follows it can be a test (2026-12-31).
 - **What the story shuts is checked by walking the disc's own ways in,** and what is behind a shut way reads as missed, never as next
   (Final Fantasy IX, Metal Gear Solid, 2026-12-30).

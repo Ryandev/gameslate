@@ -20,6 +20,9 @@ export const SIGNED_KINDS = {
     /* the Linux install's own entry: its signature never verifies as the Windows manifest's, nor
      * the other way (LINUXINSTALL-20) */
     linuxManifest: 'mabel-linux-manifest-v1',
+    /* the signed plugin list (PLUGINS-14): held against the daemon's copy by
+     * tests/update-signing.test.ts */
+    pluginList: 'mabel-plugin-list-v1',
 };
 
 export const PRODUCT = 'mabel-windows-tester';

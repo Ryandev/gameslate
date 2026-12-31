@@ -37,12 +37,13 @@ import { ReadingConsents } from '../attach/reading-consents.js';
 import { QUIET_HOOKS } from './quiet-hooks.js';
 import {
     disposeReplaced,
-    inspectForInstall,
     loadPlugins,
     packProvidersOf,
+    packSourceOf,
     type LoadedPlugins,
     type LoadOptions,
 } from '../plugins/loader.js';
+import { inspectGamesForInstall } from '../plugins/install-check.js';
 import { loadQuickJs } from '@mabelguide/sdk/host';
 import type { DaemonConfigFile } from '../config/boundaries.js';
 import { MabelDaemon } from '../server.js';
@@ -57,6 +58,7 @@ import { devLoad, networkOf, startPaths, type DevWindows } from './dev-windows.j
 import { announceStart } from './announce.js';
 import { currentOs, processesOf, wallClockMs, type Os } from '@mabelguide/sources';
 import { startTesterUpdates } from '../updates/tester-updater.js';
+import { wireListChecks } from '../plugin-list/list-wiring.js';
 import type { Tray } from '../tray/tray.js';
 import { startWindowsTray } from '../tray/windows-tray.js';
 import { schedulePluginUpdates } from '../install/update-timers.js';
@@ -93,7 +95,7 @@ function savedHidden(paths: Paths): ReadonlySet<string> {
 /** The loaded packs, served with the mission labels extracted on this PC. */
 function packCatalogOf(plugins: LoadedPlugins, paths: Paths): PackCatalog {
     return new PackCatalog(
-        plugins.packs,
+        packSourceOf(plugins),
         plugins.assets.keys(),
         localMissionLabels(paths.localAssetsDir),
         packProvidersOf(plugins.plugins),
@@ -248,7 +250,11 @@ async function pluginInstaller(
     daemon: MabelDaemon,
     control: () => PluginControl,
     loading: Pick<LoadOptions, 'onProblem' | 'known' | 'only'>,
-): Promise<{ installer: PluginInstaller; routes: InstallRoutes }> {
+): Promise<{
+    installer: PluginInstaller;
+    routes: InstallRoutes;
+    record: ReturnType<typeof wireListChecks>;
+}> {
     const quickJs = await loadQuickJs();
     const log = (line: string) => console.error(line);
     const installer: PluginInstaller = new PluginInstaller({
@@ -256,7 +262,7 @@ async function pluginInstaller(
         fetch: publicFetch(),
         now: wallClockMs,
         inspect: (dir, manifest) =>
-            inspectForInstall(quickJs, dir, manifest, {
+            inspectGamesForInstall(quickJs, dir, manifest, {
                 coreVersion: CORE_VERSION,
                 log,
                 gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
@@ -289,7 +295,10 @@ async function pluginInstaller(
             );
         },
     });
-    return { installer, routes: new InstallRoutes(installer, undefined, paths.wantedFile) };
+    const routes = new InstallRoutes(installer, undefined, paths.wantedFile);
+    /* the checker that asks for the signed list, and the record the tester's updater shares */
+    const record = wireListChecks({ installer, routes, paths, tester: TESTER, fetch: publicFetch });
+    return { installer, routes, record };
 }
 
 function daemonOptionsOf(paths: Paths, config: DaemonConfigFile, dev?: DevWindows) {
@@ -446,7 +455,8 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         await daemon.stop();
         process.exit(exitCode);
     };
-    updateTimers.push(...startTesterUpdates(TESTER, daemon, publicFetchFor, shutdown));
+    const tester = { ...TESTER, record: install.record };
+    updateTimers.push(...startTesterUpdates(tester, daemon, publicFetchFor, shutdown));
     tray = startWindowsTray(TESTER.appDir, paths.port, {
         daemon,
         titleOf: gameId => gameTitle(control.manifests(), gameId),

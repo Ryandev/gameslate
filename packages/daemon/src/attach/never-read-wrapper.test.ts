@@ -69,6 +69,7 @@ vi.mock('@mabelguide/sources', async importOriginal => {
 
 const source = (hints: string[]): PinnedSource => ({
     gameId: 'g',
+    pluginId: 'p',
     stateSchemaVersion: 1,
     capabilities: [],
     supportedBuildIds: new Map([['GAME-PE', { region: 'x' }]]),

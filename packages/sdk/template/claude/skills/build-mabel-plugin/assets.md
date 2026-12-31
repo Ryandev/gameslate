@@ -420,6 +420,8 @@ bundles; a package without a licence file fails the build) and copies the repo's
     cure that helped in Node did nothing there. Profile first: the part blamed was a sixth of it.
   - Slow there: map keys above 31 bits, unpacking arrays in inner loops, a function call or a queue entry per byte or pixel. A timed log piped
     through `sed` needs `sed -u`, or its lines come late with wrong times.
+  - Before a long build waits for its turn, start it once on a disc that isn't there: a core too old for the plugin, or no `node` on the path, cost 44 minutes in
+    the queue (Final Fantasy VIII, 2026-12-31).
 - **A game's disc must be copied where the player keeps their discs before its maps can build,** every disc of a set, as a file and not a symbolic link,
   which `extract-assets` doesn't follow. Do it before anyone is asked to look, and check that it is the region and dump the asset step accepts: Perfect
   Dark 0.5.9 took only the US ROM, and the PC has the European one (2026-12-31).
@@ -434,7 +436,9 @@ bundles; a package without a licence file fails the build) and copies the repo's
   Settle it by proof: build the maps with the released plugin and with yours and compare every file by hash
   (2026-12-26).
 - **A number at the top of its field (32767) is the game's own mark, not an amount.** List every value at the
-  limit and say in words what it means: an enemy's card read "HP 32767" for "can't be killed" (2026-12-27).
+  limit and say in words what it means: an enemy's card read "HP 32767" for "can't be killed" (2026-12-27). The program may also swap a
+  number as it reads it: Pikmin 2's heaviest treasure is 128 in the list and 1,000 in play, and tests that ask the disc agree with the disc. Search the
+  code for each use of a field before showing it, and look twice at a list's largest and smallest (2026-12-31).
 - **A picture cut to "all that isn't background" is as large as its farthest stray dot.** One pixel drew an enemy
   2.7 times too small, and 23 of Castlevania's 146 had such a dot, a thrown thing or a glow. Measure each picture's
   parts (size, gap to the body), then look at all of them: each finds what the other misses (2026-12-27).
