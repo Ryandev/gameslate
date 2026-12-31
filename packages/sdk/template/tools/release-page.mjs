@@ -12,9 +12,11 @@
  *   page --tag <vX.Y.Z> --out <dir> the release workflow: checks, then writes the title and body
  *   page --rehearsal --out <dir>    the core's rehearsal: the same with no tag (UPDATES-28)
  *   tag-message <version>           the core's tag message (git tag -a <tag> -F <file>)
+ *   check-listed-tags               every tag never-released.json names is still on origin (the one
+ *                                   command that asks the network)
  *
  * Each takes --repo <dir> (this repo) and, but for a rehearsal, --at <ref> (HEAD: the release's
- * commit); check, page --tag and tag-message take --notes <file> (the repo's own). It calls no model and nothing on the network.
+ * commit); check, page --tag and tag-message take --notes <file> (the repo's own). It calls no model, and only `check-listed-tags` asks the network.
  *
  * The same file is the core's `tools/release-page.mjs` and the plugin template's; the template
  * test fails when they differ. Node built-ins only.
@@ -67,13 +69,47 @@ function byVersion(a, b) {
 /* as committed at `at`, which is what the release's own run reads */
 function neverReleased(repo, at) {
     /* expected: a repo whose every tag was released has no list */
-    const tags = Object.keys(JSON.parse(fileAt(repo, at, NEVER_RELEASED) ?? '{}'));
+    const list = JSON.parse(fileAt(repo, at, NEVER_RELEASED) ?? '{}');
+    const tags = Object.keys(list);
     for (const tag of tags) {
         if (!TAG.test(tag)) throw new Error(`${NEVER_RELEASED}: "${tag}" is no vX.Y.Z tag`);
+        if (typeof list[tag] !== 'string' || !list[tag].trim())
+            throw new Error(
+                `${NEVER_RELEASED}: "${tag}" has no reason: say why its release failed`,
+            );
         if (!git(repo, 'tag', '--list', tag).trim())
             throw new Error(`${NEVER_RELEASED} names ${tag}, which this repo has no tag for`);
     }
     return tags;
+}
+
+/**
+ * Throws when a tag the list names is no longer on origin: the release's own run checks out what
+ * origin has and would refuse it then, after the tag was pushed (RELPAGE-13). Needs the network.
+ */
+export function checkListedTags(repo, at = 'HEAD', gitConfig = []) {
+    const list = JSON.parse(fileAt(repo, at, NEVER_RELEASED) ?? '{}');
+    /* a key is a ref name for ls-remote, which reads "v1.*" as a pattern: only a real tag goes */
+    for (const tag of Object.keys(list))
+        if (!TAG.test(tag)) throw new Error(`${NEVER_RELEASED}: "${tag}" is no vX.Y.Z tag`);
+    /* the caller's own login (`yarn release-plugins` gives the one its pull and push use), and
+     * never a prompt nobody sees */
+    const settings = gitConfig.flatMap(setting => ['-c', setting]);
+    for (const tag of Object.keys(list)) {
+        const found = execFileSync(
+            'git',
+            ['-C', repo, ...settings, 'ls-remote', '--tags', 'origin', `refs/tags/${tag}`],
+            {
+                encoding: 'utf8',
+                stdio: ['ignore', 'pipe', 'pipe'],
+                env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+            },
+        );
+        if (!found.trim())
+            throw new Error(
+                `${NEVER_RELEASED} names ${tag}, which is no longer on origin: a tag deleted there needs no entry, so remove it from the list (and commit) before releasing`,
+            );
+    }
 }
 
 /** The release before `version`: the highest vX.Y.Z tag below it that `at` holds and players
@@ -380,7 +416,7 @@ function gather(options) {
 
 const USAGE =
     'usage: release-page.mjs gather <version> --out <new file> [--maps-changed <game id>]... | check <version> [--maps-changed <game id>]... | ' +
-    'page (--tag <vX.Y.Z> | --rehearsal) --out <dir> | tag-message <version>  [--repo <dir>] [--at <ref>] [--notes <file>]';
+    'page (--tag <vX.Y.Z> | --rehearsal) --out <dir> | tag-message <version> | check-listed-tags [--git-config <key=value>]...  [--repo <dir>] [--at <ref>] [--notes <file>]';
 
 /* an option a command ignored would read as heard */
 const TAKES = {
@@ -388,6 +424,7 @@ const TAKES = {
     check: ['at', 'notes', 'maps-changed'],
     'page --tag': ['at', 'notes', 'tag', 'out'],
     'page --rehearsal': ['rehearsal', 'out'],
+    'check-listed-tags': ['at', 'git-config'],
     'tag-message': ['at', 'notes'],
 };
 function refuseUnused(command, values) {
@@ -411,12 +448,15 @@ function main(argv) {
             tag: value,
             rehearsal: { type: 'boolean' },
             'maps-changed': { type: 'string', multiple: true },
+            'git-config': { type: 'string', multiple: true },
         },
     });
     const repo = path.resolve(values.repo ?? path.join(HERE, '..'));
     const [command, version] = positionals;
     refuseUnused(command, values);
     if (command === 'page' && !version) return writePage(repo, values);
+    if (command === 'check-listed-tags' && positionals.length === 1)
+        return checkListedTags(repo, values.at, values['git-config']);
     if (!version || positionals.length !== 2) throw new Error(USAGE);
     const options = { ...values, repo, version, mapsChanged: values['maps-changed'] };
     if (command === 'gather') return gather(options);

@@ -75,6 +75,11 @@ export const CORE_COPIES = [
     ['tools/release-page.mjs', 'tools/release-page.mjs'],
     ['tools/release-page.d.mts', 'tools/release-page.d.mts'],
     ['plugin/release-page.test.ts', 'tests/release-page.test.ts'],
+    /* a shared_save label names its save (TEMPLATE-23); the template's own file, for the core has no such game */
+    [
+        'plugin/verification-evidence.test.ts',
+        'packages/sdk/template/plugin/verification-evidence.test.ts',
+    ],
     /* actions pinned to commits, read-only tokens, Dependabot (security audit 2026-12-12, L8) */
     ['plugin/workflow-pins.test.ts', 'tests/workflow-pins.test.ts'],
     ['.github/dependabot.yml', '.github/dependabot.yml'],

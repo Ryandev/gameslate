@@ -9,7 +9,7 @@ import {
 import { IconCheck } from '../icons.js';
 import { NextWords, OpensMapBadge, PinName } from './MapPinWords.js';
 import { OPENS_MAP_CLASS } from './exit-pins.js';
-import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
+import { inRoomUnits, projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { openNearestPin } from './pin-hit.js';
 import { useHoldForCard } from './pinHold.js';
 import { barFill } from './enemyHealth.js';
@@ -299,12 +299,10 @@ export function LiveActorPin(props: {
 }) {
     const { actor, kind, view, tokenUrl } = props;
     const look = LIVE_ACTOR[kind];
-    const p = projectWorldToMap3D(view, {
-        x: actor.x,
-        y: actor.y,
-        z: actor.z,
-        headingDeg: actor.headingDeg ?? 0,
-    });
+    const p = projectWorldToMap3D(
+        view,
+        inRoomUnits({ ...actor, headingDeg: actor.headingDeg ?? 0 }),
+    );
     if (p.behindCamera) return null;
     const pct = (n: number, of: number) =>
         `${Math.max(1, Math.min(99, (n / of) * 100)).toFixed(2)}%`;

@@ -453,8 +453,9 @@ Anything with a place to move through, a track or a board still gets one.
   switch and block of every room would say and read the whole list, not the room that was asked about. Say what opens a door only when it is
   in that room (Majora's Mask's doors beneath the well open for the Gibdos, not a switch); leave out a door with a lock of its own; mark what
   rises with `moves`; give another layout of the same place (Master Quest) a `when`.
-- **Check a route tip against the doors on the disc and two walkthroughs, before the first commit:** a tip began in a room that doesn't
-  lead there, and of Metroid Prime 2's 45 or so directions written from the doors alone, 7 were wrong (2026-12-30).
+- **Check a route tip against the doors on the disc and two walkthroughs, before the first commit:** of Metroid Prime 2's 45 or so directions
+  written from the doors alone, 7 were wrong, and so were seven of Resident Evil's "north of" and "middle door", taken from guides and memory. Walk each through the rooms'
+  own doorways, every door against what is held by then: a text can name real rooms and real doors and still be no way there (2026-12-31).
 - **Next's mark carries the place's name, as Missions says it, never the prize's:** "Go to the Burn Dome" beside "Next: Morph
   Ball Bomb" is two places to a player, and tells what is there (Metroid Prime, 2026-12-29).
 - **Put a thing's pin on its room's floor, not on the raw spot** (Resident Evil 2, 2026-12-29): on a small map the spot to stand on is often on

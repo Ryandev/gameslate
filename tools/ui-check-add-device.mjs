@@ -94,8 +94,20 @@ export async function answerAsPc(page) {
 }
 
 /* A controller the page can read: `__pad.press(button)` holds a button of the standard mapping
- * for a few frames, then lets it go. Runs before the page's own scripts. */
+ * for a few frames, then lets it go. Runs before the page's own scripts.
+ * It presses only once the page takes a press, by the page's own clock: a controller is ignored for
+ * 500 ms after the window gains the focus (STEAMENTRY-04) and a press for 300 ms after the focus was
+ * placed (STEAMENTRY-28), and on a busy computer the window's focus comes well after the page (#1218). */
 function plugInPad() {
+    const WINDOW_QUIET_MS = 650;
+    const FOCUS_QUIET_MS = 400;
+    let quietUntil = 0;
+    const quietFor = ms => () => {
+        quietUntil = Math.max(quietUntil, window.performance.now() + ms);
+    };
+    window.addEventListener('focus', quietFor(WINDOW_QUIET_MS));
+    window.addEventListener('pageshow', quietFor(WINDOW_QUIET_MS));
+    document.addEventListener('focusin', quietFor(FOCUS_QUIET_MS), true);
     const buttons = Array.from({ length: 17 }, () => ({
         pressed: false,
         touched: false,
@@ -108,6 +120,7 @@ function plugInPad() {
     };
     window.__pad = {
         press: async button => {
+            while (!document.hasFocus() || window.performance.now() < quietUntil) await frames(1);
             buttons[button].pressed = true;
             await frames(3);
             buttons[button].pressed = false;
@@ -298,7 +311,9 @@ async function byHand(page, pc, size, hand) {
     const opens = async (what, selector) => {
         await page.waitForTimeout(QUIET_MS);
         await act('press');
-        await reach(what, () => see(page, selector));
+        /* what went wrong on the way is said too: it is often why the press opened nothing */
+        const before = problems.length > 0 ? `${what}, after ${problems.join('; ')},` : what;
+        await reach(before, () => see(page, selector));
         await page.waitForTimeout(200);
     };
     await page.getByRole('switch', { name: SWITCH }).focus();

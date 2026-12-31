@@ -1,5 +1,5 @@
 import type { Condition } from '@mabelguide/sdk';
-import { playAsNext } from '@mabelguide/sdk/testing';
+import { playAsNext, unseenRows } from '@mabelguide/sdk/testing';
 import { describe, expect, it } from 'vitest';
 import plugin from './live.js';
 
@@ -84,5 +84,17 @@ it.each(plugin.packs.map(p => [p.id, p.catalogue] as const))(
         expect(told.filter(t => !onPurpose.includes(stepOf(t)))).toEqual([]);
         /* an entry no step needs any more goes */
         expect(onPurpose.filter(s => !told.some(t => stepOf(t) === s))).toEqual([]);
+    },
+);
+
+/*
+ * With everything held and done, at the strictest spoiler level, no Missions or Ref row may still read
+ * "Not seen yet": a row titled with the name of a thing not held stays "?" for good (`unseenRows`, from
+ * the sdk, plays it and names the rows; Final Fantasy IX's side quests, 2026-12-30).
+ */
+it.each(plugin.packs.map(p => [p.id, p.catalogue] as const))(
+    '%s: no row stays Not seen yet once everything is done',
+    (_id, catalogue) => {
+        expect(unseenRows(catalogue)).toEqual([]);
     },
 );

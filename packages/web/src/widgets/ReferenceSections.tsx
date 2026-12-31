@@ -6,10 +6,9 @@ import type {
     SpoilerLevel,
 } from '@mabelguide/sdk';
 import {
-    evaluate,
     getReferenceEntryStatus,
     getReferenceVisibility,
-    referenceFound,
+    referenceFacts,
     spoilerKey,
     type SpoilerView,
 } from '@mabelguide/sdk';
@@ -122,14 +121,9 @@ function entryView(
     entry: ReferenceEntry,
     { state, ctx }: { state: GameState | null; ctx: EvaluationContext },
 ): SpoilerView {
-    const safe = entry.revealWhen
-        ? state
-            ? evaluate(entry.revealWhen, state, ctx)
-            : 'unknown'
-        : undefined;
     return scope.view(
         spoilerKey.reference(section.id, entry.id),
-        { found: state ? referenceFound(entry, state, ctx) : 'unknown', safe, kind: 'title' },
+        referenceFacts(entry, state, ctx),
         [entry.title],
     );
 }

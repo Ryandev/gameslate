@@ -420,6 +420,8 @@ describe('release-plugins', () => {
         const pull = (id: string) => `gameslate-${id}: git ${auth} pull -q --ff-only`;
         const check = (id: string, v: string) =>
             `mabelguide: node tools/release-page.mjs check ${v} --repo /home/user/src/gameslate-${id}`;
+        const listed = (id: string) =>
+            `mabelguide: node tools/release-page.mjs check-listed-tags --repo /home/user/src/gameslate-${id} --git-config credential.helper= --git-config credential.helper=!gh auth git-credential`;
         const status = (id: string) =>
             `gameslate-${id}: git status --porcelain -- package.json plugin/manifest.json release-notes/never-released.json`;
         const release = (id: string, v: string, note: string) => [
@@ -441,9 +443,11 @@ describe('release-plugins', () => {
             /* RELPLUG-10: every release's notes are checked before the first release */
             pull('gamecube'),
             status('gamecube'),
+            listed('gamecube'),
             check('gamecube', '0.8.19'),
             pull('ps1'),
             status('ps1'),
+            listed('ps1'),
             check('ps1', '0.4.3'),
             ...release('gamecube', '0.8.19', 'The guide states amounts\n\nLessons: tests.md'),
             gh('gamecube'),
@@ -570,6 +574,56 @@ describe('release-plugins', () => {
         expect(w.calls.some(c => c.args.includes('push'))).toBe(false);
     });
 
+    it('RELPLUG-10: prints what the check says, and a refusal names never-released.json', async () => {
+        const said =
+            'the notes for 0.8.19 fit what changed since v0.8.18\nnot on the page: a: a rename\n';
+        const w = world(c =>
+            c.args[0] === 'tools/release-page.mjs' && c.args.includes('0.8.19')
+                ? { stdout: said }
+                : undefined,
+        );
+        await releasePlugins(args, w.deps);
+        expect(w.logs).toContain('gamecube: the notes for 0.8.19 fit what changed since v0.8.18');
+        expect(w.logs).toContain('gamecube: not on the page: a: a rename');
+        const stopped = world(c =>
+            c.args[0] === 'tools/release-page.mjs' && c.args.includes('0.4.3')
+                ? { status: 1, stderr: 'release-page: 0.4.3 has no notes' }
+                : undefined,
+        );
+        await expect(releasePlugins(args, stopped.deps)).rejects.toThrow(
+            /ps1: the notes for 0\.4\.3 failed[\s\S]*release-notes\/never-released\.json/,
+        );
+    });
+
+    it('RELPLUG-10: a tag the never-released list names that origin lost stops the run before any release', async () => {
+        const w = world(c =>
+            c.args[1] === 'check-listed-tags' && c.args.includes('/home/user/src/gameslate-ps1')
+                ? { status: 1, stderr: 'release-page: names v0.4.1, which is no longer on origin' }
+                : undefined,
+        );
+        await expect(releasePlugins(args, w.deps)).rejects.toThrow(
+            /ps1: the tags in .*no longer on origin/s,
+        );
+        expect(w.calls.some(c => c.args.includes('check-and-commit'))).toBe(false);
+        expect(w.calls.some(c => c.args.includes('push'))).toBe(false);
+    });
+
+    it('RELPLUG-10: the listed-tags check reaches origin with the login the pull and push use', async () => {
+        const w = world();
+        await releasePlugins(args, w.deps);
+        const listed = w.calls.filter(c => c.args[1] === 'check-listed-tags');
+        expect(listed).toHaveLength(2);
+        for (const call of listed) {
+            const at = call.args.indexOf('--git-config');
+            expect(call.args.slice(at)).toEqual([
+                '--git-config',
+                'credential.helper=',
+                '--git-config',
+                'credential.helper=!gh auth git-credential',
+            ]);
+        }
+    });
+
     it('RELPLUG-10: tells the check which maps this release says changed', async () => {
         const w = world();
         w.files.set(
@@ -581,7 +635,9 @@ describe('release-plugins', () => {
         await releasePlugins(parseArgs(['--summary', 's', ...maps, 'gamecube']), w.deps).catch(
             () => undefined,
         );
-        const checks = w.calls.filter(c => c.args[0] === 'tools/release-page.mjs');
+        const checks = w.calls.filter(
+            c => c.args[0] === 'tools/release-page.mjs' && c.args[1] === 'check',
+        );
         expect(checks).toHaveLength(2);
         for (const c of checks) expect(c.args.slice(5)).toEqual(['--maps-changed', 'one']);
     });
@@ -648,7 +704,7 @@ describe('release-plugins', () => {
                 : undefined,
         );
         await expect(releasePlugins(args, w.deps)).rejects.toThrow(
-            /gamecube 0.8.19: the release run ended failure/,
+            /gamecube 0.8.19: the release run ended failure[\s\S]*release-notes\/never-released\.json/,
         );
         expect(w.calls.filter(c => c.cwd === CORE && !isNotesCheck(c)).map(line)).toEqual([
             'mabelguide: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests packages/daemon/src/install/known-plugins.json',

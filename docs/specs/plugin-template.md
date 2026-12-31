@@ -53,3 +53,20 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   source exists: a `lib/old.js` left from an earlier build is not in it, and nothing outside `packages/sdk/lib` is
   removed (#1180). _(the lead session, 2026-12-30: 0.58.0 packed from a checkout built before held 534 files, among them
   `lib/plugins-api.js` and `lib/min-sdk.js`, which have no source any more; a fresh checkout held 476)_
+- **TEMPLATE-21** `@mabelguide/sdk/testing` exports `unseenRows(catalogue, story?)`: it plays the pack with every item held, then every
+  mission and Ref entry done (a done condition that takes an item away wins), and gives a
+  line for each Missions or Ref row that the strictest spoiler level (Only what I’ve found) still draws as "Not seen yet", read as the
+  Missions and Reference pages read it, through the sdk's own `spoilerView`, `unseenNames`, `missionFacts` and `referenceFacts`. Each
+  row is judged in a play of its own, with its own reveal, its section's reveal and its own `done` holding (reveals of different rows
+  exclude each other), once for each declared variant, and only where its `when` and its section's are met; a row is named only if
+  it is unseen in every play it belongs to. A row titled with the name of a thing not held stays "?" for good unless something else
+  reveals it; a name a `revealWhen` or a walkthrough chapter could open is not counted as held back. It throws, naming it, on a condition it can't make hold, and on a
+  `story` naming a variant the catalogue lacks, as `playAsNext` does. _(#1188: thirteen Final Fantasy IX side quests would never have
+  shown their titles, with every test green)_
+- **TEMPLATE-22** The template's next-step test asserts `unseenRows` is empty for every pack, so every new plugin repo gets the check,
+  and it carries no copy of the play.
+- **TEMPLATE-23** A plugin repo's check (`plugin/verification-evidence.test.ts`) fails, naming the game, when a build is labelled
+  `shared_save` and the README's Verification section has no paragraph or list entry that names a save with where it was found and its full
+  sha1. The sha1 of a build the manifest pins, or one on a line that says `drive sha1` or `run.json`, is the disc's and doesn't
+  count. `yarn plugins:claude` brings the file to the existing repos. _(the lead session, 2026-12-31: a README that says "eight shared
+  saves" gives nobody the file to load again)_
