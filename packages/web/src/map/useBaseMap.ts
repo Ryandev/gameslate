@@ -104,8 +104,10 @@ function useFloorMesh(p: MapPartProps['p'], v: MapPartProps['v'], layer: MapLaye
     const readProblem = read && 'problem' in read ? read.problem : null;
     const problem = ((): PictureProblem | null => {
         if (!isPicture) return null;
-        if (noGraphics && !sheet) return { text: NO_GRAPHICS_TEXT, retry };
-        return readProblem ? { text: PICTURE_TEXT[readProblem], retry: null } : null;
+        /* nothing is said of the device until the sheet is read: it may be one, which needs no 3D (#1165) */
+        if (read === null) return null;
+        if (readProblem) return { text: PICTURE_TEXT[readProblem], retry: null };
+        return noGraphics && !sheet ? { text: NO_GRAPHICS_TEXT, retry } : null;
     })();
     return {
         /* a flat sheet needs no 3D graphics, so a device that has none draws it all the same */

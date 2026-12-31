@@ -176,14 +176,14 @@
         {
             "id": "gamecube",
             "repo": "mabelguide/mabelguide-gamecube",
-            "version": "0.9.2",
-            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.9.2/gamecube-0.9.2.zip",
-            "sha256": "d88f24efdb2e295c0f6f513bff7304b127576e92ed03d8ca855ff7d25e254736",
+            "version": "0.10.0",
+            "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.10.0/gamecube-0.10.0.zip",
+            "sha256": "5bbe6586e974742fc0dd846e89f8f62fb9ffba75d3994973a8ff2246c01d9fe9",
             "manifest": {
                 "id": "gamecube",
                 "name": "GameCube",
                 "author": "Ryandev",
-                "version": "0.9.2",
+                "version": "0.10.0",
                 "minSdk": "0.46.0",
                 "sdkApi": 5,
                 "credits": [
@@ -206,6 +206,36 @@
                         "name": "PrimeDecomp/prime, in the fork rzkowskii/prime",
                         "for": "The Metroid Prime decompilation (CC0-1.0): RAM addresses, struct layouts, file formats and item ids, read at commit 65e6a7b",
                         "url": "https://github.com/rzkowskii/prime/tree/65e6a7b669ba86e1c62ab8a36e37738f6945cd3e"
+                    },
+                    {
+                        "name": "PrimeDecomp/echoes, in the fork FrozenCactus/echoes",
+                        "for": "The Metroid Prime 2 decompilation (CC0-1.0): RAM addresses, struct layouts, file formats and item ids, read at commit d385ffc",
+                        "url": "https://github.com/FrozenCactus/echoes/tree/d385ffc3b75768fb09d787281bd14677e544e4a5"
+                    },
+                    {
+                        "name": "adonis-singh/re4",
+                        "for": "The Resident Evil 4 decompilation of a debug build: how its archives are packed (CC0-1.0 tools), and what the fields mean, read at commit 9b76ff0",
+                        "url": "https://github.com/adonis-singh/re4"
+                    },
+                    {
+                        "name": "st4rwhx/Resident-Evil-4-Native-Port",
+                        "for": "Resident Evil 4's RAM addresses in the US discs' program (CC0-1.0), read at commit 5b9e40f",
+                        "url": "https://github.com/st4rwhx/Resident-Evil-4-Native-Port"
+                    },
+                    {
+                        "name": "maxutka3006/Godot-RE4GC-Importer",
+                        "for": "How Resident Evil 4's rooms and messages are laid out (CC0-1.0), read at commit b2324c7",
+                        "url": "https://github.com/maxutka3006/Godot-RE4GC-Importer"
+                    },
+                    {
+                        "name": "doldecomp/sms",
+                        "for": "The Super Mario Sunshine decompilation (CC0-1.0): RAM addresses, struct layouts, save flags and file formats, read at commit 15ffa7e",
+                        "url": "https://github.com/doldecomp/sms"
+                    },
+                    {
+                        "name": "LLCOOLT/ttyd",
+                        "for": "The Thousand-Year Door decompilation (MIT): RAM addresses, struct layouts, the story's steps, flags and file formats, read at commit 555085a",
+                        "url": "https://github.com/LLCOOLT/ttyd"
                     },
                     {
                         "name": "RetroArch and its Dolphin core",
@@ -249,7 +279,7 @@
                     },
                     {
                         "id": "metroid-prime",
-                        "mapsSince": "0.9.1",
+                        "mapsSince": "0.10.0",
                         "title": "Metroid Prime",
                         "aliases": [
                             "mp1"
@@ -278,6 +308,138 @@
                                 "sha1": "ac20c744db18fdf0339f37945e880708fd317231"
                             }
                         ]
+                    },
+                    {
+                        "id": "metroid-prime-2",
+                        "title": "Metroid Prime 2: Echoes",
+                        "aliases": [
+                            "mp2"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Metroid Prime 2: Echoes (US disc, G2ME01) as a plain disc image: .iso or .gcm",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ngc",
+                                    "~/Emulation/roms/gc",
+                                    "~/ROMs/gc",
+                                    "~/roms/gc",
+                                    "~/Games/GameCube"
+                                ],
+                                "extensions": [
+                                    ".iso",
+                                    ".gcm"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "G2ME01.00",
+                                "name": "G2ME01 rev 0 (Metroid Prime 2: Echoes US)",
+                                "kind": "image",
+                                "sha1": "6af3496391bfe4ae97769f2fe85f0f575f2e3d5a"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "resident-evil-4",
+                        "title": "Resident Evil 4",
+                        "aliases": [
+                            "re4"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Resident Evil 4 (US, G4BE08), both discs, as plain disc images: .iso or .gcm",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ngc",
+                                    "~/Emulation/roms/gc",
+                                    "~/ROMs/gc",
+                                    "~/roms/gc",
+                                    "~/Games/GameCube"
+                                ],
+                                "extensions": [
+                                    ".iso",
+                                    ".gcm"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "G4BE08.00",
+                                "name": "G4BE08 rev 0, disc 1 (Resident Evil 4 US)",
+                                "kind": "image",
+                                "sha1": "9de89c7f6d8ffb2e27423900a39d4aec1439f4e3"
+                            },
+                            {
+                                "id": "G4BE08.00.d2",
+                                "name": "G4BE08 rev 0, disc 2 (Resident Evil 4 US)",
+                                "kind": "image",
+                                "sha1": "c75f7936814636ffe03277f363fc3427c98602ee"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "super-mario-sunshine",
+                        "mapsSince": "0.9.1",
+                        "title": "Super Mario Sunshine",
+                        "aliases": [
+                            "sms"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Super Mario Sunshine (US, GMSE01), as a plain disc image: .iso or .gcm",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ngc",
+                                    "~/Emulation/roms/gc",
+                                    "~/ROMs/gc",
+                                    "~/roms/gc",
+                                    "~/Games/GameCube"
+                                ],
+                                "extensions": [
+                                    ".iso",
+                                    ".gcm"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "GMSE01.00",
+                                "name": "GMSE01 rev 0 (Super Mario Sunshine US)",
+                                "kind": "image",
+                                "sha1": "8d094f2c5c112aba9660f0478b16c7f2caf63cbf"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "paper-mario-ttyd",
+                        "mapsSince": "0.9.1",
+                        "title": "Paper Mario: The Thousand-Year Door",
+                        "aliases": [
+                            "ttyd"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Paper Mario: The Thousand-Year Door (US, G8ME01), as a plain disc image: .iso or .gcm",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ngc",
+                                    "~/Emulation/roms/gc",
+                                    "~/ROMs/gc",
+                                    "~/roms/gc",
+                                    "~/Games/GameCube"
+                                ],
+                                "extensions": [
+                                    ".iso",
+                                    ".gcm"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "G8ME01.00",
+                                "name": "G8ME01 rev 0 (Paper Mario: The Thousand-Year Door US)",
+                                "kind": "image",
+                                "sha1": "53fbbb64f1965389f76072f46afdfd4dcd5b0bc2"
+                            }
+                        ]
                     }
                 ],
                 "testedWith": [
@@ -285,11 +447,21 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "5179aff1853e44c3a40e166ab2917f3169ec87d2fe68b4395fd4d582823ec637"
+                    "sha256": "e2f3a4cf234692bdcf0f03734fbe627e4cf13a43e4b33bf979b6d9b4d54ba639"
                 },
+                "wasm": [
+                    {
+                        "file": "metroid-rooms.wasm",
+                        "sha256": "4e589ec313d1cb4049fbfb6087195671e8f815f801178f626671813dacaf3b10"
+                    },
+                    {
+                        "file": "room-pictures.wasm",
+                        "sha256": "1dd00bbc1ad1b72d214b0348204025a93c65e6dcb46168cc7bfea50bda6686a9"
+                    }
+                ],
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "b88933eda33a0bb581edc4aa1a2d22a83665c6b5cbde433d037e5791b56ee913"
+                    "sha256": "ef4f7183bb80fbf31293d55ddabb9ee0f128966b66e69b3e521ddc1c3831bed9"
                 }
             }
         },
@@ -1528,16 +1700,16 @@
         {
             "id": "ps1",
             "repo": "mabelguide/mabelguide-ps1",
-            "version": "0.15.0",
-            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.15.0/ps1-0.15.0.zip",
-            "sha256": "000bb6d6061cb344a19bcc395eae2b0a6bc158c4af2a3ddf24bd2b5c97e93227",
+            "version": "0.16.0",
+            "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.16.0/ps1-0.16.0.zip",
+            "sha256": "634f629f6a027d14bc911fead5ee1adef1a371bc3b94f9c5a006722ac608c8ef",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.15.0",
+                "version": "0.16.0",
                 "sdkApi": 5,
-                "minSdk": "0.56.0",
+                "minSdk": "0.59.0",
                 "games": [
                     {
                         "id": "chrono-cross",
@@ -2001,6 +2173,39 @@
                             }
                         ],
                         "mapsSince": "0.13.2"
+                    },
+                    {
+                        "id": "resident-evil-1",
+                        "title": "Resident Evil: Director’s Cut",
+                        "inputs": [
+                            {
+                                "label": "Resident Evil: Director’s Cut, Dual Shock Ver. (US, SLUS-00747)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SLUS-00747.437c968a",
+                                "name": "SLUS-00747 (Resident Evil: Director’s Cut, Dual Shock Ver., US)",
+                                "kind": "image",
+                                "sha1s": [
+                                    "b25935416666d276cb6d539d0e1c53f7e1596798",
+                                    "08fbc01ae9c3d47aa93d2a99d69fa67a54e4982b"
+                                ]
+                            }
+                        ],
+                        "mapsSince": "0.16.0"
                     }
                 ],
                 "credits": [
@@ -2090,6 +2295,11 @@
                         "url": "https://github.com/FoxdieTeam/mgs_reversing"
                     },
                     {
+                        "name": "bio1-ds (MeganGrass)",
+                        "for": "Resident Evil: Director’s Cut decompilation: how its files, scripts and saves are laid out, and its addresses (facts only)",
+                        "url": "https://github.com/MeganGrass/bio1-ds"
+                    },
+                    {
                         "name": "RetroArch",
                         "for": "the emulator the plugin reads live on the PC, with its PS1 cores",
                         "url": "https://github.com/libretro/RetroArch"
@@ -2135,11 +2345,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "756589e8531c6083f69278fbc684a123c53d634072197364fa9ce69f8fbcfcdc"
+                    "sha256": "d79848aee1212d3e4c12d49f3640bc2f2288c177ca57542431e2cb5091215b40"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "453280b9155a4b79c5dd46f39a30d6208063a005ad6da8e51d60974cb2a387c0"
+                    "sha256": "05ff8d76301346decad9134473d2368b8f103fea5062b52f5fd1678a264f57c4"
                 }
             }
         },
@@ -2549,6 +2759,162 @@
                 "assets": {
                     "file": "assets.js",
                     "sha256": "c600a4407812c6ac095f4d3dbf79a4f8feba5ff79fe8a6bac55e82a9bfb1577f"
+                }
+            }
+        },
+        {
+            "id": "snes",
+            "repo": "mabelguide/mabelguide-snes",
+            "version": "0.1.0",
+            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.1.0/snes-0.1.0.zip",
+            "sha256": "508ec271b720b69b27bb18566b3e45c3251aca0588c7fd2a90ef2a5a216737c1",
+            "manifest": {
+                "id": "snes",
+                "name": "Super Nintendo",
+                "author": "Ryandev",
+                "version": "0.1.0",
+                "sdkApi": 5,
+                "minSdk": "0.55.0",
+                "credits": [
+                    {
+                        "name": "snesrev/zelda3 (MIT licence)",
+                        "for": "A Link to the Past: where the game keeps things and what the numbers mean. Facts only, no code. It credits spannerism’s disassembly",
+                        "url": "https://github.com/snesrev/zelda3"
+                    },
+                    {
+                        "name": "snesrev/sm (MIT licence)",
+                        "for": "Super Metroid: where the game keeps things, what the numbers mean and how a room is packed. Facts only, no code",
+                        "url": "https://github.com/snesrev/sm"
+                    },
+                    {
+                        "name": "InsaneFirebat/sm_disassembly (0BSD licence), after P.JBoy’s bank logs",
+                        "for": "Super Metroid: the same facts, read a second time against it. No code",
+                        "url": "https://github.com/InsaneFirebat/sm_disassembly"
+                    },
+                    {
+                        "name": "everything8215/ff6 and everything8215/ff6tools (GPL-3.0)",
+                        "for": "Final Fantasy VI: where the game keeps things, what the numbers mean and how a map is packed. Facts only, no code or text",
+                        "url": "https://github.com/everything8215/ff6"
+                    },
+                    {
+                        "name": "ff6wc/WorldsCollide (MIT licence)",
+                        "for": "Final Fantasy VI: doors, chests and shops, read a second time against it. No code",
+                        "url": "https://github.com/ff6wc/WorldsCollide"
+                    },
+                    {
+                        "name": "RetroArch and its Snes9x core",
+                        "for": "The emulator the reads were confirmed in",
+                        "url": "https://github.com/libretro/snes9x"
+                    }
+                ],
+                "games": [
+                    {
+                        "id": "a-link-to-the-past",
+                        "title": "The Legend of Zelda: A Link to the Past",
+                        "aliases": [
+                            "alttp",
+                            "lttp"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "A Link to the Past (US) cartridge file: .sfc or .smc",
+                                "folders": [
+                                    "~/ROMs/snes",
+                                    "~/roms/snes",
+                                    "~/Emulation/roms/snes",
+                                    "~/retrodeck/roms/snes",
+                                    "~/.local/share/chimera/content/snes"
+                                ],
+                                "extensions": [
+                                    ".sfc",
+                                    ".smc"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SNES-THE-LEGEND-OF-ZELDA.AF0D.v0",
+                                "name": "THE LEGEND OF ZELDA",
+                                "kind": "image",
+                                "sha1": "6d4f10a8b10e10dbe624cb23cf03b88bb8252973"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "super-metroid",
+                        "title": "Super Metroid",
+                        "aliases": [
+                            "sm"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Super Metroid (Japan and US) cartridge file: .sfc or .smc",
+                                "folders": [
+                                    "~/ROMs/snes",
+                                    "~/roms/snes",
+                                    "~/Emulation/roms/snes",
+                                    "~/retrodeck/roms/snes",
+                                    "~/.local/share/chimera/content/snes"
+                                ],
+                                "extensions": [
+                                    ".sfc",
+                                    ".smc"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SNES-Super-Metroid.F8DF.v0",
+                                "name": "Super Metroid",
+                                "kind": "image",
+                                "sha1": "da957f0d63d14cb441d215462904c4fa8519c613"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "final-fantasy-vi",
+                        "title": "Final Fantasy VI",
+                        "aliases": [
+                            "ff6",
+                            "ffvi",
+                            "ff3us"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Final Fantasy III (US, version 1.1) cartridge file: .sfc or .smc",
+                                "folders": [
+                                    "~/ROMs/snes",
+                                    "~/roms/snes",
+                                    "~/Emulation/roms/snes",
+                                    "~/retrodeck/roms/snes",
+                                    "~/.local/share/chimera/content/snes"
+                                ],
+                                "extensions": [
+                                    ".sfc",
+                                    ".smc"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SNES-FINAL-FANTASY-3.8A60.v1",
+                                "name": "FINAL FANTASY 3",
+                                "kind": "image",
+                                "sha1": "057ada1c641e3e0b3ca34e6e4f4eb1b05a87143a"
+                            }
+                        ]
+                    }
+                ],
+                "testedWith": [
+                    "2.3.0"
+                ],
+                "code": {
+                    "file": "live.js",
+                    "sha256": "fa4781954d3f475259bb78d79bf9171950fa7224f99afc13f8d9c34c9334f8d7"
+                },
+                "assets": {
+                    "file": "assets.js",
+                    "sha256": "6e122cdd23bc735a077653f85ba54365bafdbb189f83e414f1da9d75cb4de1cd"
                 }
             }
         },

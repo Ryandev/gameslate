@@ -79,7 +79,11 @@ export function findNoteDraft(opts: {
 export function playerNotePoint(
     view: { layer: MapView3D['layer']; vbW: number; vbH: number },
     pos: Position3D | null,
+    playerLayer: MapLayer = view.layer,
 ): { u: number; v: number; world: [number, number, number] } | null {
+    /* MAP-626: a spot in a room's units means nothing on another floor: not offered there */
+    const otherFloor = view.layer.id !== playerLayer.id;
+    if (otherFloor && (view.layer.roomShift || playerLayer.roomShift)) return null;
     /* MAP-624: a note keeps a world point: the player's, where a floor shifts its rooms */
     const at = playerWorldOn(view.layer, pos);
     if (!at) return null;

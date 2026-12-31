@@ -618,12 +618,17 @@ Script the route per game as inputs plus checks, such as "Start until game state
   `retroarch` out of the spec.
 
 - **A shared save is proof before any run.** The game's own save routine says which memory goes where, so the real decoder can read the save on the laptop. Try the
-  card as it is first; a changed one keeps its block and file name, or the game hangs while checking it. A save names its disc.
+  card as it is first; a changed one keeps its block and file name, or the game hangs while checking it. A save names its disc. A card with many
+  saves opens the load list elsewhere: take the others out of its index only (Final Fantasy IX, 2026-12-31).
+- **What a blind recipe trips on:** the first answer of a choice box is often the refusal, so read the choice in the script; a stranger's save brings its own
+  button settings, so take a picture after the first press in a menu and let the recipe try the other button; and a scene wants a press at every
+  text box. The recipe's clock starts with its own program, so match pictures to reads by what changes in both (Suikoden, Final Fantasy VIII and IX, 2026-12-31).
 - **A save edited in place starts a run anywhere:** its room, spot and story number changed and its sums made again put each moment under a minute from
   a cold start (Metal Gear Solid, Paper Mario, Resident Evil 4, Super Metroid, by 2026-12-31). Make one for each question. Trust it for where things are read, not
   for what it holds: a story number set back leaves a late game's other marks behind. Read how the game itself gets into a state before
   believing a made-up one: a "fault" found on one was no fault, and right code was changed for it (Resident Evil 4).
-- **Before the machine is given back, tick off a list of every group the run must show,** written before it. Keep the memory pictures of the whole run
+- **Before the machine is given back, tick off a list of every group the run must show,** written before it with the game's page that shows each: Suikoden's
+  bag had none, and waits for a second run. Keep the memory pictures of the whole run
   (every 3 s, packed): faults were found and proved fixed on them later, without the PC.
 
 ## 3. Write `verify.json`

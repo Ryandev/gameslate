@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { CameraTools } from './MapChrome.js';
+import type { MapLayer } from '@mabelguide/sdk';
+import { CameraTools, MapTopBar } from './MapChrome.js';
 import { MapOptionsPopover } from './MapOptions.js';
 import { mapOptionsFromSaved } from '../settings/prefs.js';
 import type { MapOptions } from './map-types.js';
 import { MAP_MODES, MAP_MODE_LABEL, type MapMode } from './map-mode.js';
+import { oneLayerMap } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
 
 /* MAP-211: the switch says Render, Outline and Hybrid in every game (it replaced MAP-28's Drawn and Outline). */
@@ -333,5 +335,77 @@ describe('SETTINGS-508: the Map’s option rows are announced as switches', () =
         for (const row of rows) expect(on(row)).toBe(marked(row));
         const cells = rows.find(r => r.textContent?.includes('not explored'));
         expect(cells?.getAttribute('aria-checked')).toBe('false');
+    });
+});
+
+/* MAP-627: a place whose other floors wait to be found says the floor shown beside its name. */
+function floorsNamed(...names: string[]): MapLayer[] {
+    const [layer] = oneLayerMap([]).layers;
+    if (!layer) throw new Error('no layer');
+    return names.map((name, i) => ({ ...layer, id: `f${i + 1}`, name }));
+}
+
+function topBar(floors: MapLayer[], otherFloorsHeldBack: boolean, title = 'Laboratory') {
+    return render(
+        <MapTopBar
+            floors={floors}
+            otherFloorsHeldBack={otherFloorsHeldBack}
+            activeFloorId="f1"
+            onSelectFloor={() => undefined}
+            noteActive={false}
+            onNote={() => undefined}
+            nudgeActive={false}
+            onNudge={() => undefined}
+            place={{ title }}
+            optionsOpen={false}
+            onToggleOptions={() => undefined}
+        />,
+    );
+}
+
+describe('MAP-627: the corner names the floor when a place’s other floors are held back', () => {
+    it('says "Laboratory, B4" as text, with no button and no count', () => {
+        const r = topBar(floorsNamed('Laboratory - B4'), true);
+        expect(r.container.querySelector('.map-place-caption')?.textContent).toBe('Laboratory, B4');
+        expect(r.container.querySelector('.map-floors-and-place button')).toBeNull();
+        expect(r.container.textContent).not.toMatch(/\d+ (more|other|floors)/);
+    });
+
+    it('a floor named as its place says the name once, and one that begins with it is not prefixed again', () => {
+        const same = topBar(floorsNamed('Laboratory'), true);
+        expect(same.container.querySelector('.map-place-caption')?.textContent).toBe('Laboratory');
+        const begins = topBar(floorsNamed('laboratory, east side'), true);
+        expect(begins.container.querySelector('.map-place-caption')?.textContent).toBe(
+            'laboratory, east side',
+        );
+    });
+
+    it('a place whose name begins with the floor’s, as a whole word, says its own name once', () => {
+        const r = topBar(floorsNamed('Indoors'), true, 'Indoors, Old Silent Hill');
+        expect(r.container.querySelector('.map-place-caption')?.textContent).toBe(
+            'Indoors, Old Silent Hill',
+        );
+        /* not a whole word: "Indoor" begins "Indoors" but is another word, so both names are said */
+        const r2 = topBar(floorsNamed('Indoor'), true, 'Indoors, Old Silent Hill');
+        expect(r2.container.querySelector('.map-place-caption')?.textContent).toBe(
+            'Indoors, Old Silent Hill, Indoor',
+        );
+    });
+
+    it('a place with one floor says only its name (MAP-09)', () => {
+        const r = topBar(floorsNamed('Laboratory - B4'), false);
+        expect(r.container.querySelector('.map-place-caption')?.textContent).toBe('Laboratory');
+    });
+
+    it('a floor with no name leaves the place’s name', () => {
+        const r = topBar(floorsNamed(''), true);
+        expect(r.container.querySelector('.map-place-caption')?.textContent).toBe('Laboratory');
+    });
+
+    it('with every floor listed the buttons are there as before (MAP-06)', () => {
+        const r = topBar(floorsNamed('Laboratory - B4', 'Laboratory - B5'), false);
+        expect(r.container.querySelectorAll('.map-floors-and-place button').length).toBeGreaterThan(
+            0,
+        );
     });
 });

@@ -2710,6 +2710,8 @@ what the pairing request carries; it is not built here and waits for a decision.
   on a second tap, and the row it names is marked there as before.
 - **SETTINGS-823** About holds neither the Report a problem button nor the list of problems, and
   asks the PC for neither.
+- **SETTINGS-861** On the Report a problem page the **Report a problem** button is a 44 px touch box, as
+  every control of Settings is (measured at 34 px on a phone's page, #895).
 - **SETTINGS-824** About keeps Mabel's own text, its version and its own credits (the
   licence, the plugin exception, the fonts, the app's packages). It lists no plugin's author,
   credits or notices: it lists each plugin by name, a row a finger can hit, that opens the

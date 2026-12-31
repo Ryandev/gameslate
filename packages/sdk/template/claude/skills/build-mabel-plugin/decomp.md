@@ -122,7 +122,8 @@ first). Commit the spec and the generated table; the decomp and ROM stay local.
   pause or file-select counts (`flagCountRange(first, count)`, a table of flag ids, single flags)
   names every collectible set the player sees, with the maximum beside it, all in the decomp. DK64's
   `hudPauseMenuRefreshTotals` gave keys, crowns, medals, fairies, blueprints and both coins, so
-  ScriptHawk's list was only a cross-check and no third-party names were needed.
+  ScriptHawk's list was only a cross-check and no third-party names were needed. Then add your pins up against it, level by
+  level: a thing carried, hidden or in a chest that you missed shows as a gap (Spyro the Dragon, 2026-12-31).
 **A screen inside another mode** (a title the menus draw): when the game mode says only "the
 menus", the decomp's menu module keeps which screen is up (Sonic Adventure: `advertise_task`'s
 work, its `screen`, and `last_screen` while the menus close into a demo). Read it only in the

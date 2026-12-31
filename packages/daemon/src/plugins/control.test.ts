@@ -1295,6 +1295,9 @@ describe('PluginControl jobs', () => {
                     locations: ['e1m1'],
                     entries: 0,
                 });
+                /* ASSETS-74: told when the lists naming it are written, not when the part lands */
+                updated.push('after-built');
+                hooks.onEvent({ kind: 'listsWritten' });
                 return { done: new Promise(() => {}), cancel: () => {} };
             },
         });
@@ -1303,7 +1306,7 @@ describe('PluginControl jobs', () => {
         await settle();
         expect(seen).toEqual(['e1m1']);
         expect(c.currentJob()).toMatchObject({ state: 'running', done: 2 });
-        expect(updated).toEqual(['g']);
+        expect(updated).toEqual(['after-built', 'g']);
     });
 
     it('MAP-140: a part that lists pictures but no place is announced while the job still runs, and one that lists nothing is not', async () => {
@@ -1344,13 +1347,15 @@ describe('PluginControl jobs', () => {
                     locations: [],
                     entries: 3,
                 });
+                updated.push('after-icons');
+                hooks.onEvent({ kind: 'listsWritten' });
                 return { done: new Promise(() => {}), cancel: () => {} };
             },
         });
         c.setFeature('demo', 'assets', true);
         expect(c.startJob('g', '~/Games/g')).toBeNull();
         await settle();
-        expect(updated).toEqual(['after-nothing', 'g']);
+        expect(updated).toEqual(['after-nothing', 'after-icons', 'g']);
     });
 
     it('announces new assets, and reports a cancelled run as cancelled', async () => {

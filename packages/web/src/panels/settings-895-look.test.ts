@@ -63,6 +63,12 @@ describe('SETTINGS-870: the Tabs page’s waiting Chat row has a 44 px link', ()
     });
 });
 
+describe('SETTINGS-861: the Report a problem button is 44 px high', () => {
+    it('gives the page’s button a 44 px box', () => {
+        expect(rule(shell, '.settings-own .about-text .tool-btn')).toMatch(/min-height:\s*44px/);
+    });
+});
+
 describe('SETTINGS-582: of two long breadcrumb steps the later one gives way', () => {
     it('keeps a long step whole when a long step follows it', () => {
         expect(rule(shell, '.settings-crumbs li.long:has(~ li.long)')).toMatch(/flex:\s*0 0 auto/);

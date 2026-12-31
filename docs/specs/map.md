@@ -1884,7 +1884,8 @@ outline would lose its lines, and in places it lies apart from where the player 
   with ordinary images, at any tilt or turn, and never by the device's 3D graphics: a tilt only moves a
   flat picture's corners. It shows with 3D graphics refused, and its marks come and go by the cells they
   name as before, and pieces that meet show no gap. No 3D canvas is made until the mesh has been read:
-  while the PC doesn't give it, the Map says MAP-586's words, never that the device can't draw. _(the maintainer, 2026-12-30,
+  while the PC doesn't give it, the Map says MAP-586's words, never that the device can't draw, and
+  nothing about the device while the sheet is still being read, even when another floor's 3D was refused (#1165). _(the maintainer, 2026-12-30,
   Silent Hill on an iPad: "nothing rendered other than waypoint")_
 - **MAP-599** A mesh drawn in 3D is drawn again on the frame after it loads, when the page is seen again
   and once its size on the screen has settled: a browser may drop a drawn frame without a word, and nothing else
@@ -1995,3 +1996,20 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   room is not in the table (or none is named) they have no such point: a route has no Start, no
   distance or bearing is given, and the prompt gives no player coordinates. A floor without `roomShift`
   is drawn and measured exactly as before.
+- **MAP-625** On a floor with `roomShift`, a person the game lists (the AI's MAP_LANDMARKS) is placed by their
+  own room like the player: their spot moved by that room's shift, given as a world point and ordered by how
+  near it is to the player's world point. A person whose room is not in the table (or none) has no coordinates
+  and comes after all the others. A floor without `roomShift` gives and orders them as before. (#1213)
+- **MAP-626** "Add note on me" is offered only on the floor the player's room is on when either that floor or
+  the one shown has `roomShift`; with another floor shown there the note opens at the view's centre. (Decided
+  in the code: a spot in a room's units has no meaning on another floor, and a note belongs where the player
+  is, so it is not projected through the player's floor onto the shown one.) Floors without `roomShift` act
+  as before. (#1213)
+- **MAP-627** Where a place has more than one floor and the Map lists only one (the others wait to be
+  found), the corner says the place and the floor shown, as text and not a button: "Laboratory, B4",
+  the floor named as its button would be. It says nothing of how many floors wait. A floor with no
+  name leaves the corner as the place's name. A place with one floor reads as before (MAP-06, MAP-09),
+  and with several listed floors the buttons are there as before. No name is said twice: a floor named
+  as its place, or beginning with it, is said once, and a place whose name begins with the floor's (as a
+  whole word) says the place alone. _(#1144, Resident Evil 2's
+  laboratory on an iPad: the corner said "LABORATORY" while Next said "B4")_

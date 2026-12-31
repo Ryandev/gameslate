@@ -104,6 +104,42 @@ describe("a new plugin's own check", () => {
         expect(evidence().status).toBe(0);
     }, 300_000);
 
+    it('TEMPLATE-25: its check runs the pack checks on a game no list names yet, and passes once it is mended', () => {
+        const dir = installed(scaffold());
+        const pack = (chip: string) => `import type { GamePack } from '@mabelguide/sdk';
+export const nextPack: GamePack = {
+    id: 'next-game',
+    title: 'Next Game',
+    world: { unitsPerMeter: 1 },
+    catalogue: {
+        items: [], counters: [], missions: [], pinRules: [], collectibles: [], flagSets: [], inventoryLayouts: [],
+        chips: [{ id: 'c', label: '${chip}', prompt: 'How do I win?' }],
+        reference: [{ id: 'r', title: 'Bosses', entries: [{ id: 'o', title: 'Orrin', revealWhen: { flag: 'met' } }] }],
+    },
+};
+`;
+        fs.mkdirSync(path.join(dir, 'plugin/next-game'));
+        const check = (chip: string) => {
+            fs.writeFileSync(path.join(dir, 'plugin/next-game/pack.ts'), pack(chip));
+            return spawnSync(
+                'node',
+                [
+                    'node_modules/vitest/vitest.mjs',
+                    'run',
+                    'plugin/unlisted-games.test.ts',
+                    '--testTimeout=60000',
+                ],
+                { cwd: dir, encoding: 'utf8', env: childEnv() },
+            );
+        };
+        const refused = check('Beat Orrin?');
+        expect(refused.status).toBe(1);
+        expect(`${refused.stdout}${refused.stderr}`).toContain(
+            'next-game: chip c: "Beat Orrin?" names reference o',
+        );
+        expect(check('Beat him?').status).toBe(0);
+    }, 300_000);
+
     /* core and plugin checks share the machine: each waits for the others and holds the marker */
     it('waits for a quiet machine before its full check, as the core does', () => {
         const s = scripts(scaffold());

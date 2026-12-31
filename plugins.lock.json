@@ -18,9 +18,9 @@
     {
       "id": "gamecube",
       "repo": "mabelguide/mabelguide-gamecube",
-      "version": "0.9.2",
-      "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.9.2/gamecube-0.9.2.zip",
-      "sha256": "d88f24efdb2e295c0f6f513bff7304b127576e92ed03d8ca855ff7d25e254736"
+      "version": "0.10.0",
+      "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.10.0/gamecube-0.10.0.zip",
+      "sha256": "5bbe6586e974742fc0dd846e89f8f62fb9ffba75d3994973a8ff2246c01d9fe9"
     },
     {
       "id": "hollow-knight",
@@ -53,9 +53,9 @@
     {
       "id": "ps1",
       "repo": "mabelguide/mabelguide-ps1",
-      "version": "0.15.0",
-      "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.15.0/ps1-0.15.0.zip",
-      "sha256": "000bb6d6061cb344a19bcc395eae2b0a6bc158c4af2a3ddf24bd2b5c97e93227"
+      "version": "0.16.0",
+      "url": "https://github.com/mabelguide/mabelguide-ps1/releases/download/v0.16.0/ps1-0.16.0.zip",
+      "sha256": "634f629f6a027d14bc911fead5ee1adef1a371bc3b94f9c5a006722ac608c8ef"
     },
     {
       "id": "ps3",
@@ -70,6 +70,13 @@
       "version": "0.8.54",
       "url": "https://github.com/mabelguide/mabelguide-shipofharkinian/releases/download/v0.8.54/shipofharkinian-0.8.54.zip",
       "sha256": "d35290d4db7eae9e21ecb111f031803e96fad2782bff56eff7bf111fcf493b84"
+    },
+    {
+      "id": "snes",
+      "repo": "mabelguide/mabelguide-snes",
+      "version": "0.1.0",
+      "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.1.0/snes-0.1.0.zip",
+      "sha256": "508ec271b720b69b27bb18566b3e45c3251aca0588c7fd2a90ef2a5a216737c1"
     },
     {
       "id": "timesplitters-2",

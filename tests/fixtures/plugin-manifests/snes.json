@@ -1,0 +1,149 @@
+{
+    "id": "snes",
+    "name": "Super Nintendo",
+    "author": "Ryandev",
+    "version": "0.1.0",
+    "sdkApi": 5,
+    "minSdk": "0.55.0",
+    "credits": [
+        {
+            "name": "snesrev/zelda3 (MIT licence)",
+            "for": "A Link to the Past: where the game keeps things and what the numbers mean. Facts only, no code. It credits spannerism’s disassembly",
+            "url": "https://github.com/snesrev/zelda3"
+        },
+        {
+            "name": "snesrev/sm (MIT licence)",
+            "for": "Super Metroid: where the game keeps things, what the numbers mean and how a room is packed. Facts only, no code",
+            "url": "https://github.com/snesrev/sm"
+        },
+        {
+            "name": "InsaneFirebat/sm_disassembly (0BSD licence), after P.JBoy’s bank logs",
+            "for": "Super Metroid: the same facts, read a second time against it. No code",
+            "url": "https://github.com/InsaneFirebat/sm_disassembly"
+        },
+        {
+            "name": "everything8215/ff6 and everything8215/ff6tools (GPL-3.0)",
+            "for": "Final Fantasy VI: where the game keeps things, what the numbers mean and how a map is packed. Facts only, no code or text",
+            "url": "https://github.com/everything8215/ff6"
+        },
+        {
+            "name": "ff6wc/WorldsCollide (MIT licence)",
+            "for": "Final Fantasy VI: doors, chests and shops, read a second time against it. No code",
+            "url": "https://github.com/ff6wc/WorldsCollide"
+        },
+        {
+            "name": "RetroArch and its Snes9x core",
+            "for": "The emulator the reads were confirmed in",
+            "url": "https://github.com/libretro/snes9x"
+        }
+    ],
+    "games": [
+        {
+            "id": "a-link-to-the-past",
+            "title": "The Legend of Zelda: A Link to the Past",
+            "aliases": [
+                "alttp",
+                "lttp"
+            ],
+            "inputs": [
+                {
+                    "label": "A Link to the Past (US) cartridge file: .sfc or .smc",
+                    "folders": [
+                        "~/ROMs/snes",
+                        "~/roms/snes",
+                        "~/Emulation/roms/snes",
+                        "~/retrodeck/roms/snes",
+                        "~/.local/share/chimera/content/snes"
+                    ],
+                    "extensions": [
+                        ".sfc",
+                        ".smc"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SNES-THE-LEGEND-OF-ZELDA.AF0D.v0",
+                    "name": "THE LEGEND OF ZELDA",
+                    "kind": "image",
+                    "sha1": "6d4f10a8b10e10dbe624cb23cf03b88bb8252973"
+                }
+            ]
+        },
+        {
+            "id": "super-metroid",
+            "title": "Super Metroid",
+            "aliases": [
+                "sm"
+            ],
+            "inputs": [
+                {
+                    "label": "Super Metroid (Japan and US) cartridge file: .sfc or .smc",
+                    "folders": [
+                        "~/ROMs/snes",
+                        "~/roms/snes",
+                        "~/Emulation/roms/snes",
+                        "~/retrodeck/roms/snes",
+                        "~/.local/share/chimera/content/snes"
+                    ],
+                    "extensions": [
+                        ".sfc",
+                        ".smc"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SNES-Super-Metroid.F8DF.v0",
+                    "name": "Super Metroid",
+                    "kind": "image",
+                    "sha1": "da957f0d63d14cb441d215462904c4fa8519c613"
+                }
+            ]
+        },
+        {
+            "id": "final-fantasy-vi",
+            "title": "Final Fantasy VI",
+            "aliases": [
+                "ff6",
+                "ffvi",
+                "ff3us"
+            ],
+            "inputs": [
+                {
+                    "label": "Final Fantasy III (US, version 1.1) cartridge file: .sfc or .smc",
+                    "folders": [
+                        "~/ROMs/snes",
+                        "~/roms/snes",
+                        "~/Emulation/roms/snes",
+                        "~/retrodeck/roms/snes",
+                        "~/.local/share/chimera/content/snes"
+                    ],
+                    "extensions": [
+                        ".sfc",
+                        ".smc"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SNES-FINAL-FANTASY-3.8A60.v1",
+                    "name": "FINAL FANTASY 3",
+                    "kind": "image",
+                    "sha1": "057ada1c641e3e0b3ca34e6e4f4eb1b05a87143a"
+                }
+            ]
+        }
+    ],
+    "testedWith": [
+        "2.3.0"
+    ],
+    "code": {
+        "file": "live.js",
+        "sha256": "fa4781954d3f475259bb78d79bf9171950fa7224f99afc13f8d9c34c9334f8d7"
+    },
+    "assets": {
+        "file": "assets.js",
+        "sha256": "6e122cdd23bc735a077653f85ba54365bafdbb189f83e414f1da9d75cb4de1cd"
+    }
+}

@@ -80,6 +80,8 @@ export const CORE_COPIES = [
         'plugin/verification-evidence.test.ts',
         'packages/sdk/template/plugin/verification-evidence.test.ts',
     ],
+    /* a game not listed yet gets the pack checks too (TEMPLATE-25); the core has no such game either */
+    ['plugin/unlisted-games.test.ts', 'packages/sdk/template/plugin/unlisted-games.test.ts'],
     /* actions pinned to commits, read-only tokens, Dependabot (security audit 2026-12-12, L8) */
     ['plugin/workflow-pins.test.ts', 'tests/workflow-pins.test.ts'],
     ['.github/dependabot.yml', '.github/dependabot.yml'],

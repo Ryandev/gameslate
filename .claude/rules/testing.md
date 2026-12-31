@@ -209,6 +209,9 @@ see if the code were wrong.
   2026-12-25). So does a rule for which label or name is drawn, over every map: #649's tests passed
   and one floor of 73 changed (2026-12-26). And one that holds a picture back, over the real packs' pages: a
   row lost its picture of Bombchus, for the item is called "Bombchu" (2026-12-27).
+- **A shared check for the plugins runs over every pinned plugin and the branches in progress before it is kept,**
+  and says when it found nothing to look at. One that passed all 13 pins failed two games being built, and
+  passed a repo that keeps its pack elsewhere without reading it (#1238, 2026-12-31).
 - **An injected clock leaves the real default untested:** one more test steps `Date.now` and passes no
   clock (#637, 2026-12-26).
 - **Test the wiring, not only the function:** one test goes through the caller that should use it, or it
