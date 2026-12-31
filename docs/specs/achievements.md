@@ -118,11 +118,11 @@ done or passed, makes an achievement unreachable in that playthrough.
   closing at one step still give one warning. A game with no list, a Next that closes nothing and a
   Next that can't be read show none. Held by: a web test through the real Missions page, and an
   sdk table test of the step match._
-- _ACHIEVE-14 (not built: #1172) The warning is the one drawn, with two buttons, "Show which" and "Not now": a line that says something is about to be lost and has nothing to press only worries a player. It names the achievement when the tab names it at the spoiler level chosen (ACHIEVE-17), and otherwise says the plain line that a chance is about to close, naming nothing the player hasn't met. "Show which" opens the Achievements tab with that one row revealed; "Not now" puts the warning away for that step, also after a reload (the one thing remembered: nothing else about achievements is, ACHIEVE-32). Held by: a web test of each button, of the reload, and of the words at two levels._
+- _ACHIEVE-14 (not built: #1172) The warning is the one drawn, with two buttons, "Show which" and "Not now": a line that says something is about to be lost and has nothing to press only worries a player. It names the achievement when the tab names it at the spoiler level chosen (ACHIEVE-17), and otherwise says the plain line that a chance is about to close, naming nothing the player hasn't met. "Show which" opens the Achievements tab with that one row revealed; "Not now" puts the warning away for that game, that achievement and that closing, also after a reload (the one thing remembered: nothing else about achievements is, ACHIEVE-32). It ends when that closing ends: for `closesAfter`, when Next leaves that step; for `closes`, when `soon` stops holding. The next time it holds, in another playthrough or round, the warning is there again. Held by: a web test of each button, of the words at two levels, and one that puts it away, reloads (still away), leaves the step or lets `soon` go false, and comes back (shown)._
 - _ACHIEVE-15 (not built: #1172) The warning goes once the step is done or passed over
   (MISSIONS-37) and does not come back for it, and it is not drawn for an achievement the save
   already shows as met. It never hides or blocks the step's directions: Next draws as before with
-  one more line above it. "Not now" is remembered per step and is not the same as the step being done. Held by: a web test that steps the save across the step, and one with the
+  one more line above it. "Not now" is remembered per game, achievement and closing (ACHIEVE-14) and is not the same as the step being done. Held by: a web test that steps the save across the step, and one with the
   achievement already met._
 
 - _ACHIEVE-25 (not built: #1172) A chance already gone (past its `closesAfter` and not met) stops offering what is left and "Show on map": the row says the chance has passed in this playthrough and goes to the end with the met ones. When the pack can't tell (steps done out of order), it says nothing. Held by: a web test with the save past the step and one with steps done out of order._
@@ -183,11 +183,11 @@ or a link. The number in brackets is the lead's item.
   when there is one; the row draws it (ACHIEVE-12). Held by: a pack check case for each, and a
   web test of the row._
 - _ACHIEVE-35 (not built: #1172) (10) `note`: one line for a doubt ("A smaller prize may count
-  too"), up to 160 characters (my pick), plain text, on either kind of row. Held by: a pack check
+  too"), up to 300 characters (the lead's, from the longest real note, 266), plain text, on either kind of row. Held by: a pack check
   case for the limit and a web test of the line._
 - _ACHIEVE-36 (not built: #1172) (11) `closes: { by, soon, gone? }` sits beside `closesAfter`, for a
   chance the player can end at any time and not at a step of the story: `by`, what to keep from
-  doing (words, up to 120 characters, my pick); `soon`, when to warn (a condition: true once the
+  doing (words, up to 160 characters, the lead's, from the longest real one, 123); `soon`, when to warn (a condition: true once the
   player is close); and `gone`, the condition that shows it is over, left out where the save
   can't tell. A pack gives one or the other, never both. The warning shows while `soon` holds and
   the achievement isn't met; with `gone` true the row stops offering what is left (as ACHIEVE-25);
