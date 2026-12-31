@@ -2,7 +2,7 @@
     "id": "gamecube",
     "name": "GameCube",
     "author": "Ryandev",
-    "version": "0.11.0",
+    "version": "0.12.0",
     "minSdk": "0.46.0",
     "sdkApi": 5,
     "credits": [
@@ -62,6 +62,11 @@
             "url": "https://github.com/projectPiki/pikmin"
         },
         {
+            "name": "projectPiki/pikmin2",
+            "for": "The Pikmin 2 decompilation (CC0-1.0): RAM addresses, struct layouts, ids and file formats, read at commit 33278d4",
+            "url": "https://github.com/projectPiki/pikmin2"
+        },
+        {
             "name": "RetroArch and its Dolphin core",
             "for": "The emulator the reads were confirmed in",
             "url": "https://github.com/libretro/dolphin"
@@ -103,7 +108,7 @@
         },
         {
             "id": "metroid-prime",
-            "mapsSince": "0.10.0",
+            "mapsSince": "0.12.0",
             "title": "Metroid Prime",
             "aliases": [
                 "mp1"
@@ -294,6 +299,36 @@
                     "sha1": "ddad408847f76dcbdd542b54329fca0c02fc4fd8"
                 }
             ]
+        },
+        {
+            "id": "pikmin-2",
+            "mapsSince": "0.12.0",
+            "title": "Pikmin 2",
+            "aliases": [],
+            "inputs": [
+                {
+                    "label": "Pikmin 2 (US, GPVE01), as a plain disc image: .iso or .gcm",
+                    "folders": [
+                        "~/.local/share/chimera/content/ngc",
+                        "~/Emulation/roms/gc",
+                        "~/ROMs/gc",
+                        "~/roms/gc",
+                        "~/Games/GameCube"
+                    ],
+                    "extensions": [
+                        ".iso",
+                        ".gcm"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "GPVE01.00",
+                    "name": "GPVE01 rev 0 (Pikmin 2 US)",
+                    "kind": "image",
+                    "sha1": "63a68c656d654388e096d27a768e85823dcf3327"
+                }
+            ]
         }
     ],
     "testedWith": [
@@ -301,7 +336,7 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "0d2658f16277a44f543d2f7e0758a12941d2c6789fedcb42ddc436589a37a78a"
+        "sha256": "610456f0fcc127ea8a1976fa7cdc0d97e9180409b075e784992a686b1fae0373"
     },
     "wasm": [
         {
@@ -315,6 +350,6 @@
     ],
     "assets": {
         "file": "assets.js",
-        "sha256": "87bc6b8afe24f6c84c1cbd76f50425f2eaa95d5d53455ddffd728a17f69258fe"
+        "sha256": "447a57994a2bb13c97af729f41ea91d3cb77b9133041995838df0c39bf61fa0b"
     }
 }
