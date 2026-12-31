@@ -3024,3 +3024,41 @@ place your accordian & maybe we add an i button next to 'Turn this off on public
   one for puzzles." A type with a tried model has no such line.
 - **SETTINGS-886** The price beside a model is the price table's, as before; the tried table adds no
   price and no claim about one.
+
+## Settings: which tabs show on this device (#316)
+
+**Decided (the maintainer, 2026-12-23):** choosing which tabs show comes back, one setting per
+device for every game, with Chat hidden until the player adds an AI key. **Decided (the maintainer,
+2026-12-31):** the page's look is approved ("tabs looks fine", and their yes to the six new reference
+pictures), as drawn in the real app.
+
+- **SETTINGS-862** Under This device, after Chat AI, Settings lists **Tabs**. Its address is
+  `#settings/tabs`, its page is titled "Tabs on this device" and its breadcrumbs are Settings,
+  then Tabs. The page is one column, one row for each tab the playing game offers (Map, Inventory,
+  Missions, Reference, Chat), each a switch with its state as a mark and a word ("Shown" or
+  "Hidden"). A tab the game doesn't offer has no row and stays out of the bar whatever was chosen.
+- **SETTINGS-863** A switch hides or shows its tab in the bar at once, on this device, for every
+  game, and the choice is still there after a reload. It is saved on the device beside the other
+  settings (not on the PC); what is read back is checked once, and a value that is missing,
+  unreadable or names no tab means the player hid nothing.
+- **SETTINGS-864** At least one tab stays on: the last tab shown has its switch off-limits and
+  the sentence "At least one tab stays on." under it. Settings is not a tab and is always
+  reachable from the cog. Where the saved choice would leave a game no tab at all (a game that
+  offers only tabs this device hid), the game's first tab shows.
+- **SETTINGS-865** Hiding the tab in front moves to the first tab left in the bar. Showing a tab
+  again puts it back in its usual place.
+- **SETTINGS-866** Chat is hidden until an AI is set up on this device (the same "set up" Chat
+  itself asks, CHAT-13), then shows by itself. A player who switched Chat off keeps it off after an
+  AI is set up. A device with an AI already set up, and nothing hidden, sees no change.
+- **SETTINGS-867** While no AI is set up, Chat's row reads "Hidden until you set up an AI." with a
+  link "Set up an AI" to the Chat AI page, and no switch; Chat is still there in Settings, and once
+  an AI is set up it is a row like the others.
+- **SETTINGS-868** While Chat is hidden, a button whose only job is to ask Chat (CHAT-13's asking
+  buttons, Ask Guide) is not drawn, and Chat AI's "Start chatting" is not drawn once the player has
+  hidden Chat; links that go to the Map, a page or a pin go where they went before. With no AI
+  this is CHAT-13's rule already. _(the lead's call for the first draft, 2026-12-31; not yet the maintainer's)_
+- **SETTINGS-869** Guide tabs the player added are their own: this list neither shows nor hides
+  them.
+- **SETTINGS-870** The Chat row of the Tabs page, while it waits for an AI, reads like the rows above
+  it: the name, then its state as a mark and a word ("○ Hidden until you set up an AI."), and its
+  **Set up an AI** link is a touch box 44 px high.

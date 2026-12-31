@@ -11,6 +11,7 @@ export const SETTINGS_PAGES = [
     'share',
     'spoilers',
     'ai',
+    'tabs',
     'help',
     'reading',
     'storage',
