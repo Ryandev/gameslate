@@ -356,6 +356,13 @@ describe('a holder above', () => {
 });
 
 describe('parseArgs', () => {
+    it('--no-wait before the -- is kept too', () => {
+        expect(parseArgs(['--no-wait', '--', 'node', 'x.mjs'])).toMatchObject({
+            wait: false,
+            command: ['node', 'x.mjs'],
+        });
+    });
+
     it('takes the command after --, with --no-wait taken out of it', () => {
         expect(parseArgs(['--', 'node', 'x.mjs', '-m', 'msg', '--no-wait', 'a.ts'])).toEqual({
             maxLoad: 16,
