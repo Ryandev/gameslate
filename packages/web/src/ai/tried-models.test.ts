@@ -42,6 +42,19 @@ describe('the table of models we have tried (SETTINGS-882)', () => {
         ]);
     });
 
+    it('SETTINGS-886: a row holds no price of its own', () => {
+        for (const m of TRIED_MODELS) {
+            expect(Object.keys(m).sort()).toEqual([
+                'asked',
+                'date',
+                'kind',
+                'model',
+                'verdict',
+                'why',
+            ]);
+        }
+    });
+
     it('SETTINGS-886: every tried model has a price row, so the price beside it stays', () => {
         for (const m of TRIED_MODELS) {
             expect(findTablePrice(m.kind, m.model, '2026-12-29')).not.toBeNull();
@@ -69,6 +82,13 @@ describe('tried models first (SETTINGS-883)', () => {
         const { tried, rest } = triedFirst('gemini', ['gemini-3.8-flash-latest', 'x']);
         expect(tried.map(m => m.id)).toEqual(['gemini-3.8-flash-latest']);
         expect(rest).toEqual(['x']);
+    });
+
+    it('SETTINGS-883: a dated form matches, a near name does not', () => {
+        const list = ['gemini-3.8-flash-lite', 'gemini-3.8-flash-8b', 'gemini-3.8-flash-20261201'];
+        const { tried, rest } = triedFirst('gemini', list);
+        expect(tried.map(m => m.id)).toEqual(['gemini-3.8-flash-20261201']);
+        expect(rest).toEqual(['gemini-3.8-flash-lite', 'gemini-3.8-flash-8b']);
     });
 
     it("SETTINGS-883: another type's tried models are not offered", () => {

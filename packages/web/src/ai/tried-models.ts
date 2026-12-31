@@ -14,7 +14,7 @@ export const triedModelSchema = z.object({
     kind: z.enum(AI_KINDS),
     /** the id its price row has */
     model: z.string().min(1),
-    /** the day the test ran, YYYY-MM-DD */
+    /** the day recorded for the test, YYYY-MM-DD (see the note by TRIED_MODELS) */
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     asked: z.string().min(1),
     /** the one line shown beside the name */
@@ -28,7 +28,8 @@ const MAJORA_SWITCH_ROOM =
     "A Majora's Mask switch room, given the same facts: where is the way on?";
 
 /* In this order: the one that did well first. The date is that of the approved lines in
- * SETTINGS-835, which came from this test. */
+ * SETTINGS-835, which came from this test: the day the test ran is not recorded, so
+ * the maintainer corrects it here. The `why` lines are the ticket's own words. */
 export const TRIED_MODELS: readonly TriedModel[] = triedModelsSchema.parse([
     {
         kind: 'gemini',
