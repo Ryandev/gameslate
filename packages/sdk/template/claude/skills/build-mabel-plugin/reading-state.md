@@ -345,10 +345,16 @@ Read before you write the decoder: phases, menus, stale values, saves and what t
 - **A record's number is not a person.** Guests are lent a later person's record, or stand in a regular's slot, so the page named somebody
   the player hadn't met. Before naming anyone by where their record is, look for the flag that says who holds it, and test each slot with a guest
   in it: a late save has none (Final Fantasy VIII and IX, 2026-12-30).
-- **A number right in the menu can be stale in a fight.** The record is often written back only when the fight is won, and every save and test agrees with
-  the wrong read (Final Fantasy IX and VI, Paper Mario, by 2026-12-31). Before a run, search the source for each place that writes a number the pack shows, and compare every health
-  and magic value with the screen in each part of the game that shows it, a fight included. A list the game packs for a while (a fight's units) has no
-  entry for an empty place: match by the pointer or id inside it, never by its index, and test a gap in the middle and in the first place.
+- **For each address, list who writes it, not only who reads it.** A save's or a menu's copy agrees with every save and test and stands still in play: health
+  written back only when the fight is won (Final Fantasy IX and VI, Paper Mario), the hero's spot only as he changes places (Suikoden II), who is
+  played only at a save (Resident Evil). A part's first spot is overwritten when its area loads again (Pikmin). Before a run, compare every health
+  and magic value with the screen in each part of the game that shows it, a fight included, and load one place twice. A list the game packs for a while (a fight's units) has no
+  entry for an empty place: match by the pointer or id inside it, never by its index, and test a gap in the middle and in the first place (2026-12-31).
+- **Tell the title by what is loaded** (the first word of the program's overlay), not by where the last journey was: the place, the party and the program's
+  number stay after a Game Over. Test it with each old number still there. The list of saves may load each save in turn, and read as play
+  (Final Fantasy VIII, EarthBound, 2026-12-31).
+- **A save can hold the party twice,** in the order they joined and in the menu's, and a game may cut the list while one person's page is open. Being in the
+  party's bytes isn't having been met (Final Fantasy VIII, Breath of Fire IV, 2026-12-31).
 - **As the place changes, the new number comes before the player's new spot,** for a second or two, and a fight keeps the last field's number wherever
   it began. Look for the number the scripts or the ground were loaded for (Final Fantasy IX, 2026-12-30).
 - **A bit named "menu" may also be set as a fight begins.** Check a flag's meaning there too, not only with the menu open and shut.

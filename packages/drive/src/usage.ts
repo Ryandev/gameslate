@@ -55,6 +55,9 @@ const USAGE_LINES = [
     '       mabel drive ra [--port <n>] <COMMAND …>     a RetroArch network command, and its answer',
     '       mabel drive sha1 <rom|disc.cue>   the build id and sha1 a plugin manifest pins the image by (kind "image"):',
     "         an N64 ROM's sha1 in big-endian (.z64) order whatever the dump's, a PS1 disc's data track",
+    '       mabel drive disc-check <disc.cue|.iso|.gcm>   whether a copy of a PlayStation or GameCube disc is whole (first day of a game):',
+    "         PlayStation: each sector's data against its own checksum, and the sha1 as it is, with the optional checksums empty,",
+    '         with the standard repair codes and with both, to look up; GameCube: size, main.dol sha1, where each file starts. Exits 1 when it is not whole',
     '       mabel drive headless <profile|emulator|press|recipe|save-target|save-import> …   for gs-game on the gaming PC (deploy/gs-game):',
     "         profile rpcs3|retroarch   build a headless run's own emulator profile; emulator <pid>…   which emulator runs there;",
     '         press <emulator> "<steps>"   buttons now; recipe <emulator> <file> <out dir> <gs-game> <name>   a timed recipe',
@@ -77,7 +80,7 @@ export const USAGE = USAGE_LINES.join('\n');
 
 const HEADER_PREFIX = /^(usage: | {7})mabel drive /;
 /* the commands a header names: `freeze <pid> | thaw <pid>` names two */
-const HEADER_COMMANDS = /(?:^|\| )([a-z0-9]+)\b/g;
+const HEADER_COMMANDS = /(?:^|\| )([a-z0-9-]+)\b/g;
 const HELP_FLAGS: ReadonlySet<string> = new Set(['--help', '-h']);
 
 /** The usage lines of one subcommand (all its sections, `tas` has two), as `usage: …`. */

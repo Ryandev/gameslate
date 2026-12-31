@@ -84,3 +84,9 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   game's own that runs it, where names drawn on purpose are allowed, and says nothing of a theme that isn't there yet; a `pack.ts` that
   exports no pack is told. `yarn plugins:claude` brings the file to the existing repos. _(the lead session, 2026-12-31: Suikoden was built for a
   day with 200 names its text gave away, for the shared tests read only listed games)_
+- **TEMPLATE-26** `mabel drive disc-check <disc>`, the command the build skill asks for on a game's first day, says whether a copy is whole and prints no
+  path. A PlayStation disc: each data sector against its own checksum, the first 12 damaged ones by number, and the data track's sha1 as it is, with the
+  optional checksums of video and sound empty, with the standard repair codes, and with both, so a copy that differs only there is found in a published list.
+  A GameCube image: its size, `main.dol`'s sha1, and each file that starts where the console can't read (not on a multiple of 4) or ends past the image. It
+  exits 1 when something is wrong with the copy. _(the lead session, 2026-12-31: a damaged disc and a repacked one each held up a finished game, and a good
+  one was called unproven for a day)_
