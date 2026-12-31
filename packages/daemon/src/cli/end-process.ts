@@ -18,19 +18,33 @@ interface Ending {
     exit: (code: number) => void;
     forceExit: (code: number) => void;
     log: (line: string) => void;
+    /** resolves after `ms`; and the monotonic clock, so a test steps both */
+    sleep: (ms: number) => Promise<void>;
+    now: () => number;
 }
 
 const PROCESS_ENDING: Ending = {
     exit: code => process.exit(code),
     forceExit: killSelf,
     log: line => console.error(line),
+    sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
+    now: () => performance.now(),
 };
 
-export function endProcess(
+/** How long an ordinary look under way is given to end before the process is killed. */
+export const LOOK_GRACE_MS = 5_000;
+const POLL_MS = 100;
+
+/** Ends the process: as `exit` when no look is held, also when the look ends within the grace
+ * (an ordinary look is not a stuck one: the exit code, 75 or 98, is kept); killed when one is
+ * still held after it. */
+export async function endProcess(
     code: number,
     looks: { held(): boolean },
     how: Ending = PROCESS_ENDING,
-): void {
+): Promise<void> {
+    const until = how.now() + LOOK_GRACE_MS;
+    while (looks.held() && how.now() < until) await how.sleep(POLL_MS);
     if (!looks.held()) return how.exit(code);
     how.log(
         '[shutdown] a look at a game folder is stuck on the disk: ending without waiting for it',

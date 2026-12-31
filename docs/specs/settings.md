@@ -2518,10 +2518,12 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
   built) still looks each time, on the daemon's own thread. _(#1134)_
 - **SETTINGS-863** The daemon stops even when a look at the disk is held by a drive that stopped
   answering (a look under way, or given up on and its thread not ended): at the end of its
-  shutdown it ends the process without waiting for that thread, with a line in the log. Ended so, the
-  process's exit code is the system's, not the one asked for: on Windows `Mabel.cmd` restarts only
-  for exit code 75, so Restart or an update then stops Mabel in place of restarting it, where before
-  it never stopped at all. _(#1134)_
+  shutdown it waits up to 5 seconds for the look to end, and exits as it always did, with the exit
+  code asked for (75 to restart, 98), when it does. Only a look still held after that is ended by
+  force, without waiting for its thread, with a line in the log. Ended so, the process's exit code
+  is the system's: on Windows `Mabel.cmd` restarts only for exit code 75, so Restart or an update
+  during a really stuck look stops Mabel in place of restarting it, where before it never stopped
+  at all (the lead, #1305: that loss is accepted). _(#1134)_
 - _SETTINGS-864 (not built: Windows, where a look already running notices the player's own folders moved, needs the stamp to ask Windows for them, `listing-looks.ts` `stamp`, #1134 item 3) A look under way on Windows is not given to a request made after the player's own folders moved._
 
 ### One place changes a permission: a plugin's page is links (#895 item 7)

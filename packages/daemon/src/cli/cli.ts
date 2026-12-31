@@ -454,7 +454,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         for (const t of updateTimers) clearTimeout(t);
         direct.close();
         await daemon.stop();
-        endProcess(exitCode, control.looks);
+        await endProcess(exitCode, control.looks);
     };
     const tester = { ...TESTER, record: install.record };
     updateTimers.push(...startTesterUpdates(tester, daemon, publicFetchFor, shutdown));
