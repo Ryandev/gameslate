@@ -55,7 +55,7 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
   not repainted. Every drawing brief says so. Where the pack paints the picture it lifts it itself:
   one curve for the whole map, near-black left alone, for a curve a room shows at the joins and lifted black turns
   empty space into ground.
-- **Look at a new picture with fog on, and on the Whole map.** Rooms been in were darker than the app's grey for the
+- **Look at a new picture with fog on, on the Whole map, and with Render, Outline and Tilt each pressed** (one was empty with every test green). Rooms been in were darker than the app's grey for the
   rest, so the map read backwards. Choose each area's ground by how light it is against that grey, not by one
   lift for all.
 - **Time the build in the sandbox on the PC, the Whole map above all:** calls and small objects per pixel cost far more
@@ -68,7 +68,8 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
   Metroid, 2026-12-30).
 - **A floor from collision data:** the highest at a spot counts, not the first; a slit needs a body's width; one with
   nothing drawn on it is there to catch what falls, but for a narrow gap such as water. Count the shapes that
-  don't close before filling any: some run on into the next square (Silent Hill, 2026-12-30).
+  don't close before filling any: some run on into the next square (Silent Hill, 2026-12-30). Then ask, for every room, that each doorway is joined
+  to the others over its ground: half of every floor of Metroid Prime's was missing, the pictures looked fine, and this named 34 rooms (2026-12-30).
 - **Two surfaces in one place: ask which one is on top,** not only that they are apart. The smaller isn't always: a
   road's line can be a bigger face than the road under it, and the first fix for flicker hid 440 m2 of lines
   (Silent Hill, 2026-12-30).
@@ -83,7 +84,8 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
   measure says lost most (Silent Hill, 2026-12-30).
 - **Flicker needs three frames a couple of degrees apart:** one still picture passed it (2026-12-30).
 - **"The disc has none" is checked where the gap is,** by drawing what the disc holds there beside what was made of
-  it: a missing corridor was put down to the disc for a day, and was ours (Silent Hill, 2026-12-30).
+  it: a missing corridor was put down to the disc for a day, and was ours (Silent Hill, 2026-12-30). The other way round, list the files no door leads
+  to, and hold the ground to the doors' own arrival spots: a whole file of doors belonged to other screens (Suikoden, 2026-12-31).
 - **Judge a dark place in the app, against the page's own colour,** by whether the way through it can be followed. Before
   reading any picture, check it is newer than `yarn build` and the map build.
 - **Measure every room before you fix one:** the share of its walkable ground whose top surface is

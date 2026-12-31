@@ -618,8 +618,11 @@ Script the route per game as inputs plus checks, such as "Start until game state
   `retroarch` out of the spec.
 
 - **A shared save is proof before any run.** The game's own save routine says which memory goes where, so the real decoder can read the save on the laptop. Try the
-  card as it is first; a changed one keeps its block and file name, or the game hangs while checking it. A save names its disc. A story number set back
-  leaves a late game's other marks behind: clear them, or say so (Final Fantasy IX, 2026-12-30).
+  card as it is first; a changed one keeps its block and file name, or the game hangs while checking it. A save names its disc.
+- **A save edited in place starts a run anywhere:** its room, spot and story number changed and its sums made again put each moment under a minute from
+  a cold start (Metal Gear Solid, Paper Mario, Resident Evil 4, Super Metroid, by 2026-12-31). Make one for each question. Trust it for where things are read, not
+  for what it holds: a story number set back leaves a late game's other marks behind. Read how the game itself gets into a state before
+  believing a made-up one: a "fault" found on one was no fault, and right code was changed for it (Resident Evil 4).
 - **Before the machine is given back, tick off a list of every group the run must show,** written before it. Keep the memory pictures of the whole run
   (every 3 s, packed): faults were found and proved fixed on them later, without the PC.
 
@@ -772,7 +775,7 @@ not deployed yet comes with the plugin build (`MABEL_PLUGINS_DIR` pointing at yo
    ranked that as a fault (mabelguide-ps1, 2026-12-29).
    A run on the gaming PC is one script there that starts, looks and always stops the game, with a time cap: ssh
    drops, and one left up held another agent's run for 16 minutes (2026-12-29). A stop ends three things, each by
-   its PID: the game, the recipe and the cap's timer (2026-12-30).
+   its PID: the game, the recipe and the cap's timer; a batch of runs ends by its own, and a new one refuses while that lives (2026-12-31).
    Speedrun saves hold items out of order: take those out first. Each device's Map picture comes before any "Show on
    map", for the floor is shared (Twilight Princess, 2026-12-30). At "Only what I've found" ways out are hidden,
    not missing: take pictures at "Where to go next" too (Final Fantasy IX, 2026-12-30).
@@ -833,7 +836,8 @@ question has never been answered is looked at from that question on, for it is t
   `supportedBuildIds`? The daemon reports an unsupported build to the page.
 - **A game stops within seconds, or draws black while its frames count up:** the emulator runs, the drawing doesn't. Turn its log on at
   the first stop, read its own settings for that game (Dolphin's `Sys/GameSettings/<id>.ini`), and change one setting a
-  run. If one core is the cure, start it on that core (`taskset`): moved there later, it froze (Metroid Prime 2, 2026-12-30).
+  run. A start can also stand still by chance (Dolphin: a third of them or more): the script watches the frame count from the first
+  second and starts again, and one good run proves no setting. If one core is the cure, start it on that core (`taskset`): moved there later, it froze (Metroid Prime 2, 2026-12-30).
 - **A picture of play isn't a loaded game:** a title's film can show the whole display. Ask the memory which place is loaded
   (Metroid Prime 2, 2026-12-30). And a pause that toggles gets out of step: check that the frame count stands still.
 - **The game never starts** (the emulator idles at about 0% CPU): the display or GPU stack is

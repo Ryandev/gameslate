@@ -39,7 +39,9 @@ executable's file name or the ROM's title) and, since contract 5, its `kind`:
   in (No-Intro's and TASVideos' ROM sha1); for a PS1 disc, of the data track file. Take both the
   id and the sha1 from `mabel drive sha1 <rom|disc.cue>`, which prints them as the core reads
   them (don't paste `drive tas`'s `romSha1`: it is the file's own sha1, which differs for a
-  `.v64` or `.n64` dump). The core hashes
+  `.v64` or `.n64` dump). Run it on **every disc of a set** before writing the pack, and hold each id with a gated test: Resident Evil 4's second disc
+  has an id of its own and was refused, and a Super Nintendo id typed from an example had capitals where the header has small letters, with every
+  test green (2026-12-30). The core hashes
   the image the emulator loaded and refuses a different one, with the reason shown to the player.
   Two dumps of one disc can differ in bytes the game never reads: list each one **someone has
   checked** (your README names where each sha1 came from, one line apiece) as `"sha1s": [...]`
