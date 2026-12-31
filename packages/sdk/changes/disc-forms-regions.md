@@ -1,0 +1,1 @@
+- **NEXT** (DISC-23, DISC-24, #1314): a game may list `region` and `otherRegions` (serials of the discs of other regions, from a fixed list of regions), with `minSdk` 0.62.0; the disc status says a disc in a form Mabel cannot read, or of a listed other region, is named for what it is.

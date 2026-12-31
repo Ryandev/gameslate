@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
     declaredFiles,
+    type DiscRegion,
+    guardNotNull,
     isWithin,
     takesAnyType,
     patternSubfolders,
@@ -31,6 +33,33 @@ export const DISC_EXTENSIONS: readonly string[] = ['.cue', '.bin', '.iso', '.img
 
 const isDiscFile = (name: string): boolean =>
     DISC_EXTENSIONS.includes(path.extname(name).toLowerCase());
+
+/** Forms of a disc Mabel can't read, named for what they are when found (DISC-23). Never opened:
+ * the core's own list, matched on the last extension alone. */
+export const UNREAD_DISC_FORMS: readonly string[] = [
+    '.chd',
+    '.pbp',
+    '.ecm',
+    '.mdf',
+    '.nrg',
+    '.cso',
+    '.gcz',
+    '.rvz',
+    '.wia',
+];
+
+const unreadForm = (name: string): string | undefined =>
+    UNREAD_DISC_FORMS.find(f => f === path.extname(name).toLowerCase());
+
+/* where the declared discs go, with each unread form's type in place of theirs */
+const formPatterns = (patterns: readonly string[]): string[] => [
+    ...new Set(
+        patterns.flatMap(p => {
+            const folder = p.slice(0, p.lastIndexOf('/') + 1);
+            return UNREAD_DISC_FORMS.map(f => `${folder}*${f}`);
+        }),
+    ),
+];
 
 /** The declared patterns a disc can be among (FILES-16): those ending in a disc's type, a bare
  * `*` taken as each disc type in its folder, and any other name ending in `*` as written, whose
@@ -68,10 +97,12 @@ export interface FoundDisc {
 }
 
 /** A file or folder the search couldn't use, and why, by name only (DISC-05). */
-export interface NotRead {
-    name: string;
-    why: 'unreadable' | 'other-version';
-}
+export type NotRead =
+    | { name: string; why: 'unreadable' | 'other-version' }
+    /* a form Mabel can't read: its type, ".chd" (DISC-23) */
+    | { name: string; why: 'other-form'; form: string }
+    /* a plugin-listed serial of another region, and the region the game's plugin reads (DISC-24) */
+    | { name: string; why: 'other-region'; region: DiscRegion; reads: DiscRegion };
 
 /** What one search found. */
 export type DiscLook =
@@ -115,6 +146,25 @@ function cueTracks(cueText: string): string[] {
     return [...cueText.matchAll(FILE_LINE)].map(m => m[1] ?? m[2] ?? '');
 }
 
+type DistributiveOmit<T, K extends string> = T extends unknown ? Omit<T, K> : never;
+
+/* a disc whose serial the game's plugin lists under another region (DISC-24): only a listed serial,
+ * never a guess, so a platform giving none says nothing */
+function otherRegionOf(
+    game: Game,
+    serial: string | undefined,
+    file: string,
+): { notRead: DistributiveOmit<NotRead, 'name'>; line: string } | null {
+    const { region: reads, otherRegions } = game;
+    if (serial === undefined || reads === undefined) return null;
+    const listed = otherRegions?.find(o => o.serials.includes(serial));
+    if (listed === undefined) return null;
+    return {
+        notRead: { why: 'other-region', region: listed.region, reads },
+        line: `Looking for a disc: ${file}: ${serial} is listed as a ${listed.region} disc of a game read from ${reads} discs`,
+    };
+}
+
 /** What identifying a file read: a disc (its build, data track, and why no plugin reads it when
  * another version of its game is read), or no disc a platform knows. */
 type Identified =
@@ -122,6 +172,8 @@ type Identified =
           kind: 'disc';
           buildId: string;
           track: string;
+          /* the serial the platform read from the disc, when it gives one (DISC-24) */
+          serial: string | undefined;
           otherVersion: (verified: readonly string[]) => string | null;
       }
     | { kind: 'no disc' };
@@ -251,8 +303,13 @@ export class DiscSearch {
         for (const file of files.files) {
             const why = this.consider(file, where, pc, into.found);
             if (!why) continue;
-            into.notRead.push({ name: path.basename(file), why: why.why });
+            into.notRead.push({ name: path.basename(file), ...why.notRead });
             into.lines.add(why.line);
+        }
+        for (const file of files.forms) {
+            const form = unreadForm(file);
+            guardNotNull(form, `${file} was listed as an unread form but is none`);
+            into.notRead.push({ name: path.basename(file), why: 'other-form', form });
         }
     }
 
@@ -262,13 +319,17 @@ export class DiscSearch {
         dir: string,
         patterns: readonly string[],
         pc: PcGameFolders,
-    ): { files: string[] } | { unreadable: string } {
+    ): { files: string[]; forms: string[] } | { unreadable: string } {
         try {
-            const files = folderInputs(dir, patterns, d => subfolderIsGame(d, pc)).filter(
-                isDiscFile,
+            const all = folderInputs(dir, [...patterns, ...formPatterns(patterns)], d =>
+                subfolderIsGame(d, pc),
             );
+            const files = all.filter(isDiscFile);
             const cue = (f: string) => path.extname(f).toLowerCase() === '.cue';
-            return { files: [...files.filter(cue), ...files.filter(f => !cue(f))] };
+            return {
+                files: [...files.filter(cue), ...files.filter(f => !cue(f))],
+                forms: all.filter(f => unreadForm(f) !== undefined),
+            };
         } catch (e) {
             /* Recovered: an unreadable folder is returned as an 'unreadable' result carrying the
              * reason, shown to the player */
@@ -284,16 +345,22 @@ export class DiscSearch {
         { folder, game, readers }: { folder: string; game: Game; readers: readonly PinnedSource[] },
         pc: PcGameFolders,
         found: Map<string, FoundDisc>,
-    ): { why: NotRead['why']; line: string } | null {
+    ): { notRead: DistributiveOmit<NotRead, 'name'>; line: string } | null {
         const id = this.identify(file, pc);
         if ('unreadable' in id)
-            return { why: 'unreadable', line: `Looking for a disc: ${file}: ${id.unreadable}` };
+            return {
+                notRead: { why: 'unreadable' },
+                line: `Looking for a disc: ${file}: ${id.unreadable}`,
+            };
         if (id.kind === 'no disc') return null;
         if (!readers.some(r => r.supportedBuildIds.has(id.buildId))) {
             const other = id.otherVersion(readers.flatMap(r => [...r.supportedBuildIds.keys()]));
-            return other === null
-                ? null
-                : { why: 'other-version', line: `Looking for a disc: ${file}: ${other}` };
+            if (other !== null)
+                return {
+                    notRead: { why: 'other-version' },
+                    line: `Looking for a disc: ${file}: ${other}`,
+                };
+            return otherRegionOf(game, id.serial, file);
         }
         const key = pc.host.ruleForm(id.track);
         if (!found.has(key))
@@ -353,6 +420,7 @@ export class DiscSearch {
                     kind: 'disc',
                     buildId: image.buildId,
                     track: image.path,
+                    serial: image.discSerial,
                     otherVersion: verified => image.unverifiedRevision(verified),
                 };
         }
@@ -394,6 +462,14 @@ export function discStatusOf(look: DiscLook, pc: Pick<PcGameFolders, 'homePath'>
                 folders: look.folders,
                 unreadable: look.notRead.filter(n => n.why === 'unreadable').map(n => n.name),
                 otherVersions: look.notRead.filter(n => n.why === 'other-version').map(n => n.name),
+                otherForms: look.notRead.flatMap(n =>
+                    n.why === 'other-form' ? [{ file: n.name, form: n.form }] : [],
+                ),
+                otherRegions: look.notRead.flatMap(n =>
+                    n.why === 'other-region'
+                        ? [{ file: n.name, region: n.region, reads: n.reads }]
+                        : [],
+                ),
             };
         case 'several':
             return { kind: 'several', files: look.files };

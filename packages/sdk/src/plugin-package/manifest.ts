@@ -17,6 +17,7 @@ import {
     MAX_FOLDER_CHARS,
 } from './files.js';
 import { guard } from '../guard.js';
+import { DISC_REGION_FIELDS, DISC_REGION_SDK, discRegionIssues } from './disc-regions.js';
 import { BuildVersionSchema } from '../unsupported-version.js';
 
 /*
@@ -425,6 +426,7 @@ export const PluginManifestSchema = z
                                 "a game's build ids are unique",
                             )
                             .optional(),
+                        ...DISC_REGION_FIELDS,
                     })
                     /* a misspelt key (`download`) is refused, not dropped with what it declared */
                     .strict(),
@@ -490,6 +492,9 @@ export const PluginManifestSchema = z
                 path: ['minSdk'],
             });
         sha1sNeedTheirSdk(m, ctx);
+        discRegionIssues(m.games, atLeast(m.minSdk, DISC_REGION_SDK)).forEach(issue =>
+            ctx.addIssue({ code: 'custom', ...issue }),
+        );
         const pinsGameCode = m.games.some(g => g.builds?.some(b => b.gameCodeSha1 !== undefined));
         if (pinsGameCode && !atLeast(m.minSdk, GAME_CODE_SDK))
             ctx.addIssue({

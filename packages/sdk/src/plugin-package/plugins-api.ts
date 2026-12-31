@@ -6,6 +6,7 @@ import {
     shownAuthor,
     shownCredits,
 } from './credits.js';
+import { DISC_REGION_WORDS, DiscRegionSchema } from './disc-regions.js';
 import { Sha256Schema } from './manifest.js';
 import { PluginPermissionSchema } from './permissions.js';
 import { FileLineSchema, PluginFilesSchema } from './file-grants.js';
@@ -389,6 +390,13 @@ export const DiscStatusSchema = z.discriminatedUnion('kind', [
         unreadable: z.array(z.string()),
         /** discs of a version of a game a plugin reads, that it doesn't read */
         otherVersions: z.array(z.string()),
+        /** discs in a form Mabel can't read, each with its file type (".chd"; DISC-23) */
+        otherForms: z.array(z.object({ file: z.string(), form: z.string() })),
+        /** discs of a known game from another region, by the plugin's list of serials (DISC-24):
+         * the region of the disc, and the region Mabel reads */
+        otherRegions: z.array(
+            z.object({ file: z.string(), region: DiscRegionSchema, reads: DiscRegionSchema }),
+        ),
     }),
     z.object({ kind: z.literal('several'), files: z.array(z.string()) }),
     /** no search yet: why Mabel can't tell which folders it may look in (FILES-19) */
@@ -406,8 +414,16 @@ function noDiscMessage(folders: readonly string[]): string {
         : 'Mabel has no game folder to look for a disc in: no loaded plugin names one it may read.';
 }
 
-function notReadMessages(status: { unreadable: string[]; otherVersions: string[] }): string[] {
+/** The disc forms Mabel reads, as the player is told (DISC-23). */
+const READ_FORMS_SENTENCE = 'Mabel reads .cue and .bin files.';
+
+function notReadMessages(status: Extract<DiscStatus, { kind: 'none' }>): string[] {
     return [
+        ...status.otherForms.map(f => `${f.file}: this is a ${f.form}. ${READ_FORMS_SENTENCE}`),
+        ...status.otherRegions.map(
+            r =>
+                `${r.file}: this is the ${DISC_REGION_WORDS[r.region]} disc. Mabel reads the ${DISC_REGION_WORDS[r.reads]} one.`,
+        ),
         ...(status.otherVersions.length > 0
             ? [
                   `It found ${status.otherVersions.join(', ')}: a version of the game its plugin doesn't read yet.`,

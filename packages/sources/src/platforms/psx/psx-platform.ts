@@ -40,6 +40,7 @@ function psxImage(
         disc,
         path,
         buildId,
+        discSerial: disc.serial,
         /* the data track file, as `drive attract` records it (dataTrackSha1) */
         sha1: () => files.sha1(path),
         withRamAnchor: anchor =>

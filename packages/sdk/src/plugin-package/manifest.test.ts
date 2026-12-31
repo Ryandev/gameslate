@@ -15,6 +15,7 @@ import {
     MIN_SDK_FLOOR,
     PluginManifestSchema,
 } from './manifest.js';
+import { DISC_REGION_SDK } from './disc-regions.js';
 import { SDK_VERSION } from './min-sdk.js';
 import { compareVersions } from './permissions.js';
 import { homeFolderProblem } from '../game-folders.js';
@@ -256,6 +257,43 @@ describe('the manifest', () => {
         expect(issues(manifest({ minSdk: '0.43.0' }, { mapsSince: '0.9.0' }))).toEqual(needs);
         /* a game saying nothing of it needs nothing of the sdk */
         expect(issues(manifest())).toEqual([]);
+    });
+
+    it('DISC-24: a game lists other regions by serial, from a fixed list of regions, with the sdk that reads them', () => {
+        expect(DISC_REGION_SDK).toBe('0.62.0');
+        const ok = { minSdk: DISC_REGION_SDK };
+        const lists = {
+            region: 'US',
+            otherRegions: [{ region: 'Europe', serials: ['SLES-00001', 'SLES-00002'] }],
+        };
+        expect(issues(manifest(ok, lists))).toEqual([]);
+        const needs = [expect.stringContaining(`needs minSdk ${DISC_REGION_SDK}`)];
+        expect(issues(manifest({}, lists))).toEqual(needs);
+        expect(issues(manifest({ minSdk: '0.61.0' }, lists))).toEqual(needs);
+        /* a region nobody listed, a free-text one, a bad serial, none, or the same twice */
+        const bad = (otherRegions: unknown) =>
+            issues(manifest(ok, { region: 'US', otherRegions })).length;
+        expect(bad([{ region: 'Mars', serials: ['SLES-00001'] }])).toBeGreaterThan(0);
+        expect(bad([{ region: 'Europe', serials: ['<b>x</b>'] }])).toBeGreaterThan(0);
+        expect(bad([{ region: 'Europe', serials: [] }])).toBeGreaterThan(0);
+        expect(
+            bad([
+                { region: 'Europe', serials: ['A-1'] },
+                { region: 'Europe', serials: ['A-2'] },
+            ]),
+        ).toBeGreaterThan(0);
+        /* the region it reads is named when others are, and is not one of the others */
+        expect(
+            issues(manifest(ok, { otherRegions: [{ region: 'Europe', serials: ['SLES-00001'] }] })),
+        ).toEqual([expect.stringContaining('the region it reads')]);
+        expect(
+            issues(
+                manifest(ok, {
+                    region: 'Europe',
+                    otherRegions: [{ region: 'Europe', serials: ['SLES-00001'] }],
+                }),
+            ),
+        ).toEqual([expect.stringContaining('the region it reads')]);
     });
 
     it.each([

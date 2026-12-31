@@ -22,6 +22,9 @@ export interface ConsoleImage {
     readonly platform: Platform;
     /** the build id plugins verify (the platform's own form: "CZLE.2", "SLUS-01041.a1b2c3d4") */
     readonly buildId: string;
+    /** The serial read from the disc itself ("SLES-01041"), for a console whose discs have one the
+     * plugins list by (DISC-24); absent where the platform gives none. Never taken from a file name. */
+    readonly discSerial?: string;
     /** the file it was read from */
     readonly path: string;
     /** The other files its sha1 covers, when that isn't `path` alone (a Dreamcast disc's later

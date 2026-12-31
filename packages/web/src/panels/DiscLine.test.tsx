@@ -35,7 +35,14 @@ async function shown(body: DiscResponse | null, show: Show, live = true) {
 }
 
 const NONE: DiscResponse = {
-    disc: { kind: 'none', folders: ['~/Games/PSX'], unreadable: [], otherVersions: [] },
+    disc: {
+        kind: 'none',
+        folders: ['~/Games/PSX'],
+        unreadable: [],
+        otherVersions: [],
+        otherForms: [],
+        otherRegions: [],
+    },
 };
 const FOUND: DiscResponse = {
     disc: { kind: 'found', game: 'A Game', file: 'Game.cue', folder: '~/Games/PSX' },
@@ -73,10 +80,28 @@ describe('the game disc line', () => {
                 folders: [],
                 unreadable: ['Game.bin'],
                 otherVersions: ['Other.cue'],
+                otherForms: [],
+                otherRegions: [],
             },
         };
         expect((await shown(notRead, 'problems')).text).toBe(
             "Mabel has no game folder to look for a disc in: no loaded plugin names one it may read. It found Other.cue: a version of the game its plugin doesn't read yet. It couldn't read Game.bin: Mabel.log says why.",
+        );
+    });
+
+    it('DISC-23, DISC-24: a disc in a form Mabel cannot read, and one of another region, are named for what they are (the phone’s notice and Settings say the same words)', async () => {
+        const body: DiscResponse = {
+            disc: {
+                kind: 'none',
+                folders: ['~/Games/PSX'],
+                unreadable: [],
+                otherVersions: [],
+                otherForms: [{ file: 'Game.chd', form: '.chd' }],
+                otherRegions: [{ file: 'Euro.bin', region: 'Europe', reads: 'US' }],
+            },
+        };
+        expect((await shown(body, 'problems')).text).toBe(
+            `${NO_DISC} Game.chd: this is a .chd. Mabel reads .cue and .bin files. Euro.bin: this is the European disc. Mabel reads the US one.`,
         );
     });
 

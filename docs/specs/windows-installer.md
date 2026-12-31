@@ -223,6 +223,28 @@ commands (`netcmd.md`) still take a named disc.
 - **DISC-22** Two discs that both belong to blocked games are not "more than one game disc, keep
   one": neither would be read, so one of them is given and the reader says why it isn't read
   (SETTINGS-75). "More than one" is said only of discs of games that may be read. _(#1039)_
+- **DISC-23** A disc file in a form Mabel can't read, in a folder the search looks in, is named for
+  what it is, not taken for no disc: "<file>: this is a .chd. Mabel reads .cue and .bin files."
+  The forms are the core's own list (`.chd`, `.pbp`, `.ecm`, `.mdf`, `.nrg`, `.cso`, `.gcz`,
+  `.rvz`, `.wia`), matched on the file's last extension alone; only the file's name and that
+  extension go to the screen, nothing is opened, and nothing a plugin wrote is in the sentence.
+  Said beside the "didn't find" sentence, as the other things found but not used are (DISC-03),
+  and only when no readable disc was found. Reading a `.chd` is not built. _(#1314, 2026-12-31)_
+- **DISC-24** A disc of a known game from another region says so: "<file>: this is the European
+  disc. Mabel reads the US one." Only when the plugin lists the disc's serial for that game
+  (`games[].otherRegions`, each a region from the core's fixed list and its serials, with the
+  region the plugin reads in `games[].region`, both needing `minSdk` 0.62.0), and the platform
+  gave the serial from the disc itself: never guessed from a file name or a prefix. The region
+  words are the core's own table, never a word of the plugin's. Built for PlayStation discs
+  (the serial is in the disc's `SYSTEM.CNF`); a console whose platform gives no serial says
+  nothing. _(#1314, 2026-12-31)_
+- _DISC-25 (not built: N64) A ROM's header region ("this is the European cartridge") is not said:
+  SHELL-37 leaves an N64 ROM out of the unsupported-version screen because the platform names no
+  other revision of a game, and a cartridge is not a disc the search looks for (`hasDiscToFind`).
+  Saying it needs the maintainer to reopen that decision, and a place to say it. _(#1314)_
+- _DISC-26 (not built: a check on a phone and on Windows) A UI check draws DISC-23's and DISC-24's
+  sentences in the screens' notice at 360 px and in Settings. Their words are held at the unit
+  level (`DiscLine.test.tsx`, `disc-search.test.ts`) until it is._ _(#1314)_
 
 ## Security design (`.claude/rules/security-design.md`)
 

@@ -262,6 +262,8 @@ describe('the disc found by itself (searchedDiscSource)', () => {
         folders: ['~/Games/PSX'],
         unreadable: [],
         otherVersions: [],
+        otherForms: [],
+        otherRegions: [],
     };
 
     function source(loaded = true) {
@@ -353,6 +355,22 @@ describe('the disc found by itself (searchedDiscSource)', () => {
         expect(
             asked({ kind: 'none', folders: [], notRead: [{ name: 'B.cue', why: 'unreadable' }] }),
         ).toEqual({ notice: expect.stringMatching(/It couldn't read B\.cue/) });
+        /* DISC-23, DISC-24: a disc in a form Mabel can't read, or of another region, is the
+         * player's too: said at once */
+        expect(
+            asked({
+                kind: 'none',
+                folders: [],
+                notRead: [{ name: 'C.chd', why: 'other-form', form: '.chd' }],
+            }),
+        ).toEqual({ notice: expect.stringMatching(/C\.chd: this is a \.chd/) });
+        expect(
+            asked({
+                kind: 'none',
+                folders: [],
+                notRead: [{ name: 'D.bin', why: 'other-region', region: 'Europe', reads: 'US' }],
+            }),
+        ).toEqual({ notice: expect.stringMatching(/D\.bin: this is the European disc/) });
         expect(asked({ kind: 'several', files: ['a.cue', 'b.cue'] })).toEqual({
             notice: expect.stringMatching(/more than one game disc/),
         });
