@@ -413,8 +413,9 @@ bundles; a package without a licence file fails the build) and copies the repo's
 - **Time one stage in the sandbox in the first hour,** then build the whole game once as the daemon does, before the rest is written: what took 2 to 5 s in
   Node took about 130 s there (Resident Evil 4), and one middling place timed well while the two largest ran past the ten minutes a part may
   take (Super Mario Sunshine). A build ends 0 with places failed, so read its "failed" count (2026-12-30).
-  - **After that, compare whole games' builds in Node, by a hash of every output, and a few parts in the sandbox:** a room took under a second in
-    Node and 27 s there, so all of them would have been nearly two hours (Paper Mario, 2026-12-31).
+  - **After that, compare whole games' builds in Node, file by file with the last one** (a hash of every output), and a few parts in the sandbox: a
+    room took under a second in Node and 27 s there (Paper Mario, 2026-12-31). Time the whole build with four builders, as the daemon runs it:
+    one builder's time divided by four is not it.
   - Judge a cure in the sandbox only, old code and new side by side and by processor time: on a loaded laptop one room took from 6 to 30 s, and a
     cure that helped in Node did nothing there. Profile first: the part blamed was a sixth of it.
   - Slow there: map keys above 31 bits, unpacking arrays in inner loops, a function call or a queue entry per byte or pixel. A timed log piped

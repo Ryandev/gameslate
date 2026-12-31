@@ -51,3 +51,7 @@ releases plugin repos and pins them, each with the notes its own repo holds. It 
   changed, before the first plugin is released; one that doesn't fit stops the run with nothing released. The
   release commit holds the notes, its subject is their title, and their `Lessons:` line goes in its body. A
   note on the command line, as until 2026-12-30, is refused, saying where it goes.
+- **RELPLUG-11** `tools/pin-plugin.mjs` takes its pins in any order, a plugin's first one included: it downloads and
+  checks every release, then writes the lock, the manifest copies and the index once. One bad release and
+  nothing is written. A plugin of the lock that was never pinned and isn't named stops it, by name. _(the lead session,
+  2026-12-31: a new plugin had to be named first, for the index was made after each pin)_
