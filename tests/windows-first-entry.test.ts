@@ -20,11 +20,14 @@ const PAGES = {
     'the site front page': () => renderSitePage(readSupport(), { readsEmulators: true }),
     "the site's questions": () => renderFaqPage(readSupport(), { readsEmulators: true }),
     'the README': () => read('README.md'),
+    "the README's page on Windows": () => read('docs/install-windows.md'),
     "the Windows tester's README": () => read('deploy/windows/README-tester.md'),
 };
 
-/* the site says what Windows reads in a few lines, and links the README for the rest */
-const FULL = Object.entries(PAGES).filter(([name]) => !name.startsWith('the site'));
+/* the site says what Windows reads in a few lines, and the README in none: both link the page */
+const FULL = Object.entries(PAGES).filter(
+    ([name]) => !name.startsWith('the site') && name !== 'the README',
+);
 
 /* One sentence at a time. Stale once a game is listed: a sentence that says PC ports are read on
  * Linux only without being about "the other PC ports" (a game on the list is read on Windows too),
@@ -108,13 +111,13 @@ describe('WINGAME-22: what the pages say of the PC games on Windows is true', ()
 describe('WINGAME-22: the site’s short answer', () => {
     const page = PAGES["the site's questions"]().replace(/\s+/g, ' ');
 
-    it('WINGAME-22: names each listed PC game with its versions, says the rest need Linux, and links the README', () => {
+    it('WINGAME-22: names each listed PC game with its versions, says the rest need Linux, and links the page on Windows', () => {
         expect(page).toMatch(/2 Ship 2 Harkinian 4\.0\.2 and 5\.0\.1, the official download/);
         expect(page).toMatch(/Ship of Harkinian 9\.3\.3, the official download/);
         expect(page).toMatch(/The other PC games and consoles need Linux for now/);
         expect(page).toMatch(/A modded game may show wrong things/);
         expect(page).toContain(`href="${WINDOWS_URL}"`);
-        expect(WINDOWS_URL).toMatch(/mabelguide#install$/);
+        expect(WINDOWS_URL).toMatch(/docs\/install-windows\.md$/);
     });
 });
 
