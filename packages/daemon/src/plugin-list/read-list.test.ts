@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { BUILT_IN_STATEMENT_FLOOR } from '../updates/statement-floor.js';
 import { KNOWN_PLUGINS } from '../install/known-plugins.js';
 import { fakeFetch, type FakeRoute } from '../testing/plugin-release.js';
 import {
@@ -174,6 +175,14 @@ describe('the signed plugin list is read in order (PLUGINS-16)', () => {
         t.publish({ statementSerial: 2 });
         const floor = { serial: 5, sha256: 'c'.repeat(64) };
         expect(await t.read({ floor })).toEqual({ kind: 'refused', reason: 'statement-older' });
+    });
+
+    it('UPDATES-35: the floor built into the app, the updater’s too, refuses a statement below it on a fresh install', async () => {
+        const t = rig();
+        t.publish({ statementSerial: BUILT_IN_STATEMENT_FLOOR.serial - 1 });
+        const floor = BUILT_IN_STATEMENT_FLOOR;
+        expect(await t.read({ floor })).toEqual({ kind: 'refused', reason: 'statement-older' });
+        expect(t.record.seen()).toBeNull();
     });
 
     it('PLUGINS-16: a lower pair is old, the same list again is current, other bytes at the same pair are refused, a higher pair is taken', async () => {

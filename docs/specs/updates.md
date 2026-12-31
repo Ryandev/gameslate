@@ -571,6 +571,14 @@ makes an update ours is the signature (UPDATES-11, UPDATES-13), never the addres
 - **UPDATES-34** A plain owner name is 1 to 39 letters, digits or `-`; a plain repository name
   is 1 to 100 letters, digits, `-`, `_` or `.`, and not `.` or `..`. A path holding `..`, an encoded slash or dot (`%2f`, `%5c`, `%2e`) or a backslash
   is refused.
+- **UPDATES-35** The build carries the lowest key statement it accepts (`packages/daemon/src/updates/statement-floor.json`: a serial and the sha256 of the statement at that serial), so an install that has seen no statement yet still refuses an older one:
+  - a statement below the floor's serial is refused, before the manifest is fetched;
+  - one at the floor's serial with another sha256 is refused;
+  - the pinned statement at the floor is taken, and so is a higher serial, which then raises what the install has seen;
+  - an install that has seen a newer statement keeps refusing older ones (UPDATES-13);
+  - the updater and the plugin list are given the same floor;
+  - the floor is raised by hand, in the change that makes a new statement, and is never below the statement in `deploy/update-keys/release-key.json` (a test fails when it is).
+  _(the lead's audit of 2026-12-31, #8365)_
 
 ### Not built yet
 

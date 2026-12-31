@@ -4,7 +4,8 @@ import { wallClockMs } from '@mabelguide/sources';
 import type { FetchFn } from '../install/fetch-plugin.js';
 import type { MabelDaemon } from '../server.js';
 import { askHealth, confirmStart } from './put-back.js';
-import { rootKeyOf } from './signed-files.js';
+import { rootKeyOf, type SeenStatement } from './signed-files.js';
+import { BUILT_IN_STATEMENT_FLOOR } from './statement-floor.js';
 import { UpdateRoutes } from './update-routes.js';
 import { Updater } from './updater.js';
 
@@ -32,12 +33,14 @@ export function testerUpdater(opts: {
     fetch: (timeoutMs: number) => FetchFn;
     restart: () => void;
     rootKey: string | null;
+    floor: SeenStatement | null;
 }): { updater: Updater; timer: NodeJS.Timeout } {
     const { appDir, daemon } = opts;
     const updater = new Updater({
         updateDir: path.join(appDir, 'update'),
         installed: opts.installed,
         rootKey: opts.rootKey,
+        floor: opts.floor,
         fetch: opts.fetch(SMALL_FETCH_TIMEOUT_MS),
         fetchZip: opts.fetch(ZIP_FETCH_TIMEOUT_MS),
         now: wallClockMs,
@@ -54,13 +57,18 @@ export function testerUpdater(opts: {
 /** The tester build's updater, when Mabel.cmd started the daemon and named `appDir`; its
  * restart exits with RESTART_TO_UPDATE for the launcher. */
 export function startTesterUpdates(
-    /* rootKey: the bundle's unless a test names its own */
-    build: { appDir: string | undefined; installed: string; rootKey?: string | null },
+    /* rootKey and floor: the bundle's unless a test names its own */
+    build: {
+        appDir: string | undefined;
+        installed: string;
+        rootKey?: string | null;
+        floor?: SeenStatement | null;
+    },
     daemon: MabelDaemon,
     fetch: (timeoutMs: number) => FetchFn,
     shutdown: (code: number) => Promise<void>,
 ): NodeJS.Timeout[] {
-    const { appDir, rootKey = UPDATE_ROOT_KEY } = build;
+    const { appDir, rootKey = UPDATE_ROOT_KEY, floor = BUILT_IN_STATEMENT_FLOOR } = build;
     if (appDir === undefined) return [];
     guard(
         path.isAbsolute(appDir),
@@ -69,7 +77,7 @@ export function startTesterUpdates(
     const installed = PluginVersionSchema.safeParse(build.installed);
     guard(installed.success, `a tester build needs a release version, not "${build.installed}"`);
     const restart = () => void shutdown(RESTART_TO_UPDATE);
-    const opts = { appDir, installed: installed.data, daemon, fetch, restart, rootKey };
+    const opts = { appDir, installed: installed.data, daemon, fetch, restart, rootKey, floor };
     const { timer } = testerUpdater(opts);
     /* the daemon listens by now: its answer confirms an update's first start (UPDATES-24) */
     void confirmStart({
