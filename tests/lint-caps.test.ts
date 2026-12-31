@@ -35,7 +35,8 @@ beforeEach(() => {
     fs.writeFileSync(path.join(repo, 'node_modules/.bin/eslint'), ESLINT, { mode: 0o755 });
     fs.writeFileSync(path.join(repo, 'lint-caps.json'), JSON.stringify(CAPS));
 });
-afterEach(() => fs.rmSync(repo, { recursive: true, force: true }));
+/* a worker the run killed may still be writing as the folder is removed (ENOTEMPTY, seen on CI five times on 2026-12-31): remove it again a few times */
+afterEach(() => fs.rmSync(repo, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
 
 const lintCaps = (args: string[], env: Record<string, string> = {}) => {
     const r = spawnSync(process.execPath, [path.join(repo, 'tools/lint-caps.mjs'), ...args], {
