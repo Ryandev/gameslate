@@ -117,3 +117,32 @@ The maintainer decided on 2026-12-26 (issue 427): 66 ids, each its own entry, ev
   both a game's timeline (Majora's Mask's three days) and a list of best results per level
   (Doom). One entry, not two, because the record's 66 ids are fixed (SUPPORT-22) and the old
   `panels.timelines` flag the code check compares is one flag.
+
+## Counted marks (#1284, step 2)
+
+The maintainer, 2026-12-31, on the stars: "the sum is fine, as long as you cannot game that." What each
+mark means is written in the ticket's tables; this part is the code that counts them from the pack.
+
+- **SUPPORT-38** `countedMarks` (sdk) gives, for each id a pack alone can settle, the highest mark the
+  pack supports: `yes` at 80% or more of the things of that kind, `partial` at 10% or more, `no` below
+  (`markForShare`: 8 of 10 is `yes`, 79 of 100 is `partial`, 1 of 10 is `partial`, 9 of 100 is `no`,
+  nothing to count is `no`). It counts against what the pack lists: the game's own totals are not
+  declared yet. It reads nothing from disk.
+- **SUPPORT-39** The six ids the check compared as something or nothing (`items.carried`,
+  `missions.main`, `missions.side`, `missions.collectibles`, `missions.timeline`, `chat.suggestions`)
+  take their flags from `countedMarks`, with the same results as before, and now tell `yes` from
+  `partial`: a record that says `yes` where the pack shows only `partial` (a walkthrough with no main
+  missions; one or two chips) fails, naming the id. The seventh, `map.tilt3d`, stays held to the map's
+  geometry.
+- **SUPPORT-40** The other ids `countedMarks` gives (`map.nextMarked`, `items.counts`, `items.level`,
+  `items.gamePictures`, `items.details`, `items.whereToFind`, `items.showOnMap`, `missions.walkthrough`,
+  `missions.showOnMap`, `ref.controllerPicture`, `ref.onScreen`, `ref.moveButtons`, `ref.enemyFilters`,
+  `ref.storySoFar`, `ref.backstory`, `ref.people`, `ref.fillsInAsYouPlay`, `chat.knowsYourGame`) report a
+  record that claims more than the count as a note on the check's result (`notes`), never a problem. So
+  does a record that marks less where the count has a share to say so. A `na` is not compared.
+- **SUPPORT-41** What the app gives is one list, `APP_GIVES_IDS` (the sdk's own `appGives` ids and
+  `map.rotate`), and `countedMarks` marks each `yes`: a builder cannot mark them otherwise unseen. A record's
+  `no` there is a note.
+- _SUPPORT-42 (not built: #1284 step 3) The 17 ids a built map settles are counted from a file of counts the build writes._
+- _SUPPORT-43 (not built: #1284 step 4) A game declares its own totals, with their source, so a short list cannot pass as the whole.
+  Until then `chat.hints` (its hints are a registry file, not the pack) and the ids that need a total are not counted._

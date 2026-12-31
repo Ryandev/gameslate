@@ -91,7 +91,12 @@ export const SAMPLE_PACK: GamePack = {
         missions: [{ id: 'm1', title: 'Main', group: 'main', done: { flag: 'done' }, steps: [] }],
         collectibles: [],
         reference: [{ id: 'guide', title: 'Guide', entries: [] }],
-        chips: [{ id: 'c1', label: 'Where?', prompt: 'Where?' }],
+        /* three questions: the sample's record says yes, and under three the count says partial */
+        chips: [
+            { id: 'c1', label: 'Where?', prompt: 'Where?' },
+            { id: 'c2', label: 'What next?', prompt: 'What next?' },
+            { id: 'c3', label: 'How?', prompt: 'How?' },
+        ],
         pinRules: [],
     },
 };
