@@ -125,6 +125,27 @@ describe("a new plugin's own check", () => {
         expect(`${refused.stdout}${refused.stderr}`).toContain('demo-game: no ## Caveats before');
         fs.writeFileSync(readme, original);
         expect(vitestOn(dir, 'plugin/caveats.test.ts').status).toBe(0);
+        /* a link to a Caveats section that isn't there excuses nothing */
+        fs.writeFileSync(
+            readme,
+            original.replace(
+                'Every value read was seen on screen.',
+                'Every value read was seen on screen.\n\nGold (untested), see [Caveats](#caveats).',
+            ),
+        );
+        const linked = vitestOn(dir, 'plugin/caveats.test.ts');
+        expect(linked.status).toBe(1);
+        expect(`${linked.stdout}${linked.stderr}`).toContain('says "(untested)" outside');
+        /* a README naming no game by record or frontmatter is read by its folder's name */
+        fs.writeFileSync(readme, original);
+        fs.mkdirSync(path.join(dir, 'plugin/extra'));
+        fs.writeFileSync(
+            path.join(dir, 'plugin/extra/README.md'),
+            '# Extra\n\n## Limitations\n\n- none\n',
+        );
+        const bare = vitestOn(dir, 'plugin/caveats.test.ts');
+        expect(bare.status).toBe(1);
+        expect(`${bare.stdout}${bare.stderr}`).toContain('extra: no ## Caveats before');
     }, 300_000);
 
     it('TEMPLATE-28: its check names a mission no test holds, and passes once its id is in held-marks.ts', () => {
@@ -138,12 +159,18 @@ describe("a new plugin's own check", () => {
         const refused = vitestOn(dir, 'plugin/marks-held.test.ts');
         expect(refused.status).toBe(1);
         expect(`${refused.stdout}${refused.stderr}`).toContain(
-            "demo-game: side quest rescue is held by no test of the game's own scripts",
+            "demo-game: side quest mission:rescue is held by no test of the game's own scripts",
         );
         const held = path.join(dir, 'plugin/held-marks.ts');
         fs.writeFileSync(
             held,
             fs.readFileSync(held, 'utf8').replace('= {}', "= { 'demo-game': ['rescue'] }"),
+        );
+        /* a bare id names no kind, so it holds nothing */
+        expect(vitestOn(dir, 'plugin/marks-held.test.ts').status).toBe(1);
+        fs.writeFileSync(
+            held,
+            fs.readFileSync(held, 'utf8').replace("['rescue']", "['mission:rescue']"),
         );
         expect(vitestOn(dir, 'plugin/marks-held.test.ts').status).toBe(0);
     }, 300_000);

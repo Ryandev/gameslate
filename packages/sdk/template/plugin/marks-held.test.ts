@@ -67,32 +67,96 @@ const made: Catalogue = {
         },
     ],
 };
-const ALL = ['enter', 'story', 'fetch', 'fetch/give', 'chests', 'orrin'];
+const ALL = [
+    'step:c/enter',
+    'mission:story',
+    'mission:fetch',
+    'mission-step:fetch/give',
+    'chest:chests',
+    'ref:bosses/orrin',
+];
+const line = (what: string, key: string) =>
+    `${what} ${key} is held by no test of the game's own scripts: name "${key}" in HELD_MARKS`;
 
 describe('a mark is held against the game’s own scripts', () => {
-    it('TEMPLATE-28: names every mark no held id names, of every kind', () => {
+    it('TEMPLATE-28: names every mark no held name covers, of every kind', () => {
         const none = marksNotHeld(made, []);
         expect(none.marks).toBe(6);
         expect(none.missing).toEqual([
-            "step enter is held by no test of the game's own scripts",
-            "mission story is held by no test of the game's own scripts",
-            "side quest fetch is held by no test of the game's own scripts",
-            "mission step fetch/give is held by no test of the game's own scripts",
-            "chest list chests is held by no test of the game's own scripts",
-            "Ref entry orrin is held by no test of the game's own scripts",
+            line('step', 'step:c/enter'),
+            line('mission', 'mission:story'),
+            line('side quest', 'mission:fetch'),
+            line('mission step', 'mission-step:fetch/give'),
+            line('chest list', 'chest:chests'),
+            line('Ref entry', 'ref:bosses/orrin'),
         ]);
     });
 
     it('TEMPLATE-28: names only the side quest that was left out, as the cartridge test left it', () => {
-        const left = ALL.filter(id => id !== 'fetch');
-        expect(marksNotHeld(made, left).missing).toEqual([
-            "side quest fetch is held by no test of the game's own scripts",
-        ]);
+        const left = ALL.filter(id => id !== 'mission:fetch');
+        expect(marksNotHeld(made, left).missing).toEqual([line('side quest', 'mission:fetch')]);
         expect(marksNotHeld(made, ALL)).toEqual({
             marks: 6,
             missing: [],
+            notCheckable: [],
             said: '6 marks, 0 not held',
         });
+    });
+
+    it('TEMPLATE-28: a name held for one kind or section clears no other that shares its id', () => {
+        const step = (id: string) => ({ id, title: 'Fetch', text: 'Fetch.', done: tick });
+        const twins: Catalogue = {
+            ...made,
+            walkthrough: {
+                chapters: [
+                    { id: 'c', title: 'C', steps: [step('fetch')] },
+                    { id: 'd', title: 'D', steps: [step('fetch')] },
+                ],
+            },
+            reference: [
+                { id: 'bosses', title: 'B', entries: [{ id: 'x', title: 'X', done: tick }] },
+                { id: 'notes', title: 'N', entries: [{ id: 'x', title: 'X', done: tick }] },
+            ],
+        };
+        const held = ['mission:fetch', 'step:c/fetch', 'ref:bosses/x'];
+        expect(marksNotHeld(twins, held).missing).toEqual([
+            line('step', 'step:d/fetch'),
+            line('mission', 'mission:story'),
+            line('mission step', 'mission-step:fetch/give'),
+            line('chest list', 'chest:chests'),
+            line('Ref entry', 'ref:notes/x'),
+        ]);
+        /* a bare id, as the old flat list held it, names nothing */
+        expect(marksNotHeld(made, ['fetch', 'enter']).missing).toHaveLength(6);
+    });
+
+    it('TEMPLATE-28: a chest list read from a runtime file is named not checkable here, and must be held by its set id', () => {
+        const runtime: Catalogue = {
+            ...EMPTY,
+            collectibles: [
+                {
+                    id: 'orbs',
+                    title: 'Orbs',
+                    noun: 'orb',
+                    localSource: { file: 'o.json', key: 'k' },
+                },
+            ],
+        };
+        const result = marksNotHeld(runtime, []);
+        expect(result.notCheckable).toEqual(['chest:orbs']);
+        expect(result.missing.join('\n')).toContain('chest list chest:orbs is not checkable here');
+        const held = marksNotHeld(runtime, ['chest:orbs']);
+        expect(held.missing).toEqual([]);
+        expect(held.notCheckable).toEqual(['chest:orbs']);
+    });
+
+    it('TEMPLATE-28: an item guide entry with a done is a mark, held as ref:itemGuide/<id>', () => {
+        const guide: Catalogue = {
+            ...EMPTY,
+            itemGuide: [{ id: 'sword', title: 'Sword', done: tick }],
+        };
+        expect(marksNotHeld(guide, []).missing).toEqual([line('Ref entry', 'ref:itemGuide/sword')]);
+        expect(marksNotHeld(guide, ['ref:itemGuide/sword']).missing).toEqual([]);
     });
 
     it('TEMPLATE-28: a pack with nothing that ticks passes, and says so', () => {

@@ -374,12 +374,13 @@ Read before you write the plugin's tests.
   Play each `orDone` too, and end every chapter on a step the story can't go on without: one ending on a relic nobody needs holds Next there
   for good (Castlevania, four chapters, 2026-12-30).
 - **Every mark that ticks is held against the game's scripts, and the template test asks for the proof.** The kit can't read scripts, so
-  your disc or cartridge test loops over `HELD_MARKS[<pack id>]` (`plugin/held-marks.ts`) and `plugin/marks-held.test.ts` names every step,
-  side quest, mission step, chest list and Ref entry (boss, "come back for this") with a `done` that isn't there. Super Mario RPG's side quests were
+  your disc or cartridge test loops over `HELD_MARKS[<pack id>]` (`plugin/held-marks.ts`, each mark named by kind and id: `step:<chapter>/<step>`,
+  `mission:<id>`, `mission-step:<mission>/<step>`, `chest:<set>`, `ref:<section>/<entry>`) and `plugin/marks-held.test.ts` names every step,
+  side quest, mission step, chest list (one read from a runtime file too: it can't be looked at here, so only your test can hold it) and Ref or item-guide entry (boss, "come back for this") with a `done` that isn't there. Super Mario RPG's side quests were
   left out of the cartridge test: one ticked on entering a town, one a chapter late (2026-12-31).
 - **A README with values nobody has seen has `## Caveats`,** before `## Limitations`; one where every value was seen says
-  "Every value read was seen on screen." there. `plugin/caveats.test.ts` fails on "(untested)", "not seen" or "no run" anywhere else, unless the line links to
-  `#caveats`. Deleting the markers is not the fix (Final Fantasy IV, 2026-12-31).
+  "Every value read was seen on screen." there, and never both, nor an empty `## Caveats`. `plugin/caveats.test.ts` fails on the markers "(untested)", "(not seen)", "(no run)"
+  or a bullet starting "not seen" / "no run" anywhere else, unless the line links to a Caveats that has entries (`#caveats`). Deleting the markers is not the fix (Final Fantasy IV, 2026-12-31).
 - **Walk it by the game's own scripts too:** doors, keys, what shuts and opens, what is given, with later steps' marks held back. It found a step
   whose mark only the other story sets, so a player would have been stuck (Resident Evil 2, 2026-12-30). Say in its header what it can't see.
 - **To say a scene ends a step, follow what starts the scene,** not only the tests inside it: the test for the story may stand round the call
