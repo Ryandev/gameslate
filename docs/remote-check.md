@@ -195,6 +195,18 @@ first (it refuses otherwise, and so does a demo that falls back to here with the
 5. The demo stamp (what the hook reads before a pin commit) is written here only when the PC's
    record says the demo passed on the tree sent and the demo there stamped that tree's lock.
 
+**When the connection drops** (REMOTE-36 to 42), a cable in or out, or Wi-Fi gone, the demo waits up to
+ten minutes in all for the PC to answer, ends the run that was cut off, and goes on in a new one with a
+fresh WebKit, twice at most. It installs and builds again; parts that had passed whole are kept when the
+build comes out the same, and the rest run from their beginning. The last lines say what was started
+again and why. Read `tools/remote-check-resume.mjs` first: every rule on what may go on and what counts
+as a pass is there. The demo writes what happened to `.cache/demo-progress.json`
+(`tools/demo-progress.mjs`), and the PC keeps it in the run's record. A failure while the link is down
+could be the link's: if the check had WebKit in use and WebKit doesn't answer within 10 s, it is set aside and
+named, and its part starts over. A new check that must meet something in some game says so with
+`reach` (`tools/demo-reach.mjs`), never a variable of its own, or a kept part's count is lost. A plain
+check (`check-and-commit --remote`) has no parts to keep: run it again.
+
 The approved screenshots (`tests/ui-baselines/`, Chromium) match on the PC as here: the web app
 carries its own fonts. Never approve new baselines from a PC run to get round a difference; say so
 and look at the fonts.

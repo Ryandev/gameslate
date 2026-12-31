@@ -120,8 +120,9 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
 - **REMOTE-09** The demo stamp (what the pre-commit hook reads before a pin commit) is written on
   the laptop only when the PC's record says the demo passed, on the tree sent, as a demo job, and
   the demo there stamped the lock that tree holds (a full demo on plugins built from exactly those
-  pins). A failure, a dropped connection, a record of another tree or of a check, or a demo that
-  stamped nothing or another lock, writes nothing.
+  pins). A failure, a run cut off by a dropped connection, a record of another tree or of a check, or
+  a demo that stamped nothing or another lock, writes nothing. A run that goes on from a cut-off one
+  (REMOTE-36) writes it only when every part has a whole pass on the same tree, pins and build.
 - **REMOTE-22** During a merge (the hook sees `MERGE_HEAD`, also in a worktree), a staged
   `plugins.lock.json` whose every pin (entry for entry) is in `origin/main`'s lock needs no demo
   stamp: those pins were checked and demoed on main, so taking main in costs no second demo. Only
@@ -187,6 +188,36 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   falls back to here; otherwise one line says it isn't run. A demo here over unreleased builds, a
   fallback's too, and that check on one, fail unless `dist/plugins/<id>` here is each named build
   file for file ("build here first"); the check then takes that build's own version, not the pin's.
+- **REMOTE-36** A remote demo whose connection to the laptop drops goes on when the PC answers again,
+  in a new run that starts the parts (DEMO-69) without a whole pass over from their beginning. A part
+  that had ended with a pass keeps it; one cut off midway counts for nothing. Only a lost connection
+  (ssh's own failure, or a lapsed lease) leads to this, before the run, while it waits its turn,
+  installs, builds or tests, or as it ends; a run that had already passed when only its last word was
+  lost has passed. Each run has a connection, a socket, a token and a WebKit of its own (REMOTE-12).
+  _(2026-12-31: three demos were lost to a cable going in or out, one with five parts of six passed)_
+- **REMOTE-37** A real failure fails the demo, also when the connection drops after it: the demo writes
+  each failure down as it is found, and a run with one is not gone on from. A failure is set aside, and
+  its part started over, only when the check had WebKit in use and the laptop's WebKit no longer
+  answers, or when it came as the run was being stopped (within 250 ms). A failure in a check with no
+  WebKit in use stands, link or no link. One that can't be laid to a part and is set aside costs every
+  part its pass. A run that ended by itself with no failure set aside is a failed run.
+- **REMOTE-38** A check that met its subject in no game (`... reached no ...`) is judged over the kept
+  parts and the new ones together: what a check met is kept with the part that met it, and what it met
+  in a part cut off counts as not met.
+- **REMOTE-39** The PC decides whether a run may go on from another, by its own record of that run: not
+  from one it has no record of, one that passed or failed, one of another repo, commit, tree or job,
+  or one sent other plugin builds.
+- **REMOTE-40** The new run installs and builds again. The demo sums what it tests (the web build, the
+  daemon's bundle, the plugins' folders) in every run; when the sum isn't the first's, no part is kept,
+  all start over, and it says so.
+- **REMOTE-41** A demo goes on at most twice and waits for the network ten minutes in all; past either
+  it fails, saying so. Before it goes on, the cut-off run has ended on the PC and given its slot back,
+  and its WebKit and watchdog here are gone. The lease (REMOTE-24) and the pause for a game (REMOTE-14)
+  hold for each run as for any.
+- **REMOTE-42** An exit 0 of the demo is a pass only when every part has a whole pass with no failure
+  written down, and each part it kept was one the PC gave it, on the same build. The run's record and
+  the demo's last lines name each part started again, why, and each failure set aside with its words.
+  A PC whose runner is from before this fails a dropped demo as before, naming `yarn runner:setup`.
 - **REMOTE-15** `verify --remote` runs its check on the PC too: on HEAD's own tree when nothing in
   the checkout differs from it, and here when anything does. The test files that need this
   machine's own files or settings (`LOCAL_FILE_TESTS`), whose tests the PC skips, run here after

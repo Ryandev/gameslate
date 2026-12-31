@@ -18,6 +18,7 @@ export function demoRun(run: {
     atOnce: number;
     failures: string[];
     close: () => Promise<void>;
+    heard?: (line: string) => void;
 }): Promise<void>;
 export function verdict(end: () => void): Promise<void>;
 export function runParts(

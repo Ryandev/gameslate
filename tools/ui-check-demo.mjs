@@ -72,6 +72,8 @@ import { checkAddDevice } from './ui-check-add-device.mjs';
 import { checkSteamSound } from './ui-check-steam-sound.mjs';
 import { checkSteamSettings } from './ui-check-steam-settings.mjs';
 import { demoRun, partsAtOnce, verdict } from './demo-parts.mjs';
+import { progressHere, watchWebkit } from './demo-progress.mjs';
+import { reach, reachedBy } from './demo-reach.mjs';
 import { endDemo } from './demo-stamp.mjs';
 import { collectPageErrors } from './ui-check-csp.mjs';
 import { counterRowUnreached } from './ui-check-counters.mjs';
@@ -84,17 +86,19 @@ const failures = [];
 let checks = 0;
 /* what ui-check-marks and ui-check-facts reached: the run fails on any no game offered */
 const REACHED = ['checklists', 'rowFacts', 'blankSlots', ...FACTS_REACHED];
-const marksReached = Object.fromEntries(REACHED.map(what => [what, 0]));
 const expect = (game, cond, msg) => {
     checks++;
-    if (!cond) failures.push(`[${game}] ${msg}`);
+    if (cond) return;
+    failures.push(`[${game}] ${msg}`);
+    progress.failed(`[${game}] ${msg}`);
 };
 
 /* checklist marks and every entry's labelled facts, counted for the run's "reached" check */
 async function checkFacts(page, ctx, { game, url }) {
     const reached = await checkChecklistMarks(page, { game, expect });
     const facts = await checkEntryFacts(ctx, { game, url, expect, outDir: OUT_DIR });
-    for (const [what, n] of Object.entries({ ...reached, ...facts })) marksReached[what] += n;
+    for (const [what, n] of Object.entries({ ...reached, ...facts }))
+        if (n > 0) reach('marks', what);
 }
 
 /* The pack and the notes file arrive by requests of their own, after the state: Ref is late on a loaded machine,
@@ -397,6 +401,7 @@ const games = (
 const launch = async engine =>
     showingEverything(await (engine === webkit ? launchWebkit(engine) : engine.launch()), games);
 const safari = await launch(webkit);
+const webkitUse = watchWebkit(safari.raw);
 
 const nextPort = portPicker();
 /* A part of the run (demo-parts.mjs): `check` with a demo of `game` and a Chromium of its own. */
@@ -440,26 +445,37 @@ async function checkShellPart(browser, demo, at) {
     await checkAiSetup({ chromium: browser, webkit: safari }, where);
 }
 
-const parts = [
+const everyPart = [
     part(SHELL_PART, games[0], checkShellPart),
     ...games.map(game => part(game, game, checkGamePart)),
 ];
+/* on the PC, what a run that the connection cuts off leaves to the next (REMOTE-36); nothing here */
+const progress = progressHere(ROOT, everyPart, webkitUse);
+const parts = everyPart.filter(p => !progress.kept.includes(p.name)).map(progress.part);
 const atOnce = partsAtOnce();
 console.log(`ui:demo: ${parts.length} parts, ${atOnce} at once`);
 
-await demoRun({ parts, atOnce, failures, close: () => safari.close() });
+await demoRun({ parts, atOnce, failures, close: () => safari.close(), heard: progress.failed });
+await progress.settled();
 
 const only = process.env.MABEL_DEMO_GAMES;
+const ofParts = failures.length;
 failures.push(...unmeasured(), ...counterRowUnreached(only), ...placeNamesUnreached(only));
 failures.push(...pluginFilesUnreached(only), ...partnersUnreached(only), ...specsMissed(only));
 failures.push(...mapPinchUnreached(only), ...mapsBuildUnreached(only));
 failures.push(...mapCloseUpUnreached(only));
 if (!process.env.MABEL_DEMO_GAMES)
-    for (const [what, n] of Object.entries(marksReached))
-        if (n === 0) failures.push(`ui-check-marks reached no ${what} in any demo game`);
+    for (const what of REACHED)
+        if (!reachedBy('marks').has(what))
+            failures.push(`ui-check-marks reached no ${what} in any demo game`);
+/* what a part would have met is not missing while a part has no whole pass: that part decides */
+if (progress.everyPartPassed()) failures.slice(ofParts).forEach(progress.failedAfter);
+const beforeAlone = failures.length;
 /* the scripts that measure the built stylesheet on markup of their own (DEMO-58); not with a game subset.
  * In turn: four at once lost a screenshot to a loaded PC, for about a minute gained (#914) */
 failures.push(...standaloneFailures());
+failures.slice(beforeAlone).forEach(progress.failedAfter);
+await progress.settled();
 
 await verdict(() => {
     console.log(

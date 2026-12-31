@@ -7,6 +7,7 @@
  */
 
 import { channels, contrast } from './css-colour.mjs';
+import { reach, reachedBy } from './demo-reach.mjs';
 import { demoPartners } from './demo-games.mjs';
 import { openPanel } from './ui-check-nav.mjs';
 
@@ -15,12 +16,10 @@ const WALK_MS = 1500;
 const MIN_CONTRAST = 4.5;
 /* how long the Map is given to draw a partner the state carries */
 const DRAWN_MS = 3000;
-/* partners checked over the run's games: a full run that drew none fails */
-let partnersReached = 0;
 
 /** The run's failure when no game drew a partner (a run over some games is excused). */
 export function partnersUnreached(onlyGames) {
-    return onlyGames || partnersReached > 0
+    return onlyGames || reachedBy('partners').size > 0
         ? []
         : ['ui-check-partners reached no co-op partner in any demo game'];
 }
@@ -133,7 +132,7 @@ export async function checkPartners(page, game, expect) {
     const drawn = await page.locator('.partner-pin').count();
     report(drawn === streamed, `the demo streams ${streamed} partners and the Map draws ${drawn}`);
     if (drawn === 0) return;
-    partnersReached += 1;
+    reach('partners');
     const before = await readPartners(page);
     const playerFill = await page
         .locator('.player-pin polygon')
