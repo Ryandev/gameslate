@@ -6,7 +6,8 @@ import {
     type PinCategory,
     type PinRule,
 } from '@mabelguide/sdk';
-import { layoutLandmarks, localPinArt, pinTokenUrl, type LocalPinArt } from './MapMarkers.js';
+import { layoutLandmarks } from './MapMarkers.js';
+import { localPinArt, pinTokenUrl, type LocalPinArt } from './pin-token.js';
 import { projectWorldToMap3D } from './map-projection.js';
 
 const rules: PinRule[] = [{ id: 'icon_owl', match: { label: 'Owl Statue' }, icon: 'owl_statue' }];
@@ -97,6 +98,12 @@ describe('pinTokenUrl, the picture an entry gives (MAP-632)', () => {
     });
     it('MAP-632: an enemy the game calls "?" gives nothing away, though it names its entry', () => {
         expect(pinTokenUrl(built, { ...geemer, label: '?', notes: 'geemer' })).toBeNull();
+        /* nor the pack's icon, by a rule that asks for no name */
+        const byKind = art({
+            pinRules: [{ id: 'k', match: { kind: 'enemy' }, icon: 'owl_statue' }],
+        });
+        expect(pinTokenUrl(byKind, geemer)).toBe('/local-assets/g/icons/owl_statue.webp');
+        expect(pinTokenUrl(byKind, { ...geemer, label: '?' })).toBeNull();
     });
 });
 

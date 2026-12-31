@@ -1666,6 +1666,10 @@ Nothing is read from a game or a plugin.
   skull when its name holds two, whose card shows both. The pack's icon for the pin comes after it, then
   the glyph. A "?" pin (SPOILERS-12) draws none of it, nor does one the game itself calls "?" (MAP-302),
   even one that names its entry, and its card then has no facts either. _(#1346)_
+- **MAP-633** A mark whose picture didn't come from the PC has its glyph in the picture's place (a
+  boss's skull, an enemy's, or a plain dot), never an empty ring. The picture is asked for again as
+  a floor's is (MAP-585's waits) while the mark is shown, and drawn when it comes; a mark drawn anew
+  asks for it at once. A mark off the screen asks for nothing. _(#1346, review)_
 
 
 ### A plan with heights has no stroke Hybrid draws at every height (#584)

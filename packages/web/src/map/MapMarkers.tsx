@@ -1,106 +1,33 @@
 import type { RefObject } from 'react';
 import {
-    actorLabelToSlug,
     effectiveLandmarkKind,
-    findPinIcon,
     goalPinMarked,
     type CustomMapPin,
     type PlacedActor,
-    type GameState,
     type MapLandmark,
     type NextGoal,
     type PinCategory,
-    type PinRule,
 } from '@mabelguide/sdk';
 import { mapPercent, projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { autoDoneWord, isStillAPlace } from './pinDone.js';
 import { MapPinButton, NotePin, noteLandmark, pinLabel, pinNumber } from './MapPins.js';
 import type { NextPin } from './next-pin.js';
+import { pinTokenUrl, type LocalPinArt } from './pin-token.js';
 import { LiveActors } from './MapLiveActors.js';
-import { actorNotesKey } from '../notes/actorNotes.js';
 import type { NoteDraft } from '../notes/note-draft.js';
 import { glyphFor } from './map-glyphs.js';
-import { bossNotesKeys, foughtBossPins } from './bossPins.js';
+import { foughtBossPins } from './bossPins.js';
 import { clearOfPins, clusterPins, type PlacedCluster } from './map-clusters.js';
 import { spreadNumbered, type NumberedSpread } from './numbered-pins.js';
 import { MapPlaceNames } from './MapPlaceNames.js';
 import { PartnerPins } from '../MapPartners.js';
 import type { PartnerOnMap } from '../partners.js';
-import type { ImageExt } from '../widgets/common.js';
-import type { MapPanelProps } from './map-types.js';
 
 /*
  * Everything placed on the map viewport above the base map: the layer's place names, live actors,
  * registry pins, the player's notes (and the one being written), and the player marker (moved by
  * the animation loop).
  */
-
-/** Locally extracted art for the map, by kind; absent until `extract-assets` has run. */
-export interface LocalPinArt {
-    gameId: string | null | undefined;
-    actors: Set<string> | undefined;
-    icons: Set<string> | undefined;
-    /** the game's image format, which its actors' and icons' pictures share (ITEMS-47) */
-    imageExt: ImageExt;
-    gameState: GameState | null;
-    pinRules: readonly PinRule[];
-    /** the objectives active here: a pin that needs one is called by its numbered label (MAP-108) */
-    activeObjectives: MapPanelProps['activeObjectives'];
-    /** the player's actor notes: an actor that names its own entry draws that entry's picture (MAP-457) */
-    actorNotes: MapPanelProps['actorNotes'];
-}
-
-/** The map panel's extracted art, for the pins */
-export const localPinArt = (
-    p: Pick<
-        MapPanelProps,
-        | 'gameId'
-        | 'localActors'
-        | 'localIcons'
-        | 'localImageExt'
-        | 'pinRules'
-        | 'activeObjectives'
-        | 'actorNotes'
-    >,
-    gameState: GameState | null,
-): LocalPinArt => ({
-    gameId: p.gameId,
-    actors: p.localActors,
-    icons: p.localIcons,
-    imageExt: p.localImageExt,
-    gameState,
-    pinRules: p.pinRules,
-    activeObjectives: p.activeObjectives,
-    actorNotes: p.actorNotes,
-});
-
-type TokenPin = { id: string; kind: string; label: string; notes?: string; category?: string };
-
-/* The built actor picture of a pin: the one kept under its entry's key or its name's (MAP-457), else
- * the one its entry gives as its `picture`, as its card draws (MAP-632). A boss's pin of two bosses
- * has two on its card and room for neither here. */
-function findActorPicture(art: LocalPinArt, pin: TokenPin): string | undefined {
-    const notes = art.actorNotes ?? {};
-    const isActor = pin.kind === 'enemy' || pin.kind === 'npc';
-    const own = isActor ? actorNotesKey(notes, pin) : undefined;
-    const slug = own ?? actorLabelToSlug(pin.label);
-    if (art.actors?.has(slug)) return slug;
-    const keys = own === undefined ? bossNotesKeys(notes, pin) : [own];
-    const [key] = keys;
-    const picture = key !== undefined && keys.length === 1 ? notes[key]?.picture : undefined;
-    return picture !== undefined && art.actors?.has(picture) ? picture : undefined;
-}
-
-/** A pin's token image: the actor's model render, else the pack's icon for it, else none. */
-export function pinTokenUrl(art: LocalPinArt, pin: TokenPin): string | null {
-    if (!art.gameId) return null;
-    const actor = findActorPicture(art, pin);
-    if (actor !== undefined) return `/local-assets/${art.gameId}/actors/${actor}.${art.imageExt}`;
-    const icon = art.gameState ? findPinIcon(pin, art.pinRules, art.gameState) : undefined;
-    if (icon && art.icons?.has(icon))
-        return `/local-assets/${art.gameId}/icons/${icon}.${art.imageExt}`;
-    return null;
-}
 
 const pct = mapPercent;
 
@@ -146,7 +73,17 @@ function LandmarkPin(props: {
             kind={kind}
             left={`${((p.u / view.vbW) * 100).toFixed(2)}%`}
             top={`${((p.v / view.vbH) * 100).toFixed(2)}%`}
-            tokenUrl={unseen ? null : pinTokenUrl(props.art, { ...lm, kind })}
+            tokenUrl={
+                unseen
+                    ? null
+                    : pinTokenUrl(props.art, {
+                          id: lm.id,
+                          kind,
+                          label: lm.label,
+                          notes: lm.notes,
+                          category: lm.category,
+                      })
+            }
             isSpotlighted={props.isSpotlighted}
             isOpen={props.isOpen}
             next={props.next}
