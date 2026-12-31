@@ -2,11 +2,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { PluginManifest } from '../plugin-package/manifest.js';
+import { HINT_WHEN_SDK, type PluginManifest } from '../plugin-package/manifest.js';
+import { SDK_VERSION } from '../plugin-package/min-sdk.js';
 import type { Catalogue } from '../catalogue/catalogue.js';
 import {
     inspectPluginRegistry,
     readRegistryManifest,
+    registryHintWhenProblems,
     registryPinCategoryProblems,
     registryPinCellProblems,
     svgProblem,
@@ -225,6 +227,87 @@ describe('registryPinCategoryProblems', () => {
             });
         },
     );
+});
+
+describe('CHAT-34, CHAT-35: registryHintWhenProblems', () => {
+    const whenHint = (id: string, when: object) => ({
+        ...hint(id, { when }, {}),
+        locationIds: [],
+    });
+    const dirWith = (...hints: object[]) =>
+        pluginDir({
+            ...GOOD,
+            'games/g/hints.json': { schemaVersion: 1, gameId: 'g', hints },
+        });
+    const pack = (id: string) => ({
+        id,
+        catalogue: {
+            items: [{ id: 'lamp' }],
+            counters: [{ id: 'chapter' }],
+            missions: [{ id: 'm1' }],
+            flagSets: ['story'],
+        } as unknown as Catalogue,
+    });
+    const SDK = HINT_WHEN_SDK;
+
+    it('CHAT-34: passes a when reading what the pack declares, and flags (which a pack does not declare)', () => {
+        const dir = dirWith(
+            whenHint('a', { all: [{ counter: 'chapter', gte: 3 }, { has: 'lamp' }] }),
+            whenHint('b', { flag: 'anything' }),
+        );
+        expect(registryHintWhenProblems(dir, ['g'], [pack('g')], SDK)).toEqual([]);
+    });
+
+    it('CHAT-34: names each id the pack lacks, with the hint', () => {
+        const dir = dirWith(
+            whenHint('late', { all: [{ counter: 'chaptr', gte: 3 }, { has: 'lampp' }] }),
+            whenHint('bits', { bit: { set: 'nope', index: 1, mask: 1 } }),
+        );
+        expect(registryHintWhenProblems(dir, ['g'], [pack('g')], SDK)).toEqual([
+            'g hint "late" when: unknown item "lampp"',
+            'g hint "late" when: unknown counter "chaptr"',
+            'g hint "bits" when: undeclared flag set "nope"',
+        ]);
+    });
+
+    it('CHAT-34: a game with a when and no pack cannot be checked, and says so', () => {
+        const dir = dirWith(whenHint('a', { flag: 'f' }));
+        expect(registryHintWhenProblems(dir, ['g'], [pack('h')], SDK)).toEqual([
+            expect.stringMatching(/^g: .*no loaded pack/),
+        ]);
+    });
+
+    it('CHAT-35: a plugin using when needs minSdk, once per game', () => {
+        const dir = dirWith(whenHint('a', { flag: 'f' }), whenHint('b', { flag: 'g' }));
+        for (const minSdk of [undefined, '0.1.0']) {
+            expect(registryHintWhenProblems(dir, ['g'], [pack('g')], minSdk)).toEqual([
+                expect.stringContaining(`set "minSdk": "${HINT_WHEN_SDK}" or later`),
+            ]);
+        }
+        expect(registryHintWhenProblems(dir, ['g'], [pack('g')], '99.0.0')).toEqual([]);
+    });
+
+    it('CHAT-35: a game whose hints have no when asks nothing', () => {
+        expect(registryHintWhenProblems(pluginDir(GOOD), ['g'], [], undefined)).toEqual([]);
+        expect(
+            registryHintWhenProblems(
+                pluginDir({ ...GOOD, 'games/g/hints.json': null }),
+                ['g'],
+                [],
+                undefined,
+            ),
+        ).toEqual([]);
+    });
+
+    it('CHAT-35: HINT_WHEN_SDK is the version the change ships in', () => {
+        const sdk = path.resolve(import.meta.dirname, '../..');
+        const [major, minor] = SDK_VERSION.split('.').map(Number);
+        const readme = fs.readFileSync(path.join(sdk, 'README.md'), 'utf8');
+        const shipsIn = fs.existsSync(path.join(sdk, 'changes/1310-hint-when.md'))
+            ? `${major}.${(minor ?? 0) + 1}.0`
+            : /^- \*\*([\d.]+)\*\* \([^)]*CHAT-35/m.exec(readme)?.[1];
+        expect(HINT_WHEN_SDK).toBe(shipsIn);
+    });
 });
 
 describe('readRegistryManifest', () => {
