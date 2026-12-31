@@ -457,6 +457,8 @@ Read when you write a walkthrough, a Ref manual or hint text.
   - a warning stands in the last step where the player can still act on it, and doesn't say why: "Fill your bags first" came past the point of no return (EarthBound);
   - ask what shuts the way there on a first visit. Lists, tests and finished saves all had it open, and four of Spyro the Dragon's 28 portals stood behind a
     wall: flood the ground from the start, with each moving piece where it first stands;
+  - search for what shuts, don't guess: a script that follows every way on foot, once for each moment of the story, found a castle nobody had listed
+    (Secret of Mana). Ask of each side quest whether one can get there at the moment it is offered (Final Fantasy IV);
   - what it leaves the player with is what the next one needs: a flower used up the Pikmin the next part takes;
   - a thing that may be done early proves nothing about the steps before it, and a mark that opens or ends a step may be cleared again: search
     for what clears it, and see that the next step's is set first (EarthBound).

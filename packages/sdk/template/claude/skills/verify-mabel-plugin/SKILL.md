@@ -610,12 +610,14 @@ Script the route per game as inputs plus checks, such as "Start until game state
   saves opens the load list elsewhere: take the others out of its index only (Final Fantasy IX, 2026-12-31).
 - **Rehearse a recipe on the emulator's core alone, here, before asking for the PC.** A small host that loads the core with no window or sound plays it up to 36
   times faster than real time. It finds the menus' timing, its state is a second witness for every byte, and the pack's own reader runs over its memory;
-  make the run's starting save there too. A way that works in one rehearsal of several is dropped (EarthBound, Spyro the Dragon, Super Mario RPG, 2026-12-31).
+  make the run's starting save there too. Rehearse a walk with its presses two frames off either
+  way, and let walls stop it, never a tap that must end in a gap: one that passed five times here missed on the PC. A way that works in one rehearsal of
+  several is dropped (EarthBound, Spyro the Dragon, Super Mario RPG, Secret of Mana, 2026-12-31).
 - **What a blind recipe trips on:** the first answer of a choice box is often the refusal, so read the choice in the script; a stranger's save brings its own
   button settings, so take a picture after the first press in a menu and let the recipe try the other button; a scene wants a press at every
   text box; and a turn depends on the walls, so go the way he already looks. Wait for `in_stage` (`wait until`), not for seconds. The recipe's clock starts with
   its own program, so match pictures to reads by what changes in both (Suikoden, Final Fantasy VIII and IX, Spyro the Dragon, 2026-12-31).
-- **Before the PC's turn, start the kit's own program there once with a harmless command,** and have every wait give up on a frozen picture: four starts were refused
+- **Before the PC's turn, start the kit's own program there once with a harmless command,** remove an old "my turn is over" file, and have every wait give up on a frozen picture: four starts were refused
   in 28 seconds by a bundle nobody had loaded. In the run, stand in every screen a player can open: only that shows a menu no source names
   (EarthBound, Pikmin, Breath of Fire IV, 2026-12-31).
 - **A save edited in place starts a run anywhere:** its room, spot and story number changed and its sums made again put each moment under a minute from
@@ -838,6 +840,8 @@ question has never been answered is looked at from that question on, for it is t
   the first stop, read its own settings for that game (Dolphin's `Sys/GameSettings/<id>.ini`), and change one setting a
   run. A start can also stand still by chance (Dolphin: a third of them or more): the script watches the frame count from the first
   second and starts again, and one good run proves no setting. If one core is the cure, start it on that core (`taskset`): moved there later, it froze (Metroid Prime 2, 2026-12-30).
+  Whether our reading does it is settled by the same run with nothing of ours attached, in the first round it freezes: Pikmin froze 4 times of 4
+  without Mabel. Start when the machine is quiet, and write its load in the log (2026-12-31).
 - **A picture of play isn't a loaded game:** a title's film can show the whole display. Ask the memory which place is loaded
   (Metroid Prime 2, 2026-12-30). And a pause that toggles gets out of step: check that the frame count stands still.
 - **The game never starts** (the emulator idles at about 0% CPU): the display or GPU stack is

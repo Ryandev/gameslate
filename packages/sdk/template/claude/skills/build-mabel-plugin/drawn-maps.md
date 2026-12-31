@@ -102,6 +102,12 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
   missing, untextured, black or plain grey. A contact sheet hides a room that is half missing. Write
   the test with the game's first drawn map, gated on the player's files, and have it list the rooms
   over the limit (`plugin/zelda/tools/scenery-archive.test.ts`, mabelguide-shipofharkinian).
+- **Draw your mesh from the game's own camera, beside its screen.** The camera's place and matrix are in memory: one look checks shape, colours, his
+  spot, his facing and the pins, which hours of sheets from above didn't. Do it with the first dump (Spyro 2, 2026-12-31).
+- **Prove a unit over every spot in the game, not by marks that look right:** one table of each spot's height beside its ground's. Super Mario RPG's
+  were read at half size in 18 places, and Spyro 2's faces floated over its ground. A correction that needs exceptions means the reading under it is
+  wrong, and a test where every height is 0 holds none (2026-12-31).
+- **Walk by your own outline in the real program:** where he gets stuck, the outline is wrong (Secret of Mana's slanted edges and cut bushes, 2026-12-31).
 - **Check the height painted, not only that something is.** At every pin, path point and enemy, compare
   the painted ground's height with the floor it stands on: the highest ground that faces up is often a
   roof, and every test passed while roofs and snow covered rooms people walk through
