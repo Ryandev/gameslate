@@ -15,6 +15,8 @@ import { isMabelProcess, logRefused, neverReadNotice } from './never-read.js';
 import { gameOnCommandLine, matchPluginForPid, type NoticeGame } from './process-match.js';
 import { notReadNotice } from './reading-blocks.js';
 import { waitsToRestart } from './restart-wait.js';
+import { openStep } from './open-step.js';
+import type { PluginOpener } from '../plugins/plugin-opener.js';
 import { windowsGameOnCommandLine } from './windows-command-line.js';
 import type { MabelDaemon } from '../server.js';
 
@@ -74,6 +76,7 @@ export class DirectAttach {
     /* sources the player blocked: never opened, only named when their game runs (SETTINGS-75) */
     private blocked: readonly PinnedSource[] = [];
     private lastScanAt = -Infinity;
+    private attaching: Promise<void> | null = null;
     private lastAttachError: string | null = null;
     /* whether the notice up now is this scan's "Launch <game> through Mabel" */
     private launchNoticeShown = false;
@@ -103,6 +106,8 @@ export class DirectAttach {
             hashes: ImageHashes;
             /** Steam's libraries on this PC, for a Windows game's path (SHELL-73) */
             steamLibraries: () => readonly string[];
+            /** the one door to a plugin's code, awaited before a game's memory is opened */
+            opener: PluginOpener;
         },
         private readonly readStat: ReadProcStat = readProcStat,
     ) {}
@@ -332,23 +337,31 @@ export class DirectAttach {
         if (this.enrichInterval.gameId !== gameId) {
             this.enrichInterval = { gameId, ms: ENRICH_SCAN_INTERVAL_MS };
         }
+        /* the plugin's open is awaited, so one attach at a time: the session is there from a later poll */
+        if (this.attaching) return;
         const now = monotonicMs();
         if (now - this.lastScanAt < this.enrichInterval.ms) return;
         this.lastScanAt = now;
         if (this.session) this.close();
-        const attached = this.tryAttach(gameId);
-        this.enrichInterval.ms = attached
-            ? ENRICH_SCAN_INTERVAL_MS
-            : Math.min(this.enrichInterval.ms * 2, ENRICH_MAX_INTERVAL_MS);
+        this.attaching = this.tryAttach(gameId)
+            .then(attached => {
+                this.enrichInterval.ms = attached
+                    ? ENRICH_SCAN_INTERVAL_MS
+                    : Math.min(this.enrichInterval.ms * 2, ENRICH_MAX_INTERVAL_MS);
+            })
+            .finally(() => {
+                this.attaching = null;
+            });
     }
 
-    private tryAttach(gameId: string): boolean {
+    /* never rejects: a failure is logged once and counts as no attach */
+    private async tryAttach(gameId: string): Promise<boolean> {
         try {
             const wrappers = this.daemon.launchWrappers();
             for (const pid of this.ownProcessIds()) {
                 /* only what a connected wrapper launched; anything else is never opened */
                 if (wrapperOf(pid, wrappers, this.readStat) === null) continue;
-                if (this.attachTo(pid, gameId)) return true;
+                if (await this.attachTo(pid, gameId)) return true;
             }
         } catch (e) {
             /* Recovered: usually a plugin bug in createSession; retried every scan, so log each new one once. */
@@ -374,7 +387,7 @@ export class DirectAttach {
     }
 
     /** Whether it attached to `pid`, a descendant of a connected wrapper, as `gameId`. */
-    private attachTo(pid: number, gameId: string): boolean {
+    private async attachTo(pid: number, gameId: string): Promise<boolean> {
         const matched = matchPluginForPid(pid, this.plugins, this.host.hashes);
         /* its path is refused (SETTINGS-531): never opened */
         if (matched.kind !== 'matched') return false;
@@ -382,6 +395,13 @@ export class DirectAttach {
         if (plugin?.gameId !== gameId || waitsToRestart(plugin)) return false;
         const startTime = this.readStat(pid)?.startTime;
         if (startTime === undefined) return false;
+        /* the plugin is opened before the game's memory, then the gate and the process are asked
+         * again (PLUGINLOAD-04) */
+        const step = await openStep(this.host.opener, plugin, {
+            stillAllowed: () => this.plugins.includes(plugin) && !waitsToRestart(plugin),
+            stillTheSame: () => this.readStat(pid)?.startTime === startTime,
+        });
+        if (step !== 'ready') return false;
         const reader = processesOf(currentOs()).openMemory(pid, peExePath);
         if ('refused' in reader) return false;
         let created: ReturnType<typeof openPluginSession>;

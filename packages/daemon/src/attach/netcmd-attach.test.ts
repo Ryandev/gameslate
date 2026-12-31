@@ -9,6 +9,7 @@ import {
     type Platform,
 } from '@mabelguide/sources';
 import { describe, expect, it, vi } from 'vitest';
+import { FakeOpener } from '../testing/fake-opener.js';
 import { allowingDesk } from '../testing/consent.js';
 import { switchedOffSource } from '../testing/switched-off-source.js';
 import type { PinnedSource } from '../config/build-pins.js';
@@ -101,6 +102,7 @@ function attachWith(
         /** whether RetroArch answers VERSION; unset: the platform is faked and nothing is asked */
         answers?: () => boolean;
         source?: PinnedSource;
+        opener?: FakeOpener;
     } = {},
 ) {
     const daemon = fakeDaemon();
@@ -108,6 +110,7 @@ function attachWith(
     const log = vi.fn();
     const attach = new NetcmdAttach(daemon, allowingDesk(), [opts.source ?? plugin], {
         settings: { disc: DISC, port: 55355 },
+        opener: opts.opener ?? new FakeOpener(),
         hashes: new KnownImageHashes(),
         problem: () => null,
         log,
@@ -227,6 +230,7 @@ describe('the attach loop', () => {
         const attachOverNetcmd = vi.fn(() => Promise.resolve(memoryGiving([])));
         const attach = new NetcmdAttach(daemon, allowingDesk(), [pinned], {
             settings: { disc: DISC, port: 55355 },
+            opener: new FakeOpener(),
             hashes: new KnownImageHashes(),
             problem: () => null,
             log: () => {},
@@ -404,5 +408,110 @@ describe('the attach loop', () => {
         const quiet = attachWith(platformFor(() => Promise.resolve(memoryGiving([]))));
         await quiet.tick();
         expect(quiet.log.mock.calls.flat().join('\n')).not.toContain('[WARN]');
+    });
+});
+
+describe('PLUGINLOAD-04: the network-command reader opens the plugin once RetroArch holds the game, before the session', () => {
+    /* the calls in the order they come: the gate asked, the open, RetroArch's memory, the session */
+    function ordered(opener: FakeOpener, calls: string[]) {
+        const source: PinnedSource = {
+            ...plugin,
+            switchedOff: () => {
+                calls.push('gate');
+                return null;
+            },
+            createSession: () => {
+                calls.push('createSession');
+                return { poll: () => null, close: () => {} };
+            },
+        };
+        const memory = memoryGiving([state('a')]);
+        const attachOverNetcmd = () => {
+            calls.push('openMemory');
+            return Promise.resolve(memory);
+        };
+        return { ...attachWith(platformFor(attachOverNetcmd), { source, opener }), memory };
+    }
+
+    it('PLUGINLOAD-04: the plugin is opened once, after RetroArch gives the game and before the session is made', async () => {
+        const calls: string[] = [];
+        const opener = new FakeOpener(() => calls.push('open'));
+        const { tick } = ordered(opener, calls);
+        await tick();
+        expect(opener.asked).toEqual(['p']);
+        const order = calls.filter(c => c !== 'gate');
+        expect(order).toEqual(['openMemory', 'open', 'createSession']);
+        expect(calls.indexOf('gate')).toBeLessThan(calls.indexOf('open'));
+        expect(calls.lastIndexOf('gate')).toBeGreaterThan(calls.indexOf('open'));
+        await tick();
+        await tick();
+        expect(opener.asked).toEqual(['p']);
+    });
+
+    it('PLUGINLOAD-04: RetroArch not holding the game opens no plugin, however many looks', async () => {
+        const opener = new FakeOpener();
+        const { tick } = attachWith(
+            platformFor(() => Promise.resolve(null)),
+            { opener },
+        );
+        for (let i = 0; i < 10; i++) await tick();
+        expect(opener.asked).toEqual([]);
+    });
+
+    it('PLUGINLOAD-04: RetroArch not answering opens no plugin', async () => {
+        const opener = new FakeOpener();
+        const { tick } = attachWith(
+            platformFor(() => Promise.reject(new NetcmdUnansweredError('no reply'))),
+            { opener },
+        );
+        for (let i = 0; i < 5; i++) await tick();
+        expect(opener.asked).toEqual([]);
+    });
+
+    it('PLUGINLOAD-04: an opener that refuses leaves no session made and the memory closed', async () => {
+        const calls: string[] = [];
+        const opener = new FakeOpener(() => {}, true);
+        const { tick, memory, daemon } = ordered(opener, calls);
+        await tick();
+        expect(calls).not.toContain('createSession');
+        expect(memory.closed).toBe(true);
+        expect(daemon.ingestGameState).not.toHaveBeenCalled();
+    });
+
+    it('PLUGINLOAD-04: a plugin switched off while it opens makes no session', async () => {
+        const calls: string[] = [];
+        let off = false;
+        const opener = new FakeOpener(() => (off = true));
+        const source: PinnedSource = {
+            ...plugin,
+            switchedOff: () => (off ? { retryInMs: 60_000 } : null),
+            createSession: () => {
+                calls.push('createSession');
+                return { poll: () => null, close: () => {} };
+            },
+        };
+        const memory = memoryGiving([state('a')]);
+        const { tick } = attachWith(
+            platformFor(() => Promise.resolve(memory)),
+            {
+                source,
+                opener,
+            },
+        );
+        await tick();
+        expect(opener.asked).toEqual(['p']);
+        expect(calls).toEqual([]);
+        expect(memory.closed).toBe(true);
+    });
+
+    it('PLUGINLOAD-04: a look while the open is awaited does not ask again', async () => {
+        const opener = new FakeOpener();
+        const memory = memoryGiving([state('a')]);
+        const { attach } = attachWith(
+            platformFor(() => Promise.resolve(memory)),
+            { opener },
+        );
+        await Promise.all([attach.tick(), attach.tick(), attach.tick()]);
+        expect(opener.asked.length).toBeLessThanOrEqual(1);
     });
 });

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { extractInputs, readsText, runExtractJob } from '../assets/extract-cli.js';
 import { downloadInputsOrReport, publicDownloadCache } from '../assets/downloads.js';
 import type { ConsentDesk } from '../attach/consent-desk.js';
-import { DirectAttach, DIRECT_POLL_MS } from '../attach/direct-attach.js';
+import { type DirectAttach, DIRECT_POLL_MS } from '../attach/direct-attach.js';
 import { daemonLoop } from '../loop-watch.js';
 import { InstallRoutes } from '../install/install-routes.js';
 import { hiddenAtStart, pcProblemHere } from '../install/install-start.js';
@@ -62,6 +62,8 @@ import { wireListChecks } from '../plugin-list/list-wiring.js';
 import type { Tray } from '../tray/tray.js';
 import { startWindowsTray } from '../tray/windows-tray.js';
 import { schedulePluginUpdates } from '../install/update-timers.js';
+import { LoadedPluginOpener } from '../plugins/plugin-opener.js';
+import { gameTitle, newDirectAttach } from './direct-attach-wiring.js';
 
 declare const __MABEL_VERSION__: string | undefined;
 /* injected by the bundle; an unbundled run (tests, tsc output) has no release version */
@@ -110,32 +112,8 @@ function resolveGame(plugins: LoadedPlugins, name: string) {
     return null;
 }
 
-/** The daemon's look at running games; `control` is read only once the daemon runs. */
-function newDirectAttach(
-    daemon: MabelDaemon,
-    control: () => PluginControl,
-    hashes: ImageHashes,
-): DirectAttach {
-    return new DirectAttach(daemon, [], {
-        titleOf: gameId => gameTitle(control().manifests(), gameId),
-        blocksProblem: () => control().gate().problem(),
-        log: line => console.log(line),
-        hashes,
-        steamLibraries: () => gameFolderRoots(os.homedir(), () => {}).steamLibraries,
-    });
-}
-
 const imageHashes = (paths: Paths) =>
     new ImageHashes({ file: paths.imageHashesFile, log: line => console.error(line) });
-
-/* Sources only cover games their manifest lists (the loader refuses others), so a miss is a bug. */
-function gameTitle(plugins: LoadedPlugins['plugins'], gameId: string): string {
-    for (const { manifest } of plugins) {
-        const game = manifest.games.find(g => g.id === gameId);
-        if (game) return game.title;
-    }
-    throw new Error(`no loaded plugin lists the game ${gameId}`);
-}
 
 /* Every fetch the daemon makes for plugins: https, public hosts only, redirects checked. */
 const lookupAll = async (host: string) =>
@@ -327,6 +305,7 @@ async function runWrapped(
          * wrapper goes (SETTINGS-74) */
         plugins: control.gate().switchedOn(),
         gate: wrapperGate(control),
+        opener: new LoadedPluginOpener(() => plugins),
         providers,
         hashes: imageHashes(paths),
         problems,
@@ -417,9 +396,10 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     announceStart({ port: paths.port, daemon, plugins, firstRun }, line => console.log(line));
 
     const hashes = imageHashes(paths);
-    const direct: DirectAttach = newDirectAttach(daemon, () => control, hashes);
+    const { direct, opener } = newDirectAttach(daemon, () => control, hashes, console.log);
     const deps = ownReaderDeps({
         hashes,
+        opener,
         problems: problemLog,
         log: console.log,
         control: () => control,

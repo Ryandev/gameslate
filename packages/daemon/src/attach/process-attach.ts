@@ -14,7 +14,6 @@ import { isNeverRead, type ProblemRecord } from '@mabelguide/sdk';
 import type { PinnedSource } from '../config/build-pins.js';
 import { isPlainWindowsPath } from '../game-folders/windows-rule.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
-import { daemonLoop } from '../loop-watch.js';
 import { logRefused } from './never-read.js';
 import type { FoundVersion } from '../unsupported-version.js';
 import { matchConsole, type PluginMatch } from './process-match.js';
@@ -23,6 +22,9 @@ import { EmulatorQuestion, type EmulatorDesk } from './emulator-question.js';
 import type { EmulatorAccess, OpenEmulator } from './emulator-access.js';
 import type { ReadingNow } from './reading-now.js';
 import { waitsToRestart } from './restart-wait.js';
+import { openStep } from './open-step.js';
+import { messageOf } from './run-process-attach.js';
+import type { PluginOpener } from '../plugins/plugin-opener.js';
 import type { MabelDaemon } from '../server.js';
 
 /*
@@ -70,12 +72,11 @@ interface Streaming {
     failures: number;
 }
 
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
 export class ProcessAttach {
     private streamingNow: Streaming | null = null;
     private readonly opened = new Map<number, OpenEmulator>();
     private lookedAt = -Infinity;
+    private looking = false;
     private notice: string | null = null;
     private noticeFound = false;
     private lastLogged: string | null = null;
@@ -97,6 +98,8 @@ export class ProcessAttach {
             /** why a file every reader depends on can't be used, or null (SETTINGS-367) */
             problem: () => string | null;
             emulators: EmulatorAccess;
+            /** the one door to a plugin's code, awaited before an emulator's memory is opened */
+            opener: PluginOpener;
             log: (line: string) => void;
             now?: () => number;
             platforms?: readonly Platform[];
@@ -143,14 +146,20 @@ export class ProcessAttach {
     }
 
     /** One step: a sample while a game streams, else a look for one. */
-    tick(): void {
+    async tick(): Promise<void> {
         if (this.daemon.hasIpcBridge() || this.daemon.hasUnintroducedWrapper()) {
             return this.wrapperConnected();
         }
         if (this.streamingNow) return this.sample(this.streamingNow);
-        if (this.now() - this.lookedAt < PROCESS_LOOK_MS) return;
+        /* a look awaits the plugin's open: a tick that comes meanwhile does nothing */
+        if (this.looking || this.now() - this.lookedAt < PROCESS_LOOK_MS) return;
         this.lookedAt = this.now();
-        this.look();
+        this.looking = true;
+        try {
+            await this.look();
+        } finally {
+            this.looking = false;
+        }
     }
 
     close(): void {
@@ -168,7 +177,7 @@ export class ProcessAttach {
     }
 
     /* Identifies the disc, then looks for its game in each running emulator. */
-    private look(): void {
+    private async look(): Promise<void> {
         const disc = this.host.disc();
         if ('notice' in disc) {
             this.nothingToAsk();
@@ -198,7 +207,7 @@ export class ProcessAttach {
         if (waitsToRestart(plugin)) return;
         const emulators = this.askedFirst(running);
         const game = { image, plugin, disc: disc.path };
-        if (mayLook) this.lookInEach(emulators, game);
+        if (mayLook) await this.lookInEach(emulators, game);
         else this.say(this.askAbout(emulators, game));
     }
 
@@ -231,7 +240,7 @@ export class ProcessAttach {
     }
 
     /* the game is allowed: looks for it in each emulator, until it streams */
-    private lookInEach(running: readonly ProcessEntry[], game: DiscGame): void {
+    private async lookInEach(running: readonly ProcessEntry[], game: DiscGame): Promise<void> {
         const { gameId } = game.plugin;
         const { buildId } = game.image;
         let detail: string | null = null;
@@ -242,7 +251,7 @@ export class ProcessAttach {
                 detail ??= run.notice;
                 continue;
             }
-            const found = this.lookIn(entry, run, game);
+            const found = await this.lookIn(entry, run, game);
             if (found === 'streaming') return;
             if (found) detail ??= found.notice;
         }
@@ -303,12 +312,25 @@ export class ProcessAttach {
 
     /* Looks for the game in one emulator: streaming once found, else what the player is told
      * about it (null for nothing: still searching, or not this emulator's game). */
-    private lookIn(
+    private async lookIn(
         entry: ProcessEntry,
         run: RunIdentity,
         game: DiscGame,
-    ): 'streaming' | { notice: string } | null {
+    ): Promise<'streaming' | { notice: string } | null> {
         const { image, plugin, disc } = game;
+        /* the plugin is opened before the emulator's memory, then the gate and the run are asked
+         * again (PLUGINLOAD-04) */
+        const step = await openStep(this.host.opener, plugin, {
+            stillAllowed: () =>
+                this.mayLook(plugin, image.buildId) &&
+                !waitsToRestart(plugin) &&
+                !(this.daemon.hasIpcBridge() || this.daemon.hasUnintroducedWrapper()),
+            stillTheSame: () => {
+                const now = this.host.emulators.identify(entry);
+                return !('refused' in now) && now.startTime === run.startTime;
+            },
+        });
+        if (step !== 'ready') return null;
         const emulator = this.openOrRefuse(entry, run);
         if (emulator === null) return null;
         if (typeof emulator === 'string') return { notice: emulator };
@@ -469,32 +491,4 @@ export class ProcessAttach {
     }
 }
 
-/** Runs `attach` every `intervalMs`; returns the stop. */
-export function runProcessAttach(
-    attach: Pick<ProcessAttach, 'tick' | 'close'>,
-    intervalMs: number,
-    log: (line: string) => void = line => console.error(line),
-    what: { said: string; label: string } = {
-        said: "the emulator's memory",
-        label: 'emulator memory read',
-    },
-): () => void {
-    /* the same failure recurs at every look: said once, and again only when it changes */
-    let last: string | null = null;
-    const timer = setInterval(() => {
-        try {
-            daemonLoop.run(what.label, () => attach.tick());
-            last = null;
-        } catch (e) {
-            /* Reported: any failure of the whole tick (a memory read, or a bug in it) is logged once
-             * per distinct message; the next tick tries again */
-            const line = `Reading ${what.said}: ${messageOf(e)}`;
-            if (line !== last) log(line);
-            last = line;
-        }
-    }, intervalMs);
-    return () => {
-        clearInterval(timer);
-        attach.close();
-    };
-}
+export { runProcessAttach } from './run-process-attach.js';

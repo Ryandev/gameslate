@@ -76,6 +76,7 @@ export const SPEC_PREFIXES = [
     'PAIRING',
     'PCSYNC',
     'PLACEHOLDER',
+    'PLUGINLOAD',
     'PLUGINS',
     'PRINCIPLES',
     'QUEST',
