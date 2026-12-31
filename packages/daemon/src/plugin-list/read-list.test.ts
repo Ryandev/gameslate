@@ -50,6 +50,7 @@ function rig() {
         rootKey: root.publicKey,
         dir,
         record,
+        floor: null,
         index: KNOWN_PLUGINS,
         now: () => clock.now,
         ...extra,
@@ -194,11 +195,11 @@ describe('the signed plugin list is read in order (PLUGINS-16)', () => {
         expect(await t.read()).toMatchObject({ kind: 'current', sequence: 3 });
     });
 
-    it('PLUGINS-16: a higher statement serial starts a new count at any sequence', async () => {
+    it('PLUGINS-16: a statement naming a new key starts a new count at any sequence', async () => {
         const t = rig();
         t.publish({ list: listBytes({ sequence: 9 }) });
         await t.read();
-        t.publish({ statementSerial: 2, list: listBytes({ sequence: 1 }) });
+        t.publish({ statementSerial: 2, named: newKey(), list: listBytes({ sequence: 1 }) });
         expect(await t.read()).toMatchObject({ kind: 'current', sequence: 1 });
     });
 
@@ -300,12 +301,14 @@ describe('the highest pair seen is kept (PLUGINS-17)', () => {
         t.publish({ list: listBytes({ sequence: 5 }) });
         await t.read();
         /* a restart: a new record and nothing in memory but the files */
-        const kept = loadKeptList(dir, KNOWN_PLUGINS);
+        const kept = loadKeptList(dir, KNOWN_PLUGINS, t.record);
         expect(kept?.listed.map(l => l.entry.version)).toEqual([NEWER]);
         t.publish({ list: listBytes({ sequence: 4, plugins: [listEntry('50.0.0')] }) });
         const again = updateStatementRecord(path.join(dir, 'update'));
         expect(await t.read({ record: again })).toEqual({ kind: 'old' });
-        expect(loadKeptList(dir, KNOWN_PLUGINS)?.listed.map(l => l.entry.version)).toEqual([NEWER]);
+        expect(
+            loadKeptList(dir, KNOWN_PLUGINS, t.record)?.listed.map(l => l.entry.version),
+        ).toEqual([NEWER]);
     });
 
     it('PLUGINS-17: a state that cannot be read refuses the list, says so and is never reset', async () => {
@@ -315,7 +318,7 @@ describe('the highest pair seen is kept (PLUGINS-17)', () => {
         expect(await t.read()).toEqual({ kind: 'refused', reason: 'state-unreadable' });
         expect(fs.readFileSync(STATE_FILE(), 'utf8')).toBe('{ not json');
         expect(t.net.requests).toEqual([]);
-        expect(() => loadKeptList(dir, KNOWN_PLUGINS)).toThrow();
+        expect(() => loadKeptList(dir, KNOWN_PLUGINS, t.record)).toThrow();
     });
 
     it('PLUGINS-17: a refused list leaves the kept pair and list as they were', async () => {
@@ -329,7 +332,9 @@ describe('the highest pair seen is kept (PLUGINS-17)', () => {
         });
         expect((await t.read()).kind).toBe('refused');
         expect(fs.readFileSync(STATE_FILE(), 'utf8')).toBe(before);
-        expect(loadKeptList(dir, KNOWN_PLUGINS)?.listed.map(l => l.entry.version)).toEqual([NEWER]);
+        expect(
+            loadKeptList(dir, KNOWN_PLUGINS, t.record)?.listed.map(l => l.entry.version),
+        ).toEqual([NEWER]);
     });
 
     it('PLUGINS-17: a kept list that is not the one the state names is not trusted', async () => {
@@ -340,7 +345,7 @@ describe('the highest pair seen is kept (PLUGINS-17)', () => {
             path.join(dir, 'plugin-list.json'),
             listBytes({ plugins: [listEntry('1000.0.0')] }),
         );
-        expect(loadKeptList(dir, KNOWN_PLUGINS)).toBeNull();
+        expect(loadKeptList(dir, KNOWN_PLUGINS, t.record)).toBeNull();
     });
 
     it('PLUGINS-17: the state is written before an entry is read, so an entry that throws still leaves it', async () => {

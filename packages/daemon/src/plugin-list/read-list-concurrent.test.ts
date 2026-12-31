@@ -30,6 +30,7 @@ const NOW = Date.parse('2026-12-31T12:00:00Z');
 const stateOf = (sequence: number, bytes: Buffer) => ({
     format: 1 as const,
     statementSerial: 1,
+    releaseKeyId: '0123456789abcdef',
     sequence,
     sha256: sha256Hex(bytes),
     checkedAt: NOW,
@@ -84,6 +85,7 @@ describe('one check at a time (PLUGINS-17)', () => {
             fetch,
             rootKey: root.publicKey,
             dir,
+            floor: null,
             record: updateStatementRecord(path.join(dir, 'update')),
             index: KNOWN_PLUGINS,
             now: () => NOW,

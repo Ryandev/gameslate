@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { CREDIT_FOR_MAX, plainTextProblem } from '@mabelguide/sdk';
+import {
+    contractProblemOfRaw,
+    CREDIT_FOR_MAX,
+    minSdkProblemOfRaw,
+    plainTextProblem,
+    PluginIdSchema,
+} from '@mabelguide/sdk';
 import { BUNDLE_MAX_BYTES } from '../install/fetch-plugin.js';
 import {
     KnownEntryFieldsSchema,
@@ -30,6 +36,22 @@ export const MAX_SMALL_BYTES = 4 * 1024;
 /** What the player may be shown of a plugin's own words (the security design's table). */
 export const MAX_SHOWN_CHARS = 120;
 const MAX_LIST_PLUGINS = 200;
+/* an id is read before any entry check, and a skipped one is reported: its length is bounded here */
+const MAX_ID_CHARS = 64;
+/** PLUGINS-19: a list expires 60 days after it was issued, never later. */
+export const MAX_LIST_LIFE_MS = 60 * 24 * 60 * 60 * 1000;
+/** How far ahead of this PC's clock a list's `issuedAt` may be (clocks differ by minutes; a day
+ * is room for a wrong time zone, not for a list made to outlive its 60 days). */
+export const ISSUED_AHEAD_TOLERANCE_MS = 24 * 60 * 60 * 1000;
+
+/** Why a list's dates can't be right, or null: it lives longer than PLUGINS-19's 60 days, or
+ * was issued well after this PC's clock. */
+export function listDatesProblem(list: { issuedAt: string; expires: string }, nowMs: number) {
+    const issued = Date.parse(list.issuedAt);
+    if (Date.parse(list.expires) - issued > MAX_LIST_LIFE_MS) return 'lives past 60 days';
+    if (issued > nowMs + ISSUED_AHEAD_TOLERANCE_MS) return 'issued in the future';
+    return null;
+}
 
 const InstantSchema = z
     .string()
@@ -43,7 +65,9 @@ export const ListEnvelopeSchema = z
         sequence: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
         issuedAt: InstantSchema,
         expires: InstantSchema,
-        plugins: z.array(z.object({ id: z.string() }).passthrough()).max(MAX_LIST_PLUGINS),
+        plugins: z
+            .array(z.object({ id: PluginIdSchema.max(MAX_ID_CHARS) }).passthrough())
+            .max(MAX_LIST_PLUGINS),
     })
     .strict()
     .refine(l => new Set(l.plugins.map(p => p.id)).size === l.plugins.length, 'each plugin once');
@@ -56,7 +80,8 @@ const ListEntrySchema = KnownEntryFieldsSchema.extend({
     .refine(namesItsOwnRelease, OWN_RELEASE_MESSAGE);
 
 /** Why one entry is not used (the list itself is still the current one). */
-export type EntrySkip = 'unknown-plugin' | 'bad-entry' | 'bad-text';
+export type EntrySkip =
+    'unknown-plugin' | 'needs-newer-mabel' | 'other-contract' | 'bad-entry' | 'bad-text';
 
 /** Every string of an entry the player would be shown, which the plugin wrote (hostile text);
  * the permission lines are the core's, built from these words. */
@@ -104,6 +129,14 @@ export function readEntry(
 ): EntryRead {
     const pin = pins.get(id);
     if (pin === undefined) return { kind: 'skipped', id, reason: 'unknown-plugin' };
+    /* before the schema, as an install does: a plugin that needs a newer Mabel usually carries
+     * a key this core's strict manifest schema doesn't know */
+    const manifest =
+        typeof raw === 'object' && raw !== null && 'manifest' in raw ? raw.manifest : null;
+    if (minSdkProblemOfRaw(manifest) !== null)
+        return { kind: 'skipped', id, reason: 'needs-newer-mabel' };
+    if (contractProblemOfRaw(manifest) !== null)
+        return { kind: 'skipped', id, reason: 'other-contract' };
     const parsed = ListEntrySchema.safeParse(raw);
     if (!parsed.success) return { kind: 'skipped', id, reason: 'bad-entry' };
     const { size, ...fields } = parsed.data;

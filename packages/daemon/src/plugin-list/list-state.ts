@@ -2,15 +2,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { Sha256Schema } from '@mabelguide/sdk';
-import { sha256Hex, type SeenStatement } from '../updates/signed-files.js';
-import { readUpdateState, writeUpdateState } from '../updates/update-state.js';
+import { sha256Hex } from '../updates/signed-files.js';
 
 /*
  * What the PC keeps of the plugin list (PLUGINS-17): the highest (statement serial, sequence)
- * seen with that list's sha256, and the last verified list's own bytes beside it. Written to a new
- * file and renamed, so a power cut leaves the old or the new. A state that can't be read throws
- * and is never reset by itself (fail-loud.md).
+ * seen with that list's sha256 and the fingerprint of the release key that signed it, and the
+ * last verified list's own bytes beside it. Written to a new file and renamed, so a power cut
+ * leaves the old or the new. A state that can't be read throws and is never reset by itself
+ * (fail-loud.md); a write the disk refuses throws `ListStateUnwritable`.
  */
+
+export { updateStatementRecord, type StatementRecord } from '../updates/statement-record.js';
 
 const STATE_FILE = 'plugin-list-state.json';
 const KEPT_FILE = 'plugin-list.json';
@@ -19,12 +21,17 @@ export const ListStateSchema = z
     .object({
         format: z.literal(1),
         statementSerial: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+        /** the fingerprint of the release key that signed the list (never the key) */
+        releaseKeyId: z.string().regex(/^[0-9a-f]{16}$/),
         sequence: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
         sha256: Sha256Schema,
         checkedAt: z.number().int().nonnegative(),
     })
     .strict();
 export type ListState = z.infer<typeof ListStateSchema>;
+
+/** The disk refused a write of the list or its state. */
+export class ListStateUnwritable extends Error {}
 
 function writeAtomic(file: string, data: string | Buffer): void {
     const temp = `${file}.new`;
@@ -55,18 +62,30 @@ export function readListState(dir: string): ListState | null {
 /** Keeps `bytes` (a list that passed every check) and the state naming it: the list first, the
  * state last, so the state never names a list that isn't on disk. */
 export function keepList(dir: string, bytes: Buffer, state: ListState): void {
-    fs.mkdirSync(dir, { recursive: true });
-    writeAtomic(path.join(dir, KEPT_FILE), bytes);
-    writeAtomic(
-        path.join(dir, STATE_FILE),
-        `${JSON.stringify(ListStateSchema.parse(state), null, 2)}\n`,
-    );
+    const text = `${JSON.stringify(ListStateSchema.parse(state), null, 2)}\n`;
+    try {
+        fs.mkdirSync(dir, { recursive: true });
+        writeAtomic(path.join(dir, KEPT_FILE), bytes);
+        writeAtomic(path.join(dir, STATE_FILE), text);
+    } catch (e) {
+        throw new ListStateUnwritable('the plugin list was not written', { cause: e });
+    }
+}
+
+/** Where `next` stands against `stored`: below 0 is older, 0 the same pair, above 0 newer.
+ * The statement's serial never goes down, whatever the key. Under one key the count goes on
+ * by sequence, so a re-issued statement for the same key doesn't let an older list back;
+ * under another key a new count starts at any sequence (PLUGINS-16). */
+export function pairOrder(stored: ListState, next: ListState): number {
+    if (next.statementSerial < stored.statementSerial) return -1;
+    if (next.releaseKeyId !== stored.releaseKeyId) return 1;
+    return next.sequence - stored.sequence;
 }
 
 /** Keeps `bytes` unless the state on disk now (read here, not earlier) holds a higher pair, or the
  * same pair with other bytes (PLUGINS-16, 17): so two checks that read the state before their
  * fetches can't put an older list back. Reads and writes with no await between. Throws when the
- * state can't be read. */
+ * state can't be read or written. */
 export function keepListIfNotLower(
     dir: string,
     bytes: Buffer,
@@ -74,8 +93,7 @@ export function keepListIfNotLower(
 ): 'kept' | 'old' | 'conflict' {
     const stored = readListState(dir);
     if (stored !== null) {
-        const order =
-            state.statementSerial - stored.statementSerial || state.sequence - stored.sequence;
+        const order = pairOrder(stored, state);
         if (order < 0) return 'old';
         if (order === 0 && stored.sha256 !== state.sha256) return 'conflict';
     }
@@ -94,23 +112,4 @@ export function readKeptBytes(dir: string, state: ListState): Buffer | null {
         throw e;
     }
     return sha256Hex(bytes) === state.sha256 ? bytes : null;
-}
-
-/** The newest key statement either road has verified, shared by the updater and the list
- * (PLUGINS-14): the record in update/state.json. */
-export interface StatementRecord {
-    seen(): SeenStatement | null;
-    raise(statement: SeenStatement): void;
-}
-
-export function updateStatementRecord(updateDir: string): StatementRecord {
-    return {
-        seen: () => readUpdateState(updateDir).statement,
-        raise(statement) {
-            const state = readUpdateState(updateDir);
-            const held = state.statement;
-            if (held && held.serial >= statement.serial) return;
-            writeUpdateState(updateDir, { ...state, statement });
-        },
-    };
 }

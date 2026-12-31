@@ -540,8 +540,17 @@ no list, or a list that fails a check, nothing changes and every install works a
   the release key; the product; `expires` by this PC's clock (a list past it is refused);
   (statement serial, `sequence`) against the stored pair: **lower is refused; the same pair with the
   same bytes is the current list, accepted again** (so an update waiting for its game still installs
-  at the next check); the same pair with other bytes is refused; a higher pair is accepted, and a
-  higher statement serial starts a new count at any `sequence`; each entry's shape. An entry is used
+  at the next check); the same pair with other bytes is refused; a higher pair is accepted; **the
+  statement's serial never goes down, whatever the key, and the count of `sequence` goes on under
+  one release key: a statement re-issued for the same key lets no older list back, a statement that
+  names another key starts a new count at any `sequence`** (the lead's decision on PR 1271, 2026-12-31,
+  replacing "a higher statement serial starts a new count"); each entry's shape. A list whose
+  `expires` is more than 60 days after its `issuedAt`, or whose `issuedAt` is more than a day ahead
+  of this PC's clock, is refused as another shape. **A kept list is offered only while the newest
+  statement either road verified names the key that signed it** (its fingerprint, never the key, is
+  kept beside the pair): after a statement that names another key or none, nothing of it is
+  offered and its plugins don't count as pinned (PLUGINS-22) until a good list names them again;
+  a renewal for the same key keeps it. An entry is used
   only when its version is **higher than the core's index pin and higher than the installed
   version** (the list can never lower a pin), and the zip still has to match its sha256, its
   manifest and its permissions as for any index install (SETTINGS-92). (the maintainer, 2026-12-25,
@@ -553,7 +562,19 @@ no list, or a list that fails a check, nothing changes and every install works a
   list is kept beside it so that its entries stay known after a restart. A list below the pair is
   refused after a restart too: that is what stops an old list being put back. A state file that
   can't be read refuses the list and says so, and is never reset by itself (`fail-loud.md`). A
-  fresh PC has none: the first list seen sets it. A removed plugin installed again gets the version
+  fresh PC has none: the first list seen sets it. **The shared record of the newest statement is a
+  file of its own** (`statement.json`, never inside the updater's `update/`), read when either road
+  checks and only ever raised, so the updater's whole-state saves of `state.json` (which keeps its
+  shape for older builds) can't put an older statement back; the record, the list's state and its
+  files are all read before any request, and a damaged one, or a write the disk refuses, is an
+  outcome in the core's words (`state-unreadable`, `state-unwritable`), never a throw. A list
+  entry that needs a newer Mabel (`minSdk`, or another plugin contract) is read as such before the
+  manifest's shape, so a key this core doesn't know doesn't make it "malformed". A list and its
+  signature that straddle a publish are fetched once more before the list is refused. The last
+  check's time and outcome (what makes an expired or old list asked for once a day, not at every
+  start) are kept by whatever schedules checks (PLUGINS-21) in a file of its own, never in this
+  state; `listCheckDue` reads a time ahead of the clock as due. The updater is given the same record
+  (`UpdaterOptions.record`) by whatever wires both; left out, it keeps only `state.json`. A removed plugin installed again gets the version
   then published: the list's if it has a verified higher one, else the core's pin. (the maintainer,
   2026-12-25, #547)
 - _PLUGINS-18 (not built: #547) Who may start the job, and what the number is. The job starts from a
