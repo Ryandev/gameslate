@@ -11,6 +11,9 @@ const RELOADED_KEY = 'mabel-strict-reload';
 const servedPolicy = (): string | null =>
     document.querySelector('meta[name="mabel-policy"]')?.getAttribute('content') ?? null;
 
+/** Whether this page was served the policy that frames no guide at all. */
+export const isStrictPage = (): boolean => servedPolicy() === 'strict';
+
 /** Reloads the page once when it is paired (a paired device or the primary device) on a strict page.
  * `reload` is the page's own reload; a test passes its own. */
 export function useReloadOnStrictPage(
@@ -18,7 +21,7 @@ export function useReloadOnStrictPage(
     reload: () => void = () => window.location.reload(),
 ): void {
     useEffect(() => {
-        if (servedPolicy() !== 'strict') {
+        if (!isStrictPage()) {
             /* a page that got the guides' policy: a later claim may reload once more */
             sessionStorage.removeItem(RELOADED_KEY);
             return;

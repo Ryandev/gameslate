@@ -6,6 +6,7 @@ import {
     ringOverlapProblems,
     ringProblems,
     ringReach,
+    unmetSubjects,
 } from '../tools/ui-check-ring-judge.mjs';
 
 /* STEAMENTRY-03: the judge of tools/ui-check-ring.mjs fails, on made-up measurements, a ring that
@@ -104,7 +105,8 @@ describe('ui-check-ring: the colours Settings draws the ring in', () => {
 });
 
 describe('ui-check-ring: a ring stays clear of the words beside its control', () => {
-    /* the yellow bar on a phone: a 156 x 16 link at the end of a sentence, as the Thinkpad measured */
+    /* a link at the end of a sentence on a phone, 156 x 16, as the Thinkpad measured it in the old
+     * yellow bar: the shape the check judges, now met on the no-game page's games-list link */
     const link = { left: 100, top: 40, right: 256, bottom: 56 };
     const words = { left: 14, top: 40, right: 98, bottom: 56 };
     const wrapped = { left: 14, top: 58, right: 60, bottom: 74 };
@@ -112,10 +114,10 @@ describe('ui-check-ring: a ring stays clear of the words beside its control', ()
         const reach = ringReach({ outlineOffset: 3, outlineWidth: 3, shadowSpread: 9 });
         expect(reach).toBe(9);
         const out = ringOverlapProblems([
-            { name: 'How to set up Mabel', box: link, reach, texts: [words, wrapped] },
+            { name: 'the games link', box: link, reach, texts: [words, wrapped] },
         ]);
         expect(out).toHaveLength(1);
-        expect(out[0]).toContain('How to set up Mabel');
+        expect(out[0]).toContain('the games link');
     });
     it('STEAMENTRY-03: passes a ring drawn inside the box, which reaches nothing', () => {
         const reach = ringReach({ outlineOffset: -3, outlineWidth: 3, shadowSpread: 0 });
@@ -169,5 +171,59 @@ describe('ui-check-ring: how a banner link draws its ring', () => {
         expect(
             ringProblems([control('banner link', ['rgb(13, 13, 12)'], [['rgb(255, 255, 255)']])]),
         ).toEqual([]);
+    });
+    it('SHELL-76: the ring rule that draws the dark ring and its band covers the no-game page for a keyboard and for the ring check', () => {
+        const css = readFileSync(
+            new URL('../packages/web/src/panels/settings-shell.css', import.meta.url),
+            'utf8',
+        );
+        expect(css).toContain('html .no-game-page :focus-visible,');
+        /* the ring check measures every page through the pad's data-input (tools/ui-check-ring.mjs), so the page needs the rule to be measured */
+        expect(css).toContain("html[data-input='pad'] .no-game-page :focus,");
+    });
+});
+
+describe('ui-check-ring: the subjects the run must have met', () => {
+    const required = [
+        {
+            what: "the bar's Settings → Plugins button",
+            fragment: 'button.text-link-btn "Settings → Plugins"',
+        },
+        { what: 'the games-list link', fragment: 'a.no-game-link' },
+    ];
+    it('STEAMENTRY-03: fails a run that measured the games link but not the bar’s button, which stands in a sentence, and names it', () => {
+        const out = unmetSubjects(
+            [{ name: 'the no-game page: a.no-game-link "mabelguide"' }],
+            required,
+        );
+        expect(out).toHaveLength(1);
+        expect(out[0]).toContain('Settings → Plugins');
+        expect(out[0]).toContain('never met its subject');
+    });
+    it('STEAMENTRY-03: passes when every subject was measured, and fails when nothing was', () => {
+        expect(
+            unmetSubjects(
+                [
+                    { name: 'x: button.text-link-btn "Settings → Plugins"' },
+                    { name: 'x: a.no-game-link "mabelguide"' },
+                ],
+                required,
+            ),
+        ).toEqual([]);
+        expect(unmetSubjects([], required)).toHaveLength(2);
+    });
+    it('STEAMENTRY-03: the no-game page’s run requires the bar’s button, the games link, the step buttons, Copy and the two under Still stuck', () => {
+        const src = readFileSync('tools/ui-check-ring.mjs', 'utf8');
+        for (const fragment of [
+            'button.text-link-btn "Settings → Plugins"',
+            'a.no-game-link',
+            '"Show Windows Steps"',
+            'no-game-copy',
+            '"Ask on Discord"',
+            '"Report a problem"',
+        ])
+            expect(src).toContain(fragment);
+        /* and the plugin list is answered empty, or the bar has no button to measure */
+        expect(src).toContain("page.route('**/api/plugins'");
     });
 });

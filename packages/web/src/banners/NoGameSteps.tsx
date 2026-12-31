@@ -1,14 +1,11 @@
 import type { PairingView } from '@mabelguide/sdk';
 import type { AppModel } from '../hooks/useAppModel.js';
-import { CopyButton } from '../panels/CopyButton.js';
-import { usePcOs, startsByItself, type PcRead } from '../hooks/usePcOs.js';
+import { usePcOs } from '../hooks/usePcOs.js';
 import { ConnectCard, useCardAsk } from '../panels/ConnectCard.js';
+import { NoGameMark } from './NoGameMark.js';
+import { NoGameQuestions } from './NoGameQuestions.js';
 
-/* FIRSTRUN-31: where no Windows program is listed, what does work there; null elsewhere */
-const emulatorStep = (read: PcRead | undefined): string | null =>
-    read?.pcOs === 'windows' && read.windowsGames !== true
-        ? 'Start a PlayStation game in RetroArch or DuckStation. The first time, Mabel asks to read it.'
-        : null;
+export { STEAM_LAUNCH_LINE } from './NoGameQuestions.js';
 
 /** A game is running that the PC does not read, so the steps to start one are not for it
  * (FIRSTRUN-27): the PC says so by the line under the bar, which is how it tells Never, a blocked
@@ -17,37 +14,19 @@ const emulatorStep = (read: PcRead | undefined): string | null =>
 export const gameRunsUnread = (live: AppModel['live']): boolean =>
     live.unsupportedGame !== null || live.readingStopped !== null;
 
-/** Steam's launch options for a game Mabel reads (SHELL-71): the daemon's `STEAM_LAUNCH_OPTION`
- * and docs/install-linux-manual.md say the same, and tests/steam-launch-option.test.ts holds them. */
-export const STEAM_LAUNCH_LINE = '~/.local/bin/mabel run -- %command%';
-
-/** The line to paste into Steam, with a Copy button: the clipboard is written on the tap alone, and
- * nothing is sent. */
-function LaunchLine() {
-    return (
-        <p className="no-game-steps-launch" data-launch-line="">
-            In Steam, set the game&apos;s launch options to{' '}
-            <code className="no-game-steps-launch-line">{STEAM_LAUNCH_LINE}</code>{' '}
-            <CopyButton text={STEAM_LAUNCH_LINE} className="no-game-steps-copy" />
-        </p>
-    );
-}
-
 /**
- * The page's body while no game is live (SHELL-57): the next steps, under the banner's message
- * (SHELL-25), so the Map is never an empty page under one line. The last game's title is the
- * pack's own text and is drawn as text.
+ * The page's body while no game is live (SHELL-57): what it is waiting for, three questions that
+ * open in place, and the small Connect button on the PC's own page (FIRSTRUN-01).
  */
 export function NoGameSteps(props: {
-    lastPlayed: string | null;
     /** who this page is to the PC: the Connect card is its own (FIRSTRUN-01); none until it says */
     pairing?: PairingView | undefined;
     /** the screens that are not on the PC (`null` until the PC says) */
     away?: number | null;
     recheck?: () => void;
-    /** the link to the PC is live: when it goes live the PC is asked what it is (SHELL-58) */
+    /** the link to the PC is live: when it goes live the PC is asked what it is (SHELL-59) */
     live?: boolean;
-    /** a game is running and waits for an answer: its own line says so, not these steps (SHELL-60) */
+    /** a game is running and waits for an answer: its own line says so, not this page (SHELL-60) */
     asked?: boolean;
     /** the game allowed and read, whose first data is on its way: the banner says so (FIRSTRUN-22) */
     reading?: boolean;
@@ -55,34 +34,25 @@ export function NoGameSteps(props: {
      * banner says so, and the steps to start a game are not for it (FIRSTRUN-27) */
     running?: boolean;
 }) {
-    const { lastPlayed, live = true, asked = false } = props;
+    const { live = true, asked = false } = props;
     /* the tray's ask (FIRSTRUN-04): the whole card, and why a turn-on was refused */
     const ask = useCardAsk();
     const pc = usePcOs(live);
-    const found = startsByItself(pc);
-    const emulator = emulatorStep(pc);
-    const such = lastPlayed ? `, such as ${lastPlayed}` : '';
     if (asked || props.reading === true || props.running === true)
         return <main className="fm-main no-game-steps" />;
     return (
-        <main className="fm-main no-game-steps">
-            <h2 className="no-game-steps-title">Nothing to show yet</h2>
-            <ol className="no-game-steps-list">
-                <li>
-                    {emulator ??
-                        (found
-                            ? `On your PC, start a game Mabel supports${such}. The first time, it asks to read it.`
-                            : `On your PC, start a game through Mabel${such}.`)}
-                </li>
-                <li>Keep this page open: it switches to the game by itself.</li>
-                <li>The Map then shows where you are, with the other pages beside it.</li>
-            </ol>
-            {/* SHELL-71: only where the PC says it is not Windows */}
-            {pc?.pcOs === 'other' && <LaunchLine />}
+        <main className="fm-main no-game-steps no-game-page">
+            <div className="no-game-head">
+                <NoGameMark />
+                <h2 className="no-game-steps-title">Ready when you are</h2>
+                <p className="no-game-sub">Start a game and it&apos;ll appear here.</p>
+            </div>
+            <NoGameQuestions pc={pc} />
             {/* FIRSTRUN-01: where a first-time player sees it, before any game */}
             <ConnectCard
                 pairing={props.pairing}
                 away={props.away ?? null}
+                small
                 full={ask.asked}
                 told={ask.problem}
                 {...(props.recheck ? { recheck: props.recheck } : {})}

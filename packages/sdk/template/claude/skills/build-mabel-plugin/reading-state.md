@@ -364,3 +364,5 @@ Read before you write the decoder: phases, menus, stale values, saves and what t
   Map's corner for some seconds (Spyro 2). A shared save has the same gap: parts named only as an area loads read 0 of 30 on the screen before it (Pikmin, 2026-12-31).
 - **Two ids alike prove nothing about their order, nor one save a list:** a weapon and an armour were both 32, and a list of names had grown in the next save. Compare records and
   saves whose bytes differ (Breath of Fire IV, 2026-12-31).
+- **In the first run with control, compare HP in the middle of a fight, look at the place on the winnings page and open the menu:** a fight can keep
+  its own copy, and no source named the menu's mode (Breath of Fire IV, 2026-12-31).

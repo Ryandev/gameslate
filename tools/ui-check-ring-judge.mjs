@@ -129,3 +129,17 @@ export function ringOverlapProblems(controls) {
     }
     return problems;
 }
+
+/**
+ * The subjects a run must have measured, each a fragment of a measured control's name: a check that
+ * never met one of them proved nothing about it (the bar's "Settings → Plugins" button stands in a
+ * sentence, so it is what shows that a ring covers no neighbouring word; the games link stands alone).
+ * @param {readonly { name: string }[]} measured
+ * @param {readonly { what: string, fragment: string }[]} required
+ * @returns {string[]} one line for each subject not met, which fails the run
+ */
+export function unmetSubjects(measured, required) {
+    return required
+        .filter(r => !measured.some(m => m.name.includes(r.fragment)))
+        .map(r => `the ring check never met its subject: ${r.what} was not measured`);
+}

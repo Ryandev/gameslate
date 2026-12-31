@@ -27,7 +27,8 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (PADREF-01 to 11 
 - **PADREF-06** A button with several uses shows its plain use and a count ("+2 more"). (The
   count and the plain use are PADREF-13.)
 - **PADREF-07** Uses follow the spoiler level and `revealWhen` as their entries do: a move not
-  learnt is neither shown nor counted, whichever level.
+  learnt is neither shown nor counted, whichever level. A move that waits only for an item is
+  PADREF-100's.
 - **PADREF-08** An entry with several sets of moves (Sonic Unleashed by day and by night) gets a
   switch above the pad, its buttons wrapping on a phone. Which entries are one set is PADREF-25:
   entries under a section's `pad` merge onto one pad; an entry naming its own `pad` is a set of its
@@ -107,8 +108,9 @@ data and the joins (PADREF-12 to 22); the drawing is the web's (PADREF-01 to 11 
   takes three relics); a move with another way is another row. The pack check refuses an item the
   catalogue lacks, as an entry's `needs`. A row with `needs` is no button's plain use (PADREF-38).
 - **PADREF-34** A row takes `revealWhen`, a condition, as an entry does: until it holds the row is
-  withheld, neither shown nor counted nor on its button (PADREF-07), whichever the spoiler level. The text list of an entry's rows holds it back too (the web drops
-  a row whose `revealWhen` is unmet or unknown).
+  withheld, neither shown nor counted nor on its button (PADREF-07), whichever the spoiler level,
+  but for a row that waits only for its own `needs` (PADREF-100). The text list of an entry's rows holds it back too (the web drops
+  a row whose `revealWhen` is unmet or unknown), one with `needs` as well: the list has no place to say them.
   The pack check reads it like any condition. `padUses` takes a view of each row for it.
 - **PADREF-35** A row takes `also`: 1 to 4 plain needs that are not collected things ("a shield in
   that hand", "MP", "deep water"), each 1 to 40 characters. They are always shown and never a
@@ -159,7 +161,8 @@ views), so a manual's Controls page embeds it as it is.
 - **PADREF-42** A row with three needs is one use, not three; its `also` words are chips of their
   own beside the items, shown whatever the level and whatever the items show.
 - **PADREF-43** A row's `revealWhen` is read as the page reads any reveal: it holds the row back
-  unless it is met, whatever the level, and unknown never reveals. A row held back is not in the
+  unless it is met, whatever the level, and unknown never reveals; a row that waits only for its own
+  `needs` is PADREF-100's. A row held back is not in the
   box, the count ("+1 more") or the plain use, and a set whose every row is held back draws no pad.
 - **PADREF-44** A use's `sequence` is drawn with the arrows spells use (`Sequence`) ahead of its
   button's name; `forward`, `back`, `up-forward`, `down-forward`, `up-back`, `down-back` are
@@ -171,7 +174,7 @@ views), so a manual's Controls page embeds it as it is.
   entry's title ("On foot", "As a bat"), and a tap swaps the pad and its uses.
 - **PADREF-47** The page names a need by the item's spoiler view: found or revealed is shown; the
   level "everything" shows it; otherwise "?" (unknown is shown, as for any find). A row's reveal
-  that is unknown or unmet holds the row back.
+  that is unknown or unmet holds the row back, but as PADREF-100 has it.
 - **PADREF-48** The drawn pad and its box on a phone (390 px) keep every tap area at 44 px, the
   labels at 14 px and the need chips readable (4.5:1), proven offline on the built page
   (`tools/ui-check-pad.mjs`).
@@ -342,3 +345,23 @@ views), so a manual's Controls page embeds it as it is.
   Why: the maintainer's iPad (iPadOS 16.7) showed the PlayStation and Xbox controllers without the
   outline of their middle, where these two had flat curves and the N64's had none; no engine here
   leaves it out (2026-12-28).
+
+## A button that waits for an item
+
+- **PADREF-100** A row with `needs` whose `revealWhen` isn't met, and would be with those items held,
+  waits for them alone. At the level "everything" it is drawn whole, on its button and in the box,
+  and each of its needs is named, one known not to be held with the words "not found yet" on its
+  chip. An item that isn't read isn't called missing. Any use with `needs` says so on its chips.
+  _(the maintainer, 2026-12-31: "ref->controls has question marks over controls even with spoilers
+  set to everything")_
+- **PADREF-101** Below "everything" such a row is held back, and a button it is pressed with that has
+  no other use shown says "?" once, however many rows wait on it; two buttons that share a line (the
+  N64's left and right C) are one here. Its box says "L1 takes something you
+  haven't found yet." The page holds no id, name or label of the row or of what it needs, even one
+  the player revealed elsewhere. A button that already does something gets no "?" and no count. With
+  the inventory not read nothing is said, for "not found yet" isn't known.
+- **PADREF-102** A reveal that holds more than the needs (a story flag, a spell not cast yet, a hero
+  who isn't the one played) holds the row back at every level until that part is met, with no "?" to
+  tell of it. A pack whose buttons no item wakes for one hero says so in the row's `revealWhen`.
+- **PADREF-103** A row with `needs` whose reveal is met only while they are missing is a pack's own "?"
+  (Castlevania's, before PADREF-101): it is never drawn, since the page's own takes its place.

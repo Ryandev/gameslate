@@ -330,7 +330,8 @@ function firstRows(
             body: (
                 <PluginsPage
                     api={props.plugins}
-                    gameId={props.gameId}
+                    /* the last game's id stays after it is closed: only a running one is "Playing" */
+                    gameId={props.isGameRunning ? props.gameId : null}
                     mayChange={mayChange}
                     {...consentOf(props)}
                 />

@@ -299,8 +299,9 @@ function stillTold(told: string | null | undefined, on: boolean, pressed: boolea
 }
 
 /** What the PC's page offers a player: the button with what it does said first, or, once pressed
- * (or while the network is on already), the code. Once a device has been paired, the empty page
- * offers a small button that opens it (`full` is the tray's ask and the pop-up: always whole). */
+ * (or while the network is on already), the code. The empty page offers a small button that opens
+ * it (`small`; so does any page once a device is paired), and the whole card says what the press
+ * does before it is pressed (`full` is the tray's ask and the pop-up: always whole). */
 function PcCard(props: {
     pairing: PairingView | undefined;
     /** the screens that are not on the PC (`null` until the PC says) */
@@ -308,6 +309,8 @@ function PcCard(props: {
     /** why the PC could not turn the network on when it was asked (the tray's choice) */
     told?: string | null;
     full?: boolean;
+    /** the small button first, whether or not a device is paired (FIRSTRUN-01) */
+    small?: boolean;
     /** reads who this page is again, after a press the PC refused (a reset under an open page) */
     recheck?: () => void;
     /** where the card sits over a page that is not its own (a game is showing): a way to close it */
@@ -335,7 +338,7 @@ function PcCard(props: {
     }, [noMain, refused, standing]);
     if (done || standing !== 'pc') return null;
     const paired = props.pairing?.asker === 'pc' && props.pairing.devices.length > 0;
-    if (paired && props.full !== true && !opened)
+    if ((paired || props.small === true) && props.full !== true && !opened)
         return (
             <button
                 type="button"

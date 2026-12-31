@@ -17,7 +17,7 @@ import {
     MAX_FILE_PATTERNS,
     MAX_FOLDER_CHARS,
 } from './files.js';
-import { guard } from '../guard.js';
+import { DISC_REGION_FIELDS, DISC_REGION_SDK, discRegionIssues } from './disc-regions.js';
 import { BuildVersionSchema } from '../unsupported-version.js';
 
 /*
@@ -426,6 +426,7 @@ export const PluginManifestSchema = z
                                 "a game's build ids are unique",
                             )
                             .optional(),
+                        ...DISC_REGION_FIELDS,
                     })
                     /* a misspelt key (`download`) is refused, not dropped with what it declared */
                     .strict(),
@@ -492,6 +493,9 @@ export const PluginManifestSchema = z
                 path: ['minSdk'],
             });
         sha1sNeedTheirSdk(m, ctx);
+        discRegionIssues(m.games, atLeast(m.minSdk, DISC_REGION_SDK)).forEach(issue =>
+            ctx.addIssue({ code: 'custom', ...issue }),
+        );
         const pinsGameCode = m.games.some(g => g.builds?.some(b => b.gameCodeSha1 !== undefined));
         if (pinsGameCode && !atLeast(m.minSdk, GAME_CODE_SDK))
             ctx.addIssue({
@@ -571,27 +575,4 @@ function buildKindProblem(
         : `built for plugin contract ${sdkApi}, this core speaks ${SDK_API}`;
 }
 
-/** How the core matches a build (SETTINGS-48): a program by its build id; an image by its
- * header id and sha1. */
-export type BuildPin =
-    | { kind: 'program'; gameCodeSha1?: readonly string[] }
-    | { kind: 'image'; sha1s: readonly string[] };
-
-export function buildPin(build: GameBuild): BuildPin {
-    switch (build.kind) {
-        case 'program':
-            return {
-                kind: 'program',
-                ...(build.gameCodeSha1 ? { gameCodeSha1: build.gameCodeSha1 } : {}),
-            };
-        case 'image': {
-            /* GameBuildSchema refuses an image build with neither */
-            const sha1s = build.sha1s ?? (build.sha1 === undefined ? undefined : [build.sha1]);
-            guard(sha1s !== undefined, `image build ${build.id} has no sha1`);
-            return { kind: 'image', sha1s };
-        }
-        case undefined:
-            /* the manifest's own check (buildKindProblem) refuses a build that says no kind */
-            throw new TypeError(`build ${build.id} says no kind`);
-    }
-}
+export { buildPin, type BuildPin } from './build-pin.js';

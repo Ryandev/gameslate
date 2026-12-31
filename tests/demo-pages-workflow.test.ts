@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
@@ -16,6 +17,13 @@ const MAIN_ONLY = "github.ref == 'refs/heads/main'";
    and on a pull request (DEMO-49) */
 const MAIN_OR_MANUAL =
     "github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'";
+
+/* a Release run goes on only when it was a pushed tag's and passed (SITE-52) */
+const NOT_A_REHEARSAL =
+    "github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v'))";
+/* the jobs every other one needs, so a skipped one skips them all */
+const FIRST = `(${NOT_A_REHEARSAL}) && (${MAIN_OR_MANUAL})`;
+const AFTER_A_RELEASE = { workflows: ['Release'], types: ['completed'] };
 
 /* the text the page is not made from: a pull request that changes nothing else skips the run */
 const TEXT = ['docs/**', '.claude/**', 'AGENTS.md', 'CLAUDE.md', 'PRINCIPLES.md', 'README.md'];
@@ -41,20 +49,41 @@ interface Workflow {
     jobs?: Record<string, Job>;
 }
 
+function stepProblems(name: string, job: Job): string[] {
+    const found: string[] = [];
+    for (const step of job.steps ?? []) {
+        if (step.uses && !PINNED_ACTION.test(step.uses)) {
+            found.push(`${step.uses} is not pinned by a full sha`);
+        }
+        /* the run's own commit: after a release that is main's, never the tag's */
+        if (
+            step.uses?.startsWith('actions/checkout@') &&
+            Object.keys(step.with ?? {}).join() !== 'persist-credentials'
+        ) {
+            found.push(`job ${name} checks out something named`);
+        }
+        /* a pushed tag's name, a fork's branch: read by an `if`, never by a step */
+        if (JSON.stringify(step).includes('github.event.')) {
+            found.push(`job ${name} hands a step what an event said`);
+        }
+    }
+    return found;
+}
+
 function jobProblems(name: string, job: Job): string[] {
     const found: string[] = [];
-    const wanted = name === 'package' || name === 'deploy' ? MAIN_ONLY : MAIN_OR_MANUAL;
+    const wanted =
+        name === 'package' || name === 'deploy'
+            ? MAIN_ONLY
+            : name === 'engine' || name === 'plugin'
+              ? FIRST
+              : MAIN_OR_MANUAL;
     if (job.if !== wanted) found.push(`job ${name} does not run only where it should (${wanted})`);
     const expected = name === 'deploy' ? { pages: 'write', 'id-token': 'write' } : undefined;
     if (JSON.stringify(job.permissions) !== JSON.stringify(expected)) {
         found.push(`job ${name} has permissions ${JSON.stringify(job.permissions)}`);
     }
-    for (const step of job.steps ?? []) {
-        if (step.uses && !PINNED_ACTION.test(step.uses)) {
-            found.push(`${step.uses} is not pinned by a full sha`);
-        }
-    }
-    return found;
+    return [...found, ...stepProblems(name, job)];
 }
 
 /** What is wrong with a Pages workflow's text, by the rules of DEMO-11 (empty when none). */
@@ -64,11 +93,17 @@ function problems(source: string): string[] {
     const on = wf.on as Record<string, unknown> | undefined;
     if (
         JSON.stringify(Object.keys(on ?? {}).sort()) !==
-        '["pull_request","push","workflow_dispatch"]'
+        '["pull_request","push","workflow_dispatch","workflow_run"]'
     ) {
         found.push(`triggers are ${Object.keys(on ?? {}).join(', ')}`);
     }
-    if (JSON.stringify(on?.push) !== '{"branches":["main"]}') found.push('push is not main only');
+    for (const [trigger, wanted] of [
+        ['workflow_run', AFTER_A_RELEASE],
+        ['push', { branches: ['main'] }],
+    ] as const) {
+        if (JSON.stringify(on?.[trigger]) !== JSON.stringify(wanted))
+            found.push(`${trigger} is not ${JSON.stringify(wanted)}`);
+    }
     if (JSON.stringify(wf.permissions) !== '{"contents":"read"}') {
         found.push('default permissions are not contents: read');
     }
@@ -161,11 +196,19 @@ describe('the demo page workflow', () => {
                 ),
         ],
         [
-            'a workflow_run trigger',
+            'a run after another workflow than Release',
+            (t: string) => t.replace('workflows: [Release]', 'workflows: [Release, CI]'),
+        ],
+        [
+            'a run after a rehearsal of the release',
+            (t: string) => t.replace(`if: (${NOT_A_REHEARSAL}) && `, 'if: '),
+        ],
+        [
+            'the released tag checked out',
             (t: string) =>
                 t.replace(
-                    '  workflow_dispatch:\n',
-                    '  workflow_dispatch:\n  workflow_run:\n    workflows: [CI]\n',
+                    '          persist-credentials: false\n',
+                    '          persist-credentials: false\n          ref: ${{ github.event.workflow_run.head_branch }}\n',
                 ),
         ],
         [
@@ -219,6 +262,67 @@ describe('the demo page workflow', () => {
         /* evaluated as GitHub would: main gets 'pages', any other ref its own */
         expect(group).toContain("github.ref == 'refs/heads/main' && 'pages'");
         expect(group).toContain("format('pages-{0}', github.ref)");
+    });
+
+    /* what GitHub would do with an event: the expressions are JavaScript's but for `format` */
+    const asGitHub = (expression: string, github: unknown): unknown =>
+        runInNewContext(expression.replace(/^\$\{\{|\}\}$/g, ''), {
+            github,
+            startsWith: (a: string, b: string) => a.startsWith(b),
+            format: (f: string, x: unknown) => f.replace('{0}', String(x)),
+        });
+    const main = { ref: 'refs/heads/main', run_id: 7 };
+    const after = (conclusion: string, event: string, head_branch: string) => ({
+        ...main,
+        event_name: 'workflow_run',
+        event: { workflow_run: { conclusion, event, head_branch } },
+    });
+
+    it.each([
+        ['a release that came out', after('success', 'push', 'v2.6.0'), 'pages', true],
+        ['a release that failed', after('failure', 'push', 'v2.6.0'), 'pages-none-7', false],
+        ['a release turned down', after('cancelled', 'push', 'v2.6.0'), 'pages-none-7', false],
+        ['a rehearsal on main', after('success', 'push', 'main'), 'pages-none-7', false],
+        ['a pull request’s', after('success', 'pull_request', 'v9'), 'pages-none-7', false],
+        ['a push to main', { ...main, event_name: 'push', event: {} }, 'pages', true],
+    ])(
+        'SITE-52: %s: whether it publishes, and never in a waiting deploy’s place',
+        (_what, github, group, runs) => {
+            const wf = parse(text) as Workflow;
+            expect(asGitHub(String(wf.concurrency?.group), github)).toBe(group);
+            for (const job of ['engine', 'plugin'])
+                expect(asGitHub(wf.jobs?.[job]?.if ?? '', github), job).toBe(runs);
+            /* a job whose needed one was skipped is skipped, unless its own `if` asks for a status */
+            for (const [job, needs] of [
+                ['build', ['engine', 'plugin']],
+                ['check', 'build'],
+                ['package', ['build', 'check']],
+                ['deploy', 'package'],
+            ] as const) {
+                expect(wf.jobs?.[job]?.needs).toEqual(needs);
+                expect(wf.jobs?.[job]?.if).not.toMatch(/always|failure|cancelled/);
+            }
+        },
+    );
+
+    it('SITE-52: what main publishes is told which release is out before it is built, and a pull request’s asks nothing', () => {
+        const { build } = (parse(text) as Workflow).jobs ?? {};
+        const asks = stepNaming(build, 'tools/site/released.mjs');
+        const ready = stepNaming(build, 'tools/site/ready.mjs');
+        const page = stepNaming(build, 'yarn build:demo');
+        expect(asks).toMatchObject({ id: 'released', if: MAIN_ONLY });
+        expect(asks).not.toHaveProperty('continue-on-error');
+        expect(asks?.at).toBeLessThan(ready?.at ?? -1);
+        expect(ready?.at).toBeLessThan(page?.at ?? -1);
+        const handed = {
+            MABEL_SITE_RELEASE: '${{ steps.released.outputs.version }}',
+            MABEL_SITE_SUPPORT: '${{ steps.released.outputs.support }}',
+        };
+        expect(ready?.env).toMatchObject(handed);
+        expect(page?.env).toMatchObject({
+            ...handed,
+            MABEL_SITE_PUBLISH: "${{ github.ref == 'refs/heads/main' && '1' || '' }}",
+        });
     });
 
     it('DEMO-23: the plugin is built in its own read-only job, its four files cross and are checked against PINNED before the page is built', () => {
@@ -397,7 +501,7 @@ describe('the demo page workflow', () => {
         expect(problems(text)).toEqual([]);
         const wf = parse(text) as Workflow;
         expect(wf.on).toMatchObject({ pull_request: ON_PULL_REQUEST });
-        expect(text).not.toMatch(/pull_request_target|workflow_run/);
+        expect(text).not.toMatch(/pull_request_target/);
         for (const name of ['engine', 'plugin', 'build', 'check']) {
             expect(wf.jobs?.[name]?.if).toContain("github.event_name == 'pull_request'");
             expect(wf.jobs?.[name]?.permissions).toBeUndefined();

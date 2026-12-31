@@ -83,7 +83,8 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
 
 ## Proof
 
-- **Draw every map on the disc small, on one sheet, the first day, then look at each large before writing a test.** The sheet shows flat green, blue or yellow where
+- **Draw every map on the disc small, on one sheet, the first day, then look at each large before writing a test.** Make the sheet again after the last
+  fix: a scene's own copy of a place, and a place's old doors after the story has changed it, pass every test too. The sheet shows flat green, blue or yellow where
   a script switches a tile (under a door or a lamp), left-over rooms and a whole kind drawn wrong (Final Fantasy VII, Breath of Fire IV); it hid a door from another camera on Final Fantasy VIII's classroom wall. So
   have the code list each place that took a fallback, and look at those large. With several discs, try each: the last one can number its files
   differently (2026-12-31).

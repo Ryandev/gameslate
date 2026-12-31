@@ -68,19 +68,17 @@ const iconLink = ([name, label, href]) =>
 const barLinks = up => [
     ['discord', 'Discord', DISCORD_URL],
     ['github', 'GitHub', REPO_URL],
-    ['install', 'Install', `${up}#install`],
+    ['install', `Get ${esc(NAME)}`, `${up}#get`],
     ['help', 'Help', `${up}#help`],
     ['report', 'Report a problem', ISSUES_URL],
 ];
-const footLinks = up =>
-    barLinks(up).map(l => (l[0] === 'install' ? ['install', 'Download', RELEASES_URL] : l));
 const links = (list, label) => `<nav aria-label="${label}">${list.map(iconLink).join('')}</nav>`;
 
 export const siteHeader = up =>
     `<header class="w"><a class="fb" href="${up || './'}"><img src="${up}icon.svg" alt="" width="28" height="28">${esc(NAME)}</a>${links(barLinks(up), 'Links')}</header>`;
 
 export const siteFooter = up =>
-    `<footer><div class="w"><span class="fb"><img src="${up}icon.svg" alt="" width="28" height="28">${esc(NAME)}</span><p>Not made or endorsed by any game’s publisher. Maps are built from your own copy of the game.</p>${links(footLinks(up), 'More links')}</div></footer>`;
+    `<footer><div class="w"><span class="fb"><img src="${up}icon.svg" alt="" width="28" height="28">${esc(NAME)}</span><p>Not made or endorsed by any game’s publisher. Maps are built from your own copy of the game.</p>${links(barLinks(up), 'More links')}</div></footer>`;
 
 /**
  * A whole page. `up` is the way to the site's root ('' there, '../' in a folder); `body` is all of

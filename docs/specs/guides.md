@@ -65,6 +65,23 @@ headers); the AI chat never reads a guide; nothing is bundled or committed.
   the policy the next page load is served with (GUIDES-06), and every list, save and removal
   answer carries `frameOrigins`, what the page may frame now, because a page already open keeps
   the policy it was served with. _(#29)_
+- **GUIDES-20** On the screen where a guide was just added, when the page's policy doesn't allow its
+  site yet, Mabel loads itself again, by itself, and comes back on that guide's page, in front of
+  Settings if that was open; the rest is as any reload leaves it (SHELL-64). It remembers the guide's
+  id alone, in the tab's `sessionStorage`, for that one load. A site already allowed (a second guide of
+  it), one that refuses to be shown (GUIDES-14) and an add that failed load nothing. An add answered after
+  its box was closed (Cancel, Escape, a press outside) only lists the guide: nothing loads or comes in
+  front, and a box opened since keeps what is typed in it. While something
+  is half done (SHELL-65: a chat answer arriving, a message or a note not sent) it doesn't load by itself, and the guide's page has GUIDES-22's
+  button. _(the maintainer, 2026-12-31: "I also tried the add guide feature and it works but I needed
+  to close & reopen mabel for it?")_
+- **GUIDES-21** It can't loop: only an add loads the page by itself, never anything the page finds as it
+  opens. If the site still isn't allowed after the load, the guide's page has GUIDES-22's button.
+- **GUIDES-22** A guide's page whose site the page's policy doesn't allow yet (another open screen, which
+  never loads under somebody's hands) says "Mabel has to load again to show this guide." over a
+  button, "Show it here", that does what GUIDES-20 does, and Open in browser. A Chat message typed and
+  not sent is kept in the tab for that one load too, and is back in its box after it. It is a button, never
+  underlined text: only what opens the browser is underlined.
 
 - **GUIDES-11** The header's last tabs, after the panels, are the game's guides: each the site's
   icon the PC kept (GUIDES-12) or, without one, the name's first letter on a tile, named for the
