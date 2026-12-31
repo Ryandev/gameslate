@@ -21,6 +21,10 @@ import {
     readJson,
     namesIn,
     removeStale,
+    WriteGate,
+    type ListsGap,
+    binaryAt,
+    earlierFormat,
 } from './asset-writer-files.js';
 
 /*
@@ -45,6 +49,7 @@ export interface ImageEncoders {
     webp: { encode(img: Rgba, quality: number | 'lossless'): Uint8Array } | null;
 }
 
+export type { ListsGap } from './asset-writer-files.js';
 export const ASSETS_MANIFEST = 'assets-manifest.json';
 export const MANIFEST = 'manifest.json';
 
@@ -182,6 +187,8 @@ export class AssetWriter {
     private earlier: LocalManifest['locations'] | undefined;
     /** the asset index an earlier run left (the Python renderer writes one too) */
     private readonly before: unknown;
+    /** when the lists may next be written while parts land (ASSETS-71) */
+    private readonly gate: WriteGate;
     /** the game's image format: what this run's code wrote (MAP-117), null until it writes an image */
     private imageFormat: ImageFormat | null = null;
     /** the format an earlier run left: what the index says only when this run wrote no image */
@@ -204,25 +211,21 @@ export class AssetWriter {
         private readonly store: AssetStore,
         gameId: string,
         private readonly encoders: ImageEncoders,
+        /** the least time between two writes of the lists; none by default (every part is listed as
+         * it lands), the daemon passes one (ASSETS-71) */
+        listsGap?: ListsGap,
     ) {
+        this.gate = new WriteGate(listsGap);
         const dirs = ['maps', 'navs', 'meshes', 'notes', 'labels', ...Object.values(IMAGE_FOLDERS)];
         store.makeFolders(dirs);
         this.before = readJson(store, ASSETS_MANIFEST);
         this.lists.sources.add(gameId);
-        this.earlierImageFormat = this.earlierFormat();
+        this.earlierImageFormat = earlierFormat(this.before, IMAGE_LISTS);
     }
 
     /** The format this run's code writes, once it has written an image (MAP-117, MAP-118). */
     get writtenFormat(): ImageFormat | null {
         return this.imageFormat;
-    }
-
-    /* An index without imageExt means WebP (the web app's default) if it lists any images. */
-    private earlierFormat(): ImageFormat | null {
-        const b = this.before;
-        const ext = typeof b === 'object' && b !== null && 'imageExt' in b ? b.imageExt : null;
-        if (ext === 'png' || ext === 'webp') return ext;
-        return IMAGE_LISTS.some(key => namesIn(b, key).length > 0) ? 'webp' : null;
     }
 
     /**
@@ -242,8 +245,9 @@ export class AssetWriter {
         this.imageFormat = format;
         const files = [...new Set(writes.flatMap(write => write()))].sort();
         /* listed as it lands, not at the end: the Map draws this place while the rest build
-         * (MAP-52); `finish` stays the complete write */
-        this.writeIndexes({ complete: false });
+         * (MAP-52), at most once a second so 300 parts ending together don't write the whole
+         * list 300 times (ASSETS-71); `flush` and `finish` write what was held back */
+        if (this.gate.landed()) this.flush();
         return { files, index: indexOfOutputs(outputs) };
     }
 
@@ -303,6 +307,20 @@ export class AssetWriter {
     }
 
     /**
+     * Writes the lists of the parts landed since they were last written (ASSETS-72): a build that
+     * stops, cancelled or failed, calls it so a restart finds every part that finished.
+     */
+    flush(): void {
+        /* the manifest it returns is for `finish`'s caller; a flush has none to hand it to */
+        if (this.gate.pending) void this.writeIndexes({ complete: false });
+    }
+
+    /** ms until the lists held back are due, or null when none are held back (ASSETS-73) */
+    heldBackMs(): number | null {
+        return this.gate.pending ? this.gate.waitMs() : null;
+    }
+
+    /**
      * Writes the index files for good. A complete run lists exactly what the plugin's current
      * assets built or kept, so renamed and dropped assets leave the index; a cancelled one adds to
      * what the earlier index had. Returns the locations manifest it wrote.
@@ -354,7 +372,7 @@ export class AssetWriter {
             locations: Object.fromEntries(locations),
             ...(shared.length ? { sharedLayers: shared } : {}),
         });
-        this.store.writeAtomic(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
+        this.store.writeAtomic(MANIFEST, `${JSON.stringify(manifest)}\n`);
         /* an earlier index in the other format names files this run's index cannot reach */
         const keepsEarlier =
             !complete &&
@@ -379,7 +397,9 @@ export class AssetWriter {
         );
         /* with no images anywhere, no extension: the web app's default stands */
         const assets = { ...lists, ...(format ? { imageExt: format } : {}) };
-        this.store.writeAtomic(ASSETS_MANIFEST, `${JSON.stringify(assets, null, 2)}\n`);
+        this.store.writeAtomic(ASSETS_MANIFEST, `${JSON.stringify(assets)}\n`);
+        /* only after both writes: a throw above leaves the lists due, for the next flush */
+        this.gate.wrote();
         return manifest;
     }
 
@@ -420,12 +440,6 @@ export class AssetWriter {
         return this.encoders.webp.encode(img, 'lossless' in enc ? 'lossless' : enc.quality);
     }
 
-    private binary(binaries: readonly Uint8Array[], index: number): Uint8Array {
-        const data = binaries[index];
-        guard(data, `output refers to missing data ${index}`);
-        return data;
-    }
-
     /* a floorplan's SVG and, when it has heights, their file beside it (MAP-76); the plugin's
      * bytes are refused with the reason, nothing of this asset written (MAP-73) */
     private floorplanWrite(
@@ -433,7 +447,7 @@ export class AssetWriter {
         binaries: readonly Uint8Array[],
     ): () => string[] {
         const svg = floorplanToSvg(o.drawing);
-        const heights = o.drawing.heights ? this.binary(binaries, o.drawing.heights.data) : null;
+        const heights = o.drawing.heights ? binaryAt(binaries, o.drawing.heights.data) : null;
         const problem = heights && heightsProblem(heights);
         guard(!problem, `${o.id}: heights are ${problem}`);
         return () => {
@@ -469,7 +483,7 @@ export class AssetWriter {
                 };
             }
             case 'mesh': {
-                const data = this.binary(binaries, o.data);
+                const data = binaryAt(binaries, o.data);
                 const problem = meshProblem(data);
                 guard(!problem, `${o.id}: mesh is ${problem}`);
                 const { format: ext, inAsset } = atlasOf(o, all, format);
@@ -501,7 +515,7 @@ export class AssetWriter {
                     return [`labels/${o.id}.json`];
                 };
             case 'image': {
-                const pixels = this.binary(binaries, o.pixels);
+                const pixels = binaryAt(binaries, o.pixels);
                 guard(
                     pixels.length === o.width * o.height * 4,
                     `${o.id}: ${o.width}×${o.height} image with ${pixels.length} bytes`,

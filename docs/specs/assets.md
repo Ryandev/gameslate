@@ -43,6 +43,25 @@ and other programs' (a virus scanner, a backup).
   full) is not tried again and fails as it did, at once.
 - **ASSETS-63** The build's manifest files (`manifest.json` and the assets list) are written
   through that replace.
+- **ASSETS-70** The build's manifest files (`manifest.json` and the assets list) are written
+  compact, with no indenting, and a page or the daemon reads an older indented file and a compact
+  one alike. The sdk's writer lists every part as it lands unless it is given a gap, so the demo
+  in the browser, which never finishes its session, lists each part as before. (#1235)
+- **ASSETS-71** While parts finish, the daemon's build writes those two files at most once a
+  second, by the monotonic clock, the first part's write at once (the Map draws a place while the
+  rest build, MAP-52); parts finishing in between are written with the next write. (#1235)
+- **ASSETS-72** The files are always written whole at the end of a build and when one stops
+  (cancelled or failed), so a build stopped midway lists every part finished before the stop, and a
+  restarted build skips them. A write that fails leaves the files due, not written. A process
+  killed outright loses at most the last second of listed parts: their stamps are saved, but a
+  restart counts a part as built only once its places are listed, so it builds them again. (#1235)
+- **ASSETS-73** A part whose write was held back by that gap is listed when the gap ends, by one
+  timer armed for it, even if no part follows; the timer never keeps Mabel running and is
+  cleared when the build ends. (#1235)
+- **ASSETS-74** An open page is told of a part's places only once the lists that name them are
+  written: after the write that lists the part, or the trailing write that ends the gap, never
+  when the part lands while its write is held back. So the page's last word after a build's
+  parts comes after the list holding every one of them. (#1235)
 - **ASSETS-64** Every other place the daemon replaces a file that is sent to a page or stays open
   while Mabel runs (the build's stamps and downloads, the problem log, the saved picture hashes, a
   plugin's install state and its folders) goes through it too; a test lists every other way the
