@@ -18,7 +18,7 @@
     "@mabelguide/sources": "workspace:^",
     "debug": "^4",
     "quickjs-emscripten-core": "0.31.0",
-    "ws": "^8.18.0",
+    "ws": "^8.23.4",
     "zod": "^3.24.1"
   },
   "devDependencies": {
