@@ -371,6 +371,15 @@ describe('MAP-627: the corner names the floor when a place’s other floors are 
         expect(r.container.textContent).not.toMatch(/\d+ (more|other|floors)/);
     });
 
+    it('a floor named as its place says the name once, and one that begins with it is not prefixed again', () => {
+        const same = topBar(floorsNamed('Laboratory'), true);
+        expect(same.container.querySelector('.map-place-caption')?.textContent).toBe('Laboratory');
+        const begins = topBar(floorsNamed('laboratory, east side'), true);
+        expect(begins.container.querySelector('.map-place-caption')?.textContent).toBe(
+            'laboratory, east side',
+        );
+    });
+
     it('a place with one floor says only its name (MAP-09)', () => {
         const r = topBar(floorsNamed('Laboratory - B4'), false);
         expect(r.container.querySelector('.map-place-caption')?.textContent).toBe('Laboratory');

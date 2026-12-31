@@ -174,6 +174,16 @@ function PlateRoomKept({ viewed }: { viewed: Place['viewed'] }) {
     );
 }
 
+/* the place and the floor shown: a floor named as its place says it once, and one that begins with
+ * the place's name is said as it is, so no name reads twice (MAP-627) */
+function heldBackCaption(place: string, floor: string): string {
+    const same = (a: string, b: string) =>
+        a.localeCompare(b, undefined, { sensitivity: 'accent' }) === 0;
+    if (same(floor, place)) return place;
+    if (same(floor.slice(0, place.length), place)) return floor;
+    return `${place}, ${floor}`;
+}
+
 /* the level above the floor shown, where the pack gives levels and the buttons are there to sit over
  * it (MAP-37); else the place's own name, a lone floor's only name on the map; when the buttons are
  * missing because the other floors are held back, the floor shown beside the place, as text (MAP-627) */
@@ -188,7 +198,7 @@ function captionTitleOf(
     }
     if (!hasFloorButtons && props.otherFloorsHeldBack && shown) {
         const label = floorButtonLabels([shown], props.place.title)[0];
-        if (label) return `${props.place.title}, ${label}`;
+        if (label) return heldBackCaption(props.place.title, label);
     }
     return props.place.title;
 }
