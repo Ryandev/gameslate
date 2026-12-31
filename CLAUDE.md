@@ -43,7 +43,7 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
    stale?
 3. Game-specific behaviour goes in a plugin repo (`../mabelguide-n64`, `-idtech1`, `-perfectdark`,
    `-timesplitters2`, `-shipofharkinian`, `-ps1`, `-ps3`, `-xbox360`, `-blasphemous`,
-   `-hollow-knight`, `-twilight-princess`) and nowhere else, registry data included
+   `-hollow-knight`, `-twilight-princess`, `-snes`) and nowhere else, registry data included
    (`plugin/registry/games/<id>/`). Shared code reads behaviour from the pack. ESLint flags
    game-id literals in the core.
 
