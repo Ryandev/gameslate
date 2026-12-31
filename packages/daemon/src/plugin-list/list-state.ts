@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { Sha256Schema } from '@mabelguide/sdk';
+import { replaceFile } from '../config/replace-file.js';
 import { sha256Hex } from '../updates/signed-files.js';
 
 /*
@@ -42,7 +43,7 @@ function writeAtomic(file: string, data: string | Buffer): void {
     } finally {
         fs.closeSync(fd);
     }
-    fs.renameSync(temp, file);
+    replaceFile(temp, file);
 }
 
 const isMissing = (e: unknown): boolean => e instanceof Error && 'code' in e && e.code === 'ENOENT';

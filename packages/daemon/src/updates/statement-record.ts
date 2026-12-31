@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { Sha256Schema } from '@mabelguide/sdk';
+import { replaceFile } from '../config/replace-file.js';
 import type { SeenStatement } from './signed-files.js';
 import { readUpdateState } from './update-state.js';
 
@@ -72,7 +73,7 @@ function writeFile(file: string, statement: RecordedStatement): void {
         } finally {
             fs.closeSync(fd);
         }
-        fs.renameSync(temp, file);
+        replaceFile(temp, file);
     } catch (e) {
         throw new StatementRecordUnwritable('the statement record was not written', { cause: e });
     }
