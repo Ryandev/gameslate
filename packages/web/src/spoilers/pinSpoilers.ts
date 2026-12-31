@@ -21,7 +21,7 @@ import {
     type PinRule,
     type SpoilerView,
 } from '@mabelguide/sdk';
-import { getLandmarkDoneState, isDonePlace } from '../ai/llm.js';
+import { getLandmarkDoneState } from '../ai/llm.js';
 import { isStillAPlace } from '../map/pinDone.js';
 import type { SpoilerScope } from './spoiler-scope.js';
 
@@ -65,10 +65,12 @@ function pinFound(lm: MapLandmark, c: PinSpoilerContext) {
     return findable ? 'unmet' : 'none';
 }
 
-/* Whether the pin is found as far as its cell goes: found, and not just a place the game ticked. */
+/* Whether the pin stays with a cell the level leaves out (MAP-99): only the player's own tick keeps
+ * it. What the game ticked goes with its room, so a pack that ticks a pin in a room the Map
+ * doesn't draw leaves no tick standing in the empty (#1197). */
 function foundForCell(lm: MapLandmark, c: PinSpoilerContext): boolean {
     const done = getLandmarkDoneState(lm, c.state, c.manualDoneForGame, c.pinRules);
-    return pinFound(lm, c) === 'met' && !isDonePlace(lm, done, c.pinCategories);
+    return done.manual && pinFound(lm, c) === 'met';
 }
 
 /* MAP-511: a pin that opens a place is in that place's area unless it names another, so it is a

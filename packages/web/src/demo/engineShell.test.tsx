@@ -231,6 +231,7 @@ describe("the engine frame's script", () => {
         ['KeyA', 'Comma', 188],
         ['KeyD', 'Period', 190],
         ['KeyE', 'Space', 32],
+        ['Space', 'ControlLeft', 17],
     ])(
         'DEMO-31: %s is passed to the engine as %s, and its release lets go',
         (from, to, keyCode) => {
@@ -247,7 +248,7 @@ describe("the engine frame's script", () => {
     );
 
     it("DEMO-31: the keys the engine reads itself are left to it (kept from scrolling the page), and the script's own keys are not translated again", () => {
-        for (const code of ['ArrowUp', 'ControlLeft', 'Space', 'Digit3', 'ShiftLeft', 'Escape']) {
+        for (const code of ['ArrowUp', 'Digit3', 'ShiftLeft', 'Escape']) {
             const e = trusted('keydown', code);
             document.dispatchEvent(e);
             expect(e.defaultPrevented).toBe(true);
@@ -269,14 +270,14 @@ describe("the engine frame's script", () => {
         expect(posted.at(-1)).toEqual({ type: 'mabel-demo:focus', focused: true });
     });
 
-    it('DEMO-31: the raw W, S, A, D and E never reach the engine (only what they stand for does)', () => {
+    it('DEMO-31: the raw W, S, A, D, E, Space and Ctrl never reach the engine (only what they stand for does)', () => {
         const raw: string[] = [];
         const spy = (e: KeyboardEvent) => {
             if (Reflect.get(e, 'mabelSent') !== true) raw.push(e.code);
         };
         /* added after the script's own capture listener on window: it must have stopped them */
         document.addEventListener('keydown', spy);
-        for (const code of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyE'])
+        for (const code of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyE', 'Space', 'ControlLeft'])
             document.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
         document.removeEventListener('keydown', spy);
         expect(raw).toEqual([]);

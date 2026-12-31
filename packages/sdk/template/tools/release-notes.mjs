@@ -7,7 +7,7 @@
  * The same file is the core's `tools/release-notes.mjs` and the plugin template's; the template
  * test fails when they differ. Node built-ins only: the core's signing job loads it.
  */
-import { privateIn, visible } from './release-private.mjs';
+import { MAX_LINE_CHARS, privateIn, visible } from './release-private.mjs';
 
 export const MAX_BULLETS = 5;
 /* GitHub cuts a longer release title */
@@ -23,7 +23,8 @@ const LABELS = [
 /* names are game or area ids, or paths: none holds a space, so the first ": " ends them */
 const LEFT_OUT = /^Left out: ([\w./-]+(?:, [\w./-]+)*): (.+)$/;
 
-/* a line indented under another carries it on */
+/* a line indented under another carries it on; one over the limit is kept to its first
+ * characters and marked, so no pattern reads it and nothing builds up (RELPAGE-05) */
 function joinedLines(text) {
     const lines = [];
     text.replace(/\r\n/g, '\n')
@@ -31,11 +32,20 @@ function joinedLines(text) {
         .forEach((raw, i) => {
             const last = lines.at(-1);
             const line = visible(raw).trimEnd();
-            if (/^ {2,}\S/.test(line) && last?.text) last.text += ` ${line.trim()}`;
-            else lines.push({ text: line, at: i + 1 });
+            if (/^ {2,}\S/.test(line) && (last?.text || last?.long)) {
+                if (!last.long) last.text += ` ${line.trim()}`;
+            } else lines.push({ text: line, at: i + 1 });
+            const now = lines.at(-1);
+            if (now.text.length > MAX_LINE_CHARS) {
+                now.text = '';
+                now.long = true;
+            }
         });
-    return lines.filter(l => l.text);
+    return lines.filter(l => l.text || l.long);
 }
+
+const tooLong = at =>
+    new Error(`line ${at} is too long to check (over ${MAX_LINE_CHARS} characters)`);
 
 /* a line that names one thing: the title, a heading, a bullet or a "Left out" */
 function readLine(notes, text) {
@@ -55,10 +65,13 @@ function readLine(notes, text) {
  */
 export function parseNotes(text) {
     const lines = joinedLines(text);
-    const title = /^# (.+)$/.exec(lines.shift()?.text ?? '');
+    const first = lines.shift();
+    if (first?.long) throw tooLong(first.at);
+    const title = /^# (.+)$/.exec(first?.text ?? '');
     if (!title) throw new Error('the notes start with "# <what is new in one line>"');
     const notes = { title: title[1].trim(), sections: [], leftOut: [] };
-    for (const { text: line, at } of lines) {
+    for (const { text: line, at, long } of lines) {
+        if (long) throw tooLong(at);
         const label = LABELS.find(([, shape]) => shape.test(line));
         if (label) {
             const [key, shape] = label;
@@ -81,8 +94,17 @@ const publicTexts = notes => [
     ...notes.sections.flatMap(s => s.bullets),
 ];
 
+/* a number after a noun a player knows ("Player #1") is a place in a list, not a ticket */
+const ORDINAL_NOUNS =
+    'player|slot|track|level|stage|round|lap|cup|disc|disk|save|file|channel|port|controller|pad|rank|place|position|world|chapter|mission|act|part|number|no';
+/* after such a noun only a small number is a place: "part #1155" is a ticket */
+const TICKET = new RegExp(`(?<!\\b(?:${ORDINAL_NOUNS})\\s)#\\d|#\\d{3,}|\\bGH-\\d`, 'i');
+
+const SITE = /:\/\/|\bwww\.|\b[\w-]+\.(?:com|org|net|io|dev|gg)\b/i;
+const PATH = /\b[\w-]+\.[a-z]{2,}\/\w/;
+
 const NOT_FOR_PLAYERS = [
-    ['a ticket number', /#\d|\bGH-\d/],
+    ['a ticket number', TICKET],
     [
         'a file name',
         /\b[\w-]+\.(?:[cm]?[jt]sx?|json|md|ya?ml|toml|sh|css|html|py|wasm|cpp|hpp|cc|cs|rs|go|lua|java|glsl|hlsl|frag|vert)\b|\b(?:plugin|packages|tools|docs|src)\/\w/,
@@ -95,8 +117,12 @@ const NOT_FOR_PLAYERS = [
     ],
     ['a commit', /\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/],
     /* a site by its ending, or any name with a dot and a path: "mabel.local" is what a player types */
-    ['a link', /:\/\/|\bwww\.|\b[\w-]+\.(?:(?:com|org|net|io|dev|gg)\b|[a-z]{2,}\/\w)/i],
-    ['Markdown', /[`*]|~~|^\s*[#>]|\]\(|(?:^|\s)_\w/],
+    [
+        'a link',
+        /* the path form is for lower case names: "Dr.Mario/Luigi" is a pair, not a site */
+        { test: t => SITE.test(t) || PATH.test(t) },
+    ],
+    ['Markdown', /[`*]|~~|^\s*[#>]|\]\(|(?<!\w)_\w/],
 ];
 
 /* a criterion's id, by the prefixes this repo's specs and log use: "AK-47" is a gun */
@@ -106,6 +132,9 @@ function idIn(text, idPrefixes) {
 }
 
 function wordProblems(text, facts) {
+    /* before any pattern: a hostile line must not set the work, and errs towards leaving it out */
+    if (text.length > MAX_LINE_CHARS)
+        return [`a line too long to check (${text.length} characters, over ${MAX_LINE_CHARS})`];
     const problems = NOT_FOR_PLAYERS.filter(([, shape]) => shape.test(text)).map(
         ([what]) => `names ${what}`,
     );

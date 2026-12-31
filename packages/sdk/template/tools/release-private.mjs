@@ -11,6 +11,9 @@ import { isIPv6 } from 'node:net';
 /** Text as a reader sees it: marks that show nothing could split "#12" or an address in two. */
 export const visible = line => line.replace(/[\p{Cc}\p{Cf}]/gu, '');
 
+/** The longest line read: a commit's subject or a wrapped body line is far shorter (RELPAGE-05). */
+export const MAX_LINE_CHARS = 2000;
+
 /* wider than the machine-paths test's pattern, which spares the made-up "C:\Users\Bob" in tests */
 const HOME_FOLDER = /[\\/](?:home|Users)[\\/]+(?!user\b)\w/;
 /* a mounted drive, or a drive's letter; a web address's path is neither */
@@ -23,12 +26,36 @@ const PERSON = /[\w%+-]@(?!v?\d)[A-Za-z]/;
 
 /* the examples our rules give, and addresses that name no machine */
 const EXAMPLE_ADDRESSES = new Set(['192.168.1.250', '127.0.0.1', '0.0.0.0', '::1']);
+/* not `\b` before the first number: "v192.168.0.9" has none, and is an address all the same */
+const V4 = /(?<!\d|\d\.)(?:\d{1,3}\.){3}\d{1,3}(?!\d)/g;
+const VERSION_WORD = /\b(?:v|ver|version|build|release)\.?\s?$/i;
+
+/* "Version 1.0.0.12" is a version, though four numbers with dots are an address's shape too. Only
+ * a small one is let through (the first number under 10, the rest under 100): no LAN, loopback,
+ * link-local, CGNAT or public address fits, so a word before an address spares nothing. */
+function isVersion(quad, before) {
+    const [first, ...rest] = quad.split('.').map(Number);
+    return VERSION_WORD.test(before) && first < 10 && rest.every(n => n < 100);
+}
+
+/* Without a digit, "a::b" and "ab::cd" are code: only a run with three groups, or two of three
+ * letters or more ("dead::beef"), is taken for an address. */
+function looksLikeAddress(run) {
+    if (!isIPv6(run)) return false;
+    if (/\d/.test(run)) return true;
+    const groups = run.split(':').filter(Boolean);
+    return groups.length >= 3 || groups.filter(g => g.length >= 3).length >= 2;
+}
+
 function addressesIn(text) {
-    const v6 = [...text.matchAll(/(?<![\w.:])[\da-f:]{3,}(?!\w)/gi)]
+    /* a run may start straight after a colon ("ip:fe80::1"), so a leading single colon is tried off */
+    const v6 = [...text.matchAll(/(?<![\w.])[\da-f:]{3,}(?!\w)/gi)]
         .map(([run]) => run.replace(/(?<!:):$/, ''))
-        /* "::" and "a::b" are code, not addresses */
-        .filter(run => /\d/.test(run) && isIPv6(run));
-    return [...(text.match(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g) ?? []), ...v6];
+        .filter(run => looksLikeAddress(run) || looksLikeAddress(run.replace(/^:(?!:)/, '')));
+    const v4 = [...text.matchAll(V4)]
+        .filter(m => !isVersion(m[0], text.slice(0, m.index)))
+        .map(m => m[0]);
+    return [...v4, ...v6];
 }
 
 const KINDS = [
@@ -44,6 +71,8 @@ const KINDS = [
 
 /** What `text` holds that no page may (never the text itself), or undefined. */
 export function privateIn(text, secretPatterns) {
+    /* before any pattern: a hostile line must not set the work, and errs towards leaving it out */
+    if (text.length > MAX_LINE_CHARS) return 'a line too long to check';
     if (secretPatterns.some(p => p.test(text))) return 'something shaped like a token';
     return KINDS.find(([, holds]) => holds(text))?.[0];
 }

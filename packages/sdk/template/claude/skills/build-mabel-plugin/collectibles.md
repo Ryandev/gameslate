@@ -542,7 +542,6 @@ and a common word that is also an item's name ("Cucco") holds back whoever has i
 - **A category that ticks needs a `doneWord`,** or its ticked rows say "Opened", the default, of a bone that was found (2026-12-27).
 - **A boss's pin has a plain label ("Boss"), and the name goes in `holds` with `holdsRevealWhen`.** A goal's copy of a
   pin carries no `collectedBy`, `context` or `holds`, or one beating ticks two (2026-12-27).
-- **A step held by a key goes back when the game takes the key:** pair the key with the mark its use sets, and have the test's walk drop each key as it is used (Silent Hill, 2026-12-29).
 - **Several stories in one walkthrough** (Resident Evil 2, 2026-12-29): a shared step is one step, and each step that isn't takes
   `when: { variant }` (as does a chapter; `minSdk` the version with MISSIONS-67), never a `done` that another story meets: that ticks what the
   player never did. Unread, nobody's steps show, so the decoder gives the variant as soon as a game is loaded. Test each story apart,

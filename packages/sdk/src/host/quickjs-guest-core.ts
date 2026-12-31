@@ -188,8 +188,13 @@ export class QuickJsGuest {
     }
 
     /** Calls a guest function within the budget; its JSON-able result, dumped to the host. A
-     * failure throws a `PluginFault`; a call after the guest was switched off, `SwitchedOffError`. */
-    call(fn: string, args: ReadonlyArray<string | number>): unknown {
+     * failure throws a `PluginFault`; a call after the guest was switched off, `SwitchedOffError`.
+     * `budgetMs` is the call's own budget where it isn't a live poll's (`describe` at load). */
+    call(
+        fn: string,
+        args: ReadonlyArray<string | number>,
+        budgetMs = this.opts.limits.callMs,
+    ): unknown {
         if (this.disabled) {
             throw new SwitchedOffError(`${this.opts.name} is switched off: ${this.disabled}`);
         }
@@ -200,10 +205,10 @@ export class QuickJsGuest {
         const started = this.now();
         let result: unknown;
         try {
-            result = this.withBudget(this.opts.limits.callMs, () => this.callGuest(fn, args));
+            result = this.withBudget(budgetMs, () => this.callGuest(fn, args));
         } catch (e) {
             const caught = e instanceof PluginFault ? e : this.hostFault(e);
-            const slow = this.slowCall(fn, started);
+            const slow = this.slowCall(fn, started, budgetMs);
             /* a call that ran past twice its budget is over time however it ended, unless it
              * broke another limit the host saw first (REPORTS-10) */
             const fault =
@@ -224,7 +229,7 @@ export class QuickJsGuest {
             this.callEnded(started);
             throw fault;
         }
-        const slow = this.slowCall(fn, started);
+        const slow = this.slowCall(fn, started, budgetMs);
         if (slow !== null && !this.disabled) this.disable(slow, 'over-time');
         this.callEnded(started);
         return result;
@@ -238,9 +243,8 @@ export class QuickJsGuest {
     }
 
     /* why a call that took over twice its budget was slow, or null */
-    private slowCall(fn: string, started: number): string | null {
+    private slowCall(fn: string, started: number, budget: number): string | null {
         const ms = this.now() - started;
-        const budget = this.opts.limits.callMs;
         return ms > budget * 2 ? `${fn} took ${ms} ms (budget ${budget} ms)` : null;
     }
 

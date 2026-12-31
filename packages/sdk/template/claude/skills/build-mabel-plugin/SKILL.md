@@ -67,7 +67,8 @@ belongs to, and here only when every plugin needs it.
    the build"; `plugin/pin-provenance.test.ts` checks the line).
 4. **Labels match the evidence**: each build's `verification` is the run the README's
    `## Verification` names, as the console's row in `memory-offsets.md` requires (§7); nothing
-   above `attract_only` for a console without a row.
+   above `attract_only` for a console without a row. A `shared_save` game names
+   each save there, with where it was found and its sha1 (`plugin/verification-evidence.test.ts` asks for one).
 5. **States within the bounds** (sdk ≥0.5.3): every fixture or golden state the tests decode
    passes `GameStateSchema`, and its JSON is at most a quarter of `STATE_LIMITS.stateJsonChars`
    (the core refuses a poll over the limit, it never cuts one down). A state near a bound is a
@@ -129,7 +130,8 @@ went in anyway (mabelguide-n64, 2026-12-06). Two traps: when a parent folder has
   plugin supports multiple games (like `mabelguide-n64`), give each game its own folder
   `plugin/<game-id>/` (`source.ts`, `pack.ts`, `addresses.ts`, `map.ts`, `assets.ts`, etc.) and
   keep only `manifest.json`, `live.ts`, `assets.ts` and shared helpers at `plugin/` root. The
-  bundler follows the imports.
+  bundler follows the imports. Before a new game's first commit, list the functions it and the last game both declare: the same
+  body goes once in a shared file, not in three `source.ts` (Super Mario Sunshine, 2026-12-31).
 - optionally `plugin/assets.ts`: asset extractors (add `assets` to the manifest);
 - `plugin/live.test.ts`: builds the plugin, loads it in the core's own sandbox, reads a fake
   memory, and runs the pack contract check (`checkCatalogue`). Keep it, with its 30 s timeout:
@@ -168,7 +170,7 @@ went in anyway (mabelguide-n64, 2026-12-06). Two traps: when a parent folder has
   `notices.test.ts` (every `/*! Derived from` file is named in `THIRD_PARTY_NOTICES.md`),
   `env-example.test.ts` (every variable the code reads is in `.env.local.example`),
   `machine-paths.test.ts`, `pin-categories.test.ts`, `next-step.test.ts` (Next names nothing held back),
-  `list-counts.test.ts` (a count is of as many as its list), `sandbox-globals.test.ts` (no
+  `list-counts.test.ts` (a count is of as many as its list), `verification-evidence.test.ts` (a `shared_save` game's README names its save), `sandbox-globals.test.ts` (no
   `TextDecoder` in what `live.ts` and `assets.ts` reach), `decomp-search.test.ts`,
   `tracked-documents.test.ts`, `spec-trace.test.ts` with `docs/specs/README.md`, and
   `tools/verify-specs.test.ts` with `verify/README.md`;

@@ -10,6 +10,8 @@ interface BaseMapFacts {
     hasRenderedUrl: boolean;
     hasVector: boolean;
     hidesCells?: boolean;
+    /** the layer names close pictures of its rooms (MAP-614): the render is then drawn by its cells, whatever the level */
+    hasCloseUp?: boolean;
     /** whether its mesh names cells (GS3D version 3): null until the mesh has been read (MAP-97) */
     meshCells?: boolean | null;
 }
@@ -38,7 +40,9 @@ function hiddenCellsKind(o: BaseMapFacts): BaseMapKind {
 export function baseMapKind(o: BaseMapFacts): BaseMapKind {
     if (o.hidesCells) return hiddenCellsKind(o);
     if (meshIsView(o)) return 'mesh';
-    if (o.showRendered && o.hasRenderedUrl) return 'rendered';
+    /* a floor with close pictures draws its render through the cells too, at the level that holds none back: it is where the pictures go */
+    if (o.showRendered && o.hasRenderedUrl)
+        return o.hasCloseUp === true && o.hasVector ? 'rendered-cells' : 'rendered';
     /* A mesh but no pre-rendered image (Doom): the mesh, seen from above, is the textured view */
     if (o.hasMesh && o.showRendered) return 'mesh';
     return o.hasVector ? 'vector' : 'raw';

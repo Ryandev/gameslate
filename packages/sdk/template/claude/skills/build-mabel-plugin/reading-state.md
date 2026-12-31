@@ -345,8 +345,9 @@ Read before you write the decoder: phases, menus, stale values, saves and what t
 - **A record's number is not a person.** Guests are lent a later person's record, or stand in a regular's slot, so the page named somebody
   the player hadn't met. Before naming anyone by where their record is, look for the flag that says who holds it, and test each slot with a guest
   in it: a late save has none (Final Fantasy VIII and IX, 2026-12-30).
-- **A number right in the menu can be stale in a fight.** The record is often written back only when the fight is won. Compare every health and
-  magic value with the screen in each part of the game that shows it, a fight included. A list the game packs for a while (a fight's units) has no
+- **A number right in the menu can be stale in a fight.** The record is often written back only when the fight is won, and every save and test agrees with
+  the wrong read (Final Fantasy IX and VI, Paper Mario, by 2026-12-31). Before a run, search the source for each place that writes a number the pack shows, and compare every health
+  and magic value with the screen in each part of the game that shows it, a fight included. A list the game packs for a while (a fight's units) has no
   entry for an empty place: match by the pointer or id inside it, never by its index, and test a gap in the middle and in the first place.
 - **As the place changes, the new number comes before the player's new spot,** for a second or two, and a fight keeps the last field's number wherever
   it began. Look for the number the scripts or the ground were loaded for (Final Fantasy IX, 2026-12-30).

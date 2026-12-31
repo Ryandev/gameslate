@@ -59,8 +59,7 @@ Read for a PS1 game. Its build ids are in `addresses.md`.
   outright, three were boosted, and fourteen were one player's game: say how many players, not how many files.
 - **Overlay the read spot on our own picture beside the game's screen** (find the scroll by matching the
   two): it shows a wrong spot, facing or picture at once, where numbers alone show none.
-- **Build the plugin before the game is registered, not after:** the sandbox's rule on spread arguments
-  only shows in a build. `plugin.extractors` is a Map: ask it with `.has`, for `Object.keys` is always empty.
+- **`plugin.extractors` is a Map:** ask it with `.has`, for `Object.keys` is always empty.
 - **Look at every built picture once, small, on one sheet.** Final Fantasy VII's painters filled the gap
   under a door or a lamp a script switches with a flat green, blue or yellow; leaving switched tiles out
   showed such colours in 69 of 703 places (21 once fixed, some of them real signs and lamps), and no test or build failed. A contact sheet showed it in a minute.

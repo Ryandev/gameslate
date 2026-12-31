@@ -104,8 +104,22 @@ stays listed as readable, and the hole is as large as the thread's guard: one pa
 - **WINMEM-17** A region that can't be read is left out of the search only when nothing readable is
   left where it was: it was freed while the search ran. One that only shrank, or split, still fails
   the search, as what is left could hide a second copy of the game's RAM. A search of a memory file
-  asks this of the process's list of mappings, and only for a console that names it (the Super
-  Nintendo); a search through Windows' reader asks it always (WINMEM-04). _(#34, 2026-12-30)_
+  asks this of the process's list of mappings (`/proc/<pid>/maps`, beside `/proc/<pid>/mem`), for
+  every console; a search through Windows' reader asks it always (WINMEM-04). _(#34, 2026-12-30;
+  every console, #1146, 2026-12-30)_
+- **WINMEM-18** A search that failed because a region could not be read, and is about to be tried
+  again, says nothing: it is asked for again as if still running, so no banner, problem or notice
+  shows. The search is tried again after RETRY_MS (5 s), and the failure is said only after
+  FAILED_SEARCHES_SAID (3) failed searches in a row for the same key; one that finds the game
+  (or a key forgotten) starts the count again. Any other failure (no memory file, the needle in too
+  many places, a malformed reply) is said at once, as before. _(#1146)_
+- **WINMEM-19** A search that keeps failing says so in plain words with no address in them ("the
+  emulator's memory couldn't be read"); the address stays in the `mabel:sources:ram-search` debug
+  line of each failed search. _(#1146)_
+- **WINMEM-20** Seen from the launch wrapper's link to the daemon (what the app turns into the
+  banner): a first search that fails and a second that finds the game send no
+  `bridge:unsupported` at all, so the banner never shows; a search that keeps failing sends one
+  line without an address, once. _(#1146)_
 
 ### The daemon (`packages/daemon/src/attach/process-attach.ts`)
 

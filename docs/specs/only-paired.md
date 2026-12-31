@@ -587,7 +587,7 @@ later one rebases on the earlier.
   Depends on A for `route-levels.test.ts`'s new shape. **Conflicts:** `pairing/pairing.ts` and
   `store.ts` with A and B; `SharePage.tsx` and `usePairing.ts` with C.
 - **E, the words and the release note** (PAIRING-78, 80, and PAIRING-26's wording). Files:
-  `PRINCIPLES.md`, `README.md`, `tools/site/sections.mjs`, `packages/sdk/src/pairing.ts:76` and its
+  `PRINCIPLES.md`, `README.md`, `tools/site/faq.mjs`, `packages/sdk/src/pairing.ts:76` and its
   copy in `cli/commands.test.ts`, `ConnectCard.tsx`, the specs and docs PAIRING-80 lists,
   `tests/principles.test.ts` (the WINGAME-18 pin), `tools/release-manifest.mjs` (the line) and the
   `.claude/` files only as a proposal. Depends on A to C having decided the words. **Conflicts:**
