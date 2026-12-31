@@ -11,6 +11,7 @@ export interface WebkitUse {
     answers(): Promise<boolean>;
 }
 interface WatchedContext {
+    once(event: 'close', heard: () => void): unknown;
     close(): Promise<void>;
 }
 export function watchWebkit(

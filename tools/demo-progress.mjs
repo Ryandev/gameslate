@@ -43,7 +43,9 @@ export function buildSum(root, dirs = BUILT_DIRS) {
 
 /**
  * Which parts have WebKit in use, and whether it answers. A context counts from the moment it is asked
- * for until it has closed with the link still up: one that never opened, or was lost, goes on counting.
+ * for until the check closed it with the link still up: one that never opened, or was lost, goes on
+ * counting. A lost link closes every context at once, unasked, and only then says it is not connected
+ * (Playwright's connectToBrowser), so a context that closed before it was told to was lost.
  */
 export function watchWebkit(browser, answerMs = WEBKIT_ANSWER_MS) {
     const open = new Map();
@@ -54,12 +56,15 @@ export function watchWebkit(browser, answerMs = WEBKIT_ANSWER_MS) {
         count(part, 1);
         const ctx = await newContext(options);
         const close = ctx.close.bind(ctx);
-        let closed = false;
+        let state = 'open';
+        ctx.once('close', () => {
+            if (state === 'open') state = 'lost';
+        });
         ctx.close = async (...args) => {
+            const asked = state === 'open';
+            if (asked) state = 'closing';
             await close(...args);
-            if (closed || !browser.isConnected()) return;
-            closed = true;
-            count(part, -1);
+            if (asked && browser.isConnected()) count(part, -1);
         };
         return ctx;
     };

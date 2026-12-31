@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -149,32 +150,41 @@ describe('whose fault a failure is', () => {
         expect(wrote().failed).toEqual([{ line: 'ui-check-manual.mjs exited 1' }]);
     });
 
-    /* a browser whose link can go: its contexts then close at once, as Playwright's do */
+    /*
+     * A browser whose link can go, in Playwright's own order (connectToBrowser): every context closes,
+     * unasked, and the browser is said to be disconnected only on a later turn.
+     */
     function fakeWebkit() {
-        const link = { up: true, hangs: false };
+        const link = { up: true, hangs: false, connected: true };
+        const open = new Set<EventEmitter>();
         const browser = {
             newContext: () => {
                 if (link.hangs) return new Promise<never>(() => undefined);
                 if (!link.up) return Promise.reject(new Error('Target closed'));
-                return Promise.resolve({ close: () => Promise.resolve() });
+                const ctx = Object.assign(new EventEmitter(), {
+                    close: () => {
+                        if (open.delete(ctx)) ctx.emit('close');
+                        return Promise.resolve();
+                    },
+                });
+                open.add(ctx);
+                return Promise.resolve(ctx);
             },
-            isConnected: () => link.up,
+            isConnected: () => link.connected,
         };
-        const use = watchWebkit(browser, 20);
-        return { link, browser, use };
+        const drop = () => {
+            link.up = false;
+            for (const ctx of open) ctx.emit('close');
+            open.clear();
+            setTimeout(() => (link.connected = false), 0);
+        };
+        return { link, browser, drop };
     }
 
-    it('REMOTE-37: WebKit is in use from the asking for a page until it closed with the link up, by part', async () => {
+    it('REMOTE-37: WebKit is in use from the asking for a page until the check closed it with the link up, by part', async () => {
         const { inPart } = await import('../tools/demo-reach.mjs');
         const fresh = await import('../tools/demo-progress.mjs');
-        const link = { up: true };
-        const browser = {
-            newContext: () =>
-                link.up
-                    ? Promise.resolve({ close: () => Promise.resolve() })
-                    : Promise.reject(new Error('Target closed')),
-            isConnected: () => link.up,
-        };
+        const { browser, drop } = fakeWebkit();
         const use = fresh.watchWebkit(browser);
         const ctx = await inPart('a', () => browser.newContext());
         expect([use.inUse('a'), use.inUse('b')]).toEqual([true, false]);
@@ -182,8 +192,10 @@ describe('whose fault a failure is', () => {
         await ctx.close();
         expect(use.inUse('a')).toBe(false);
         const lost = await inPart('a', () => browser.newContext());
-        link.up = false;
+        drop();
+        /* a check's clean-up, before anything says the browser is disconnected (the run of 2026-12-31) */
         await lost.close();
+        expect(browser.isConnected()).toBe(true);
         expect(use.inUse('a')).toBe(true);
         await expect(inPart('b', () => browser.newContext())).rejects.toThrow('Target closed');
         expect(use.inUse('b')).toBe(true);
@@ -194,7 +206,8 @@ describe('whose fault a failure is', () => {
     });
 
     it('REMOTE-37: WebKit answers with a page opened and closed; one that throws or hangs has not', async () => {
-        const { link, use } = fakeWebkit();
+        const { link, browser } = fakeWebkit();
+        const use = watchWebkit(browser, 20);
         expect(await use.answers()).toBe(true);
         /* the asking itself is nobody's use of it */
         expect(use.inUse('a')).toBe(false);
