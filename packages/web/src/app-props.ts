@@ -17,6 +17,7 @@ export function guideFor(m: AppModel): GuideContext {
         localIcons: m.localAssets.icons,
         imageExt: m.localAssets.imageExt,
         gameState: m.gameState,
+        level: m.spoilers.scope.level,
         locMap: m.locMap,
         locationNames: m.manifest?.locations,
         art: {
