@@ -225,11 +225,14 @@ commands (`netcmd.md`) still take a named disc.
   (SETTINGS-75). "More than one" is said only of discs of games that may be read. _(#1039)_
 - **DISC-23** A disc file in a form Mabel can't read, in a folder the search looks in, is named for
   what it is, not taken for no disc: "<file>: this is a .chd. Mabel reads .cue and .bin files."
-  The forms are the core's own list (`.chd`, `.pbp`, `.ecm`, `.mdf`, `.nrg`, `.cso`, `.gcz`,
+  The file types in the second sentence are those the searched games' own inputs declare (a
+  GameCube game's: "Mabel reads .iso files."), sent with the status, never one fixed pair. The forms are the core's own list (`.chd`, `.pbp`, `.ecm`, `.mdf`, `.nrg`, `.cso`, `.gcz`,
   `.rvz`, `.wia`), matched on the file's last extension alone; only the file's name and that
   extension go to the screen, nothing is opened, and nothing a plugin wrote is in the sentence.
   Said beside the "didn't find" sentence, as the other things found but not used are (DISC-03),
-  and only when no readable disc was found. Reading a `.chd` is not built. _(#1314, 2026-12-31)_
+  and only when no readable disc was found. It waits for an emulator like no disc at all
+  (DISC-20): the file is never opened, so it may be of a game Mabel has nothing to do with
+  (DISC-03), and Settings says it at once. Reading a `.chd` is not built. _(#1314, 2026-12-31)_
 - **DISC-24** A disc of a known game from another region says so: "<file>: this is the European
   disc. Mabel reads the US one." Only when the plugin lists the disc's serial for that game
   (`games[].otherRegions`, each a region from the core's fixed list and its serials, with the
@@ -238,6 +241,14 @@ commands (`netcmd.md`) still take a named disc.
   words are the core's own table, never a word of the plugin's. Built for PlayStation discs
   (the serial is in the disc's `SYSTEM.CNF`); a console whose platform gives no serial says
   nothing. _(#1314, 2026-12-31)_
+- **DISC-27** A file found but not read is named once, whatever the number of games that look
+  in its folder: a `.chd` in a folder twenty games share is one entry, and a cue and its data
+  track are one disc (as DISC-02 says), named once. Only the first three are named, and the
+  rest counted: "And 4 more it didn't use." _(the lead, 2026-12-31, #1314)_
+- **DISC-28** A form Mabel can't read never keeps a readable disc from being found: the readable
+  files are listed and judged as before (FILES-16), and the other forms are looked for apart,
+  by name alone (no file opened or measured, no limit on how many or how big), and only when no
+  readable disc was found. _(the lead, 2026-12-31, #1314)_
 - _DISC-25 (not built: N64) A ROM's header region ("this is the European cartridge") is not said:
   SHELL-37 leaves an N64 ROM out of the unsupported-version screen because the platform names no
   other revision of a game, and a cartridge is not a disc the search looks for (`hasDiscToFind`).

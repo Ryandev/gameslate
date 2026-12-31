@@ -3,7 +3,6 @@ import path from 'node:path';
 import {
     declaredFiles,
     type DiscRegion,
-    guardNotNull,
     isWithin,
     takesAnyType,
     patternSubfolders,
@@ -19,7 +18,8 @@ import {
     unreadableText,
     type PcGameFolders,
 } from './game-folders.js';
-import { folderInputs } from './input-folders.js';
+import { cueProblem, cueTracks, plainRelative } from './cue-sheet.js';
+import { folderFiles, folderInputs, InputLimitError } from './input-folders.js';
 
 /*
  * The disc found by itself on Windows (docs/specs/windows-installer.md, DISC-01..06): a browser
@@ -51,7 +51,7 @@ export const UNREAD_DISC_FORMS: readonly string[] = [
 const unreadForm = (name: string): string | undefined =>
     UNREAD_DISC_FORMS.find(f => f === path.extname(name).toLowerCase());
 
-/* where the declared discs go, with each unread form's type in place of theirs */
+/* where the declared discs go, with each unread form's type in place of theirs (DISC-28) */
 const formPatterns = (patterns: readonly string[]): string[] => [
     ...new Set(
         patterns.flatMap(p => {
@@ -72,6 +72,14 @@ export function discPatterns(patterns: readonly string[]): string[] {
     });
 }
 
+/* the disc file types the patterns declare, in the order of DISC_EXTENSIONS (DISC-23) */
+function readsOf(patterns: readonly string[]): string[] {
+    const named = new Set(
+        patterns.flatMap(p => (isDiscFile(p) ? [path.extname(p).toLowerCase()] : DISC_EXTENSIONS)),
+    );
+    return DISC_EXTENSIONS.filter(e => named.has(e));
+}
+
 /** Whether the search looks for this game's disc at all: some folder it declares holds a disc's
  * file type (a game read from a cartridge's ROM has none). */
 export const hasDiscToFind = (game: Pick<Game, 'inputs'>): boolean =>
@@ -81,6 +89,8 @@ export const hasDiscToFind = (game: Pick<Game, 'inputs'>): boolean =>
 const MAX_CUE_BYTES = 65536;
 /* the most folders named where a disc goes */
 const SUGGESTED_FOLDERS = 3;
+/* the most files named as not read; the rest are counted (DISC-27) */
+const NAMED_NOT_READ = 3;
 
 type Game = PluginManifest['games'][number];
 
@@ -107,44 +117,11 @@ export type NotRead =
 /** What one search found. */
 export type DiscLook =
     | { kind: 'found'; disc: FoundDisc }
-    | { kind: 'none'; folders: string[]; notRead: NotRead[] }
+    /* `reads`: the disc file types the searched games' inputs declare (DISC-23) */
+    | { kind: 'none'; folders: string[]; notRead: NotRead[]; reads: string[] }
     | { kind: 'several'; files: string[] }
     /* no search: where the player's own files are isn't known yet (FILES-19) */
     | { kind: 'cant-tell'; reason: string };
-
-/* every FILE line of a cue sheet, quoted or not: each must pass, whichever the parser reads */
-const FILE_LINE = /^\s*FILE\s+(?:"([^"]*)"|(\S+))/gim;
-
-/** Why a found `.cue`'s track names are no disc's (DISC-06), or null: each must be a bare file
- * name beside the cue (no folder part, so no folder link on the way can lead elsewhere) and,
- * where it is there, a plain file that stays in the cue's folder. Never opens a track that
- * fails. */
-export function cueProblem(cueText: string, cueDir: string, pc: PcGameFolders): string | null {
-    const names = cueTracks(cueText);
-    if (names.length === 0) return 'it names no track';
-    const realDir = pc.host.ruleForm(pc.host.realFolder(cueDir));
-    for (const name of names) {
-        if (!plainRelative(name)) return `its track "${name}" isn't a file name beside it`;
-        const track = path.join(cueDir, name);
-        const stat = fs.lstatSync(track, { throwIfNoEntry: false });
-        if (!stat) continue;
-        if (!stat.isFile()) return `its track ${name} isn't a plain file`;
-        const real = pc.host.ruleForm(fs.realpathSync.native(track));
-        if (!isWithin(real, realDir) || real === realDir)
-            return `its track ${name} leads out of its folder`;
-    }
-    return null;
-}
-
-/* a bare file name: no folder, drive, root or stream part, and not `.` or `..` */
-function plainRelative(name: string): boolean {
-    return name !== '' && name !== '.' && name !== '..' && !/[:\\/]/.test(name);
-}
-
-/* the cue's track names, for its cache key: a cue's answer changes with its tracks */
-function cueTracks(cueText: string): string[] {
-    return [...cueText.matchAll(FILE_LINE)].map(m => m[1] ?? m[2] ?? '');
-}
 
 type DistributiveOmit<T, K extends string> = T extends unknown ? Omit<T, K> : never;
 
@@ -181,7 +158,11 @@ type Identified =
 /* what one search gathers, folder by folder */
 interface SearchInto {
     found: Map<string, FoundDisc>;
-    notRead: NotRead[];
+    /* one entry a file, by its disc's data track (DISC-27) */
+    notRead: Map<string, NotRead>;
+    /* each folder searched, for the forms looked for once no disc was found (DISC-28) */
+    searched: Map<string, { dir: string; patterns: readonly string[] }>;
+    reads: Set<string>;
     suggested: Array<{ folder: string; there: boolean }>;
     lines: Set<string>;
 }
@@ -245,7 +226,14 @@ export class DiscSearch {
         /* blocked games' discs: none would be read, so "keep one" is no advice (DISC-22) */
         oneWillDo = false,
     ): DiscLook {
-        const into: SearchInto = { found: new Map(), notRead: [], suggested: [], lines };
+        const into: SearchInto = {
+            found: new Map(),
+            notRead: new Map(),
+            searched: new Map(),
+            reads: new Set(),
+            suggested: [],
+            lines,
+        };
         this.searchGames(games, plugins, pc, into);
         const discs = [...into.found.values()];
         const [only] = discs;
@@ -256,7 +244,8 @@ export class DiscSearch {
         return {
             kind: 'none',
             folders: suggestedFolders(into.suggested, pc),
-            notRead: into.notRead,
+            notRead: [...into.notRead.values()],
+            reads: DISC_EXTENSIONS.filter(e => into.reads.has(e)),
         };
     }
 
@@ -277,6 +266,34 @@ export class DiscSearch {
                     this.searchFolder({ folder, patterns, game, readers }, pc, into);
             }
         }
+        if (into.found.size === 0) this.nameOtherForms(pc, into);
+    }
+
+    /* the unread forms in the folders searched, by name alone (DISC-23, DISC-28): after the search,
+     * and only when no readable disc was found, so they can't keep one from being found */
+    private nameOtherForms(pc: PcGameFolders, into: SearchInto): void {
+        for (const { dir, patterns } of into.searched.values()) {
+            let names: string[];
+            try {
+                names = folderFiles(dir, formPatterns(patterns), d => subfolderIsGame(d, pc));
+            } catch (e) {
+                /* Recovered: the forms are only advice beside "didn't find a disc", so a folder
+                 * that can't be listed, or holds too many folders, names none; a folder that
+                 * can't be listed is said in the log */
+                if (!(e instanceof InputLimitError))
+                    into.lines.add(
+                        `Looking for forms of a disc in ${dir}: ${unreadableText(e, pc.homePath)}`,
+                    );
+                continue;
+            }
+            for (const file of names) {
+                const form = unreadForm(file);
+                if (form === undefined) continue;
+                const key = pc.host.ruleForm(file);
+                if (!into.notRead.has(key))
+                    into.notRead.set(key, { name: path.basename(file), why: 'other-form', form });
+            }
+        }
     }
 
     /* one declared folder, if the folder rule offers it as a game folder */
@@ -294,22 +311,26 @@ export class DiscSearch {
         if (judged.verdict !== 'game') return;
         const files = this.filesIn(judged.dir, at.patterns, pc);
         if ('unreadable' in files) {
-            into.notRead.push({ name: shown(judged.dir, pc.homePath), why: 'unreadable' });
+            into.notRead.set(`folder\0${pc.host.ruleForm(judged.dir)}`, {
+                name: shown(judged.dir, pc.homePath),
+                why: 'unreadable',
+            });
             into.lines.add(files.unreadable);
             return;
         }
+        for (const e of readsOf(at.patterns)) into.reads.add(e);
+        into.searched.set(`${judged.dir}\0${at.patterns.join('\0')}`, {
+            dir: judged.dir,
+            patterns: at.patterns,
+        });
         into.suggested.push({ folder: judged.dir, there: fs.existsSync(judged.dir) });
         const where = { folder: judged.dir, game: at.game, readers: at.readers };
-        for (const file of files.files) {
+        for (const file of files) {
             const why = this.consider(file, where, pc, into.found);
             if (!why) continue;
-            into.notRead.push({ name: path.basename(file), ...why.notRead });
+            if (!into.notRead.has(why.key))
+                into.notRead.set(why.key, { name: path.basename(file), ...why.notRead });
             into.lines.add(why.line);
-        }
-        for (const file of files.forms) {
-            const form = unreadForm(file);
-            guardNotNull(form, `${file} was listed as an unread form but is none`);
-            into.notRead.push({ name: path.basename(file), why: 'other-form', form });
         }
     }
 
@@ -319,17 +340,12 @@ export class DiscSearch {
         dir: string,
         patterns: readonly string[],
         pc: PcGameFolders,
-    ): { files: string[]; forms: string[] } | { unreadable: string } {
+    ): string[] | { unreadable: string } {
         try {
-            const all = folderInputs(dir, [...patterns, ...formPatterns(patterns)], d =>
-                subfolderIsGame(d, pc),
-            );
+            const all = folderInputs(dir, patterns, d => subfolderIsGame(d, pc));
             const files = all.filter(isDiscFile);
             const cue = (f: string) => path.extname(f).toLowerCase() === '.cue';
-            return {
-                files: [...files.filter(cue), ...files.filter(f => !cue(f))],
-                forms: all.filter(f => unreadForm(f) !== undefined),
-            };
+            return [...files.filter(cue), ...files.filter(f => !cue(f))];
         } catch (e) {
             /* Recovered: an unreadable folder is returned as an 'unreadable' result carrying the
              * reason, shown to the player */
@@ -345,22 +361,26 @@ export class DiscSearch {
         { folder, game, readers }: { folder: string; game: Game; readers: readonly PinnedSource[] },
         pc: PcGameFolders,
         found: Map<string, FoundDisc>,
-    ): { notRead: DistributiveOmit<NotRead, 'name'>; line: string } | null {
+    ): { key: string; notRead: DistributiveOmit<NotRead, 'name'>; line: string } | null {
         const id = this.identify(file, pc);
         if ('unreadable' in id)
             return {
+                key: pc.host.ruleForm(file),
                 notRead: { why: 'unreadable' },
                 line: `Looking for a disc: ${file}: ${id.unreadable}`,
             };
         if (id.kind === 'no disc') return null;
         if (!readers.some(r => r.supportedBuildIds.has(id.buildId))) {
             const other = id.otherVersion(readers.flatMap(r => [...r.supportedBuildIds.keys()]));
+            const key = pc.host.ruleForm(id.track);
             if (other !== null)
                 return {
+                    key,
                     notRead: { why: 'other-version' },
                     line: `Looking for a disc: ${file}: ${other}`,
                 };
-            return otherRegionOf(game, id.serial, file);
+            const region = otherRegionOf(game, id.serial, file);
+            return region && { key, ...region };
         }
         const key = pc.host.ruleForm(id.track);
         if (!found.has(key))
@@ -456,21 +476,25 @@ export function discStatusOf(look: DiscLook, pc: Pick<PcGameFolders, 'homePath'>
                 file: path.basename(look.disc.file),
                 folder: shown(look.disc.folder, pc.homePath),
             };
-        case 'none':
+        case 'none': {
+            const named = look.notRead.slice(0, NAMED_NOT_READ);
             return {
                 kind: 'none',
                 folders: look.folders,
-                unreadable: look.notRead.filter(n => n.why === 'unreadable').map(n => n.name),
-                otherVersions: look.notRead.filter(n => n.why === 'other-version').map(n => n.name),
-                otherForms: look.notRead.flatMap(n =>
+                reads: look.reads,
+                notNamed: look.notRead.length - named.length,
+                unreadable: named.filter(n => n.why === 'unreadable').map(n => n.name),
+                otherVersions: named.filter(n => n.why === 'other-version').map(n => n.name),
+                otherForms: named.flatMap(n =>
                     n.why === 'other-form' ? [{ file: n.name, form: n.form }] : [],
                 ),
-                otherRegions: look.notRead.flatMap(n =>
+                otherRegions: named.flatMap(n =>
                     n.why === 'other-region'
                         ? [{ file: n.name, region: n.region, reads: n.reads }]
                         : [],
                 ),
             };
+        }
         case 'several':
             return { kind: 'several', files: look.files };
         case 'cant-tell':

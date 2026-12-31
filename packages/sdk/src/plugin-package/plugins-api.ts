@@ -390,6 +390,12 @@ export const DiscStatusSchema = z.discriminatedUnion('kind', [
         unreadable: z.array(z.string()),
         /** discs of a version of a game a plugin reads, that it doesn't read */
         otherVersions: z.array(z.string()),
+        /** the disc file types the games' own inputs declare, ".cue" and ".bin": what Mabel
+         * says it reads beside a form it can't (DISC-23) */
+        reads: z.array(z.string()),
+        /** files found but not read that are named by none of the lists here, only counted
+         * (DISC-27) */
+        notNamed: z.number().int().nonnegative(),
         /** discs in a form Mabel can't read, each with its file type (".chd"; DISC-23) */
         otherForms: z.array(z.object({ file: z.string(), form: z.string() })),
         /** discs of a known game from another region, by the plugin's list of serials (DISC-24):
@@ -414,12 +420,20 @@ function noDiscMessage(folders: readonly string[]): string {
         : 'Mabel has no game folder to look for a disc in: no loaded plugin names one it may read.';
 }
 
-/** The disc forms Mabel reads, as the player is told (DISC-23). */
-const READ_FORMS_SENTENCE = 'Mabel reads .cue and .bin files.';
+/* the disc forms the game's own input declares, as the player is told (DISC-23) */
+function readFormsSentence(reads: readonly string[]): string {
+    const last = reads.at(-1);
+    if (last === undefined) return '';
+    const head = reads.slice(0, -1);
+    const list = head.length > 0 ? `${head.join(', ')} and ${last}` : last;
+    return ` Mabel reads ${list} files.`;
+}
 
 function notReadMessages(status: Extract<DiscStatus, { kind: 'none' }>): string[] {
     return [
-        ...status.otherForms.map(f => `${f.file}: this is a ${f.form}. ${READ_FORMS_SENTENCE}`),
+        ...status.otherForms.map(
+            f => `${f.file}: this is a ${f.form}.${readFormsSentence(status.reads)}`,
+        ),
         ...status.otherRegions.map(
             r =>
                 `${r.file}: this is the ${DISC_REGION_WORDS[r.region]} disc. Mabel reads the ${DISC_REGION_WORDS[r.reads]} one.`,
@@ -432,6 +446,7 @@ function notReadMessages(status: Extract<DiscStatus, { kind: 'none' }>): string[
         ...(status.unreadable.length > 0
             ? [`It couldn't read ${status.unreadable.join(', ')}: Mabel.log says why.`]
             : []),
+        ...(status.notNamed > 0 ? [`And ${status.notNamed} more it didn't use.`] : []),
     ];
 }
 

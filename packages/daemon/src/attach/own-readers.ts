@@ -128,7 +128,6 @@ function noDiscYet(status: DiscStatus): boolean {
             return (
                 status.unreadable.length === 0 &&
                 status.otherVersions.length === 0 &&
-                status.otherForms.length === 0 &&
                 status.otherRegions.length === 0
             );
         case 'cant-tell':
