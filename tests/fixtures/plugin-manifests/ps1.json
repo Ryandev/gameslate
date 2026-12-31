@@ -2,7 +2,7 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.21.0",
+    "version": "0.22.0",
     "sdkApi": 5,
     "minSdk": "0.59.0",
     "games": [
@@ -255,7 +255,7 @@
             "aliases": [
                 "ff7"
             ],
-            "mapsSince": "0.10.0",
+            "mapsSince": "0.22.0",
             "inputs": [
                 {
                     "label": "Final Fantasy VII (US Discs 1 to 3, SCUS-94163 / 94164 / 94165)",
@@ -544,7 +544,7 @@
             "aliases": [
                 "ff8"
             ],
-            "mapsSince": "0.19.0",
+            "mapsSince": "0.22.0",
             "inputs": [
                 {
                     "label": "Final Fantasy VIII (US Discs 1 to 4, SLUS-00892 / 00908 / 00909 / 00910)",
@@ -623,7 +623,7 @@
                     ]
                 }
             ],
-            "mapsSince": "0.19.0"
+            "mapsSince": "0.22.0"
         },
         {
             "id": "suikoden-ii",
@@ -939,10 +939,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "483258f444be83f1c51e1eb06b0125528921be9f5ceac1c837e8353e31446483"
+        "sha256": "3de781f5723917bf51f726c8f980b19331423a2e003c925d64721a44850bc414"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "ef3894c51ac855623cc9382524142b859c36f90a6c3c64dbcb0f1292cc6e58b8"
+        "sha256": "6a37f29ef3c2e6de590c03569b54af494856c372a3650c1634a81ea13e3a22b2"
     }
 }
