@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react';
-import { lookForName, shouldOfferHostname, STAYED_KEY } from '../banners/hostSwitch.js';
+import {
+    isLanIpHost,
+    lookForName,
+    shouldOfferHostname,
+    STAYED_KEY,
+} from '../banners/hostSwitch.js';
 
 export type HostSwitchState =
     /** asking the PC for its name, and trying it */
@@ -28,18 +33,30 @@ const browserEnv: HostSwitchEnv = {
     navigate: url => window.location.assign(url),
 };
 
+/** This page's own path at the .local name, with nothing after the query. */
+export const addressAt = (location: HostSwitchEnv['location'], name: string) =>
+    `${originAt(location, name)}${location.pathname}${location.search}`;
+
 const originAt = ({ protocol, port }: HostSwitchEnv['location'], name: string) =>
     `${protocol}//${name}${port ? `:${port}` : ''}`;
+
+/* Settings' row is for whoever stayed too (PAIRING-146); the pairing page's offer isn't */
+const wanted = ({ location, storage }: HostSwitchEnv, evenIfStayed: boolean) =>
+    evenIfStayed ? isLanIpHost(location.hostname) : shouldOfferHostname(location.hostname, storage);
 
 /** Looks, by itself and once, for a .local name this device can open Mabel at (PAIRING-100). `may`
  * says whether this page may make the offer at all; a code on its way to the PC (`sending`) ends a
  * look, and nothing is opened while one is (PAIRING-101). */
 export function useHostSwitch(
-    { may, sending }: { may: boolean; sending: boolean },
+    {
+        may,
+        sending,
+        evenIfStayed = false,
+    }: { may: boolean; sending: boolean; evenIfStayed?: boolean },
     env: HostSwitchEnv = browserEnv,
 ) {
     const [state, setState] = useState<HostSwitchState>(() => ({
-        kind: may && shouldOfferHostname(env.location.hostname, env.storage) ? 'looking' : 'none',
+        kind: may && wanted(env, evenIfStayed) ? 'looking' : 'none',
     }));
     const looking = state.kind === 'looking';
     useEffect(() => {
@@ -64,8 +81,7 @@ export function useHostSwitch(
      * name was tried when the page opened and may be out of reach by now: Back returns here. */
     const open = () => {
         if (state.kind !== 'found' || sending) return;
-        const { location } = env;
-        env.navigate(`${originAt(location, state.name)}${location.pathname}${location.search}`);
+        env.navigate(addressAt(env.location, state.name));
     };
     const stay = () => {
         env.storage.setItem(STAYED_KEY, '1');

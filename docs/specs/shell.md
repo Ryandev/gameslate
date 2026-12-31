@@ -49,7 +49,8 @@
   _(found live on a Pixel, 2026-12-19: it showed over the spoiler question)_
 - **SHELL-70** A device that is paired at the address it is on is never offered the move to the
   `.local` name: the app asks for the PC's names and for the name, and draws the offer, for no
-  paired device, at an IP address or any other. Proved by: a web test of the app opened at an IP
+  paired device, at an IP address or any other. The one exception is a quiet row at the end of
+  Settings → Share, which looks only while that page is open (PAIRING-146). Proved by: a web test of the app opened at an IP
   address by a paired device, which finds no offer and no request for `/api/hostnames`.
 - **SHELL-15** A page's options button is drawn the same height as the tool buttons beside it
   (the Map's Note and Nudge), its touch area still 44 px. _(the maintainer, 2026-12-10)_

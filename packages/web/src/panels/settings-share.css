@@ -127,6 +127,10 @@ p.share-line {
 .share-page .settings-group-title {
     margin-top: 0;
 }
+/* a PC's name is one long word (PAIRING-146) */
+.share-page .settings-row-title {
+    overflow-wrap: anywhere;
+}
 /* a code still waiting (PAIRING-143): quiet, under the devices */
 .share-waiting {
     margin: 0;

@@ -3032,7 +3032,8 @@ place your accordian & maybe we add an i button next to 'Turn this off on public
   devices**. No QR code, link, certificate, explanation or Factory reset is on it; what is wrong
   (the PC's own words, the disc's) is still said there. A device that can't add others (paired, not
   the primary) has "To add a device, use the primary device or the PC." in place of the button, and
-  **This device**, its own row.
+  **This device**, its own row. A device paired at the PC's IP address may have one row more, last
+  (PAIRING-146).
 - **SETTINGS-844** A device is a row that opens on a press and closes on the next: its name, the
   guessed kind under a typed name, "Connected now" or when it was last seen ("Last seen yesterday,
   18:18"), the **Primary device** pill, a chevron. Open, it has **Rename**, and for a device that
