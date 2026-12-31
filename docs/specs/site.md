@@ -111,8 +111,10 @@ None. No page has a form, stores anything or loads anything from another address
   is captioned "Mabel on your second screen", and the television has no caption. The front page names what ships, a feature a tab (SITE-07), read-only by design, and
   Windows and Linux. macOS is named only to say no, with the reason, and that a Mac can be the second
   screen. No sentence says nothing leaves the PC without naming Chat.
-- **SITE-03** It says how to get the app on Windows and on Linux: the Windows button opens the latest
-  release and the Linux button the Linux steps in `faq/`, and it links the source.
+- **SITE-03** It says how to get the app: the first step has one button, "Get Mabel", for Windows and Linux alike,
+  which opens the popup of SITE-50 and, with scripts off, the latest release. It says that Windows is in testing, and
+  the page links the source. _(Until 2026-12-31 there were two buttons, "Linux" and "Windows"; the maintainer:
+  "drop the seperate windows/linux buttons for one button")_
 - **SITE-04** Each page's policy `<meta>` is the first element of its `<head>` and allows the site's own
   origin only. Its scripts are the site's own files, none inline. No request leaves the origin and
   nothing is stored. A link that leaves carries no referrer. Checked in a browser at 1440 and 390 px.
@@ -302,7 +304,20 @@ None. No page has a form, stores anything or loads anything from another address
   read there, under the consoles that have any, opened, each with its new number; "All" puts the list back as it
   was. There is none for a version of Windows or a kind of Linux: what Mabel reads doesn't differ between them. With
   scripts off there are no buttons and the whole list is there. _(#1313; the maintainer, 2026-12-31)_
+- **SITE-50** The popup is "Get Mabel <version>", for the release `support.json` names, never one that isn't out: a tag in
+  `release-notes/never-released.json` stops the build. "Install" has, for Windows, a button that downloads that
+  release's Setup program and what to press when Windows says "unknown publisher", and for Linux the README's line with
+  that version, with a button that copies it. "What's new" is that release's `release-notes/<version>.md`, word for
+  word, as its page on GitHub has it (RELPAGE-15), and a link leads there. All of it is in the page when the site is
+  built: opening it asks for nothing. At every width nothing leaves its box, the long line is cut and scrolls inside its
+  own, and what is pressed is at least 44 px. _(the maintainer, 2026-12-31)_
+- **SITE-51** The popup opens in the games' window from the first step's button and from the icons at the top and the
+  foot, "Get Mabel" on every page: from another page they lead to the front page with it open. It closes as a game's
+  window does (its button, Escape, a press outside it, Back), with the focus back on what opened it and no step left in
+  the history. The copy button says "Copied"; where the browser won't copy, it says "Selected" and the line is marked,
+  to be copied by hand.
 
-SITE-41 to 46, 48 and 49 are checked in Chromium and WebKit, at 360, 390 and 430 px, by `node tools/ui-check-site-phone.mjs`; the
+SITE-41 to 46 and 48 to 51 are checked in Chromium and WebKit, at 360, 390 and 430 px, by `node tools/ui-check-site-phone.mjs`,
+SITE-50 and 51 at 820 and 1440 px too; the
 demo page's check runs it at 390 px, with the Back of SITE-45 held 300 ms and each next page 600 at 390 and 820 px, so
 that a check which moves on before the Back lands fails every time.
