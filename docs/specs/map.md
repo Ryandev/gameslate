@@ -22,7 +22,7 @@
   so the page shows through around them, as on the Zelda and Doom maps. A plugin's `background`
   colour is ignored. _(the maintainer, 2026-12-10: black backgrounds on Super Mario 64's and
   F-Zero X's maps "where it should be clear")_
-- **MAP-10** The map's Note and Nudge buttons show their icon and their word. Only on a phone
+- **MAP-10** The map's Note and Nudge (with an AI set up, CHAT-13) buttons show their icon and their word. Only on a phone
   held upright (under 520 px wide), where the row is short of room, do they drop to their icons
   alone, wherever the place name sits; their names stay for screen readers. _(the maintainer,
   2026-12-12, design call (l): "use both words and icons, drop to icons only where space is
