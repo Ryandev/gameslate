@@ -1,11 +1,15 @@
 import type { NowView } from './now-view.js';
-import type { SettingsPageId } from '../settings/settings-route.js';
+import {
+    hashOfHelpQuestion,
+    hashOfPlace,
+    type SettingsPageId,
+} from '../settings/settings-route.js';
 import { SettingsButton } from './SettingsButton.js';
 import { SettingsIcon } from './SettingsIcons.js';
 
 const ACTIONS = {
-    'set-up': { label: 'How to set up a game', page: 'help' },
-    plugins: { label: 'Open Plugins', page: 'plugins' },
+    'set-up': { label: 'How to set up a game', address: hashOfHelpQuestion('set-up') },
+    plugins: { label: 'Open Plugins', address: hashOfPlace('plugins') },
 } as const;
 
 function Devices(props: { count: number | null; className: string }) {
@@ -35,7 +39,12 @@ export function NowCard(props: { now: NowView; onGo: (id: SettingsPageId) => voi
             {card.playing && <Devices count={devices} className="settings-head-sub" />}
             <div className="settings-head-btns">
                 {action && (
-                    <SettingsButton kind="plain" onClick={() => props.onGo(action.page)}>
+                    <SettingsButton
+                        kind="plain"
+                        onClick={() => {
+                            window.location.hash = action.address;
+                        }}
+                    >
                         {action.label}
                     </SettingsButton>
                 )}

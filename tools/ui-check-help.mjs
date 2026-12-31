@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * Offline check of the no-game page (docs/specs/shell.md, SHELL-57, 77, 78, 81; first-run.md,
- * FIRSTRUN-01), in the built CSS with
+ * FIRSTRUN-01) and of Settings → Help (settings.md, SETTINGS-846, 901), in the built CSS with
  * the app's own typeface, in Chromium and WebKit, on two phones and an iPad: every question is opened
  * in turn, and every control is a finger's size, clear of the next one, inside the window and with its
  * words unbroken. `--out <folder>` keeps a picture of each; `--and-css <rules>` adds rules to the built
@@ -33,19 +33,51 @@ const LETTER_GAP_PX = 2;
 
 const NO_GAME = ['Is my game supported?', 'How do I set up Mabel with my game?', 'Still stuck?'];
 
+const HELP = [
+    'How do I set up Mabel with my game?',
+    'My game doesn’t show up',
+    'Where are my maps?',
+    'It won’t connect',
+    'Is it safe on public Wi-Fi?',
+    'What is the primary device?',
+    'What does Mabel read and send?',
+    'Still stuck?',
+];
+/* the PC's own page while devices may connect, where Help says the most: the certificate too */
+const SHARING = {
+    lan: true,
+    fixed: false,
+    link: 'http://a-gaming-pc.local:4310/',
+    addressLink: 'http://192.168.1.250:4310/',
+    secureLink: 'https://a-gaming-pc.local:4310/',
+    authority: {
+        fingerprint: Array(16).fill('A1B2').join(' '),
+        validUntil: '2046-12-13',
+        endsEarly: false,
+    },
+    checkProblem: null,
+    pcOs: 'other',
+    here: true,
+    problem: null,
+};
+
 const ENTRY = `
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { NoGameSteps } from './packages/web/src/banners/NoGameSteps.tsx';
+import { SettingsPage } from './packages/web/src/panels/SettingsPage.tsx';
+import { listProps } from './tools/ui-check-settings-list-fixture.mjs';
 import { NetworkProvider } from './packages/web/src/panels/NetworkSwitch.tsx';
 
 const PC = { asker: 'pc', devices: [], pending: [], main: 'pc' };
 const SCENES = {
     'no-game': () => <NoGameSteps pairing={PC} away={0} />,
+    help: () => <SettingsPage {...listProps(true)} />,
 };
 let root;
 window.mountScene = name => {
     root?.unmount();
+    history.replaceState(null, '', name === 'help' ? '#settings/help' : '/');
     document.body.replaceChildren();
     const host = document.createElement('div');
     host.id = 'root';
@@ -174,12 +206,18 @@ async function main() {
                 ...made,
                 api: { '/api/network': network('other') },
             });
+            const help = await openScene(browser, win, {
+                ...made,
+                api: { '/api/network': SHARING, '/api/updates': { updater: false } },
+            });
             const wrong = [
                 ...(await checkScene(page, 'no-game', NO_GAME, shotAt)),
                 ...(await checkConnect(page)),
+                ...(await checkScene(help, 'help', HELP, shotAt)),
             ];
             failures.push(...wrong.map(w => `${at}: ${w}`));
             await page.close();
+            await help.close();
         }
     });
     if (failures.length > 0) {

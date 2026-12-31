@@ -1396,11 +1396,27 @@ describe('SettingsPage', () => {
         expect(closeCode).toHaveBeenCalled();
     });
 
+    it('SETTINGS-901: a reload at the set-up question opens Help there, and Back to Help has all closed', async () => {
+        window.location.hash = '#settings/help';
+        window.location.hash = '#settings/help/set-up';
+        const r = await sharing();
+        const open = () => r.container.querySelector('[aria-expanded="true"]')?.textContent;
+        expect(window.location.hash).toBe('#settings/help/set-up');
+        expect(open()).toBe('How do I set up Mabel with my game?');
+        expect(
+            [...r.container.querySelectorAll('.settings-crumbs li')].map(c => c.textContent),
+        ).toEqual(['Settings', 'Help']);
+        act(() => window.history.back());
+        await vi.waitFor(() => expect(window.location.hash).toBe('#settings/help'));
+        await vi.waitFor(() => expect(open()).toBeUndefined());
+        expect(r.container.querySelectorAll('.unpaired-question')).toHaveLength(8);
+    });
+
     it('SETTINGS-158, SETTINGS-846: Help is a page of its own, all closed, and a step under Share that a reload opens at its question', async () => {
         const r = await sharing();
         open(r, 'Help');
         expect(window.location.hash).toBe('#settings/help');
-        expect(r.container.querySelectorAll('.unpaired-question')).toHaveLength(3);
+        expect(r.container.querySelectorAll('.unpaired-question')).toHaveLength(8);
         expect(r.container.querySelector('.unpaired-answer')).toBeNull();
         r.unmount();
         window.location.hash = '#settings/share/help';

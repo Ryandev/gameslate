@@ -1,3 +1,4 @@
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { pluginsApi } from '../testing/plugins.js';
@@ -10,6 +11,8 @@ const page = (over: Partial<SettingsPageProps> = {}) => (
     <SettingsPage {...settingsProps({ connectedClients: 3, ...withPlugin, ...over })} />
 );
 const card = (r: ReturnType<typeof render>) => r.container.querySelector('.settings-head');
+/* the browser says the address changed a moment later */
+const arrived = () => act(async () => new Promise(resolve => setTimeout(resolve, 0)));
 const line = (r: ReturnType<typeof render>) =>
     card(r)?.querySelector('.settings-head-line')?.textContent;
 
@@ -40,11 +43,20 @@ describe('the card at the top of Settings', () => {
         expect(card(r)?.querySelector('a')).toBeNull();
     });
 
-    it('SETTINGS-896: "How to set up a game" opens Help, in the app', () => {
+    it('SETTINGS-896, SETTINGS-901: "How to set up a game" opens Help, in the app, with the steps on the page', async () => {
         const r = render(page());
         r.click(r.button('How to set up a game'));
-        expect(window.location.hash).toBe('#settings/help');
-        expect(r.container.querySelector('.settings-page-title')?.textContent).toBe('Help');
+        await arrived();
+        expect(window.location.hash).toBe('#settings/help/set-up');
+        expect(r.container.querySelector('[aria-expanded="true"]')?.textContent).toBe(
+            'How do I set up Mabel with my game?',
+        );
+        expect(r.container.querySelector('[data-launch-line]')?.textContent).toContain(
+            'mabel run -- %command%',
+        );
+        /* one step back is the card again */
+        act(() => window.history.back());
+        await vi.waitFor(() => expect(line(r)).toBe('No game running'));
     });
 
     it('SETTINGS-167: with a game it names it, the devices under it and the one button', () => {
@@ -53,12 +65,14 @@ describe('the card at the top of Settings', () => {
         expect(card(r)?.querySelector('.settings-head-dot')).not.toBeNull();
     });
 
-    it('SETTINGS-900: with no plugin its button opens Plugins', () => {
+    it('SETTINGS-900: with no plugin its button opens Plugins', async () => {
         const none = pluginsApi({ plugins: [], hidden: [] });
         const r = render(page({ plugins: none }));
         expect(line(r)).toBe('No game plugins');
         expect(r.button('How to set up a game')).toBeUndefined();
         r.click(r.button('Open Plugins'));
+        await arrived();
+        expect(r.container.querySelector('.settings-page-title')?.textContent).toBe('Plugins');
         expect(window.location.hash).toBe('#settings/plugins');
     });
 
@@ -94,11 +108,12 @@ describe('the card at the top of Settings', () => {
         expect(setSettingsFront).toHaveBeenCalledWith(true);
     });
 
-    it('SETTINGS-899: tells the shell when the front page is on screen, when a page under it is, and when Settings goes', () => {
+    it('SETTINGS-899: tells the shell when the front page is on screen, when a page under it is, and when Settings goes', async () => {
         const onFront = vi.fn();
         const r = render(page({ onFront }));
         expect(onFront).toHaveBeenLastCalledWith(true);
         r.click(r.button('How to set up a game'));
+        await arrived();
         expect(onFront).toHaveBeenLastCalledWith(false);
         onFront.mockClear();
         const again = render(page({ onFront }));

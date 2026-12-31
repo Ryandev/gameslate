@@ -40,7 +40,7 @@ import { ReportSection } from './ReportSection.js';
 import { StoragePage } from './StoragePage.js';
 import { TabsPage } from './TabsPage.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
-import { HelpPage } from './HelpPage.js';
+import { HelpFromAddress } from './HelpPage.js';
 import { SharePage } from './SharePage.js';
 import { SettingsBreadcrumbs } from './SettingsBreadcrumbs.js';
 import { useNetwork } from './NetworkSwitch.js';
@@ -396,7 +396,7 @@ function lastRows(
             isState: true,
             body: <AiSection {...p} />,
         },
-        help: { title: 'Help', body: <HelpPage open={null} /> },
+        help: { title: 'Help', body: <HelpFromAddress /> },
         reading: { title: `How to read ${PRODUCT_NAME}`, body: <ReadingKeySection /> },
         storage: {
             title: 'Storage',
