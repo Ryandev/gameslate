@@ -30,7 +30,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lockEntry } from './pin-plugin.mjs';
 import { NEVER_RELEASED, notesFile } from './release-page.mjs';
-import { checkNotes, releaseSubject } from './release-plugins-notes.mjs';
+import { PUSH_AUTH, checkFirst, checkNotes, releaseSubject } from './release-plugins-notes.mjs';
 import { folderNamesOf, sameRepoName } from './plugin-repo-names.mjs';
 import {
     checkMapsAgainstManifest,
@@ -50,11 +50,6 @@ const VERSIONED_FILES = ['package.json', 'plugin/manifest.json'];
 /* the release workflow builds, audits and uploads in about 3 minutes; 30 leaves room for a queue */
 export const RELEASE_WAIT_MS = 30 * 60 * 1000;
 export const POLL_MS = 15 * 1000;
-/*
- * Push with gh's login, as pin-plugin's `gh` calls use: the global helper here is Windows'
- * credential manager, which waits on a dialog no one sees from an agent's shell.
- */
-const PUSH_AUTH = ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential'];
 const USAGE =
     'usage: release-plugins [--remote] --summary "<text>" [--trailer "<line>"]... [--maps <id>/<game>=changed|same]... <id>...';
 
@@ -244,7 +239,7 @@ export async function releasePlugins(
         pull(repo, must);
         refuseUncommitted(repo, must);
         const { version } = JSON.parse(readFile(path.join(repo.dir, VERSIONED_FILES[0])));
-        checkNotes({ ...repo, version: nextPatch(version), maps }, { must, coreDir });
+        checkFirst({ ...repo, version: nextPatch(version), maps }, { must, coreDir, log });
     }
     const released = [];
     try {
@@ -381,7 +376,7 @@ async function releaseOne(
         );
     const version = nextPatch(from);
     /* again: the pull may have brought more than the notes were checked on */
-    checkNotes({ id, dir, version, maps }, { must, coreDir });
+    checkNotes({ id, dir, version, maps }, { must, coreDir, log });
     const bumped = VERSIONED_FILES.map((f, i) =>
         withVersion(texts[i], from, version, `${id}'s ${f}`),
     );
@@ -414,7 +409,9 @@ async function releaseOne(
     const conclusion = await waitForRelease(slug, `v${version}`, dir, { must, sleep, now });
     if (conclusion !== 'success')
         throw new Error(
-            `${id} ${version}: the release run ended ${conclusion} (gh run list --repo ${slug})`,
+            `${id} ${version}: the release run ended ${conclusion} (gh run list --repo ${slug}). ` +
+                `Nobody got v${version}: once it is dealt with, list it with why in ${NEVER_RELEASED} ` +
+                'so the next release counts its changes',
         );
     log(`${id} ${version}: released`);
     return { id, version, raised };
