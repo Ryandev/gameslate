@@ -780,11 +780,12 @@ not deployed yet comes with the plugin build (`MABEL_PLUGINS_DIR` pointing at yo
    finished save shows what never ticks and what Next still asks for.
 4. Number at most 5 faults, worst first, a cropped picture each: only what stops a player or sends them
    wrong. Fix those and stop; no taste, no polish, no "could be misread".
-   One app run per save: places seen in a late save were named in the early save's next picture, and the judge
+   One app run per save, all in one job that takes the laptop's slot once (2026-12-31): places seen in a late save were named in the early save's next picture, and the judge
    ranked that as a fault (mabelguide-ps1, 2026-12-29).
    A run on the gaming PC is one script there that starts, looks and always stops the game, with a time cap: ssh
    drops, and one left up held another agent's run for 16 minutes (2026-12-29). A stop ends three things, each by
-   its PID: the game, the recipe and the cap's timer; a batch of runs ends by its own, and a new one refuses while that lives (2026-12-31).
+   its PID: the game, the recipe and the cap's timer; a batch of runs ends by its own, and a new one refuses while that lives, or
+   when a name in its plan is already a run's: one was skipped, half the plan with it. A check with nothing to read says so, never "no" (2026-12-31).
    Speedrun saves hold items out of order: take those out first. Each device's Map picture comes before any "Show on
    map", for the floor is shared (Twilight Princess, 2026-12-30). At "Only what I've found" ways out are hidden,
    not missing: take pictures at "Where to go next" too (Final Fantasy IX, 2026-12-30).

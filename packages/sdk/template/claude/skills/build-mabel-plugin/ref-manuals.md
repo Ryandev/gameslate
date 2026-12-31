@@ -198,7 +198,8 @@ Read when you write a walkthrough, a Ref manual or hint text.
     layout (Symphony of the Night's relic orbs, entity 0x0B) gave the zone of 20 relics, where
     the pack's old Where lines, written from memory, had never been checked against anything,
     and the guides then gave the room. A test that every Where line starts with its zone's name
-    keeps the line honest when the room detail changes.
+    keeps the line honest when the room detail changes. A line about the game's own screen names the run's picture or the
+    drawing function it is from, or is left out: two games had the numbers over a load the wrong way round (Pikmin, 2026-12-31).
   - **Where guides disagree on a number the game computes, read the comparison in the code,
     not its comment.** One guide gave 185% for Symphony of the Night's best ending, others
     "about 196%"; `boss/rbo6/e_conclude_fight.c` compares `g_RoomCount > 1846`, which the map
