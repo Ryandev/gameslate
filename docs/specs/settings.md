@@ -569,21 +569,21 @@
   rest a platform names): whatever build id it pins, no plugin reads them as a whole process, and
   an emulator is read only through its platform's view of the game it runs. A game's own program
   mapped beside them still matches. _(#35)_
-- **SETTINGS-80** Beside Look up, a camera button ("Scan a QR code") opens the device's camera for
+- **SETTINGS-80** Beside Add, a camera button ("Scan a QR code") opens the device's camera for
   one photo (a file input with `capture`; a laptop gets a file picker): no camera permission and no
   live stream. A live `getUserMedia` scanner, possible now the network side is https, is a follow-up.
   The QR in the photo is read in the page: the photo is never uploaded or stored, and a decoded
-  address fills the plugin field and moves focus to Look up. Nothing is fetched until the player
-  presses Look up, and nothing installs without Install. The button exists only where the field
+  address fills the plugin field and moves focus to Add. Nothing is fetched until the player
+  presses Add, and nothing installs without Install. The button exists only where the field
   does (a device that may change plugins, PAIRING-17). _(#33)_
 - **SETTINGS-81** Text from a QR is hostile and takes the path a typed address takes. Text that
   isn't an http(s) address of at most 2000 characters shows "That QR code isn't a plugin
   address." and leaves the field and any preview as they were; an http address fills the field
-  and Look up refuses it as it does a typed one. A photo with no QR shows "No QR code found in
+  and Add refuses it as it does a typed one. A photo with no QR shows "No QR code found in
   that photo. Try again, closer and in good light."; one the browser can't decode shows "Couldn't
   read that photo. Try taking it again." Neither echoes the decoder's own text. _(#33)_
-- **SETTINGS-82** The camera button is a 44 px touch area, on the same row as the field and Look
-  up at phone width. _(#33)_
+- **SETTINGS-82** The camera button is a 44 px touch area, on the same row as the field and Add at
+  phone width. _(#33)_
 - **SETTINGS-83** The decoder (jsQR, Apache-2.0, pinned, bundled, no CDN, no worker or eval, so
   the CSP is unchanged) reads a photo shrunk to 1600 px on its longest side. _(#33, security
   review)_
@@ -1863,6 +1863,18 @@ still reachable (the table in the commit that built this).
 - **SETTINGS-322** The plugin of the game being played comes first in the installed list (the rest
   by name) and its row carries a mark and the word "Playing" beside its state (SETTINGS-05 held
   on the list); its page says "Playing" too.
+- **SETTINGS-893** On a phone (600 px wide or less) a plugin's "Playing" mark and its state stand under
+  its name and version, never beside them, so the name has the row's width; and a plugin says
+  "Playing" only while its game runs, never for the last game played. _(the maintainer, 2026-12-31, on
+  their phone: "the playing badge is breaking the layout"; "Ryandev · 0.4.0" stood in a column two
+  letters wide, and the mark was on with no game running)_
+- **SETTINGS-894** "What you told Mabel to read" is a card of rows like the plugins above it: the game's
+  name, its plugin and the answer under it, and a Forget answer button at the end; a plugin named as
+  its game is said once. _(the maintainer, 2026-12-31: "look at the lack of indent on this card")_
+- **SETTINGS-895** The button that takes a plugin's address reads "Add". With nothing typed or scanned it
+  is off and drawn greyed. It fetches the plugin's details and shows what it may read; nothing is
+  installed before Install. _(the maintainer, 2026-12-31: "that button should be greyed out until the
+  text field is populated & rename the button"; it read "Look up")_
 - **SETTINGS-323** Opening Plugins from Settings' list, while a game is played or not, shows the list
   of plugins: the plugin of the game being played comes first and is marked (SETTINGS-322), and
   nothing opens by itself, so a tap from the front page never lands on one plugin's page (#895; it
@@ -1878,7 +1890,7 @@ still reachable (the table in the commit that built this).
   Remove the PC refuses leaves the page where it is, with the PC's reason shown at the top.
 - **SETTINGS-326** A plugin that isn't installed says so on its page as a mark and the word "Not
   installed", like an installed plugin's state (SETTINGS-312), never as the word alone.
-- **SETTINGS-327** The camera button beside Look up in "Add a plugin from a link" is the words
+- **SETTINGS-327** The camera button beside Add in "Add a plugin from a link" is the words
   "Scan a QR code" with no icon and no `title` (SETTINGS-320). It appears nowhere else: that
   field is its only caller, and it is on the Plugins list.
 - **SETTINGS-328** One change at a time on a plugin's page (the old card's rule): while an update,
