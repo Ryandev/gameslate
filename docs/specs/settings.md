@@ -865,6 +865,12 @@ change what is read.
   warning. _(#868, the lead session, 2026-12-28)_
 - **SETTINGS-541** A question with no process id (a state with no attach before it) is a program
   the daemon has not seen, not one that has gone: it carries the sentence of SETTINGS-368.
+- **SETTINGS-545** The program a launch wrapper names is looked at only when its process id is proved
+  the host's: it descends from a launch wrapper the daemon knows (the proof that decides what may be
+  read). Otherwise the question is the one of SETTINGS-541 (the unseen-file sentence, no File line)
+  and the daemon looks at no process for it: no file, no folder. A pid never proved is not looked at, whether or not such a process is here; one proved stays proved while it is the same process, so a program that exits, or whose wrapper's connection closes, while its question is open keeps the File line shown (SETTINGS-540). A wrapper that is not in another
+  process namespace is asked about as before once it has introduced itself (`bridge:hello`); an older one that has not gets the
+  unseen-file sentence. The proof trusts a same-user wrapper's own pid, as the memory-read gate does.
 - **SETTINGS-542** The daemon's own look at a program's file, wired as the daemon wires it (no
   replacement given), is held by a test: where the OS refuses, the question carries the sentence of
   SETTINGS-368, never none.
@@ -1150,6 +1156,7 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-111 | one row per warning (build not listed, outside game folders, hidden home, another plugin claims, found running), with the fixed sentence; a plugin's own text in the manifest never reaches a warning; Allow on an unlisted build still reads nothing |
 | SETTINGS-540 | a program gone at a refresh keeps its File line and warnings; one first seen gone has none; the question ends with the game or run |
 | SETTINGS-541 | a state with no process id carries the unseen-file sentence, not none |
+| SETTINGS-545 | a wrapper's named process id that descends from no known wrapper is not looked at (unseen-file sentence, no folder); one that does is named as before |
 | SETTINGS-542 | `daemonConsent` given no `exePathOf`, on an OS that refuses, asks with the unseen-file sentence |
 | SETTINGS-543 | the page's warning kinds equal the daemon's |
 | SETTINGS-544 | an unknown kind draws the reload sentence and nothing else of what was sent |
@@ -1269,7 +1276,7 @@ core: an older core carries older pins, and moving a PC to an older core is the 
 - **SETTINGS-92** Install installs nothing when the bytes' sha256 isn't the index's, when the
   zip's own manifest isn't that id and version, or when the permissions it grants aren't exactly
   the ones shown. _(the maintainer, 2026-12-15, #36)_
-- **SETTINGS-93** An index install is recorded as `kind: 'index'` with the zip's URL and sha256
+- **SETTINGS-93** _(its "never checked for updates" goes when PLUGINS-97 is built: #1434)_ An index install is recorded as `kind: 'index'` with the zip's URL and sha256
   and no manifest URL. It is never checked for updates, never installs by itself, has no
   auto-update switch. No plugin keeps a version to go back to (PLUGINS-09). _(the maintainer,
   2026-12-15, #36; review finding 1; last sentence 2026-12-25, #547)_
