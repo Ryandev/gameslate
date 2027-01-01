@@ -80,7 +80,8 @@ on the same network.
    ~/.local/share/mabel/gs-steam-entry shortcut remove && rm -rf ~/.local/share/mabel
    ```
    The first three stop Mabel and what updates it, and take both out of your login (the same line twice,
-   in case an update was running); the next removes the units and the
+   in case an update was running; Mabel 2.6.0 and older have no updater, so there systemctl answers that
+   `mabel-update` doesn't exist, which is fine); the next removes the units and the
    `mabel` command; the one after removes the console launchers (`n64-mabel` and the like) the
    one-line install put in `~/.local/bin`, each only if it is still the file the install recorded
    (one you changed, copied there by hand, or that is now a link stays, and so does a `<name>.new`

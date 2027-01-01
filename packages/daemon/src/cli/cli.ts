@@ -15,14 +15,12 @@ import { heldWithMabel } from '../install/held-with-mabel.js';
 import { PluginInstaller } from '../install/installer.js';
 import { publicOnlyFetch } from '../install/public-host.js';
 import { runWithoutPlugins } from './without-plugins.js';
+import { packCatalogOf, resolveGame } from './loaded-packs.js';
 import { loadAtStart } from './start-load.js';
 import { startingConfig, startOrStop, stopForSocketPath } from './start-notes.js';
 import { runLaunchWrapper, type WrapperProblems } from '../attach/launch-wrapper.js';
 import { attachProblems, problemsFor } from '../problems/daemon-problems.js';
 import { ImageHashes } from '../pack/image-hashes.js';
-import { localLocationNames } from '../pack/location-names.js';
-import { localMissionLabels } from '../pack/mission-labels.js';
-import { PackCatalog } from '../pack/pack-views.js';
 import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folders.js';
 import { RunningFolders } from '../game-folders/running-folders.js';
 import { BuildQuestion } from '../plugins/build-question.js';
@@ -41,7 +39,6 @@ import {
     disposeReplaced,
     loadPlugins,
     packProvidersOf,
-    packSourceOf,
     type LoadedPlugins,
     type LoadOptions,
 } from '../plugins/loader.js';
@@ -87,25 +84,6 @@ const terminalFor = (paths: Paths) => ({
 
 /* a plugin's download gives up after */
 const FETCH_TIMEOUT_MS = 60 * 1000;
-
-/* a game by its id, or by an alias its plugin's manifest gives it (`oot`) */
-/** The loaded packs, served with the mission labels extracted on this PC. */
-function packCatalogOf(plugins: LoadedPlugins, paths: Paths): PackCatalog {
-    return new PackCatalog(
-        packSourceOf(plugins),
-        plugins.assets.keys(),
-        localMissionLabels(paths.localAssetsDir),
-        packProvidersOf(plugins.plugins),
-    ).useLocationNames(localLocationNames(paths.localAssetsDir, line => console.error(line)));
-}
-
-function resolveGame(plugins: LoadedPlugins, name: string) {
-    for (const { manifest } of plugins.plugins) {
-        const game = manifest.games.find(g => g.id === name || g.aliases?.includes(name));
-        if (game) return game;
-    }
-    return null;
-}
 
 const imageHashes = (paths: Paths) =>
     new ImageHashes({ file: paths.imageHashesFile, log: line => console.error(line) });
