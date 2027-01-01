@@ -4,9 +4,10 @@
  *
  * It checks the signature chain the updater checks (docs/specs/updates.md, UPDATES-11): the
  * release-key statement against the root key, the update manifest against the release key the
- * statement names. Then every file of the unpacked tarball that the manifest vouches for must
- * match it, and the three that the manifest can't vouch for (the installer, the unit, the
- * command) must equal the copies fetched from the tag.
+ * statement names, and the tarball's own signed entry. Then every file of the unpacked tarball that
+ * the manifest vouches for must match it, and those it can't vouch for that the tag has (the
+ * installer, the unit, the command) must equal the copies fetched from there. Any other plain file is
+ * vouched for by the signed entry alone, which covers the whole tarball (LINUXINSTALL-58).
  *
  * Node built-ins only, because install.sh fetches it alone. The signature format is a copy of
  * tools/update-signing.mjs (the bundle can't import a tool, nor can this): tests/linux-install-verify.test.ts
@@ -26,7 +27,14 @@ export const PRODUCT = 'mabel-windows-tester';
 export const LINUX_PRODUCT = 'mabel-linux';
 const RELEASE_DOWNLOADS = 'https://github.com/mabelguide/mabelguide/releases/download';
 export const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
-const MAX_SMALL_BYTES = 64 * 1024;
+/* the updater's own limits (UPDATES-10): the statement and each signature, and the Linux entry */
+const MAX_SMALL_BYTES = 4 * 1024;
+const MAX_ENTRY_BYTES = 64 * 1024;
+const MAX_BYTES = {
+    statement: MAX_SMALL_BYTES,
+    manifest: MAX_MANIFEST_BYTES,
+    linuxManifest: MAX_ENTRY_BYTES,
+};
 const KEY_TEXT = /^[A-Za-z0-9+/]{43}=$/;
 const DAY_END = 'T23:59:59.999Z';
 const VERSION = /^\d+\.\d+\.\d+$/;
@@ -47,6 +55,7 @@ export const SIGNED_FOLDERS = ['web'];
 export const TAG_COPIES = {
     'install-release.sh': 'install-release.sh',
     'print-address.mjs': 'print-address.mjs',
+    'node-pin': 'node-pin',
     'mabel.service': 'mabel.service',
     'bin/mabel': 'mabel',
     'gs-steam-entry': 'gs-steam-entry',
@@ -57,9 +66,13 @@ export const TAG_COPIES = {
 /** Files the installer never reads or runs: the README and the plugin
  * exception, which it doesn't copy (web/ holds one: packages/web/vite.config.ts). (The two licence
  * files are copied, so they are tag copies.) */
+/** What the tarball's signed entry alone vouches for, in this release as in a later one: the install line
+ * before it fetches no copy of them (LINUXINSTALL-58). */
+const BY_THE_ENTRY = ['mabel-update.service', 'mabel-update.path'];
 const INERT = [/^README\.md$/, /^PLUGIN-EXCEPTION\.md$/];
 /** A console launcher, which the installer puts in the home folder's bin (LINUXINSTALL-42): the
- * tag's copy of it is `deploy/<its name>`. None is required, but any there must equal that copy. */
+ * tag's copy of it is `deploy/<its name>`. None is required, but one whose copy the install line
+ * fetched must equal it. A launcher newer than that line has the signed entry's word. */
 const LAUNCHER = /^bin\/([a-z0-9]+-mabel)$/;
 
 const sha256 = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -120,7 +133,7 @@ function rootKey(text) {
 
 /* a signed file of the release, checked as `kind` against `key`, or the reason it isn't */
 function readSigned({ kind, name, releaseDir, key, who }) {
-    const max = kind === 'manifest' ? MAX_MANIFEST_BYTES : MAX_SMALL_BYTES;
+    const max = MAX_BYTES[kind];
     const bytes = readCapped(path.join(releaseDir, name), max);
     const signature = readCapped(path.join(releaseDir, `${name}.sig`), MAX_SMALL_BYTES);
     try {
@@ -250,12 +263,25 @@ function filesUnder(dir, prefix = '') {
 }
 
 /** How a file in the tarball is vouched for: by the signed manifest, by the tag's own copy, as a
- * file the installer never reads, or null for a file a release shouldn't hold. */
+ * file the installer never reads, or null for one this copy doesn't know, in a release newer than it:
+ * the tarball's signed entry vouches for that one (LINUXINSTALL-58). */
 export function classify(rel) {
     if (SIGNED_FILES.includes(rel) || SIGNED_FOLDERS.some(f => rel.startsWith(`${f}/`)))
         return 'signed';
     if (rel in TAG_COPIES || LAUNCHER.test(rel)) return 'tag';
+    if (BY_THE_ENTRY.includes(rel)) return 'entry';
     return INERT.some(re => re.test(rel)) ? 'inert' : null;
+}
+
+function checkTagCopy(rel, tree, rawDir) {
+    const copyPath = path.join(rawDir, TAG_COPIES[rel] ?? LAUNCHER.exec(rel)?.[1] ?? rel);
+    /* only a launcher can be newer than the install line that fetched the copies */
+    if (!fs.existsSync(copyPath)) {
+        if (rel in TAG_COPIES) refuse(`the release's tag has no copy of ${rel}`);
+        return;
+    }
+    if (!fs.readFileSync(copyPath).equals(fs.readFileSync(path.join(tree, rel))))
+        refuse(`${rel} isn't the copy in the release's tag`);
 }
 
 /** Throws unless the unpacked tarball is what the manifest and the tag's copies say. `tree` is
@@ -269,20 +295,13 @@ export function checkTree({ tree, manifest, rawDir }) {
     const present = filesUnder(tree);
     for (const rel of present) {
         const how = classify(rel);
-        if (how === null) refuse(`${rel} is a file this release shouldn't hold`);
         if (how === 'signed') {
             const want = signed.get(`app/${rel}`);
             if (want === undefined) refuse(`${rel} isn't in the signed manifest`);
             const bytes = fs.readFileSync(path.join(tree, rel));
             if (bytes.length !== want.size || sha256(bytes) !== want.sha256)
                 refuse(`${rel} isn't what the signed manifest says`);
-        } else if (how === 'tag') {
-            const copyPath = path.join(rawDir, TAG_COPIES[rel] ?? LAUNCHER.exec(rel)?.[1] ?? rel);
-            if (!fs.existsSync(copyPath)) refuse(`the release's tag has no copy of ${rel}`);
-            const copy = fs.readFileSync(copyPath);
-            if (!copy.equals(fs.readFileSync(path.join(tree, rel))))
-                refuse(`${rel} isn't the copy in the release's tag`);
-        }
+        } else if (how === 'tag') checkTagCopy(rel, tree, rawDir);
     }
     const have = new Set(present);
     const lacking = [...signed.keys()]

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { DaemonConfigFileSchema, type DaemonConfigFile } from './boundaries.js';
 import { getPrimaryLanIp } from '../network/mdns.js';
 import { replaceFile } from './replace-file.js';
+import { updatesStartOn } from './updates-start.js';
 
 export function loadOrCreateDaemonConfig(configDir: string): {
     config: DaemonConfigFile;
@@ -41,19 +42,21 @@ export function saveLanAccess(configDir: string, lan: boolean): void {
     });
 }
 
-/** Settings → Plugins' "Check for plugin updates": on unless the player turned it off
- * (PLUGINS-21). The row that changes it is PLUGINS-96. */
-export const pluginUpdateChecksOn = (config: DaemonConfigFile): boolean =>
-    config.checkForPluginUpdates ?? true;
+/** Where the plugins' switch is saved, and what it is until it has been (updates-start.ts). */
+export interface PluginUpdateSwitch {
+    configDir: string;
+    updatesStartOffFile: string;
+}
 
-/** The same, read from config.json now, so a change made while Mabel runs counts at the next ask.
- * No file: on. A file that can't be read throws (the daemon's start refuses it too). */
-export function pluginUpdateChecksOnAt(configDir: string): boolean {
-    const cfgPath = path.join(configDir, 'config.json');
-    if (!fs.existsSync(cfgPath)) return true;
-    return pluginUpdateChecksOn(
-        DaemonConfigFileSchema.parse(JSON.parse(fs.readFileSync(cfgPath, 'utf8'))),
-    );
+/** Whether plugins are checked for updates (PLUGINS-21): what the player saved, else on, unless the
+ * install said updates start off (LINUXINSTALL-73). Read now, so a change made while Mabel runs counts
+ * at the next ask. A settings file that can't be read throws (the daemon's start refuses it too). */
+export function pluginUpdateChecksOnAt(from: PluginUpdateSwitch): boolean {
+    const cfgPath = path.join(from.configDir, 'config.json');
+    const config: DaemonConfigFile = fs.existsSync(cfgPath)
+        ? DaemonConfigFileSchema.parse(JSON.parse(fs.readFileSync(cfgPath, 'utf8')))
+        : {};
+    return config.checkForPluginUpdates ?? updatesStartOn(from.updatesStartOffFile);
 }
 
 /** The switch as saved, or undefined when nothing was ever saved: "nothing saved" is a different

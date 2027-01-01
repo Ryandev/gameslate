@@ -108,7 +108,11 @@ describe('the checker and the updater share one record', () => {
         const record = wireListChecks({
             installer: { indexInstalled: () => true, wanted: () => ({}) },
             routes,
-            paths: { installedRoot: dir, configDir },
+            paths: {
+                installedRoot: dir,
+                configDir,
+                updatesStartOffFile: path.join(configDir, 'start-off'),
+            },
             tester: { appDir: undefined },
             fetch: () => net.fetch,
             switchOn: pluginSwitchOn(configDir, () => null),

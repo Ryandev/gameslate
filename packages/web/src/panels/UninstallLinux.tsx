@@ -7,8 +7,11 @@ import { CopyButton } from './CopyButton.js';
 export const LINUX_UNINSTALL_SAYS =
     "To uninstall Mabel from this PC, close Steam, then run these commands in a terminal. They undo the one-line install; this page doesn't run them.";
 export const LINUX_UNINSTALL_COMMANDS = [
+    'systemctl --user disable --now mabel-update.path mabel-update.service',
     'systemctl --user disable --now mabel.service',
-    'rm -f ~/.config/systemd/user/mabel.service ~/.local/bin/mabel',
+    /* once more: an update that was running may have started what waits for the next one */
+    'systemctl --user disable --now mabel-update.path mabel-update.service',
+    'rm -f ~/.config/systemd/user/mabel.service ~/.config/systemd/user/mabel-update.service ~/.config/systemd/user/mabel-update.path ~/.local/bin/mabel',
     'sh -c \'cd ~/.local/bin && { [ -f ~/.local/share/mabel/launchers.sha256 ] && while read -r h n; do [ ! -L "$n" ] && [ -f "$n" ] && echo "$h  $n" | sha256sum -c --status && rm -f "$n"; done < ~/.local/share/mabel/launchers.sha256; for f in *-mabel *-mabel.new; do if [ -e "$f" ] || [ -L "$f" ]; then echo "left ~/.local/bin/$f"; fi; done; }\'',
     'systemctl --user daemon-reload',
     '~/.local/share/mabel/gs-steam-entry shortcut remove && rm -rf ~/.local/share/mabel',
