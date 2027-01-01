@@ -231,6 +231,21 @@ describe('when Mabel looks for a newer release, and what it asks for', () => {
         },
     );
 
+    it('LINUXINSTALL-74: a version the updater put back silently waits for a tap with a game running, and a newer one does not', async () => {
+        const s = setup();
+        s.publish('2.7.0');
+        const updates = s.make();
+        await s.tickAfter(updates, MINUTE);
+        s.takeRequests();
+        s.say({ kind: 'failed', reason: 'silent' });
+        s.pc.isGameRead = true;
+        await s.tickAfter(updates, DAY);
+        expect(requestOf(updates)).toEqual({ kind: 'none' });
+        s.publish('2.8.0');
+        await s.tickAfter(updates, DAY);
+        expect(requestOf(updates)).toMatchObject({ kind: 'after-game', version: '2.8.0' });
+    });
+
     it('LINUXINSTALL-74: one the PC stopped half-way is asked for again', async () => {
         const s = setup();
         s.publish('2.7.0');
@@ -390,6 +405,33 @@ describe('a request made during a run of the updater', () => {
         s.say({ kind: 'up-to-date' });
         s.pc.now = made + MINUTE;
         expect(requestOf(updates)?.kind).toBe('not-picked-up');
+    });
+});
+
+describe('a result left at working', () => {
+    it('LINUXINSTALL-74: is in the answer for 70 minutes, and after that the updater cut it off and it is not', () => {
+        const s = setup();
+        const updates = s.make();
+        s.pc.now = 1_000_000;
+        s.say({ kind: 'working', step: 'installing', version: '2.7.0' });
+        const at = s.pc.now;
+        s.pc.now = at + 70 * MINUTE - 1;
+        expect(updates.view().linux?.result?.outcome.kind).toBe('working');
+        s.pc.now = at + 70 * MINUTE;
+        expect(updates.view().linux?.result).toBeNull();
+        /* a word that is not at work stays as long as it is there */
+        s.say({ kind: 'failed', reason: 'unreachable' });
+        s.pc.now += DAY;
+        expect(updates.view().linux?.result?.outcome.kind).toBe('failed');
+    });
+
+    it('LINUXINSTALL-74: one dated in the future, the clock having been set back, is cut off too', () => {
+        const s = setup();
+        const updates = s.make();
+        s.pc.now = 1_000_000;
+        s.say({ kind: 'working', step: 'installing', version: '2.7.0' });
+        s.pc.now -= 2 * DAY;
+        expect(updates.view().linux?.result).toBeNull();
     });
 });
 

@@ -116,7 +116,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   - installing a plugin by URL shows its FILES-06 lines with the rest of what it may do,
     before Install; Install accepts them;
   - an update by URL lists each grant it adds, one a line in the same words ("Read every .o2r
-    file in ~/Games/soh/mods to build maps"), under "Update available …, wants:" and waits for
+    file in ~/Games/soh/mods to build maps"), under "Version … is available, wants:" and waits for
     "Allow and update", even with automatic updates on (as today for any added permission);
     "Allow and update" accepts the lines it listed and no other (FILES-48), and an update installing
     itself accepts nothing;

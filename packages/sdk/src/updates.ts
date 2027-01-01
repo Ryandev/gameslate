@@ -96,6 +96,16 @@ export const PluginUpdatesPartSchema = z
     })
     .strict();
 export type PluginUpdatesPart = z.infer<typeof PluginUpdatesPartSchema>;
+export type PluginCheckFailure = NonNullable<PluginUpdatesPart['failure']>;
+
+/** What a failed plugin check says, in the core's words and never a plugin's or a server's: the PC
+ * saves the sentence at the plugin (`checkError`), and Settings → Updates says it from `failure`
+ * when no plugin carries it (UPDATES-45). */
+export const PLUGIN_CHECK_FAILURE_WORDS: Readonly<Record<PluginCheckFailure, string>> = {
+    unreachable: "Mabel couldn't reach the plugin's page.",
+    'wrong-plugin': 'The page no longer holds this plugin.',
+    unreadable: "Mabel couldn't read what the plugin's page holds.",
+};
 
 /** `GET /api/updates`: no updater outside the tester's build (UPDATES-08), the plugins' part everywhere. */
 export const UpdatesResponseSchema = z.discriminatedUnion('updater', [

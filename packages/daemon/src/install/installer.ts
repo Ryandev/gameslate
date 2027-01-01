@@ -141,6 +141,18 @@ export class PluginInstaller {
         return keptDir !== undefined && path.dirname(path.resolve(dir)) === path.resolve(keptDir);
     }
 
+    /* a plain zip has no manifest to look at, and an index plugin the index dropped has no link to make;
+     * a manifest plugin and one of the core's index are both looked at (checkForUpdates) */
+    private isChecked(id: string, entry: { kind: 'manifest' | 'zip' | 'index' }): boolean {
+        if (entry.kind === 'zip') return false;
+        return entry.kind === 'manifest' || known.knownEntry(id, this.index) !== undefined;
+    }
+
+    private fromIndex(entry: { kind: 'manifest' | 'zip' | 'index' }): { fromIndex?: true } {
+        if (entry.kind === 'index') return { fromIndex: true };
+        return {};
+    }
+
     /** What the cog shows for a loaded plugin: null for a preset (loaded from another folder). */
     info(id: string, dir: string): InstalledInfo | null {
         const entry = this.find(id);
@@ -148,10 +160,11 @@ export class PluginInstaller {
             return !entry && this.isKeptDir(dir) ? this.keptInfo(id, dir) : null;
         if (!entry) return this.keptInfo(id, dir);
         const pending = entry.pending;
-        const automatic = this.installsItself(entry);
+        /* with the switch off it installs nothing by itself (PLUGINS-110), so the card says nothing of it (SETTINGS-908) */
+        const automatic = this.installsItself(entry) && this.updatesAllowed();
         return {
             url: entry.url,
-            updates: entry.kind === 'manifest',
+            updates: this.isChecked(id, entry),
             autoUpdate: entry.autoUpdate,
             update: pending
                 ? {
@@ -163,6 +176,7 @@ export class PluginInstaller {
                   }
                 : null,
             checkError: entry.checkError,
+            ...this.fromIndex(entry),
             ...(this.heldAtPin(id, entry) ? { updatesWithMabel: UPDATES_WITH_MABEL } : {}),
             index: known.pinAhead(
                 entry.kind === 'index' ? known.knownEntry(id, this.index) : undefined,

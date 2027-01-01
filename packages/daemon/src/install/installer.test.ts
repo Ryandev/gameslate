@@ -201,6 +201,8 @@ describe('PluginInstaller: adding a plugin by URL', () => {
         await installer.install(LATEST, preview.sha256);
         expect(versionOn()).toBe('1.1.0');
         expect(installer.info('demo', path.join(root, 'plugins/demo'))?.autoUpdate).toBe(false);
+        /* added by link: its switch is shown */
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.fromIndex).toBeUndefined();
     });
 
     /* Review fix: the record of installs was a plain object, so `constructor` found
@@ -1026,8 +1028,9 @@ describe('PluginInstaller: known plugins (#36)', () => {
         /* looked at again only at the link the core makes from the index (PLUGINS-97) */
         await installer.checkForUpdates();
         expect(s.net.requests).toEqual([entry.url, latestManifestUrl(entry.repo)]);
+        /* looked at, so it is not "added from a zip": its page says up to date (SETTINGS-312) */
         expect(installer.info('demo', path.join(root, 'plugins', 'demo'))).toMatchObject({
-            updates: false,
+            updates: true,
             autoUpdate: false,
             index: null,
         });
