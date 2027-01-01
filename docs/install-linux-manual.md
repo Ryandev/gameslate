@@ -18,7 +18,7 @@ on the same network.
    The plugins Mabel adds at its first start are named in `~/.local/share/mabel/plugins-wanted.json`,
    for example `{"installId": "by-hand-1", "ids": ["some-game", "another-game"]}` (`"ids": []` for none); with no
    file, no plugin is added, and you can add them later in Settings, Plugins. Change the `installId` to have a changed list read again.
-2. Unpack Node.js 22 or newer ([nodejs.org](https://nodejs.org/en/download), the Linux x64
+2. Unpack Node.js 24 or newer ([nodejs.org](https://nodejs.org/en/download), the Linux x64
    binary) into `~/.local/share/mabel/node`, so that `~/.local/share/mabel/node/bin/node`
    exists. Mabel brings its own Node because gaming distributions often have none.
 3. Copy `bin/mabel` and the console launch wrappers (`bin/n64-mabel`, `bin/ps1-mabel`,

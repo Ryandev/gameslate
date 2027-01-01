@@ -134,8 +134,10 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   differs.
 - **LINUXINSTALL-11** The `mabel.service` user service is enabled and started, and restarted
   only when something it runs changed (the app, the Node, the unit); a stopped service is started.
-  The installer waits up to `MABEL_WAIT_SECONDS` (60) for `mabel status` to answer, and
-  fails saying where to read the log when it doesn't.
+  The installer waits up to `MABEL_WAIT_SECONDS` (180) for `mabel status` to answer, and
+  fails saying where to read the log when it doesn't. Mabel loads every plugin before it answers, which takes
+  a slow PC about a minute. It waits no longer for a Mabel that can't answer: one that systemd leaves down, or
+  that has ended twice since it was started (systemd starts one that ended again after 3 s). (the lead, 2027-01-01)
 - **LINUXINSTALL-12** It prints `mabel status`'s own links and, under them, a QR code for the
   "If that doesn't open" link: the PC's IP address, never a `.local` name, which Android doesn't
   resolve (`pairing.md`, PAIRING-36). The code is Settings' own encoder (`packages/web/src/qr.ts`,
@@ -443,14 +445,16 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   |---|---|---|
   | 0 | the release is installed and answers, even if its mark couldn't be removed | what was stopped half-way is put right, and a Mabel answers |
   | 10 | nothing was changed | there was nothing to put right |
-  | 11 | the old install is put back, and answers | never |
+  | 11 | the old install is put back, and answers: the new one didn't go in | never |
   | 12 | the old install couldn't be fully put back, now or by an earlier run (LINUXINSTALL-72) | the same |
   | 13 | another install is running | the same |
   | 14 | the files are right, the old install's or the same release's, and no Mabel answers | the same; a first install that was stopped is taken away, so none does |
+  | 15 | as 11, but the new Mabel was in and ended each time it was started (LINUXINSTALL-11) | never |
+  | 16 | as 11, but the new Mabel was in, ran and didn't answer in time | never |
 
   Mabel is asked on the port its service is set to (`MABEL_PORT` in an
   `Environment=` line, a drop-in's too; one from an `EnvironmentFile=` isn't seen, and then 4310 is asked). Each
-  question has a limit of 10 s, and the wait for an answer is 60 s on a clock that
+  question has a limit of 10 s, and the wait for an answer is LINUXINSTALL-11's 180 s, on a clock that
   setting the time doesn't move. Without `--update` or `--recover`, a failed run ends with 1, as before.
 - **LINUXINSTALL-72** When the old install can't be fully put back, Mabel may not be there to say so. The
   mark and what is left of the old install stay, so the next login tries again by itself; when its program,
@@ -521,7 +525,7 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   | `game-running` | `version` | the switch's update waits: a game is being read |
   | `switched-off` | `version` | the switch was turned off while its update was fetched, or can't be read; nothing was installed |
   | `held` | `version` | it failed before, or was stopped twice, so the switch leaves it; a tap tries it |
-  | `put-back` | `version`, `why`: `failed` or `interrupted` | it didn't go in or didn't answer, or the PC stopped half-way; the old install is back |
+  | `put-back` | `version`, `why` | the old install is back. `failed`: the new one didn't go in; `crashed`: it ended each time it was started; `no-answer`: it ran and didn't answer in 180 s; `interrupted`: the PC stopped half-way |
   | `half-installed` | `version` | the old install couldn't be fully put back: the next login tries again, and LINUXINSTALL-72's file says what to run |
   | `refused` | `reason`: UPDATES-19's list | a check failed; nothing was installed |
   | `failed` | `reason`: `unreachable`, `disk`, `busy` (another install runs), `no-answer` (Mabel doesn't answer: the switch asked whether a game is read, or the old install is back and silent, and then the switch doesn't try that version again), `internal` | it couldn't finish; nothing was installed |
@@ -602,10 +606,14 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
     clock). A press in Settings after that wins, at every later start. (the lead, 2027-01-01)
   - A run without the option, and an update, leave the file as it is and change no switch. No run takes it away, and
     an install that is put back has the old one again, its time too, or none.
+  - Where a yes in Settings can't be told from one an earlier install left, it ends in off, and a press turns it on.
+    That is so at the first start with an updater, over an install by hand that had the file and a yes saved after
+    it; and when an install was cut after Mabel had obeyed its new file, a yes was pressed, and the next login then
+    put the old file back. (the lead, 2027-01-01)
   - Mabel reads nothing in it. One that can't be looked at is said in the log and turns no updates on.
   - An install with no updater of its own keeps a saved switch: there the file only says what an unsaved one is.
     UPDATES-08 has the order on Windows.
-  - Built for the plugins' switch and, on Linux, Mabel's own (LINUXINSTALL-74).
+  - Built for the plugins' switch and for Mabel's own, on Linux (LINUXINSTALL-74) and on Windows (UPDATES-08).
 
 ## Testing
 

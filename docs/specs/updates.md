@@ -43,7 +43,8 @@ is the source of each criterion below.
 
    The release then carries the zip, the manifest and its signature, and the root-signed
    `release-key.json` and its signature.
-2. **The check** (the daemon, in the tester's build only). The checks run in this order, and each
+2. **The check** (on Windows: the daemon, in the tester's build only. Linux' own updater has its steps in
+   `docs/specs/linux-install.md`, "Updating itself"). The checks run in this order, and each
    must pass before the next starts:
    - the daemon fetches the key statement and checks it against the built-in root key;
    - it fetches the manifest and checks it against the release key the statement names;
@@ -275,11 +276,10 @@ From then on, only builds that the root key's chain signs are installed.
 
 ### The updater (`packages/daemon/src/updates/`)
 
-- **UPDATES-08** The updater exists only in the tester's build: the daemon started by
-  `Mabel.cmd`, with `MABEL_APP_DIR` set to the top folder (holding `app\` and
-  `update\`, so no plugin may read either: WINDOWS-07). Elsewhere, Settings shows no Updates
-  section. Linux has an updater of its own (LINUXINSTALL-21), on from the first
-  start, whose place in Settings is #1316's.
+- **UPDATES-08** The updater exists only in the tester's build on Windows and in an install on Linux that updates
+  itself, which has its own (LINUXINSTALL-74). Settings shows an Updates section for both, and none elsewhere. What
+  follows is Windows': the daemon started by `Mabel.cmd`, with `MABEL_APP_DIR` set to the top folder (holding
+  `app\` and `update\`, so no plugin may read either: WINDOWS-07).
   - Settings → Updates has one switch, "Keep Mabel up to date" (UPDATES-36, 40), **on by default**
     (the maintainer, 2027-01-01: "We should assume automatic updates, have on by default, users can
     turn off"; this replaces the off default of 2026-12-17). A saved off stays off, since it may be
@@ -441,9 +441,9 @@ From then on, only builds that the root key's chain signs are installed.
   of outcomes in the core's words, never from text in a download. A check that failed for a
   reason other than the network or a refused write says it failed inside Mabel, and the
   window says why. _(#37 review, finding 6)_
-- **UPDATES-20** A missing `update/state.json` is the first start: switch off, no serial seen.
+- **UPDATES-20** A missing `update/state.json` is the first start: the switch is as UPDATES-08 says, no serial seen.
   One that is there but can't be read refuses every check and install, and Settings says
-  "Updates are off: the update record can't be read". It is never reset by itself
+  "Updates are off: the update record can't be read", and the switch reads as off. It is never reset by itself
   (`fail-loud.md`), and a build waiting in `update/next` is removed, since the launcher would
   swap it in with no record of it. A record the disk refuses to write (at the start, after a
   check, or when handing a build over) never stops Mabel: the check or hand-over ends as
@@ -625,14 +625,15 @@ makes an update ours is the signature (UPDATES-11, UPDATES-13), never the addres
 - **UPDATES-36** **One switch and one Check now, for Mabel and its plugins** (the lead's reading of the
   maintainer's 2027-01-01: "We should assume automatic updates, have on by default, users can turn
   off"). `POST /api/updates/switch` saves the answer for both, on as well as
-  off, each time: Mabel's own in `update/state.json` and the plugins' in `config.json`
+  off, each time: Mabel's own in `update/state.json` (on Linux `updates.json`, LINUXINSTALL-74) and the plugins' in `config.json`
   (`checkForPluginUpdates`), so neither is left to be decided by what the other found saved or by a default.
   `POST /api/updates/check` asks Mabel's release and every plugin's link once each, whatever the switch says.
-  Where Mabel has no updater (not the tester build) or no update key, the same two requests reach the
+  Where Mabel has no updater (neither the tester build nor a Linux install that updates itself) or no update key, the same two requests reach the
   plugins alone and answer 200; install and the yes are still refused (404, 409). `GET /api/updates` gives
   the plugins' part everywhere: the switch they follow, when the last check ended and succeeded, and how it
   failed, as one of a closed list. With no answer saved for the plugins they follow the updater's saved
-  answer (a saved off stays off for both), and with neither, they are on. Mabel's own record there but
+  answer (a saved off stays off for both), and with neither, they are on, or off
+  while the installer's `updates-start-off` is there (LINUXINSTALL-73). Mabel's own record there but
   not to be read turns nothing on: only a yes saved for the plugins keeps theirs on, and not where
   `updates-start-off` is. It stays so until the record is repaired (the lead, 2027-01-01). Turning the switch on asks
   nothing at once: the plugins' next hourly look asks when a check is due (a day after the last), and
