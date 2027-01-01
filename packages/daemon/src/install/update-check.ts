@@ -5,7 +5,7 @@ import type { FileGrants } from '../plugins/file-grants.js';
 import { fetchPluginSource, githubHost, NetworkFailure, type FetchFn } from './fetch-plugin.js';
 import type { InstalledPlugin } from './install-state.js';
 import {
-    isWithdrawn,
+    takenBackFor,
     latestManifestUrl,
     pinIsNewer,
     releaseZipUrl,
@@ -68,15 +68,6 @@ function waitOf(
  * the error that said so (PLUGINS-09). For an index plugin (`index` given) the manifest's link
  * and the zip's address are made from the index, on GitHub's hosts only, whatever the record or
  * the manifest holds (PLUGINS-97). */
-/* What the index takes back, as it applies to this plugin: an index plugin is the index's, so its
- * versions and zip hashes both count; a plugin added by another link is another author's, whose
- * 0.9.1 is not ours, so only a zip hash we took back counts. */
-function withdrawnFor(index: KnownEntry | undefined, by: KnownEntry | undefined) {
-    if (index) return index;
-    const lists = by?.withdrawn;
-    return lists && { withdrawn: { versions: [], sha256: lists.sha256 } };
-}
-
 export async function checkedEntry(
     deps: { fetch: FetchFn; fileGrants: Pick<FileGrants, 'getUnaccepted'>; now: () => number },
     id: string,
@@ -107,7 +98,7 @@ export async function checkedEntry(
               }
             : fetched.bundle;
         /* a version or zip the index takes back is never offered (PLUGINS-99) */
-        const taken = isWithdrawn(withdrawnFor(index, withdrawnBy), {
+        const taken = takenBackFor(entry.kind, withdrawnBy ?? index, {
             version: manifest.version,
             sha256: bundle.sha256,
         });

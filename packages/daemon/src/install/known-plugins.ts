@@ -95,6 +95,20 @@ export function isWithdrawn(
     );
 }
 
+/** Whether the index takes this back from a plugin of this kind, the one rule for every place that
+ * asks (PLUGINS-99): an index plugin is the index's, so its versions and zip hashes both count; a
+ * plugin added by another link under an id of the index is another author's, whose 0.9.1 is not
+ * ours, so only a zip hash we took back counts for it. */
+export function takenBackFor(
+    kind: 'manifest' | 'index' | 'zip',
+    pin: KnownEntry | undefined,
+    what: { version: string; sha256?: string },
+): boolean {
+    if (kind === 'index') return isWithdrawn(pin, what);
+    const sha256 = pin?.withdrawn?.sha256 ?? [];
+    return isWithdrawn({ withdrawn: { versions: [], sha256 } }, what);
+}
+
 export const KNOWN_PLUGINS: readonly KnownEntry[] = z
     .object({ plugins: z.array(KnownEntrySchema) })
     .parse(indexFile).plugins;
