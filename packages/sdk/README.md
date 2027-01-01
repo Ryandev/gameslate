@@ -97,8 +97,15 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.63.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract.
+`0.5.x` to `0.64.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract.
 
+- **0.64.0** (TEMPLATE-31, TEMPLATE-32, #339): the sandbox guest (`exposeToHost`) no longer holds zod: it reads the core's three answers with small readers of its own, and
+  what it does with a pack (`packToData`, `packViewsFor`, the mission labels and the view context) is in modules that import no schema. A plugin that only calls
+  `exposeToHost` bundles to 16,654 bytes, not 253,186 (128,840 of them were zod), and a game's sandbox needs about 32 KB of memory to load and describe, not
+  about 1,400 KB (measured on a one-game plugin, in 8 KB steps). Nothing to change in a plugin. **What an author gains by not using zod in `live.ts`:**
+  a plugin that imports `zod` itself still works, and still pays for it once (about 129 KB of its `live.js`, built again in every game's sandbox);
+  one that checks its own data by hand keeps the whole saving. The build still refuses an sdk `...Schema` imported as a value.
+- **0.64.0** (ITEMS-103, ITEMS-104, #1403): `mabel-plugin validate` warns of a list of things to find that nobody can open (no counter that Inventory draws opens it, nor a row of a list that can be opened), and prints for each game how many lists it looked at and how many can be opened (`unreachableListProblems`, `listReachLine`; a refusal once `UNREACHABLE_LISTS_REFUSED` is switched on). The `missions.collectibles` count now counts only lists that can be opened, so a game whose every list is out of reach counts none. A record that says `panels.missions.collectibles: true` for a game whose every list is out of reach is now refused by `mabel-plugin support` (its message says how many lists can be opened): set it to `false`, or give a list its counter in Inventory. A list that is for the Map only has no way to say so yet, so it is warned of, not refused.
 - **0.63.0** (FILES-45, FILES-46, FILES-47, #1182): a manifest with `minSdk` 0.62.0 or later may not ask for every file of a folder: a `files` pattern whose whole
   file name is `*` (`*`, `Bin64/*`, and the any-folder form) is refused naming the pattern, and so is a location with neither `files` nor `extensions`. Patterns that
   name a start or an end (`level*`, `*.pak`) are allowed. A plugin made for an older sdk keeps loading, and its page still puts "every file" first.
