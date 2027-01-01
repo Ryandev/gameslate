@@ -828,7 +828,7 @@ describe('PLUGINLOAD-04: the emulator reader opens the plugin once the emulator 
             return Promise.resolve({
                 success: true,
                 kind: 'opened',
-                value: { pluginId: id, hold: () => () => undefined },
+                value: { pluginId: id },
             });
         });
         await rig.tick();

@@ -1,3 +1,6 @@
+import { liveFileFor } from '../plugin-package/live-file.js';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { PackData } from '../pack/pack.js';
 import { MABEL_IMPORT_SDK, type PluginManifest } from '../plugin-package/manifest.js';
 import { compareVersions } from '../plugin-package/permissions.js';
@@ -12,7 +15,8 @@ import {
     unreachableListProblems,
 } from '../counter-opens.js';
 import { inspectPlugin, readPluginManifest, type InspectedPlugin } from './inspect.js';
-import { loadRoom } from './load-room.js';
+import { engineStopped } from './load-watch.js';
+import { loadRoomProblems } from './load-room.js';
 import { loadCostLine, loadCostProblem, loadCosts } from './load-cost.js';
 import { loadQuickJs } from './quickjs-guest.js';
 import { errorText, PluginFault } from './quickjs-guest-core.js';
@@ -56,16 +60,12 @@ export async function validatePlugin(
     if ('problem' in read) return { report: [], problems: [`refused: ${read.problem}`] };
     const { manifest } = read;
     const quickJs = await loadQuickJs();
-    /* first, and watched: the step counts below end no code that the engine can't interrupt */
-    const room = await loadRoom(builtDir, manifest);
-    if (room.endless.length > 0) return { report: [], problems: room.endless };
     const { costs, unrunnable } = loadCosts(quickJs, builtDir, manifest);
     /* first: a load this heavy can fail the core's own checks with no more said than "interrupted" */
-    const loadProblems = [
-        ...costs.flatMap(cost => loadCostProblem(cost) ?? []),
-        ...unrunnable,
-        ...room.problems.map(p => `memory: ${p}`),
-    ];
+    const loadProblems = [...costs.flatMap(cost => loadCostProblem(cost) ?? []), ...unrunnable];
+    if (engineStopped(quickJs)) return { report: [], problems: loadProblems };
+    const roomProblems = await loadRoomProblems(builtDir, manifest);
+    loadProblems.push(...roomProblems.map(p => `memory: ${p}`));
     /* a game's own file isn't run by the core's checks: a limit broken in them is something else's */
     const isOneFileHeavy = costs.some(
         cost => cost.game === undefined && loadCostProblem(cost) !== undefined,
@@ -96,7 +96,7 @@ export async function validatePlugin(
             ...registryHintWhenProblems(builtDir, registryGames, live.packs, manifest.minSdk).map(
                 p => `hint: ${p}`,
             ),
-            ...manifestProblems(result),
+            ...manifestProblems(builtDir, result),
         ];
         const sources = live.sources.map(s => `${s.gameId} (${s.supportedBuildIds.size} builds)`);
         const verdict = problems.length ? 'loads, with the problems below' : 'OK';
@@ -183,14 +183,14 @@ export function singleSystemProgramWarnings(
 }
 
 /* what the manifest says that the plugin's code doesn't bear out, each labelled */
-function manifestProblems({
-    manifest,
-    live,
-    assets,
-}: Pick<InspectedPlugin, 'manifest' | 'live' | 'assets'>): string[] {
+function manifestProblems(
+    builtDir: string,
+    { manifest, live, assets }: Pick<InspectedPlugin, 'manifest' | 'live' | 'assets'>,
+): string[] {
     return [
         ...unreadBuildProblems(manifest, live.sources).map(p => `build: ${p}`),
         ...newNameSdkProblems(manifest, assets?.wasm ?? []).map(p => `wasm: ${p}`),
+        ...liveModuleProblems(builtDir, manifest).map(p => `wasm: ${p}`),
     ];
 }
 
@@ -214,6 +214,27 @@ export function newNameSdkProblems(
             ({ file }) =>
                 `${file} imports from \`mabel\`, which an older app refuses: set "minSdk": "${MABEL_IMPORT_SDK}" or later in manifest.json (it says ${minSdk ?? 'none'})`,
         );
+}
+
+const QUOTES = ['"', "'", '`'];
+
+/** Live code that names one of the plugin's WebAssembly modules, which it can't call (PLUGINLOAD-36): found by
+ * the module's file name as a whole string, as a call gives it, since a call may come only once a game is
+ * read. A name within other words, or within another file's name, calls nothing. */
+export function liveModuleProblems(
+    dir: string,
+    manifest: Pick<PluginManifest, 'code' | 'games' | 'wasm'>,
+): string[] {
+    const files = new Set(manifest.games.map(({ id }) => liveFileFor(manifest, id).file));
+    return [...files].flatMap(file => {
+        const code = fs.readFileSync(path.join(dir, file), 'utf8');
+        return (manifest.wasm ?? [])
+            .filter(({ file: name }) => QUOTES.some(quote => code.includes(quote + name + quote)))
+            .map(
+                module =>
+                    `${file} names ${module.file}, and live code runs no WebAssembly module: call it in the asset code and keep what it makes as an asset, or do this work in the live code itself`,
+            );
+    });
 }
 
 /* the problems with a plugin's registry map data, each labelled */

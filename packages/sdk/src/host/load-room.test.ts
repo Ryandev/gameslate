@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PluginManifestSchema, SDK_API } from '../plugin-package/manifest.js';
-import { loadRoom } from './load-room.js';
+import { loadRoomProblems } from './load-room.js';
 import { byGamePlugin, describing, pack, source } from './testing/by-game-plugin.js';
 import { stillClock } from './testing/still-clock.js';
 import { validatePlugin } from './validate.js';
@@ -79,7 +79,7 @@ describe('PLUGINLOAD-35: the memory opening a plugin takes', () => {
             const full = { code: `${holding(15)}; ${describing('p', 'full')}` };
             const { dir, manifest } = byGamePlugin({ light: {}, full });
             dirs.push(dir);
-            const { problems } = await loadRoom(dir, manifest);
+            const problems = await loadRoomProblems(dir, manifest);
             expect(problems).toHaveLength(1);
             expect(problems[0]).toMatch(
                 /^opening full takes 1[456] MB of memory for its own data\. The app gives it 16 MB, and validate wants at most 13 taken/,
@@ -93,7 +93,7 @@ describe('PLUGINLOAD-35: the memory opening a plugin takes', () => {
         'PLUGINLOAD-35: one the app refuses for its memory is told that, once',
         async () => {
             const { dir, manifest } = pluginHolding(holding(21, 21, 21, 21));
-            expect(await loadRoom(dir, manifest)).toEqual({ problems: [], endless: [] });
+            expect(await loadRoomProblems(dir, manifest)).toEqual([]);
             const { problems } = await validated(dir);
             expect(problems).toHaveLength(1);
             expect(problems[0]).toContain('out of memory');
@@ -106,7 +106,7 @@ describe('PLUGINLOAD-35: the memory opening a plugin takes', () => {
         'PLUGINLOAD-35: code that never ends is told its time and nothing of memory, and validate ends',
         async () => {
             const { dir, manifest } = pluginHolding('while (true) {}');
-            expect(await loadRoom(dir, manifest)).toEqual({ problems: [], endless: [] });
+            expect(await loadRoomProblems(dir, manifest)).toEqual([]);
             const { problems } = await validatePlugin(dir, { log: () => undefined });
             expect(problems[0]).toMatch(
                 /^load: .* steps, stopped there, as code that may never end/,

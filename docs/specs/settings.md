@@ -370,8 +370,10 @@
   emulators count is Mabel's to decide, not the plugin's. The permission says which: "Read
   the memory of soh.elf (Ship of Harkinian, build 0cd3fd52…)" for a program, "Read Ocarina of
   Time running in an emulator (THE LEGEND OF ZELDA, CZLE.2, sha1 1a2b3c4d…)" for an image. An
-  update that pins another image or changes a build's kind asks the player again. _(the
-  maintainer, 2026-12-13; asking again, review 2026-12-13)_
+  update that turns an image into a program asks the player again (SETTINGS-905, 906); one that turns a
+  program into an image, or pins another image, asks for nothing (SETTINGS-905), but the Allow given for
+  that build id is forgotten, so the game asks before it is first read as an image (SETTINGS-906). _(the maintainer, 2026-12-13; asking again, review
+  2026-12-13; an image asks nothing, 2027-01-01)_
 - **SETTINGS-49** A game image is read only when both its header id and its sha1 match a build
   its plugin lists: an N64 ROM's sha1 is of its big-endian (.z64) bytes whichever order the
   player's file is in, a PlayStation disc's of its data track. A matching header on an image
@@ -1284,6 +1286,21 @@ core: an older core carries older pins, and moving a PC to an older core is the 
   its preview says "uses the id of the known plugin <the index's name>; it is not that plugin",
   and installing it replaces the known plugin's record by the URL's. _(the maintainer,
   2026-12-15, #36; review finding 4)_
+- **SETTINGS-905** An update waits for the player's yes only for a new folder or file line (FILES-10,
+  48), a new download, or a new program (`kind: program`, a PC game, or an image turned into a program). A
+  game read inside an emulator (`kind: image`), added, changed or given another sha1, is no permission of
+  its own: an update that adds only it installs by itself (after its day, PLUGINS-101), on the plugin's link
+  and on this Mabel's pin alike. The manifest still lists every game and build (SETTINGS-47), "May read" still
+  shows them, and the question Mabel asks before it first reads a game is unchanged: an update that
+  installs itself answers it for nobody. One function (`addedHere`) gives this answer to the installer, the
+  list, Settings and a Mabel update's ask. An image turned into a program waits, whatever its name, on every
+  system. _(the maintainer, 2027-01-01, #1434: "a plugin just asks to
+  read folders + files, thats the permissions")_
+- **SETTINGS-906** An Allow to read a game holds a build id and no kind, so it never outlives either. When
+  another version of a plugin is installed, by any road (its link, a pin, a zip, "Update now", or by itself), the
+  Allows it holds for build ids the new version no longer lists, or lists as another kind (a program or an
+  image) than the version before, are forgotten, and the game asks again the next time it is read. A Never stays.
+  What `reading-consents.json` keeps is unchanged.
 - **SETTINGS-95** When the index pins a newer version than an index install holds, its card
   says "Update to <version>" and the update installs only when the player confirms, with the
   permissions it adds (the difference between the pin's and the accepted ones, downloads and
@@ -2936,12 +2953,11 @@ only hex, from the plugin's list or from the player's own file, is ever shown.)_
   is now, up to three, then how many more: "Read <game> running in an emulator (<name>, <id>, sha1
   1a2b3c4d…, 5e6f7a8b…, 9c0d1e2f… and 2 more)"; so an update that swaps one listed sha1 for another
   does not read as it did before. A build with one reads exactly as SETTINGS-48 words it.
-- **SETTINGS-830** An update that only adds a sha1 to an image build the player has allowed asks again,
-  as one that pins another image does (SETTINGS-48): the new list is another permission, since
-  more files may be read than the player agreed to. The question is the one asked when the update is
-  installed; the game's own "now wants to read" question goes by build id and does not come back.
-  _(the lead, 2026-12-29: the alternative, that adding a sha1 to a build already allowed is not
-  asked, as #876 does for a Windows program, was not chosen)_
+- **SETTINGS-830** An update that only adds a sha1 to an image build, or drops one, makes another
+  permission in "May read", as one that pins another image does (SETTINGS-48): the new list is its
+  own entry, since more files may be read than the player agreed to. Since 2027-01-01 an update waits
+  for nothing by it (SETTINGS-905); the game's own "now wants to read" question goes by build id and does
+  not come back. _(the lead, 2026-12-29; an update no longer waits for it, the maintainer, 2027-01-01)_
 - **SETTINGS-833** A PC game's page in Settings → Games says in plain words where the game works,
   "Works with: …", made by the PC from the manifest's program builds (`programSystem`: a name ending
   `.exe` is a Windows program, any other a Linux one) and the core's own Windows list

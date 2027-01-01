@@ -33,6 +33,7 @@ export const HOST_FILES_REACHED = [
     'guest-throws',
     'guest-wasm',
     'live-sandbox-core',
+    'no-modules',
     'checked-state',
     'described-text',
     'load-watch',

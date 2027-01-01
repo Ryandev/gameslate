@@ -224,7 +224,8 @@ In the sandbox:
 
 QuickJS interprets: a tight pixel or decompression loop runs 20–150× slower than in V8 (the
 core's palette-to-RGBA demonstration: 1330 ms against 10 ms for 16 M pixels). When a build is
-slow, move the loop into a WebAssembly module the plugin bundles:
+slow, move the loop into a WebAssembly module the plugin bundles. **Only asset code runs one.** Live code is
+refused (`validate` says so): work the thing out in the asset code and keep it as an asset, or do it in the live code itself.
 
 - **Build it in the plugin repo, with a toolchain the repo owns,** into `plugin/wasm/<name>.wasm`
   (a `yarn build:wasm` script, run before `yarn build`). Commit the source; git-ignore
@@ -248,11 +249,11 @@ slow, move the loop into a WebAssembly module the plugin bundles:
   module's memory; the handle is `InputFile.handle`. Live code's modules import nothing. A module
   importing from `mabel` needs `"minSdk": "0.54.0"` or later in `plugin/manifest.json`, so an older
   app says it is too old instead of refusing the module; `validate` fails without it.
-- **Memory:** the core creates it with a maximum of 1 GB (asset code) or 16 MB (live code), or
+- **Memory:** the core creates it with a maximum of 1 GB, or
   the module's own smaller maximum. `memory.grow` past it returns -1. Declare a starting size
   (`--initial-memory`) big enough for your buffers, or grow it yourself.
 - **Calling it:** `wasmModule('<name>.wasm')` from `@mabelguide/sdk/plugin` gives `call(fn,
-  ...numbers)`, `write(ptr, bytes)`, `read(ptr, length)` (at most 64 MB, 16 MB in live code) and
+  ...numbers)`, `write(ptr, bytes)`, `read(ptr, length)` (at most 64 MB) and
   `memoryBytes()`. Only numbers cross
   (i32/f32/f64 arguments; an i64 result comes back as a number). Each call costs about 0.5 ms (a
   watchdog guards it), so call once per buffer or per asset, never per pixel: thousands of small calls were 2.5 times slower than

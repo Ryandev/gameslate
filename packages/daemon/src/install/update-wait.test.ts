@@ -1,6 +1,9 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { savePluginUpdateChecks } from '../config/daemon-config.js';
+import { pluginSwitchOn } from './update-switch.js';
 import { firstStartRig, pinFor } from '../testing/first-start-rig.js';
 import { makeRelease, type ReleaseOptions } from '../testing/plugin-release.js';
 import { root, versionOn } from '../testing/install-harness.js';
@@ -204,5 +207,125 @@ describe('PLUGINS-98: the first check after the player’s own install takes the
         publish('1.1.0');
         await installer.checkForUpdates();
         expect(keys()).toEqual(before);
+    });
+});
+
+/** Two index plugins the player installed, each with an update that has waited out its day. */
+async function twoWaiting() {
+    const clock = { at: 1000 };
+    const pins = ['demo', 'other'].map(id => {
+        const repo = `o/mabel-${id}`;
+        const pin = pinFor(id);
+        const entry: KnownEntry = { ...pin.entry, repo, url: releaseZipUrl(repo, id, '1.0.0') };
+        return { id, repo, release: pin.release, entry };
+    });
+    const rig = firstStartRig(
+        pins.map(p => ({ release: p.release, entry: p.entry })),
+        () => clock.at,
+    );
+    const installer = rig.make();
+    for (const p of pins) {
+        rig.s.routes.set(p.entry.url, p.release.zip);
+        await installer.installKnown(p.id, p.entry.sha256);
+    }
+    const publish = (version: string) => {
+        for (const p of pins) {
+            const release = makeRelease({ id: p.id, games: [`${p.id}-game`], version });
+            rig.s.routes.set(latestManifestUrl(p.repo), JSON.stringify(release.published));
+            rig.s.routes.set(releaseZipUrl(p.repo, p.id, version), release.zip);
+        }
+    };
+    publish('1.0.0');
+    await installer.checkForUpdates();
+    publish('1.1.0');
+    await installer.checkForUpdates();
+    clock.at += DAY_MS + HOUR_MS;
+    rig.s.world.running = ['demo-game', 'other-game'];
+    await installer.checkForUpdates();
+    rig.s.world.running = [];
+    return { rig };
+}
+
+describe('PLUGINS-110: off means off', () => {
+    let configDir = '';
+    beforeEach(() => {
+        configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-off-means-off-'));
+    });
+    afterEach(() => fs.rmSync(configDir, { recursive: true, force: true }));
+
+    /* the installer reads the switch the way the daemon wires it: the saved config, live */
+    const switchFrom = () =>
+        pluginSwitchOn(
+            { configDir, updatesStartOffFile: path.join(configDir, 'updates-start-off') },
+            () => null,
+        );
+
+    /* an update that has waited out its day while its game ran, and then the game ends */
+    async function waitedOut() {
+        const { clock, rig, publish, firstLook } = await installedByPlayer();
+        const installer = rig.make({ updatesOn: switchFrom() });
+        await firstLook();
+        publish('1.1.0');
+        await installer.checkForUpdates();
+        clock.at += DAY_MS + HOUR_MS;
+        rig.s.world.running = ['demo-game'];
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        rig.s.world.running = [];
+        const pendingOf = () =>
+            installer.info('demo', path.join(root, 'plugins/demo'))?.update ?? null;
+        return { installer, pendingOf, rig };
+    }
+
+    it('the switch turned off while an update waits: the minute pass does not install it', async () => {
+        const { installer } = await waitedOut();
+        savePluginUpdateChecks(configDir, false);
+        await installer.applyWaitingUpdates();
+        expect(versionOn()).toBe('1.0.0');
+    });
+
+    it('turned on again, the waited-out update installs at the next pass', async () => {
+        const { installer } = await waitedOut();
+        savePluginUpdateChecks(configDir, false);
+        await installer.applyWaitingUpdates();
+        savePluginUpdateChecks(configDir, true);
+        await installer.applyWaitingUpdates();
+        expect(versionOn()).toBe('1.1.0');
+    });
+
+    it('a check (Check now) with the switch off installs nothing by itself', async () => {
+        const { installer } = await waitedOut();
+        savePluginUpdateChecks(configDir, false);
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.0.0');
+    });
+
+    it('the switch turned off while the zip downloads: the plugin stays, as it is read again just before its swap', async () => {
+        const { rig } = await waitedOut();
+        const seen = rig.requests.length;
+        const downloaded = () => rig.requests.slice(seen).some(url => url.endsWith('.zip'));
+        const installer = rig.make({ updatesOn: () => switchFrom()() && !downloaded() });
+        await installer.applyWaitingUpdates();
+        expect(downloaded()).toBe(true);
+        expect(versionOn()).toBe('1.0.0');
+    });
+
+    it('the switch turned off after the first plugin installed: the second stays, as it is read before each plugin', async () => {
+        const { rig } = await twoWaiting();
+        const reloads = rig.s.world.reloads;
+        const seen = rig.requests.length;
+        const oneDone = () => rig.s.world.reloads > reloads;
+        const switched = rig.make({ updatesOn: () => !oneDone() });
+        await switched.applyWaitingUpdates();
+        /* the second one's zip is not even fetched */
+        expect(rig.requests.slice(seen).filter(url => url.endsWith('.zip'))).toHaveLength(1);
+        expect([versionOn('demo'), versionOn('other')].sort()).toEqual(['1.0.0', '1.1.0']);
+    });
+
+    it('an explicit press installs with the switch off', async () => {
+        const { installer, pendingOf } = await waitedOut();
+        savePluginUpdateChecks(configDir, false);
+        await installer.update('demo', pendingOf()?.sha256 ?? '');
+        expect(versionOn()).toBe('1.1.0');
     });
 });
