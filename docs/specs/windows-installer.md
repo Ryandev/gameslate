@@ -157,6 +157,18 @@ used the zip to run the undo there before deleting the zip.
   how to quit Mabel and to try again, with nothing installed. (Seen 2027-01-01: pressed so, Setup
   stopped with "Runtime error … SWbemLocator".)
 
+- **INSTALLER-15** **Keep Mabel up to date** (the maintainer, 2027-01-01: "We should assume automatic
+  updates, have on by default, users can turn off & maybe during install (under advanced install only)
+  users can turn it off"). Advanced install's task page has one more task, "Keep Mabel up to date",
+  ticked, under "Updates:". It is listed only where no Mabel is installed yet: on a second Setup it is
+  not shown, the answer lives in Settings. A plain Install asks nothing and leaves updates on. Unticked on
+  a first install, Setup writes the empty file `updates-start-off` beside `plugins-wanted.json` (the install's
+  top folder); Mabel only reads that it is there and never writes or removes it (the lead's rule
+  for both systems: a saved switch always wins, and with none saved updates are on unless that file is
+  there). Setup writes nothing else about updates, and never Mabel's `update\state.json`. An uninstall
+  removes the file. _(not run on Windows here: CI builds the installer, `windows-installer.test.ts` reads the
+  script)_
+
 ## Criteria: the disc, found by itself (`packages/daemon/src/game-folders/disc-search.ts`)
 
 A browser can't hand Mabel a file path, and a disc is too big to upload, so Mabel looks
