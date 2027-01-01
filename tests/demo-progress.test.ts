@@ -34,11 +34,15 @@ const B1 = '1'.repeat(64);
 const B2 = '2'.repeat(64);
 
 /* a run over parts of these names; what it wrote last, as the runner reads it */
-function demo(names: string[], { kept, build = B1, up = true, inUse = false } = {} as Options) {
+function demo(
+    names: string[],
+    { kept, build = B1, up = true, inUse = false, stopHeard } = {} as Options,
+) {
     const root = tmp();
     const link = { up, inUse };
     const progress = demoProgress({
-        ...{ parts: names, build, kept: kept ?? {}, stopHeardMs: 5 },
+        ...{ parts: names, build, kept: kept ?? {} },
+        stopHeard: stopHeard ?? (() => Promise.resolve()),
         webkit: { inUse: () => link.inUse, answers: () => Promise.resolve(link.up) },
         write: text => writeProgress(root, text),
     });
@@ -55,6 +59,7 @@ interface Options {
     build?: string;
     up?: boolean;
     inUse?: boolean;
+    stopHeard?: () => Promise<void>;
 }
 
 describe('the parts a demo writes down', () => {
@@ -104,12 +109,17 @@ describe('the parts a demo writes down', () => {
 
 describe('whose fault a failure is', () => {
     const failing = async (options: Options, stop = false) => {
-        const d = demo(['a', 'b'], { up: options.up });
+        /* held until what was written before the verdict is read and the run told to stop: a few real
+         * milliseconds ran out on a loaded machine, and the verdict was in first (2027-01-01) */
+        let hear = () => undefined as void;
+        const heard = new Promise<void>(resolve => (hear = resolve));
+        const d = demo(['a', 'b'], { up: options.up, stopHeard: () => heard });
         await d.run({ name: 'b', run: () => Promise.resolve() });
         d.link.inUse = options.inUse === true;
         await d.run({ name: 'a', run: () => Promise.resolve(d.progress.failed('[a] wrong')) });
         const before = d.wrote();
         if (stop) d.progress.stop();
+        hear();
         await d.progress.settled();
         return { before, after: d.wrote() };
     };
@@ -223,7 +233,9 @@ describe('whose fault a failure is', () => {
         const root = tmp();
         const webkit = fakeWebkit();
         const progress = fresh.demoProgress({
-            ...{ parts: ['a', 'b'], build: B1, kept: {}, stopHeardMs: 5 },
+            ...{ parts: ['a', 'b'], build: B1, kept: {} },
+            /* a turn after the one in which the fake's link goes, however slow the machine */
+            stopHeard: () => new Promise(resolve => setTimeout(() => setTimeout(resolve, 0), 0)),
             webkit: fresh.watchWebkit(webkit.browser, 20),
             write: text => fresh.writeProgress(root, text),
         });
@@ -326,7 +338,8 @@ describe('what the checks met', () => {
         const fresh = await import('../tools/demo-progress.mjs');
         const root = tmp();
         const progress = fresh.demoProgress({
-            ...{ parts: ['a', 'b'], build: B1, kept, stopHeardMs: 5 },
+            ...{ parts: ['a', 'b'], build: B1, kept },
+            stopHeard: () => Promise.resolve(),
             webkit: { inUse: () => false, answers: () => Promise.resolve(true) },
             write: text => fresh.writeProgress(root, text),
         });
