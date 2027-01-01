@@ -120,7 +120,8 @@ export class InstallRoutes {
         this.askList('settings-opened');
         if (this.now() - this.lastCheckAt >= CHECK_THROTTLE_MS) {
             this.lastCheckAt = this.now();
-            await this.installer.checkForUpdates();
+            /* the outcome is the daily timer's to record; this only re-reads the manifests */
+            void (await this.installer.checkForUpdates());
         }
         return { ok: true };
     }

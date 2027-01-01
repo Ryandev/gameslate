@@ -63,6 +63,8 @@ import { wireListChecks } from '../plugin-list/list-wiring.js';
 import type { Tray } from '../tray/tray.js';
 import { startWindowsTray } from '../tray/windows-tray.js';
 import { schedulePluginUpdates } from '../install/update-timers.js';
+import { readUpdateState, writeUpdateState } from '../install/update-state.js';
+import { pluginUpdateChecksOnAt } from '../config/daemon-config.js';
 import { LoadedPluginOpener, SessionDoor } from '../plugins/plugin-opener.js';
 import { gameTitle, newDirectAttach } from './direct-attach-wiring.js';
 
@@ -403,7 +405,15 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         reading: () => ({ records: daemon.readingNow.list(), activeGame: daemon.activeGame() }),
         install,
     });
-    const updateTimers = schedulePluginUpdates(install.installer, TESTER.appDir !== undefined);
+    const updateTimers = schedulePluginUpdates({
+        installer: install.installer,
+        testerBuild: TESTER.appDir !== undefined,
+        checksOn: () => pluginUpdateChecksOnAt(paths.configDir),
+        record: {
+            read: () => readUpdateState(paths.installerFolders.root),
+            write: state => writeUpdateState(paths.installerFolders.root, state),
+        },
+    });
     daemon.setPluginControl(control);
     install.routes.startFirstStart();
     const stopTimers = startDaemonTimers(daemon, { direct, own }, control);

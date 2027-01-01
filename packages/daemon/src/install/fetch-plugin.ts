@@ -112,8 +112,9 @@ export async function download(
     url: string,
     maxBytes: number,
     what: string,
+    hostOk?: (url: URL) => boolean,
 ): Promise<{ body: Buffer }> {
-    const resp = await get(fetchFn, url, what);
+    const resp = await get(fetchFn, url, what, hostOk);
     guard(resp.ok, `${what}: HTTP ${resp.status}`);
     return { body: await readCapped(resp, maxBytes, what) };
 }
@@ -189,9 +190,13 @@ async function sidecarHash(fetchFn: FetchFn, zipUrl: string): Promise<string | n
 
 /** What the URL holds: a published manifest naming its zip, or a zip (downloaded, its own
  * manifest read). Throws, with the reason, for anything else. */
-export async function fetchPluginSource(fetchFn: FetchFn, rawUrl: string): Promise<Fetched> {
+export async function fetchPluginSource(
+    fetchFn: FetchFn,
+    rawUrl: string,
+    hostOk?: (url: URL) => boolean,
+): Promise<Fetched> {
     const url = httpsUrl(rawUrl.trim());
-    const { body } = await download(fetchFn, url, BUNDLE_MAX_BYTES, url);
+    const { body } = await download(fetchFn, url, BUNDLE_MAX_BYTES, url, hostOk);
     if (body.subarray(0, ZIP_MAGIC.length).equals(ZIP_MAGIC)) {
         const sha256 = sha256Of(body);
         const published = await sidecarHash(fetchFn, url);
@@ -239,8 +244,9 @@ export async function fetchPluginSource(fetchFn: FetchFn, rawUrl: string): Promi
 export async function downloadBundle(
     fetchFn: FetchFn,
     bundle: { url: string; sha256: string },
+    hostOk?: (url: URL) => boolean,
 ): Promise<Buffer> {
-    const { body } = await download(fetchFn, bundle.url, BUNDLE_MAX_BYTES, bundle.url);
+    const { body } = await download(fetchFn, bundle.url, BUNDLE_MAX_BYTES, bundle.url, hostOk);
     const actual = sha256Of(body);
     guard(
         actual === bundle.sha256,

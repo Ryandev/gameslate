@@ -90,6 +90,7 @@ file was downloaded, not by whom.
 | The installer's choice: plugin ids, in `plugins-wanted.json` beside the install (never sent) | the player, on the installer's Plugins page, the one-line command's list, and the core's list of ids | the daemon on the same PC, read from disk; an id the index does not hold is refused (PLUGINS-27); nothing leaves |
 | The installers' own requests | none new: the installers fetch no plugin and run no plugin code (PLUGINS-04); the Linux stub's own requests are `linux-install.md`'s | nobody |
 | A plugin zip request: a GET of `https://github.com/<repo>/releases/download/v<version>/<id>-<version>.zip` with no query, cookie, referrer or body, once per plugin installed or updated, repeated at most five times after a network failure (PLUGINS-25) | the core: the URL is read from its own index or from the verified list (same shape, SETTINGS-87); the player's choice decides which | github.com over https; its redirects (5 at most, each https, github.com, `objects.githubusercontent.com` or `release-assets.githubusercontent.com` only) go on to a signed CDN address (`fetch-plugin.ts:246-252, 256`; SETTINGS-91) |
+| **A plugin's update check (PLUGINS-97, 98, 100; built):** a GET of each installed plugin's manifest and, for a newer version, its zip: no query, cookie, referrer or body, Node's default headers. A plugin of ours: `https://github.com/<repo>/releases/latest/download/manifest.json` and the zip of SETTINGS-87's shape, both made by the core from the index, every hop on GitHub's hosts. A plugin added by link: its own link. A minute after the start when the last check ended over a day ago, then every 24 hours, unless the saved "Check for plugin updates" is off | the core, from the index (ours); the player, who added the link (by link); the manifest's words are the author's and never make an address for an index plugin | github.com, redirects as above; or the host in the link, which learns this PC's address each time |
 | **(Replaced by PLUGINS-106, #1434.) The plugin list request:** GETs of `https://github.com/mabelguide/mabelguide/releases/download/plugin-list/plugin-list.json`, its `.sig`, and the statement `release-key.json` and its `.sig` from the same release; no query, cookie, referrer or body. At most once a day automatically (the daemon's start, Settings → Plugins opening, in the tester's build Mabel's own check), never with no index plugin installed, once at the first start for a wanted install, and on Check now (PLUGINS-21) | the core: four fixed URLs; the player's asking and the switch decide when | github.com, redirects as above; the repository's owner sees how many times the files were downloaded, not by whom |
 | The request's headers | the core: none are set (`install/public-host.ts:114` passes only the redirect mode and a timeout), so Node's own defaults go out | the same |
 | The PC's IP address, the time, TLS client details, the DNS question for the host | the network and the PC | the same, and the resolver |
@@ -606,23 +607,28 @@ need is a way that plugins update independently of the core". This replaces the 
 96). The security review is in #1434's comments; its answers are the criteria below. Not built: PRs go
 in the order of #1434 (specs, then small PRs; the signed list's code last).
 
-- _PLUGINS-97 (not built: #1434) Every plugin, ours or anyone's, installs and updates from its own manifest
+- **PLUGINS-97** Every plugin, ours or anyone's, installs and updates from its own manifest
   link. **For an index plugin the link is made by the core from the index**, at each check, never stored and never
   read from a manifest: `https://github.com/<repo>/releases/latest/download/manifest.json`, with the zip's address
   made from the index the same way (SETTINGS-87's shape in the same repository, never a relative name in the
   manifest, which would resolve under `latest/`). Every request and redirect stays on GitHub's hosts (SETTINGS-91);
   the manifest must name the index's id. An index install stays `kind: 'index'` (SETTINGS-93 keeps its record),
   and the `autoUpdate: false` saved with today's index installs was nobody's choice and is not read as one.
-  A plugin added by link keeps its link as today._
-- _PLUGINS-98 (not built: #1434) **The index is the floor.** A first install takes the version the index pins, by
+  A plugin added by link keeps its link as today. (Built: `install/update-check.ts`, `known-plugins.ts`;
+  `install/index-update.test.ts`.)
+- **PLUGINS-98** **The index is the floor.** A first install takes the version the index pins, by
   its hash; the next check brings a newer one. With no network, or a link that fails, what is installed
   keeps working, and a new Mabel still offers its pin (SETTINGS-95). Nothing installs a lower version (but
-  PLUGINS-99)._
+  PLUGINS-99). A newer version found by a check follows the rules of a plugin added by link: it installs
+  by itself when none of its games runs and it asks for nothing new, and waits for the player's yes when
+  it asks for more. The day's wait of PLUGINS-101 is not built; when it is, it must not apply to the first
+  check after an install the player made themselves, who has just said yes: that check takes the newest
+  at once (the lead session, 2027-01-01).
 - _PLUGINS-99 (not built: #1434) **Taking a release back.** The index may list withdrawn versions, or zip hashes,
   of a plugin. An installed one is not loaded and is replaced by the pin, even a lower one, and a check never
   offers it. This is the one exception to PLUGINS-98's "nothing lower", so a version number set too high cannot
   stop every later one from being newer._
-- _PLUGINS-100 (not built: #1434) **When it checks.** Once a day and on **Check now**, not every hour. One switch,
+- _PLUGINS-100 (not built: #1434; built so far, held by `install/update-timers.test.ts` and `install/index-update.test.ts`: the automatic check, once a minute after the start when the last one ended over a day ago and then every 24 hours, for every plugin, index or link, stopped by the saved `checkForPluginUpdates`, with the time of the last success and one of the core's kinds of failure kept in `plugin-update-state.json`. Not built: **Check now**, and Settings saying when the last check succeeded and the failure's sentence) **When it checks.** Once a day and on **Check now**, not every hour. One switch,
   "Check for plugin updates" (on by default, as PLUGINS-21 had it), stops the automatic checks for every plugin on
   Linux and Windows; each plugin keeps its own switch; Check now always asks once. Settings says when the last
   check succeeded, and a failed check shows one of a fixed list of sentences in the core's words, never a
