@@ -277,6 +277,13 @@
   and none is counted as met or not met: no badge, no tick, and those kept back are "Not tracked".
 - **QUEST-106** One rule in the sdk (`actorNamed`) says whether an actor may be named. Ref's list, the Where line
   of every card (QUEST-13), an item's "Dropped by" (ITEMS-93) and the plugin tests' label check (TEMPLATE-33) ask it.
+- **QUEST-108** An actor note may carry `absentUntilNamed`: below level 3, until it may be named (QUEST-106), Ref's
+  list has no "?" tile for it, and it is in no count and no line of what is kept back. A chip whose only entries are
+  such ones is not offered, nor held by where the player stands; one nobody in the file has stays as it is. Once named,
+  and at level 3, it is in its own place as any other. Where that leaves nobody, the list says "No enemies yet." An
+  entry with neither `seenWhen` nor `namedWhen` is refused, as nothing would ever name it; where `namesSafe` names
+  everybody the field does nothing. A card's "Had" tick (QUEST-12), too, says nothing on the title screen.
+  _(#1499: the "?" told how many bosses are still to come, and where)_
 
 ## Names under small pictures (#1486)
 

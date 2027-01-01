@@ -81,7 +81,9 @@ Read when the game has checklists, pins, collectibles, item grids or mission ste
   A game that keeps no record of meeting an enemy (Doom) leaves `seenWhen` out, so the list
   waits for the Everything level, as does one whose `seenWhen` can't be read at the moment (a title
   screen, a load): never make one up from a session's sightings. Where only the story says that an enemy
-  can be there by now, use `namedWhen` (QUEST-103): it names and draws it with no tick and no count. Where the game's
+  can be there by now, use `namedWhen` (QUEST-103): it names and draws it with no tick and no count.
+  One whose "?" would itself tell (a boss nobody knows is coming) also takes `absentUntilNamed: true` (QUEST-108): not in the list, its counts or its chips until it may be named.
+  Give it a condition that never turns back once met (a story flag, not where the player stands), or the enemy vanishes again. Where the game's
   own manual lists every enemy, set `namesSafe` on `actorNotes.reference` (sdk 0.22.0, QUEST-14):
   the list names them at every level and only `where` (places, lines up to 400 characters, drawn
   first) waits behind a Reveal; a `tip` (a sentence, drawn last) is no spoiler. Put neither in

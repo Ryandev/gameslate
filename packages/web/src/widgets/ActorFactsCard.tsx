@@ -57,9 +57,11 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
     );
 }
 
-/* QUEST-12: a tick once the game records the drop had; unmet or unread, nothing (never "not had") */
+/* QUEST-12: a tick once the game records the drop had; unmet or unread, and while no save is read, nothing
+ * (never "not had") */
 function HadMark({ drop, state }: { drop: ActorDrop; state: GameState | null }) {
-    if (!drop.hadWhen || !state || evaluate(drop.hadWhen, state) !== 'met') return null;
+    if (!drop.hadWhen || !state || !saveReadIn(state)) return null;
+    if (evaluate(drop.hadWhen, state) !== 'met') return null;
     return <DoneMark label="Had" />;
 }
 
