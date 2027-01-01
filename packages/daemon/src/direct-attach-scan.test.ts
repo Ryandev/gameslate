@@ -668,6 +668,9 @@ describe('isMabelProcess', () => {
         ['two flags', ['node', '--a', '--b=1', '/x/mabel.mjs'], true],
         ['a flag that takes a value', ['node', '--import', 'hook.mjs', '/x/mabel.mjs'], true],
         ['-r with a value', ['node', '-r', 'hook.cjs', '/x/mabel.mjs'], true],
+        ['--env-file with a value', ['node', '--env-file', '.env', '/x/mabel.mjs'], true],
+        ['-C with a value', ['node', '-C', 'dev', '/x/mabel.mjs'], true],
+        ['--title with a value', ['node', '--title', 'mabel', '/x/mabel.mjs'], true],
         [
             'a value taken by a flag that is the script',
             ['node', '--import', '/x/mabel.mjs', 'y.mjs'],

@@ -96,6 +96,14 @@ const NODE_OPTIONS_WITH_VALUE: ReadonlySet<string> = new Set([
     '--import',
     '--loader',
     '--experimental-loader',
+    '--env-file',
+    '-C',
+    '--conditions',
+    '--disable-warning',
+    '--title',
+    '--stack-size',
+    '--inspect-port',
+    '--watch-path',
 ]);
 
 /** The script of a `node [options] script …` command line (OSPROC-18): the first word after Node
