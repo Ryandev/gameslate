@@ -23,7 +23,7 @@ function Editor() {
     return <NoteEditor {...{ draft, setDraft, titleInputRef }} onSubmit={() => undefined} />;
 }
 
-it('MAP-648: a note’s ready words fit any game, and a tap writes them', () => {
+it('MAP-649: a note’s ready words fit any game, and a tap writes them', () => {
     const { container, button, click } = render(<Editor />);
     const labels = [...container.querySelectorAll('.note-quick-chip')].map(b => b.textContent);
     expect(labels).toEqual(['Locked', 'Come back', 'Can’t reach yet', 'Need an item']);
