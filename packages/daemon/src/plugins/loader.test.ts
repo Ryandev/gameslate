@@ -27,6 +27,7 @@ import { posixHost } from '../game-folders/folder-host.js';
 import { inspectGamesForInstall } from './install-check.js';
 import { NO_MISSION_LABELS } from '../pack/mission-labels.js';
 import { PackCatalog } from '../pack/pack-views.js';
+import { rigMemory } from '../testing/open-rig.js';
 
 /* A plugin folder with a tiny sandbox script (and optional extractor module); each test bends
  * one thing about it. */
@@ -953,5 +954,39 @@ describe('the install check, game by game', () => {
         });
         expect(result).toMatch(/^a: .*hash/);
         expect(pages).toBe(0);
+    });
+});
+
+describe('a route for the sessions', () => {
+    it("PLUGINLOAD-14: with a route, a loaded source makes its sessions and its switch-off answer through it, and the load's own sandbox makes none", async () => {
+        const root = tmp();
+        writePlugin(root);
+        const calls: string[] = [];
+        const route = {
+            createSession: (which: { pluginId: string; gameId: string }) => {
+                calls.push(`session ${which.pluginId} ${which.gameId}`);
+                return null;
+            },
+            switchedOff: (pluginId: string) => {
+                calls.push(`off ${pluginId}`);
+                return { retryInMs: 7 };
+            },
+            holdWhileRead: (pluginId: string) => {
+                calls.push(`hold ${pluginId}`);
+                return () => undefined;
+            },
+        };
+        const lines: string[] = [];
+        const loaded = await loadPlugins([root], {
+            coreVersion: '9.9.9',
+            log: l => lines.push(l),
+            gameFolders: GAME_FOLDERS,
+            route,
+        });
+        const [source] = loaded.sources;
+        expect(source?.createSession(rigMemory())).toBeNull();
+        expect(source?.switchedOff?.()).toEqual({ retryInMs: 7 });
+        expect(calls).toEqual(['session demo demo-game', 'off demo']);
+        expect(lines).toEqual([]);
     });
 });

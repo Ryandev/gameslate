@@ -1,7 +1,6 @@
 import {
     monotonicMs,
     PLATFORMS,
-    RamNotFoundError,
     sessionOn,
     type ConsoleImage,
     type ConsoleMemory,
@@ -14,6 +13,8 @@ import { isNeverRead, type ProblemRecord } from '@mabelguide/sdk';
 import type { PinnedSource } from '../config/build-pins.js';
 import { isPlainWindowsPath } from '../game-folders/windows-rule.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
+import { lookForRam } from './emulator-ram.js';
+import { recordReader, recordUnread } from './reader-problem.js';
 import { logRefused } from './never-read.js';
 import type { FoundVersion } from '../unsupported-version.js';
 import { matchConsole, type PluginMatch } from './process-match.js';
@@ -195,7 +196,7 @@ export class ProcessAttach {
         const plugin = match?.plugin;
         if (!plugin || !image) {
             this.nothingToAsk();
-            this.recordUnread(match);
+            recordUnread(this.host.onProblem, match);
             return this.sayUnmatched(match);
         }
         const running = this.runningEmulators();
@@ -298,7 +299,8 @@ export class ProcessAttach {
         gameId: string,
     ): string | null {
         if (refusal.refused === 'gone') return null;
-        if (refusal.refused !== 'access-denied') this.record('attach-failed', undefined);
+        if (refusal.refused !== 'access-denied')
+            recordReader(this.host.onProblem, 'attach-failed', undefined);
         return `${gameId}: ${this.host.emulators.refusalText(entry, refusal)}`;
     }
 
@@ -312,60 +314,80 @@ export class ProcessAttach {
     }
 
     /* Looks for the game in one emulator: streaming once found, else what the player is told
-     * about it (null for nothing: still searching, or not this emulator's game). */
+     * about it (null for nothing: still searching, or not this emulator's game). The emulator is
+     * asked what it holds first, which runs none of the plugin's code; only an emulator that holds
+     * the game opens the plugin, then the gate and the run are asked again (PLUGINLOAD-04). */
     private async lookIn(
         entry: ProcessEntry,
         run: RunIdentity,
         game: DiscGame,
     ): Promise<'streaming' | { notice: string } | null> {
         const { image, plugin } = game;
-        /* the plugin is opened before the emulator's memory, then the gate and the run are asked
-         * again (PLUGINLOAD-04) */
+        const found = this.findGame(entry, run, game);
+        if (found === null || 'notice' in found) return found;
+        const allowed = () =>
+            this.mayLook(plugin, image.buildId) &&
+            !waitsToRestart(plugin) &&
+            !(this.daemon.hasIpcBridge() || this.daemon.hasUnintroducedWrapper());
+        if (!allowed()) return null;
+        const seen: { refusal: OpenRefused | null } = { refusal: null };
         const step = await openStep(this.host.opener, plugin, {
-            stillAllowed: () =>
-                this.mayLook(plugin, image.buildId) &&
-                !waitsToRestart(plugin) &&
-                !(this.daemon.hasIpcBridge() || this.daemon.hasUnintroducedWrapper()),
+            stillAllowed: () => allowed() && this.desk.mayReadRun(run),
             stillTheSame: () => {
                 const now = this.host.emulators.identify(entry);
+                if ('refused' in now) seen.refusal = now;
                 return !('refused' in now) && now.startTime === run.startTime;
             },
         });
+        if (step === 'changed') {
+            /* the gate or the run moved on while the plugin opened: the emulator is let go, and a
+             * refusal from Windows is said as it is at the first look */
+            this.opened.delete(entry.pid);
+            found.emulator.close();
+            if (seen.refusal === null) return null;
+            const notice = this.refusedNotice(entry, seen.refusal, run.gameId);
+            return notice === null ? null : { notice };
+        }
         if (step !== 'ready') return null;
-        return afterOpen(LOOP_TASK.emulatorRead, () => this.readOpened(entry, run, game));
+        return afterOpen(LOOP_TASK.emulatorRead, () => this.startReading(entry, run, game, found));
     }
 
-    /* what follows the open: the emulator's memory, then the plugin's session on it */
-    private readOpened(
+    /* the emulator's memory, and the game's RAM in it, or what the player is told; no plugin code
+     * runs here */
+    private findGame(
         entry: ProcessEntry,
         run: RunIdentity,
         game: DiscGame,
-    ): 'streaming' | { notice: string } | null {
+    ): { emulator: OpenEmulator; memory: ConsoleMemory } | { notice: string } | null {
         const { image, plugin, disc } = game;
         const emulator = this.openOrRefuse(entry, run);
         if (emulator === null) return null;
         if (typeof emulator === 'string') return { notice: emulator };
-        let memory: ConsoleMemory | null;
-        try {
-            memory = image.attach(emulator, [disc], {
-                memPath: `win32:${entry.pid}`,
-                readThroughMemory: true,
-            });
-        } catch (e) {
-            /* Recovered: an emulator running something else: the named disc is the player's choice, not
-             * what this emulator was started with, so its absence is quiet (WINMEM-05) */
-            if (e instanceof RamNotFoundError) {
-                /* and nothing waits for this game's data any more (FIRSTRUN-22) */
-                if (this.question.about?.pid === entry.pid) this.question.ended();
-                return null;
-            }
-            this.record('attach-failed', image.platform.id);
-            return { notice: `${plugin.gameId} in ${entry.exeName}: ${messageOf(e)}` };
+        const look = lookForRam(image, emulator, disc, entry.pid);
+        if (look.kind === 'elsewhere') {
+            /* nothing waits for this game's data any more (FIRSTRUN-22) */
+            if (this.question.about?.pid === entry.pid) this.question.ended();
+            return null;
         }
-        /* still searching, or the game hasn't booted */
-        if (!memory) return null;
+        if (look.kind === 'failed') {
+            recordReader(this.host.onProblem, 'attach-failed', image.platform.id);
+            return { notice: `${plugin.gameId} in ${entry.exeName}: ${messageOf(look.error)}` };
+        }
+        if (look.kind === 'waiting') return null;
         /* the game is there: the run is the desk's from here, and it answers for exactly it */
         if (!this.question.mayRead(run, entry.exeName)) return null;
+        return { emulator, memory: look.memory };
+    }
+
+    /* what follows the open: the plugin's session on the memory found */
+    private startReading(
+        entry: ProcessEntry,
+        run: RunIdentity,
+        game: DiscGame,
+        found: { emulator: OpenEmulator; memory: ConsoleMemory },
+    ): 'streaming' | null {
+        const { image, plugin } = game;
+        const { emulator, memory } = found;
         const session = sessionOn(plugin, memory);
         if (!session) return null;
         const { exeName } = entry;
@@ -405,26 +427,6 @@ export class ProcessAttach {
             this.opened.delete(pid);
             emulator.close();
         }
-    }
-
-    /* REPORTS-19: the reason is the branch that gave up, never the detail text */
-    private recordUnread(match: PluginMatch | null): void {
-        if (match === null) return this.record('no-plugin', undefined);
-        const reason = match.unsupportedReason;
-        if (reason === undefined || reason === 'checking') return;
-        this.record(reason, match.platformId);
-    }
-
-    private record(
-        reason: Extract<ProblemRecord, { source: 'reader' }>['reason'],
-        consoleId: string | undefined,
-    ): void {
-        this.host.onProblem?.({
-            source: 'reader',
-            kind: 'game-not-identified',
-            reason,
-            ...(consoleId === undefined ? {} : { console: consoleId }),
-        });
     }
 
     private sample(s: Streaming): void {
