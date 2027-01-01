@@ -1,5 +1,6 @@
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import { guardNotNull, isPluginByGame, liveFileFor, type PluginManifest } from '@mabelguide/sdk';
+import { guardNotNull, isPluginByGame, type PluginManifest } from '@mabelguide/sdk';
+import { entryKey, keyOf } from './opener-keys.js';
 import type { GameMemory, PluginSession, SwitchedOff } from '@mabelguide/sdk/plugin';
 import {
     LIVE_ENGINE_MAX_BYTES,
@@ -8,7 +9,7 @@ import {
     PluginLimits,
     type InspectOptions,
 } from '@mabelguide/sdk/host';
-import { Entry, type Live } from './open-entry.js';
+import { Entry, usedLongestAgo, type Live } from './open-entry.js';
 import { monotonicMs } from '@mabelguide/sources';
 import { daemonLoop, LOOP_TASK } from '../loop-watch.js';
 import { collectGarbage } from './collect-garbage.js';
@@ -37,16 +38,8 @@ export const RETRY_FAILED_OPEN_AFTER_MS = 30_000;
 /** Failures of one plugin's open in a row before the player is told (PLUGINLOAD-08). */
 export const FAILURES_BEFORE_NOTICE = 3;
 
-/* a plugin's id and file: what limits and failures are kept by */
-const keyOf = (manifest: PluginManifest, gameId: string | undefined) =>
-    gameId === undefined
-        ? `${manifest.id}@${[...new Set(manifest.games.map(g => liveFileFor(manifest, g.id).sha256))].sort().join('+')}`
-        : `${manifest.id}@${gameId}@${liveFileFor(manifest, gameId).sha256}`;
-
-/* What an open sandbox is kept by: a plugin with one file by its id, a plugin by game by its id and
- * the game, so one broken game stops no other and shares no limit with it (GAMECODE-18, 19). */
-const entryKey = (pluginId: string, gameId: string | undefined) =>
-    gameId === undefined ? pluginId : `${pluginId}\0${gameId}`;
+/** How many games of a plugin by game are open at once (GAMECODE-19). */
+export const MAX_OPEN_GAMES = 2;
 
 export type PluginState = 'described' | 'open' | 'closing';
 
@@ -86,7 +79,8 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
     private readonly entries = new Map<string, Entry>();
     private readonly retiring = new Set<Entry>();
     private readonly opening = new Map<string, Promise<OpenResult>>();
-    /* kept across closes, for a plugin's id and file: nothing a close does renews them (PLUGINLOAD-10, 21) */
+    /* kept across closes, for a plugin's id and all its files, shared by its open games: a breach in
+     * one switches the plugin off (GAMECODE-18); nothing a close does renews them (PLUGINLOAD-10, 21) */
     private readonly limits = new Map<string, PluginLimits>();
     /* by plugin id and file, as `limits` is: a good update does not wait out an old file's failure */
     private readonly failures = new Map<
@@ -162,13 +156,11 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
         };
     }
 
-    switchedOff(pluginId: string, gameId?: string): SwitchedOff | null {
+    /* the plugin's, whichever game asks (GAMECODE-18) */
+    switchedOff(pluginId: string, _gameId?: string): SwitchedOff | null {
         const plugin = this.deps.loaded().plugins.find(p => p.manifest.id === pluginId);
         const wait = plugin
-            ? this.limitsFor(
-                  plugin.manifest,
-                  isPluginByGame(plugin.manifest) ? gameId : undefined,
-              ).restartWaitMs(this.clock.now())
+            ? this.limitsFor(plugin.manifest).restartWaitMs(this.clock.now())
             : null;
         return wait === null ? null : { retryInMs: wait };
     }
@@ -220,12 +212,13 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
     ): Promise<OpenResult> {
         const id = manifest.id;
         const key = entryKey(id, gameId);
-        const limits = this.limitsFor(manifest, gameId);
+        const limits = this.limitsFor(manifest);
         const wait = limits.restartWaitMs(this.clock.now());
         if (wait !== null && wait > 0) return { success: false, kind: 'switched-off' };
         const failed = this.failures.get(keyOf(manifest, gameId));
         if (failed && this.clock.now() - failed.at < RETRY_FAILED_OPEN_AFTER_MS)
             return { success: false, kind: 'failed' };
+        if (!this.makeRoom(manifest, gameId, key)) return { success: false, kind: 'failed' };
         const started = this.clock.now();
         const kept = {
             manifest,
@@ -239,6 +232,11 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
             live.sandbox.dispose();
             return { success: false, kind: 'not-loaded' };
         }
+        /* another game of the plugin may have opened while this engine was made */
+        if (!this.makeRoom(manifest, gameId, key)) {
+            live.sandbox.dispose();
+            return { success: false, kind: 'failed' };
+        }
         this.openedWell(manifest, gameId);
         const entry = new Entry({
             manifest,
@@ -248,6 +246,7 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
             live,
             readers: () => this.readers.get(key) ?? 0,
         });
+        entry.usedAt = this.clock.now();
         this.entries.set(key, entry);
         const name = gameId === undefined ? id : `${id} ${gameId}`;
         this.deps.log(`[plugins] ${name}: opened in ${Math.round(this.clock.now() - started)} ms`);
@@ -319,6 +318,7 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
     }
 
     private opened(pluginId: string, entry: Entry): OpenResult {
+        entry.usedAt = this.clock.now();
         /* asked for, so wanted for a while more */
         if (!entry.needed) this.arm(entry);
         const hold = () => {
@@ -335,8 +335,28 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
         return { success: true, kind: 'opened', value: { pluginId, hold } };
     }
 
-    private limitsFor(manifest: PluginManifest, gameId: string | undefined): PluginLimits {
-        const key = keyOf(manifest, gameId);
+    /* A plugin by game has at most two games open (GAMECODE-19): a third closes the one used longest
+     * ago that no reader holds, or is not opened when both are read. False: no room, and the log says why. */
+    private makeRoom(manifest: PluginManifest, gameId: string | undefined, key: string): boolean {
+        if (gameId === undefined) return true;
+        const open = [...this.entries.values()].filter(
+            e => e.manifest.id === manifest.id && e.key !== key && e.state === 'open',
+        );
+        if (open.length < MAX_OPEN_GAMES) return true;
+        const oldest = usedLongestAgo(open);
+        const name = `${manifest.id} ${gameId}`;
+        this.deps.log(
+            oldest
+                ? `[plugins] ${name}: closing ${oldest.gameId}, used longest ago (two games at most)`
+                : `[plugins] ${name} not opened: two games of the plugin are being read`,
+        );
+        if (oldest) this.close(oldest);
+        return oldest !== undefined;
+    }
+
+    /* limits are the plugin's and all its files', not a game's (GAMECODE-18) */
+    private limitsFor(manifest: PluginManifest): PluginLimits {
+        const key = keyOf(manifest, undefined);
         const kept = this.limits.get(key);
         if (kept) return kept;
         const made = new PluginLimits();
