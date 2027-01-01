@@ -14,7 +14,6 @@ function rig(
         failure?: CheckFailureKind | null;
         start?: UpdateState;
         on?: boolean;
-        testerBuild?: boolean;
         now?: () => number;
     } = {},
 ) {
@@ -32,7 +31,6 @@ function rig(
             },
             applyWaitingUpdates: () => (calls.push('apply'), Promise.resolve()),
         },
-        testerBuild: opts.testerBuild ?? false,
         checksOn: () => opts.on ?? true,
         record: {
             read: () => saved,
@@ -48,32 +46,30 @@ function rig(
 }
 
 describe('dailyPluginCheck', () => {
-    it('in the tester’s build no index plugin is asked at its link, in the other builds every plugin is', async () => {
-        const asked: Array<{ indexPlugins: boolean } | undefined> = [];
-        const make = (testerBuild: boolean) => {
-            const r = rig({ testerBuild });
-            const installer = {
-                ...r.deps.installer,
-                checkForUpdates: (which?: { indexPlugins: boolean }) => {
-                    asked.push(which);
-                    return Promise.resolve({ checked: 1, failure: null });
-                },
-            };
-            return dailyPluginCheck({ ...r.deps, installer });
+    it('PLUGINS-102: asks every plugin, index and link, on every build: no build is left out', async () => {
+        const asked: unknown[][] = [];
+        const r = rig();
+        const installer = {
+            ...r.deps.installer,
+            checkForUpdates: (...args: unknown[]) => {
+                asked.push(args);
+                return Promise.resolve({ checked: 1, failure: null });
+            },
         };
-        await make(true)();
-        await make(false)();
-        expect(asked).toEqual([{ indexPlugins: false }, { indexPlugins: true }]);
+        await dailyPluginCheck({ ...r.deps, installer })();
+        expect(asked).toEqual([[]]);
     });
 });
 
 describe('schedulePluginUpdates', () => {
-    it('UPDATES-17: never checks in the tester’s build', async () => {
+    it('PLUGINS-102: the packaged Windows build has the timers too', async () => {
         vi.useFakeTimers();
-        const r = rig({ testerBuild: true });
-        expect(schedulePluginUpdates(r.deps)).toEqual([]);
-        await vi.advanceTimersByTimeAsync(2 * DAY_MS);
-        expect(r.calls).toEqual([]);
+        const r = rig();
+        const timers = schedulePluginUpdates(r.deps);
+        expect(timers).toHaveLength(3);
+        await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
+        for (const t of timers) clearTimeout(t);
+        expect(r.calls).toContain('check');
     });
 
     it('the daily check: checks a minute after the start and then once a day, not every hour', async () => {

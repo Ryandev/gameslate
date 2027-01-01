@@ -49,7 +49,6 @@ async function start() {
                 : [],
         isRunning: () => false,
         reload: async () => {},
-        selfUpdates: true,
         fileGrants: new FileGrants(path.join(root, 'config'), () => {}),
     });
     const clock = { now: 0 };
@@ -65,7 +64,6 @@ async function start() {
     const switchOn = { on: true };
     handler.checkIfDue = dailyPluginCheck({
         installer,
-        testerBuild: false,
         checksOn: () => switchOn.on,
         record: { read: () => record.state, write: state => void (record.state = state) },
         now: () => clock.now,

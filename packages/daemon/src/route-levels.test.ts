@@ -53,7 +53,6 @@ function fullContext(): HttpContext {
         loaded: () => [],
         isRunning: () => false,
         reload: async () => {},
-        selfUpdates: true,
         fileGrants: new FileGrants(tmp, () => {}),
     });
     const webDistDir = path.join(tmp, 'web');

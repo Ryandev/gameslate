@@ -13,7 +13,7 @@ export const UNTOLD_CHANGE: string;
 export const REMOTE_FLAG: '--remote';
 export function parseArgs(
     argv: readonly string[],
-): { message: string; paths: string[]; remote: boolean } | string;
+): { message: string; paths: string[]; remote: boolean; on: string | undefined } | string;
 export function unknownPathProblem(
     paths: readonly string[],
     known: (path: string) => boolean,
@@ -33,7 +33,7 @@ export type Check = (target: {
 }) => Verdict;
 export function localCheck(run: Run): Check;
 export function checkAndCommit(
-    commit: { message: string; paths: readonly string[]; check?: Check },
+    commit: { message: string; paths: readonly string[]; check?: Check; on?: string },
     run: Run,
     git: {
         readTree: (paths: readonly string[], base?: string) => string | undefined;

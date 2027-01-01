@@ -625,10 +625,21 @@ in the order of #1434 (specs, then small PRs; the signed list's code last).
   check after an install the player made themselves (Add, Install or the Update button), who has just said
   yes: that check takes the newest at once (the lead session, 2027-01-01). A check that failed does not use
   it up. It is kept in `plugin-player-installs.json`, a file of its own, never a field of `installed.json`.
-- _PLUGINS-99 (not built: #1434) **Taking a release back.** The index may list withdrawn versions, or zip hashes,
-  of a plugin. An installed one is not loaded and is replaced by the pin, even a lower one, and a check never
-  offers it. This is the one exception to PLUGINS-98's "nothing lower", so a version number set too high cannot
-  stop every later one from being newer._
+- **PLUGINS-99** **Taking a release back.** The index may list withdrawn versions, or zip hashes,
+  of a plugin (`withdrawn: { versions, sha256 }` on an entry, read strictly, and never naming the entry's own
+  pin; written by `tools/known-plugins-index.mjs` from the same field of `plugins.lock.json`, and absent while
+  nothing is withdrawn). An installed one is not loaded and is replaced by the pin, even a lower one, and a check
+  never offers it. This is the one exception to PLUGINS-98's "nothing lower", so a version number set too high
+  cannot stop every later one from being newer. The loader refuses the copy with a fixed sentence
+  (`isWithdrawn` of `plugins/loader.ts`, from the install record at the start and at each reload); the daemon's
+  start and each check put the pin's zip in its place, by its hash, as an index install, on GitHub's hosts only.
+  With no network the copy stays not loaded and says so in a fixed sentence, and the next start or check tries
+  again, on every OS. A pin that asks for more than was accepted is not installed by this. A version is
+  compared as numbers (`01.0.0` is `1.0.0`). A plugin added by another link under an id of the index is another
+  author's: only a zip hash the index took back counts for it, never a version, and our pin is never put in its
+  place. An update found before the index took it back is dropped when it is applied, whoever asks. The
+  check's own zip of a kept copy (PLUGINS-92's data-folder copy) is not judged. (`install/withdrawn.test.ts`,
+  `plugins/loader.test.ts`, `tests/known-plugins.test.ts`.)
 - _PLUGINS-100 (not built: #1434; built so far, held by `install/update-timers.test.ts` and `install/index-update.test.ts`: the automatic check, once a minute after the start when the last one ended over a day ago and then every 24 hours, for every plugin, index or link, stopped by the saved `checkForPluginUpdates`, with the time of the last success and one of the core's kinds of failure kept in `plugin-update-state.json`. Not built: **Check now**, and Settings saying when the last check succeeded and the failure's sentence) **When it checks.** Once a day and on **Check now**, not every hour. One switch,
   "Check for plugin updates" (on by default, as PLUGINS-21 had it), stops the automatic checks for every plugin on
   Linux and Windows; each plugin keeps its own switch; Check now always asks once. Settings says when the last
@@ -644,13 +655,18 @@ in the order of #1434 (specs, then small PRs; the signed list's code last).
   installs at once. An update that asks for anything new (a permission, memory, downloads: SETTINGS-95's
   difference) always waits for the player's yes and names it. (Built: `install/update-check.ts`,
   `installer.ts`; `install/update-wait.test.ts`. The card does not yet say "installs tomorrow".)
-- _PLUGINS-102 (not built: #1434) **Windows too.** UPDATES-17 goes: the packaged build checks as Linux does. The
-  Windows PC games keep their hand-made list (WINGAME-01, 02): a plugin with a game on it (today only
-  `shipofharkinian`) stays at the version this Mabel pins on Windows, its card says its updates come with Mabel,
-  and a newer pin installs by itself when it asks for nothing new. On Linux it updates like the rest. The
-  unsupported-version notice reads the loaded manifest, not the index. **PLUGINS-50 and WINGAME-02 read "the pinned one"** as
-  this Mabel's pin, so a plugin updated from its link is no longer it: its Windows games are not read and its card
-  says so, as above._
+- **PLUGINS-102** (#1434; the card's drawing is PLUGINS-109) **Windows too.** UPDATES-17 is gone: the packaged build
+  checks and installs updates as Linux does. The
+  Windows PC games keep their hand-made list (WINGAME-01, 02): an index plugin with a game on it (today only
+  `shipofharkinian`), where the OS reads PC games (`Os.games`, never a name), is asked nothing at its link, stays at
+  the version this Mabel pins, says in its state (`updatesWithMabel`) "This plugin's updates come with Mabel.",
+  and a newer pin installs by itself when it asks for nothing new (anything new waits for the player's yes). On Linux it
+  updates like the rest. The
+  unsupported-version notice reads the loaded manifest, not the index (`loader.ts`, PLUGINS-50). **PLUGINS-50 and WINGAME-02 read "the pinned one"** as
+  this Mabel's pin, so a plugin updated from its link is no longer it. Proved by: `install/held-with-mabel.test.ts`
+  (a fake Windows and a fake Linux through the real check) and `install/update-timers.test.ts`.
+- _PLUGINS-109 (not built: #1434) The card draws the sentence PLUGINS-102 puts in the plugin's state
+  (`updatesWithMabel`), a picture first (`design-calls.md`)._
 - _PLUGINS-103 (not built: #1434) **A newer plugin that needs a newer Mabel** (`minSdk`) waits, and Settings says so in
   the core's words._
 - _PLUGINS-104 (not built: #1434) **The QR code holds the repository's address**, `https://github.com/<owner>/<repo>`.

@@ -36,7 +36,8 @@ import {
 import { PLUGINS_SUBDIR, removeFolders, unpackToStaging } from './install-files.js';
 import * as known from './known-plugins.js';
 import { previewOf } from './preview.js';
-import { checkedEntry, type CheckFailureKind } from './update-check.js';
+import { UPDATES_WITH_MABEL } from './held-with-mabel.js';
+import { checkedEntry, pinnedEntry, type CheckFailureKind } from './update-check.js';
 import {
     clearInstalledByPlayer,
     markInstalledByPlayer,
@@ -45,6 +46,7 @@ import {
 import { recordYes } from './record-yes.js';
 import { withHidden, withoutWanted, withRemoved } from './wanted-choice.js';
 import { wantedHostFor } from './wanted-host.js';
+import { WITHDRAWN_NOTICE, withdrawnLoad } from './withdrawn.js';
 import { adoptChoice, tryWanted, type WantedHost, type WantedOutcome } from './wanted-install.js';
 
 /*
@@ -144,6 +146,7 @@ export class PluginInstaller {
                   }
                 : null,
             checkError: entry.checkError,
+            ...(this.heldAtPin(id, entry) ? { updatesWithMabel: UPDATES_WITH_MABEL } : {}),
             index: known.pinAhead(
                 entry.kind === 'index' ? known.knownEntry(id, this.index) : undefined,
                 entry,
@@ -359,10 +362,9 @@ export class PluginInstaller {
     /** Re-reads every manifest: a plugin added by link at its link, an index plugin at the link
      * the core makes from the index (PLUGINS-97); then installs the updates that may install
      * themselves. Says how many plugins it asked about and how the first failure failed. */
-    checkForUpdates(
-        which: { indexPlugins: boolean } = { indexPlugins: true },
-    ): Promise<{ checked: number; failure: CheckFailureKind | null }> {
+    checkForUpdates(): Promise<{ checked: number; failure: CheckFailureKind | null }> {
         return this.serial(async () => {
+            await this.replaceAllWithdrawn();
             this.retryAfterCheck.clear();
             let checked = 0;
             let failure: CheckFailureKind | null = null;
@@ -370,15 +372,14 @@ export class PluginInstaller {
                 const index = entry.kind === 'index' ? known.knownEntry(id, this.index) : undefined;
                 /* a zip added by its address has no manifest; an index plugin the index has
                  * dropped has no link to make */
-                if (
-                    entry.kind === 'zip' ||
-                    (entry.kind === 'index' && !(index && which.indexPlugins))
-                )
-                    continue;
+                if (entry.kind === 'zip' || (entry.kind === 'index' && !index)) continue;
+                /* kept at this Mabel's pin: nothing is asked at its link (PLUGINS-102) */
+                if (this.heldAtPin(id, entry)) continue;
                 const firstLook = wasInstalledByPlayer(this.opts.root, id);
                 const result = await checkedEntry(this.opts, id, entry, {
                     index,
                     takeAtOnce: firstLook,
+                    withdrawnBy: known.knownEntry(id, this.index),
                 });
                 this.save(id, result.entry);
                 /* a check that read the manifest is the first look; one that failed leaves it for the next */
@@ -392,12 +393,71 @@ export class PluginInstaller {
         });
     }
 
+    /** The loader's question (PLUGINS-99): whether a found plugin is a version or a zip the index
+     * takes back, so it isn't loaded. Read from the record as it is now. */
+    isWithdrawn = (found: { manifest: { id: string; version: string }; dir: string }): boolean =>
+        withdrawnLoad(this.state, this.opts.root, this.index)(found);
+
+    /** Replaces each installed copy the index takes back by the index's pin, even a lower version
+     * (PLUGINS-99): the pin's zip by its hash, on GitHub's hosts, as an index install. A pin that
+     * can't be fetched leaves the plugin not loaded, saying so in the core's words; a pin that asks
+     * for more than was accepted waits for the player, who sees it as a newer pin of the index. */
+    replaceWithdrawn(): Promise<void> {
+        return this.serial(() => this.replaceAllWithdrawn());
+    }
+
+    private async replaceAllWithdrawn(): Promise<void> {
+        for (const [id, entry] of Object.entries(this.state.plugins)) {
+            const pin = known.knownEntry(id, this.index);
+            if (!pin || !known.takenBackFor(entry.kind, pin, entry)) continue;
+            await this.replaceByPin(id, entry, pin);
+        }
+    }
+
+    private async replaceByPin(id: string, entry: InstalledPlugin, pin: known.KnownEntry) {
+        const asked = known.addedByPin(pin, entry.permissions);
+        if (asked.length > 0) {
+            this.save(id, { ...entry, checkError: WITHDRAWN_NOTICE });
+            return;
+        }
+        try {
+            const zip = await downloadKnownZip(this.opts.fetch, pin);
+            await this.activate(
+                zip,
+                pin.manifest,
+                { url: pin.url, kind: 'index', autoUpdate: false },
+                'by-itself',
+            );
+        } catch (e) {
+            /* Recovered: the copy stays not loaded (`isWithdrawn`) and says so in the core's
+             * words; the next start or check tries again. The cause is logged here only. */
+            log('replacing withdrawn %s failed: %s', id, errorText(e));
+            this.save(id, { ...this.entry(id), checkError: WITHDRAWN_NOTICE });
+        }
+    }
+
     /** Installs the pending updates that may install themselves and whose games aren't running. */
     applyWaitingUpdates(): Promise<void> {
         return this.serial(() => this.applyWaiting());
     }
 
+    /* an index plugin that stays at this Mabel's pin (PLUGINS-102) */
+    private heldAtPin(id: string, entry: InstalledPlugin): boolean {
+        return entry.kind === 'index' && (this.opts.heldWithMabel?.(id) ?? false);
+    }
+
+    /* a held plugin's waiting update is this Mabel's pin when it is newer: no request */
+    private holdPins(): void {
+        for (const [id, entry] of Object.entries(this.state.plugins)) {
+            const pin = known.knownEntry(id, this.index);
+            if (!pin || !this.heldAtPin(id, entry)) continue;
+            const next = pinnedEntry({ fileGrants: this.opts.fileGrants }, entry, pin);
+            if (next.pending?.bundle.sha256 !== entry.pending?.bundle.sha256) this.save(id, next);
+        }
+    }
+
     private async applyWaiting(): Promise<void> {
+        this.holdPins();
         for (const [id, entry] of Object.entries(this.state.plugins)) {
             /* only a check that named the same zip a day on (or the player's own first look) lets it go */
             if (!entry.pending?.waitedOut || !this.installsItself(entry)) continue;
@@ -433,7 +493,6 @@ export class PluginInstaller {
     private installsItself(entry: InstalledPlugin): boolean {
         const pending = entry.pending;
         return (
-            this.opts.selfUpdates &&
             /* the `false` saved with an index install was nobody's choice (PLUGINS-97) */
             (entry.kind === 'index' || entry.autoUpdate) &&
             pending !== null &&
@@ -442,10 +501,26 @@ export class PluginInstaller {
         );
     }
 
+    private takenBack(
+        id: string,
+        entry: InstalledPlugin,
+        pending: NonNullable<InstalledPlugin['pending']>,
+    ) {
+        const pin = known.knownEntry(id, this.index);
+        const what = { version: pending.manifest.version, sha256: pending.bundle.sha256 };
+        return known.takenBackFor(entry.kind, pin, what);
+    }
+
     private async applyPending(id: string, how: HowInstalled): Promise<void> {
         const entry = this.entry(id);
         const pending = entry.pending;
         guard(pending, `${id} has no update waiting`);
+        /* one found before the index took it back is dropped, whoever asks (PLUGINS-99) */
+        const takenBack = this.takenBack(id, entry, pending);
+        if (takenBack) {
+            this.save(id, { ...entry, pending: null });
+            throw new Error(`${id}'s waiting update was taken back by Mabel`);
+        }
         /* the yes covers only the file lines shown: a pending found before they were listed (an
          * older core's), or a record changed since, shows them again first (FILES-08, 13) */
         const shown = new Set(this.wantsNow(pending).map(w => w.key));

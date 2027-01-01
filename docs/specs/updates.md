@@ -98,7 +98,7 @@ until 2026-12-18) names a path that stays the same across updates.
 | The release key's private half | the maintainer (made on their machine) | the `MABEL_RELEASE_KEY` secret in the `release` environment, used by one step |
 | The root key's private half | the maintainer | nowhere: it stays on their machine, encrypted with a passphrase only they type |
 | A put back's marks, `update\trial` and `update\put-back` (UPDATES-21, 24, 25) | the launcher writes them; the new build's daemon removes the first, the old build's the second | nobody: only whether they're there is read, never what they hold; nothing leaves the laptop, and the launcher moves only its own folders, by names it holds |
-| Plugins added by URL: their manifest URLs | the plugin's author | **never re-read on a timer in the tester's build** (UPDATES-17); re-read when someone opens the cog, as before, which tells the author's server the laptop's address |
+| Plugins added by URL: their manifest URLs | the plugin's author | re-read once a day and on Check now, on every build (PLUGINS-100, 102), which tells the author's server the laptop's address |
 
 **Nothing leaves the laptop but the GETs above.** The check sends no version, no id, no cookie
 and no token. GitHub sees the laptop's address, the time, and which assets are fetched. The
@@ -408,9 +408,8 @@ From then on, only builds that the root key's chain signs are installed.
   `Mabel-2.4.0 (1)` works. The `windows-launcher` job in `ci.yml` runs the launcher on
   Windows over these cases (`tools/check-windows-launcher.mjs`). _(spec review 2026-12-17,
   correctness 5, 6, 14)_
-- **UPDATES-17** _(goes when PLUGINS-102 is built: #1434)_ In the tester's build, plugins added by URL are never re-read on a timer and
-  never install an update by themselves. The cog's own **Update** tap still installs the update
-  the tester saw. _(#37 review, finding 5)_
+- _UPDATES-17 (replaced by PLUGINS-102, #1434) In the tester's build, plugins added by URL were never re-read on a timer and
+  never installed an update by themselves; now the packaged build checks as Linux does._
 - **UPDATES-18** These are the routes:
   - `GET /api/updates`;
   - `POST /api/updates/switch` `{ on }`;

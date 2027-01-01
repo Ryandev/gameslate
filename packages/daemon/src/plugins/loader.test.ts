@@ -27,6 +27,7 @@ import { posixHost } from '../game-folders/folder-host.js';
 import { inspectGamesForInstall } from './install-check.js';
 import { NO_MISSION_LABELS } from '../pack/mission-labels.js';
 import { PackCatalog } from '../pack/pack-views.js';
+import { WITHDRAWN_REFUSAL } from '../install/withdrawn.js';
 import { rigMemory } from '../testing/open-rig.js';
 
 /* A plugin folder with a tiny sandbox script (and optional extractor module); each test bends
@@ -994,5 +995,23 @@ describe('a route for the sessions', () => {
             'hold demo demo-game',
         ]);
         expect(lines).toEqual([]);
+    });
+});
+
+describe('PLUGINS-99: a withdrawn plugin is found and not loaded', () => {
+    it('is listed as refused in the core\u2019s words, and nothing of it runs', async () => {
+        const root = tmp();
+        writePlugin(root);
+        const loaded = await loadPlugins([root], {
+            coreVersion: '9.9.9',
+            log: () => {},
+            gameFolders: GAME_FOLDERS,
+            isWithdrawn: c => c.manifest.id === 'demo',
+        });
+        expect(loaded.plugins).toEqual([]);
+        expect(loaded.sources).toEqual([]);
+        expect(loaded.refused).toEqual([
+            { name: 'demo', version: '1.0.0', reason: WITHDRAWN_REFUSAL },
+        ]);
     });
 });

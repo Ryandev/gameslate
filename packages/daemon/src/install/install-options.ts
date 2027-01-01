@@ -25,9 +25,9 @@ export interface InstallerOptions {
     isRunning: (gameIds: readonly string[]) => boolean;
     /** reloads the plugin folders after a change */
     reload: () => Promise<void>;
-    /** false in the tester's build: no update installs itself, only the player's Update tap
-     * installs one (docs/specs/updates.md, UPDATES-17) */
-    selfUpdates: boolean;
+    /** the plugins that stay at this Mabel's pin: none asked at its link, a newer pin installs
+     * by itself when it asks for nothing new (PLUGINS-102). None when left out */
+    heldWithMabel?: (id: string) => boolean;
     /** the files the player let each plugin read: an update asks for those it adds, and an
      * install or update the player confirmed accepts its own (FILES-07, 10) */
     fileGrants: Pick<

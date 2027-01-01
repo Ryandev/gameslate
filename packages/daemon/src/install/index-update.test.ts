@@ -138,17 +138,6 @@ describe('PLUGINS-97: an index plugin’s link is made by the core', () => {
         expect(rig.requests).not.toContain('https://evil.example/x.sha256');
     });
 
-    it('the cog opening asks no index plugin; the daily check does', async () => {
-        const { rig, installer, publish } = await installedFrom('o/mabel-demo');
-        publish('1.1.0');
-        const cog = await installer.checkForUpdates({ indexPlugins: false });
-        expect(cog).toEqual({ checked: 0, failure: null });
-        expect(rig.requests).toEqual([]);
-        expect(versionOn()).toBe('1.0.0');
-        await installer.checkForUpdates();
-        expect(rig.requests).toContain(latestManifestUrl('o/mabel-demo'));
-    });
-
     it('the autoUpdate false saved with an index install is not a choice: a newer version installs itself', async () => {
         const { installer, publish } = await installedFrom('o/mabel-demo');
         expect(readInstallState(root).plugins['demo']?.autoUpdate).toBe(false);
@@ -230,7 +219,6 @@ describe('the daily check: the daily timer over the real installer', () => {
         publish('1.1.0');
         const timers = schedulePluginUpdates({
             installer,
-            testerBuild: false,
             checksOn: () => true,
             record: {
                 read: () => readUpdateState(root),
@@ -255,7 +243,6 @@ describe('the daily check: the daily timer over the real installer', () => {
         vi.useFakeTimers();
         const timers = schedulePluginUpdates({
             installer,
-            testerBuild: false,
             checksOn: () => false,
             record: {
                 read: () => readUpdateState(root),
