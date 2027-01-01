@@ -24,6 +24,7 @@ function setup(zoom: number, closest = MAX_ZOOM) {
         syncHudState: () => undefined,
         clampPan: (_zoom, panX, panY) => ({ panX, panY }),
         maxZoom: () => closest,
+        tookZoom: () => undefined,
         gesturesEnabledRef: { current: false },
         hasMeshRef: { current: false },
         recomputeStageGeometryRef: { current: () => undefined },

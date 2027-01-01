@@ -52,6 +52,7 @@ function mount(initial: MapLayer) {
             syncHudState: v.camera.syncHudState,
             clampPan: v.camera.clampPan,
             maxZoom: v.camera.maxZoom,
+            tookZoom: v.camera.tookZoom,
             angles3dRef: v.angles3dRef,
             setAngles3d: v.setAngles3d,
             gesturesEnabledRef: v.gesturesEnabledRef,

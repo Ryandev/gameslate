@@ -8,8 +8,8 @@ import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { MapPanel } from './MapPanel.js';
 
 /* MAP-633, MAP-43 through the real Map: when it opens close to the player, whose the view is after
- * that, and where the zoom button's taps go. Three floors: `wide`, 50 small rooms in a row, `small`, of two large ones, and
- * `single`, one room the page is full of. */
+ * that, and where the zoom button's taps go. Four floors: `wide`, 50 small rooms in a row, `mid`, 33 half as
+ * large again, `small`, of two large ones, and `single`, one room the page is full of. */
 
 const ROOM = 16;
 const WIDE = Array.from(
@@ -20,7 +20,15 @@ const SMALL = [
     '<path data-cell="r0" d="M0 0h400v200h-400Z"/>',
     '<path data-cell="r1" d="M400 0h400v200h-400Z"/>',
 ];
+const MID = Array.from(
+    { length: 33 },
+    (_, i) => `<path data-cell="r${i}" d="M${i * 24} 80h24v24h-24Z"/>`,
+);
 const SINGLE = ['<path data-cell="r0" d="M0 0h800v200h-800Z"/>'];
+const SHAPES: [string, string[]][] = [
+    ['single', SINGLE],
+    ['mid', MID],
+];
 const svg = (cells: string[]) =>
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 200"><g fill="#5b6466">${cells.join('')}</g></svg>`;
 
@@ -41,21 +49,60 @@ const floor = (id: string, yRange: [number, number]): MapLayer => {
 const MAP = {
     viewBox: [800, 200] as [number, number],
     hysteresisMs: 0,
-    layers: [floor('wide', [0, 10]), floor('small', [100, 110]), floor('single', [200, 210])],
+    layers: [
+        floor('wide', [0, 10]),
+        floor('small', [100, 110]),
+        floor('single', [200, 210]),
+        floor('mid', [300, 310]),
+    ],
 };
 const ON_WIDE = pos(408, 5, 88);
 const FURTHER_ON_WIDE = pos(600, 5, 88);
+const ON_MID = pos(408, 305, 88);
 const ON_SMALL = pos(200, 105, 100);
 
 /* Follow's own zoom (2.15), as the tools write it */
 const FOLLOW_ROUNDED = 2.2;
 
-/** The player's own zoom: the + key on the Map. */
-const zoomIn = (root: HTMLElement) =>
+/** The player's own zoom: the + key on the Map, or −. */
+const pressZoom = (root: HTMLElement, key = '+') =>
     act(() => {
         root.querySelector('.map-stage')?.dispatchEvent(
-            new KeyboardEvent('keydown', { key: '+', bubbles: true }),
+            new KeyboardEvent('keydown', { key, bubbles: true }),
         );
+    });
+
+/** A drag of the Map, 60 px to the left. */
+const drag = (root: HTMLElement) =>
+    act(() => {
+        const at = (x: number) => ({ clientX: x, clientY: 200, bubbles: true });
+        root.querySelector('.map-stage')?.dispatchEvent(new MouseEvent('mousedown', at(300)));
+        for (const x of [290, 270, 240])
+            window.dispatchEvent(new MouseEvent('mousemove', { ...at(x), buttons: 1 }));
+        window.dispatchEvent(new MouseEvent('mouseup', at(240)));
+    });
+
+const wheel = (root: HTMLElement, deltaY: number) =>
+    act(() => {
+        root.querySelector('.map-stage')?.dispatchEvent(
+            new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true }),
+        );
+    });
+
+/** Two fingers from `from` px apart to `to`. */
+const pinch = (root: HTMLElement, from: number, to: number) =>
+    act(() => {
+        const stage = root.querySelector('.map-stage');
+        const touch = (type: string, apart: number | null) => {
+            const x = (by: number) => ({ clientX: 300 + by, clientY: 200 });
+            const touches = apart === null ? [] : [x(-apart / 2), x(apart / 2)];
+            const event = new Event(type, { bubbles: true, cancelable: true });
+            stage?.dispatchEvent(Object.assign(event, { touches, changedTouches: touches }));
+        };
+        touch('touchstart', from);
+        touch('touchmove', from);
+        touch('touchmove', to);
+        touch('touchend', null);
     });
 
 const memo = (): NonNullable<ComponentProps<typeof MapPanel>['followMemo']> => ({
@@ -80,9 +127,7 @@ describe('MAP-633: the Map opens close to the player', () => {
                               svg(
                                   url.includes('wide')
                                       ? WIDE
-                                      : url.includes('single')
-                                        ? SINGLE
-                                        : SMALL,
+                                      : (SHAPES.find(([id]) => url.includes(id))?.[1] ?? SMALL),
                               ),
                           )
                         : new Response('', { status: 404 }),
@@ -447,7 +492,7 @@ describe('MAP-633: the Map opens close to the player', () => {
     it('a zoom of the player’s own stays onto the next floor when Follow is pressed at it', async () => {
         const map = await open({ at: ON_WIDE });
         map.r.click(map.r.button('Follow'));
-        zoomIn(map.r.container);
+        pressZoom(map.r.container);
         const theirs = map.zoom();
         expect(theirs).toBeGreaterThan(4.2);
         map.r.click(map.r.button('Follow'));
@@ -520,5 +565,97 @@ describe('MAP-633: the Map opens close to the player', () => {
         map.r.unmount();
         const next = await open({ at: ON_SMALL, followMemo, gameId: 'three' });
         expect([next.zoom(), next.following()]).toEqual([1, false]);
+    });
+
+    describe.each([
+        ['iPad', 1180, 820],
+        ['phone', 390, 740],
+        ['phone on its side', 844, 390],
+    ])('%s', (_, width, height) => {
+        beforeEach(() => turnTo(width, height));
+
+        it.each([
+            ['the floor of smaller rooms to that of larger', ON_WIDE, ON_MID],
+            ['the floor of larger rooms to that of smaller', ON_MID, ON_WIDE],
+        ])('Follow pressed after a drag, from %s: as close as it opens', async (_way, from, to) => {
+            const fresh = (await open({ at: to })).zoom();
+            const map = await open({ at: from });
+            const opened = map.zoom();
+            expect(opened).not.toBe(fresh);
+            drag(map.r.container);
+            expect([map.zoom(), map.following()]).toEqual([opened, false]);
+            map.r.click(map.r.button('Follow'));
+            await map.go({ at: to });
+            expect([map.zoom(), map.following()]).toEqual([fresh, true]);
+        });
+    });
+
+    it.each([
+        ['the wheel', (el: HTMLElement) => [-100, 100, 100].forEach(by => wheel(el, by))],
+        ['a pinch', (el: HTMLElement) => (pinch(el, 100, 150), pinch(el, 150, 50))],
+    ])(
+        'zoomed in and out again with %s before the player’s spot came: theirs, and whole',
+        async (_, zoom) => {
+            const map = await open({ at: null });
+            zoom(map.r.container);
+            expect(map.zoom()).toBe(1);
+            await map.go({ at: ON_WIDE });
+            expect([map.zoom(), map.following()]).toEqual([1, false]);
+        },
+    );
+
+    it('a zoom out of a map already whole changes nothing: it still opens close', async () => {
+        const map = await open({ at: null });
+        wheel(map.r.container, 100);
+        pinch(map.r.container, 100, 50);
+        pressZoom(map.r.container, '-');
+        await map.go({ at: ON_WIDE });
+        expect(map.zoom()).toBeGreaterThan(3);
+    });
+
+    it('with Follow pressed, a page turned opens the floor again too', async () => {
+        const map = await open({ at: ON_WIDE });
+        const opened = map.zoom();
+        map.r.click(map.r.button('Follow'));
+        map.r.click(map.r.button('Follow'));
+        await turnTo(390, 740);
+        const upright = map.zoom();
+        expect(upright).toBeGreaterThan(opened * 1.5);
+        drag(map.r.container);
+        await turnTo(1180, 820);
+        /* dragged, it was theirs; followed again it is not, and goes back */
+        map.r.click(map.r.button('Follow'));
+        expect([map.zoom(), map.following()]).toEqual([opened, true]);
+        await turnTo(390, 740);
+        expect([map.zoom(), map.following()]).toEqual([upright, true]);
+    });
+
+    it('a page a little narrower leaves the button at the step it opened at', async () => {
+        const map = await open({ at: ON_WIDE });
+        const opened = map.zoom();
+        await turnTo(1070, 820);
+        expect([map.zoom(), map.step()]).toEqual([opened, 'Zoom: step 3 of 4']);
+        map.tap();
+        expect(map.step()).toBe('Zoom: step 4 of 4');
+        expect(map.zoom()).toBeGreaterThan(opened * 1.5);
+    });
+
+    it('a turn that hardly changes the width is one; a keyboard, which takes only height, is not', async () => {
+        const followMemo = memo();
+        followMemo.press.current = 'off';
+        await turnTo(820, 780);
+        const map = await open({ at: ON_WIDE, followMemo });
+        const left = () =>
+            Number.parseFloat(
+                map.r.container.querySelector<HTMLElement>('.map-viewport')?.style.left ?? '',
+            );
+        await map.go({ at: FURTHER_ON_WIDE, followMemo });
+        const before = left();
+        await turnTo(780, 820);
+        expect(left()).toBeLessThan(before - 300);
+        const upright = left();
+        await map.go({ at: ON_WIDE, followMemo });
+        await turnTo(780, 400);
+        expect(left()).toBeCloseTo(upright, 0);
     });
 });

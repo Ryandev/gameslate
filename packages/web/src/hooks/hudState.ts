@@ -8,6 +8,15 @@ export interface HudState {
     step: number;
 }
 
+/** Before the Map is measured. */
+export const FIRST_HUD: HudState = {
+    zoomPct: 100,
+    follow: false,
+    offMiddle: false,
+    steps: 1,
+    step: 0,
+};
+
 /** Whether two readings say the same, so nothing is drawn again for it. */
 export const sameHud = (a: HudState, b: HudState): boolean =>
     a.zoomPct === b.zoomPct &&

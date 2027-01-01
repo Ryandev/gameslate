@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * Offline check of how close the Map opens and of its zoom button (docs/specs/map.md, MAP-43,
- * MAP-44, MAP-633): the real MapPanel over two made-up floors in the real built CSS, on an iPad, on phones
+ * MAP-44, MAP-633): the real MapPanel over made-up floors in the real built CSS, on an iPad, on phones
  * both ways up and on a TV, in Chromium and WebKit. A wide floor of small rooms opens on the player
  * with a room large enough to read, and one press shows the whole of it; a floor of three large
  * rooms opens whole. The zoom button goes step by step to the closest and round to the whole again,
@@ -11,7 +11,15 @@
 import path from 'node:path';
 import { chromium, webkit } from 'playwright';
 import { WEBKIT_PATH_ENV, launchWebkit } from './demo-webkit.mjs';
-import { SMALL, WIDE, openFloor, openingPage } from './ui-check-map-opening-entry.mjs';
+import {
+    MID,
+    SMALL,
+    TALL,
+    TOWER,
+    WIDE,
+    openFloor,
+    openingPage,
+} from './ui-check-map-opening-entry.mjs';
 
 const SIZES = [
     { name: 'iPad', width: 1180, height: 820 },
@@ -25,11 +33,18 @@ const TURNED = ['iPad', 'phone', 'phone on its side'];
 /* the room the player stands in on each floor, and the ordinary room's side in the drawing's units */
 const WIDE_ROOM = 17;
 const SMALL_ROOM = 1;
+const TALL_ROOM = 24;
+const MID_ROOM = 14;
 const ORDINARY = 16;
+const MID_ORDINARY = 24;
+/* maps about as wide as where the zoom button changes its corner */
+const NARROW = [500, 535, 545, 560];
 /* as packages/web/src/map/zoomPresets.ts has it */
 const ROOM_READS_AT_PX = 40;
 const MAX_DRAWN_PX = 9000;
 const SIX_TIMES = 6;
+/* Follow's own zoom on a floor that opens whole, as the tools write it */
+const FOLLOW_ROUNDED = 2.2;
 const TOUCH_PX = 44;
 /* Follow eases toward the player: near enough to the middle */
 const NEAR_PX = 6;
@@ -49,12 +64,13 @@ function look() {
     return {
         stage: box(document.querySelector('.map-stage')),
         map: box(document.querySelector('.map-viewport')),
-        player: box(document.querySelector('.player-pin')),
+        player: box(document.querySelector('.player-pin') ?? document.body),
         button: zoom && {
             ...at,
             says: zoom.getAttribute('aria-label'),
             lit: zoom.querySelectorAll('.is-lit').length,
             takesTap: zoom.contains(hit),
+            hidden: window.getComputedStyle(zoom).visibility === 'hidden',
         },
         following: document.querySelector('.panel-tools .tool-btn.active') !== null,
         others: [...document.querySelectorAll(others)].map(el => ({
@@ -146,6 +162,108 @@ async function checkWide(page, at, need) {
     await checkCycle(page, at, need);
 }
 
+const roomPxOn = (seen, floor, ordinary) =>
+    (seen.map.width / floor.mapConfig.viewBox[0]) * ordinary;
+const follow = page => page.locator('.panel-tools .tool-btn', { hasText: 'Follow' }).click();
+
+async function dragMap(page) {
+    const { stage } = await page.evaluate(look);
+    const [x, y] = middle(stage);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 40, y, { steps: 4 });
+    await page.mouse.up();
+}
+
+/** A tall floor opens with its rooms as large as a wide one's: the page decides, not the drawing. */
+async function checkTall(page, at, { need, wideRoomPx }) {
+    const seen = await page.evaluate(look);
+    const px = roomPxOn(seen, TALL, ORDINARY);
+    need(
+        Math.abs(px - wideRoomPx) < 1,
+        `MAP-43: ${at}: a tall floor's room opens ${px.toFixed(0)} px wide, a wide one's ${wideRoomPx.toFixed(0)}`,
+    );
+}
+
+/** Follow pressed by the player goes with them from floor to floor, at each one's own size. */
+async function checkStairs(page, at, { need, wideRoomPx }) {
+    const arrive = async (floor, room) => {
+        await page.evaluate(to => window.walkTo(to), TOWER.middleOf(floor, room));
+        await page.waitForTimeout(700);
+        return page.evaluate(look);
+    };
+    const followed = (seen, px, what) =>
+        need(
+            seen.following && Math.abs(px - wideRoomPx) < 1,
+            `MAP-633: ${at}: ${what}: a room is ${px.toFixed(0)} px wide, not ${wideRoomPx.toFixed(0)}, Follow ${seen.following ? 'on' : 'off'}`,
+        );
+    await dragMap(page);
+    need(!(await page.evaluate(look)).following, `MAP-633: ${at}: the drag did not end Follow`);
+    await follow(page);
+    const up = await arrive(1, MID_ROOM);
+    followed(up, roomPxOn(up, MID, MID_ORDINARY), 'dragged, followed and up the stairs');
+    await follow(page);
+    await follow(page);
+    const down = await arrive(0, WIDE_ROOM);
+    followed(down, roomPxOn(down, WIDE, ORDINARY), 'Follow off and on, and down again');
+    const small = await arrive(2, SMALL_ROOM);
+    const says = await page.getByRole('button', { name: /back to the whole map/ }).textContent();
+    need(
+        small.following && Number.parseFloat(says) === FOLLOW_ROUNDED,
+        `MAP-633: ${at}: onto a floor that opens whole, followed: "${says}"`,
+    );
+    /* and turned, a followed floor opens again */
+    await arrive(0, WIDE_ROOM);
+    const { width, height } = page.viewportSize();
+    await page.setViewportSize({ width: height, height: width });
+    await page.waitForTimeout(700);
+    const turned = await page.evaluate(look);
+    const px = roomPxOn(turned, WIDE, ORDINARY);
+    need(
+        turned.following && px >= ROOM_READS_AT_PX && offMiddle(turned) < NEAR_PX,
+        `MAP-633: ${at}: followed and turned, a room is ${px.toFixed(0)} px wide`,
+    );
+}
+
+/** Zoomed in and out with the wheel before the game says where the player is: it stays whole. */
+async function checkWheelFirst(page, at, need) {
+    const [x, y] = middle((await page.evaluate(look)).stage);
+    await page.mouse.move(x, y);
+    for (const by of [-120, 120, 120, 120]) await page.mouse.wheel(0, by);
+    await page.waitForTimeout(300);
+    need(isWhole(await page.evaluate(look)), `MAP-633: ${at}: the wheel did not come back out`);
+    await page.evaluate(to => window.walkTo(to), WIDE.middleOf(WIDE_ROOM));
+    await page.waitForTimeout(700);
+    const seen = await page.evaluate(look);
+    need(
+        isWhole(seen) && !seen.following,
+        `MAP-633: ${at}: it opened close over the player's zoom`,
+    );
+}
+
+/** With Map options open the button can be tapped or isn't there, at every width. */
+async function checkOptions(browser, built, at, need) {
+    /* short enough for the options to reach down to where the button is */
+    const viewport = { width: NARROW[0], height: 600 };
+    const page = await openFloor(browser, built, {
+        floor: WIDE,
+        at: WIDE.middleOf(WIDE_ROOM),
+        viewport,
+    });
+    await page.getByRole('button', { name: 'Map panel options' }).click();
+    for (const width of NARROW) {
+        await page.setViewportSize({ ...viewport, width });
+        await page.waitForTimeout(400);
+        const { button } = await page.evaluate(look);
+        /* hidden in the corner the options cover, there in the other */
+        need(
+            button && (button.hidden ? width < NARROW.at(-1) : button.takesTap),
+            `MAP-43: ${at}, ${width} px wide: Map options lie over the zoom button, or it is gone where they don't`,
+        );
+    }
+    await page.close();
+}
+
 const longSide = ({ map }) => Math.max(map.width, map.height);
 
 /** The page turned on its side and back: a floor nobody has touched opens again at each shape, and one
@@ -210,12 +328,25 @@ async function main() {
                 const wide = { floor: WIDE, at: WIDE.middleOf(WIDE_ROOM), viewport };
                 const page = await openFloor(browser, built, wide);
                 await picture(page, `${file}-wide`);
+                const wideRoomPx = roomPxOn(await page.evaluate(look), WIDE, ORDINARY);
                 await checkWide(page, at, need);
                 await page.close();
+                const deep = { floor: TALL, at: TALL.middleOf(TALL_ROOM), viewport };
+                const tall = await openFloor(browser, built, deep);
+                await picture(tall, `${file}-tall`);
+                await checkTall(tall, at, { need, wideRoomPx });
+                await tall.close();
                 if (TURNED.includes(name)) {
                     const turning = await openFloor(browser, built, wide);
                     await checkTurned(turning, viewport, at, need);
                     await turning.close();
+                    const tower = { floor: TOWER, at: TOWER.middleOf(0, WIDE_ROOM), viewport };
+                    const stairs = await openFloor(browser, built, tower);
+                    await checkStairs(stairs, at, { need, wideRoomPx });
+                    await stairs.close();
+                    const unplaced = await openFloor(browser, built, { ...wide, at: null });
+                    await checkWheelFirst(unplaced, at, need);
+                    await unplaced.close();
                 }
                 const routed = await openFloor(browser, built, { ...wide, banner: BANNER });
                 await picture(routed, `${file}-banner`);
@@ -231,6 +362,7 @@ async function main() {
                 await checkSmall(tab, `${at}, small floor`, need);
                 await tab.close();
             }
+            await checkOptions(browser, built, engine, need);
         } finally {
             await browser.close();
         }

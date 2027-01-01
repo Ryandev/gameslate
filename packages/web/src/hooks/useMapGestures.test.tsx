@@ -68,6 +68,7 @@ function setup() {
         syncHudState: () => undefined,
         clampPan: (_zoom, panX, panY) => ({ panX, panY }),
         maxZoom: () => 6,
+        tookZoom: () => undefined,
         gesturesEnabledRef: { current: false },
         hasMeshRef: { current: false },
         recomputeStageGeometryRef: { current: () => undefined },

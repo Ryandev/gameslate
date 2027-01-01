@@ -113,11 +113,12 @@ function useCameraRooms(
 ): void {
     const { plan, settled } = fetched;
     const ordinary = useMemo(() => ordinaryRoom(plan, o.activeLayer), [plan, o.activeLayer]);
+    camera.floor = o.activeLayer.id;
     camera.ordinaryRoom = ordinary;
     camera.drawingRead = settled;
     camera.playerPoint = () => (o.playerHere ? playerPointOn(view3d, o.positionRef.current) : null);
     /* the zoom button's steps, and how close the map goes, are the floor's */
-    useEffect(() => camera.meetFloor(), [camera, ordinary, settled, o.activeLayer.id]);
+    useEffect(() => camera.keepWithinFloor(), [camera, ordinary, settled, o.activeLayer.id]);
 }
 
 /** The height the 3D view turns around: the mesh's centre once loaded, else the floor's middle. */
@@ -145,7 +146,7 @@ export function useMapView(o: MapViewOptions) {
     const [recomputeStageGeometryRef] = useState(() => ({
         current: camera.recomputeStageGeometry,
     }));
-    const [zoomAroundPointRef] = useState(() => ({ current: camera.zoomAroundPoint }));
+    const [zoomAroundPointRef] = useState(() => ({ current: camera.zoomByHand }));
     const [meshCenterY, setMeshCenterY] = useState<number | null>(null);
     const urls = baseLayerFor(o);
     const { hasMeshLayer, hasCamera } = urls;

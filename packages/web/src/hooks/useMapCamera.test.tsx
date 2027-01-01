@@ -218,3 +218,44 @@ describe('MapCamera', () => {
         expect(free.camRef.current.follow).toBe(false);
     });
 });
+
+describe('MAP-43, MAP-633: what a floor opens at', () => {
+    /** A floor of these units with its rooms 16 across, read, and the player in its middle. */
+    const openedOn = ([vbW, vbH]: [number, number], [width, height]: [number, number]) => {
+        const { c, stage } = camera({}, { top: 110, foot: 80 });
+        Object.assign(stage, { clientWidth: width, clientHeight: height });
+        Object.assign(c, { vbW, vbH, ordinaryRoom: 16, drawingRead: true });
+        c.playerPoint = () => ({ u: vbW / 2, v: vbH / 2 });
+        c.openFloor();
+        return c.screenView().cssPixelsPerUnit * 16;
+    };
+
+    it('a phone on its side shows a room as large whatever the floor’s shape, and large enough to read', () => {
+        const wide = openedOn([1600, 200], [844, 390]);
+        expect(wide).toBeGreaterThan(40);
+        expect(openedOn([400, 1600], [844, 390])).toBeCloseTo(wide);
+        expect(openedOn([1600, 200], [390, 844])).toBeCloseTo(wide);
+    });
+
+    it('a followed view closer than the next floor goes opens as that floor does, a page’s change first or not', () => {
+        for (const sizeFirst of [false, true]) {
+            const { c } = camera();
+            const floor = (id: string, ordinaryRoom: number) =>
+                Object.assign(c, { floor: id, ordinaryRoom, drawingRead: true });
+            c.playerPoint = () => ({ u: 200, v: 150 });
+            floor('small rooms', 4);
+            c.keepWithinFloor();
+            c.openFloor();
+            /* their own zoom, followed by their own press */
+            c.toggleFollow();
+            c.zoomByHand(15);
+            c.toggleFollow();
+            expect([c.camRef.current.zoom, c.camRef.current.follow]).toEqual([15, true]);
+            floor('large rooms', 200);
+            if (sizeFirst) c.resize();
+            c.keepWithinFloor();
+            c.openFloor();
+            expect([c.camRef.current.zoom, c.camRef.current.follow]).toEqual([2.15, true]);
+        }
+    });
+});

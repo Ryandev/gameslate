@@ -12,14 +12,15 @@ import {
     type MapPoint,
     type PageRoom,
 } from '../map/zoomPresets.js';
-import { sameHud, type HudState } from './hudState.js';
+import { FIRST_HUD, sameHud, type HudState } from './hudState.js';
 import { GroundStandIn, groundDrawn } from './groundStandIn.js';
 import {
-    EDGE_PX,
     clampPanTo,
     fitMap,
+    isAnotherPage,
     measureBars,
     middleAt,
+    pageRoomOf,
     settleOut,
     watchBars,
     type Pan,
@@ -40,8 +41,6 @@ const OFF_MIDDLE_PX = 4;
 const FOLLOW_NEARLY = 0.84;
 /* two zooms this near are the same one */
 const SAME_ZOOM = 0.001;
-/* a page this much wider or narrower is another page to open the floor on; less is a side panel's edge */
-const WIDTH_CHANGED = 0.1;
 const RESIZE_SETTLE_MS = 120;
 
 /* until the stage is measured */
@@ -68,6 +67,9 @@ export class MapCamera {
     vbW = 1;
     vbH = 1;
     onResetAngles: () => void = () => undefined;
+    /** the floor shown, and the last one whose sizes the view was kept within */
+    floor = '';
+    private keptWithin = '';
     /** the ordinary room of the floor shown (MAP-633); null until its drawing is read, or it names none */
     ordinaryRoom: number | null = null;
     /** where the player is on the floor shown, or null: not on it, or not known */
@@ -75,14 +77,14 @@ export class MapCamera {
     /** whether that drawing's fetch has ended: until then the floor's own sizes aren't known */
     drawingRead = false;
     /** the view the Map last set by itself, which it may change while the view still is that;
-     * null once the player has asked for another */
+     * null once the player has asked for another zoom or place: then the zoom is theirs, too */
     private opened: (Camera & { byFloor: boolean }) | null = {
         ...this.camRef.current,
         byFloor: false,
     };
 
-    /** the page's width when the floor was opened for it */
-    private openedWidth = UNMEASURED.stW;
+    /** the page that view was sized for */
+    private openedOn: Pick<StageGeometry, 'stW' | 'stH'> = UNMEASURED;
 
     /** the player's own last press of Follow. 'off': it doesn't come on by itself, but for a zoom in
      * from the whole map; 'on': it stays on into the next floor and place; null: the Follow that is on
@@ -150,18 +152,19 @@ export class MapCamera {
             follow: c.follow,
             offMiddle: this.isOffMiddle(),
             steps: presets.length,
-            step: stepAt(presets, c.zoom),
+            step: stepAt(presets, this.zoomOnSteps()),
         };
         this.setHud(prev => (sameHud(prev, now) ? prev : now));
     };
 
-    private pageRoom(): PageRoom {
-        const { stW, stH, vpW, vpH, roomTop, roomFoot } = this.geomRef.current;
-        return {
-            shortPx: Math.min(stW - 2 * EDGE_PX, stH - roomTop - roomFoot),
-            pxPerUnit: vpW / this.vbW,
-            drawnPx: Math.max(vpW, vpH),
-        };
+    private pageRoom = (): PageRoom => pageRoomOf(this.geomRef.current, this.vbW);
+
+    /** The zoom as the button counts it: a floor still as it opened is at its opening step, though the
+     * page, and the steps with it, has changed size a little since. */
+    private zoomOnSteps(): number {
+        const { zoom } = this.camRef.current;
+        const opens = openingZoom(this.ordinaryRoom, this.pageRoom());
+        return opens !== null && !isWholeMap(zoom) && this.isAsOpened() ? opens : zoom;
     }
 
     private presets = (): readonly number[] => zoomPresets(this.ordinaryRoom, this.pageRoom());
@@ -187,7 +190,7 @@ export class MapCamera {
     cycleZoom = (): void => {
         this.recomputeStageGeometry();
         const c = this.camRef.current;
-        const zoom = nextPreset(this.presets(), c.zoom);
+        const zoom = nextPreset(this.presets(), this.zoomOnSteps());
         const toPlayer = c.follow || isWholeMap(c.zoom);
         const at = toPlayer && !isWholeMap(zoom) ? this.playerPoint() : null;
         this.opened = null;
@@ -258,7 +261,7 @@ export class MapCamera {
         this.recomputeStageGeometry();
         const c = this.camRef.current;
         if (!this.isAsOpened()) return;
-        this.openedWidth = this.geomRef.current.stW;
+        this.openedOn = this.geomRef.current;
         /* on already, and not by a floor that opened close: put back after another place's map */
         const putBack = c.follow && this.opened?.byFloor === false;
         const close = this.closeStart();
@@ -275,32 +278,27 @@ export class MapCamera {
         this.redraw();
     };
 
-    /** The page changed size, or a bar on it: a floor still as it opened opens again on a page turned or
-     * of another width (a browser's bar or a keyboard takes only height), and any other view keeps
-     * within what the floor zooms to (MAP-634). */
+    /** The page changed size, or a bar on it: a floor still as it opened, or as Follow set it, opens again
+     * on another page, and any other view keeps within what the floor zooms to (MAP-634). */
     resize = (): void => {
-        const reopens = this.isAsOpened() && this.opened?.byFloor === true;
+        const own = this.isAsOpened() && (this.camRef.current.follow || this.opened?.byFloor);
         this.recomputeStageGeometry();
-        const wider = Math.abs(this.geomRef.current.stW / this.openedWidth - 1);
-        if (reopens && wider > WIDTH_CHANGED && this.playerPoint()) this.openFloor();
+        const another = isAnotherPage(this.openedOn, this.geomRef.current);
+        if (own && another && this.playerPoint()) this.openFloor();
         else this.keepWithinFloor();
     };
 
-    /** Another floor is shown, or its drawing has come. A followed view closer than this floor goes was the
-     * last one's size: it is the Map's to set again, as the floor opens. */
-    meetFloor = (): void => {
-        const { zoom, follow } = this.camRef.current;
-        const fromElsewhere = this.drawingRead && follow && zoom > this.maxZoom();
-        this.keepWithinFloor();
-        if (fromElsewhere) this.noteOpened(true);
-    };
-
-    /** A zoom past what the floor shown goes to comes back to it, once its drawing is read. */
+    /** A zoom past what the floor shown goes to comes back to it, once its drawing is read. A followed
+     * view that was the last floor's size is then the Map's to set again, as this floor opens. */
     keepWithinFloor = (): void => {
         const asOpened = this.isAsOpened();
-        if (this.drawingRead && this.camRef.current.zoom > this.maxZoom())
-            this.zoomAroundPoint(this.maxZoom());
-        if (asOpened) this.noteOpened(this.opened?.byFloor === true);
+        const tooClose = this.drawingRead && this.camRef.current.zoom > this.maxZoom();
+        if (tooClose) this.zoomAroundPoint(this.maxZoom());
+        const fromElsewhere =
+            tooClose && this.camRef.current.follow && this.keptWithin !== this.floor;
+        if (this.drawingRead) this.keptWithin = this.floor;
+        if (fromElsewhere) this.noteOpened(true);
+        else if (asOpened) this.noteOpened(this.opened?.byFloor === true);
         this.syncHudState();
     };
 
@@ -388,13 +386,24 @@ export class MapCamera {
         this.redraw();
     };
 
+    /** The wheel, a double-tap or the keys: the zoom is the player's from here, though it came back. */
+    zoomByHand = (zoom: number, clientX?: number, clientY?: number): void => {
+        const before = this.camRef.current.zoom;
+        this.zoomAroundPoint(zoom, clientX, clientY);
+        if (this.camRef.current.zoom !== before) this.tookZoom();
+    };
+
+    /** The player has zoomed by hand (a pinch says so itself). */
+    tookZoom = (): void => {
+        this.opened = null;
+    };
+
     /** The player's press. */
     toggleFollow = (): void => {
         const c = this.camRef.current;
         this.followPress.current = c.follow ? 'off' : 'on';
         if (!c.follow) return this.resumeFollow();
         c.follow = false;
-        this.opened = null;
         this.redraw();
     };
 
@@ -406,11 +415,12 @@ export class MapCamera {
         /* shown their own place again (MAP-499): an older press of Follow off is over */
         if (this.followPress.current === 'off') this.followPress.current = null;
         const zoom = this.followZoom();
-        const closer = c.zoom < zoom * FOLLOW_NEARLY;
-        this.setPan(closer ? zoom : c.zoom, c.panX, c.panY);
-        /* its own zoom is the Map's to better on the next floor, or once the drawing is read */
-        if (closer || Math.abs(c.zoom - zoom) < SAME_ZOOM) this.noteOpened(false);
-        else this.opened = null;
+        /* a zoom of their own that is close enough stays theirs, a drag's is still the Map's */
+        const own = this.opened !== null || c.zoom < zoom * FOLLOW_NEARLY;
+        this.setPan(own ? zoom : c.zoom, c.panX, c.panY);
+        /* the Map's to better on the next floor or page, or once the drawing is read */
+        if (own) this.noteOpened(false);
+        this.openedOn = this.geomRef.current;
         this.redraw();
     };
 
@@ -487,13 +497,7 @@ export function useMapCamera(opts: {
     onResetAngles: () => void;
 }): { camera: MapCamera; hudState: HudState } {
     const { stageElRef, viewportElRef, vbW, vbH } = opts;
-    const [hudState, setHudState] = useState<HudState>({
-        zoomPct: 100,
-        follow: false,
-        offMiddle: false,
-        steps: 1,
-        step: 0,
-    });
+    const [hudState, setHudState] = useState(FIRST_HUD);
     const [camera] = useState(() => new MapCamera(stageElRef, viewportElRef, setHudState));
     camera.vbW = vbW;
     camera.vbH = vbH;

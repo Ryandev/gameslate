@@ -11,7 +11,9 @@ import type { ParsedVectorFloorplan } from './floorplan.js';
 
 /** With the whole floor shown, a room narrower than this in CSS px can't be read: it opens closer. */
 export const ROOM_READS_AT_PX = 40;
-/** The Room step: an ordinary room this wide, or five of them across the page where that is less. */
+const ROUNDING_PX = 0.01;
+/** The Room step: an ordinary room this wide, or five of them across the page where that is less, but
+ * never one too small to read. */
 export const ROOM_STEP_PX = 96;
 export const ROOM_STEP_ACROSS = 5;
 /** The Close step: an ordinary room takes this much of the page's shorter side. */
@@ -32,9 +34,9 @@ export interface MapPoint {
     v: number;
 }
 
-/** The room the Map has on the page, and how large its whole drawing is drawn there. */
+/** The page the Map is on, whatever lies over it, and how large its whole drawing is drawn there. */
 export interface PageRoom {
-    /** the shorter side of the page's room, in CSS px */
+    /** the shorter side of the page, less a little room at its edges, in CSS px */
     shortPx: number;
     /** CSS px to one viewBox unit with the whole floor shown */
     pxPerUnit: number;
@@ -71,7 +73,8 @@ const furthest = (page: PageRoom): number => Math.max(MAX_ZOOM, MAX_DRAWN_PX / p
 
 /** The zoom that shows an ordinary room and its neighbours. */
 function roomStep(ordinary: number, page: PageRoom): number {
-    const px = Math.min(ROOM_STEP_PX, page.shortPx / ROOM_STEP_ACROSS);
+    const fifth = Math.max(ROOM_READS_AT_PX, page.shortPx / ROOM_STEP_ACROSS);
+    const px = Math.min(ROOM_STEP_PX, fifth);
     return Math.min(furthest(page), px / (ordinary * page.pxPerUnit));
 }
 
@@ -79,7 +82,9 @@ function roomStep(ordinary: number, page: PageRoom): number {
 export function openingZoom(ordinary: number | null, page: PageRoom): number | null {
     if (ordinary === null || ordinary * page.pxPerUnit >= ROOM_READS_AT_PX) return null;
     const zoom = roomStep(ordinary, page);
-    return zoom < STEPS_APART ? null : zoom;
+    /* so large a drawing that it may not go close enough to read a room (MAP-634) */
+    const unread = zoom * ordinary * page.pxPerUnit < ROOM_READS_AT_PX - ROUNDING_PX;
+    return unread || zoom < STEPS_APART ? null : zoom;
 }
 
 /**

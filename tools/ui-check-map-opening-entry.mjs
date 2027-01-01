@@ -23,7 +23,7 @@ import { pin, state } from './packages/web/src/testing/fixtures.ts';
 import { scopeAt, underSpoilers } from './packages/web/src/testing/spoilers.tsx';
 
 window.mountMap = ({ mapConfig, place, at, banner }) => {
-    const position = ([x, z]) => ({ x, y: 0, z, headingDeg: 0 });
+    const position = to => to && { x: to[0], y: to[2] ?? 0, z: to[1], headingDeg: 0 };
     const positionRef = { current: position(at) };
     const route = banner && { trail: { label: banner, nudgeOnly: false, waypoints: [] } };
     function Live() {
@@ -32,7 +32,7 @@ window.mountMap = ({ mapConfig, place, at, banner }) => {
         window.walkTo = to => flushSync(() => setNow((positionRef.current = position(to))));
         const s = state({ position: now, flags: { seen: true } });
         const props = mapPanelProps({
-            gameId: 'rooms', mapConfig, gameState: s, positionRef, place: { title: place },
+            gameId: 'rooms', mapConfig, gameState: s, positionRef, yCoord: now?.y, place: { title: place },
             registryBaseUrl: '/registry', activeTrail: route,
             optionsOpen, onToggleOptions: () => setOptionsOpen(o => !o),
         });
@@ -112,7 +112,9 @@ function floorOf(name, rooms, [w, h]) {
     });
     return {
         place: name,
-        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewBox.join(' ')}"><g fill="#5b6466" stroke="#c9d3d4" stroke-width="0.8">${cells.join('')}</g></svg>`,
+        svgs: {
+            'floor.svg': `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewBox.join(' ')}"><g fill="#5b6466" stroke="#c9d3d4" stroke-width="0.8">${cells.join('')}</g></svg>`,
+        },
         mapConfig: {
             viewBox,
             hysteresisMs: 0,
@@ -141,17 +143,43 @@ function floorOf(name, rooms, [w, h]) {
     };
 }
 
+/** One place of these floors, each 100 up from the last: `middleOf(floor, room)` is in the world. */
+function stackOf(place, floors) {
+    const name = i => `floor${i}`;
+    const layers = floors.map((f, i) => ({
+        ...f.mapConfig.layers[0],
+        id: name(i),
+        name: f.place,
+        svg: `maps/${name(i)}.svg`,
+        viewBox: f.mapConfig.viewBox,
+        yRange: [i * 100, i * 100 + 10],
+    }));
+    return {
+        place,
+        svgs: Object.fromEntries(floors.map((f, i) => [`${name(i)}.svg`, f.svgs['floor.svg']])),
+        mapConfig: { ...floors[0].mapConfig, layers },
+        middleOf: (i, room) => [...floors[i].middleOf(room), i * 100 + 5],
+    };
+}
+
+/* fifty rooms one above the other, and a row of rooms half as large again as the wide floor's */
+const TALL_ROOMS = Array.from({ length: 50 }, (_, i) => [5 + (i % 3), i, 1, 1]);
+const MID_ROOMS = Array.from({ length: 30 }, (_, i) => [1.5 * i, 4, 1.5, 1.5]);
+
 export const WIDE = floorOf('Wide Caves', WIDE_ROOMS, [51, 13]);
 export const SMALL = floorOf('Small Temple', SMALL_ROOMS, [14, 8]);
+export const TALL = floorOf('Deep Shaft', TALL_ROOMS, [13, 50]);
+export const MID = floorOf('Long Gallery', MID_ROOMS, [51, 13]);
+export const TOWER = stackOf('Tower', [WIDE, MID, SMALL]);
 
-/** A page with the floor's Map on it, the player at `at`. */
+/** A page with the floor's Map on it, the player at `at`; null: the game has not said where yet. */
 export async function openFloor(browser, page, { floor, at, viewport, banner = null }) {
     const tab = await browser.newPage({ viewport });
     await tab.route(`${ORIGIN}/**`, route => {
         const { pathname } = new URL(route.request().url());
         if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: page.html });
-        if (pathname.endsWith('/floor.svg'))
-            return route.fulfill({ contentType: 'image/svg+xml', body: floor.svg });
+        const svg = floor.svgs[pathname.split('/').at(-1)];
+        if (svg) return route.fulfill({ contentType: 'image/svg+xml', body: svg });
         return route.fulfill({ status: 404, body: '' });
     });
     await tab.goto(`${ORIGIN}/`);

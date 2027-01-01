@@ -52,6 +52,8 @@ export interface GestureEnv {
     clampPan: (zoom: number, panX: number, panY: number) => { panX: number; panY: number };
     /** the closest the floor shown zooms (MAP-634) */
     maxZoom: () => number;
+    /** told that a pinch changed the zoom: it is the player's from here (MAP-633) */
+    tookZoom: () => void;
     gesturesEnabledRef: MutableRefObject<boolean>;
     hasMeshRef: MutableRefObject<boolean>;
     recomputeStageGeometryRef: MutableRefObject<() => void>;
@@ -224,6 +226,7 @@ function pinchZoom(ctx: GestureCtx, { midX, midY, scaleFactor }: PinchSample): v
     const rawPanX = fx - mapX * nextZoom + panDx;
     const rawPanY = fy - mapY * nextZoom + panDy;
     const clamped = env.clampPan(nextZoom, rawPanX, rawPanY);
+    if (nextZoom !== c.zoom) env.tookZoom();
     c.zoom = nextZoom;
     if (isWholeMap(nextZoom)) c.follow = false;
     c.panX = clamped.panX;

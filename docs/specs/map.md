@@ -254,10 +254,13 @@
   replaces the 2026-12-20 decision that the map has no zoom button.)_
   - The steps are sized by the floor's ordinary room (the middle one of its rooms' shorter sides), so a
     step shows as much on a small floor as on a wide one: **Whole**; **Room**, an ordinary room 96 px
-    wide, or a fifth of the page's shorter side where that is less; **Close**, an ordinary room two
-    fifths of that side; and between Whole and Room, where Room is more than 2.25 times in, **Area**. A
+    wide, or a fifth of the page's shorter side where that is less, but never under 40 px; **Close**, an
+    ordinary room two fifths of that side. The page is the whole of what the Map is drawn on, less 12 px
+    at each edge, with the buttons that lie over it counted in: it is the same for every drawing; and between Whole and Room, where Room is more than 2.25 times in, **Area**. A
     step less than 1.5 times closer than the one before it is left out. A floor whose drawing names no
-    rooms has Whole, 2.15 times (Follow's own) and 4.3 times.
+    rooms has Whole, 2.15 times (Follow's own) and 4.3 times. On a floor so large that MAP-634 stops it
+    before a room is 40 px wide, the closest step is as close as it goes, and it opens whole. A floor
+    still as it opened counts as at its opening step, though the page has changed size a little.
   - From a zoom made by a pinch, the wheel, a double-tap or the keys, a tap goes to the next step
     closer than it, or to the whole map when none is; a step less than a tenth closer is passed over.
   - With Follow on, a tap zooms about the player and Follow stays on, but for the tap to the whole map,
@@ -2068,15 +2071,18 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   let them: with all of it shown, the floor's ordinary room (MAP-43) is under 40 px wide. It then
   opens at the zoom button's Room step, centred on the player, with Follow on so they stay in
   sight. A floor whose rooms can be read whole, whose Room step is less than 1.5 times in, whose drawing
-  names no rooms (the cells its `exploredWhen` and `secretWhen` name), or which the player has no spot on
-  (none sent, a shared floor, one painted from an angle, past its edge) opens whole, as MAP-583 has it.
+  names no rooms, or which the player has no spot on
+  (none sent, a shared floor, one painted from an angle, past its edge) opens whole, as MAP-583 has it. Its rooms are the cells its
+  `exploredWhen` names, with any its `secretWhen` adds; a floor with cells in `secretWhen` alone names none.
   Pressing Follow goes to the same zoom, or to 2.15 times on a floor that opens whole.
   - It opens once the floor's drawing is read and the player has a spot on it (a first position left from
     the last place is not one), and only while the view is still the Map's own: a zoom, a drag, Follow
-    turned off, a route, a "Show on map" or cells asked for before that stay as they are. Walking onto
+    turned off, a route, a "Show on map" or cells asked for before that stay as they are, a zoom in and
+    out again to the whole floor too. Walking onto
     another floor opens that one the same way until the player changes the view; room to room nothing
     changes. The page turned on its side, or a tenth wider or narrower, opens the floor again, where the
-    view is still the Map's own; less height alone (a browser's bar, a keyboard) moves nothing.
+    view is still the Map's own, or Follow's own zoom; less height alone (a browser's bar, a keyboard)
+    moves nothing.
   - A new place opens afresh, at its own size: nothing of the last one's zoom is kept, before its drawing
     comes either. Follow the player pressed stays on into it, onto the next floor and over a change of
     tab, at the zoom Follow goes to there; zoomed by hand before the press, the next floor keeps that.
@@ -2091,6 +2097,7 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   _(The maintainer, 2026-12-31: "metroid starts out way too far". Crateria on an iPad drew a room 22 px
   wide, on a phone 7 px.)_
 - **MAP-634** By hand (pinch, wheel, keys) a floor zooms six times, or as close as its closest step where
-  that is more: on a phone a wide floor's rooms are still small at six times. A floor is never drawn
-  more than 9,000 px long for it, about what six times comes to on a large tablet. A page turned on its
+  that is more: on a phone a wide floor's rooms are still small at six times. Past six times a floor is
+  never drawn more than 9,000 px long, about what six times comes to on a large tablet; six times itself
+  is always allowed, and is more than that on a TV. A page turned on its
   side, or another floor, brings a closer zoom back to what the floor goes to there.

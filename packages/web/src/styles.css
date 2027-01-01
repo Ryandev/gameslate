@@ -954,9 +954,7 @@ select {
     .map-bar-bottom > .panel-tools > * {
         pointer-events: auto;
     }
-}
-/* on a phone a place's card, or the map's options, lie where the zoom button is */
-@media (max-width: 520px) {
+    /* a place's card, or the map's options, lie where the button is then */
     .map-stage:has(.spot-popover, .panel-config-pop) .map-zoom {
         visibility: hidden;
     }

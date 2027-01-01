@@ -93,6 +93,23 @@ describe('MAP-43: the zoom button’s steps', () => {
         expect(roomPx(WIDE, 16)).toEqual(roomPx(SMALL, 40));
     });
 
+    it('no step called Room, nor the opening, draws a room too small to read, however short the page', () => {
+        for (const height of [60, 120, 182, 366])
+            for (let room = 0.5; room < 100; room += 0.5) {
+                const at = page(WIDE, [820, height]);
+                const opens = openingZoom(room, at);
+                const px = (zoom: number) => zoom * room * at.pxPerUnit;
+                /* the nearest step may stop short only where the drawing goes no closer (MAP-634) */
+                const nearest = zoomPresets(room, at).at(-1) ?? 1;
+                expect(px(opens ?? Infinity)).toBeGreaterThanOrEqual(ROOM_READS_AT_PX - 0.01);
+                expect(
+                    px(nearest) >= ROOM_READS_AT_PX - 0.01 ||
+                        nearest * at.drawnPx > MAX_DRAWN_PX - 1 ||
+                        nearest === 1,
+                ).toBe(true);
+            }
+    });
+
     it('a floor of one room that fills the page has one step', () => {
         expect(zoomPresets(200, page(WIDE, IPAD))).toEqual([1]);
     });

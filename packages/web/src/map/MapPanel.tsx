@@ -101,6 +101,7 @@ function useStageGestures(v: ReturnType<typeof useMapView>, pop: MapPopovers, el
         syncHudState: camera.syncHudState,
         clampPan: camera.clampPan,
         maxZoom: camera.maxZoom,
+        tookZoom: camera.tookZoom,
         angles3dRef: v.angles3dRef,
         setAngles3d: v.setAngles3d,
         gesturesEnabledRef: v.gesturesEnabledRef,
