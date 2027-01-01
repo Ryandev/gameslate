@@ -2136,3 +2136,7 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
     with a painted picture has Tilt without its mesh being read, which happens only once it is tilted.
   - The button never comes only to go: on a game's first floor it waits until the mesh is read, and on the next
     ones it stays as it was on the floor before until theirs is. A view tilted meanwhile is laid flat.
+- **MAP-648** (#1379) Focus never scrolls the Map's own box. Tab to a pin that is off the screen leaves the Map, its pins
+  and its buttons where they are: the box clips what lies outside it (`overflow: clip`, which no focus or
+  `scrollIntoView` can scroll) and is not a scroll container, so nothing sideways is left to put back. Moving the view
+  to a pin stays with "Show on map" and the Map's own pan. Safari before 16 does not know `clip` and keeps `hidden` (the browser check lets in 15.4, BROWSER-09): the fault stays there, and nothing is clipped wrongly.
