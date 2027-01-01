@@ -284,5 +284,10 @@ and the cut-offs stay the maintainer's.
   out. With `--maps` it counts the built maps too. What a game
   leaves out on purpose stays `no` or `partial`, and the note that says so is printed with it, so nobody adds it back
   by mistake. The build and add-game skills start from it.
+- **SUPPORT-54** `support --maps <folder>` also follows the built maps' links. It refuses a game where a pin's link leads to no pin of
+  its own floor, the only place the card looks, and says whether that is a place, a pin of another floor or nothing. A way
+  out to a place with no built map it says by name and doesn't refuse: a build of one disc of several has them, and a tap there opens
+  its card. The app never refuses a player's maps for either. _(2027-01-01, mabelguide-ps1#20: 458 ways out of two games
+  named their place in a link, and a tap opened nothing)_
 - _SUPPORT-53 (not built: #1372) A plugin's release runs `support --maps` on the games it releases, and a mark higher than
   the code finds stops it._
