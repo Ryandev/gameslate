@@ -93,6 +93,7 @@ export const LOOP_TASK = {
     programRead: 'PC game memory read',
     netcmdRead: 'RetroArch memory read',
     processScan: 'process scan',
+    pluginOpen: 'plugin open',
 } as const;
 
 /** The daemon's watch: its timers run their work through it, and `mabel daemon` starts it. */
