@@ -342,7 +342,7 @@ export const LOOK_MANUAL_CHAT = [
         id: 'chat.hints',
         label: 'Written hints',
         group: 'chat',
-        says: 'Hints in three steps that need no AI.',
+        says: "Hints in three steps that the AI is given and a pin's card shows.",
         count: share('steps with a hint in three parts', 'steps of the walkthrough', 'mabel'),
         notInGame: [],
         fields: ['hints.hints', 'hint.tiers', 'hint.tiers.*'],

@@ -968,6 +968,29 @@ describe('limits', () => {
         expect(text).toContain(`${10 - sent.length} more left out: over the size limit`);
     });
 
+    it('SPOILERS-15: a curated note keeps its parts before one naming a place not visited', () => {
+        const manifest = manifestWith(THINGS);
+        manifest.locations.cave = { name: 'Deep Cave' };
+        const graph: HintGraph = {
+            schemaVersion: 1,
+            gameId: 'game',
+            hints: [
+                {
+                    id: 'h1',
+                    locationIds: ['mill'],
+                    requires: {},
+                    excludes: {},
+                    reveals: [],
+                    isPlotSpoiler: false,
+                    tiers: { '1': 'Look behind the fall.', '2': 'Try the Deep Cave.' },
+                },
+            ],
+        };
+        const text = prompt({ hintGraph: graph, manifest });
+        expect(text).toContain('Look behind the fall.');
+        expect(text).not.toContain('Deep Cave');
+    });
+
     it('CHAT-24: curated notes hold 2,000 characters, the rest counted', () => {
         const hintGraph: HintGraph = {
             schemaVersion: 1,
