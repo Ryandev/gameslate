@@ -314,6 +314,10 @@ const CONSOLES_ENTRY_MESSAGE =
 const DRIVE_ONLY_FROM_CLI =
     "drive is a file of its own (dist/mabel-drive.mjs) that only the CLI's `drive` subcommand loads; the daemon reaches @mabelguide/drive nowhere else (architecture.md).";
 
+/* #1440: names of two letters or more; coordinates and an unused value keep their one. A data field of an
+ * outside format is not ours to name. */
+const NAME_LENGTH = { min: 2, properties: 'never', exceptions: ['x', 'y', 'z', '_'] };
+
 export default tseslint.config(
     {
         ignores: [
@@ -369,6 +373,9 @@ export default tseslint.config(
             '@typescript-eslint/switch-exhaustiveness-check': 'error',
             'no-console': ['error', { allow: ['warn', 'error'] }],
             /* Warnings held by caps, trending to zero */
+            /* each counted apart in lint-caps.json (#1440) */
+            'no-nested-ternary': 'warn',
+            'id-length': ['warn', NAME_LENGTH],
             complexity: ['warn', 15],
             'max-lines': ['warn', { max: 400, skipBlankLines: true, skipComments: true }],
             'max-lines-per-function': [
@@ -701,6 +708,14 @@ export default tseslint.config(
             'packages/sdk/bin/**',
         ],
         rules: { 'no-console': 'off' },
+    },
+    {
+        /* at zero here, so an error (lint-caps.md) */
+        files: ['scripts/**'],
+        rules: {
+            'no-nested-ternary': 'error',
+            'id-length': ['error', NAME_LENGTH],
+        },
     },
     {
         files: ['**/*.test.ts', '**/*.test.tsx', 'tests/**'],

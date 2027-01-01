@@ -2,15 +2,16 @@
 /**
  * ESLint warning/error caps (the Workspace3 ratchet).
  *
- *   yarn lint:caps            fail if any area's count is ABOVE its cap
- *   yarn lint:caps --update   lower caps to the current counts (never raises them)
+ *   yarn lint:caps            fail if any area's count is ABOVE its cap, naming what is new
+ *   yarn lint:caps --update   lower caps to the current counts (never raises them); a rule or an
+ *                             area with no cap yet gets its count
  *   yarn lint:caps --jobs 4   lint that many areas at once (CI; one at a time by default: each
  *                             takes a core and a gigabyte or so, too much for a shared laptop)
  *
  * Caps live in lint-caps.json, one entry per area. A cap may only go down: raising one
  * needs a hand edit with a reason in the commit message.
  */
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,12 +29,18 @@ const AREAS = [
     'scripts',
     'tests',
 ];
+/* Rules with thousands of warnings (#1440): counted apart, or one fixed name would make room for a
+ * new warning of any other kind. */
+const COUNTED_APART = ['no-nested-ternary', 'id-length'];
+const WARNING = 1;
+const ERROR = 2;
+const MOST_LISTED = 20;
 
 const run = promisify(execFile);
 
-async function countArea(area) {
-    const dir = path.join(ROOT, area);
-    if (!fs.existsSync(dir)) return { errors: 0, warnings: 0 };
+/** What ESLint says of an area: `{ file, line, endLine, rule, severity, text }` each. */
+async function lintArea(area) {
+    if (!fs.existsSync(path.join(ROOT, area))) return [];
     let out;
     try {
         const linted = await run(
@@ -50,26 +57,124 @@ async function countArea(area) {
         out = err.stdout;
         if (err.code !== 1 || !out) throw err;
     }
-    const results = JSON.parse(out);
-    return results.reduce(
-        (acc, r) => ({
-            errors: acc.errors + r.errorCount,
-            warnings: acc.warnings + r.warningCount,
-        }),
-        { errors: 0, warnings: 0 },
+    return JSON.parse(out).flatMap(({ filePath, messages }) =>
+        messages.map(({ line = 1, endLine = line, ruleId, severity, message }) => ({
+            file: path.relative(ROOT, filePath),
+            line,
+            endLine,
+            rule: ruleId ?? 'syntax',
+            severity,
+            text: message,
+        })),
     );
 }
 
-/** Each area's counts, at most `jobs` areas linted at a time. */
-async function countAreas(jobs) {
-    const counts = {};
+/** Each area's problems, at most `jobs` areas linted at a time. */
+async function lintAreas(jobs) {
+    const problems = {};
     const waiting = [...AREAS];
     const worker = async () => {
         for (let area = waiting.shift(); area !== undefined; area = waiting.shift())
-            counts[area] = await countArea(area);
+            problems[area] = await lintArea(area);
     };
     await Promise.all(Array.from({ length: jobs }, worker));
-    return counts;
+    return problems;
+}
+
+/** An area's problems under the name each is capped by: errors, warnings, and each rule counted apart. */
+function byCap(problems) {
+    const warnings = problems.filter(problem => problem.severity === WARNING);
+    return {
+        errors: problems.filter(problem => problem.severity === ERROR),
+        warnings: warnings.filter(problem => !COUNTED_APART.includes(problem.rule)),
+        ...Object.fromEntries(
+            COUNTED_APART.map(rule => [rule, warnings.filter(problem => problem.rule === rule)]),
+        ),
+    };
+}
+
+/* lint-caps.json keeps the rules counted apart under `rules`; here every cap is read by its name */
+const capsByName = ({ errors, warnings, rules = {} }) => ({ errors, warnings, ...rules });
+const asEntry = ({ errors, warnings, ...rules }) => ({ errors, warnings, rules });
+
+function git(...args) {
+    return execFileSync('git', args, {
+        cwd: ROOT,
+        encoding: 'utf8',
+        maxBuffer: 256 * 1024 * 1024,
+        stdio: ['ignore', 'pipe', 'ignore'],
+    });
+}
+
+/** The lines added or changed since `commit`, by file: [first, last] each. A new file is all new. */
+function changedSince(commit) {
+    const changed = new Map();
+    for (const file of git('ls-files', '-z', '--others', '--exclude-standard').split('\0'))
+        changed.set(file, [[1, Infinity]]);
+    let ranges = [];
+    const diff = git('diff', '-U0', '--no-color', '--no-ext-diff', '--dst-prefix=b/', commit);
+    for (const line of diff.split('\n')) {
+        if (line.startsWith('+++ b/')) {
+            ranges = [];
+            changed.set(line.slice('+++ b/'.length), ranges);
+        }
+        const hunk = /^@@ -\S+ \+(\d+)(?:,(\d+))? @@/.exec(line);
+        if (!hunk) continue;
+        const first = Number(hunk[1]);
+        const count = Number(hunk[2] ?? 1);
+        if (count > 0) ranges.push([first, first + count - 1]);
+    }
+    return changed;
+}
+
+/** What to compare with, nearest first: the last commit, where the branch left main, and, on main
+ * itself, the commit before. */
+const COMPARED_WITH = [
+    { words: 'since the last commit', commit: () => 'HEAD' },
+    {
+        words: 'since this branch left origin/main',
+        commit: () => git('merge-base', 'HEAD', 'origin/main').trim(),
+    },
+    { words: 'since the commit before the last', commit: () => 'HEAD~1' },
+];
+
+/** The problems on changed lines, from the nearest comparison that accounts for all `excess`. */
+function newProblems(problems, excess) {
+    let found = { words: COMPARED_WITH[0].words, problems: [] };
+    for (const { words, commit } of COMPARED_WITH) {
+        let changed;
+        try {
+            changed = changedSince(commit());
+        } catch {
+            /* no such commit here (no origin/main on the check runner, a first commit, no git at
+             * all): the other comparisons still say what they can */
+            continue;
+        }
+        const onChangedLines = problems.filter(({ file, line, endLine }) =>
+            (changed.get(file) ?? []).some(([first, last]) => line <= last && endLine >= first),
+        );
+        if (onChangedLines.length > found.problems.length)
+            found = { words, problems: onChangedLines };
+        if (found.problems.length >= excess) break;
+    }
+    return found;
+}
+
+/** What is over one cap, as the lines to print. */
+function describeOver({ area, name, problems, cap }) {
+    const over = `${area}: ${name} ${problems.length} > cap ${cap}`;
+    const { words, problems: found } = newProblems(problems, problems.length - cap);
+    if (found.length === 0)
+        return [`${over} (none is on a changed line; see them with: yarn eslint ${area})`];
+    const listed = found
+        .slice(0, MOST_LISTED)
+        .map(({ file, line, rule, text }) => `    ${file}:${line}  ${rule}  ${text}`);
+    const left = found.length - listed.length;
+    return [
+        `${over}; on lines changed ${words}:`,
+        ...listed,
+        ...(left ? [`    and ${left} more`] : []),
+    ];
 }
 
 const jobsAt = process.argv.indexOf('--jobs');
@@ -81,25 +186,25 @@ const caps = fs.existsSync(CAPS_FILE) ? JSON.parse(fs.readFileSync(CAPS_FILE, 'u
 const next = { ...caps };
 const failures = [];
 
-const counts = await countAreas(jobs);
+const problemsOf = await lintAreas(jobs);
 for (const area of AREAS) {
-    const now = counts[area];
-    const cap = caps[area];
-    const line = `${area.padEnd(18)} errors ${String(now.errors).padStart(4)}  warnings ${String(now.warnings).padStart(5)}`;
-    if (!cap) {
-        console.log(`${line}   (new area: cap set)`);
-        next[area] = now;
-        continue;
+    const problems = byCap(problemsOf[area]);
+    const areaCaps = caps[area] ? capsByName(caps[area]) : {};
+    const lowered = {};
+    const columns = [];
+    let isOver = false;
+    for (const [name, found] of Object.entries(problems)) {
+        const cap = areaCaps[name];
+        lowered[name] = Math.min(cap ?? found.length, found.length);
+        columns.push(`${name} ${String(found.length).padStart(4)}/${cap ?? 'no cap'}`);
+        if (cap === undefined && caps[area] && !update)
+            failures.push(`${area}: ${name} has no cap; yarn lint:caps --update gives it one`);
+        if (cap === undefined || found.length <= cap) continue;
+        isOver = true;
+        failures.push(...describeOver({ area, name, problems: found, cap }));
     }
-    const over = [];
-    if (now.errors > cap.errors) over.push(`errors ${now.errors} > cap ${cap.errors}`);
-    if (now.warnings > cap.warnings) over.push(`warnings ${now.warnings} > cap ${cap.warnings}`);
-    if (over.length) failures.push(`${area}: ${over.join(', ')}`);
-    console.log(`${line}   cap ${cap.errors}/${cap.warnings}${over.length ? '   OVER' : ''}`);
-    next[area] = {
-        errors: Math.min(cap.errors, now.errors),
-        warnings: Math.min(cap.warnings, now.warnings),
-    };
+    console.log(`${area.padEnd(18)} ${columns.join('  ')}${isOver ? '   OVER' : ''}`);
+    next[area] = asEntry(lowered);
 }
 
 if (update || Object.keys(caps).length === 0) {
