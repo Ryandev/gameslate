@@ -263,7 +263,7 @@ async function setUp(places, report) {
         async () => (await mabel.askMabel('/api/pairing')).main === 'pc',
         MINUTE_MS,
     );
-    say('Mabel runs, and its page in Edge made this computer the primary device');
+    say('Mabel runs, its page is open in Edge, and this computer is the primary device');
     await pluginsArrive();
     return open;
 }
