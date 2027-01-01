@@ -931,7 +931,7 @@ select {
 /* one dot a step, lit up to the one the Map is at */
 .map-zoom-steps {
     display: flex;
-    gap: 3px;
+    gap: 2px;
 }
 .map-zoom-steps > i {
     width: 5px;

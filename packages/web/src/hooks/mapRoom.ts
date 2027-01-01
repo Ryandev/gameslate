@@ -1,4 +1,3 @@
-import type { PageRoom } from '../map/zoomPresets.js';
 import { MIN_ZOOM } from './mapZoomGestures.js';
 
 /*
@@ -40,13 +39,6 @@ export function isAnotherPage(
     const turned = was.stW > was.stH !== now.stW > now.stH && was.stW !== now.stW;
     return turned || Math.abs(now.stW / was.stW - 1) > WIDTH_CHANGED;
 }
-
-/** The page as the zoom steps are sized by it (MAP-43): the whole of it, whatever bars lie over it. */
-export const pageRoomOf = ({ stW, stH, vpW, vpH }: StageGeometry, vbW: number): PageRoom => ({
-    shortPx: Math.min(stW, stH) - 2 * EDGE_PX,
-    pxPerUnit: vpW / vbW,
-    drawnPx: Math.max(vpW, vpH),
-});
 
 /** What is measured, before the map is fitted to it. */
 export type MeasuredStage = Omit<StageGeometry, 'vpW' | 'vpH' | 'roomTop' | 'roomFoot'>;

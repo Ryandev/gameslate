@@ -553,6 +553,7 @@ describe('MapSlot', () => {
         followMemo = {
             now: { current: false },
             press: { current: null },
+            level: { current: null },
             game: { current: null },
             resume: { current: false },
             layer: { current: null },
@@ -629,6 +630,7 @@ describe('MapSlot', () => {
         const memo = {
             now: { current: false },
             press: { current: null },
+            level: { current: null },
             game: { current: null },
             resume: { current: true },
             layer: { current: null },

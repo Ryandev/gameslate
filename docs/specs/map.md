@@ -246,32 +246,30 @@
   whose list doesn't start with its place's and go deeper, and a floor whose own level is
   another floor's level above. _(#18)_
 - **MAP-42** With a mouse, a press that starts on a marker (a landmark or pin, which is a button laid over the map) drags the map like a press on the bare map, at any zoom (MAP-583). A press, on a marker or the bare map, is a click until it has moved more than 4 px (a shaky hand: the map stays, Follow stays on, the marker is pressed); past that it is a drag, the pan counts from where the press began, the stage shows the grabbing hand, the marker lets go of the keyboard focus, and the click that ends the drag does not press the marker. A drag on the bare map ends in its click as before (it closes an open card). Found on the demo page, where the map is covered in markers and a mouse drag mostly began on one and did nothing (#24). Touch is MAP-584. _(Until 2026-12-29 a drag did nothing at the opening zoom.)_
-- **MAP-43** The map has one zoom button, which steps through preset zooms: each tap goes to the
-  next step closer, and after the closest a tap goes back to the whole map. _(The maintainer,
-  2026-12-31, on Super Metroid: "we need a zoom button on the map, metroid starts out way too far";
-  then, shown + and −: "I just want a cycle of zooms, 1 button and after tapping on the max zoom, it
-  goes back to the lowest preset zoom levels. Also these are just preset zoom levels only." This
-  replaces the 2026-12-20 decision that the map has no zoom button.)_
-  - The steps are sized by the floor's ordinary room (the middle one of its rooms' shorter sides), so a
-    step shows as much on a small floor as on a wide one: **Whole**; **Room**, an ordinary room 96 px
-    wide, or a fifth of the page's shorter side where that is less, but never under 40 px; **Close**, an
-    ordinary room two fifths of that side. The page is the whole of what the Map is drawn on, less 12 px
-    at each edge, with the buttons that lie over it counted in: it is the same for every drawing; and between Whole and Room, where Room is more than 2.25 times in, **Area**. A
-    step less than 1.5 times closer than the one before it is left out. A floor whose drawing names no
-    rooms has Whole, 2.15 times (Follow's own) and 4.3 times. On a floor so large that MAP-634 stops it
-    before a room is 40 px wide, the closest step is as close as it goes, and it opens whole. A floor
-    still as it opened counts as at its opening step, though the page has changed size a little.
-  - From a zoom made by a pinch, the wheel, a double-tap or the keys, a tap goes to the next step
-    closer than it, or to the whole map when none is; a step less than a tenth closer is passed over.
+- **MAP-43** The map has one zoom button with five levels, the same on every map of every game: 1, 2, 3,
+  5 and 8 times the whole map. Each tap goes to the next one closer, and after the last back to the whole
+  map. _(The maintainer, 2026-12-31, on Super Metroid: "I just want a cycle of zooms, 1 button and after
+  tapping on the max zoom, it goes back to the lowest preset zoom levels"; 2027-01-01: "just pick a set
+  amount of zoom levels across everything, every game & call it". Five were picked. This replaces the
+  2026-12-20 decision that the map has no zoom button, and steps sized by each floor's rooms, which were
+  never released.)_
+  - The level tapped is the player's choice: every floor and place after it opens at that level, on them
+    with Follow on (MAP-633), and so does the Map after a change of tab, until they tap another. _(The
+    maintainer, 2027-01-01: "Do we really want the zoom levels changing between maps loading?")_ Another
+    game, or Mabel's page loaded again, forgets it. A zoom by hand, a drag and the zoom readout choose
+    nothing: the next floor opens at the level chosen before. Pressing Follow ends a choice of 1 times.
+  - Another place's map and a shared floor open whole, and a tap there chooses nothing.
+  - From a zoom made by hand, a tap goes to the next level closer, or to the whole map when none is; a
+    level less than a tenth closer is passed over.
   - With Follow on, a tap zooms about the player and Follow stays on, but for the tap to the whole map,
     which ends it (MAP-583). From the whole map a tap goes to the player with Follow on, where they are on
     the floor shown; else, and with Follow off, it zooms about the middle of the page. A tap never turns
     or tilts the map, nor puts it back flat.
-  - It is a magnifier (with a minus at the closest step) over a dot for each step, lit up to the one the
-    Map is at, 44 px square, reached by Tab and pressed by Enter, and read out as "Zoom: step 2 of 4". It
+  - It is a magnifier (with a minus at the last level) over five dots, lit up to the level the
+    Map is at, 44 px square, reached by Tab and pressed by Enter, and read out as "Zoom: step 2 of 5". It
     stands in the corner across from the tools; in a map 520 px wide or less, above them at the right
-    edge, and there a place's card or Map options hides it while open. A floor with one step has no
-    button, nor has a Map with no map to show.
+    edge, and there a place's card or Map options hides it while open. A Map with no map to show has no
+    button.
 
   It also zooms:
   on a touch screen by pinching, or by double-tapping (one finger, for anyone who can't pinch:
@@ -2067,40 +2065,29 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   only while a map is turned. The larger canvas is sized in percentages of the box, so a box that changes (the iPad
   turned on its side, a panel opened beside the Map) takes the canvas with it with no new turn; at the 2048 px cap a
   turned map on an iPad is drawn a little softer than a straight one. _(found on Silent Hill's school floor, 2026-12-31, #1331)_
-- **MAP-633** The Map opens close enough to read the place the player is in, where the whole floor would not
-  let them: with all of it shown, the floor's ordinary room (MAP-43) is under 40 px wide. It then
-  opens at the zoom button's Room step, centred on the player, with Follow on so they stay in
-  sight. A floor whose rooms can be read whole, whose Room step is less than 1.5 times in, whose drawing
-  names no rooms, or which the player has no spot on
-  (none sent, a shared floor, one painted from an angle, past its edge) opens whole, as MAP-583 has it. Its rooms are the cells its
-  `exploredWhen` names, with any its `secretWhen` adds; a floor with cells in `secretWhen` alone names none.
-  Pressing Follow goes to the same zoom, or to 2.15 times on a floor that opens whole.
-  - It opens once the floor's drawing is read and the player has a spot on it (a first position left from
-    the last place is not one), and only while the view is still the Map's own: a zoom, a drag, Follow
-    turned off, a route, a "Show on map" or cells asked for before that stay as they are, a zoom in and
-    out again to the whole floor too. Walking onto
-    another floor opens that one the same way until the player changes the view; room to room nothing
-    changes. The page turned on its side, or a tenth wider or narrower, opens the floor again, where the
-    view is still the Map's own, or Follow's own zoom; less height alone (a browser's bar, a keyboard)
+- **MAP-633** Before the player has chosen a level (MAP-43), a floor opens at the first of the five where its
+  ordinary room (the middle one of its rooms' shorter sides) is at least 40 px wide, or at the last where
+  none is, centred on the player with Follow on. It opens whole where its rooms read already, where its
+  drawing names no rooms, or where the player has no spot on it (none sent, a shared floor, one painted
+  from an angle, past its edge). Its rooms are the cells its `exploredWhen` names, with any its
+  `secretWhen` adds; a floor with cells in `secretWhen` alone names none. _(The maintainer, 2026-12-31:
+  "metroid starts out way too far". Crateria on an iPad drew a room 22 px wide, on a phone 7 px.)_
+  - Each floor and place the player comes onto opens anew, once its drawing is read and they have a spot on
+    it. What they or another screen did to the view on that floor before then (a zoom, a drag, a route, a
+    "Show on map", cells asked for) stays. The page turned on its side, or a tenth wider or narrower, opens
+    the floor again where nobody has changed the view; less height alone (a browser's bar, a keyboard)
     moves nothing.
-  - A new place opens afresh, at its own size: nothing of the last one's zoom is kept, before its drawing
-    comes either. Follow the player pressed stays on into it, onto the next floor and over a change of
-    tab, at the zoom Follow goes to there; zoomed by hand before the press, the next floor keeps that.
-    Follow the Map put on itself (opening close, the zoom button, coming back from another place's map or a shared floor) is no press of theirs: it goes with the place, and the next
-    one has it on only if it opens close. A followed view closer than the next floor goes (MAP-634) opens as that floor does.
-  - Once the player presses Follow off, a floor that opens close is centred on them with Follow off, on
-    coming back to the Map from another tab too, until they press it again, tap the zoom button on the
-    whole map (MAP-43) or open their own place again from another's (MAP-499). Another game, or Mabel's
-    page loaded again, forgets a press of Follow. A drag also ends Follow, but only for the
-    view it moves.
-  - Another place's map, looked at from here, opens whole.
-  _(The maintainer, 2026-12-31: "metroid starts out way too far". Crateria on an iPad drew a room 22 px
-  wide, on a phone 7 px.)_
-- **MAP-634** By hand (pinch, wheel, keys) a floor zooms six times, or as close as its closest step where
-  that is more: on a phone a wide floor's rooms are still small at six times. Past six times a floor is
-  never drawn more than 9,000 px long, about what six times comes to on a large tablet; six times itself
-  is always allowed, and is more than that on a TV. A page turned on its
-  side, or another floor, brings a closer zoom back to what the floor goes to there.
+  - Follow, pressed on the whole map, goes to the level the floor opens at, or to 2 times on one that opens
+    whole; pressed closer in, it keeps the zoom. It stays on over floors, places and tabs. Follow the Map put on
+    itself (opening close, the zoom button, coming back from another place's map or a shared floor) is no press of
+    theirs: the next floor has it on only if it opens close.
+  - Once the player presses Follow off, floors open centred on them with Follow off, until they press it
+    again, tap the zoom button on the whole map or open their own place again from another's (MAP-499).
+    Another game, or Mabel's page loaded again, forgets a press of Follow. A drag ends Follow for that floor
+    only.
+- **MAP-634** By hand (pinch, wheel, keys) a floor zooms as close as the last level: 8 times, or as close as
+  draws it 9,000 px long where that is less (an iPad on its side stops at about 7.8), but never under 6
+  times, which a TV has. A page turned on its side brings a closer zoom back to what the floor goes to there.
 - **MAP-637** (#1409) A way out may name the floor it leads to, `opensFloor` (a floor id, optional): a floor of the place in
   `opensPlace`, or with none of the place the way out is on. A way out without it reads and draws as before.
 - **MAP-638** A floor that `opensFloor` names is looked up when the map is read, like `opensPlace` (MAP-491): one the

@@ -106,20 +106,17 @@ function anglesOnArrival(
 }
 
 /** Tells the camera how large the floor's rooms are and where the player is on it: what the Map
- * opens and steps by (MAP-633, MAP-43). */
+ * opens by (MAP-633). */
 function useCameraRooms(
     o: Pick<MapViewOptions, 'activeLayer' | 'positionRef' | 'playerHere'>,
     camera: MapCamera,
-    { fetched, view3d }: { fetched: VectorFloorplanResult; view3d: MapView3D },
+    { plan, view3d }: { plan: VectorFloorplanResult['plan']; view3d: MapView3D },
 ): void {
-    const { plan, settled } = fetched;
     const ordinary = useMemo(() => ordinaryRoom(plan, o.activeLayer), [plan, o.activeLayer]);
     camera.floor = o.activeLayer.id;
     camera.ordinaryRoom = ordinary;
-    camera.drawingRead = settled;
     camera.playerPoint = () => (o.playerHere ? playerPointOn(view3d, o.positionRef.current) : null);
-    /* the zoom button's steps, and how close the map goes, are the floor's */
-    useEffect(() => camera.keepWithinFloor(), [camera, ordinary, settled, o.activeLayer.id]);
+    useEffect(() => camera.keepWithinFloor(), [camera, o.activeLayer.id]);
 }
 
 /** The height the 3D view turns around: the mesh's centre once loaded, else the floor's middle. */
@@ -179,7 +176,7 @@ export function useMapView(o: MapViewOptions) {
         [activeLayer, vbW, vbH, angles3d, pivotY],
     );
 
-    useCameraRooms(o, camera, { fetched, view3d });
+    useCameraRooms(o, camera, { plan: vectorFloorplan, view3d });
 
     const centerCameraOnWorld = useCentreOnWorld({
         activeLayer,

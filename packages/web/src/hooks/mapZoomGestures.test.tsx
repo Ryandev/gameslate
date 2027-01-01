@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '../testing/renderHook.js';
-import { DOUBLE_TAP_ZOOM, KEY_ZOOM_STEP, MAX_ZOOM, wheelZoomFactor } from './mapZoomGestures.js';
+import { DOUBLE_TAP_ZOOM, KEY_ZOOM_STEP, wheelZoomFactor } from './mapZoomGestures.js';
 import { useMapGestures, type GestureEnv } from './useMapGestures.js';
 
 /* MAP-43: the map zooms beside its button. Driven through useMapGestures, so a handler
  * that isn't registered on the stage fails here too. */
+
+/* the closest the map under test zooms */
+const MAX_ZOOM = 8;
 
 function setup(zoom: number, closest = MAX_ZOOM) {
     const stage = document.createElement('div');
@@ -135,7 +138,7 @@ describe('MAP-43: + and − on the keyboard', () => {
 });
 
 describe('MAP-43: the wheel and a trackpad', () => {
-    it('MAP-634: the wheel goes past six times on a floor that goes closer, and stops there', () => {
+    it('MAP-634: the wheel goes as close as the floor does, and stops there', () => {
         const turn = (zoom: number, closest: number) => {
             const { zoomTo, hook, get } = setup(zoom, closest);
             get('bare').dispatchEvent(
@@ -205,7 +208,7 @@ describe('MAP-43: the wheel and a trackpad', () => {
 
     it.each([
         ['out on the whole map', 1, 100],
-        ['in at the closest zoom', 6, -100],
+        ['in at the closest zoom', MAX_ZOOM, -100],
     ])('MAP-43: the wheel %s is left to the page, which scrolls', (_, zoom, deltaY) => {
         const { zoomTo, hook, get } = setup(zoom);
         const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY });

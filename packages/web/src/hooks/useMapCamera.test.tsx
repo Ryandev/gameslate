@@ -144,7 +144,7 @@ describe('MapCamera', () => {
         c.centerOnMapPointAtZoom(200, 150, 0.4);
         expect(c.camRef.current.zoom).toBe(1);
         c.centerOnMapPointAtZoom(200, 150, 40);
-        expect(c.camRef.current.zoom).toBe(6);
+        expect(c.camRef.current.zoom).toBe(8);
     });
 
     it('MAP-315: says whether a point is on the screen, a margin in from its edges', () => {
@@ -195,67 +195,26 @@ describe('MapCamera', () => {
         const { c } = camera();
         const flat = vi.fn();
         c.onResetAngles = flat;
-        const zooms = [1, 2, 3].map(() => {
+        const zooms = [2, 3, 5, 8, 1].map(() => {
             c.cycleZoom();
             return c.camRef.current.zoom;
         });
-        expect(zooms).toEqual([2.15, 4.3, 1]);
+        expect(zooms).toEqual([2, 3, 5, 8, 1]);
         expect(flat).not.toHaveBeenCalled();
         expect(c.camRef.current).toEqual(WHOLE);
     });
 
     it('MAP-43: followed, a tap zooms about the player; dragged away, about the middle', () => {
-        const { c } = camera({ zoom: 2.15, follow: true });
+        const { c } = camera({ zoom: 2, follow: true });
         c.playerPoint = () => ({ u: 260, v: 100 });
         c.cycleZoom();
         expect(inTheMiddle(c)[0]).toBeCloseTo(260);
         expect(inTheMiddle(c)[1]).toBeCloseTo(100);
         expect(c.camRef.current.follow).toBe(true);
-        const free = camera({ zoom: 2.15 }).c;
+        const free = camera({ zoom: 2 }).c;
         free.playerPoint = () => ({ u: 260, v: 100 });
         free.cycleZoom();
         expect(inTheMiddle(free)[0]).toBeCloseTo(200);
         expect(free.camRef.current.follow).toBe(false);
-    });
-});
-
-describe('MAP-43, MAP-633: what a floor opens at', () => {
-    /** A floor of these units with its rooms 16 across, read, and the player in its middle. */
-    const openedOn = ([vbW, vbH]: [number, number], [width, height]: [number, number]) => {
-        const { c, stage } = camera({}, { top: 110, foot: 80 });
-        Object.assign(stage, { clientWidth: width, clientHeight: height });
-        Object.assign(c, { vbW, vbH, ordinaryRoom: 16, drawingRead: true });
-        c.playerPoint = () => ({ u: vbW / 2, v: vbH / 2 });
-        c.openFloor();
-        return c.screenView().cssPixelsPerUnit * 16;
-    };
-
-    it('a phone on its side shows a room as large whatever the floor’s shape, and large enough to read', () => {
-        const wide = openedOn([1600, 200], [844, 390]);
-        expect(wide).toBeGreaterThan(40);
-        expect(openedOn([400, 1600], [844, 390])).toBeCloseTo(wide);
-        expect(openedOn([1600, 200], [390, 844])).toBeCloseTo(wide);
-    });
-
-    it('a followed view closer than the next floor goes opens as that floor does, a page’s change first or not', () => {
-        for (const sizeFirst of [false, true]) {
-            const { c } = camera();
-            const floor = (id: string, ordinaryRoom: number) =>
-                Object.assign(c, { floor: id, ordinaryRoom, drawingRead: true });
-            c.playerPoint = () => ({ u: 200, v: 150 });
-            floor('small rooms', 4);
-            c.keepWithinFloor();
-            c.openFloor();
-            /* their own zoom, followed by their own press */
-            c.toggleFollow();
-            c.zoomByHand(15);
-            c.toggleFollow();
-            expect([c.camRef.current.zoom, c.camRef.current.follow]).toEqual([15, true]);
-            floor('large rooms', 200);
-            if (sizeFirst) c.resize();
-            c.keepWithinFloor();
-            c.openFloor();
-            expect([c.camRef.current.zoom, c.camRef.current.follow]).toEqual([2.15, true]);
-        }
     });
 });

@@ -9,7 +9,7 @@ import { MapPanel } from './MapPanel.js';
 
 /* MAP-633, MAP-43 through the real Map: when it opens close to the player, whose the view is after
  * that, and where the zoom button's taps go. Four floors: `wide`, 50 small rooms in a row, `mid`, 33 half as
- * large again, `small`, of two large ones, and `single`, one room the page is full of. */
+ * large again, `small`, of two large ones, and `unnamed`, drawn with no rooms named. */
 
 const ROOM = 16;
 const WIDE = Array.from(
@@ -24,9 +24,9 @@ const MID = Array.from(
     { length: 33 },
     (_, i) => `<path data-cell="r${i}" d="M${i * 24} 80h24v24h-24Z"/>`,
 );
-const SINGLE = ['<path data-cell="r0" d="M0 0h800v200h-800Z"/>'];
+const UNNAMED = ['<path d="M0 0h800v200h-800Z"/>'];
 const SHAPES: [string, string[]][] = [
-    ['single', SINGLE],
+    ['unnamed', UNNAMED],
     ['mid', MID],
 ];
 const svg = (cells: string[]) =>
@@ -52,7 +52,7 @@ const MAP = {
     layers: [
         floor('wide', [0, 10]),
         floor('small', [100, 110]),
-        floor('single', [200, 210]),
+        floor('unnamed', [200, 210]),
         floor('mid', [300, 310]),
     ],
 };
@@ -60,9 +60,13 @@ const ON_WIDE = pos(408, 5, 88);
 const FURTHER_ON_WIDE = pos(600, 5, 88);
 const ON_MID = pos(408, 305, 88);
 const ON_SMALL = pos(200, 105, 100);
+const ON_UNNAMED = pos(200, 205, 100);
 
-/* Follow's own zoom (2.15), as the tools write it */
-const FOLLOW_ROUNDED = 2.2;
+/* where the wide floor opens on an iPad and a phone: its rooms are 23 and 7 px wide shown whole */
+const OPENS = 2;
+const OPENS_ON_PHONE = 8;
+/* what Follow zooms to on a floor that opens whole */
+const FOLLOWED = 2;
 
 /** The player's own zoom: the + key on the Map, or −. */
 const pressZoom = (root: HTMLElement, key = '+') =>
@@ -108,6 +112,7 @@ const pinch = (root: HTMLElement, from: number, to: number) =>
 const memo = (): NonNullable<ComponentProps<typeof MapPanel>['followMemo']> => ({
     now: { current: false },
     press: { current: null },
+    level: { current: null },
     game: { current: null },
     resume: { current: false },
     layer: { current: null },
@@ -190,7 +195,7 @@ describe('MAP-633: the Map opens close to the player', () => {
 
     it('on a wide floor: close, with Follow on; one press shows the whole of it', async () => {
         const map = await open({ at: ON_WIDE });
-        expect(map.zoom()).toBeGreaterThan(3);
+        expect(map.zoom()).toBe(OPENS);
         expect(map.following()).toBe(true);
         map.whole();
         expect([map.zoom(), map.following()]).toEqual([1, false]);
@@ -208,7 +213,7 @@ describe('MAP-633: the Map opens close to the player', () => {
         const map = await open({ at: null });
         expect(map.zoom()).toBe(1);
         await map.go({ at: ON_WIDE });
-        expect(map.zoom()).toBeGreaterThan(3);
+        expect(map.zoom()).toBe(OPENS);
     });
 
     it('a view changed before that is the player’s and stays', async () => {
@@ -220,19 +225,12 @@ describe('MAP-633: the Map opens close to the player', () => {
         expect([map.zoom(), map.following()]).toEqual([theirs, false]);
     });
 
-    it('onto another floor it opens as that floor does, until the player changes the view', async () => {
+    it('each floor they come onto opens as that floor does', async () => {
         const map = await open({ at: ON_WIDE });
-        const opened = map.zoom();
         await map.go({ at: ON_SMALL });
         expect([map.zoom(), map.following()]).toEqual([1, false]);
         await map.go({ at: ON_WIDE });
-        expect(map.zoom()).toBe(opened);
-        map.tap();
-        const theirs = map.zoom();
-        expect(theirs).toBeGreaterThan(opened);
-        /* as close as a floor of large rooms never goes: it opens as that floor does */
-        await map.go({ at: ON_SMALL });
-        expect([map.zoom(), map.following()]).toEqual([1, false]);
+        expect([map.zoom(), map.following()]).toEqual([OPENS, true]);
     });
 
     it('Follow pressed by the player stays on from floor to floor', async () => {
@@ -241,44 +239,32 @@ describe('MAP-633: the Map opens close to the player', () => {
         expect(map.following()).toBe(true);
         await map.go({ at: ON_WIDE });
         expect(map.following()).toBe(true);
-        expect(map.zoom()).toBeGreaterThan(3);
+        expect(map.zoom()).toBe(OPENS);
         /* at Follow's own zoom there, not the wide floor's */
         await map.go({ at: ON_SMALL });
-        expect([map.zoom(), map.following()]).toEqual([FOLLOW_ROUNDED, true]);
+        expect([map.zoom(), map.following()]).toEqual([FOLLOWED, true]);
     });
 
-    it('Follow pressed stays on into a new place, at that place’s own size', async () => {
+    it('Follow pressed stays on into a new place', async () => {
         const map = await open({ at: ON_WIDE });
         map.r.click(map.r.button('Follow'));
         map.r.click(map.r.button('Follow'));
-        map.tap();
-        expect(map.zoom()).toBeGreaterThan(6);
         await map.go({ at: ON_SMALL, locationId: 'elsewhere' });
-        expect([map.zoom(), map.following()]).toEqual([FOLLOW_ROUNDED, true]);
+        expect([map.zoom(), map.following()]).toEqual([FOLLOWED, true]);
     });
 
-    it('a tap of the zoom button is no press of Follow: the next place opens as it does', async () => {
-        const map = await open({ at: ON_WIDE });
-        map.tap();
-        expect([map.zoom() > 6, map.following()]).toEqual([true, true]);
-        await map.go({ at: ON_SMALL, locationId: 'elsewhere' });
-        expect([map.zoom(), map.following()]).toEqual([1, false]);
-    });
-
-    it('until the new place’s drawing comes, none of the last one’s zoom is kept', async () => {
+    it('until the new place’s drawing comes it is whole, or followed where Follow was pressed', async () => {
         /* a place of its own, whose drawing the PC never sends */
         const mapConfig = { ...MAP, layers: [floor('unsent', [100, 110])] };
         const next = { at: ON_SMALL, mapConfig, locationId: 'unsent' };
         const map = await open({ at: ON_WIDE });
-        map.tap();
         await map.go(next);
         expect([map.zoom(), map.following()]).toEqual([1, false]);
         const asked = await open({ at: ON_WIDE });
         asked.r.click(asked.r.button('Follow'));
         asked.r.click(asked.r.button('Follow'));
-        asked.tap();
         await asked.go(next);
-        expect([asked.zoom(), asked.following()]).toEqual([FOLLOW_ROUNDED, true]);
+        expect([asked.zoom(), asked.following()]).toEqual([FOLLOWED, true]);
     });
 
     it('back from another place’s map, the Follow put back is no press of the player’s', async () => {
@@ -302,9 +288,9 @@ describe('MAP-633: the Map opens close to the player', () => {
         await map.go({ at: null, followMemo, locationId: 'far', viewing });
         followMemo.resume.current = true;
         await map.go({ at: pos(5000, 105, 100), followMemo });
-        expect([map.zoom(), map.following()]).toEqual([FOLLOW_ROUNDED, true]);
+        expect([map.zoom(), map.following()]).toEqual([FOLLOWED, true]);
         await map.go({ at: ON_SMALL, followMemo });
-        expect([map.zoom(), map.following()]).toEqual([FOLLOW_ROUNDED, true]);
+        expect([map.zoom(), map.following()]).toEqual([FOLLOWED, true]);
     });
 
     it('Follow pressed on another place’s map is the player’s press', async () => {
@@ -316,7 +302,7 @@ describe('MAP-633: the Map opens close to the player', () => {
         followMemo.resume.current = true;
         await map.go({ at: ON_SMALL, followMemo, locationId: 'home' });
         await map.go({ at: ON_SMALL, followMemo, locationId: 'next' });
-        expect([map.zoom(), map.following()]).toEqual([FOLLOW_ROUNDED, true]);
+        expect([map.zoom(), map.following()]).toEqual([FOLLOWED, true]);
     });
 
     it('back from a shared floor too', async () => {
@@ -338,7 +324,7 @@ describe('MAP-633: the Map opens close to the player', () => {
         const map = await open({ at: pos(5000, 5, 88) });
         expect(map.zoom()).toBe(1);
         await map.go({ at: ON_WIDE });
-        expect(map.zoom()).toBeGreaterThan(3);
+        expect(map.zoom()).toBe(OPENS);
         expect(map.following()).toBe(true);
     });
 
@@ -346,31 +332,30 @@ describe('MAP-633: the Map opens close to the player', () => {
         const followMemo = memo();
         followMemo.press.current = 'off';
         const map = await open({ at: FURTHER_ON_WIDE, followMemo });
-        expect([map.zoom() > 3, map.following()]).toEqual([true, false]);
+        expect([map.zoom(), map.following()]).toEqual([OPENS, false]);
         await map.go({ at: ON_SMALL, followMemo });
         expect([map.zoom(), map.following()]).toEqual([1, false]);
     });
 
     it('a page turned on its side opens the floor again, unless the player has changed the view', async () => {
         const map = await open({ at: ON_WIDE });
-        const opened = map.zoom();
         await turnTo(390, 740);
-        const upright = map.zoom();
-        expect(upright).toBeGreaterThan(opened * 1.5);
+        expect([map.zoom(), map.following()]).toEqual([OPENS_ON_PHONE, true]);
         await turnTo(1180, 820);
-        expect([map.zoom(), map.following()]).toEqual([opened, true]);
+        expect([map.zoom(), map.following()]).toEqual([OPENS, true]);
+        drag(map.r.container);
         await turnTo(390, 740);
-        map.tap();
-        expect(map.zoom()).toBeGreaterThan(upright * 1.4);
-        /* theirs, and no closer than the floor goes on the wider page: its closest step there */
-        await turnTo(1180, 820);
-        expect([map.step(), map.following()]).toEqual(['Zoom: step 4 of 4', true]);
-        const closest = map.zoom();
-        map.whole();
-        map.tap();
-        map.tap();
-        map.tap();
-        expect(map.zoom()).toBe(closest);
+        expect([map.zoom(), map.following()]).toEqual([OPENS, false]);
+    });
+
+    it('MAP-634: a page turned that zooms less far brings a closer view back to what it goes to', async () => {
+        await turnTo(390, 740);
+        const map = await open({ at: ON_WIDE });
+        drag(map.r.container);
+        expect(map.zoom()).toBe(8);
+        await turnTo(1400, 900);
+        /* 9,000 px over the 1,376 it is drawn whole */
+        expect([map.zoom(), map.step()]).toEqual([6.5, 'Zoom: step 5 of 5']);
     });
 
     it('Follow pressed on the whole of a wide floor goes as close as it opens', async () => {
@@ -411,21 +396,166 @@ describe('MAP-633: the Map opens close to the player', () => {
         expect([map.zoom(), map.following()]).toEqual([1, false]);
     });
 
-    it('MAP-43: each tap is a step closer on the player, and after the closest the whole floor', async () => {
-        const map = await open({ at: ON_WIDE });
-        const opened = map.zoom();
-        expect(map.step()).toBe('Zoom: step 3 of 4');
-        map.tap();
-        const close = map.zoom();
-        expect(close).toBeGreaterThan(opened * 1.4);
-        expect([map.step(), map.following()]).toEqual(['Zoom: step 4 of 4', true]);
-        map.tap();
-        expect([map.zoom(), map.step(), map.following()]).toEqual([1, 'Zoom: step 1 of 4', false]);
-        /* from the whole floor it goes back to the player, and stays with them */
-        map.tap();
-        expect([map.step(), map.following()]).toEqual(['Zoom: step 2 of 4', true]);
-        map.tap();
-        expect([map.zoom(), map.step()]).toEqual([opened, 'Zoom: step 3 of 4']);
+    it('MAP-43: each tap is a level closer on the player, and after the last the whole floor', async () => {
+        await turnTo(1000, 820);
+        const map = await open({ at: ON_SMALL });
+        const seen = [1, 2, 3, 4, 5].map(() => {
+            map.tap();
+            return [map.zoom(), map.step(), map.following()];
+        });
+        expect(seen).toEqual([
+            [2, 'Zoom: step 2 of 5', true],
+            [3, 'Zoom: step 3 of 5', true],
+            [5, 'Zoom: step 4 of 5', true],
+            [8, 'Zoom: step 5 of 5', true],
+            [1, 'Zoom: step 1 of 5', false],
+        ]);
+    });
+
+    describe('MAP-43: the level the player chose', () => {
+        const visiting = { hereName: 'Here', onFollow: () => undefined };
+
+        it('is kept over three places in a row, whatever their rooms, and the floors of each', async () => {
+            const map = await open({ at: ON_WIDE });
+            map.tap();
+            const chosen = [3, true];
+            expect([map.zoom(), map.following()]).toEqual(chosen);
+            for (const [locationId, at] of [
+                ['large-rooms', ON_SMALL],
+                ['no-rooms', ON_UNNAMED],
+                ['small-rooms', ON_WIDE],
+            ] as const) {
+                await map.go({ at, locationId });
+                expect([map.zoom(), map.following()]).toEqual(chosen);
+            }
+            for (const at of [ON_SMALL, ON_UNNAMED, ON_MID]) {
+                await map.go({ at, locationId: 'small-rooms' });
+                expect([map.zoom(), map.following()]).toEqual(chosen);
+            }
+        });
+
+        it('is there before the new place’s drawing, and without the player’s spot', async () => {
+            const mapConfig = { ...MAP, layers: [floor('unsent', [100, 110])] };
+            const map = await open({ at: ON_WIDE });
+            map.tap();
+            await map.go({ at: ON_SMALL, mapConfig, locationId: 'unsent' });
+            expect(map.zoom()).toBe(3);
+            await map.go({ at: pos(5000, 5, 88), locationId: 'not-placed' });
+            expect([map.zoom(), map.following()]).toEqual([3, false]);
+            await map.go({ at: ON_WIDE, locationId: 'not-placed' });
+            expect([map.zoom(), map.following()]).toEqual([3, true]);
+        });
+
+        it('whole is a choice too, which a press of Follow ends', async () => {
+            const map = await open({ at: ON_WIDE });
+            for (const _ of [3, 5, 8, 1]) map.tap();
+            await map.go({ at: ON_WIDE, locationId: 'next' });
+            expect([map.zoom(), map.following()]).toEqual([1, false]);
+            map.r.click(map.r.button('Follow'));
+            expect([map.zoom(), map.following()]).toEqual([OPENS, true]);
+            await map.go({ at: ON_WIDE, locationId: 'third' });
+            expect([map.zoom(), map.following()]).toEqual([OPENS, true]);
+        });
+
+        it.each([
+            ['the wheel', (el: HTMLElement) => wheel(el, -100)],
+            ['a pinch', (el: HTMLElement) => pinch(el, 100, 150)],
+            ['the + key', (el: HTMLElement) => pressZoom(el)],
+            ['a drag', (el: HTMLElement) => drag(el)],
+        ])('is not changed by %s: the next floor and place open at it', async (_, byHand) => {
+            const map = await open({ at: ON_WIDE });
+            byHand(map.r.container);
+            /* none chosen yet: as the floor opens */
+            await map.go({ at: ON_MID });
+            expect([map.zoom(), map.following()]).toEqual([OPENS, true]);
+            map.tap();
+            byHand(map.r.container);
+            await map.go({ at: ON_SMALL });
+            expect([map.zoom(), map.following()]).toEqual([3, true]);
+            byHand(map.r.container);
+            await map.go({ at: ON_WIDE, locationId: 'next' });
+            expect([map.zoom(), map.following()]).toEqual([3, true]);
+        });
+
+        it('with Follow turned off stays, on the player, with Follow off', async () => {
+            const map = await open({ at: ON_WIDE });
+            map.tap();
+            map.r.click(map.r.button('Follow'));
+            await map.go({ at: ON_SMALL, locationId: 'next' });
+            expect([map.zoom(), map.following()]).toEqual([3, false]);
+        });
+
+        it('another place’s map opens whole, a tap there chooses nothing, and back here it is as it was', async () => {
+            const followMemo = memo();
+            const map = await open({ at: ON_WIDE, followMemo });
+            map.tap();
+            await map.go({ at: null, followMemo, locationId: 'far', viewing: visiting });
+            expect([map.zoom(), map.following()]).toEqual([1, false]);
+            for (const _ of [2, 3, 5]) map.tap();
+            expect(map.zoom()).toBe(5);
+            followMemo.resume.current = true;
+            await map.go({ at: ON_WIDE, followMemo });
+            expect([map.zoom(), map.following()]).toEqual([3, true]);
+        });
+
+        it('a shared floor is shown whole, and back from it the level is there, Follow on or off', async () => {
+            const shared = Object.assign({ ...floor('world', [900, 910]) }, { shared: true });
+            const mapConfig = { ...MAP, layers: [...MAP.layers, shared] };
+            for (const following of [true, false]) {
+                const map = await open({ at: ON_WIDE, mapConfig });
+                map.tap();
+                if (!following) map.r.click(map.r.button('Follow'));
+                map.r.click(map.r.button('world'));
+                await settle();
+                expect([map.zoom(), map.following()]).toEqual([1, false]);
+                map.r.click(map.r.button('wide'));
+                await settle();
+                expect([map.zoom(), map.following()]).toEqual([3, following]);
+            }
+        });
+
+        it('a floor picked by hand is shown at it', async () => {
+            const map = await open({ at: ON_WIDE });
+            map.tap();
+            map.r.click(map.r.button('small'));
+            await settle();
+            expect(map.zoom()).toBe(3);
+        });
+
+        it('is kept over a change of tab, and goes with its game', async () => {
+            const followMemo = memo();
+            const map = await open({ at: ON_WIDE, followMemo, gameId: 'one' });
+            map.tap();
+            map.r.unmount();
+            const again = await open({ at: ON_SMALL, followMemo, gameId: 'one' });
+            expect([again.zoom(), again.following()]).toEqual([3, true]);
+            await again.go({ at: null, followMemo, gameId: null });
+            await again.go({ at: ON_SMALL, followMemo, gameId: 'one' });
+            expect(again.zoom()).toBe(3);
+            await again.go({ at: ON_SMALL, followMemo, gameId: 'two' });
+            expect([again.zoom(), again.following()]).toEqual([1, false]);
+        });
+
+        it('the last one is the last on a page that stops short of it too', async () => {
+            await turnTo(1400, 900);
+            const map = await open({ at: ON_WIDE });
+            for (const _ of [3, 5, 8]) map.tap();
+            expect([map.zoom(), map.step()]).toEqual([6.5, 'Zoom: step 5 of 5']);
+            await turnTo(390, 740);
+            await map.go({ at: ON_SMALL, locationId: 'next' });
+            expect(map.zoom()).toBe(8);
+        });
+
+        it('a spot another screen asks for comes before it, until the next floor', async () => {
+            const followMemo = memo();
+            const target = { landmarkId: 'chest', label: 'Chest' };
+            const spotlight = { target, seq: 1 };
+            followMemo.level.current = 1;
+            const map = await open({ at: ON_WIDE, followMemo, spotlight });
+            expect([map.zoom(), map.following()]).toEqual([2.1, false]);
+            await map.go({ at: ON_MID, followMemo, spotlight });
+            expect(map.zoom()).toBe(1);
+        });
     });
 
     it('MAP-43: with Follow turned off, a tap stays where the Map is and leaves it off', async () => {
@@ -433,7 +563,7 @@ describe('MAP-633: the Map opens close to the player', () => {
         map.r.click(map.r.button('Follow'));
         expect(map.following()).toBe(false);
         map.tap();
-        expect([map.step(), map.following()]).toEqual(['Zoom: step 4 of 4', false]);
+        expect([map.step(), map.following()]).toEqual(['Zoom: step 3 of 5', false]);
     });
 
     it('MAP-43: on another place’s map a tap never follows', async () => {
@@ -444,12 +574,6 @@ describe('MAP-633: the Map opens close to the player', () => {
         map.tap();
         expect(map.zoom()).toBeGreaterThan(1);
         expect(map.following()).toBe(false);
-    });
-
-    it('MAP-43: a floor of one step has no zoom button', async () => {
-        const map = await open({ at: pos(5, 205, 5) });
-        expect(map.r.container.querySelector('.map-zoom')).toBeNull();
-        expect(map.r.button('Follow')).toBeDefined();
     });
 
     it('MAP-633: Follow turned off by the player stays off where the Map next opens, on another tab too', async () => {
@@ -486,18 +610,19 @@ describe('MAP-633: the Map opens close to the player', () => {
         map.r.click(map.r.button('Follow'));
         map.r.click(map.r.button('Follow'));
         await map.go({ at: ON_SMALL });
-        expect([map.zoom(), map.following()]).toEqual([FOLLOW_ROUNDED, true]);
+        expect([map.zoom(), map.following()]).toEqual([FOLLOWED, true]);
     });
 
-    it('a zoom of the player’s own stays onto the next floor when Follow is pressed at it', async () => {
+    it('Follow pressed after a zoom by hand keeps that zoom, and the next floor opens as it does', async () => {
         const map = await open({ at: ON_WIDE });
         map.r.click(map.r.button('Follow'));
         pressZoom(map.r.container);
         const theirs = map.zoom();
-        expect(theirs).toBeGreaterThan(4.2);
+        expect(theirs).toBeGreaterThan(OPENS);
         map.r.click(map.r.button('Follow'));
-        await map.go({ at: ON_SMALL });
         expect([map.zoom(), map.following()]).toEqual([theirs, true]);
+        await map.go({ at: ON_MID });
+        expect([map.zoom(), map.following()]).toEqual([OPENS, true]);
     });
 
     it('with Follow off, a little less height or width leaves the view where it is; a turn opens again', async () => {
@@ -516,9 +641,8 @@ describe('MAP-633: the Map opens close to the player', () => {
         /* the middle of the page moves by half of what went */
         await turnTo(1160, 780);
         expect(Math.abs(left() - before)).toBeLessThan(100);
-        const zoom = map.zoom();
         await turnTo(390, 740);
-        expect(map.zoom()).toBeGreaterThan(zoom * 1.5);
+        expect(map.zoom()).toBe(OPENS_ON_PHONE);
     });
 
     it('MAP-633: Follow pressed on stays on over a change of tab, where the floor opens whole too', async () => {
@@ -527,7 +651,7 @@ describe('MAP-633: the Map opens close to the player', () => {
         map.r.click(map.r.button('Follow'));
         map.r.unmount();
         const again = await open({ at: ON_SMALL, followMemo });
-        expect([again.zoom(), again.following()]).toEqual([FOLLOW_ROUNDED, true]);
+        expect([again.zoom(), again.following()]).toEqual([FOLLOWED, true]);
         /* a spot the Map is opened to show comes first */
         again.r.unmount();
         const target = { landmarkId: 'chest', label: 'Chest' };
@@ -567,27 +691,20 @@ describe('MAP-633: the Map opens close to the player', () => {
         expect([next.zoom(), next.following()]).toEqual([1, false]);
     });
 
-    describe.each([
-        ['iPad', 1180, 820],
-        ['phone', 390, 740],
-        ['phone on its side', 844, 390],
-    ])('%s', (_, width, height) => {
-        beforeEach(() => turnTo(width, height));
-
-        it.each([
-            ['the floor of smaller rooms to that of larger', ON_WIDE, ON_MID],
-            ['the floor of larger rooms to that of smaller', ON_MID, ON_WIDE],
-        ])('Follow pressed after a drag, from %s: as close as it opens', async (_way, from, to) => {
-            const fresh = (await open({ at: to })).zoom();
-            const map = await open({ at: from });
-            const opened = map.zoom();
-            expect(opened).not.toBe(fresh);
-            drag(map.r.container);
-            expect([map.zoom(), map.following()]).toEqual([opened, false]);
-            map.r.click(map.r.button('Follow'));
-            await map.go({ at: to });
-            expect([map.zoom(), map.following()]).toEqual([fresh, true]);
-        });
+    it.each([
+        ['the floor of smaller rooms to that of larger', ON_WIDE, ON_MID],
+        ['the floor of larger rooms to that of smaller', ON_MID, ON_WIDE],
+    ])('Follow pressed after a drag, from %s: as close as it opens', async (_way, from, to) => {
+        await turnTo(390, 740);
+        const fresh = (await open({ at: to })).zoom();
+        const map = await open({ at: from });
+        const opened = map.zoom();
+        expect(opened).not.toBe(fresh);
+        drag(map.r.container);
+        expect([map.zoom(), map.following()]).toEqual([opened, false]);
+        map.r.click(map.r.button('Follow'));
+        await map.go({ at: to });
+        expect([map.zoom(), map.following()]).toEqual([fresh, true]);
     });
 
     it.each([
@@ -610,34 +727,17 @@ describe('MAP-633: the Map opens close to the player', () => {
         pinch(map.r.container, 100, 50);
         pressZoom(map.r.container, '-');
         await map.go({ at: ON_WIDE });
-        expect(map.zoom()).toBeGreaterThan(3);
+        expect(map.zoom()).toBe(OPENS);
     });
 
     it('with Follow pressed, a page turned opens the floor again too', async () => {
         const map = await open({ at: ON_WIDE });
-        const opened = map.zoom();
         map.r.click(map.r.button('Follow'));
         map.r.click(map.r.button('Follow'));
         await turnTo(390, 740);
-        const upright = map.zoom();
-        expect(upright).toBeGreaterThan(opened * 1.5);
-        drag(map.r.container);
+        expect([map.zoom(), map.following()]).toEqual([OPENS_ON_PHONE, true]);
         await turnTo(1180, 820);
-        /* dragged, it was theirs; followed again it is not, and goes back */
-        map.r.click(map.r.button('Follow'));
-        expect([map.zoom(), map.following()]).toEqual([opened, true]);
-        await turnTo(390, 740);
-        expect([map.zoom(), map.following()]).toEqual([upright, true]);
-    });
-
-    it('a page a little narrower leaves the button at the step it opened at', async () => {
-        const map = await open({ at: ON_WIDE });
-        const opened = map.zoom();
-        await turnTo(1070, 820);
-        expect([map.zoom(), map.step()]).toEqual([opened, 'Zoom: step 3 of 4']);
-        map.tap();
-        expect(map.step()).toBe('Zoom: step 4 of 4');
-        expect(map.zoom()).toBeGreaterThan(opened * 1.5);
+        expect([map.zoom(), map.following()]).toEqual([OPENS, true]);
     });
 
     it('a turn that hardly changes the width is one; a keyboard, which takes only height, is not', async () => {

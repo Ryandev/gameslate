@@ -76,13 +76,7 @@ export function MapBottomBar({
     const noMap = useNoMapYet(p, activeLayer, v);
     return (
         <div className="map-bar-bottom">
-            {!noMap && hudState.steps > 1 && (
-                <MapZoomButton
-                    step={hudState.step}
-                    steps={hudState.steps}
-                    onTap={camera.cycleZoom}
-                />
-            )}
+            {!noMap && <MapZoomButton step={hudState.step} onTap={camera.cycleZoom} />}
             <MapBarNotes
                 /* MAP-17: once, not per floor */
                 mapsBuild={p.mapsBuild}

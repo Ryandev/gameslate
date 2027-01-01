@@ -62,6 +62,7 @@ describe('MapPanel viewing another place', () => {
                     followMemo: {
                         now,
                         press: { current: null },
+                        level: { current: null },
                         game: { current: null },
                         resume: { current: false },
                         layer: { current: null },
@@ -81,6 +82,7 @@ describe('MapPanel viewing another place', () => {
                     followMemo: {
                         now: { current: false },
                         press: { current: null },
+                        level: { current: null },
                         game: { current: null },
                         resume,
                         layer: { current: null },
@@ -99,6 +101,7 @@ describe('MapPanel viewing another place', () => {
                     followMemo: {
                         now: { current: false },
                         press: { current: null },
+                        level: { current: null },
                         game: { current: null },
                         resume: { current: false },
                         layer: { current: null },

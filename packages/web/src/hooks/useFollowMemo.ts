@@ -41,10 +41,14 @@ export function followOnOpening(
     restoreFollow(p.followMemo, camera);
 }
 
-/** A press of Follow goes with the game it was made in; a game that stopped and came back keeps it. */
+/** A press of Follow and the zoom button's level go with the game they were made in; a game that stopped
+ * and came back keeps them. */
 export function forgetOtherGamesPress(memo: Memo, gameId: string | null | undefined): void {
     if (!gameId || memo.game.current === gameId) return;
-    if (memo.game.current !== null) memo.press.current = null;
+    if (memo.game.current !== null) {
+        memo.press.current = null;
+        memo.level.current = null;
+    }
     memo.game.current = gameId;
 }
 

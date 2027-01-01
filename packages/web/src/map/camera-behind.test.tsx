@@ -288,6 +288,6 @@ describe('MAP-549: centring on a place behind the camera', () => {
         act(() => out.current?.centerCameraOnWorld({ layer, world: AHEAD }, 2));
         expect(centred).toHaveBeenCalledTimes(1);
         const want = projectWorldToMap3D(view, { x: 10, y: 5, z: 20 });
-        expect(centred).toHaveBeenCalledWith(want.u, want.v, 2);
+        expect(centred).toHaveBeenCalledWith(want.u, want.v, 2, layer.id);
     });
 });

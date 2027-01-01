@@ -169,7 +169,9 @@ export interface MapPanelProps {
         now: { current: boolean };
         /** the player's own last press of Follow, while nothing of the Map's has replaced it (MAP-633) */
         press: { current: 'on' | 'off' | null };
-        /** the game `press` was made in */
+        /** the zoom button's level the player chose, which every floor opens at (MAP-43); null: none yet */
+        level: { current: number | null };
+        /** the game `press` and `level` were made in */
         game: { current: string | null };
         resume: { current: boolean };
         layer: { current: string | null };

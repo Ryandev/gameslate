@@ -52,6 +52,6 @@ export function useCentreOnWorld(o: {
             after.current = { layerId: layer.id, u: uv.u, v: uv.v, minZoom };
             return;
         }
-        camera.centerOnMapPoint(uv.u, uv.v, minZoom);
+        camera.centerOnMapPoint(uv.u, uv.v, minZoom, floorUnknown ? null : layer.id);
     };
 }

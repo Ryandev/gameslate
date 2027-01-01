@@ -92,7 +92,7 @@ window.mountRoute = (label, readout) => {
                 el={{ wayfindArrow: { current: null }, wayfindDist: distance }}
                 v={{
                     camera: { toggleFollow: noop, resetView: noop },
-                    hudState: { follow: false, zoomPct: 190 },
+                    hudState: { follow: false, zoomPct: 190, step: 1 },
                     base: { hasMeshLayer: true, modes: ['render', 'outline'], mode: 'render' },
                     isTiltedOrRotated: false, angles3d: { yawDeg: 0, pitchDeg: 90 }, setAngles3d: noop,
                     vectorFloorplan: null,

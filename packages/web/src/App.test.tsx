@@ -247,6 +247,7 @@ function modelFor(link: Link): AppModel {
             followMemo: {
                 now: { current: false },
                 press: { current: null },
+                level: { current: null },
                 game: { current: null },
                 resume: { current: false },
                 layer: { current: null },

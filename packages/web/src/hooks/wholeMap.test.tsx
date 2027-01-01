@@ -173,7 +173,7 @@ describe('MAP-583: the whole map is in the middle', () => {
             () => {
                 camera.toggleFollow();
                 runFollow();
-                expect(camera.camRef.current.zoom).toBeGreaterThan(2);
+                expect(camera.camRef.current.zoom).toBe(2);
                 pinchOut();
             },
         ],
@@ -221,7 +221,7 @@ describe('MAP-583: the whole map is in the middle', () => {
 
     it('MAP-583: dragged at the opening zoom, a change of floor leaves it there, and Reset view is offered', () => {
         const ui = render(<Panel layer={ground} />);
-        expect(hud).toEqual({ zoomPct: 100, follow: false, offMiddle: false, steps: 3, step: 0 });
+        expect(hud).toEqual({ zoomPct: 100, follow: false, offMiddle: false, step: 0 });
         drag();
         show(ui, sameFrame);
         expect(camera.camRef.current).toMatchObject({ zoom: 1, panX: 52, panY: 32 });

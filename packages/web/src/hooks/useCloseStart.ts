@@ -5,8 +5,8 @@ import type { useMapView } from './useMapView.js';
 
 /**
  * MAP-633: the player's own floor opens close to them, once: when its drawing is read and the game says
- * where they are. A floor they walk onto opens too, while the view is still the Map's own; another
- * place's map, a floor picked by hand and cells asked for from a list are left as they are.
+ * where they are. A floor they walk onto opens too; another place's map, a floor picked by hand and cells
+ * asked for from a list are left as they are.
  */
 export function useCloseStart(
     p: Pick<MapPanelProps, 'gameId' | 'locationId' | 'viewing' | 'cellFocus' | 'gameState'>,
@@ -26,7 +26,7 @@ export function useCloseStart(
     useEffect(() => {
         /* a place left before it was ready counts: back from it, this one opens again */
         if (visiting || last.current?.place !== place) last.current = null;
-        /* back from another floor it opens again, while the view is still the Map's */
+        /* back from another floor it opens again (MapCamera.openFloor leaves a view somebody changed) */
         else if (!own && last.current) last.current.floor = null;
         if (visiting || !ready) return;
         if (last.current?.floor === floor) return;

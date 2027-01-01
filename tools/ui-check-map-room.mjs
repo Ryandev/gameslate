@@ -73,6 +73,10 @@ const boxes = page =>
         };
     });
 
+/* MAP-633: the demo floors open whole, but for the one whose drawing names a room: 120 of its 1000
+ * units wide, which a phone on its side draws under the 40 px that read */
+const opensCloser = (game, size) => game === 'ship-of-harkinian' && size === 'phone on its side';
+
 /** One press takes a Map that opened closer back to the whole of it (MAP-633). */
 async function showWhole(page) {
     if ((await page.locator(RESET).count()) === 0) return;
@@ -213,11 +217,12 @@ export async function checkMapRoom({ browser, engine, game, url, ready, expect }
             await page.waitForSelector('.map-landmark', { state: 'attached', timeout: 15000 });
             await page.waitForTimeout(500);
             const at = `${engine}, ${size}`;
-            /* MAP-633: a demo floor's drawing names no rooms too small to read, so none opens closer */
+            /* MAP-633 */
+            const closer = (await page.locator(RESET).count()) > 0;
             expect(
                 game,
-                (await page.locator(RESET).count()) === 0,
-                `MAP-633: ${at}: the floor did not open whole`,
+                closer === opensCloser(game, size),
+                `MAP-633: ${at}: the floor opened ${closer ? 'closer, not whole' : 'whole, not closer'}`,
             );
             await showWhole(page);
             const problems = roomProblems(await boxes(page));

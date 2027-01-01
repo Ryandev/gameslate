@@ -1,5 +1,6 @@
 import { useId, useMemo, useRef } from 'react';
 import { layerViewBox } from '@mabelguide/sdk';
+import { isSharedFloor } from '../session/sharedLayers.js';
 import { useArrivalFloor } from './arrivalFloor.js';
 import { useOwnFloor } from '../hooks/useSharedFloorFollow.js';
 import { withOwnPlaceOpening } from './openPlace.js';
@@ -155,10 +156,12 @@ function useArrivals(
     routing: ReturnType<typeof useMapRouting>,
 ) {
     const { activeLayer } = layer;
-    /* the player's press of Follow outlasts the panel */
+    v.camera.levelIsKept = p.viewing === undefined && !isSharedFloor(activeLayer);
+    /* the player's press of Follow and their level outlast the panel */
     if (p.followMemo) {
         forgetOtherGamesPress(p.followMemo, p.gameId);
         v.camera.followPress = p.followMemo.press;
+        v.camera.chosenLevel = p.followMemo.level;
     }
     useFocusOnArrival({ ...p, ...v, ...routing, activeLayer, layers: p.mapConfig.layers });
     useMapCellFocus(p, layer, v);
