@@ -151,7 +151,10 @@
   a network failure is shown with the key (and anything shaped like a key) taken out, before a long
   one is cut, so no part of a key is left at the cut.
   _(the maintainer, 2026-12-12)_
-- **SETTINGS-29** The page may reach https only at the four fixed-address providers; http stays
+- **SETTINGS-29** The web app refuses an https address for a server of the player's own, and the four
+  fixed-address providers are the https origins the page names; the browser's policy itself also lets
+  an https address through, because its `http:` source covers https too, and no policy can name the
+  local network's addresses (decided 2026-12-12, and kept). http stays
   open for a server of the player's own on the local network, which only the PC's own page
   (plain http on loopback) can reach: a phone or tablet's page is on https since 2026-12-18, and
   a browser lets an https page call no plain-http server (PAIRING-38). It runs only its own
