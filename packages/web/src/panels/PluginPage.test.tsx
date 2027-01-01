@@ -338,7 +338,10 @@ describe('known plugins (#36)', () => {
                         index: {
                             version: '0.159.0',
                             sha256: 'd'.repeat(64),
-                            wants: [{ key: 'memory:x', label: "Read X's memory while it runs" }],
+                            wants: [
+                                { key: 'memory:x', label: "Read X's memory while it runs" },
+                                { key: 'files:["~/G","*"]', label: 'Read every file in ~/G' },
+                            ],
                             blocked: null,
                         },
                     }),
@@ -349,7 +352,9 @@ describe('known plugins (#36)', () => {
         expect(r.text()).toContain('Update to 0.159.0');
         expect(r.text()).toContain("Read X's memory while it runs");
         await clickAsync(r.button('Allow and update'));
-        expect(a.installKnown).toHaveBeenCalledWith(plugin.id, 'd'.repeat(64));
+        expect(a.installKnown).toHaveBeenCalledWith(plugin.id, 'd'.repeat(64), [
+            'files:["~/G","*"]',
+        ]);
     });
 
     it('SETTINGS-97: a refused update to the pin shows its reason at the plugin', async () => {
@@ -519,7 +524,7 @@ describe('a plugin page: plugins added by URL', () => {
         expect(r.text()).toContain("Read Game B's memory while it runs");
         expect(r.text()).not.toContain('Installs itself');
         r.click(r.button('Allow and update'));
-        expect(a.update).toHaveBeenCalledWith('idtech1', 'b'.repeat(64));
+        expect(a.update).toHaveBeenCalledWith('idtech1', 'b'.repeat(64), []);
     });
 
     /* Review fix: a version the daemon won't install by itself was shown as installing itself */
