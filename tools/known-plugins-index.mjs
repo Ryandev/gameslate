@@ -31,6 +31,7 @@ export function indexText(lock, manifestOf) {
             url: pin.url,
             sha256: pin.sha256,
             manifest,
+            ...(pin.withdrawn ? { withdrawn: pin.withdrawn } : {}),
         };
     });
     return `${JSON.stringify({ plugins }, null, 4)}\n`;

@@ -3,6 +3,8 @@ import type { DaemonPaths } from '../config/daemon-paths.js';
 import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folders.js';
 import { hiddenAtStart } from '../install/install-start.js';
 import { readInstallState } from '../install/install-state.js';
+import { KNOWN_PLUGINS } from '../install/known-plugins.js';
+import { withdrawnLoad } from '../install/withdrawn.js';
 import { loadPlugins, type LoadedPlugins, type LoadOptions } from '../plugins/loader.js';
 import type { SessionDoor } from '../plugins/plugin-opener.js';
 import type { problemsFor } from '../problems/daemon-problems.js';
@@ -24,6 +26,22 @@ function savedHidden(paths: DaemonPaths): ReadonlySet<string> {
          * damaged and refuses changes, so the daemon still starts */
         console.error(`[plugins] ${e instanceof Error ? e.message : String(e)}`);
         return new Set();
+    }
+}
+
+/** The copies the index takes back, from the install record (PLUGINS-99). A damaged record takes
+ * none back here; the daemon's cog reports it (PluginInstaller.damaged). */
+function withdrawnAtStart(paths: DaemonPaths): NonNullable<LoadOptions['isWithdrawn']> {
+    try {
+        return withdrawnLoad(
+            readInstallState(paths.installedRoot),
+            paths.installedRoot,
+            KNOWN_PLUGINS,
+        );
+    } catch (e) {
+        /* Recovered: unreadable install state takes none back here, as savedHidden does */
+        console.error(`[plugins] ${e instanceof Error ? e.message : String(e)}`);
+        return () => false;
     }
 }
 
@@ -53,6 +71,7 @@ export async function loadAtStart(start: StartLoad): Promise<LoadedPlugins> {
         log: pluginLogFor(sub, line => console.error(line)),
         onProblem: problems.add,
         isHidden: await hiddenAtStart(sub, paths, savedHidden(paths)),
+        isWithdrawn: withdrawnAtStart(paths),
         gameFolders: await startingFolders(sub),
         ...devLoad(dev),
     });
