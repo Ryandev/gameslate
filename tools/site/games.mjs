@@ -1,19 +1,21 @@
 /*
  * The site's games (docs/specs/site.md, SITE-10, 11, 24): which are listed, under which system, with
- * how many stars, and what was checked, all from tools/site/support.json by the sdk's own rules. The
+ * how many stars, and what was checked, all from the plugins' support data by the sdk's own rules. The
  * one table kept by hand is what no record says yet: the system a plugin's games are for, what they
  * run in, and where to get that. A record's own name for a game wins over it.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { needsNext } from './reach.mjs';
 import { FEATURE_LIST, supportGroups, supportStars, worksWhere } from './sdk.mjs';
 
 const DAEMON = path.resolve(import.meta.dirname, '../../packages/daemon/src');
 const json = file => JSON.parse(fs.readFileSync(path.join(DAEMON, file), 'utf8'));
-/* every build of the pinned plugins' manifests, by its id: the program's name says its system */
+/* every build of the pinned plugins' manifests, by its id: the program's name says its system. A plugin's
+ * own newest release brings its programs with it (SITE-52) */
 const MANIFEST_BUILDS = new Map(
     Object.values(json('install/known-plugins.json').plugins).flatMap(p =>
-        p.manifest.games.flatMap(g => g.builds.map(b => [b.id, b])),
+        p.manifest.games.flatMap(g => (g.builds ?? []).map(b => [b.id, b])),
     ),
 );
 /* the core's own list of the PC programs it reads on Windows */
@@ -99,6 +101,24 @@ const PC_GAME = {
     },
 };
 
+/* an address's own words for a link: the core's tables', then what the Mabel on offer brings. A plugin's
+ * release can name one of these, never another address or other words (SITE-56) */
+const OWN_LINKS = [
+    ...Object.values(EMULATORS).map(e => e.links),
+    ...Object.values(PORTS),
+    ...Object.values(PC_GAME).map(g => g.links ?? []),
+].flat();
+function linksOf(support, game) {
+    const brought = (support.brings ?? support.plugins)
+        .flatMap(p => p.games.flatMap(g => g.links ?? []))
+        .map(l => [l.label, l.url]);
+    const known = [...OWN_LINKS, ...brought];
+    return (game.links ?? []).flatMap(({ url }) => {
+        const own = known.find(([, at]) => at === url);
+        return own ? [own] : [];
+    });
+}
+
 /* What each `verification` says, in the player's words (memory-offsets.md, "What each verification
  * label means"): played by a person, or run and checked against the screen by an agent. */
 const TESTED = {
@@ -110,7 +130,7 @@ const TESTED = {
     unit_only: ['off', 'Untested'],
 };
 /** The verifications that mean a run of the build was checked against its screen: what a Windows mark
- * rests on. Every game a release carries is on the list, checked or not (SITE-10). */
+ * rests on. Every game of a plugin is on the list, checked or not (SITE-10). */
 export const CHECKED_ON_SCREEN = ['live_played', 'live_route', 'tas_verified', 'shared_save'];
 
 /* how the records write where a build runs: "(Linux x64)", or ", Windows (not run)" */
@@ -120,9 +140,12 @@ const systemOf = build => {
     const on = ON.exec(build.label);
     return on?.[1] ?? on?.[2] ?? 'Linux';
 };
-/* the app opens a program on Windows only when it was run and checked there */
+/* the app opens a program on Windows only when it was run and checked there, and is on its own list: a
+ * plugin's release can't add to that */
 const runsOnWindows = build =>
-    systemOf(build) === 'Windows' && CHECKED_ON_SCREEN.includes(build.verification);
+    systemOf(build) === 'Windows' &&
+    CHECKED_ON_SCREEN.includes(build.verification) &&
+    WINDOWS_BUILDS.has(build.id);
 
 /* a build as the table shows it: its version without the system in brackets, or a checksum */
 const buildRow = (build, runsIn) => {
@@ -178,27 +201,32 @@ const windowsRow = (entry, readsEmulators) => {
 };
 
 /** Whether its one way onto Linux is a Windows program, which Proton runs (SITE-48). */
-const throughProton = builds => {
+const throughProton = (builds, programs = []) => {
     const where = worksWhere(
-        builds.flatMap(b => MANIFEST_BUILDS.get(b.id) ?? []),
+        builds.flatMap(b => programs.find(p => p.id === b.id) ?? MANIFEST_BUILDS.get(b.id) ?? []),
         id => WINDOWS_BUILDS.has(id),
     );
     return where !== undefined && where.includes('proton') && !where.includes('linux');
 };
 
-function entryOf(game, { system, runsIn, title, builds, links }, readsEmulators) {
+function entryOf(
+    { support, plugin, game, readsEmulators },
+    { system, runsIn, title, builds, links },
+) {
     const record = recordOf(game);
+    const slug = slugOf(title);
+    if (!slug) throw new Error(`${game.gameId}: its name gives its page no address`);
+    const named = linksOf(support, game);
     const entry = {
-        slug: slugOf(title),
+        slug,
+        plugin: plugin.id,
         gameId: game.gameId,
         title,
         gameTitle: game.displayName ?? game.title,
         system,
         runsIn,
         emulator: runsIn in EMULATORS,
-        links: game.links
-            ? game.links.map(l => [l.label, l.url])
-            : (links ?? EMULATORS[runsIn]?.links ?? PORTS[runsIn]),
+        links: named.length > 0 ? named : (links ?? EMULATORS[runsIn]?.links ?? PORTS[runsIn]),
         stars: supportStars(record).stars,
         groups: supportGroups(record),
         played: builds.some(b => b.verification === 'live_played'),
@@ -207,13 +235,15 @@ function entryOf(game, { system, runsIn, title, builds, links }, readsEmulators)
     const missing = windowsRow(entry, readsEmulators);
     if (missing) entry.rows.push(missing);
     entry.windows = missing?.tested ?? (builds.some(runsOnWindows) ? 'In testing' : 'Missing');
-    entry.proton = throughProton(builds);
+    entry.proton = throughProton(builds, plugin.programs);
+    entry.needsNext = needsNext(support, { plugin, game, builds });
     return entry;
 }
 
 /* a plugin's game as the list has it: once, or, for a PC port that also reads the cartridge, once
  * for each system */
-function entriesOf(plugin, game, readsEmulators) {
+function entriesOf(of) {
+    const { plugin, game } = of;
     const name = game.displayName ?? game.title;
     const pc = PC_GAME[game.gameId];
     if (!pc) {
@@ -221,35 +251,63 @@ function entriesOf(plugin, game, readsEmulators) {
         if (!where)
             throw new Error(`${game.gameId}: tools/site/games.mjs does not say what it runs in`);
         const [system, runsIn] = where;
-        return [
-            entryOf(game, { system, runsIn, title: name, builds: game.builds }, readsEmulators),
-        ];
+        return [entryOf(of, { system, runsIn, title: name, builds: game.builds })];
     }
     const port = game.builds.filter(b => !IN_EMULATOR.test(b.label));
     const cartridge = game.builds.filter(b => IN_EMULATOR.test(b.label));
     const entries = [
-        entryOf(
-            game,
-            {
-                system: 'PC',
-                runsIn: pc.runsIn,
-                title: pc.title ?? name,
-                builds: port,
-                links: pc.links,
-            },
-            readsEmulators,
-        ),
+        entryOf(of, {
+            system: 'PC',
+            runsIn: pc.runsIn,
+            title: pc.title ?? name,
+            builds: port,
+            links: pc.links,
+        }),
     ];
     if (cartridge.length > 0) {
         if (!pc.console)
             throw new Error(`${game.gameId}: tools/site/games.mjs does not say its console`);
         const [system, runsIn] = pc.console;
-        entries.push(
-            entryOf(game, { system, runsIn, title: name, builds: cartridge }, readsEmulators),
-        );
+        entries.push(entryOf(of, { system, runsIn, title: name, builds: cartridge }));
     }
     return entries;
 }
+
+/* Each page at an address of its own. An address the Mabel on offer brings is held by the game that has it there,
+ * whatever another plugin's game is called since. Of two games of one name on two consoles, the later has its
+ * console's name after it; `clash` is two that one console has, `holds` whether the first is the address's own */
+function placed(entries, held) {
+    const holds = e => {
+        const own = held.get(e.slug);
+        return own !== undefined && own.gameId === e.gameId && own.system === e.system;
+    };
+    const at = new Map();
+    const takenBy = e => {
+        const own = held.get(e.slug);
+        return at.get(e.slug) ?? (own && own.plugin !== e.plugin ? own : undefined);
+    };
+    for (const entry of [...entries.filter(holds), ...entries.filter(e => !holds(e))]) {
+        const other = takenBy(entry);
+        if (other && other.system !== entry.system) entry.slug += `-${slugOf(entry.system)}`;
+        const first = takenBy(entry);
+        if (first) return { at, clash: { first, second: entry, holds: holds(first) } };
+        at.set(entry.slug, entry);
+    }
+    return { at };
+}
+
+function addressed(support, { readsEmulators }) {
+    const entriesIn = plugins =>
+        plugins.flatMap(p =>
+            p.games.flatMap(g => entriesOf({ support, plugin: p, game: g, readsEmulators })),
+        );
+    const held = placed(entriesIn(support.brings ?? []), new Map()).at;
+    const entries = entriesIn(support.plugins);
+    return { entries, clash: placed(entries, held).clash };
+}
+
+/** The first two games that can't both have a page, or undefined. */
+export const clashIn = (support, app) => addressed(support, app).clash;
 
 const gamesIn = entries => new Set(entries.map(e => e.gameId)).size;
 
@@ -257,29 +315,35 @@ const gamesIn = entries => new Set(entries.map(e => e.gameId)).size;
 export const readOn = ({ windows, proton }) =>
     `${windows === 'Missing' ? '' : 'Windows and '}Linux${proton ? ', through Proton' : ''}`;
 
-/** The list: `systems` with their entries, most stars first, and `count`, each game once. */
-export function siteGames(support, { readsEmulators }) {
-    const entries = support.plugins.flatMap(p =>
-        p.games.flatMap(g => entriesOf(p, g, readsEmulators)),
-    );
+/** The list: `systems` with their entries, most stars first, `count`, each game once, and `today`, those of
+ * them that the Mabel on offer brings (SITE-53). */
+export function siteGames(support, app) {
+    const { entries, clash } = addressed(support, app);
+    if (clash) throw new Error(`two games have the address games/${clash.second.slug}/`);
     const systems = SYSTEMS.map(system => ({
         system,
         entries: entries
             .filter(e => e.system === system)
             .sort((a, b) => b.stars - a.stars || a.title.localeCompare(b.title)),
     })).filter(s => s.entries.length > 0);
-    return { systems, entries, count: gamesIn(entries) };
+    const today = gamesIn(entries.filter(e => e.needsNext !== 'all'));
+    return { systems, entries, count: gamesIn(entries), today };
 }
 
-/** The PC games Windows reads, each with its versions: the builds a record says ran there and were checked. */
+/** The PC games Windows reads, each with its versions: the builds a record says ran there and were checked,
+ * in the Mabel that is out. */
 export function windowsPcGames(support) {
     return support.plugins
-        .flatMap(p => p.games)
-        .map(g => ({
+        .flatMap(p => p.games.map(g => ({ p, g })))
+        .map(({ p, g }) => ({
             name: PC_GAME[g.gameId]?.title ?? g.title,
             gameId: g.gameId,
             versions: g.builds
-                .filter(runsOnWindows)
+                .filter(
+                    b =>
+                        runsOnWindows(b) &&
+                        needsNext(support, { plugin: p, game: g, builds: [b] }) !== 'all',
+                )
                 .map(b => /(\d+(?:\.\d+)+)/.exec(b.label)?.[1])
                 .filter(Boolean),
         }))

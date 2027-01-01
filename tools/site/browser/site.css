@@ -838,6 +838,18 @@ details[open] > summary .chev {
     width: 17px;
     height: 17px;
 }
+.sys li .next {
+    display: block;
+    margin-top: 5px;
+    color: var(--soft);
+    font-size: 15px;
+    font-style: normal;
+    line-height: 1.25;
+}
+.game .next {
+    margin: 0 0 4px;
+    font-weight: 700;
+}
 .sys li a:hover span:first-child {
     color: var(--acc-text);
 }

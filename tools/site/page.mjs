@@ -7,7 +7,7 @@
  */
 import { getPopup } from './get.mjs';
 import { icon } from './icons.mjs';
-import { gamePath, scene } from './game-page.mjs';
+import { NEEDS_NEXT, gamePath, scene } from './game-page.mjs';
 import { TAB_PICTURES } from './tab-pictures.mjs';
 import { readOn, siteGames, windowsReads } from './games.mjs';
 import {
@@ -130,7 +130,9 @@ const gameRow = e =>
         e,
     )
         .map(s => icon(s, 'os'))
-        .join('')}</small></div>${stars(e.stars)}</a></li>`;
+        .join(
+            '',
+        )}</small>${e.needsNext === 'all' ? `<em class="next">${esc(NEEDS_NEXT)}</em>` : ''}</div>${stars(e.stars)}</a></li>`;
 
 /* hidden until systems.js can act on a press (SITE-49) */
 const PICK = `<div class="pick" role="group" aria-label="Which games" hidden><button type="button" data-system="" aria-pressed="true">All</button><button type="button" data-system="windows" aria-pressed="false">${icon('windows', 'os')}Windows</button><button type="button" data-system="linux" aria-pressed="false">${icon('linux', 'os')}Linux</button></div>`;

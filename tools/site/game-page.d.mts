@@ -1,5 +1,6 @@
 import type { GameEntry } from './games.mjs';
 import type { GamePictures, Picture } from './pictures.mjs';
+export const NEEDS_NEXT: string;
 export function gamePath(entry: GameEntry): string;
 export function scene(
     up: string,

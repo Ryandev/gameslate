@@ -101,11 +101,15 @@ ${p('Press <b>Build maps</b> and keep playing. The place you’re in comes first
 ${p('Pressed <b>Not now</b>? Open Settings, then <b>Supported games</b>, and pick your game.')}`,
 });
 
-/* sources: the support data (SITE-10) */
-const games = ({ count, systems }) => ({
+/* sources: the support data (SITE-10), and what the Mabel on offer brings of it (SITE-53) */
+const howMany = ({ count, today }) =>
+    today < count
+        ? `${today} today, and ${count - today} more with the next ${NAME}`
+        : `${count} so far`;
+const games = ({ count, today, systems }) => ({
     id: 'games',
     q: 'Which games work?',
-    a: `${p(`${count} so far, for ${esc(inWords(systems.map(s => s.system)))}. ${link('../#games', 'See the list')}.`)}
+    a: `${p(`${howMany({ count, today })}, for ${esc(inWords(systems.map(s => s.system)))}. ${link('../#games', 'See the list')}.`)}
 ${p('Tap a game there to see what you get, which version you need and how it was tested. Other versions may not work.')}
 ${p(`Yours isn’t there? ${link(DISCORD_URL, 'Vote for it on Discord')}.`)}`,
 });
