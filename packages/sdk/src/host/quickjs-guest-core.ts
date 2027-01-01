@@ -13,7 +13,7 @@ import {
 import { GuestGrowth } from './guest-growth.js';
 import { isHostStack, thrownParts } from './guest-throws.js';
 import { guestWasm } from './guest-wasm.js';
-import { engineStopped, watched } from './load-watch.js';
+import { engineStopped, watched, type CallTime } from './load-watch.js';
 import { WasmInstances, workedMs, type WasmSetup } from './wasm-core.js';
 import { guard } from '../guard.js';
 
@@ -196,9 +196,10 @@ export class QuickJsGuest {
     /* The one door to the guest: `run` may run its code, for the budget's time and no longer. */
     private within<T>(what: string, budget: CallBudget, run: () => T): T {
         const isLoad = budget === 'load';
-        const wallMs = isLoad ? this.opts.limits.loadWallMs : budget;
+        const { loadMs, loadWallMs } = this.opts.limits;
+        const [wallMs, workMs] = isLoad ? [loadWallMs, loadMs] : [budget, budget];
         const isWatched = isLoad || this.opts.watchCalls === true;
-        const timed = isWatched ? () => this.watched(what, wallMs, run) : run;
+        const timed = isWatched ? () => this.watched(what, { wallMs, workMs }, run) : run;
         this.isWithin = true;
         this.isLoading = isLoad;
         try {
@@ -418,12 +419,12 @@ export class QuickJsGuest {
 
     /* `run`, a load or a watched call, ended from outside once it is past its time and the grace. Inside
      * `growth.during`: code stopped this way runs no `finally` of its own. */
-    private watched<T>(what: string, wallMs: number, run: () => T): T {
+    private watched<T>(what: string, time: CallTime, run: () => T): T {
         if (this.opts.now) return run();
         /* the words of a call the engine interrupted */
         const stopped = () =>
             new PluginFault(`${this.opts.name}: ${what}: interrupted`, 'over-time');
-        return watched(this.quickJs, wallMs, run, stopped);
+        return watched(this.quickJs, time, run, stopped);
     }
 
     private guestError(what: string, error: QuickJSHandle): PluginFault {

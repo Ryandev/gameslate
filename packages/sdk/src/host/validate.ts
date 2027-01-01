@@ -216,8 +216,11 @@ export function newNameSdkProblems(
         );
 }
 
+const QUOTES = ['"', "'", '`'];
+
 /** Live code that names one of the plugin's WebAssembly modules, which it can't call (PLUGINLOAD-36): found by
- * the module's file name, since a call may come only once a game is read. */
+ * the module's file name as a whole string, as a call gives it, since a call may come only once a game is
+ * read. A name within other words, or within another file's name, calls nothing. */
 export function liveModuleProblems(
     dir: string,
     manifest: Pick<PluginManifest, 'code' | 'games' | 'wasm'>,
@@ -226,7 +229,7 @@ export function liveModuleProblems(
     return [...files].flatMap(file => {
         const code = fs.readFileSync(path.join(dir, file), 'utf8');
         return (manifest.wasm ?? [])
-            .filter(module => code.includes(module.file))
+            .filter(({ file: name }) => QUOTES.some(quote => code.includes(quote + name + quote)))
             .map(
                 module =>
                     `${file} names ${module.file}, and live code runs no WebAssembly module: call it in the asset code and keep what it makes as an asset, or do this work in the live code itself`,

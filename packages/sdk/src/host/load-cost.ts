@@ -145,7 +145,7 @@ export function loadCosts(
             run =>
                 watched(
                     quickJs,
-                    loadWallMs,
+                    { wallMs: loadWallMs, workMs: loadWallMs },
                     run,
                     () => new PluginFault(`${manifest.id}: loading: interrupted`, 'over-time'),
                 ),

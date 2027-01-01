@@ -8,6 +8,7 @@ import { SourceFactsShape, type SandboxDescription } from '../sandbox-protocol.j
 import { PinCategorySchema } from '../catalogue/pin-categories.js';
 import { describedProblem, factsProblem } from './described-problem.js';
 import { loadWasm } from './load-wasm.js';
+import { engineStopped } from './load-watch.js';
 import { PluginSandbox, type PluginLimits } from './live-sandbox.js';
 import { pinnedFile, textOf, type ReadFile } from './pinned-file.js';
 import type { ProblemRecord } from '../problems.js';
@@ -23,6 +24,8 @@ export interface OpenedGame {
     gameId: string;
     /** the plugin's module for this game alone: its one pack and its sources */
     live: PluginModule;
+    /** its engine was stopped halfway through a plugin's code, so it runs nothing more (PLUGINLOAD-32) */
+    isStopped: () => boolean;
     /** frees the game's sandbox */
     dispose: () => void;
 }
@@ -122,7 +125,12 @@ export function openGame(
             sandbox.dispose();
             return problem;
         }
-        return { gameId, live: sandbox.module(description), dispose: () => sandbox.dispose() };
+        return {
+            gameId,
+            live: sandbox.module(description),
+            isStopped: () => engineStopped(quickJs),
+            dispose: () => sandbox.dispose(),
+        };
     } catch (e) {
         sandbox.dispose();
         throw e;

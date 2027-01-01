@@ -1,11 +1,11 @@
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { guardNotNull, isPluginByGame, type GamePack, type PluginManifest } from '@mabelguide/sdk';
-import { EngineStops } from './engine-stops.js';
 import { GameHolds } from './game-holds.js';
 import { CLOSE_AFTER_MS, entryKey, keyOf } from './opener-keys.js';
 import type { GameMemory, PluginSession, SwitchedOff } from '@mabelguide/sdk/plugin';
 import {
     engineStopped,
+    EngineStops,
     LIVE_ENGINE_MAX_BYTES,
     loadQuickJs,
     openPluginLive,
@@ -85,7 +85,7 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
     private readonly limits = new Map<string, PluginLimits>();
     private readonly failures: OpenFailures;
     private readonly holds = new GameHolds((pluginId, gameId) => this.keyNow(pluginId, gameId));
-    private readonly stops = new EngineStops();
+    private readonly stops = new EngineStops(CLOSE_AFTER_MS);
     private readonly clock: OpenClock;
     private asked = 0;
     private readonly collection: QuietCollection;
@@ -164,6 +164,7 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
     }
 
     holdForGame(pluginId: string, gameId: string): () => void {
+        this.stops.beingRead(this.keyNow(pluginId, gameId));
         return this.hold(pluginId, gameId, key => this.stops.gameOver(key));
     }
 
@@ -200,6 +201,7 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
             if (next.sandboxes.get(entry.manifest.id) !== entry.loadSandbox)
                 this.retire(key, entry);
         this.failures.kept(next.sandboxes);
+        this.stops.reloaded(new Set(next.sandboxes.values()));
         this.engineDropped();
     }
 
@@ -317,7 +319,7 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
                 }),
             );
             if (typeof live === 'string') return { reason: live, ranOut: false };
-            return { ...live, isStopped: () => engineStopped(engine) };
+            return { ...live, engine };
         } catch (e) {
             /* Reported: the open fails with its kind, which the reader shows as a game it can't read
              * now, and the PC's log says why. */
@@ -395,19 +397,18 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
             return run();
         } finally {
             entry.busy--;
-            if (entry.live?.isStopped()) this.stopped(entry);
+            const engine = entry.live?.engine;
+            if (engine && engineStopped(engine)) this.stopped(entry, engine);
             if (entry.busy === 0 && entry.closeWanted) this.closeWhenIdle(entry);
         }
     }
 
     /* A call was ended from outside, and its engine with it: the plugin is opened again, in another, when
-     * it is next asked for, once in a game (PLUGINLOAD-32). */
-    private stopped(entry: Entry): void {
-        const { id } = entry.manifest;
-        const staysOff = this.stops.note(entry.key, this.clock.now());
-        this.deps.log(
-            `[plugins] ${id}: stopped past its time; ${staysOff ? 'off until its game is started again' : 'restarting once'}`,
-        );
+     * it is next asked for, once in a game if its code had run on (PLUGINLOAD-32). */
+    private stopped(entry: Entry, engine: QuickJSWASMModule): void {
+        const { key, loadSandbox: load } = entry;
+        const plugin = { name: entry.manifest.id, key, load, engine };
+        this.deps.log(this.stops.stopped(plugin, this.clock.now()));
         entry.state = 'closing';
         this.forget(entry);
         this.engineDropped();
@@ -423,7 +424,7 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
     }
 
     private wrapSession(entry: Entry, session: PluginSession): PluginSession {
-        this.stops.sessionMade(entry.key);
+        this.stops.beingRead(entry.key);
         this.cancel(entry);
         return entrySession(entry, session, {
             inCall: run => this.inCall(entry, run),

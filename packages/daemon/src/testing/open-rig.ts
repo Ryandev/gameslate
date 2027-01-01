@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import { Bytes, SDK_API, type GameState } from '@mabelguide/sdk';
+import { Bytes, LIVE_FILES_SDK, SDK_API, type GameState } from '@mabelguide/sdk';
 import type { GameMemory } from '@mabelguide/sdk/plugin';
 import { LIVE_ENGINE_MAX_BYTES, loadQuickJs } from '@mabelguide/sdk/host';
 import { posixHost } from '../game-folders/folder-host.js';
@@ -66,20 +66,20 @@ const rigPack = (id: string) => ({
     },
 });
 
+const rigSource = (gameId: string, hint?: string) => ({
+    gameId,
+    stateSchemaVersion: 2,
+    capabilities: [],
+    supportedBuildIds: [],
+    executableHints: hint ? [hint] : [],
+});
+
 /** The live code of a plugin of one game, which reads one byte of memory in `createSession`. */
 export function rigLiveCode(id: string, game: string, code: RigCode = {}): string {
     const description = {
         id,
         packs: code.views === undefined ? [] : [rigPack(game)],
-        sources: [
-            {
-                gameId: game,
-                stateSchemaVersion: 2,
-                capabilities: [],
-                supportedBuildIds: [],
-                executableHints: code.hint ? [code.hint] : [],
-            },
-        ],
+        sources: [rigSource(game, code.hint)],
     };
     const pollBody = code.poll ?? `return JSON.stringify(${JSON.stringify(RIG_STATE)});`;
     return `${code.top ?? ''}
@@ -138,6 +138,36 @@ export function writeRigPlugin(
         fs.writeFileSync(path.join(dir, file), bytes);
     fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
     return dir;
+}
+
+/** Writes a plugin by game under `root`: a file for each game, whose code has `views`. */
+export function writeRigByGame(root: string, id: string, games: Record<string, RigCode>): void {
+    const dir = path.join(root, id);
+    fs.mkdirSync(dir, { recursive: true });
+    const manifest = {
+        id,
+        name: 'Demo',
+        version: '1.0.0',
+        sdkApi: SDK_API,
+        minSdk: LIVE_FILES_SDK,
+        testedWith: ['9.9.9'],
+        games: Object.entries(games).map(([game, code]) => {
+            const live = rigLiveCode(id, game, code);
+            fs.writeFileSync(path.join(dir, `${game}.js`), live);
+            return {
+                id: game,
+                title: game,
+                builds: [],
+                live: {
+                    file: `${game}.js`,
+                    sha256: sha(live),
+                    sources: [rigSource(game, code.hint)],
+                    pinCategories: [],
+                },
+            };
+        }),
+    };
+    fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
 }
 
 export const newRigRoot = (): string => fs.mkdtempSync(path.join(os.tmpdir(), 'gs-open-rig-'));
