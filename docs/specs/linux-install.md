@@ -118,7 +118,8 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   missing; the installer, the QR printer, the command, the unit, the entry in
   Steam (`gs-steam-entry`, `gs-steam-entry.mjs`), `LICENSE`, `THIRD_PARTY_NOTICES.md` and every
   console launcher in `bin/` (`bin/<name>-mabel`: LINUXINSTALL-42) (all of which are installed or run) equal the tag's copies; any other
-  file the installer never reads is `README.md` or `PLUGIN-EXCEPTION.md`; any other is refused.
+  file the installer never reads is `README.md` or `PLUGIN-EXCEPTION.md`; any other has only the
+  tarball's signed entry to vouch for it (LINUXINSTALL-58).
 - **LINUXINSTALL-08** Only when every check has passed does the installer inside the tarball run,
   with the checked Node folder; its exit code is the install's.
 - **LINUXINSTALL-09** The installer needs no administrator rights and writes only under the home
@@ -151,8 +152,8 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   beyond reading and downloading are `systemctl --user`'s; it never calls `sysctl`, `sudo` or writes
   `/proc` or `/etc`.
 - **LINUXINSTALL-16** The release's tarball carries `install-release.sh` and `print-address.mjs`
-  (`tools/package-release.mjs`), and the verifier knows every file the tarball can hold: a file added
-  to the release list without the verifier fails a test.
+  (`tools/package-release.mjs`), and the verifier knows every file this release's tarball can hold: a file
+  added to the release list without the verifier fails a test.
 - **LINUXINSTALL-17** `deploy/linux/node-pin` is the Linux Node of `deploy/windows/node.json`:
   one pin, two files, held equal by a test.
 - **LINUXINSTALL-18** `deploy/linux/print-address.mjs` is exactly what
@@ -252,7 +253,7 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   `tarball` (`name` `mabel-X.Y.Z.tar.gz`, `url` the release's download address for it, `size`,
   `sha256`) and `notes` (the tag's). Its signature is the release key's under a kind of its own
   (`mabel-linux-manifest-v1`), so it never verifies as the Windows manifest or the statement,
-  nor they as it, and the updater never takes it. The release job builds it beside the manifest,
+  nor they as it, and the Windows updater never takes it. The release job builds it beside the manifest,
   the vouch job compares its name, size and sha256 with the tarball (as it does the zip), the one
   signing step signs both (no new key, secret or permission), and publish needs both files.
   `verify-release.mjs` refuses a release with no entry, one signed by another key or kind, one for
@@ -303,7 +304,8 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   never a list in the installer: a launcher added to the release is installed with no change to
   the script. Each is a tag copy (LINUXINSTALL-07), fetched by the stub like `deploy/mabel`:
   a test fails when a launcher `tools/package-release.mjs` puts in `bin/` is missing from the
-  verifier's copies or the stub's fetch list. (the lead, #1120)
+  verifier's copies or the stub's fetch list. An install line older than a launcher fetched no copy of it:
+  then the tarball's signed entry vouches for it alone (LINUXINSTALL-58). (the lead, #1120)
 - **LINUXINSTALL-43** A launcher is handled with the command's care (LINUXINSTALL-09, 33): made
   ready beside its place and renamed over it, the old kept until the restart works and put back
   with the command when the new version doesn't answer or the swap fails (a launcher that wasn't
@@ -439,36 +441,36 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
 
 ### What a release's tarball may hold
 
-- _LINUXINSTALL-58 (not built: #1436) A release may hold files an older updater, or an older install line,
+- **LINUXINSTALL-58** A release may hold files an older updater, or an older install line,
   doesn't know. Once the tarball's size and sha256 are the signed entry's (LINUXINSTALL-20), any plain file
   and folder in it is accepted. Refused are a link, a special file, a name that leaves the folder,
   and a second top folder. A file the tag or the Windows manifest also vouches for must still equal it
   (LINUXINSTALL-07). Tested with the install line of the last release, kept as a fixture, and a release
-  holding files it never heard of._
-- _LINUXINSTALL-59 (not built: #1436) The tarball holds `node-pin`, so the signature covers which Node
+  holding files it never heard of.
+- **LINUXINSTALL-59** The tarball holds `node-pin`, so the signature covers which Node
   is installed. The updater downloads Node only when that sha256 differs from the installed one's, and
-  unpacks it only when the download matches. A tarball with no readable `node-pin` is refused._
+  unpacks it only when the download matches. A tarball with no readable `node-pin` is refused.
 
 ### The updater (`mabel.mjs apply-update`, `packages/daemon/src/updates/`)
 
-- _LINUXINSTALL-60 (not built: #1436) The checks are the installed Mabel's, never the new release's: its
+- **LINUXINSTALL-60** The checks are the installed Mabel's, never the new release's: its
   built-in root key, its statement floor (UPDATES-35), its redirect rules and size limits (UPDATES-10,
   29 to 34). In order: the statement, the signed Linux entry, the version, the tarball's size and sha256,
   then what it holds. A wrong signature, a changed file, an older statement and a version below the
   installed one are each refused; the installed version is "up to date". Nothing of the release runs before
-  all of them passed._
-- _LINUXINSTALL-61 (not built: #1436) It works in one fixed folder, `~/.local/share/mabel/update/`, which
-  the boxed-in Mabel can't write, and empties its downloads there at each start and end, so a loop of requests
-  can't fill the disk. It writes nowhere Mabel can write, and reads nothing Mabel wrote._
-- _LINUXINSTALL-62 (not built: #1436) It keeps its own record of the newest key statement (UPDATES-13) in
+  all of them passed.
+- **LINUXINSTALL-61** It works in one fixed folder, `~/.local/share/mabel/update/`, which
+  the boxed-in Mabel can't write, and empties its downloads (`work/`) there at each start and end, so a loop of requests
+  can't fill the disk. It writes nowhere Mabel can write, and reads nothing Mabel wrote.
+- **LINUXINSTALL-62** It keeps its own record of the newest key statement (UPDATES-13) in
   that folder, never Mabel's. A record there that can't be read stops every update and is said,
-  never reset._
-- _LINUXINSTALL-63 (not built: #1436) A version that was put back is remembered there. The switch doesn't
-  try it, or an older one, again; a tap does, and a newer version installs as usual._
-- _LINUXINSTALL-64 (not built: #1436) The switch never updates under a game: after the download and the
+  never reset.
+- **LINUXINSTALL-63** A version that was put back is remembered there. The switch doesn't
+  try it, or an older one, again; a tap does, and a newer version installs as usual.
+- **LINUXINSTALL-64** The switch never updates under a game: after the download and the
   checks, just before the installer runs, the updater asks the running Mabel whether a game is being
-  read. If one is, or Mabel doesn't answer, nothing is installed. A tap installs at once (UPDATES-15)._
-- _LINUXINSTALL-65 (not built: #1436) How it went is one file, `result.json` in that folder, replaced whole.
+  read. If one is, or Mabel doesn't answer, nothing is installed. A tap installs at once (UPDATES-15).
+- **LINUXINSTALL-65** How it went is one file, `result.json` in that folder, replaced whole.
   Its words are a closed list, and nothing a download said is in it:
 
   | Field | What |
@@ -492,13 +494,14 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   | `failed` | `reason`: `unreachable`, `disk`, `busy` (another install runs), `no-answer` (the switch asked and Mabel didn't say whether a game is read), `internal` | it couldn't finish; nothing was installed |
   | `off` | `reason`: `no-key`, `record-unreadable`, `not-a-release` (LINUXINSTALL-69) | this install can't update itself |
 
-  A `working` left by a stop is closed by the unit at the next login or the next request._
+  A `working` left by a stop is closed by the unit at the next login or the next request.
 
 ### The units (`deploy/linux/mabel-update.service`, `mabel-update.path`)
 
-- _LINUXINSTALL-66 (not built: #1436) A request is an empty file in Mabel's runtime folder (`%t/mabel/`,
-  which goes when Mabel stops): `update-now` or `update-when-idle`, and no other. The unit removes both
-  before anything else, whatever they are, and never reads one. With both there, it is a tap._
+- **LINUXINSTALL-66** A request is an empty file in Mabel's runtime folder (`%t/mabel/`,
+  which goes when Mabel stops): `update-now` or `update-when-idle`, and no other. The updater removes
+  both before anything else, without opening or following one, and with both there it is a tap. A folder
+  there with something in it is left alone, and nothing is installed.
 - _LINUXINSTALL-67 (not built: #1436) `mabel-update.service` runs only what is installed, as the player, with
   `NoNewPrivileges=yes`, `UMask=0077` and the variables that could change what runs, or where it
   downloads from, unset. It claims no file box. Downloads have time limits, the swap has none. It names no

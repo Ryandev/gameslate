@@ -42,6 +42,7 @@ import {
     newPc,
     listing,
     decodeQr,
+    read,
     server,
 } from './linux-install-rig.js';
 
@@ -747,11 +748,6 @@ describe('verify-release.mjs', () => {
             "web/extra.js isn't in the signed manifest",
         ],
         [
-            'a plugin folder added (the release holds none, PLUGINS-69)',
-            (f: string) => write(path.join(f, 'plugins/n64/live.js'), 'x'),
-            "plugins/n64/live.js is a file this release shouldn't hold",
-        ],
-        [
             'a signed file removed',
             (f: string) => fs.rmSync(path.join(f, 'web/assets/app.js')),
             'is missing web/assets/app.js',
@@ -797,9 +793,14 @@ describe('verify-release.mjs', () => {
             'is missing install-release.sh',
         ],
         [
-            'an unknown file added',
-            (f: string) => write(path.join(f, 'run-me.sh'), 'x'),
-            "run-me.sh is a file this release shouldn't hold",
+            'the Node pin changed',
+            (f: string) => write(path.join(f, 'node-pin'), 'v1.0.0 x y'),
+            "node-pin isn't the copy",
+        ],
+        [
+            'the Node pin removed',
+            (f: string) => fs.rmSync(path.join(f, 'node-pin')),
+            'is missing node-pin',
         ],
         [
             'a link added',
@@ -858,6 +859,29 @@ describe('verify-release.mjs', () => {
         expect(() => check(built)).toThrow('not just mabel-1.2.3/');
     });
 
+    it('LINUXINSTALL-58: the install line of the last release takes a release holding files it never heard of', async () => {
+        const withNews = build('2.0.0', {
+            tree: folder => {
+                write(path.join(folder, 'something-of-2030/new.bin'), 'x');
+                write(path.join(folder, 'new-at-the-top.mjs'), 'x');
+            },
+        });
+        expect(() =>
+            verifyRelease({
+                ...withNews.dirs,
+                rootText: withNews.rootText,
+                tag: 'v2.0.0',
+                nowMs: NOW,
+            }),
+        ).not.toThrow();
+        server.publish(withNews);
+        const pc = newPc(server);
+        const line = read(REPO, 'tests/fixtures/install-line-2.6.0.sh').toString();
+        const run = await pc.run({}, [], line);
+        expect(run.code, run.err).toBe(0);
+        expect(read(pc.home, '.local/share/mabel/.mabel-version').toString()).toBe('2.0.0\n');
+    });
+
     it('LINUXINSTALL-07: files only Windows has, in the manifest, are ignored', () => {
         expect(() => check(build(VERSION))).not.toThrow();
     });
@@ -868,7 +892,7 @@ describe('verify-release.mjs', () => {
             expect(classify(rel), to).not.toBeNull();
         }
         expect(RELEASE_FILES.map(([, to]) => to)).toEqual(
-            expect.arrayContaining(['install-release.sh', 'print-address.mjs']),
+            expect.arrayContaining(['install-release.sh', 'print-address.mjs', 'node-pin']),
         );
         for (const rel of Object.keys(TAG_COPIES)) expect(classify(rel)).toBe('tag');
         expect(classify('anything-else.sh')).toBeNull();

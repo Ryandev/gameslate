@@ -24,6 +24,7 @@ export function newKey(): TestKey {
 const LABELS = {
     statement: 'mabel-release-key-v1',
     manifest: 'mabel-update-manifest-v1',
+    linuxManifest: 'mabel-linux-manifest-v1',
     pluginList: 'mabel-plugin-list-v1',
 };
 

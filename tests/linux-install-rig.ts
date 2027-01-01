@@ -9,6 +9,7 @@ import zlib from 'node:zlib';
 import jsQR from 'jsqr';
 import { afterEach, beforeAll, beforeEach } from 'vitest';
 import { RELEASE_FILES } from '../tools/package-release.mjs';
+import { packReproducibleTarGz } from '../tools/reproducible-tar.mjs';
 import { publicKeyText, signFile, statementText } from '../tools/update-signing.mjs';
 
 /*
@@ -101,6 +102,8 @@ export interface Tamper {
     tagStatement?: string;
     /** a Node tarball of other bytes than the one every release in this test pins */
     newNode?: boolean;
+    /** packed as the release's own tool packs it, which is what the updater opens */
+    packedAsReleased?: boolean;
     /** other text for a console launcher, the same in the release and its tag */
     launchers?: Record<string, string>;
 }
@@ -205,6 +208,12 @@ export function build(version: string, changes: Tamper = {}): Built {
     fs.cpSync(path.join(REPO, 'deploy/mabel.service'), path.join(folder, 'mabel.service'));
     fs.cpSync(path.join(LINUX, 'install-release.sh'), path.join(folder, 'install-release.sh'));
     fs.cpSync(path.join(LINUX, 'print-address.mjs'), path.join(folder, 'print-address.mjs'));
+    /* Node: a script that says its version and runs this test's own Node. One tarball per test, so
+     * every release built in it pins the same bytes (the fake nodejs.org serves one file). */
+    if (tamper.newNode === true) nodeTarball = fakeNodeTarball(base, version);
+    else nodeTarball ??= fakeNodeTarball(base);
+    const pin = `${NODE_VERSION} ${NODE_FILE} ${tamper.nodePinSha ?? sha256(nodeTarball)}\n`;
+    write(path.join(folder, 'node-pin'), pin);
 
     /* the manifest: the Windows zip's own list, so it also names files only Windows has */
     const files = [
@@ -240,7 +249,11 @@ export function build(version: string, changes: Tamper = {}): Built {
     execFileSync('tar', ['-czf', tarball, '-C', stage, `mabel-${version}`], {
         env: { ...process.env, COPYFILE_DISABLE: '1' },
     });
-    const tarballBytes = tamper.tarballBytes ?? read(tarball);
+    const packed = () =>
+        tamper.packedAsReleased === true
+            ? packReproducibleTarGz(stage, `mabel-${version}`)
+            : read(tarball);
+    const tarballBytes = tamper.tarballBytes ?? packed();
     const downloads = new Map<string, Buffer>([
         [`mabel-${version}.tar.gz`, tarballBytes],
         [
@@ -262,22 +275,13 @@ export function build(version: string, changes: Tamper = {}): Built {
         downloads.set(name, bytes);
     });
 
-    /* Node: a script that says its version and runs this test's own Node. One tarball per test, so
-     * every release built in it pins the same bytes (the fake nodejs.org serves one file). */
-    if (tamper.newNode === true) nodeTarball = fakeNodeTarball(base, version);
-    else nodeTarball ??= fakeNodeTarball(base);
     const rootText = `${JSON.stringify({ publicKey: publicKeyText(rootKey) })}\n`;
     const rawDir = path.join(base, 'raw');
     const tagFiles = new Map<string, Buffer>([
         ['deploy/linux/verify-release.mjs', read(LINUX, 'verify-release.mjs')],
         ['deploy/linux/install-release.sh', read(LINUX, 'install-release.sh')],
         ['deploy/linux/print-address.mjs', read(LINUX, 'print-address.mjs')],
-        [
-            'deploy/linux/node-pin',
-            Buffer.from(
-                `${NODE_VERSION} ${NODE_FILE} ${tamper.nodePinSha ?? sha256(nodeTarball)}\n`,
-            ),
-        ],
+        ['deploy/linux/node-pin', Buffer.from(pin)],
         ['deploy/update-keys/root.json', Buffer.from(rootText)],
         ['deploy/mabel.service', read(REPO, 'deploy/mabel.service')],
         ['deploy/mabel', read(REPO, 'deploy/mabel')],
