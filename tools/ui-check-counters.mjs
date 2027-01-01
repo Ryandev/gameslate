@@ -6,6 +6,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contrast } from './css-colour.mjs';
+import { reach, reachedBy } from './demo-reach.mjs';
 
 /* the demo's screenshot folder (ui-check-demo.mjs) */
 const OUT_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '.harness');
@@ -34,8 +35,6 @@ const CARDS = [
         shot: '-items-tappable',
     },
 ];
-/* pages that showed each kind of card this run: none means the check held nothing */
-const reached = Object.fromEntries(CARDS.map(c => [c.kind, 0]));
 
 /* marks the first card matching `selector` with a count shown (not the unread mark) and its
  * label row; false when the page has none */
@@ -218,7 +217,7 @@ function checkPackReason(m, { game, at, what, expect }) {
 /** Checks a Pack error and its reason on each kind of card the page shows. */
 async function checkCard(page, { kind, what, card, shot }, { game, at, expect }) {
     if (!(await page.evaluate(markCard, card))) return;
-    reached[kind]++;
+    reach('counters', kind);
     try {
         const top = await page.evaluate(measureTopGap);
         /* ITEMS-46 */
@@ -269,7 +268,7 @@ export async function checkCounterRow(page, ctx) {
 /** The run's failures for each kind of card no page showed (a run over some games is excused). */
 export function counterRowUnreached(onlyGames) {
     if (onlyGames) return [];
-    return CARDS.filter(c => reached[c.kind] === 0).map(
+    return CARDS.filter(c => !reachedBy('counters').has(c.kind)).map(
         c => `ui-check-counters reached no card like ${c.what} in any demo game`,
     );
 }

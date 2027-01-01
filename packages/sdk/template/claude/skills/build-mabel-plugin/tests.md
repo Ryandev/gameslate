@@ -537,6 +537,14 @@ Read before you write the plugin's tests.
   turns. "Grow more blue Pikmin" passed every test, though what was short has no Onion to grow it (Pikmin 2, 2026-12-31).
 - **After a change to what every game does at load, measure processor time too,** the versions taking turns: the counted steps don't see time
   spent inside one built-in call (2026-12-31).
+- **A puzzle's hint is played by the puzzle's own scripts, from the state the game leaves it in.** Four chests that flip each other begin with two open;
+  guessed as all shut, a right hint looked wrong (Final Fantasy VIII, 2027-01-01).
+- **Two lists of ours that agree prove nothing.** One hand wrote the needs and their test: one need was missing and one wrong. Run the game's script for every value of the byte
+  it asks about, and compare each part of a row: one test held only the ids, and passed with a wrong place beside a right one (Final Fantasy VIII, 2027-01-01).
+- **A made-up state breaks one thing at a time.** One fight's end cleared the enemies and the party together, so no test saw enemies stay on the Map
+  (Breath of Fire IV, 2026-12-31).
+- **"Nobody you have met yet" is a promise:** hold it to the list of enemies the app shows, not to the disc's table. Five pages could never have kept it
+  (Final Fantasy VIII, 2027-01-01).
 - **A count is run over every pinned pack, and its odd results read, before it is trusted.** One passed its tests while it took "may be told
   early" for "hidden", and stopped on 22 of 74 packs, whose conditions have names no made-up pack used (2027-01-01).
 - **Ask the game's own routine, not a table the test wrote.** Calling the cartridge's routine for a hit, for every enemy and class of harm, found two
