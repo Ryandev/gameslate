@@ -208,6 +208,7 @@ named, and its part starts over. A new check that must meet something in some ga
 check (`check-and-commit --remote`) has no parts to keep: run it again. **A pass is final only when nothing
 more can be heard of it**: a wait a check leaves on a WebKit page is heard when the page closes, so a part
 that ends with one open gets its pass at the end. A new check closes its pages, or its part is never kept.
+A promise left with no page open can't be seen, and its part is kept: a check never leaves one.
 
 The approved screenshots (`tests/ui-baselines/`, Chromium) match on the PC as here: the web app
 carries its own fonts. Never approve new baselines from a PC run to get round a difference; say so
