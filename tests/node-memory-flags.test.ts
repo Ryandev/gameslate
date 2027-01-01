@@ -41,18 +41,31 @@ describe('the cap on V8’s new-object space (MEMORY-01)', () => {
     });
 
     it('MEMORY-01: the flag really caps the space the running Node holds', () => {
-        const held = (flag: string[]) =>
+        /*
+         * The least of several readings, each after more new objects: on a busy machine V8 goes over
+         * the cap for a moment while it collects (on the gaming PC, 1,200 runs ten at a time: 81 with a
+         * reading of 12.5 to 20.5 MB under a cap of 8, each with its other reading within it).
+         */
+        const script = `
+            const kept = [], held = [];
+            const look = () => {
+                for (let i = 0; i < 4e5; i++) kept.push({ i });
+                const space = require('v8').getHeapSpaceStatistics().find(s => s.space_name === 'new_space');
+                held.push(space.space_size);
+                if (held.length < 8) setTimeout(look, 5);
+                else console.log(Math.min(...held));
+            };
+            look();`;
+        const leastHeld = (flag: string[]) =>
             Number(
-                execFileSync(
-                    process.execPath,
-                    [
-                        ...flag,
-                        '-e',
-                        "const a=[];for(let i=0;i<2e6;i++)a.push({i});console.log(require('v8').getHeapSpaceStatistics().find(s=>s.space_name==='new_space').space_size)",
-                    ],
-                    { encoding: 'utf8', cwd: os.tmpdir() },
-                ),
+                execFileSync(process.execPath, [...flag, '-e', script], {
+                    encoding: 'utf8',
+                    cwd: os.tmpdir(),
+                }),
             );
-        expect(held([FLAG])).toBeLessThanOrEqual(2 * MB * 1048576);
+        const cap = 2 * MB * 1048576;
+        expect(leastHeld([FLAG])).toBeLessThanOrEqual(cap);
+        /* and it is the flag that holds it there */
+        expect(leastHeld([])).toBeGreaterThan(cap);
     });
 });
