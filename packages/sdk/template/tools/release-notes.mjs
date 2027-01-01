@@ -22,6 +22,8 @@ const LABELS = [
 ];
 /* names are game or area ids, or paths: none holds a space, so the first ": " ends them */
 const LEFT_OUT = /^Left out: ([\w./-]+(?:, [\w./-]+)*): (.+)$/;
+/* a game whose disc or cartridge tests skipped, and why that is all right (RELPAGE-19) */
+const NOT_RUN = /^Not run: ([\w./-]+(?:, [\w./-]+)*): (.+)$/;
 
 /* a line indented under another carries it on; one over the limit is kept to its first
  * characters and marked, so no pattern reads it and nothing builds up (RELPAGE-05) */
@@ -56,6 +58,8 @@ function readLine(notes, text) {
         return notes.sections.at(-1).bullets.push(bullet[1].trim());
     const left = LEFT_OUT.exec(text);
     if (left) return notes.leftOut.push({ names: left[1].split(', '), why: left[2] });
+    const skipped = NOT_RUN.exec(text);
+    if (skipped) return notes.notRun.push({ names: skipped[1].split(', '), why: skipped[2] });
     return undefined;
 }
 
@@ -69,7 +73,7 @@ export function parseNotes(text) {
     if (first?.long) throw tooLong(first.at);
     const title = /^# (.+)$/.exec(first?.text ?? '');
     if (!title) throw new Error('the notes start with "# <what is new in one line>"');
-    const notes = { title: title[1].trim(), sections: [], leftOut: [] };
+    const notes = { title: title[1].trim(), sections: [], leftOut: [], notRun: [] };
     for (const { text: line, at, long } of lines) {
         if (long) throw tooLong(at);
         const label = LABELS.find(([, shape]) => shape.test(line));
@@ -81,7 +85,7 @@ export function parseNotes(text) {
             throw new Error(
                 `line ${at} is no part of the notes: "${line}". They hold "# title", "Do this ` +
                     'first: …", "## <game>" with "- …" under it, "Nothing you\'ll notice: …", ' +
-                    '"Left out: <game id or path, …>: <why>" and "Lessons: …"',
+                    '"Left out: <game id or path, …>: <why>", "Not run: <game id, …>: <why>" and "Lessons: …"',
             );
     }
     return notes;

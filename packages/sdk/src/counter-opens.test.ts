@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Catalogue, CatalogueCounter, CollectibleSet } from './catalogue/catalogue.js';
 import { checkCatalogue } from './catalogue/catalogue.js';
-import { findCounterChecklist, progressCountProblems } from './counter-opens.js';
+import {
+    findCounterChecklist,
+    listReachLine,
+    progressCountProblems,
+    reachableListIds,
+    unreachableListProblems,
+} from './counter-opens.js';
 
 const set = (id: string, counter?: string): CollectibleSet => ({
     id,
@@ -114,6 +120,78 @@ describe('checkCatalogue on opens (ITEMS-41)', () => {
             [{ ...set('rooms'), entries: [{ id: 'a', name: 'A', when: { has: 'nope' } }] }],
         );
         expect(checkCatalogue(cat)).toEqual(['collectibles rooms/a.when: unknown item "nope"']);
+    });
+});
+
+describe('a list nobody can open (ITEMS-103)', () => {
+    const rowOpening = (id: string, checklist: string): CollectibleSet => ({
+        ...set(id),
+        entries: [{ id: 'r', name: 'R', opens: { checklist } }],
+    });
+    const drawn = (counters: CatalogueCounter[], sets: CollectibleSet[]): Catalogue =>
+        catalogue(counters, sets);
+
+    it('ITEMS-103: names a list no counter Inventory draws opens', () => {
+        const cat = drawn([{ id: 'c', label: 'C' }], [set('shards'), set('rooms', 'c')]);
+        expect(unreachableListProblems(cat)).toEqual([expect.stringContaining('"shards"')]);
+        expect([...reachableListIds(cat)]).toEqual(['rooms']);
+    });
+
+    it('ITEMS-103: a list reached by a counter drawn in the counter row is not named', () => {
+        const cat: Catalogue = {
+            ...catalogue([{ id: 'c', label: 'C' }], [set('keys', 'c')]),
+            inventoryLayouts: [],
+            counterRow: [{ kind: 'count', counter: 'c' }],
+        };
+        expect(unreachableListProblems(cat)).toEqual([]);
+    });
+
+    it('ITEMS-103: a counter Inventory does not draw opens nothing', () => {
+        const cat: Catalogue = {
+            ...catalogue([{ id: 'c', label: 'C' }], [set('keys', 'c')]),
+            inventoryLayouts: [],
+        };
+        expect(unreachableListProblems(cat)).toEqual([expect.stringContaining('"keys"')]);
+    });
+
+    it('ITEMS-103: a list reached by a counter that names it with opens is not named', () => {
+        const cat = drawn(
+            [{ id: 'c', label: 'C', opens: { checklist: 'badges' } }],
+            [set('badges')],
+        );
+        expect(unreachableListProblems(cat)).toEqual([]);
+    });
+
+    it('ITEMS-103: a list reached by a row of a reached list, as far as it goes', () => {
+        const cat = drawn(
+            [{ id: 'c', label: 'C', opens: { checklist: 'a' } }],
+            [rowOpening('a', 'b'), rowOpening('b', 'c2'), set('c2'), set('lonely')],
+        );
+        expect([...reachableListIds(cat)].sort()).toEqual(['a', 'b', 'c2']);
+        expect(unreachableListProblems(cat)).toEqual([expect.stringContaining('"lonely"')]);
+    });
+
+    it('ITEMS-103: a row of a list nobody can open opens nothing, so both lists are named', () => {
+        const cat = drawn([{ id: 'c', label: 'C' }], [rowOpening('x', 'y'), set('y')]);
+        expect(unreachableListProblems(cat)).toHaveLength(2);
+    });
+
+    it('ITEMS-103: rows that open each other in a loop end', () => {
+        const cat = drawn(
+            [{ id: 'c', label: 'C', opens: { checklist: 'a' } }],
+            [rowOpening('a', 'b'), rowOpening('b', 'a')],
+        );
+        expect(unreachableListProblems(cat)).toEqual([]);
+    });
+
+    it('ITEMS-103: says how many lists it looked at, and that a game has none', () => {
+        const cat = drawn(
+            [{ id: 'c', label: 'C', opens: { checklist: 'a' } }],
+            [set('a'), set('b')],
+        );
+        expect(listReachLine(cat)).toBe('2 lists, 1 can be opened');
+        expect(listReachLine(drawn([], []))).toBe('no lists');
+        expect(listReachLine(drawn([], [set('a')]))).toBe('1 list, 0 can be opened');
     });
 });
 

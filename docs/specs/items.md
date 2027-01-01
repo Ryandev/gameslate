@@ -428,3 +428,13 @@
   divider, what it is for, notes), at least 10 px lie between the line and what follows it; a facts
   list that ends in Needs, or with nothing after it, gets no extra room. _(#780;
   tools/ui-check-dropped-by.mjs)_
+- **ITEMS-103** Every list of things to find (`collectibles`) can be opened: by a counter that an Inventory
+  layout draws (a `counters` layout or the counter row: the counter's `opens`, else the set naming it as its
+  `counter`), or by a row of a list that can be opened (`opens`, followed through as far as it goes). A
+  list nobody can open is named by `unreachableListProblems`, and `mabel-plugin validate` prints it as a
+  warning until `UNREACHABLE_LISTS_REFUSED` is switched on, which waits until no pinned plugin has one.
+  `validate` also says, for each game, how many lists it looked at and how many can be opened, and
+  "no lists" for a game with none. _(#1403: Pikmin 2's treasures were released twice with nothing that
+  opened them; seven more lists in other pinned plugins were reported)_
+- **ITEMS-104** A game's `missions.collectibles` mark counts only lists that can be opened (ITEMS-103): a
+  game whose every list is out of reach counts none. _(#1403)_

@@ -1,22 +1,22 @@
-import {
-    Bytes,
-    MonoAnswerSchema,
-    SandboxInputFilesSchema,
-    SandboxMemoryInfoSchema,
-    packToData,
-    packViewsFor,
-    type GamePack,
-    type GameState,
-    type AssetOutput,
-    type AssetOutputWire,
-    type InputFile,
-    type MissionLabels,
-    type SandboxAssetsGuestApi,
-    type SandboxAssetsHostApi,
-    type SandboxDescription,
-    type SandboxGuestApi,
-    type SandboxHostApi,
-    type SandboxMemoryInfo,
+/* Values come from leaf modules that hold no schema, never from the index: a schema in the guest's
+ * reach takes zod into every plugin's live.js (TEMPLATE-31). Types may come from anywhere. */
+import { Bytes } from '../bytes.js';
+import { packToData, packViewsFor } from '../pack/pack-code.js';
+import { readMonoAnswer } from './mono-answer-read.js';
+import { readSandboxInputFiles, readSandboxMemoryInfo } from './sandbox-answers-read.js';
+import type {
+    GamePack,
+    GameState,
+    AssetOutput,
+    AssetOutputWire,
+    InputFile,
+    MissionLabels,
+    SandboxAssetsGuestApi,
+    SandboxAssetsHostApi,
+    SandboxDescription,
+    SandboxGuestApi,
+    SandboxHostApi,
+    SandboxMemoryInfo,
 } from '../index.js';
 import type {
     AssetExtractor,
@@ -112,8 +112,7 @@ function memoryFor(host: SandboxHostApi, handle: number, info: SandboxMemoryInfo
         }),
         ...(findMono && {
             mono: {
-                find: query =>
-                    MonoAnswerSchema.parse(JSON.parse(findMono(handle, JSON.stringify(query)))),
+                find: query => readMonoAnswer(JSON.parse(findMono(handle, JSON.stringify(query)))),
             },
         }),
     };
@@ -201,7 +200,7 @@ export function exposeToHost(plugin: PluginModule): void {
         createSession: (gameId, handle, memoryInfo) => {
             const host = globalThis.__gsHost;
             guard(host, 'the core gave no memory capability');
-            const info = SandboxMemoryInfoSchema.parse(JSON.parse(memoryInfo));
+            const info = readSandboxMemoryInfo(JSON.parse(memoryInfo));
             const session = source(gameId, info.buildId).createSession(
                 memoryFor(host, handle, info),
             );
@@ -250,7 +249,7 @@ function assetsHost(): SandboxAssetsHostApi {
 const inputs = new Map<string, InputFile>();
 
 function inputFiles(host: SandboxAssetsHostApi, json: string): InputFile[] {
-    const files = SandboxInputFilesSchema.parse(JSON.parse(json));
+    const files = readSandboxInputFiles(JSON.parse(json));
     return files.map(f => {
         const key = JSON.stringify([f.handle, f.name, f.size]);
         const known = inputs.get(key);

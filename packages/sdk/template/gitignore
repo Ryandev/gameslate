@@ -15,3 +15,6 @@ release/
 verify/*.png
 # guides and saves read for fact-checking, and drafts built from them: local only (data-licensing.md)
 private/
+# what the check's disc and cartridge tests did on this machine (tools/gated-tests.mjs): the report names paths
+.gated-tests.json
+.gated-tests.report.json

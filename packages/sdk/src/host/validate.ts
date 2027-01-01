@@ -4,7 +4,13 @@ import { compareVersions } from '../plugin-package/permissions.js';
 import { programSystems } from '../plugin-package/program-system.js';
 import type { GamePlugin } from '../plugin/contract.js';
 import { repeatedCountWarnings } from '../count-repeats.js';
-import { PROGRESS_COUNTS_REFUSED, progressCountProblems } from '../counter-opens.js';
+import {
+    listReachLine,
+    PROGRESS_COUNTS_REFUSED,
+    progressCountProblems,
+    UNREACHABLE_LISTS_REFUSED,
+    unreachableListProblems,
+} from '../counter-opens.js';
 import { inspectPlugin, readPluginManifest, type InspectedPlugin } from './inspect.js';
 import { loadQuickJs } from './quickjs-guest.js';
 import type { WasmFile } from './wasm-host.js';
@@ -36,6 +42,8 @@ export async function validatePlugin(
         now?: () => number;
         /** a count that opens nothing is a problem, not a warning (ITEMS-80); default PROGRESS_COUNTS_REFUSED */
         refuseProgressCounts?: boolean;
+        /** a list nobody can open is a problem, not a warning (ITEMS-103); default UNREACHABLE_LISTS_REFUSED */
+        refuseUnreachableLists?: boolean;
     },
 ): Promise<Validation> {
     const read = readPluginManifest(builtDir);
@@ -54,8 +62,10 @@ export async function validatePlugin(
         const countProblems = live.packs.flatMap(p =>
             progressCountProblems(p.catalogue).map(w => `${p.id}: ${w}`),
         );
+        const lists = listChecks(live.packs, opts.refuseUnreachableLists);
         const problems = [
             ...(refuseCounts ? countProblems.map(w => `design rule 12: ${w}`) : []),
+            ...lists.problems,
             ...mapDataProblems(builtDir, result),
             ...registryHintWhenProblems(builtDir, registryGames, live.packs, manifest.minSdk).map(
                 p => `hint: ${p}`,
@@ -71,6 +81,7 @@ export async function validatePlugin(
                 `  sources: ${sources.join(', ') || 'none'}`,
                 `  assets:  ${assets?.games.join(', ') || 'none'}`,
                 `  registry: ${registryGames.join(', ') || 'none'}`,
+                ...lists.summary,
                 ...warnings.map(w => `  warning: ${w}`),
                 ...singleSystemProgramWarnings(live.sources).map(w => `  warning: ${w}`),
                 ...live.packs.flatMap(p =>
@@ -79,12 +90,31 @@ export async function validatePlugin(
                     ),
                 ),
                 ...(refuseCounts ? [] : countProblems.map(w => `  warning: ${w} (design rule 12)`)),
+                ...lists.warnings,
             ],
             problems,
         };
     } finally {
         result.dispose();
     }
+}
+
+/**
+ * What `validate` says of each game's lists (ITEMS-103): a line of how many it looked at, and each
+ * list nobody can open as a warning, or as a problem once the refusal is on.
+ */
+function listChecks(
+    packs: ReadonlyArray<Pick<PackData, 'id' | 'catalogue'>>,
+    refuse = UNREACHABLE_LISTS_REFUSED,
+): { summary: string[]; problems: string[]; warnings: string[] } {
+    const found = packs.flatMap(p =>
+        unreachableListProblems(p.catalogue).map(w => `${p.id}: ${w}`),
+    );
+    return {
+        summary: packs.map(p => `  lists:   ${p.id}: ${listReachLine(p.catalogue)}`),
+        problems: refuse ? found.map(w => `lists: ${w}`) : [],
+        warnings: refuse ? [] : found.map(w => `  warning: ${w} (ITEMS-103)`),
+    };
 }
 
 /**

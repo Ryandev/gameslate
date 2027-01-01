@@ -5,6 +5,7 @@ import type { ManualSection } from '../ref-manual.js';
 import type { Features } from './support-features-schema.js';
 import { APP_GIVES_IDS } from './support-features.js';
 import { slotItemIds } from '../catalogue/catalogue.js';
+import { reachableListIds } from '../counter-opens.js';
 import { collectReferences, evaluate, type Condition } from '../condition.js';
 import { resolveNamedConditions } from '../catalogue/resolve-named-conditions.js';
 import type { GameState } from '../types.js';
@@ -395,7 +396,7 @@ export function countedMarks(input: CountInput): CountedMarks {
         ...itemMarks(cat),
         'missions.main': mainMissions(input),
         'missions.side': present(cat.missions.some(m => m.group === 'side')),
-        'missions.collectibles': present(cat.collectibles.length > 0),
+        'missions.collectibles': present(reachableListIds(cat).size > 0),
         ...missionMarks(cat),
         ...refMarks(cat),
         'chat.knowsYourGame': knowsYourGame(input),
