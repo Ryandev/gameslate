@@ -256,13 +256,13 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   "Keep Mabel up to date" ticked and leaves no `updates-start-off`; started with nothing pressed,
   updates are on for Mabel and its plugins, and still are after a restart. Run again, unticked or not,
   Setup writes no such file, and Mabel's record of the switch stays byte for byte, on or off. A first
-  install with the box unticked leaves the file, empty, and a second Setup leaves it there; updates are
-  off for both, after a restart too. Switched on, they stay on with the file still there. The uninstall
-  removes it. Installed again unticked after updates were on, they are off for both, though a silent
-  uninstall keeps the plugins' older answer: the box is the last thing that person said. Before the
-  unticked first install the run also removes the player's own folders, so that it is a first one. Until
-  Mabel's own updater looks for the file (#1316), updates that are on after an unticked install are a
-  warning; then they fail the run.
+  install with the box unticked leaves the file, empty, and a second Setup leaves it there, unticked
+  again or not; updates are off for both, after a restart too. Switched on in Settings, they stay on
+  with the file still there, and after one more unticked Setup: a saved answer wins (UPDATES-08). The
+  uninstall removes the file. Installed again unticked after updates were on, they are off for both,
+  though a silent uninstall keeps the plugins' older answer: the box is the last thing that person said.
+  Before the unticked first install the run also removes the player's own folders, so that it is a first
+  one.
 
 - **WINDOWS-33** Setup's own pages, pressed by an account in "Users" alone, made on the machine for the
   run. Plainly: Install, then Finish with "Run Mabel now" on the page, and Mabel answers and runs as

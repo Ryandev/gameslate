@@ -16,13 +16,6 @@ const VERSION = '999.0.1';
 const TASK = 'keepupdated';
 const UNTICKED = `/MERGETASKS=!${TASK}`;
 
-/* Mabel's own updater doesn't look for updates-start-off yet, and the plugins follow it (the lead,
- * 2027-01-01, #1316). While this is `false`, updates that are on after an unticked install are expected
- * and reported; set it `true` in the change that brings the fix, and the same thing fails the run. */
-const START_OFF_IS_OBEYED = false;
-
-const warn = line => console.log(`::warning title=Windows path::${line}`);
-
 const startsOff = places => path.join(places.app, 'updates-start-off');
 const savedSwitch = places => path.join(places.app, 'update', 'state.json');
 
@@ -57,7 +50,7 @@ async function quit(places) {
 }
 
 /** Saves the switch, quits, runs Setup over it, and starts again: it must be as it was. */
-async function secondSetupKeeps(places, setup, { on, extra }) {
+async function secondSetupKeeps(places, setup, { on, extra, startsOff: fileThere = false }) {
     const when = `a second Setup${extra.length > 0 ? ` with ${extra.join(' ')}` : ''}, updates ${on ? 'on' : 'off'}`;
     await mabel.askMabel('/api/updates/switch', { on });
     await quit(places);
@@ -68,11 +61,10 @@ async function secondSetupKeeps(places, setup, { on, extra }) {
         fs.readFileSync(savedSwitch(places), 'utf8') !== saved
     )
         throw new Error(`${when}: update\\state.json was removed or changed`);
-    expectStartsOff(places, false, when);
+    expectStartsOff(places, fileThere, when);
+    say(`${when}: the switch's record is byte for byte as it was`);
     await start(places);
-    const now = await mabel.askMabel('/api/updates');
-    if (now.on !== on) throw new Error(`${when}: the switch is now ${now.on ? 'on' : 'off'}`);
-    say(`${when}: the switch is still ${on ? 'on' : 'off'}, its record byte for byte as it was`);
+    await expectUpdates(on, when);
 }
 
 /** Settings → Updates as the page is told it, Mabel's own and the plugins', with nothing pressed. */
@@ -81,22 +73,12 @@ async function updatesNow() {
     return { both: on === plugins.on ? on : null, told: `Mabel ${on}, its plugins ${plugins.on}` };
 }
 
-async function expectOn(when) {
+async function expectUpdates(on, when) {
     const { both, told } = await updatesNow();
-    if (both !== true) throw new Error(`${when}: updates should be on for both, but are: ${told}`);
-    say(`${when}: updates are on for both`);
-}
-
-async function expectOff(when) {
-    const { both, told } = await updatesNow();
-    if (both === false) {
-        say(`${when}: updates are off for both`);
-        if (!START_OFF_IS_OBEYED) warn(`${when}: off, so set START_OFF_IS_OBEYED to true`);
-        return;
-    }
-    const problem = `${when}: updates should be off for both, but are on: ${told}`;
-    if (START_OFF_IS_OBEYED) throw new Error(problem);
-    warn(`KNOWN, #1316, ${problem}`);
+    const word = on ? 'on' : 'off';
+    if (both !== on)
+        throw new Error(`${when}: updates should be ${word} for both, but are: ${told}`);
+    say(`${when}: updates are ${word} for both`);
 }
 
 async function restarted(places) {
@@ -118,10 +100,10 @@ async function plainInstall(places, setup) {
     expectTicked(true, 'a plain first install');
     expectStartsOff(places, false, 'a plain first install');
     await start(places);
-    await expectOn('a plain first install, nothing pressed');
+    await expectUpdates(true, 'a plain first install, nothing pressed');
     await steps.pluginsArrive();
     await restarted(places);
-    await expectOn('a plain first install, started again');
+    await expectUpdates(true, 'a plain first install, started again');
     await secondSetupKeeps(places, setup, { on: true, extra: [] });
     await secondSetupKeeps(places, setup, { on: false, extra: [] });
     await secondSetupKeeps(places, setup, { on: true, extra: [UNTICKED] });
@@ -135,7 +117,9 @@ async function untickedAfterOn(places, setup) {
     mabel.installMabel(setup, [UNTICKED]);
     expectStartsOff(places, true, 'installed again, unticked, after updates were on');
     await start(places);
-    await expectOff('installed again, unticked, after updates were on');
+    await expectUpdates(false, 'installed again, unticked, after updates were on');
+    await restarted(places);
+    await expectUpdates(false, 'the same, started again');
     await asIfNeverInstalled(places);
 }
 
@@ -146,14 +130,21 @@ async function untickedInstall(places, setup) {
     mabel.installMabel(setup);
     expectStartsOff(places, true, 'a plain second Setup after it');
     await start(places);
-    await expectOff('an unticked first install, nothing pressed');
+    await expectUpdates(false, 'an unticked first install, nothing pressed');
     await steps.pluginsArrive();
     await restarted(places);
-    await expectOff('an unticked first install, started again');
+    await expectUpdates(false, 'an unticked first install, started again');
+    await quit(places);
+    mabel.installMabel(setup, [UNTICKED]);
+    expectStartsOff(places, true, 'installed over it, unticked again');
+    await start(places);
+    await expectUpdates(false, 'installed over it, unticked again');
     await mabel.askMabel('/api/updates/switch', { on: true });
     await restarted(places);
     expectStartsOff(places, true, 'switched on and started again');
-    await expectOn('switched on after an unticked install, started again');
+    await expectUpdates(true, 'switched on after an unticked install, started again');
+    /* on Windows a saved answer wins over the file, a newer Setup's too (UPDATES-08, INSTALLER-15) */
+    await secondSetupKeeps(places, setup, { on: true, extra: [UNTICKED], startsOff: true });
     await asIfNeverInstalled(places);
 }
 
@@ -168,11 +159,7 @@ async function main(report) {
     await plainInstall(places, setup);
     await untickedAfterOn(places, setup);
     await untickedInstall(places, setup);
-    say(
-        START_OFF_IS_OBEYED
-            ? 'done: updates start as the box said, and a saved answer wins over it'
-            : 'done: Setup does as the box said; Mabel does not yet (the warnings)',
-    );
+    say('done: updates start as the box said, and a saved answer wins over it');
 }
 
 const [report] = process.argv.slice(2);
