@@ -6,11 +6,12 @@ import { posixHost } from '../game-folders/folder-host.js';
 import { manifestOf, UNDER_A_WRAPPER } from '../testing/consent.js';
 import type { ConsentDesk, ExeRead } from './consent-desk.js';
 import { daemonConsent } from './consent-wiring.js';
+import type { ReadProcStat } from './launch-descent.js';
 import { ReadingNow } from './reading-now.js';
 
 /* the real desk as the daemon wires it, given a process table and the program files it may look at */
 function withDesk(
-    table: typeof UNDER_A_WRAPPER,
+    table: { wrappers: typeof UNDER_A_WRAPPER.wrappers; readStat: ReadProcStat },
     read: (pid: number) => ExeRead,
     check: (desk: ConsentDesk) => void,
 ): void {
@@ -103,6 +104,43 @@ describe('SETTINGS-545: a process id the wrapper names is looked at only if it i
                 const [prompt] = desk.stateFor({ canChange: false }).prompts;
                 expect(prompt?.file).toBeNull();
                 expect(prompt?.warnings).toContainEqual({ kind: 'path-unseen' });
+            },
+        );
+    });
+
+    it('SETTINGS-545: a process already gone is looked at as before, so a refresh keeps the File line', () => {
+        const looked: number[] = [];
+        withDesk(
+            { wrappers: UNDER_A_WRAPPER.wrappers, readStat: () => null },
+            pid => {
+                looked.push(pid);
+                return { kind: 'gone' };
+            },
+            desk => {
+                desk.fromWrapper({ gameId: 'g', program: 'soh.exe', pid: 5, buildId: 'b1' });
+                expect(looked).toContain(5);
+            },
+        );
+    });
+
+    it('SETTINGS-545: a process record the kernel would not write leaves the pid unlooked, and the question still comes', () => {
+        const looked: number[] = [];
+        withDesk(
+            {
+                wrappers: UNDER_A_WRAPPER.wrappers,
+                readStat: () => {
+                    throw new Error('malformed stat');
+                },
+            },
+            pid => {
+                looked.push(pid);
+                return { kind: 'path', path: '/home/user/x' };
+            },
+            desk => {
+                desk.fromWrapper({ gameId: 'g', program: 'soh.exe', pid: 5, buildId: 'b1' });
+                const [prompt] = desk.stateFor({ canChange: false }).prompts;
+                expect(prompt?.warnings).toContainEqual({ kind: 'path-unseen' });
+                expect(looked).toEqual([]);
             },
         );
     });

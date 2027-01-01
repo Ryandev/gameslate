@@ -122,7 +122,15 @@ export function daemonConsent(
     } = hooks;
     /* a wrapper in another process namespace sends that namespace's pid, which on the host is some
      * other process: only a pid that descends from a known wrapper is looked at (SETTINGS-545) */
-    const hostPid = (pid: number) => wrapperOf(pid, wrappers(), readStat) !== null;
+    const hostPid = (pid: number) => {
+        try {
+            /* a process already gone has no file to look at: the look says "gone" and the question keeps what it showed (SETTINGS-540) */
+            return readStat(pid) === null || wrapperOf(pid, wrappers(), readStat) !== null;
+        } catch {
+            /* Recovered: a process record the kernel wouldn't write, or a walk too long, proves nothing: the pid is not looked at */
+            return false;
+        }
+    };
     return new ConsentDesk({
         consents: new ReadingConsents(configDir, line => console.error(line)),
         blocks: new ReadingBlocks(configDir, line => console.error(line)),
