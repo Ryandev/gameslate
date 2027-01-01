@@ -97,8 +97,62 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.60.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract.
+`0.5.x` to `0.63.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract.
 
+- **0.63.0** (FILES-45, FILES-46, FILES-47, #1182): a manifest with `minSdk` 0.62.0 or later may not ask for every file of a folder: a `files` pattern whose whole
+  file name is `*` (`*`, `Bin64/*`, and the any-folder form) is refused naming the pattern, and so is a location with neither `files` nor `extensions`. Patterns that
+  name a start or an end (`level*`, `*.pak`) are allowed. A plugin made for an older sdk keeps loading, and its page still puts "every file" first.
+- **0.63.0** (TEMPLATE-27, TEMPLATE-28, #1280): the plugin template carries two more checks: `plugin/caveats.test.ts` (a listed game's README has
+  `## Caveats` with entries before `## Limitations`, or the line "Every value read was seen on screen.", never both, and the markers "(untested)",
+  "(not seen)" and "(no run)", or a bullet starting "not seen" or "no run", stand nowhere else) and `plugin/marks-held.test.ts` with `plugin/marks-held.ts`
+  and `plugin/held-marks.ts` (every step, mission, chest list and Ref or item-guide entry that ticks is named, by kind and id such as `mission:<id>`, by what
+  the game's own disc or cartridge test holds). A new repo's README ships `## Caveats` with its one value "(untested)": the "seen" line is for a person to write after looking. Older games stand on a list in the repo's own `plugin/held-marks.ts` (`GAMES_WITHOUT_CAVEATS`, `MARKS_NOT_HELD_YET`), empty in a new repo, so a sync never touches them.
+- **0.63.0** (SUPPORT-38 to SUPPORT-41, #1284): `countedMarks` counts the marks a pack alone can settle (`markForShare`: 80% is `yes`, 10% is `partial`), and `compareWithCount` holds a record to them.
+  A record that marks `yes` where the pack shows only `partial` fails, naming the id, for the six ids the check already compared (`items.carried`, `missions.main`, `missions.side`, `missions.collectibles`, `missions.timeline`, `chat.suggestions`): fewer than three suggested questions, or a walkthrough with no main missions, is `partial`.
+  Eighteen more ids are counted, and a mismatch there is a note on the check's result (`notes`), not a problem. `APP_GIVES_IDS` lists what the app marks `yes` in every game (`map.follow` and `map.notes`; a game's file says whether its map turns).
+- **0.63.0** (SUPPORT-11, SUPPORT-24, SUPPORT-30 to SUPPORT-37, #1284): a feature is worth its group's weight over all
+  the group's features, and one a game lacks (`na`) leaves the total with nothing scaled up, so a record
+  with `na` can score a little differently. A feature's entry may carry a `proof` (a test by file and
+  name, or a look by day, place, device, who and plugin version), optional so older records load;
+  `markWithProof` and `applyProofs` read it, and the score does not use them yet.
+- **0.63.0** (CHAT-32, CHAT-33, CHAT-34, CHAT-35, CHAT-36, CHAT-37, #1310): a written hint may carry `requires.when`, a condition
+  (the same the rest of a pack uses) that only `met` shows, and an empty `locationIds` then means anywhere. An empty `locationIds`
+  with no `when` is refused when `hints.json` is read, saying it would never show (it used to show nothing without a word).
+  `mabel-plugin validate` names a `when` that reads an item, counter, mission, flag set or variant the pack lacks.
+  **A plugin whose hints use `when` sets `minSdk` to 0.63.0** (`HINT_WHEN_SDK`): an older core drops the field, and a hint with places listed
+  would show at the wrong moment; validate says so. New exports: `HINT_WHEN_SDK`, `conditionReferenceProblems`.
+- **0.63.0** (SUPPORT-49 to SUPPORT-52, #1346): an entry of `support.json` can carry its `count`: `have`, `of`, `from` (where the game's own total comes from) and `missing` (by name).
+  A `yes` or `partial` on a share needs its count on the full list and for the 31 new ids; with no known total it is `partial` at most. Older records read as before.
+  `mabel-plugin open-list plugin --built dist/<id> --maps <built maps>` prints what each game doesn't have yet, counted and by name: start there to flesh out a game.
+  `countFullList`, `findPinPicture` and `bossNotesKeys` are the count and the app's own picture matching.
+  `mabel-plugin support plugin --built dist/<id> --maps <built maps>` refuses a mark higher than the maps show; without `--maps` it names the marks it didn't check.
+  `open-list` exits 1 when a mark is higher than the code finds.
+  Both refuse a `--maps` folder that isn't there. With `"featureList": 2`, `support` refuses a mark the pack alone shows is too high, where an older record gets a note.
+- **0.63.0** (SUPPORT-44 to SUPPORT-47, #1346): the full list of what a game can have, `FULL_FEATURE_LIST`: 97 features, the 66 of `FEATURE_LIST` and 31 more
+  (the game's logo, an overworld map, pictures of the bosses and the characters, and so on), each with a plain sentence, how it is counted and when "not in this game" is fair.
+  A `support.json` may answer any of the 31 beside the 66, and nothing asks for them; `"featureList": 2` says it answers all 97, and one left out is then refused.
+  The stars still read the 66: `fullListPercent(file)` gives the score on the full list, to compare.
+  On those, "not in this game" gives a reason from a fixed list (`NOT_IN_GAME`), word for word, and the check refuses one where the code finds the thing.
+  A game whose fights start by chance says so for the Map's enemy features (`fightsByChance`), with a proof.
+- **0.63.0** (MISSIONS-77, #1373): a timeline entry (`ui.timelines`) may leave out `status`: it is drawn plain (no pill, not dimmed) and
+  "hide completed" never hides it, for a list of values only, such as a game's best results. **A plugin whose entries leave out `status`
+  sets `minSdk` to 0.63.0**: an older core refuses the whole view. An entry with a status is drawn as before.
+- **0.63.0** (TEMPLATE-29, TEMPLATE-30, #339): `@mabelguide/sdk` is marked `"sideEffects": false`, so a plugin's `live.js` no longer bundles (and builds in the sandbox) every sdk module it never uses: the template's shrinks from 387,665 to 256,139 bytes. The plugin build now fails, naming file, line and import, when live code imports an sdk `...Schema` as a value (types, `assets.ts` and `zod` are fine). A plugin that does so removes the import; the core already validates every answer.
+- **0.63.0** (SUPPORT-54): `mabel-plugin support <games> --built <dist> --maps <folder>` follows the links of the maps built there. It refuses a link that
+  leads to no pin of its own floor, which opens nothing in the app (a way out names its place in `opensPlace`), and says by name each way out to a
+  place with no built map. Nothing changes for a player's maps. The skill says how to compare each way in with the floor it opens.
+- **0.63.0** (DISC-23, DISC-24, #1314): a game may list `region` and `otherRegions` (serials of the discs of other regions, from a fixed list of regions), with `minSdk` 0.62.0; the disc status says a disc in a form Mabel cannot read, or of a listed other region, is named for what it is, with the file types the games' own inputs declare (`reads`) and a count of files not named (`notNamed`).
+- **0.63.0** (GAMECODE-01, GAMECODE-03, GAMECODE-04, GAMECODE-10, GAMECODE-11, #1249): a plugin may give each game a file of its own: the manifest has no `code`,
+  and every game has a `live` (`file`, `sha256`, the facts of its sources and the pin categories of its pack), which `mabel-plugin build` writes. **A plugin that
+  uses it sets `minSdk` to 0.63.0**: an older Mabel says "needs a newer Mabel" and keeps the version it has. `openGame` reads a game's file once, runs the bytes it
+  hashed, and refuses a file that describes another plugin, another game, or other facts than its manifest holds. Mabel loads such a plugin without running any of its code, opens a game when it is found running or its pack is asked for, keeps at most two of a plugin's games open (16 MB each), and names a failing game by its manifest id in problem records (GAMECODE-07, 12, 13, 19, 21). The host adds `OpenGames`, `sourcesByGame` and `inspectByGame`, and `GamePlugin` an optional `open()` that only the core sets.
+- **0.63.0** (GAMECODE-05, GAMECODE-06, #1249): a source's facts (`SourceFactsSchema`) are one type that needs no sandbox,
+  with limits counted in characters (a reason 300, a program name 100, 50 hints, 20 unsupported entries, 100 games, 20 sources a game).
+  Another plugin reads a program only when one of its sources names it in `executableHints` and has at least one `supportedBuildIds`.
+- **0.63.0** (PADREF-11, PADREF-15): a sixth pad, `snes`, the Super Nintendo's, which an entry or section names as `pad: 'snes'` (buttons `L`, `R`,
+  `dpad`, `select`, `start`, `X`, `A`, `B`, `Y`). **A plugin that names it sets `minSdk` to 0.63.0**: an older core refuses the pack. The GameCube, Dreamcast,
+  PlayStation and Xbox pads are drawn again, each traced from a picture of the real one (`THIRD_PARTY_NOTICES.md`); every button's id is as it was.
+- **0.63.0**: 0.62 was never published. What names 0.62.0 as its least sdk is in this one.
 - **0.61.0** (SETTINGS-880, SETTINGS-881): Mabel reads a Super Nintendo cartridge with the SA-1 chip: the chip's own 2 KB at 0x003000 and the
   cartridge's RAM (up to 128 KB) at 0x400000, by the console's own addresses, beside work RAM. An older Mabel refuses such a cartridge, so a
   game that needs them asks for this sdk by `minSdk`. A cartridge with a Super FX chip is still refused.

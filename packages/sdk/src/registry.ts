@@ -356,7 +356,7 @@ export const HintNodeSchema = z
         /** the places it shows in; empty means anywhere, and only with `requires.when` (CHAT-33) */
         locationIds: z.array(z.string()),
         requires: z.object({
-            /** only `met` shows the hint (CHAT-32, sdk 0.62.0; an older core drops it) */
+            /** only `met` shows the hint (CHAT-32, sdk 0.63.0; an older core drops it) */
             when: ConditionSchema.optional(),
             minDifficulty: z.string().optional(),
             difficulties: z.array(z.string()).optional(),
