@@ -81,7 +81,7 @@ function startDaemon({ home, port }) {
     const ended = new Promise(resolve =>
         child.on('exit', (code, signal) => resolve(signal ?? code)),
     );
-    return { child, ended, startedAt: performance.now() };
+    return { child, ended };
 }
 
 async function answering(port) {
@@ -109,6 +109,19 @@ async function openSettings(ctx, port, view) {
     /* the page ignores a press in its first half second (STEAMENTRY-04) */
     await sleep(700);
     return { page, row };
+}
+
+/* Mabel's own count began a little after the one here: refused once more, it is pressed again */
+async function pressUntilTaken(popup, button) {
+    const until = performance.now() + START_LIMIT_MS;
+    for (;;) {
+        await button.click();
+        const said = popup.getByText(/only just started|This page carries on/);
+        await said.waitFor();
+        if (!(await said.textContent()).includes('only just started')) return;
+        if (performance.now() > until) throw new Error('every press was refused as too soon');
+        await sleep(1_000);
+    }
 }
 
 async function checkAt(browser, size, daemon, problems) {
@@ -143,18 +156,19 @@ async function checkAt(browser, size, daemon, problems) {
         const focused = await page.evaluate(() => document.activeElement?.textContent);
         expect(focused === 'Cancel', `the focus is on "${focused}", not Cancel`);
         await shot(page, 'popup');
-        if (performance.now() - daemon.now.startedAt < RESTART_AFTER_MS - 5_000) {
-            await button('Restart').click();
-            await popup.getByText('only just started').waitFor();
-            await shot(page, 'too-soon');
-        } else problems.push(`${size.name}: too slow to meet the refusal of the first 30 seconds`);
-
-        /* its clock starts a little after the process: room for that */
-        const wait = RESTART_AFTER_MS + 10_000 - (performance.now() - daemon.now.startedAt);
-        await sleep(Math.max(0, wait));
-        await page.clock.install();
+        /* a daemon that has only just begun to answer, however slow the machine: Mabel counts its
+         * 30 seconds from after that */
+        daemon.now.child.kill('SIGKILL');
+        await daemon.now.ended;
+        daemon.now = startDaemon(daemon);
+        await answering(port);
         await button('Restart').click();
-        await popup.getByText('Restarting…').waitFor();
+        await popup.getByText('only just started').waitFor();
+        await shot(page, 'too-soon');
+
+        await sleep(RESTART_AFTER_MS);
+        await page.clock.install();
+        await pressUntilTaken(popup, button('Restart'));
         const ended = await Promise.race([daemon.now.ended, sleep(20_000).then(() => 'nothing')]);
         expect(ended === RESTART_STATUS, `the daemon ended with ${ended}, not ${RESTART_STATUS}`);
         if (ended !== RESTART_STATUS) return;
