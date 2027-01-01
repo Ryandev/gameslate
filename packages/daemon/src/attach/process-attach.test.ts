@@ -900,6 +900,7 @@ describe('PLUGINLOAD-04: the emulator reader opens the plugin once the emulator 
         await rig.tick();
         expect(opener.asked).toEqual(['p']);
         expect(rig.calls).not.toContain('createSession');
+        expect(rig.opened.map(e => e.closed)).toEqual([true]);
     });
 
     it('PLUGINLOAD-04: an emulator started again during the open (another start time) gets no session', async () => {
@@ -910,6 +911,7 @@ describe('PLUGINLOAD-04: the emulator reader opens the plugin once the emulator 
         await rig.tick();
         expect(opener.asked).toEqual(['p']);
         expect(rig.calls).not.toContain('createSession');
+        expect(rig.opened.map(e => e.closed)).toEqual([true]);
     });
 
     it('PLUGINLOAD-04: a launch wrapper that connects during the open gets no session on the emulator', async () => {
@@ -919,6 +921,7 @@ describe('PLUGINLOAD-04: the emulator reader opens the plugin once the emulator 
         connect = () => (rig.daemon.bridge = true);
         await rig.tick();
         expect(rig.calls).not.toContain('createSession');
+        expect(rig.opened.map(e => e.closed)).toEqual([true]);
     });
 
     it('PLUGINLOAD-01, 05: an emulator that holds another game, or only a menu, opens no plugin', async () => {
