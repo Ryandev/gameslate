@@ -89,7 +89,6 @@ export class PluginInstaller {
     private startMark: InstallState['loading'] = null;
     /** plugins whose automatic update failed since the last check: not tried again until the next */
     private readonly retryAfterCheck = new Set<string>();
-    /** plugins whose withdrawn copy is being replaced: their new copy loads (PLUGINS-99) */
     /** the core's index of known plugins (SETTINGS-86) */
     private readonly index: readonly known.KnownEntry[];
 
@@ -410,7 +409,7 @@ export class PluginInstaller {
     private async replaceAllWithdrawn(): Promise<void> {
         for (const [id, entry] of Object.entries(this.state.plugins)) {
             const pin = known.knownEntry(id, this.index);
-            if (!pin || !known.isWithdrawn(pin, entry)) continue;
+            if (!pin || !known.takenBackFor(entry.kind, pin, entry)) continue;
             await this.replaceByPin(id, entry, pin);
         }
     }
@@ -509,11 +508,7 @@ export class PluginInstaller {
     ) {
         const pin = known.knownEntry(id, this.index);
         const what = { version: pending.manifest.version, sha256: pending.bundle.sha256 };
-        if (entry.kind === 'index') return known.isWithdrawn(pin, what);
-        return known.isWithdrawn(
-            pin && { withdrawn: { versions: [], sha256: pin.withdrawn?.sha256 ?? [] } },
-            what,
-        );
+        return known.takenBackFor(entry.kind, pin, what);
     }
 
     private async applyPending(id: string, how: HowInstalled): Promise<void> {
