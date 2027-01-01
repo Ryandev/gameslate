@@ -479,7 +479,6 @@ describe('every change route', () => {
             loaded: () => [],
             isRunning: () => false,
             reload: async () => {},
-            selfUpdates: true,
             fileGrants: new FileGrants(tmp, () => {}),
         });
         const withInstall: HttpContext = {

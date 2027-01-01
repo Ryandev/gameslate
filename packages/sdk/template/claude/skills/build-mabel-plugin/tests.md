@@ -280,6 +280,12 @@ Read before you write the plugin's tests.
   number typed by hand is stale the day work lands. **A "yes" starts at 80%: do its two "Yes" parts too;** a bare one
   hid five of Metroid Prime's 72 enemies with no picture (2027-01-01). The new score is not published until the
   maintainer has seen every game's before and after.
+- **A claim about the Map in `support.json` is given as a `count`, never a bare "yes" held by a test of the card.**
+  The tool compares a count with the built maps; a bare "yes" passes unread. EarthBound and Final Fantasy VI said
+  "yes" to enemies' pictures on the Map while only the cards had them (2027-01-01).
+- **A fixture that walks the story gives the values a mark passes through, not only those that end a step:** Secret of
+  Mana's tests never set a mark that stands at 14 early on, and a name was told two steps too soon. And what is
+  told once stays told: ask it of every page, moment by moment (2027-01-01).
 - **A search or count that finds none is run once on something it must find.** Shared pin ids were counted per
   file; every place is in one file, so it said none, and 191 of Ocarina's 495 were shared (2026-12-27).
 - **A new link from one page to another is tapped on a real save, from several places.** A list that starts on

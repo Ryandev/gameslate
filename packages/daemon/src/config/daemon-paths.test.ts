@@ -180,4 +180,13 @@ describe('PLUGINS-80: where the installer choice file is', () => {
             path.join(HOME, '.local', 'share', 'mabel', 'plugins-wanted.json'),
         );
     });
+
+    it('LINUXINSTALL-73: the file that says updates start off is beside it', () => {
+        for (const env of [{}, { MABEL_APP_DIR: '/home/user/Mabel' }]) {
+            const paths = forWindows(env);
+            expect(paths.updatesStartOffFile).toBe(
+                path.join(path.dirname(paths.wantedFile), 'updates-start-off'),
+            );
+        }
+    });
 });

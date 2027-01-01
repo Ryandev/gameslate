@@ -28,6 +28,7 @@ import type { PackProvider } from '../pack/pack-views.js';
 import { packsSource, type PackSource } from '../pack/pack-source.js';
 import { byGamePacks } from '../pack/by-game-packs.js';
 import type { KnownEntry } from '../install/known-plugins.js';
+import { WITHDRAWN_REFUSAL } from '../install/withdrawn.js';
 import type { SessionRoute } from './plugin-opener.js';
 import { releasePinned } from './release-pin.js';
 
@@ -93,6 +94,8 @@ export interface LoadOptions {
     /** the game folders on this PC: a plugin asking for a folder that leads somewhere no plugin
      * may read is refused (SETTINGS-41..43), checked on every load since a link may have changed */
     gameFolders: PcGameFolders;
+    /** a plugin the index takes back (PLUGINS-99): found, listed as refused, not loaded */
+    isWithdrawn?: (candidate: { manifest: PluginManifest; dir: string }) => boolean;
     /** the release's own index of known plugins (a test gives its own), WINGAME-02 */
     known?: readonly KnownEntry[];
     /** only the plugin in this folder is loaded (the developer build's one plugin folder) */
@@ -374,7 +377,16 @@ export async function loadPlugins(
     const { found, refused } = discover(dirs, opts.log, opts.only, opts.sdkVersion);
     out.refused = refused;
     out.hidden = found.filter(c => opts.isHidden?.(c) ?? false);
-    const candidates = found.filter(c => !out.hidden.includes(c));
+    const taken = found.filter(c => !out.hidden.includes(c) && (opts.isWithdrawn?.(c) ?? false));
+    for (const { manifest } of taken) {
+        opts.log(`[plugins] not loaded: ${manifest.id} ${manifest.version} is taken back`);
+        out.refused.push({
+            name: manifest.id,
+            version: manifest.version,
+            reason: WITHDRAWN_REFUSAL,
+        });
+    }
+    const candidates = found.filter(c => !out.hidden.includes(c) && !taken.includes(c));
     for (const candidate of candidates) {
         const { manifest } = candidate;
         const refusal =

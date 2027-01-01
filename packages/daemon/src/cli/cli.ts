@@ -10,17 +10,17 @@ import { daemonLoop, LOOP_TASK } from '../loop-watch.js';
 import { InstallRoutes } from '../install/install-routes.js';
 import { pcProblemHere } from '../install/install-start.js';
 import { hiddenPresets } from '../install/install-files.js';
+import { WINDOWS_PROGRAMS } from '../attach/windows-programs.js';
+import { heldWithMabel } from '../install/held-with-mabel.js';
 import { PluginInstaller } from '../install/installer.js';
 import { publicOnlyFetch } from '../install/public-host.js';
-import { runDriveCommand } from './drive-command.js';
+import { runWithoutPlugins } from './without-plugins.js';
+import { packCatalogOf, resolveGame } from './loaded-packs.js';
 import { loadAtStart } from './start-load.js';
 import { startingConfig, startOrStop, stopForSocketPath } from './start-notes.js';
 import { runLaunchWrapper, type WrapperProblems } from '../attach/launch-wrapper.js';
 import { attachProblems, problemsFor } from '../problems/daemon-problems.js';
 import { ImageHashes } from '../pack/image-hashes.js';
-import { localLocationNames } from '../pack/location-names.js';
-import { localMissionLabels } from '../pack/mission-labels.js';
-import { PackCatalog } from '../pack/pack-views.js';
 import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folders.js';
 import { RunningFolders } from '../game-folders/running-folders.js';
 import { BuildQuestion } from '../plugins/build-question.js';
@@ -39,7 +39,6 @@ import {
     disposeReplaced,
     loadPlugins,
     packProvidersOf,
-    packSourceOf,
     type LoadedPlugins,
     type LoadOptions,
 } from '../plugins/loader.js';
@@ -49,7 +48,6 @@ import { loadQuickJs } from '@mabelguide/sdk/host';
 import { wrapperReload } from '../plugins/reload-plugin.js';
 import type { DaemonConfigFile } from '../config/boundaries.js';
 import { MabelDaemon } from '../server.js';
-import { runLoopbackCommand } from '../loopback-commands.js';
 import { fixedOnByEnv } from '../network/network-access.js';
 import { commandOf, directAttachOn } from './commands.js';
 import { ownReaderDeps, startOwnReaders } from '../attach/own-readers.js';
@@ -87,25 +85,6 @@ const terminalFor = (paths: Paths) => ({
 
 /* a plugin's download gives up after */
 const FETCH_TIMEOUT_MS = 60 * 1000;
-
-/* a game by its id, or by an alias its plugin's manifest gives it (`oot`) */
-/** The loaded packs, served with the mission labels extracted on this PC. */
-function packCatalogOf(plugins: LoadedPlugins, paths: Paths): PackCatalog {
-    return new PackCatalog(
-        packSourceOf(plugins),
-        plugins.assets.keys(),
-        localMissionLabels(paths.localAssetsDir),
-        packProvidersOf(plugins.plugins),
-    ).useLocationNames(localLocationNames(paths.localAssetsDir, line => console.error(line)));
-}
-
-function resolveGame(plugins: LoadedPlugins, name: string) {
-    for (const { manifest } of plugins.plugins) {
-        const game = manifest.games.find(g => g.id === name || g.aliases?.includes(name));
-        if (game) return game;
-    }
-    return null;
-}
 
 const imageHashes = (paths: Paths) =>
     new ImageHashes({ file: paths.imageHashesFile, log: line => console.error(line) });
@@ -251,8 +230,7 @@ function pluginInstaller(
             const active = daemon.activeGame();
             return active !== null && games.includes(active);
         },
-        /* the tester's build updates only through the core's signed channel (UPDATES-17) */
-        selfUpdates: TESTER.appDir === undefined,
+        heldWithMabel: heldWithMabel(currentOs(), WINDOWS_PROGRAMS),
         fileGrants: fileGrantsForgettingFolders(paths.configDir, log, control, daemon.consent),
         reload: async () => {
             const previous = control().loadedPlugins();
@@ -260,6 +238,7 @@ function pluginInstaller(
                 coreVersion: CORE_VERSION,
                 log,
                 isHidden: hiddenPresets(paths.installedRoot, installer.hiddenIds()),
+                isWithdrawn: installer.isWithdrawn,
                 previous,
                 gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
                 ...loading,
@@ -358,8 +337,14 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         console.error(sub.message);
         process.exit(sub.exit);
     }
-    if (sub === 'drive') process.exit(await runDriveCommand(import.meta.url, args.slice(1)));
-    const asked = await runLoopbackCommand(sub, args.slice(1), paths.port, terminalFor(paths));
+    const asked = await runWithoutPlugins(sub, args.slice(1), {
+        bundle: import.meta.url,
+        socketPath: paths.ipcSocketPath,
+        port: paths.port,
+        version: CORE_VERSION,
+        fetchFor: publicFetchFor,
+        terminal: terminalFor(paths),
+    });
     if (asked !== null) process.exit(asked);
     /* where a plugin's failures go: the daemon's problem log, or a wrapper's link to it; the
      * other commands keep none (docs/specs/reports.md) */
@@ -413,8 +398,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     });
     const timerDeps: UpdateTimerDeps = {
         installer: install.installer,
-        testerBuild: TESTER.appDir !== undefined,
-        checksOn: () => pluginUpdateChecksOnAt(paths.configDir),
+        checksOn: () => pluginUpdateChecksOnAt(paths),
         record: {
             read: () => readUpdateState(paths.installerFolders.root),
             write: state => writeUpdateState(paths.installerFolders.root, state),
@@ -425,6 +409,12 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     const updateTimers = schedulePluginUpdates(timerDeps, dailyCheck);
     daemon.setPluginControl(control);
     install.routes.startFirstStart();
+    /* a copy the index takes back was not loaded at the start: its pin goes in its place
+     * (PLUGINS-99), on every OS. Nothing waits on it; a failure is reported here and the next
+     * check tries again */
+    void install.installer.replaceWithdrawn().catch((e: unknown) => {
+        console.error(`[plugins] withdrawn: ${e instanceof Error ? e.message : String(e)}`);
+    });
     const stopTimers = startDaemonTimers(daemon, { direct, own }, control);
 
     let tray: Tray | null = null;

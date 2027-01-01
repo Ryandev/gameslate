@@ -273,10 +273,14 @@ describe('updates, reruns and what they leave behind', () => {
                     path.join(pc.home, `.config/systemd/user/.mabel.service.back-${dead}`),
                 ];
                 for (const file of strayBack) write(file, 'x');
+                /* Mabel writes in this folder itself, so a name there isn't this installer's to take */
+                const mabels = path.join(dataOf(pc), `installed/.x.back-${dead}`);
+                write(mabels, 'x');
                 server.publish(build('1.3.0'));
                 const run = await pc.run();
                 expect(run.code, run.err).toBe(0);
                 for (const file of strayBack) expect(fs.existsSync(file)).toBe(false);
+                expect(fs.existsSync(mabels)).toBe(true);
                 for (const rel of mine)
                     expect(fs.existsSync(path.join(dataOf(pc), rel))).toBe(true);
             } finally {

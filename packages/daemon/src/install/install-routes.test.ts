@@ -49,7 +49,6 @@ async function start() {
                 : [],
         isRunning: () => false,
         reload: async () => {},
-        selfUpdates: true,
         fileGrants: new FileGrants(path.join(root, 'config'), () => {}),
     });
     const clock = { now: 0 };
@@ -65,7 +64,6 @@ async function start() {
     const switchOn = { on: true };
     handler.checkIfDue = dailyPluginCheck({
         installer,
-        testerBuild: false,
         checksOn: () => switchOn.on,
         record: { read: () => record.state, write: state => void (record.state = state) },
         now: () => clock.now,
@@ -103,6 +101,20 @@ describe('InstallRoutes', () => {
             200,
         );
         expect(fs.existsSync(path.join(root, 'plugins/demo/manifest.json'))).toBe(true);
+    });
+
+    it('PLUGINS-104: the preview answer says what it will fetch and which host sees the PC', async () => {
+        const { post } = await start();
+        const url = `${BASE}/manifest.json`;
+        const { body } = await post('/api/plugins/preview', { url });
+        expect(body.fetches).toEqual({ url, host: 'example.com', replacesUrl: null });
+        const refused = await post('/api/plugins/preview', {
+            url: 'https://github.com/x/y?token=1',
+        });
+        expect(refused).toEqual({
+            status: 409,
+            body: { error: expect.stringMatching(/only https:\/\/github\.com\/<owner>\/<repo>/) },
+        });
     });
 
     it.each([['/api/plugins/preview'], ['/api/plugins/install'], ['/api/plugins/check']])(

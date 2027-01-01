@@ -42,6 +42,7 @@ import {
     newPc,
     listing,
     decodeQr,
+    read,
     server,
 } from './linux-install-rig.js';
 
@@ -161,6 +162,45 @@ describe('the choice of plugins (PLUGINS-27)', () => {
         expect((await bare.run({}, [], STUB, ['--plugins', 'none'])).code).toBe(0);
         expect((await bare.run()).code).toBe(0);
         expect(choiceOf(bare).ids).toEqual([]);
+    });
+
+    const startOff = (pc: Pc): string => path.join(pc.home, '.local/share/mabel/updates-start-off');
+
+    it('LINUXINSTALL-73: an install asks nothing about updates and leaves them on; --no-updates is there before Mabel first starts', async () => {
+        withRelease();
+        const plain = newPc(server);
+        expect((await plain.run()).code).toBe(0);
+        expect(fs.existsSync(startOff(plain))).toBe(false);
+        fs.rmSync(plain.home, { recursive: true, force: true });
+        const pc = newPc(server);
+        /* run by the fake systemctl as Mabel is started */
+        write(path.join(pc.state, 'on-restart'), `cp "${startOff(pc)}" "${pc.state}/seen"`);
+        const run = await pc.run({}, [], STUB, ['--no-updates', '--plugins', 'beta-game']);
+        expect(run.code, run.err).toBe(0);
+        expect(fs.readFileSync(path.join(pc.state, 'seen'), 'utf8')).toBe('');
+        expect(run.out).toContain('set automatic updates to start off, for Mabel and its plugins');
+        /* the option changes nothing else */
+        expect(choiceOf(pc).ids).toEqual(['beta-game']);
+    });
+
+    it('LINUXINSTALL-73: a later run, with the option or without, leaves the file and the saved settings as they are', async () => {
+        withRelease();
+        const pc = newPc(server);
+        expect((await pc.run()).code).toBe(0);
+        const settings = path.join(pc.home, '.config/mabel/config.json');
+        write(settings, '{"checkForPluginUpdates": true}');
+        const before = restarts(pc);
+        expect((await pc.run({}, [], STUB, ['--no-updates'])).code).toBe(0);
+        expect(fs.existsSync(startOff(pc))).toBe(true);
+        /* Mabel reads it as it starts */
+        expect(restarts(pc)).toBe(before + 1);
+        for (const args of [['--no-updates'], []]) {
+            const again = await pc.run({}, [], STUB, args);
+            expect(again.code, again.err).toBe(0);
+            expect(fs.existsSync(startOff(pc))).toBe(true);
+            expect(restarts(pc)).toBe(before + 1);
+        }
+        expect(fs.readFileSync(settings, 'utf8')).toBe('{"checkForPluginUpdates": true}');
     });
 
     it('PLUGINS-27: an option given again writes a new installId and restarts Mabel so the choice is read', async () => {
@@ -747,11 +787,6 @@ describe('verify-release.mjs', () => {
             "web/extra.js isn't in the signed manifest",
         ],
         [
-            'a plugin folder added (the release holds none, PLUGINS-69)',
-            (f: string) => write(path.join(f, 'plugins/n64/live.js'), 'x'),
-            "plugins/n64/live.js is a file this release shouldn't hold",
-        ],
-        [
             'a signed file removed',
             (f: string) => fs.rmSync(path.join(f, 'web/assets/app.js')),
             'is missing web/assets/app.js',
@@ -797,9 +832,14 @@ describe('verify-release.mjs', () => {
             'is missing install-release.sh',
         ],
         [
-            'an unknown file added',
-            (f: string) => write(path.join(f, 'run-me.sh'), 'x'),
-            "run-me.sh is a file this release shouldn't hold",
+            'the Node pin changed',
+            (f: string) => write(path.join(f, 'node-pin'), 'v1.0.0 x y'),
+            "node-pin isn't the copy",
+        ],
+        [
+            'the Node pin removed',
+            (f: string) => fs.rmSync(path.join(f, 'node-pin')),
+            'is missing node-pin',
         ],
         [
             'a link added',
@@ -858,6 +898,43 @@ describe('verify-release.mjs', () => {
         expect(() => check(built)).toThrow('not just mabel-1.2.3/');
     });
 
+    it.each([
+        ['release-key.json', 4],
+        ['release-key.json.sig', 4],
+        ['update-manifest.json.sig', 4],
+        ['linux-manifest.json.sig', 4],
+        ['linux-manifest.json', 64],
+    ])('UPDATES-10: %s may hold %i KiB, as for the updater', (name, kib) => {
+        const built = build('2.0.0');
+        fs.writeFileSync(path.join(built.dirs.releaseDir, name), Buffer.alloc(kib * 1024 + 1, 'x'));
+        expect(() =>
+            verifyRelease({ ...built.dirs, rootText: built.rootText, tag: 'v2.0.0', nowMs: NOW }),
+        ).toThrow(`${name} is over ${kib * 1024} bytes`);
+    });
+
+    it('LINUXINSTALL-58: the install line of the last release takes a release holding files it never heard of', async () => {
+        const withNews = build('2.0.0', {
+            tree: folder => {
+                write(path.join(folder, 'something-of-2030/new.bin'), 'x');
+                write(path.join(folder, 'new-at-the-top.mjs'), 'x');
+            },
+        });
+        expect(() =>
+            verifyRelease({
+                ...withNews.dirs,
+                rootText: withNews.rootText,
+                tag: 'v2.0.0',
+                nowMs: NOW,
+            }),
+        ).not.toThrow();
+        server.publish(withNews);
+        const pc = newPc(server);
+        const line = read(REPO, 'tests/fixtures/install-line-2.6.0.sh').toString();
+        const run = await pc.run({}, [], line);
+        expect(run.code, run.err).toBe(0);
+        expect(read(pc.home, '.local/share/mabel/.mabel-version').toString()).toBe('2.0.0\n');
+    });
+
     it('LINUXINSTALL-07: files only Windows has, in the manifest, are ignored', () => {
         expect(() => check(build(VERSION))).not.toThrow();
     });
@@ -868,7 +945,7 @@ describe('verify-release.mjs', () => {
             expect(classify(rel), to).not.toBeNull();
         }
         expect(RELEASE_FILES.map(([, to]) => to)).toEqual(
-            expect.arrayContaining(['install-release.sh', 'print-address.mjs']),
+            expect.arrayContaining(['install-release.sh', 'print-address.mjs', 'node-pin']),
         );
         for (const rel of Object.keys(TAG_COPIES)) expect(classify(rel)).toBe('tag');
         expect(classify('anything-else.sh')).toBeNull();
