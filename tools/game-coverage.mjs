@@ -88,14 +88,15 @@ export function rankGames(games, first = []) {
 
 const cell = text => String(text).replaceAll('|', '\\|');
 
+/* the Enemies column: the entries listed, or the local file that holds them, or none */
+function enemiesCell(row) {
+    if (row.enemyEntries > 0) return `${row.enemyEntries} in ${row.enemySections.length}`;
+    return row.actorNotesRef ? 'local file' : '0';
+}
+
 function tableRow(g, i) {
     const r = g.row;
-    const enemies =
-        r.enemyEntries > 0
-            ? `${r.enemyEntries} in ${r.enemySections.length}`
-            : r.actorNotesRef
-              ? 'local file'
-              : '0';
+    const enemies = enemiesCell(r);
     const gaps = r.gaps.join(', ') || 'none';
     return `| ${i + 1} | ${cell(r.title)} (\`${r.id}\`) | ${g.plugin} ${g.version} | ${r.main}/${r.side} (${r.steps}) | ${r.refSections} / ${r.refEntries} | ${enemies} | ${r.chips} | ${gaps} |`;
 }

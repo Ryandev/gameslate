@@ -15,7 +15,7 @@ export function fakePsxImage(opts?: {
     const sectors = opts?.sectors ?? 'mode2';
     const raw = sectors !== 'iso';
     const stride = raw ? PSX_RAW_SECTOR_BYTES : PSX_ISO_SECTOR_BYTES;
-    const dataOff = sectors === 'mode2' ? 24 : sectors === 'mode1' ? 16 : 0;
+    const dataOff = { mode2: 24, mode1: 16, iso: 0 }[sectors];
     const image = new Uint8Array(64 * stride);
     const ascii = (s: string) => Uint8Array.from(s, c => c.charCodeAt(0));
 

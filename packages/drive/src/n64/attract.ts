@@ -149,6 +149,16 @@ function checkPressSpacing(presses: readonly Press[], source: string): void {
         }
 }
 
+/* the recipe's steps, from the flag or from the file; undefined when neither is given */
+function stepsOf(
+    flags: { steps?: string; stepsFile?: string },
+    read: (file: string) => Buffer,
+): ReturnType<typeof parseStepsFlag> | undefined {
+    if (flags.steps !== undefined) return parseStepsFlag(flags.steps);
+    if (flags.stepsFile === undefined) return undefined;
+    return parseStepsFile(read(flags.stepsFile).toString('utf8'), flags.stepsFile);
+}
+
 /**
  * The presses of a boot recipe (`--steps`, or `--steps-file` read by `read`), each held
  * PRESS_FRAMES frames, starting at frame `at` (0: power-on), refused when it runs past the
@@ -164,12 +174,7 @@ export function recipePresses(
         flags.steps === undefined || flags.stepsFile === undefined,
         '--steps or --steps-file, not both',
     );
-    const steps =
-        flags.steps !== undefined
-            ? parseStepsFlag(flags.steps)
-            : flags.stepsFile !== undefined
-              ? parseStepsFile(read(flags.stepsFile).toString('utf8'), flags.stepsFile)
-              : undefined;
+    const steps = stepsOf(flags, read);
     if (!steps) return [];
     const recipe = stepsToPresses(steps, PRESS_FRAMES);
     const presses = recipe.presses.map(p => ({ ...p, frame: p.frame + at }));

@@ -47,10 +47,11 @@ export function entryFactProblems(at: string, facts: EntryFacts): string[] {
         ...(['where', 'needsText'] as const)
             .filter(f => blank(facts[f]))
             .map(f => `${at}: ${f} is blank`),
-        ...(typeof reward === 'string'
-            ? blank(reward)
-                ? [`${at}: reward is blank`]
-                : []
-            : tierProblems(at, reward ?? [])),
+        ...rewardProblems(at, reward),
     ];
+}
+
+function rewardProblems(at: string, reward: Reward | undefined): string[] {
+    if (typeof reward !== 'string') return tierProblems(at, reward ?? []);
+    return blank(reward) ? [`${at}: reward is blank`] : [];
 }

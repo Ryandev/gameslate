@@ -1,4 +1,5 @@
 import createDebug from 'debug';
+import { errorReason } from '../common/error-reason.js';
 import { fileSha1 } from '../common/file-sha1.js';
 import { readFileAt } from '../common/file-start.js';
 import type { ConsoleImage, Platform } from '../platform.js';
@@ -24,13 +25,6 @@ const DISC_IMAGE = /\.iso$/i;
 export const XENIA_EXE = /^xenia(?:_canary)?\.exe$/i;
 /* a disc Xenia was given by its Windows path (`Z:\…`), which the daemon can't open as it is */
 const WINDOWS_PATH = /[A-Za-z]:\\/;
-
-const reasonOf = (e: unknown) =>
-    e instanceof Error && 'code' in e && typeof e.code === 'string'
-        ? e.code
-        : e instanceof Error
-          ? e.message
-          : String(e);
 
 /* a Windows or Unix path's last part */
 export const baseNameOf = (arg: string) => arg.split(/[\\/]/).pop() ?? '';
@@ -118,7 +112,7 @@ export function createXbox360Platform(files: Xbox360Files = {}): Platform<Xbox36
                      * "not a game"; by its file's name, as Node's message carries the whole path
                      * and with it the player's folders */
                     throw new Error(
-                        `an Xbox 360 disc on the command line couldn't be read: ${reasonOf(e)} (${baseNameOf(arg)})`,
+                        `an Xbox 360 disc on the command line couldn't be read: ${errorReason(e)} (${baseNameOf(arg)})`,
                         { cause: e },
                     );
                 }

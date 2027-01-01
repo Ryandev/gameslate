@@ -63,6 +63,12 @@ const IMAGE_FOLDERS: Record<ImagePurpose, string> = {
     actor: 'actors',
 };
 
+/* by code unit, not locale, so a rerun writes the same file on any machine */
+const compareText = (first: string, second: string): number => {
+    if (first === second) return 0;
+    return first < second ? -1 : 1;
+};
+
 const formatOf = (o: ImageOutput): ImageFormat => o.encoding?.format ?? 'png';
 const imageFile = (o: ImageOutput) =>
     `${IMAGE_FOLDERS[o.purpose ?? 'atlas']}/${o.id}.${formatOf(o)}`;
@@ -352,7 +358,7 @@ export class AssetWriter {
         const earlier = earlierSharedLayers(this.store);
         const kept = complete ? earlier.filter(l => this.keptSharedLayers.has(l.id)) : earlier;
         const all = new Map([...kept.map(l => [l.id, l] as const), ...this.sharedLayers]);
-        return [...all.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+        return [...all.values()].sort((first, second) => compareText(first.id, second.id));
     }
 
     private writeIndexes({ complete }: { complete: boolean }): LocalManifest {
@@ -363,8 +369,8 @@ export class AssetWriter {
               )
             : earlier;
         /* by id, not by the order builder threads finished in, so a rerun writes the same file */
-        const locations = Object.entries({ ...kept, ...this.locations }).sort(([a], [b]) =>
-            a < b ? -1 : a > b ? 1 : 0,
+        const locations = Object.entries({ ...kept, ...this.locations }).sort(([first], [second]) =>
+            compareText(first, second),
         );
         const shared = this.sharedLayersToWrite(complete);
         const manifest = LocalManifestSchema.parse({

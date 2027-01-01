@@ -76,6 +76,13 @@ function accessRef(
 }
 
 /** The value an op leaves in its destination register, when it's known. */
+/* the one of two registers whose value is known; none when both or neither are */
+function theOneKnown(first: Known | undefined, second: Known | undefined): Known | undefined {
+    if (first && !second) return first;
+    if (!first && second) return second;
+    return undefined;
+}
+
 function knownResult(regs: Map<string, Known>, op: string, args: string[]): Known | undefined {
     const [, a = '', b = ''] = args;
     const from = regs.get(a);
@@ -91,7 +98,7 @@ function knownResult(regs: Map<string, Known>, op: string, args: string[]): Know
         case 'addu': {
             /* a known base plus an unknown index: an array */
             const other = regs.get(b);
-            const known = from && !other ? from : !from && other ? other : undefined;
+            const known = theOneKnown(from, other);
             return known && { value: known.value, indexed: true };
         }
     }

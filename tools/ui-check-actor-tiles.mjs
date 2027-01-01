@@ -38,6 +38,12 @@ const SHARE = 0.07;
 const MIN_SHARE = 0.05;
 const MIN_PX = 3;
 
+/* the long side of a picture is what reaches the frame; a square's both */
+function gapsToCheck(tile) {
+    if (tile.wide) return [tile.gapX];
+    return tile.tall ? [tile.gapY] : [tile.gapX, tile.gapY];
+}
+
 const ENTRY = `
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -168,8 +174,7 @@ function judge(win, m, ok) {
             `${win}: QUEST-102 a ${Math.round(t.frame)} px frame sticks out ${t.over.toFixed(1)} px past its tile`,
         );
         const need = Math.max(MIN_SHARE * t.frame, MIN_PX);
-        /* the long side of a picture is what reaches the frame; a square's both */
-        const gaps = t.wide ? [t.gapX] : t.tall ? [t.gapY] : [t.gapX, t.gapY];
+        const gaps = gapsToCheck(t);
         for (const g of gaps)
             ok(
                 g >= need - 0.1,

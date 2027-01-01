@@ -97,7 +97,8 @@ function paeth(a: number, b: number, c: number): number {
     const pa = Math.abs(p - a);
     const pb = Math.abs(p - b);
     const pc = Math.abs(p - c);
-    return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+    if (pa <= pb && pa <= pc) return a;
+    return pb <= pc ? b : c;
 }
 
 /** A sample `index` of a row at `depth` bits, as 0..255 (16 bits keep their high byte). */
@@ -116,10 +117,16 @@ function fullSampleOf(row: Uint8Array, index: number, depth: number): number {
     return ((row[index * 2] ?? 0) << 8) | (row[index * 2 + 1] ?? 0);
 }
 
+/* the bytes of a `tRNS` colour key: one 16-bit value for grey, three for RGB, 0 for no key */
+function colourKeyBytes(colorType: number): number {
+    if (colorType === 0) return 2;
+    return colorType === 2 ? 6 : 0;
+}
+
 /** The colour a grey or RGB image draws clear (its `tRNS`): one value per channel, as 16 bits. */
 function colourKeyOf(h: Header, chunk: Uint8Array | undefined): number[] | null {
     if (!chunk) return null;
-    const want = h.colorType === 0 ? 2 : h.colorType === 2 ? 6 : 0;
+    const want = colourKeyBytes(h.colorType);
     if (want === 0 || chunk.length !== want) return null;
     return Array.from(
         { length: want / 2 },

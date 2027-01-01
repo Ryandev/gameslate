@@ -11,6 +11,15 @@ import { isValidAssetOutput, type AssetOutput, type AssetOutputWire } from './as
 /** The file a floorplan output is written to: what a location's map layer names as its `svg`. */
 export const floorplanFile = (id: string): string => `maps/${id}.svg`;
 
+/* the svg files one output's map layers name (a location's own, or a shared set) */
+function svgNamesOf(output: AssetOutput | AssetOutputWire): string[] {
+    if (output.kind === 'location') {
+        return (output.location.map?.layers ?? []).map(layer => layer.svg);
+    }
+    if (output.kind === 'sharedLayers') return output.layers.map(layer => layer.svg);
+    return [];
+}
+
 /**
  * The floorplan files one asset's location layers draw that the asset doesn't build itself, in
  * the order they're named. Another asset of the same game builds each (MAP-21): the core writes
@@ -22,13 +31,7 @@ export function floorplansFromOtherAssets(
     const own = new Set(
         outputs.flatMap(o => (o.kind === 'floorplan' ? [floorplanFile(o.id)] : [])),
     );
-    const named = outputs.flatMap(o =>
-        o.kind === 'location'
-            ? (o.location.map?.layers ?? []).map(layer => layer.svg)
-            : o.kind === 'sharedLayers'
-              ? o.layers.map(layer => layer.svg)
-              : [],
-    );
+    const named = outputs.flatMap(output => svgNamesOf(output));
     return [...new Set(named.filter(svg => !own.has(svg)))];
 }
 
@@ -79,13 +82,11 @@ export function builtAssetProblems(assets: readonly AssetBuild[]): string[] {
 
 /* every close picture image one asset's location and shared layers name (MAP-605) */
 function closeUpImagesOf(outputs: readonly AssetOutput[]): CloseUpImage[] {
-    const layers = outputs.flatMap(o =>
-        o.kind === 'location'
-            ? (o.location.map?.layers ?? [])
-            : o.kind === 'sharedLayers'
-              ? o.layers
-              : [],
-    );
+    const layers = outputs.flatMap(output => {
+        if (output.kind === 'location') return output.location.map?.layers ?? [];
+        if (output.kind === 'sharedLayers') return output.layers;
+        return [];
+    });
     return layers.flatMap(layer =>
         Object.values(layer.closeUp?.cells ?? {}).flatMap(cell => cell.images),
     );

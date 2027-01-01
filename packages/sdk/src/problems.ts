@@ -314,6 +314,10 @@ function childSchema(schema: Schema | null, segment: string | number): Schema | 
 /* a key the schema names: an object's own property, a plain identifier */
 const NAMED_KEY = /^[A-Za-z][A-Za-z0-9]{0,63}$/;
 
+/* what a path segment the schema doesn't name becomes: `[]` for an index, `*` for a chosen key */
+const unnamedPart = (segment: string | number): string =>
+    typeof segment === 'number' ? '[]' : '*';
+
 /**
  * A validation issue's path as a report may give it (REPORTS-12): a key survives only where the
  * schema itself names it, as an object's property; a record's key, which the plugin chose, is
@@ -329,7 +333,7 @@ export function schemaPathShape(schema: Schema, path: ReadonlyArray<string | num
             shape !== null &&
             Object.hasOwn(shape, segment) &&
             NAMED_KEY.test(segment);
-        parts.push(named ? String(segment) : typeof segment === 'number' ? '[]' : '*');
+        parts.push(named ? String(segment) : unnamedPart(segment));
         at = childSchema(at, segment);
     }
     return parts.join('.');

@@ -111,6 +111,13 @@ export function typeOf(note: string): HawkType | undefined {
     return undefined;
 }
 
+/* how a lead reads its value: as the note's type says, or as an untyped unsigned int */
+function leadFor(type: HawkType | undefined): Lead {
+    if (type === undefined) return { kind: 'lead', read: 'int', signed: false, untyped: true };
+    if (type.read === 'float') return { kind: 'lead', read: 'float' };
+    return { kind: 'lead', read: 'int', signed: type.signed, untyped: false };
+}
+
 /** The release `version` names: its name, or else its position in the version order (from 1). */
 export function versionIndex(module: HawkModule, version: string): number {
     /* by name first: a release named "1.0" is not the first release */
@@ -136,12 +143,7 @@ export function hawkCheats(module: HawkModule, version: string): Cheat[] {
             return cheat;
         }
         const type = typeOf(entry.note);
-        const read: Lead =
-            type === undefined
-                ? { kind: 'lead', read: 'int', signed: false, untyped: true }
-                : type.read === 'float'
-                  ? { kind: 'lead', read: 'float' }
-                  : { kind: 'lead', read: 'int', signed: type.signed, untyped: false };
+        const read = leadFor(type);
         const address = offset >= RAM_BASE ? offset : RAM_BASE + offset;
         cheat.targets.push({ ...read, line, address, width: type?.width ?? 4, value: null });
         return cheat;

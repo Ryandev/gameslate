@@ -277,6 +277,14 @@ const LAYER_LABEL: Record<GameSupport['map']['layers'], string> = {
     none: '',
 };
 
+function mapColumn(map: GameSupport['map'], layer: string): string {
+    if (map.status === 'done' || map.status === 'partial') {
+        return `${GEOM_LABEL[map.geometry]}${layer ? ` · ${layer}` : ''}`;
+    }
+    if (map.status === 'puzzle_panel') return 'puzzle (n/a)';
+    return `_${map.status}_`;
+}
+
 function mapControlsCell(m: GameSupport['map']): string {
     const parts = [
         m.controls.panZoom ? 'pan/zoom' : '',
@@ -373,12 +381,7 @@ export function renderSupportTable(
             .map(b => `\`${shortBuildId(b.id)}\` (${VERIFY_BADGE[b.verification]})`)
             .join(', ');
         const layer = LAYER_LABEL[s.map.layers];
-        const mapCol =
-            s.map.status === 'done' || s.map.status === 'partial'
-                ? `${GEOM_LABEL[s.map.geometry]}${layer ? ` · ${layer}` : ''}`
-                : s.map.status === 'puzzle_panel'
-                  ? 'puzzle (n/a)'
-                  : `_${s.map.status}_`;
+        const mapCol = mapColumn(s.map, layer);
         return `| [${markdownText(s.title)}](${readmeRelPath}) | ${builds} | ${mapCol} | ${mapControlsCell(s.map)} | ${liveMapCell(s.map)} | ${pinsCell(s.map.pins)} | ${invMissionsCell(s.panels)} | ${refAiCell(s.panels)} |`;
     });
     return [...header, ...rows].join('\n');

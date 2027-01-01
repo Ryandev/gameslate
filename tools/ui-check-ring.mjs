@@ -28,7 +28,8 @@ function measureRings(pageName) {
     /* a colour's opacity as the browser reports it: rgba(…, a), color(srgb … / a), or opaque */
     const alpha = c => {
         const m = c.match(/^rgba\(.*,\s*([\d.]+)\)$/) ?? c.match(/\/\s*([\d.]+)\)$/);
-        return m ? Number(m[1]) : c === 'transparent' ? 0 : 1;
+        if (m) return Number(m[1]);
+        return c === 'transparent' ? 0 : 1;
     };
     /* the backgrounds from `start` up, to the first opaque one */
     const layersFrom = start => {

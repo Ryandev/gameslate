@@ -106,10 +106,13 @@ export function measureLines() {
 export function linesProblems(lines) {
     return lines
         .filter(l => (l.long && l.alone > 0 && l.count > 1) || l.plusFirst || l.plusLast)
-        .map(
-            l =>
-                `"${l.name}": ${l.plusFirst ? 'a line starts with "+"' : l.plusLast ? 'a line ends with "+"' : 'an icon is alone on its line'}`,
-        );
+        .map(l => `"${l.name}": ${lineFault(l)}`);
+}
+
+/* what is wrong with one label's lines */
+function lineFault(line) {
+    if (line.plusFirst) return 'a line starts with "+"';
+    return line.plusLast ? 'a line ends with "+"' : 'an icon is alone on its line';
 }
 
 /** Runs in the page: how each label on the pad looks, tapped or not (PADREF-72, PADREF-73). */

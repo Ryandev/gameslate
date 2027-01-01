@@ -72,7 +72,8 @@ export function filteredRows(rows: number[][], filter: number, bpp: number): Buf
     const paeth = (a: number, b: number, c: number) => {
         const p = a + b - c;
         const [pa, pb, pc] = [Math.abs(p - a), Math.abs(p - b), Math.abs(p - c)];
-        return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+        if (pa <= pb && pa <= pc) return a;
+        return pb <= pc ? b : c;
     };
     const out: number[] = [];
     rows.forEach((row, y) => {

@@ -13,7 +13,8 @@ const PHYSICAL_MASK = 0x1fffffff;
 
 export type N64ValueBytes = 1 | 2 | 4;
 
-const swizzle = (size: N64ValueBytes): number => (size === 1 ? 3 : size === 2 ? 2 : 0);
+const SWIZZLE: Record<N64ValueBytes, number> = { 1: 3, 2: 2, 4: 0 };
+const swizzle = (size: N64ValueBytes): number => SWIZZLE[size];
 
 function checkAligned(address: number, size: N64ValueBytes, what: string): void {
     guard(address % size === 0, () => `${what} 0x${address.toString(16)} isn't aligned to ${size}`);

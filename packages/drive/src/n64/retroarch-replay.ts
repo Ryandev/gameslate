@@ -126,7 +126,8 @@ function cAxis(
     const neg = buttons.has(negative);
     const pos = buttons.has(positive);
     if (neg && pos) return { value: 0, opposite: true };
-    return { value: neg ? -C_STICK_PRESS : pos ? C_STICK_PRESS : 0, opposite: false };
+    if (neg) return { value: -C_STICK_PRESS, opposite: false };
+    return { value: pos ? C_STICK_PRESS : 0, opposite: false };
 }
 
 export interface PadEvents {

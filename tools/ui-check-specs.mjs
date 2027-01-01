@@ -216,11 +216,9 @@ function measureUntracked(shown) {
                 const parent = el.parentElement;
                 const ps = window.getComputedStyle(parent);
                 /* a row's mark takes the tick's 22 px column; a counter's stands for a reading */
-                const limit = el.classList.contains('is-mark')
-                    ? 22
-                    : el.classList.contains('counter-val')
-                      ? 24
-                      : parseFloat(ps.fontSize) * 1.6;
+                let limit = parseFloat(ps.fontSize) * 1.6;
+                if (el.classList.contains('is-mark')) limit = 22;
+                else if (el.classList.contains('counter-val')) limit = 24;
                 /* the quiet ink, the page's ink on the gold, or the count's own ink inside a count */
                 const inks = [
                     colourIn(parent, 'var(--muted)'),

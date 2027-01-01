@@ -70,7 +70,8 @@ export function findPattern(haystack: Uint8Array, pattern: string, limit = 2): n
 
 /** How many bytes past the field `resolveSignature` needs to read. */
 export function fieldBytes(sig: ParsedSignature): number {
-    return sig.kind === 'abs64' ? 8 : sig.kind === 'match' ? 0 : 4;
+    if (sig.kind === 'abs64') return 8;
+    return sig.kind === 'match' ? 0 : 4;
 }
 
 /**

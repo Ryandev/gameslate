@@ -33,8 +33,13 @@ const RecordFileSchema = z
 export type RecordedStatement = SeenStatement & { keyId: string | null };
 
 /** The statement that reads as newer: the higher serial, the first on a tie. */
-export const higherStatement = <T extends SeenStatement>(a: T | null, b: T | null): T | null =>
-    a && b ? (b.serial > a.serial ? b : a) : (a ?? b);
+export const higherStatement = <T extends SeenStatement>(
+    first: T | null,
+    second: T | null,
+): T | null => {
+    if (!first || !second) return first ?? second;
+    return second.serial > first.serial ? second : first;
+};
 
 /** The disk refused the record's write (full, read-only, locked). */
 export class StatementRecordUnwritable extends Error {}

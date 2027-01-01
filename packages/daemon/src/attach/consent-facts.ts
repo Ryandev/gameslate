@@ -57,6 +57,11 @@ export function shownFile(exePath: string, pc: PcGameFolders): string {
     return shown(exePath, pc.homePath);
 }
 
+/* an unknown path is never taken as safe: one the run refused to show says so (SETTINGS-104, 368) */
+function unseenPathWarning(pathRefused: true | undefined): Warning | null {
+    return pathRefused ? { kind: 'path-unseen' } : null;
+}
+
 /** Where the executable is, judged as a folder is (SETTINGS-40..42): null when it lies in a game
  * folder, else the warning. A path that can't be resolved can't be shown to be in one. */
 function fileWarning(exePath: string, pc: PcGameFolders): Warning | null {
@@ -116,12 +121,7 @@ export function factsOf(input: FactsInput): Facts {
     if (buildId === null || !(game.builds ?? []).some(b => b.id === buildId))
         warnings.push({ kind: 'build-not-listed' });
     /* an unknown path is never taken as safe (SETTINGS-104, 368) */
-    const where =
-        exePath !== null
-            ? fileWarning(exePath, pc)
-            : pathRefused
-              ? ({ kind: 'path-unseen' } as const)
-              : null;
+    const where = exePath === null ? unseenPathWarning(pathRefused) : fileWarning(exePath, pc);
     if (where) warnings.push(where);
     for (const other of others) {
         if (other.id === owner.id) continue;

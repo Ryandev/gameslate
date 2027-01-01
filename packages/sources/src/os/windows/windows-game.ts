@@ -5,6 +5,7 @@ import { buildIdInMemory } from '../../pe-memory.js';
 import {
     allRegions,
     isReadable,
+    openRefusal,
     READ_ACCESS,
     type Kernel32,
     type RegionInfo,
@@ -105,8 +106,7 @@ const OWN_IMAGE_ONLY = 'a PC game is read through its own image and private memo
 export function openGame(k32: Kernel32, run: GameRun): MemoryReader | GameRefused {
     const handle = k32.openProcess(READ_ACCESS, run.pid);
     if (handle === 0n) {
-        const code = k32.lastError();
-        return { refused: code === 5 ? 'access-denied' : code === 87 ? 'gone' : 'failed', code };
+        return openRefusal(k32.lastError());
     }
     try {
         const started = k32.startTime(handle);

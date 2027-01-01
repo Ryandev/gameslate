@@ -34,8 +34,11 @@ const outcomeRecord = (outcome: ListOutcome, at: number): LastCheck => ({
     reason: outcome.kind === 'refused' ? outcome.reason : null,
 });
 
-const newest = (a: number | null, b: number | null): number | null =>
-    a === null ? b : b === null ? a : Math.max(a, b);
+const newest = (first: number | null, second: number | null): number | null => {
+    if (first === null) return second;
+    if (second === null) return first;
+    return Math.max(first, second);
+};
 
 export class PluginListChecker {
     /* when this run last asked, kept in memory too: a disk that refuses the last-check file, or a

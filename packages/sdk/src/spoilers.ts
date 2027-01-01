@@ -112,7 +112,8 @@ export function referenceFound(
 
 /** What a mission's reach says of whether it was found (SPOILERS-10). */
 export function reachFound(reach: MissionReach): ConditionResult {
-    return reach === 'reached' ? 'met' : reach === 'ahead' ? 'unmet' : 'unknown';
+    if (reach === 'reached') return 'met';
+    return reach === 'ahead' ? 'unmet' : 'unknown';
 }
 
 type RowFacts = Pick<SpoilerFacts, 'found' | 'safe' | 'kind'>;

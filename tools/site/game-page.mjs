@@ -89,11 +89,14 @@ const group = g => {
     return `<details class="grp" open data-name="${esc(g.label)}"><summary>${icon(GROUP_ICON[g.group])}${esc(g.label)}<span class="n">${g.have} of ${g.of}</span></summary>${body}</details>`;
 };
 
+/* what a button says of a fact that isn't checked on every row */
+const someWords = anyChecked => (anyChecked ? 'on some of them' : 'in part');
+
 /* "everywhere" only when every row was run and checked */
 const verified = entry => {
     const ok = r => r.level === 'ok';
     const all = entry.rows.every(ok);
-    const said = all ? 'everywhere' : entry.rows.some(ok) ? 'on some of them' : 'in part';
+    const said = all ? 'everywhere' : someWords(entry.rows.some(ok));
     /* nothing of it was run: the button says so, and never "Verified" */
     const label = entry.rows.every(r => r.level === 'off')
         ? 'Untested'

@@ -1,5 +1,5 @@
 import type { MemoryRegion, ProcessMemory } from '../../platforms/common/console-memory.js';
-import type { ProcessEntry } from '../os.js';
+import type { OpenRefused, ProcessEntry } from '../os.js';
 import { guard } from '@mabelguide/sdk';
 
 /*
@@ -100,6 +100,13 @@ export const ERROR_ACCESS_DENIED = 5;
 /** GetLastError's code for a process that exited before it was opened, and for a query past the
  * end of the address space. */
 export const ERROR_INVALID_PARAMETER = 87;
+
+/* Windows' codes for why a process won't open, in terms every OS shares */
+export function openRefusal(code: number): OpenRefused {
+    if (code === ERROR_INVALID_PARAMETER) return { refused: 'gone', code };
+    if (code === ERROR_ACCESS_DENIED) return { refused: 'access-denied', code };
+    return { refused: 'failed', code };
+}
 
 /** Every region of the process's address space, walked fresh; throws on a failure that would leave
  * a part of it unseen, where a second copy of the game could hide (WINMEM-04). */

@@ -109,12 +109,10 @@ function measure() {
 /* runs in the page: the trail's names and the page behind them, for MISSIONS-52 */
 function measureTrail() {
     const root = window.getComputedStyle(document.documentElement);
-    const stateOf = li =>
-        li.classList.contains('is-next')
-            ? 'next'
-            : li.classList.contains('is-done')
-              ? 'done'
-              : 'later';
+    const stateOf = li => {
+        if (li.classList.contains('is-next')) return 'next';
+        return li.classList.contains('is-done') ? 'done' : 'later';
+    };
     return {
         trailNames: [...document.querySelectorAll('.step-trail > li .guide-entry-title')].map(
             t => ({

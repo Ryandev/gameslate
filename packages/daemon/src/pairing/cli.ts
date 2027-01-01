@@ -193,14 +193,17 @@ async function list(port: number, io: PairingCliIo, choosing: boolean): Promise<
     }
 }
 
+/* what making another device the primary one does to the one that is now */
+function primaryChangeText(old: Device | undefined, view: PcView): string {
+    if (old !== undefined)
+        return `${called(old)} stays paired but is no longer the primary device.`;
+    if (view.main === 'pc') return 'The PC’s own browser stops being the primary device.';
+    return 'Mabel has no primary device yet: this one becomes it.';
+}
+
 const askedAbout = (device: Device, view: PcView) => {
     const old = view.devices.find(d => d.main);
-    const then =
-        old !== undefined
-            ? `${called(old)} stays paired but is no longer the primary device.`
-            : view.main === 'pc'
-              ? 'The PC’s own browser stops being the primary device.'
-              : 'Mabel has no primary device yet: this one becomes it.';
+    const then = primaryChangeText(old, view);
     return `Make ${called(device)} (last seen ${seenAt(device.lastSeen)}) the primary device? ${then} [y/N] `;
 };
 

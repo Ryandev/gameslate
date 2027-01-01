@@ -40,6 +40,12 @@ export interface Release {
     unknownKeys: Record<string, unknown>;
 }
 
+/* the manifest's `minSdk`: the one asked for, else the one declared files need, else none */
+function minSdkField(opts: ReleaseOptions): { minSdk?: string } {
+    if (opts.minSdk) return { minSdk: opts.minSdk };
+    return opts.files ? { minSdk: '0.15.0' } : {};
+}
+
 export function makeRelease(opts: ReleaseOptions = {}): Release {
     const id = opts.id ?? 'demo';
     const version = opts.version ?? '1.0.0';
@@ -53,7 +59,7 @@ export function makeRelease(opts: ReleaseOptions = {}): Release {
         sdkApi: opts.sdkApi ?? SDK_API,
         testedWith: ['9.9.9'],
         code: { file: 'live.js', sha256: sha256(live) },
-        ...(opts.minSdk ? { minSdk: opts.minSdk } : opts.files ? { minSdk: '0.15.0' } : {}),
+        ...minSdkField(opts),
         ...(opts.folders ? { assets: { file: 'assets.js', sha256: sha256(assets) } } : {}),
         games: (opts.games ?? ['demo-game']).map(g => ({
             id: g,

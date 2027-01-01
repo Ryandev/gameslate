@@ -30,8 +30,10 @@ interface At {
 }
 
 /* its folder is off, whatever else is, so the page may say so; else the game is (FILES-41) */
-const offFor = (off: { folder: boolean; game: boolean }): Off =>
-    off.folder ? 'folder' : off.game ? 'game' : undefined;
+const offFor = (off: { folder: boolean; game: boolean }): Off => {
+    if (off.folder) return 'folder';
+    return off.game ? 'game' : undefined;
+};
 
 const withOff = (place: ReadPlace, blocked: Off): ReadPlace =>
     blocked === undefined ? place : { ...place, blocked };

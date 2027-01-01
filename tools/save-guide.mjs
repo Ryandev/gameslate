@@ -170,9 +170,14 @@ async function login(opts) {
     console.log('window closed; the profile keeps the sign-in');
 }
 
+function commandFor(command) {
+    if (command === 'login') return login;
+    return command === 'save' ? save : undefined;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const opts = parseArgs(process.argv.slice(2));
-    const run = opts.command === 'login' ? login : opts.command === 'save' ? save : undefined;
+    const run = commandFor(opts.command);
     if (!run) {
         console.error(
             'usage: save-guide.mjs login <url>... | save <outDir> [--links <regex>] [--limit N] <url>...',

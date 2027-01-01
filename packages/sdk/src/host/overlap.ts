@@ -59,8 +59,12 @@ function chainOptions(chain: string): string[][] {
     const hyphens = parts.filter(isHyphen).length;
     /* each hyphen joins or keeps; past the cap, all of them do the same */
     const choose = (sign: string | undefined): string[] => (isHyphen(sign) ? ['', '-'] : ['']);
-    const all = (j: string) =>
-        parts.reduce((acc, p, i) => acc + (i % 2 === 0 ? p : isHyphen(p) ? j : ''), '');
+    const partText = (part: string, index: number, joiner: string): string => {
+        if (index % 2 === 0) return part;
+        return isHyphen(part) ? joiner : '';
+    };
+    const all = (joiner: string) =>
+        parts.reduce((acc, part, index) => acc + partText(part, index, joiner), '');
     let texts: string[] = [all(''), all('-')];
     if (hyphens <= MAX_MIXED_HYPHENS) {
         texts = [parts[0] ?? ''];

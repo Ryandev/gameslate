@@ -58,9 +58,15 @@ const repeatsPlace = (label, place) =>
         label.toLowerCase().startsWith(`${place}${sep}`.toLowerCase()),
     );
 
+/* how the floors are offered: a dropdown, a row of buttons, or not at all */
+function floorsShown(measured) {
+    if (measured.select) return 'dropdown';
+    return measured.buttons.length ? 'buttons' : 'nothing';
+}
+
 /** Checks one screen size against what it should show; `at` names it in a failure. */
 function checkMeasured(m, { want, at, report }) {
-    const shows = m.select ? 'dropdown' : m.buttons.length ? 'buttons' : 'nothing';
+    const shows = floorsShown(m);
     /* MAP-16 */
     report(shows === want, `${at}: the floors show as ${shows}, not ${want}`);
     const lines = new Set(m.buttons.map(b => b.top)).size;

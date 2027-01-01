@@ -29,6 +29,19 @@ function counterText(
     return readCounter(state, id)?.toString();
 }
 
+function placeholderValue(
+    key: string,
+    vars: ChipVars,
+    state: GameState,
+    counters: readonly CatalogueCounter[],
+): string | undefined {
+    if (key.startsWith('counter:')) {
+        return counterText(key.slice('counter:'.length), state, counters);
+    }
+    if (key === 'location') return vars.location;
+    return vars.difficulty;
+}
+
 /** null when a referenced value isn't available, so the caller drops the chip instead of
  * showing "{difficulty}" or "undefined" to the player. */
 export function fillChipText(
@@ -39,11 +52,7 @@ export function fillChipText(
 ): string | null {
     let missing = false;
     const out = text.replace(PLACEHOLDER_RE, (_m, key: string) => {
-        const value = key.startsWith('counter:')
-            ? counterText(key.slice('counter:'.length), state, counters)
-            : key === 'location'
-              ? vars.location
-              : vars.difficulty;
+        const value = placeholderValue(key, vars, state, counters);
         if (value === undefined) missing = true;
         return value ?? '';
     });

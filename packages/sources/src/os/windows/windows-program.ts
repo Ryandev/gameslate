@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { z } from 'zod';
 import { parsePeBytes } from '../../pe.js';
 import type { OpenRefused } from '../os.js';
-import type { Kernel32 } from './windows-memory.js';
+import { openRefusal, type Kernel32 } from './windows-memory.js';
 import { guard, type Failure, type Success } from '@mabelguide/sdk';
 
 /*
@@ -52,8 +52,7 @@ export const programOpener =
 export function openProgram(k32: Kernel32, pid: number): OpenedProgram | OpenRefused {
     const handle = k32.openProcess(PROCESS_QUERY_LIMITED_INFORMATION, pid);
     if (handle === 0n) {
-        const code = k32.lastError();
-        return { refused: code === 5 ? 'access-denied' : code === 87 ? 'gone' : 'failed', code };
+        return openRefusal(k32.lastError());
     }
     try {
         return describe(k32, handle, pid);
