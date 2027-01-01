@@ -27,6 +27,8 @@ export const LATEST_ASSETS = [
     'release-key.json.sig',
     'update-manifest.json',
     'update-manifest.json.sig',
+    'linux-manifest.json',
+    'linux-manifest.json.sig',
 ] as const;
 export type LatestAsset = (typeof LATEST_ASSETS)[number];
 
@@ -36,6 +38,10 @@ export const latestAssetUrl = (name: LatestAsset): string => `${RELEASES}latest/
 /** The tester zip of a version the signed manifest named (its form checked by the schema). */
 export const zipUrl = (version: string): string =>
     `${RELEASES}download/v${version}/Mabel-${version}-windows.zip`;
+
+/** The Linux tarball of a version the signed entry named. */
+export const linuxTarballUrl = (version: string): string =>
+    `${RELEASES}download/v${version}/mabel-${version}.tar.gz`;
 
 const isPlainHttps = (url: URL): boolean =>
     url.protocol === 'https:' && url.port === '' && !url.username && !url.password;

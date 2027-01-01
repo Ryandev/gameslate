@@ -31,9 +31,8 @@ const Id = z.object({ pluginId: PluginIdSchema });
 type Action = (installer: PluginInstaller, body: unknown) => Promise<unknown>;
 
 const ACTIONS: Record<string, Action> = {
-    '/api/plugins/preview': async (i, body) => ({
-        preview: await i.preview(z.object({ url: Url }).parse(body).url),
-    }),
+    '/api/plugins/preview': async (i, body) =>
+        i.previewAddress(z.object({ url: Url }).parse(body).url),
     '/api/plugins/install': async (i, body) => {
         const r = z.object({ url: Url, sha256: Sha256Schema }).parse(body);
         await i.install(r.url, r.sha256);
