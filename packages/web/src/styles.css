@@ -568,14 +568,11 @@ select {
     align-items: center;
 }
 
-/* a timeline's two-word heading stays on one line; a sentence beside it drops under it when they
- * don't fit (MISSIONS-77) */
+/* a sentence beside a timeline's heading drops under it when they don't fit, and never squeezes it onto
+ * two lines; a heading too long for the page still breaks inside its box (MISSIONS-77) */
 .timeline-kicker {
     flex-wrap: wrap;
     column-gap: 12px;
-}
-.timeline-kicker > :first-child {
-    white-space: nowrap;
 }
 
 /* --- Per-Panel Options Popover / Strip --- */
