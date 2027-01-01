@@ -18,6 +18,11 @@ Environment=MABEL_WEB_DIR=%h/.local/share/mabel/web
 ExecStart=%h/.local/share/mabel/node/bin/node --max-semi-space-size=4 %h/.local/share/mabel/mabel.mjs daemon
 Restart=on-failure
 RestartSec=3
+# A start that keeps failing is tried ever less often, up to once a minute, and goes on (no start
+# limit: it would leave Mabel down when the cause passes). systemd 254 and later; an older one
+# ignores both and restarts every 3 s (LINUXINSTALL-76, #1384)
+RestartSteps=5
+RestartMaxDelaySec=60
 # 98: the port is held by another program (start-notes.ts PORT_TAKEN_EXIT, LINUXINSTALL-38): a
 # restart can't help, so it stays stopped, with its one plain line in the journal
 RestartPreventExitStatus=98

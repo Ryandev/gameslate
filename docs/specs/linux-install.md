@@ -247,6 +247,15 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   had stopped it. (That `status` answers is a message only, never trusted for a decision about
   what to read or send.) Tests: `LINUXINSTALL-38` in `tests/linux-install*.test.ts`,
   `packages/daemon/src/network/listeners.test.ts` and `packages/daemon/src/cli/start-notes.test.ts`.
+- **LINUXINSTALL-76** A Mabel that can't start isn't started again every 3 seconds for ever (#1384). The
+  unit keeps `Restart=on-failure` and `RestartSec=3` for the first restart, and adds `RestartSteps=` and
+  `RestartMaxDelaySec=60` (systemd 254 and later), so each automatic restart waits longer until it waits
+  a minute, and goes on trying at that pace: a cause that passes by itself (a drive that comes late)
+  brings Mabel back with nobody starting it. No `StartLimitBurst=` or `StartLimitIntervalSec=` is set:
+  a limit would leave Mabel down for good. An older systemd ignores the two settings and restarts as
+  before. The undo of a failed update doesn't count on these restarts: the installer restarts the service
+  itself and asks it for an answer for `WAIT_SECONDS` (60), and Windows' put back is its launcher's
+  (UPDATES-21). Test: `packages/daemon/src/config/daemon-paths.test.ts`.
 - **LINUXINSTALL-20** The signature covers the tarball: the release has `linux-manifest.json`, the
   Linux install's own signed entry, apart from the Windows `update-manifest.json`: `format` 1,
   `product` `mabel-linux`, `version`, `serial` (the committed release-key statement's),
