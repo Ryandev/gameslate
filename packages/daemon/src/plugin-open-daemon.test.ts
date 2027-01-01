@@ -308,7 +308,7 @@ describe('a wrapped game opens its plugin once, at its first accepted state', ()
     it('PLUGINLOAD-11, PLUGINLOAD-22: a game that stops and starts again before the first open ends leaves no hold behind', async () => {
         const gates: Array<() => void> = [];
         let held = 0;
-        const holdWhileRead = () => {
+        const holdForGame = () => {
             held++;
             let released = false;
             return () => {
@@ -318,14 +318,14 @@ describe('a wrapped game opens its plugin once, at its first accepted state', ()
             };
         };
         daemon.setPluginOpener({
-            holdWhileRead,
+            holdForGame,
             open: pluginId =>
                 new Promise(resolve => {
                     gates.push(() => {
                         resolve({
                             success: true,
                             kind: 'opened',
-                            value: { pluginId, hold: holdWhileRead },
+                            value: { pluginId },
                         });
                     });
                 }),

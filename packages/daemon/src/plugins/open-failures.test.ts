@@ -97,6 +97,20 @@ describe('the wait after an open that failed', () => {
         expect(waitOf(failures, manifest('p'))).toBe(60);
     });
 
+    it('PLUGINLOAD-37: the player is told at the second failure when one ran out of time, at the third otherwise', () => {
+        const slow = rig();
+        fails(slow.failures, true);
+        expect(slow.said).toEqual([]);
+        fails(slow.failures, true);
+        expect(slow.said).toHaveLength(1);
+        const other = rig();
+        fails(other.failures, false);
+        fails(other.failures, false);
+        expect(other.said).toEqual([]);
+        fails(other.failures, false);
+        expect(other.said).toHaveLength(1);
+    });
+
     it('PLUGINLOAD-37: is not owed by another version of the plugin', () => {
         const { failures } = rig();
         fails(failures, true);

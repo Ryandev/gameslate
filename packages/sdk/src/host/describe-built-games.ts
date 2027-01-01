@@ -43,7 +43,6 @@ export async function describeBuiltGames(
         guard(typeof bytes !== 'string', `${game.id}: ${String(bytes)}`);
         const sandbox = new PluginSandbox(quickJs, textOf(bytes), parsed.id, {
             log: () => undefined,
-            wasm,
             game: game.id,
             memoryBytes: OPEN_GAME_MEMORY_BYTES,
         });
