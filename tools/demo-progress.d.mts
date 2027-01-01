@@ -37,7 +37,8 @@ export function demoProgress(run: {
     webkit: WebkitUse;
     write(text: string): void;
     say?(line: string): void;
-    stopHeardMs?: number;
+    /** ends once a run being stopped would have been heard; a test gives its own, never a short time */
+    stopHeard?(): Promise<void>;
 }): DemoProgress;
 export interface DemoProgress {
     rebuilt: boolean;
