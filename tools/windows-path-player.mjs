@@ -3,8 +3,9 @@
  * (docs/specs/windows.md, WINDOWS-33): programs are started as that account, and read and pressed
  * through Windows' own accessibility interface, as a screen reader does.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -25,16 +26,36 @@ function PartsOf($window) { @($window.FindAll('Descendants', $every)) }
 function Plain($text) { ($text -replace '&', '').Trim() }
 `;
 
-function powershell(script, values = {}) {
-    return execFileSync(
-        'powershell.exe',
-        ['-NoProfile', '-Command', `$ErrorActionPreference = 'Stop'\n${script}`],
-        {
-            encoding: 'utf8',
-            timeout: POWERSHELL_MS,
-            env: { ...process.env, WINPATH_PLAYER: PLAYER, WINPATH_PASSWORD: password, ...values },
-        },
-    ).trim();
+const settingsFor = values => ({
+    timeout: POWERSHELL_MS,
+    env: { ...process.env, WINPATH_PLAYER: PLAYER, WINPATH_PASSWORD: password, ...values },
+});
+const commandOf = script => [
+    '-NoProfile',
+    '-Command',
+    `$ErrorActionPreference = 'Stop'\n${script}`,
+];
+
+const powershell = (script, values) =>
+    execFileSync('powershell.exe', commandOf(script), {
+        encoding: 'utf8',
+        ...settingsFor(values),
+    }).trim();
+
+/* What PowerShell starts here keeps its output open for as long as it runs, so waiting for a pipe to
+ * close would wait for Setup to be finished: it writes to a file instead. */
+function powershellThatStarts(script, values) {
+    const said = path.join(os.tmpdir(), `windows-path-start-${randomBytes(6).toString('hex')}.txt`);
+    const file = fs.openSync(said, 'wx');
+    const ended = spawnSync('powershell.exe', commandOf(script), {
+        stdio: ['ignore', file, file],
+        ...settingsFor(values),
+    });
+    fs.closeSync(file);
+    if (ended.status !== 0)
+        throw new Error(
+            `could not start ${values.WINPATH_FILE} (${ended.error ?? ended.status}): ${fs.readFileSync(said, 'utf8')}`,
+        );
 }
 
 /** Where that account's own things are, once it has started a program: beside this account's. */
@@ -54,7 +75,7 @@ Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $env:WINPATH_PLAYER
 
 /** Starts a program as that account, as a double click on it would. */
 export const startAsPlayer = (file, parameters = '') =>
-    powershell(
+    powershellThatStarts(
         `
 $secret = ConvertTo-SecureString $env:WINPATH_PASSWORD -AsPlainText -Force
 $player = New-Object System.Management.Automation.PSCredential("$env:COMPUTERNAME\\$env:WINPATH_PLAYER", $secret)
