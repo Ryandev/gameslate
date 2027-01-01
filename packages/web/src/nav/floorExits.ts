@@ -124,6 +124,20 @@ export function directionByHeights<
     return { ...way, direction: b[0] > a[0] ? 'up' : 'down' };
 }
 
+/** A way to a floor that a pin drawn on the shown floor already marks: the floor it leads to and the
+ * map cell it stands in. */
+export interface PinnedWay {
+    floor: string;
+    cell?: string | undefined;
+}
+
+/** The ways that no drawn pin marks (MAP-643): a link and a pin are the same way when they name the
+ * same floor and the same cell; where either names no cell both stay (no guess by distance). */
+export const unpinned = (exits: readonly FloorExit[], pinned: readonly PinnedWay[]): FloorExit[] =>
+    exits.filter(
+        e => e.cell === undefined || !pinned.some(pin => pin.floor === e.to && pin.cell === e.cell),
+    );
+
 /** What the tags on the shown floor are: the ways the level lets the player see, merged. */
 export function floorExitsToMark(p: {
     nav: NavMap | null;
@@ -140,6 +154,8 @@ export function floorExitsToMark(p: {
     cellView?: CellView;
     /** the shown floor holds rooms back, for a link that names no cell (MAP-350) */
     cellsHeld?: boolean;
+    /** the ways a pin drawn on this floor marks already (MAP-643) */
+    pinned?: readonly PinnedWay[];
 }): FloorExit[] {
     if (!p.nav) return [];
     /* MAP-370: a link's own cell is the rule; the floor as a whole only where it names none */
@@ -149,7 +165,9 @@ export function floorExitsToMark(p: {
         .exits(p.layerId, p.canPass)
         .filter(e => p.drawn.includes(e.to) && !held(e))
         .map(e => directionByHeights(e, p.layers));
-    return unmarkedByRoute(mergeExits(listed, p.toScreen), p.routeChanges, p.toScreen);
+    /* before the merge: after it one tag may stand for a portal and a plain door to the same floor */
+    const unmarked = unpinned(listed, p.pinned ?? []);
+    return unmarkedByRoute(mergeExits(unmarked, p.toScreen), p.routeChanges, p.toScreen);
 }
 
 const ARROW = { up: '↑', down: '↓', drop: '⤓', level: '' } as const;
