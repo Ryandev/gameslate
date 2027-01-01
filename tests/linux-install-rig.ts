@@ -409,6 +409,7 @@ const REAL_TOOLS = [
     'cp',
     'mv',
     'flock',
+    'timeout',
     'rmdir',
     'ln',
     'chmod',
@@ -434,6 +435,16 @@ const counted = (found: string): string =>
     `${KILL_AT}\n"${found}" "$@"\nresult=$?\n${KILL_AT}\nexit "$result"`;
 
 type Fake = (name: string, body: string) => void;
+/* macOS's mv has no -T: perl's rename does the same, in its place or not at all */
+function realMove(fake: Fake, tool: string, at: { bin: string; found: string }): string {
+    const { bin, found } = at;
+    if (tool !== 'mv' || process.platform !== 'darwin') return found;
+    fake(
+        'mac-mv',
+        `if [ "$1" = -fT ]; then shift; exec /usr/bin/perl -e 'rename($ARGV[0], $ARGV[1]) or exit 1' "$@"; fi\nexec "${found}" "$@"`,
+    );
+    return path.join(bin, 'mac-mv');
+}
 function fakeDisk(fake: Fake, pc: { bin: string; flock: boolean }): void {
     /* the disk isn't really flushed (a whole file system's worth, for every install): only recorded,
      * with what was there at that moment */
@@ -445,10 +456,14 @@ function fakeDisk(fake: Fake, pc: { bin: string; flock: boolean }): void {
             'version=none; [ ! -f "$data/.mabel-version" ] || read -r version < "$data/.mabel-version"',
             'if [ -f "$FAKE_STATE/active" ]; then mabel=running; else mabel=stopped; fi',
             'echo "$mark, $version in place, Mabel $mabel" >> "$FAKE_STATE/syncs"',
+            /* the test's own lines, with $mark and $version as they are at that moment */
+            '[ ! -f "$FAKE_STATE/on-sync" ] || . "$FAKE_STATE/on-sync"',
             KILL_AT,
             'exit 0',
         ].join('\n'),
     );
+    if (!fs.existsSync(path.join(pc.bin, 'timeout')))
+        fake('timeout', `shift 2; exec /usr/bin/perl -e 'alarm shift; exec @ARGV' -- "$@"`);
     /* macOS has no flock: perl takes the same lock on the descriptor it is handed */
     if (pc.flock && !fs.existsSync(path.join(pc.bin, 'flock')))
         fake(
@@ -473,7 +488,7 @@ export function pcTools(without: string[]): string {
             /* the real tool, which fails on the arguments FAKE_FAIL_CP / FAKE_FAIL_MV match (a full disk) */
             fake(
                 tool,
-                `pat="\${FAKE_FAIL_${tool.toUpperCase()}:-}"\n[ -z "$pat" ] || case "$*" in *$pat*) echo "${tool}: no space left on device" >&2; exit 1;; esac\n${counted(found)}`,
+                `pat="\${FAKE_FAIL_${tool.toUpperCase()}:-}"\n[ -z "$pat" ] || case "$*" in *$pat*) echo "${tool}: no space left on device" >&2; exit 1;; esac\n${counted(realMove(fake, tool, { bin, found }))}`,
             );
         else if (tool === 'mkdir') fake(tool, counted(found));
         else if (tool === 'tar')
@@ -500,6 +515,10 @@ export function pcTools(without: string[]): string {
         fake(
             'systemctl',
             [
+                /* a question asked from a subshell, which is what a kill would stop: not a moment of the run */
+                'if [ "$*" = "--user is-active mabel.service" ]; then',
+                '  if [ -f "$FAKE_STATE/active" ]; then echo active; exit 0; else echo inactive; exit 3; fi',
+                'fi',
                 KILL_AT,
                 'echo "$*" >> "$FAKE_STATE/calls"',
                 /* on-stop, on-restart: the test's own lines, run as the service does either */
@@ -508,7 +527,7 @@ export function pcTools(without: string[]): string {
                 '  "--user restart "*) [ ! -f "$FAKE_STATE/on-restart" ] || . "$FAKE_STATE/on-restart" ;;',
                 'esac',
                 'case "$*" in',
-                '  *show-environment*) [ ! -f "$FAKE_STATE/manager-down" ]; exit $? ;;',
+                '  *show-environment*) [ ! -f "$FAKE_STATE/on-show" ] || . "$FAKE_STATE/on-show"; [ ! -f "$FAKE_STATE/manager-down" ]; exit $? ;;',
                 '  *daemon-reload*) [ ! -f "$FAKE_STATE/reload-fails" ]; exit $? ;;',
                 '  *is-active*) [ -f "$FAKE_STATE/active" ]; exit $? ;;',
                 /* a restart that fails has stopped the service, as the real one does */

@@ -461,6 +461,7 @@ describe('how the installer ended', () => {
 
     it.each([
         [13, { kind: 'failed', reason: 'busy' }],
+        [14, { kind: 'failed', reason: 'no-answer' }],
         [10, { kind: 'failed', reason: 'internal' }],
         [11, putBack('failed')],
         [99, putBack('failed')],

@@ -43,7 +43,8 @@ export const LinuxOutcomeSchema = z.discriminatedUnion('kind', [
     z
         .object({
             kind: z.literal('failed'),
-            /** `busy`: another install runs; `no-answer`: Mabel didn't say whether a game is read */
+            /** `busy`: another install runs; `no-answer`: Mabel didn't say whether a game is read, or
+             * the version before is back and doesn't answer */
             reason: z.enum(['unreachable', 'disk', 'busy', 'no-answer', 'internal']),
         })
         .strict(),

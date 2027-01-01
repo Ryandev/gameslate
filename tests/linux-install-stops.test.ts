@@ -150,6 +150,8 @@ describe('a run that is stopped half-way', () => {
                     ended.withMark++;
                     await nextLogin(pc, { step, old });
                 }
+                /* with no mark there is no recovery, so it must be running as it is */
+                expect(fs.existsSync(path.join(pc.state, 'active')), `step ${step}`).toBe(true);
                 const now = liveFiles(pc);
                 const isNew = now[`${DATA}/.mabel-version`] === fresh[`${DATA}/.mabel-version`];
                 expect(now, `step ${step}`).toEqual(isNew ? fresh : old);
@@ -194,7 +196,9 @@ describe('a run that is stopped half-way', () => {
         const run = await pc.run({}, [], update);
         expect(run.code, run.err).toBe(0);
         expect(read(syncs).toString().trim().split('\n')).toEqual([
-            'no mark, 1.2.3 in place, Mabel stopped',
+            'no mark, 1.2.3 in place, Mabel running',
+            'with the mark, 1.2.3 in place, Mabel running',
+            'with the mark, 1.2.3 in place, Mabel stopped',
             'with the mark, 1.2.3 in place, Mabel stopped',
             'with the mark, 1.3.0 in place, Mabel running',
             'no mark, 1.3.0 in place, Mabel running',
@@ -220,8 +224,8 @@ describe('a run that is stopped half-way', () => {
         await stoppedAtRestart(pc, line);
         expect(fs.existsSync(path.join(dataOf(pc), 'web'))).toBe(true);
         const login = await pc.run({}, [], LOGIN);
-        expect(login.code, login.err).toBe(0);
-        expect(login.out).not.toContain('Mabel is running again');
+        expect(login.code, login.err).toBe(14);
+        expect(login.err).toContain('first install of Mabel here');
         expect(Object.keys(liveFiles(pc))).toEqual([]);
     });
 
@@ -251,12 +255,273 @@ describe('a run that is stopped half-way', () => {
         expect(fs.existsSync(markOf(pc))).toBe(true);
         expect(fs.readdirSync(dataOf(pc)).some(n => n.startsWith('.old-'))).toBe(true);
         server.publish(next);
+        /* only the recovery is refused: this run puts nothing back */
         const run = await pc.run({ FAKE_FAIL_MV: '.old-*web /*mabel/web' });
         expect(run.code, run.err).toBe(0);
         expect(run.out).toContain("couldn't be put back whole");
         expect(installed(pc)).toBe('1.3.0');
         expect(fs.existsSync(path.join(dataOf(pc), 'HOW-TO-REPAIR-MABEL.txt'))).toBe(false);
     });
+});
+
+describe('a run that a signal or a full disk ends', () => {
+    it.each(['TERM', 'INT', 'HUP'])(
+        'LINUXINSTALL-54: %s while the finished swap is flushed changes nothing: the release stays, and so does no mark',
+        async signal => {
+            const { pc, update } = await readyToUpdate();
+            write(
+                path.join(pc.state, 'on-sync'),
+                `[ "$version" != 1.3.0 ] || kill -${signal} "$PPID"`,
+            );
+            const run = await pc.run({}, [], update);
+            expect(run.code, run.err).toBe(0);
+            expect(fs.existsSync(markOf(pc))).toBe(false);
+            expect(installed(pc)).toBe('1.3.0');
+            fs.rmSync(path.join(pc.state, 'on-sync'));
+            const stops = pc.calls().filter(call => call.includes('stop')).length;
+            expect((await pc.run({}, [], LOGIN)).code).toBe(0);
+            expect(pc.calls().filter(call => call.includes('stop'))).toHaveLength(stops);
+        },
+    );
+
+    it('LINUXINSTALL-57: every other end of the updater’s call has a code of its own list', async () => {
+        const { pc, update } = await readyToUpdate();
+        const old = liveFiles(pc);
+        const restore = keepPc(pc);
+        const noRoom = await pc.run({ TMPDIR: path.join(tmp, 'not-there') }, [], update);
+        expect(noRoom.code).toBe(10);
+        expect(noRoom.err).toContain('Nothing was changed');
+        /* before the swap: the mark that says Mabel is about to be stopped can't be written */
+        for (const refused of [{ FAKE_FAIL_CP: 'installer.new' }, { FAKE_FAIL_MV: 'mark.new' }]) {
+            restore();
+            write(path.join(dataOf(pc), '.swap/mark.new/left-there'), '');
+            const run = await pc.run(refused, [], update);
+            expect(run.code, run.err).toBe(10);
+            expect(run.err).toContain("couldn't write down what the swap changes");
+            expect(liveFiles(pc)).toEqual(old);
+            expect(pc.calls()).not.toContain('--user stop mabel.service');
+        }
+        restore();
+        write(path.join(pc.state, 'on-sync'), 'kill -TERM "$PPID"');
+        expect((await pc.run({}, [], update)).code).toBe(0);
+    });
+
+    it('LINUXINSTALL-57: a signal before the swap ends with code 10', async () => {
+        const { pc, next } = await readyToUpdate();
+        const line = updateLine(next, unpackedNode(next));
+        /* the installer's first question to systemd, before anything is touched */
+        write(path.join(pc.state, 'on-show'), 'kill -TERM "$PPID"');
+        const run = await pc.run({}, [], line);
+        expect(run.code).toBe(10);
+        expect(installed(pc)).toBe('1.2.3');
+    });
+});
+
+describe('which Mabel answers in the end', () => {
+    it('LINUXINSTALL-57: a release that takes the question and never answers it is put back in time', async () => {
+        const { pc } = await readyToUpdate();
+        const old = liveFiles(pc);
+        const hangs = build('1.4.0', {
+            daemon: "if (process.argv[2] === 'status') setInterval(() => {}, 1000);\n",
+        });
+        const run = await pc.run(
+            { MABEL_WAIT_SECONDS: '1' },
+            [],
+            updateLine(hangs, unpackedNode(hangs)),
+        );
+        expect(run.code, run.err).toBe(11);
+        expect(liveFiles(pc)).toEqual(old);
+    });
+
+    it('LINUXINSTALL-57: the same version, in and not answering, ends with code 14', async () => {
+        server.publish(build('1.2.3'));
+        const pc = newPc(server);
+        expect((await pc.run()).code).toBe(0);
+        const silent = build('1.4.0', { daemon: 'process.exit(1)\n' });
+        server.publish(silent);
+        /* by hand, with Mabel not running: the release goes in and stays, and doesn't answer */
+        fs.rmSync(path.join(pc.state, 'active'));
+        expect((await pc.run({ MABEL_WAIT_SECONDS: '1' })).code).toBe(1);
+        expect(installed(pc)).toBe('1.4.0');
+        const run = await pc.run(
+            { MABEL_WAIT_SECONDS: '1' },
+            [],
+            updateLine(silent, unpackedNode(silent)),
+        );
+        expect(run.code, run.err).toBe(14);
+    });
+
+    it('LINUXINSTALL-57: an old install that is back and does not answer ends with code 14, by the update and by a login', async () => {
+        const { pc, update } = await readyToUpdate();
+        const old = liveFiles(pc);
+        const restore = keepPc(pc);
+        write(path.join(pc.state, 'restart-fails'), '');
+        const run = await pc.run({}, [], update);
+        expect(run.code, run.err).toBe(14);
+        expect(run.err).toContain("the old one wouldn't start either");
+        expect(liveFiles(pc)).toEqual(old);
+        restore();
+        await stoppedAtRestart(pc, update);
+        write(path.join(pc.state, 'restart-fails'), '');
+        const login = await pc.run({}, [], LOGIN);
+        expect(login.code).toBe(14);
+        expect(liveFiles(pc)).toEqual(old);
+        expect(fs.existsSync(markOf(pc))).toBe(false);
+    });
+
+    it('LINUXINSTALL-54: nothing to put right is said, with code 10', async () => {
+        const { pc, next } = await readyToUpdate();
+        const installer = path.join(next.dirs.stage, 'mabel-1.3.0/install-release.sh');
+        const run = await pc.run({}, [], `sh "${installer}" --recover\n`);
+        expect(run.code).toBe(10);
+        expect(run.out).toContain('nothing to put right');
+    });
+
+    it('LINUXINSTALL-54: a Mabel that will not stop is not replaced', async () => {
+        const { pc, update } = await readyToUpdate();
+        const old = liveFiles(pc);
+        write(path.join(pc.state, 'stop-fails'), '');
+        const run = await pc.run({}, [], update);
+        expect(run.code, run.err).toBe(10);
+        expect(run.err).toContain("couldn't stop Mabel");
+        expect(liveFiles(pc)).toEqual(old);
+        expect(fs.existsSync(path.join(pc.state, 'active'))).toBe(true);
+        expect(fs.existsSync(markOf(pc))).toBe(false);
+        /* nor does a login put files back under one */
+        fs.rmSync(path.join(pc.state, 'stop-fails'));
+        await stoppedAtRestart(pc, update);
+        const half = liveFiles(pc);
+        write(path.join(pc.state, 'active'), '');
+        write(path.join(pc.state, 'stop-fails'), '');
+        expect((await pc.run({}, [], LOGIN)).code).toBe(12);
+        expect(fs.existsSync(markOf(pc))).toBe(true);
+        expect(half).toEqual(
+            Object.fromEntries(
+                Object.entries(liveFiles(pc)).filter(
+                    ([file]) => !file.endsWith('REPAIR-MABEL.txt'),
+                ),
+            ),
+        );
+    });
+});
+
+describe('a mark whose old install cannot be read', () => {
+    const noOld = (pc: Pc): void => {
+        for (const name of fs.readdirSync(dataOf(pc)))
+            if (name.startsWith('.old-'))
+                fs.rmSync(path.join(dataOf(pc), name), { recursive: true });
+    };
+
+    it('LINUXINSTALL-54: with the old install gone, a whole one that answers stays and is never stopped', async () => {
+        const { pc, update } = await readyToUpdate();
+        await stoppedAtRestart(pc, update);
+        noOld(pc);
+        write(path.join(pc.state, 'active'), '');
+        const before = pc.calls().length;
+        const login = await pc.run({}, [], LOGIN);
+        expect(login.code, login.err).toBe(0);
+        expect(pc.calls().slice(before).join()).not.toMatch(/stop|restart/);
+        expect(installed(pc)).toBe('1.3.0');
+        expect(fs.existsSync(markOf(pc))).toBe(false);
+    });
+
+    it('LINUXINSTALL-72: with the old install gone and half of one in, it says so, and the install line makes it whole', async () => {
+        const { pc, update } = await readyToUpdate();
+        await stoppedAtRestart(pc, update);
+        noOld(pc);
+        fs.rmSync(path.join(dataOf(pc), '.mabel-version'));
+        fs.rmSync(path.join(dataOf(pc), 'web'), { recursive: true });
+        const login = await pc.run({}, [], LOGIN);
+        expect(login.code).toBe(12);
+        expect(login.err).toContain('Nothing is left of the version before');
+        /* an update that fails over it puts nothing back, and says the same */
+        const broken = build('1.4.0', { daemon: 'process.exit(1)\n' });
+        const failed = await pc.run(
+            { MABEL_WAIT_SECONDS: '1' },
+            [],
+            updateLine(broken, unpackedNode(broken)),
+        );
+        expect(failed.code, failed.err).toBe(12);
+        expect(fs.existsSync(markOf(pc))).toBe(true);
+        server.publish(build('1.5.0'));
+        const run = await pc.run();
+        expect(run.code, run.err).toBe(0);
+        expect(installed(pc)).toBe('1.5.0');
+        expect(fs.existsSync(markOf(pc))).toBe(false);
+        expect(fs.existsSync(path.join(dataOf(pc), 'HOW-TO-REPAIR-MABEL.txt'))).toBe(false);
+    });
+
+    it('LINUXINSTALL-54: a mark that was cut short moves nothing and stops nothing', async () => {
+        const { pc, update } = await readyToUpdate();
+        await stoppedAtRestart(pc, update);
+        write(path.join(pc.state, 'active'), '');
+        const whole = read(markOf(pc)).toString();
+        write(markOf(pc), whole.slice(0, whole.indexOf('moved had web')));
+        const before = pc.calls().length;
+        const half = liveFiles(pc);
+        const login = await pc.run({}, [], LOGIN);
+        expect(login.code).toBe(12);
+        expect(login.err).toContain('cut short');
+        expect(liveFiles(pc)).toEqual(half);
+        expect(pc.calls().slice(before)).toEqual([]);
+    });
+});
+
+describe('a second failure after one that could not be put back', () => {
+    const STUCK = { FAKE_FAIL_MV: 'web /*mabel/web' };
+    const note = (pc: Pc): string => path.join(dataOf(pc), 'HOW-TO-REPAIR-MABEL.txt');
+    const broken = (): Built => build('1.4.0', { daemon: 'process.exit(1)\n' });
+    const firstLine = (pc: Pc): string => read(markOf(pc)).toString().split('\n')[0] ?? '';
+
+    it('LINUXINSTALL-72: a release that fails over a half still has the first old install to put back', async () => {
+        const { pc, update } = await readyToUpdate();
+        const old = liveFiles(pc);
+        expect((await pc.run(STUCK, [], update)).code).toBe(12);
+        const [, , folder] = firstLine(pc).split(' ');
+        const next = broken();
+        const line = updateLine(next, unpackedNode(next));
+        /* the recovery is still refused, and so is putting back after this release */
+        const again = await pc.run(
+            { MABEL_WAIT_SECONDS: '1', FAKE_FAIL_MV: '.old-*web /*mabel/web' },
+            [],
+            line,
+        );
+        expect(again.code, again.err).toBe(12);
+        expect(fs.existsSync(note(pc))).toBe(true);
+        expect(firstLine(pc)).toBe(`mabel-swap 1 ${folder} 1.4.0`);
+        /* with the disk well again, the login brings the first one back, whole */
+        const login = await pc.run({}, [], LOGIN);
+        expect(login.code, login.err).toBe(0);
+        expect(liveFiles(pc)).toEqual(old);
+        expect(fs.existsSync(note(pc))).toBe(false);
+    });
+
+    it(
+        'LINUXINSTALL-54, 72: a run over a half, stopped after any step, still leaves the first old install to the login',
+        { timeout: MANY_RUNS_MS },
+        async () => {
+            const { pc, update } = await readyToUpdate();
+            const old = liveFiles(pc);
+            expect((await pc.run(STUCK, [], update)).code).toBe(12);
+            const restore = keepPc(pc);
+            const line = update;
+            const stillStuck = { FAKE_FAIL_MV: '.old-*web /*mabel/web' };
+            let stops = 0;
+            for (let at = 1, stopped = true; stopped; at++) {
+                restore();
+                const run = await pc.run({ ...stillStuck, FAKE_KILL_AT: String(at) }, [], line);
+                /* the run's own recovery can be what was stopped: then the run itself goes on */
+                stopped = Number(read(pc.state, 'steps').toString()) >= at;
+                expect([0, stopped ? 137 : 0], run.err).toContain(run.code);
+                if (stopped) stops++;
+                if (fs.existsSync(markOf(pc))) await nextLogin(pc, { step: at, old });
+                const version = installed(pc);
+                expect(version === '1.3.0' || stopped, `step ${at}`).toBe(true);
+                expect(fs.existsSync(path.join(dataOf(pc), 'web')), `step ${at}`).toBe(true);
+            }
+            expect(stops).toBeGreaterThan(40);
+        },
+    );
 });
 
 describe('what is copied from the old install', () => {
@@ -292,26 +557,34 @@ describe('what is copied from the old install', () => {
         expect(read(elsewhere).toString()).toBe('not a record');
     });
 
-    it('LINUXINSTALL-55: the record put back is a plain file, whatever is in its place, and nothing is written elsewhere', async () => {
-        const { pc, next } = await readyToUpdate();
-        const elsewhere = path.join(tmp, 'elsewhere');
-        write(elsewhere, 'somebody else’s');
-        /* the new Mabel starts, leaves a link where its record is, and never answers */
-        const broken = path.join(next.dirs.stage, 'mabel-1.3.0/mabel.mjs');
-        write(
-            broken,
-            `import fs from 'node:fs';\nif (process.argv[2] === 'status') {\n  const at = ${JSON.stringify(recordOf(pc))};\n  fs.rmSync(at, { force: true });\n  fs.symlinkSync(${JSON.stringify(elsewhere)}, at);\n  process.exit(1);\n}\n`,
-        );
-        const run = await pc.run(
-            { MABEL_WAIT_SECONDS: '1' },
-            [],
-            updateLine(next, unpackedNode(next), '--plugins beta-game'),
-        );
-        expect(run.code, run.err).toBe(11);
-        expect(fs.lstatSync(recordOf(pc)).isFile()).toBe(true);
-        expect(read(recordOf(pc)).toString()).toBe('{"old":"record"}');
-        expect(read(elsewhere).toString()).toBe('somebody else’s');
-    });
+    it.each([
+        ['a file', 'elsewhere.json'],
+        ['a folder', ''],
+    ])(
+        'LINUXINSTALL-55: the record put back is a plain file, with a link to %s in its place, and nothing is written elsewhere',
+        async (_to, name) => {
+            const { pc, next } = await readyToUpdate();
+            const folder = path.join(tmp, 'elsewhere');
+            write(path.join(folder, 'elsewhere.json'), 'somebody else’s');
+            const elsewhere = path.join(folder, name);
+            /* the new Mabel starts, leaves a link where its record is, and never answers */
+            const broken = path.join(next.dirs.stage, 'mabel-1.3.0/mabel.mjs');
+            write(
+                broken,
+                `// fake daemon 1.3.0\nimport fs from 'node:fs';\nif (process.argv[2] === 'status') {\n  const at = ${JSON.stringify(recordOf(pc))};\n  fs.rmSync(at, { force: true });\n  fs.symlinkSync(${JSON.stringify(elsewhere)}, at);\n  process.exit(1);\n}\n`,
+            );
+            const run = await pc.run(
+                { MABEL_WAIT_SECONDS: '1' },
+                [],
+                updateLine(next, unpackedNode(next), '--plugins beta-game'),
+            );
+            expect(run.code, run.err).toBe(11);
+            expect(fs.lstatSync(recordOf(pc)).isFile()).toBe(true);
+            expect(read(recordOf(pc)).toString()).toBe('{"old":"record"}');
+            expect(fs.readdirSync(folder)).toEqual(['elsewhere.json']);
+            expect(read(folder, 'elsewhere.json').toString()).toBe('somebody else’s');
+        },
+    );
 });
 
 describe('one run at a time', () => {
@@ -375,6 +648,18 @@ describe('one run at a time', () => {
         expect(run.code, run.err).toBe(0);
         expect(run.out).toContain('asked about Steam');
         expect(run.out).not.toContain('the lock is held here');
+    });
+
+    it('LINUXINSTALL-56: nothing a run starts is handed the lock', async () => {
+        const { pc, update } = await readyToUpdate();
+        const held = path.join(tmp, 'held-by');
+        const look = (who: string) =>
+            `if (: >&9) 2> /dev/null; then echo "${who}" >> "${held}"; else echo "asked ${who}" >> "${held}"; fi`;
+        write(path.join(pc.state, 'on-stop'), look('stop'));
+        write(path.join(pc.state, 'on-restart'), look('restart'));
+        const run = await pc.run({}, [], update);
+        expect(run.code, run.err).toBe(0);
+        expect(read(held).toString()).toBe('asked stop\nasked restart\n');
     });
 
     it('LINUXINSTALL-56: with no flock it says which package has it, and changes nothing', async () => {

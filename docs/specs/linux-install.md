@@ -413,12 +413,16 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
 ### The installer's own safety (`install-release.sh`)
 
 - **LINUXINSTALL-54** A stop at any moment of the swap (a power cut, `kill -9`) leaves no PC without
-  Mabel. Before the first file is moved, what will change, and whether each was there before, is written to
-  `~/.local/share/mabel/.swap/mark` beside a copy of this installer, and flushed to the disk with the old
-  and new files. While the mark is there, `install-release.sh --recover` (that copy) puts the old install
+  Mabel. Before Mabel is stopped a mark is written to
+  `~/.local/share/mabel/.swap/mark`, beside a copy of this installer; before the first file is moved it also
+  says what will change and whether each was there before. Both are flushed to the disk, with the old and
+  new files. While the mark is there, `install-release.sh --recover` (that copy) puts the old install
   back and starts it, and can itself be stopped and run again; of a first install it leaves nothing. The next
   run of any installer does this before anything else. The mark goes once the new install has answered, the
-  old one is back, or a run has ended by itself saying what it left (LINUXINSTALL-34). Tested by stopping the
+  old one is back and was started, or a run has ended by itself saying what it left (LINUXINSTALL-34). The
+  old install's files go after it, never before, and a signal interrupts neither. No file is put back under
+  a Mabel that still runs. With the old install gone, a whole new one that answers stays and isn't stopped.
+  A mark that was cut short is taken for none of ours, and nothing is changed on its word. Tested by stopping the
   installer at every moment around each step that changes something, and the putting back the same way.
 - **LINUXINSTALL-55** The install copies only plain files from the install it replaces. A record of the
   plugin choice (`installed/installed.json`) that isn't a plain file is named, and the run ends before
@@ -429,14 +433,26 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
 - **LINUXINSTALL-57** `--update` is how the updater runs the installer, and every later release keeps it:
   `install-release.sh --update --node <folder> --node-sha256 <sha256>`. It asks nothing, offers nothing to
   Steam and opens no page: it ends once the new Mabel answers. A release that doesn't answer is always
-  put back, whether or not the service was up just before. Its exit code says how it went: 0 the release is
-  installed and answers; 10 nothing was changed; 11 the old install is put back; 12 it couldn't be fully put
-  back; 13 another install is running. `--recover` ends with the same codes. Without either, a failed run ends
-  with 1, as before.
+  put back, whether or not the service was up just before. Its exit code says how it went, whatever ended it, a
+  signal and a full disk included:
+
+  | Code | `--update` | `--recover` |
+  |---|---|---|
+  | 0 | the release is installed and answers | what was stopped half-way is put right, and a Mabel answers |
+  | 10 | nothing was changed | there was nothing to put right |
+  | 11 | the old install is put back, and answers | never |
+  | 12 | the old install couldn't be fully put back (LINUXINSTALL-72) | the same |
+  | 13 | another install is running | the same |
+  | 14 | the files are right, the old install's or the same release's, and no Mabel answers | the same; a first install that was stopped is taken away, so none does |
+
+  Each question to Mabel has a limit of 10 s, and the wait for an answer is 60 s on a clock that
+  setting the time doesn't move. Without `--update` or `--recover`, a failed run ends with 1, as before.
 - **LINUXINSTALL-72** When the old install can't be fully put back, Mabel may not be there to say so. The
   mark and what is left of the old install stay, so the next login tries again by itself; and
   `~/.local/share/mabel/HOW-TO-REPAIR-MABEL.txt` says so in plain words, with the install line to run if that
-  doesn't help. The install line goes in over such a half. The file goes once Mabel is whole. _(the lead,
+  doesn't help. The install line, or an update, goes in over such a half, and the mark goes on naming the
+  first old install: when that release fails too, the first one is still what is put back, or what the next
+  login tries again. The file goes once Mabel is whole. _(the lead,
   2027-01-01)_
 
 ### What a release's tarball may hold
@@ -491,7 +507,7 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   | `put-back` | `version`, `why`: `failed` or `interrupted` | it didn't go in or didn't answer, or the PC stopped half-way; the old install is back |
   | `half-installed` | `version` | the old install couldn't be fully put back: the next login tries again, and LINUXINSTALL-72's file says what to run |
   | `refused` | `reason`: UPDATES-19's list | a check failed; nothing was installed |
-  | `failed` | `reason`: `unreachable`, `disk`, `busy` (another install runs), `no-answer` (the switch asked and Mabel didn't say whether a game is read), `internal` | it couldn't finish; nothing was installed |
+  | `failed` | `reason`: `unreachable`, `disk`, `busy` (another install runs), `no-answer` (Mabel doesn't answer: the switch asked whether a game is read, or the old install is back and silent, and then the switch doesn't try that version again), `internal` | it couldn't finish; nothing was installed |
   | `off` | `reason`: `no-key`, `record-unreadable`, `not-a-release` (LINUXINSTALL-69) | this install can't update itself |
 
   A `working` left by a stop is closed by the unit at the next login or the next request.

@@ -19,7 +19,14 @@ import { StatementRecordUnwritable, updateStatementRecord } from './statement-re
  */
 
 /** What install-release.sh ends with under `--update` and `--recover` (LINUXINSTALL-57). */
-const INSTALLER_ENDS = { installed: 0, unchanged: 10, putBack: 11, half: 12, busy: 13 } as const;
+const INSTALLER_ENDS = {
+    installed: 0,
+    unchanged: 10,
+    putBack: 11,
+    half: 12,
+    busy: 13,
+    silent: 14,
+} as const;
 
 /** What the running Mabel says of games: null when it didn't answer. */
 export type GameAnswer = { reading: boolean } | null;
@@ -203,18 +210,27 @@ export class LinuxUpdater {
                 return { kind: 'half-installed', version };
             case INSTALLER_ENDS.busy:
                 return wentWrong('busy');
+            case INSTALLER_ENDS.silent:
+                return this.oldIsSilent(version);
             case null:
             default:
                 return this.afterUnknownEnd(attempt);
         }
     }
 
+    /* the old install is back whole and doesn't answer: the switch doesn't try `version` again */
+    private oldIsSilent(version: string): LinuxOutcome {
+        this.folder.hold(version);
+        return wentWrong('no-answer');
+    }
+
     /* the installer was killed, or is a later one with an end this Mabel doesn't know */
     private async afterUnknownEnd(attempt: Attempt): Promise<LinuxOutcome> {
         if (this.swapIsOpen()) {
             const installer = path.join(this.opts.dataDir, '.swap/install-release.sh');
-            /* how it ended is read from the disk, below */
-            void (await this.opts.run('sh', [installer, '--recover']));
+            const code = await this.opts.run('sh', [installer, '--recover']);
+            if (code === INSTALLER_ENDS.silent) return this.oldIsSilent(attempt.version);
+            /* any other end is read from the disk, below */
         }
         return this.whatIsIn(attempt, 'failed');
     }
