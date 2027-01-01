@@ -245,6 +245,9 @@ see if the code were wrong.
 - **A process is matched by a name recorded from the real program.** The notice for a console game
   started without Mabel passed its tests and never showed for RPCS3, whose process is `rpcs3.AppImage`
   (#888, 2026-12-28).
+- **A tool that reads another program's report is tested against that program,** and its first real use includes a run that fails and one with no
+  settings. A stand-in for vitest couldn't show an error its report loses, and those two runs found most of what was wrong (#1433, 2027-01-01).
+- **A new printed list is tried on a real game before its form is settled:** every test passed on a first form nobody could read (#1435, 2027-01-01).
 - **What a browser does is read in that browser's source, or seen on the device,** never taken from a fake
   that agrees with the code. Keep the screen awake passed its tests and failed twice on the maintainer's iPad:
   the fake let a silent video hold the screen on, and Safari doesn't (2026-12-28).
@@ -256,6 +259,8 @@ see if the code were wrong.
 - **A wait is tested with an event longer than the wait,** or one counted from the wrong moment passes (2026-12-28).
 - **Something shared is broken by another caller too,** not only by the one under test: a pack's views switched
   off the sandbox its session read through, and nothing said so (2026-12-28).
+- **A field the sdk makes optional is sent once through the launch wrapper's road too:** a boss may have no position, and the daemon's own check of what
+  the wrapper sends refused the whole state for it (Super Metroid, 2027-01-01).
 - **What is held back leaves no trace in a size or a scale.** Next's picture was enlarged up to a limit counted from the
   whole floor, so a small room looked different on a big one. Add a room not found yet, change the floor's size, and
   assert that nothing on the page changes (2026-12-31).
@@ -330,6 +335,7 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
 - A shell tool's wait that must run out is held by counting its sleeps (a `sleep` of the test's own first on
   the PATH), not by sitting through it: faster, and it fails when the wait is cut short, which "gave up after
   30 s" in the output doesn't (`tests/gs-shortcuts.test.ts`, 2026-12-29).
+- A run over a disc is ended and started again, never paused to save load: its tests' time limits count on while it stands still (2027-01-01).
 - A test about something else gets a budget with room for a loaded machine (seconds, not the
   production 250 ms); the budget is proved by its own test, on an injected clock.
 - A test that runs a plugin's code in the core's sandbox and isn't about its budgets
