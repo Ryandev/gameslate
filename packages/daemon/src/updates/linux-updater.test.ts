@@ -500,7 +500,7 @@ describe('how the installer ended', () => {
         expect(await s.run('update-now')).toMatchObject({ kind: 'installed', version: '2.7.0' });
     });
 
-    it('LINUXINSTALL-65: a half that stays is said and not built on, until a login has put it right', async () => {
+    it('LINUXINSTALL-65, 72: a half that stays is said and not built on, until a login has put it right', async () => {
         const s = setup();
         s.publish(s.release('2.7.0'));
         s.pc.install = () => {
@@ -557,6 +557,15 @@ describe('how the installer ended', () => {
     });
 });
 
+it('LINUXINSTALL-65: an update that was in, and that a login put back, no longer says it is installed', async () => {
+    const s = setup();
+    s.publish(s.release('2.7.0'));
+    expect(await s.run('update-now')).toMatchObject({ kind: 'installed', version: '2.7.0' });
+    expect(await s.run()).toMatchObject({ kind: 'installed' });
+    fs.writeFileSync(path.join(s.dataDir, '.mabel-version'), '2.6.0\n');
+    expect(await s.run()).toEqual(putBack('interrupted'));
+});
+
 describe('an update that a logout, a shutdown or a hang stops', () => {
     /* what it leaves, and the next run, which says how it ended */
     const stopped = async (s: ReturnType<typeof setup>, version: string) => {
@@ -591,6 +600,19 @@ describe('an update that a logout, a shutdown or a hang stops', () => {
         expect(fs.existsSync(held)).toBe(false);
         await stopped(s, '2.7.1');
         expect(fs.existsSync(held)).toBe(true);
+    });
+
+    it('LINUXINSTALL-63: the record of the try is gone before the stop is counted, so no stop counts twice', async () => {
+        const s = setup();
+        const real = fs.writeFileSync;
+        const tries: boolean[] = [];
+        vi.spyOn(fs, 'writeFileSync').mockImplementation((file, data, options) => {
+            if (String(file).endsWith('interrupted.json.new'))
+                tries.push(fs.existsSync(inUpdate(s.dataDir, 'attempt.json')));
+            real(file, data, options);
+        });
+        await stopped(s, '2.7.0');
+        expect(tries).toEqual([false]);
     });
 });
 

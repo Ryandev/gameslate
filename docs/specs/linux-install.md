@@ -451,12 +451,15 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   setting the time doesn't move. Without `--update` or `--recover`, a failed run ends with 1, as before.
 - **LINUXINSTALL-72** When the old install can't be fully put back, Mabel may not be there to say so. The
   mark and what is left of the old install stay, so the next login tries again by itself; when its program,
-  Node and service are all back it is started, and only a smaller file is missing. A file that is in its
+  Node and service are all back it is started, and only a smaller file is missing; not when
+  its record of the plugins is still to be put back, since a plugin added meanwhile would be lost. A file that is in its
   place already isn't written again. And
   `~/.local/share/mabel/HOW-TO-REPAIR-MABEL.txt` says so in plain words, with the install line to run if that
-  doesn't help. The install line, or an update, goes in over such a half, and the mark goes on naming the
+  doesn't help. The install line goes in over such a half, and the mark goes on naming the
   first old install: when that release fails too, the first one is still what is put back, or what the next
-  login tries again. The file goes once Mabel is whole. _(the lead,
+  login tries again. A tap on Install doesn't: it has the unit try once more to put
+  the old install back, which stops Mabel and so takes the request away. Once the old one is back, the next tap
+  installs. The file goes once Mabel is whole. _(the lead,
   2027-01-01)_
 
 ### What a release's tarball may hold
@@ -517,7 +520,8 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   | `failed` | `reason`: `unreachable`, `disk`, `busy` (another install runs), `no-answer` (Mabel doesn't answer: the switch asked whether a game is read, or the old install is back and silent, and then the switch doesn't try that version again), `internal` | it couldn't finish; nothing was installed |
   | `off` | `reason`: `no-key`, `record-unreadable`, `not-a-release` (LINUXINSTALL-69) | this install can't update itself |
 
-  A `working` left by a stop is closed by the unit at the next login or the next request.
+  A `working` left by a stop is closed by the unit at the next login or the next request, and so is an
+  `installed` whose version a login has put back since.
 
 ### The units (`deploy/linux/mabel-update.service`, `mabel-update.path`)
 

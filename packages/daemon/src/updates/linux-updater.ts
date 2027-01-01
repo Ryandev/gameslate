@@ -86,7 +86,8 @@ export class LinuxUpdater {
             if (!stillHalf) this.say('now', wentWrong('internal'));
             return;
         }
-        /* only the repair note's line helps now (LINUXINSTALL-72): this Mabel may be half of each */
+        /* only the repair note's line helps now (LINUXINSTALL-72): this Mabel may be half of each. The unit
+         * has just tried to put the old one back, and stopped Mabel for it, which took a tap's request away */
         if (stillHalf || asked === null) return;
         let outcome: LinuxOutcome;
         try {
@@ -151,14 +152,23 @@ export class LinuxUpdater {
         if (attempt === null) {
             const last = this.folder.result();
             if (last?.outcome.kind === 'working') this.say(last.asked, wentWrong('internal'));
+            if (last?.outcome.kind === 'installed') this.sayIfPutBack(last.asked, last.outcome);
             return false;
         }
         const outcome = this.whatIsIn(attempt, 'interrupted');
         this.say(attempt.asked, outcome, this.installedVersion() ?? attempt.from);
         if (outcome.kind === 'half-installed') return true;
-        if (outcome.kind === 'put-back') this.countInterruption(attempt.version);
+        /* gone first: a stop in between must not count this one twice */
         this.folder.endAttempt();
+        if (outcome.kind === 'put-back') this.countInterruption(attempt.version);
         return false;
+    }
+
+    /* an update that went in with its mark left behind (a disk that failed) is put back at the next login */
+    private sayIfPutBack(asked: Asked, { version }: { version: string }): void {
+        const installed = this.installedVersion();
+        if (installed === null || compareVersions(installed, version) >= 0) return;
+        this.say(asked, { kind: 'put-back', version, why: 'interrupted' });
     }
 
     /* a put-back is a put-back whether or not it can be remembered */

@@ -386,8 +386,9 @@ back_out() {
   # a new Mabel that started but never answered may still run: no file of it goes before it has stopped
   CAN_START=''
   if [ ! -d "$OLD" ] || { [ -n "$STOPPED" ] && ! stop_mabel; } || ! put_back; then
-    # the old program, its Node and its unit are all back: Mabel runs while a smaller file is missing
-    if [ -n "$STOPPED" ] && [ -n "$CAN_START" ]; then
+    # the old program, its Node and its unit are all back: Mabel runs while a smaller file is missing. Not
+    # when the next login puts Mabel's own record back: what the player adds until then would be lost
+    if [ -n "$STOPPED" ] && [ -n "$CAN_START" ] && ! was_marked record; then
       user_systemctl daemon-reload || true
       user_systemctl restart "$SERVICE" || true
     fi

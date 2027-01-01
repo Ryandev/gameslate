@@ -350,6 +350,31 @@ describe('a small file that stays behind', () => {
         expect(fs.existsSync(markOf(pc))).toBe(false);
     });
 
+    it('LINUXINSTALL-72: a plugin added after such a run is never lost: Mabel waits for the login when its record is to be put back', async () => {
+        const { pc } = await readyToUpdate();
+        const next = build('1.4.0', { daemon: 'process.exit(1)\n' });
+        const run = await pc.run(
+            { MABEL_WAIT_SECONDS: '1', FAKE_FAIL_CP: 'bin/.mabel.back' },
+            [],
+            updateLine(next, unpackedNode(next), '--plugins beta-game'),
+        );
+        expect(run.code, run.err).toBe(12);
+        expect(run.err).toContain('Mabel is STOPPED');
+        const active = path.join(pc.state, 'active');
+        /* what the player does then, which only a running Mabel can take */
+        const addPlugin = (): boolean => {
+            if (!fs.existsSync(active)) return false;
+            write(recordOf(pc), 'before+added');
+            return true;
+        };
+        expect(addPlugin()).toBe(false);
+        const login = await pc.run({}, [], LOGIN);
+        expect(login.code, login.err).toBe(0);
+        expect(addPlugin()).toBe(true);
+        expect((await pc.run({}, [], LOGIN)).code).toBe(0);
+        expect(read(recordOf(pc)).toString()).toBe('before+added');
+    });
+
     it('LINUXINSTALL-57: a mark that stays after a good update ends with code 0: the release is in and answers', async () => {
         const { pc, update } = await readyToUpdate();
         write(path.join(pc.state, 'on-sync'), '[ "$version" != 1.3.0 ] || exit 1');
