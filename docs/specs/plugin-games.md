@@ -19,12 +19,12 @@ gaming PC / a quiet laptop:
 
 | | 15 games, 2.2 M letters | 30, 4.4 M | 45, 6.6 M | 60, 8.8 M | limit |
 |---|---|---|---|---|---|
-| Run the file | 265 / 454 | 521 / 899 | 854 / 1328 | 1188 / 1818 | 3000 |
-| `describe` | 42 / 66 | 85 / 128 | 128 / 193 | 170 / 248 | 3000 (250 in 2.5.0) |
+| Run the file | 265 / 454 | 521 / 899 | 854 / 1328 | 1188 / 1818 | 3000, now 8000 |
+| `describe` | 42 / 66 | 85 / 128 | 128 / 193 | 170 / 248 | 3000, now 8000 (250 in 2.5.0) |
 | The core checks the answer | 151 / 256 | 298 / 468 | 445 / 698 | 603 / 914 | none: Mabel answers nobody meanwhile |
 | Sandbox memory needed | 10 MB | 17 MB | 25 MB | 32.4 MB | 32 MB |
 
-- **Past 3 s (of Mabel's own work since PLUGINLOAD-34) the plugin is refused with every game.** Fifteen games still loaded on a machine 11 times
+- **Past 3 s the plugin was refused with every game** (8 s of Mabel's own work since PLUGINLOAD-34). With 3, fifteen games still loaded on a machine 11 times
   slower than the gaming PC, and were refused at 14; thirty loaded at 4 times and never at 8.
 - **At about 8.5 M letters it is refused on any machine:** the text no longer fits the sandbox and
   comes back empty.
