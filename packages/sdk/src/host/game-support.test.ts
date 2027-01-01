@@ -401,7 +401,7 @@ describe('a game read from its support.json', () => {
         );
     });
 
-    it("SUPPORT-41: a record that marks the app's rotate no gets a note", () => {
+    it("SUPPORT-41: a record that marks rotate no is left alone: a game's file says whether its map turns", () => {
         const file = sampleFile();
         const rotateNo = {
             ...file,
@@ -409,9 +409,7 @@ describe('a game read from its support.json', () => {
         };
         const { problems, notes } = verify(fileFolder(rotateNo, readmeWithBlock(rotateNo)), true);
         expect(problems).toEqual([]);
-        expect(notes).toContain(
-            'plugin/sample-game/support.json: map.rotate is "no" but the pack shows "yes": it can be marked more',
-        );
+        expect(notes.filter(n => n.includes('map.rotate'))).toEqual([]);
     });
 
     it('SUPPORT-01: still holds the README to its five sections and its Limitations', () => {
