@@ -126,3 +126,12 @@ the signed manifests are held to the repo's by the job that signs (RELPAGE-11, 1
   putting on GitHub by hand; it changes nothing itself. Its links have the
   project's own name, whatever the clone's origin says. A release from before the picture links it at the commit that
   brought it in. A version with no tag, or one never released (RELPAGE-13), is refused.
+- **RELPAGE-17** A plugin repo's `yarn run check` ends by naming each `*.disc.test.ts` and `*.cart.test.ts` file whose tests all
+  skipped, and the names of the variables it wanted (never a value): a skipped test still exits 0, and 1 passed with 59
+  skipped read as a pass (#1390, 2027-01-01). It also leaves `.gated-tests.json` (git-ignored): per game, how many gated tests
+  passed and skipped, and the tree they ran on. The record holds no path, no disc file name and no machine's name
+  (`tools/gated-tests.mjs`).
+- **RELPAGE-18** `release-page.mjs check` asks, for each game with a heading in the notes that has gated tests at the
+  released commit, for that record: none, one from another tree than the release's, or one with no test passed, stops the
+  release and names the game. A game with no gated tests, or no heading, asks for nothing, and neither does the core. The tag
+  message and the page ask nothing (the release run has no disc).
