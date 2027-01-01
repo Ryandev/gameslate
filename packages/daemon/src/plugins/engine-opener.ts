@@ -14,7 +14,7 @@ import { Entry, usedLongestAgo, type Live } from './open-entry.js';
 import { monotonicMs } from '@mabelguide/sources';
 import { daemonLoop, LOOP_TASK } from '../loop-watch.js';
 import { collectGarbage } from './collect-garbage.js';
-import type { LoadedPlugins } from './loader.js';
+import { reasonOf, type LoadedPlugins } from './loader.js';
 import type { OpenResult, PluginOpener, SessionRoute } from './plugin-opener.js';
 
 /*
@@ -286,7 +286,7 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
         } catch (e) {
             /* Reported: the open fails with its kind, which the reader shows as a game it can't read
              * now, and the PC's log says why. */
-            return `it would not start (${e instanceof Error ? e.message : String(e)})`;
+            return `it would not start (${reasonOf(e)})`;
         }
     }
 

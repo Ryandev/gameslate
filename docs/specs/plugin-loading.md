@@ -309,6 +309,21 @@ much". Only one game is played at a time.
   - **On a clock a test gives**, nothing is watched: the watch knows only real time.
   - Held by: `hanging-plugin.test.ts` (the loader, twice; the opener; the install check) and `load-watch.test.ts`.
     _(the lead, 2027-01-01)_
+- **PLUGINLOAD-27** The core reads a value of the plugin's only within a call of it, so the call's time and
+  memory hold for the reading too. There is one way in, and a read past it is refused as a fault of the core.
+  Held by: `load-watch.test.ts`, what a file exposes read under the load's time and memory; nothing reached outside a call.
+- **PLUGINLOAD-28** A plugin's load has one watch over all of it. A WebAssembly module called in a load has what
+  is left of the load's time, with no watch of its own; past it the whole engine is stopped. Held by: `load-watch.test.ts`.
+- **PLUGINLOAD-29** Asset code asked only for its games, as its plugin loads, has small memory limits of its own:
+  64 MB, and 16 MB for a module (`ASSET_GAMES_LIMITS`), not a build's. Measured (2027-01-01, the 14 released
+  plugins): 24 MB at most, and none runs a module. Held by: `load-watch.test.ts`, a build's limits as they were.
+- **PLUGINLOAD-30** What a plugin describes is bounded before it is read, and **no plugin's refusal stops another
+  from loading**. At most 8 million characters, 500,000 values and, for one
+  pack, 300,000 faults made as it is checked (`DESCRIBED_LIMITS`; the most of a released plugin is 3.3 million,
+  183,000 and 117,000), 100 packs, 50 program names and 500 builds for a source, and a manifest of
+  2 MB (36 KB). The reason names the first thing wrong and is cut at 500 characters. Held by: `described-too-much.test.ts`.
+- **PLUGINLOAD-31** A plugin that ran out of stack keeps no engine once it is let go: its runtime can't be freed, and
+  its memory goes with the engine. Held by: `load-engines.test.ts`. _(27 to 31: the lead, 2027-01-01)_
 
 ## Limits (7)
 

@@ -1,0 +1,1 @@
+- **NEXT** (PLUGINLOAD-27 to 31): what a plugin describes has a limit: 8 million characters, 500,000 values, 50 program names and 500 builds for a source, and a 2 MB manifest. Asset code has 64 MB (16 MB for a WebAssembly module) while it is asked its games; a build keeps its 1 GB. A refusal names the first thing wrong

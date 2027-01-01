@@ -78,6 +78,24 @@ describe('PLUGINLOAD-14: the engines of a load', () => {
     });
 });
 
+describe('PLUGINLOAD-31: a plugin that ran out of stack', () => {
+    it('PLUGINLOAD-31: keeps no engine once it is let go, though it could not be freed', async () => {
+        /* recursion through the host: its own stack runs out, and the runtime can't be freed after */
+        const recursing = `function again() { return 'a'.replace(/a/, again); }`;
+        writeRigPlugin(root, {
+            code: { top: recursing, createSession: 'again(); return true;' },
+        });
+        /* in a function of its own, so nothing here refers to the load after it */
+        const loadedRunAndLetGo = async () => {
+            const loaded = await loadRigPlugins(root);
+            expect(loaded.sources[0]?.createSession(rigMemory())).toBeNull();
+            for (const sandbox of loaded.sandboxes.values()) sandbox.dispose();
+        };
+        await loadedRunAndLetGo();
+        expect(await keptOnceCollected([false])).toEqual([false]);
+    });
+});
+
 describe('PLUGINLOAD-16: the engine of an install check', () => {
     it.each([
         ['one that can run', '', null],

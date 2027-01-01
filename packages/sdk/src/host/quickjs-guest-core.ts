@@ -12,6 +12,7 @@ import {
     type PluginFaultKind,
 } from '../problems.js';
 import { GuestGrowth } from './guest-growth.js';
+import { isHostStack, thrownParts } from './guest-throws.js';
 import { engineStopped, watchLoad } from './load-watch.js';
 import { WasmInstances, type WasmSetup } from './wasm-core.js';
 import { guard } from '../guard.js';
@@ -40,8 +41,6 @@ export type HostFunction = (...args: QuickJSHandle[]) => QuickJSHandle | void;
  * forward interrupted a healthy plugin's load (2026-12-06). */
 export const monotonicMs = (): number => performance.now();
 export const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
-
-const CORRUPTED_GUESTS: QuickJsGuest[] = [];
 
 const ENGINE_STOPPED = 'its engine was stopped halfway through other code of the plugin';
 
@@ -98,31 +97,10 @@ const engineLimit = (message: string | null): PluginFaultKind | undefined =>
  * parentheses, which the function name (the guest's to choose) can't close */
 const FRAME_AT_END = /\(([^()\n]*)\)\s*$/;
 
-/* What a guest threw: its message and stack as the PC's log shows them, and its own words, for
- * the PC's page alone (REPORTS-26): a string it threw, or its error's string message; never
- * `String()` of another value ("[object Object]" isn't anything it said). */
-function thrownParts(dumped: unknown): {
-    message: string;
-    stack: unknown;
-    words: string | undefined;
-} {
-    const message =
-        typeof dumped === 'object' && dumped !== null && 'message' in dumped
-            ? String(dumped.message)
-            : String(dumped);
-    if (typeof dumped !== 'object' || dumped === null)
-        return {
-            message,
-            stack: undefined,
-            words: typeof dumped === 'string' ? dumped : undefined,
-        };
-    const words =
-        'message' in dumped && typeof dumped.message === 'string' ? dumped.message : undefined;
-    return { message, stack: 'stack' in dumped ? dumped.stack : undefined, words };
-}
-
 export class QuickJsGuest {
-    readonly vm: QuickJSContext;
+    private readonly context: QuickJSContext;
+    /* whether the guest's code may run now: `within` set its limits */
+    private isWithin = false;
     private readonly runtime: QuickJSRuntime;
     private readonly api: QuickJSHandle;
     private disabled: string | null = null;
@@ -172,35 +150,68 @@ export class QuickJsGuest {
         this.runtime = quickJs.newRuntime();
         this.runtime.setMemoryLimit(opts.limits.memoryBytes);
         this.runtime.setMaxStackSize(opts.limits.stackBytes);
-        this.vm = this.runtime.newContext();
+        this.context = this.runtime.newContext();
         this.codeLines = opts.code.split('\n').length;
+        /* the core's own words, before any of the guest's code is there to run */
+        const engine = (name: string) => this.context.unwrapResult(this.context.evalCode(name));
         this.engineError = {
-            proto: this.vm.unwrapResult(this.vm.evalCode('InternalError.prototype')),
-            getPrototypeOf: this.vm.unwrapResult(this.vm.evalCode('Object.getPrototypeOf')),
+            proto: engine('InternalError.prototype'),
+            getPrototypeOf: engine('Object.getPrototypeOf'),
         };
         try {
-            for (const [global, fns] of Object.entries(opts.host)) this.install(global, fns);
-            if (opts.wasm) this.install('__gsWasm', this.wasmFunctions(opts.wasm));
-            this.withBudget(opts.limits.loadMs, () =>
-                this.watched('loading', () => {
-                    const loaded = this.vm.evalCode(opts.code, `${opts.name}/${opts.file}`);
-                    if (loaded.error) throw this.guestError('loading', loaded.error);
-                    loaded.value.dispose();
-                }),
-            );
+            this.api = this.within('loading', 'load', () => {
+                for (const [global, fns] of Object.entries(opts.host)) this.install(global, fns);
+                if (opts.wasm) this.install('__gsWasm', this.wasmFunctions(opts.wasm));
+                this.evaluated(opts.code, `${opts.name}/${opts.file}`).dispose();
+                return this.exposed();
+            });
         } catch (e) {
-            if (!engineStopped(quickJs)) {
+            /* a runtime left halfway can't be freed (see `corrupted`) */
+            if (!engineStopped(quickJs) && !isHostStack(e)) {
                 this.disposeEngineError();
-                this.vm.dispose();
+                this.context.dispose();
                 this.runtime.dispose();
             }
             throw e;
         }
-        this.api = this.vm.getProp(this.vm.global, opts.apiGlobal);
-        if (this.vm.typeof(this.api) !== 'object') {
-            this.dispose();
-            throw new Error(`${opts.name}: its ${opts.file} didn't expose itself to the core`);
+    }
+
+    /** The engine's view of the guest. Reading a value of the guest's can run the guest's code (a getter,
+     * a `valueOf`, a proxy), so there is none outside `within`, which holds its time and its memory. */
+    get vm(): QuickJSContext {
+        guard(
+            this.isWithin,
+            () => `${this.opts.name}: its values are read only within a call of it`,
+        );
+        return this.context;
+    }
+
+    /* The one door to the guest: `run` may run its code, for the budget's time and no longer. */
+    private within<T>(what: string, budget: CallBudget, run: () => T): T {
+        const isLoad = budget === 'load';
+        const timed = isLoad ? () => this.watched(what, run) : run;
+        this.isWithin = true;
+        try {
+            return this.withBudget(isLoad ? this.opts.limits.loadMs : budget, timed);
+        } finally {
+            this.isWithin = false;
         }
+    }
+
+    private evaluated(code: string, file: string): QuickJSHandle {
+        const result = this.vm.evalCode(code, file);
+        if (result.error) throw this.guestError('loading', result.error);
+        return result.value;
+    }
+
+    /* What the file left on its global. Asked by name, as a script: a getter that fails is then a fault
+     * like any other. */
+    private exposed(): QuickJSHandle {
+        const { name, file, apiGlobal } = this.opts;
+        const api = this.evaluated(`globalThis.${apiGlobal}`, 'core');
+        if (this.vm.typeof(api) === 'object') return api;
+        api.dispose();
+        throw new Error(`${name}: its ${file} didn't expose itself to the core`);
     }
 
     /** Calls a guest function within the budget; its JSON-able result, dumped to the host. A
@@ -212,8 +223,7 @@ export class QuickJsGuest {
         args: ReadonlyArray<string | number>,
         budget: CallBudget = this.opts.limits.callMs,
     ): unknown {
-        const isLoad = budget === 'load';
-        const budgetMs = isLoad ? this.opts.limits.loadMs : budget;
+        const budgetMs = budget === 'load' ? this.opts.limits.loadMs : budget;
         this.refuseIfOff();
         this.interruptFired = false;
         this.refusedHook = null;
@@ -222,8 +232,7 @@ export class QuickJsGuest {
         const started = this.now();
         let result: unknown;
         try {
-            const run = () => this.callGuest(fn, args);
-            result = this.withBudget(budgetMs, isLoad ? () => this.watched(fn, run) : run);
+            result = this.within(fn, budget, () => this.callGuest(fn, args));
         } catch (e) {
             const caught = e instanceof PluginFault ? e : this.hostFault(e);
             const slow = this.slowCall(fn, started, budgetMs);
@@ -297,15 +306,12 @@ export class QuickJsGuest {
     dispose(): void {
         /* not freed and not kept: the whole engine goes once nothing refers to it */
         if (engineStopped(this.quickJs)) return;
-        if (this.corrupted) {
-            /* never freed (see `corrupted`); kept referenced so the library's finaliser doesn't
-             * free it either. Its memory goes with the thread or process. */
-            CORRUPTED_GUESTS.push(this);
-            return;
-        }
+        /* never freed (see `corrupted`), and nothing keeps it: the library frees no runtime by itself,
+         * so its memory goes with its engine, once nothing refers to that */
+        if (this.corrupted) return;
         if (this.api.alive) this.api.dispose();
         this.disposeEngineError();
-        this.vm.dispose();
+        this.context.dispose();
         this.runtime.dispose();
     }
 
@@ -487,7 +493,7 @@ export class QuickJsGuest {
      * so it is the plugin's fault (REPORTS-11). */
     private hostFault(e: unknown): PluginFault {
         const message = `${this.opts.name}: ${errorText(e)}`;
-        const hostStack = e instanceof RangeError && /maximum call stack/i.test(e.message);
+        const hostStack = isHostStack(e);
         if (hostStack) this.corrupted = true;
         if (this.disabledKind) return new PluginFault(message, this.disabledKind);
         if (this.interruptFired) return new PluginFault(message, 'over-time');
@@ -511,7 +517,7 @@ export class QuickJsGuest {
                 } catch (e) {
                     /* the host's own stack ran out serving it: the guest recursed through the
                      * hook, so the runtime is unsafe and the fault is its stack (REPORTS-10) */
-                    if (e instanceof RangeError && /maximum call stack/i.test(e.message)) {
+                    if (isHostStack(e)) {
                         this.corrupted = true;
                         if (!this.disabled)
                             this.disable(`${this.opts.name}: ${e.message}`, 'stack-overflow');

@@ -1,7 +1,6 @@
 import type { QuickJSHandle, QuickJSWASMModule } from 'quickjs-emscripten-core';
 import {
     MONO_LIMITS,
-    SandboxDescriptionSchema,
     STATE_LIMITS,
     type PluginFaultKind,
     type GamePack,
@@ -12,7 +11,6 @@ import {
     type PackViews,
     type SandboxDescription,
     type SandboxMemoryInfo,
-    PluginFactsSchema,
     type SourceFacts,
 } from '../index.js';
 import {
@@ -24,6 +22,7 @@ import {
     type SwitchedOff,
 } from '../plugin/index.js';
 import { checkedState } from './checked-state.js';
+import { factsOf, parseDescribed } from './described-text.js';
 import { commandLineForGuest } from './guest-command-line.js';
 import { logLine } from './log-line.js';
 import { nullPositionToNone } from './null-position.js';
@@ -215,14 +214,14 @@ export class PluginSandbox {
     }
 
     parseDescription(text: string): SandboxDescription {
-        return SandboxDescriptionSchema.parse(JSON.parse(text));
+        return parseDescribed(text);
     }
 
     /** The plugin as the core uses it: sources and packs whose code runs in here. */
     module(description: SandboxDescription): PluginModule {
         return {
             id: description.id,
-            sources: PluginFactsSchema.parse(description.sources).map(f => this.source(f)),
+            sources: factsOf(description).map(f => this.source(f)),
             packs: description.packs.map(data => this.pack(data)),
         };
     }

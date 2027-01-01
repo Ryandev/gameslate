@@ -25,8 +25,8 @@ export {
 const TIMED_CALL = new vm.Script('__gsRun()');
 const TIMEOUT_CODE = 'ERR_SCRIPT_EXECUTION_TIMEOUT';
 /* The timed script's global object: createContext makes this object the context. One context for
- * the whole process, not one per `WasmInstances` as before: a watched load may call a watched
- * module, which is safe because the outer script has already read `__gsRun` when the inner sets it. */
+ * the whole process, not one per `WasmInstances` as before: no watched call runs inside another
+ * (`runWatched`), since two timeouts can be used up by the one stop. */
 const global: { __gsRun?: () => void } = {};
 const context = vm.createContext(global);
 

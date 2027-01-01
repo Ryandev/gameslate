@@ -177,6 +177,20 @@ function loadOne(
     return inspected;
 }
 
+/* the most of a reason that is listed and logged: it can hold the plugin's words */
+const REASON_CHARS = 500;
+
+/* What an error says, cut short; even one whose message can't be made is a reason, not another error. */
+export function reasonOf(error: unknown): string {
+    try {
+        const said = error instanceof Error ? error.message : String(error);
+        return said.slice(0, REASON_CHARS);
+    } catch {
+        /* Recovered: the plugin is refused all the same, and the kind of fault is what is left to say. */
+        return 'its error could not be read';
+    }
+}
+
 export function loadSafely(
     quickJs: QuickJSWASMModule,
     candidate: Candidate,
@@ -187,7 +201,7 @@ export function loadSafely(
     } catch (e) {
         /* Recovered: a plugin that fails to load is returned as a 'failed to load' reason shown
          * to the player, and others still load */
-        return `failed to load (${e instanceof Error ? e.message : String(e)})`;
+        return `failed to load (${reasonOf(e)})`;
     }
 }
 

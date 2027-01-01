@@ -216,6 +216,9 @@ export interface WasmWatchdog {
 }
 
 let watchdog: WasmWatchdog | null = null;
+/* whether `runWatched` is running now: one watchdog inside another can't be trusted, since code that
+ * runs past both their times uses both up with its one stop */
+let isWatching = false;
 
 /**
  * Installed once, by a Node entry (wasm-host.ts importing itself): a second, different watchdog
@@ -230,7 +233,13 @@ export function setWasmWatchdog(w: WasmWatchdog): void {
 /** `fn`, stopped after `ms` wherever it is, where this host has a watchdog; a page has none, and its
  * Worker is stopped from outside. Stopped, it throws what `isWasmTimeout` knows. */
 export function runWatched<T>(ms: number, fn: () => T, what: string): T {
-    return watchdog ? watchdog.run(ms, fn, what) : fn();
+    if (!watchdog || isWatching) return fn();
+    isWatching = true;
+    try {
+        return watchdog.run(ms, fn, what);
+    } finally {
+        isWatching = false;
+    }
 }
 
 interface Instance {
@@ -331,7 +340,8 @@ export class WasmInstances {
     }
 
     /* `run` with a watchdog: past `ms` V8 is stopped wherever it is, even inside a loop with no
-     * calls in it, and the error comes back here */
+     * calls in it, and the error comes back here. In a load, which is watched whole, it runs under the
+     * load's watchdog alone: one that overruns it stops the engine too. */
     private timed<T>(ms: number, what: string, run: () => T): T {
         guard(!this.stopped, `WebAssembly is switched off: ${this.stopped}`);
         const timeout = Math.ceil(ms);
@@ -341,7 +351,7 @@ export class WasmInstances {
             `${what}: this host has no way to stop a WebAssembly module that never returns, so it runs none`,
         );
         try {
-            return watchdog.run(timeout, run, what);
+            return runWatched(timeout, run, what);
         } catch (e) {
             if (isWasmTimeout(e)) {
                 this.stopped = `${what} ran past its ${timeout} ms budget and was stopped`;

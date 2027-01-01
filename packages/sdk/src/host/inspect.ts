@@ -37,10 +37,19 @@ export { loadWasm };
 
 export type ManifestResult = { manifest: PluginManifest } | { problem: string };
 
+/* the released plugins' largest is 36 KB (2027-01-01) */
+const MANIFEST_MAX_BYTES = 2 * 1024 * 1024;
+/* a manifest wrong in many ways is told its first few */
+const ISSUES_TOLD = 10;
+
 export function readPluginManifest(dir: string, coreSdk?: string): ManifestResult {
     let raw: unknown;
     try {
-        raw = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+        const file = path.join(dir, 'manifest.json');
+        const { size } = fs.statSync(file);
+        if (size > MANIFEST_MAX_BYTES)
+            return { problem: `manifest.json is ${size} bytes, over ${MANIFEST_MAX_BYTES}` };
+        raw = JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch (e) {
         /* Recovered: the result carries the problem for the caller to report. */
         return {
@@ -52,8 +61,10 @@ export function readPluginManifest(dir: string, coreSdk?: string): ManifestResul
     if (tooNew) return { problem: tooNew };
     const parsed = PluginManifestSchema.safeParse(raw);
     if (parsed.success) return { manifest: parsed.data };
-    const issues = parsed.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ');
-    return { problem: `invalid manifest: ${issues}` };
+    const { issues } = parsed.error;
+    const told = issues.slice(0, ISSUES_TOLD).map(i => `${i.path.join('.')} ${i.message}`);
+    const more = issues.length > told.length ? `; and ${issues.length - told.length} more` : '';
+    return { problem: `invalid manifest: ${told.join('; ')}${more}` };
 }
 
 /* The live code's bytes, and the asset code's when there is some, each as it was hashed. */
@@ -175,6 +186,7 @@ function loadAssets(
         inputs,
         log,
         wasm,
+        forGames: true,
         ...(now ? { now } : {}),
     });
     try {
