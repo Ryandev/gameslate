@@ -91,4 +91,36 @@ describe('PLUGINS-111: this Mabel’s own pin is the update, with no wait', () =
         await on.applyWaitingUpdates();
         expect(versionOn()).toBe('1.2.0');
     });
+
+    it('a pin that fails to install does not shut out the link’s newer version at a later check', async () => {
+        const { clock, rig, publish, newMabel } = await installedUnderOldMabel();
+        publish('1.3.0');
+        const installer = newMabel('1.2.0');
+        /* the loader refuses the pin: its zip is recorded as failed */
+        rig.s.world.refuse = '1.2.0';
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        /* the next checks, a day apart: the link's 1.3.0 waits out its day and goes in */
+        clock.at += HOUR_MS;
+        await installer.checkForUpdates();
+        clock.at += UPDATE_WAIT_MS;
+        await installer.checkForUpdates();
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.3.0');
+    });
+
+    it('a pin that waits for a yes does not shut out a newer link version that asks for nothing', async () => {
+        const { clock, publish, newMabel, pendingOf } = await installedUnderOldMabel();
+        publish('1.3.0');
+        const installer = newMabel('1.2.0', { folders: ['saves'] });
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        expect(pendingOf(installer)?.version).toBe('1.3.0');
+        clock.at += HOUR_MS;
+        await installer.checkForUpdates();
+        clock.at += UPDATE_WAIT_MS;
+        await installer.checkForUpdates();
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.3.0');
+    });
 });

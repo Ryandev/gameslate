@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import createDebug from 'debug';
 import {
+    compareVersions,
     FILE_GRANT_KEY_PREFIX,
     fileGrantPermissions,
     fileLineKey,
@@ -502,15 +503,22 @@ export class PluginInstaller {
     }
 
     /* this Mabel's own pin, when it is newer than what is installed, is the update at once, and
-     * whatever the link names waits its day from the next check (PLUGINS-111) */
+     * whatever the link names waits its day from the next check (PLUGINS-111). A pin that can't
+     * install by itself (it asks for something new, or its zip is recorded as failed) takes the
+     * place only while the link names nothing newer: else it would shut the link's newer version
+     * out for as long as this Mabel runs. The card's own offer of the pin stays. */
     private withOwnPin(id: string, entry: InstalledPlugin, pin: known.KnownEntry | undefined) {
         if (!pin || !known.pinIsNewer(pin, entry.version)) return entry;
-        return pinnedEntry(
+        const pinned = pinnedEntry(
             { fileGrants: this.opts.fileGrants },
             entry,
             pin,
             this.installedManifest(id),
         );
+        const linkVersion = entry.pending?.manifest.version;
+        const linkIsNewer =
+            linkVersion !== undefined && compareVersions(linkVersion, pin.version) > 0;
+        return linkIsNewer && !this.installsItself(pinned) ? entry : pinned;
     }
 
     /* a held plugin's waiting update is this Mabel's pin when it is newer: no request */

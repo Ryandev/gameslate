@@ -682,7 +682,10 @@ in the order of #1434 (specs, then small PRs; the signed list's code last).
   difference) still waits for the player's yes, and the Updates switch turned off still stops it (PLUGINS-110). A
   version at the plugin's link newer than the pin is not installed at that check and is not downloaded; it waits
   its day (PLUGINS-101) counted from the next check on, once the pin is installed. A pin that is not newer changes
-  nothing. Built for Mabel 2.7.0. (`install/pin-at-once.test.ts`.)
+  nothing. The pin takes that place only when it can install by itself (nothing new asked, its zip not recorded
+  as failed) or when the link names nothing newer than the pin: a pin that fails here, or waits for a yes, does not
+  shut the link's newer version out; the card's own "Update to <pin>" still offers the pin. Built for Mabel 2.7.0.
+  (`install/pin-at-once.test.ts`.)
 - _PLUGINS-109 (not built: #1434) The card draws the sentence PLUGINS-102 puts in the plugin's state
   (`updatesWithMabel`), a picture first (`design-calls.md`)._
 - _PLUGINS-103 (not built: #1434) **A newer plugin that needs a newer Mabel** (`minSdk`) waits, and Settings says so in
