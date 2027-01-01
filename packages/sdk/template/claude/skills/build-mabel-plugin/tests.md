@@ -401,8 +401,8 @@ Read before you write the plugin's tests.
   was a medal the partner finds and throws away: the step ticked before the player had anything (Resident Evil 2, 2026-12-30).
 - **Measure the plugin's load beside its `describe` whenever a game joins:** a new game loads with all the others, each step has 3 s, and past it the
   app refuses every game of the plugin ("loading: interrupted" in the daemon's log, which on a busy machine is the machine: least of several runs).
-  With Suikoden the PlayStation plugin's best was 1.9 s (2026-12-31).
-  - Hold the budget in a test by counting work (tables built, rows parsed), not by the clock, which passed until the machine was busy. What costs
+  `mabel-plugin validate` counts the work, prints it and refuses 250 steps (TEMPLATE-34): read the number after each block that adds data.
+  - A budget of your own counts work too, not the clock, which passed until the machine was busy. What costs
     most is asking which steps name a thing: one shared search of the texts for every game (mabelguide-ps1's LOAD-01 to 04).
   - **A condition many rows share is one object,** made once and used again by every row, never a copy made by a helper for each: mabelguide-ps1's
     `named-conditions.ts` then tells it to the app once. Name what many ask for ("this chapter is over"), but don't chain step to step: 75 steps of

@@ -12,6 +12,7 @@ import {
     unreachableListProblems,
 } from '../counter-opens.js';
 import { inspectPlugin, readPluginManifest, type InspectedPlugin } from './inspect.js';
+import { loadCostLine, loadCostProblem, loadCosts } from './load-cost.js';
 import { loadQuickJs } from './quickjs-guest.js';
 import type { WasmFile } from './wasm-host.js';
 import {
@@ -23,7 +24,8 @@ import {
 /*
  * `mabel-plugin validate`: the core's own checks (inspect.ts), then the author's, which the
  * core doesn't refuse a plugin over (registry pins in a category their pack doesn't declare, a
- * manifest build no source reads, a WebAssembly import whose `minSdk` is missing).
+ * manifest build no source reads, a WebAssembly import whose `minSdk` is missing, a load that comes
+ * near the app's time limit).
  * The bin prints `report` and `problems` and exits 1 when there are problems.
  */
 
@@ -33,6 +35,8 @@ export interface Validation {
     /** each labelled: `refused: …` (the core won't load it), `pin category: …`, `build: …` */
     problems: string[];
 }
+
+const testedCore = ({ testedWith }: PluginManifest): string => testedWith[0] ?? '0.0.0';
 
 export async function validatePlugin(
     builtDir: string,
@@ -49,9 +53,14 @@ export async function validatePlugin(
     const read = readPluginManifest(builtDir);
     if ('problem' in read) return { report: [], problems: [`refused: ${read.problem}`] };
     const { manifest } = read;
-    const coreVersion = opts.coreVersion ?? manifest.testedWith[0] ?? '0.0.0';
-    const result = inspectPlugin(await loadQuickJs(), builtDir, manifest, {
-        coreVersion,
+    const quickJs = await loadQuickJs();
+    /* before the core's own checks, which a load this heavy can fail on a busy machine with no more
+     * said than "interrupted" */
+    const costs = loadCosts(quickJs, builtDir, manifest);
+    const tooCostly = costs.flatMap(cost => loadCostProblem(cost) ?? []);
+    if (tooCostly.length > 0) return { report: [], problems: tooCostly };
+    const result = inspectPlugin(quickJs, builtDir, manifest, {
+        coreVersion: opts.coreVersion ?? testedCore(manifest),
         log: opts.log,
         ...(opts.now ? { now: opts.now } : {}),
     });
@@ -81,6 +90,7 @@ export async function validatePlugin(
                 `  sources: ${sources.join(', ') || 'none'}`,
                 `  assets:  ${assets?.games.join(', ') || 'none'}`,
                 `  registry: ${registryGames.join(', ') || 'none'}`,
+                ...costs.map(cost => `  ${loadCostLine(cost)}`),
                 ...lists.summary,
                 ...warnings.map(w => `  warning: ${w}`),
                 ...singleSystemProgramWarnings(live.sources).map(w => `  warning: ${w}`),
