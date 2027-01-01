@@ -85,6 +85,9 @@ function NoShowAnswer({ pc }: { pc: Pc }) {
                 )}
                 <li>Compressed discs, such as .chd and .rvz, can’t be read</li>
                 <li>
+                    Pressed <Whole>Not now</Whole>? Start the game again to be asked
+                </li>
+                <li>
                     Pressed Never when Mabel asked to read it? Pick it in Permissions and press{' '}
                     <Whole>Remove permissions</Whole>. It asks again next time
                 </li>
@@ -171,18 +174,21 @@ function UnsafeAnswer({ pc }: { pc: Pc }) {
 }
 
 /* #1347: Android refuses to open the file it just downloaded, though nothing is wrong with it */
-function AndroidAnswer() {
+function AndroidAnswer({ pc }: { pc: Pc }) {
     return (
         <ul>
             <li>That’s expected: it is installed from the phone’s own Settings</li>
             <li>
                 Open them, search for “CA certificate”, tap <Whole>Install anyway</Whole> and choose
-                the file you downloaded
+                the file you downloaded from Mabel’s page, on your own Wi-Fi
             </li>
             <li>
                 Install it only on your own devices: a device that has it trusts any site this PC
                 signs for
             </li>
+            {authorityOf(pc) !== null && (
+                <li>To check it’s the right one, compare the line under “{UNSAFE_QUESTION}”</li>
+            )}
         </ul>
     );
 }
@@ -255,7 +261,7 @@ function Groups({ entry, pc }: { entry: EntryOf; pc: Pc }) {
                     <UnsafeAnswer pc={pc} />
                 </HelpEntry>
                 <HelpEntry {...entry(ANDROID_QUESTION)}>
-                    <AndroidAnswer />
+                    <AndroidAnswer pc={pc} />
                 </HelpEntry>
                 <HelpEntry {...entry(WIFI_QUESTION)}>
                     <WifiAnswer pc={pc} />

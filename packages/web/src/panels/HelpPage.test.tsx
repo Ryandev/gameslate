@@ -112,8 +112,15 @@ describe('Help (SETTINGS-846)', () => {
     it('SETTINGS-902: a game that doesn’t show up: the list, the disc, a Never, and only off Windows a restart', async () => {
         const r = await help({ ...NETWORK_ON, pcOs: 'other' });
         const said = r.answer(NO_SHOW_QUESTION);
-        for (const part of ['games list', '.chd and .rvz', 'Remove permissions', 'start it again'])
+        for (const part of [
+            'games list',
+            '.chd and .rvz',
+            'Pressed Not now? Start the game again to be asked',
+            'Remove permissions',
+            'start it again',
+        ])
             expect(said).toContain(part);
+        expect(r.container.querySelectorAll('.unpaired-answer li')).toHaveLength(5);
         const link = r.container.querySelector('.unpaired-answer a');
         expect(link?.getAttribute('href')).toBe(GAMES_LIST_URL);
         expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
@@ -200,7 +207,7 @@ describe('Help (SETTINGS-846)', () => {
     it('PAIRING-21, PAIRING-147: Android’s refusal is expected, then the way that works, and what the certificate gives away', async () => {
         const said = (await help(NETWORK_ON)).answer(ANDROID_QUESTION);
         expect(said).toMatch(
-            /^That’s expected: it is installed from the phone’s own Settings.*search for “CA certificate”, tap Install anyway and choose the file you downloaded/,
+            /^That’s expected: it is installed from the phone’s own Settings.*search for “CA certificate”, tap Install anyway and choose the file you downloaded from Mabel’s page, on your own Wi-Fi/,
         );
         expect(said).toContain(
             'Install it only on your own devices: a device that has it trusts any site this PC signs for',
@@ -221,9 +228,13 @@ describe('Help (SETTINGS-846)', () => {
         /* a line of its own under the five */
         const under = pc.container.querySelector('.unpaired-answer ul + p');
         expect(under?.textContent).toContain(AUTHORITY.fingerprint);
+        /* Android's answer points to it there, and nowhere else */
+        const pointer = `compare the line under “${UNSAFE_QUESTION}”`;
+        expect(pc.answer(ANDROID_QUESTION)).toContain(pointer);
         for (const view of [NETWORK_ON, NETWORK_OFF]) {
             const r = await help(view);
             expect(r.answer(UNSAFE_QUESTION)).not.toContain('compare');
+            expect(r.answer(ANDROID_QUESTION)).not.toContain('compare');
         }
     });
 

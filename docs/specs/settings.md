@@ -3111,8 +3111,9 @@ place your accordian & maybe we add an i button next to 'Turn this off on public
   page, why can we just not have that under Settings->Help and then the link stays in app to the
   settings->help redirect")_
 - **SETTINGS-902** "My game doesn’t show up" says to look on the games list, whose page for the game
-  names the version that works; that compressed discs can't be read; how a Never is undone (Remove
-  permissions, SETTINGS-119), with a button that opens Permissions; and, on a PC that says it isn't
+  names the version that works; that compressed discs can't be read; that after a Not now it asks again
+  when the game is started again; how a Never is undone (Remove permissions, SETTINGS-119), with a button
+  that opens Permissions; and, on a PC that says it isn't
   Windows, to start the game again if it was running when it was set up.
 - **SETTINGS-903** "Where are my maps?" says they are built once from the player's own copy, that each
   shows as it is built, where to build after a Not now, and that a game's page says where Mabel looked

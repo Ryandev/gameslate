@@ -49,6 +49,11 @@ const HELP = [
     'What does Mabel read and send?',
     'Still stuck?',
 ];
+/* what only a Windows PC's page says, by question */
+const ON_WINDOWS = {
+    'How do I set up Mabel with my game?': 'Nothing to set up',
+    'It won’t connect': 'If Windows asks on the PC whether to allow Mabel, choose Allow',
+};
 /* the PC's own page while devices may connect, where Help says the most: the certificate too */
 const SHARING = {
     lan: true,
@@ -199,7 +204,7 @@ async function picture(page, file) {
 }
 
 /** Opens each question of a scene in turn: what is wrong, by question. */
-async function checkScene(page, scene, questions, shotAt) {
+async function checkScene(page, scene, questions, { shotAt = () => null, says = {} }) {
     const out = [];
     await page.evaluate(name => window.mountScene(name), scene);
     if (!(await typefaceLoaded(page))) out.push(`${FONT} was not loaded`);
@@ -211,6 +216,9 @@ async function checkScene(page, scene, questions, shotAt) {
         await picture(page, shotAt(`${scene}-${i + 1}`));
         const wrong = judge(await page.evaluate(measure), [question]);
         out.push(...wrong.map(w => `${question}: ${w}`));
+        const words = says[question];
+        if (words && !(await page.getByText(words).isVisible()))
+            out.push(`${question}: "${words}" isn't said`);
     }
     return out;
 }
@@ -236,11 +244,24 @@ async function main() {
                 api: { '/api/network': SHARING, '/api/updates': { updater: false } },
             });
             const wrong = [
-                ...(await checkScene(page, 'no-game', NO_GAME, shotAt)),
+                ...(await checkScene(page, 'no-game', NO_GAME, { shotAt })),
                 ...(await checkConnect(page)),
-                ...(await checkScene(help, 'help', HELP, shotAt)),
+                ...(await checkScene(help, 'help', HELP, { shotAt })),
             ];
             failures.push(...wrong.map(w => `${at}: ${w}`));
+            /* a Windows PC's own lines */
+            const windows = await openScene(browser, win, {
+                ...made,
+                api: {
+                    '/api/network': { ...SHARING, pcOs: 'windows', windowsGames: true },
+                    '/api/updates': { updater: false },
+                },
+            });
+            for (const [scene, questions] of Object.entries({ 'no-game': NO_GAME, help: HELP })) {
+                const theirs = await checkScene(windows, scene, questions, { says: ON_WINDOWS });
+                failures.push(...theirs.map(w => `${at}, a Windows PC: ${w}`));
+            }
+            await windows.close();
             await page.close();
             await help.close();
         }

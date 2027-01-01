@@ -86,8 +86,9 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
   approved screenshot (`tools/ui-baselines.mjs`), proved to fail without it, as a logic fix gets
   a unit test. Prove a CSS check by appending the breakage to the built CSS for one run,
   in the file that check's page really loads (2026-12-27). Look at its picture at every size the
-  CSS names, a TV's included, and have the check measure that nothing leaves its box: at 1920 x 1080
-  a code's digits stood outside theirs with every check green (2026-12-29).
+  CSS names, a TV's included, and have the check measure that nothing leaves its box, and the gap
+  between things: a code's digits stood outside theirs (2026-12-29) and a line lay against the list over it
+  (2026-12-31), every check green.
 - **A check that presses a controller waits 700 ms after the page loads** and after a question opens:
   a press in the first half second is ignored on purpose (STEAMENTRY-04), which reads as a control
   that can't be reached (2026-12-29).

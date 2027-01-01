@@ -1313,7 +1313,8 @@ PAIRING-21):
   on, and five lines: the lead)_
 - **PAIRING-147** "Android won’t open the certificate" is a question of its own in Help: that is
   expected, for Android installs it from its own Settings (PAIRING-32); where: search "CA certificate",
-  Install anyway, the file downloaded; and only on the player's own devices, and why (PAIRING-21).
+  Install anyway, the file downloaded from Mabel's page on the player's own Wi-Fi; and only on their own
+  devices, and why (PAIRING-21). Where the certificate to compare shows, it points to that line.
   _(#1347; the maintainer met it, 2026-12-31)_
 - **PAIRING-22** The device secret, pairing codes and both certificates' private
   keys never appear in the journal, `Mabel.log`, a problem report or any answer but their
