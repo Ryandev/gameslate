@@ -21,6 +21,12 @@ const view = (status: UpdateStatus, on = true): View => ({
     staged: null,
 });
 
+/* what the PC's answer carries for the plugins' part of the one Updates page (UPDATES-36) */
+const answered = (v: View) => ({
+    ...v,
+    plugins: { on: true, lastCheckAt: null, lastSuccessAt: null, failure: null },
+});
+
 function section(v: View) {
     const acts: UpdateAction[] = [];
     const r = render(<UpdatesSection mayChange view={v} error={null} act={a => acts.push(a)} />);
@@ -226,9 +232,9 @@ describe('useUpdates', () => {
         try {
             /* the first answer, and the one read again when "checking" starts the poll */
             const asked = pc([
-                view({ kind: 'checking' }),
-                view({ kind: 'checking' }),
-                view({ kind: 'up-to-date' }),
+                answered(view({ kind: 'checking' })),
+                answered(view({ kind: 'checking' })),
+                answered(view({ kind: 'up-to-date' })),
             ]);
             const h = renderHook(() => useUpdates());
             await settle();
@@ -252,8 +258,8 @@ describe('useUpdates', () => {
         vi.useFakeTimers();
         try {
             const asked = pc([
-                view({ kind: 'up-to-date' }, false),
-                view({ kind: 'up-to-date' }, true),
+                answered(view({ kind: 'up-to-date' }, false)),
+                answered(view({ kind: 'up-to-date' }, true)),
             ]);
             const h = renderHook(() => useUpdates());
             await settle();
