@@ -191,7 +191,7 @@ much". Only one game is played at a time.
 
 - **PLUGINLOAD-08** A plugin that fails to open is loud (fail-loud.md). **Built:** the failure is
   remembered by plugin id and file hash (`RETRY_FAILED_OPEN_AFTER_MS`, the budget of PLUGINLOAD-21: an
-  update to a good file does not wait out an old one's failure), tried again after 30 seconds, and
+  update to a good file does not wait out an old one's failure), tried again after 30 seconds (longer after one that ran out of time, PLUGINLOAD-37), and
   logged once for each reason (a changed reason is logged again); **from the third failure in a row
   (`FAILURES_BEFORE_NOTICE`) the player is told, in the core's words and never the plugin's**
   (security-design.md): a notice on the screens naming the plugin by its id, said again at each failure
@@ -336,7 +336,7 @@ much". Only one game is played at a time.
 - **PLUGINLOAD-33** **A plugin that couldn't be opened never replaces one that can.** The load and the installer's
   check run a plugin's live code in an engine with the memory an opening gives it, so one too large is refused
   there, with its memory as the reason, and an update's old version stays. Asset code is looked at in an engine of
-  its own. A plugin by game is held by each game's own share. Held by: `live-limit.test.ts`. _(the lead, 2027-01-01)_
+  its own, and a launch wrapper's update is taken in the same two (`updateEngines`). A plugin by game is held by each game's own share. Held by: `live-limit.test.ts`. _(the lead, 2027-01-01)_
 - **PLUGINLOAD-34** **A busy PC fails no good plugin.** The 3 seconds of a load (10 for asset code) are counted in the
   work of Mabel's own thread, so what other programs take of the PC isn't in them; 15 seconds of the wall's clock
   stand behind them. A poll keeps its time on the wall's clock: a game goes on beside it.
@@ -354,8 +354,19 @@ much". Only one game is played at a time.
   - `mabel-plugin validate` refuses a plugin that takes more than 85% of it to open (68 MB), or of the heap in it
     (27 of 32 MB; 13 of 16 for a game's own file): reading the game takes memory too, and a plugin grows with each
     game. It says how much the plugin needs, the limit, and that a file for each game is the way out. The app itself
-    takes such a plugin.
-  - Counted, not timed: the same on every machine. Held by: `load-room.test.ts`.
+    takes such a plugin. Code that runs out of time there is told its time, never memory, and `validate` always ends.
+  - Counted in memory and in work, not by the clock: the same on every machine. Held by: `load-room.test.ts`.
+- **PLUGINLOAD-37** **An open that ran out of time is tried again less and less often.** It may have held Mabel for 15
+  seconds (PLUGINLOAD-34), so each doubles the wait of PLUGINLOAD-08: 1 minute, 2, 4, up to 15. Any other failure
+  waits 30 seconds as before, and makes no longer wait short. An open that works sets it back, and another version
+  of the plugin owes nothing. Held by: `open-failures.test.ts`, `hanging-plugin.test.ts`.
+- **PLUGINLOAD-38** **A wrapped game whose plugin failed to open has its views once it opens, without being started
+  again.** The plugin is held from the game's first accepted state to its stop, open or not, and a state that wants
+  views after the wait opens it again. Held by: `plugin-open-daemon.test.ts`.
+- **PLUGINLOAD-39** **A plugin replaced while a wrapped game uses its views closes its old engine at once**: only a
+  session still running on it keeps it (PLUGINLOAD-01). Its memory goes with the next collection, which the core asks
+  for once no game is attached (PLUGINLOAD-13). Held by: `engine-opener.test.ts`. _(37 to 39: the security
+  review, 2027-01-01)_
 
 ## Limits (7)
 

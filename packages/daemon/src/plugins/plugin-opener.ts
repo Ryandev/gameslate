@@ -28,6 +28,9 @@ export type OpenResult =
 export interface PluginOpener {
     /** a plugin by game is opened for one game, each in an engine of its own (GAMECODE-19) */
     open(pluginId: string, gameId?: string): Promise<OpenResult>;
+    /** keeps the plugin for a game that is being read, whether it is open now or not: one that isn't is
+     * opened again when its views are asked; the returned call lets go, once */
+    holdWhileRead(pluginId: string, gameId?: string): () => void;
 }
 
 /** A game's views were asked of a plugin that isn't open: no game of it is being read, or an open is
@@ -109,5 +112,9 @@ export class LoadedPluginOpener implements PluginOpener {
             kind: 'opened',
             value: { pluginId, hold: () => NOTHING_HELD },
         });
+    }
+
+    holdWhileRead(): () => void {
+        return NOTHING_HELD;
     }
 }

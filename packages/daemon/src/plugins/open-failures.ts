@@ -1,5 +1,7 @@
+import { PluginFault } from '@mabelguide/sdk/host';
 import type { PluginManifest } from '@mabelguide/sdk';
 import { keyOf } from './opener-keys.js';
+import { reasonOf } from './loader.js';
 
 /* What the engine opener remembers of opens that failed (PLUGINLOAD-08, 21). */
 
@@ -11,6 +13,8 @@ interface Failure {
     gameId: string | undefined;
     at: number;
     count: number;
+    /* how many of them ran out of time: another kind of failure between two doesn't make the next one cheap */
+    ranOut: number;
     reason: string;
     notice: string | null;
 }
@@ -25,6 +29,23 @@ export interface FailureSpeech {
  * is built, so a plugin that fails costs one engine in the time, not one at every look (PLUGINLOAD-21). */
 export const RETRY_FAILED_OPEN_AFTER_MS = 30_000;
 
+/** The longest wait after an open that ran out of its time. Such an open can hold the daemon's thread for
+ * 15 seconds (PLUGINLOAD-34), so each doubles the wait, until one works (PLUGINLOAD-37). */
+export const MAX_RETRY_WAIT_MS = 15 * 60_000;
+
+/** Why an open failed. */
+export interface OpenFailure {
+    reason: string;
+    /** its code was stopped for its time */
+    ranOut: boolean;
+}
+
+/** What was thrown while a plugin's code was started. */
+export const failureOf = (error: unknown): OpenFailure => ({
+    reason: `it would not start (${reasonOf(error)})`,
+    ranOut: error instanceof PluginFault && error.kind === 'over-time',
+});
+
 /* by plugin id and file, as the limits are: a good update does not wait out an old file's failure */
 export class OpenFailures {
     private readonly failures = new Map<string, Failure>();
@@ -38,18 +59,20 @@ export class OpenFailures {
 
     /** Whether it failed so lately that it is left alone. */
     justNow(manifest: PluginManifest, gameId: string | undefined, now: number): boolean {
-        const failedAt = this.lastAt(manifest, gameId);
-        return failedAt !== null && now - failedAt < RETRY_FAILED_OPEN_AFTER_MS;
+        const failed = this.failures.get(keyOf(manifest, gameId));
+        if (!failed) return false;
+        const waitMs = Math.min(RETRY_FAILED_OPEN_AFTER_MS * 2 ** failed.ranOut, MAX_RETRY_WAIT_MS);
+        return now - failed.at < waitMs;
     }
 
-    /* The log says each reason once (the retry is every 30 s); the player is told, in the core's words,
+    /* The log says each reason once (the retry is every 30 s, or slower); the player is told, in the core's words,
      * from the third failure in a row, and again at each failure after, so a line that replaced the
      * notice brings it back (PLUGINLOAD-08). The reason can hold the plugin's own words, so it goes no
      * further than the PC's log. */
     failed(
         manifest: PluginManifest,
         gameId: string | undefined,
-        reason: string,
+        { reason, ranOut }: OpenFailure,
         now: number,
     ): void {
         const key = keyOf(manifest, gameId);
@@ -66,7 +89,15 @@ export class OpenFailures {
                     : `The plugin ${manifest.id} could not be started for ${gameId}, so that game can't be read now. The reason is in Mabel's log on this PC.`;
             this.speech.say?.(notice);
         }
-        this.failures.set(key, { pluginId: manifest.id, gameId, at: now, count, reason, notice });
+        this.failures.set(key, {
+            pluginId: manifest.id,
+            gameId,
+            at: now,
+            count,
+            ranOut: (before?.ranOut ?? 0) + (ranOut ? 1 : 0),
+            reason,
+            notice,
+        });
     }
 
     /* an open that worked ends the run of failures of every file of the plugin for that game, and takes

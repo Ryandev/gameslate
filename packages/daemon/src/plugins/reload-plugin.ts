@@ -2,9 +2,10 @@ import os from 'node:os';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import type { PinnedSource } from '../config/build-pins.js';
-import { engineStopped, loadQuickJs, readPluginManifest } from '@mabelguide/sdk/host';
+import { engineStopped, readPluginManifest } from '@mabelguide/sdk/host';
 import { pluginFolderProblem } from '../game-folders/game-folders.js';
 import { guardNotNull } from '@mabelguide/sdk';
+import { updateEngines, type LoadEngines } from './load-engine.js';
 import {
     claimProblem,
     loadedWith,
@@ -94,35 +95,37 @@ export function reloadPlugin(
 /** The wrapper's `reload` (`WrapperReading`): the plugin read again from its folder, with what the
  * first load was made with (so its failures are told where they were), and the sources the
  * wrapper may read now (what `switchedOn` says), or null when nothing was replaced. Each version taken
- * keeps the engine it was given, and one stopped halfway is dropped, so the next gets another; until
+ * keeps the engines it was given, and one stopped halfway is dropped, so the next gets another; until
  * that one is ready nothing is reloaded, and the wrapper asks again at its next look. */
 export function wrapperReload(
-    quickJs: QuickJSWASMModule,
+    ready: LoadEngines,
     held: LoadedPlugins,
     control: { gate(): { switchedOn(): PinnedSource[] } },
-    makeEngine: () => Promise<QuickJSWASMModule> = loadQuickJs,
+    makeEngines: () => Promise<LoadEngines> = updateEngines,
 ): (pluginId: string) => PinnedSource[] | null {
     const first = loadedWith.get(held);
     guardNotNull(first, 'a wrapper reloads plugins that loadPlugins loaded');
     const log = (line: string) => console.error(line);
-    let spare: QuickJSWASMModule | null = quickJs;
+    let spare: LoadEngines | null = ready;
     const makeSpare = async () => {
         try {
-            spare = await makeEngine();
+            spare = await makeEngines();
         } catch (e) {
             /* Reported: no plugin is read again until the game is launched again. */
             log(`[plugins] no engine for an update: ${e instanceof Error ? e.message : String(e)}`);
         }
     };
     return pluginId => {
-        const engine = spare;
-        if (!engine) return null;
+        if (!spare) return null;
+        const { engine, ...assetEngine } = spare;
         const sources = reloadPlugin(engine, held, pluginId, {
             ...first,
+            ...assetEngine,
             log,
             gameFolders: gameFolderRoots(os.homedir(), log),
         });
-        if (sources || engineStopped(engine)) {
+        const isStopped = [engine, ...Object.values(assetEngine)].some(engineStopped);
+        if (sources || isStopped) {
             spare = null;
             /* nothing waits on it: a failure is logged in it, and the wrapper asks again */
             void makeSpare();

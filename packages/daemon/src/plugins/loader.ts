@@ -318,11 +318,20 @@ function routedSource(source: GamePlugin, pluginId: string, route: SessionRoute)
 
 /* What the opener knows a load by, when the load's own sandbox has nothing left to answer: its engine
  * goes now, not with the plugin (PLUGINLOAD-02). */
-function letGo(inspected: InspectedPlugin): {
+function letGo(
+    inspected: InspectedPlugin,
+    log: (line: string) => void,
+): {
     dispose: () => void;
     describedSha256: string | null;
 } {
-    inspected.dispose();
+    try {
+        inspected.dispose();
+    } catch (e) {
+        /* Recovered: nothing refers to its engine any more, so its memory goes all the same, and the other
+         * plugins load. */
+        log(`[plugins] ${inspected.manifest.id}: letting its load go failed: ${reasonOf(e)}`);
+    }
     return { dispose: () => undefined, describedSha256: inspected.describedSha256 };
 }
 
@@ -331,7 +340,7 @@ function letGo(inspected: InspectedPlugin): {
 function answersOf(
     pluginId: string,
     inspected: InspectedPlugin,
-    { route, gamesOpenHere }: Pick<LoadOptions, 'route' | 'gamesOpenHere'>,
+    { route, gamesOpenHere, log }: Pick<LoadOptions, 'route' | 'gamesOpenHere' | 'log'>,
 ): {
     packs: GamePack[];
     sources: readonly GamePlugin[];
@@ -343,7 +352,7 @@ function answersOf(
     return {
         packs: live.packs.map(pack => routedPack(pack, pluginId, route)),
         sources: live.sources.map(source => routedSource(source, pluginId, route)),
-        sandbox: byGame ? inspected : letGo(inspected),
+        sandbox: byGame ? inspected : letGo(inspected, log),
     };
 }
 
@@ -351,7 +360,7 @@ function answersOf(
 export function partOf(
     candidate: Candidate,
     inspected: InspectedPlugin,
-    opts: Pick<LoadOptions, 'known' | 'route' | 'gamesOpenHere'>,
+    opts: Pick<LoadOptions, 'known' | 'route' | 'gamesOpenHere' | 'log'>,
 ): LoadedPlugins {
     const { byGame } = inspected;
     const pinned = releasePinned(candidate.manifest, opts.known);

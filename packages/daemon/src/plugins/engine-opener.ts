@@ -9,12 +9,12 @@ import {
     PluginLimits,
     type InspectOptions,
 } from '@mabelguide/sdk/host';
-import { OpenFailures, RETRY_FAILED_OPEN_AFTER_MS } from './open-failures.js';
+import { failureOf, OpenFailures, type OpenFailure } from './open-failures.js';
 import { Entry, usedLongestAgo, type Live } from './open-entry.js';
 import { monotonicMs } from '@mabelguide/sources';
 import { daemonLoop, LOOP_TASK } from '../loop-watch.js';
 import { collectGarbage } from './collect-garbage.js';
-import { reasonOf, type LoadedPlugins } from './loader.js';
+import type { LoadedPlugins } from './loader.js';
 import {
     PluginNotOpen,
     type OpenResult,
@@ -36,8 +36,6 @@ import {
 /** How long a sandbox stays open after its last session ends, or after the last ask for it that made
  * no session. **The lead's proposal (PLUGINLOAD-11): the maintainer chooses it.** */
 export const CLOSE_AFTER_MS = 30_000;
-
-export { RETRY_FAILED_OPEN_AFTER_MS };
 
 /** How many games of a plugin by game are open at once (GAMECODE-19). */
 export const MAX_OPEN_GAMES = 2;
@@ -255,7 +253,7 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
             ...(gameId === undefined ? {} : { gameId }),
         };
         const live = await this.startLive(kept, dir, limits);
-        if (typeof live === 'string') return this.failedOpen(manifest, gameId, live);
+        if ('reason' in live) return this.failedOpen(manifest, gameId, live);
         if (this.deps.loaded().sandboxes.get(id) !== load) {
             /* reloaded while the engine was made: this one belongs to code that is gone */
             live.sandbox.dispose();
@@ -288,14 +286,14 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
         kept: { manifest: PluginManifest; describedSha256: string | null; gameId?: string },
         dir: string,
         limits: PluginLimits,
-    ): Promise<Live | string> {
+    ): Promise<Live | OpenFailure> {
         const makeEngine =
             this.deps.makeEngine ?? (() => loadQuickJs({ maxBytes: LIVE_ENGINE_MAX_BYTES }));
         try {
             const engine = await makeEngine();
             /* the plugin's file runs here, on the daemon's thread: named, so a long open is logged by
              * what it was */
-            return daemonLoop.run(LOOP_TASK.pluginOpen, () =>
+            const live = daemonLoop.run(LOOP_TASK.pluginOpen, () =>
                 openPluginLive(engine, dir, kept, {
                     log: this.deps.log,
                     /* a clock only when one was given: on real time the open is watched */
@@ -305,19 +303,20 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
                     ...(this.deps.onProblem ? { onProblem: this.deps.onProblem } : {}),
                 }),
             );
+            return typeof live === 'string' ? { reason: live, ranOut: false } : live;
         } catch (e) {
             /* Reported: the open fails with its kind, which the reader shows as a game it can't read
              * now, and the PC's log says why. */
-            return `it would not start (${reasonOf(e)})`;
+            return failureOf(e);
         }
     }
 
     private failedOpen(
         manifest: PluginManifest,
         gameId: string | undefined,
-        reason: string,
+        failure: OpenFailure,
     ): OpenResult {
-        this.failures.failed(manifest, gameId, reason, this.clock.now());
+        this.failures.failed(manifest, gameId, failure, this.clock.now());
         return { success: false, kind: 'failed' };
     }
 

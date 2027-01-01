@@ -4,7 +4,7 @@ import { LIVE_ENGINE_MAX_BYTES, readPluginManifest } from '@mabelguide/sdk/host'
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { loadRigPlugins, newRigRoot, openRigOver, writeRigPlugin } from '../testing/open-rig.js';
 import { inspectInOwnEngine } from './install-check.js';
-import { loadEngines } from './load-engine.js';
+import { loadEngines, updateEngines } from './load-engine.js';
 
 /* A plugin is loaded and checked with the memory it is opened with (PLUGINLOAD-33). */
 
@@ -48,9 +48,11 @@ describe('PLUGINLOAD-33: a plugin too large to be opened', () => {
         ]);
     });
 
-    it('PLUGINLOAD-33: has the memory of an opening and no more, whatever the limit is', async () => {
-        const dir = writeRigPlugin(root, { code: {} });
-        const { engine } = await loadEngines(manifestIn(dir));
+    it.each([
+        ['the load', () => loadEngines(manifestIn(writeRigPlugin(root, { code: {} })))],
+        ['an update a launch wrapper takes', updateEngines],
+    ])('PLUGINLOAD-33: %s gives the memory of an opening and no more', async (_by, engines) => {
+        const { engine } = await engines();
         const memory = engine.getWasmMemory();
         const pagesLeft = (LIVE_ENGINE_MAX_BYTES - memory.buffer.byteLength) / 65_536;
         expect(() => memory.grow(pagesLeft + 1)).toThrow(RangeError);

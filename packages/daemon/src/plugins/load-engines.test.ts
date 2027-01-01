@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readPluginManifest } from '@mabelguide/sdk/host';
+import { PluginSandbox, readPluginManifest } from '@mabelguide/sdk/host';
 import type * as SdkHost from '@mabelguide/sdk/host';
 import { loadRigPlugins, newRigRoot, rigMemory, writeRigPlugin } from '../testing/open-rig.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
@@ -93,6 +93,23 @@ describe('PLUGINLOAD-02: the daemon keeps no engine of a load', () => {
         expect(next.sandboxes.get('b-two')).not.toBe(first.sandboxes.get('b-two'));
         expect(memories).toHaveLength(3);
         expect(await keptOnceCollected([false, false, false])).toEqual([false, false, false]);
+    });
+});
+
+describe('PLUGINLOAD-30: a plugin whose load can’t be let go', () => {
+    it('PLUGINLOAD-30: is logged, and it and the others are loaded', async () => {
+        write('a-one');
+        write('b-two');
+        const fails = vi.spyOn(PluginSandbox.prototype, 'dispose').mockImplementationOnce(() => {
+            throw new Error('not now');
+        });
+        const lines: string[] = [];
+        const loaded = await loadRigPlugins(root, undefined, new SessionDoor(), {
+            log: line => lines.push(line),
+        });
+        fails.mockRestore();
+        expect(loaded.plugins.map(p => p.manifest.id)).toEqual(['a-one', 'b-two']);
+        expect(lines.join()).toContain('a-one: letting its load go failed: not now');
     });
 });
 

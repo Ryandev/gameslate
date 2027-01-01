@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { engineStopped, loadQuickJs, readPluginManifest } from '@mabelguide/sdk/host';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
@@ -96,6 +96,13 @@ describe('PLUGINLOAD-26: a plugin whose code never ends', () => {
             expect(await opener.open('later')).toEqual({ success: false, kind: 'failed' });
             expect(engines.map(engineStopped)).toEqual([true]);
             expect(lines.join('\n')).toContain('later: loading: interrupted');
+            /* such an open holds the daemon's thread, so the next waits longer than after another failure */
+            const inAMinute = vi.spyOn(performance, 'now');
+            const now = performance.now();
+            inAMinute.mockReturnValue(now + 45_000);
+            expect(await opener.open('later')).toEqual({ success: false, kind: 'failed' });
+            inAMinute.mockRestore();
+            expect(engines).toHaveLength(1);
             expect((await opener.open('good')).success).toBe(true);
         },
         ROOM_MS,

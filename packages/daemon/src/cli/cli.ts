@@ -45,7 +45,7 @@ import {
 } from '../plugins/loader.js';
 import type { EnginePluginOpener } from '../plugins/engine-opener.js';
 import { inspectInOwnEngine } from '../plugins/install-check.js';
-import { loadQuickJs } from '@mabelguide/sdk/host';
+import { updateEngines } from '../plugins/load-engine.js';
 import { wrapperReload } from '../plugins/reload-plugin.js';
 import type { DaemonConfigFile } from '../config/boundaries.js';
 import { MabelDaemon } from '../server.js';
@@ -294,7 +294,7 @@ async function runWrapped(
         /* every source whose plugin reads live: the gate judges each against the blocks as the
          * wrapper goes (SETTINGS-74) */
         plugins: control.gate().switchedOn(),
-        reload: wrapperReload(await loadQuickJs(), plugins, control),
+        reload: wrapperReload(await updateEngines(), plugins, control),
         gate: wrapperGate(control),
         opener,
         providers,

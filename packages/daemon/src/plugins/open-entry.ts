@@ -59,6 +59,7 @@ export class Entry {
     }
 
     get needed(): boolean {
-        return this.sessions > 0 || this.readers() > 0;
+        /* what reads its plugin reads the one opened in its place, but for the sessions still on this one */
+        return this.sessions > 0 || (!this.retired && this.readers() > 0);
     }
 }

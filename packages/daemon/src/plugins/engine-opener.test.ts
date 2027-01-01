@@ -14,7 +14,8 @@ import { sessionOn } from '@mabelguide/sources';
 import { settle } from '../testing/fake-opener.js';
 import type { LoadedPlugins } from './loader.js';
 import { createHash } from 'node:crypto';
-import { CLOSE_AFTER_MS, RETRY_FAILED_OPEN_AFTER_MS } from './engine-opener.js';
+import { CLOSE_AFTER_MS } from './engine-opener.js';
+import { RETRY_FAILED_OPEN_AFTER_MS } from './open-failures.js';
 import { SessionDoor } from './plugin-opener.js';
 
 /* The opener's states, its close and its collection, over real plugin folders and real engines, on a
@@ -428,6 +429,25 @@ describe('a reload keeps a running game (PLUGINLOAD-01, 02)', () => {
         expect(h.rig.collected.count).toBe(1);
         expect((await h.opener.open('demo')).success).toBe(true);
         expect(h.rig.engines).toHaveLength(2);
+    });
+
+    it('PLUGINLOAD-39: each update of a plugin whose game is read elsewhere closes the one before it', async () => {
+        const h = await started();
+        /* as a wrapped game's first state does: held, and no session here */
+        const release = h.opener.holdWhileRead('demo');
+        await h.opener.open('demo');
+        for (const version of ['1.0.1', '1.0.2', '1.0.3']) {
+            writeRigPlugin(h.root, { version });
+            const next = await loadRigPlugins(h.root, h.loaded());
+            h.setLoaded(next);
+            const closes = vi.spyOn(PluginSandbox.prototype, 'dispose');
+            h.opener.reloaded(next);
+            expect(closes, version).toHaveBeenCalledOnce();
+            closes.mockRestore();
+            expect((await h.opener.open('demo')).success).toBe(true);
+        }
+        expect(h.opener.stateOf('demo')).toBe('open');
+        release();
     });
 
     it('PLUGINLOAD-01: a plugin the reload removed closes at once when nothing needs it', async () => {

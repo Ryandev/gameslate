@@ -12,7 +12,7 @@ import {
     unreachableListProblems,
 } from '../counter-opens.js';
 import { inspectPlugin, readPluginManifest, type InspectedPlugin } from './inspect.js';
-import { loadRoomProblems } from './load-room.js';
+import { loadRoom } from './load-room.js';
 import { loadCostLine, loadCostProblem, loadCosts } from './load-cost.js';
 import { loadQuickJs } from './quickjs-guest.js';
 import { errorText, PluginFault } from './quickjs-guest-core.js';
@@ -56,12 +56,15 @@ export async function validatePlugin(
     if ('problem' in read) return { report: [], problems: [`refused: ${read.problem}`] };
     const { manifest } = read;
     const quickJs = await loadQuickJs();
+    /* first, and watched: the step counts below end no code that the engine can't interrupt */
+    const room = await loadRoom(builtDir, manifest);
+    if (room.endless.length > 0) return { report: [], problems: room.endless };
     const { costs, unrunnable } = loadCosts(quickJs, builtDir, manifest);
     /* first: a load this heavy can fail the core's own checks with no more said than "interrupted" */
     const loadProblems = [
         ...costs.flatMap(cost => loadCostProblem(cost) ?? []),
         ...unrunnable,
-        ...(await loadRoomProblems(builtDir, manifest)).map(p => `memory: ${p}`),
+        ...room.problems.map(p => `memory: ${p}`),
     ];
     /* a game's own file isn't run by the core's checks: a limit broken in them is something else's */
     const isOneFileHeavy = costs.some(

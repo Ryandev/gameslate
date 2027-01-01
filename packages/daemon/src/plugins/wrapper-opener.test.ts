@@ -7,6 +7,7 @@ import { openedForWrapper } from '../attach/open-first.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import { routeOf } from '../cli/start-load.js';
 import { loadRigPlugins, newRigRoot, rigMemory, writeRigPlugin } from '../testing/open-rig.js';
+import { updateEngines } from './load-engine.js';
 import type { LoadedPlugins } from './loader.js';
 import { SessionDoor } from './plugin-opener.js';
 import { wrapperReload } from './reload-plugin.js';
@@ -41,7 +42,7 @@ async function started() {
     door.bind(opener.engines);
     const reading = {
         plugins: loaded.sources as readonly PinnedSource[],
-        reload: wrapperReload(await loadQuickJs(), loaded, {
+        reload: wrapperReload(await updateEngines(), loaded, {
             gate: () => ({ switchedOn: () => [...loaded.sources] }),
         }),
         gate: { refused: () => false },
