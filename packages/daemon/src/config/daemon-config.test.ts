@@ -42,7 +42,7 @@ describe('loadOrCreateDaemonConfig: the first run', () => {
 });
 
 describe('the plugin list switch in config.json', () => {
-    it('PLUGINS-21: is on when the settings say nothing, and off only when they say so', () => {
+    it('PLUGINS-107: is on when the settings say nothing, and off only when they say so', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-config-list-'));
         try {
             const file = path.join(dir, 'config.json');

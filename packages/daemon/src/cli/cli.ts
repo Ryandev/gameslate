@@ -58,15 +58,16 @@ import type { DaemonPaths as Paths } from '../config/daemon-paths.js';
 import { devLoad, networkOf, startPaths, type DevWindows } from './dev-windows.js';
 import { announceStart } from './announce.js';
 import { currentOs, processesOf, wallClockMs, type Os } from '@mabelguide/sources';
+import type { StatementRecord } from '../updates/statement-record.js';
 import { KeptNotes } from '../updates/kept-notes.js';
 import { startUpdates } from '../updates/start-updates.js';
-import { wireListChecks } from '../plugin-list/list-wiring.js';
 import type { Tray } from '../tray/tray.js';
 import { startWindowsTray } from '../tray/windows-tray.js';
 import { pluginSwitchOn, wirePluginUpdates } from '../install/update-switch.js';
 import { SessionDoor } from '../plugins/plugin-opener.js';
 import { WrapperOpener } from '../plugins/wrapper-opener.js';
 import { gameTitle, newDirectAttach } from './direct-attach-wiring.js';
+import { statementRecordFor } from './statement-record.js';
 
 declare const __MABEL_VERSION__: string | undefined;
 /* injected by the bundle; an unbundled run (tests, tsc output) has no release version */
@@ -206,7 +207,7 @@ function pluginInstaller(
 ): {
     installer: PluginInstaller;
     routes: InstallRoutes;
-    record: ReturnType<typeof wireListChecks>;
+    record: StatementRecord;
 } {
     const { opener, ...loading } = loadingAnd;
     const log = (line: string) => console.error(line);
@@ -253,15 +254,8 @@ function pluginInstaller(
         },
     });
     const routes = new InstallRoutes(installer, paths.wantedFile);
-    /* the checker that asks for the signed list, and the record the tester's updater shares */
-    const record = wireListChecks({
-        installer,
-        routes,
-        paths,
-        tester: TESTER,
-        fetch: publicFetch,
-        switchOn: pluginSwitchOn(paths, () => daemon.updates.updaterOn()),
-    });
+    /* the record of the newest key statement, for the tester's updater (PLUGINS-107) */
+    const record = statementRecordFor(paths, TESTER.appDir);
     return { installer, routes, record };
 }
 

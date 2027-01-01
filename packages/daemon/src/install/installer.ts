@@ -211,12 +211,6 @@ export class PluginInstaller {
         };
     }
 
-    /** A plugin of the core's index is installed: what lets the signed list be asked for
-     * (PLUGINS-21). A plugin added by address doesn't count. */
-    indexInstalled(): boolean {
-        return !this.damaged && Object.values(this.state.plugins).some(p => p.kind === 'index');
-    }
-
     /** The index's plugins with no loaded copy and no install record (SETTINGS-89). */
     knownList(): KnownPlugin[] {
         const { plugins } = this.state;
