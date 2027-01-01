@@ -1,9 +1,9 @@
 import type { ConnectOutcome } from '../pairing/connect-phone.js';
+import type { RestartRefusal } from '../cli/stop.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as Sources from '@mabelguide/sources';
 import { osFor } from '@mabelguide/sources';
 import { openPage, startWindowsTray, trayCommands } from './windows-tray.js';
-import { RESTART_TO_UPDATE } from '../updates/tester-updater.js';
 
 /* the OS the tray asks: Linux, which has no tray, wherever the tests run, unless a test pins
  * Windows */
@@ -53,7 +53,7 @@ describe('startWindowsTray', () => {
             pairing: { resetByPc: vi.fn(), shareLink: () => null },
         },
         titleOf: (id: string) => id,
-        shutdown: () => Promise.resolve(),
+        stop: { restart: () => Promise.resolve(null), quit: () => {} },
         log: () => undefined,
     };
 
@@ -105,6 +105,7 @@ describe('trayCommands', () => {
             elevated?: boolean;
             game?: string | null;
             share?: string | null;
+            refused?: RestartRefusal;
         } = {},
         opens: boolean | 'throws' = true,
     ) {
@@ -112,7 +113,10 @@ describe('trayCommands', () => {
         const fromPc = vi.fn((): Promise<ConnectOutcome> =>
             Promise.resolve({ network: 'on', problem: null }),
         );
-        const shutdown = vi.fn(() => Promise.resolve());
+        const stop = {
+            restart: vi.fn(() => Promise.resolve(over.refused ?? null)),
+            quit: vi.fn(),
+        };
         const lines: string[] = [];
         const { open, opening } = theirComputer(over, opens);
         const commands = trayCommands(4310, {
@@ -122,11 +126,11 @@ describe('trayCommands', () => {
                 pairing: { resetByPc, shareLink: () => over.share ?? null },
             },
             titleOf: id => id,
-            shutdown,
+            stop,
             log: l => lines.push(l),
             opening,
         });
-        return { commands, reset: resetByPc, shutdown, lines, open, fromPc };
+        return { commands, reset: resetByPc, stop, lines, open, fromPc };
     }
     const settled = () => new Promise(resolve => setImmediate(resolve));
 
@@ -140,7 +144,8 @@ describe('trayCommands', () => {
             'http://localhost:4310/',
         );
         expect(w.reset).not.toHaveBeenCalled();
-        expect(w.shutdown).not.toHaveBeenCalled();
+        expect(w.stop.restart).not.toHaveBeenCalled();
+        expect(w.stop.quit).not.toHaveBeenCalled();
     });
 
     it('FIRSTRUN-04: a refused switch is said in the log, and the page still opens', async () => {
@@ -156,7 +161,8 @@ describe('trayCommands', () => {
         const w = wired();
         expect(w.commands.run('factory-reset')).toBe('done');
         expect(w.reset).toHaveBeenCalledOnce();
-        expect(w.shutdown).not.toHaveBeenCalled();
+        expect(w.stop.restart).not.toHaveBeenCalled();
+        expect(w.stop.quit).not.toHaveBeenCalled();
         await settled();
         expect(w.lines).toEqual([
             '[tray] Factory reset: every device, the primary one too, and every pending code is removed',
@@ -219,20 +225,32 @@ describe('trayCommands', () => {
             throw new Error('EPERM: rename pairing.json');
         });
         expect(w.commands.run('factory-reset')).toBe('reset-failed');
-        expect(w.shutdown).not.toHaveBeenCalled();
+        expect(w.stop.restart).not.toHaveBeenCalled();
+        expect(w.stop.quit).not.toHaveBeenCalled();
         await settled();
         expect(w.open).not.toHaveBeenCalled();
         expect(w.lines).toEqual(['[tray] Factory reset failed: EPERM: rename pairing.json']);
     });
 
-    it('TRAY-05, TRAY-06: Restart and Quit are the daemon’s shutdown, with the restart code for Restart', () => {
+    it('TRAY-05, TRAY-06: Restart and Quit are the daemon’s own stop, each its own way', () => {
         const restart = wired();
         restart.commands.run('restart');
-        expect(restart.shutdown).toHaveBeenCalledExactlyOnceWith(RESTART_TO_UPDATE);
+        expect(restart.stop.restart).toHaveBeenCalledOnce();
+        expect(restart.stop.quit).not.toHaveBeenCalled();
         const quit = wired();
         quit.commands.run('quit');
-        expect(quit.shutdown).toHaveBeenCalledExactlyOnceWith(0);
+        expect(quit.stop.quit).toHaveBeenCalledOnce();
+        expect(quit.stop.restart).not.toHaveBeenCalled();
         expect(quit.reset).not.toHaveBeenCalled();
         expect(quit.open).not.toHaveBeenCalled();
+    });
+
+    it('STEAMENTRY-30: a Restart that is refused is told, and the tray goes on', async () => {
+        const w = wired({ refused: 'update-trial' });
+        const told = vi.fn();
+        expect(w.commands.run('restart', told)).toBe('done');
+        await settled();
+        expect(told).toHaveBeenCalledExactlyOnceWith('update-trial');
+        expect(w.commands.run('open')).toBe('done');
     });
 });

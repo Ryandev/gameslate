@@ -114,6 +114,7 @@ function CogAndList() {
                 devices={0}
                 needs={needs}
                 pairing={pairingApi()}
+                connStatus="live"
                 onGo={() => undefined}
             />
         </>

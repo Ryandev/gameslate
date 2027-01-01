@@ -1,5 +1,6 @@
 import path from 'node:path';
 import {
+    osFor,
     OsUnsupportedError,
     type Os,
     type OsDesktop,
@@ -58,6 +59,9 @@ const demoDesktop: OsDesktop = {
     waitsForFileInUse: false,
     tray: false,
     uninstallsFromPage: false,
+    /* the unit's rule, for the check that plays the unit (ui-check-restart.mjs) */
+    startsAgain: (env, pid) => osFor('linux').desktop.startsAgain(env, pid),
+    startsAgainWhenKilled: true,
     installFolderOf: () => refuse('find an installer'),
     findInstall: () => ({ install: { kind: 'unsupported' }, uninstaller: null }),
     pathSeparator: '/',

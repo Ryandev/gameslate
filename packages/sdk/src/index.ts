@@ -86,6 +86,7 @@ export * from './map/cells.js';
 export * from './updates.js';
 export * from './network-access.js';
 export * from './uninstall.js';
+export * from './restart.js';
 export * from './storage.js';
 export * from './device-name.js';
 export * from './pairing.js';

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { hashOfGamePlace } from '../settings/game-hash.js';
 import { hashOfPlace, type SettingsPageId } from '../settings/settings-route.js';
 import type { NeedItem } from '../settings/settings-needs.js';
+import type { ConnStatus } from '../session/liveMessages.js';
 import type { PairingApi } from '../hooks/usePairing.js';
 import { DangerZone } from './DangerZone.js';
 import { SettingsIcon } from './SettingsIcons.js';
@@ -192,6 +193,8 @@ export function SettingsHome(props: {
     devices: number;
     needs: { rows: readonly NeedItem[]; dismiss: (key: string) => void };
     pairing: Pick<PairingApi, 'view' | 'reset'>;
+    /** the live connection: a restart is over once it is back (STEAMENTRY-32) */
+    connStatus: ConnStatus;
     /** what Mabel is busy with: the first row (NOTICE-07) */
     busy?: Busy | null;
     onOpenBusy?: (busy: Busy) => void;
@@ -235,7 +238,7 @@ export function SettingsHome(props: {
                     </section>
                 );
             })}
-            <DangerZone pairing={props.pairing} />
+            <DangerZone pairing={props.pairing} connStatus={props.connStatus} />
         </>
     );
 }

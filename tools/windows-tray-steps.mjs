@@ -29,6 +29,8 @@ export const RESET_DONE =
 /* tray/menu.ts: FACTORY_RESET_FAILED, and TrayCommands' log line's start */
 export const RESET_FAILED_TEXT = "Mabel couldn't be reset: see its log.";
 export const RESET_FAILED_LOGGED = '[tray] Factory reset failed: ';
+/* cli/stop.ts: how long after its start Mabel refuses a restart */
+export const RESTART_AFTER_MS = 30_000;
 const BOX_WAIT_MS = 10_000;
 /* a reset by mistake after No would be logged within this */
 const NO_SETTLE_MS = 3000;

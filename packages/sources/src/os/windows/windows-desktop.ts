@@ -64,6 +64,9 @@ export function windowsDesktopReading(
             guard(root, 'SystemRoot is not set, so fltmc.exe could not be found');
             return probe(path.win32.join(root, 'System32', 'fltmc.exe'));
         },
+        /* Mabel.cmd names its folder to what it starts, and starts it again on status 75 */
+        startsAgain: env => set(env.MABEL_APP_DIR),
+        startsAgainWhenKilled: false,
     };
 }
 

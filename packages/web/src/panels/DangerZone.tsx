@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
 import { managesDevices, RESET_NO_ANSWER, type PairingApi } from '../hooks/usePairing.js';
+import { useRestart } from '../hooks/useRestart.js';
+import type { ConnStatus } from '../session/liveMessages.js';
 import { DangerRow } from './DangerRow.js';
+import { RestartRow } from './RestartRow.js';
 import { SettingsPopup } from './SettingsPopup.js';
 import { UninstallSection } from './UninstallSection.js';
 
-/* Settings' Danger zone (SETTINGS-420 to 425): rows that open a popup, not pages. Restart Mabel
- * is not here: Mabel has no way to start itself again on Linux (SETTINGS-421). */
+/* Settings' Danger zone (SETTINGS-420 to 425): rows that open a popup, not pages. */
 
 /** What the popup says before it asks: the maintainer's own words for what a factory reset does
  * (PAIRING-18, 62) and what it leaves. */
@@ -74,15 +76,26 @@ function FactoryResetRow(props: { onReset: () => Promise<string | null> }) {
     );
 }
 
-/** The group: Factory reset, greyed where this device may not reset (PAIRING-60), then Uninstall. */
-export function DangerZone(props: { pairing: Pick<PairingApi, 'view' | 'reset'> }) {
+/** The group: Restart where something starts Mabel again (SETTINGS-421), then Factory reset, both
+ * greyed where this device may not (PAIRING-60), then Uninstall. */
+export function DangerZone(props: {
+    pairing: Pick<PairingApi, 'view' | 'reset'>;
+    connStatus: ConnStatus;
+}) {
     const { view, reset } = props.pairing;
+    const restart = useRestart(props.connStatus);
     return (
         <section className="settings-group is-danger" aria-labelledby="settings-danger-title">
             <h2 className="settings-group-title" id="settings-danger-title">
                 Danger zone
             </h2>
             <ul className="settings-list">
+                {view && restart.offered && (
+                    <RestartRow
+                        restart={restart}
+                        refusal={managesDevices(view) ? undefined : RESET_ELSEWHERE}
+                    />
+                )}
                 {managesDevices(view) && <FactoryResetRow onReset={reset} />}
                 {/* in its place, not left out: a device whose icon was added again is a new device,
                  * and its owner looked for the row (SETTINGS-422, 848) */}

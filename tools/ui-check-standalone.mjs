@@ -36,6 +36,7 @@ export const STANDALONE_CHECKS = [
     'ui-check-settings-list.mjs',
     'ui-check-settings-shell.mjs',
     'ui-check-settings-popup.mjs',
+    'ui-check-restart.mjs',
     'ui-check-missions-pictures.mjs',
     'ui-check-missions-taps.mjs',
     'ui-check-tile-tick.mjs',

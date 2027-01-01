@@ -300,26 +300,50 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
 
 ## Restart
 
-- _STEAMENTRY-10 (not built: #1025, step 4) **Restart Mabel** is a row of the Danger zone on
-  the PC's own page (SETTINGS-421 says it is not built because Mabel on Linux has no way to
-  start itself again; this is that way, for the unit). It asks first ("Restart Mabel? Your
-  phones and tablets reconnect by themselves in a few seconds. A game being read is read
-  again.") with Cancel first and focused. On yes the app posts `POST /api/restart`: **level PC
-  (PAIRING-10, 43), taken only from Mabel's own page: the Origin check (`fromOwnPage`) and
-  the Host allowlist the pairing POSTs have**, so another site open in the PC's own browser
-  cannot restart it. It can restart **only Mabel's own service**: it answers, then ends the
-  daemon with the exit status the unit restarts on (`Restart=on-failure`,
-  `deploy/mabel.service`), runs no other program, signals no other process, calls no
-  `systemctl` and never touches Steam. Where the daemon is not under that unit it answers that
-  it cannot restart and does nothing, and the popup says so. The page then says "Restarting…"
-  and loads itself again when Mabel answers; if it has not come back within a minute it says
-  so. The row is shown on the PC's own page on Linux; Windows has the tray's Restart and gets no
-  row (SETTINGS-421 is amended when this is built). Held by: a route test (level PC and the
-  refusals for a phone, a paired device and the primary device; the answer then the exit with the
-  restart's status on a fake exit; nothing run, nothing spawned; refused with no unit; **a
-  foreign Origin and a foreign Host each refused with nothing restarted**), a popup test
-  (Cancel first, nothing sent on Cancel, the post on yes, the refusal said), and
-  `tests/route-levels.test.ts` (the row of the PAIRING-16 table)._
+- **STEAMENTRY-10** **Restart Mabel** is a row of the Danger zone (SETTINGS-421), for the primary
+  device and the PC; on any other paired device it is there, greyed, and a tap says who may, as
+  Factory reset's (SETTINGS-848). It asks first, with Cancel first and focused: "Restart Mabel?"
+  says what goes (live data, for a few seconds; a map being built starts again the next time Mabel
+  sees its game) and what stays (the game runs on, untouched; the devices stay paired). On yes the
+  page sends `POST /api/restart` with `{}`: **level primary** (PAIRING-60), taken **only from
+  Mabel's own page** (`fromOwnPage`) after the Host allowlist, as JSON with an empty object and
+  nothing else. Another site, an Origin of `null`, another Host, a form or a body that says more
+  restarts nothing. Held by: `restart-routes.test.ts`, `RestartRow.test.tsx`,
+  `route-levels.test.ts`. _(Who may press: the lead, 2027-01-01, #1350; until then it was the
+  PC's own page on Linux only.)_
+- **STEAMENTRY-29** **What a restart is.** Mabel answers, closes everything through its one stop,
+  and ends with the status it is started again on (75): it starts no program, signals nothing and
+  calls no `systemctl`. What started it starts it again: systemd by the unit's `Restart=on-failure`,
+  on Windows the launcher. So it is offered only where that is so. Linux: the unit carries a line of
+  our own (`MABEL_STARTS_AGAIN=unit`) **and** systemd says this process is the one it started
+  (`SYSTEMD_EXEC_PID`, systemd 248 or later); a unit installed before the line, a Mabel started by
+  hand and a child of either get no row. Windows: our launcher started it (`MABEL_APP_DIR`). The
+  page learns one boolean (`GET /api/restart`: `{ offered }`), with no unit's name and no path.
+  Closing may take 10 seconds at most, and a part that fails to close is logged; the process ends
+  all the same.
+- **STEAMENTRY-30** **One stop at a time.** The tray, the updater, the signals and the page's press
+  go through the same stop (`cli/stop.ts`), which runs once. A second restart is refused. **Quit,
+  a signal and an uninstall win** over a restart at every moment until the process ends: Mabel
+  then ends for good.
+- **STEAMENTRY-31** **When a restart is refused**, the tray's included, with nothing stopped: in the
+  first 30 seconds of this Mabel; while an uninstall is under way; on Windows, while an update's
+  first start isn't confirmed (ending then, the launcher takes the build for one that didn't start
+  and puts the one before back, UPDATES-21), and while a look at the disk is still held after 2
+  seconds (ending then, Mabel has to be killed, and the launcher starts only a Mabel that ended
+  with its status). Each is one fixed sentence of ours, in the popup or, for the tray, in a message
+  box that carries only the sentence's number. An update's own restart isn't refused: it waits
+  until none of these holds. The log gets one line for a restart, with no name, address or path.
+- **STEAMENTRY-32** **The page waits for Mabel to come back.** It says "Restarting…" until its live
+  connection has closed **and** opened again after the press; the old connection still standing is
+  no return. After a minute it says so: that Mabel isn't back yet, or, when the connection never
+  closed, that Mabel didn't restart. It carries on by itself whenever Mabel does come back. An
+  answer that is lost counts as a yes, since Mabel may be on its way down. Closed while it waits,
+  nothing opens by itself afterwards; the row shows how it stands.
+- **What a game started through `mabel run` loses in a restart:** the live data of the seconds
+  Mabel is away, and nothing of its own: the wrapper that started the game isn't Mabel's service
+  and runs on, asks for the new Mabel at each tick and says again what it reads. A "Not now" to the
+  question whether Mabel may read a game is kept in memory only, so it is asked again; Allow and
+  Never are kept in a file. (Read in `launch-wrapper.ts` and `consent-desk.ts`; not seen in play.)
 
 ## The first pairing, and a reset, from the TV
 
@@ -364,7 +388,8 @@ field that goes anywhere.
 | The app at Settings, opened by the entry | the core (static, in the build) | the PC's own browser on the PC's own screen, loopback |
 | The entry's command and shortcut file | the core (the install's script, with the PC's home folder and the unit's port) | Steam (the shortcut file ChimeraOS reads, or `shortcuts.vdf`); never sent anywhere |
 | The pad's buttons and stick | the player | the page, read in the browser; **nothing is sent to the controller** and nothing is sent to the PC but the pages' own requests |
-| `POST /api/restart` (no body) | the player, with the pad, after a question | the PC, loopback; level PC; Origin and Host checked; restarts only Mabel's own unit |
+| `GET /api/restart`: `{ offered }`, one boolean | the core | a paired device or the PC |
+| `POST /api/restart` with `{}` | the player, after a question | the PC; level primary; Origin and Host checked; answered with `{ restarting: true }` or one of the core's fixed sentences |
 | The pairing code and the device list | as `pairing.md` has them (the core; a device's name is made from its `User-Agent`, which that device controls) | the PC's own screen, as Settings shows them today; **a code on a TV can be read by anyone in the room** (they could on the PC's own screen too, wider in a living room): it lasts as today, 15 minutes and one use (PAIRING-77's cap), and Cancel ends it |
 
 **Anything a plugin controls is hostile.** This adds no plugin text to any screen, and no
@@ -375,10 +400,7 @@ PC reaches loopback, and loopback is the PC (PAIRING-10).
 
 ## Open points (the lead's pick given)
 
-1. **Windows' Restart** has the tray's, so the Danger zone's row is Linux only; pick: so, and
-   SETTINGS-421 says "not built on Windows" when this is built.
-2. **How the page knows it may offer Restart:** pick: the row shows on the PC's own page on a
-   non-Windows PC (`pcOs` of `GET /api/network`, which the page already reads), and a PC not under
-   the unit answers the refusal in the popup, so no new field is added.
+1. _(Settled, 2027-01-01, #1350: Restart is on Windows too, SETTINGS-421.)_
+2. _(Settled, 2027-01-01, #1350: the PC says it in one boolean, STEAMENTRY-29.)_
 3. **The bar:** settled by the lead's headless run (MiniBrowser, full screen); what is still not
    seen is listed in STEAMENTRY-02 and claimed by nothing.

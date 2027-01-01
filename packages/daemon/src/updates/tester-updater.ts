@@ -16,8 +16,6 @@ declare const __MABEL_UPDATE_ROOT_KEY__: string | null | undefined;
 export const UPDATE_ROOT_KEY = rootKeyOf(
     typeof __MABEL_UPDATE_ROOT_KEY__ === 'string' ? __MABEL_UPDATE_ROOT_KEY__ : null,
 );
-/** The exit code that asks Mabel.cmd to swap in the staged build and start again. */
-export const RESTART_TO_UPDATE = 75;
 const UPDATE_TICK_MS = 60 * 1000;
 /* the route that asked for the restart answers first */
 const RESTART_DELAY_MS = 500;
@@ -59,7 +57,7 @@ export function testerUpdater(opts: {
 }
 
 /** The tester build's updater, when Mabel.cmd started the daemon and named `appDir`; its
- * restart exits with RESTART_TO_UPDATE for the launcher. */
+ * restart ends Mabel with RESTART_STATUS for the launcher. */
 export function startTesterUpdates(
     /* rootKey and floor: the bundle's unless a test names its own */
     build: {
@@ -71,7 +69,8 @@ export function startTesterUpdates(
     },
     daemon: MabelDaemon,
     fetch: (timeoutMs: number) => FetchFn,
-    shutdown: (code: number) => Promise<void>,
+    /** the stop's own (`MabelStop.restartForUpdate`): it waits for what refuses a restart */
+    restart: () => void,
 ): NodeJS.Timeout[] {
     const { appDir, record, rootKey = UPDATE_ROOT_KEY, floor = BUILT_IN_STATEMENT_FLOOR } = build;
     if (appDir === undefined) return [];
@@ -81,7 +80,6 @@ export function startTesterUpdates(
     );
     const installed = PluginVersionSchema.safeParse(build.installed);
     guard(installed.success, `a tester build needs a release version, not "${build.installed}"`);
-    const restart = () => void shutdown(RESTART_TO_UPDATE);
     const opts = {
         appDir,
         installed: installed.data,

@@ -11,7 +11,7 @@ import {
     type TrayThread,
 } from './tray.js';
 import { readStatus, TrayCommands, type TrayCommand } from './menu.js';
-import { WM_CLOSE, WM_PAIRING_NOT_RESET } from './window.js';
+import { WM_CLOSE, WM_NOT_RESTARTED, WM_PAIRING_NOT_RESET } from './window.js';
 import { isTrayWorker, type TrayWorkerData } from './worker.js';
 
 /*
@@ -155,6 +155,21 @@ describe('startTray', () => {
             failed.thread.emit('message', { type: 'command', command: 'factory-reset' });
             expect(failed.posted).toEqual([`4660 ${WM_PAIRING_NOT_RESET}`]);
             expect(failed.logs).toEqual(['[tray] Mabel is in the tray']);
+        });
+
+        it('STEAMENTRY-31: a Restart that is refused is told to the window the same way', () => {
+            const refusing = new TrayCommands({
+                openPage: () => {},
+                connect: () => {},
+                factoryReset: () => {},
+                restart: refused => refused('too-soon'),
+                quit: () => {},
+                log: () => {},
+            });
+            const t = trayWith({ commands: refusing });
+            t.thread.emit('message', { type: 'ready', hwnd: '4660', iconShown: true });
+            t.thread.emit('message', { type: 'command', command: 'restart' });
+            expect(t.posted).toEqual([`4660 ${WM_NOT_RESTARTED}`]);
         });
 
         it("that fails before the tray's window is up is said in the log as that", () => {

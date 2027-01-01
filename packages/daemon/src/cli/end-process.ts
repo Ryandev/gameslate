@@ -7,7 +7,7 @@
 
 /** Ends the process by killing it: no thread is waited for. Its exit code is the system's (137 on
  * Linux, 1 on Windows), not the one given, so the Windows launcher, which starts the daemon again
- * only for exactly RESTART_TO_UPDATE, stops instead of restarting. */
+ * only for exactly RESTART_STATUS, stops instead of restarting. */
 export function killSelf(code: number): void {
     process.exitCode = code;
     process.kill(process.pid, 'SIGKILL');
@@ -35,19 +35,20 @@ const PROCESS_ENDING: Ending = {
 export const LOOK_GRACE_MS = 5_000;
 const POLL_MS = 100;
 
-/** Ends the process: as `exit` when no look is held, also when the look ends within the grace
+/** Ends the process with the status `status` gives at that moment (a Quit may come while a look is
+ * waited for): as `exit` when no look is held, also when the look ends within the grace
  * (an ordinary look is not a stuck one: the exit code, 75 or 98, is kept); killed when one is
  * still held after it. */
 export async function endProcess(
-    code: number,
+    status: () => number,
     looks: { held(): boolean },
     how: Ending = PROCESS_ENDING,
 ): Promise<void> {
     const until = how.now() + LOOK_GRACE_MS;
     while (looks.held() && how.now() < until) await how.sleep(POLL_MS);
-    if (!looks.held()) return how.exit(code);
+    if (!looks.held()) return how.exit(status());
     how.log(
         '[shutdown] a look at a game folder is stuck on the disk: ending without waiting for it',
     );
-    how.forceExit(code);
+    how.forceExit(status());
 }

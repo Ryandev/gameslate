@@ -155,3 +155,11 @@ describe('Windows behind Os.desktop', () => {
         });
     });
 });
+
+describe('STEAMENTRY-29: what starts Mabel again on Windows', () => {
+    it('STEAMENTRY-29: our launcher, which names its folder, and only on the exit status', () => {
+        expect(windowsDesktop.startsAgain({ MABEL_APP_DIR: 'C:\\Mabel' }, 1)).toBe(true);
+        expect(windowsDesktop.startsAgain({}, 1)).toBe(false);
+        expect(windowsDesktop.startsAgainWhenKilled).toBe(false);
+    });
+});

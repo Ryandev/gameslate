@@ -2294,7 +2294,7 @@ mock-up on 2026-12-25; the ticket wins where the two differ.
 
 The Danger zone is the last group on Settings' list. Its rows are buttons that open a popup, never
 links to a page (so no `#settings/…` address and no breadcrumbs). Uninstall is one of them and is
-no longer a page. _(Restart Mabel is in the ticket's table but is **not built**: SETTINGS-421.)_
+no longer a page.
 
 - **SETTINGS-430** `SettingsPopup` has two more shapes. A **notice** (`kind: 'notice'`) says one
   short thing, with no Goes and Stays and no confirm button, and one button, **Close**, which has
@@ -2305,10 +2305,11 @@ no longer a page. _(Restart Mabel is in the ticket's table but is **not built**:
   buttons (`aria-haspopup="dialog"`), not links: tapping one opens a popup and changes neither the
   address nor the page. Uninstall is not a page of Settings: there is no `#settings/uninstall` (an
   old address reads as the list), and About doesn't carry it.
-- **SETTINGS-421** **Restart Mabel is not built.** Mabel on Linux has no way to start
-  itself again (exit 75 is the Windows launcher's convention, not a daemon feature), so the
-  Danger zone shows no Restart row and no Restart button. It is built when a restart exists on
-  every OS Mabel runs on.
+- **SETTINGS-421** **Restart Mabel** is the first row, on Linux and on Windows, where something
+  starts Mabel again once it ends (STEAMENTRY-29); anywhere else (started by hand, or by a unit
+  older than the restart) there is no Restart row and no Restart button. Its popup, who may press
+  it and what follows are STEAMENTRY-10, 31 and 32. _(Until 2027-01-01 it said Restart is not
+  built; the maintainer asked for it, #1350.)_
 - **SETTINGS-422** **Factory reset** resets only where this device may (the primary device or
   the PC: PAIRING-60); anywhere else its row is there, greyed (SETTINGS-848; the maintainer, 2026-12-28: "Factory
   reset option from settings has gone?", on an icon added again, which is a new device). Its popup says what goes ("Every device

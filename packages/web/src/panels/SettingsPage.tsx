@@ -251,6 +251,7 @@ export function SettingsPage(props: SettingsPageProps) {
                         devices={props.connStatus === 'live' ? props.connectedClients : 0}
                         needs={needs}
                         pairing={props.pairing}
+                        connStatus={props.connStatus}
                         awake={awakeOf(props)}
                         busy={busy}
                         onOpenBusy={openBusy}

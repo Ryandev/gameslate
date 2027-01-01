@@ -30,6 +30,11 @@ export interface ConfirmStartOptions {
     log: (line: string) => void;
 }
 
+/** Whether this start is an update's first and isn't confirmed yet: if Mabel ends now, whatever its
+ * status, the launcher puts the build before it back (UPDATES-21). */
+export const isOnTrial = (updateDir: string): boolean =>
+    fs.existsSync(path.join(updateDir, TRIAL_FILE));
+
 /** What `confirmStart` did: no trial to confirm, or the mark removed. */
 export type StartConfirmation = 'no-trial' | 'confirmed';
 

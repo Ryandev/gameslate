@@ -188,6 +188,13 @@ export interface OsDesktop {
      * `pkexec`; a Windows administrator's elevated token): an opener would open a page the
      * player's account never loads (PAIRING-58) */
     elevated(env: NodeJS.ProcessEnv): boolean;
+    /** whether something starts this process again once it ends asking for it (STEAMENTRY-29).
+     * Linux: our own unit says it does (a line of `deploy/mabel.service`), and systemd says this is
+     * the process it started, not a child that inherited the line. Windows: our launcher started it */
+    startsAgain(env: NodeJS.ProcessEnv, pid: number): boolean;
+    /** whether that holds too when the process is killed: systemd's `on-failure` counts it, the
+     * Windows launcher reads the exit status alone */
+    startsAgainWhenKilled: boolean;
 }
 
 /** Where wrappers reach the daemon: a Unix socket's path, or nothing, said with why (a Windows
