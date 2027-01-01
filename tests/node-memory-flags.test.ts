@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import { describe, expect, it } from 'vitest';
+import { isMabelProcess } from '../packages/daemon/src/attach/never-read.js';
 import { SEA_CONFIG } from '../tools/windows-exe.mjs';
 
 /*
@@ -34,6 +35,21 @@ describe('the cap on V8’s new-object space (MEMORY-01)', () => {
             .split('\n')
             .find(l => l.startsWith('exec '));
         expect(exec).toContain(`/node/bin/node" ${FLAG} "`);
+    });
+
+    it('SETTINGS-104: Mabel knows its own process by each of the two command lines', () => {
+        const home = '/home/user';
+        const lines = [
+            /^ExecStart=(.*)$/m.exec(read('deploy/mabel.service'))?.[1]?.replaceAll('%h', home),
+            /^exec (.*) "\$@"$/m
+                .exec(read('deploy/mabel'))?.[1]
+                ?.replaceAll('"', '')
+                .replaceAll('$DIR', `${home}/.local/share/mabel`),
+        ];
+        for (const line of lines) {
+            const args = [...(line ?? '').split(' '), 'run', '--', 'emulator', 'game.z64'];
+            expect(isMabelProcess(args, `${home}/.local/share/mabel/mabel.mjs`), line).toBe(true);
+        }
     });
 
     it('MEMORY-01: Mabel.exe’s blob carries it as its launch flag', () => {

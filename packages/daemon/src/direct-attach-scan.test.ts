@@ -76,7 +76,10 @@ vi.mock('@mabelguide/sources', () => ({
             ...sources.processesOf(sources.osFor('linux')),
             commandLine: (pid: number) =>
                 pid === 103
-                    ? ['node', ...process.argv.slice(1, 2), 'run', '--', 'emu', 'game.z64']
+                    ? [
+                          ...['node', '--max-semi-space-size=4', ...process.argv.slice(1, 2)],
+                          ...['run', '--', 'emu', 'game.z64'],
+                      ]
                     : ['emu', 'game.z64'],
             openMemory: (pid: number) => {
                 opened.push(pid);
@@ -656,12 +659,44 @@ describe('launchThroughMabel', () => {
 });
 
 describe('isMabelProcess', () => {
+    const FLAG = '--max-semi-space-size=4';
     it.each([
         ['a launch wrapper', ['node', '/x/mabel.mjs', 'run', '--', 'emu', 'g.z64'], true],
         ['the emulator', ['emu', 'g.z64'], false],
         ['another node script', ['node', '/y/other.mjs', 'g.z64'], false],
+        ['one started with its memory flag', ['node', FLAG, '/x/mabel.mjs', 'run'], true],
+        ['one started with another value of it', ['node', `${FLAG}0`, '/x/mabel.mjs'], true],
+        ['another script with that flag', ['node', FLAG, '/y/other.mjs', '/x/mabel.mjs'], false],
+        ['one with another flag', ['node', '--inspect', '/x/mabel.mjs'], false],
+        ['one with an unknown flag and its value', ['node', '--x', 'y', '/x/mabel.mjs'], false],
+        ['our script only loaded first', ['node', '-r', '/x/mabel.mjs', '/y/other.mjs'], false],
+        ['our script as the last value', ['node', '--import', '/x/mabel.mjs'], false],
+        ['another program with -C', ['tar', '-C', '/y', '/x/mabel.mjs'], false],
+        ['another program with our flag', ['emu', FLAG, '/x/mabel.mjs'], false],
+        ['a program given the script as a later argument', ['emu', 'g', '/x/mabel.mjs'], false],
+        ['the flag alone', ['node', FLAG], false],
+        ['no arguments', [], false],
     ])('tells %s apart', (_, args, expected) => {
         expect(isMabelProcess(args, '/x/mabel.mjs')).toBe(expected);
+    });
+
+    it.each([
+        ...['-r', '--require', '--import', '--loader', '--experimental-loader', '--env-file'],
+        ...['--env-file-if-exists', '-C', '--conditions', '--disable-warning', '--title'],
+        '--inspect-port',
+    ])('SETTINGS-104: knows a wrapper past %s and its value, beside the memory flag', option => {
+        for (const options of [
+            [option, 'value'],
+            [FLAG, option, 'value'],
+            [option, 'value', FLAG],
+        ]) {
+            const args = ['/x/node/bin/node', ...options];
+            const game = ['run', '--', 'emu', 'g.z64'];
+            expect(isMabelProcess([...args, '/x/mabel.mjs', ...game], '/x/mabel.mjs')).toBe(true);
+            expect(isMabelProcess([...args, '/y/other.mjs', '/x/mabel.mjs'], '/x/mabel.mjs')).toBe(
+                false,
+            );
+        }
     });
     it('knows nothing is Mabel when its own script is unknown', () => {
         expect(isMabelProcess(['node', '/x/mabel.mjs'], undefined)).toBe(false);

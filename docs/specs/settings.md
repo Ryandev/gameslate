@@ -715,7 +715,10 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   listed PE refuses the process, whatever else is mapped beside it, and the check runs once,
   before any way of matching it (its command line included). A name check can't catch a program
   run through another (KeePass under `mono` runs as `mono`). Mabel itself is refused by
-  identity, not by name: the daemon's pid, a launch wrapper (it runs the daemon's script) and any
+  identity, not by name: the daemon's pid, a launch wrapper (Node runs the daemon's script, straight
+  away or after the flag Mabel starts Node with, MEMORY-01, or after a listed option of Node's that takes the next
+  word as its value; known so too once an update has moved the Node it
+  runs on) and any
   process running the daemon's own Node binary (by real path: the deployed Node is
   `.../mabel/node/bin/node`, `app\node\node.exe` on older Windows builds). It
   is refused outright, with no prompt and no Allow: the player can't turn it off, as the folder

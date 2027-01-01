@@ -79,14 +79,49 @@ export function neverReadRefusal(
     return refusedProgram === undefined ? { refused: true } : { refused: true, refusedProgram };
 }
 
+/* the one flag Mabel starts Node with (deploy/node-flags.json), at whatever value: a wrapper from before an
+ * update may have another */
+const OWN_NODE_FLAG = /^--max-semi-space-size=\d+$/;
+
+/* Node's options that take the next word as their value (each tried on Node 24), so that the value isn't taken
+ * for the script. An option that isn't here is not looked past. */
+const NODE_OPTIONS_WITH_VALUE: ReadonlySet<string> = new Set([
+    '-r',
+    '--require',
+    '--import',
+    '--loader',
+    '--experimental-loader',
+    '--env-file',
+    '--env-file-if-exists',
+    '-C',
+    '--conditions',
+    '--disable-warning',
+    '--title',
+    '--inspect-port',
+]);
+
+/** The script Node was started with: its first word, or the first after the options above. Only Node's own
+ * command line is looked past: in another program's, `-C` or `-r` means something else. */
+function scriptOf(args: readonly string[]): string | undefined {
+    if (path.basename(args[0] ?? '') !== 'node') return args[1];
+    let index = 1;
+    for (;;) {
+        const word = args[index] ?? '';
+        if (NODE_OPTIONS_WITH_VALUE.has(word)) index += 2;
+        else if (OWN_NODE_FLAG.test(word)) index += 1;
+        else return args[index];
+    }
+}
+
 /**
  * Whether a process is Mabel itself (a launch wrapper, `mabel run -- <game>`): the same
- * script as this daemon. A wrapper carries the game's ROM on its command line and copies of the
+ * script as this daemon, as the script Node runs (`scriptOf`) and nowhere else: a program that is only
+ * handed our script isn't ours. A wrapper carries the game's ROM on its command line and copies of the
  * game's RAM from its own search, so reading it as the game streams a stale copy (2026-12-01,
  * Dr. Mario under RetroArch on a machine without Yama).
  */
 export function isMabelProcess(args: readonly string[], ownScript: string | undefined): boolean {
-    return ownScript !== undefined && args[1] === ownScript;
+    return ownScript !== undefined && scriptOf(args) === ownScript;
 }
 
 const realPathOf = (file: string): string => {
