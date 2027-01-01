@@ -282,6 +282,22 @@ describe('SETTINGS-650: what an update may not slip past a Linux player', () => 
         const { installer } = await foundUpdate([LINUX], [LINUX, image], false);
         await installer.checkForUpdates();
         expect(versionOn()).toBe('1.1.0');
+        /* nothing allowed it: the installed copy still lists it as something to read, so the
+         * question before it is first read is still open */
+        const read = readPluginManifest(dir());
+        expect('manifest' in read).toBe(true);
+        if ('manifest' in read) {
+            const keys = pluginPermissions(read.manifest, PERMISSION_CONTEXT).map(p => p.key);
+            expect(keys).toEqual(
+                expect.arrayContaining([expect.stringContaining('emu#zelda.exe')]),
+            );
+        }
+    });
+
+    it('SETTINGS-905: the same emulator game beside another Linux build still waits, and lists the Linux build alone', async () => {
+        const image: GameBuild = { id: 'emu', name: 'zelda.exe', kind: 'image', sha1: SHA_A };
+        const update = await holds([LINUX], [LINUX, image, OTHER_LINUX]);
+        expect(update?.wants.map(w => w.key)).toEqual([expect.stringContaining('#game2')]);
     });
 
     it('SETTINGS-650: a plain program is left out whatever the case of its extension', async () => {

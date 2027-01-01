@@ -31,12 +31,13 @@ export interface InstallerOptions {
     /** the one Updates switch, read each time a waiting update could install by itself
      * (PLUGINS-100: off means off). An explicit press never reads it. On when left out */
     updatesOn?: () => boolean;
-    /** forgets the player's Allows to read these builds of a plugin, when another version of it is
-     * installed and no longer lists them, or lists them as another kind (SETTINGS-906). Throws why
-     * not, and the version is then not installed. Nothing forgotten when left out */
-    forgetBuildAllows?: (
+    /** keeps the player's Allows to read a plugin's games only for these builds, those the version in
+     * use and the one installed both list as the same kind, and forgets the rest (SETTINGS-906).
+     * Asked before the install and again once it has loaded. Throws why not, and the version is
+     * then not installed. Nothing forgotten when left out */
+    keepBuildAllows?: (
         pluginId: string,
-        builds: ReadonlyArray<{ gameId: string; buildId: string }>,
+        kept: ReadonlyArray<{ gameId: string; buildId: string }>,
     ) => void;
     /** the files the player let each plugin read: an update asks for those it adds, and an
      * install or update the player confirmed accepts its own (FILES-07, 10) */

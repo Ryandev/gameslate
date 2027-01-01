@@ -39,8 +39,9 @@ OutputBaseFilename=Mabel-{#AppVersion}-Setup
 SetupIconFile={#SourceDir}\app\mabel.ico
 UninstallDisplayIcon={app}\mabel.ico
 UninstallDisplayName=Mabel
-; each run writes what it did to a file in the player's own temp folder: why Windows couldn't be asked
-; is there and nowhere else (INSTALLER-16)
+; Setup, and an uninstall from Windows' Apps list, write what they did to a file in the player's own
+; temp folder; an uninstall from Mabel's own page writes none. Why Windows couldn't be asked is there
+; and nowhere else (INSTALLER-16)
 SetupLogging=yes
 UninstallLogging=yes
 WizardStyle=modern
@@ -53,8 +54,8 @@ WelcomeLabel2=Mabel {#AppVersion} turns your phone into a second screen for the 
 FinishedLabel=Mabel is installed. It runs in the tray, by the clock, and opens in your browser.%n%nStart it again from the Start menu: Mabel.
 ClickNext=Click Install, or Advanced install... to choose the folder, or Cancel to exit Setup.
 ; under why Setup stopped before copying a file, in place of Inno's "Setup cannot continue. Please
-; click Cancel to exit": Back is there, and pressing Install again asks again (INSTALLER-16)
-CannotContinue=Click Back and then Install to try again, or Cancel to exit Setup.
+; click Cancel to exit": Back is there, and going on from that page asks again (INSTALLER-16)
+CannotContinue=Click Back to try again, or Cancel to exit Setup.
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop icon"; Flags: unchecked

@@ -401,6 +401,7 @@ a second user unit does the work, outside the box:
 | What | Who controls it | Who receives it |
 |---|---|---|
 | GETs of `release-key.json`, `linux-manifest.json` and their signatures, from `releases/latest/download/` | the core: fixed addresses | GitHub |
+| Mabel's own look (LINUXINSTALL-74): the same four, then `update-manifest.json` and its signature for the notes, unless that version's are kept | the core: fixed addresses | GitHub, about once a day while the switch is on, and on Check now |
 | A GET of the tarball, its address made from the signed version | the signed entry | GitHub |
 | A GET of Node, only when the release's pin differs from the installed one | the tarball's `node-pin`, covered by the signed entry | nodejs.org |
 | This PC's address, the time, default headers | the network, the core | the same |
@@ -498,6 +499,9 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   checks, just before the installer runs, the updater asks the running Mabel whether a game is being
   read, on the port its service is set to; an answer that redirects, or is over 4 KiB, is none. If one is, or
   Mabel doesn't answer, nothing is installed. A tap installs at once (UPDATES-15).
+  - It reads the saved Updates switch again then too: turned off meanwhile, or not to be read, nothing is
+    installed, and the result says `switched-off`. What Mabel saved can only stop an update here, never start one.
+    A tap isn't asked. (the lead, 2027-01-01)
 - **LINUXINSTALL-65** How it went is one file, `result.json` in that folder, replaced whole.
   Its words are a closed list, and nothing a download said is in it:
 
@@ -515,6 +519,7 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   | `up-to-date` | | the newest release is the installed one |
   | `installed` | `version`, `from` | the update is in and answered |
   | `game-running` | `version` | the switch's update waits: a game is being read |
+  | `switched-off` | `version` | the switch was turned off while its update was fetched, or can't be read; nothing was installed |
   | `held` | `version` | it failed before, or was stopped twice, so the switch leaves it; a tap tries it |
   | `put-back` | `version`, `why`: `failed` or `interrupted` | it didn't go in or didn't answer, or the PC stopped half-way; the old install is back |
   | `half-installed` | `version` | the old install couldn't be fully put back: the next login tries again, and LINUXINSTALL-72's file says what to run |
@@ -547,17 +552,50 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
 - **LINUXINSTALL-70** The installer puts the two units in place with the same care as
   `mabel.service` (LINUXINSTALL-33), and enables them once the new Mabel has answered. If that fails the
   install stands, and it says that this PC won't update itself. The uninstall commands take them away.
-- _LINUXINSTALL-71 (not built: Settings' side, #1316) Settings → Updates on Linux shows the result above in the
-  core's words, and says "The updater on this PC didn't start" when a request hasn't been picked up 30 s
-  after it was made. Always 30 s. (the lead, 2027-01-01)_
+- _LINUXINSTALL-71 (not built: the page, #1316) Settings → Updates on Linux shows LINUXINSTALL-74's answer in the
+  core's words: an update that waits for a game says it installs once the player stops playing, and a request that
+  wasn't picked up says "The updater on this PC didn't start". (the lead, 2027-01-01)_
+- **LINUXINSTALL-74** On an install that updates itself (it has the version record of LINUXINSTALL-69
+  and `mabel-update.path`), `GET /api/updates` answers as on Windows, and adds `linux`. Any other Linux
+  install answers that it has no updater.
+  - `linux.result` is LINUXINSTALL-65's file, or null when there is none or it can't be read as one.
+  - `linux.request` is `none`; `after-game` with the version, an update found with the switch on and still to be asked for, as while a game is read;
+    `waiting`, asked for and not taken yet; or `not-picked-up`, still not taken 30 s later. All but
+    `none` say since when.
+  - The updater takes one request at a time, so one made during a run is `waiting` while the result says `working`,
+    and for 30 s after that run's last word. A `working` older than 70 minutes, longer than any step takes, was cut off and no longer counts.
+  - Mabel looks a minute after its start and then once a day, as on Windows (UPDATES-09), with LINUXINSTALL-60's checks,
+    and downloads no release itself. With the switch on, a newer release is asked for with `update-when-idle`,
+    at once when no game is read, else once the game ends; Check now does the same. One the updater holds isn't
+    asked for again; one it took isn't for a day, or for an hour when its answer is `failed`.
+  - A clock that is set stops none of this: the first minute and the waits are counted on one nobody sets, and a
+    last look said to be ahead of the clock is due. Turning the switch on looks, and asks, anew.
+  - With the switch off nothing is asked for, and a request of the switch not taken yet is taken away; one the
+    updater has taken stops before the swap (LINUXINSTALL-64). Check now says which version is
+    available, and **Install now** makes `update-now`.
+  - The switch and what the last look found are Mabel's own record, `updates.json` in its settings folder; with no
+    saved switch LINUXINSTALL-73 says what it is. A record that can't be read says so (`state-unreadable`), and
+    then Mabel looks for nothing and asks for nothing.
+  - The notes come from Windows' signed manifest, checked the same way, and only when it is for the same
+    version. Without them the update goes on, and `notes` is empty. _(the lead, 2027-01-01)_
+- **LINUXINSTALL-75** After an update, the answer has `installedNotes`: what is new in the version
+  that runs, kept from the look that found it. With none known the field is left out. Windows gives the same (UPDATES-39). _(the maintainer,
+  2027-01-01: the page shows "What's new" under the version after an update)_
 - **LINUXINSTALL-73** Automatic updates are on from the first start, for Mabel and its plugins, and the
   install asks nothing about them. `--no-updates` on the install line makes them start off: it leaves an empty
   file, `updates-start-off`, beside `plugins-wanted.json`, before Mabel is started. While the file is there, an
-  updates switch that nobody has saved is off. A saved switch, on or off, always wins, so a later run with or
-  without the option changes none, and no run takes the file away. Mabel reads only whether it is there. It is part of the swap like the
-  plugin choice (an install that is put back leaves none). Only the manual install page tells of it.
-  (the maintainer, 2027-01-01: "have on by default, users can turn off"; #1316)
-  - Built for the plugins' switch. Mabel's own reads the same file once Settings has it on Linux (#1316).
+  updates switch that nobody has saved is off. It is part of the swap like the plugin choice. Only the manual
+  install page tells of it. (the maintainer, 2027-01-01: "have on by default, users can turn off"; #1316)
+  - Each run with the option is a no said now, so it goes before an older yes saved in Settings: the run leaves a new
+    file, and Mabel obeys each file once, as it starts. It saves off for itself and its plugins, and keeps in
+    `updates.json` which file that was, by the time the file was made (compared for being the same, never with a
+    clock). A press in Settings after that wins, at every later start. (the lead, 2027-01-01)
+  - A run without the option, and an update, leave the file as it is and change no switch. No run takes it away, and
+    an install that is put back has the old one again, its time too, or none.
+  - Mabel reads nothing in it. One that can't be looked at is said in the log and turns no updates on.
+  - An install with no updater of its own keeps a saved switch: there the file only says what an unsaved one is.
+    UPDATES-08 has the order on Windows.
+  - Built for the plugins' switch and, on Linux, Mabel's own (LINUXINSTALL-74).
 
 ## Testing
 

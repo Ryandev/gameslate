@@ -12,6 +12,7 @@ import {
     type LatestAsset,
 } from './release-fetch.js';
 import {
+    checkManifest,
     checkStatement,
     keyIdOf,
     sha256Hex,
@@ -28,18 +29,19 @@ import { higherStatement, type StatementRecord } from './statement-record.js';
 /* the statement and the signatures (UPDATES-10), and the signed entry, which carries the notes */
 const SMALL_FILE_BYTES = 4 * 1024;
 const ENTRY_MAX_BYTES = 64 * 1024;
+/* Windows' manifest names every file of its build */
+const WINDOWS_MANIFEST_MAX_BYTES = 4 * 1024 * 1024;
 
-export interface ReleaseChecks {
+/** What the signed files are read and checked with; no download of a release. */
+export interface LookChecks {
     rootKey: string;
     floor: SeenStatement | null;
     record: StatementRecord;
     now: () => number;
     fetch: FetchFn;
-    /** the same, with the time a large download needs */
-    fetchLarge: FetchFn;
 }
 
-function seenBefore(checks: ReleaseChecks): SeenStatement | null {
+function seenBefore(checks: LookChecks): SeenStatement | null {
     try {
         return higherStatement(checks.floor, checks.record.seen());
     } catch (e) {
@@ -47,10 +49,18 @@ function seenBefore(checks: ReleaseChecks): SeenStatement | null {
     }
 }
 
+const getLatest = (checks: LookChecks, name: LatestAsset, maxBytes = SMALL_FILE_BYTES) =>
+    fetchReleaseFile(checks.fetch, latestAssetUrl(name), maxBytes);
+
+/** The newest release's entry, and the key that signed it. */
+export interface SignedRelease {
+    entry: LinuxEntry;
+    releaseKey: string;
+}
+
 /** The signed entry of the newest release: the key statement first, then the entry (UPDATES-11, 13). */
-export async function newestRelease(checks: ReleaseChecks): Promise<LinuxEntry> {
-    const get = (name: LatestAsset, maxBytes = SMALL_FILE_BYTES) =>
-        fetchReleaseFile(checks.fetch, latestAssetUrl(name), maxBytes);
+export async function signedRelease(checks: LookChecks): Promise<SignedRelease> {
+    const get = (name: LatestAsset, maxBytes?: number) => getLatest(checks, name, maxBytes);
     const seen = seenBefore(checks);
     const bytes = await get('release-key.json');
     const signature = await get('release-key.json.sig');
@@ -71,10 +81,26 @@ export async function newestRelease(checks: ReleaseChecks): Promise<LinuxEntry> 
             { releaseKey, serial },
         );
     /* the downloads can straddle a release being published: once more before refusing */
-    return entry().catch((e: unknown) => {
+    const checked = await entry().catch((e: unknown) => {
         if (e instanceof UpdateRefused && e.reason === 'manifest-signature') return entry();
         throw e;
     });
+    return { entry: checked, releaseKey };
+}
+
+export const newestRelease = async (checks: LookChecks): Promise<LinuxEntry> =>
+    (await signedRelease(checks)).entry;
+
+/** What is new in it, from Windows' signed manifest, the one that carries the notes (LINUXINSTALL-74);
+ * null when that is another version's. */
+export async function notesOfRelease(
+    checks: LookChecks,
+    { entry, releaseKey }: SignedRelease,
+): Promise<string | null> {
+    const bytes = await getLatest(checks, 'update-manifest.json', WINDOWS_MANIFEST_MAX_BYTES);
+    const signature = await getLatest(checks, 'update-manifest.json.sig');
+    const manifest = checkManifest(bytes, signature, releaseKey);
+    return manifest.version === entry.version ? manifest.notes : null;
 }
 
 /** A checked release, unpacked and ready for its own installer. */

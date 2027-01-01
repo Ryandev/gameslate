@@ -183,11 +183,13 @@ describe('the installer script', () => {
         );
         expect(unasked).toMatch(/Quit Mabel from its tray icon .*, then try again\./);
         expect(unasked).toMatch(/your account may not change the files in ' \+ Dir/);
+        /* the cause is written down, and only there */
+        expect(unasked).toMatch(/^ {2}Log\('[^']+' \+ GetExceptionMessage\);$/m);
         /* the launcher's cmd.exe gets the same second as where Windows answered */
         expect(unasked).toMatch(/else\s+\{[^}]*\}\s+Sleep\(1000\);/);
-        /* Inno's own words below the sentence say to leave; Back and Install do try again */
+        /* Inno's own words below the sentence say to leave; Back does try again */
         expect(section('Messages')).toContain(
-            'CannotContinue=Click Back and then Install to try again, or Cancel to exit Setup.',
+            'CannotContinue=Click Back to try again, or Cancel to exit Setup.',
         );
         expect(setup).toContain('SetupLogging=yes');
         expect(setup).toContain('UninstallLogging=yes');

@@ -39,6 +39,8 @@ export interface OpenGameOptions {
     now?: () => number;
     /** each failure of the game's code, as a record, with what the plugin said for the PC's own page alone */
     onProblem?: (record: ProblemRecord, said: string | undefined, call: SandboxCall) => void;
+    /** the engine was stopped while the game's sandbox restarted (PLUGINLOAD-32) */
+    onRestartStopped?: () => void;
     /** what the plugin may spend, shared by every sandbox opened for it (GAMECODE-18) */
     limits?: PluginLimits;
     /** how the file's bytes are read: a test counts the reads (GAMECODE-10) */
@@ -104,13 +106,14 @@ export function openGame(
     const wasm = loadWasm(dir, manifest);
     if (typeof wasm === 'string') return wasm;
     const plugin = { id: manifest.id, version: manifest.version, sdkApi: manifest.sdkApi };
-    const { onProblem, now, limits } = opts;
+    const { onProblem, onRestartStopped, now, limits } = opts;
     const sandbox = new PluginSandbox(quickJs, textOf(bytes), manifest.id, {
         log: opts.log,
         game: gameId,
         memoryBytes: OPEN_GAME_MEMORY_BYTES,
         ...(now ? { now } : {}),
         ...(limits ? { limits } : {}),
+        ...(onRestartStopped ? { onRestartStopped } : {}),
         ...(onProblem
             ? {
                   onProblem: (problem, said, call) =>

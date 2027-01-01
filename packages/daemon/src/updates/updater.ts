@@ -18,6 +18,8 @@ import {
     type SeenStatement,
     type UpdateManifest,
 } from './signed-files.js';
+import type { KeptNotes } from './kept-notes.js';
+import type { SettingsUpdater } from './settings-updater.js';
 import { clearPutBack, wasPutBack } from './put-back.js';
 import {
     checkZip,
@@ -57,6 +59,10 @@ export interface UpdaterOptions {
      * list is given. Left out, the updater keeps only its own state.json (older behaviour). The
      * record is never inside `update/`: the launcher removes what it does not know there. */
     record?: StatementRecord;
+    /** what the switch is before anything is saved (UPDATES-08): on when left out */
+    startsOn?: boolean;
+    /** the notes of the last release found, for the page to show once it runs (UPDATES-39) */
+    notes?: KeptNotes;
     /** the version this build is */
     installed: string;
     /** the built-in root public key, or null (UPDATES-07) */
@@ -79,7 +85,7 @@ export interface UpdaterOptions {
  * but not a version the tester went back from, `install` stages anything newer. */
 type CheckMode = 'look' | 'auto' | 'install';
 
-export class Updater {
+export class Updater implements SettingsUpdater {
     private state: UpdateState = FIRST_STATE;
     /** update/state.json is there but can't be read: everything is refused (UPDATES-20) */
     readonly unreadable: boolean = false;
@@ -91,7 +97,7 @@ export class Updater {
     constructor(private readonly opts: UpdaterOptions) {
         this.startedAt = opts.now();
         try {
-            this.state = readUpdateState(opts.updateDir);
+            this.state = readUpdateState(opts.updateDir, opts.startsOn);
         } catch (e) {
             /* Reported: an unreadable record refuses every update and Settings says so
              * ('state-unreadable'); the build waiting in update/next goes with it */
@@ -182,6 +188,7 @@ export class Updater {
 
     /** What Settings → Updates shows. */
     view(): UpdaterView {
+        const installedNotes = this.opts.notes?.of(this.opts.installed) ?? null;
         return {
             updater: true,
             installed: this.opts.installed,
@@ -193,6 +200,7 @@ export class Updater {
                 version: this.state.staged.version,
                 notes: this.state.staged.notes,
             },
+            ...(installedNotes !== null && { installedNotes }),
         };
     }
 
@@ -281,7 +289,8 @@ export class Updater {
     /* once each run, then daily; a check that couldn't finish, hourly */
     private due(now: number): boolean {
         const last = this.state.lastCheckAt;
-        if (!this.checkedThisRun || last === null) return true;
+        /* ahead of the clock is due: a clock that was wrong must not stop the checks */
+        if (!this.checkedThisRun || last === null || last > now) return true;
         const wait = this.state.outcome.kind === 'failed' ? RETRY_FAILED_AFTER_MS : CHECK_EVERY_MS;
         return now - last >= wait;
     }
@@ -407,6 +416,7 @@ export class Updater {
         const { manifest, sha256 } = await this.signedManifest(rootKey);
         const { version, notes } = manifest;
         const vsInstalled = compareVersions(version, this.opts.installed);
+        if (vsInstalled >= 0) this.opts.notes?.keep({ version, notes });
         if (vsInstalled === 0) return this.unstaged(mode, version, null);
         if (vsInstalled < 0) throw new UpdateRefused('older-version');
         const staged = this.state.staged;

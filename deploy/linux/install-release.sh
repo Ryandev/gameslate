@@ -633,7 +633,11 @@ elif [ -e "$WANTED" ]; then
   unchanged "your plugin choice is kept"
 fi
 NEW_START_OFF=''
-if [ -n "$NO_UPDATES" ] && ! is_there "$START_OFF"; then NEW_START_OFF=yes; fi
+if [ -n "$NO_UPDATES" ]; then
+  # a new file each time: Mabel obeys each one once, over an older yes saved in Settings (LINUXINSTALL-73)
+  NEW_START_OFF=yes
+  if [ -d "$START_OFF" ]; then die "$START_OFF is a folder: move it away and run this again. Nothing was changed."; fi
+fi
 
 # --- the command and the unit, made ready beside their places before anything is stopped -------------
 # ready_file <source> <destination> <the copy made beside it> [mode]
@@ -786,7 +790,8 @@ swap_lines() {
     marked_copy wanted "$WANTED"
     marked_copy record "$RECORD"
   fi
-  [ -z "$NEW_START_OFF" ] || marked_copy "${START_OFF##*/}" "$START_OFF"
+  # moved, not copied: the old one goes back with its time, which Mabel knows it by
+  [ -z "$NEW_START_OFF" ] || marked_move "${START_OFF##*/}"
   # the restart mark this run makes: the old install it puts back has nothing to be restarted for
   is_there "$RESTART_MARK" || marked_move "${RESTART_MARK##*/}"
 }
@@ -898,7 +903,8 @@ if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$NEW_UPDATE_UNITS$CHOICE$NEW_STAR
     put_in "$WANTED_NEW" "$WANTED" || swap_failed "put the plugin choice in place"
   fi
   if [ -n "$NEW_START_OFF" ]; then
-    printf '' > "$START_OFF" || swap_failed "write down that automatic updates start off"
+    { printf '' > "$NEW/start-off" && keep_aside "${START_OFF##*/}" && put_in "$NEW/start-off" "$START_OFF"; } ||
+      swap_failed "write down that automatic updates are off"
   fi
   # printf, not `: >`: dash ends the whole script (status 2) on a failed redirect of a special builtin, skipping the || below
   # (both choices are read as the daemon starts, so they need the restart too)
@@ -988,9 +994,7 @@ if [ -n "$CHOICE" ]; then
 fi
 
 if [ -n "$NEW_START_OFF" ]; then
-  did "set automatic updates to start off, for Mabel and its plugins. A switch you have already set in Settings stays as you set it"
-elif [ -n "$NO_UPDATES" ]; then
-  unchanged "automatic updates start off"
+  did "set automatic updates to off, for Mabel and its plugins. Settings, then Updates, turns them on again"
 fi
 
 # --- wait for it, then say where to find it ------------------------------------------------------------

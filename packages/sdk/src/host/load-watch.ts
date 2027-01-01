@@ -45,7 +45,10 @@ export function watched<T>(
         return runWatched(wallMs + WATCHDOG_GRACE_MS, run, 'a call');
     } catch (e) {
         if (!isWasmTimeout(e)) throw e;
-        STOPPED_ENGINES.set(quickJs, { hung: workedMs() - before >= workMs });
+        /* marked before anything else is asked: nothing that fails here may leave it looking usable */
+        const stop = { hung: false };
+        STOPPED_ENGINES.set(quickJs, stop);
+        stop.hung = workedMs() - before >= workMs;
         throw stopped();
     }
 }
