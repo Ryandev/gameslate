@@ -120,6 +120,8 @@ function FindWindowExW(Parent, ChildAfter: HWND; ClassName: String; WindowName: 
   external 'FindWindowExW@user32.dll stdcall';
 function GetWindowThreadProcessId(Wnd: HWND; var ProcessId: Cardinal): Cardinal;
   external 'GetWindowThreadProcessId@user32.dll stdcall';
+function ReplyMessage(Answer: Longint): BOOL;
+  external 'ReplyMessage@user32.dll stdcall';
 function GetTickCount(): Longint;
   external 'GetTickCount@kernel32.dll stdcall';
 
@@ -337,7 +339,7 @@ end;
 { The Mabel processes of the folder `Dir`: those whose image is exactly its own
   app\Mabel.exe, or app\node\node.exe for a build from before Mabel.exe (WINDOWS-27),
   never matched by a prefix or a command line (INSTALLER-07). The launcher's cmd.exe ends with
-  it, as its exit isn't 75. }
+  it, as its exit isn't 75. Raises when Windows can't be asked: StopMabel answers for that. }
 function FolderProcesses(Dir: String): TPids;
 var
   Locator, Service, Items, Item: Variant;
@@ -347,6 +349,10 @@ begin
   SetArrayLength(Result, 0);
   Exe := AnsiLowercase(AddBackslash(Dir) + 'app\Mabel.exe');
   OldNode := AnsiLowercase(AddBackslash(Dir) + 'app\node\node.exe');
+  { a screen reader or voice control presses a button by a message it waits on, and Windows refuses
+    this question while that message is unanswered (INSTALLER-16): answer it first. After a click
+    or a key there is none, and this does nothing }
+  ReplyMessage(0);
   Locator := CreateOleObject('WbemScripting.SWbemLocator');
   Service := Locator.ConnectServer('.', 'root\CIMV2');
   Items := Service.ExecQuery('SELECT ProcessId, ExecutablePath FROM Win32_Process WHERE Name = ''Mabel.exe'' OR Name = ''node.exe''');
@@ -421,9 +427,34 @@ begin
   end;
 end;
 
+{ Whether a program runs from `FileName`: Windows lets nobody write to a running program's file. }
+function RunsFrom(FileName: String): Boolean;
+var
+  Opened: TFileStream;
+begin
+  Result := False;
+  if not FileExists(FileName) then Exit;
+  try
+    Opened := TFileStream.Create(FileName, fmOpenReadWrite or fmShareDenyNone);
+    Opened.Free;
+  except
+    Result := True;
+  end;
+end;
+
+{ What to tell the player when Windows can't be asked which programs run: '' when neither of
+  Mabel's own programs in `Dir` is in use, so there is nothing to stop (INSTALLER-16). }
+function UnaskedProblem(Dir: String): String;
+begin
+  Log('Windows could not be asked which programs run: ' + GetExceptionMessage);
+  Result := '';
+  if RunsFrom(AddBackslash(Dir) + 'app\Mabel.exe') or RunsFrom(AddBackslash(Dir) + 'app\node\node.exe') then
+    Result := 'Mabel seems to be running and couldn''t be closed. Quit it from its tray icon (right-click, Quit Mabel), then try again.';
+end;
+
 { Stops the Mabel installed in `Dir`: the tray's Quit, then whatever is left after 20 s.
   Returns '' when none of it runs any more, else what to tell the player. }
-function StopMabel(Dir: String): String;
+function StopFound(Dir: String): String;
 var
   Left: TPids;
 begin
@@ -439,6 +470,16 @@ begin
   else
     { its launcher's cmd.exe, whose working folder is this one, ends a moment after it }
     Sleep(1000);
+end;
+
+{ StopFound, and a plain sentence where Windows can't be asked which programs run }
+function StopMabel(Dir: String): String;
+begin
+  try
+    Result := StopFound(Dir);
+  except
+    Result := UnaskedProblem(Dir);
+  end;
 end;
 
 { Elevated, the install would go into the administrator's folders and start Mabel with its

@@ -3,6 +3,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { OsDesktop, VersionRecord } from '@mabelguide/sources';
 import type { MabelDaemon } from '../server.js';
 import { fakeFetch, type FakeRoute } from '../testing/plugin-release.js';
 import {
@@ -15,6 +16,7 @@ import {
 import {
     RESTART_TO_UPDATE,
     SMALL_FETCH_TIMEOUT_MS,
+    confirmFirstStart,
     startTesterUpdates,
     ZIP_FETCH_TIMEOUT_MS,
 } from './tester-updater.js';
@@ -23,6 +25,11 @@ import { updateStatementRecord } from './statement-record.js';
 import { UpdateRoutes } from './update-routes.js';
 import { FIRST_STATE, writeUpdateState } from './update-state.js';
 import { FIRST_CHECK_AFTER_MS } from './updater.js';
+
+/* a desktop with no Apps list: the registry is never touched */
+const NO_APPS_LIST: Pick<OsDesktop, 'recordInstalledVersion'> = {
+    recordInstalledVersion: () => Promise.resolve('unsupported'),
+};
 
 let tmp = '';
 /* the record the list and the updater share, in the install folder beside update/ */
@@ -68,7 +75,7 @@ describe('startTesterUpdates', () => {
     it('UPDATES-08: the tester build’s updater gets the routes, a short timeout for the signed files and a long one for the zip', () => {
         const daemon = fakeDaemon();
         const timers = startTesterUpdates(
-            { appDir: tmp, installed: '2.3.0', record: recordOf() },
+            { appDir: tmp, installed: '2.3.0', record: recordOf(), desktop: NO_APPS_LIST },
             daemon,
             fetchFor,
             shutdown,
@@ -91,7 +98,7 @@ describe('startTesterUpdates', () => {
         ).toThrow(/MABEL_APP_DIR must be/);
         expect(() =>
             startTesterUpdates(
-                { appDir: tmp, installed: 'dev', record: recordOf() },
+                { appDir: tmp, installed: 'dev', record: recordOf(), desktop: NO_APPS_LIST },
                 fakeDaemon(),
                 fetchFor,
                 shutdown,
@@ -120,7 +127,13 @@ describe('startTesterUpdates, wired to the daemon and the launcher', () => {
         const daemon = fakeDaemon(game);
         const codes: number[] = [];
         const timers = startTesterUpdates(
-            { appDir: tmp, installed: '2.3.0', rootKey: root.publicKey, record: recordOf() },
+            {
+                appDir: tmp,
+                installed: '2.3.0',
+                rootKey: root.publicKey,
+                record: recordOf(),
+                desktop: NO_APPS_LIST,
+            },
             daemon,
             () => fakeFetch(routes).fetch,
             code => {
@@ -159,7 +172,13 @@ describe('startTesterUpdates, wired to the daemon and the launcher', () => {
         });
         const daemon = fakeDaemon();
         const timers = startTesterUpdates(
-            { appDir: tmp, installed: '2.3.0', rootKey: root.publicKey, record: recordOf() },
+            {
+                appDir: tmp,
+                installed: '2.3.0',
+                rootKey: root.publicKey,
+                record: recordOf(),
+                desktop: NO_APPS_LIST,
+            },
             daemon,
             () => fakeFetch(routes).fetch,
             () => Promise.resolve(),
@@ -193,7 +212,7 @@ describe('startTesterUpdates, wired to the daemon and the launcher', () => {
             fs.writeFileSync(trial, '');
             const log = vi.spyOn(console, 'error').mockImplementation(() => {});
             const timers = startTesterUpdates(
-                { appDir: tmp, installed: '2.3.0', record: recordOf() },
+                { appDir: tmp, installed: '2.3.0', record: recordOf(), desktop: NO_APPS_LIST },
                 fakeDaemon({ id: null }, port),
                 () => fakeFetch(new Map()).fetch,
                 () => Promise.resolve(),
@@ -211,4 +230,69 @@ describe('startTesterUpdates, wired to the daemon and the launcher', () => {
             }
         },
     );
+});
+
+describe('confirmFirstStart (UPDATES-37, 38)', () => {
+    const FOLDER = 'C:\\Users\\Ada\\AppData\\Local\\Programs\\Mabel';
+    /* a desktop that keeps the version it is told, and what it was asked with */
+    function desktopWorld(answer: () => Promise<VersionRecord>) {
+        const asked: { installFolder: string; version: string; env: NodeJS.ProcessEnv }[] = [];
+        const desktop = {
+            recordInstalledVersion: (ask: (typeof asked)[number]) => {
+                asked.push(ask);
+                return answer();
+            },
+        };
+        return { desktop, asked };
+    }
+    const ENV = { SystemRoot: 'C:\\WINDOWS' };
+    const confirm = (
+        desktop: Pick<OsDesktop, 'recordInstalledVersion'>,
+        log: (line: string) => void = () => {},
+    ) =>
+        confirmFirstStart({
+            desktop,
+            env: ENV,
+            installFolder: FOLDER,
+            version: '2.6.0',
+            updateDir: path.join(tmp, 'update'),
+            ask: () => Promise.resolve({ ok: true }),
+            wait: () => Promise.resolve(),
+            log,
+        });
+    const markTrial = () => {
+        fs.mkdirSync(path.join(tmp, 'update'), { recursive: true });
+        fs.writeFileSync(path.join(tmp, 'update', 'trial'), '');
+    };
+
+    it('UPDATES-37: a confirmed first start gives the OS the folder, the running version and the environment, and says when it was written', async () => {
+        const world = desktopWorld(() => Promise.resolve('written'));
+        markTrial();
+        const lines: string[] = [];
+        await confirm(world.desktop, line => lines.push(line));
+        expect(world.asked).toEqual([{ installFolder: FOLDER, version: '2.6.0', env: ENV }]);
+        expect(lines.join('\n')).toContain('the Apps list now says Mabel 2.6.0');
+    });
+
+    it('UPDATES-38: a start with no update asks for nothing', async () => {
+        const world = desktopWorld(() => Promise.resolve('written'));
+        await confirm(world.desktop);
+        expect(world.asked).toEqual([]);
+    });
+
+    it('UPDATES-37: an OS with no Apps list, or an entry left alone, is fine and says nothing; a write that fails is logged, never thrown', async () => {
+        const lines: string[] = [];
+        for (const answer of ['unsupported', 'not-installed', 'already'] as const) {
+            markTrial();
+            await confirm(desktopWorld(() => Promise.resolve(answer)).desktop, line =>
+                lines.push(line),
+            );
+        }
+        expect(lines.filter(line => line.includes('Apps list'))).toEqual([]);
+        markTrial();
+        const broken = desktopWorld(() => Promise.reject(new Error('access denied')));
+        await confirm(broken.desktop, line => lines.push(line));
+        expect(lines.join('\n')).toContain("Apps list's version couldn't be written");
+        expect(lines.join('\n')).toContain('access denied');
+    });
 });

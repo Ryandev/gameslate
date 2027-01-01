@@ -31,26 +31,15 @@ export const FEATURE_SHARE: Record<Exclude<FeatureValue, 'na'>, number> = {
     no: 0,
 };
 
-/** The score (percent) a game needs for each star count, highest first. Anything above 0 below
- * the last is half a star. */
-export const STAR_CUTOFFS_PERCENT: readonly { minPercent: number; stars: number }[] = [
-    { minPercent: 95, stars: 5 },
-    { minPercent: 88, stars: 4.5 },
-    { minPercent: 78, stars: 4 },
-    { minPercent: 68, stars: 3.5 },
-    { minPercent: 56, stars: 3 },
-    { minPercent: 45, stars: 2.5 },
-    { minPercent: 34, stars: 2 },
-    { minPercent: 23, stars: 1.5 },
-    { minPercent: 12, stars: 1 },
-];
+/** Half a star for every whole step of the score: always rounded down, so 78% is 3.5 stars and 80%
+ * is 4 (SUPPORT-12: the maintainer, 2027-01-01). */
+export const PERCENT_PER_HALF_STAR = 10;
 
-export const MIN_STARS_ABOVE_ZERO = 0.5;
 /** Where a game stops with no playthrough on record, whatever its score. */
 export const STARS_WITHOUT_PLAYTHROUGH = 4.5;
 const FULL_STARS = 5;
 
-/* a float sum (50 * 12 / 13 ...) lands a hair under the whole it is, so a score at a cut-off is
+/* a float sum (50 * 12 / 13 ...) lands a hair under the whole it is, so a score at a step is
  * rounded to this many decimals before it is compared */
 const PERCENT_DECIMALS = 9;
 
@@ -68,8 +57,7 @@ export interface SupportStars {
 
 /** The stars a score earns; `hasPlaythrough` lifts the 4.5 limit. */
 export function starsForPercent(percent: number, hasPlaythrough: boolean): number {
-    const cut = STAR_CUTOFFS_PERCENT.find(c => percent >= c.minPercent);
-    const earned = cut?.stars ?? (percent > 0 ? MIN_STARS_ABOVE_ZERO : 0);
+    const earned = Math.floor(percent / PERCENT_PER_HALF_STAR) / 2;
     return hasPlaythrough || earned < FULL_STARS ? earned : STARS_WITHOUT_PLAYTHROUGH;
 }
 
@@ -121,7 +109,7 @@ export function supportStars(file: SupportFile, today?: string): SupportStars {
 }
 
 /** "4.5 stars: 91%. Not yet: 3D tilt, ...". The percent is rounded down, so it never shows a
- * cut-off the stars didn't reach. */
+ * step the stars didn't reach. */
 export function supportStarsText(result: SupportStars): string {
     const unit = result.stars === 1 ? 'star' : 'stars';
     const head = `${result.stars} ${unit}: ${Math.floor(result.percent)}%`;

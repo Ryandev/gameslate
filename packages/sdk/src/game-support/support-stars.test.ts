@@ -3,7 +3,6 @@ import { type FeatureValue } from './support-features.js';
 import { checkSupportFileExtras } from './support-file.js';
 import {
     GROUP_WEIGHT_PERCENT,
-    STAR_CUTOFFS_PERCENT,
     starsForPercent,
     supportEntryText,
     supportGroupCount,
@@ -84,42 +83,40 @@ describe('the stars: the score', () => {
     });
 });
 
-describe('the stars: the cut-offs', () => {
-    const CUTS: [number, number][] = [
-        [95, 5],
-        [88, 4.5],
-        [78, 4],
-        [68, 3.5],
-        [56, 3],
-        [45, 2.5],
-        [34, 2],
-        [23, 1.5],
-        [12, 1],
+describe('the stars: rounded down', () => {
+    const STEPS: [number, number][] = [
+        [100, 5],
+        [90, 4.5],
+        [80, 4],
+        [70, 3.5],
+        [60, 3],
+        [50, 2.5],
+        [40, 2],
+        [30, 1.5],
+        [20, 1],
+        [10, 0.5],
     ];
 
-    it('SUPPORT-12: every cut-off is earned at its percent and not just under it', () => {
-        expect(STAR_CUTOFFS_PERCENT).toEqual(
-            CUTS.map(([minPercent, stars]) => ({ minPercent, stars })),
-        );
-        for (const [percent, stars] of CUTS) {
+    it('SUPPORT-12: half a star for every whole ten percent, and none for a part of one', () => {
+        for (const [percent, stars] of STEPS) {
             expect(starsForPercent(percent, true), `at ${percent}`).toBe(stars);
-            const below = CUTS.find(([, s]) => s < stars);
             expect(starsForPercent(percent - 0.01, true), `just under ${percent}`).toBe(
-                below?.[1] ?? 0.5,
+                stars - 0.5,
             );
         }
-    });
-
-    it('SUPPORT-12: anything above 0 is half a star, and 0 is none', () => {
-        expect(starsForPercent(0.01, true)).toBe(0.5);
         expect(starsForPercent(0, true)).toBe(0);
     });
 
-    it('SUPPORT-12: a whole record lands on the cut-off its score is at', () => {
+    it('SUPPORT-12: 78% is 3.5 stars, never 4', () => {
+        expect(starsForPercent(78, true)).toBe(3.5);
+        expect(starsForPercent(79.99, true)).toBe(3.5);
+    });
+
+    it('SUPPORT-12: a whole record gets the stars of its score', () => {
         /* nothing yes but what the app gives every game: 2 of the Map's 32 */
         const low = supportStars(withFeatures(all('no')));
         expect(low.percent).toBeCloseTo((50 * 2) / 32, 9);
-        expect(low.stars).toBe(0.5);
+        expect(low.stars).toBe(0);
         expect(supportStars(perfect()).stars).toBe(4.5);
     });
 });
@@ -127,9 +124,8 @@ describe('the stars: the cut-offs', () => {
 describe('the stars: the playthrough limit', () => {
     it('SUPPORT-13: 5 stars need a playthrough, and without one a game stops at 4.5', () => {
         expect(starsForPercent(100, false)).toBe(4.5);
-        expect(starsForPercent(95, false)).toBe(4.5);
-        expect(starsForPercent(95, true)).toBe(5);
-        expect(starsForPercent(94.99, false)).toBe(4.5);
+        expect(starsForPercent(100, true)).toBe(5);
+        expect(starsForPercent(99.99, true)).toBe(4.5);
         expect(supportStars(perfect()).stars).toBe(4.5);
         expect(supportStars(perfect({ playthrough: { date: '2026-12-20' } })).stars).toBe(5);
     });
@@ -231,23 +227,23 @@ describe('what the stars say', () => {
         expect(
             supportStarsText({
                 stars: 1,
-                percent: 12,
+                percent: 22,
                 missing: ['Map'],
                 notInGame: [],
                 needsPlaythrough: false,
             }),
-        ).toBe('1 star: 12%. Not yet: Map');
+        ).toBe('1 star: 22%. Not yet: Map');
     });
 
-    it('SUPPORT-15: the percent shown never reaches a cut-off the stars did not (rounded down)', () => {
+    it('SUPPORT-15: the percent shown never reaches a step the stars did not (rounded down)', () => {
         const text = supportStarsText({
             stars: 4,
-            percent: 87.9,
+            percent: 89.9,
             missing: [],
             notInGame: [],
             needsPlaythrough: false,
         });
-        expect(text).toBe('4 stars: 87%');
+        expect(text).toBe('4 stars: 89%');
     });
 });
 
