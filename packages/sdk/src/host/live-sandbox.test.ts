@@ -5,7 +5,6 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { UNREAD_POSITION_LOG } from '../plugin/index.js';
 import { loadQuickJs, PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
 import { stillClock } from './testing/still-clock.js';
-import { addModule, paletteModule, spinModule } from './testing/wasm-modules.js';
 
 /*
  * The sandbox host against hand-written guest scripts: the protocol, what a plugin can't reach,
@@ -210,42 +209,17 @@ describe('PluginSandbox', () => {
         expect(poll(code, mem).state?.locationId).toBe('6,0,0,0');
     });
 
-    /* live code may bundle WebAssembly too, with no capability imports: memory reads stay with
-     * the QuickJS code */
-    it('calls its WebAssembly, and refuses a module that imports an asset capability', () => {
-        const run = (bytes: Uint8Array<ArrayBuffer>) => {
-            const lines: string[] = [];
-            const code = guest(stateWith('__gsWasm.call("m.wasm", "add", 40, 2)'));
-            const wasm = [{ file: 'm.wasm', bytes }];
-            const sandbox = new PluginSandbox(quickJs, code, 'demo', {
-                log: l => lines.push(l),
-                wasm,
-            });
-            const [source] = sandbox.module(sandbox.describe()).sources;
-            return { state: source?.createSession(memory())?.poll(), lines };
-        };
-        expect(run(addModule()).state?.locationId).toBe('42');
-        const refused = run(paletteModule({ min: 1 }));
-        expect(refused.state).toBeNull();
-        expect(refused.lines.join('\n')).toMatch(/m\.wasm: it imports gameslate\.input_read/);
-    });
-
-    /* The watchdog that stops plugin WebAssembly is installed by importing this entry (the daemon's
-     * `wasm-host`); an entry without it refuses the module instead (wasm-core, DEMO-20). Held here,
-     * where only ./live-sandbox.js is imported: a looping export is stopped by its budget. */
-    it('DEMO-20: this entry stops a looping WebAssembly export by its budget, not by refusing for want of a watchdog', () => {
-        const lines: string[] = [];
-        const code = guest(stateWith('__gsWasm.call("spin.wasm", "spin")'));
-        const sandbox = new PluginSandbox(quickJs, code, 'demo', {
-            log: l => lines.push(l),
-            now: stillClock,
-            wasm: [{ file: 'spin.wasm', bytes: spinModule() }],
-        });
-        const [source] = sandbox.module(sandbox.describe()).sources;
-        expect(source?.createSession(memory())?.poll()).toBeNull();
-        const said = lines.join('\n');
-        expect(said).toMatch(/spin\.wasm spin ran past its \d+ ms budget and was stopped/);
-        expect(said).not.toMatch(/watchdog/i);
+    it.each([
+        ['call', '"m.wasm", "add", 40, 2'],
+        ['read', '"m.wasm", 0, 1'],
+        ['write', '"m.wasm", 0, new ArrayBuffer(1)'],
+        ['memoryBytes', '"m.wasm"'],
+    ])('PLUGINLOAD-36: runs no WebAssembly module (%s), and says what to do', (way, args) => {
+        const { state, lines } = poll(guest(stateWith(`__gsWasm.${way}(${args})`)));
+        expect(state).toBeNull();
+        expect(lines.join('\n')).toContain(
+            'live code runs no WebAssembly module: call it in the asset code',
+        );
     });
 
     it.each([

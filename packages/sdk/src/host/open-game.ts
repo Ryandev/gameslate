@@ -104,7 +104,6 @@ export function openGame(
     const { onProblem, now, limits } = opts;
     const sandbox = new PluginSandbox(quickJs, textOf(bytes), manifest.id, {
         log: opts.log,
-        wasm,
         game: gameId,
         memoryBytes: OPEN_GAME_MEMORY_BYTES,
         ...(now ? { now } : {}),

@@ -13,7 +13,7 @@ import {
 import { GuestGrowth } from './guest-growth.js';
 import { isHostStack, thrownParts } from './guest-throws.js';
 import { guestWasm } from './guest-wasm.js';
-import { engineStopped, watchLoad } from './load-watch.js';
+import { engineStopped, watched } from './load-watch.js';
 import { WasmInstances, workedMs, type WasmSetup } from './wasm-core.js';
 import { guard } from '../guard.js';
 
@@ -142,6 +142,9 @@ export class QuickJsGuest {
             /** the plugin's WebAssembly modules and what they may import */
             wasm?: WasmSetup;
             log: (line: string) => void;
+            /** every call is ended from outside past its time, as a load is: live code's, which runs on the
+             * daemon's thread */
+            watchCalls?: boolean;
             /** the clock the budgets are kept by (milliseconds, monotonic by default); a test passes its
              * own, and then no load is watched from outside: the watchdog knows only real time */
             now?: () => number;
@@ -193,7 +196,9 @@ export class QuickJsGuest {
     /* The one door to the guest: `run` may run its code, for the budget's time and no longer. */
     private within<T>(what: string, budget: CallBudget, run: () => T): T {
         const isLoad = budget === 'load';
-        const timed = isLoad ? () => this.watched(what, run) : run;
+        const wallMs = isLoad ? this.opts.limits.loadWallMs : budget;
+        const isWatched = isLoad || this.opts.watchCalls === true;
+        const timed = isWatched ? () => this.watched(what, wallMs, run) : run;
         this.isWithin = true;
         this.isLoading = isLoad;
         try {
@@ -411,14 +416,14 @@ export class QuickJsGuest {
         }
     }
 
-    /* `run`, a part of the load, ended from outside once it is past its time and the grace. Inside
+    /* `run`, a load or a watched call, ended from outside once it is past its time and the grace. Inside
      * `growth.during`: code stopped this way runs no `finally` of its own. */
-    private watched<T>(what: string, run: () => T): T {
+    private watched<T>(what: string, wallMs: number, run: () => T): T {
         if (this.opts.now) return run();
-        /* the words of a load the engine interrupted */
+        /* the words of a call the engine interrupted */
         const stopped = () =>
             new PluginFault(`${this.opts.name}: ${what}: interrupted`, 'over-time');
-        return watchLoad(this.quickJs, this.opts.limits.loadWallMs, run, stopped);
+        return watched(this.quickJs, wallMs, run, stopped);
     }
 
     private guestError(what: string, error: QuickJSHandle): PluginFault {

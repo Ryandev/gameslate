@@ -37,6 +37,8 @@ export interface RigCode {
     createSession?: string;
     /** the body of `poll(handle)`; it returns the state's JSON text */
     poll?: string;
+    /** the body of `closeSession(handle)` */
+    closeSession?: string;
     /** the body of `views(gameId, state)`; it returns the views' JSON text. Given, the game has a pack */
     views?: string;
     /** extra text in `describe`'s executable hints, so the description differs */
@@ -85,7 +87,7 @@ globalThis.__gs = {
     describe: () => ${JSON.stringify(JSON.stringify(description))},
     createSession: (gameId, h, info) => { ${code.createSession ?? 'return true;'} },
     poll: h => { ${pollBody} },
-    closeSession: () => undefined,
+    closeSession: h => { ${code.closeSession ?? ''} },
     views: (gameId, state) => { ${code.views ?? rigViews('')} },
 };
 `;

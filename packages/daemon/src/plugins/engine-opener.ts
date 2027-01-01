@@ -1,19 +1,23 @@
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { guardNotNull, isPluginByGame, type GamePack, type PluginManifest } from '@mabelguide/sdk';
-import { entryKey, keyOf } from './opener-keys.js';
+import { EngineStops } from './engine-stops.js';
+import { GameHolds } from './game-holds.js';
+import { CLOSE_AFTER_MS, entryKey, keyOf } from './opener-keys.js';
 import type { GameMemory, PluginSession, SwitchedOff } from '@mabelguide/sdk/plugin';
 import {
+    engineStopped,
     LIVE_ENGINE_MAX_BYTES,
     loadQuickJs,
     openPluginLive,
     PluginLimits,
     type InspectOptions,
 } from '@mabelguide/sdk/host';
-import { failureOf, OpenFailures, type OpenFailure } from './open-failures.js';
+import { closeFailed, failureOf, OpenFailures, type OpenFailure } from './open-failures.js';
 import { Entry, usedLongestAgo, type Live } from './open-entry.js';
 import { monotonicMs } from '@mabelguide/sources';
 import { daemonLoop, LOOP_TASK } from '../loop-watch.js';
-import { collectGarbage } from './collect-garbage.js';
+import { QuietCollection } from './collect-garbage.js';
+import { entrySession } from './entry-session.js';
 import type { LoadedPlugins } from './loader.js';
 import {
     PluginNotOpen,
@@ -33,9 +37,7 @@ import {
  * source's own `createSession` to; nothing else reaches a sandbox made here.
  */
 
-/** How long a sandbox stays open after its last session ends, or after the last ask for it that made
- * no session. **The lead's proposal (PLUGINLOAD-11): the maintainer chooses it.** */
-export const CLOSE_AFTER_MS = 30_000;
+export { CLOSE_AFTER_MS };
 
 /** How many games of a plugin by game are open at once (GAMECODE-19). */
 export const MAX_OPEN_GAMES = 2;
@@ -82,18 +84,22 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
      * one switches the plugin off (GAMECODE-18); nothing a close does renews them (PLUGINLOAD-10, 21) */
     private readonly limits = new Map<string, PluginLimits>();
     private readonly failures: OpenFailures;
-    /* what keeps each plugin open, by its entry's key: readers' sessions, and a wrapped game that
-     * streams (PLUGINLOAD-12) */
-    private readonly readers = new Map<string, number>();
+    private readonly holds = new GameHolds((pluginId, gameId) => this.keyNow(pluginId, gameId));
+    private readonly stops = new EngineStops();
     private readonly clock: OpenClock;
     private asked = 0;
-    private collectPending = false;
+    private readonly collection: QuietCollection;
 
     constructor(private readonly deps: EngineOpenerDeps) {
         this.clock = deps.clock ?? realClock;
         this.failures = new OpenFailures({
             log: deps.log,
             ...(deps.say ? { say: deps.say } : {}),
+        });
+        this.collection = new QuietCollection({
+            attached: () => this.attached(),
+            log: deps.log,
+            collect: deps.collect,
         });
     }
 
@@ -109,7 +115,7 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
     /** Opens the plugin; a plugin by game is opened for one game, in an engine of its own. */
     open(pluginId: string, gameId?: string): Promise<OpenResult> {
         this.asked++;
-        const key = entryKey(pluginId, this.isByGame(pluginId) ? gameId : undefined);
+        const key = this.keyNow(pluginId, gameId);
         const inFlight = this.opening.get(key);
         if (inFlight) return inFlight;
         const started = this.openOnce(pluginId, gameId).finally(() => this.opening.delete(key));
@@ -126,7 +132,7 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
         if (!entry?.live || entry.state !== 'open') {
             /* closed since the reader asked (its retry gap outlasted the wait): opened again for its
              * next try, which finds it open */
-            this.openAgain(which.pluginId, gameId);
+            if (this.mayOpen(which.pluginId, gameId)) this.openAgain(which.pluginId, gameId);
             return null;
         }
         const source = entry.live.module.sources.find(s => s.gameId === which.gameId);
@@ -144,7 +150,7 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
         const entry = this.entries.get(key);
         if (!entry?.live || entry.state !== 'open') {
             /* held, so the game is being read: opened again for the next state's views */
-            if (this.readers.has(key) && this.mayOpen(which.pluginId, gameId))
+            if (this.holds.on(key) > 0 && this.mayOpen(which.pluginId, gameId))
                 this.openAgain(which.pluginId, gameId);
             throw new PluginNotOpen(`${which.pluginId} isn't open`);
         }
@@ -154,29 +160,32 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
     }
 
     holdWhileRead(pluginId: string, gameId?: string): () => void {
-        return this.holdKey(entryKey(pluginId, this.isByGame(pluginId) ? gameId : undefined));
+        return this.hold(pluginId, gameId, key => this.stops.readingEnded(key));
     }
 
-    /* kept by the key and not the entry, so what holds a plugin holds the one opened in its place */
-    private holdKey(key: string): () => void {
-        this.readers.set(key, (this.readers.get(key) ?? 0) + 1);
-        const current = this.entries.get(key);
-        if (current) this.cancel(current);
-        let held = true;
-        return () => {
-            if (!held) return;
-            held = false;
-            const left = (this.readers.get(key) ?? 1) - 1;
-            if (left > 0) this.readers.set(key, left);
-            else this.readers.delete(key);
-            if (left > 0) return;
+    holdForGame(pluginId: string, gameId: string): () => void {
+        return this.hold(pluginId, gameId, key => this.stops.gameOver(key));
+    }
+
+    private hold(
+        pluginId: string,
+        gameId: string | undefined,
+        whenOver: (key: string) => void,
+    ): () => void {
+        const release = this.holds.take({ pluginId, gameId }, key => {
+            whenOver(key);
             for (const entry of [...this.entries.values(), ...this.retiring])
                 if (entry.key === key) this.ended(entry);
-        };
+        });
+        const current = this.entries.get(this.keyNow(pluginId, gameId));
+        if (current) this.cancel(current);
+        return release;
     }
 
-    /* the plugin's, whichever game asks (GAMECODE-18) */
-    switchedOff(pluginId: string, _gameId?: string): SwitchedOff | null {
+    /* the limits are the plugin's, whichever game asks (GAMECODE-18); its stopped engines are the game's */
+    switchedOff(pluginId: string, gameId?: string): SwitchedOff | null {
+        const key = this.keyNow(pluginId, gameId);
+        if (this.stops.staysOff(key, this.clock.now())) return { retryInMs: Infinity };
         const plugin = this.deps.loaded().plugins.find(p => p.manifest.id === pluginId);
         const wait = plugin
             ? this.limitsFor(plugin.manifest).restartWaitMs(this.clock.now())
@@ -197,14 +206,17 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
     /** An engine nothing uses now was let go outside this opener (a reload's, an install check's):
      * its memory goes with the next collection (PLUGINLOAD-13). */
     engineDropped(): void {
-        this.collectPending = true;
-        this.collectIfQuiet();
+        this.collection.wanted();
     }
 
     /* whether the loaded plugin has a file for each game and none of its own */
     private isByGame(pluginId: string): boolean {
         const plugin = this.deps.loaded().plugins.find(p => p.manifest.id === pluginId);
         return plugin !== undefined && isPluginByGame(plugin.manifest);
+    }
+
+    private keyNow(pluginId: string, gameId: string | undefined): string {
+        return entryKey(pluginId, this.isByGame(pluginId) ? gameId : undefined);
     }
 
     private async openOnce(pluginId: string, asked: string | undefined): Promise<OpenResult> {
@@ -242,7 +254,8 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
         const key = entryKey(id, gameId);
         const limits = this.limitsFor(manifest);
         const wait = limits.restartWaitMs(this.clock.now());
-        if (wait !== null && wait > 0) return { success: false, kind: 'switched-off' };
+        if (this.stops.staysOff(key, this.clock.now()) || (wait !== null && wait > 0))
+            return { success: false, kind: 'switched-off' };
         if (this.failures.justNow(manifest, gameId, this.clock.now()))
             return { success: false, kind: 'failed' };
         if (!this.makeRoom(manifest, gameId, key)) return { success: false, kind: 'failed' };
@@ -271,7 +284,7 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
             key,
             loadSandbox: load,
             live,
-            readers: () => this.readers.get(key) ?? 0,
+            readers: () => this.holds.on(key),
         });
         entry.usedAt = this.clock.now();
         this.entries.set(key, entry);
@@ -303,7 +316,8 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
                     ...(this.deps.onProblem ? { onProblem: this.deps.onProblem } : {}),
                 }),
             );
-            return typeof live === 'string' ? { reason: live, ranOut: false } : live;
+            if (typeof live === 'string') return { reason: live, ranOut: false };
+            return { ...live, isStopped: () => engineStopped(engine) };
         } catch (e) {
             /* Reported: the open fails with its kind, which the reader shows as a game it can't read
              * now, and the PC's log says why. */
@@ -324,8 +338,7 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
         entry.usedAt = this.clock.now();
         /* asked for, so wanted for a while more */
         if (!entry.needed) this.arm(entry);
-        const hold = () => this.holdKey(entry.key);
-        return { success: true, kind: 'opened', value: { pluginId, hold } };
+        return { success: true, kind: 'opened', value: { pluginId } };
     }
 
     /* A plugin by game has at most two games open (GAMECODE-19): a third closes the one used longest
@@ -363,6 +376,7 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
         const plugin = this.deps.loaded().plugins.find(p => p.manifest.id === pluginId);
         if (!plugin) return false;
         const now = this.clock.now();
+        if (this.stops.staysOff(entryKey(pluginId, gameId), now)) return false;
         if ((this.limitsFor(plugin.manifest).restartWaitMs(now) ?? 0) > 0) return false;
         return !this.failures.justNow(plugin.manifest, gameId, now);
     }
@@ -381,28 +395,41 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
             return run();
         } finally {
             entry.busy--;
+            if (entry.live?.isStopped()) this.stopped(entry);
             if (entry.busy === 0 && entry.closeWanted) this.closeWhenIdle(entry);
         }
     }
 
-    private wrapSession(entry: Entry, session: PluginSession): PluginSession {
-        entry.sessions++;
+    /* A call was ended from outside, and its engine with it: the plugin is opened again, in another, when
+     * it is next asked for, once in a game (PLUGINLOAD-32). */
+    private stopped(entry: Entry): void {
+        const { id } = entry.manifest;
+        const staysOff = this.stops.note(entry.key, this.clock.now());
+        this.deps.log(
+            `[plugins] ${id}: stopped past its time; ${staysOff ? 'off until its game is started again' : 'restarting once'}`,
+        );
+        entry.state = 'closing';
+        this.forget(entry);
+        this.engineDropped();
+    }
+
+    /* every reference to the engine goes, so its memory can be freed (PLUGINLOAD-14) */
+    private forget(entry: Entry): void {
         this.cancel(entry);
-        let closed = false;
-        return {
-            poll: () => this.inCall(entry, () => session.poll()),
-            switchedOff: () => session.switchedOff?.() ?? null,
-            close: () => {
-                if (closed) return;
-                closed = true;
-                try {
-                    this.inCall(entry, () => session.close());
-                } finally {
-                    entry.sessions--;
-                    this.ended(entry);
-                }
-            },
-        };
+        entry.live = null;
+        if (this.entries.get(entry.key) === entry) this.entries.delete(entry.key);
+        this.retiring.delete(entry);
+        entry.finish();
+    }
+
+    private wrapSession(entry: Entry, session: PluginSession): PluginSession {
+        this.stops.sessionMade(entry.key);
+        this.cancel(entry);
+        return entrySession(entry, session, {
+            inCall: run => this.inCall(entry, run),
+            switchedOff: () => this.switchedOff(entry.manifest.id, entry.gameId),
+            ended: () => this.ended(entry),
+        });
     }
 
     private arm(entry: Entry): void {
@@ -423,7 +450,7 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
         if (entry.needed) return;
         if (entry.retired) this.closeWhenIdle(entry);
         else if (entry.state === 'open') this.arm(entry);
-        this.collectIfQuiet();
+        this.collection.ifQuiet();
     }
 
     private retire(key: string, entry: Entry): void {
@@ -456,47 +483,15 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
         } catch (e) {
             /* Reported: a problem record and a log line (PLUGINLOAD-09); the plugin is described all
              * the same, and nothing is thrown at whoever closed it. */
-            this.closeFailed(entry, e);
+            closeFailed(entry.manifest, this.deps, e);
         } finally {
-            /* every reference to the engine goes, so its memory can be freed (PLUGINLOAD-14) */
-            entry.live = null;
-            if (this.entries.get(entry.key) === entry) this.entries.delete(entry.key);
-            this.retiring.delete(entry);
-            entry.finish();
+            this.forget(entry);
         }
         this.engineDropped();
     }
 
-    private closeFailed(entry: Entry, e: unknown): void {
-        const { id, version, sdkApi } = entry.manifest;
-        this.deps.log(
-            `[plugins] ${id}: closing failed: ${e instanceof Error ? e.message : String(e)}`,
-        );
-        /* a record has no field for the plugin's own words: only that it threw */
-        this.deps.onProblem?.(
-            { source: 'plugin', plugin: { id, version, sdkApi }, problem: { kind: 'threw' } },
-            undefined,
-            'closeSession',
-        );
-    }
-
-    /* a collection only while no game is attached (PLUGINLOAD-13): it stops the thread a moment */
-    private collectIfQuiet(): void {
-        if (!this.collectPending || this.attached() > 0) return;
-        this.collectPending = false;
-        try {
-            (this.deps.collect ?? collectGarbage)();
-        } catch (e) {
-            /* Reported: the memory stays until Node collects by itself, and the PC's log says so. */
-            this.deps.log(
-                `[plugins] no collection after a close: ${e instanceof Error ? e.message : String(e)}`,
-            );
-        }
-    }
-
     private attached(): number {
-        let n = 0;
-        for (const count of this.readers.values()) n += count;
+        let n = this.holds.total;
         for (const entry of [...this.entries.values(), ...this.retiring]) n += entry.sessions;
         return n;
     }

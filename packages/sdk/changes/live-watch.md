@@ -1,0 +1,1 @@
+- **NEXT** (PLUGINLOAD-32): a poll, the start of a session and the views of a pack are ended from outside too, half a second past their 250 ms. A sandbox isn't restarted in a stopped engine: open the plugin again in another
