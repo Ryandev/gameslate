@@ -1,5 +1,6 @@
 import type { ReferenceEntry } from '../../guide.js';
 import type { ActorFacts } from '../../map/actor-notes.js';
+import { actorLabelToSlug } from '../../map/actor-slug.js';
 import { findPinPicture } from '../../map/pin-picture.js';
 import type { ManualKind } from '../../ref-manual.js';
 import { PANEL_IDS } from '../../theme/theme.js';
@@ -68,7 +69,27 @@ function foePages(input: FullCountInput, built: BuiltGame): FoePage[] {
                 facts: {},
             };
         });
-    return [...listed, ...ownPages];
+    return joined(listed, ownPages);
+}
+
+/* A boss in the enemy list and in a Bosses section is one boss, whichever of the two has its picture. Two
+ * entries of one name in the list stay two: the Manual has a page for each. */
+function joined(listed: readonly FoePage[], ownPages: readonly FoePage[]): FoePage[] {
+    const key = (p: FoePage) => actorLabelToSlug(p.name);
+    const own = new Map<string, FoePage>();
+    for (const page of ownPages) {
+        const hasPicture = page.hasPicture || (own.get(key(page))?.hasPicture ?? false);
+        own.set(key(page), { ...page, hasPicture });
+    }
+    const names = new Set(listed.map(key));
+    return [
+        ...listed.map(page => {
+            const other = own.get(key(page));
+            if (other === undefined) return page;
+            return { ...page, isBoss: true, hasPicture: page.hasPicture || other.hasPicture };
+        }),
+        ...[...own].filter(([name]) => !names.has(name)).map(([, page]) => page),
+    ];
 }
 
 function countFoes(input: FullCountInput, built: BuiltGame): FoundCounts {

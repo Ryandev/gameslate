@@ -39,6 +39,13 @@ describe('the open list', () => {
         expect(line({}, found, true)).toContain('Boss 11; Boss 12');
     });
 
+    it('SUPPORT-52: tells how many a count leaves out', () => {
+        const coins = { have: 1, listed: 4, missing: ['A', 'B', 'C'], leftOut: 7 };
+        expect(line({}, { 'missions.collectiblesOnMap': coins })).toContain(
+            'left out: 7 rows that say no place',
+        );
+    });
+
     it('SUPPORT-52: a gap that is part of another says so', () => {
         const none: Features = { 'missions.side': { state: 'no' } };
         expect(line(none)).toContain('comes with the first of Side missions');

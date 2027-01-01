@@ -1,4 +1,4 @@
-import { GROUP_LABEL, type FeatureGroup } from '../support-features.js';
+import { FEATURE_IDS, GROUP_LABEL, type FeatureGroup } from '../support-features.js';
 import type { FullFeatureDef, FullGroup } from './feature-def.js';
 import { ITEMS } from './items.js';
 import { LOOK_MANUAL_CHAT } from './look-manual-chat.js';
@@ -32,3 +32,8 @@ export const scoredWith = (group: FullGroup): FeatureGroup => (group === 'look' 
 /** One feature of the list, or undefined for an id it doesn't hold. */
 export const findFullFeature = (id: string): FullFeatureDef | undefined =>
     FULL_FEATURE_LIST.find(f => f.id === id);
+
+/** Whether a record's answer is held to the full list's rules: every id of a record that answers it
+ * whole (`featureList: 2`), and in any record the ids the 66 lack. */
+export const isHeldToFullList = (id: string, list: 2 | undefined): boolean =>
+    list === 2 || !FEATURE_IDS.includes(id);

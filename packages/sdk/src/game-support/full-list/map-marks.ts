@@ -13,7 +13,7 @@ export const MAP_MARKS = [
             'kinds of enemy in the game',
             'game',
         ),
-        notInGame: 'the game has no enemies',
+        notInGame: ['noEnemies'],
         fields: [
             'state.enemies',
             'landmark.kind=enemy',
@@ -30,7 +30,7 @@ export const MAP_MARKS = [
         subgroup: 'actors',
         says: "An enemy's mark on the Map is its own picture (bosses counted apart).",
         count: share('kinds whose picture the app finds by name', 'ordinary kinds listed', 'mabel'),
-        notInGame: 'the game has no enemies',
+        notInGame: ['noEnemies'],
         fields: ['actor.picture', 'asset.purpose=actor'],
     },
     {
@@ -44,7 +44,7 @@ export const MAP_MARKS = [
             'bosses of the game',
             'game',
         ),
-        notInGame: 'the game has no bosses',
+        notInGame: ['noBosses'],
         fields: ['actor.picture', 'pinRule.icon'],
     },
     {
@@ -54,7 +54,7 @@ export const MAP_MARKS = [
         subgroup: 'actors',
         says: 'You see how much health an enemy has left.',
         count: share('kinds seen with their health and its full value', 'kinds seen live', 'mabel'),
-        notInGame: 'the game has no enemies, or none has health',
+        notInGame: ['noEnemies', 'noEnemyHealth'],
         fields: ['enemy.health', 'enemy.health.left', 'enemy.health.full'],
     },
     {
@@ -64,7 +64,7 @@ export const MAP_MARKS = [
         subgroup: 'actors',
         says: 'Tap an enemy to read how to beat it.',
         count: share('kinds whose card says how to beat it', 'ordinary kinds listed', 'mabel'),
-        notInGame: 'the game has no enemies',
+        notInGame: ['noEnemies'],
         fields: ['actor.tip'],
     },
     {
@@ -74,7 +74,7 @@ export const MAP_MARKS = [
         subgroup: 'actors',
         says: 'Each boss is marked where you fight it.',
         count: share('bosses with a mark', 'bosses of the game', 'game'),
-        notInGame: 'the game has no bosses',
+        notInGame: ['noBosses'],
         fields: ['enemy.boss=true', 'landmark.category'],
     },
     {
@@ -84,7 +84,7 @@ export const MAP_MARKS = [
         subgroup: 'actors',
         says: 'Tap a boss to read how to beat it.',
         count: share('bosses whose card says how to beat it', 'bosses of the game', 'game'),
-        notInGame: 'the game has no bosses',
+        notInGame: ['noBosses'],
         fields: ['actor.tip', 'landmark.context'],
     },
     {
@@ -94,7 +94,7 @@ export const MAP_MARKS = [
         subgroup: 'actors',
         says: 'People you can talk to are marked, by name.',
         count: share('named people with a mark', 'named people of the game', 'game'),
-        notInGame: 'nobody to meet',
+        notInGame: ['nobodyToMeet'],
         fields: ['state.npcs', 'landmark.kind=npc'],
     },
     {
@@ -108,7 +108,7 @@ export const MAP_MARKS = [
             'named people with a mark',
             'mabel',
         ),
-        notInGame: 'there is nobody to meet, or the game has no picture of anyone',
+        notInGame: ['nobodyToMeet', 'noPicture'],
         fields: ['asset.purpose=actor', 'pinRule.icon'],
     },
     {
@@ -118,7 +118,7 @@ export const MAP_MARKS = [
         subgroup: 'actors',
         says: 'The other racers or fighters show as they move.',
         count: { kind: 'there', what: 'rivals in a recorded race or match' },
-        notInGame: 'the game has no races and no rivals',
+        notInGame: ['noRivals'],
         fields: ['state.enemies', 'state.npcs'],
     },
     {
@@ -128,7 +128,7 @@ export const MAP_MARKS = [
         subgroup: 'actors',
         says: 'In co-op, each other player shows in a colour of their own.',
         count: { kind: 'there', what: 'other players in a recorded co-op state' },
-        notInGame: 'the game is for one player',
+        notInGame: ['onePlayer'],
         fields: [
             'state.partners',
             'partner.player',
@@ -144,7 +144,7 @@ export const MAP_MARKS = [
         subgroup: 'places',
         says: 'What lies about to pick up is marked.',
         count: share('pick-ups with a mark', 'pick-ups lying in the game', 'game'),
-        notInGame: 'nothing to pick up',
+        notInGame: ['nothingToPickUp'],
         fields: ['landmark.kind=objective', 'landmark.kind=poi'],
     },
     {
@@ -158,7 +158,7 @@ export const MAP_MARKS = [
             'pick-ups with a mark',
             'mabel',
         ),
-        notInGame: 'nothing to pick up, or the game has no picture of any',
+        notInGame: ['nothingToPickUp', 'noPicture'],
         fields: ['pinRule.icon', 'asset.purpose=icon'],
     },
     {
@@ -172,7 +172,7 @@ export const MAP_MARKS = [
             'chests and boxes with a mark',
             'mabel',
         ),
-        notInGame: 'no closed chests or boxes',
+        notInGame: ['noChests'],
         fields: ['landmark.holds', 'landmark.label', 'landmark.holdsRevealWhen'],
     },
     {
@@ -186,7 +186,7 @@ export const MAP_MARKS = [
             'ways between places in the game',
             'game',
         ),
-        notInGame: "places aren't joined",
+        notInGame: ['notJoined'],
         fields: ['landmark.kind=exit'],
     },
     {
@@ -196,7 +196,7 @@ export const MAP_MARKS = [
         subgroup: 'places',
         says: 'Tap a way out and the next place opens.',
         count: share('ways out that open their place', 'ways out with a mark', 'mabel'),
-        notInGame: "places aren't joined",
+        notInGame: ['notJoined'],
         fields: ['landmark.opensPlace', 'landmark.backTo=came-from', 'landmark.area'],
     },
     {
@@ -206,7 +206,7 @@ export const MAP_MARKS = [
         subgroup: 'places',
         says: 'Tap a stair and the Map changes to its other floor.',
         count: share('stairs with a tag to tap', 'ways between floors on the built map', 'mabel'),
-        notInGame: 'no place has a second floor',
+        notInGame: ['oneFloor'],
         fields: ['nav.links', 'nav.links.toLayer', 'nav.links.kind=lift', 'nav.links.kind=door'],
     },
     {
@@ -220,7 +220,7 @@ export const MAP_MARKS = [
             'locked doors of the game',
             'game',
         ),
-        notInGame: 'nothing is locked',
+        notInGame: ['nothingLocked'],
         fields: [
             'landmark.tint=*',
             'landmark.links',
@@ -237,7 +237,7 @@ export const MAP_MARKS = [
         subgroup: 'places',
         says: 'Save points, shops and other useful spots are marked.',
         count: share('kinds of useful spot with marks', 'kinds of useful spot in the game', 'game'),
-        notInGame: 'the game has no such spots',
+        notInGame: ['noSpots'],
         fields: ['landmark.kind=poi', 'pinNotes.locations.name'],
     },
     {
@@ -251,7 +251,7 @@ export const MAP_MARKS = [
             'marks that are not people, enemies or ways out',
             'mabel',
         ),
-        notInGame: 'the game has fewer than two kinds of thing to mark',
+        notInGame: ['oneKindOfMark'],
         fields: [
             'catalogue.pinCategories',
             'landmark.category',
@@ -267,7 +267,7 @@ export const MAP_MARKS = [
         subgroup: 'places',
         says: "What you've picked up is ticked off by itself.",
         count: share('pick-ups that tick by themselves', 'pick-ups with a mark', 'mabel'),
-        notInGame: 'nothing to pick up',
+        notInGame: ['nothingToPickUp'],
         fields: ['landmark.collectedBy', 'pinRule.collectedBy', 'pinCategory.doneWord=*'],
     },
     {
@@ -277,7 +277,7 @@ export const MAP_MARKS = [
         subgroup: 'places',
         says: 'The next step of the story is ringed on the Map.',
         count: share('steps whose mark is on the built map', 'steps of the walkthrough', 'mabel'),
-        notInGame: null,
+        notInGame: [],
         fields: ['step.pinId', 'landmark.goal'],
     },
     {
@@ -291,7 +291,7 @@ export const MAP_MARKS = [
             'drawings on the built map',
             'mabel',
         ),
-        notInGame: null,
+        notInGame: [],
         fields: [
             'asset.kind=nav',
             'asset.graph',
@@ -309,7 +309,7 @@ export const MAP_MARKS = [
         subgroup: 'places',
         says: 'You can put your own marks on the Map.',
         count: { kind: 'app' },
-        notInGame: null,
+        notInGame: [],
         fields: [],
     },
 ] as const satisfies readonly FullFeatureDef[];

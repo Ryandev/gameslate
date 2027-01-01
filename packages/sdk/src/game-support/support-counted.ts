@@ -91,7 +91,7 @@ const EMPTY_STATE: GameState = {
 /* A condition not met on an empty save keeps the thing back. A new save reads a counter it names
  * as 0 and a flag as false, so each one the condition names is given that value here; anything
  * else unknown (a flag set, a mission) counts as unmet. */
-const notMetWhenEmpty = (cond: Condition | undefined): boolean => {
+export const notMetWhenEmpty = (cond: Condition | undefined): boolean => {
     if (cond === undefined) return false;
     const refs = collectReferences(cond);
     const state: GameState = {

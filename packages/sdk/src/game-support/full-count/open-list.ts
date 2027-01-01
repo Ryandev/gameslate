@@ -84,6 +84,21 @@ function namesText(missing: readonly string[], isWhole: boolean): string {
     return `missing: ${shown.join('; ')}${rest > 0 ? `; and ${rest} more` : ''}`;
 }
 
+function featureLines({ def, state, count, remarks }: OpenFeature, isWhole: boolean): string[] {
+    const counted = def.count.kind === 'there' ? undefined : count;
+    const leavesOut = def.count.kind === 'share' ? def.count.leavesOut : undefined;
+    const said = counted === undefined ? '' : `, ${countText(counted)}`;
+    return [
+        `  ${def.label} (${def.id}): ${state}${said}`,
+        `      ${def.says}`,
+        ...(counted?.missing ? [`      ${namesText(counted.missing, isWhole)}`] : []),
+        ...(counted?.leftOut !== undefined && leavesOut !== undefined
+            ? [`      left out: ${counted.leftOut} ${leavesOut}`]
+            : []),
+        ...remarks.map(remark => `      ${remark}`),
+    ];
+}
+
 /** The open list as lines to print; `isWhole` names every missing thing, not the first ten. */
 export function openListLines(
     title: string,
@@ -95,14 +110,8 @@ export function openListLines(
         const inGroup = open.filter(o => o.def.group === group);
         if (inGroup.length === 0) continue;
         lines.push('', `${FULL_GROUP_LABEL[group]} (${inGroup.length})`);
-        for (const { def, state, count, remarks } of inGroup) {
-            const said =
-                count === undefined || def.count.kind === 'there' ? '' : `, ${countText(count)}`;
-            lines.push(`  ${def.label} (${def.id}): ${state}${said}`, `      ${def.says}`);
-            if (count?.missing && def.count.kind !== 'there')
-                lines.push(`      ${namesText(count.missing, isWhole)}`);
-            for (const remark of remarks) lines.push(`      ${remark}`);
-        }
+        /* spread-ok: a few lines for each of the list's 97 features */
+        lines.push(...inGroup.flatMap(o => featureLines(o, isWhole)));
     }
     return lines;
 }

@@ -12,7 +12,7 @@ export const MISSIONS = [
             "the story's goals in the game",
             'game',
         ),
-        notInGame: 'the game has no story',
+        notInGame: ['noStory'],
         fields: [
             'catalogue.missions',
             'mission.group=main',
@@ -46,7 +46,7 @@ export const MISSIONS = [
             'steps, from the start of the story to its end',
             'mabel',
         ),
-        notInGame: 'the game has no story',
+        notInGame: ['noStory'],
         fields: [
             'catalogue.walkthrough',
             'walkthrough.chapters',
@@ -63,7 +63,7 @@ export const MISSIONS = [
         group: 'missions',
         says: "Each step shows a picture of what or who it's about.",
         count: share('steps whose picture the app finds', 'steps of the walkthrough', 'mabel'),
-        notInGame: null,
+        notInGame: [],
         fields: ['step.shows', 'show.actor', 'show.item', 'show.icon', 'mission.shows'],
     },
     {
@@ -72,7 +72,7 @@ export const MISSIONS = [
         group: 'missions',
         says: 'Side quests are listed and tick by themselves.',
         count: share('side quests listed', 'side quests of the game', 'game'),
-        notInGame: 'the game has no side quests',
+        notInGame: ['noSideQuests'],
         fields: ['mission.group=side', 'chapter.optional'],
     },
     {
@@ -81,7 +81,7 @@ export const MISSIONS = [
         group: 'missions',
         says: 'Bosses you may skip are listed.',
         count: share('optional bosses listed', 'optional bosses of the game', 'game'),
-        notInGame: 'every boss is part of the story',
+        notInGame: ['noBosses', 'noOptionalBosses'],
         fields: ['mission.group=side'],
     },
     {
@@ -94,7 +94,7 @@ export const MISSIONS = [
             'steps and quests that need something',
             'game',
         ),
-        notInGame: 'nothing is ever needed',
+        notInGame: ['nothingNeeded'],
         fields: [
             'step.needs',
             'mission.needsText',
@@ -115,7 +115,7 @@ export const MISSIONS = [
             'quests of the game with more than one part',
             'game',
         ),
-        notInGame: 'the game has no side quests',
+        notInGame: ['noSideQuests'],
         comesWith: 'missions.side',
         fields: [
             'mission.steps',
@@ -135,7 +135,7 @@ export const MISSIONS = [
         group: 'missions',
         says: 'A side quest says what you get.',
         count: share('side quests that say what you get', 'side quests listed', 'mabel'),
-        notInGame: 'the game has no side quests',
+        notInGame: ['noSideQuests'],
         comesWith: 'missions.side',
         fields: ['mission.reward', 'collectible.reward', 'entry.reward', 'reward.*'],
     },
@@ -149,7 +149,7 @@ export const MISSIONS = [
             'kinds of thing to hunt for in the game',
             'game',
         ),
-        notInGame: 'the game has nothing to hunt for',
+        notInGame: ['nothingToHunt'],
         fields: [
             'catalogue.collectibles',
             'set.title',
@@ -166,8 +166,13 @@ export const MISSIONS = [
         label: 'Show each collectible on the map',
         group: 'missions',
         says: "Tap one you're missing to see its place.",
-        count: share('rows whose place opens on the Map', 'rows with a fixed place', 'mabel'),
-        notInGame: 'the game has nothing to hunt for',
+        count: share(
+            'rows whose place opens on the Map',
+            'rows that say a place',
+            'mabel',
+            'rows that say no place',
+        ),
+        notInGame: ['nothingToHunt'],
         fields: ['collectible.pinId', 'collectible.where', 'collectible.locationName'],
     },
     {
@@ -180,7 +185,7 @@ export const MISSIONS = [
             'steps and quests listed',
             'mabel',
         ),
-        notInGame: null,
+        notInGame: [],
         fields: [
             'step.pinId',
             'mission.pins',
@@ -195,14 +200,14 @@ export const MISSIONS = [
         id: 'missions.hiddenUntilReached',
         label: 'Later chapters stay hidden',
         group: 'missions',
-        /* a title that gives nothing away is still counted as shown: no pack can mark one so */
+        /* a quest's title that gives nothing away is still counted as shown: no pack can mark one so */
         says: "Chapters and quests you haven't reached don't give their names away.",
         count: share(
             'chapters, steps and quests that wait',
             'chapters, steps and quests after the first',
             'mabel',
         ),
-        notInGame: 'the game has no story',
+        notInGame: ['noStory'],
         fields: [
             'mission.revealWhen',
             'chapter.revealWhen',
@@ -216,7 +221,7 @@ export const MISSIONS = [
         group: 'missions',
         says: "You see what happens when, by the game's clock.",
         count: share('events shown', "events of the game's own timetable", 'game'),
-        notInGame: 'the game has no timetable',
+        notInGame: ['noTimetable'],
         fields: [
             'views.timelines',
             'timelineEntry.when',
@@ -242,7 +247,7 @@ export const MISSIONS = [
         group: 'missions',
         says: 'Your best times and results are listed.',
         count: share('results shown', 'results the game keeps', 'game'),
-        notInGame: 'the game keeps no times or results',
+        notInGame: ['noResults'],
         fields: ['views.timelines', 'timelineEntry.title', 'timelineEntry.detail'],
     },
 ] as const satisfies readonly FullFeatureDef[];

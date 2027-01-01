@@ -22,9 +22,14 @@ import {
     splitSupportFrontmatter,
 } from '../game-support/support-render.js';
 import { compareWithCount } from '../game-support/support-counted.js';
-import { compareWithFullCount, countFullList } from '../game-support/full-count/count-full.js';
-import { FEATURE_LIST } from '../game-support/support-features.js';
+import {
+    compareWithFullCount,
+    countFullList,
+    uncheckedMarks,
+} from '../game-support/full-count/count-full.js';
+import { isHeldToFullList } from '../game-support/full-list/full-list.js';
 import { isSafeGameId } from '../game-support/support-text.js';
+import { findBuiltGame } from './built-game.js';
 import { inspectPlugin, readPluginManifest, type InspectedPlugin } from './inspect.js';
 import { loadQuickJs } from './quickjs-guest.js';
 import { readRegistryManifest } from './plugin-registry.js';
@@ -48,6 +53,9 @@ export interface VerifySupportOptions {
     expectedGameIds?: readonly string[];
     /** Optional code contexts keyed by gameId to cross-check frontmatter against live code. */
     codeByGame?: ReadonlyMap<string, SupportCodeContext>;
+    /** A folder of built maps, one folder a game: the marks they show are checked too, and one higher
+     * than the code finds fails, whichever list the record answers (SUPPORT-51). */
+    mapsDir?: string | undefined;
     /** Today as YYYY-MM-DD, for a playthrough dated in the future (SUPPORT-13); the day the
      * command runs when not given. */
     today?: string;
@@ -60,6 +68,8 @@ export interface SupportCheckResult {
     problems: string[];
     /** where the record and the code's count differ and the check does not fail yet (#1284 step 2) */
     notes: string[];
+    /** the marks nothing was compared with, by name: a line or two per game (SUPPORT-51) */
+    unchecked: string[];
     /** one line per game: which of its two possible records the check read */
     reads: string[];
 }
@@ -129,6 +139,7 @@ interface LoadedOne {
     entry: LoadedSupportEntry | null;
     problems: string[];
     notes: string[];
+    unchecked: string[];
     read: string;
 }
 
@@ -138,6 +149,7 @@ interface Place {
     readmePath: string;
     topDir: string;
     ctx: SupportCodeContext | undefined;
+    mapsDir: string | undefined;
 }
 
 const relTo = (topDir: string, file: string): string =>
@@ -167,11 +179,11 @@ function loadFromReadmeYaml(place: Place): LoadedOne {
             support: parsed.support,
             source: 'readme',
         } as const;
-        return { entry, problems, notes: [], read };
+        return { entry, problems, notes: [], unchecked: [], read };
     } catch (e) {
         /* Recovered: the problem is reported against this README, and the others are still read. */
         problems.push(`${rel}: ${e instanceof Error ? e.message : String(e)}`);
-        return { entry: null, problems, notes: [], read };
+        return { entry: null, problems, notes: [], unchecked: [], read };
     }
 }
 
@@ -194,24 +206,47 @@ function checkReadmeBlock(
     return undefined;
 }
 
-const OLD_IDS: ReadonlySet<string> = new Set(FEATURE_LIST.map(f => f.id));
+type Compared = Pick<SupportCheckResult, 'problems' | 'notes' | 'unchecked'>;
 
 /* yes from partial, by what the pack shows (SUPPORT-39, SUPPORT-40), then the counts of the full list
- * (SUPPORT-51); what needs the built maps isn't here: `open-list --maps` counts it */
+ * (SUPPORT-51), those of the built maps with them when a folder of maps is given */
 function compareWithCode(
     file: SupportFile,
     ctx: SupportCodeContext,
-): { problems: string[]; notes: string[] } {
+    mapsDir: string | undefined,
+): Compared {
+    const { catalogue, theme } = ctx.pack;
     const marks = compareWithCount(file.features, countedMarksOf(ctx));
-    const counts = compareWithFullCount(
-        file.features,
-        countFullList({ catalogue: ctx.pack.catalogue, theme: ctx.pack.theme }),
-        id => file.featureList === 2 || !OLD_IDS.has(id),
-    );
+    const built =
+        mapsDir === undefined
+            ? undefined
+            : findBuiltGame(mapsDir, { gameId: file.gameId, catalogue });
+    const found = countFullList({ catalogue, theme, built });
+    const counts = compareWithFullCount(file, found, id => isHeldToFullList(id, file.featureList));
+    const { needMaps, uncounted } = uncheckedMarks(file, found);
     return {
-        problems: [...marks.problems, ...counts.problems],
-        notes: [...marks.notes, ...counts.notes],
+        problems: [...marks.problems, ...counts.problems, ...(built ? counts.notes : [])],
+        notes: [...marks.notes, ...(built ? [] : counts.notes)],
+        unchecked: [
+            ...(needMaps.length > 0
+                ? [`not checked, the built maps that show it are missing: ${needMaps.join(', ')}`]
+                : []),
+            ...(uncounted.length > 0
+                ? [`no code counts these, they stand on what was seen: ${uncounted.join(', ')}`]
+                : []),
+        ],
     };
+}
+
+/* a folder of maps that can't be read is this record's problem, and the others are still checked */
+function compareOrSay(...args: Parameters<typeof compareWithCode>): Compared {
+    try {
+        return compareWithCode(...args);
+    } catch (e) {
+        /* Recovered: reported as a problem of this record, never passed over. */
+        const why = e instanceof Error ? e.message : String(e);
+        return { problems: [`the count failed: ${why}`], notes: [], unchecked: [] };
+    }
 }
 
 function loadFromRecord(
@@ -230,7 +265,8 @@ function loadFromRecord(
     } catch (e) {
         /* Recovered: the problem is reported against this file, and the others are still read. */
         problems.push(`${recordRel}: ${e instanceof Error ? e.message : String(e)}`);
-        return { entry: null, problems, notes: [], read: `${gameId}: read ${recordRel}` };
+        const read = `${gameId}: read ${recordRel}`;
+        return { entry: null, problems, notes: [], unchecked: [], read };
     }
     if (file.gameId !== gameId) {
         problems.push(`${recordRel}: gameId "${file.gameId}" != folder "${gameId}"`);
@@ -245,9 +281,13 @@ function loadFromRecord(
     ]) {
         problems.push(`${recordRel}: ${p}`);
     }
-    const compared = ctx ? compareWithCode(file, ctx) : { problems: [], notes: [] };
+    const compared = ctx
+        ? compareOrSay(file, ctx, place.mapsDir)
+        : { problems: [], notes: [], unchecked: [] };
     for (const p of compared.problems) problems.push(`${recordRel}: ${p}`);
-    const notes = compared.notes.map(n => `${recordRel}: ${n}`);
+    const inRecord = (line: string) => `${recordRel}: ${line}`;
+    const notes = compared.notes.map(inRecord);
+    const unchecked = compared.unchecked.map(inRecord);
     const blockProblem = checkReadmeBlock(place, file, readme, { write, today });
     if (blockProblem !== undefined) problems.push(blockProblem);
     const read =
@@ -261,7 +301,7 @@ function loadFromRecord(
         support,
         source: 'support.json',
     } as const;
-    return { entry, problems, notes, read };
+    return { entry, problems, notes, unchecked, read };
 }
 
 function syncSupportTable(
@@ -300,6 +340,7 @@ export function verifyOrWriteSupportDocs(opts: VerifySupportOptions): SupportChe
     const problems: string[] = [];
     const reads: string[] = [];
     const notes: string[] = [];
+    const unchecked: string[] = [];
 
     const today = opts.today ?? new Date().toISOString().slice(0, 10);
     for (const gameId of gameIds) {
@@ -312,7 +353,8 @@ export function verifyOrWriteSupportDocs(opts: VerifySupportOptions): SupportChe
             problems.push(`${gameId}: missing README.md in ${path.join(opts.gamesDir, gameId)}`);
             continue;
         }
-        const place = { gameId, readmePath, topDir, ctx: opts.codeByGame?.get(gameId) };
+        const ctx = opts.codeByGame?.get(gameId);
+        const place = { gameId, readmePath, topDir, ctx, mapsDir: opts.mapsDir };
         const recordPath = locate(opts.gamesDir, gameId, SUPPORT_FILE, singleFallback);
         /* the file wins when both exist: the README's YAML is then only left over */
         const loaded = recordPath
@@ -320,6 +362,7 @@ export function verifyOrWriteSupportDocs(opts: VerifySupportOptions): SupportChe
             : loadFromReadmeYaml(place);
         problems.push(...loaded.problems);
         notes.push(...loaded.notes);
+        unchecked.push(...loaded.unchecked);
         reads.push(loaded.read);
         if (loaded.entry) entries.push(loaded.entry);
     }
@@ -327,11 +370,11 @@ export function verifyOrWriteSupportDocs(opts: VerifySupportOptions): SupportChe
     if (problems.length === 0) {
         syncSupportTable(opts.topReadmePath, entries, Boolean(opts.write), problems);
     }
-    return { entries, problems, notes, reads };
+    return { entries, problems, notes, unchecked, reads };
 }
 
 /**
- * `mabel-plugin support <gamesDir> [--built <dir>]`: every game's record checked, and against
+ * `mabel-plugin support <gamesDir> [--built <dir> [--maps <dir>]]`: every game's record checked, and against
  * the built plugin's code when `builtDir` is given (the games its manifest lists, their packs,
  * builds, capabilities and extractors), then the top README's table checked or rewritten.
  */
@@ -340,25 +383,37 @@ export async function checkPluginSupport(opts: {
     topReadmePath: string;
     builtDir?: string;
     coreVersion?: string;
+    mapsDir?: string | undefined;
     write?: boolean;
     log: (line: string) => void;
     /** the clock the sandboxes' budgets are kept by (monotonic by default); a test passes its own */
     now?: () => number;
 }): Promise<SupportCheckResult> {
     const docs = { gamesDir: opts.gamesDir, topReadmePath: opts.topReadmePath, write: opts.write };
-    if (opts.builtDir === undefined) return verifyOrWriteSupportDocs(docs);
+    const refused = (problem: string): SupportCheckResult => ({
+        entries: [],
+        problems: [problem],
+        notes: [],
+        unchecked: [],
+        reads: [],
+    });
+    if (opts.builtDir === undefined) {
+        /* the maps are counted beside the pack: alone they would pass for a check that ran */
+        if (opts.mapsDir !== undefined) return refused('--maps needs --built: the built plugin');
+        return verifyOrWriteSupportDocs(docs);
+    }
     const read = readPluginManifest(opts.builtDir);
-    if ('problem' in read) return { entries: [], problems: [read.problem], notes: [], reads: [] };
+    if ('problem' in read) return refused(read.problem);
     const inspected = inspectPlugin(await loadQuickJs(), opts.builtDir, read.manifest, {
         coreVersion: opts.coreVersion ?? read.manifest.testedWith[0] ?? '0.0.0',
         log: opts.log,
         ...(opts.now ? { now: opts.now } : {}),
     });
-    if (typeof inspected === 'string')
-        return { entries: [], problems: [inspected], notes: [], reads: [] };
+    if (typeof inspected === 'string') return refused(inspected);
     try {
         return verifyOrWriteSupportDocs({
             ...docs,
+            mapsDir: opts.mapsDir,
             expectedGameIds: read.manifest.games.map(g => g.id),
             codeByGame: supportContextsFromPlugin(inspected, opts.builtDir),
         });

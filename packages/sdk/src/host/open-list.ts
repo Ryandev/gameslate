@@ -3,13 +3,14 @@ import path from 'node:path';
 import {
     compareWithFullCount,
     countFullList,
+    isHeldToFullList,
     openFeatures,
     openListLines,
     parseSupportFile,
     type GamePack,
     type SupportFile,
 } from '../index.js';
-import { readBuiltGame } from './built-game.js';
+import { findBuiltGame } from './built-game.js';
 import { inspectPlugin, readPluginManifest } from './inspect.js';
 import { loadQuickJs } from './quickjs-guest.js';
 
@@ -32,7 +33,8 @@ export interface OpenListOptions {
     now?: () => number;
 }
 
-export type OpenListResult = { lines: string[] } | { problem: string };
+/** `isTooHigh`: a record marks something higher than the code finds, and the lines say which */
+export type OpenListResult = { lines: string[]; isTooHigh: boolean } | { problem: string };
 
 function recordOf(gamesDir: string, gameId: string): SupportFile | undefined {
     const own = path.join(gamesDir, gameId, 'support.json');
@@ -43,17 +45,20 @@ function recordOf(gamesDir: string, gameId: string): SupportFile | undefined {
     return record.gameId === gameId ? record : undefined;
 }
 
-function linesFor(pack: GamePack, { gamesDir, mapsDir, isWhole }: OpenListOptions): string[] {
+function linesFor(pack: GamePack, { gamesDir, mapsDir, isWhole }: OpenListOptions) {
     const { catalogue, theme } = pack;
-    const maps = mapsDir === undefined ? undefined : path.join(mapsDir, pack.id);
-    const hasMaps = maps !== undefined && fs.existsSync(path.join(maps, 'manifest.json'));
-    const built = maps !== undefined && hasMaps ? readBuiltGame(maps, catalogue) : undefined;
+    const built =
+        mapsDir === undefined ? undefined : findBuiltGame(mapsDir, { gameId: pack.id, catalogue });
     const record = recordOf(gamesDir, pack.id);
     const found = countFullList({ catalogue, theme, built });
     const open = openFeatures(record ?? { features: {} }, found);
-    const { problems, notes } = compareWithFullCount(record?.features ?? {}, found, () => false);
+    const { problems, notes } = compareWithFullCount(
+        record ?? { features: {}, notInGameReasons: {} },
+        found,
+        id => isHeldToFullList(id, record?.featureList),
+    );
     const tooHigh = [...problems, ...notes];
-    return [
+    const lines = [
         ...openListLines(record?.displayName ?? pack.title, open, { isWhole }),
         '',
         ...(tooHigh.length > 0
@@ -66,6 +71,7 @@ function linesFor(pack: GamePack, { gamesDir, mapsDir, isWhole }: OpenListOption
                   'No built maps were given (--maps), so nothing about pictures and marks is counted.',
               ]),
     ];
+    return { lines, isTooHigh: tooHigh.length > 0 };
 }
 
 /** The open list of one game, or of each game the plugin has. */
@@ -82,7 +88,11 @@ export async function openLists(opts: OpenListOptions): Promise<OpenListResult> 
         const { game } = opts;
         const packs = inspected.live.packs.filter(p => game === undefined || p.id === game);
         if (packs.length === 0) return { problem: `the plugin has no game "${game}"` };
-        return { lines: packs.flatMap(pack => linesFor(pack, opts)) };
+        const games = packs.map(pack => linesFor(pack, opts));
+        return {
+            lines: games.flatMap(g => g.lines),
+            isTooHigh: games.some(g => g.isTooHigh),
+        };
     } finally {
         inspected.dispose();
     }

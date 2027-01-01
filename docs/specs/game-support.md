@@ -235,31 +235,43 @@ and the cut-offs stay the maintainer's.
   the Manual's 15 points, what the app gives every game earns nothing, and an id with no answer is `no`.
   When the website comes to show counts, it shows the numbers; the names of what is missing stay in the
   record, and a boss's or a person's name is shown only behind its spoiler switch. _(the lead, 2026-12-31)_
-- **SUPPORT-47** What a side quest gives you and how far along it is are part of having side quests: they
-  are `na` only when `missions.side` is, and are refused otherwise, naming it. In a record with
-  `featureList: 2`, a `na` on a feature the list says every game could have is refused too, but for a
-  game with no Map at all (a puzzle game), which marks every one of the Map's `na` (what the app gives stays `yes`).
+- **SUPPORT-47** "Not in this game" has a fixed list of reasons (`full-list/not-in-game.ts`), and each feature names
+  those that fit it, or none when every game could have it. In a record with `featureList: 2`, and for any
+  of the 31, a `na` gives one of them word for word; an older record's `na` on the 66 keeps its own words. A
+  reason is about the whole game, so every feature that takes it has to be `na` with it: pictures of the
+  enemies, the bosses or the people, and tips on them, are `na` only when they themselves are. "The game has no picture of any", and
+  any other reason by which things are there and only lack something, needs a `proof`. What a side quest
+  gives you and how far along it is are `na` only when `missions.side` is, in every record. A game with no Map at all (a puzzle
+  game) marks every one of the Map's `na` (what the app gives stays `yes`). _(the maintainer's rule: reasons come from a fixed list, never free text)_
 - **SUPPORT-48** What a game can give the app is read from the contract's own schemas, words of closed
   lists included (a kind of manual page, a kind of picture). Each field is named by a feature of the
   full list or stands on the exempt list (`testing/exempt-fields.ts`) with a reason, never both. A
   field nobody named fails the test by its path; so does a name whose field is gone, and a kind of
   schema the test can't read. Each exempt field is written out. A whole level is left out only when it
   is geometry or how a file is written, with its reason and the number of fields it has: one more
-  there fails the test.
+  there fails the test. The features' own starred names (`testing/feature-levels.ts`) carry their number too.
 - **SUPPORT-49** An entry can carry its count: how many there are, of how many, where the game's own
   total comes from, and the missing ones by name (each, or at least ten of a wide gap). The state can't
   claim more than the count allows by SUPPORT-38's shares. While nobody knows the game's total the
-  count has none, reads "Mabel has 28, the game's total isn't known", and is a half at most. A yes on
-  a share of the game's own total needs the total and its source: in a record with `featureList: 2`,
-  and for any of the 31. A yes on one of the 66 in an older record is left as it is.
+  count has none, reads "Mabel has 28, the game's total isn't known", and is a half at most. A `yes` or a
+  `partial` on a share always carries its count in a record with `featureList: 2`, and for any of the
+  31. One on the 66 in an older record is left as it is. Where the whole leaves some out (collectibles
+  that say no place), the count says how many in `leftOut`.
 - **SUPPORT-50** `countFullList` (sdk) counts what a pack and its built maps show, and names what is
   missing. A picture counts when the app would find it: the Map, a card and the count ask one function
-  (`map/pin-picture.ts`). With no built maps, what needs them is not counted, never "none".
+  (`map/pin-picture.ts`). With no built maps, what needs them is not counted, never "none". A chapter or a step
+  counts as hidden unless its `revealWhen` holds on an empty save, as the app hides it; a quest only when its own, its section's or
+  its availability waits. A boss in the enemy list and in a Bosses section is one. Collectibles are counted over the rows
+  that say a place. The others are told by number in the count, and the check holds that number, so a place left off is never lost from sight.
 - **SUPPORT-51** The support check compares a record's counts, and its marks on the 31, with what the
-  code finds in the pack: a wrong number, a total below what Mabel itself lists, or a mark above the
-  count is refused. For the 66 of an older record with no count it is a note, as in SUPPORT-40.
+  code finds in the pack: a wrong number, a total below what Mabel itself lists, a mark above the
+  count, or a `na` on something the code lists is refused. For the 66 of an older record with no count it is a note, as in SUPPORT-40.
+  `support --maps <folder>` counts the built maps too, and then every mark above the count is refused, whichever list the
+  record answers. Without a game's maps it says, by name, which marks were not checked, and it always names those no code counts.
 - **SUPPORT-52** `mabel-plugin open-list` prints what a game doesn't have yet, feature by feature: how
   many, the missing ones by name, what needs the game's total found, what an unanswered one can say,
-  and any mark that is higher than the code finds. With `--maps` it counts the built maps too. What a game
+  and any mark that is higher than the code finds, which it ends on 1 for. With `--maps` it counts the built maps too. What a game
   leaves out on purpose stays `no` or `partial`, and the note that says so is printed with it, so nobody adds it back
   by mistake. The build and add-game skills start from it.
+- _SUPPORT-53 (not built: #1372) A plugin's release runs `support --maps` on the games it releases, and a mark higher than
+  the code finds stops it._

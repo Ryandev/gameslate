@@ -1,13 +1,17 @@
+import { resolveNamedConditions } from '../../catalogue/resolve-named-conditions.js';
 import { markForShare, type CountedMark } from '../counted-mark.js';
 import type { Features } from '../support-features-schema.js';
+import type { SupportFile } from '../support-file.js';
 import {
     countText,
     isMoreThan,
     markForCount,
     type RecordedCount,
 } from '../support-count-schema.js';
-import { findFullFeature } from '../full-list/full-list.js';
+import { findFullFeature, isHeldToFullList } from '../full-list/full-list.js';
+import { findReason } from '../full-list/not-in-game.js';
 import type { FullFeatureDef } from '../full-list/feature-def.js';
+import { COUNTED_WITH_MAPS } from './counted-ids.js';
 import { countLists } from './count-lists.js';
 import { countManual } from './count-manual.js';
 import { countPins } from './count-pins.js';
@@ -17,11 +21,11 @@ import type { FoundCount, FoundCounts, FullCountInput } from './count-input.js';
  * What code can count of the full list (docs/specs/game-support.md, SUPPORT-50): how many there are and
  * which are missing. An id with no entry is one no code counts, or one that needs the built maps.
  */
-export const countFullList = (input: FullCountInput): FoundCounts => ({
-    ...countPins(input),
-    ...countLists(input),
-    ...countManual(input),
-});
+export function countFullList(input: FullCountInput): FoundCounts {
+    /* a pack tells some of its conditions once, by name: nothing below can read those */
+    const whole = { ...input, catalogue: resolveNamedConditions(input.catalogue) };
+    return { ...countPins(whole), ...countLists(whole), ...countManual(whole) };
+}
 
 /** A found count as a record writes it, with the total the record knows when that is the game's own. */
 export function recordedCount(
@@ -39,6 +43,7 @@ export function recordedCount(
             ? { from: declared.from }
             : {}),
         ...(found.missing.length > 0 ? { missing: found.missing } : {}),
+        ...(found.leftOut === undefined ? {} : { leftOut: found.leftOut }),
     };
 }
 
@@ -66,6 +71,8 @@ function numberProblem(
 ): string | undefined {
     if (count.have !== found.have)
         return `says it has ${count.have}, but the code finds ${found.have}`;
+    const [told, leftOut] = [count.leftOut ?? 0, found.leftOut ?? 0];
+    if (told !== leftOut) return `says ${told} are left out, but the code leaves out ${leftOut}`;
     if (count.of !== undefined && def.count.kind === 'share') {
         if (def.count.total === 'mabel' && count.of !== found.listed)
             return `says ${count.of} in all, but the code finds ${found.listed}`;
@@ -75,14 +82,32 @@ function numberProblem(
     return undefined;
 }
 
+/* "not in this game" against what was found: one that says there are none falls with the first the code
+ * lists; one that says they lack something, and an older record's own words, with the first that has it */
+function notThereProblem(
+    { have, listed }: FoundCount,
+    words: string | undefined,
+): string | undefined {
+    const reason = findReason(words);
+    const found = reason === undefined || reason.isLacking ? have : listed;
+    return found > 0 ? `is "na", but the code finds ${found}` : undefined;
+}
+
+interface Against {
+    found: FoundCount;
+    isHeld: boolean;
+    /** why the record says it isn't in the game */
+    reason: string | undefined;
+}
+
 /* one feature's entry against what was found of it */
 function entryProblem(
     def: FullFeatureDef,
     entry: Features[string],
-    { found, isHeld }: { found: FoundCount; isHeld: boolean },
+    { found, isHeld, reason }: Against,
 ): string | undefined {
     const { state, count } = entry;
-    if (state === 'na') return undefined;
+    if (state === 'na') return notThereProblem(found, reason);
     const wrong = count === undefined ? undefined : numberProblem(def, count, found);
     if (wrong !== undefined) return wrong;
     if (!isHeld && count === undefined) {
@@ -98,13 +123,15 @@ function entryProblem(
         : undefined;
 }
 
+type Answered = Pick<SupportFile, 'features' | 'notInGameReasons'>;
+
 /**
  * A record's entries against the count (SUPPORT-51): a problem for one with a count that isn't what the
  * code finds, for every feature of a record on the full list, and for the ids the 66 lack. An old id
  * with no count gives a note, as it always did.
  */
 export function compareWithFullCount(
-    features: Features,
+    { features, notInGameReasons }: Answered,
     found: FoundCounts,
     isHeld: (id: string) => boolean,
 ): { problems: string[]; notes: string[] } {
@@ -114,9 +141,30 @@ export function compareWithFullCount(
         const def = findFullFeature(id);
         const entry = features[id];
         if (def === undefined || entry === undefined || count === undefined) continue;
-        const problem = entryProblem(def, entry, { found: count, isHeld: isHeld(id) });
+        const problem = entryProblem(def, entry, {
+            found: count,
+            isHeld: isHeld(id),
+            reason: notInGameReasons[id],
+        });
         if (problem === undefined) continue;
         (entry.count !== undefined || isHeld(id) ? problems : notes).push(`${id} ${problem}`);
     }
     return { problems, notes };
+}
+
+/** The marks nothing was compared with, by id: those the built maps would settle, and those no code
+ * counts, which stand on what somebody saw (SUPPORT-51). */
+export function uncheckedMarks(
+    { features, featureList }: Pick<SupportFile, 'features' | 'featureList'>,
+    found: FoundCounts,
+): { needMaps: string[]; uncounted: string[] } {
+    const open = Object.entries(features).flatMap(([id, { state, count }]) => {
+        const isApp = findFullFeature(id)?.count.kind === 'app';
+        const isAsked = count !== undefined || isHeldToFullList(id, featureList);
+        return isApp || !isAsked || state === 'no' || found[id] !== undefined ? [] : [id];
+    });
+    return {
+        needMaps: open.filter(id => COUNTED_WITH_MAPS.includes(id)),
+        uncounted: open.filter(id => !COUNTED_WITH_MAPS.includes(id)),
+    };
 }

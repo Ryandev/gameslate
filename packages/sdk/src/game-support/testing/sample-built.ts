@@ -80,12 +80,56 @@ export const builtSample = (): BuiltGame => ({
                     coins: [
                         { id: 'k1', name: 'First', pinId: 's1' },
                         { id: 'k2', name: 'Last' },
+                        /* says where it is in words, and opens nothing */
+                        { id: 'k3', name: 'Shelf', where: 'On the top shelf' },
                     ],
                 },
             },
         ],
     ]),
 });
+
+/* a step and a chapter not reached wait by themselves; one whose reveal holds on an empty save
+ * is told at once */
+const WALKTHROUGH: Catalogue['walkthrough'] = {
+    chapters: [
+        {
+            id: 'one',
+            title: 'First',
+            steps: [
+                { id: 'a', title: 'Wake', text: 'Do it.', done: { flag: 'a' } },
+                { id: 'b', title: 'Walk', text: 'Do it.', done: { flag: 'b' } },
+                {
+                    id: 'c',
+                    title: 'Open',
+                    text: 'Do it.',
+                    done: { flag: 'c' },
+                    revealWhen: { not: { flag: 'x' } },
+                },
+            ],
+        },
+        {
+            id: 'two',
+            title: 'Second',
+            steps: [
+                {
+                    id: 'd',
+                    title: 'Late',
+                    text: 'Do it.',
+                    done: { flag: 'd' },
+                    revealWhen: { flag: 'one' },
+                },
+                {
+                    id: 'e',
+                    title: 'Early',
+                    text: 'Do it.',
+                    done: { flag: 'e' },
+                    revealWhen: { not: { flag: 'x' } },
+                },
+            ],
+        },
+    ],
+};
 
 export const builtCatalogue = (): Catalogue => ({
     ...SAMPLE_PACK.catalogue,
@@ -123,6 +167,7 @@ export const builtCatalogue = (): Catalogue => ({
             localSource: { file: 'notes/lists.json', key: 'sets.coins' },
         },
     ],
+    walkthrough: WALKTHROUGH,
     missions: [
         { id: 'm1', title: 'Story', group: 'main', done: { flag: 'done' }, steps: [] },
         {

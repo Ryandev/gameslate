@@ -34,6 +34,8 @@ export interface FoundCount {
     listed: number;
     /** the listed ones without it, by name, in the pack's own order */
     missing: string[];
+    /** how many more there are that the whole leaves out (`leavesOut` of the feature's count) */
+    leftOut?: number;
 }
 
 export type FoundCounts = Partial<Record<string, FoundCount>>;

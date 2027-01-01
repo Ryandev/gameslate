@@ -25,6 +25,8 @@ export const FeatureCountSchema = z
         from: playerText(NAME_MAX_CHARS).optional(),
         /** the ones missing, by name */
         missing: z.array(playerText(NAME_MAX_CHARS)).min(1).max(NAMES_MAX).optional(),
+        /** how many the whole leaves out, where the feature's count leaves any out */
+        leftOut: Whole.min(1).optional(),
     })
     .strict();
 export type RecordedCount = z.infer<typeof FeatureCountSchema>;
@@ -51,6 +53,9 @@ export const countText = (count: Pick<RecordedCount, 'have' | 'of'>): string =>
 /* which of the count's parts this feature takes */
 function shapeProblem(def: FullFeatureDef, count: RecordedCount): string | undefined {
     const { kind } = def.count;
+    const leavesOut = kind === 'share' ? def.count.leavesOut : undefined;
+    if (count.leftOut !== undefined && leavesOut === undefined)
+        return 'leaves nothing out: it takes no `leftOut`';
     if (kind === 'atLeast') {
         const rest = [count.of, count.from, count.missing].some(v => v !== undefined);
         return rest ? 'has a number that is enough by itself: give only `have`' : undefined;
@@ -87,19 +92,22 @@ export interface CountedEntry {
 }
 
 /**
- * What is wrong with an entry's count, or with having none. `isHeld`: a `yes` on a share of the game's
- * own total needs that total (every feature of a record on the full list, and the ids the 66 lack).
+ * What is wrong with an entry's count, or with having none. `isHeld`: a `yes` or a `partial` on a share
+ * needs its count (every feature of a record on the full list, and the ids the 66 lack).
  */
 export function countProblem(
     def: FullFeatureDef,
     { state, count }: CountedEntry,
     isHeld: boolean,
 ): string | undefined {
-    const ofTheGame = def.count.kind === 'share' && def.count.total === 'game';
     if (count === undefined) {
-        return isHeld && ofTheGame && state === 'yes'
-            ? 'is "yes" with no count: say how many of the game\'s own total, and where that is from'
-            : undefined;
+        if (!isHeld || def.count.kind !== 'share' || state === 'no' || state === 'na')
+            return undefined;
+        const whole =
+            def.count.total === 'game'
+                ? "of the game's own total, and where that is from"
+                : 'of all';
+        return `is "${state}" with no count: say how many ${whole}`;
     }
     if (state === 'na') return 'is "na", so there is nothing to count';
     const problem = shapeProblem(def, count) ?? namesProblem(count);

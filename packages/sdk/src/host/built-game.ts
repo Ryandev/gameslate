@@ -30,6 +30,16 @@ function readNotes(dir: string): Map<string, unknown> {
     );
 }
 
+/** The build of one game in a folder of built maps, one folder a game; undefined when it isn't there. */
+export function findBuiltGame(
+    mapsDir: string,
+    { gameId, catalogue }: { gameId: string; catalogue: Pick<Catalogue, 'actorNotes'> },
+): BuiltGame | undefined {
+    const dir = path.join(mapsDir, gameId);
+    if (!fs.existsSync(path.join(dir, 'manifest.json'))) return undefined;
+    return readBuiltGame(dir, catalogue);
+}
+
 /** Reads a build's folder; throws on one that is no build, or that this sdk can't read. */
 export function readBuiltGame(dir: string, catalogue: Pick<Catalogue, 'actorNotes'>): BuiltGame {
     const manifest = LocalManifestSchema.parse(readJsonFile(path.join(dir, 'manifest.json')));

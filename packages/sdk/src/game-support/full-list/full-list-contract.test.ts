@@ -6,6 +6,7 @@ import { ManualKindSchema } from '../../ref-manual.js';
 import { contractPaths, coveredBy, fieldFaults } from '../testing/contract-paths.js';
 import { gameContract } from '../testing/contract-roots.js';
 import { EXEMPT_FIELDS, EXEMPT_LEVELS } from '../testing/exempt-fields.js';
+import { FEATURE_LEVELS } from '../testing/feature-levels.js';
 import type { FullFeatureDef } from './feature-def.js';
 import { FULL_FEATURE_LIST } from './full-list.js';
 
@@ -44,6 +45,14 @@ describe('the contract and the full list', () => {
         expect(now).toEqual(EXEMPT_LEVELS.map(l => [l.level, l.covers]));
         for (const { why, level } of EXEMPT_LEVELS)
             expect(why.split(' ').length, level).toBeGreaterThanOrEqual(4);
+    });
+
+    it("SUPPORT-48: a feature's starred name says how many fields and words it takes now", () => {
+        const starred = [...new Set(named.filter(f => f.includes('*')))].sort();
+        expect(Object.keys(FEATURE_LEVELS).sort()).toEqual(starred);
+        const paths = gameContract();
+        const now = starred.map(level => [level, coveredBy(level, paths).length]);
+        expect(Object.fromEntries(now)).toEqual(FEATURE_LEVELS);
     });
 
     it('SUPPORT-48: only what the app gives and what somebody looks at has no field', () => {
@@ -94,6 +103,15 @@ describe('a contract that changes', () => {
         expect(coveredBy('pack.world.*', gameContract({ pack }))).toHaveLength(
             (world?.covers ?? 0) + 1,
         );
+    });
+
+    it("SUPPORT-48: one more word or field under a feature's starred name changes its number", () => {
+        const colors = z.object({
+            ...Object.fromEntries(['glow', 'ink'].map(k => [k, z.string()])),
+        });
+        const theme = PackThemeSchema.extend({ colors });
+        expect(coveredBy('theme.colors.*', gameContract({ theme }))).toHaveLength(2);
+        expect(FEATURE_LEVELS['theme.colors.*']).not.toBe(2);
     });
 
     it('SUPPORT-48: a field cannot be a feature and exempt at once', () => {

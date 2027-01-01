@@ -1,9 +1,22 @@
 import { z } from 'zod';
-import { CollectibleEntrySchema, type CollectibleSet } from '../../catalogue/catalogue.js';
+import {
+    CollectibleEntrySchema,
+    type Catalogue,
+    type CollectibleEntry,
+    type CollectibleSet,
+} from '../../catalogue/catalogue.js';
 import { readPath } from '../../catalogue/read-path.js';
+import type { CatalogueMission } from '../../catalogue/missions.js';
 import type { StepShow } from '../../guide.js';
 import { shownActorPicture } from '../../map/pin-picture.js';
-import { tally, type BuiltGame, type FoundCounts, type FullCountInput } from './count-input.js';
+import { notMetWhenEmpty } from '../support-counted.js';
+import {
+    tally,
+    type BuiltGame,
+    type FoundCount,
+    type FoundCounts,
+    type FullCountInput,
+} from './count-input.js';
 
 /* Items' and Missions' features that the pack and its built lists settle (SUPPORT-50). */
 
@@ -29,6 +42,11 @@ const isBuiltPicture = (
     return icon !== undefined && built.icons.has(icon);
 };
 
+/* a row that opens the Map, or that says where it is in words */
+const opensMap = (r: CollectibleEntry) => r.pinId !== undefined || r.mapCell !== undefined;
+const saysAPlace = (r: CollectibleEntry) =>
+    opensMap(r) || [r.where, r.locationId, r.locationName].some(v => v !== undefined);
+
 function countCollectibles({ catalogue, built }: FullCountInput): FoundCounts {
     const sets = catalogue.collectibles;
     const opened = new Set([
@@ -42,6 +60,8 @@ function countCollectibles({ catalogue, built }: FullCountInput): FoundCounts {
     const rows = sets.flatMap((s, i) =>
         (lists[i] ?? []).map(r => ({ ...r, title: `${s.title}: ${r.name}` })),
     );
+    const placed = rows.filter(saysAPlace);
+    const leftOut = rows.length - placed.length;
     return {
         'items.countOpensList': tally(
             sets,
@@ -49,25 +69,53 @@ function countCollectibles({ catalogue, built }: FullCountInput): FoundCounts {
             s => opened.has(s.id),
         ),
         ...(isWhole && {
-            'missions.collectiblesOnMap': tally(
-                rows,
-                r => r.title,
-                r => r.pinId !== undefined || r.mapCell !== undefined,
-            ),
+            'missions.collectiblesOnMap': {
+                ...tally(placed, r => r.title, opensMap),
+                ...(leftOut > 0 ? { leftOut } : {}),
+            },
         }),
     };
+}
+
+/*
+ * The chapters, steps and quests after the first whose name waits. A chapter or a step not reached is
+ * hidden by itself, and its `revealWhen` says when it may be told early; a quest is named from the start
+ * unless its own or its section's `revealWhen` waits, or it isn't on the page yet (SPOILERS-10).
+ */
+function countHidden({ walkthrough, missions, missionSections }: Catalogue): FoundCount {
+    const chapters = walkthrough?.chapters ?? [];
+    const guide = [chapters, chapters.flatMap(c => c.steps)].flatMap(rows =>
+        rows.slice(1).map(({ title, revealWhen }) => ({
+            title,
+            waits: revealWhen === undefined || notMetWhenEmpty(revealWhen),
+        })),
+    );
+    const sections = new Map((missionSections ?? []).map(s => [s.section, s.revealWhen]));
+    const waits = (m: CatalogueMission) =>
+        [
+            m.revealWhen,
+            m.availableWhen,
+            m.when,
+            m.section === undefined ? undefined : sections.get(m.section),
+        ].some(notMetWhenEmpty);
+    const inGroup = (group: string) => missions.filter(m => m.group === group);
+    const quests = [...inGroup('main').slice(1), ...inGroup('side')].map(m => ({
+        title: m.title,
+        waits: waits(m),
+    }));
+    return tally(
+        [...guide, ...quests],
+        t => t.title,
+        t => t.waits,
+    );
 }
 
 /** What is counted of Items and Missions. */
 export function countLists(input: FullCountInput): FoundCounts {
     const { catalogue, built } = input;
     const iconOf = new Map(catalogue.items.map(i => [i.id, i.icon]));
-    const chapters = catalogue.walkthrough?.chapters ?? [];
-    const steps = chapters.flatMap(c => c.steps);
+    const steps = (catalogue.walkthrough?.chapters ?? []).flatMap(c => c.steps);
     const side = catalogue.missions.filter(m => m.group === 'side');
-    const main = catalogue.missions.filter(m => m.group === 'main');
-    /* the first of each has nothing before it to wait for */
-    const later = [...chapters.slice(1), ...steps.slice(1), ...main.slice(1), ...side];
     const title = (t: { title: string }) => t.title;
     return {
         ...countCollectibles(input),
@@ -83,6 +131,6 @@ export function countLists(input: FullCountInput): FoundCounts {
             title,
             () => true,
         ),
-        'missions.hiddenUntilReached': tally(later, title, t => t.revealWhen !== undefined),
+        'missions.hiddenUntilReached': countHidden(catalogue),
     };
 }

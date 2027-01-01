@@ -1,14 +1,11 @@
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { SAMPLE_PACK } from '../game-support/testing/sample-game.js';
 import type { SupportFile } from '../game-support/support-file.js';
 import { sampleFile } from '../game-support/testing/sample-file.js';
-import { SDK_API } from '../plugin-package/manifest.js';
 import { readBuiltGame } from './built-game.js';
 import { openLists } from './open-list.js';
+import { folderOf, sampleMaps, samplePlugin } from './testing/sample-plugin.js';
 
 /* `mabel-plugin open-list` on a built plugin and a folder of built maps (SUPPORT-52). */
 
@@ -17,51 +14,19 @@ afterEach(() => {
     for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-function folder(files: Record<string, unknown>): string {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-open-list-'));
+const kept = (dir: string): string => {
     dirs.push(dir);
-    for (const [name, content] of Object.entries(files)) {
-        const file = path.join(dir, name);
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content));
-    }
     return dir;
-}
-
-const pack = {
-    ...SAMPLE_PACK,
-    catalogue: { ...SAMPLE_PACK.catalogue, reference: [] },
-    theme: { logo: 'logo' },
 };
-const builtPlugin = () => {
-    const description = JSON.stringify({ id: 'sample', packs: [pack], sources: [] });
-    const code = `globalThis.__gs = { describe: () => ${JSON.stringify(description)} };\n`;
-    return folder({
-        'live.js': code,
-        'manifest.json': {
-            id: 'sample',
-            name: 'Sample',
-            version: '1.0.0',
-            sdkApi: SDK_API,
-            testedWith: ['9.9.9'],
-            code: { file: 'live.js', sha256: createHash('sha256').update(code).digest('hex') },
-            games: [{ id: 'sample-game', title: 'Sample Game' }],
-        },
-    });
-};
-const maps = (icons: string[]) =>
-    folder({
-        'sample-game/manifest.json': { schemaVersion: 1, gameId: 'sample-game', locations: {} },
-        'sample-game/assets-manifest.json': { icons, actors: [] },
-        'sample-game/notes/foes.json': { schemaVersion: 1, actors: { imp: { name: 'Imp' } } },
-    });
+const folder = (files: Record<string, unknown>) => kept(folderOf(files));
+const maps = (icons: string[]) => kept(sampleMaps(icons));
 const run = ({
     record = sampleFile(),
     ...more
 }: { record?: SupportFile; mapsDir?: string; game?: string } = {}) =>
     openLists({
         gamesDir: folder({ 'sample-game/support.json': record }),
-        builtDir: builtPlugin(),
+        builtDir: kept(samplePlugin()),
         log: () => undefined,
         now: () => 0,
         ...more,
@@ -94,6 +59,10 @@ describe('open-list', () => {
         const text = await textOf({ record, mapsDir: maps([]) });
         expect(text).toContain('Marked higher than the code finds:\n  look.logo is "yes"');
         expect(await textOf({ record, mapsDir: maps(['logo']) })).not.toContain('look.logo is');
+        /* which the command ends on: 1 when anything is */
+        expect(await run({ record, mapsDir: maps([]) })).toMatchObject({ isTooHigh: true });
+        expect(await run({ record, mapsDir: maps(['logo']) })).toMatchObject({ isTooHigh: false });
+        expect(await run({ record })).toMatchObject({ isTooHigh: false });
     });
 
     it('SUPPORT-52: a game the plugin lacks is a refusal', async () => {

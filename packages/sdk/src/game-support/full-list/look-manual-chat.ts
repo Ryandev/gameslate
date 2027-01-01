@@ -8,7 +8,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'look',
         says: "The game's own logo is in the bar at the top.",
         count: { kind: 'there', what: 'a logo the pack names and the build made' },
-        notInGame: null,
+        notInGame: [],
         fields: ['theme.logo'],
     },
     {
@@ -17,7 +17,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'look',
         says: 'The five tabs have pictures from the game.',
         count: share('tabs whose picture the app finds', 'tabs, which are five', 'mabel'),
-        notInGame: null,
+        notInGame: [],
         fields: ['theme.tabIcons', 'theme.tabTitles', 'theme.tabIcons.*', 'theme.tabTitles.*'],
     },
     {
@@ -26,7 +26,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'look',
         says: "The app takes on the game's colours, frame and lettering.",
         count: { kind: 'there', what: "colours other than the app's own" },
-        notInGame: null,
+        notInGame: [],
         fields: ['theme.colors', 'theme.frame=*', 'theme.headingFont=*', 'theme.colors.*'],
     },
     {
@@ -35,7 +35,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'ref',
         says: 'Every button and what it does.',
         count: share('buttons told of', 'buttons the game uses', 'game'),
-        notInGame: null,
+        notInGame: [],
         fields: [
             'page.kind=controls',
             'entry.rows',
@@ -53,7 +53,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'ref',
         says: 'The buttons are shown on a drawing of the controller.',
         count: share('rows with a button on the drawing', 'rows on the controls page', 'mabel'),
-        notInGame: null,
+        notInGame: [],
         fields: ['page.pad', 'section.pad', 'entry.pad', 'row.buttons', 'pad=*'],
     },
     {
@@ -62,7 +62,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'ref',
         says: "A picture of the game's screen, with each part explained.",
         count: share('parts explained', "parts of the game's own display", 'game'),
-        notInGame: 'nothing is shown on screen',
+        notInGame: ['bareScreen'],
         fields: [
             'page.kind=onScreen',
             'page.picture',
@@ -79,7 +79,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'ref',
         says: 'The main rules of the game.',
         count: { kind: 'atLeast', have: 'rules told, the buttons left out', full: 4 },
-        notInGame: null,
+        notInGame: [],
         fields: [
             'catalogue.reference',
             'section.entries',
@@ -95,7 +95,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'ref',
         says: 'What you can do, and what each does.',
         count: share('moves told of', 'moves, spells or songs of the game', 'game'),
-        notInGame: 'the player has no moves, spells or songs',
+        notInGame: ['noMoves'],
         fields: ['page.kind=moves'],
     },
     {
@@ -104,7 +104,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'ref',
         says: 'Which buttons make each move.',
         count: share('moves that show their buttons', 'moves listed', 'mabel'),
-        notInGame: 'every move is picked from a menu',
+        notInGame: ['noMoves', 'menuMoves'],
         fields: [
             'entry.sequence',
             'row.buttons',
@@ -122,7 +122,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'ref',
         says: 'Every ordinary enemy has a page (bosses counted apart).',
         count: share('ordinary kinds with a page', 'ordinary kinds in the game', 'game'),
-        notInGame: 'the game has no enemies',
+        notInGame: ['noEnemies'],
         fields: [
             'catalogue.actorNotes.reference',
             'actorsFile.actors',
@@ -140,7 +140,7 @@ export const LOOK_MANUAL_CHAT = [
             'ordinary kinds listed',
             'mabel',
         ),
-        notInGame: 'the game has no enemies',
+        notInGame: ['noEnemies'],
         fields: ['actor.picture', 'asset.purpose=actor'],
     },
     {
@@ -149,7 +149,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'ref',
         says: 'Every boss has a page, in the same list as the enemies.',
         count: share('bosses with a page', 'bosses of the game', 'game'),
-        notInGame: 'the game has no bosses',
+        notInGame: ['noBosses'],
         fields: ['actor.filters', 'actorsFile.actors'],
     },
     {
@@ -158,7 +158,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'ref',
         says: "Each boss's page has its picture.",
         count: share('bosses whose page finds its picture', 'bosses of the game', 'game'),
-        notInGame: 'the game has no bosses',
+        notInGame: ['noBosses'],
         fields: ['actor.picture', 'entry.icon'],
     },
     {
@@ -171,7 +171,7 @@ export const LOOK_MANUAL_CHAT = [
             'pages of enemies and bosses',
             'mabel',
         ),
-        notInGame: 'the game has no enemies',
+        notInGame: ['noEnemies'],
         fields: ['actor.weakTo', 'actor.resists', 'actor.immuneTo', 'actor.absorbs', 'actor.tip'],
     },
     {
@@ -180,7 +180,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'ref',
         says: 'Each page says how much health it has.',
         count: share('pages with a health number', 'enemies the game gives one', 'game'),
-        notInGame: 'the game gives enemies no numbers',
+        notInGame: ['noEnemies', 'noNumbers'],
         fields: ['actor.hp', 'actor.stats', 'actor.stats.label', 'actor.stats.value'],
     },
     {
@@ -193,7 +193,7 @@ export const LOOK_MANUAL_CHAT = [
             'enemies that drop something in the game',
             'game',
         ),
-        notInGame: 'enemies drop nothing',
+        notInGame: ['noEnemies', 'noDrops'],
         fields: ['actor.drops', 'drop.item', 'drop.chance', 'drop.hadWhen'],
     },
     {
@@ -202,7 +202,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'ref',
         says: 'Each page says where you meet it.',
         count: share('pages that say where it lives', 'pages of enemies and bosses', 'mabel'),
-        notInGame: 'the game has no enemies',
+        notInGame: ['noEnemies'],
         fields: ['actor.where'],
     },
     {
@@ -211,7 +211,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'ref',
         says: "You can show only one area's enemies, or only bosses.",
         count: { kind: 'there', what: 'a filter with two choices or more that each hold someone' },
-        notInGame: 'the game has no enemies, or fewer than ten kinds',
+        notInGame: ['noEnemies', 'fewEnemies'],
         fields: [
             'catalogue.actorNotes.reference.filters',
             'filter.choices',
@@ -228,7 +228,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'ref',
         says: 'The story up to where you are.',
         count: share('parts that wait for their moment', 'parts of the story told', 'mabel'),
-        notInGame: 'the game has no story',
+        notInGame: ['noStory'],
         fields: ['page.soFar'],
     },
     {
@@ -237,7 +237,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'ref',
         says: 'What happened before the game starts.',
         count: { kind: 'there', what: 'a page of what came before' },
-        notInGame: 'the game has no story',
+        notInGame: ['noStory'],
         fields: ['page.kind=story'],
     },
     {
@@ -246,7 +246,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'ref',
         says: 'Who is who.',
         count: share('people with a page', 'the main cast of the game', 'game'),
-        notInGame: 'the game has no characters',
+        notInGame: ['noCharacters'],
         fields: ['page.kind=people'],
     },
     {
@@ -255,7 +255,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'ref',
         says: "Each character's page has their picture.",
         count: share('people whose page finds its picture', 'people with a page', 'mabel'),
-        notInGame: 'the game has no characters, or no picture of them',
+        notInGame: ['noCharacters', 'noPicture'],
         fields: ['entry.icon', 'asset.purpose=icon'],
     },
     {
@@ -264,7 +264,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'ref',
         says: 'Each kind of obstacle, what gets you past, and whether you can yet.',
         count: share('kinds of obstacle told of', 'kinds of obstacle in the game', 'game'),
-        notInGame: 'nothing blocks the way',
+        notInGame: ['nothingInTheWay'],
         fields: ['page.kind=obstacles', 'entry.needs'],
     },
     {
@@ -277,7 +277,7 @@ export const LOOK_MANUAL_CHAT = [
             'pages of people, enemies and the story',
             'mabel',
         ),
-        notInGame: null,
+        notInGame: [],
         fields: ['entry.revealWhen', 'page.revealWhen', 'actor.seenWhen'],
     },
     {
@@ -290,7 +290,7 @@ export const LOOK_MANUAL_CHAT = [
             'of the same four, those the game has',
             'mabel',
         ),
-        notInGame: null,
+        notInGame: [],
         fields: ['views.facts'],
     },
     {
@@ -303,7 +303,7 @@ export const LOOK_MANUAL_CHAT = [
             'rooms with something to use in the game',
             'game',
         ),
-        notInGame: 'no switches or puzzles',
+        notInGame: ['nothingToUse'],
         fields: [
             'catalogue.roomThings',
             'layer.things',
@@ -325,7 +325,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'chat',
         says: 'Chat offers questions about this game.',
         count: { kind: 'atLeast', have: 'different questions of the game', full: 3 },
-        notInGame: null,
+        notInGame: [],
         fields: [
             'catalogue.chips',
             'chip.label',
@@ -344,7 +344,7 @@ export const LOOK_MANUAL_CHAT = [
         group: 'chat',
         says: 'Hints in three steps that need no AI.',
         count: share('steps with a hint in three parts', 'steps of the walkthrough', 'mabel'),
-        notInGame: null,
+        notInGame: [],
         fields: ['hints.hints', 'hint.tiers', 'hint.tiers.*'],
     },
 ] as const satisfies readonly FullFeatureDef[];

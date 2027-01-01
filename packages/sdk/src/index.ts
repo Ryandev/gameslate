@@ -75,6 +75,7 @@ export * from './game-support/support-features.js';
 export * from './game-support/support-features-schema.js';
 export * from './game-support/full-list/feature-def.js';
 export * from './game-support/full-list/full-list.js';
+export * from './game-support/full-list/not-in-game.js';
 export * from './game-support/full-list/full-score.js';
 export * from './game-support/support-count-schema.js';
 export * from './game-support/full-count/count-input.js';

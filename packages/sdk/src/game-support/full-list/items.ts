@@ -8,7 +8,7 @@ export const ITEMS = [
         group: 'items',
         says: 'What you carry is listed.',
         count: share('things listed', 'things the player can carry in the game', 'game'),
-        notInGame: 'you carry nothing',
+        notInGame: ['carryNothing'],
         fields: [
             'catalogue.items',
             'item.label',
@@ -33,7 +33,7 @@ export const ITEMS = [
             'places to wear or hold something in the game',
             'game',
         ),
-        notInGame: 'nothing is worn or held',
+        notInGame: ['wearNothing'],
         fields: ['state.equipped'],
     },
     {
@@ -42,7 +42,7 @@ export const ITEMS = [
         group: 'items',
         says: 'Money, ammo and the like show as numbers.',
         count: share('numbers shown, energy bars left out', 'things the game counts', 'game'),
-        notInGame: 'nothing is counted',
+        notInGame: ['nothingCounted'],
         fields: [
             'catalogue.counters',
             'counter.label',
@@ -70,7 +70,7 @@ export const ITEMS = [
             "gauges on the game's own screen",
             'game',
         ),
-        notInGame: 'no health',
+        notInGame: ['noHealth'],
         fields: ['counter.role=*', 'counter.max'],
     },
     {
@@ -82,7 +82,7 @@ export const ITEMS = [
             kind: 'there',
             what: 'the level and what the next one needs; the level alone is a half',
         },
-        notInGame: 'no levels',
+        notInGame: ['noLevels'],
         fields: ['catalogue.levelProgress', 'levels.level', 'levels.toNext', 'levels.step'],
     },
     {
@@ -91,7 +91,7 @@ export const ITEMS = [
         group: 'items',
         says: 'One line says the time, day or chapter in the game.',
         count: { kind: 'there', what: 'the line, filled by a recorded state' },
-        notInGame: 'the game shows no clock, day or chapter',
+        notInGame: ['noClock'],
         fields: [
             'views.statusStrip',
             'strip.label',
@@ -109,7 +109,7 @@ export const ITEMS = [
         group: 'items',
         says: 'Items show the pictures the game uses.',
         count: share('things whose picture the app finds', 'things listed', 'mabel'),
-        notInGame: 'the game has no pictures of them',
+        notInGame: ['carryNothing', 'noPicture'],
         fields: ['item.icon', 'counter.icon', 'counterRow.icon', 'asset.purpose=icon'],
     },
     {
@@ -118,7 +118,7 @@ export const ITEMS = [
         group: 'items',
         says: "Tap an item to read what it's for.",
         count: share('things whose page says what they do', 'things listed', 'mabel'),
-        notInGame: 'you carry nothing',
+        notInGame: ['carryNothing'],
         fields: [
             'catalogue.itemGuide',
             'entry.item',
@@ -134,7 +134,7 @@ export const ITEMS = [
         group: 'items',
         says: 'Tap an item to read where to get it.',
         count: share('things that say where to get them', 'things listed', 'mabel'),
-        notInGame: 'you carry nothing',
+        notInGame: ['carryNothing'],
         fields: ['item.source', 'entry.where', 'entry.droppedBy', 'entry.area'],
     },
     {
@@ -147,7 +147,7 @@ export const ITEMS = [
             'things listed that lie in one fixed place',
             'mabel',
         ),
-        notInGame: 'nothing lies in one fixed place',
+        notInGame: ['carryNothing', 'nothingFixed'],
         fields: ['entry.pinId', 'entry.pins'],
     },
     {
@@ -156,7 +156,7 @@ export const ITEMS = [
         group: 'items',
         says: 'Tap "12 of 32" and the list shows which.',
         count: share('lists a number opens', 'lists of collectibles', 'mabel'),
-        notInGame: 'the game has nothing to hunt for',
+        notInGame: ['nothingToHunt'],
         fields: [
             'counter.opens',
             'set.counter',

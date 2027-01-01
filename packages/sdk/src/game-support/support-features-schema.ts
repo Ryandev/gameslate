@@ -5,9 +5,15 @@ import {
     type FeatureDef,
     type FeatureValue,
 } from './support-features.js';
-import { findFullFeature, FULL_FEATURE_IDS, FULL_FEATURE_LIST } from './full-list/full-list.js';
+import {
+    findFullFeature,
+    FULL_FEATURE_IDS,
+    FULL_FEATURE_LIST,
+    isHeldToFullList,
+} from './full-list/full-list.js';
 import type { FullFeatureDef } from './full-list/feature-def.js';
 import { countProblem, FeatureCountSchema } from './support-count-schema.js';
+import { notInGameProblems, type Problem } from './support-na.js';
 import { ProofSchema } from './support-proof-schema.js';
 import { NAME_MAX_CHARS, playerText, REASON_MAX_CHARS } from './support-text.js';
 
@@ -54,8 +60,6 @@ export const APP_GIVEN: Features = Object.fromEntries(
 /** The record's features with what the app gives every game filled in where it left them out. */
 export const withAppGiven = (features: Features): Features => ({ ...APP_GIVEN, ...features });
 
-type Problem = [string[], string];
-
 /** Which list a record answers whole: absent, the 66 of `FEATURE_LIST`, with any of the full list's
  * other ids beside them; 2, every id of the full list (SUPPORT-45). */
 export const FeatureListSchema = z.literal(2);
@@ -84,31 +88,6 @@ function entryProblems(def: FullFeatureDef, entry: Features[string]): Problem[] 
     return problems;
 }
 
-/* a puzzle game has no places to draw: its record marks the whole Map `na`, but for what the app
- * gives, which is always `yes` */
-const hasNoMap = (features: Features): boolean =>
-    FULL_FEATURE_LIST.every(
-        f => f.group !== 'map' || f.count.kind === 'app' || features[f.id]?.state === 'na',
-    );
-
-/* A `na` the list never allows, for a record that answers the full list; and one on a part of a
- * feature the game does have (SUPPORT-47), whichever list it answers. */
-function notInGameProblems(
-    def: FullFeatureDef,
-    features: Features,
-    list: FeatureListVersion | undefined,
-): Problem[] {
-    if (features[def.id]?.state !== 'na') return [];
-    const at = ['features', def.id];
-    if (def.group === 'map' && hasNoMap(features)) return [];
-    if (list === 2 && def.notInGame === null) {
-        return [[at, 'is never "na": every game could have it, so it is "no"']];
-    }
-    const whole = def.comesWith;
-    if (whole === undefined || features[whole]?.state === 'na') return [];
-    return [[at, `is part of ${whole}, so it is "na" only when ${whole} is`]];
-}
-
 /** What is wrong with the features and the reasons, each as [path, message]; empty when whole. */
 export function featureProblems(
     features: Features,
@@ -129,10 +108,18 @@ export function featureProblems(
             continue;
         }
         /* spread-ok: at most four problems for one entry */
-        problems.push(...entryProblems(def, entry), ...notInGameProblems(def, features, list));
-        const miscounted = countProblem(def, entry, list === 2 || !OLD_LIST.has(def.id));
+        problems.push(
+            ...entryProblems(def, entry),
+            ...notInGameProblems(def, { features, reasons, list }),
+        );
+        const isHeld = isHeldToFullList(def.id, list);
+        const miscounted = countProblem(def, entry, isHeld);
         if (miscounted !== undefined) problems.push([['features', def.id, 'count'], miscounted]);
-        if (entry.state === 'na' && wordCount(reasons[def.id] ?? '') < MIN_REASON_WORDS) {
+        if (
+            entry.state === 'na' &&
+            !isHeld &&
+            wordCount(reasons[def.id] ?? '') < MIN_REASON_WORDS
+        ) {
             problems.push([
                 ['notInGameReasons', def.id],
                 `is na and needs a reason of at least ${MIN_REASON_WORDS} words`,

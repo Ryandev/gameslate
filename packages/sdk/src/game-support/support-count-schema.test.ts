@@ -135,11 +135,20 @@ describe("a feature's count", () => {
         expect(problem(of, state, count)).toContain(words);
     });
 
-    it("SUPPORT-49: a yes on a share of the game's own total needs the count, where it is held to it", () => {
-        expect(problem(GAME, 'yes')).toContain('no count');
-        expect(problem(GAME, 'yes', undefined, false)).toBeUndefined();
-        expect(problem(GAME, 'partial')).toBeUndefined();
-        expect(problem(MABEL, 'yes')).toBeUndefined();
+    it('SUPPORT-49: a yes or a partial on any share needs the count, where it is held to it', () => {
+        for (const state of ['yes', 'partial'] as const)
+            for (const of of [GAME, MABEL]) {
+                expect(problem(of, state)).toContain(`is "${state}" with no count`);
+                expect(problem(of, state, undefined, false)).toBeUndefined();
+            }
+        for (const state of ['no', 'na'] as const) expect(problem(MABEL, state)).toBeUndefined();
+        expect(problem(AT_LEAST, 'yes')).toBeUndefined();
+    });
+
+    it('SUPPORT-49: a count says how many its whole leaves out, where it leaves any', () => {
+        const count = { have: 4, of: 4, leftOut: 3 };
+        expect(problem(def('missions.collectiblesOnMap'), 'yes', count)).toBeUndefined();
+        expect(problem(MABEL, 'yes', count)).toContain('takes no `leftOut`');
     });
 
     it("SUPPORT-49: says what is known when the game's total isn't", () => {

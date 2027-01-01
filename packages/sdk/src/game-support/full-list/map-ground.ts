@@ -13,7 +13,7 @@ export const MAP_GROUND = [
             'drawings on the built map',
             'mabel',
         ),
-        notInGame: null,
+        notInGame: [],
         fields: [
             'asset.kind=mesh',
             'asset.kind=floorplan',
@@ -32,7 +32,7 @@ export const MAP_GROUND = [
         subgroup: 'looks',
         says: 'The Map can show a place as plain lines.',
         count: share('drawings with a line plan', 'drawings on the built map', 'mabel'),
-        notInGame: null,
+        notInGame: [],
         fields: [
             'layer.svg',
             'asset.drawing',
@@ -49,7 +49,7 @@ export const MAP_GROUND = [
         subgroup: 'looks',
         says: 'The lines can be laid over the picture.',
         count: share('drawings with a picture and lines', 'drawings on the built map', 'mabel'),
-        notInGame: null,
+        notInGame: [],
         fields: ['shape.walls=true'],
     },
     {
@@ -59,7 +59,7 @@ export const MAP_GROUND = [
         subgroup: 'looks',
         says: 'The Map can be tipped over to see the place from the side.',
         count: share('drawings with a mesh of the ground', 'drawings on the built map', 'mabel'),
-        notInGame: 'the game is flat, or each place is one painting',
+        notInGame: ['flat'],
         fields: ['asset.kind=mesh'],
     },
     {
@@ -73,7 +73,7 @@ export const MAP_GROUND = [
             'drawings on the built map',
             'mabel',
         ),
-        notInGame: null,
+        notInGame: [],
         fields: ['layer.camera'],
     },
     {
@@ -83,7 +83,7 @@ export const MAP_GROUND = [
         subgroup: 'looks',
         says: 'Higher ground is shaded differently from lower ground.',
         count: share('drawings with heights', 'drawings on the built map', 'mabel'),
-        notInGame: "the game's ground has no height",
+        notInGame: ['noHeight'],
         fields: ['drawing.heights'],
     },
     {
@@ -97,7 +97,7 @@ export const MAP_GROUND = [
             'places with two or more floors',
             'mabel',
         ),
-        notInGame: 'no place has a second floor',
+        notInGame: ['oneFloor'],
         fields: ['map.layers', 'layer.yRange', 'layer.rooms'],
     },
     {
@@ -111,7 +111,7 @@ export const MAP_GROUND = [
             'floors of the places with two or more',
             'mabel',
         ),
-        notInGame: 'no place has a second floor',
+        notInGame: ['oneFloor'],
         fields: ['layer.name'],
     },
     {
@@ -121,7 +121,7 @@ export const MAP_GROUND = [
         subgroup: 'looks',
         says: 'The floor above or below shows faintly under yours.',
         count: { kind: 'look', why: "the plugin's own drawing does it, and no field says so" },
-        notInGame: "no place has a second floor, or a place's floors do not lie over each other",
+        notInGame: ['oneFloor', 'floorsApart'],
         fields: [],
     },
     {
@@ -131,7 +131,7 @@ export const MAP_GROUND = [
         subgroup: 'looks',
         says: 'Each area is one whole drawing, not a page for every room.',
         count: share('areas drawn in one piece', 'areas of the game', 'game'),
-        notInGame: null,
+        notInGame: [],
         fields: ['map.layers'],
     },
     {
@@ -145,7 +145,7 @@ export const MAP_GROUND = [
             'areas the game joins',
             'game',
         ),
-        notInGame: "the game's levels are never joined to each other",
+        notInGame: ['notJoined'],
         fields: [
             'registry.sharedLayers',
             'sharedLayer.places',
@@ -164,7 +164,7 @@ export const MAP_GROUND = [
             'places of the game, lifts and scenes left out by name',
             'game',
         ),
-        notInGame: null,
+        notInGame: [],
         fields: [
             'registry.locations',
             'place.map',
@@ -186,7 +186,7 @@ export const MAP_GROUND = [
             'drawings of more than one named area',
             'mabel',
         ),
-        notInGame: 'every drawing is of one named area',
+        notInGame: ['oneArea'],
         fields: ['layer.placeNames', 'placeName.label'],
     },
     {
@@ -200,7 +200,7 @@ export const MAP_GROUND = [
             'drawings with a picture',
             'mabel',
         ),
-        notInGame: 'there is no picture to zoom into',
+        notInGame: ['nothingToZoom'],
         fields: ['layer.closeUp'],
     },
     {
@@ -210,7 +210,7 @@ export const MAP_GROUND = [
         subgroup: 'live',
         says: 'A mark shows where you are.',
         count: share('places where a recorded state has a position', 'places with a map', 'mabel'),
-        notInGame: null,
+        notInGame: [],
         fields: [
             'state.position',
             'registry.capabilities=location',
@@ -229,7 +229,7 @@ export const MAP_GROUND = [
             'places with a position',
             'mabel',
         ),
-        notInGame: null,
+        notInGame: [],
         fields: ['state.position.headingDeg'],
     },
     {
@@ -239,7 +239,7 @@ export const MAP_GROUND = [
         subgroup: 'live',
         says: 'The Map moves along with you.',
         count: { kind: 'app' },
-        notInGame: null,
+        notInGame: [],
         fields: [],
     },
     {
@@ -249,7 +249,7 @@ export const MAP_GROUND = [
         subgroup: 'live',
         says: "Ground you haven't walked stays hidden.",
         count: share('drawings that fill in as you walk', 'drawings on the built map', 'mabel'),
-        notInGame: null,
+        notInGame: [],
         fields: ['layer.exploredWhen'],
     },
     {
@@ -259,7 +259,7 @@ export const MAP_GROUND = [
         subgroup: 'live',
         says: "A secret room isn't drawn until you find it.",
         count: share('secret rooms held back until found', 'secret rooms of the game', 'game'),
-        notInGame: 'the game has no hidden rooms',
+        notInGame: ['noHiddenRooms'],
         fields: ['layer.secretWhen'],
     },
     {
@@ -269,7 +269,7 @@ export const MAP_GROUND = [
         subgroup: 'live',
         says: "You can see which rooms you haven't been in, and how many.",
         count: share('rooms on the list', 'rooms on the built map', 'mabel'),
-        notInGame: 'the game keeps no record of rooms walked, or has none to miss',
+        notInGame: ['noRoomRecord'],
         fields: ['collectible.mapCell'],
     },
 ] as const satisfies readonly FullFeatureDef[];
