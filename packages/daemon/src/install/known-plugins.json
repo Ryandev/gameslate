@@ -3200,14 +3200,14 @@
         {
             "id": "snes",
             "repo": "mabelguide/mabelguide-snes",
-            "version": "0.10.0",
-            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.10.0/snes-0.10.0.zip",
-            "sha256": "636967af8a05bb297224984d3262a0b92354fea1031d43d55558607395916a60",
+            "version": "0.11.0",
+            "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.11.0/snes-0.11.0.zip",
+            "sha256": "749a9a785ea99f12127a9a67f312a24368af2533c719caee849aff9c8b5f0000",
             "manifest": {
                 "id": "snes",
                 "name": "Super Nintendo",
                 "author": "Ryandev",
-                "version": "0.10.0",
+                "version": "0.11.0",
                 "sdkApi": 5,
                 "minSdk": "0.65.0",
                 "credits": [
@@ -3479,7 +3479,7 @@
                     },
                     {
                         "id": "secret-of-mana",
-                        "mapsSince": "0.10.0",
+                        "mapsSince": "0.11.0",
                         "title": "Secret of Mana",
                         "aliases": [
                             "som",
@@ -3516,11 +3516,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "0ffa764aa6dd41e99fdfae3504b4057ad4397b15a8f694b53afa0ffb5df46a3d"
+                    "sha256": "8722f27ddc906ea075c65da40d06af87ad616e9baeb5b11b4da5b2f63d28563e"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "8cd7b31a065f69619e85874ba001176e0f23061535d63cb971181ba33295bee1"
+                    "sha256": "bc6c2da71d55f209fa6bdf2d97a79ec6cb5e712a2c21e1920752d95e40351d50"
                 }
             }
         },

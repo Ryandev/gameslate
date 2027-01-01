@@ -74,9 +74,9 @@
     {
       "id": "snes",
       "repo": "mabelguide/mabelguide-snes",
-      "version": "0.10.0",
-      "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.10.0/snes-0.10.0.zip",
-      "sha256": "636967af8a05bb297224984d3262a0b92354fea1031d43d55558607395916a60"
+      "version": "0.11.0",
+      "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.11.0/snes-0.11.0.zip",
+      "sha256": "749a9a785ea99f12127a9a67f312a24368af2533c719caee849aff9c8b5f0000"
     },
     {
       "id": "timesplitters-2",
