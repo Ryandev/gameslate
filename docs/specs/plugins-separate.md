@@ -621,9 +621,10 @@ in the order of #1434 (specs, then small PRs; the signed list's code last).
   keeps working, and a new Mabel still offers its pin (SETTINGS-95). Nothing installs a lower version (but
   PLUGINS-99). A newer version found by a check follows the rules of a plugin added by link: it installs
   by itself when none of its games runs and it asks for nothing new, and waits for the player's yes when
-  it asks for more. The day's wait of PLUGINS-101 is not built; when it is, it must not apply to the first
-  check after an install the player made themselves, who has just said yes: that check takes the newest
-  at once (the lead session, 2027-01-01).
+  it asks for more, after PLUGINS-101's day. The day's wait does not apply to the first
+  check after an install the player made themselves (Add, Install or the Update button), who has just said
+  yes: that check takes the newest at once (the lead session, 2027-01-01). A check that failed does not use
+  it up. It is kept in `plugin-player-installs.json`, a file of its own, never a field of `installed.json`.
 - _PLUGINS-99 (not built: #1434) **Taking a release back.** The index may list withdrawn versions, or zip hashes,
   of a plugin. An installed one is not loaded and is replaced by the pin, even a lower one, and a check never
   offers it. This is the one exception to PLUGINS-98's "nothing lower", so a version number set too high cannot
@@ -635,11 +636,14 @@ in the order of #1434 (specs, then small PRs; the signed list's code last).
   plugin's or a server's text. A newer zip is **downloaded at the check** and installed when no game of it runs
   (asked again right before the swap, on every path); it is not downloaded when the game stops, for an author's
   own host would learn when that was._
-- _PLUGINS-101 (not built: #1434) **An update waits a day before it installs by itself.** A check about a day
+- **PLUGINS-101** **An update waits a day before it installs by itself.** A check about a day
   later must still name the same zip sha256; another sha256 starts the wait again. One "first seen" time
-  is kept in the pending record. The Update button installs at once. An update that asks for anything new
-  (a permission, memory, downloads: SETTINGS-95's difference) always waits for the player's yes and
-  names it._
+  is kept in the pending record (with a mark that a check a day on named the same zip again: only a check
+  sets it, so the minute's pass never installs on a stale record, but a game that ends after the day's
+  check lets it install then). A first-seen time ahead of the clock starts the wait again. The Update button
+  installs at once. An update that asks for anything new (a permission, memory, downloads: SETTINGS-95's
+  difference) always waits for the player's yes and names it. (Built: `install/update-check.ts`,
+  `installer.ts`; `install/update-wait.test.ts`. The card does not yet say "installs tomorrow".)
 - _PLUGINS-102 (not built: #1434) **Windows too.** UPDATES-17 goes: the packaged build checks as Linux does. The
   Windows PC games keep their hand-made list (WINGAME-01, 02): a plugin with a game on it (today only
   `shipofharkinian`) stays at the version this Mabel pins on Windows, its card says its updates come with Mabel,

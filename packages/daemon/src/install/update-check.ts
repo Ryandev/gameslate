@@ -29,9 +29,32 @@ const failureKindOf = (e: unknown): CheckFailureKind => {
     return 'unreadable';
 };
 
+/** How long an update that asks for nothing new waits before it installs by itself (PLUGINS-101). */
+export const UPDATE_WAIT_MS = 24 * 60 * 60 * 1000;
+
 export interface CheckedEntry {
     entry: InstalledPlugin;
     failure: CheckFailureKind | null;
+}
+
+/** The day's wait of a zip just named by a check (PLUGINS-101): counted from the first check that
+ * named this sha256, and out once a check a day or more later names it again. Another sha256 starts
+ * it again; a first-seen time ahead of the clock does too. The first check after the player's own
+ * install has no wait (PLUGINS-98). */
+function waitOf(
+    entry: InstalledPlugin,
+    sha256: string,
+    now: number,
+    takeAtOnce: boolean,
+): { firstSeenAt: number; waitedOut: boolean } {
+    const before = entry.pending;
+    const same = before?.bundle.sha256 === sha256 ? before : null;
+    const seen = same?.firstSeenAt ?? null;
+    const firstSeenAt = seen !== null && seen <= now ? seen : now;
+    return {
+        firstSeenAt,
+        waitedOut: takeAtOnce || same?.waitedOut === true || now - firstSeenAt >= UPDATE_WAIT_MS,
+    };
 }
 
 /** Re-reads a plugin's manifest: the record to save, with the newer version it names waiting
@@ -40,10 +63,18 @@ export interface CheckedEntry {
  * and the zip's address are made from the index, on GitHub's hosts only, whatever the record or
  * the manifest holds (PLUGINS-97). */
 export async function checkedEntry(
-    deps: { fetch: FetchFn; fileGrants: Pick<FileGrants, 'getUnaccepted'> },
+    deps: { fetch: FetchFn; fileGrants: Pick<FileGrants, 'getUnaccepted'>; now: () => number },
     id: string,
     entry: InstalledPlugin,
-    index?: KnownEntry,
+    {
+        index,
+        takeAtOnce = false,
+    }: {
+        /** the index's entry of an index plugin */
+        index?: KnownEntry;
+        /** the player installed this plugin themselves and it has not been checked yet (PLUGINS-98) */
+        takeAtOnce?: boolean;
+    } = {},
 ): Promise<CheckedEntry> {
     const url = index ? latestManifestUrl(index.repo) : entry.url;
     try {
@@ -66,7 +97,14 @@ export async function checkedEntry(
         return {
             entry: {
                 ...entry,
-                pending: newer ? { manifest, bundle, wants } : null,
+                pending: newer
+                    ? {
+                          manifest,
+                          bundle,
+                          wants,
+                          ...waitOf(entry, bundle.sha256, deps.now(), takeAtOnce),
+                      }
+                    : null,
                 checkError: failed ? entry.checkError : null,
             },
             failure: null,
