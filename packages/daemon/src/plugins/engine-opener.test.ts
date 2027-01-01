@@ -459,11 +459,42 @@ describe('a plugin that fails to open tells the player (PLUGINLOAD-08)', () => {
         await tryOnce();
         expect(h.rig.notices).toEqual([]);
         await tryOnce();
+        expect(h.rig.notices).toEqual([expect.stringContaining('demo')]);
         await tryOnce();
         await tryOnce();
-        expect(h.rig.notices).toHaveLength(1);
-        expect(h.rig.notices[0]).toContain('demo');
         expect(h.rig.lines.filter(l => l.includes('could not be opened'))).toHaveLength(1);
+    });
+
+    it('PLUGINLOAD-08: the notice is said again at each failure from the third, so a line that replaced it comes back', async () => {
+        const { h, tryOnce } = await failing();
+        for (let i = 0; i < 5; i++) await tryOnce();
+        expect(h.rig.notices).toHaveLength(3);
+        expect(new Set(h.rig.notices).size).toBe(1);
+    });
+
+    it('PLUGINLOAD-08: a good update takes back the notice its old file caused', async () => {
+        const { h, original, tryOnce } = await failing();
+        for (let i = 0; i < 3; i++) await tryOnce();
+        const manifestFile = path.join(h.dir, 'manifest.json');
+        const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+        const updated = `${original}// updated\n`;
+        fs.writeFileSync(path.join(h.dir, 'live.js'), updated);
+        manifest.code.sha256 = createHash('sha256').update(updated).digest('hex');
+        manifest.version = '1.0.1';
+        fs.writeFileSync(manifestFile, JSON.stringify(manifest));
+        const next = await loadRigPlugins(h.root);
+        h.setLoaded(next);
+        expect((await h.opener.open('demo')).success).toBe(true);
+        expect(h.rig.notices).toEqual([expect.stringContaining('demo'), null]);
+    });
+
+    it('PLUGINLOAD-08: a plugin removed after its failures takes its notice back', async () => {
+        const { h, tryOnce } = await failing();
+        for (let i = 0; i < 3; i++) await tryOnce();
+        const empty = await loadRigPlugins(newRigRoot());
+        h.setLoaded(empty);
+        h.opener.reloaded(empty);
+        expect(h.rig.notices).toEqual([expect.stringContaining('demo'), null]);
     });
 
     it('PLUGINLOAD-08: the notice is taken back when the plugin opens again', async () => {
