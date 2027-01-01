@@ -1,6 +1,6 @@
 import { Worker } from 'node:worker_threads';
-import { newStatusBuffer, writeStatus, type TrayCommands } from './menu.js';
-import { WM_CLOSE, WM_PAIRING_NOT_RESET } from './window.js';
+import { newStatusBuffer, REFUSALS_TOLD, writeStatus, type TrayCommands } from './menu.js';
+import { WM_CLOSE, WM_NOT_RESTARTED, WM_PAIRING_NOT_RESET } from './window.js';
 import { TrayMessageSchema, trayWorkerData, type TrayWorkerData } from './worker.js';
 import { PRODUCT_NAME } from '../brand.js';
 
@@ -51,21 +51,20 @@ export const trayWindowTitle = (port: number) => `${PRODUCT_NAME} on port ${port
 const newWorker = (entryFile: string, data: TrayWorkerData): TrayThread =>
     new Worker(entryFile, { workerData: data });
 
-/* the player said Yes in the tray's box, so the tray shows that it failed (TRAY-13); the reason
- * is in the log already */
-function tellResetFailed(o: TrayOptions, hwnd: bigint | null): void {
+/* what the tray's window says in a box of its own: a Factory reset the player said Yes to that
+ * failed (TRAY-13), or a Restart that was refused (STEAMENTRY-30), by its number. The reason is in
+ * the log already */
+function tell(o: TrayOptions, hwnd: bigint | null, what: string, message: [number, bigint]): void {
     try {
         if (hwnd === null) {
-            o.log("[tray] the tray's window isn't up: it can't say Factory reset failed");
+            o.log(`[tray] the tray's window isn't up: it can't say ${what}`);
             return;
         }
-        if (o.postMessage()(hwnd, WM_PAIRING_NOT_RESET, 0n, 0n)) return;
-        o.log("[tray] Windows didn't pass the tray's window that Factory reset failed");
+        if (o.postMessage()(hwnd, ...message, 0n)) return;
+        o.log(`[tray] Windows didn't pass the tray's window that ${what}`);
     } catch (e) {
         /* Recovered: if the tray cannot be told, it is logged; there is nothing else to notify */
-        o.log(
-            `[tray] ${e instanceof Error ? e.message : String(e)}: the tray can't say Factory reset failed`,
-        );
+        o.log(`[tray] ${e instanceof Error ? e.message : String(e)}: the tray can't say ${what}`);
     }
 }
 
@@ -120,7 +119,16 @@ export function startTray(o: TrayOptions): Tray {
         else if (m.type === 'ready') {
             hwnd = BigInt(m.hwnd);
             if (m.iconShown) o.log(`[tray] ${PRODUCT_NAME} is in the tray`);
-        } else if (o.commands.run(m.command) === 'reset-failed') tellResetFailed(o, hwnd);
+        } else {
+            const outcome = o.commands.run(m.command, why =>
+                tell(o, hwnd, 'Restart was refused', [
+                    WM_NOT_RESTARTED,
+                    BigInt(REFUSALS_TOLD.indexOf(why)),
+                ]),
+            );
+            if (outcome === 'reset-failed')
+                tell(o, hwnd, 'Factory reset failed', [WM_PAIRING_NOT_RESET, 0n]);
+        }
     });
     thread.on('error', e =>
         o.log(

@@ -59,8 +59,7 @@ this file starts it.
 > The popup is the one question, so there is no second "once more" ask; "Keep my Mabel data"
 > is in the popup, ticked, and **no size** is shown (Storage shows sizes). Wherever the criteria
 > below say "card" or "the button Uninstall Mabel…", read that row and its popup; the words
-> they list and the POST they send are unchanged. Restart Mabel is **not built**
-> (SETTINGS-421).
+> they list and the POST they send are unchanged.
 
 ## How it runs on Windows
 

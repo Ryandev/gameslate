@@ -28,4 +28,7 @@ export const linuxDesktop: OsDesktop = {
     },
     elevated: env =>
         process.getuid?.() === 0 || set(env.SUDO_USER) || set(env.SUDO_UID) || set(env.PKEXEC_UID),
+    startsAgain: (env, pid) =>
+        env.MABEL_STARTS_AGAIN === 'unit' && env.SYSTEMD_EXEC_PID === String(pid),
+    startsAgainWhenKilled: true,
 };

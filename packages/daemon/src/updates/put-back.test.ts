@@ -9,6 +9,7 @@ import {
     clearPutBack,
     confirmStart,
     FAILED_DIR,
+    isOnTrial,
     PUT_BACK_FILE,
     TRIAL_FILE,
     type HealthAnswer,
@@ -52,6 +53,14 @@ function world(answers: HealthAnswer[]) {
 }
 
 describe('confirmStart (UPDATES-24)', () => {
+    it('STEAMENTRY-31: a start is on trial from the launcher’s mark until it is confirmed', async () => {
+        expect(isOnTrial(updateDir)).toBe(false);
+        fs.writeFileSync(trial(), '');
+        expect(isOnTrial(updateDir)).toBe(true);
+        expect(await confirmStart(world([{ ok: true }]).opts)).toBe('confirmed');
+        expect(isOnTrial(updateDir)).toBe(false);
+    });
+
     it('UPDATES-24: an ordinary start, with no trial, asks nothing', async () => {
         const w = world([]);
         expect(await confirmStart(w.opts)).toBe('no-trial');

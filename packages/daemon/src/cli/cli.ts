@@ -28,6 +28,9 @@ import { BuildQuestion } from '../plugins/build-question.js';
 import { assetJobFor, PluginControl } from '../plugins/control.js';
 import { listingThread } from '../plugins/listing-thread.js';
 import { endProcess } from './end-process.js';
+import { MabelStop, restartControl } from './stop.js';
+import type { UpdaterOptions } from '../updates/updater.js';
+import { isOnTrial } from '../updates/put-back.js';
 import { coalescedAssetsUpdated } from '../plugins/assets-announcer.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { fileGrantsForgettingFolders } from '../plugins/found-folders.js';
@@ -376,6 +379,9 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
 
     daemon.setPacks(packCatalogOf(plugins, paths));
     daemon.setRegistry(plugins.registry, plugins.registryManifests);
+    const { desktop } = currentOs();
+    let stop: MabelStop | null = null;
+    daemon.restart = restartControl(desktop.startsAgain(process.env, process.pid), () => stop);
     await startOrStop(() => daemon.start());
     announceStart({ port: paths.port, daemon, plugins, firstRun }, line => console.log(line));
 
@@ -419,9 +425,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     const stopTimers = startDaemonTimers(daemon, { direct, own }, control);
 
     let tray: Tray | null = null;
-    const shutdown = async (code = 0) => {
-        /* no uninstall starts once stopping; one started holds off a restart (UNINSTALL-05, 06) */
-        const exitCode = daemon.uninstall.stoppingWith(code);
+    const close = async () => {
         await tray?.stop();
         stopTimers();
         install.routes.stop();
@@ -429,15 +433,28 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         for (const t of updateTimers) clearTimeout(t);
         direct.close();
         await daemon.stop();
-        await endProcess(exitCode, control.looks);
     };
+    const stopping = new MabelStop({
+        offered: daemon.restart.offered,
+        evenKilled: desktop.startsAgainWhenKilled,
+        /* no uninstall starts once stopping; one started holds off a restart (UNINSTALL-05, 06) */
+        uninstall: daemon.uninstall,
+        onTrial: () => TESTER.appDir !== undefined && isOnTrial(path.join(TESTER.appDir, 'update')),
+        looks: control.looks,
+        close,
+        end: status => endProcess(status, control.looks),
+        log: line => console.log(line),
+    });
+    stop = stopping;
     const tester = { ...TESTER, record: install.record };
-    updateTimers.push(...startTesterUpdates(tester, daemon, publicFetchFor, shutdown));
+    /* nothing to await: it ends the process, once it may */
+    const restart: UpdaterOptions['restart'] = wish => void stopping.restartForUpdate(wish);
+    updateTimers.push(...startTesterUpdates(tester, daemon, publicFetchFor, restart));
     tray = startWindowsTray(TESTER.appDir, paths.port, {
         daemon,
         titleOf: gameId => gameTitle(control.manifests(), gameId),
-        shutdown,
+        stop: stopping,
         log: line => console.log(line),
     });
-    for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => void shutdown());
+    for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => stopping.quit());
 }

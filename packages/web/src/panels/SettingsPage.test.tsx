@@ -4,6 +4,7 @@ import { type NetworkAccessResponse, type UpdatesResponse } from '@mabelguide/sd
 import { settingsForKind } from '../ai/ai-settings.js';
 import { emptyUsage } from '../ai/llm-usage.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
+import { heldPc } from '../testing/heldPc.js';
 import { pairingApi } from '../testing/pairing.js';
 import { knownPlugin, pluginsApi, pluginView } from '../testing/plugins.js';
 import { render, spokenText } from '../testing/render.js';
@@ -365,9 +366,23 @@ describe('SettingsPage', () => {
             expect(r.text()).not.toContain('Uninstall Mabel');
         });
 
-        it('SETTINGS-421: there is no Restart Mabel row or button', () => {
-            const r = settings();
+        it('SETTINGS-421: Restart Mabel is the first row where the PC offers it, and waits on the page’s own connection', async () => {
+            const pc = heldPc();
+            const r = settings({ connStatus: 'live' });
             expect(r.text()).not.toMatch(/restart/i);
+            await pc.last('GET /api/restart').answer({ offered: true });
+            expect(dangerRows(r).map(row => row[1])).toEqual([
+                'Restart Mabel',
+                'Factory reset',
+                'Uninstall Mabel',
+            ]);
+            r.click(r.button('Restart Mabel'));
+            r.click(r.button('Restart'));
+            await pc.last('POST /api/restart').answer({ restarting: true });
+            r.rerender(<SettingsPage {...props({ connStatus: 'offline' })} />);
+            expect(r.container.querySelector('[role="dialog"]')).not.toBeNull();
+            r.rerender(<SettingsPage {...props({ connStatus: 'live' })} />);
+            expect(r.container.querySelector('[role="dialog"]')).toBeNull();
         });
 
         it('SETTINGS-422: Factory reset asks once, in the popup, and only its button resets', async () => {

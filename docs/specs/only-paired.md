@@ -69,7 +69,7 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   PC. A device on the network gets the refusal like any other route.
   Not on the list, and so refused to an unpaired device: `POST /api/network` (PAIRING-82), `GET
   /api/disc`, `/api/problems*`, `/api/guides*` and its icons, `/api/plugins`, `/api/maps-built/`,
-  `/api/plugin-notices/`, `/api/updates`, `/api/uninstall`, `/api/packs/`, `/local-assets/`,
+  `/api/plugin-notices/`, `/api/updates`, `/api/uninstall`, `/api/restart`, `/api/packs/`, `/local-assets/`,
   `/registry/`, `/healthz`, and every WebSocket message (`WS_MESSAGE_WHO`: resync, spotlight,
   trail, pin:done, pin:resetGame, pin:custom:upsert, pin:custom:delete).
   Proved by: PAIRING-71's test, and item 1's test.

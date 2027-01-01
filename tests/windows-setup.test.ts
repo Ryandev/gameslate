@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { OPEN_EXIT } from '../packages/daemon/src/config/running-copy.js';
-import { RESTART_TO_UPDATE } from '../packages/daemon/src/updates/tester-updater.js';
+import { RESTART_AFTER_MS, RESTART_STATUS } from '../packages/daemon/src/cli/stop.js';
 import {
     MENU_IDS,
     FACTORY_RESET_FAILED,
@@ -197,7 +197,7 @@ describe('the launcher and the README', () => {
         );
         expect(lines.indexOf('if exist "%HERE%update\\trial" goto starthidden')).toBeLessThan(open);
         /* an opened Mabel's exit is no restart */
-        expect(OPEN_EXIT.opened).not.toBe(RESTART_TO_UPDATE);
+        expect(OPEN_EXIT.opened).not.toBe(RESTART_STATUS);
         /* `open` said what holds the port; the window waits for a key */
         const held = lines.indexOf(':portheld');
         expect(lines.slice(held + 1, held + 4)).toEqual([
@@ -240,6 +240,10 @@ describe('the launcher and the README', () => {
         expect(job.indexOf('windows-tray-check')).toBeGreaterThan(
             job.indexOf('yarn package:windows'),
         );
+    });
+
+    it('STEAMENTRY-31: CI waits before each Restart until Mabel takes one', () => {
+        expect(RESET.RESTART_AFTER_MS).toBe(RESTART_AFTER_MS);
     });
 
     it("TRAY-13: CI's Factory reset check posts the menu's id and reads the daemon's own question and log line", () => {
@@ -353,7 +357,7 @@ describe('the launcher swaps in an update', () => {
         expect(lines[at('"%HERE%app\\Mabel.exe"') + 1]).toBe('set "CODE=%ERRORLEVEL%"');
         /* the code the daemon exits with to hand over a staged build */
         expect(LAUNCHER.split(/\r?\n/)).toContain(
-            `if not "%CODE%"=="${RESTART_TO_UPDATE}" goto stopped`,
+            `if not "%CODE%"=="${RESTART_STATUS}" goto stopped`,
         );
         /* a ( ) block would end at the ")" of a folder named "Mabel-2.4.0 (1)" */
         expect(LAUNCHER).not.toMatch(/\(\s*$/m);

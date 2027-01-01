@@ -18,6 +18,9 @@ Environment=MABEL_WEB_DIR=%h/.local/share/mabel/web
 ExecStart=%h/.local/share/mabel/node/bin/node --max-semi-space-size=4 %h/.local/share/mabel/mabel.mjs daemon
 Restart=on-failure
 RestartSec=3
+# Settings offers "Restart Mabel" only where this line is: Mabel then ends with a status that
+# Restart= above starts again (docs/specs/steam-entry.md, STEAMENTRY-29)
+Environment=MABEL_STARTS_AGAIN=unit
 # 98: the port is held by another program (start-notes.ts PORT_TAKEN_EXIT, LINUXINSTALL-38): a
 # restart can't help, so it stays stopped, with its one plain line in the journal
 RestartPreventExitStatus=98

@@ -1,11 +1,16 @@
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { SettingsIcon } from './SettingsIcons.js';
 
 /** A row of the Danger zone: a button that opens a popup, never a link to a page (SETTINGS-420).
  * Where this device may not do it the row keeps its place and its look, greyed, and a press says
  * who may (SETTINGS-848): `aria-disabled`, not `disabled`, so a finger, a key and a controller all
  * reach the reason. */
-export function DangerRow(props: { title: string; onOpen: () => void; refusal?: string }) {
+export function DangerRow(props: {
+    title: string;
+    icon?: ComponentProps<typeof SettingsIcon>['name'];
+    onOpen: () => void;
+    refusal?: string;
+}) {
     const { refusal } = props;
     const [asked, setAsked] = useState(false);
     return (
@@ -18,7 +23,7 @@ export function DangerRow(props: { title: string; onOpen: () => void; refusal?: 
                 onClick={refusal === undefined ? props.onOpen : () => setAsked(true)}
             >
                 <span className="settings-row-icon">
-                    <SettingsIcon name="uninstall" />
+                    <SettingsIcon name={props.icon ?? 'uninstall'} />
                 </span>
                 <span className="settings-row-title">{props.title}</span>
                 <span className="settings-chevron">

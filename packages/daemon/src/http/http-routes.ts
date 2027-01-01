@@ -25,6 +25,7 @@ import type { UpdateRoutes } from '../updates/update-routes.js';
 import os from 'node:os';
 import type { UninstallRoutes } from '../cli/uninstall.js';
 import { mapsDeleteDepsOf, mapsDeleteRoutes } from './maps-delete-routes.js';
+import { NO_RESTART, restartRoutes, type RestartControl } from './restart-routes.js';
 import { storageRoutes } from './storage-routes.js';
 import {
     certificateRoutes,
@@ -52,6 +53,8 @@ export interface HttpContext {
     updates: UpdateRoutes;
     /** Settings → Uninstall Mabel's routes (docs/specs/uninstall.md) */
     uninstall: Pick<UninstallRoutes, 'routes'>;
+    /** Settings → Restart Mabel: whether it is offered here, and the ask (STEAMENTRY-10) */
+    restart?: RestartControl;
     activeGameId: string | null;
     seq: number;
     /** the game disc the PC reads on Windows, or null elsewhere (DISC-02..05) */
@@ -187,6 +190,7 @@ export function routesFor(ctx: HttpContext): Route[] {
         ...ctx.guides.routes(),
         ...ctx.updates.routes(),
         ...ctx.uninstall.routes(),
+        ...restartRoutes(ctx.restart ?? NO_RESTART),
         ...storageRoutes({ home: os.homedir(), localAssetsDir: ctx.localAssetsDir }),
         ...ctx.network.routes(),
         ...ctx.pairing.routes(),

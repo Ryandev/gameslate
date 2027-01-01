@@ -13,6 +13,7 @@ import { currentOs, monotonicMs, type OsDesktop } from '@mabelguide/sources';
 import { CROSS_ORIGIN, fromOwnPage, isThisComputer } from '../network/access.js';
 import { readRequestBody } from '../config/boundaries.js';
 import type { Route } from '../http/routes.js';
+import { RESTART_STATUS } from './stop.js';
 
 /*
  * Settings → Uninstall Mabel (docs/specs/uninstall.md), from the PC's own page only:
@@ -176,9 +177,12 @@ export class UninstallRoutes {
      * be stopping it (UNINSTALL-05, 06). */
     stoppingWith(code: number): number {
         this.stopping = true;
-        const holding =
-            this.startedAt !== null && this.now() - this.startedAt < UNINSTALL_WINDOW_MS;
-        return holding && code === 75 ? 0 : code;
+        return this.holding() && code === RESTART_STATUS ? 0 : code;
+    }
+
+    /** Whether an uninstall this Mabel started may still be stopping it (UNINSTALL-06). */
+    holding(): boolean {
+        return this.startedAt !== null && this.now() - this.startedAt < UNINSTALL_WINDOW_MS;
     }
 
     routes(): Route[] {

@@ -3,6 +3,7 @@ import {
     FACTORY_RESET_QUESTION as QUESTION_TEXT,
 } from '../pairing/factory-reset-words.js';
 import { PRODUCT_NAME } from '../brand.js';
+import { RESTART_REFUSALS, type RestartRefusal } from '../cli/stop.js';
 
 /*
  * What the Windows tray icon offers (docs/specs/windows-tray.md): the right-click menu, its status
@@ -36,6 +37,24 @@ export const FACTORY_RESET_FAILED = {
     caption: FACTORY_RESET_NAME,
     text: `${PRODUCT_NAME} couldn't be reset: see its log.`,
 } as const;
+
+/** The refusals of a Restart in the order the message to the tray's window counts them by. */
+export const REFUSALS_TOLD: readonly RestartRefusal[] = [
+    'not-offered',
+    'stopping',
+    'uninstalling',
+    'too-soon',
+    'update-trial',
+    'disk-look',
+];
+
+/** What the tray says when Restart was refused (STEAMENTRY-30), or null for a number that is none. */
+export function restartRefusedBox(told: number): { caption: string; text: string } | null {
+    const why = REFUSALS_TOLD[told];
+    return why === undefined
+        ? null
+        : { caption: `Restart ${PRODUCT_NAME}`, text: RESTART_REFUSALS[why] };
+}
 
 /** What a command came to: done, refused as Mabel stops, or a Factory reset that failed,
  * which the player must be told. */
@@ -107,10 +126,10 @@ export function readStatus(buffer: SharedArrayBuffer): string {
 /**
  * The daemon's side of the commands: open the page, factory reset (asked already, in the tray's
  * message box), or stop for a restart or a quit, each at most once (a second Quit while the
- * first stops does nothing). `stop` is the daemon's own shutdown.
+ * first stops does nothing; a Quit while it restarts quits: stop.ts).
  */
 export class TrayCommands {
-    private stopping = false;
+    private stopping: 'restart' | 'quit' | null = null;
 
     constructor(
         private readonly actions: {
@@ -118,14 +137,17 @@ export class TrayCommands {
             /** the PC's own ask for the Connect card (FIRSTRUN-03, 04) */
             connect: () => void;
             factoryReset: () => void;
-            restart: () => void;
+            /** `refused` is told why, when nothing was stopped */
+            restart: (refused: (why: RestartRefusal) => void) => void;
             quit: () => void;
             log: (line: string) => void;
         },
     ) {}
 
-    run(command: TrayCommand): TrayOutcome {
-        if (this.stopping) {
+    /** `refused` is told later when Restart was refused, as the outcome can't say it yet. */
+    run(command: TrayCommand, refused: (why: RestartRefusal) => void = () => {}): TrayOutcome {
+        const quitsInstead = command === 'quit' && this.stopping === 'restart';
+        if (this.stopping !== null && !quitsInstead) {
             this.actions.log(`[tray] ${command}: ${PRODUCT_NAME} is already stopping`);
             return 'stopping';
         }
@@ -140,12 +162,16 @@ export class TrayCommands {
             case 'factory-reset':
                 return this.factoryReset();
             case 'restart':
-                this.stopping = true;
+                this.stopping = 'restart';
                 this.actions.log(`[tray] Restart ${PRODUCT_NAME}`);
-                this.actions.restart();
+                this.actions.restart(why => {
+                    if (this.stopping === 'restart') this.stopping = null;
+                    this.actions.log(`[tray] Restart refused: ${RESTART_REFUSALS[why]}`);
+                    refused(why);
+                });
                 return 'done';
             case 'quit':
-                this.stopping = true;
+                this.stopping = 'quit';
                 this.actions.log(`[tray] Quit ${PRODUCT_NAME}`);
                 this.actions.quit();
                 return 'done';

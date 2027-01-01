@@ -27,6 +27,8 @@ const linuxDesktop: OsDesktop = {
     waitsForFileInUse: false,
     tray: false,
     uninstallsFromPage: false,
+    startsAgain: () => false,
+    startsAgainWhenKilled: true,
     installFolderOf: () => null,
     findInstall: () => ({ install: { kind: 'unsupported' }, uninstaller: null }),
     pathSeparator: '/',

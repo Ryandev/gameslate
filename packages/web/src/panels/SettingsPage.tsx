@@ -266,6 +266,7 @@ export function SettingsPage(props: SettingsPageProps) {
                         now={now}
                         needs={needs}
                         pairing={props.pairing}
+                        connStatus={props.connStatus}
                         awake={awakeOf(props)}
                         busy={busy}
                         onOpenBusy={openBusy}

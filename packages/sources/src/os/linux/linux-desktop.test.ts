@@ -108,3 +108,20 @@ describe('Linux behind Os.desktop', () => {
         });
     });
 });
+
+describe('STEAMENTRY-29: what starts Mabel again on Linux', () => {
+    const unit = { MABEL_STARTS_AGAIN: 'unit', SYSTEMD_EXEC_PID: '812' };
+    it.each<[string, NodeJS.ProcessEnv, boolean]>([
+        ['our unit, which systemd says this process is', unit, true],
+        ['a unit installed before the line', { SYSTEMD_EXEC_PID: '812' }, false],
+        ['started by hand where the line is set', { MABEL_STARTS_AGAIN: 'unit' }, false],
+        ['a child that inherited both', { ...unit, SYSTEMD_EXEC_PID: '811' }, false],
+        ['nothing', {}, false],
+    ])('STEAMENTRY-29: %s', (_what, env, again) => {
+        expect(linuxDesktop.startsAgain(env, 812)).toBe(again);
+    });
+
+    it('STEAMENTRY-29: systemd starts a killed one again too', () => {
+        expect(linuxDesktop.startsAgainWhenKilled).toBe(true);
+    });
+});

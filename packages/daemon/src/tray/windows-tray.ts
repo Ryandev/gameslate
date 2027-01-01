@@ -6,7 +6,7 @@ import { besideBundle } from '../attach/own-readers.js';
 import { startTray, type Tray } from './tray.js';
 import { statusLine, TrayCommands } from './menu.js';
 import { bindPostMessage } from './user32.js';
-import { RESTART_TO_UPDATE } from '../updates/tester-updater.js';
+import type { MabelStop } from '../cli/stop.js';
 import type { MabelDaemon } from '../server.js';
 import type { Pairing } from '../pairing/pairing.js';
 import type { ConnectPhone } from '../pairing/connect-phone.js';
@@ -47,8 +47,8 @@ export interface TrayHooks {
     opening: Host;
     /** the game's display name */
     titleOf: (gameId: string) => string;
-    /** the daemon's own shutdown, with the exit code Mabel.cmd reads */
-    shutdown: (code: number) => Promise<void>;
+    /** the daemon's own stop, whose status Mabel.cmd reads */
+    stop: Pick<MabelStop, 'restart' | 'quit'>;
     log: (line: string) => void;
 }
 
@@ -102,14 +102,19 @@ export function trayCommands(port: number, hooks: TrayHooks): TrayCommands {
             /* written: from here the reset stands, whatever the opening does */
             void openAfterReset(port, hooks);
         },
-        restart: () => void hooks.shutdown(RESTART_TO_UPDATE),
-        quit: () => void hooks.shutdown(0),
+        restart: refused => {
+            /* nothing to await: a refusal is told, and a restart ends the process */
+            void hooks.stop.restart().then(why => {
+                if (why !== null) refused(why);
+            });
+        },
+        quit: () => hooks.stop.quit(),
         log: hooks.log,
     });
 }
 
 /** The tray icon, in the tester's build on Windows only (`appDir` is set by Mabel.cmd, which
- * starts Mabel again when it exits with RESTART_TO_UPDATE: Restart relies on it). */
+ * starts Mabel again when it exits with RESTART_STATUS: Restart relies on it). */
 export function startWindowsTray(
     appDir: string | undefined,
     port: number,

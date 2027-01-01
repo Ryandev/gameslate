@@ -57,6 +57,7 @@ import { GuideRoutes } from './guides/guide-routes.js';
 import type { DaemonOptions } from './daemon-options.js';
 import type { ProblemRoutes } from './problems/problem-routes.js';
 import { UpdateRoutes } from './updates/update-routes.js';
+import { NO_RESTART, type RestartControl } from './http/restart-routes.js';
 import { daemonUninstall, type UninstallRoutes } from './cli/uninstall.js';
 
 export type { DaemonOptions } from './daemon-options.js';
@@ -120,6 +121,8 @@ export class MabelDaemon {
     updates = new UpdateRoutes(null);
     /** Settings → Uninstall Mabel (docs/specs/uninstall.md, its exit code hold UNINSTALL-06) */
     readonly uninstall: UninstallRoutes;
+    /** the stop's restart, given by the command that runs the daemon (cli.ts) */
+    restart: RestartControl = NO_RESTART;
     private readonly viewsSchedule: ViewsSchedule = unsentViewsSchedule();
     private heartbeatTimer: NodeJS.Timeout | null = null;
     private clients = new Set<WebSocket>();
@@ -372,6 +375,7 @@ export class MabelDaemon {
             guides: this.guides,
             updates: this.updates,
             uninstall: this.uninstall,
+            restart: this.restart,
             activeGameId: this.live.activeGameId,
             seq: this.live.seq,
             disc: this.discStatus,

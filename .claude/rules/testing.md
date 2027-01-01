@@ -262,6 +262,11 @@ see if the code were wrong.
   source. Keep awake was fixed three times for the newest Safari; the iPad was on 16.7, where a Home Screen page is
   granted the lock and sleeps all the same (#838, 2026-12-28).
 - **A wait is tested with an event longer than the wait,** or one counted from the wrong moment passes (2026-12-28).
+- **A claim taken before a wait is seen by everyone else during it:** ask a second time while the first waits, and
+  refuse the first. Restart's claim told a press "already stopping" and ended an update's wait for good (#1350, 2027-01-01).
+- **What a page asks once as it connects is right from the server's first answer:** an open page is back before
+  Mabel has finished starting. Restart's row would have been gone after every restart, and only reading the start's
+  order showed it; the check in the browser now looks for the row after the restart (#1350, 2027-01-01).
 - **Something shared is broken by another caller too,** not only by the one under test: a pack's views switched
   off the sandbox its session read through, and nothing said so (2026-12-28).
 - **A field the sdk makes optional is sent once through the launch wrapper's road too:** a boss may have no position, and the daemon's own check of what

@@ -36,7 +36,7 @@ const reasonOf = async (res: Response): Promise<string> => {
 };
 
 /** Only ever the PC the page came from: no other address type-checks. */
-type PairingUrl = `/api/pairing${string}`;
+type PairingUrl = `/api/pairing${string}` | '/api/restart';
 
 /** The PC's answer: a GET, or a POST with `body`. Throws the PC's refusal in its own words, or a
  * NoAnswerError. */

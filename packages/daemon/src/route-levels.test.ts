@@ -26,6 +26,7 @@ import { ONLY_PAIRED, ONLY_PC, refusalFor } from './pairing/pairing.js';
 import { ProblemLog } from './problems/problem-log.js';
 import { ProblemRoutes } from './problems/problem-routes.js';
 import type { Route, Who } from './http/routes.js';
+import { NO_RESTART } from './http/restart-routes.js';
 import { noPairing } from './testing/pairing.js';
 import { emptyPluginControl } from './testing/plugin-control.js';
 import { UninstallRoutes } from './cli/uninstall.js';
@@ -81,6 +82,7 @@ function fullContext(): HttpContext {
             start: () => Promise.reject(new Error('not run in this test')),
             log: () => {},
         }),
+        restart: NO_RESTART,
         activeGameId: null,
         seq: 0,
         disc: () => null,
@@ -193,6 +195,9 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/updates/accept': 'paired',
             'GET /api/uninstall': 'paired',
             'POST /api/uninstall': 'pc',
+            /* STEAMENTRY-10: which row a device draws; the primary device or the PC restarts */
+            'GET /api/restart': 'paired',
+            'POST /api/restart': 'primary',
             'GET /api/storage': 'paired',
             /* SETTINGS-690: removes a game's built maps, as starting a build is for the paired */
             'POST /api/maps/delete': 'paired',

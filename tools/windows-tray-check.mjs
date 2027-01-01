@@ -19,7 +19,12 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { checkOwnExe } from './windows-smoke.mjs';
 import { bindUser32, ICON_ID, listenersOn } from './windows-tray-user32.mjs';
-import { checkExit, checkResetPairing, checkResetPairingFails } from './windows-tray-steps.mjs';
+import {
+    checkExit,
+    checkResetPairing,
+    checkResetPairingFails,
+    RESTART_AFTER_MS,
+} from './windows-tray-steps.mjs';
 
 const TRAY_CLASS = 'MabelTray';
 /* room for a loaded runner: a cold start loads every plugin into its sandbox */
@@ -322,6 +327,8 @@ async function chooseRestartInMenu(u, hwnd) {
 
 async function checkRestart({ u, title, port }, hwnd, how) {
     const before = u.pidOf(hwnd).pid;
+    /* a restart in Mabel's first seconds is refused, with a message box (STEAMENTRY-31) */
+    await new Promise(r => setTimeout(r, RESTART_AFTER_MS + 1_000));
     if (how === 'menu') await chooseRestartInMenu(u, hwnd);
     else u.post(hwnd, WM_COMMAND, BigInt(MENU_IDS.restart), 0n);
     const next = await waitFor('a new tray window after Restart', () => {

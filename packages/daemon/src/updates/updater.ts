@@ -1,6 +1,7 @@
 import createDebug from 'debug';
 import { isDiskError } from './disk-error.js';
 import { compareVersions, guard, type UpdateStatus, type UpdaterView } from '@mabelguide/sdk';
+import type { UpdateWish } from '../cli/stop.js';
 import type { FetchFn } from '../install/fetch-plugin.js';
 import {
     fetchReleaseFile,
@@ -71,8 +72,9 @@ export interface UpdaterOptions {
     /** wall clock, ms since the epoch */
     now: () => number;
     isGameRead: () => boolean;
-    /** stops the daemon with exit code 75, for the launcher to swap the builds */
-    restart: () => void;
+    /** stops the daemon with exit code 75, for the launcher to swap the builds, once it may: until
+     * then `wish` says at each try whether this build is still to be installed */
+    restart: (wish: () => UpdateWish) => void;
 }
 
 /** How a check treats what it finds: `look` stages nothing (the switch is off), `auto` stages
@@ -255,14 +257,14 @@ export class Updater {
     /** Install now (UPDATES-15): the staged build, or what a check stages first. */
     async installNow(): Promise<void> {
         if (!this.state.staged) await this.check('install');
-        if (this.state.staged) this.handOver();
+        if (this.state.staged) this.handOver('asked');
     }
 
     /** The tester's yes to one release, which installs it. No build holds a plugin now, so no
      * release waits for a yes (PLUGINS-71); the route stays until the page's button goes. */
     async accept(manifestSha256: string): Promise<void> {
         await this.check('install');
-        if (this.state.staged?.manifestSha256 === manifestSha256) this.handOver();
+        if (this.state.staged?.manifestSha256 === manifestSha256) this.handOver('asked');
     }
 
     /** Every minute: the switch's checks, and the install once no game is being read. */
@@ -275,7 +277,7 @@ export class Updater {
         }
         const staged = this.state.staged;
         if (staged && this.state.handedOver !== staged.manifestSha256 && !this.opts.isGameRead())
-            this.handOver();
+            this.handOver('by-itself');
     }
 
     /* once each run, then daily; a check that couldn't finish, hourly */
@@ -286,7 +288,8 @@ export class Updater {
         return now - last >= wait;
     }
 
-    private handOver(): void {
+    /* `asked`: the tester pressed Install now, which a game being read doesn't hold up */
+    private handOver(how: 'asked' | 'by-itself'): void {
         const staged = this.state.staged;
         if (!staged) return;
         try {
@@ -297,7 +300,11 @@ export class Updater {
             throw e;
         }
         log('handing %s to the launcher', staged.version);
-        this.opts.restart();
+        this.opts.restart(() => {
+            /* turned off, or a newer build staged since: that one is handed over by itself */
+            if (this.state.handedOver !== staged.manifestSha256) return 'drop';
+            return how === 'by-itself' && this.opts.isGameRead() ? 'wait' : 'go';
+        });
     }
 
     /* one check at a time: a second caller waits for the running one; Install now and a yes

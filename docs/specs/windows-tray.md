@@ -102,7 +102,9 @@ the browser page stays the only real UI. The tray is a way in, and a way to rest
   game"; it is at most a second old when the menu opens.
 - **TRAY-05** **Restart Mabel** stops Mabel as Quit does and starts it again from the same
   folder: it finds the game again and loads the plugins again, on the same port, with one
-  Mabel running after it, never two. A second Restart or Quit while it stops does nothing.
+  Mabel running after it, never two. A second Restart while it stops does nothing, and a Quit then
+  quits (STEAMENTRY-30). A Restart that can't be now is refused in a message box that says why
+  (STEAMENTRY-31).
 - **TRAY-06** **Quit Mabel** stops Mabel with the same shutdown as before the tray (its
   readers, timers and server stopped), takes the icon out of the tray, and leaves no Mabel
   process running. Mabel stopping any other way (a crash, a stop before the tray is up) still

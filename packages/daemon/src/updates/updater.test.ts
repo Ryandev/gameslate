@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { UpdateWish } from '../cli/stop.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeFetch, type FakeRoute } from '../testing/plugin-release.js';
 import {
@@ -43,6 +44,8 @@ function setup(
     const clock = { now: START };
     const game = { read: false };
     const restarts: number[] = [];
+    /* what the last hand-over says when it is asked again */
+    const handed = { wish: (): UpdateWish => 'drop' };
     /* what went through the zip's fetch, which has the long timeout */
     const zipFetches: string[] = [];
     /* runs as the zip's download starts */
@@ -61,7 +64,10 @@ function setup(
             },
             now: () => clock.now,
             isGameRead: () => game.read,
-            restart: () => restarts.push(clock.now),
+            restart: wish => {
+                restarts.push(clock.now);
+                handed.wish = wish;
+            },
         });
     /* the switch turned off by the tester: what Check now does then (UPDATES-09) */
     const makeOff = (floor: { serial: number; sha256: string } | null = opts.floor ?? null) => {
@@ -90,6 +96,7 @@ function setup(
         clock,
         game,
         restarts,
+        handed,
         zipFetches,
         onZip,
         make,
@@ -895,6 +902,42 @@ describe('Updater: installing', () => {
         expect(s.restarts).toHaveLength(1);
         await again.installNow();
         expect(s.restarts).toHaveLength(2);
+    });
+
+    it('UPDATES-15: a hand-over that waits is asked again: not while a game is read, and no more once updates are off', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        await checkAfterStart(s, updater);
+        expect(s.handed.wish()).toBe('go');
+        s.game.read = true;
+        expect(s.handed.wish()).toBe('wait');
+        updater.setOn(false);
+        expect(s.handed.wish()).toBe('drop');
+        s.game.read = false;
+        expect(s.handed.wish()).toBe('drop');
+    });
+
+    it('UPDATES-15: a hand-over that waits ends when a newer build is staged in its place, which is handed over itself', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        await checkAfterStart(s, updater);
+        const first = s.handed.wish;
+        s.publish(testerRelease('2.4.1'));
+        await updater.checkNow();
+        expect(first()).toBe('drop');
+        await updater.tick();
+        expect(s.restarts).toHaveLength(2);
+        expect(s.handed.wish()).toBe('go');
+    });
+
+    it('UPDATES-15: Install now that waits goes ahead while a game is read, until updates are turned off', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        await updater.installNow();
+        expect(s.handed.wish()).toBe('go');
+        updater.setOn(false);
+        expect(s.handed.wish()).toBe('drop');
     });
 
     it('UPDATES-15: Install now installs while a game is read, checking and staging first', async () => {

@@ -1,3 +1,4 @@
+export const RESTART_AFTER_MS: number;
 export const RESET_MENU_ID: number;
 export const RESET_CAPTION: string;
 export const RESET_TEXT: string;

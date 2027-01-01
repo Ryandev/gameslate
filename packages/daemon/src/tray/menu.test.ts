@@ -95,14 +95,17 @@ describe('TrayCommands', () => {
         expect(second.did).toEqual(['[tray] Restart Mabel', 'restart']);
     });
 
-    it('TRAY-05, TRAY-06: once stopping, a second Restart or Quit does nothing (one stop, one start)', () => {
+    it('TRAY-05, TRAY-06: once stopping, a second Restart or Quit does nothing, but a Quit while it restarts quits', () => {
         const { commands, did } = commandsWith();
         commands.run('restart');
         commands.run('restart');
         commands.run('quit');
+        commands.run('quit');
+        commands.run('restart');
         commands.run('open');
         expect(did.filter(d => d === 'restart' || d === 'quit' || d === 'open')).toEqual([
             'restart',
+            'quit',
         ]);
         expect(did.at(-1)).toBe('[tray] open: Mabel is already stopping');
     });

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { RESTART_TO_UPDATE } from '../updates/tester-updater.js';
+import { RESTART_STATUS } from './stop.js';
 import { ListingLooks, type ListingDisk } from '../plugins/listing-looks.js';
 import type { LookAsk, LookFound } from '../plugins/listing-look.js';
 import { posixHost } from '../game-folders/folder-host.js';
@@ -31,8 +31,13 @@ describe('SETTINGS-891: the daemon ends even when a look at the disk is held', (
         void looks.current(() => NOTHING);
         const exit = vi.fn();
         const forceExit = vi.fn();
-        await endProcess(RESTART_TO_UPDATE, looks, { exit, forceExit, log: () => {}, ...clock() });
-        expect(forceExit).toHaveBeenCalledExactlyOnceWith(RESTART_TO_UPDATE);
+        await endProcess(() => RESTART_STATUS, looks, {
+            exit,
+            forceExit,
+            log: () => {},
+            ...clock(),
+        });
+        expect(forceExit).toHaveBeenCalledExactlyOnceWith(RESTART_STATUS);
         expect(exit).not.toHaveBeenCalled();
     });
 
@@ -43,7 +48,7 @@ describe('SETTINGS-891: the daemon ends even when a look at the disk is held', (
         const exit = vi.fn();
         const forceExit = vi.fn();
         await endProcess(
-            RESTART_TO_UPDATE,
+            () => RESTART_STATUS,
             { held: () => held },
             {
                 exit,
@@ -57,14 +62,14 @@ describe('SETTINGS-891: the daemon ends even when a look at the disk is held', (
                 },
             },
         );
-        expect(exit).toHaveBeenCalledExactlyOnceWith(RESTART_TO_UPDATE);
+        expect(exit).toHaveBeenCalledExactlyOnceWith(RESTART_STATUS);
         expect(forceExit).not.toHaveBeenCalled();
     });
 
     it('SETTINGS-891: the wait is no longer than the grace', async () => {
         const c = clock();
         await endProcess(
-            0,
+            () => 0,
             { held: () => true },
             {
                 exit: vi.fn(),
@@ -81,7 +86,7 @@ describe('SETTINGS-891: the daemon ends even when a look at the disk is held', (
         /* never answered: the look stays held for the test */
         void looks.current(() => NOTHING);
         const log = vi.fn();
-        await endProcess(0, looks, { exit: vi.fn(), forceExit: vi.fn(), log, ...clock() });
+        await endProcess(() => 0, looks, { exit: vi.fn(), forceExit: vi.fn(), log, ...clock() });
         expect(log).toHaveBeenCalledOnce();
     });
 
@@ -90,7 +95,7 @@ describe('SETTINGS-891: the daemon ends even when a look at the disk is held', (
         const exit = vi.fn();
         const forceExit = vi.fn();
         const c = clock();
-        await endProcess(0, looks, { exit, forceExit, log: () => {}, ...c });
+        await endProcess(() => 0, looks, { exit, forceExit, log: () => {}, ...c });
         expect(exit).toHaveBeenCalledExactlyOnceWith(0);
         expect(forceExit).not.toHaveBeenCalled();
         expect(c.now()).toBe(0);
@@ -98,7 +103,7 @@ describe('SETTINGS-891: the daemon ends even when a look at the disk is held', (
 
     it('SETTINGS-891: the daemon ends its shutdown through it, with its own looks', () => {
         const source = fs.readFileSync(path.join(import.meta.dirname, 'cli.ts'), 'utf8');
-        expect(source).toMatch(/await endProcess\(exitCode, control\.looks\)/);
-        expect(source).not.toMatch(/daemon\.stop\(\);\s*process\.exit\(exitCode\)/);
+        expect(source).toMatch(/end: status => endProcess\(status, control\.looks\)/);
+        expect(source).not.toMatch(/daemon\.stop\(\);\s*process\.exit\(/);
     });
 });

@@ -1139,6 +1139,8 @@ PAIRING-21):
   | `POST /api/build-question` (whom the player said Not now to, FIRSTRUN-12; read in `GET /api/plugins`) | paired |
   | `POST /api/first-boot` (PAIRING-65), `POST /api/connect-card`, `POST /api/connect` (FIRSTRUN-04, 05): each a POST the PC alone may make, because answering clears what it tells | PC |
   | `POST /api/uninstall` (UNINSTALL-) | PC |
+  | `GET /api/restart` (STEAMENTRY-29) | paired |
+  | `POST /api/restart` (STEAMENTRY-10) | primary (PAIRING-60) |
   | `GET /api/problems/messages` (a plugin's own words, REPORTS-26) | PC |
 - **PAIRING-43** Every route and every WebSocket message says who may use it (anyone, paired,
   primary, or the PC), and the daemon refuses the rest on the route it matched, before the route runs: a

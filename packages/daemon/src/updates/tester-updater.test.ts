@@ -13,7 +13,6 @@ import {
     testerRelease,
 } from '../testing/tester-release.js';
 import {
-    RESTART_TO_UPDATE,
     SMALL_FETCH_TIMEOUT_MS,
     startTesterUpdates,
     ZIP_FETCH_TIMEOUT_MS,
@@ -46,7 +45,7 @@ describe('startTesterUpdates', () => {
         timeouts.push(ms);
         return fakeFetch(new Map()).fetch;
     };
-    const shutdown = () => Promise.resolve();
+    const restart = () => {};
 
     it('UPDATES-08: no updater unless Mabel.cmd named the folder', () => {
         const daemon = fakeDaemon();
@@ -55,7 +54,7 @@ describe('startTesterUpdates', () => {
                 { appDir: undefined, installed: '2.3.0', record: recordOf() },
                 daemon,
                 fetchFor,
-                shutdown,
+                restart,
             ),
         ).toEqual([]);
         expect(daemon.updates.view()).toEqual({
@@ -71,7 +70,7 @@ describe('startTesterUpdates', () => {
             { appDir: tmp, installed: '2.3.0', record: recordOf() },
             daemon,
             fetchFor,
-            shutdown,
+            restart,
         );
         expect(timers).toHaveLength(1);
         for (const t of timers) clearInterval(t);
@@ -86,7 +85,7 @@ describe('startTesterUpdates', () => {
                 { appDir: '', installed: '2.3.0', record: recordOf() },
                 fakeDaemon(),
                 fetchFor,
-                shutdown,
+                restart,
             ),
         ).toThrow(/MABEL_APP_DIR must be/);
         expect(() =>
@@ -94,7 +93,7 @@ describe('startTesterUpdates', () => {
                 { appDir: tmp, installed: 'dev', record: recordOf() },
                 fakeDaemon(),
                 fetchFor,
-                shutdown,
+                restart,
             ),
         ).toThrow(/needs a release version, not "dev"/);
     });
@@ -103,7 +102,7 @@ describe('startTesterUpdates', () => {
 describe('startTesterUpdates, wired to the daemon and the launcher', () => {
     afterEach(() => vi.useRealTimers());
 
-    it('UPDATES-15, UPDATES-16: the routes are the updater’s, it waits while the daemon reads a game, then exits with the launcher’s code', async () => {
+    it('UPDATES-15, UPDATES-16: the routes are the updater’s, it waits while the daemon reads a game, then asks for the restart', async () => {
         vi.useFakeTimers({ now: Date.parse('2026-12-17T12:00:00Z') });
         writeUpdateState(path.join(tmp, 'update'), { ...FIRST_STATE, on: true });
         const root = newKey();
@@ -118,15 +117,12 @@ describe('startTesterUpdates, wired to the daemon and the launcher', () => {
         });
         const game = { id: 'a-game' as string | null };
         const daemon = fakeDaemon(game);
-        const codes: number[] = [];
+        const restart = vi.fn();
         const timers = startTesterUpdates(
             { appDir: tmp, installed: '2.3.0', rootKey: root.publicKey, record: recordOf() },
             daemon,
             () => fakeFetch(routes).fetch,
-            code => {
-                codes.push(code);
-                return Promise.resolve();
-            },
+            restart,
         );
         try {
             expect(daemon.updates.view()).toMatchObject({
@@ -135,10 +131,10 @@ describe('startTesterUpdates, wired to the daemon and the launcher', () => {
             });
             await vi.advanceTimersByTimeAsync(FIRST_CHECK_AFTER_MS + 60 * 1000);
             expect(daemon.updates.view()).toMatchObject({ status: { kind: 'ready' } });
-            expect(codes).toEqual([]);
+            expect(restart).not.toHaveBeenCalled();
             game.id = null;
             await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
-            expect(codes).toEqual([RESTART_TO_UPDATE]);
+            expect(restart).toHaveBeenCalledOnce();
         } finally {
             for (const t of timers) clearInterval(t);
         }
@@ -162,7 +158,7 @@ describe('startTesterUpdates, wired to the daemon and the launcher', () => {
             { appDir: tmp, installed: '2.3.0', rootKey: root.publicKey, record: recordOf() },
             daemon,
             () => fakeFetch(routes).fetch,
-            () => Promise.resolve(),
+            () => {},
         );
         try {
             await vi.advanceTimersByTimeAsync(FIRST_CHECK_AFTER_MS + 60 * 1000);
@@ -196,7 +192,7 @@ describe('startTesterUpdates, wired to the daemon and the launcher', () => {
                 { appDir: tmp, installed: '2.3.0', record: recordOf() },
                 fakeDaemon({ id: null }, port),
                 () => fakeFetch(new Map()).fetch,
-                () => Promise.resolve(),
+                () => {},
             );
             try {
                 /* room for a loaded machine: polled, not a fixed wait */

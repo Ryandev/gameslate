@@ -1,7 +1,9 @@
+import { RESTART_REFUSALS } from '../cli/stop.js';
 import { describe, expect, it } from 'vitest';
 import {
     MENU_IDS,
     FACTORY_RESET_FAILED,
+    REFUSALS_TOLD,
     FACTORY_RESET_QUESTION,
     type TrayCommand,
 } from './menu.js';
@@ -15,6 +17,7 @@ import {
     WM_CONTEXTMENU,
     WM_DESTROY,
     WM_NULL,
+    WM_NOT_RESTARTED,
     WM_PAIRING_NOT_RESET,
     WM_TRAY,
     type MenuEntry,
@@ -367,6 +370,22 @@ describe('Factory reset… (TRAY-13, PAIRING-18)', () => {
     });
 });
 
+describe('a Restart that was refused (STEAMENTRY-31)', () => {
+    it('STEAMENTRY-31: says why in the core’s own words, and nothing for a number it doesn’t know', () => {
+        const { api, calls } = fakeApi();
+        const { tray } = trayOn(api);
+        for (const why of REFUSALS_TOLD) {
+            calls.length = 0;
+            tray.handle(WM_NOT_RESTARTED, BigInt(REFUSALS_TOLD.indexOf(why)), 0n);
+            expect(calls).toEqual([`warn ${HWND} Restart Mabel: ${RESTART_REFUSALS[why]}`]);
+        }
+        expect([...REFUSALS_TOLD].sort()).toEqual(Object.keys(RESTART_REFUSALS).sort());
+        calls.length = 0;
+        expect(tray.handle(WM_NOT_RESTARTED, 0xdeadn, 0n)).toBe(0n);
+        expect(calls).toEqual([]);
+    });
+});
+
 describe('a Factory reset that failed (TRAY-13)', () => {
     const WARNING = `warn ${HWND} Factory reset: Mabel couldn't be reset: see its log.`;
 
@@ -407,7 +426,9 @@ describe('a Factory reset that failed (TRAY-13)', () => {
         tray = on.tray;
         tray.handle(WM_PAIRING_NOT_RESET, 0n, 0n);
         expect(calls.filter(c => c === WARNING)).toHaveLength(1);
-        expect(on.logs).toEqual(['[tray] Factory reset failed again while its message was open']);
+        expect(on.logs).toEqual([
+            '[tray] Factory reset failed again, or as another message was open',
+        ]);
         /* closed, a later failure shows again */
         tray.handle(WM_PAIRING_NOT_RESET, 0n, 0n);
         expect(calls.filter(c => c === WARNING)).toHaveLength(2);

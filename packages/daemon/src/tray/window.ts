@@ -3,6 +3,7 @@ import {
     MENU_IDS,
     FACTORY_RESET_FAILED,
     FACTORY_RESET_QUESTION,
+    restartRefusedBox,
     trayMenu,
     type TrayCommand,
 } from './menu.js';
@@ -59,6 +60,8 @@ const WM_APP = 0x8000;
 export const WM_TRAY = WM_APP + 1;
 /** The daemon's thread to the window: a Factory reset the player said Yes to failed (TRAY-13). */
 export const WM_PAIRING_NOT_RESET = WM_APP + 2;
+/** The same for a Restart that was refused (STEAMENTRY-30): wParam is its place in REFUSALS_TOLD. */
+export const WM_NOT_RESTARTED = WM_APP + 3;
 /* NOTIFYICON_VERSION_4's events, in the low word of lParam */
 export const NIN_SELECT = WM_USER;
 export const NIN_KEYSELECT = WM_USER + 1;
@@ -131,8 +134,13 @@ export class TrayWindow {
                 return 0n;
             }
             case WM_PAIRING_NOT_RESET:
-                this.warnResetFailed();
+                this.warn(FACTORY_RESET_FAILED, 'Factory reset failed');
                 return 0n;
+            case WM_NOT_RESTARTED: {
+                const box = restartRefusedBox(Number(wParam));
+                if (box) this.warn(box, 'Restart was refused');
+                return 0n;
+            }
             case WM_CLOSE:
                 this.closing = true;
                 if (this.shown && !this.api.removeIcon(this.o.hwnd)) {
@@ -150,26 +158,23 @@ export class TrayWindow {
         }
     }
 
-    /* the core's words only (FACTORY_RESET_FAILED): the message carries no data, so another
-     * program posting it can show only this box */
-    private warnResetFailed(): void {
+    /* the core's words only: the message carries at most a number, so another program posting it can
+     * show only these boxes */
+    private warn(box: { text: string; caption: string }, what: string): void {
         if (this.warning) {
-            this.o.log('[tray] Factory reset failed again while its message was open');
+            this.o.log(`[tray] ${what} again, or as another message was open`);
             return;
         }
         this.warning = true;
         let shown: number;
         try {
-            const { text, caption } = FACTORY_RESET_FAILED;
-            shown = this.api.warn(this.o.hwnd, text, caption);
+            shown = this.api.warn(this.o.hwnd, box.text, box.caption);
         } finally {
             this.warning = false;
         }
         if (shown === 0 && this.closing) {
-            this.o.log(
-                `[tray] Factory reset failed: ${PRODUCT_NAME} stopped before its message was closed`,
-            );
-        } else if (shown === 0) this.failed('showed no message that Factory reset failed');
+            this.o.log(`[tray] ${what}: ${PRODUCT_NAME} stopped before its message was closed`);
+        } else if (shown === 0) this.failed(`showed no message that ${what}`);
     }
 
     private failed(what: string): void {

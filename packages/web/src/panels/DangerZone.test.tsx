@@ -18,7 +18,7 @@ describe('DangerZone', () => {
             .fn<() => Promise<string | null>>()
             .mockResolvedValueOnce('the PC could not save')
             .mockResolvedValueOnce(null);
-        const s = render(<DangerZone pairing={pairingApi({ reset })} />);
+        const s = render(<DangerZone connStatus="live" pairing={pairingApi({ reset })} />);
         s.click(s.button('Factory reset'));
         const confirm = () =>
             [...s.container.querySelectorAll('[role="dialog"] button')].find(
@@ -40,7 +40,7 @@ describe('DangerZone', () => {
 
     it('SETTINGS-432: a refused reset can be cancelled, and the reason is gone when it is opened again', async () => {
         const reset = vi.fn<() => Promise<string | null>>().mockResolvedValue('HTTP 500');
-        const s = render(<DangerZone pairing={pairingApi({ reset })} />);
+        const s = render(<DangerZone connStatus="live" pairing={pairingApi({ reset })} />);
         s.click(s.button('Factory reset'));
         s.click(
             [...s.container.querySelectorAll('[role="dialog"] button')].find(
@@ -68,7 +68,7 @@ describe('DangerZone', () => {
                     answer = resolve;
                 }),
         );
-        const s = render(<DangerZone pairing={pairingApi({ reset })} />);
+        const s = render(<DangerZone connStatus="live" pairing={pairingApi({ reset })} />);
         s.click(s.button('Factory reset'));
         s.click(confirmOf(s));
         await settle();
@@ -87,7 +87,7 @@ describe('DangerZone', () => {
 
     it('SETTINGS-587: a lost answer says the PC may have reset, not that it didn’t', async () => {
         const reset = vi.fn<() => Promise<string | null>>().mockResolvedValue(RESET_NO_ANSWER);
-        const s = render(<DangerZone pairing={pairingApi({ reset })} />);
+        const s = render(<DangerZone connStatus="live" pairing={pairingApi({ reset })} />);
         s.click(s.button('Factory reset'));
         s.click(confirmOf(s));
         await settle();
@@ -106,7 +106,7 @@ describe('DangerZone', () => {
                     answer = resolve;
                 }),
         );
-        const s = render(<DangerZone pairing={pairingApi({ reset })} />);
+        const s = render(<DangerZone connStatus="live" pairing={pairingApi({ reset })} />);
         s.click(s.button('Factory reset'));
         s.click(confirmOf(s));
         await settle();
