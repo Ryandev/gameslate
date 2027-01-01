@@ -45,13 +45,23 @@ describe('MAP-639: a tap on a way out that names a floor shows that floor', () =
         vi.unstubAllGlobals();
     });
 
-    function mounted(map: LocationMapConfig, over: { level?: SpoilerLevel; shows?: string } = {}) {
+    function mounted(
+        map: LocationMapConfig,
+        over: { level?: SpoilerLevel; shows?: string; arrivesOn?: string } = {},
+    ) {
         const opened: string[] = [];
         const r = render(
             underSpoilers(
                 <MapPanel
                     {...props({
                         locationId: over.shows ?? 'meadow',
+                        ...(over.arrivesOn && {
+                            viewing: {
+                                hereName: 'Meadow',
+                                onFollow: () => undefined,
+                                layerId: over.arrivesOn,
+                            },
+                        }),
                         gameState: here,
                         mapConfig: map,
                         mapOptions: { ...props().mapOptions, groupPinsBelowZoom: 0 },
@@ -123,6 +133,22 @@ describe('MAP-639: a tap on a way out that names a floor shows that floor', () =
         expect(m.r.container.querySelector('.spot-body')).not.toBeNull();
         /* a held-back floor has no tab: none names it */
         expect(m.r.container.textContent).not.toContain('f2');
+    });
+
+    it('MAP-639: a place opened on a floor the level holds back opens on the floor it would choose', () => {
+        const map = () =>
+            twoFloors(
+                [exit('on_f1', { world: [10, 0, 10] })],
+                [exit('on_f2', { world: [20, 0, 20] })],
+                {
+                    revealWhen: { flag: 'open' },
+                },
+            );
+        const left = mounted(map(), { level: 'left', arrivesOn: 'f2' });
+        expect(left.button('on_f1')).toBeDefined();
+        expect(left.button('on_f2')).toBeUndefined();
+        const all = mounted(map(), { level: 'all', arrivesOn: 'f2' });
+        expect(all.button('on_f2')).toBeDefined();
     });
 
     it('MAP-640: lights the ways out on the new floor that name the floor left, once, for a moment', () => {
