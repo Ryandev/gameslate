@@ -4,7 +4,7 @@ import { guard } from '../guard.js';
  * The small readers the sandbox guest checks the core's answers with, where zod would weigh 129 KB
  * in every plugin's live.js (TEMPLATE-31). Each refuses what the schema it stands for refuses and
  * returns what that schema returns: keys it doesn't know are dropped, and `__proto__` is never a
- * record's key. `wire-read.test.ts` runs the schemas' own rows over both, so they can't drift.
+ * record's key. `guest-reads.test.ts` runs the schemas' own rows over both, so they can't drift.
  */
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

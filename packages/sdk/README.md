@@ -139,12 +139,6 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   "hide completed" never hides it, for a list of values only, such as a game's best results. **A plugin whose entries leave out `status`
   sets `minSdk` to 0.63.0**: an older core refuses the whole view. An entry with a status is drawn as before.
 - **0.63.0** (TEMPLATE-29, TEMPLATE-30, #339): `@mabelguide/sdk` is marked `"sideEffects": false`, so a plugin's `live.js` no longer bundles (and builds in the sandbox) every sdk module it never uses: the template's shrinks from 387,665 to 256,139 bytes. The plugin build now fails, naming file, line and import, when live code imports an sdk `...Schema` as a value (types, `assets.ts` and `zod` are fine). A plugin that does so removes the import; the core already validates every answer.
-- **0.63.0** (TEMPLATE-31, TEMPLATE-32, #339): the sandbox guest (`exposeToHost`) no longer holds zod: it reads the core's three answers with small readers of its own, and
-  what it does with a pack (`packToData`, `packViewsFor`, the mission labels and the view context) is in modules that import no schema. A plugin that only calls
-  `exposeToHost` bundles to 16,654 bytes, not 253,186 (128,840 of them were zod), and a game's sandbox needs about 32 KB of memory to load and describe, not
-  about 1,400 KB (measured on a one-game plugin, in 8 KB steps). Nothing to change in a plugin. **What an author gains by not using zod in `live.ts`:**
-  a plugin that imports `zod` itself still works, and still pays for it once (about 129 KB of its `live.js`, built again in every game's sandbox);
-  one that checks its own data by hand keeps the whole saving. The build still refuses an sdk `...Schema` imported as a value.
 - **0.63.0** (SUPPORT-54): `mabel-plugin support <games> --built <dist> --maps <folder>` follows the links of the maps built there. It refuses a link that
   leads to no pin of its own floor, which opens nothing in the app (a way out names its place in `opensPlace`), and says by name each way out to a
   place with no built map. Nothing changes for a player's maps. The skill says how to compare each way in with the floor it opens.
