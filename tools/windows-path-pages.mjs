@@ -19,7 +19,7 @@ const SETUP = 'Mabel-*-Setup*';
 const BOX = 'Keep Mabel up to date';
 const FOLDER_PAGE = 'Select Destination Location';
 const BOXES_PAGE = 'Select Additional Tasks';
-const SEEMS_RUNNING = "Mabel seems to be running and couldn't be closed.";
+const SEEMS_RUNNING = 'Mabel seems to be running';
 const ICON_BOX = 'Create a desktop icon';
 
 const has = (parts, words) => parts.find(part => part.words === words);
@@ -44,6 +44,19 @@ async function pageThatSays(words, { report, name }) {
     return parts;
 }
 
+/** The logs an uninstall keeps leave the folder there, and Setup asks whether it may be used. */
+async function goOnToAFolderThatIsThere() {
+    const shown = await mabel.waitFor(
+        'the page after the folder',
+        () =>
+            player
+                .partsOf(SETUP)
+                .find(({ words }) => ['Folder Exists', BOXES_PAGE].includes(words)),
+        MINUTE_MS,
+    );
+    if (shown.words !== BOXES_PAGE) player.pressIn(SETUP, 'Yes');
+}
+
 /** From the first page through Advanced install to the page of boxes, by Next alone: its boxes. */
 async function toTheBoxes(setup, { report, name }) {
     player.startAsPlayer(setup);
@@ -55,7 +68,10 @@ async function toTheBoxes(setup, { report, name }) {
         () => player.partsOf(SETUP).find(({ words }) => [FOLDER_PAGE, BOXES_PAGE].includes(words)),
         MINUTE_MS,
     );
-    if (next.words === FOLDER_PAGE) player.pressIn(SETUP, 'Next');
+    if (next.words === FOLDER_PAGE) {
+        player.pressIn(SETUP, 'Next');
+        await goOnToAFolderThatIsThere();
+    }
     await pageThatSays(BOXES_PAGE, { report, name: `${name}-boxes` });
     const boxes = player.boxesOf(SETUP);
     say(`${name}: the boxes are ${JSON.stringify(boxes)}`);
