@@ -40,7 +40,7 @@ const nav = (id: string): AssetOutputWire => ({
 const IDS = ['a', 'b', 'c', 'd'];
 const guest = (ids: readonly string[]) => `globalThis.__gsAssets = {
     games: () => ['g'],
-    listAssets: () => JSON.stringify({ assets: ${JSON.stringify(ids)}.map(id => ({ id, label: id })), notes: [] }),
+    listAssets: () => JSON.stringify({ assets: ${JSON.stringify(ids)}.map(id => ({ id, label: id, locations: [id] })), notes: [] }),
     buildAsset: (g, id) => JSON.stringify([{ kind: 'nav', id, graph: { schemaVersion: 1, areas: [], links: [] } }]),
 };`;
 
@@ -58,7 +58,13 @@ const WAITS = [0, 0, 0];
 const no = (): boolean => false;
 async function run(
     builders: AssetBuilder[] | null,
-    { tryAgainMs = WAITS, ids = IDS, isCancelled = no, isHurried = no } = {},
+    {
+        tryAgainMs = WAITS,
+        ids = IDS,
+        firstLocation = null as string | null,
+        isCancelled = no,
+        isHurried = no,
+    } = {},
 ) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-held-up-'));
     const input = path.join(dir, 'input.bin');
@@ -79,6 +85,7 @@ async function run(
             pinCategories: [],
             gameId: 'g',
             code: guest(ids),
+            firstLocation,
             inputs: [input],
             pick: 'files',
             outDir: path.join(dir, 'out'),
@@ -179,6 +186,13 @@ describe('a part that is held up at every try (ASSETS-75)', () => {
         expect(result).toMatchObject({ built: good, failed: 1 });
         expect(events.filter(e => e.kind === 'failed')).toMatchObject([{ id: 'bad' }]);
     });
+});
+
+it('ASSETS-75: the place the player is in stays first when it is held up once', async () => {
+    const ids = Array.from({ length: 20 }, (_, i) => `p${i}`);
+    const { seen, list } = builders(1, n => (n === 1 ? new HeldUpError('interrupted') : null));
+    expect((await run(list, { ids, firstLocation: 'p7' })).result).toMatchObject({ built: 20 });
+    expect(seen.tries.slice(0, 3)).toEqual(['p7', 'p7', 'p0']);
 });
 
 describe('how long a build waits for a busy PC (ASSETS-76)', () => {

@@ -9,13 +9,9 @@ import {
 import { errorText, type BuiltAsset, type WasmFile } from '@mabelguide/sdk/host';
 import { monotonicMs } from '@mabelguide/sources';
 import { recordEnded, recordRun, recordStarted, type AssetCode } from './build-record.js';
-import {
-    currentLocationFirst,
-    heldFailure,
-    waitsForParts,
-    type Held,
-} from '@mabelguide/sdk/assets-core';
-import { engineKeeper, HeldUpError, patiently, TRY_AGAIN_MS, waitOut } from './held-up.js';
+import { currentLocationFirst, heldFailure, waitsForParts } from '@mabelguide/sdk/assets-core';
+import type { Held } from '@mabelguide/sdk/assets-core';
+import { engineKeeper, HeldUpError, putBack, patiently, TRY_AGAIN_MS, waitOut } from './held-up.js';
 import { bringForward } from './job-priority.js';
 import { rest, restMs, restPacer } from './job-rest.js';
 import {
@@ -175,6 +171,7 @@ interface Run {
     trailing: TrailingFlush;
     /** the waits between tries while the PC is too busy (ASSETS-76) */
     tryAgainMs: readonly number[];
+    putOffIds: Set<string>;
 }
 
 /* One part built and stored, or failed; false when the PC was too busy for it, and it is neither. */
@@ -201,8 +198,8 @@ async function buildPart(
 }
 
 /* Builds stale assets off a shared queue until it's empty or the run is cancelled. A part the PC was too
- * busy for goes to the end of the queue, so it holds up no other. The builder waits after each, `waitsMs` in
- * turn; with none left it steps down, so the fewer builders of a busy PC have more of it (ASSETS-75). */
+ * busy for goes back in the queue (putBack). The builder waits after each, `waitsMs` in turn; with none
+ * left it steps down, so the fewer builders of a busy PC have more of it (ASSETS-75). */
 async function drain(
     run: Run,
     queue: AssetDescriptor[],
@@ -219,7 +216,7 @@ async function drain(
         }
         const began = monotonicMs();
         if (!(await buildPart(run, asset, builder))) {
-            queue.push(asset);
+            putBack(queue, asset, run.putOffIds);
             const waitMs = waitsMs[heldUpInARow++];
             if (waitMs === undefined) return;
             await waitOut(waitMs, run.hooks);
@@ -230,8 +227,7 @@ async function drain(
         /* a build beside a running game takes half the thread's time: Node sets no priority for
          * one thread, so it rests as long as each part took, in rests of a few seconds (MAP-322) */
         const hurried = () => run.hooks.isHurried?.() === true;
-        const quit = hurried();
-        const restFor = quit ? 0 : nextRest(queue.length, monotonicMs() - began);
+        const restFor = hurried() ? 0 : nextRest(queue.length, monotonicMs() - began);
         if (restFor > 0) run.hooks.onEvent({ kind: 'resting' });
         await rest(restFor, () => run.hooks.isCancelled() || hurried());
     }
@@ -505,6 +501,7 @@ export async function runAssetJob(
             builtIds: new Set(),
             current: new Set(),
             tryAgainMs,
+            putOffIds: new Set(),
         };
         const { stale, kept } = sortOut(run, assets);
         /* the player's place first, so its map is stored while the rest build (MAP-51) */

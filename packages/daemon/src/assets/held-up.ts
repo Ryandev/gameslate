@@ -79,3 +79,15 @@ export async function patiently<T>(
         }
     }
 }
+
+/** A part the PC was too busy for, back in the queue: in front the first time, for it may be the place the
+ * player is in, and from then on at the end, so it holds up no other (ASSETS-75). */
+export function putBack<T extends { readonly id: string }>(
+    queue: T[],
+    part: T,
+    putOffIds: Set<string>,
+): void {
+    if (putOffIds.has(part.id)) queue.push(part);
+    else queue.unshift(part);
+    putOffIds.add(part.id);
+}

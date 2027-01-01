@@ -64,8 +64,9 @@ and other programs' (a virus scanner, a backup).
   parts comes after the list holding every one of them. (#1235)
 - **ASSETS-75** A part of a build that was stopped only because other programs had the PC (its time ran out before
   Mabel's thread had worked that long: for the load of the plugin's code all of its 10 seconds, for a part half of its
-  10 minutes) is not a failure. It goes behind the parts still to build, so it holds up no other. It is tried again in the same build, by one builder
-  alone once the others are done, and the page names it neither as failed nor as being built meanwhile. A part that
+  10 minutes) is not a failure. The first time it stays in front, for it may be the place the player is in; after that
+  it goes behind the parts still to build, so it holds up no other. It is tried again in the same build, by one
+  builder alone once the others are done, and the page names it neither as failed nor as being built meanwhile. A part that
   failed by itself, or used its time up, is not tried again. _(the lead, 2027-01-01)_
 - **ASSETS-76** While the PC stays too busy the build waits longer before each try: 5 seconds, 15, 30, 60, then 120. A
   part that works starts that row again. After the last try what is left fails as "the PC was too busy to build it",
