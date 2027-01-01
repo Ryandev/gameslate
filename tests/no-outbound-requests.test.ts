@@ -55,6 +55,10 @@ export const ALLOWED: Readonly<Record<string, Allowed>> = {
         calls: 4,
         why: `\`mabel status\`, \`open\` and the like pass the global fetch on, to ask the running copy at http://localhost:PORT: ${LAN}`,
     },
+    'packages/daemon/src/cli/apply-update.ts': {
+        calls: 1,
+        why: `asks the Mabel on this PC, on 127.0.0.1, whether a game is being read: ${LAN}`,
+    },
     'packages/daemon/src/config/running-copy.ts': {
         calls: 2,
         why: `asks the copy of Mabel already running, on 127.0.0.1: ${LAN}`,

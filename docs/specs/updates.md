@@ -89,7 +89,7 @@ until 2026-12-18) names a path that stays the same across updates.
 | Redirect targets | GitHub (a `Location` header) | followed only to `github.com/mabelguide/mabelguide/releases/…`, `objects.githubusercontent.com` or `release-assets.githubusercontent.com`, over https, at most 5 hops |
 | `release-key.json` and its signature | the maintainer (signed with the root key on their machine) | the updater, which checks it against the built-in root key |
 | `update-manifest.json` and its signature | the release job (signed with the release key) | the updater, which checks it against the statement's release key |
-| `linux-manifest.json` and its signature (the Linux install's own entry, LINUXINSTALL-20) | the release job (signed with the release key, under its own kind) | the Linux install's check (`verify-release.mjs`), never the updater |
+| `linux-manifest.json` and its signature (the Linux install's own entry, LINUXINSTALL-20) | the release job (signed with the release key, under its own kind) | the Linux install's check (`verify-release.mjs`) and the Linux updater (LINUXINSTALL-60), never the Windows one |
 | The release notes | whoever wrote the tag's message (the maintainer), carried in the signed manifest | Settings, as plain text: never Markdown, never a link |
 | The release's own body, title and tag on GitHub | anyone with write access to the repo (not signed) | never read |
 | The zip and every file in it | the release job's build, which the manifest pins by sha256 | `update\next`, after every check |
@@ -278,7 +278,8 @@ From then on, only builds that the root key's chain signs are installed.
 - **UPDATES-08** The updater exists only in the tester's build: the daemon started by
   `Mabel.cmd`, with `MABEL_APP_DIR` set to the top folder (holding `app\` and
   `update\`, so no plugin may read either: WINDOWS-07). Elsewhere, Settings shows no Updates
-  section.
+  section. Linux has an updater of its own (LINUXINSTALL-21), on from the first
+  start, whose place in Settings is #1316's.
   - Settings → Updates has a switch, "Check for updates and install them", **on by default**
     (the maintainer, 2027-01-01: "We should assume automatic updates, have on by default, users can
     turn off"; this replaces the off default of 2026-12-17). A saved off stays off, since it may be
@@ -306,7 +307,11 @@ From then on, only builds that the root key's chain signs are installed.
     `release-key.json`, `release-key.json.sig`, `update-manifest.json` or
     `update-manifest.json.sig`;
   - `https://github.com/mabelguide/mabelguide/releases/download/v<version>/Mabel-<version>-windows.zip`
-    for the manifest's version.
+    for the manifest's version;
+  - on Linux (LINUXINSTALL-60), `linux-manifest.json` and its signature in the manifest's place, the
+    entry's `mabel-<version>.tar.gz`, and a new Node from `https://nodejs.org/dist/`, which may not
+    redirect and must match the sha256 in the signed tarball. `linux-manifest.json` may be 64 KiB: it
+    carries the release's notes.
 
   The first request is always to one of those two addresses. It follows at most 5 redirects,
   each over https, and each only to `github.com` under `/mabelguide/mabelguide/releases/` or under

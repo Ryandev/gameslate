@@ -63,7 +63,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [game-folder.md](game-folder.md) | `GAMEDIR-`: the running game's own folder, offered for map building once the player agrees (#310) |
 | [windows-tray.md](windows-tray.md) | `TRAY-`: Mabel in the Windows tray, with no window |
 | [windows-installer.md](windows-installer.md) | `INSTALLER-`, `DISC-`: the Windows installer, and the game disc found by itself |
-| [linux-install.md](linux-install.md) | `LINUXINSTALL-`: the one-step Linux install (#23; the stub, its checks and the installer in the tarball built; automatic updates, uninstall, the Steam wrappers and a signed tarball not) |
+| [linux-install.md](linux-install.md) | `LINUXINSTALL-`: the one-step Linux install (#23; the stub, its checks and the installer in the tarball built; updating itself (#1436), uninstall and the Steam wrappers not) |
 | [steam-entry.md](steam-entry.md) | `STEAMENTRY-`: one Steam entry that opens the app at Settings with no browser bars, and Settings by keyboard and gamepad, in two sizes (#1025; spec only, not built) |
 | [uninstall.md](uninstall.md) | `UNINSTALL-`: uninstalling Mabel from its own page in Settings |
 | [spec-trace.md](spec-trace.md) | `TRACE-`: the trace of criteria to tests reads ids of three or more digits and prefixes with digits, and fails on one it can't read |

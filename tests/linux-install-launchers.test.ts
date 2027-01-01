@@ -274,18 +274,20 @@ describe('the console launchers', () => {
         expect(() => check(tampered)).toThrow(`bin/${first} isn't the copy in the release's tag`);
     });
 
-    it("LINUXINSTALL-42: a launcher the download holds and the release's tag doesn't is refused", () => {
+    it('LINUXINSTALL-42, 58: a launcher newer than the install line, which fetched no copy of it, is taken; one that differs from its copy is refused', () => {
         const extra = build(VERSION, {
             tree: folder => write(path.join(folder, 'bin/zz-mabel'), '#!/bin/sh\n', 0o755),
         });
-        expect(() =>
+        const check = () =>
             verifyRelease({
                 ...extra.dirs,
                 rootText: extra.rootText,
                 tag: `v${VERSION}`,
                 nowMs: NOW,
-            }),
-        ).toThrow("the release's tag has no copy of bin/zz-mabel");
+            });
+        expect(check).not.toThrow();
+        write(path.join(extra.dirs.rawDir, 'zz-mabel'), '#!/bin/sh\n# another\n');
+        expect(check).toThrow("bin/zz-mabel isn't the copy in the release's tag");
     });
 
     it("LINUXINSTALL-48: a rerun leaves the player's own .back files and folders, and removes the installer's own leftovers of a killed run", async () => {
