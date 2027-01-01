@@ -208,6 +208,23 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   neither the icon's rectangle nor a ^ button fails the step. The README says Windows (not only
   Windows 11) may put the icon under the ^ arrow.
 
+### The whole path, with the published releases (the lead, 2027-01-01)
+
+- **WINDOWS-29** `.github/workflows/windows-path.yml` takes a player's whole path on both images, by
+  hand or when a change touches what it runs: the published 2.5.0 is installed with no question into
+  the folder every player gets and started as Setup's last page starts it; its page, open in Edge,
+  makes the PC the primary device; the installer's plugins arrive; a stand-in phone pairs; Freedoom's
+  maps are built; one plugin's switch is moved and one pin marked done; Mabel is quit from the tray and
+  started from the Start menu. Then updates are switched on and nothing else is pressed: it must
+  become the newest published release, one Mabel running, the open page the new one by itself, and the
+  plugins, switches, paired devices, maps and marks all as they were, after another restart too.
+  The uninstall leaves no process, no entry in Windows' Apps list and no app. A part that isn't there
+  before the update fails the run: nothing was compared. It publishes nothing and holds no key.
+
+  Not seen by it: Setup's own pages and the browser Windows opens (the machines' account is an
+  administrator, where Mabel opens none), SmartScreen, Windows' firewall question, a real phone, a
+  real game, a desktop edition of Windows.
+
 ### RetroArch left alone (the maintainer, 2026-12-18)
 
 - **WINDOWS-25** The setup never turns RetroArch's network commands on, never starts RetroArch,
