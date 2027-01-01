@@ -86,7 +86,27 @@ export function neverReadRefusal(
  * Dr. Mario under RetroArch on a machine without Yama).
  */
 export function isMabelProcess(args: readonly string[], ownScript: string | undefined): boolean {
-    return ownScript !== undefined && args[1] === ownScript;
+    return ownScript !== undefined && scriptOf(args) === ownScript;
+}
+
+/* Node's options that take their value as the next word (`--import hook.mjs`), not as `--opt=value` */
+const NODE_OPTIONS_WITH_VALUE: ReadonlySet<string> = new Set([
+    '-r',
+    '--require',
+    '--import',
+    '--loader',
+    '--experimental-loader',
+]);
+
+/** The script of a `node [options] script …` command line (OSPROC-18): the first word after Node
+ * that isn't an option or an option's value. */
+function scriptOf(args: readonly string[]): string | undefined {
+    for (let i = 1; i < args.length; i++) {
+        const word = args[i];
+        if (word === undefined || !word.startsWith('-')) return word;
+        if (NODE_OPTIONS_WITH_VALUE.has(word)) i++;
+    }
+    return undefined;
 }
 
 const realPathOf = (file: string): string => {

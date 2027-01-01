@@ -76,6 +76,11 @@ code names neither `/proc` nor kernel32.
   empty, nothing is running, and every read that needs a process (memory, command line, program
   path, environment, build id, sockets) throws `OsUnsupportedError` naming `demo`. It is not a
   platform folder under `os/`, and no `osFor` platform maps to it.
+- **OSPROC-18** (#1513) A process is Mabel's own when the daemon's script is the first thing on its command line after
+  Node and Node's own options: `node --max-semi-space-size=4 mabel.mjs` is Mabel as much as `node mabel.mjs`. Options
+  starting with `-` are skipped, and the ones that take a value in the next word (`-r`, `--require`, `--import`,
+  `--loader`, `--experimental-loader`) are skipped with it. A command line with no script, or another script, is
+  not Mabel's.
 - **OSPROC-16** macOS stays unsupported for real use (decided 2026-12-18): `osFor('darwin')` still
   throws, a real start on darwin (no OS given) throws the same, and the bundle's real entry
   (`cli/main.ts`) gives no OS and contains no demo OS: the demo's code is in `dist/mabel-demo.mjs`

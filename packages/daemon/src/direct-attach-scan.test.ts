@@ -663,6 +663,22 @@ describe('isMabelProcess', () => {
     ])('tells %s apart', (_, args, expected) => {
         expect(isMabelProcess(args, '/x/mabel.mjs')).toBe(expected);
     });
+    it.each([
+        ['a flag first', ['node', '--max-semi-space-size=4', '/x/mabel.mjs', 'run'], true],
+        ['two flags', ['node', '--a', '--b=1', '/x/mabel.mjs'], true],
+        ['a flag that takes a value', ['node', '--import', 'hook.mjs', '/x/mabel.mjs'], true],
+        ['-r with a value', ['node', '-r', 'hook.cjs', '/x/mabel.mjs'], true],
+        [
+            'a value taken by a flag that is the script',
+            ['node', '--import', '/x/mabel.mjs', 'y.mjs'],
+            false,
+        ],
+        ['flags, then another script', ['node', '--a', '/y/other.mjs', '/x/mabel.mjs'], false],
+        ['flags and no script', ['node', '--a'], false],
+        ['no arguments', [], false],
+    ])('OSPROC-18: tells %s apart', (_, args, expected) => {
+        expect(isMabelProcess(args, '/x/mabel.mjs')).toBe(expected);
+    });
     it('knows nothing is Mabel when its own script is unknown', () => {
         expect(isMabelProcess(['node', '/x/mabel.mjs'], undefined)).toBe(false);
     });
