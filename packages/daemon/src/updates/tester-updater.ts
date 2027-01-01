@@ -1,9 +1,8 @@
 import path from 'node:path';
 import { PluginVersionSchema, guard } from '@mabelguide/sdk';
-import { wallClockMs } from '@mabelguide/sources';
+import { currentOs, wallClockMs, type OsDesktop } from '@mabelguide/sources';
 import type { FetchFn } from '../install/fetch-plugin.js';
 import type { MabelDaemon } from '../server.js';
-import { recordVersionInAppsList, windowsAppsListEntry, type AppsListEntry } from './apps-list.js';
 import { askHealth, confirmStart, type ConfirmStartOptions } from './put-back.js';
 import { rootKeyOf, type SeenStatement } from './signed-files.js';
 import { BUILT_IN_STATEMENT_FLOOR } from './statement-floor.js';
@@ -64,15 +63,16 @@ export function testerUpdater(opts: {
  * that fails is logged, never fatal: nothing stops working for a wrong number. */
 export async function confirmFirstStart(
     opts: ConfirmStartOptions & {
-        appsList: AppsListEntry | null;
+        desktop: Pick<OsDesktop, 'recordInstalledVersion'>;
+        env: NodeJS.ProcessEnv;
         installFolder: string;
         version: string;
     },
 ): Promise<void> {
-    const { appsList, installFolder, version } = opts;
-    if ((await confirmStart(opts)) !== 'confirmed' || appsList === null) return;
+    const { desktop, env, installFolder, version } = opts;
+    if ((await confirmStart(opts)) !== 'confirmed') return;
     try {
-        const done = await recordVersionInAppsList({ entry: appsList, installFolder, version });
+        const done = await desktop.recordInstalledVersion({ installFolder, version, env });
         if (done === 'written') opts.log(`[updates] the Apps list now says Mabel ${version}`);
     } catch (e) {
         /* Recovered: a wrong number in the Apps list stops nothing; it is logged and the next
@@ -91,21 +91,21 @@ export function startTesterUpdates(
         rootKey?: string | null;
         floor?: SeenStatement | null;
         record: StatementRecord;
-        /* the installer's Apps list entry: reg.exe; a test names its own */
-        appsList?: AppsListEntry | null;
+        /* the OS's desktop and environment; a test names its own */
+        desktop?: Pick<OsDesktop, 'recordInstalledVersion'>;
+        env?: NodeJS.ProcessEnv;
     },
     daemon: MabelDaemon,
     fetch: (timeoutMs: number) => FetchFn,
     shutdown: (code: number) => Promise<void>,
 ): NodeJS.Timeout[] {
     const { appDir, record, rootKey = UPDATE_ROOT_KEY, floor = BUILT_IN_STATEMENT_FLOOR } = build;
-    /* only Mabel.cmd names appDir, so this is the Windows build; reg.exe missing reads as no entry */
-    const { appsList = windowsAppsListEntry() } = build;
     if (appDir === undefined) return [];
     guard(
         path.isAbsolute(appDir),
         `MABEL_APP_DIR must be Mabel's folder, an absolute path: "${appDir}"`,
     );
+    const { desktop = currentOs().desktop, env = process.env } = build;
     const installed = PluginVersionSchema.safeParse(build.installed);
     guard(installed.success, `a tester build needs a release version, not "${build.installed}"`);
     const restart = () => void shutdown(RESTART_TO_UPDATE);
@@ -122,7 +122,8 @@ export function startTesterUpdates(
     const { timer } = testerUpdater(opts);
     /* the daemon listens by now: its answer confirms an update's first start (UPDATES-24) */
     void confirmFirstStart({
-        appsList,
+        desktop,
+        env,
         installFolder: appDir,
         version: installed.data,
         updateDir: path.join(appDir, 'update'),

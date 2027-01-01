@@ -557,9 +557,12 @@ Setup, so the entry kept the version first installed (2.5.0 after the run update
 
 - **UPDATES-37** Once an update's first start is confirmed (UPDATES-24), the running Mabel writes
   its own version as `DisplayVersion` of the installer's Apps list entry
-  (`HKCU\...\Uninstall\{AppId}_is1`, the AppId of `Mabel.iss`), through `reg.exe`. It writes only when the entry's
-  `Inno Setup: App Path` is this Mabel's own folder (a zip's Mabel, or a copy in another folder,
-  leaves it alone), and not when it already says the version. A write that fails is logged and
+  (`HKCU\...\Uninstall\{AppId}_is1`, the AppId of `Mabel.iss`), through `reg.exe` started by its full path
+  in `%SystemRoot%\System32` (no usable `SystemRoot`: nothing written). It writes only when this folder holds Inno's
+  record naming Mabel (`installIn`, the same test the uninstaller uses) and the entry's
+  `Inno Setup: App Path` is this Mabel's own folder, compared in a form that survives the console's
+  code page (an accent in the Windows name changes nothing); a zip's Mabel, or a copy in another
+  folder, leaves it alone, and it doesn't write when the entry already says the version. A write that fails is logged and
   changes nothing else. The tests never touch the registry: the entry is passed in.
 - **UPDATES-38** A build that doesn't start is put back (UPDATES-21, 25) and never confirms, so
   the Apps list keeps the older number, which is the version that runs. A start with no update

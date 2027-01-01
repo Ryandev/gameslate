@@ -18,12 +18,9 @@ import { KNOWN_PLUGINS } from '../packages/daemon/src/install/known-plugins.js';
 import { osFor } from '../packages/sources/src/os/current.js';
 import { MENU_IDS } from '../packages/daemon/src/tray/menu.js';
 import { DATA_FOLDERS, uninstallArgs } from '../packages/daemon/src/cli/uninstall.js';
+import { APPS_LIST_KEY } from '../packages/sources/src/os/windows/windows-apps-list.js';
 import { INNO_APP_ID as APP_ID } from '../packages/sources/src/os/windows/windows-install.js';
 import { TRAY_CLASS } from '../packages/daemon/src/tray/worker.js';
-import {
-    APPS_LIST_KEY,
-    INNO_APP_ID as UPDATER_APP_ID,
-} from '../packages/daemon/src/updates/apps-list.js';
 import { pinnedDownload, sha256Of, zipEntries } from '../tools/package-windows-tester.mjs';
 
 /*
@@ -231,7 +228,6 @@ describe('the installer script', () => {
     });
 
     it('UPDATES-37: the updater writes the entry Setup makes: its key is made from the installer’s AppId', () => {
-        expect(UPDATER_APP_ID).toBe(APP_ID);
         expect(ISS).toContain(`AppId={${APP_ID}`);
         expect(APPS_LIST_KEY).toBe(
             `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${APP_ID}_is1`,
