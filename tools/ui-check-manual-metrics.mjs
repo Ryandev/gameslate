@@ -39,7 +39,9 @@ export function pageMetrics() {
             .map(n => {
                 const range = document.createRange();
                 range.selectNodeContents(n);
-                return { word: n.textContent, lines: range.getClientRects().length };
+                /* a name is drawn in several elements, each a box of its own: a line is a height they share */
+                const tops = [...range.getClientRects()].map(box => Math.round(box.top));
+                return { word: n.textContent, lines: new Set(tops).size };
             }),
         chip: (() => {
             const c = pageEl.querySelector('.actor-chip[aria-pressed="true"]');
