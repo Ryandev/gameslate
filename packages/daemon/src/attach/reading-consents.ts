@@ -178,6 +178,35 @@ export class ReadingConsents {
     }
 
     /**
+     * Forgets the plugin's Allows for these builds (SETTINGS-906): the build ids come out of each
+     * Allow's `builds` and `listed`, and an Allow left covering none goes. Nevers stay. Throws while
+     * the file can't be read or written, so the caller changes nothing.
+     */
+    forgetBuildAllows(
+        pluginId: string,
+        gone: ReadonlyArray<{ gameId: string; buildId: string }>,
+    ): 'forgot' | 'had-none' {
+        const loaded = load(this.file);
+        /* eslint-disable-next-line mabel/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
+        if (loaded.kind === 'problem') throw new Error(loaded.reason);
+        const isGone = (e: ConsentEntry, id: string) =>
+            gone.some(g => g.gameId === e.gameId && g.buildId === id);
+        let changed = false;
+        const kept = loaded.entries.flatMap(e => {
+            if (e.pluginId !== pluginId || e.answer !== 'allow') return [e];
+            const builds = e.builds.filter(id => !isGone(e, id));
+            const listed = e.listed.filter(id => !isGone(e, id));
+            if (builds.length === e.builds.length && listed.length === e.listed.length) return [e];
+            changed = true;
+            return builds.length === 0 ? [] : [{ ...e, builds, listed }];
+        });
+        if (!changed) return 'had-none';
+        const why = this.write(kept);
+        guard(why === null, () => `${why}`);
+        return 'forgot';
+    }
+
+    /**
      * Forgets what the player answered for a game, whichever plugin it was given to: every Allow and
      * Never (`'all'`), or only the Nevers (`'nevers'`, so a Never never turns into an Allow,
      * SETTINGS-259, 272). Throws while the file can't be read or written, so the caller changes

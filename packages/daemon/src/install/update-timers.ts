@@ -53,8 +53,7 @@ export function pluginCheckNow(
 /** The plugins' update timers (PLUGINS-100): the first check a minute after the start, then a
  * look every hour that asks only when a check is due (a PC switched on at the same time each
  * evening is just under a day from the last one, and is asked the same evening); pending
- * automatic updates every minute. The switch stops the
- * checks, not the pending updates a plugin's own switch lets install. */
+ * automatic updates every minute. The switch stops both: off, nothing installs by itself (PLUGINS-110). */
 export function schedulePluginUpdates(
     deps: UpdateTimerDeps,
     check: () => Promise<void> = dailyPluginCheck(deps),

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach } from 'vitest';
 import { readPluginManifest } from '@mabelguide/sdk/host';
 import { guard, type PluginManifest } from '@mabelguide/sdk';
+import { ReadingConsents } from '../attach/reading-consents.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { hiddenPresets } from '../install/install-files.js';
 import { PluginInstaller } from '../install/installer.js';
@@ -45,6 +46,23 @@ function pluginsIn(folder: string, refuse: string | undefined) {
             ? [{ manifest: read.manifest, dir: path.join(folder, name) }]
             : [];
     });
+}
+
+/* The player's records an install reads and changes: the files the plugins may read, and the Allows to
+ * read a game, forgotten by an install as the daemon's wiring does (SETTINGS-906). Tests read the
+ * Allows through their own `ReadingConsents` on `<root>/config`. */
+function recordsIn(base: string) {
+    const config = path.join(base, 'config');
+    return {
+        fileGrants: new FileGrants(config, () => {}),
+        forgetBuildAllows: (
+            id: string,
+            builds: Parameters<ReadingConsents['forgetBuildAllows']>[1],
+        ) => {
+            const why = new ReadingConsents(config, () => {}).forgetBuildAllows(id, builds);
+            guard(why === 'forgot' || why === 'had-none', 'the Allows were not forgotten');
+        },
+    };
 }
 
 /* An installer over a fake network; `latest` publishes a release at the latest-download URL.
@@ -94,7 +112,6 @@ export function setup(
         ];
     };
     reloadNow();
-    const grants = new FileGrants(path.join(base, 'config'), () => {});
     const options = (): ConstructorParameters<typeof PluginInstaller>[0] => ({
         root: base,
         ...(opts.paths ? { keptDir: opts.paths.keptPluginsDir } : {}),
@@ -105,7 +122,7 @@ export function setup(
         loaded: () => loaded,
         isRunning: games => games.some(g => world.running.includes(g)),
         reload: () => Promise.resolve(reloadNow()),
-        fileGrants: grants,
+        ...recordsIn(base),
         ...(opts.known ? { known: opts.known } : {}),
     });
     const make = () => (current = new PluginInstaller(options()));

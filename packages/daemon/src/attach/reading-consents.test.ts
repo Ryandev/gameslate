@@ -173,4 +173,60 @@ describe('ReadingConsents', () => {
         ]);
         expect(c.forgetAllows('demo')).toBe('had-none');
     });
+
+    it('SETTINGS-906: the builds named leave the Allows of that plugin and game only, an empty Allow goes, a Never and the file keys stay', () => {
+        /* a file as an earlier Mabel wrote it: these keys, and no others, are read */
+        const written = {
+            entries: [
+                {
+                    pluginId: 'demo',
+                    gameId: 'g',
+                    builds: ['a', 'x'],
+                    listed: ['a', 'x', 'c'],
+                    answer: 'allow',
+                },
+                {
+                    pluginId: 'demo',
+                    gameId: 'g',
+                    builds: ['c'],
+                    listed: ['a', 'x', 'c'],
+                    answer: 'never',
+                },
+                { pluginId: 'demo', gameId: 'h', builds: ['x'], listed: ['x'], answer: 'allow' },
+                { pluginId: 'demo-2', gameId: 'g', builds: ['x'], listed: ['x'], answer: 'allow' },
+                { pluginId: 'demo', gameId: 'g', builds: ['x'], listed: ['x'], answer: 'never' },
+            ],
+        };
+        fs.writeFileSync(file(), JSON.stringify(written));
+        const c = consents();
+        expect(c.now().kind).toBe('ok');
+        expect(c.forgetBuildAllows('demo', [{ gameId: 'g', buildId: 'x' }])).toBe('forgot');
+        const kept = z
+            .object({ entries: z.array(z.record(z.unknown())) })
+            .parse(JSON.parse(fs.readFileSync(file(), 'utf8')));
+        expect(kept.entries).toEqual([
+            { pluginId: 'demo', gameId: 'g', builds: ['a'], listed: ['a', 'c'], answer: 'allow' },
+            written.entries[1],
+            written.entries[2],
+            written.entries[3],
+            written.entries[4],
+        ]);
+        for (const entry of kept.entries)
+            expect(Object.keys(entry).sort()).toEqual([
+                'answer',
+                'builds',
+                'gameId',
+                'listed',
+                'pluginId',
+            ]);
+        expect(c.forgetBuildAllows('demo', [{ gameId: 'g', buildId: 'x' }])).toBe('had-none');
+    });
+
+    it('SETTINGS-906: while the file is damaged it throws and changes nothing', () => {
+        fs.writeFileSync(file(), '{ not json');
+        expect(() => consents().forgetBuildAllows('demo', [{ gameId: 'g', buildId: 'x' }])).toThrow(
+            CONSENTS_DAMAGED,
+        );
+        expect(fs.readFileSync(file(), 'utf8')).toBe('{ not json');
+    });
 });

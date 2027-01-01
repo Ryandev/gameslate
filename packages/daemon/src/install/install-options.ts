@@ -28,6 +28,16 @@ export interface InstallerOptions {
     /** the plugins that stay at this Mabel's pin: none asked at its link, a newer pin installs
      * by itself when it asks for nothing new (PLUGINS-102). None when left out */
     heldWithMabel?: (id: string) => boolean;
+    /** the one Updates switch, read each time a waiting update could install by itself
+     * (PLUGINS-100: off means off). An explicit press never reads it. On when left out */
+    updatesOn?: () => boolean;
+    /** forgets the player's Allows to read these builds of a plugin, when another version of it is
+     * installed and no longer lists them, or lists them as another kind (SETTINGS-906). Throws why
+     * not, and the version is then not installed. Nothing forgotten when left out */
+    forgetBuildAllows?: (
+        pluginId: string,
+        builds: ReadonlyArray<{ gameId: string; buildId: string }>,
+    ) => void;
     /** the files the player let each plugin read: an update asks for those it adds, and an
      * install or update the player confirmed accepts its own (FILES-07, 10) */
     fileGrants: Pick<
