@@ -54,7 +54,7 @@ function linesFor(pack: GamePack, { gamesDir, mapsDir, isWhole }: OpenListOption
         mapsDir === undefined ? undefined : findBuiltGame(mapsDir, { gameId: pack.id, catalogue });
     const record = recordOf(gamesDir, pack.id);
     const found = countFullList({ catalogue, theme, built });
-    const list = openList(record ?? { features: {} }, found);
+    const list = openList(record ?? { features: {} }, found, { hasMaps: built !== undefined });
     const answered = record ?? { features: {}, notInGameReasons: {} };
     const { problems, notes } = compareWithFullCount(answered, found, id =>
         isHeldToFullList(id, record?.featureList),

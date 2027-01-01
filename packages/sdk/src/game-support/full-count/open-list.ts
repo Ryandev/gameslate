@@ -29,11 +29,13 @@ export interface OpenFeature {
     count?: RecordedCount | undefined;
 }
 
-/** The two parts of the list. */
+/** The three parts of the list. */
 export interface OpenList {
     open: OpenFeature[];
-    /** marked `yes`, with something missing or with nothing that says how many of how many */
+    /** marked `yes`, with something known to be missing */
     yesWithGaps: OpenFeature[];
+    /** marked `yes` with no count, or with no total; the remarks say what would settle it */
+    yesUncounted: OpenFeature[];
 }
 
 type Record66Or97 = Pick<SupportFile, 'features'>;
@@ -46,11 +48,12 @@ function countOf(
 ): RecordedCount | undefined {
     if (found === undefined || (found.listed === 0 && recorded === undefined)) return recorded;
     const count = recordedCount(def, found, recorded);
-    /* the code can name only what Mabel lists: what the game has and Mabel doesn't, the record names */
-    const isRecordFuller =
-        recorded?.have === count.have &&
-        (recorded.missing?.length ?? 0) > (count.missing?.length ?? 0);
-    return isRecordFuller ? { ...count, missing: recorded.missing } : count;
+    const isGames = def.count.kind === 'share' && def.count.total === 'game';
+    /* names beside another number are of another day, and the numbers' difference is told already */
+    if (!isGames || recorded?.have !== count.have) return count;
+    /* the code names only what Mabel lists: what the game has and Mabel doesn't, the record names */
+    const missing = [...new Set([...(count.missing ?? []), ...(recorded.missing ?? [])])];
+    return missing.length > 0 ? { ...count, missing } : count;
 }
 
 /* what an unanswered feature's entry can say, from what the code finds */
@@ -98,25 +101,59 @@ export function openFeatures(file: Record66Or97, found: FoundCounts = {}): OpenF
     });
 }
 
-const hasGap = (count: RecordedCount | undefined): boolean =>
-    count?.of === undefined || count.have < count.of;
+/* a name is enough: a record's total can be below what Mabel lists */
+const isKnownMissing = ({ have, of, missing = [] }: RecordedCount): boolean =>
+    missing.length > 0 || (of !== undefined && have < of);
 
-/** Every `yes` on a share that isn't known to have all of it: a `yes` starts at 80%. */
-export function yesWithGaps(file: Record66Or97, found: FoundCounts = {}): OpenFeature[] {
-    return FULL_FEATURE_LIST.flatMap((def: FullFeatureDef): OpenFeature[] => {
-        const entry = file.features[def.id];
-        if (def.count.kind !== 'share' || entry?.state !== 'yes') return [];
-        const count = countOf(def, found[def.id], entry.count);
-        if (!hasGap(count)) return [];
-        return [{ def, state: 'yes', count, remarks: remarksOn(def, count, file) }];
-    });
+interface CountedBy {
+    found: FoundCount | undefined;
+    hasMaps: boolean;
 }
 
-/** What a game lacks, in both parts. */
-export const openList = (file: Record66Or97, found: FoundCounts = {}): OpenList => ({
-    open: openFeatures(file, found),
-    yesWithGaps: yesWithGaps(file, found),
-});
+/* what would settle a `yes` with no count or no total */
+function settledBy(
+    def: FullFeatureDef,
+    count: RecordedCount | undefined,
+    { found, hasMaps }: CountedBy,
+): string[] {
+    const ways: string[] = [];
+    if (count !== undefined) ways.push(`Mabel has ${count.have}`);
+    else if (found !== undefined) ways.push('Mabel lists none');
+    else if (COUNTED_WITH_MAPS.includes(def.id))
+        ways.push(
+            hasMaps
+                ? "the built maps don't settle it: count it by hand"
+                : '--maps counts it from the built maps',
+        );
+    /* anything else no code counts, and the part's own lines say what to do */
+    if (def.count.kind === 'share' && def.count.total === 'game')
+        ways.push("find the game's own total");
+    return ways;
+}
+
+/** What a game lacks, part by part: a `yes` on a share starts at 80%, so it is in one of the last two
+ * until it is known to have all. `hasMaps`: `found` was counted with the game's built maps. */
+export function openList(
+    file: Record66Or97,
+    found: FoundCounts = {},
+    { hasMaps = false }: { hasMaps?: boolean } = {},
+): OpenList {
+    const list: OpenList = { open: openFeatures(file, found), yesWithGaps: [], yesUncounted: [] };
+    for (const def of FULL_FEATURE_LIST) {
+        const entry = file.features[def.id];
+        if (def.count.kind !== 'share' || entry?.state !== 'yes') continue;
+        const count = countOf(def, found[def.id], entry.count);
+        if (count !== undefined && isKnownMissing(count)) {
+            const remarks = remarksOn(def, count, file);
+            list.yesWithGaps.push({ def, state: 'yes', count, remarks });
+        } else if (count?.of === undefined) {
+            const remarks = settledBy(def, count, { found: found[def.id], hasMaps });
+            list.yesUncounted.push({ def, state: 'yes', count, remarks });
+        }
+        /* else it has all of a known total, and there is nothing to do */
+    }
+    return list;
+}
 
 /** What the counts leave out of their whole, whatever the record answers: a `yes` is of the rest. */
 export function leftOutLines({ features }: Record66Or97, found: FoundCounts): string[] {
@@ -168,29 +205,21 @@ const UNCOUNTED_MEAN = [
     'Count each one and give its entry in support.json a `count`.',
 ];
 
-/* a `yes` with no count, in one line: what it is, and what would give it one */
-function uncountedLine({ def }: OpenFeature): string {
-    const { count } = def;
-    const ways = [
-        ...(COUNTED_WITH_MAPS.includes(def.id) ? ['--maps counts it from the built maps'] : []),
-        ...(count.kind === 'share' && count.total === 'game' ? ["find the game's own total"] : []),
-    ];
-    return `  ${def.label} (${def.id})${ways.length > 0 ? `: ${ways.join('; ')}` : ''}`;
-}
+/* a `yes` with no count or no total, in one line: what it is, and what would settle it */
+const uncountedLine = ({ def, remarks }: OpenFeature): string =>
+    `  ${def.label} (${def.id})${remarks.length > 0 ? `: ${remarks.join('; ')}` : ''}`;
 
 const areOrIs = (count: number): string => `${count} more ${count === 1 ? 'is' : 'are'}`;
 
 /** The list as lines to print; `isWhole` names every missing thing, not the first ten. */
 export function openListLines(
     title: string,
-    { open, yesWithGaps: yeses }: OpenList,
+    { open, yesWithGaps, yesUncounted }: OpenList,
     { isWhole = false }: { isWhole?: boolean } = {},
 ): string[] {
-    const gaps = yeses.filter(feature => feature.count !== undefined);
-    const uncounted = yeses.filter(feature => feature.count === undefined);
     const lines = [
         `${title}: ${open.length} of ${FULL_FEATURE_LIST.length} features are open, ` +
-            `${areOrIs(gaps.length)} yes with something missing, ${areOrIs(uncounted.length)} yes with no count`,
+            `${areOrIs(yesWithGaps.length)} yes with something missing, ${areOrIs(yesUncounted.length)} yes with no count or no total`,
         ...(open.length > 0 ? [OPEN_MEANS] : []),
     ];
     for (const group of FULL_GROUPS) {
@@ -200,16 +229,20 @@ export function openListLines(
         /* spread-ok: a few lines for each of the list's 97 features */
         lines.push(...inGroup.flatMap(feature => featureLines(feature, isWhole)));
     }
-    if (gaps.length > 0) {
-        lines.push('', `Yes, with something missing (${gaps.length})`, GAPS_MEAN);
+    if (yesWithGaps.length > 0) {
+        lines.push('', `Yes, with something missing (${yesWithGaps.length})`, GAPS_MEAN);
         /* spread-ok: a few lines for each of the list's 97 features */
-        lines.push(...gaps.flatMap(feature => featureLines(feature, isWhole)));
+        lines.push(...yesWithGaps.flatMap(feature => featureLines(feature, isWhole)));
     }
-    if (uncounted.length > 0) {
+    if (yesUncounted.length > 0) {
         /* spread-ok: a line for each of the list's 97 features */
-        lines.push('', `Yes, with no count (${uncounted.length})`, ...UNCOUNTED_MEAN);
+        lines.push(
+            '',
+            `Yes, with no count or no total (${yesUncounted.length})`,
+            ...UNCOUNTED_MEAN,
+        );
         /* spread-ok: as above */
-        lines.push(...uncounted.map(uncountedLine));
+        lines.push(...yesUncounted.map(uncountedLine));
     }
     return lines;
 }

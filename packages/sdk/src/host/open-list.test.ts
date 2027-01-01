@@ -92,6 +92,9 @@ describe('open-list', () => {
         const text = await textOf({ record: { ...base, features } });
         expect(text).toMatch(/^.* open, \d+ more (is|are) yes with something missing, \d+ more/);
         expect(text).toMatch(/Yes, with no count[^]*\(ref\.enemyPictures\): --maps counts it/);
+        /* the maps were read, and the command says so to the list */
+        const withMaps = await textOf({ record: { ...base, features }, mapsDir: maps([]) });
+        expect(withMaps).not.toContain('--maps counts it');
         expect(await run({ record: { ...base, features } })).toMatchObject({ isTooHigh: false });
     });
 
