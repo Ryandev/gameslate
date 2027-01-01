@@ -279,8 +279,11 @@ From then on, only builds that the root key's chain signs are installed.
   `Mabel.cmd`, with `MABEL_APP_DIR` set to the top folder (holding `app\` and
   `update\`, so no plugin may read either: WINDOWS-07). Elsewhere, Settings shows no Updates
   section.
-  - Settings → Updates has a switch, "Check for updates and install them", **off by default**.
-    While it is off, nothing is fetched and nothing is staged unless the tester taps a button.
+  - Settings → Updates has a switch, "Check for updates and install them", **on by default**
+    (the maintainer, 2027-01-01: "We should assume automatic updates, have on by default, users can
+    turn off"; this replaces the off default of 2026-12-17). A saved off stays off, since it may be
+    the tester's choice; with nothing saved it is on. While it is off, nothing is fetched and nothing
+    is staged unless the tester taps a button.
   - The section shows:
     - the version the PC runs, and the version the page runs;
     - when the last check was, and what it found;
@@ -289,8 +292,8 @@ From then on, only builds that the root key's chain signs are installed.
     there and says "The PC's update status couldn't be read." (a hidden section would read as
     "no updater"). Its text sits on dark plates; a refusal or failure is in the warning colour.
 
-  _(#37: Settings shows "the version the page runs and the one the PC runs"; the off default is
-  the maintainer's brief for this build, 2026-12-17)_
+  _(#37: Settings shows "the version the page runs and the one the PC runs"; the default was off
+  on the maintainer's brief of 2026-12-17 and is on since 2027-01-01, #1316)_
 - **UPDATES-09** With the switch on, the PC checks a minute after each start (and after the
   switch is turned on) and every 24 hours after that, and stages what it finds. A check that
   couldn't finish (GitHub unreachable, the disk) is tried again an hour later. **Check now** checks once, whatever the switch: with
