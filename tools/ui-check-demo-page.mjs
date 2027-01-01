@@ -38,6 +38,7 @@ import { checkGetFrom } from './ui-check-site-get.mjs';
 import { checkFaq, checkFaqLinks } from './ui-check-faq.mjs';
 import { checkFrames } from './ui-check-frames.mjs';
 import { checkNoScript, checkPage, checkPlay, checkSite } from './ui-check-site.mjs';
+import { besidePages } from './ui-check-site-pages.mjs';
 import { slowBack } from './ui-check-site-window.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -61,7 +62,7 @@ const TYPES = {
  * climbs out of it (an absolute /fonts/..) finds nothing here, as it would not there */
 const SUBPATH = '/mabel/';
 /* the pages beside the front page: one game stands for all, which share their markup */
-const BESIDE = ['faq/', 'warning.html', 'shipofharkinian/', 'games/ship-of-harkinian/'];
+const BESIDE = besidePages(SITE);
 const liveBuilt = fs.existsSync(path.join(DIST, 'plugin/live.js'));
 const engineBuilt = fs.existsSync(path.join(DIST, 'engine/engine.json'));
 

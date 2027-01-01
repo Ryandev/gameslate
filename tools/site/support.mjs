@@ -1,5 +1,6 @@
 /*
- * The plugins' support data the site is made from, tools/site/support.json (docs/specs/site.md, SITE-12).
+ * The plugins' support data the site is made from (docs/specs/site.md): tools/site/support.json (SITE-12), or
+ * for the published site what released.mjs made of the newest releases (SITE-52).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,5 +32,9 @@ export function readSupport(env = process.env) {
         );
     if (support.release !== `v${released}`)
         throw new Error(`the support data is ${support.release}'s, and ${released} is what is out`);
+    if (!support.brings)
+        throw new Error(
+            `the support data is ${support.release}'s own, and a site to publish lists each plugin's newest release`,
+        );
     return support;
 }

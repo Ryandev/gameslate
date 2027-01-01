@@ -17,6 +17,9 @@ export const WARNING_PATH = 'warning.html';
 /** The page for Ship of Harkinian. */
 export const SOH_PATH = 'shipofharkinian/';
 export const REPO_URL = 'https://github.com/mabelguide/mabelguide';
+/** Where the site is published, and its own word for what it was made from (SITE-54). */
+export const SITE_URL = 'https://mabelguide.github.io/mabelguide/';
+export const MADE_FROM = 'made-from.json';
 export const RELEASES_URL = `${REPO_URL}/releases/latest`;
 export const ISSUES_URL = `${REPO_URL}/issues`;
 export const REPORT_URL = `${ISSUES_URL}/new?template=bug_report.yml`;
