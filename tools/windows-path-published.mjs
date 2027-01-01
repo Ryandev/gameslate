@@ -24,7 +24,8 @@ const FROM = {
     sha256: '103c88b62bed749042516157d3d570adb47fd11532a953d658c8cad34359549d',
 };
 const MINUTE_MS = 60_000;
-const DOOM = { plugin: 'idtech1', game: 'doom' };
+/* `folder` as the plugin names it, and as Mabel offers it */
+const DOOM = { plugin: 'idtech1', game: 'doom', folder: '~/Games/Doom/wads' };
 
 const started = performance.now();
 const say = line =>
@@ -95,24 +96,24 @@ async function pairThePhone(places) {
 const unzipHere = (zipFile, entry) => readZip(fs.readFileSync(zipFile)).get(entry);
 
 async function buildMaps(places) {
-    const folder = path.join(places.home, 'Games', 'Doom', 'wads');
+    const folder = path.join(places.home, ...DOOM.folder.split('/').slice(1));
     fs.mkdirSync(folder, { recursive: true });
     const wad = await freedoom1Wad(process.cwd(), {}, undefined, { unzip: unzipHere });
     fs.copyFileSync(wad, path.join(folder, 'freedoom1.wad'));
     const doomOf = list => list.plugins.find(plugin => plugin.id === DOOM.plugin);
-    const source = await mabel.waitFor(
+    await mabel.waitFor(
         'Mabel to offer the Doom folder',
         async () => {
             const game = doomOf(await mabel.askMabel('/api/plugins')).games.find(
                 other => other.id === DOOM.game,
             );
-            return game.sources.find(other => other.folder.toLowerCase() === folder.toLowerCase());
+            return game.sources.some(other => other.folder === DOOM.folder && !other.blocked);
         },
         2 * MINUTE_MS,
     );
     const { files } = doomOf(await mabel.askMabel('/api/plugins'));
     await mabel.askMabel('/api/plugins/files', { pluginId: DOOM.plugin, grants: files.grants });
-    await mabel.askMabel('/api/jobs/start', { gameId: DOOM.game, folder: source.folder });
+    await mabel.askMabel('/api/jobs/start', { gameId: DOOM.game, folder: DOOM.folder });
     const job = await mabel.waitFor(
         'the maps to be built',
         async () => {
