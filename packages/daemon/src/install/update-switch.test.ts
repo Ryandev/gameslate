@@ -11,22 +11,33 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const configFile = () => path.join(dir, 'config.json');
+const from = () => ({ configDir: dir, updatesStartOffFile: path.join(dir, 'updates-start-off') });
 
 describe('the plugins’ side of the one Updates switch', () => {
     it('UPDATES-36: a saved answer wins, else the updater’s saved answer, else on', () => {
-        expect(pluginSwitchOn(dir, () => null)()).toBe(true);
-        expect(pluginSwitchOn(dir, () => false)()).toBe(false);
-        expect(pluginSwitchOn(dir, () => true)()).toBe(true);
+        expect(pluginSwitchOn(from(), () => null)()).toBe(true);
+        expect(pluginSwitchOn(from(), () => false)()).toBe(false);
+        expect(pluginSwitchOn(from(), () => true)()).toBe(true);
         fs.writeFileSync(configFile(), JSON.stringify({ checkForPluginUpdates: true }));
-        expect(pluginSwitchOn(dir, () => false)()).toBe(true);
+        expect(pluginSwitchOn(from(), () => false)()).toBe(true);
         fs.writeFileSync(configFile(), JSON.stringify({ checkForPluginUpdates: false }));
-        expect(pluginSwitchOn(dir, () => true)()).toBe(false);
+        expect(pluginSwitchOn(from(), () => true)()).toBe(false);
+    });
+
+    it('UPDATES-36: with nothing saved and no updater, the install’s updates-start-off file decides, and a saved answer still wins', () => {
+        expect(pluginSwitchOn(from(), () => null)()).toBe(true);
+        fs.writeFileSync(from().updatesStartOffFile, '');
+        expect(pluginSwitchOn(from(), () => null)()).toBe(false);
+        /* the updater's saved answer stands in before the file does */
+        expect(pluginSwitchOn(from(), () => true)()).toBe(true);
+        fs.writeFileSync(configFile(), JSON.stringify({ checkForPluginUpdates: true }));
+        expect(pluginSwitchOn(from(), () => false)()).toBe(true);
     });
 
     it('UPDATES-36: turning it on saves the answer too, so nothing else decides it later, and what else config.json holds stays', () => {
         fs.writeFileSync(configFile(), JSON.stringify({ lanAccess: true }));
         const part = pluginUpdatesPart({
-            configDir: dir,
+            from: from(),
             updaterOn: () => false,
             checkNow: () => Promise.resolve(),
             record: {

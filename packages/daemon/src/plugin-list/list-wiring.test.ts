@@ -115,7 +115,10 @@ describe('the checker and the updater share one record', () => {
             },
             tester: { appDir: undefined },
             fetch: () => net.fetch,
-            switchOn: pluginSwitchOn(configDir, () => null),
+            switchOn: pluginSwitchOn(
+                { configDir, updatesStartOffFile: path.join(configDir, 'start-off') },
+                () => null,
+            ),
         });
         expect(record.current()).toBeNull();
         const checker = routes.listChecker;
