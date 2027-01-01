@@ -1,11 +1,8 @@
 import type { QuickJSHandle, QuickJSWASMModule } from 'quickjs-emscripten-core';
 import {
-    GameStateSchema,
-    findInventoryContradiction,
     MONO_LIMITS,
     SandboxDescriptionSchema,
     STATE_LIMITS,
-    schemaPathShape,
     type PluginFaultKind,
     type GamePack,
     type GameState,
@@ -26,6 +23,7 @@ import {
     type PluginSession,
     type SwitchedOff,
 } from '../plugin/index.js';
+import { checkedState } from './checked-state.js';
 import { commandLineForGuest } from './guest-command-line.js';
 import { logLine } from './log-line.js';
 import { nullPositionToNone } from './null-position.js';
@@ -86,6 +84,8 @@ export class PluginSandbox {
     >();
     private readonly onProblem: OnProblem;
     private readonly callMs: number;
+    private readonly game: string | undefined;
+    private readonly memoryBytes: number;
     private nextHandle = 1;
     /* each state's views, so a pack's three view accessors cost one call */
     /* a names object is serialized once: the daemon hands the same object until the manifest
@@ -112,6 +112,12 @@ export class PluginSandbox {
             /** what the plugin may spend, shared by every sandbox opened for it (GAMECODE-18);
              * one of its own when none is given */
             limits?: PluginLimits;
+            /** the one game of a plugin by game this sandbox serves: its manifest id is on every
+             * record of a fault that no session or pack named (GAMECODE-21) */
+            game?: string;
+            /** the most memory its runtime may have: a plugin's open games get 16 MB each
+             * (GAMECODE-19) */
+            memoryBytes?: number;
         },
     ) {
         this.log = opts.log;
@@ -120,6 +126,8 @@ export class PluginSandbox {
         this.limits = opts.limits ?? new PluginLimits();
         this.wasm = opts.wasm ?? [];
         this.callMs = opts.callMs ?? SANDBOX_LIMITS.callMs;
+        this.game = opts.game;
+        this.memoryBytes = opts.memoryBytes ?? SANDBOX_LIMITS.memoryBytes;
         this.guest = this.newGuest();
     }
 
@@ -129,7 +137,7 @@ export class PluginSandbox {
             name,
             code,
             file: 'live.js',
-            limits: SANDBOX_LIMITS,
+            limits: { ...SANDBOX_LIMITS, memoryBytes: this.memoryBytes },
             apiGlobal: '__gs',
             host: { __gsHost: this.memoryCapabilities() },
             wasm: {
@@ -266,7 +274,9 @@ export class PluginSandbox {
     }
 
     private record(fault: PluginFault, at: ProblemContext, path?: string): void {
-        this.onProblem(problemOf(fault, at, path), fault.said, at.call);
+        const named = at.gameId === undefined && this.game !== undefined;
+        const where = named ? { ...at, gameId: this.game } : at;
+        this.onProblem(problemOf(fault, where, path), fault.said, at.call);
     }
 
     private source(facts: SourceFacts): GamePlugin {
@@ -403,20 +413,9 @@ export class PluginSandbox {
         const { state, unread } = nullPositionToNone(json.value);
         /* through the plugin's log and its dedupe, as the guest says it */
         if (unread) this.sessionLog(handle, UNREAD_POSITION_LOG);
-        const parsed = GameStateSchema.safeParse(state);
-        if (!parsed.success) {
-            const issue = parsed.error.issues[0];
-            throw this.fault(
-                'invalid-state',
-                `invalid state (${issue?.path.join('.')}: ${issue?.message})`,
-                at,
-                issue ? schemaPathShape(GameStateSchema, issue.path) : undefined,
-            );
-        }
-        const contradiction = findInventoryContradiction(parsed.data);
-        if (contradiction)
-            throw this.fault('invalid-state', `invalid state (${contradiction})`, at);
-        return parsed.data;
+        return checkedState(state, (message, path) =>
+            this.fault('invalid-state', message, at, path),
+        );
     }
 
     /* a session's log line, dropped when it's the same as the session's last */

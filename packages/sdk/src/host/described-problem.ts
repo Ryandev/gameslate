@@ -12,7 +12,7 @@ export function describedProblem(manifest: PluginManifest, d: SandboxDescription
     );
     if (stray.length)
         return `its code covers games its manifest doesn't list (${stray.join(', ')})`;
-    return undeclaredBuilds(manifest, d) ?? factsProblem(d.sources);
+    return undeclaredBuilds(manifest, d.sources) ?? factsProblem(d.sources);
 }
 
 /* The facts' own checks run here, at the load, so a failing one refuses the plugin like the others
@@ -29,14 +29,20 @@ export function factsProblem(sources: unknown): string | null {
 /* The builds a source matches are what the player consented to read (SETTINGS-47): a game its
  * live code reads must list its builds, and a source may match only builds its game lists. No
  * contract exempts a game: no plugin gets carte blanche access. */
-function undeclaredBuilds(manifest: PluginManifest, d: SandboxDescription): string | null {
+export function undeclaredBuilds(
+    manifest: PluginManifest,
+    sources: ReadonlyArray<{
+        gameId: string;
+        supportedBuildIds: ReadonlyArray<readonly [string, unknown]>;
+    }>,
+): string | null {
     const declared = new Map(manifest.games.map(g => [g.id, g.builds] as const));
-    const unlisted = [...new Set(d.sources.map(s => s.gameId))].filter(
+    const unlisted = [...new Set(sources.map(s => s.gameId))].filter(
         id => declared.get(id) === undefined,
     );
     if (unlisted.length)
         return `its code reads games whose builds its manifest doesn't list (${unlisted.join(', ')}): a game it reads must list them`;
-    const undeclared = d.sources.flatMap(s => {
+    const undeclared = sources.flatMap(s => {
         const builds = new Set((declared.get(s.gameId) ?? []).map(b => b.id));
         return s.supportedBuildIds
             .filter(([id]) => !builds.has(id))

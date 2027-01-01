@@ -17,13 +17,13 @@ import type { PackProvider } from '../pack/pack-views.js';
 import { buildIdOf } from './process-match.js';
 import { matchedWalk } from './process-walk.js';
 import type { PinnedSource } from '../config/build-pins.js';
+import { openedForWrapper, type RefusalNotice } from './open-first.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { plainBuildId, type FoundVersion } from '../unsupported-version.js';
 import { logRefused, neverReadNotice } from './never-read.js';
 import { notReadNotice } from './reading-blocks.js';
 import { waitsToRestart } from './restart-wait.js';
 import { UnclaimedConsoles } from './unclaimed-console.js';
-import { openStep } from './open-step.js';
 import type { PluginOpener } from '../plugins/plugin-opener.js';
 
 /** What the wrapper asks before it opens a game and while it reads one (SETTINGS-74): the block
@@ -228,6 +228,10 @@ export class ReadingAnnouncer {
 /** What a wrapper reads its game with, and where the plugins' failures go. */
 export interface WrapperReading {
     plugins: readonly PinnedSource[];
+    /** the plugin's folder read again, when it holds another version than the one this wrapper
+     * started with: its sources, which replace the wrapper's (GAMECODE-13); null when the folder
+     * holds the same manifest, so a changed file is a refusal (GAMECODE-10) */
+    reload?: (pluginId: string) => readonly PinnedSource[] | null;
     providers: ReadonlyMap<string, PackProvider>;
     /** the sha1s of the game images emulators run, checked against their pins */
     hashes: ImageHashes;
@@ -252,6 +256,12 @@ export class WrappedGame {
     private unsupportedSaid: string | null = null;
 
     private readonly announcer: ReadingAnnouncer;
+
+    /* a game's file that wouldn't open is said to the screens once, and taken back when it opens */
+    private readonly refusalNotice: RefusalNotice = {
+        say: detail => this.link.send({ type: 'bridge:unsupported', detail }),
+        clear: detail => this.link.send({ type: 'bridge:unsupported-gone', detail }),
+    };
 
     constructor(
         private readonly reading: WrapperReading,
@@ -400,14 +410,7 @@ export class WrappedGame {
             else if (!plugin) this.unclaimed.check(pid);
             if (!plugin) continue;
             if (!this.mayOpen(plugin)) continue;
-            /* the plugin is opened before the game's memory, then the gate and the process are asked
-             * again: the player may have blocked the game, or the pid been reused (PLUGINLOAD-04) */
-            const started = processesOf(currentOs()).stat(pid)?.startTime;
-            const step = await openStep(this.reading.opener, plugin, {
-                stillAllowed: () => !this.gate.refused(plugin.gameId) && !waitsToRestart(plugin),
-                stillTheSame: () => processesOf(currentOs()).stat(pid)?.startTime === started,
-            });
-            if (step !== 'ready') continue;
+            if (!(await openedForWrapper(plugin, pid, this.reading, this.refusalNotice))) continue;
             const reader = processesOf(currentOs()).openMemory(pid, peExePath);
             if ('refused' in reader) continue;
             const created = this.open(plugin, reader, emulated);

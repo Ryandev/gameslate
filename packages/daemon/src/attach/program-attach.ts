@@ -8,6 +8,7 @@ import {
 } from '@mabelguide/sources';
 import type { PluginSession } from '@mabelguide/sdk/plugin';
 import type { PinnedSource } from '../config/build-pins.js';
+import { openedFirst } from './open-first.js';
 import type { MabelDaemon } from '../server.js';
 import type { FoundVersion } from '../unsupported-version.js';
 import type { ConsentDesk } from './consent-desk.js';
@@ -285,6 +286,8 @@ export class ProgramAttach {
     private readOpened(known: Known, plugin: PinnedSource, run: ProgramRun): boolean {
         const { found } = known;
         const { exeName } = found.entry;
+        const wanted = () => this.plugins.includes(plugin);
+        if (!openedFirst(plugin, line => this.host.log(line), wanted)) return false;
         const reader = this.openedOrFailed(found);
         if ('refused' in reader) {
             this.refused(known, reader);

@@ -16,6 +16,7 @@ import {
 } from '@mabelguide/sources';
 import type { ProblemRecord } from '@mabelguide/sdk';
 import type { PinnedSource } from '../config/build-pins.js';
+import { openedFirst } from './open-first.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { exposedPortWarning, portExposure, type PortExposure } from './netcmd-exposure.js';
 import type { FoundVersion } from '../unsupported-version.js';
@@ -244,9 +245,17 @@ export class NetcmdAttach {
             stillTheSame: () => this.runNumber === runThen,
         });
         if (step !== 'ready') return memory.close();
-        const started = afterOpen(LOOP_TASK.netcmdRead, () =>
-            this.startSession(plugin, memory, run, buildId),
-        );
+        const started = afterOpen(LOOP_TASK.netcmdRead, () => {
+            /* a plugin by game's file is opened after the open step, and the gate asked again (GAMECODE-12) */
+            const file = openedFirst(
+                plugin,
+                line => this.host.log(line),
+                () => this.stillMine(plugin),
+            );
+            if (file) return this.startSession(plugin, memory, run, buildId);
+            memory.close();
+            return false;
+        });
         if (started) await this.warnIfExposed();
     }
 

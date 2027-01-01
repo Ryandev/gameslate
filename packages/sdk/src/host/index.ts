@@ -9,6 +9,8 @@ export * from './asset-sandbox.js';
 export * from './game-check.js';
 export * from './inspect.js';
 export * from './open-game.js';
+export * from './open-games.js';
+export * from './by-game-sources.js';
 export * from './plugin-registry.js';
 export * from './verify.js';
 export * from './addresses.js';

@@ -6,7 +6,10 @@ export type PackAnswer =
      * conditions resolved, for the daemon's own reading (NAMEDCOND-02) */
     | { kind: 'pack'; written: GamePack; resolved: GamePack }
     /* the game's pack couldn't be read; `reason` is the core's own words, for the log only */
-    | { kind: 'unreadable'; reason: string };
+    | { kind: 'unreadable'; reason: string }
+    /* the same, but it may pass (two games being read, an open that ran over its time): no one keeps
+     * it, so the next ask opens the game again (GAMECODE-27) */
+    | { kind: 'passing'; reason: string };
 
 /**
  * Where a game's pack comes from, through one call (GAMECODE-09). A one-file plugin's packs are all
