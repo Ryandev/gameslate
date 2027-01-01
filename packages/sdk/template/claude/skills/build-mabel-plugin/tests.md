@@ -556,3 +556,6 @@ Read before you write the plugin's tests.
 - **A survey of many things has one in it that must fail.** Without it, "none found" and "never looked" read the same (2027-01-01).
 - **A hint's answer is tied to its words.** A test that read the right answers from the cartridge passed with the hint's sentence changed: build the
   sentence from what was read, and ask for it in the hint (Final Fantasy VI, 2027-01-01).
+- **Commits picked onto another game's branch conflict on the generated support rows each time.** Use `git cherry-pick -X ours`, make the rows anew
+  (`yarn support --write`) in the release commit, and compare each game's folder with its own branch afterwards: `git diff <branch> -- plugin/<id>`
+  is empty but for `support.json`'s rows (the Super Nintendo's 0.8.0, 2027-01-01).
