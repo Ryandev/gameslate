@@ -112,7 +112,7 @@ function checkButton(seen, at, need) {
 
 const stepsOf = seen => Number(seen.button?.says?.match(/of (\d+)$/)?.[1]);
 
-/** Taps (or Enter, the keyboard's and the controller's way) from the whole floor round to it again. */
+/** Taps (or Enter, the keyboard's way) from the whole floor round to it again. */
 async function checkCycle(page, at, need) {
     await page.getByRole('button', { name: /back to the whole map/ }).click();
     const whole = await page.evaluate(look);

@@ -268,7 +268,7 @@
     the floor shown; else, and with Follow off, it zooms about the middle of the page. A tap never turns
     or tilts the map, nor puts it back flat.
   - It is a magnifier (with a minus at the closest step) over a dot for each step, lit up to the one the
-    Map is at, 44 px square, reached by Tab and a controller, and read out as "Zoom: step 2 of 4". It
+    Map is at, 44 px square, reached by Tab and pressed by Enter, and read out as "Zoom: step 2 of 4". It
     stands in the corner across from the tools; in a map 520 px wide or less, above them at the right
     edge, and there a place's card or Map options hides it while open. A floor with one step has no
     button, nor has a Map with no map to show.
