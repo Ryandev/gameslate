@@ -284,9 +284,13 @@ Read before you write the plugin's tests.
   the plain theme was unreadable on Castlevania's (2026-12-26).
 - **Measure again after the last edit, before a commit says "measured",** and read the diff after a `sed`:
   one that matches nothing says nothing, and the check then passes on the old code (2026-12-27).
-- **A count in `support.json` or a README is stale the day the work lands.** Say what is so without a number, and
-  hold the row's `state` in the test that counts. "46 of 59 steps marked" was counted before the commit that
-  marked ten more, and work was briefed on gaps that weren't there (2026-12-27).
+- **`support.json` says how many of how many, and names what is missing.** A game moves to the full list of 97
+  (`docs/specs/game-support.md` (in the core repo)) in the next work done on it, and its gaps are the work list.
+  `mabel-plugin open-list plugin --built dist/<id> --maps <folder> --all` gives the numbers and names, on freshly built
+  maps; add `featureList: 2` once every id is answered, then hold it with `mabel-plugin support` and the same folders. A
+  number typed by hand is stale the day work lands. **A "yes" starts at 80%, so read its `count.missing` too:** a bare one
+  hid five of Metroid Prime's 72 enemies with no picture (2027-01-01). The new score is not published until the
+  maintainer has seen every game's before and after.
 - **A search or count that finds none is run once on something it must find.** Shared pin ids were counted per
   file; every place is in one file, so it said none, and 191 of Ocarina's 495 were shared (2026-12-27).
 - **A new link from one page to another is tapped on a real save, from several places.** A list that starts on
