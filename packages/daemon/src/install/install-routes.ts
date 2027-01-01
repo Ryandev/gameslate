@@ -8,7 +8,6 @@ import { FirstStartInstall, type RetryClock } from './first-start.js';
 import type { PluginListChecker } from '../plugin-list/list-checker.js';
 import type { PluginInstaller } from './installer.js';
 import { tryAgainRoute } from './try-again-route.js';
-import { monotonicMs } from '@mabelguide/sources';
 
 /*
  * The cog's routes for plugins added by URL, all POST from Mabel's own page (access.ts):
@@ -25,8 +24,6 @@ import { monotonicMs } from '@mabelguide/sources';
  */
 
 const MAX_BODY_CHARS = 4000;
-/* the cog opening again within this doesn't fetch again */
-const CHECK_THROTTLE_MS = 60_000;
 
 const Url = z.string().min(1).max(2000);
 const Id = z.object({ pluginId: PluginIdSchema });
@@ -69,11 +66,8 @@ const ACTIONS: Record<string, Action> = {
 };
 
 export class InstallRoutes {
-    private lastCheckAt = -Infinity;
-
     constructor(
         private readonly installer: PluginInstaller,
-        private readonly now: () => number = monotonicMs,
         /** the installer's choice (PLUGINS-05): with it the daemon installs it at its start and
          * answers "Try again" (PLUGINS-66); without it, neither */
         wantedFile?: string,
@@ -115,15 +109,13 @@ export class InstallRoutes {
         this.firstStart?.stop();
     }
 
-    /** Re-reads the manifest URLs unless that was done within the last minute. */
+    /** The daily check, as the timer runs it (`dailyPluginCheck`): set once by whatever wires the
+     * timers. Opening Settings asks only when a check is due and the switch is on, and records it. */
+    checkIfDue: (() => Promise<void>) | null = null;
+
     private async checkSoon(): Promise<unknown> {
         this.askList('settings-opened');
-        if (this.now() - this.lastCheckAt >= CHECK_THROTTLE_MS) {
-            this.lastCheckAt = this.now();
-            /* the outcome is the daily timer's to record; this only re-reads the manifests */
-            /* index plugins are checked by the daily timer (PLUGINS-100), not each time the cog opens */
-            void (await this.installer.checkForUpdates({ indexPlugins: false }));
-        }
+        await this.checkIfDue?.();
         return { ok: true };
     }
 

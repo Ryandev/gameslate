@@ -61,7 +61,6 @@ describe('the plugin list through the install routes (PLUGINS-21)', () => {
         /* a test double: first-start.ts reads only these members */
         const routes = new InstallRoutes(
             installer as unknown as PluginInstaller,
-            undefined,
             '/nowhere/wanted.json',
             { now: () => 0, after: () => () => {} },
         );
@@ -89,7 +88,6 @@ describe('the plugin list through the install routes (PLUGINS-21)', () => {
         const routes = new InstallRoutes(
             /* a test double: first-start.ts reads only adoptChoice here */
             installer as unknown as PluginInstaller,
-            undefined,
             '/nowhere/wanted.json',
         );
         routes.listChecker = list;

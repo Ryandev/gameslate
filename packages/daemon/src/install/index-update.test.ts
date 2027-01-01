@@ -138,7 +138,7 @@ describe('PLUGINS-97: an index plugin’s link is made by the core', () => {
         expect(rig.requests).not.toContain('https://evil.example/x.sha256');
     });
 
-    it('PLUGINS-100: the cog opening asks no index plugin; the daily check does', async () => {
+    it('the cog opening asks no index plugin; the daily check does', async () => {
         const { rig, installer, publish } = await installedFrom('o/mabel-demo');
         publish('1.1.0');
         const cog = await installer.checkForUpdates({ indexPlugins: false });

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CheckFailureKind } from './update-check.js';
 import { NEVER_CHECKED, type UpdateState } from './update-state.js';
-import { schedulePluginUpdates, type UpdateTimerDeps } from './update-timers.js';
+import { dailyPluginCheck, schedulePluginUpdates, type UpdateTimerDeps } from './update-timers.js';
 
 afterEach(() => vi.useRealTimers());
 
@@ -46,6 +46,26 @@ function rig(
     const checks = () => calls.filter(c => c === 'check').length;
     return { deps, calls, checks, writes, saved: () => saved };
 }
+
+describe('dailyPluginCheck', () => {
+    it('in the tester’s build no index plugin is asked at its link, in the other builds every plugin is', async () => {
+        const asked: Array<{ indexPlugins: boolean } | undefined> = [];
+        const make = (testerBuild: boolean) => {
+            const r = rig({ testerBuild });
+            const installer = {
+                ...r.deps.installer,
+                checkForUpdates: (which?: { indexPlugins: boolean }) => {
+                    asked.push(which);
+                    return Promise.resolve({ checked: 1, failure: null });
+                },
+            };
+            return dailyPluginCheck({ ...r.deps, installer });
+        };
+        await make(true)();
+        await make(false)();
+        expect(asked).toEqual([{ indexPlugins: false }, { indexPlugins: true }]);
+    });
+});
 
 describe('schedulePluginUpdates', () => {
     it('UPDATES-17: never checks in the tester’s build', async () => {
@@ -97,6 +117,19 @@ describe('schedulePluginUpdates', () => {
         await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
         expect(old.checks()).toBe(1);
         for (const t of [...timers, ...more]) clearTimeout(t);
+    });
+
+    it('the daily check: a start 23 h 30 min after the last check is asked within the hour, not a day after the start', async () => {
+        vi.useFakeTimers({ now: 10 * DAY_MS });
+        const r = rig({
+            start: { ...NEVER_CHECKED, lastCheckAt: 10 * DAY_MS - 23 * HOUR_MS - 30 * 60 * 1000 },
+        });
+        const timers = schedulePluginUpdates(r.deps);
+        await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
+        expect(r.checks()).toBe(0);
+        await vi.advanceTimersByTimeAsync(HOUR_MS);
+        expect(r.checks()).toBe(1);
+        for (const t of timers) clearTimeout(t);
     });
 
     it('the daily check: a check time ahead of the clock is due, not fresh', async () => {

@@ -486,7 +486,7 @@ describe('every change route', () => {
             ...ctx,
             pluginControl: emptyPluginControl(tmp, {
                 installer,
-                routes: new InstallRoutes(installer, () => 0),
+                routes: new InstallRoutes(installer),
             }),
         };
         const posts = routesFor(withInstall).filter(r => r.method === 'POST');
