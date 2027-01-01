@@ -308,9 +308,9 @@ const worksTab = windows => ({
         table('The game', `The device you play on. ${esc(NAME)} is installed here.`, [
             works(
                 'Linux',
-                'such as Arch Linux',
+                'We play on ChimeraOS, built on Arch',
                 'yes',
-                'Every game on the list. We play on ChimeraOS, which is built on Arch. Ubuntu 24.04 doesn’t work yet: we’re on it. We haven’t tried Linux Mint.',
+                'Every game on the list. Not on Ubuntu 24.04 yet, and Mint isn’t tried.',
             ),
             works('Windows', 'Windows 10 and Windows 11', 'part', `${esc(windows)} so far.`),
             works('Steam Deck', '', 'not', 'It runs Linux, so it may work.'),
