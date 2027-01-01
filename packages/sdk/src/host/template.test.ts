@@ -105,7 +105,7 @@ describe('the plugin template', { timeout: 30_000 }, () => {
             );
         const read = readPluginManifest(out);
         if ('problem' in read) throw new Error(read.problem);
-        /* the plugin loads in its sandbox with room: its 3 s load budget ran out in a loaded
+        /* the plugin loads in its sandbox with room: its load budget, 3 s then, ran out in a loaded
          * full check (2026-12-17, "loading: interrupted") */
         const plugin = inspectPlugin(await loadQuickJs(), out, read.manifest, {
             coreVersion: '2.3.0',

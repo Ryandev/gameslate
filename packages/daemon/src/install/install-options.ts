@@ -28,11 +28,28 @@ export interface InstallerOptions {
     /** the plugins that stay at this Mabel's pin: none asked at its link, a newer pin installs
      * by itself when it asks for nothing new (PLUGINS-102). None when left out */
     heldWithMabel?: (id: string) => boolean;
+    /** the one Updates switch, read each time a waiting update could install by itself
+     * (PLUGINS-100: off means off). An explicit press never reads it. On when left out */
+    updatesOn?: () => boolean;
+    /** keeps the player's Allows to read a plugin's games only for these builds, those the version in
+     * use and the one installed both list as the same kind, and forgets the rest (SETTINGS-906).
+     * Asked before the install and again once it has loaded. Throws why not, and the version is
+     * then not installed. Nothing forgotten when left out */
+    keepBuildAllows?: (
+        pluginId: string,
+        kept: ReadonlyArray<{ gameId: string; buildId: string }>,
+    ) => void;
     /** the files the player let each plugin read: an update asks for those it adds, and an
      * install or update the player confirmed accepts its own (FILES-07, 10) */
     fileGrants: Pick<
         FileGrants,
-        'findUnaccepted' | 'getUnaccepted' | 'acceptAll' | 'forget' | 'problem'
+        | 'findUnaccepted'
+        | 'getUnaccepted'
+        | 'getAsked'
+        | 'acceptAll'
+        | 'accept'
+        | 'forget'
+        | 'problem'
     >;
     /** the core's index of known plugins; tests pass their own */
     known?: readonly known.KnownEntry[];

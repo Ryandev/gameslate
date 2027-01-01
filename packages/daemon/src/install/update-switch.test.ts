@@ -31,7 +31,14 @@ describe('the plugins’ side of the one Updates switch', () => {
         /* the updater's saved answer stands in before the file does */
         expect(pluginSwitchOn(from(), () => true)()).toBe(true);
         fs.writeFileSync(configFile(), JSON.stringify({ checkForPluginUpdates: true }));
-        expect(pluginSwitchOn(from(), () => false)()).toBe(true);
+        expect(pluginSwitchOn(from(), () => null)()).toBe(true);
+    });
+
+    it('UPDATES-08: a saved yes counts only once Mabel’s own switch is on, where the install said updates start off', () => {
+        fs.writeFileSync(from().updatesStartOffFile, '');
+        fs.writeFileSync(configFile(), JSON.stringify({ checkForPluginUpdates: true }));
+        expect(pluginSwitchOn(from(), () => false)()).toBe(false);
+        expect(pluginSwitchOn(from(), () => true)()).toBe(true);
     });
 
     it('UPDATES-36: turning it on saves the answer too, so nothing else decides it later, and what else config.json holds stays', () => {

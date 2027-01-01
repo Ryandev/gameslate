@@ -19,12 +19,12 @@ gaming PC / a quiet laptop:
 
 | | 15 games, 2.2 M letters | 30, 4.4 M | 45, 6.6 M | 60, 8.8 M | limit |
 |---|---|---|---|---|---|
-| Run the file | 265 / 454 | 521 / 899 | 854 / 1328 | 1188 / 1818 | 3000 |
-| `describe` | 42 / 66 | 85 / 128 | 128 / 193 | 170 / 248 | 3000 (250 in 2.5.0) |
+| Run the file | 265 / 454 | 521 / 899 | 854 / 1328 | 1188 / 1818 | 3000, now 8000 |
+| `describe` | 42 / 66 | 85 / 128 | 128 / 193 | 170 / 248 | 3000, now 8000 (250 in 2.5.0) |
 | The core checks the answer | 151 / 256 | 298 / 468 | 445 / 698 | 603 / 914 | none: Mabel answers nobody meanwhile |
 | Sandbox memory needed | 10 MB | 17 MB | 25 MB | 32.4 MB | 32 MB |
 
-- **Past 3 s (of Mabel's own work since PLUGINLOAD-34) the plugin is refused with every game.** Fifteen games still loaded on a machine 11 times
+- **Past 3 s the plugin was refused with every game** (8 s of Mabel's own work since PLUGINLOAD-34). With 3, fifteen games still loaded on a machine 11 times
   slower than the gaming PC, and were refused at 14; thirty loaded at 4 times and never at 8.
 - **At about 8.5 M letters it is refused on any machine:** the text no longer fits the sandbox and
   comes back empty.
@@ -224,13 +224,8 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   each case, and a guest that fills its memory at 16 MB (`by-game.test.ts`, `OpenGames`), and through the daemon's opener
   (`engine-opener-by-game.test.ts`: two working games read at once, a third closing the one used longest ago, a third
   refused while two are read, with the log line).
-- _GAMECODE-20 (not built: only the cap's place is built, in `PluginLimits`, held by the test
-  "the WebAssembly cap: a sandbox caps its WebAssembly memory at what the plugin limits say" in
-  `packages/sdk/src/host/plugin-limits.test.ts`; the cap is still each module's own, and a sum over
-  two sandboxes would change what one sandbox with several modules gets today) The memory of
-  WebAssembly modules is capped for the plugin, not for each sandbox: two open games together get no
-  more than one plugin gets today. Held by: two games whose modules together pass the cap, each under
-  it alone._
+- _GAMECODE-20 (nothing left to build since PLUGINLOAD-36: live code runs no WebAssembly module, so an open game has no
+  module's memory to cap)_
 - **GAMECODE-21** A problem record names the game by its manifest id, in the field it has already,
   and a line of the code by game and line number, never by the plugin's file name. Held by: a fault in the second of two
   games, and a report whose text holds no `live.file` (`by-game.test.ts`).

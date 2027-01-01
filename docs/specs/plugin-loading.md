@@ -333,14 +333,46 @@ much". Only one game is played at a time.
   2 MB (36 KB). The reason names the first thing wrong and is cut at 500 characters. Held by: `described-too-much.test.ts`.
 - **PLUGINLOAD-31** A plugin that ran out of stack keeps no engine once it is let go: its runtime can't be freed, and
   its memory goes with the engine. Held by: `load-engines.test.ts`. _(27 to 31: the lead, 2027-01-01)_
+- **PLUGINLOAD-32** **The time limit of a live call holds whatever the code does**: a poll, the start and the end of a
+  session and a pack's views are stopped from outside half a second past their 250 ms, and nothing runs in that engine again.
+  The limit is each call's own: a state that is read and shown may take one of each.
+  - **The plugin is restarted once**, in a new engine, by the rule for a slow one (REPORTS-55), and the reading
+    goes on. A second stop in the same game leaves it off until that game's reading ends, with the words a
+    switched-off plugin has always had. An open that never ends is spaced out instead (PLUGINLOAD-37). A
+    game that was never read is over once nobody has asked for it for 30 seconds; one a launch wrapper reads is being
+    read until it ends, however long it stands still. Another version of the plugin owes nothing for the last.
+  - **Only code that ran on counts towards "off"**: a stop in which Mabel's thread worked through the call's whole
+    time. A good poll that a busy PC holds up loses its engine too, but never its plugin: the waits of a slow
+    one decide (REPORTS-55), at most 8 restarts in an hour.
+  - **A plugin by game keeps the same rule under a launch wrapper**, where its open games share an engine: they
+    all open again in a new one, and only the game whose code was stopped is counted. No reader is told "now" before
+    that engine is there.
+  - A stop skips the `finally` blocks of the core's own code inside the call, so nothing that outlives the engine
+    is changed in there (`load-watch.ts`).
+  - **Everything else goes on**: another game's plugin, the pack's own data and the page.
+  - Measured on the gaming PC (2027-01-01), 1,000 polls of each in turn at 5 a second, no game or check running. Super
+    Mario Sunshine: median 2.0 ms before and 2.2 after, the 99th in 100 3.9 and 4.9, the longest 6.3 and 6.6.
+    Pikmin 2: 6.4 and 6.5, 13.4 and 15.1, 25.6 and 25.1. At the median the extra is the watch
+    itself, which takes 0.15 ms round nothing at all; at the 99th it explains 0.4 to 0.5 ms of the 1 to 2.
+  - Held by: `hanging-reading.test.ts`, through the readers' own session on the real clock, on both roads;
+    `open-games-stopped.test.ts` and `engine-stops.test.ts`.
+    _(the lead, 2027-01-01)_
 - **PLUGINLOAD-33** **A plugin that couldn't be opened never replaces one that can.** The load and the installer's
   check run a plugin's live code in an engine with the memory an opening gives it, so one too large is refused
   there, with its memory as the reason, and an update's old version stays. Asset code is looked at in an engine of
   its own, and a launch wrapper's update is taken in the same two (`updateEngines`). A plugin by game is held by each game's own share. Held by: `live-limit.test.ts`. _(the lead, 2027-01-01)_
-- **PLUGINLOAD-34** **A busy PC fails no good plugin.** The 3 seconds of a load (10 for asset code) are counted in the
+- **PLUGINLOAD-34** **A busy PC fails no good plugin.** The 8 seconds of each of a load's two steps (10 for asset code) are counted in the
   work of Mabel's own thread, so what other programs take of the PC isn't in them; 15 seconds of the wall's clock
   stand behind them. A poll keeps its time on the wall's clock: a game goes on beside it.
-  - Code the engine can interrupt is stopped after 3 seconds of work. Code it can't is stopped by the 15 seconds,
+  - **8 and not 3, for a PC that is slow rather than busy.** Work grows too where cores are slow or shared. Running PlayStation's file
+    (21 games) was the heaviest step of any plugin on 2027-01-01: 0.6 s of work on the gaming PC and 1.1 with every core taken; 1.8 on a laptop
+    at a load of 13, and up to 2.5. A PC half as fast as that laptop would have refused all 21 games at every start, and no player could
+    get past it. What a plugin may cost is held by `validate`, in steps and letters that are the same on every PC (TEMPLATE-34).
+  - **What it costs:** code that never ends holds Mabel for 8 seconds of work, not 3, or nearly 16 when it ends the first step
+    just in time and hangs in the second. An open of it is tried 7 times in the first hour and 4 in each after (PLUGINLOAD-37): about 56 seconds
+    and then 32 when it hangs in the first step, 112 and 64 when in the second (with 3: 21 and 12, 42 and 24). A plugin restarted in a game
+    (REPORTS-55), at most 8 times in an hour: 64 or 128 seconds. Code the engine can't interrupt costs what it did: 15.5 seconds each time.
+  - Code the engine can interrupt is stopped after 8 seconds of work. Code it can't is stopped by the 15 seconds,
     at 15.5, for only they can stop it: each such plugin adds that to a start, once, since the rest of it isn't run.
   - **Mabel answers no page until every plugin is loaded** as it starts; while plugins are loaded again, it answers
     between two of them.
@@ -356,10 +388,20 @@ much". Only one game is played at a time.
     game. It says how much the plugin needs, the limit, and that a file for each game is the way out. The app itself
     takes such a plugin. Code that runs out of time there is told its time, never memory, and `validate` always ends.
   - Counted in memory and in work, not by the clock: the same on every machine. Held by: `load-room.test.ts`.
+- **PLUGINLOAD-36** **Live code runs no WebAssembly module**, on a PC or in a browser. Live code runs on Mabel's own
+  thread, where no watch is sure to end a module at its time. Asset code runs them as before. The call is refused
+  with what to do instead, and `mabel-plugin validate` refuses a plugin whose live code names one of its modules,
+  as the whole of a string: a name within a sentence, or within another file's name, is no call.
+  Measured (2027-01-01): none of the 14 released plugins' live code names one.
+  - **A compiled reader (#1299) first needs** live reading in a worker of its own, which can be ended from outside, or
+    modules without bulk memory instructions.
+  - Held by: `live-sandbox.test.ts`, each way into a module; `wasm-plugin.test.ts`, `validate`'s words. _(the lead, 2027-01-01)_
 - **PLUGINLOAD-37** **An open that ran out of time is tried again less and less often.** It may have held Mabel for 15
   seconds (PLUGINLOAD-34), so each doubles the wait of PLUGINLOAD-08: 1 minute, 2, 4, up to 15. Any other failure
-  waits 30 seconds as before, and makes no longer wait short. An open that works sets it back, and another version
-  of the plugin owes nothing. Held by: `open-failures.test.ts`, `hanging-plugin.test.ts`.
+  waits 30 seconds as before, and makes no longer wait short. A launch wrapper's open of one game's file waits
+  the same way once its engine was stopped. An open that works sets it back, and another version
+  of the plugin owes nothing. The player is told at the second failure then,
+  not the third. Held by: `open-failures.test.ts`, `hanging-plugin.test.ts`, `open-games-stopped.test.ts`.
 - **PLUGINLOAD-38** **A wrapped game whose plugin failed to open has its views once it opens, without being started
   again.** The plugin is held from the game's first accepted state to its stop, open or not, and a state that wants
   views after the wait opens it again. Held by: `plugin-open-daemon.test.ts`.
@@ -367,6 +409,9 @@ much". Only one game is played at a time.
   session still running on it keeps it (PLUGINLOAD-01). Its memory goes with the next collection, which the core asks
   for once no game is attached (PLUGINLOAD-13). Held by: `engine-opener.test.ts`. _(37 to 39: the security
   review, 2027-01-01)_
+- **PLUGINLOAD-40** **An update that gives each game a file of its own, or takes it back, keeps a wrapped game's
+  views**: the plugin is held for the game, whatever its files are. Held by: `engine-opener-by-game.test.ts`.
+  _(the security review, 2027-01-01)_
 
 ## Limits (7)
 
@@ -423,8 +468,8 @@ earlier game, no hidden store. A plugin still chooses when its code fails.
   `FIRST_REOPEN_GAP_MS` to `MAX_REOPEN_GAP_MS`) spaces the retries of a session the plugin
   declines. A plugin that fails to open is not tried again for 30 seconds
   (`RETRY_FAILED_OPEN_AFTER_MS`, the 30 seconds of PLUGINLOAD-08 until that is built): at most one
-  engine in 30 seconds, not one for each look. The file's time and memory limits are the sandbox's (3 s
-  load, 32 MB heap, the WebAssembly cap). Held by: `engine-opener.test.ts`, ten minutes of a plugin that
+  engine in 30 seconds, not one for each look. The file's time and memory limits are the sandbox's (8 s
+  of work a load step, 32 MB heap, the WebAssembly cap). Held by: `engine-opener.test.ts`, ten minutes of a plugin that
   opens and declines (one engine) and of one that fails to open (at most 21 in the ten minutes, one in
   each 30 seconds), on an injected clock, and a plugin switched off before a close is still switched
   off after it; `engine-reopen.test.ts`, the limits and their wait.

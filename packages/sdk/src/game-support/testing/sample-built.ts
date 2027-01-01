@@ -56,6 +56,7 @@ export const builtSample = (): BuiltGame => ({
                         pin('d1', { label: 'Lever', category: 'levers' }),
                         pin('x1', { label: 'To the Cave', kind: 'exit', opensPlace: 'cave' }),
                         pin('x2', { label: 'A hole', kind: 'exit' }),
+                        pin('x3', { label: 'Up the stairs', kind: 'exit', opensFloor: 'keep' }),
                         pin('g1', {
                             label: 'Go here',
                             kind: 'exit',

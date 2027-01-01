@@ -48,7 +48,7 @@ export interface PluginUpdateSwitch {
     updatesStartOffFile: string;
 }
 
-/** Whether plugins are checked for updates (PLUGINS-21): what the player saved, else on, unless the
+/** Whether plugins are checked for updates (PLUGINS-100): what the player saved, else on, unless the
  * install said updates start off (LINUXINSTALL-73). Read now, so a change made while Mabel runs counts
  * at the next ask. A settings file that can't be read throws (the daemon's start refuses it too). */
 export function pluginUpdateChecksOnAt(from: PluginUpdateSwitch): boolean {
@@ -66,6 +66,19 @@ export function savedPluginUpdateChecksAt(configDir: string): boolean | undefine
     if (!fs.existsSync(cfgPath)) return undefined;
     return DaemonConfigFileSchema.parse(JSON.parse(fs.readFileSync(cfgPath, 'utf8')))
         .checkForPluginUpdates;
+}
+
+/** What Mabel's own switch is while nobody has saved it: off where the plugins' was turned off, as on an
+ * install that had no updater of its own yet, or where the install said so (LINUXINSTALL-73, UPDATES-08). */
+export function mabelUpdatesStartOn(from: PluginUpdateSwitch): boolean {
+    try {
+        if (savedPluginUpdateChecksAt(from.configDir) === false) return false;
+    } catch (e) {
+        /* Reported: whether they were turned off isn't known, which never turns updates on */
+        console.error("[updates] the plugins' update switch can't be read:", e);
+        return false;
+    }
+    return updatesStartOn(from.updatesStartOffFile);
 }
 
 /** Saves the plugins' switch in config.json beside the rest, on as well as off: a saved answer

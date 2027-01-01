@@ -194,10 +194,15 @@ export const MAP_MARKS = [
         label: 'Tap a way out to see the next map',
         group: 'map',
         subgroup: 'places',
-        says: 'Tap a way out and the next place opens.',
-        count: share('ways out that open their place', 'ways out with a mark', 'mabel'),
+        says: 'Tap a way out and the next place or floor opens.',
+        count: share('ways out that open their place or floor', 'ways out with a mark', 'mabel'),
         notInGame: ['notJoined'],
-        fields: ['landmark.opensPlace', 'landmark.backTo=came-from', 'landmark.area'],
+        fields: [
+            'landmark.opensPlace',
+            'landmark.opensFloor',
+            'landmark.backTo=came-from',
+            'landmark.area',
+        ],
     },
     {
         id: 'map.stairLinks',

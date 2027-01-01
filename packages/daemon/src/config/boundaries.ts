@@ -34,7 +34,7 @@ export const DaemonConfigFileSchema = z.object({
      * (docs/specs/network-access.md) */
     lanAccess: z.boolean().optional(),
     /** Settings → Plugins' "Check for plugin updates"; absent is on, or off where the
-     * install said so (PLUGINS-21, updates-start.ts) */
+     * install said so (PLUGINS-100, updates-start.ts) */
     checkForPluginUpdates: z.boolean().optional(),
 });
 export type DaemonConfigFile = z.infer<typeof DaemonConfigFileSchema>;

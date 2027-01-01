@@ -18,6 +18,7 @@ import { KNOWN_PLUGINS } from '../packages/daemon/src/install/known-plugins.js';
 import { osFor } from '../packages/sources/src/os/current.js';
 import { MENU_IDS } from '../packages/daemon/src/tray/menu.js';
 import { DATA_FOLDERS, uninstallArgs } from '../packages/daemon/src/cli/uninstall.js';
+import { APPS_LIST_KEY } from '../packages/sources/src/os/windows/windows-apps-list.js';
 import { INNO_APP_ID as APP_ID } from '../packages/sources/src/os/windows/windows-install.js';
 import { TRAY_CLASS } from '../packages/daemon/src/tray/worker.js';
 import { pinnedDownload, sha256Of, zipEntries } from '../tools/package-windows-tester.mjs';
@@ -88,10 +89,11 @@ describe('the installer script', () => {
         expect(routine('function ShouldSkipPage')).toMatch(
             /Result := \(not AdvancedInstall\) and \(\(PageID = wpSelectDir\) or \(PageID = wpSelectTasks\) or \(PageID = PluginsPage\.ID\)\)/,
         );
-        /* the tickbox starts unticked, and only it makes the desktop icon */
-        expect(section('Tasks')).toEqual([
+        /* the icon's tickbox starts unticked, and only it makes the desktop icon (and INSTALLER-15's) */
+        expect(section('Tasks')[0]).toBe(
             'Name: "desktopicon"; Description: "Create a desktop icon"; Flags: unchecked',
-        ]);
+        );
+        expect(section('Tasks')).toHaveLength(2);
         expect(section('Icons')[1]).toMatch(
             /^Name: "\{autodesktop\}\\Mabel".*; Tasks: desktopicon$/,
         );
@@ -153,7 +155,7 @@ describe('the installer script', () => {
         expect(routine('procedure QuitTrays')).toMatch(
             /if HasPid\(Pids, Owner\) then[\s\S]*PostMessage\(Wnd, WM_COMMAND, TRAY_QUIT, 0\)/,
         );
-        const stop = routine('function StopMabel');
+        const stop = routine('function StopFound');
         expect(stop.indexOf('QuitTrays')).toBeLessThan(stop.indexOf('EndProcesses'));
         expect(stop).toMatch(/WaitForFolder\(Dir, STOP_WAIT_MS\)/);
         expect(ISS).toContain('STOP_WAIT_MS = 20000;');
@@ -163,6 +165,37 @@ describe('the installer script', () => {
             /if CurUninstallStep = usUninstall then[\s\S]*StopMabel[\s\S]*RaiseException\(Problem\)/,
         );
         expect(ISS).toMatch(/CloseApplications=no/);
+    });
+
+    it('INSTALLER-16: a press that Setup is still answering is answered before Windows is asked, and a refused question is never passed over', () => {
+        const find = routine('function FolderProcesses');
+        expect(find.indexOf('ReplyMessage(0);')).toBeGreaterThan(0);
+        expect(find.indexOf('ReplyMessage(0);')).toBeLessThan(find.indexOf('CreateOleObject('));
+        /* nothing else asks Windows through COM: each such place would need the same */
+        expect(ISS.match(/CreateOleObject\(/g)).toHaveLength(1);
+        expect(routine('function StopMabel')).toMatch(
+            /try\s+Result := StopFound\(Dir\);\s+except\s+Result := UnaskedProblem\(Dir\);/,
+        );
+        /* either program FolderProcesses looks for is enough: one alone is in use at a time */
+        const unasked = routine('function UnaskedProblem');
+        expect(unasked).toMatch(
+            /^ {2}if CannotChange\(AddBackslash\(Dir\) \+ 'app\\Mabel\.exe'\) or CannotChange\(AddBackslash\(Dir\) \+ 'app\\node\\node\.exe'\) then$/m,
+        );
+        expect(unasked).toMatch(/Quit Mabel from its tray icon .*, then try again\./);
+        expect(unasked).toMatch(/your account may not change the files in ' \+ Dir/);
+        /* the cause is written down, and only there */
+        expect(unasked).toMatch(/^ {2}Log\('[^']+' \+ GetExceptionMessage\);$/m);
+        /* the launcher's cmd.exe gets the same second as where Windows answered */
+        expect(unasked).toMatch(/else\s+\{[^}]*\}\s+Sleep\(1000\);/);
+        /* Inno's own words below the sentence say to leave; Back does try again */
+        expect(section('Messages')).toContain(
+            'CannotContinue=Click Back to try again, or Cancel to exit Setup.',
+        );
+        expect(setup).toContain('SetupLogging=yes');
+        expect(setup).toContain('UninstallLogging=yes');
+        expect(routine('function CannotChange')).toMatch(
+            /fmOpenReadWrite or fmShareDenyNone[\s\S]*except\s+Result := True;/,
+        );
     });
 
     it("INSTALLER-07, INSTALLER-09: an update's build is removed on uninstall and replaced on upgrade, and the Updates switch survives a second Setup", () => {
@@ -181,7 +214,32 @@ describe('the installer script', () => {
             'Type: filesandordirs; Name: "{app}\\app"',
             'Type: filesandordirs; Name: "{app}\\update"',
             'Type: files; Name: "{app}\\plugins-wanted.json"',
+            'Type: files; Name: "{app}\\updates-start-off"',
         ]);
+    });
+
+    it('INSTALLER-15: an unticked "Keep Mabel up to date" on a first Advanced install leaves updates-start-off; nothing else is ever written about updates', () => {
+        expect(section('Tasks')).toContain(
+            'Name: "keepupdated"; Description: "Keep Mabel up to date"; GroupDescription: "Updates:"; Check: OfferKeepUpdated',
+        );
+        /* ticked by default: no `unchecked` flag on it */
+        expect(section('Tasks').find(l => l.includes('keepupdated'))).not.toMatch(/unchecked/);
+        /* listed only where no Mabel is there yet, and remembered as offered */
+        const offer = routine('function OfferKeepUpdated');
+        expect(offer).toContain("not DirExists(AddBackslash(WizardDirValue) + 'app')");
+        expect(offer).toContain('UpdatesOffered := True');
+        /* written only on a first install that offered it and the player unticked, empty, beside plugins-wanted.json */
+        const write = routine('procedure WriteUpdatesChoice');
+        expect(write).toContain('if not (UpdatesOffered and FirstInstall) then Exit;');
+        expect(write).toContain("if WizardIsTaskSelected('keepupdated') then Exit;");
+        expect(write).toContain("ExpandConstant('{app}\\updates-start-off')");
+        expect(write).toContain("SaveStringToFile(FileName, '', False)");
+        expect(routine('procedure CurStepChanged')).toContain('WriteUpdatesChoice();');
+        /* never Mabel's own record, and removed with the install */
+        expect(ISS.slice(ISS.indexOf('\n[Code]'))).not.toMatch(/state\.json/);
+        expect(section('UninstallDelete')).toContain(
+            'Type: files; Name: "{app}\\updates-start-off"',
+        );
     });
 
     it('INSTALLER-08: asks whether to keep the data, keeps it when silent, and deletes it only on a No or /REMOVEDATA', () => {
@@ -224,6 +282,13 @@ describe('the installer script', () => {
             expect(stays, call).toContain(call);
             expect(gone, call).not.toContain(call);
         }
+    });
+
+    it('UPDATES-37: the updater writes the entry Setup makes: its key is made from the installer’s AppId', () => {
+        expect(ISS).toContain(`AppId={${APP_ID}`);
+        expect(APPS_LIST_KEY).toBe(
+            `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${APP_ID}_is1`,
+        );
     });
 
     it('UNINSTALL-03: the AppId the daemon finds its uninstaller by is the installer’s', () => {
@@ -463,6 +528,20 @@ function run(file: string, args: string[], env: NodeJS.ProcessEnv = process.env)
 }
 
 const keyThere = () => run('reg.exe', ['query', UNINSTALL_KEY]) === 0;
+
+/* the Apps list entry's DisplayVersion, as reg.exe prints it; null when it isn't there */
+function displayVersion(): string | null {
+    try {
+        const out = execFileSync('reg.exe', ['query', UNINSTALL_KEY, '/v', 'DisplayVersion']);
+        const line = out
+            .toString()
+            .split(/\r?\n/)
+            .find(l => l.includes('REG_SZ'));
+        return line === undefined ? null : (line.split('REG_SZ')[1] ?? '').trim();
+    } catch {
+        return null;
+    }
+}
 
 /* stops the folder's own Mabel.exe, by its exact path, as the uninstaller does */
 function stopIn(dir: string): void {
@@ -981,7 +1060,7 @@ describe.runIf(LIVE)('the installer on Windows (MABEL_WINDOWS_LIVE=1, MABEL_INST
         },
     );
     it(
-        'UPDATES-27, UPDATES-21, UPDATES-24, UPDATES-25: a staged build that exits at once is put back by the real launcher and recorded by the real daemon, the next start runs the version installed, and a staged build that starts ends its trial and stays',
+        'UPDATES-27, UPDATES-21, UPDATES-24, UPDATES-25, UPDATES-37, UPDATES-38: a staged build that exits at once is put back by the real launcher and recorded by the real daemon, the next start runs the version installed, and a staged build that starts ends its trial and stays',
         { timeout: 600_000 },
         async () => {
             const work = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-put-back-'));
@@ -1026,6 +1105,9 @@ describe.runIf(LIVE)('the installer on Windows (MABEL_WINDOWS_LIVE=1, MABEL_INST
                     ),
                 ).toBe(0);
                 const installed = fs.readFileSync(path.join(dir, 'app', 'mabel.mjs'));
+                /* the version Setup wrote: the one that runs (UPDATES-37, 38) */
+                const running = displayVersion();
+                expect(running).toMatch(/^\d+\.\d+\.\d+/);
                 /* a build the updater handed over (UPDATES-15) that exits at once */
                 const sha = 'a'.repeat(64);
                 const staged = { version: '99.0.0', manifestSha256: sha, notes: 'Broken.' };
@@ -1078,6 +1160,9 @@ describe.runIf(LIVE)('the installer on Windows (MABEL_WINDOWS_LIVE=1, MABEL_INST
                     ).toBe(true);
                 expect(said()).toMatch(/The update didn't start \(exit code 3,/);
                 expect(said()).toMatch(/The build before it was put back\./);
+                /* UPDATES-38: the build that didn't start wrote nothing; the entry keeps the
+                 * version that runs */
+                expect(displayVersion()).toBe(running);
 
                 /* stopped, and started again: the version installed, no trial, nothing put back */
                 await stopped();
@@ -1098,6 +1183,20 @@ describe.runIf(LIVE)('the installer on Windows (MABEL_WINDOWS_LIVE=1, MABEL_INST
                     recursive: true,
                 });
                 fs.writeFileSync(path.join(update, 'next', 'staged-copy.txt'), 'staged');
+                /* UPDATES-37: an entry left at an older number (as an update left it) */
+                expect(
+                    run('reg.exe', [
+                        'add',
+                        UNINSTALL_KEY,
+                        '/v',
+                        'DisplayVersion',
+                        '/t',
+                        'REG_SZ',
+                        '/d',
+                        '0.0.1',
+                        '/f',
+                    ]),
+                ).toBe(0);
                 start();
                 expect(await answers(port, START_BUDGET_MS)).toBe(true);
                 expect(fs.existsSync(path.join(dir, 'app', 'staged-copy.txt'))).toBe(true);
@@ -1107,6 +1206,10 @@ describe.runIf(LIVE)('the installer on Windows (MABEL_WINDOWS_LIVE=1, MABEL_INST
                         START_BUDGET_MS,
                     ),
                 ).toBe(true);
+                /* the confirmed start puts the version that runs in the Apps list */
+                expect(await waitFor(() => displayVersion() === running, START_BUDGET_MS)).toBe(
+                    true,
+                );
                 await stopped();
                 expect(fs.existsSync(path.join(dir, 'app', 'staged-copy.txt'))).toBe(true);
                 for (const left of ['trial', 'failed', 'put-back'])

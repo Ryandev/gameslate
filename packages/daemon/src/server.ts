@@ -242,7 +242,7 @@ export class MabelDaemon {
         const pluginId = owner.manifest.id;
         /* held while the game streams, so its plugin isn't closed under it (PLUGINLOAD-11), and before it is
          * open: one that fails now is opened again for a later state's views */
-        const release = this.pluginOpener.holdWhileRead(pluginId, gameId);
+        const release = this.pluginOpener.holdForGame(pluginId, gameId);
         this.openedForGames.set(gameId, release);
         /* a failed open is logged in the handler; no state waits on it */
         void this.pluginOpener.open(pluginId, gameId).then(opened => {

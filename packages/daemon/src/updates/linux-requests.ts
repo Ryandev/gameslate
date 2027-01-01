@@ -1,13 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Asked } from './linux-result.js';
+import type { LinuxAsked } from '@mabelguide/sdk';
 
 /*
  * How the boxed-in Mabel asks for an update on Linux: an empty file in its runtime folder, which
  * mabel-update.path waits for (docs/specs/linux-install.md, LINUXINSTALL-66). Only whether one of these
  * two names is there counts: Mabel makes them, so nothing in them is read.
  */
-export const UPDATE_REQUESTS: Readonly<Record<Asked, string>> = {
+export const UPDATE_REQUESTS: Readonly<Record<LinuxAsked, string>> = {
     now: 'update-now',
     idle: 'update-when-idle',
 };
@@ -24,7 +24,7 @@ function takeAway(file: string): boolean {
 }
 
 /** Removes both requests and says what was asked: with both there, it is a tap. */
-export function takeRequest(dir: string): Asked | null {
+export function takeRequest(dir: string): LinuxAsked | null {
     const now = takeAway(path.join(dir, UPDATE_REQUESTS.now));
     const idle = takeAway(path.join(dir, UPDATE_REQUESTS.idle));
     if (now) return 'now';

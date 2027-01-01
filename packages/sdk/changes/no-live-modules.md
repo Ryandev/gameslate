@@ -1,0 +1,1 @@
+- **NEXT** (PLUGINLOAD-36): live code runs no WebAssembly module, since it runs on the app's own thread, where one can't always be stopped; asset code does as before. `mabel-plugin validate` refuses live code that names one, and `PluginLimits` takes no cap for them

@@ -2,6 +2,7 @@ import { guard, guardNotNull } from '../guard.js';
 import type { GamePlugin, PluginSession } from '../plugin/index.js';
 import type { PluginManifest } from '../plugin-package/manifest.js';
 import { SourceFactsSchema } from '../sandbox-protocol.js';
+import type { OpenedGame } from './open-game.js';
 import type { OpenGames } from './open-games.js';
 
 /*
@@ -14,40 +15,45 @@ export function sourcesByGame(manifest: PluginManifest, games: OpenGames): GameP
     return manifest.games.flatMap(game =>
         (game.live?.sources ?? []).map((raw, index) => {
             const facts = SourceFactsSchema.parse(raw);
-            const code = () => {
-                const opened = games.open(game.id);
-                return typeof opened === 'string' ? opened : opened.live.sources[index];
-            };
-            const source: GamePlugin = {
+            const source: GamePlugin & { holdWhileRead: () => () => void } = {
                 ...facts,
                 open: () => {
-                    const opened = code();
+                    const opened = games.open(game.id);
                     return typeof opened === 'string' ? opened : null;
                 },
                 createSession: memory => {
-                    const opened = code();
+                    const opened = games.open(game.id);
                     /* a refusal reaches the reader as the failure it reports (it also asked `open` first) */
                     guard(typeof opened !== 'string', typeof opened === 'string' ? opened : '');
-                    guardNotNull(opened, `${game.id}: no source ${index}`);
-                    const session = opened.createSession(memory);
-                    return session === null ? null : holding(session, games.hold(game.id));
+                    const reader = opened.live.sources[index];
+                    guardNotNull(reader, `${game.id}: no source ${index}`);
+                    const session = reader.createSession(memory);
+                    return session === null ? null : holding(session, opened, games);
                 },
-                switchedOff: () =>
-                    games.peek(game.id)?.live.sources[index]?.switchedOff?.() ?? null,
+                switchedOff: () => games.switchedOff(game.id),
+                holdWhileRead: () => games.holdWhileRead(game.id),
             };
             return source;
         }),
     );
 }
 
-/* A session whose game stays open until it closes. */
-function holding(session: PluginSession, release: () => void): PluginSession {
+/* A session whose game stays open until it closes. Its engine may be stopped under it, by this game's code or
+ * by another game's of the plugin: then it reads nothing and says so, and its reader asks for another
+ * (PLUGINLOAD-32). */
+function holding(session: PluginSession, opened: OpenedGame, games: OpenGames): PluginSession {
+    const { gameId } = opened;
+    const release = games.hold(gameId);
     return {
-        poll: () => session.poll(),
-        switchedOff: () => session.switchedOff?.() ?? null,
+        /* not asked once stopped: what it answers would switch off the sandbox opened in its place */
+        poll: () => (opened.isStopped() ? null : session.poll()),
+        switchedOff: () =>
+            opened.isStopped()
+                ? (games.switchedOff(gameId) ?? { retryInMs: 0 })
+                : (session.switchedOff?.() ?? null),
         close: () => {
             try {
-                session.close();
+                if (!opened.isStopped()) session.close();
             } finally {
                 release();
             }

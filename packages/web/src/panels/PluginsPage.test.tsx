@@ -369,7 +369,23 @@ describe('SETTINGS-316: the old card is still all there, on the plugin page', ()
         expect(r.text()).toContain('Update available: 0.2.0');
         expect(r.text()).toContain('Read more files');
         r.click(r.button('Allow and update'));
-        expect(r.api.update).toHaveBeenCalledWith('idtech1', SHA);
+        expect(r.api.update).toHaveBeenCalledWith('idtech1', SHA, []);
+    });
+
+    it('FILES-48: the press sends the keys of the file lines it lists, and no other', () => {
+        const lines = [
+            { key: 'files:["~/Games/More","*"]', label: 'Read every file in ~/Games/More' },
+        ];
+        const base = wanting.installed;
+        const update = base?.update;
+        if (!base || !update) throw new Error('no update in the fixture');
+        const more = pluginView({
+            installed: { ...base, update: { ...update, wants: [...update.wants, ...lines] } },
+            updateNotices: [],
+        });
+        const r = open(more);
+        r.click(r.button('Allow and update'));
+        expect(r.api.update).toHaveBeenCalledWith('idtech1', SHA, ['files:["~/Games/More","*"]']);
     });
 
     it('has the state in a mark and a word, and the notes the PC gives', () => {

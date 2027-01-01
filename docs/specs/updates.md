@@ -88,7 +88,7 @@ until 2026-12-18) names a path that stays the same across updates.
 | The zip download: the same, plus which version was fetched | the core (the URL is built from the signed manifest's version and fixed name) | GitHub's release asset hosts |
 | Redirect targets | GitHub (a `Location` header) | followed only to `github.com/mabelguide/mabelguide/releases/…`, `objects.githubusercontent.com` or `release-assets.githubusercontent.com`, over https, at most 5 hops |
 | `release-key.json` and its signature | the maintainer (signed with the root key on their machine) | the updater, which checks it against the built-in root key |
-| `update-manifest.json` and its signature | the release job (signed with the release key) | the updater, which checks it against the statement's release key |
+| `update-manifest.json` and its signature | the release job (signed with the release key) | the updater, which checks it against the statement's release key; on Linux, Mabel's own look, for the notes only (LINUXINSTALL-74) |
 | `linux-manifest.json` and its signature (the Linux install's own entry, LINUXINSTALL-20) | the release job (signed with the release key, under its own kind) | the Linux install's check (`verify-release.mjs`) and the Linux updater (LINUXINSTALL-60), never the Windows one |
 | The release notes | whoever wrote the tag's message (the maintainer), carried in the signed manifest | Settings, as plain text: never Markdown, never a link |
 | The release's own body, title and tag on GitHub | anyone with write access to the repo (not signed) | never read |
@@ -283,8 +283,16 @@ From then on, only builds that the root key's chain signs are installed.
   - Settings → Updates has a switch, "Check for updates and install them", **on by default**
     (the maintainer, 2027-01-01: "We should assume automatic updates, have on by default, users can
     turn off"; this replaces the off default of 2026-12-17). A saved off stays off, since it may be
-    the tester's choice; with nothing saved it is on. While it is off, nothing is fetched and nothing
+    the tester's choice; with nothing saved it is on, or off while the installer's `updates-start-off` is there
+    (the same file as LINUXINSTALL-73). While it is off, nothing is fetched and nothing
     is staged unless the tester taps a button.
+  - The install's no goes before an older yes: while nothing is saved for Mabel itself and `updates-start-off`
+    is there, the plugins' switch is off too, even when `config.json` still holds a yes (an uninstall leaves
+    that file, and the install after it has just been told no). The first change in Settings saves both,
+    and from then on that counts. Where Mabel has no switch of its own to save, a saved plugins' answer
+    wins as before. (the lead, 2027-01-01)
+  - The other way round too: while nothing is saved for Mabel itself, a saved no of the plugins (from an install
+    that had no updater of its own yet) means Mabel's switch is off. (the lead, 2027-01-01)
   - The section shows:
     - the version the PC runs, and the version the page runs;
     - when the last check was, and what it found;
@@ -297,7 +305,7 @@ From then on, only builds that the root key's chain signs are installed.
   on the maintainer's brief of 2026-12-17 and is on since 2027-01-01, #1316)_
 - **UPDATES-09** With the switch on, the PC checks a minute after each start (and after the
   switch is turned on) and every 24 hours after that, and stages what it finds. A check that
-  couldn't finish (GitHub unreachable, the disk) is tried again an hour later. **Check now** checks once, whatever the switch: with
+  couldn't finish (GitHub unreachable, the disk) is tried again an hour later. A last check said to be ahead of the clock is due. **Check now** checks once, whatever the switch: with
   the switch on it stages too; with it off it fetches only the statement and the manifest and
   shows "Mabel <version> is available" with its notes, staging nothing (the launcher
   installs whatever is staged, so staging is installing). Two checks never run at once.
@@ -553,6 +561,26 @@ its absence is a failure: a build too broken to clear the mark is put back.
   start runs the version installed; then it stages a copy of the installed build, and checks
   the real daemon ends its trial and the copy stays.
 
+### The Apps list's version (#1477)
+
+Setup writes the Apps list entry's `DisplayVersion` once; an update swaps the build in without
+Setup, so the entry kept the version first installed (2.5.0 after the run updated to 2.6.0).
+
+- **UPDATES-37** Once an update's first start is confirmed (UPDATES-24), the running Mabel writes
+  its own version as `DisplayVersion` of the installer's Apps list entry
+  (`HKCU\...\Uninstall\{AppId}_is1`, the AppId of `Mabel.iss`), through `reg.exe` started by its full path
+  in `%SystemRoot%\System32` (no usable `SystemRoot`: nothing written). It writes only when this folder holds Inno's
+  record naming Mabel (`installIn`, the same test the uninstaller uses) and the entry's
+  `Inno Setup: App Path` is this Mabel's own folder, compared in a form that survives the console's
+  code page (an accent in the Windows name changes nothing); a zip's Mabel, or a copy in another
+  folder, leaves it alone, and it doesn't write when the entry already says the version. A write that fails is logged and
+  changes nothing else. The tests never touch the registry: the entry is passed in.
+- **UPDATES-38** A build that doesn't start is put back (UPDATES-21, 25) and never confirms, so
+  the Apps list keeps the older number, which is the version that runs. A start with no update
+  writes nothing. The `windows` job's live installer test (UPDATES-27) holds both: after the
+  staged build that fails, the entry still says the installed version; after the staged copy
+  that starts, it says the version that runs, even when the entry was set to another.
+
 ### A moved repository
 
 When the repositories move to a GitHub organisation, GitHub redirects the old release address to
@@ -583,9 +611,15 @@ makes an update ours is the signature (UPDATES-11, UPDATES-13), never the addres
   - one at the floor's serial with another sha256 is refused;
   - the pinned statement at the floor is taken, and so is a higher serial, which then raises what the install has seen;
   - an install that has seen a newer statement keeps refusing older ones (UPDATES-13);
-  - the updater and the plugin list are given the same floor;
+  - the updater is given the floor (the signed plugin list that once shared it is gone, PLUGINS-107);
   - the floor is raised by hand, in the change that makes a new statement, and is exactly the statement in `deploy/update-keys/release-key.json`, its serial and its sha256 (a test fails when either differs: a floor above it, or a mistyped sha256, would make every install of the build refuse its updates).
   _(the lead's audit of 2026-12-31)_
+- **UPDATES-39** The version that runs can say what is new in it: `GET /api/updates` has
+  `installedNotes`, the notes of its own signed manifest, kept from the look that found it (and, for an
+  install by hand, from its first look). Only the last release's notes are kept, in `release-notes.json`
+  beside the key statement's record, never in `state.json`: a Mabel put back after a failed update would
+  refuse a field it doesn't know. With none known the field is left out, and a file that can't be read or
+  written is said in the log and stops no update. _(the maintainer, 2027-01-01)_
 
 - **UPDATES-36** **One switch and one Check now, for Mabel and its plugins** (the lead's reading of the
   maintainer's 2027-01-01: "We should assume automatic updates, have on by default, users can turn
@@ -597,7 +631,9 @@ makes an update ours is the signature (UPDATES-11, UPDATES-13), never the addres
   plugins alone and answer 200; install and the yes are still refused (404, 409). `GET /api/updates` gives
   the plugins' part everywhere: the switch they follow, when the last check ended and succeeded, and how it
   failed, as one of a closed list. With no answer saved for the plugins they follow the updater's saved
-  answer (a saved off stays off for both), and with neither, they are on. Turning the switch on asks
+  answer (a saved off stays off for both), and with neither, they are on. Mabel's own record there but
+  not to be read turns nothing on: only a yes saved for the plugins keeps theirs on, and not where
+  `updates-start-off` is. It stays so until the record is repaired (the lead, 2027-01-01). Turning the switch on asks
   nothing at once: the plugins' next hourly look asks when a check is due (a day after the last), and
   Check now asks whenever the player wants. `config.json` is replaced whole (`replace-file.ts`), never
   written in place, so a power cut leaves the old file or the new one.
