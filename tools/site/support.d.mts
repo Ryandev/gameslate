@@ -21,9 +21,23 @@ export interface SupportGame {
     playthrough?: string;
     links?: { label: string; url: string }[];
 }
+export interface SupportPlugin {
+    id: string;
+    repo: string;
+    version: string;
+    games: SupportGame[];
+    /** Its manifest's, where it is a plugin's own newest release. */
+    minSdk?: string;
+    programs?: { id: string; name: string; kind?: string }[];
+}
 export interface SupportData {
     release: string;
-    plugins: { id: string; repo: string; version: string; games: SupportGame[] }[];
+    plugins: SupportPlugin[];
+    /** The sdk of the release, and the plugins it was built with, where `plugins` are newer (SITE-53). */
+    sdk?: string;
+    brings?: SupportPlugin[];
+    /** The plugins' newest releases the site couldn't list, and when it tried (SITE-52). */
+    refused?: Record<string, { version: string; at: number }>;
 }
 export function isVersion(text: string): boolean;
 export function readSupport(env?: Record<string, string | undefined>): SupportData;

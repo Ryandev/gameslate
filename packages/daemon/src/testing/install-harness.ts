@@ -57,10 +57,10 @@ export function setup(
         others?: PluginManifest[];
         /** a version the loader refuses (as for a broken after-assets module) */
         refuse?: string;
-        /** false: the tester's build (UPDATES-17) */
-        selfUpdates?: boolean;
         /** the core's index of known plugins (SETTINGS-86) */
         known?: KnownEntry[];
+        /** the installer's clock: a time of day, fixed at 1000 unless a test steps it */
+        now?: () => number;
         /** a real layout: the folders `daemonPaths` gives, the kept folder read before the
          * installs folder (a later folder wins), and a hidden preset not loaded */
         paths?: { installedRoot: string; keptPluginsDir: string };
@@ -90,13 +90,12 @@ export function setup(
         root: base,
         ...(opts.paths ? { keptDir: opts.paths.keptPluginsDir } : {}),
         fetch: net.fetch,
-        now: () => 1000,
+        now: opts.now ?? (() => 1000),
         inspect: (dir, manifest) => opts.inspect?.(dir, manifest) ?? null,
         pcProblem: manifest => opts.pcProblem?.(manifest) ?? null,
         loaded: () => loaded,
         isRunning: games => games.some(g => world.running.includes(g)),
         reload: () => Promise.resolve(reloadNow()),
-        selfUpdates: opts.selfUpdates ?? true,
         fileGrants: grants,
         ...(opts.known ? { known: opts.known } : {}),
     });

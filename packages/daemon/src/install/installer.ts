@@ -13,7 +13,13 @@ import {
 } from '@mabelguide/sdk';
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
 import { currentWants } from './pending-wants.js';
-import { downloadBundle, downloadKnownZip, fetchPluginSource, sha256Of } from './fetch-plugin.js';
+import {
+    downloadBundle,
+    downloadKnownZip,
+    fetchPluginSource,
+    githubHost,
+    sha256Of,
+} from './fetch-plugin.js';
 import { checkedZip } from './install-checks.js';
 import type { InstallerOptions } from './install-options.js';
 import { chargeRejection, RejectedVersion } from './install-rejected.js';
@@ -30,7 +36,13 @@ import {
 import { PLUGINS_SUBDIR, removeFolders, unpackToStaging } from './install-files.js';
 import * as known from './known-plugins.js';
 import { previewOf } from './preview.js';
-import { checkedEntry } from './update-check.js';
+import { UPDATES_WITH_MABEL } from './held-with-mabel.js';
+import { checkedEntry, pinnedEntry, type CheckFailureKind } from './update-check.js';
+import {
+    clearInstalledByPlayer,
+    markInstalledByPlayer,
+    wasInstalledByPlayer,
+} from './player-installs.js';
 import { recordYes } from './record-yes.js';
 import { withHidden, withoutWanted, withRemoved } from './wanted-choice.js';
 import { wantedHostFor } from './wanted-host.js';
@@ -45,8 +57,9 @@ import { adoptChoice, tryWanted, type WantedHost, type WantedOutcome } from './w
  *   installed.json   sources, accepted versions and permissions, pending updates, and the mark of
  *                    a load in progress (install-state.ts; a start or an operation that
  *                    finds it settles it: install-recovery.ts)
- * (the folder moves are install-files.ts). Updates: each manifest URL is re-read about hourly and
- * when the cog opens. A newer version that asks for no new permissions installs itself once none
+ * (the folder moves are install-files.ts). Updates: each manifest is re-read once a day (update-timers.ts)
+ * and when the cog opens: a plugin added by URL at its URL, an index plugin at the link the core
+ * makes from the index (PLUGINS-97). A newer version that asks for no new permissions installs itself once none
  * of its games is running (when its auto-update switch is on); one that asks for more waits for
  * the player's confirmation of exactly that version. A new version that fails its checks or
  * doesn't load is dropped and the working one kept, with no way back to an older one; its zip isn't
@@ -132,6 +145,7 @@ export class PluginInstaller {
                   }
                 : null,
             checkError: entry.checkError,
+            ...(this.heldAtPin(id, entry) ? { updatesWithMabel: UPDATES_WITH_MABEL } : {}),
             index: known.pinAhead(
                 entry.kind === 'index' ? known.knownEntry(id, this.index) : undefined,
                 entry,
@@ -310,6 +324,7 @@ export class PluginInstaller {
             if (!this.kept(id)) guard(this.find(id), `${id} wasn't added by URL`);
             this.opts.fileGrants.forget(id);
             removeFolders(this.opts.root, id);
+            clearInstalledByPlayer(this.opts.root, id);
             const { [id]: _removed, ...rest } = this.state.plugins;
             const removed = withRemoved(withoutWanted(this.state, id), id, true);
             /* a copy kept in the data folder would load again once the installs folder's is gone */
@@ -343,15 +358,35 @@ export class PluginInstaller {
         });
     }
 
-    /** Re-reads every manifest URL, then installs the updates that may install themselves. */
-    checkForUpdates(): Promise<void> {
+    /** Re-reads every manifest: a plugin added by link at its link, an index plugin at the link
+     * the core makes from the index (PLUGINS-97); then installs the updates that may install
+     * themselves. Says how many plugins it asked about and how the first failure failed. */
+    checkForUpdates(): Promise<{ checked: number; failure: CheckFailureKind | null }> {
         return this.serial(async () => {
             this.retryAfterCheck.clear();
+            let checked = 0;
+            let failure: CheckFailureKind | null = null;
             for (const [id, entry] of Object.entries(this.state.plugins)) {
-                if (entry.kind !== 'manifest') continue;
-                this.save(id, await checkedEntry(this.opts, id, entry));
+                const index = entry.kind === 'index' ? known.knownEntry(id, this.index) : undefined;
+                /* a zip added by its address has no manifest; an index plugin the index has
+                 * dropped has no link to make */
+                if (entry.kind === 'zip' || (entry.kind === 'index' && !index)) continue;
+                /* kept at this Mabel's pin: nothing is asked at its link (PLUGINS-102) */
+                if (this.heldAtPin(id, entry)) continue;
+                const firstLook = wasInstalledByPlayer(this.opts.root, id);
+                const result = await checkedEntry(this.opts, id, entry, {
+                    index,
+                    takeAtOnce: firstLook,
+                });
+                this.save(id, result.entry);
+                /* a check that read the manifest is the first look; one that failed leaves it for the next */
+                if (firstLook && result.failure === null)
+                    clearInstalledByPlayer(this.opts.root, id);
+                checked++;
+                failure ??= result.failure;
             }
             await this.applyWaiting();
+            return { checked, failure };
         });
     }
 
@@ -360,9 +395,26 @@ export class PluginInstaller {
         return this.serial(() => this.applyWaiting());
     }
 
-    private async applyWaiting(): Promise<void> {
+    /* an index plugin that stays at this Mabel's pin (PLUGINS-102) */
+    private heldAtPin(id: string, entry: InstalledPlugin): boolean {
+        return entry.kind === 'index' && (this.opts.heldWithMabel?.(id) ?? false);
+    }
+
+    /* a held plugin's waiting update is this Mabel's pin when it is newer: no request */
+    private holdPins(): void {
         for (const [id, entry] of Object.entries(this.state.plugins)) {
-            if (!entry.pending || !this.installsItself(entry)) continue;
+            const pin = known.knownEntry(id, this.index);
+            if (!pin || !this.heldAtPin(id, entry)) continue;
+            const next = pinnedEntry({ fileGrants: this.opts.fileGrants }, entry, pin);
+            if (next.pending?.bundle.sha256 !== entry.pending?.bundle.sha256) this.save(id, next);
+        }
+    }
+
+    private async applyWaiting(): Promise<void> {
+        this.holdPins();
+        for (const [id, entry] of Object.entries(this.state.plugins)) {
+            /* only a check that named the same zip a day on (or the player's own first look) lets it go */
+            if (!entry.pending?.waitedOut || !this.installsItself(entry)) continue;
             if (this.retryAfterCheck.has(id)) continue;
             if (this.opts.isRunning(this.gamesOf(id, entry))) continue;
             await this.applyPending(id, 'by-itself').catch((e: unknown) => {
@@ -395,8 +447,8 @@ export class PluginInstaller {
     private installsItself(entry: InstalledPlugin): boolean {
         const pending = entry.pending;
         return (
-            this.opts.selfUpdates &&
-            entry.autoUpdate &&
+            /* the `false` saved with an index install was nobody's choice (PLUGINS-97) */
+            (entry.kind === 'index' || entry.autoUpdate) &&
             pending !== null &&
             this.wantsNow(pending).length === 0 &&
             pending.bundle.sha256 !== entry.failedSha256
@@ -425,8 +477,15 @@ export class PluginInstaller {
             });
             throw new Error(`${id}'s update changed since you looked at it: look again`);
         }
-        const zip = await downloadBundle(this.opts.fetch, pending.bundle);
-        await this.activate(zip, pending.manifest, entry, how);
+        /* an index plugin's zip stays on GitHub's hosts, at the address the core made (PLUGINS-97) */
+        const onIndex = entry.kind === 'index';
+        const zip = await downloadBundle(
+            this.opts.fetch,
+            pending.bundle,
+            onIndex ? githubHost : undefined,
+        );
+        const source = onIndex ? { ...entry, url: pending.bundle.url } : entry;
+        await this.activate(zip, pending.manifest, source, how);
     }
 
     /** Checks a zip and makes it the version in use. The working version waits until the new one
@@ -506,7 +565,10 @@ export class PluginInstaller {
         /* the player confirmed this zip, its file lines shown (FILES-10); one installing itself
          * asked for nothing new */
         log('installed %s %s from %s', id, version, source.url);
-        if (how === 'added' || how === 'confirmed') recordYes(this.opts.fileGrants, manifest);
+        if (how === 'added' || how === 'confirmed') {
+            recordYes(this.opts.fileGrants, manifest);
+            markInstalledByPlayer(this.opts.root, id, this.opts.now());
+        }
     }
 
     /* own keys only: an id like `constructor` must not find Object.prototype's */

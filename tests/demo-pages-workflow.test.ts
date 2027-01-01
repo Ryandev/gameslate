@@ -33,6 +33,7 @@ interface Job {
     if?: string;
     permissions?: unknown;
     needs?: string[] | string;
+    'timeout-minutes'?: number;
     steps?: Array<{
         uses?: string;
         run?: string;
@@ -285,6 +286,13 @@ describe('the demo page workflow', () => {
         ['a rehearsal on main', after('success', 'push', 'main'), 'pages-none-7', false],
         ['a pull request’s', after('success', 'pull_request', 'v9'), 'pages-none-7', false],
         ['a push to main', { ...main, event_name: 'push', event: {} }, 'pages', true],
+        /* SITE-54: started when a plugin is out */
+        [
+            'a run started on main',
+            { ...main, event_name: 'workflow_dispatch', event: {} },
+            'pages',
+            true,
+        ],
     ])(
         'SITE-52: %s: whether it publishes, and never in a waiting deploy’s place',
         (_what, github, group, runs) => {
@@ -304,6 +312,24 @@ describe('the demo page workflow', () => {
             }
         },
     );
+
+    it('SITE-54: every job ends by itself, so one that hangs doesn’t hold the next deploy for six hours', () => {
+        for (const [name, job] of Object.entries((parse(text) as Workflow).jobs ?? {}))
+            expect(job['timeout-minutes'] ?? 360, name).toBeLessThanOrEqual(40);
+    });
+
+    it('SITE-54: a run started on a branch has a group of its own and deploys nothing', () => {
+        const wf = parse(text) as Workflow;
+        const github = {
+            ref: 'refs/heads/x',
+            run_id: 7,
+            event_name: 'workflow_dispatch',
+            event: {},
+        };
+        expect(asGitHub(String(wf.concurrency?.group), github)).toBe('pages-refs/heads/x');
+        for (const job of ['package', 'deploy'])
+            expect(asGitHub(wf.jobs?.[job]?.if ?? '', github), job).toBe(false);
+    });
 
     it('SITE-52: what main publishes is told which release is out before it is built, and a pull request’s asks nothing', () => {
         const { build } = (parse(text) as Workflow).jobs ?? {};

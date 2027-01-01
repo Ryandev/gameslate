@@ -26,6 +26,11 @@ const PendingSchema = z.object({
     manifest: PluginManifestSchema,
     bundle: PluginBundleSchema,
     wants: z.array(PluginPermissionSchema),
+    /** when a check first named this zip's sha256: the day's wait counts from it (PLUGINS-101) */
+    firstSeenAt: z.number().nullable().default(null),
+    /** a check a day or more after `firstSeenAt` named the same sha256 again, or the first check
+     * after the player's own install found it: it may install by itself (PLUGINS-98, 101) */
+    waitedOut: z.boolean().default(false),
 });
 
 /* An update found by an older core is checked against this core's manifest rules (a name that

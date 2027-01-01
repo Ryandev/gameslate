@@ -26,7 +26,7 @@ import { inspectForInstall } from '../plugins/loader.js';
 import { settleAtStart } from './install-recovery.js';
 import { readInstallState, STATE_FILE } from './install-state.js';
 import { PluginInstaller } from './installer.js';
-import type { KnownEntry } from './known-plugins.js';
+import { latestManifestUrl, type KnownEntry } from './known-plugins.js';
 
 describe('PluginInstaller: adding a plugin by URL', () => {
     it('previews the plugin, its games and permissions without installing anything', async () => {
@@ -235,19 +235,6 @@ describe('PluginInstaller: adding a plugin by URL', () => {
 });
 
 describe('PluginInstaller: updates', () => {
-    it("UPDATES-17: in the tester's build an update waits for the player's Update tap", async () => {
-        const s = setup({ selfUpdates: false });
-        const installer = await installLatest(s);
-        s.latest({ version: '1.1.0' });
-        await installer.checkForUpdates();
-        await installer.applyWaitingUpdates();
-        expect(versionOn()).toBe('1.0.0');
-        const update = installer.info('demo', path.join(root, 'plugins/demo'))?.update;
-        expect(update).toMatchObject({ version: '1.1.0', automatic: false });
-        await installer.update('demo', update?.sha256 ?? '');
-        expect(versionOn()).toBe('1.1.0');
-    });
-
     it('installs a newer version with the same permissions by itself', async () => {
         const s = setup();
         const installer = await installLatest(s);
@@ -615,8 +602,10 @@ describe('PluginInstaller: updates', () => {
 
     /* Review fix: a broken automatic update was downloaded again every minute */
     it('does not retry a failed automatic update until another is published', async () => {
+        const clock = { at: 1000 };
         const s = setup({
             inspect: dir => (dir.includes('demo') && versionIn(dir) === '1.1.0' ? 'broken' : null),
+            now: () => clock.at,
         });
         const installer = await installLatest(s);
         s.latest({ version: '1.1.0' });
@@ -630,6 +619,9 @@ describe('PluginInstaller: updates', () => {
         expect(s.net.requests).toEqual([LATEST]);
         expect(installer.info('demo', path.join(root, 'plugins/demo'))?.checkError).toBe(said);
         s.latest({ version: '1.1.1' });
+        await installer.checkForUpdates();
+        /* another version waits its day first (PLUGINS-101) */
+        clock.at += 25 * 60 * 60 * 1000;
         await installer.checkForUpdates();
         expect(versionOn()).toBe('1.1.1');
     });
@@ -1018,9 +1010,9 @@ describe('PluginInstaller: known plugins (#36)', () => {
             url: entry.url,
             autoUpdate: false,
         });
-        /* never looked at again by itself */
+        /* looked at again only at the link the core makes from the index (PLUGINS-97) */
         await installer.checkForUpdates();
-        expect(s.net.requests).toEqual([entry.url]);
+        expect(s.net.requests).toEqual([entry.url, latestManifestUrl(entry.repo)]);
         expect(installer.info('demo', path.join(root, 'plugins', 'demo'))).toMatchObject({
             updates: false,
             autoUpdate: false,

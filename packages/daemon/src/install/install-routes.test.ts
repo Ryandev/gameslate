@@ -3,7 +3,7 @@ import { FileGrants } from '../plugins/file-grants.js';
 import type http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PluginPreviewSchema } from '@mabelguide/sdk';
 import { readPluginManifest } from '@mabelguide/sdk/host';
 import { fakeFetch, makeRelease, serve, type FakeRoute } from '../testing/plugin-release.js';
@@ -11,6 +11,10 @@ import { routeServer } from '../testing/route-server.js';
 import { CROSS_ORIGIN } from '../network/access.js';
 import { InstallRoutes } from './install-routes.js';
 import { PluginInstaller } from './installer.js';
+import type { CheckFailureKind } from './update-check.js';
+import { dailyPluginCheck } from './update-timers.js';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const BASE = 'https://example.com/releases/v1.0.0';
 
@@ -24,7 +28,7 @@ afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true });
 });
 
-async function start(opts: { clock?: 'default' } = {}) {
+async function start() {
     const routes = new Map<string, FakeRoute>();
     serve(routes, BASE, makeRelease());
     const net = fakeFetch(routes);
@@ -45,14 +49,25 @@ async function start(opts: { clock?: 'default' } = {}) {
                 : [],
         isRunning: () => false,
         reload: async () => {},
-        selfUpdates: true,
         fileGrants: new FileGrants(path.join(root, 'config'), () => {}),
     });
     const clock = { now: 0 };
-    const handler =
-        opts.clock === 'default'
-            ? new InstallRoutes(installer)
-            : new InstallRoutes(installer, () => clock.now);
+    const handler = new InstallRoutes(installer);
+    /* the daily check as the daemon wires it: the switch, the last check, a clock */
+    const record = {
+        state: {
+            lastCheckAt: null as number | null,
+            lastSuccessAt: null as number | null,
+            lastFailure: null as CheckFailureKind | null,
+        },
+    };
+    const switchOn = { on: true };
+    handler.checkIfDue = dailyPluginCheck({
+        installer,
+        checksOn: () => switchOn.on,
+        record: { read: () => record.state, write: state => void (record.state = state) },
+        now: () => clock.now,
+    });
     /* the page a request comes from: Mabel's own (no Origin, as a tool sends) or another site */
     const from = { origin: '' };
     server = routeServer(handler.routes());
@@ -68,7 +83,7 @@ async function start(opts: { clock?: 'default' } = {}) {
         return { status: resp.status, body: (await resp.json()) as Record<string, unknown> };
     };
     const get = async (p: string) => (await fetch(`http://127.0.0.1:${port}${p}`)).status;
-    return { post, get, from, net, clock };
+    return { post, get, from, net, clock, switchOn };
 }
 
 describe('InstallRoutes', () => {
@@ -145,41 +160,27 @@ describe('InstallRoutes', () => {
         });
     });
 
-    it('checks for updates when the cog opens, at most once a minute', async () => {
-        const { post, net, clock } = await start();
+    it('the daily check: opening Settings asks when a check is due and the switch is on, and once a day', async () => {
+        const { post, net, clock, switchOn } = await start();
         const url = `${BASE}/manifest.json`;
         const preview = PluginPreviewSchema.parse(
             (await post('/api/plugins/preview', { url })).body.preview,
         );
         await post('/api/plugins/install', { url, sha256: preview.sha256 });
         net.requests.length = 0;
+        switchOn.on = false;
+        await post('/api/plugins/check', {});
+        expect(net.requests).toEqual([]);
+        switchOn.on = true;
+        clock.now = DAY_MS;
         await post('/api/plugins/check', {});
         await post('/api/plugins/check', {});
         expect(net.requests).toEqual([url]);
-        clock.now = 60_000;
+        clock.now = DAY_MS + DAY_MS - 1;
+        await post('/api/plugins/check', {});
+        expect(net.requests).toEqual([url]);
+        clock.now = 2 * DAY_MS;
         await post('/api/plugins/check', {});
         expect(net.requests).toEqual([url, url]);
-    });
-
-    /* WSL steps the wall clock about 3.6 s every 36 s (2026-12-17): kept by Date.now, the
-     * minute could pass between two checks a moment apart. Here the wall clock moves a minute
-     * a reading while the checks run, and the monotonic clock is left alone. */
-    it('keeps its minute on a clock the wall clock stepping does not move', async () => {
-        const { post, net } = await start({ clock: 'default' });
-        const url = `${BASE}/manifest.json`;
-        const preview = PluginPreviewSchema.parse(
-            (await post('/api/plugins/preview', { url })).body.preview,
-        );
-        await post('/api/plugins/install', { url, sha256: preview.sha256 });
-        net.requests.length = 0;
-        let wall = Date.now();
-        const steps = vi.spyOn(Date, 'now').mockImplementation(() => (wall += 60_000));
-        try {
-            await post('/api/plugins/check', {});
-            await post('/api/plugins/check', {});
-        } finally {
-            steps.mockRestore();
-        }
-        expect(net.requests).toEqual([url]);
     });
 });

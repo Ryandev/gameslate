@@ -10,6 +10,8 @@ import { daemonLoop, LOOP_TASK } from '../loop-watch.js';
 import { InstallRoutes } from '../install/install-routes.js';
 import { pcProblemHere } from '../install/install-start.js';
 import { hiddenPresets } from '../install/install-files.js';
+import { WINDOWS_PROGRAMS } from '../attach/windows-programs.js';
+import { heldWithMabel } from '../install/held-with-mabel.js';
 import { PluginInstaller } from '../install/installer.js';
 import { publicOnlyFetch } from '../install/public-host.js';
 import { runApplyUpdate } from './apply-update.js';
@@ -63,7 +65,13 @@ import { startTesterUpdates } from '../updates/tester-updater.js';
 import { wireListChecks } from '../plugin-list/list-wiring.js';
 import type { Tray } from '../tray/tray.js';
 import { startWindowsTray } from '../tray/windows-tray.js';
-import { schedulePluginUpdates } from '../install/update-timers.js';
+import {
+    dailyPluginCheck,
+    schedulePluginUpdates,
+    type UpdateTimerDeps,
+} from '../install/update-timers.js';
+import { readUpdateState, writeUpdateState } from '../install/update-state.js';
+import { pluginUpdateChecksOnAt } from '../config/daemon-config.js';
 import { LoadedPluginOpener, SessionDoor } from '../plugins/plugin-opener.js';
 import { gameTitle, newDirectAttach } from './direct-attach-wiring.js';
 
@@ -244,8 +252,7 @@ async function pluginInstaller(
             const active = daemon.activeGame();
             return active !== null && games.includes(active);
         },
-        /* the tester's build updates only through the core's signed channel (UPDATES-17) */
-        selfUpdates: TESTER.appDir === undefined,
+        heldWithMabel: heldWithMabel(currentOs(), WINDOWS_PROGRAMS),
         fileGrants: fileGrantsForgettingFolders(paths.configDir, log, control, daemon.consent),
         reload: async () => {
             const previous = control().loadedPlugins();
@@ -267,7 +274,7 @@ async function pluginInstaller(
             );
         },
     });
-    const routes = new InstallRoutes(installer, undefined, paths.wantedFile);
+    const routes = new InstallRoutes(installer, paths.wantedFile);
     /* the checker that asks for the signed list, and the record the tester's updater shares */
     const record = wireListChecks({ installer, routes, paths, tester: TESTER, fetch: publicFetch });
     return { installer, routes, record };
@@ -422,7 +429,17 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         reading: () => ({ records: daemon.readingNow.list(), activeGame: daemon.activeGame() }),
         install,
     });
-    const updateTimers = schedulePluginUpdates(install.installer, TESTER.appDir !== undefined);
+    const timerDeps: UpdateTimerDeps = {
+        installer: install.installer,
+        checksOn: () => pluginUpdateChecksOnAt(paths.configDir),
+        record: {
+            read: () => readUpdateState(paths.installerFolders.root),
+            write: state => writeUpdateState(paths.installerFolders.root, state),
+        },
+    };
+    const dailyCheck = dailyPluginCheck(timerDeps);
+    install.routes.checkIfDue = dailyCheck;
+    const updateTimers = schedulePluginUpdates(timerDeps, dailyCheck);
     daemon.setPluginControl(control);
     install.routes.startFirstStart();
     const stopTimers = startDaemonTimers(daemon, { direct, own }, control);

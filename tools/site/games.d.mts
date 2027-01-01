@@ -13,6 +13,7 @@ export interface GameRow {
 }
 export interface GameEntry {
     slug: string;
+    plugin: string;
     gameId: string;
     title: string;
     gameTitle: string;
@@ -26,6 +27,8 @@ export interface GameEntry {
     rows: GameRow[];
     windows: 'In testing' | 'Missing';
     proton: boolean;
+    /** What of it the Mabel on offer can't bring yet (SITE-53). */
+    needsNext: 'all' | 'some' | '';
 }
 export const SYSTEMS: readonly string[];
 export const CHECKED_ON_SCREEN: readonly string[];
@@ -36,7 +39,12 @@ export function siteGames(
     systems: { system: string; entries: GameEntry[] }[];
     entries: GameEntry[];
     count: number;
+    today: number;
 };
+export function clashIn(
+    support: SupportData,
+    app: AppReads,
+): { first: GameEntry; second: GameEntry; holds: boolean } | undefined;
 export function readOn(entry: Pick<GameEntry, 'windows' | 'proton'>): string;
 export function windowsPcGames(
     support: SupportData,
