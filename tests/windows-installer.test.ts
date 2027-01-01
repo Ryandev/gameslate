@@ -175,12 +175,18 @@ describe('the installer script', () => {
         expect(routine('function StopMabel')).toMatch(
             /try\s+Result := StopFound\(Dir\);\s+except\s+Result := UnaskedProblem\(Dir\);/,
         );
-        /* both programs FolderProcesses looks for, or a running one is missed */
+        /* either program FolderProcesses looks for is enough: one alone is in use at a time */
         const unasked = routine('function UnaskedProblem');
-        expect(unasked).toContain("RunsFrom(AddBackslash(Dir) + 'app\\Mabel.exe')");
-        expect(unasked).toContain("RunsFrom(AddBackslash(Dir) + 'app\\node\\node.exe')");
-        expect(unasked).toMatch(/Quit it from its tray icon .*, then try again\./);
-        expect(routine('function RunsFrom')).toMatch(
+        expect(unasked).toMatch(
+            /^ {2}if CannotChange\(AddBackslash\(Dir\) \+ 'app\\Mabel\.exe'\) or CannotChange\(AddBackslash\(Dir\) \+ 'app\\node\\node\.exe'\) then$/m,
+        );
+        expect(unasked).toMatch(/Quit Mabel from its tray icon .*, then try again\./);
+        expect(unasked).toMatch(/your account may not change the files in ' \+ Dir/);
+        /* the launcher's cmd.exe gets the same second as where Windows answered */
+        expect(unasked).toMatch(/else\s+\{[^}]*\}\s+Sleep\(1000\);/);
+        expect(setup).toContain('SetupLogging=yes');
+        expect(setup).toContain('UninstallLogging=yes');
+        expect(routine('function CannotChange')).toMatch(
             /fmOpenReadWrite or fmShareDenyNone[\s\S]*except\s+Result := True;/,
         );
     });
