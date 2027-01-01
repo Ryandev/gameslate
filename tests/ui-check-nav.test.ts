@@ -5,6 +5,7 @@ import {
     openPluginPage,
     openPluginsList,
     nextPluginsStep,
+    pickSubtab,
     SETTINGS_PAGE_IDS,
 } from '../tools/ui-check-nav.mjs';
 import { SETTINGS_PAGES } from '../packages/web/src/settings/settings-route.js';
@@ -328,5 +329,38 @@ describe('what the checks read of the Plugins area', () => {
             step: 'row',
             index: 1,
         });
+    });
+});
+
+describe('pressing a sub-tab', () => {
+    /* a tab the app shows `after` readings later, or never */
+    const fakeTab = (after: number, attribute: string, value: string) => {
+        const said = new Map<string, string>();
+        const el = { getAttribute: (name: string) => said.get(name) ?? null };
+        let reads = 0;
+        return {
+            click: () => Promise.resolve(),
+            textContent: () => Promise.resolve('Side Quests'),
+            evaluate: (read: (el: { getAttribute(name: string): string | null }) => boolean) => {
+                if (reads++ === after) said.set(attribute, value);
+                return Promise.resolve(read(el));
+            },
+            reads: () => reads,
+        };
+    };
+
+    it.each([
+        ['a sub-tab', 'aria-selected', 'true'],
+        ["a manual's page", 'aria-current', 'page'],
+    ])('DEMO-74: %s is waited for until the app says it is the one shown', async (_what, a, v) => {
+        const tab = fakeTab(4, a, v);
+        await pickSubtab(tab);
+        expect(tab.reads()).toBe(5);
+    });
+
+    it('DEMO-74: one whose page never comes fails by its name', async () => {
+        await expect(pickSubtab(fakeTab(Infinity, 'aria-selected', 'true'))).rejects.toThrow(
+            '"Side Quests" was pressed and its page never came',
+        );
     });
 });

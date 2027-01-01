@@ -16,9 +16,10 @@ import { PluginInstaller } from '../install/installer.js';
 import { publicOnlyFetch } from '../install/public-host.js';
 import { runWithoutPlugins } from './without-plugins.js';
 import { packCatalogOf, resolveGame } from './loaded-packs.js';
+import { pluginLogFor } from './plugin-log.js';
 import { loadAtStart } from './start-load.js';
 import { startingConfig, startOrStop, stopForSocketPath } from './start-notes.js';
-import { runLaunchWrapper, type WrapperProblems } from '../attach/launch-wrapper.js';
+import { runLaunchWrapper } from '../attach/launch-wrapper.js';
 import { attachProblems, problemsFor } from '../problems/daemon-problems.js';
 import { ImageHashes } from '../pack/image-hashes.js';
 import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folders.js';
@@ -42,8 +43,9 @@ import {
     type LoadedPlugins,
     type LoadOptions,
 } from '../plugins/loader.js';
-import { inspectGamesForInstall } from '../plugins/install-check.js';
-import { loadQuickJs } from '@mabelguide/sdk/host';
+import type { EnginePluginOpener } from '../plugins/engine-opener.js';
+import { inspectInOwnEngine } from '../plugins/install-check.js';
+import { updateEngines } from '../plugins/load-engine.js';
 import { wrapperReload } from '../plugins/reload-plugin.js';
 import type { DaemonConfigFile } from '../config/boundaries.js';
 import { MabelDaemon } from '../server.js';
@@ -62,7 +64,8 @@ import { wireListChecks } from '../plugin-list/list-wiring.js';
 import type { Tray } from '../tray/tray.js';
 import { startWindowsTray } from '../tray/windows-tray.js';
 import { pluginSwitchOn, wirePluginUpdates } from '../install/update-switch.js';
-import { LoadedPluginOpener, SessionDoor } from '../plugins/plugin-opener.js';
+import { SessionDoor } from '../plugins/plugin-opener.js';
+import { WrapperOpener } from '../plugins/wrapper-opener.js';
 import { gameTitle, newDirectAttach } from './direct-attach-wiring.js';
 
 declare const __MABEL_VERSION__: string | undefined;
@@ -191,31 +194,32 @@ function pluginControl(
 
 /** Plugins added by URL: the installer, reloading the plugin folders into the daemon after a
  * change (a plugin whose folder didn't change keeps its loaded code), and its routes. */
-async function pluginInstaller(
+function pluginInstaller(
     paths: Paths,
     daemon: MabelDaemon,
     control: () => PluginControl,
     loadingAnd: Pick<LoadOptions, 'onProblem' | 'known' | 'only' | 'route'> & {
-        /** told of each reload, once the daemon runs on it */
-        reloaded: (loaded: LoadedPlugins) => void;
+        /** told of each reload, once the daemon runs on it, and of each engine dropped, so its
+         * memory is given back */
+        opener: Pick<EnginePluginOpener, 'reloaded' | 'engineDropped'>;
     },
-): Promise<{
+): {
     installer: PluginInstaller;
     routes: InstallRoutes;
     record: ReturnType<typeof wireListChecks>;
-}> {
-    const { reloaded, ...loading } = loadingAnd;
-    const quickJs = await loadQuickJs();
+} {
+    const { opener, ...loading } = loadingAnd;
     const log = (line: string) => console.error(line);
     const installer: PluginInstaller = new PluginInstaller({
         ...paths.installerFolders,
         fetch: publicFetch(),
         now: wallClockMs,
         inspect: (dir, manifest) =>
-            inspectGamesForInstall(quickJs, dir, manifest, {
+            inspectInOwnEngine(dir, manifest, {
                 coreVersion: CORE_VERSION,
                 log,
                 gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
+                engineDropped: () => opener.engineDropped(),
             }),
         pcProblem: pcProblemHere(line => console.error(line)),
         loaded: () => control().manifests(),
@@ -240,7 +244,7 @@ async function pluginInstaller(
             daemon.setRegistry(loaded.registry, loaded.registryManifests);
             control().setLoaded(loaded);
             disposeReplaced(previous, loaded);
-            reloaded(loaded);
+            opener.reloaded(loaded);
             log(
                 `[plugins] reloaded: ${loaded.plugins.map(p => `${p.manifest.id} ${p.manifest.version}`).join(', ') || 'none'}`,
             );
@@ -273,23 +277,31 @@ async function runWrapped(
     args: string[],
     paths: Paths,
     plugins: LoadedPlugins,
-    problems: WrapperProblems,
+    { problems, door }: { problems: ReturnType<typeof problemsFor>; door: SessionDoor },
 ): Promise<number> {
     const sep = args.indexOf('--');
     const cmdArgs = sep !== -1 ? args.slice(sep + 1) : args.slice(1);
     /* no desk: the daemon asks, the wrapper answers nothing */
     const control = pluginControl(paths, plugins, undefined, QUIET_HOOKS);
     const providers = packProvidersOf(plugins.plugins);
+    const opener = new WrapperOpener({
+        loaded: () => plugins,
+        log: pluginLogFor('run', line => console.error(line)),
+        onProblem: problems.add,
+    });
+    door.bind(opener.engines);
+    /* the engines the load looked at the plugins in */
+    opener.engines.engineDropped();
     return runLaunchWrapper(cmdArgs, paths.ipcEndpoint, {
         /* every source whose plugin reads live: the gate judges each against the blocks as the
          * wrapper goes (SETTINGS-74) */
         plugins: control.gate().switchedOn(),
-        reload: wrapperReload(await loadQuickJs(), plugins, control),
+        reload: wrapperReload(await updateEngines(), plugins, control),
         gate: wrapperGate(control),
-        opener: new LoadedPluginOpener(() => plugins),
+        opener,
         providers,
         hashes: imageHashes(paths),
-        problems,
+        problems: problems.wrapper,
     });
 }
 
@@ -354,7 +366,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     const plugins = await loadAtStart({ sub, paths, problems, door, dev, version: CORE_VERSION });
 
     stopForSocketPath(paths);
-    if (sub === 'run') process.exit(await runWrapped(args, paths, plugins, problems.wrapper));
+    if (sub === 'run') process.exit(await runWrapped(args, paths, plugins, { problems, door }));
 
     if (sub === 'extract-assets') process.exit(await runExtractAssets(args, paths, plugins));
 
@@ -384,10 +396,10 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         programs: dev?.programs,
     });
     const own = startOwnReaders(daemon, deps, currentOs());
-    const install = await pluginInstaller(paths, daemon, () => control, {
+    const install = pluginInstaller(paths, daemon, () => control, {
         onProblem: problems.add,
         route: door,
-        reloaded: loaded => opener.reloaded(loaded),
+        opener,
         ...devLoad(dev),
     });
     const control = pluginControl(paths, plugins, daemon.consent, {

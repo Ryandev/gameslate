@@ -9,6 +9,7 @@ import {
 } from '@mabelguide/sdk';
 import { packsSource, type PackAnswer, type PackSource } from './pack-source.js';
 import { NO_LOCATION_NAMES, type LocationNameSource } from './location-names.js';
+import { PluginNotOpen } from '../plugins/plugin-opener.js';
 import { missionLabelsFor, type MissionLabelSource } from './mission-labels.js';
 
 type ViewsMessage = Extract<ServerWsMessage, { type: 'pack:views' }>;
@@ -138,6 +139,8 @@ export class PackCatalog {
             this.failing.delete(gameId);
             return { type: 'pack:views', gameId, views };
         } catch (e) {
+            /* Expected: no game of the plugin is being read, so there are no views (PLUGINLOAD-06) */
+            if (e instanceof PluginNotOpen) return null;
             /* Recovered: a plugin's bug mustn't take the daemon down: no views until its code works again */
             if (!this.failing.has(gameId)) console.error(`[plugins] ${gameId} views failed:`, e);
             this.failing.add(gameId);

@@ -11,10 +11,15 @@ import type { problemsFor } from '../problems/daemon-problems.js';
 import { devLoad, type DevWindows } from './dev-windows.js';
 import { pluginLogFor } from './plugin-log.js';
 
-/** The daemon's sessions are made in sandboxes its opener opens (PLUGINLOAD-14); the wrapper's and an
- * extraction's run in the load's own. */
-export const routeOf = (sub: string, door: SessionDoor): Pick<LoadOptions, 'route'> =>
-    sub === 'run' || sub === 'extract-assets' ? {} : { route: door };
+/** The daemon's and a launch wrapper's sessions are made in sandboxes their opener opens (PLUGINLOAD-14);
+ * an extraction makes none. */
+export const routeOf = (
+    sub: string,
+    door: SessionDoor,
+): Pick<LoadOptions, 'route' | 'gamesOpenHere'> => {
+    if (sub === 'extract-assets') return {};
+    return { route: door, ...(sub === 'run' ? { gamesOpenHere: true } : {}) };
+};
 
 /** The presets the player hid, from the install record. A damaged record hides none here; the
  * daemon's cog reports it (PluginInstaller.damaged). */

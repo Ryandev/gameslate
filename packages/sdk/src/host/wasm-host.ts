@@ -17,19 +17,24 @@ export {
 } from './wasm-core.js';
 
 /*
- * Node's watchdog for plugin WebAssembly (the core is wasm-core.ts): every call runs in a `vm`
+ * Node's watchdog for plugin WebAssembly (the core is wasm-core.ts) and for a plugin's load
+ * (quickjs-guest-core.ts): every call runs in a `vm`
  * script with a timeout, whose watchdog stops V8 mid-loop. Importing this file installs it, so
  * every Node entry point (the daemon, the CLI, the tests) has it and nothing else needs wiring.
  */
 const TIMED_CALL = new vm.Script('__gsRun()');
 const TIMEOUT_CODE = 'ERR_SCRIPT_EXECUTION_TIMEOUT';
 /* The timed script's global object: createContext makes this object the context. One context for
- * the whole process, not one per `WasmInstances` as before: safe because no host import re-enters
- * WebAssembly (a call inside a call would overwrite `__gsRun`). */
+ * the whole process, not one per `WasmInstances` as before: no watched call runs inside another
+ * (`runWatched`), since two timeouts can be used up by the one stop. */
 const global: { __gsRun?: () => void } = {};
 const context = vm.createContext(global);
 
 const nodeWatchdog: WasmWatchdog = {
+    workedMs() {
+        const { user, system } = process.threadCpuUsage();
+        return (user + system) / 1000;
+    },
     run<T>(ms: number, fn: () => T, what: string): T {
         const results: Array<{ value: T }> = [];
         global.__gsRun = () => {

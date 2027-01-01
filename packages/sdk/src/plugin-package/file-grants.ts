@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
     declaredFiles,
+    MAX_FILE_GRANTS,
     MAX_FOLDER_CHARS,
     MAX_PATTERN_CHARS,
     patternsReachAnySubfolder,
@@ -138,13 +139,28 @@ export const FILE_LINES_INTRO = 'Read, to build maps, from these folders:';
  * "wants", a Mabel update's asks, FILES-10), keyed by the grant. */
 export const FILE_GRANT_KEY_PREFIX = 'files:';
 
+/** The key a grant's line has on a card, the one a page sends back. */
+export const fileLineKey = (g: FileGrant): string => `${FILE_GRANT_KEY_PREFIX}${fileGrantKey(g)}`;
+
 export function fileGrantPermissions(grants: readonly FileGrant[]): PluginPermission[] {
     return grants.map(g => {
         const slash = g.pattern.indexOf('/');
         const where = slash < 0 ? g.folder : `${g.folder}/${g.pattern.slice(0, slash)}`;
         return {
-            key: `${FILE_GRANT_KEY_PREFIX}${fileGrantKey(g)}`,
+            key: fileLineKey(g),
             label: `Read ${patternWords(g.pattern.slice(slash + 1))} in ${where} to build maps`,
         };
     });
 }
+
+/** What a page sends back with "Allow and update" or an install-known yes: the keys of the file
+ * lines the card listed, so the yes covers those lines and no other (FILES-10, 48). Absent from
+ * an older page, which counts as having listed none. */
+export const FileLineKeysSchema = z
+    .array(z.string().max(2 * (MAX_FOLDER_CHARS + MAX_PATTERN_CHARS) + 64))
+    .max(MAX_FILE_GRANTS)
+    .optional();
+
+/** The keys of the file lines among a card's `wants`: the ones it sends back with its yes. */
+export const fileLineKeys = (wants: readonly PluginPermission[]): string[] =>
+    wants.filter(w => w.key.startsWith(FILE_GRANT_KEY_PREFIX)).map(w => w.key);

@@ -361,7 +361,7 @@ export async function zoomUntilItHolds(page, mapStage) {
     /* the app's camera goes back to fit only when the place changes (Start moves the game from its
      * title screen into the level, before this runs): press, and see the zoom hold */
     const fitted = (await mapAt(page))?.[2] ?? 0;
-    /* + on the map (MAP-43: the tools have no zoom buttons), sent in the page: the map can be off
+    /* + on the map (MAP-43), sent in the page: the map can be off
      * the window's edge on some layouts, and the key in the page is the same press */
     const tried = [];
     for (let attempt = 0; attempt < 6; attempt++) {

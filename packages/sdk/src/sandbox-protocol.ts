@@ -24,39 +24,6 @@ export const WrapperMayOmitSchema = z
     .readonly();
 export type WrapperMayOmit = z.infer<typeof WrapperMayOmitSchema>;
 
-/** A memory source as the guest describes it: everything but its code. */
-export const SandboxSourceSchema = z.object({
-    gameId: z.string().min(1),
-    stateSchemaVersion: z.number().int(),
-    capabilities: z.array(GameCapabilitySchema),
-    supportedBuildIds: z.array(
-        z.tuple([
-            z.string(),
-            z.object({
-                region: z.string(),
-                ramAnchor: z
-                    .object({
-                        romOffset: z.number().int().nonnegative().multipleOf(4),
-                        /* word-aligned (the search matches only there), its 64 bytes inside 8 MB of RAM */
-                        ramAddress: z
-                            .number()
-                            .int()
-                            .multipleOf(4)
-                            .gte(0x80000000)
-                            .lte(0x80800000 - 64),
-                    })
-                    .optional(),
-            }),
-        ]),
-    ),
-    executableHints: z.array(z.string()),
-    wrapperMayOmit: WrapperMayOmitSchema.optional(),
-    unsupportedExecutables: z
-        .array(z.object({ executable: z.string(), reason: z.string() }))
-        .optional(),
-});
-export type SandboxSource = z.infer<typeof SandboxSourceSchema>;
-
 /**
  * The most a plugin's facts may hold (GAMECODE-05). Facts are plugin text, read before any of its
  * code runs. Checked against every pinned plugin by `tests/pinned-plugin-facts.test.ts`, which
@@ -69,7 +36,44 @@ export const SOURCE_FACTS_LIMITS = {
     programChars: 100,
     reasonChars: 300,
     hintsPerSource: 50,
+    /* the most of a released plugin is 4 */
+    buildsPerSource: 500,
 } as const;
+
+/** A memory source as the guest describes it: everything but its code. */
+export const SandboxSourceSchema = z.object({
+    gameId: z.string().min(1),
+    stateSchemaVersion: z.number().int(),
+    capabilities: z.array(GameCapabilitySchema),
+    supportedBuildIds: z
+        .array(
+            z.tuple([
+                z.string(),
+                z.object({
+                    region: z.string(),
+                    ramAnchor: z
+                        .object({
+                            romOffset: z.number().int().nonnegative().multipleOf(4),
+                            /* word-aligned (the search matches only there), its 64 bytes inside 8 MB of RAM */
+                            ramAddress: z
+                                .number()
+                                .int()
+                                .multipleOf(4)
+                                .gte(0x80000000)
+                                .lte(0x80800000 - 64),
+                        })
+                        .optional(),
+                }),
+            ]),
+        )
+        .max(SOURCE_FACTS_LIMITS.buildsPerSource),
+    executableHints: z.array(z.string()).max(SOURCE_FACTS_LIMITS.hintsPerSource),
+    wrapperMayOmit: WrapperMayOmitSchema.optional(),
+    unsupportedExecutables: z
+        .array(z.object({ executable: z.string(), reason: z.string() }))
+        .optional(),
+});
+export type SandboxSource = z.infer<typeof SandboxSourceSchema>;
 
 /* Counted in characters (code points), as `plainPluginText` and the spec count them: `.max()` counts
  * UTF-16 units, so a 300-character reason of emoji would be refused at 150. */
@@ -125,7 +129,9 @@ export const PluginFactsSchema = z.array(SourceFactsSchema).superRefine((sources
 export const SandboxDescriptionSchema = z.object({
     id: z.string().min(1),
     packs: z.array(PackDataSchema),
-    sources: z.array(SandboxSourceSchema),
+    sources: z
+        .array(SandboxSourceSchema)
+        .max(SOURCE_FACTS_LIMITS.gamesPerPlugin * SOURCE_FACTS_LIMITS.sourcesPerGame),
 });
 export type SandboxDescription = z.infer<typeof SandboxDescriptionSchema>;
 

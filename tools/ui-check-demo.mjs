@@ -58,7 +58,13 @@ import { mapNoMapUnreached } from './ui-check-map-no-map.mjs';
 import { mapCloseUpUnreached } from './ui-check-map-closeup.mjs';
 import { checkBusy } from './ui-check-busy.mjs';
 import { checkVitals } from './ui-check-vitals.mjs';
-import { openPanel, openSettingsPage, panelTabs, tabsWhenSettled } from './ui-check-nav.mjs';
+import {
+    openPanel,
+    openSettingsPage,
+    panelTabs,
+    tabsWhenSettled,
+    pickSubtab,
+} from './ui-check-nav.mjs';
 import { checkZeldaReference, countQuestStones } from './ui-check-ref.mjs';
 import { withChat } from './demo-ai.mjs';
 import { checkDoomChat } from './ui-check-chat.mjs';
@@ -79,6 +85,7 @@ import { endDemo } from './demo-stamp.mjs';
 import { collectPageErrors } from './ui-check-csp.mjs';
 import { counterRowUnreached } from './ui-check-counters.mjs';
 import { checkNoGuide } from './ui-check-missions-no-guide.mjs';
+import { untilSo } from './ui-check-still.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
@@ -189,10 +196,14 @@ async function checkGame(browser, demo, { game, url }) {
  * walls; a secret's card offers one route through all the remaining secrets. */
 async function checkWalkableRoute(page, game) {
     await page.locator('.map-landmark', { hasText: 'Exit' }).first().dispatchEvent('click');
+    const cornersNow = async () => {
+        const line = page.locator('.map-route-line');
+        if ((await line.count()) === 0) return 0;
+        return (((await line.getAttribute('d')) ?? '').match(/L/g) ?? []).length;
+    };
     await page.click(".spot-popover button:has-text('Mark route')");
-    await page.waitForTimeout(800);
-    const d = (await page.locator('.map-route-line').getAttribute('d')) ?? '';
-    const corners = (d.match(/L/g) ?? []).length;
+    await untilSo(async () => (await cornersNow()) >= 3);
+    const corners = await cornersNow();
     expect(game, corners >= 3, `route to the exit isn't following the map (${corners} segments)`);
     /* dispatch on the pin itself: crowded pins overlap, so a click at its position can hit another */
     await page.locator('.map-landmark.role-secret').first().dispatchEvent('click');
@@ -200,10 +211,8 @@ async function checkWalkableRoute(page, game) {
     expect(game, (await all.count()) === 1, 'no "Route all Secrets" on a secret\'s card');
     if (await all.count()) {
         await all.click();
-        await page.waitForTimeout(800);
-        const many =
-            ((await page.locator('.map-route-line').getAttribute('d')) ?? '').match(/L/g) ?? [];
-        expect(game, many.length > corners, 'routing all secrets drew no longer route');
+        const longer = await untilSo(async () => (await cornersNow()) > corners);
+        expect(game, longer, 'routing all secrets drew no longer route');
     }
     await page.locator('button[aria-label*="clear" i], .route-banner button').last().click();
 }
@@ -223,7 +232,7 @@ async function checkPinCategories(page, game) {
     if (!(await row.count())) return;
     expect(game, !(await row.locator('.switch.on').count()), '"Single ammo" should start hidden');
     await row.click();
-    await page.waitForTimeout(200);
+    await untilSo(async () => (await pins()) > before);
     const after = await pins();
     expect(game, after > before, `showing single ammo added no pins (${before} -> ${after})`);
     await row.click();
@@ -345,9 +354,7 @@ async function checkZeldaInventory(page, game) {
 async function checkZeldaSideQuests(page, game) {
     // Missions → Side Quests
     await openPanel(page, 'Missions');
-    await page.waitForTimeout(300);
-    await page.click("button.inv-subtab:has-text('Side Quests')");
-    await page.waitForTimeout(300);
+    await pickSubtab(page.locator("button.inv-subtab:has-text('Side Quests')"));
     const sideText = await page.locator('.missions-panel').innerText();
     if (game === 'ship-of-harkinian') {
         /* demo Link is an adult, so the child-only Happy Mask Shop is correctly hidden */

@@ -3,7 +3,8 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import fs from 'node:fs';
 import { buildPlugin } from '../build/build-plugin.mjs';
-import { initPlugin } from '../build/init-plugin.mjs';
+import { initPlugin, ourAddressNotice } from '../build/init-plugin.mjs';
+import { REPOSITORY_REFUSED, writePluginQr } from '../build/plugin-qr.mjs';
 
 /*
  * mabel-plugin build <pluginDir> --out <dir> [--tested-with <coreVersion> ...] [--release <dir>]
@@ -11,6 +12,10 @@ import { initPlugin } from '../build/init-plugin.mjs';
  *     --release also writes the release zip, its .sha256 and the published manifest.json.
  * mabel-plugin init <dir> --id <id> [--name <name>]
  *     Scaffolds a new plugin repository: an example plugin, a sandbox test, CI.
+ * mabel-plugin qr <pluginDir> [--out <file.svg>] [--check]
+ *     Draws the QR code of the plugin's repository address (package.json "repository", exactly
+ *     https://github.com/<owner>/<repo>) into docs/qr.svg, for the README and each release's page.
+ *     --check draws nothing and exits 1 when the file isn't the code the address gives (PLUGINS-105).
  * mabel-plugin validate <builtDir> [--core-version <version>]
  *     Checks a built plugin exactly as the core does before running it: manifest, contract,
  *     hashes, then its live and asset code loaded in the core's own sandbox. Then the author's
@@ -49,19 +54,22 @@ const { values, positionals } = parseArgs({
         readme: { type: 'string' },
         built: { type: 'string' },
         write: { type: 'boolean' },
+        check: { type: 'boolean' },
         words: { type: 'string' },
         paraphrase: { type: 'boolean' },
         order: { type: 'boolean' },
         maps: { type: 'string' },
         game: { type: 'string' },
         all: { type: 'boolean' },
+        repository: { type: 'string' },
     },
     allowPositionals: true,
 });
 const [command, dir] = positionals;
 const USAGE = [
-    'usage: mabel-plugin init <dir> --id <id> [--name <name>]',
+    'usage: mabel-plugin init <dir> --id <id> [--name <name>] [--repository https://github.com/<owner>/<repo>]',
     '       mabel-plugin build <pluginDir> --out <dir> [--tested-with <version>] [--release <dir>]',
+    '       mabel-plugin qr <pluginDir> [--out <file.svg>] [--check]',
     '       mabel-plugin validate <builtDir> [--core-version <version>]',
     '       mabel-plugin verify <verify.json>',
     '       mabel-plugin addresses <spec.json> [--out <file.ts>]',
@@ -184,7 +192,9 @@ if (command === 'overlap' && dir && positionals.length > 2) {
         sdkApi: SDK_API,
         sdkVersion: pkg.version,
         coreVersion: values['core-version'] ?? pkg.mabel.testedCore,
+        ...(values.repository ? { repository: values.repository } : {}),
     });
+    if (!values.repository) console.log(ourAddressNotice(values.id));
     console.log(
         `created ${dir} (a git repository, its files staged): cd ${dir} && yarn install && yarn run check`,
     );
@@ -193,6 +203,23 @@ if (command === 'overlap' && dir && positionals.length > 2) {
             ? `.mailmap declares ${declared.name} <${declared.email}> (your git config) as the identity commits may use; it is published with the repository. Add anyone else who commits.`
             : '.mailmap declares no one but Claude: git has no user.name and user.email, so set them and add yourself to .mailmap, or every commit is refused by the identity check.',
     );
+} else if (command === 'qr' && dir) {
+    try {
+        const { file, state } = writePluginQr({
+            dir: path.resolve(dir),
+            out: values.out,
+            check: values.check,
+        });
+        console.log(`${file}: ${state}`);
+        process.exit(state === 'stale' ? 1 : 0);
+    } catch (error) {
+        /* Reported: the fixed sentence for a repository field of another form, exit 1. */
+        if (error instanceof Error && error.message === REPOSITORY_REFUSED) {
+            console.error(`qr: ${error.message}`);
+            process.exit(1);
+        }
+        throw error;
+    }
 } else if (command === 'validate' && dir) {
     const { validatePlugin } = await import('../lib/host/index.js');
     const { report, problems } = await validatePlugin(path.resolve(dir), {

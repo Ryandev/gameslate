@@ -883,6 +883,9 @@ details[open] > summary .chev {
     height: 100%;
     background: var(--acc);
 }
+.s0 {
+    width: 0;
+}
 .s5 {
     width: 10%;
 }

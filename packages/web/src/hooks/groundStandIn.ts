@@ -39,7 +39,7 @@ export interface StandInTarget {
 export const STAND_IN_MAX_LAYER_PIXELS = 25_000_000;
 
 /** The zoom the stand-in is laid out at, when the budget allows: twice the whole map, so a pinch
- * to 2x is as sharp as it was and no softer than that to 6x. */
+ * to 2x is as sharp as it was and no softer than that to 8x. */
 export const STAND_IN_LAYOUT_ZOOM = 2;
 
 /**

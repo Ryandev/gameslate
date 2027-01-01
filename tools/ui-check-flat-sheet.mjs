@@ -3,7 +3,8 @@
  * Offline check of a paper map (docs/specs/map.md, MAP-598): the real MapPanel over a made-up flat
  * sheet, in the real built CSS, at an old iPad's 1080 x 810, in Chromium and WebKit. The paper and
  * the mark drawn on it are read off the screen, the mark the game hasn't drawn yet is not there,
- * and all of it stands with the device's 3D graphics refused, flat, tilted and turned: turned, the
+ * and all of it stands with the device's 3D graphics refused. It offers no Tilt and the mouse doesn't
+ * tilt it (MAP-647); North puts a turned one back. Turned, the
  * paper is whole outside its own box too, and beyond its edge is bare Map (MAP-630). No screenshot
  * is kept. Run `yarn build:web` first, then `node tools/ui-check-flat-sheet.mjs`.
  */
@@ -130,7 +131,6 @@ async function spotColours(page, spots) {
         box.x + (x / 200) * box.width,
         box.y + (z / 150) * box.height,
     ]);
-    if (process.env.ZZ) await page.screenshot({ path: '/tmp/claude-1000/sm/smr/ft.png' });
     const png = `data:image/png;base64,${(await page.screenshot()).toString('base64')}`;
     return page.evaluate(coloursAt, [png, points]);
 }
@@ -156,19 +156,36 @@ async function checkFlat(page, at, need) {
     need(canvases === 0, `${at}: a flat sheet asks for the device's 3D graphics`);
 }
 
-/* tilted about its middle, the paper's middle row stays and its top comes down */
-async function checkTilted(page, at, need) {
-    await page.getByRole('button', { name: 'Tilt' }).click();
-    await page.waitForTimeout(600);
-    const [middle, top] = await spotColours(page, [
-        [103, 77],
-        [100, 3],
-    ]);
-    need(isColour(middle, COLOURS.bottomRight), `${at}, tilted: the middle is drawn ${middle}`);
-    need(
-        !isColour(top, COLOURS.topLeft) && !isColour(top, COLOURS.topRight),
-        `${at}, tilted: the top edge has not moved (${top})`,
-    );
+/** A drag with Shift held, which turns a map by its way across and tilts one by its way up. */
+async function shiftDrag(page, [across, up]) {
+    await page.keyboard.down('Shift');
+    await page.mouse.move(500, 400);
+    await page.mouse.down();
+    await page.mouse.move(500 + across, 400 - up, { steps: 6 });
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+}
+
+/* MAP-647: a tilt would bring the paper's top edge down, and bare Map would show where it was */
+async function checkNoTilt(page, at, need) {
+    const tools = page.locator('.map-bar-bottom .panel-tools');
+    const follow = await tools.getByRole('button', { name: 'Follow' }).count();
+    const tilt = await tools.locator('button[title^="Tilt 3D"]').count();
+    need(follow === 1 && tilt === 0, `${at}: a flat sheet's tools have ${tilt} Tilt buttons`);
+    await shiftDrag(page, [0, 120]);
+    await page.waitForTimeout(300);
+    const [top] = await spotColours(page, [[90, 1]]);
+    need(isColour(top, COLOURS.topLeft), `${at}: dragged up, the top edge is drawn ${top}`);
+}
+
+/* MAP-647: turned, a flat sheet has North, which puts it back */
+async function checkNorth(page, at, need) {
+    const north = page.getByRole('button', { name: 'North' });
+    if ((await north.count()) !== 1) return need(false, `${at}: a turned flat sheet has no North`);
+    await north.click();
+    await page.waitForTimeout(300);
+    const [spot] = await spotColours(page, [SPOTS.topLeft]);
+    need(isColour(spot, COLOURS.topLeft), `${at}: after North the paper is drawn ${spot}`);
 }
 
 /* the paper's corners, a little in from each, and spots a little beyond the middle of each side */
@@ -218,12 +235,7 @@ async function lookAt(page, points) {
 async function checkTurned(page, at, need) {
     const points = [...Object.values(CORNERS), ...BEYOND];
     const looks = [];
-    await page.keyboard.down('Shift');
-    await page.mouse.move(500, 400);
-    await page.mouse.down();
-    await page.mouse.move(560, 400, { steps: 6 });
-    await page.mouse.up();
-    await page.keyboard.up('Shift');
+    await shiftDrag(page, [60, 0]);
     for (const [width, height] of [
         [1500, 810],
         [810, 1080],
@@ -284,10 +296,11 @@ async function main() {
                 const at = `${engine}${refused ? ', 3D graphics refused' : ''}`;
                 const page = await openMap(browser, pages, { refused });
                 await checkFlat(page, at, need);
-                await checkTilted(page, at, need);
+                await checkNoTilt(page, at, need);
                 await page.close();
                 const turned = await openMap(browser, pages, { refused });
                 await checkTurned(turned, at, need);
+                await checkNorth(turned, at, need);
                 await turned.close();
             }
         } finally {
@@ -301,7 +314,7 @@ async function main() {
         process.exit(1);
     }
     console.log(
-        `ui-check-flat-sheet: ${engines.map(([e]) => e).join(' and ')}, a paper map and the marks on it are drawn, flat, tilted and turned, with 3D graphics or none (MAP-598, MAP-630)`,
+        `ui-check-flat-sheet: ${engines.map(([e]) => e).join(' and ')}, a paper map and the marks on it are drawn, flat and turned, with 3D graphics or none, and can't be tilted (MAP-598, MAP-630, MAP-647)`,
     );
 }
 

@@ -268,7 +268,7 @@
   folder as written, `~/.local/share/soh`, with each file asked for in it, as for any folder
   (FILES-06). _(#341)_
 - **SETTINGS-146** An update whose manifest adds that folder asks again, for its grants alone,
-  and does not install itself even with automatic updates on (FILES-10). _(#341)_
+  and does not install itself even with automatic updates on (FILES-10, 48). _(#341)_
 - **SETTINGS-41** Never readable, even inside a game folder, and wherever a link has put it: the
   home folder or anything holding it; Steam's settings and logins (its `userdata` and `config`,
   and the Steam folder holding them with its `ssfn` files); keys and keyrings (`~/.ssh`,

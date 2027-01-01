@@ -60,6 +60,7 @@ const demoDesktop: OsDesktop = {
     uninstallsFromPage: false,
     installFolderOf: () => refuse('find an installer'),
     findInstall: () => ({ install: { kind: 'unsupported' }, uninstaller: null }),
+    recordInstalledVersion: () => Promise.resolve('unsupported'),
     pathSeparator: '/',
     /* the demo opens no page (pageOpener refuses) */
     hasScreen: () => false,

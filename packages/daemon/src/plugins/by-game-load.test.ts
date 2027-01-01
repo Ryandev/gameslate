@@ -14,6 +14,7 @@ import { byGamePacks } from '../pack/by-game-packs.js';
 import { NO_MISSION_LABELS } from '../pack/mission-labels.js';
 import { PackCatalog } from '../pack/pack-views.js';
 import { inspectGamesForInstall } from './install-check.js';
+import type { LoadEngines } from './load-engine.js';
 import { loadPlugins, packProvidersOf, packSourceOf, type LoadedPlugins } from './loader.js';
 import { reloadPlugin, wrapperReload } from './reload-plugin.js';
 
@@ -391,10 +392,37 @@ describe('GAMECODE-13: a plugin updated under a running wrapper is read again', 
         );
         fs.cpSync(update.dir, dir, { recursive: true });
         const control = { gate: () => ({ switchedOn: () => [...loaded.sources] }) };
-        const reload = wrapperReload(quickJsOf, loaded, control);
+        const reload = wrapperReload({ engine: quickJsOf }, loaded, control);
         const sources = reload('p');
         expect(sources?.[0]?.open?.()).toMatch(/^a: its file failed/);
         expect(records).toHaveLength(1);
+    });
+
+    it('PLUGINLOAD-14: each update a wrapper takes has an engine of its own, asked for again until it is ready', async () => {
+        const { root, dir } = writePlugin({ a: undefined });
+        const loaded = await held(dir, root);
+        const control = { gate: () => ({ switchedOn: () => [...loaded.sources] }) };
+        const made: Array<(engines: LoadEngines) => void> = [];
+        const reload = wrapperReload(
+            { engine: quickJsOf },
+            loaded,
+            control,
+            () => new Promise(resolve => made.push(resolve)),
+        );
+        const update = (version: string) => {
+            const next = writePlugin({ a: describing('a', ` /* ${version} */`) }, version);
+            fs.cpSync(next.dir, dir, { recursive: true });
+        };
+        expect(reload('p')).toBeNull();
+        expect(made).toHaveLength(0);
+        update('2.0.0');
+        expect(reload('p')).toHaveLength(1);
+        update('3.0.0');
+        expect(reload('p')).toBeNull();
+        made[0]?.({ engine: quickJsOf });
+        await Promise.resolve();
+        expect(reload('p')).toHaveLength(1);
+        expect(loaded.plugins[0]?.manifest.version).toBe('3.0.0');
     });
 
     it('GAMECODE-13: the same manifest with other bytes is a refusal (GAMECODE-10), not a reload', async () => {
