@@ -714,7 +714,7 @@ select {
     height: 100%;
     flex: 1;
     background: var(--map-bg);
-    overflow: hidden;
+    overflow: clip;
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
