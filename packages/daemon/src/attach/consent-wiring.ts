@@ -7,7 +7,8 @@ import { ConsentDesk, type ConsentDeskDeps, type ExeRead } from './consent-desk.
 import type { ReadingNow } from './reading-now.js';
 import { ReadingBlocks } from './reading-blocks.js';
 import { ReadingConsents } from './reading-consents.js';
-import { readProcStat, wrapperOf, type KnownWrapper, type ReadProcStat } from './launch-descent.js';
+import { hostPidProof } from './host-pid-proof.js';
+import { readProcStat, type KnownWrapper, type ReadProcStat } from './launch-descent.js';
 
 const log = createDebug('mabel:consent');
 const REFUSED = new Set(['EACCES', 'EPERM']);
@@ -120,17 +121,7 @@ export function daemonConsent(
         wrappers,
         readStat = readProcStat,
     } = hooks;
-    /* a wrapper in another process namespace sends that namespace's pid, which on the host is some
-     * other process: only a pid that descends from a known wrapper is looked at (SETTINGS-545) */
-    const hostPid = (pid: number) => {
-        try {
-            /* a process already gone has no file to look at: the look says "gone" and the question keeps what it showed (SETTINGS-540) */
-            return readStat(pid) === null || wrapperOf(pid, wrappers(), readStat) !== null;
-        } catch {
-            /* Recovered: a process record the kernel wouldn't write, or a walk too long, proves nothing: the pid is not looked at */
-            return false;
-        }
-    };
+    const hostPid = hostPidProof(wrappers, readStat);
     return new ConsentDesk({
         consents: new ReadingConsents(configDir, line => console.error(line)),
         blocks: new ReadingBlocks(configDir, line => console.error(line)),

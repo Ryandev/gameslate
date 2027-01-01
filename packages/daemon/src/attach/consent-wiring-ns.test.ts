@@ -6,12 +6,12 @@ import { posixHost } from '../game-folders/folder-host.js';
 import { manifestOf, UNDER_A_WRAPPER } from '../testing/consent.js';
 import type { ConsentDesk, ExeRead } from './consent-desk.js';
 import { daemonConsent } from './consent-wiring.js';
-import type { ReadProcStat } from './launch-descent.js';
+import type { KnownWrapper, ReadProcStat } from './launch-descent.js';
 import { ReadingNow } from './reading-now.js';
 
 /* the real desk as the daemon wires it, given a process table and the program files it may look at */
 function withDesk(
-    table: { wrappers: typeof UNDER_A_WRAPPER.wrappers; readStat: ReadProcStat },
+    table: { wrappers: () => readonly KnownWrapper[]; readStat: ReadProcStat },
     read: (pid: number) => ExeRead,
     check: (desk: ConsentDesk) => void,
 ): void {
@@ -108,7 +108,7 @@ describe('SETTINGS-545: a process id the wrapper names is looked at only if it i
         );
     });
 
-    it('SETTINGS-545: a process already gone is looked at as before, so a refresh keeps the File line', () => {
+    it('SETTINGS-545: a pid never proved, with no such process here, is not looked at and the question says the file is unseen', () => {
         const looked: number[] = [];
         withDesk(
             { wrappers: UNDER_A_WRAPPER.wrappers, readStat: () => null },
@@ -117,8 +117,37 @@ describe('SETTINGS-545: a process id the wrapper names is looked at only if it i
                 return { kind: 'gone' };
             },
             desk => {
+                desk.fromWrapper({ gameId: 'g', program: 'soh.exe', pid: 143, buildId: 'b1' });
+                const [prompt] = desk.stateFor({ canChange: false }).prompts;
+                expect(prompt?.file).toBeNull();
+                expect(prompt?.warnings).toContainEqual({ kind: 'path-unseen' });
+                expect(looked).toEqual([]);
+            },
+        );
+    });
+
+    it('SETTINGS-545: a pid proved, then its wrapper gone or the program exited, keeps the File line shown', () => {
+        let table: { wrappers: () => readonly { pid: number; startTime: string }[] } = {
+            wrappers: UNDER_A_WRAPPER.wrappers,
+        };
+        let alive = true;
+        const stat = (pid: number) =>
+            alive ? { ppid: pid === 1000 ? 1 : 1000, startTime: 't' } : null;
+        withDesk(
+            { wrappers: () => table.wrappers(), readStat: pid => stat(pid) },
+            () => (alive ? { kind: 'path', path: '/home/user/Games/game' } : { kind: 'gone' }),
+            desk => {
                 desk.fromWrapper({ gameId: 'g', program: 'soh.exe', pid: 5, buildId: 'b1' });
-                expect(looked).toContain(5);
+                const shown = desk.stateFor({ canChange: false }).prompts[0];
+                expect(shown?.warnings).not.toContainEqual({ kind: 'path-unseen' });
+                /* the wrapper's connection closes, the program lives */
+                table = { wrappers: () => [] };
+                desk.refresh();
+                expect(desk.stateFor({ canChange: false }).prompts[0]).toEqual(shown);
+                /* then the program exits */
+                alive = false;
+                desk.refresh();
+                expect(desk.stateFor({ canChange: false }).prompts[0]).toEqual(shown);
             },
         );
     });

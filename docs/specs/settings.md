@@ -868,7 +868,7 @@ change what is read.
 - **SETTINGS-545** The program a launch wrapper names is looked at only when its process id is proved
   the host's: it descends from a launch wrapper the daemon knows (the proof that decides what may be
   read). Otherwise the question is the one of SETTINGS-541 (the unseen-file sentence, no File line)
-  and the daemon looks at no process for it: no file, no folder. A process already gone is looked at as before (SETTINGS-540). A wrapper that is not in another
+  and the daemon looks at no process for it: no file, no folder. A pid never proved is not looked at, whether or not such a process is here; one proved stays proved while it is the same process, so a program that exits, or whose wrapper's connection closes, while its question is open keeps the File line shown (SETTINGS-540). A wrapper that is not in another
   process namespace is asked about as before once it has introduced itself (`bridge:hello`); an older one that has not gets the
   unseen-file sentence. The proof trusts a same-user wrapper's own pid, as the memory-read gate does.
 - **SETTINGS-542** The daemon's own look at a program's file, wired as the daemon wires it (no
