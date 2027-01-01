@@ -534,3 +534,9 @@ device and never sent anywhere but as the filter above.
   one: a text that says it is no longer kept back for the others. Until then "Where do I go next?" was missing
   from Chat in Squall's room in Final Fantasy VIII, where 816 of 851 places share a name with another.
   _(the lead, 2026-12-31)_
+- **SPOILERS-87** A name kept back that stands inside a longer name that may be shown does not hold a text back:
+  with "Fry pan" kept back and "Thick fry pan" already told of, a shop that "Sells Thick fry pan" is shown. The
+  longest name at a spot decides, among the names kept back and the names that may be shown. The other way
+  round is as it was (a kept-back long name hides the text though the short name in it is known), and a kept-back
+  name standing on its own elsewhere in the same text still hides it. A name in both lists is kept back.
+  _(#1432; the pinned plugins' texts that change by it are listed before it merges)_

@@ -6,6 +6,7 @@ import { evaluate } from './condition.js';
 import type { ReferenceEntry, Walkthrough } from './guide.js';
 import { getReferenceEntryStatus } from './guide.js';
 import type { LocationMeta, MapLayer } from './registry.js';
+import { foldName, foldQuotes, namesMatcher } from './names-matcher.js';
 import { getMissionReach, type MissionReach } from './status.js';
 import type { GameState } from './types.js';
 import { chapterThere } from './walkthrough-now.js';
@@ -95,46 +96,7 @@ export const spoilerKey = {
     actorDrop: (actor: string, item: string) => `drop:${actor}/${item}`,
 };
 
-/** Shortest name matched: a two-letter name ("Up") would match half the guide's sentences. */
-const MIN_NAME_CHARS = 3;
-const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/* SPOILERS-27: look-alike apostrophes and quotes are one character to a name: "Kokiri’s Emerald"
- * in a Ref title names the item "Kokiri's Emerald" */
-const APOSTROPHES = /[\u2018\u2019\u201A\u201B\u02BC\u02B9\u2032\u0060\u00B4\uFF07]/g;
-const DOUBLE_QUOTES = /[\u201C\u201D\u201E\u201F\u2033\u00AB\u00BB\uFF02]/g;
-const foldQuotes = (text: string) => text.replace(APOSTROPHES, "'").replace(DOUBLE_QUOTES, '"');
-
-/* SPOILERS-28: a leading article is optional: "Tower of the Gods" names the chapter "The Tower
- * of the Gods". Only where two words or more follow it: "The Key" as "Key" would name every
- * "Key Items", and "The Village" every "Kakariko Village". A bare article names nothing. */
-const LEADING_ARTICLE = /^(?:the|an?)\s+/iu;
-/* "A" and "An" are under MIN_NAME_CHARS already */
-const BARE_ARTICLE = /^the$/iu;
-const withoutArticle = (name: string) => {
-    const rest = name.replace(LEADING_ARTICLE, '');
-    return /\s/u.test(rest) ? rest : name;
-};
-
-const tidyName = (name: string) => withoutArticle(foldQuotes(name.trim()));
-/** A name as `namesMatcher` tells names apart: quotes, a leading article and case left aside. */
-const foldName = (name: string) => tidyName(name).toLowerCase();
-
-/**
- * Whether a text names one of `names`: a whole-word match, any case, so "Bow" names "the Fairy
- * Bow" but not "Bowser" (SPOILERS-07). Built once per set of names.
- */
-export function namesMatcher(names: Iterable<string>): (text: string) => boolean {
-    const usable = [...new Set([...names].map(tidyName))]
-        .filter(n => n.length >= MIN_NAME_CHARS && !BARE_ARTICLE.test(n))
-        /* longest first, so a longer name wins where one holds another */
-        .sort((a, b) => b.length - a.length)
-        .map(escapeRegExp);
-    if (usable.length === 0) return () => false;
-    /* the start or one character that isn't a letter or digit, in place of a lookbehind (BROWSER-10) */
-    const re = new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${usable.join('|')})(?![\\p{L}\\p{N}])`, 'iu');
-    return text => re.test(foldQuotes(text));
-}
+export { namesMatcher };
 
 /** A Ref entry's found state: its `done` or its item; `none` for an entry nobody finds. */
 export function referenceFound(
@@ -234,10 +196,69 @@ export interface UnseenInput {
     isRevealed: (key: string) => boolean;
     /** names of the areas the player hasn't been to */
     unvisitedAreas: readonly string[];
+    /** names of the areas the player has been to: they may be shown (SPOILERS-87) */
+    visitedAreas?: readonly string[];
 }
 
 const safeOf = (c: Condition | undefined, state: GameState, ctx: EvaluationContext) =>
     c ? evaluate(c, state, ctx) : undefined;
+
+/** The names the scope knows of, apart: those a level keeps back and those that may be shown. */
+interface NameLists {
+    held: string[];
+    shown: string[];
+}
+
+function nameLists(p: UnseenInput): NameLists {
+    const { catalogue: cat, state, ctx, level } = p;
+    const lists: NameLists = { held: [], shown: [] };
+    const add = (name: string, isHeld: boolean): void => {
+        const list = isHeld ? lists.held : lists.shown;
+        list[list.length] = name;
+    };
+    if (level === 'all') return lists;
+    const unseen = (key: string, facts: SpoilerFacts) =>
+        spoilerView(level, {
+            ...facts,
+            revealed: p.isRevealed(key),
+            saveRead: saveReadIn(state),
+        }) !== 'shown';
+    for (const i of cat.items) {
+        add(
+            i.label,
+            unseen(spoilerKey.item(i.id), {
+                found: evaluate({ has: i.id }, state, ctx),
+                safe: safeOf(i.revealWhen, state, ctx),
+                kind: 'find',
+            }),
+        );
+    }
+    for (const m of cat.missions) {
+        const sectionOut = isMissionSectionWithheld(
+            level,
+            { section: m.section, sections: cat.missionSections },
+            state,
+            ctx,
+        );
+        add(m.title, sectionOut || unseen(spoilerKey.mission(m.id), missionFacts(m, state, ctx)));
+    }
+    for (const c of cat.walkthrough ? chapterNames(cat.walkthrough, state, ctx, unseen) : []) {
+        add(c.title, c.isHeld);
+    }
+    for (const sec of cat.reference) {
+        for (const e of sec.entries) {
+            add(e.title, unseen(spoilerKey.reference(sec.id, e.id), referenceFacts(e, state, ctx)));
+        }
+    }
+    /* SPOILERS-29: a section left out keeps its heading back too */
+    for (const section of new Set(cat.missions.flatMap(m => (m.section ? [m.section] : [])))) {
+        const sections = cat.missionSections;
+        add(section, isMissionSectionWithheld(level, { section, sections }, state, ctx));
+    }
+    for (const area of p.unvisitedAreas) add(area, true);
+    for (const area of p.visitedAreas ?? []) add(area, false);
+    return lists;
+}
 
 /**
  * The names a level keeps back (SPOILERS-07): items, quests, chapters and Ref entries it doesn't
@@ -245,66 +266,27 @@ const safeOf = (c: Condition | undefined, state: GameState, ctx: EvaluationConte
  * too. Empty at level 3.
  */
 export function unseenNames(p: UnseenInput): string[] {
-    const { catalogue: cat, state, ctx, level } = p;
-    if (level === 'all') return [];
-    const unseen = (key: string, facts: SpoilerFacts) =>
-        spoilerView(level, {
-            ...facts,
-            revealed: p.isRevealed(key),
-            saveRead: saveReadIn(state),
-        }) !== 'shown';
-    return [
-        ...cat.items
-            .filter(i =>
-                unseen(spoilerKey.item(i.id), {
-                    found: evaluate({ has: i.id }, state, ctx),
-                    safe: safeOf(i.revealWhen, state, ctx),
-                    kind: 'find',
-                }),
-            )
-            .map(i => i.label),
-        ...cat.missions
-            .filter(
-                m =>
-                    isMissionSectionWithheld(
-                        level,
-                        { section: m.section, sections: cat.missionSections },
-                        state,
-                        ctx,
-                    ) || unseen(spoilerKey.mission(m.id), missionFacts(m, state, ctx)),
-            )
-            .map(m => m.title),
-        ...(cat.walkthrough ? unseenChapters(cat.walkthrough, state, ctx, unseen) : []),
-        ...cat.reference.flatMap(sec =>
-            sec.entries
-                .filter(e =>
-                    unseen(spoilerKey.reference(sec.id, e.id), referenceFacts(e, state, ctx)),
-                )
-                .map(e => e.title),
-        ),
-        /* SPOILERS-29: a section left out keeps its heading back too */
-        ...[...new Set(cat.missions.flatMap(m => (m.section ? [m.section] : [])))].filter(s =>
-            isMissionSectionWithheld(
-                level,
-                { section: s, sections: cat.missionSections },
-                state,
-                ctx,
-            ),
-        ),
-        ...p.unvisitedAreas,
-    ];
+    return nameLists(p).held;
 }
 
 /**
- * The chapter titles kept back. One left out by its `when` is another story's: not reached, unless
- * a chapter that is there says the same title (MISSIONS-71).
+ * The names the scope knows that a level does not keep back: what `namesMatcher` takes as its
+ * `shown`, so a held-back name inside a longer one of these doesn't hide a text (SPOILERS-87).
  */
-function unseenChapters(
+export function shownNames(p: UnseenInput): string[] {
+    return nameLists(p).shown;
+}
+
+/**
+ * Each chapter title, said as kept back or not. One left out by its `when` is another story's: not
+ * reached, unless a chapter that is there says the same title (MISSIONS-71).
+ */
+function chapterNames(
     walkthrough: Walkthrough,
     state: GameState,
     ctx: EvaluationContext,
     unseen: (key: string, facts: SpoilerFacts) => boolean,
-): string[] {
+): { title: string; isHeld: boolean }[] {
     const reach = walkthroughReach(walkthrough, state, ctx);
     /* left out, its story another or unread, is not reached; a title screen knows nothing */
     const leftOut = saveReadIn(state) ? 'unmet' : 'unknown';
@@ -320,9 +302,11 @@ function unseenChapters(
     const said = new Set(
         chapters.filter(c => c.isThere && !c.isUnseen).map(c => foldName(c.title)),
     );
-    return chapters
-        .filter(c => c.isUnseen && (c.isThere || !said.has(foldName(c.title))))
-        .map(c => c.title);
+    return chapters.flatMap(c =>
+        !c.isUnseen || c.isThere || !said.has(foldName(c.title))
+            ? [{ title: c.title, isHeld: c.isUnseen }]
+            : [],
+    );
 }
 
 interface Gated {
