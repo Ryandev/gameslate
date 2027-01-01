@@ -368,12 +368,14 @@ What comes back is a plugin's: data, read by the sdk's schemas and escaped (SITE
   page. _(the maintainer, 2027-01-01)_
 - **SITE-54** The site follows the plugins by itself. It states what it was made from in `made-from.json`: the version of
   Mabel and of each plugin, which plugin each game is, and each newest release it refused, with when (SITE-52). A refused one is left
-  alone until the plugin has a newer one or a day has passed; a time that hasn't come yet counts as long ago. Once an hour `.github/workflows/site-follow.yml` compares that with each plugin's newest
+  alone until the plugin has a newer one or a day has passed; a time that hasn't come yet counts as long ago. `.github/workflows/site-follow.yml` compares that with each plugin's newest
   release, and only where they differ starts the site's own workflow, on `main`; each of that workflow's jobs has a time limit. It starts none while one of `main`'s runs waits or is going (a fork's pull request from a branch called `main` is none), so it
-  takes no deploy's place, and it looks again the next hour. It uses the run's own token: reading, but for one job that may start a workflow and runs none
-  of our code. `yarn release-plugins` starts it at once (RELPLUG-12). _(the maintainer, 2027-01-01)_
+  takes no deploy's place, and the next look sees whether the site caught up. It uses the run's own token: reading, but for one job that may start a workflow and runs none
+  of our code. `yarn release-plugins` starts this look once a release is out (RELPLUG-12), and that is what the site relies on. Its timer is only
+  the net under it: it is set for every hour, but GitHub starts this repository's daily timed jobs 7 to 9 hours late, and had
+  not started this one once in its first three and a half hours. _(the maintainer, 2027-01-01; how often it comes: #1469)_
 - **SITE-55** When that look fails, or the site is behind and its last build on `main` failed, one issue says so and
-  names the run. It names each plugin whose newest release was refused too, until that plugin's fits. The next hour tries again and updates it, and it closes once the site has caught up. _(the maintainer,
+  names the run. It names each plugin whose newest release was refused too, until that plugin's fits. The next look tries again and updates it, and it closes once the site has caught up. _(the maintainer,
   2027-01-01)_
 - **SITE-56** What a plugin's release holds is data. It is read by the sdk's schemas and escaped on every page as the site's own
   words are, nothing in it is run, and in a run's log it is one short line.

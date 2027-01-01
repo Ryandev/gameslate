@@ -62,13 +62,7 @@ import { startTesterUpdates } from '../updates/tester-updater.js';
 import { wireListChecks } from '../plugin-list/list-wiring.js';
 import type { Tray } from '../tray/tray.js';
 import { startWindowsTray } from '../tray/windows-tray.js';
-import {
-    dailyPluginCheck,
-    schedulePluginUpdates,
-    type UpdateTimerDeps,
-} from '../install/update-timers.js';
-import { readUpdateState, writeUpdateState } from '../install/update-state.js';
-import { pluginUpdateChecksOnAt } from '../config/daemon-config.js';
+import { pluginSwitchOn, wirePluginUpdates } from '../install/update-switch.js';
 import { SessionDoor } from '../plugins/plugin-opener.js';
 import { WrapperOpener } from '../plugins/wrapper-opener.js';
 import { gameTitle, newDirectAttach } from './direct-attach-wiring.js';
@@ -257,7 +251,14 @@ function pluginInstaller(
     });
     const routes = new InstallRoutes(installer, paths.wantedFile);
     /* the checker that asks for the signed list, and the record the tester's updater shares */
-    const record = wireListChecks({ installer, routes, paths, tester: TESTER, fetch: publicFetch });
+    const record = wireListChecks({
+        installer,
+        routes,
+        paths,
+        tester: TESTER,
+        fetch: publicFetch,
+        switchOn: pluginSwitchOn(paths, () => daemon.updates.updaterOn()),
+    });
     return { installer, routes, record };
 }
 
@@ -406,17 +407,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         reading: () => ({ records: daemon.readingNow.list(), activeGame: daemon.activeGame() }),
         install,
     });
-    const timerDeps: UpdateTimerDeps = {
-        installer: install.installer,
-        checksOn: () => pluginUpdateChecksOnAt(paths),
-        record: {
-            read: () => readUpdateState(paths.installerFolders.root),
-            write: state => writeUpdateState(paths.installerFolders.root, state),
-        },
-    };
-    const dailyCheck = dailyPluginCheck(timerDeps);
-    install.routes.checkIfDue = dailyCheck;
-    const updateTimers = schedulePluginUpdates(timerDeps, dailyCheck);
+    const updateTimers = wirePluginUpdates({ paths, daemon, install });
     daemon.setPluginControl(control);
     install.routes.startFirstStart();
     /* a copy the index takes back was not loaded at the start: its pin goes in its place

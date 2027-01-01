@@ -436,7 +436,7 @@ describe('release-plugins', () => {
         const gh = (id: string) =>
             `gameslate-${id}: gh run list --repo Owner/gameslate-${id} --workflow release.yml --limit 10 --json headBranch,status,conclusion`;
         const site =
-            'mabelguide: gh workflow run pages.yml --repo mabelguide/mabelguide --ref main';
+            'mabelguide: gh workflow run site-follow.yml --repo mabelguide/mabelguide --ref main';
         const pinStatus =
             'mabelguide: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests packages/daemon/src/install/known-plugins.json';
         expect(w.calls.map(line)).toEqual([
@@ -477,14 +477,16 @@ describe('release-plugins', () => {
     describe('the website, once the releases are out', () => {
         const asksSite = (c: Call) => c.cmd === 'gh' && c.args[0] === 'workflow';
 
-        it('RELPLUG-12: one it can’t start is said, and stops nothing', async () => {
+        it('RELPLUG-12: a look it can’t start is said, with the command to type, and stops nothing', async () => {
             const w = world(c => (asksSite(c) ? { status: 1, stderr: 'HTTP 403' } : undefined));
             await releasePlugins(args, w.deps);
-            expect(w.logs.join('\n')).toMatch(/wasn't started \(exit 1\).*within the hour/);
+            expect(w.logs.join('\n')).toMatch(
+                /wasn't asked .*\(exit 1\).*By hand: gh workflow run site-follow\.yml --repo \S+ --ref main/,
+            );
             expect(w.logs.at(-1)).toMatch(/^pinned and committed/);
         });
 
-        it('RELPLUG-12: is made again for what came out before a failure, and for nothing when none did', async () => {
+        it('RELPLUG-12: is asked to look for what came out before a failure, and for nothing when none did', async () => {
             const failing = (tag: string) =>
                 world(c =>
                     c.cmd === 'git' && c.args.includes('push') && c.args.includes(tag)
@@ -688,7 +690,7 @@ describe('release-plugins', () => {
             'mabelguide: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests packages/daemon/src/install/known-plugins.json',
             syncReport,
             /* RELPLUG-12: gamecube is out */
-            'mabelguide: gh workflow run pages.yml --repo mabelguide/mabelguide --ref main',
+            'mabelguide: gh workflow run site-follow.yml --repo mabelguide/mabelguide --ref main',
         ]);
         expect(w.logs).toContain(
             'released before the failure, not pinned: node tools/pin-plugin.mjs gamecube@0.8.19',

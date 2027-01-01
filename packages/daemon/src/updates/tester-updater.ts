@@ -51,7 +51,10 @@ export function testerUpdater(opts: {
         isGameRead: () => daemon.activeGame() !== null,
         restart: () => void setTimeout(opts.restart, RESTART_DELAY_MS),
     });
-    daemon.updates = new UpdateRoutes(updater);
+    /* the plugins' side of the one switch was wired before this build's updater: keep it */
+    const routes = new UpdateRoutes(updater);
+    routes.plugins = daemon.updates.plugins;
+    daemon.updates = routes;
     const report = (e: unknown) =>
         console.error(`[updates] ${e instanceof Error ? e.message : String(e)}`);
     const timer = setInterval(() => void updater.tick().catch(report), UPDATE_TICK_MS);
