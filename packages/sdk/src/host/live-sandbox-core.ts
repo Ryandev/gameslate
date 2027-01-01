@@ -85,6 +85,7 @@ export class PluginSandbox {
         }
     >();
     private readonly onProblem: OnProblem;
+    private readonly onRestartStopped: () => void;
     private readonly callMs: number;
     private readonly game: string | undefined;
     private readonly memoryBytes: number;
@@ -117,6 +118,8 @@ export class PluginSandbox {
             /** the one game of a plugin by game this sandbox serves: its manifest id is on every
              * record of a fault that no session or pack named (GAMECODE-21) */
             game?: string;
+            /** its engine was stopped as it restarted, which is no call's failure and so in no record */
+            onRestartStopped?: () => void;
             /** the most memory its runtime may have: a plugin's open games get 16 MB each
              * (GAMECODE-19) */
             memoryBytes?: number;
@@ -124,6 +127,7 @@ export class PluginSandbox {
     ) {
         this.log = opts.log;
         this.onProblem = opts.onProblem ?? (() => undefined);
+        this.onRestartStopped = opts.onRestartStopped ?? (() => undefined);
         this.now = opts.now ?? monotonicMs;
         this.ownClock = opts.now ? { now: opts.now } : {};
         this.limits = opts.limits ?? new PluginLimits();
@@ -183,6 +187,7 @@ export class PluginSandbox {
             /* Recovered: logged; the plugin stays switched off, now for what broke the load. */
             this.limits.switchOff(failedLoadOff(e, startedAt, this.now()), true);
             this.log(`[plugins] ${this.name}: restart failed: ${logLine(errorText(e))}`);
+            if (engineStopped(this.quickJs)) this.onRestartStopped();
             return false;
         }
         this.guest.dispose();

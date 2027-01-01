@@ -1,9 +1,12 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
+import type { GameMemory } from '../plugin/index.js';
 import { loadQuickJs } from './live-sandbox.js';
 import { watched } from './load-watch.js';
 import { OPEN_RETRY_MS, OpenGames } from './open-games.js';
+import { PluginLimits } from './plugin-limits.js';
+import { RESTART_WINDOW_MS } from './restart-budget.js';
 import { byGamePlugin } from './testing/by-game-plugin.js';
 
 /* What becomes of a plugin's open games when their engine is stopped (PLUGINLOAD-32, 37), on a clock the
@@ -16,10 +19,25 @@ function stop(engine: QuickJSWASMModule, workMs = 0): void {
         watched(engine, { wallMs: 0, workMs }, endless, () => new Error('stopped')),
     ).toThrow('stopped');
 }
+const NO_MEMORY: GameMemory = {
+    buildId: 'abc',
+    commandLine: [],
+    moduleBase: 0n,
+    read: () => null,
+    isValidRange: () => false,
+    resolveSymbol: () => null,
+    refreshMappings: () => undefined,
+};
 const settled = () => new Promise(resolve => setTimeout(resolve, 0));
 
 async function gamesOn(
-    opts: { stopsInOpen?: () => boolean; makeEngine?: () => Promise<QuickJSWASMModule> } = {},
+    opts: {
+        stopsInOpen?: () => boolean;
+        makeEngine?: () => Promise<QuickJSWASMModule>;
+        limits?: PluginLimits;
+        /** run each time the clock is read */
+        atNow?: () => void;
+    } = {},
 ) {
     const { dir, manifest } = byGamePlugin({ a: {}, b: {} });
     const made: QuickJSWASMModule[] = [await loadQuickJs()];
@@ -31,7 +49,11 @@ async function gamesOn(
         { dir, manifest },
         {
             log: line => lines.push(line),
-            now: () => clock.now,
+            now: () => {
+                opts.atNow?.();
+                return clock.now;
+            },
+            ...(opts.limits ? { limits: opts.limits } : {}),
             readFile: file => {
                 if (opts.stopsInOpen?.()) stop(last());
                 return fs.readFileSync(file);
@@ -87,6 +109,34 @@ describe('PLUGINLOAD-32: the open games of a plugin whose engine was stopped', (
         ended();
         expect(h.games.switchedOff('a')).toBeNull();
         expect(typeof h.games.open('a')).toBe('object');
+    });
+
+    it('PLUGINLOAD-32: a stop as a game restarts is counted against that game, whichever is asked for next', async () => {
+        const limits = new PluginLimits();
+        let stopsAt: (() => void) | null = null;
+        const h = await gamesOn({
+            limits,
+            atNow: () => {
+                const stopNow = stopsAt;
+                stopsAt = null;
+                stopNow?.();
+            },
+        });
+        for (const engines of [2, 3]) {
+            h.games.open('b');
+            const opened = h.games.open('a');
+            if (typeof opened === 'string') throw new Error(opened);
+            h.games.hold('a');
+            limits.switchOff({ kind: 'over-time', at: h.clock.now, ranMs: 600 });
+            h.clock.now += RESTART_WINDOW_MS;
+            stopsAt = () => stop(h.last());
+            expect(opened.live.sources[0]?.createSession(NO_MEMORY)).toBeNull();
+            limits.clearSwitchOff();
+            h.games.switchedOff('b');
+            await h.ready(engines);
+        }
+        expect(h.games.switchedOff('b')).toBeNull();
+        expect(h.games.switchedOff('a')).toEqual({ retryInMs: Infinity });
     });
 
     it('PLUGINLOAD-32: a stop of code that had hardly run is not counted, however many there are', async () => {

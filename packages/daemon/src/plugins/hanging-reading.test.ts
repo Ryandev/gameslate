@@ -28,7 +28,9 @@ import { SessionDoor } from './plugin-opener.js';
 const LONG_SEARCH = `const long = 'ab'.repeat(2_000_000); let found = 0;
     for (let i = 0; i < 9_000; i++) found += long.indexOf('bb');`;
 const LONG_MATCH = `/^(a+)+$/.test('a'.repeat(40) + 'b');`;
-const STATE = `return JSON.stringify(${JSON.stringify(RIG_STATE)});`;
+const stateAt = (locationId: string) =>
+    `return JSON.stringify(${JSON.stringify({ ...RIG_STATE, locationId })});`;
+const STATE = stateAt('here');
 /* the third call of each engine's life never ends */
 const thirdHangs = (slow: string) => `if (++calls === 3) { ${slow} }`;
 /* the longest a slow plugin waits for its restart (REPORTS-55) */
@@ -104,9 +106,10 @@ async function started(code: RigCode) {
     return { engines, problems, lines, opener, packs, loaded, update, read, facts };
 }
 
-/* polls as a reader does until `until`, or for long enough that it would have been */
+/* polls as a reader does until `until`, or for long enough that it would have been: a loaded PC may also make
+ * one good call slow, and the plugin then waits 30 seconds for its restart (REPORTS-55) */
 async function pollUntil(poll: () => unknown, until: () => boolean): Promise<void> {
-    for (let polls = 0; polls < 400 && !until(); polls++) {
+    for (let polls = 0; polls < 1800 && !until(); polls++) {
         void poll();
         await pause(25);
     }
@@ -361,13 +364,13 @@ describe('PLUGINLOAD-32: the same under a launch wrapper, for a plugin with a fi
         'PLUGINLOAD-32: a poll that never ends is stopped, its game read once more in a new engine, and then left off until it ends',
         async () => {
             const h = await wrapped({
-                slow: { poll: `${thirdHangs(LONG_MATCH)} ${STATE}` },
-                fine: {},
+                slow: { poll: `${thirdHangs(LONG_MATCH)} ${stateAt('the slow place')}` },
+                fine: { poll: stateAt('the fine place') },
             });
             const session = h.read('slow');
             const other = h.read('fine');
-            expect(session?.poll()?.locationId).toBe('here');
-            expect(other?.poll()?.locationId).toBe('here');
+            expect(session?.poll()?.locationId).toBe('the slow place');
+            expect(other?.poll()?.locationId).toBe('the fine place');
             await pollUntil(
                 () => session?.poll(),
                 () => h.stops().length === 1,
@@ -377,14 +380,14 @@ describe('PLUGINLOAD-32: the same under a launch wrapper, for a plugin with a fi
                 () => (again ??= session?.poll() ?? null),
                 () => again !== null,
             );
-            expect(again).toMatchObject({ locationId: 'here' });
+            expect(again).toMatchObject({ locationId: 'the slow place' });
             /* the other game of the plugin lost its engine too, and is read again */
             let otherAgain: unknown = null;
             await pollUntil(
                 () => (otherAgain ??= other?.poll() ?? null),
                 () => otherAgain !== null,
             );
-            expect(otherAgain).toMatchObject({ locationId: 'here' });
+            expect(otherAgain).toMatchObject({ locationId: 'the fine place' });
             await pollUntil(
                 () => session?.poll(),
                 () => h.stops().length === 2,
