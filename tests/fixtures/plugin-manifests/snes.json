@@ -2,9 +2,9 @@
     "id": "snes",
     "name": "Super Nintendo",
     "author": "Ryandev",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "sdkApi": 5,
-    "minSdk": "0.61.0",
+    "minSdk": "0.63.0",
     "credits": [
         {
             "name": "snesrev/zelda3 (MIT licence)",
@@ -175,6 +175,7 @@
         },
         {
             "id": "final-fantasy-vi",
+            "mapsSince": "0.8.0",
             "title": "Final Fantasy VI",
             "aliases": [
                 "ff6",
@@ -208,6 +209,7 @@
         },
         {
             "id": "earthbound",
+            "mapsSince": "0.8.0",
             "title": "EarthBound",
             "aliases": [
                 "eb",
@@ -309,10 +311,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "dd13fcccf22789fcf06aedff77ff7223ec2640477f53df4dd4eaf2253441d62a"
+        "sha256": "f5c437edd083482b150d9ccb675c4e4526264d5da7e75de49b4ae6ad23040df4"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "c14dd70ef559c41af4372ff5f997f1ce846caab31d1ededc8fd7ee520fa0b2ae"
+        "sha256": "87b6124489cda19e326d32d09917eb9b3e6c9a8b3818fadb178313724d2e8b06"
     }
 }
