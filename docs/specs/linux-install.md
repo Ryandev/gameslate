@@ -621,12 +621,6 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   - An install with no updater of its own keeps a saved switch: there the file only says what an unsaved one is.
     UPDATES-08 has the order on Windows.
   - Built for the plugins' switch and for Mabel's own, on Linux (LINUXINSTALL-74) and on Windows (UPDATES-08).
-- **LINUXINSTALL-77** (#1513) Mabel says when its Node is too old. Opening a plugin needs `process.threadCpuUsage`, which Node has
-  from 22.19; on an older one every plugin was refused with "is not a function" and nothing said why. At its start, before
-  anything else runs, the daemon's entry checks `process.version` against 22.19 and, when it is older, prints one plain
-  line, `Mabel needs Node 22.19 or newer; this is 22.14` (the real version, patch left off), and exits with a non-zero
-  code and no stack trace. 22.19.0 and newer pass. A version string it can't read throws, naming the string. The root
-  and the daemon's `package.json` carry the same floor in `engines`. The extraction and tray workers don't check.
 
 ## Testing
 

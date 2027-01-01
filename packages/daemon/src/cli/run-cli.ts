@@ -7,7 +7,6 @@ import { isListingLookWorker, runListingLookWorker } from '../plugins/listing-th
 import { isTrayWorker, runTrayWorker } from '../tray/worker.js';
 import type { Os } from '@mabelguide/sources';
 import { main } from './cli.js';
-import { nodeTooOldMessage } from './node-floor.js';
 import type { DevWindows } from './dev-windows.js';
 
 /* the entry's file runs extraction jobs and their builder threads too; `os` is the demo's own (OSPROC-14) */
@@ -22,11 +21,6 @@ export function runCli(os?: Os, dev?: DevWindows): void {
     } else if (isTrayWorker(job)) {
         runTrayWorker(job);
     } else {
-        const tooOld = nodeTooOldMessage(process.version);
-        if (tooOld !== undefined) {
-            console.error(tooOld);
-            process.exit(1);
-        }
         main(os, dev).catch(err => {
             if (daemonProblems.log)
                 recordCrash(daemonProblems.log, err, 'uncaught-exception', DAEMON_BUNDLE);

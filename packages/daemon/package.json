@@ -4,9 +4,6 @@
   "private": true,
   "license": "GPL-3.0-or-later",
   "type": "module",
-  "engines": {
-    "node": ">=22.19"
-  },
   "exports": {
     ".": "./src/index.ts"
   },
