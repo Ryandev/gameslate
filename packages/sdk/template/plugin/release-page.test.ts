@@ -19,6 +19,7 @@ import {
     releasePage,
     secretPatterns,
 } from '../tools/release-page.mjs';
+import { notesFit } from '../tools/release-fit.mjs';
 
 /*
  * A release's page, from its notes and what changed (`docs/specs/release-page.md` (in the core repo),
@@ -111,6 +112,70 @@ function refusal(text: string | undefined, mapsChanged: string[] = []): string {
     }
 }
 const RED = '# Red doors\n\n## The red Game\n\n- Doors are red.\n';
+
+/* the notes of 1.0.1, held to its changes by every check */
+describe('the notes of a version not tagged yet', () => {
+    const at101 = () => JSON.stringify({ version: '1.0.1', ...JSON.parse(sdkAt('^0.52.0')) });
+    const unfit = (at?: string) => {
+        try {
+            return `fits: ${notesFit(repo, at)}`;
+        } catch (e) {
+            return e instanceof Error ? e.message : String(e);
+        }
+    };
+
+    it('RELPAGE-26: are compared with the files on disk, committed or not, until the tag', () => {
+        released();
+        commit('chore(release): 1.0.1', {
+            'plugin/red/pack.ts': 'red doors',
+            'package.json': at101(),
+        });
+        expect(notesFit(repo)).toBe('no notes for 1.0.1 yet, so none to compare');
+        commit('docs: the notes', { 'release-notes/1.0.1.md': RED });
+        expect(notesFit(repo)).toBe('the notes for 1.0.1 fit what changed since v1.0.0');
+        /* a fix after the notes: changed on disk, then new and uncommitted, then committed */
+        write('plugin/reader.ts', 'shared, and fixed');
+        expect(unfit()).toContain('plugin/reader.ts');
+        write('plugin/reader.ts', 'shared');
+        write('plugin/doors.ts', 'new');
+        expect(unfit()).toContain("the notes for 1.0.1 don't fit it");
+        expect(unfit()).toContain('plugin/doors.ts');
+        const before = git('rev-parse', 'HEAD');
+        commit('fix: doors');
+        expect(unfit()).toContain('plugin/doors.ts');
+        /* the commit asked about, whatever is on disk, and the repo is left as it was */
+        expect(unfit(before.trim())).toMatch(/^fits: /);
+        write('release-notes/1.0.1.md', `${RED}\nLeft out: plugin/doors.ts: only red uses it\n`);
+        expect(notesFit(repo)).toBe('the notes for 1.0.1 fit what changed since v1.0.0');
+        expect(git('status', '--porcelain')).toBe(' M release-notes/1.0.1.md\n');
+        git('tag', 'v1.0.1');
+        write('plugin/more.ts', 'new');
+        expect(notesFit(repo)).toBe('1.0.1 is tagged, so its notes stay as they are');
+    });
+
+    it('RELPAGE-26: are not compared where the last release is not in the history, which is said', () => {
+        released();
+        commit('chore(release): 1.0.1', {
+            'plugin/reader.ts': 'fixed',
+            'package.json': at101(),
+            'release-notes/1.0.1.md': RED,
+        });
+        expect(unfit()).toContain('plugin/reader.ts');
+        git('tag', '-d', 'v1.0.0');
+        expect(notesFit(repo)).toContain("this copy has no release's tag");
+        git('tag', 'v1.0.2');
+        expect(notesFit(repo)).toContain('no earlier release is in this history');
+    });
+
+    it('RELPAGE-26: a repo that is no plugin is asked nothing', () => {
+        git('init', '-q');
+        commit('feat: the core', {
+            'package.json': at101(),
+            'release-notes/1.0.1.md': 'not even notes',
+        });
+        expect(notesFit(repo)).toBeUndefined();
+    });
+});
 
 describe("a release's notes", () => {
     it('RELPAGE-01: a release with no notes is refused, saying where they go', () => {

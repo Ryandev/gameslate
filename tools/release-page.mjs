@@ -42,7 +42,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
 /** The core's areas and its name on the page: a plugin has its manifest instead. */
 export const AREAS_FILE = 'release-notes/areas.json';
-const MANIFEST = 'plugin/manifest.json';
+export const MANIFEST = 'plugin/manifest.json';
 /** Tags whose release failed, so nobody got them, each with why: `{ "v1.2.3": "…" }` (RELPAGE-13). */
 export const NEVER_RELEASED = 'release-notes/never-released.json';
 /** The core's download button on its page, linked at the release's own tag (RELPAGE-15). */
@@ -391,9 +391,9 @@ function requireLicence(repo, at = 'HEAD') {
 }
 
 /** The notes of a release and what it changed; throws every reason they don't fit, at once. */
-export function checkedRelease({ repo, version, at, notes: file, mapsChanged }) {
+export function checkedRelease({ repo, version, at, notes: file, text, mapsChanged }) {
     requireLicence(repo, at);
-    const notes = readNotes(repo, version, file);
+    const notes = text === undefined ? readNotes(repo, version, file) : parseNotes(text);
     const release = readRelease({ repo, version, at, mapsChanged });
     const problems = notesProblems(notes, release);
     if (problems.length)
