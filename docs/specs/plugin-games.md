@@ -1,6 +1,6 @@
 # A plugin's games, each in a file of its own (#1249, #1083)
 
-Design only: nothing here is built. Each criterion is in italics with "(not built)" after its id, as
+Built in part: a criterion in italics with "(not built)" after its id is design only, as
 [README.md](README.md) asks; building it makes it bold, with its test, in the same pull request. Ids
 are `GAMECODE-01` onward (take the next with `yarn spec:next-id GAMECODE`). The first bold one also
 puts `GAMECODE` into `SPEC_PREFIXES`.
@@ -59,7 +59,7 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   strict, and written by `mabel-plugin build`, never by hand. Held by: a table over the manifest's
   schema, one row for each mix, each refused with a reason that names the game
   (`manifest-live.test.ts`), and `live-file-games.test.ts` (a game with a `live` runs it). The key is
-  accepted from sdk NEXT, and the loader opens such a plugin's games on demand (`by-game-load.test.ts`).
+  accepted from sdk 0.63.0, and the loader opens such a plugin's games on demand (`by-game-load.test.ts`).
 - **GAMECODE-02** Wherever reviewed or pinned code is checked for a game, what is checked is
   the file that runs for that game, found by one function that takes the manifest and the game
   (`liveFileFor`: a game's own `live` file, else the plugin's `code`). The

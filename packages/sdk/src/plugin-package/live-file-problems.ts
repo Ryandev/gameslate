@@ -29,9 +29,7 @@ export type LiveFile = z.infer<typeof LiveFileSchema>;
  * The first sdk whose core opens a game's own file (GAMECODE-04): a manifest with a `live` says it
  * as `minSdk`, and an older core, whose strict schema would refuse the key, says "needs a newer
  * Mabel" first (`minSdkProblemOfRaw`) and keeps the plugin it has. Written before that version is
- * out, like `MABEL_IMPORT_SDK`: the sdk release carrying the opening sets `SDK_VERSION` to it. It is
- * the version AFTER the one due before the opening is built (0.62.0 goes out without it), so a core
- * on 0.62.0 never reads a `minSdk` of 0.62.0 as meaning it can open a game's file.
+ * out, like `MABEL_IMPORT_SDK`: the sdk release carrying the opening sets `SDK_VERSION` to it.
  */
 export const LIVE_FILES_SDK = '0.63.0';
 
