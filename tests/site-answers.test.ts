@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { RELEASE_FILES } from '../tools/package-release.mjs';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -385,8 +386,16 @@ describe('the safety section', () => {
         );
         expect(verifies).toBeGreaterThan(0);
         expect(verifies).toBeLessThan(line.indexOf('tar -tvzf'));
-        /* the updater is the Windows build's alone */
-        expect(checked).toMatch(/Linux: Mabel doesn't update itself/);
+        /* Linux has its own from 2.7.0: what the install before it has is the line alone */
+        expect(checked).toMatch(
+            /Linux, from Mabel 2\.7\.0: the same, on until you turn it off in Settings → Updates/,
+        );
+        expect(checked).toMatch(
+            /2\.6\.0 or older: Mabel doesn't update itself yet\. Run the install line once more/,
+        );
+        expect(checked).toMatch(/An install by hand doesn't update itself/);
+        expect(RELEASE_FILES.flat()).toContain('mabel-update.path');
+        expect(read('tests/fixtures/install-line-2.6.0.sh')).not.toMatch(/mabel-update/);
         expect(read('docs/specs/updates.md')).toMatch(
             /\*\*UPDATES-08\*\* The updater exists only in the tester's build/,
         );
@@ -490,7 +499,7 @@ describe('the safety section', () => {
         expect(safe).not.toMatch(/never reads a game|can’t get banned/i);
         expect(answer('cost')).toMatch(/^No account, and it’s free/);
         expect(answer('updates')).toMatch(
-            /if you turn that on\. On Linux, run the install line again/,
+            /From Mabel 2\.7\.0, by itself, on Windows and Linux.*about once a day.*With 2\.6\.0 or older: on Linux, run the install line once more; on Windows, turn it on once/,
         );
         const hrefs = [...doc.querySelectorAll('.faq a')].map(a => a.getAttribute('href'));
         expect(hrefs).toEqual(expect.arrayContaining(Object.values(SAFETY_URL)));
