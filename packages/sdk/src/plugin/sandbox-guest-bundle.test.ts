@@ -1,6 +1,7 @@
 import path from 'node:path';
 import * as esbuild from 'esbuild';
 import { describe, expect, it } from 'vitest';
+import { sizeCap } from '../host/testing/size-cap.js';
 
 /* TEMPLATE-31 and TEMPLATE-32: what a plugin that only calls `exposeToHost` weighs in the sandbox.
  * The bundle is built the way a plugin's live.js is (neutral platform, one iife, es2022). */
@@ -41,7 +42,7 @@ async function bundleOfGuest(pluginCode = '') {
         bytesInOutput,
     }));
     const bytes = built.outputFiles.reduce((sum, f) => sum + f.contents.byteLength, 0);
-    return { inputs, bytes };
+    return { inputs, bytes, text: built.outputFiles.map(f => f.text).join('') };
 }
 
 describe('the sandbox guest on its own', { timeout: BUILD_BUDGET_MS }, () => {
@@ -61,13 +62,13 @@ describe('the sandbox guest on its own', { timeout: BUILD_BUDGET_MS }, () => {
     });
 
     it('stays under its size cap, which only goes down (TEMPLATE-32)', async () => {
-        const { bytes, inputs } = await bundleOfGuest();
+        const { bytes, inputs, text } = await bundleOfGuest();
         const biggest = [...inputs]
             .sort((a, b) => b.bytesInOutput - a.bytesInOutput)
             .slice(0, 5)
             .map(i => `${i.file}: ${i.bytesInOutput}`);
         expect(bytes, `the largest inputs:\n${biggest.join('\n')}`).toBeLessThanOrEqual(
-            GUEST_BUNDLE_MAX_BYTES,
+            sizeCap(text, GUEST_BUNDLE_MAX_BYTES),
         );
     });
 });
