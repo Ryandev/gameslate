@@ -118,7 +118,8 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   - an update by URL lists each grant it adds, one a line in the same words ("Read every .o2r
     file in ~/Games/soh/mods to build maps"), under "Update available …, wants:" and waits for
     "Allow and update", even with automatic updates on (as today for any added permission);
-    "Allow and update" accepts its grants, and an update installing itself accepts nothing;
+    "Allow and update" accepts the lines it listed and no other (FILES-48), and an update installing
+    itself accepts nothing;
   - a Mabel update whose built-in plugin pairs a grant its installed copy didn't lists
     that grant the same way with its other new permissions (UPDATES-14); the yes to a
     Mabel update records no grant, so that plugin's next build still asks (FILES-09);
@@ -129,11 +130,18 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   or not it was ever allowed. So a plugin chosen in Setup, which has no yes to its files yet
   (PLUGINS-63), installs its update by itself when it adds no line, and allows nothing by it; a line
   never allowed is still asked at the next map build (FILES-09). When it does add a line, the update
-  waits, and the list names the added line; "Allow and update" shows and accepts every line not yet
-  allowed. One function (`FileGrants.getAsked`) gives this answer to the installer, the plugin list
-  and Settings, for an update found at the plugin's link and for this Mabel's own pin (PLUGINS-102).
-  While the record of allowed files can't be read, the update asks as before (FILES-07). A new game
-  is a new permission and still waits for a yes.
+  waits, and the list names the added line. The yes covers exactly the lines the card listed: the
+  page sends their keys with "Allow and update" (for an update at the plugin's link and for the pin's
+  "Update to <version>" alike), the daemon refuses with "changed since you looked" when a line it now
+  asks for was not among them, and otherwise records those lines and no other. A request with no keys
+  (an older page) counts as having listed none. So a line never allowed that the installed version
+  already had stays not allowed, whatever is pressed, and the next map build asks for it (FILES-09).
+  A first install's preview lists every line of the plugin and its Install accepts them all. One function
+  (`FileGrants.getAsked`) gives this answer to the installer, the plugin list and Settings, for an
+  update found at the plugin's link and for this Mabel's own pin (PLUGINS-102). An update found
+  earlier whose asked lines have since changed (the pin kept at this Mabel) has its list rewritten
+  at the next check. While the record of allowed files can't be read, the update asks as before and
+  no update installs itself (FILES-07). A new game is a new permission and still waits for a yes.
 - **FILES-11** A game's permissions page lists the files its maps are built from and every folder they
   are read from (FILES-34, SETTINGS-857), whenever its plugin has files to read, so what is read can be
   looked at any time. Showing a hidden built-in plugin again, or

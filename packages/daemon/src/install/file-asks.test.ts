@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Os, PcGameAccess } from '@mabelguide/sources';
-import { pluginFileGrants } from '@mabelguide/sdk';
+import { fileLineKeys, pluginFileGrants } from '@mabelguide/sdk';
 import { FileGrants } from '../plugins/file-grants.js';
 import {
     firstStartRig,
@@ -55,7 +55,7 @@ describe('FILES-48: a plugin found at its link', () => {
         expect(JSON.parse(fs.readFileSync(recordFile(), 'utf8'))).toEqual({ accepted: {} });
     });
 
-    it('FILES-48: an update adding a line asks for that line alone, and "Allow and update" shows and accepts every line not yet allowed', async () => {
+    it('FILES-48: an update adding a line asks for that line alone, and "Allow and update" accepts the line it listed', async () => {
         const s = setup();
         const installer = await installLatest(s, { folders: [GAMES] });
         const grants = allowOnly([]);
@@ -67,18 +67,10 @@ describe('FILES-48: a plugin found at its link', () => {
         const update = cardOf(installer)?.update;
         expect(labels(update?.wants)).toEqual(['Read every file in ~/Games/More to build maps']);
         expect(update?.automatic).toBe(false);
-        /* a yes covers only the lines shown: the others not yet allowed are shown first */
-        await expect(installer.update('demo', update?.sha256 ?? '')).rejects.toThrow(
-            /changed since you looked/,
-        );
-        expect(versionOn()).toBe('1.0.0');
-        expect(labels(cardOf(installer)?.update?.wants)).toEqual([
-            'Read every file in ~/Games/More to build maps',
-            'Read every file in ~/Games/Demo to build maps',
-        ]);
-        await installer.update('demo', update?.sha256 ?? '');
+        await installer.update('demo', update?.sha256 ?? '', fileLineKeys(update?.wants ?? []));
         expect(versionOn()).toBe('1.1.0');
-        expect(grants.getUnaccepted(makeRelease({ folders: [GAMES, MORE] }).manifest)).toEqual([]);
+        const left = grants.getUnaccepted(makeRelease({ folders: [GAMES, MORE] }).manifest);
+        expect(left.map(g => g.folder)).toEqual([GAMES]);
     });
 
     it('FILES-48: a line refused or forgotten stays unallowed after an update that installs itself', async () => {

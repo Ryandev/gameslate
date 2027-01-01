@@ -2,9 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import createDebug from 'debug';
 import {
+    FILE_GRANT_KEY_PREFIX,
     fileGrantPermissions,
+    fileLineKey,
     guard,
+    pluginFileGrants,
     pluginPermissions,
+    type FileGrant,
     type InstalledInfo,
     type KnownPlugin,
     type PluginManifest,
@@ -72,6 +76,15 @@ const log = createDebug('mabel:install');
 
 export { PLUGINS_SUBDIR } from './install-files.js';
 export type { InstallerOptions } from './install-options.js';
+
+/* how a zip is installed, and for 'confirmed' the file lines its yes covers (FILES-48) */
+type HowAndLines = { how: HowInstalled; lines?: readonly FileGrant[] };
+
+/* whether two waiting updates name the same zip asking for the same lines (FILES-48) */
+function samePending(a: InstalledPlugin['pending'], b: InstalledPlugin['pending']): boolean {
+    const keys = (p: InstalledPlugin['pending']) => p?.wants.map(w => w.key).join('\n');
+    return a?.bundle.sha256 === b?.bundle.sha256 && keys(a) === keys(b);
+}
 
 /** `added`: installed from a URL whose preview the player confirmed; `confirmed`: an update
  * whose files they were shown; `by-itself`: an automatic update, which installs only when it
@@ -275,7 +288,7 @@ export class PluginInstaller {
                 zip,
                 fetched.kind === 'manifest' ? fetched.manifest : null,
                 { url: fetched.url, kind: fetched.kind, autoUpdate: keepsAutoUpdate(previous) },
-                'added',
+                { how: 'added' },
             );
         });
     }
@@ -283,17 +296,24 @@ export class PluginInstaller {
     /** Installs a known plugin of the core's index, or its newer pin over an index install: the
      * zip at the index's URL and nothing else is fetched, and only when its sha256 is the one the
      * player was shown (SETTINGS-89 to 93, 95). */
-    installKnown(id: string, sha256: string): Promise<void> {
+    installKnown(id: string, sha256: string, fileKeys?: readonly string[]): Promise<void> {
         return this.serial(async () => {
             const kept = this.kept(id);
             const held = this.find(id) ?? (kept && { kind: 'index', version: kept.version });
             const pin = known.knownToInstall(this.index, { id, sha256 }, held, this.opts.loaded());
+            /* an update's yes covers the lines its card listed; a first install's preview lists
+             * them all (FILES-48) */
+            const lines = held ? this.linesShown(pin.manifest, fileKeys) : undefined;
+            guard(
+                !held || lines,
+                () => `${id}'s update changed since you looked at it: look again`,
+            );
             const zip = await downloadKnownZip(this.opts.fetch, pin);
             await this.activate(
                 zip,
                 pin.manifest,
                 { url: pin.url, kind: 'index', autoUpdate: false },
-                held ? 'confirmed' : 'added',
+                { how: held ? 'confirmed' : 'added', lines: lines ?? undefined },
             );
         });
     }
@@ -327,19 +347,21 @@ export class PluginInstaller {
             opts: this.opts,
             hasRecorded: id => this.find(id) !== undefined,
             activate: (zip, manifest, source) =>
-                this.activate(zip, manifest, source, 'first-start'),
+                this.activate(zip, manifest, source, { how: 'first-start' }),
         });
     }
 
-    /** Installs the pending update the player saw (its zip's sha256): refused if another
-     * version has been found since, whose permissions they haven't seen. */
-    update(id: string, sha256: string): Promise<void> {
+    /** Installs the pending update the player saw (its zip's sha256) and records as allowed the
+     * file lines the card listed (`fileKeys`), no other: refused if another version has been found
+     * since, whose permissions they haven't seen, or if the update now asks for a line not among
+     * them (FILES-48). */
+    update(id: string, sha256: string, fileKeys?: readonly string[]): Promise<void> {
         return this.serial(async () => {
             guard(
                 this.entry(id).pending?.bundle.sha256 === sha256,
                 `${id}'s update changed since you looked at it: look again`,
             );
-            await this.applyPending(id, 'confirmed');
+            await this.applyPending(id, 'confirmed', fileKeys);
         });
     }
 
@@ -457,7 +479,7 @@ export class PluginInstaller {
                 zip,
                 pin.manifest,
                 { url: pin.url, kind: 'index', autoUpdate: false },
-                'by-itself',
+                { how: 'by-itself' },
             );
         } catch (e) {
             /* Recovered: the copy stays not loaded (`isWithdrawn`) and says so in the core's
@@ -488,7 +510,7 @@ export class PluginInstaller {
                 pin,
                 this.installedManifest(id),
             );
-            if (next.pending?.bundle.sha256 !== entry.pending?.bundle.sha256) this.save(id, next);
+            if (!samePending(next.pending, entry.pending)) this.save(id, next);
         }
     }
 
@@ -547,6 +569,8 @@ export class PluginInstaller {
             /* the `false` saved with an index install was nobody's choice (PLUGINS-97) */
             (entry.kind === 'index' || entry.autoUpdate) &&
             pending !== null &&
+            /* an unreadable record shows no lines to wait for: nothing installs until it reads (FILES-07) */
+            this.opts.fileGrants.problem() === null &&
             this.wantsNow(pending).length === 0 &&
             pending.bundle.sha256 !== entry.failedSha256
         );
@@ -562,7 +586,22 @@ export class PluginInstaller {
         return known.takenBackFor(entry.kind, pin, what);
     }
 
-    private async applyPending(id: string, how: HowInstalled): Promise<void> {
+    /* The grants of `manifest` a yes covers, when the card listed every line now asked (its keys
+     * are `sent`, none from an older page); null when a line is asked that it did not list, or a
+     * key names no line of the manifest (FILES-48). Throws while the record can't be read. */
+    private linesShown(manifest: PluginManifest, sent: readonly string[] = []): FileGrant[] | null {
+        const listed = new Set(sent);
+        const asked = this.opts.fileGrants.getAsked(manifest, this.installedManifest(manifest.id));
+        if (!asked.every(g => listed.has(fileLineKey(g)))) return null;
+        const lines = pluginFileGrants(manifest).filter(g => listed.has(fileLineKey(g)));
+        return lines.length === listed.size ? lines : null;
+    }
+
+    private async applyPending(
+        id: string,
+        how: HowInstalled,
+        fileKeys?: readonly string[],
+    ): Promise<void> {
         const entry = this.entry(id);
         const pending = entry.pending;
         guard(pending, `${id} has no update waiting`);
@@ -572,21 +611,19 @@ export class PluginInstaller {
             this.save(id, { ...entry, pending: null });
             throw new Error(`${id}'s waiting update was taken back by Mabel`);
         }
-        /* the yes covers only the file lines shown: a pending found before they were listed (an
-         * older core's), or a record changed since, shows them again first (FILES-08, 13) */
-        const shown = new Set(this.wantsNow(pending).map(w => w.key));
-        /* one installing itself records nothing, so it needs no lines shown */
-        const unshown =
-            how === 'confirmed'
-                ? fileGrantPermissions(this.opts.fileGrants.getUnaccepted(pending.manifest))
-                : [];
-        if (unshown.some(w => !shown.has(w.key))) {
+        /* the yes covers exactly the file lines the card listed: one asking for a line not among
+         * them (found since, or a page older than this core) is listed again first (FILES-48).
+         * One installing itself records nothing, so it needs no lines shown */
+        const lines = how === 'confirmed' ? this.linesShown(pending.manifest, fileKeys) : [];
+        if (!lines) {
+            const asked = this.opts.fileGrants.getAsked(
+                pending.manifest,
+                this.installedManifest(id),
+            );
+            const others = pending.wants.filter(w => !w.key.startsWith(FILE_GRANT_KEY_PREFIX));
             this.save(id, {
                 ...entry,
-                pending: {
-                    ...pending,
-                    wants: [...pending.wants, ...unshown.filter(w => !shown.has(w.key))],
-                },
+                pending: { ...pending, wants: [...others, ...fileGrantPermissions(asked)] },
             });
             throw new Error(`${id}'s update changed since you looked at it: look again`);
         }
@@ -598,7 +635,7 @@ export class PluginInstaller {
             onIndex ? githubHost : undefined,
         );
         const source = onIndex ? { ...entry, url: pending.bundle.url } : entry;
-        await this.activate(zip, pending.manifest, source, how);
+        await this.activate(zip, pending.manifest, source, { how, lines });
     }
 
     /** Checks a zip and makes it the version in use. The working version waits until the new one
@@ -608,14 +645,15 @@ export class PluginInstaller {
         zip: Buffer,
         published: PluginManifest | null,
         source: Pick<InstalledPlugin, 'url' | 'kind' | 'autoUpdate'>,
-        how: HowInstalled,
+        install: HowAndLines,
     ): Promise<void> {
+        const { how } = install;
         /* a yes the record can't take is refused before anything changes (FILES-07) */
         const recordsYes = how === 'added' || how === 'confirmed';
         const recordProblem = !recordsYes ? null : this.opts.fileGrants.problem();
         guard(!recordProblem, () => `${recordProblem}`);
         try {
-            await this.activateChecked(zip, published, source, how);
+            await this.activateChecked(zip, published, source, install);
         } catch (e) {
             if (!(e instanceof RejectedVersion)) throw e;
             /* said at the plugin the zip was published for, and its hash kept when the fault is of
@@ -635,7 +673,7 @@ export class PluginInstaller {
         zip: Buffer,
         published: PluginManifest | null,
         source: Pick<InstalledPlugin, 'url' | 'kind' | 'autoUpdate'>,
-        how: HowInstalled,
+        { how, lines }: HowAndLines,
     ): Promise<void> {
         const { manifest, files } = checkedZip(zip, published, this.opts.loaded());
         /* an earlier yes under this id never covers the plugin added now, not even when its own
@@ -679,7 +717,7 @@ export class PluginInstaller {
          * asked for nothing new */
         log('installed %s %s from %s', id, version, source.url);
         if (how === 'added' || how === 'confirmed') {
-            recordYes(this.opts.fileGrants, manifest);
+            recordYes(this.opts.fileGrants, manifest, lines);
             markInstalledByPlayer(this.opts.root, id, this.opts.now());
         }
     }

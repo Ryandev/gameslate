@@ -51,10 +51,12 @@ export interface PluginsApi {
     preview: (url: string) => Promise<PluginPreview>;
     /** throws the daemon's reason */
     install: (url: string, sha256: string) => Promise<void>;
-    /** installs a known plugin of the core's index, or its newer pin (its zip's sha256) */
-    installKnown: (pluginId: string, sha256: string) => Promise<void>;
-    /** installs the pending update the player saw (its zip's sha256) */
-    update: (pluginId: string, sha256: string) => Promise<void>;
+    /** installs a known plugin of the core's index, or its newer pin (its zip's sha256); for a pin,
+     * `fileKeys` are the keys of the file lines its card listed: the yes covers those (FILES-48) */
+    installKnown: (pluginId: string, sha256: string, fileKeys?: string[]) => Promise<void>;
+    /** installs the pending update the player saw (its zip's sha256), allowing the file lines its
+     * card listed (`fileKeys`) and no other (FILES-48) */
+    update: (pluginId: string, sha256: string, fileKeys?: string[]) => Promise<void>;
     remove: (pluginId: string) => Promise<void>;
     setHidden: (pluginId: string, hidden: boolean) => Promise<void>;
     setAutoUpdate: (pluginId: string, on: boolean) => Promise<void>;
@@ -271,9 +273,10 @@ export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL
         preview: async url =>
             PreviewResponseSchema.parse(await request('/api/plugins/preview', { url })).preview,
         install: (url, sha256) => send('/api/plugins/install', { url, sha256 }),
-        installKnown: (pluginId, sha256) =>
-            send('/api/plugins/install-known', { pluginId, sha256 }),
-        update: (pluginId, sha256) => post('/api/plugins/update', { pluginId, sha256 }),
+        installKnown: (pluginId, sha256, fileKeys) =>
+            send('/api/plugins/install-known', { pluginId, sha256, fileKeys }),
+        update: (pluginId, sha256, fileKeys) =>
+            post('/api/plugins/update', { pluginId, sha256, fileKeys }),
         remove: pluginId => post('/api/plugins/remove', { pluginId }),
         setHidden: (pluginId, hidden) => post('/api/plugins/hide', { pluginId, hidden }),
         acceptFiles: (pluginId, grants, gameId) =>
