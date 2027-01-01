@@ -4,7 +4,13 @@ import { addedHere } from '../config/permissions-here.js';
 import type { FileGrants } from '../plugins/file-grants.js';
 import { fetchPluginSource, githubHost, NetworkFailure, type FetchFn } from './fetch-plugin.js';
 import type { InstalledPlugin } from './install-state.js';
-import { latestManifestUrl, pinIsNewer, releaseZipUrl, type KnownEntry } from './known-plugins.js';
+import {
+    isWithdrawn,
+    latestManifestUrl,
+    pinIsNewer,
+    releaseZipUrl,
+    type KnownEntry,
+} from './known-plugins.js';
 
 const log = createDebug('mabel:install');
 
@@ -88,7 +94,9 @@ export async function checkedEntry(
                   sha256: fetched.bundle.sha256,
               }
             : fetched.bundle;
-        const newer = compareVersions(manifest.version, entry.version) > 0;
+        /* a version or zip the index takes back is never offered (PLUGINS-99) */
+        const taken = isWithdrawn(index, { version: manifest.version, sha256: bundle.sha256 });
+        const newer = !taken && compareVersions(manifest.version, entry.version) > 0;
         const wants = [
             ...addedHere(entry.permissions, manifest),
             ...fileGrantPermissions(deps.fileGrants.getUnaccepted(manifest)),

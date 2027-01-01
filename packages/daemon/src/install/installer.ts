@@ -46,6 +46,7 @@ import {
 import { recordYes } from './record-yes.js';
 import { withHidden, withoutWanted, withRemoved } from './wanted-choice.js';
 import { wantedHostFor } from './wanted-host.js';
+import { WITHDRAWN_NOTICE, withdrawnLoad } from './withdrawn.js';
 import { adoptChoice, tryWanted, type WantedHost, type WantedOutcome } from './wanted-install.js';
 
 /*
@@ -88,6 +89,8 @@ export class PluginInstaller {
     private startMark: InstallState['loading'] = null;
     /** plugins whose automatic update failed since the last check: not tried again until the next */
     private readonly retryAfterCheck = new Set<string>();
+    /** plugins whose withdrawn copy is being replaced: their new copy loads (PLUGINS-99) */
+    private readonly replacing = new Set<string>();
     /** the core's index of known plugins (SETTINGS-86) */
     private readonly index: readonly known.KnownEntry[];
 
@@ -363,6 +366,7 @@ export class PluginInstaller {
      * themselves. Says how many plugins it asked about and how the first failure failed. */
     checkForUpdates(): Promise<{ checked: number; failure: CheckFailureKind | null }> {
         return this.serial(async () => {
+            await this.replaceAllWithdrawn();
             this.retryAfterCheck.clear();
             let checked = 0;
             let failure: CheckFailureKind | null = null;
@@ -388,6 +392,52 @@ export class PluginInstaller {
             await this.applyWaiting();
             return { checked, failure };
         });
+    }
+
+    /** The loader's question (PLUGINS-99): whether a found plugin is a version or a zip the index
+     * takes back, so it isn't loaded. Read from the record as it is now. */
+    isWithdrawn = (found: { manifest: { id: string; version: string }; dir: string }): boolean =>
+        withdrawnLoad(this.state, this.opts.root, this.index, this.replacing)(found);
+
+    /** Replaces each installed copy the index takes back by the index's pin, even a lower version
+     * (PLUGINS-99): the pin's zip by its hash, on GitHub's hosts, as an index install. A pin that
+     * can't be fetched leaves the plugin not loaded, saying so in the core's words; a pin that asks
+     * for more than was accepted waits for the player, who sees it as a newer pin of the index. */
+    replaceWithdrawn(): Promise<void> {
+        return this.serial(() => this.replaceAllWithdrawn());
+    }
+
+    private async replaceAllWithdrawn(): Promise<void> {
+        for (const [id, entry] of Object.entries(this.state.plugins)) {
+            const pin = known.knownEntry(id, this.index);
+            if (!pin || !known.isWithdrawn(pin, entry)) continue;
+            await this.replaceByPin(id, entry, pin);
+        }
+    }
+
+    private async replaceByPin(id: string, entry: InstalledPlugin, pin: known.KnownEntry) {
+        const asked = known.addedByPin(pin, entry.permissions);
+        if (asked.length > 0) {
+            this.save(id, { ...entry, checkError: WITHDRAWN_NOTICE });
+            return;
+        }
+        this.replacing.add(id);
+        try {
+            const zip = await downloadKnownZip(this.opts.fetch, pin);
+            await this.activate(
+                zip,
+                pin.manifest,
+                { url: pin.url, kind: 'index', autoUpdate: false },
+                'by-itself',
+            );
+        } catch (e) {
+            /* Recovered: the copy stays not loaded (`isWithdrawn`) and says so in the core's
+             * words; the next start or check tries again. The cause is logged here only. */
+            log('replacing withdrawn %s failed: %s', id, errorText(e));
+            this.save(id, { ...this.entry(id), checkError: WITHDRAWN_NOTICE });
+        } finally {
+            this.replacing.delete(id);
+        }
     }
 
     /** Installs the pending updates that may install themselves and whose games aren't running. */
