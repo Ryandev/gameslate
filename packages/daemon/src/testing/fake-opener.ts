@@ -4,6 +4,8 @@ import type { OpenResult, PluginOpener } from '../plugins/plugin-opener.js';
  * (a test blocks the game there) or refuse it. A plugin held (a wrapped game) is counted too. */
 export class FakeOpener implements PluginOpener {
     readonly asked: string[] = [];
+    /** the game each ask named, if it named one */
+    readonly askedGames: Array<string | undefined> = [];
     /** the holds taken and not let go */
     held = 0;
 
@@ -12,8 +14,9 @@ export class FakeOpener implements PluginOpener {
         private readonly refuses = false,
     ) {}
 
-    open(pluginId: string): Promise<OpenResult> {
+    open(pluginId: string, gameId?: string): Promise<OpenResult> {
         this.asked.push(pluginId);
+        this.askedGames.push(gameId);
         this.during(pluginId);
         if (this.refuses) return Promise.resolve({ success: false, kind: 'not-loaded' });
         const hold = () => {

@@ -180,6 +180,17 @@ describe('a plugin by game through the daemon opener (GAMECODE-19, PLUGINLOAD-04
         expect(h.opener.stateOf('p', 'a')).toBe('described');
     });
 
+    it('GAMECODE-19: a loaded source of one game holds that game only, through the load', async () => {
+        const h = await started();
+        await h.opener.open('p', 'a');
+        await h.opener.open('p', 'b');
+        const release = (h.sourceOf('a') as { holdWhileRead?: () => () => void }).holdWhileRead?.();
+        h.clock.advance(10 * CLOSE_AFTER_MS);
+        expect(h.opener.stateOf('p', 'a')).toBe('open');
+        expect(h.opener.stateOf('p', 'b')).toBe('described');
+        release?.();
+    });
+
     it("GAMECODE-19: with the opener as its route a plugin's sources have no file open of their own in the load", async () => {
         const h = await started();
         expect(Reflect.get(h.sourceOf('a'), 'open')).toBeUndefined();

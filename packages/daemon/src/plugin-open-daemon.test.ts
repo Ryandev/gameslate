@@ -205,6 +205,15 @@ describe('a wrapped game opens its plugin once, at its first accepted state', ()
         await vi.waitFor(() => expect(opener.held).toBe(0));
     });
 
+    it('GAMECODE-19: the first state of a wrapped game asks for its plugin with the game named', async () => {
+        writeAllow(tmp, 'g', [BUILD_ID]);
+        daemon.consent.refresh();
+        send(reading);
+        stream();
+        await vi.waitFor(() => expect(opener.asked).toEqual(['demo']));
+        expect(opener.askedGames).toEqual(['g']);
+    });
+
     it('PLUGINLOAD-22: a game that stopped and started again opens its plugin again', async () => {
         writeAllow(tmp, 'g', [BUILD_ID]);
         daemon.consent.refresh();
