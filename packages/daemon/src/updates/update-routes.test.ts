@@ -150,13 +150,13 @@ describe('UpdateRoutes', () => {
         const { call, updater } = await serve(true);
         const other = { Origin: 'https://evil.example' };
         for (const [route, body] of [
-            ['/api/updates/switch', '{"on":true}'],
+            ['/api/updates/switch', '{"on":false}'],
             ['/api/updates/check', '{}'],
             ['/api/updates/install', '{}'],
             ['/api/updates/accept', JSON.stringify({ manifestSha256: 'a'.repeat(64) })],
         ] as const)
             expect((await call('POST', route, body, other)).status).toBe(403);
-        expect(updater?.view().on).toBe(false);
+        expect(updater?.view().on).toBe(true);
     });
 
     it('UPDATES-18: a request to another host name is refused (allowsHost)', async () => {

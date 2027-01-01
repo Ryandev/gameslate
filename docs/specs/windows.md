@@ -147,7 +147,7 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   changed (nothing of RetroArch's, and what it offers to put back from an earlier setup) and how
   to undo each change (by `-Undo` and by hand), that a RetroArch run as administrator can't be
   read and what to do about it (WINMEM-07's words), that the player needs their own disc dump, that PCSX-ReARMed needs no BIOS, that
-  the zip isn't signed (Windows may warn), that updates are off until turned on and each check
+  the zip isn't signed (Windows may warn), that updates are on unless turned off and each check
   tells GitHub the laptop's address, how to put the build before an update back, and that a log sent back
   may hold folder paths with their user name.
 
