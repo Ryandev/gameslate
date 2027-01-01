@@ -15,12 +15,15 @@ function plugins(games: object[], job: object | null = null, extra: object = {})
 }
 const updater = (status: object): UpdatesResponse =>
     ({ updater: true, installed: '1.0.0', on: true, lastCheckAt: null, status }) as never;
+const NO_PLUGINS = { on: true, lastCheckAt: null, lastSuccessAt: null, failure: null };
 const none = { plugins: null, consent: null, updates: null };
 
 describe('what waits on the player', () => {
     it('SETTINGS-342: with nothing known there is no row', () => {
         expect(needsYouOf(none)).toEqual([]);
-        expect(needsYouOf({ ...none, updates: { updater: false } })).toEqual([]);
+        expect(needsYouOf({ ...none, updates: { updater: false, plugins: NO_PLUGINS } })).toEqual(
+            [],
+        );
     });
 
     it('SETTINGS-342: a first-time read question this screen may answer is a row that says Answer', () => {

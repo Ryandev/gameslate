@@ -23,6 +23,7 @@ const COMMANDS = [
     'extract-assets',
     'drive',
     'installer-offer',
+    'apply-update',
 ] as const;
 export type Command = (typeof COMMANDS)[number];
 
@@ -38,7 +39,8 @@ export const USAGE = `Usage: mabel [command]
   run -- <game>     run a game under the launch wrapper
   extract-assets <game> [--input <file> ... | --input-dir <folder>] [--out-dir <folder>]
   drive <command>   drive an emulator for verification (mabel drive --help)
-  installer-offer   print the plugins the Windows installer offers, as JSON (the installer's build reads it)`;
+  installer-offer   print the plugins the Windows installer offers, as JSON (the installer's build reads it)
+  apply-update      install the update Mabel asked for (mabel-update.service runs it on Linux)`;
 
 /* `pair` printed a pairing token's link until 2026-12-12; someone may still type it */
 const REMOVED: Readonly<Record<string, string>> = {

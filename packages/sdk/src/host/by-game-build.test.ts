@@ -9,6 +9,7 @@ import { PluginManifestSchema } from '../plugin-package/manifest.js';
 import { describeBuiltGames } from './describe-built-games.js';
 import { loadQuickJs } from './live-sandbox.js';
 import { openGame } from './open-game.js';
+import { sizeCap } from './testing/size-cap.js';
 
 /*
  * `mabel-plugin build` of a plugin by game (GAMECODE-30 to 36): a made-up plugin of two games, built
@@ -153,7 +154,7 @@ describe('a plugin by game builds a file for each game', { timeout: BUILD_BUDGET
         await build(p);
         for (const file of ['live-a.js', 'live-b.js']) {
             const text = read(p, file);
-            expect(Buffer.byteLength(text)).toBeLessThan(40_000);
+            expect(Buffer.byteLength(text)).toBeLessThan(sizeCap(text, 40_000));
             expect(text).not.toMatch(/ZodError|ZodType|zod\//);
             expect(text).toContain('readSandboxMemoryInfo');
         }

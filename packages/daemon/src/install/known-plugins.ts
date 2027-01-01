@@ -29,7 +29,7 @@ import indexFile from './known-plugins.json' with { type: 'json' };
  */
 
 /* owner/name as GitHub writes them: nothing that could add a query, a fragment or a path */
-const RepoSchema = z
+export const RepoSchema = z
     .string()
     .regex(/^[\w.-]+\/[\w.-]+$/, 'owner/name')
     .refine(r => r.split('/').every(part => !/^\.+$/.test(part)), 'owner/name, not . or ..');
@@ -51,6 +51,13 @@ export const releaseZipUrl = (repo: string, id: string, version: string): string
 /** The link of an index plugin's newest manifest, made by the core from the index (PLUGINS-97). */
 export const latestManifestUrl = (repo: string): string =>
     `https://github.com/${repo}/releases/latest/download/manifest.json`;
+
+/** The index entry whose manifest link is `url` (repositories compare without case, as GitHub's do). */
+export const knownEntryForLink = (
+    url: string,
+    list: readonly KnownEntry[] = KNOWN_PLUGINS,
+): KnownEntry | undefined =>
+    list.find(k => latestManifestUrl(k.repo).toLowerCase() === url.toLowerCase());
 
 /* the shape SETTINGS-86, 87 name, held at runtime as well as by the build's test */
 export const namesItsOwnRelease = (k: z.infer<typeof KnownEntryFieldsSchema>): boolean =>
@@ -93,6 +100,20 @@ export function isWithdrawn(
         lists.versions.some(v => sameVersion(v, what.version)) ||
         (what.sha256 !== undefined && lists.sha256.includes(what.sha256))
     );
+}
+
+/** Whether the index takes this back from a plugin of this kind, the one rule for every place that
+ * asks (PLUGINS-99): an index plugin is the index's, so its versions and zip hashes both count; a
+ * plugin added by another link under an id of the index is another author's, whose 0.9.1 is not
+ * ours, so only a zip hash we took back counts for it. */
+export function takenBackFor(
+    kind: 'manifest' | 'index' | 'zip',
+    pin: KnownEntry | undefined,
+    what: { version: string; sha256?: string },
+): boolean {
+    if (kind === 'index') return isWithdrawn(pin, what);
+    const sha256 = pin?.withdrawn?.sha256 ?? [];
+    return isWithdrawn({ withdrawn: { versions: [], sha256 } }, what);
 }
 
 export const KNOWN_PLUGINS: readonly KnownEntry[] = z

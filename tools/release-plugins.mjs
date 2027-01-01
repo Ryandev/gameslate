@@ -10,7 +10,7 @@
  * pushes, and waits for the tag's `release.yml` run to succeed. Then it pins every release with `pin-plugin.mjs`, builds the core and runs
  * `yarn ui:demo` on the pins (the hook refuses pins the demo hasn't passed on, demo-stamp.mjs),
  * and commits the pins through `check-and-commit`. It stops at the first step that fails,
- * saying what was released and how to pin it. Once the releases are out it has the website made again
+ * saying what was released and how to pin it. Once the releases are out it has the website look for them
  * (docs/specs/site.md, SITE-54). It doesn't push the core, verify or deploy: `yarn verify && yarn deploy:chimeraos` stay separate, the deploy with its own guard.
  *
  * Why: on 2026-12-16 the chain was typed by hand about eight times, and a pin loop over
@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 import { lockEntry } from './pin-plugin.mjs';
 import { NEVER_RELEASED, notesFile } from './release-page.mjs';
 import { PUSH_AUTH, checkFirst, checkNotes, releaseSubject } from './release-plugins-notes.mjs';
-import { remakeSite } from './release-plugins-site.mjs';
+import { followReleases } from './release-plugins-site.mjs';
 import { folderNamesOf, sameRepoName } from './plugin-repo-names.mjs';
 import {
     checkMapsAgainstManifest,
@@ -292,7 +292,7 @@ async function releaseEach(repos, deps) {
             deps.log(`released before the failure, not pinned: node tools/pin-plugin.mjs ${done}`);
         throw err;
     } finally {
-        if (released.length > 0) remakeSite(deps);
+        if (released.length > 0) followReleases(deps);
     }
     return released;
 }

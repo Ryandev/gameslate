@@ -89,7 +89,7 @@ until 2026-12-18) names a path that stays the same across updates.
 | Redirect targets | GitHub (a `Location` header) | followed only to `github.com/mabelguide/mabelguide/releases/…`, `objects.githubusercontent.com` or `release-assets.githubusercontent.com`, over https, at most 5 hops |
 | `release-key.json` and its signature | the maintainer (signed with the root key on their machine) | the updater, which checks it against the built-in root key |
 | `update-manifest.json` and its signature | the release job (signed with the release key) | the updater, which checks it against the statement's release key |
-| `linux-manifest.json` and its signature (the Linux install's own entry, LINUXINSTALL-20) | the release job (signed with the release key, under its own kind) | the Linux install's check (`verify-release.mjs`), never the updater |
+| `linux-manifest.json` and its signature (the Linux install's own entry, LINUXINSTALL-20) | the release job (signed with the release key, under its own kind) | the Linux install's check (`verify-release.mjs`) and the Linux updater (LINUXINSTALL-60), never the Windows one |
 | The release notes | whoever wrote the tag's message (the maintainer), carried in the signed manifest | Settings, as plain text: never Markdown, never a link |
 | The release's own body, title and tag on GitHub | anyone with write access to the repo (not signed) | never read |
 | The zip and every file in it | the release job's build, which the manifest pins by sha256 | `update\next`, after every check |
@@ -278,9 +278,13 @@ From then on, only builds that the root key's chain signs are installed.
 - **UPDATES-08** The updater exists only in the tester's build: the daemon started by
   `Mabel.cmd`, with `MABEL_APP_DIR` set to the top folder (holding `app\` and
   `update\`, so no plugin may read either: WINDOWS-07). Elsewhere, Settings shows no Updates
-  section.
-  - Settings → Updates has a switch, "Check for updates and install them", **off by default**.
-    While it is off, nothing is fetched and nothing is staged unless the tester taps a button.
+  section. Linux has an updater of its own (LINUXINSTALL-21), on from the first
+  start, whose place in Settings is #1316's.
+  - Settings → Updates has a switch, "Check for updates and install them", **on by default**
+    (the maintainer, 2027-01-01: "We should assume automatic updates, have on by default, users can
+    turn off"; this replaces the off default of 2026-12-17). A saved off stays off, since it may be
+    the tester's choice; with nothing saved it is on. While it is off, nothing is fetched and nothing
+    is staged unless the tester taps a button.
   - The section shows:
     - the version the PC runs, and the version the page runs;
     - when the last check was, and what it found;
@@ -289,8 +293,8 @@ From then on, only builds that the root key's chain signs are installed.
     there and says "The PC's update status couldn't be read." (a hidden section would read as
     "no updater"). Its text sits on dark plates; a refusal or failure is in the warning colour.
 
-  _(#37: Settings shows "the version the page runs and the one the PC runs"; the off default is
-  the maintainer's brief for this build, 2026-12-17)_
+  _(#37: Settings shows "the version the page runs and the one the PC runs"; the default was off
+  on the maintainer's brief of 2026-12-17 and is on since 2027-01-01, #1316)_
 - **UPDATES-09** With the switch on, the PC checks a minute after each start (and after the
   switch is turned on) and every 24 hours after that, and stages what it finds. A check that
   couldn't finish (GitHub unreachable, the disk) is tried again an hour later. **Check now** checks once, whatever the switch: with
@@ -303,7 +307,11 @@ From then on, only builds that the root key's chain signs are installed.
     `release-key.json`, `release-key.json.sig`, `update-manifest.json` or
     `update-manifest.json.sig`;
   - `https://github.com/mabelguide/mabelguide/releases/download/v<version>/Mabel-<version>-windows.zip`
-    for the manifest's version.
+    for the manifest's version;
+  - on Linux (LINUXINSTALL-60), `linux-manifest.json` and its signature in the manifest's place, the
+    entry's `mabel-<version>.tar.gz`, and a new Node from `https://nodejs.org/dist/`, which may not
+    redirect and must match the sha256 in the signed tarball. `linux-manifest.json` may be 64 KiB: it
+    carries the release's notes.
 
   The first request is always to one of those two addresses. It follows at most 5 redirects,
   each over https, and each only to `github.com` under `/mabelguide/mabelguide/releases/` or under
@@ -578,6 +586,21 @@ makes an update ours is the signature (UPDATES-11, UPDATES-13), never the addres
   - the updater and the plugin list are given the same floor;
   - the floor is raised by hand, in the change that makes a new statement, and is exactly the statement in `deploy/update-keys/release-key.json`, its serial and its sha256 (a test fails when either differs: a floor above it, or a mistyped sha256, would make every install of the build refuse its updates).
   _(the lead's audit of 2026-12-31)_
+
+- **UPDATES-36** **One switch and one Check now, for Mabel and its plugins** (the lead's reading of the
+  maintainer's 2027-01-01: "We should assume automatic updates, have on by default, users can turn
+  off"). `POST /api/updates/switch` saves the answer for both, on as well as
+  off, each time: Mabel's own in `update/state.json` and the plugins' in `config.json`
+  (`checkForPluginUpdates`), so neither is left to be decided by what the other found saved or by a default.
+  `POST /api/updates/check` asks Mabel's release and every plugin's link once each, whatever the switch says.
+  Where Mabel has no updater (not the tester build) or no update key, the same two requests reach the
+  plugins alone and answer 200; install and the yes are still refused (404, 409). `GET /api/updates` gives
+  the plugins' part everywhere: the switch they follow, when the last check ended and succeeded, and how it
+  failed, as one of a closed list. With no answer saved for the plugins they follow the updater's saved
+  answer (a saved off stays off for both), and with neither, they are on. Turning the switch on asks
+  nothing at once: the plugins' next hourly look asks when a check is due (a day after the last), and
+  Check now asks whenever the player wants. `config.json` is replaced whole (`replace-file.ts`), never
+  written in place, so a power cut leaves the old file or the new one.
 
 ### Not built yet
 

@@ -689,6 +689,48 @@ describe('a path that names no file', () => {
         }
     }, 20_000);
 
+    it("RELPAGE-26: the notes of a plugin's coming release that don't fit the commit stop it before the check", () => {
+        const { dir, repo, marker, git, tryCommit } = setup();
+        const write = (file: string, text: string) => {
+            fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
+            fs.writeFileSync(path.join(repo, file), text);
+        };
+        const pkg = (version: string) =>
+            JSON.stringify({ version, dependencies: { '@mabelguide/sdk': '^0.52.0' } });
+        try {
+            const games = ['red', 'blue'].map(id => ({ id, title: id, mapsSince: '1.0.0' }));
+            write('plugin/manifest.json', JSON.stringify({ name: 'Demo', games }));
+            write('plugin/red/pack.ts', 'red');
+            write('plugin/reader.ts', 'shared');
+            write('package.json', pkg('1.0.0'));
+            write('LICENSE', 'the licence');
+            git('add', '-A');
+            git('commit', '-q', '-m', 'feat: the games');
+            git('tag', 'v1.0.0');
+            write('plugin/red/pack.ts', 'red doors');
+            write('package.json', pkg('1.0.1'));
+            write('release-notes/1.0.1.md', '# Doors\n\n## red\n\n- Doors are red.\n');
+            git('add', '-A');
+            git('commit', '-q', '-m', 'chore(release): 1.0.1');
+            const head = git('rev-parse', 'HEAD').stdout;
+
+            write('plugin/reader.ts', 'shared, and fixed');
+            const refused = tryCommit('plugin/reader.ts');
+            expect(refused.status).toBe(1);
+            expect(refused.stderr).toContain('files every game shares changed (plugin/reader.ts)');
+            expect(fs.existsSync(marker)).toBe(false);
+            expect(git('rev-parse', 'HEAD').stdout).toBe(head);
+
+            /* the commit's own paths count, not what else is on disk */
+            write('a.txt', 'changed');
+            const fits = tryCommit('a.txt');
+            expect(fits.stdout).toContain('the notes for 1.0.1 fit what changed since v1.0.0');
+            expect(fs.existsSync(marker)).toBe(true);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    }, 20_000);
+
     it('COMMIT-05: --on refuses at once on any other HEAD, and goes on when HEAD is that commit', () => {
         const { dir, repo, marker, git, tryCommit } = setup();
         try {

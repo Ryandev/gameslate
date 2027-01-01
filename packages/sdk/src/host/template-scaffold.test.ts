@@ -235,6 +235,11 @@ export const nextPack: GamePack = {
             ).toContain('- run: yarn install --immutable');
     });
 
+    it("RELPAGE-26: holds the coming release's notes to what changed, before the long checks", () => {
+        const dir = scaffold();
+        expect(scripts(dir)['check:run']).toMatch(/^node tools\/release-fit\.mjs && /);
+    });
+
     /* tools/registry-specs.ts and the like run under plain node, so they import with .ts */
     it('typechecks tools/', () => {
         const tsconfig = z
