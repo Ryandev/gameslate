@@ -228,8 +228,8 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   phone, a real game, a desktop edition of Windows.
 
 - **WINDOWS-30** The same workflow shows the next release before it is one. Each run builds 2.6.0's
-  source as 999.0.1 and the branch's code as 999.0.2, to trust a root key made in that run: the key
-  and its statement are all that differs from a release's build. github.com on that machine is a server
+  source as 999.0.1 and the branch's code as 999.0.2, to trust a root key made in that run: the key,
+  its statement and one older plugin (WINDOWS-31) are all that differs from a release's build. github.com on that machine is a server
   of its own, which gives these builds as Mabel's releases and hands every other request on to the real
   one. 999.0.1 is installed and set up as in WINDOWS-29, and must become 999.0.2 by itself with
   nothing lost. Then, switched off and started again with a newer version out, it asks for no update.
@@ -240,11 +240,15 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   Not seen by it: the release workflow's own signing, and what WINDOWS-29 doesn't see.
 
 - **WINDOWS-31** After that update nothing is pressed for the plugins. At the first check after the
-  start, a plugin whose version on the new Mabel's own list is newer, and that asks for nothing new, is
-  at that version, and no plugin is past its version on the list. A check a day later installs a newer
-  one that waited; a runner can't wait a day, so Mabel is quit and the times it saved are moved back 25
-  hours. When nothing newer is out, the run warns that this part wasn't seen. Until #1434's "its own
-  list at once" is built, a plugin that stays behind the list is a warning too, not a failure.
+  start, a plugin whose version on the new Mabel's own list is newer, and that asks for nothing its
+  version in use doesn't list, is at that version, and no plugin is past its version on the list. So
+  that there is always one, 999.0.1 lists Dreamcast at 0.3.5, and 0.3.6 adds nothing to it. A check a
+  day later installs a newer version that waited; a runner can't wait a day, so Mabel is quit and the
+  times it saved are moved back 25 hours. A plugin that asks for something new stays until the yes is
+  given, as the page sends it, and is then at the version it was given for. The run warns which
+  plugins waited for a yes, and which part it couldn't see because nothing newer was out. Two changes of
+  #1434 aren't in Mabel yet: its own list at once, and no new ask for files the version in use lists.
+  Until each is, what it puts right is a warning; then it fails the run.
 
 - **WINDOWS-32** What Setup does about updates, with the same kind of build. A plain first install has
   "Keep Mabel up to date" ticked and leaves no `updates-start-off`. Run again, unticked or not, it

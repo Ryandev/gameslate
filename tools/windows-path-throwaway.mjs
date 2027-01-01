@@ -47,7 +47,7 @@ const testVersion = version => {
 };
 
 /** Makes a checkout build Mabels that trust only these keys: its root key, its statement floor
- * where it has one, and its version. Nothing else of Mabel changes. */
+ * where it has one, and its version. Nothing in Mabel's code changes. */
 export function stampCheckout(checkout, keys, version) {
     const packageFile = path.join(checkout, 'package.json');
     const described = JSON.parse(fs.readFileSync(packageFile, 'utf8'));
@@ -64,6 +64,35 @@ export function stampCheckout(checkout, keys, version) {
             floorFile,
             `${JSON.stringify({ serial: STATEMENT_SERIAL, sha256: sha256Of(keys.statement) })}\n`,
         );
+}
+
+/** The one plugin 999.0.1 lists an older version of: 0.3.6 adds no permission and no file to it, and
+ * the run never allows its files, so it shows what becomes of an update that asks nothing new. */
+export const OLDER_PLUGIN = {
+    id: 'dreamcast',
+    version: '0.3.5',
+    sha256: '3c16b7c4e3ab6984fca3a00d486212dd02746a00b356bab83b17b996f3443679',
+};
+
+/** Puts it in a checkout's own plugin list, as the published release describes itself: beside the key
+ * and the statement floor, the only thing in which a test build differs from a release's. */
+export async function listOlderPlugin(checkout, fetchJson = publishedJson) {
+    const { id, version, sha256 } = OLDER_PLUGIN;
+    const file = path.join(checkout, 'packages/daemon/src/install/known-plugins.json');
+    const index = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const entry = index.plugins.find(plugin => plugin.id === id);
+    const release = `https://github.com/${entry.repo}/releases/download/v${version}`;
+    const { bundle, ...manifest } = await fetchJson(`${release}/manifest.json`);
+    if (manifest.version !== version || bundle.sha256 !== sha256)
+        throw new Error(`${id} ${version} is not the release this run was written for`);
+    Object.assign(entry, { version, sha256, url: `${release}/${bundle.url}`, manifest });
+    fs.writeFileSync(file, `${JSON.stringify(index, null, 2)}\n`);
+}
+
+async function publishedJson(url) {
+    const answer = await fetch(url);
+    if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
+    return answer.json();
 }
 
 function run(checkout, command) {

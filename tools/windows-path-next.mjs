@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { asIfOff, dueAfterADay, firstCheck } from './windows-path-follow.mjs';
+import { asIfOff, dueAfterADay, fileAskKey, firstCheck } from './windows-path-follow.mjs';
 import { isOlder } from './windows-path-judge.mjs';
 import * as mabel from './windows-path-mabel.mjs';
 import { githubHere } from './windows-path-network.mjs';
@@ -24,17 +24,24 @@ const BROKEN = '999.0.3';
 /* a check comes a minute after the start, and a look every minute: two more of each fit in this */
 const LONG_ENOUGH_MS = 4 * MINUTE_MS;
 const A_DAY_ON_MS = 25 * 60 * MINUTE_MS;
-/* Not in Mabel yet: a plugin goes to the newer pin of its own Mabel's list at the first check (#1434,
- * decided 2027-01-01). Until it is, staying behind is reported, not failed; then this line goes. */
-const PIN_AT_ONCE_IS_BUILT = false;
+/* Two changes of #1434 that Mabel doesn't have yet (the lead, 2027-01-01). While one is `false`, what
+ * it will put right is expected and reported; set it `true` in the change that brings it, and the
+ * same thing fails the run. */
+const BUILT = {
+    /* a plugin goes to the newer version on its own Mabel's list at the first check */
+    listAtOnce: false,
+    /* an update asks only for the files the version in use doesn't list */
+    onlyNewFilesAsk: false,
+};
 
 const warn = line => console.log(`::warning title=Windows path::${line}`);
 
 /** Today's code, what ran before it and a version that can't start, all signed with one root key. */
-function makeBuilds(checkout, releases) {
+async function makeBuilds(checkout, releases) {
     const keys = throwaway.makeThrowawayKeys(Date.now());
     const here = process.cwd();
     throwaway.stampCheckout(checkout, keys, BEFORE);
+    await throwaway.listOlderPlugin(checkout);
     throwaway.buildMabel(checkout);
     const setup = throwaway.packageSetup(checkout, BEFORE);
     throwaway.stampCheckout(here, keys, TODAY);
@@ -54,17 +61,17 @@ const filesOfPlugins = places => ({
     checks: path.join(installedFolder(places), 'plugin-update-state.json'),
 });
 
-const words = permission => permission.label ?? JSON.stringify(permission);
-
 async function pluginsNow() {
     const { plugins } = await mabel.askMabel('/api/plugins');
     return plugins
         .filter(plugin => plugin.installed)
-        .map(({ id, version, installed }) => ({
+        .map(({ id, version, installed, files }) => ({
             id,
             version,
-            pinAsks: (installed.index?.wants ?? []).map(words),
+            pinAsks: installed.index?.wants ?? [],
+            reads: files.grants.map(fileAskKey),
             waiting: installed.update && {
+                sha256: installed.update.sha256,
                 version: installed.update.version,
                 automatic: installed.update.automatic,
             },
@@ -84,6 +91,13 @@ async function pluginCheckAfter(places, sinceMs) {
     if (lastFailure) throw new Error(`the plugins' check failed: ${lastFailure}`);
 }
 
+function expectBuilt(change, heldBack) {
+    if (heldBack.length === 0) return;
+    const told = `${change}: ${heldBack.join(' | ')}`;
+    if (BUILT[change]) throw new Error(told);
+    warn(`KNOWN, #1434, ${told}`);
+}
+
 /** WINDOWS-31: the plugins after the first check of the new version, nothing pressed. */
 async function pluginsFollow(places, before, updatedAt) {
     await pluginCheckAfter(places, updatedAt);
@@ -97,13 +111,18 @@ async function pluginsFollow(places, before, updatedAt) {
     const problems = after.filter(plugin => plugin.problem);
     if (problems.length > 0) throw new Error(`plugins say: ${JSON.stringify(problems)}`);
     if (found.wrong.length > 0) throw new Error(found.wrong.join('; '));
-    if (found.arrived.length + found.stayed.length === 0)
-        throw new Error("today's list names no newer plugin than 2.6.0's: nothing was seen");
-    if (found.stayed.length > 0) {
-        const told = `plugins stay behind this Mabel's own list: ${found.stayed.join('; ')}`;
-        if (PIN_AT_ONCE_IS_BUILT) throw new Error(told);
-        warn(`KNOWN, #1434: ${told}`);
-    } else if (!PIN_AT_ONCE_IS_BUILT) warn('#1434 is in: PIN_AT_ONCE_IS_BUILT can go');
+    if (found.newAsks.length > 0) warn(`plugins wait for a yes: ${found.newAsks.join(' | ')}`);
+    expectBuilt('onlyNewFilesAsk', found.oldFiles);
+    expectBuilt('listAtOnce', found.stayed);
+    const { id } = throwaway.OLDER_PLUGIN;
+    if (
+        ![...found.arrived, ...found.stayed, ...found.oldFiles].some(told =>
+            told.startsWith(`${id} `),
+        )
+    )
+        throw new Error(`${id}, whose newer version adds nothing, was not seen`);
+    if (found.arrived.length > 0 && Object.values(BUILT).includes(false))
+        warn(`${found.arrived.join(' | ')}: #1434 is in, so set both of BUILT to true`);
     if (found.newerWaits.length === 0)
         warn("no plugin has a release newer than today's list: that it waits was not seen");
 }
@@ -112,7 +131,7 @@ async function pluginsFollow(places, before, updatedAt) {
 async function aDayLater(places) {
     const due = dueAfterADay(await pluginsNow());
     if (due.length === 0) {
-        warn('no plugin waits for its day, so what a day later brings was not seen');
+        warn('no plugin may update by itself after its day, so what a day brings was not seen');
         return;
     }
     say(mabel.throughTray(places, ['menu', 'quit']));
@@ -141,6 +160,23 @@ async function aDayLater(places) {
     say(
         `as if the PC had been off for 25 hours (the saved times were moved): ${due.map(({ id, version }) => `${id} ${version}`).join(', ')} installed by itself ${Math.round((Date.now() - startedAt) / 1000)} s after the start`,
     );
+}
+
+/** WINDOWS-31: what waits for a yes arrives once the player gives it, as the page sends it. */
+async function theYes(places) {
+    const asked = (await pluginsNow()).filter(({ waiting }) => waiting && !waiting.automatic);
+    for (const { id, waiting } of asked)
+        await mabel.askMabel('/api/plugins/update', { pluginId: id, sha256: waiting.sha256 });
+    const now = await pluginsNow();
+    const missing = asked.filter(
+        ({ id, waiting }) => now.find(plugin => plugin.id === id).version !== waiting.version,
+    );
+    if (missing.length > 0) throw new Error(`after the yes: ${JSON.stringify({ missing, now })}`);
+    if (asked.length > 0)
+        say(
+            `after a yes to each: ${asked.map(({ id, waiting }) => `${id} ${waiting.version}`).join(', ')}`,
+        );
+    await steps.restart(places);
 }
 
 const settle = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -204,6 +240,7 @@ async function thePath(places, report, { github, setup }) {
     await steps.updateKeepsAll(places, used, { from: BEFORE, expected: TODAY });
     await pluginsFollow(places, used.before, updatedAt);
     await aDayLater(places);
+    await theYes(places);
     await offMeansOff(places, github);
     await brokenIsPutBack(places, github, used);
     await used.open.browser.close();
@@ -216,7 +253,7 @@ async function main(report, checkout) {
     await steps.fetchFreedoom();
     /* apart from the pictures: it holds the certificate's key */
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'mabel-path-github-'));
-    const setup = makeBuilds(checkout, path.join(folder, 'releases'));
+    const setup = await makeBuilds(checkout, path.join(folder, 'releases'));
     const github = await githubHere(folder);
     try {
         /* read by each Mabel as it starts; the page, the phone and this script never see it */

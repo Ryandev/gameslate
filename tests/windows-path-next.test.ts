@@ -3,12 +3,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { fileGrantPermissions, type FileGrant } from '@mabelguide/sdk';
 import { checkManifest, checkStatement } from '../packages/daemon/src/updates/signed-files.js';
 import { zipEntries } from '../tools/package-windows-tester.mjs';
-import { asIfOff, dueAfterADay, firstCheck } from '../tools/windows-path-follow.mjs';
+import { asIfOff, dueAfterADay, fileAskKey, firstCheck } from '../tools/windows-path-follow.mjs';
 import { ownReleaseFile } from '../tools/windows-path-github.mjs';
 import {
+    listOlderPlugin,
     makeThrowawayKeys,
+    OLDER_PLUGIN,
     publishHere,
     stampCheckout,
     TEST_NOTES,
@@ -23,6 +26,11 @@ import { publicKeyText } from '../tools/update-signing.mjs';
 const REPO = path.resolve(import.meta.dirname, '..');
 const RootFile = z.object({ publicKey: z.string() });
 const FloorFile = z.object({ serial: z.number(), sha256: z.string() });
+const PluginList = z.object({
+    plugins: z.array(
+        z.object({ id: z.string(), version: z.string(), sha256: z.string(), url: z.string() }),
+    ),
+});
 const NOW = Date.parse('2027-01-01T12:00:00Z');
 
 let folder = '';
@@ -109,6 +117,30 @@ describe('WINDOWS-30: the throwaway builds', () => {
         expect(described).toEqual({ name: 'mabel', version: '999.0.1' });
     });
 
+    it('list one plugin at an older release, and refuse another zip under its number', async () => {
+        const checkout = aCheckout(false);
+        const list = path.join(checkout, 'packages/daemon/src/install/known-plugins.json');
+        fs.mkdirSync(path.dirname(list), { recursive: true });
+        fs.copyFileSync(path.join(REPO, 'packages/daemon/src/install/known-plugins.json'), list);
+        const before = PluginList.parse(JSON.parse(fs.readFileSync(list, 'utf8'))).plugins;
+        const { id, version, sha256 } = OLDER_PLUGIN;
+        const release = (zip: string) => () =>
+            Promise.resolve({ id, version, bundle: { url: `${id}-${version}.zip`, sha256: zip } });
+        await expect(listOlderPlugin(checkout, release('another'))).rejects.toThrow(
+            /not the release/,
+        );
+        await listOlderPlugin(checkout, release(sha256));
+        const after = PluginList.parse(JSON.parse(fs.readFileSync(list, 'utf8'))).plugins;
+        expect(after.filter((plugin, at) => plugin.sha256 !== before[at]?.sha256)).toEqual([
+            {
+                id,
+                version,
+                sha256,
+                url: `https://github.com/mabelguide/mabelguide-${id}/releases/download/v${version}/${id}-${version}.zip`,
+            },
+        ]);
+    });
+
     it.each(['2.7.0', '999.0', '1999.0.1', '999.0.1-beta'])('are never numbered %s', version => {
         const keys = makeThrowawayKeys(NOW);
         const checkout = aCheckout(true);
@@ -150,10 +182,16 @@ describe("WINDOWS-30: what stands in for GitHub on the run's machine", () => {
 });
 
 describe('WINDOWS-31: whether plugins follow', () => {
-    const plugin = { id: 'one', version: '0.10.1', pinAsks: [], waiting: null };
+    const plugin = {
+        id: 'one',
+        version: '0.10.1',
+        pinAsks: [],
+        reads: ['files:old'],
+        waiting: null,
+    };
     const before = [{ id: 'one', version: '0.10.1' }];
     const pins = { one: '0.17.0' };
-    const none = { arrived: [], stayed: [], wrong: [], needYes: [], newerWaits: [] };
+    const none = { arrived: [], stayed: [], wrong: [], newAsks: [], oldFiles: [], newerWaits: [] };
 
     it('tells a plugin at the new pin from one that stayed', () => {
         const arrived = firstCheck({ before, after: [{ ...plugin, version: '0.17.0' }], pins });
@@ -183,12 +221,20 @@ describe('WINDOWS-31: whether plugins follow', () => {
         const waiting = { version: '0.18.0', automatic: true };
         const after = [{ ...plugin, version: '0.17.0', waiting }];
         expect(firstCheck({ before, after, pins }).newerWaits).toEqual(['one 0.18.0']);
-        const asks = [
-            { ...plugin, pinAsks: ['the saves'], waiting: { ...waiting, version: '0.17.0' } },
-        ];
-        expect(firstCheck({ before, after: asks, pins })).toEqual({
+        const saves = { key: 'files:old', label: 'the saves' };
+        const asking = (pinAsks: { key: string; label: string }[]) =>
+            firstCheck({ before, after: [{ ...plugin, pinAsks }], pins });
+        expect(asking([saves, { key: 'game:new', label: 'a new game' }])).toEqual({
             ...none,
-            needYes: ['one 0.10.1 -> 0.17.0, is 0.10.1: asks the saves'],
+            newAsks: [
+                'one 0.10.1 -> 0.17.0, is 0.10.1: asks a new game; and 1 files the version in use lists too',
+            ],
+        });
+        expect(asking([saves])).toEqual({
+            ...none,
+            oldFiles: [
+                'one 0.10.1 -> 0.17.0, is 0.10.1: asks only for 1 files the version in use lists too',
+            ],
         });
         expect(
             dueAfterADay([
@@ -196,6 +242,14 @@ describe('WINDOWS-31: whether plugins follow', () => {
                 { id: 'two', waiting: { version: '1.0.0', automatic: false } },
             ]),
         ).toEqual([{ id: 'one', version: '0.18.0' }]);
+    });
+
+    it('knows an ask for a file by the key Mabel gives it', () => {
+        const grants: FileGrant[] = [
+            { folder: '~/ROMs', pattern: '*.iso' },
+            { folder: '~/Games/*', pattern: 'a/*.wad', folderNames: 'wide' },
+        ];
+        expect(grants.map(fileAskKey)).toEqual(fileGrantPermissions(grants).map(({ key }) => key));
     });
 
     it('moves back only the times that are saved', () => {

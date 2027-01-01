@@ -2,9 +2,16 @@ export interface PluginNow {
     id: string;
     version: string;
     /** what this Mabel's newer pin asks for that wasn't accepted yet */
-    pinAsks: string[];
+    pinAsks: { key: string; label: string }[];
+    /** the keys of the files the version in use lists */
+    reads: string[];
     waiting: { version: string; automatic: boolean } | null;
 }
+export function fileAskKey(grant: {
+    folder: string;
+    pattern: string;
+    folderNames?: 'wide' | undefined;
+}): string;
 export function firstCheck(seen: {
     before: { id: string; version: string }[];
     after: PluginNow[];
@@ -13,7 +20,8 @@ export function firstCheck(seen: {
     arrived: string[];
     stayed: string[];
     wrong: string[];
-    needYes: string[];
+    newAsks: string[];
+    oldFiles: string[];
     newerWaits: string[];
 };
 export function dueAfterADay(

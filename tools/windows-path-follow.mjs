@@ -4,13 +4,17 @@
  */
 import { isOlder } from './windows-path-judge.mjs';
 
+/** The key an ask for this file reading carries, as Mabel makes it. */
+export const fileAskKey = ({ folder, pattern, folderNames }) =>
+    `files:${JSON.stringify(folderNames === undefined ? [folder, pattern] : [folder, pattern, folderNames])}`;
+
 /**
  * What the first check after the update should have done: a plugin whose pin in this Mabel's own list
  * is newer, and asks for nothing new, is at that pin, and no plugin is past it. `before` and `after`
- * are the plugins as Mabel lists them, `pins` the list's versions by id.
+ * are the plugins as Mabel lists them, `reads` the keys of the files the version in use lists, `pins` the list's versions by id.
  */
 export function firstCheck({ before, after, pins }) {
-    const found = { arrived: [], stayed: [], wrong: [], needYes: [], newerWaits: [] };
+    const found = { arrived: [], stayed: [], wrong: [], newAsks: [], oldFiles: [], newerWaits: [] };
     for (const held of before) {
         const pin = pins[held.id];
         const now = after.find(plugin => plugin.id === held.id);
@@ -25,7 +29,14 @@ export function firstCheck({ before, after, pins }) {
             found.newerWaits.push(`${held.id} ${now.waiting.version}`);
         if (highest === held.version) continue;
         const told = `${held.id} ${held.version} -> ${pin}, is ${now.version}`;
-        if (now.pinAsks.length > 0) found.needYes.push(`${told}: asks ${now.pinAsks.join('; ')}`);
+        const fresh = now.pinAsks.filter(ask => !now.reads.includes(ask.key));
+        const old = now.pinAsks.length - fresh.length;
+        if (fresh.length > 0)
+            found.newAsks.push(
+                `${told}: asks ${fresh.map(ask => ask.label).join('; ')}; and ${old} files the version in use lists too`,
+            );
+        else if (old > 0)
+            found.oldFiles.push(`${told}: asks only for ${old} files the version in use lists too`);
         else if (now.version === pin) found.arrived.push(told);
         else found.stayed.push(told);
     }
