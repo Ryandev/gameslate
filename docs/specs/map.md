@@ -2143,7 +2143,8 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   - The floor's edge still holds the map as far in as it does when dragged, measured on the floor as it is turned; a
     place on the page never leaves the page by it. The whole map turns about its own middle and stays there.
   - With Follow on, the player's arrow stays where it is on the page as the map turns about it, and Follow keeps it in
-    the middle.
+    the middle, but where the floor's edge holds the map: there the arrow moves on the page, on its own spot of the
+    floor.
   - The player's arrow, a partner, a live enemy or person, a note and a group of pins turn with the map, each on its
     spot of the floor, in the corners too. One past the floor's picture is drawn at the edge of the floor as it is turned.
   - A floor that lays a tilted map flat, or a turned one straight, keeps the place in the middle of the page.
