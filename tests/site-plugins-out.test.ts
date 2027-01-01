@@ -6,11 +6,13 @@ import { PluginManifestSchema } from '../packages/sdk/src/plugin-package/manifes
 import { sampleFile } from '../packages/sdk/src/game-support/testing/sample-file.js';
 import { look } from '../tools/site-follow.mjs';
 import { siteGames } from '../tools/site/games.mjs';
-import { ask, oneLine } from '../tools/site/github.mjs';
-import { RETRY_MS } from '../tools/site/made-from.mjs';
+import { NoAnswer, ask, oneLine } from '../tools/site/github.mjs';
+import { RETRY_MS, madeFromOf } from '../tools/site/made-from.mjs';
+import { pluginsOut } from '../tools/site/plugins-out.mjs';
 import { siteData } from '../tools/site/released.mjs';
+import { sohPages } from '../tools/site/soh.mjs';
 import { MADE_FROM, SITE_URL } from '../tools/site/shell.mjs';
-import type { SupportPlugin } from '../tools/site/support.mjs';
+import { readSupport, type SupportData, type SupportPlugin } from '../tools/site/support.mjs';
 
 /* The plugins the published site lists, each at its own newest release, and the hourly look for a newer one
  * (docs/specs/site.md, SITE-52 to SITE-56). Two made-up plugins, under ids the site knows a console of. */
@@ -21,6 +23,8 @@ const MABEL = 'https://api.github.com/repos/mabelguide/mabelguide';
 const latestOf = (id: string) => `https://api.github.com/repos/someone/${id}/releases/latest`;
 const manifestAt = (id: string, v: string) =>
     `https://github.com/someone/${id}/releases/download/v${v}/manifest.json`;
+const tagOf = (id: string, v: string) =>
+    `https://api.github.com/repos/someone/${id}/releases/tags/v${v}`;
 const status = (code: number) => new Response('', { status: code });
 
 const outOf = (id: string, v: string, changes: object = {}) => ({
@@ -78,6 +82,7 @@ const FINE: Record<string, unknown> = {
             [latestOf(id), outOf(id, '1.2.0')],
             [manifestAt(id, '1.2.0'), manifestOf(id, '1.2.0')],
             [manifestAt(id, '1.1.0'), manifestOf(id, '1.1.0')],
+            [tagOf(id, '1.1.0'), outOf(id, '1.1.0')],
         ]),
     ),
 };
@@ -109,6 +114,33 @@ function ghOf(records: Records) {
     return { asked, gh };
 }
 
+/* a whole release, newest or not, of these games */
+const releaseOf = (
+    id: string,
+    v: string,
+    games: { gameId: string; title: string; builds?: { id: string }[] }[],
+) => {
+    const { builds } = sampleFile();
+    return {
+        answers: {
+            [latestOf(id)]: outOf(id, v),
+            [manifestAt(id, v)]: {
+                ...manifestOf(id, v),
+                games: games.map(g => ({
+                    id: g.gameId,
+                    title: g.title,
+                    builds: (g.builds ?? builds).map((b, i) => ({
+                        id: b.id,
+                        name: `game-${i}`,
+                        kind: 'program',
+                    })),
+                })),
+            },
+        },
+        records: { [`${id}@${v}`]: games.map(g => ({ ...sampleFile(), ...g })) },
+    };
+};
+
 let root = '';
 beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-site-plugins-'));
@@ -121,8 +153,15 @@ interface World {
     answers?: Record<string, unknown>;
     records?: Records;
     brings?: SupportPlugin[];
+    ids?: string[];
 }
-async function site({ answers = {}, records = {}, brings = PINS.map(p => brought(p.id)) }: World) {
+const pin = (id: string) => ({ id, repo: `someone/${id}`, version: '1.0.0' });
+async function site({
+    answers = {},
+    records = {},
+    brings = PINS.map(p => brought(p.id)),
+    ids = PINS.map(p => p.id),
+}: World) {
     const kept = path.join(root, 'support.json');
     fs.writeFileSync(kept, JSON.stringify({ release: 'v2.6.0', plugins: brings }));
     const { fetch, sent } = github(answers);
@@ -130,7 +169,7 @@ async function site({ answers = {}, records = {}, brings = PINS.map(p => brought
     const made = await siteData({
         fetch,
         token: 'T',
-        pins: PINS,
+        pins: ids.map(pin),
         gh,
         root,
         kept,
@@ -226,6 +265,70 @@ describe('the plugins the site lists', () => {
         /* the site's own file, broken: as none, or nothing could ever put it right */
         const broken = await site({ answers: { ...answers, [MADE]: new Response('<html>') } });
         expect(broken.has.snes).toBe('0.9.0');
+    });
+
+    it('SITE-52: a live version that was taken back or made a prerelease since isn’t shown again', async () => {
+        const answers = { [latestOf('snes')]: status(404) };
+        for (const since of [
+            status(404),
+            outOf('snes', '1.1.0', { prerelease: true }),
+            outOf('snes', '1.0.9'),
+        ]) {
+            const made = await site({ answers: { ...answers, [tagOf('snes', '1.1.0')]: since } });
+            expect(made.has).toEqual({ snes: '0.9.0', ps1: '1.2.0' });
+            expect(made.refusals).toMatchObject([{ id: 'snes', shown: '0.9.0' }]);
+        }
+    });
+
+    it('SITE-52: a game with no builds, which the schema allows, is that plugin’s fault alone', async () => {
+        const [{ builds: _none, ...bare }] = manifestOf('snes', '1.2.0').games;
+        const answer = { ...manifestOf('snes', '1.2.0'), games: [bare] };
+        expect(PluginManifestSchema.safeParse(answer).success).toBe(true);
+        const made = await site({ answers: { [manifestAt('snes', '1.2.0')]: answer } });
+        expect(made.has).toEqual({ snes: '1.1.0', ps1: '1.2.0' });
+        expect(made.why).toMatch(/names a build it doesn't read/);
+    });
+
+    it('SITE-52: so is anything else that reading it throws, and only no answer stops them all', async () => {
+        const reading = (thrown: unknown) => {
+            const { gh } = ghOf({});
+            return pluginsOut({
+                fetch: github({}).fetch,
+                pins: PINS,
+                gh: args => {
+                    if (args[1].includes('snes') && args[1].includes('v1.2.0')) throw thrown;
+                    return gh(args);
+                },
+                mabel: { release: 'v2.6.0', sdk: '0.60.0', brings: [] },
+                live: {
+                    plugins: new Map([['snes', '1.1.0']]),
+                    games: new Map(),
+                    refused: new Map(),
+                },
+            });
+        };
+        const { plugins, refusals } = await reading(new TypeError('a slip of ours'));
+        expect(plugins.map(p => p.version)).toEqual(['1.1.0', '1.2.0']);
+        expect(refusals).toMatchObject([{ id: 'snes', why: 'a slip of ours' }]);
+        await expect(reading(new NoAnswer('GitHub is out'))).rejects.toThrow('snes: GitHub is out');
+    });
+
+    it('SITE-16, SITE-52: with no Ship of Harkinian plugin listed the site has no page of it, and is still made', () => {
+        const kept = readSupport({});
+        expect(Object.keys(sohPages(kept))).toEqual(['shipofharkinian/index.html']);
+        const without = kept.plugins.filter(p => p.id !== 'shipofharkinian');
+        expect(sohPages({ ...kept, plugins: without })).toEqual({});
+    });
+
+    it('SITE-16, SITE-52: a Ship of Harkinian release without one of its two games is refused, for its own page needs both', async () => {
+        const id = 'shipofharkinian';
+        const made = await site({
+            ids: [id, 'ps1'],
+            brings: [],
+            ...releaseOf(id, '1.2.0', [{ gameId: 'ship-of-harkinian', title: 'Ocarina' }]),
+        });
+        expect(made.has).toEqual({ ps1: '1.2.0' });
+        expect(made.why).toBe(`${id}: the support data has no game 2ship2harkinian`);
     });
 
     it.each([
@@ -326,9 +429,16 @@ describe('two plugins that claim one game', () => {
     it('SITE-52: of two new to Mabel, the one the live site has keeps it, and else the first in the lock', async () => {
         const two = merged(also('snes', [['fresh']]), also('ps1', [['fresh']]));
         expect((await site(two)).has).toEqual({ snes: '1.2.0', ps1: '1.1.0' });
-        const live = { [MADE]: { plugins: { snes: '1.1.0', ps1: '1.2.0' } } };
-        const kept = await site(merged(two, { answers: live }));
-        expect(kept.has).toEqual({ snes: '1.1.0', ps1: '1.2.0' });
+        /* ps1's own newer release still has it: nobody can hold that back by naming the game too */
+        for (const ps1 of ['1.1.0', '1.2.0']) {
+            const made = { plugins: { snes: '1.1.0', ps1 }, games: { fresh: 'ps1' } };
+            const kept = await site(merged(two, { answers: { [MADE]: made } }));
+            expect(kept.has).toEqual({ snes: '1.1.0', ps1: '1.2.0' });
+            expect(kept.why).toBe("snes: fresh is ps1's");
+        }
+        /* a plugin that is no longer ours keeps nothing */
+        const gone = { plugins: { snes: '1.1.0', ps1: '1.1.0' }, games: { fresh: 'old' } };
+        expect((await site(merged(two, { answers: { [MADE]: gone } }))).has.snes).toBe('1.2.0');
     });
 
     it('SITE-52: the older release it falls back to is held to the same', async () => {
@@ -346,6 +456,66 @@ describe('two plugins that claim one game', () => {
             remake: 'the-ps1-game-super-nintendo',
             'ps1-game': 'the-ps1-game',
         });
+    });
+
+    const slugs = ({ support }: { support: SupportData }) =>
+        siteGames(support, { readsEmulators: false }).entries.map(e => [e.plugin, e.slug]);
+
+    it('SITE-10, SITE-52: an address Mabel brings stays its game’s, whoever takes the name and wherever it stands', async () => {
+        /* both games are brought, and snes, first in the lock, now calls its own by ps1's name */
+        const named = releaseOf('snes', '1.2.0', [{ gameId: 'snes-game', title: 'The ps1-game' }]);
+        expect(slugs(await site(named))).toEqual([
+            ['snes', 'the-ps1-game-super-nintendo'],
+            ['ps1', 'the-ps1-game'],
+        ]);
+        /* and while ps1's own release has dropped the game */
+        const without = releaseOf('ps1', '1.2.0', [{ gameId: 'ps1-other', title: 'Another' }]);
+        expect(slugs(await site(merged(named, without)))).toEqual([
+            ['snes', 'the-ps1-game-super-nintendo'],
+            ['ps1', 'another'],
+        ]);
+    });
+
+    it('SITE-10, SITE-52: Ship of Harkinian keeps its pages from a game of that name, and on its own console from one of its cartridge’s', async () => {
+        const kept = readSupport({}).plugins;
+        const soh = kept.filter(p => p.id === 'shipofharkinian');
+        const games = soh[0].games.map(({ gameId, title, builds }) => ({ gameId, title, builds }));
+        const cartridge = games.find(g => g.gameId === 'ship-of-harkinian')?.title ?? '';
+        const world = (title: string) =>
+            merged(
+                releaseOf('shipofharkinian', '1.2.0', games),
+                releaseOf('n64', '1.2.0', [{ gameId: 'n64-game', title }]),
+            );
+        const ids = ['n64', 'shipofharkinian'];
+        const brings = [brought('n64'), ...soh];
+        const port = await site({ ...world('Ship of Harkinian'), ids, brings });
+        expect(port.why).toBe('');
+        expect(slugs(port)).toContainEqual(['n64', 'ship-of-harkinian-nintendo-64']);
+        expect(slugs(port)).toContainEqual(['shipofharkinian', 'ship-of-harkinian']);
+        const same = await site({ ...world(cartridge), ids, brings });
+        expect(same.has).toEqual({ n64: '0.9.0', shipofharkinian: '1.2.0' });
+        expect(same.why).toMatch(/^n64: n64-game has the address of shipofharkinian's ship-of-/);
+        /* though the live site has the taker's release already, and not yet the owner's newest */
+        const live = { [MADE]: { plugins: { n64: '1.2.0', shipofharkinian: '1.1.0' } } };
+        const later = await site({
+            ...merged(world(cartridge), { answers: live }),
+            ids,
+            brings,
+        });
+        expect(later.has).toEqual({ n64: '0.9.0', shipofharkinian: '1.2.0' });
+        /* and from the other game of its own plugin, listed before it */
+        const [own] = soh;
+        const renamed = own.games
+            .map(g => (g.gameId === 'ship-of-harkinian' ? g : { ...g, title: 'Ship of Harkinian' }))
+            .sort((x, y) => x.gameId.localeCompare(y.gameId));
+        const support = {
+            release: 'v2.6.0',
+            sdk: '0.60.0',
+            brings: soh,
+            plugins: [{ ...own, games: renamed }],
+        };
+        const { entries } = siteGames(support, { readsEmulators: false });
+        expect(entries.find(e => e.slug === 'ship-of-harkinian')?.system).toBe('PC');
     });
 
     it('SITE-52: one name twice on one console is refused here, before a page is made', async () => {
@@ -426,6 +596,16 @@ describe('looking for a newer one', () => {
         expect((await looks(back)).behind).toHaveLength(1);
     });
 
+    it('SITE-54: a time that hasn’t come yet counts as none, or a refused release would never be tried again', async () => {
+        const made = (at: number) => ({
+            plugins: { ...BOTH, snes: '1.1.0' },
+            refused: { snes: { version: '1.2.0', at } },
+        });
+        expect((await looks(made(NOW))).behind).toEqual([]);
+        for (const at of [NOW + 1, NOW * 2])
+            expect((await looks(made(at))).behind).toEqual([expect.stringMatching(/over a day/)]);
+    });
+
     it('SITE-54: a plugin with no release to have doesn’t stop the look, and is tried once a day too', async () => {
         const gone = { [latestOf('snes')]: status(404) };
         const first = await looks({ plugins: { ...BOTH, snes: '1.1.0' } }, gone);
@@ -439,7 +619,13 @@ describe('looking for a newer one', () => {
 
     it('SITE-54: what a build refuses is what the next look reads, so it isn’t built every hour', async () => {
         const made = await site({ answers: { [manifestAt('snes', '1.2.0')]: {} } });
-        const live = { plugins: made.has, refused: made.support.refused };
+        const live = madeFromOf(made.support);
+        expect(live).toEqual({
+            mabel: 'v2.6.0',
+            plugins: { snes: '1.1.0', ps1: '1.2.0' },
+            games: { 'snes-game': 'snes', 'ps1-game': 'ps1' },
+            refused: { snes: { version: '1.2.0', at: NOW } },
+        });
         expect(await looks(live)).toEqual({ behind: [], refused: ['snes 1.2.0'] });
     });
 });

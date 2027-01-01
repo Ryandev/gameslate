@@ -9,7 +9,7 @@ import { NEEDS_NEXT } from './game-page.mjs';
 import { needsNext } from './reach.mjs';
 import { compareVersions } from './sdk.mjs';
 import { SEEN_HOW } from './support.mjs';
-import { DEMO_PATH, NAME, REPO_URL, SOH_REPO_URL, esc, textPage } from './shell.mjs';
+import { DEMO_PATH, NAME, REPO_URL, SOH_PATH, SOH_REPO_URL, esc, textPage } from './shell.mjs';
 
 /** The game ids of the plugin's two games. */
 export const SOH_GAMES = ['ship-of-harkinian', '2ship2harkinian'];
@@ -71,9 +71,18 @@ const readAgainst = version =>
         ? `<p class="soft" data-read-against>The lists below are from version ${READ_AGAINST} of the plugin. Version ${esc(version)} has come out since.</p>`
         : '';
 
+/** The plugin the page is about: with none listed there is no page. */
+export const SOH_PLUGIN = 'shipofharkinian';
+
+/** The site's file of it, by its path: none when the plugin isn't listed (SITE-52). */
+export const sohPages = support =>
+    support.plugins.some(p => p.id === SOH_PLUGIN)
+        ? { [`${SOH_PATH}index.html`]: renderSohPage(support) }
+        : {};
+
 /** The page. `support` is the plugins' support data. */
 export function renderSohPage(support) {
-    const soh = support.plugins.find(p => p.id === 'shipofharkinian');
+    const soh = support.plugins.find(p => p.id === SOH_PLUGIN);
     if (!soh) throw new Error('the support data has no shipofharkinian plugin');
     const games = SOH_GAMES.map(id => {
         const g = soh.games.find(x => x.gameId === id);

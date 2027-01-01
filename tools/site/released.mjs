@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { notesFile } from '../release-page.mjs';
-import { Misfit, ask, latestVersion, oneLine } from './github.mjs';
+import { Misfit, NoAnswer, ask, latestVersion, oneLine } from './github.mjs';
 import { readMadeFrom } from './made-from.mjs';
 import { pluginsOut } from './plugins-out.mjs';
 import { REPO_URL } from './shell.mjs';
@@ -43,7 +43,7 @@ export function runGh(args, exec = execFileSync) {
             throw new Misfit(`${args[1]} is over ${GH_MAX_BYTES / 1e6} MB`, { cause });
         if (/\(HTTP (?:404|410|451)\)/.test(cause.stderr ?? ''))
             throw new Misfit(`GitHub has no ${args[1]}`, { cause });
-        throw new Error(`GitHub gave no answer for ${args[1]}`, { cause });
+        throw new NoAnswer(`GitHub gave no answer for ${args[1]}`, { cause });
     }
 }
 

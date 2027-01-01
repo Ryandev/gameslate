@@ -27,6 +27,9 @@ export const oneLine = error =>
         .trim()
         .slice(0, SAID_MAX_CHARS);
 
+/** GitHub said nothing of use, which is no plugin's fault: nothing can be published (SITE-52). */
+export class NoAnswer extends Error {}
+
 /* read in pieces, so that an endless answer is stopped and never held whole */
 async function textOf(answer, what) {
     const decoder = new globalThis.TextDecoder();
@@ -57,12 +60,12 @@ export async function ask({ fetch, token, what, url, accept, mayLack = false }) 
         if (answer.ok) text = await textOf(answer, what);
     } catch (cause) {
         if (cause instanceof Misfit) throw cause;
-        throw new Error(`GitHub gave no answer for ${what}`, { cause });
+        throw new NoAnswer(`GitHub gave no answer for ${what}`, { cause });
     }
     if (mayLack && answer.status === 404) return undefined;
     const refusal = `GitHub answered ${answer.status} for ${what}`;
     if (NOT_THERE.includes(answer.status)) throw new Misfit(refusal);
-    if (!answer.ok) throw new Error(refusal);
+    if (!answer.ok) throw new NoAnswer(refusal);
     try {
         return JSON.parse(text);
     } catch (cause) {
@@ -97,19 +100,35 @@ export const latestVersion = async ({ fetch, token, repo, filesOf }) =>
         filesOf,
     );
 
+/** The release of `version` itself, still out: an error for one taken back or made a prerelease since. */
+export async function checkStillOut({ fetch, token, repo, version, filesOf }) {
+    const release = await ask({
+        fetch,
+        token,
+        what: `the release of ${version}`,
+        url: `https://api.github.com/repos/${repo}/releases/tags/v${version}`,
+        accept: 'application/vnd.github+json',
+    });
+    if (versionOut(release, filesOf) !== version)
+        throw new Misfit(`the release of ${version} is another's`);
+}
+
+/** What a plugin's release holds to be one that somebody can install. */
+export const pluginFilesOf = id => version => ['manifest.json', `${id}-${version}.zip`];
+
 /** Each pinned plugin with the version of its newest release in place of the pinned one. A release that is
  * none to have is said in `misfit`, with its version or ''. No answer from GitHub stops them all. */
 export const newestPins = ({ fetch, token, pins }) =>
     Promise.all(
         pins.map(async ({ id, repo }) => {
             try {
-                const filesOf = v => ['manifest.json', `${id}-${v}.zip`];
+                const filesOf = pluginFilesOf(id);
                 return { id, repo, version: await latestVersion({ fetch, token, repo, filesOf }) };
             } catch (cause) {
                 /* Recovered: the site lists this plugin as it was (plugins-out.mjs). */
-                if (cause instanceof Misfit)
-                    return { id, repo, version: cause.version, misfit: cause.message };
-                throw new Error(`${id}: ${cause.message}`, { cause });
+                if (!(cause instanceof NoAnswer))
+                    return { id, repo, version: cause.version ?? '', misfit: cause.message };
+                throw new NoAnswer(`${id}: ${cause.message}`, { cause });
             }
         }),
     );

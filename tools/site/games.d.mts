@@ -41,7 +41,10 @@ export function siteGames(
     count: number;
     today: number;
 };
-export function clashIn(support: SupportData, app: AppReads): [GameEntry, GameEntry] | undefined;
+export function clashIn(
+    support: SupportData,
+    app: AppReads,
+): { first: GameEntry; second: GameEntry; holds: boolean } | undefined;
 export function readOn(entry: Pick<GameEntry, 'windows' | 'proton'>): string;
 export function windowsPcGames(
     support: SupportData,

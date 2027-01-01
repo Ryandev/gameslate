@@ -12,6 +12,15 @@ export class Misfit extends Error {
     constructor(message: string, options?: { version?: string; cause?: unknown });
     version: string;
 }
+export class NoAnswer extends Error {}
+export function pluginFilesOf(id: string): (version: string) => string[];
+export function checkStillOut(options: {
+    fetch: Fetch;
+    token?: string;
+    repo: string;
+    version: string;
+    filesOf: (version: string) => string[];
+}): Promise<void>;
 export function oneLine(error: unknown): string;
 export function ask(options: {
     fetch: Fetch;

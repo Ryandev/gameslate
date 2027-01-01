@@ -15,7 +15,7 @@ const json = file => JSON.parse(fs.readFileSync(path.join(DAEMON, file), 'utf8')
  * own newest release brings its programs with it (SITE-52) */
 const MANIFEST_BUILDS = new Map(
     Object.values(json('install/known-plugins.json').plugins).flatMap(p =>
-        p.manifest.games.flatMap(g => g.builds.map(b => [b.id, b])),
+        p.manifest.games.flatMap(g => (g.builds ?? []).map(b => [b.id, b])),
     ),
 );
 /* the core's own list of the PC programs it reads on Windows */
@@ -273,24 +273,37 @@ function entriesOf(of) {
     return entries;
 }
 
-/* Each page at an address of its own. Of two games of one name, the one the Mabel on offer brings keeps the
- * plain one, and the other's has its console after it; `clash` is two that one console has */
-function addressed(support, app) {
-    const entries = support.plugins.flatMap(p =>
-        p.games.flatMap(g =>
-            entriesOf({ support, plugin: p, game: g, readsEmulators: app.readsEmulators }),
-        ),
-    );
-    const brought = new Set((support.brings ?? []).flatMap(p => p.games.map(g => g.gameId)));
-    const first = entries.filter(e => brought.has(e.gameId));
+/* Each page at an address of its own. An address the Mabel on offer brings is held by the game that has it there,
+ * whatever another plugin's game is called since. Of two games of one name on two consoles, the later has its
+ * console's name after it; `clash` is two that one console has, `holds` whether the first is the address's own */
+function placed(entries, held) {
+    const holds = e => {
+        const own = held.get(e.slug);
+        return own !== undefined && own.gameId === e.gameId && own.system === e.system;
+    };
     const at = new Map();
-    for (const entry of [...first, ...entries.filter(e => !brought.has(e.gameId))]) {
-        const other = at.get(entry.slug);
+    const takenBy = e => {
+        const own = held.get(e.slug);
+        return at.get(e.slug) ?? (own && own.plugin !== e.plugin ? own : undefined);
+    };
+    for (const entry of [...entries.filter(holds), ...entries.filter(e => !holds(e))]) {
+        const other = takenBy(entry);
         if (other && other.system !== entry.system) entry.slug += `-${slugOf(entry.system)}`;
-        if (at.has(entry.slug)) return { entries, clash: [at.get(entry.slug), entry] };
+        const first = takenBy(entry);
+        if (first) return { at, clash: { first, second: entry, holds: holds(first) } };
         at.set(entry.slug, entry);
     }
-    return { entries };
+    return { at };
+}
+
+function addressed(support, { readsEmulators }) {
+    const entriesIn = plugins =>
+        plugins.flatMap(p =>
+            p.games.flatMap(g => entriesOf({ support, plugin: p, game: g, readsEmulators })),
+        );
+    const held = placed(entriesIn(support.brings ?? []), new Map()).at;
+    const entries = entriesIn(support.plugins);
+    return { entries, clash: placed(entries, held).clash };
 }
 
 /** The first two games that can't both have a page, or undefined. */
@@ -306,7 +319,7 @@ export const readOn = ({ windows, proton }) =>
  * them that the Mabel on offer brings (SITE-53). */
 export function siteGames(support, app) {
     const { entries, clash } = addressed(support, app);
-    if (clash) throw new Error(`two games have the address games/${clash[1].slug}/`);
+    if (clash) throw new Error(`two games have the address games/${clash.second.slug}/`);
     const systems = SYSTEMS.map(system => ({
         system,
         entries: entries

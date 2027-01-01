@@ -156,8 +156,9 @@ What comes back is a plugin's: data, read by the sdk's schemas and escaped (SITE
 - **SITE-10** The games' list holds every game of our plugins, each plugin as its own newest published release has it
   (SITE-52), and no other, under the system it runs on,
   most stars first; a port that also reads the cartridge or the disc is under both. The heading counts each game
-  once, those that need the next Mabel too (SITE-53). Two games of one name on two consoles both have a page: the one Mabel
-  brings keeps the plain address, and the other's has its console's name after it. The stars are the sdk's `supportStars`. _(The plugins' newest
+  once, those that need the next Mabel too (SITE-53). Two games of one name on two consoles both have a page. An
+  address the newest Mabel brings stays with the game that has it there, whatever another is called since, and the other's has its
+  console's name after it. The stars are the sdk's `supportStars`. _(The plugins' newest
   releases, not the newest Mabel's: the maintainer, 2027-01-01.)_ How a game was tested is on its own page (SITE-24). _(Until
   2026-12-30 a game no run of which was checked against its screen was left out, which hid 8 games 2.5.0
   brought; the maintainer asked for the list to be brought up to date.)_
@@ -343,12 +344,13 @@ What comes back is a plugin's: data, read by the sdk's schemas and escaped (SITE
   `plugins.lock.json` it asks for that repository's own latest release, in the same way: neither a draft nor a prerelease,
   with its zip and its `manifest.json`, which must fit the sdk's schema and name that plugin and version. Its games are the
   records at that tag, one for each game of the manifest and for no other. When GitHub gives no answer, or Mabel's own release
-  doesn't fit, nothing is published, the reason is in the run, and the old site stays. **One plugin's release that can't be read
-  or doesn't fit never stops the site:** that plugin is listed as the live site last showed it (its version in `made-from.json`,
-  read and checked at its tag in the same way), or else as the newest Mabel brings it, or else not at all. The run says which
-  plugin and why. A game id belongs to the plugin the newest Mabel brings it from, and otherwise to the one the live site has it from, or
-  the first in the lock: a release of another that claims it doesn't fit, nor does one with a second game of one name on one
-  console. _(the plugins' own releases: the maintainer, 2027-01-01; one plugin never stops the site: the lead's
+  doesn't fit, nothing is published, the reason is in the run, and the old site stays. **One plugin's release never stops the site,** whatever goes wrong in
+  reading it or making its pages: that plugin is listed as the live site last showed it (its version in `made-from.json`, if that
+  release is still out, neither a draft nor a prerelease, read and checked in the same way), or else as the newest Mabel brings it, or else not at all. The run says which
+  plugin and why. A game id belongs to the plugin the newest Mabel brings it from, and
+  otherwise to the one the live site has it from (`made-from.json`), at whatever version, and one new to both to the first in the
+  lock: a release of another that claims it doesn't fit, nor does one whose game has the name of another on the same console
+  (SITE-10). The Ship of Harkinian page needs both of its plugin's games, and isn't made when that plugin isn't listed. _(the plugins' own releases: the maintainer, 2027-01-01; one plugin never stops the site: the lead's
   ruling, 2027-01-01)_ What GitHub answers is neither used nor shown before it is known to be a version. A build for publishing that
   wasn't handed the release fails; any other, a pull request's or a local one, takes `support.json`'s games and says so. When a
   release's own run has passed, the site is published again by itself, from `main`'s code; the Release workflow's
@@ -365,8 +367,8 @@ What comes back is a plugin's: data, read by the sdk's schemas and escaped (SITE
   does and the line isn't set. The same rule holds the PC games named as read on Windows, and the versions on the Ship of Harkinian
   page. _(the maintainer, 2027-01-01)_
 - **SITE-54** The site follows the plugins by itself. It states what it was made from in `made-from.json`: the version of
-  Mabel and of each plugin, and each newest release it refused, with when (SITE-52). A refused one is left alone until the plugin
-  has a newer one or a day has passed. Once an hour `.github/workflows/site-follow.yml` compares that with each plugin's newest
+  Mabel and of each plugin, which plugin each game is, and each newest release it refused, with when (SITE-52). A refused one is left
+  alone until the plugin has a newer one or a day has passed; a time that hasn't come yet counts as long ago. Once an hour `.github/workflows/site-follow.yml` compares that with each plugin's newest
   release, and only where they differ starts the site's own workflow, on `main`; each of that workflow's jobs has a time limit. It starts none while one of `main`'s runs waits or is going (a fork's pull request from a branch called `main` is none), so it
   takes no deploy's place, and it looks again the next hour. It uses the run's own token: reading, but for one job that may start a workflow and runs none
   of our code. `yarn release-plugins` starts it at once (RELPLUG-12). _(the maintainer, 2027-01-01)_
