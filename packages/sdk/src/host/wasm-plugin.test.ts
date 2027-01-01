@@ -131,7 +131,7 @@ beforeAll(async () => {
 }, 60_000);
 
 /** A copy of the built plugin with `change` applied, and the core's verdict on it. It loads in
- * the sandbox with room: its 3 s load budget ran out in a loaded full check (2026-12-16,
+ * the sandbox with room: its load budget, 3 s then, ran out in a loaded full check (2026-12-16,
  * "loading: interrupted"). */
 function inspectChanged(change: (dir: string) => void): string | null {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-wasm-changed-'));

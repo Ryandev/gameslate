@@ -368,10 +368,10 @@ much". Only one game is played at a time.
     (21 games) was the heaviest step of any plugin on 2027-01-01: 0.6 s of work on the gaming PC and 1.1 with every core taken; 1.8 on a laptop
     at a load of 13, and up to 2.5. A PC half as fast as that laptop would have refused all 21 games at every start, and no player could
     get past it. What a plugin may cost is held by `validate`, in steps and letters that are the same on every PC (TEMPLATE-34).
-  - **What it costs:** code that never ends holds Mabel for 8 seconds of work, not 3, or 16 when it only ends the first step. An open
-    of it is tried 7 times in the first hour and 4 in each after (PLUGINLOAD-37), so about 56 seconds and then 32, not 21 and 12; a plugin
-    restarted in a game (REPORTS-55), at most 8 times in an hour, so 64 seconds, not 24. Code the engine can't
-    interrupt costs what it did: 15.5 seconds each time.
+  - **What it costs:** code that never ends holds Mabel for 8 seconds of work, not 3, or nearly 16 when it ends the first step
+    just in time and hangs in the second. An open of it is tried 7 times in the first hour and 4 in each after (PLUGINLOAD-37): about 56 seconds
+    and then 32 when it hangs in the first step, 112 and 64 when in the second (with 3: 21 and 12, 42 and 24). A plugin restarted in a game
+    (REPORTS-55), at most 8 times in an hour: 64 or 128 seconds. Code the engine can't interrupt costs what it did: 15.5 seconds each time.
   - Code the engine can interrupt is stopped after 8 seconds of work. Code it can't is stopped by the 15 seconds,
     at 15.5, for only they can stop it: each such plugin adds that to a start, once, since the rest of it isn't run.
   - **Mabel answers no page until every plugin is loaded** as it starts; while plugins are loaded again, it answers
