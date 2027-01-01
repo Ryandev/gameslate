@@ -10,7 +10,7 @@ import {
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import { readRequestBody } from '../config/boundaries.js';
 import type { Route } from '../http/routes.js';
-import type { Updater } from './updater.js';
+import type { SettingsUpdater } from './settings-updater.js';
 
 /*
  * Settings → Updates (docs/specs/updates.md, UPDATES-18), from Mabel's own page only (the
@@ -20,9 +20,9 @@ import type { Updater } from './updater.js';
  *   POST /api/updates/check    {}                  Check now: Mabel and the plugins, once each
  *   POST /api/updates/install  {}                  Install now
  *   POST /api/updates/accept   { manifestSha256 }  yes to what that release's plugins ask for
- * None takes a URL, a path, a version or text. Outside the tester's build there is no updater:
- * the GET says so, install and accept are refused, and the switch and Check now reach the plugins
- * alone.
+ * None takes a URL, a path, a version or text. An install that can't update itself (start-updates.ts) has
+ * no updater: the GET says so, install and accept are refused, and the switch and Check now reach the
+ * plugins alone.
  */
 
 const MAX_BODY_CHARS = 200;
@@ -40,12 +40,14 @@ export interface PluginUpdates {
 }
 
 /** what a route's action may touch: either part can be missing */
-type Parts = { updater: Updater | null; plugins: PluginUpdates | null };
+type Parts = { updater: SettingsUpdater | null; plugins: PluginUpdates | null };
 
 type Action<T> = {
     schema: z.ZodType<T, z.ZodTypeDef, unknown>;
     /** an action on Mabel's own updater only: refused where there is none */
     needsUpdater: boolean;
+    /** what the page is told when the action couldn't start: a full disk, say */
+    failed: string;
     run: (parts: Parts, body: T) => void | Promise<void>;
 };
 
@@ -53,11 +55,14 @@ export class UpdateRoutes {
     /** set by whatever wires the plugins' timers, which needs the installer first */
     plugins: PluginUpdates | null = null;
 
-    constructor(private readonly updater: Updater | null) {}
+    constructor(private readonly updater: SettingsUpdater | null) {}
 
-    /** The updater's saved answer, for the plugins' switch to fall back on when it has none. */
+    /** Mabel's own switch, for the plugins' to go by (install/update-switch.ts); null where there is none: no
+     * updater, or no key. A record that can't be read turns nothing on, so it counts as off. */
     updaterOn(): boolean | null {
-        return this.updater ? this.updater.view().on : null;
+        const view = this.updater?.view();
+        if (view === undefined || view.status.kind === 'no-key') return null;
+        return view.status.kind === 'state-unreadable' ? false : view.on;
     }
 
     /** What GET /api/updates answers. */
@@ -97,6 +102,7 @@ export class UpdateRoutes {
             post('/api/updates/switch', {
                 schema: UpdateSwitchBodySchema,
                 needsUpdater: false,
+                failed: "the switch couldn't be saved",
                 run: ({ updater, plugins }, b) => {
                     /* both answers are saved each time, on as well as off, so nothing decides the
                      * other by what it found saved or by default. Mabel's goes first: it can fail
@@ -118,6 +124,7 @@ export class UpdateRoutes {
             post('/api/updates/check', {
                 schema: EmptyBodySchema,
                 needsUpdater: false,
+                failed: "the check couldn't start",
                 run: ({ updater, plugins }) => {
                     const asked: Array<Promise<void>> = [];
                     if (plugins) asked.push(plugins.checkNow());
@@ -128,11 +135,13 @@ export class UpdateRoutes {
             post('/api/updates/install', {
                 schema: EmptyBodySchema,
                 needsUpdater: true,
+                failed: "the install couldn't be asked for",
                 run: ({ updater }) => updater?.installNow(),
             }),
             post('/api/updates/accept', {
                 schema: UpdateAcceptBodySchema,
                 needsUpdater: true,
+                failed: "the yes couldn't be taken",
                 run: ({ updater }, b) => updater?.accept(b.manifestSha256),
             }),
         ];
@@ -178,10 +187,10 @@ export class UpdateRoutes {
                 try {
                     started = action.run({ updater, plugins }, checked.data);
                 } catch (e) {
-                    /* Reported: the switch's record, or the staged build it removes, couldn't be written:
-                     * said in the window */
+                    /* Reported: the switch's record, the staged build it removes, or Linux' request
+                     * (LINUXINSTALL-66) couldn't be written: said in the window */
                     console.error('[updates]', e);
-                    return reply(500, { error: "the switch couldn't be saved" });
+                    return reply(500, { error: action.failed });
                 }
                 if (started) started.catch((e: unknown) => console.error('[updates]', e));
                 reply(200, this.view());

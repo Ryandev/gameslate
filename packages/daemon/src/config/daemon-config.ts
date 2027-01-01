@@ -68,6 +68,19 @@ export function savedPluginUpdateChecksAt(configDir: string): boolean | undefine
         .checkForPluginUpdates;
 }
 
+/** What Mabel's own switch is while nobody has saved it: off where the plugins' was turned off, as on an
+ * install that had no updater of its own yet, or where the install said so (LINUXINSTALL-73, UPDATES-08). */
+export function mabelUpdatesStartOn(from: PluginUpdateSwitch): boolean {
+    try {
+        if (savedPluginUpdateChecksAt(from.configDir) === false) return false;
+    } catch (e) {
+        /* Reported: whether they were turned off isn't known, which never turns updates on */
+        console.error("[updates] the plugins' update switch can't be read:", e);
+        return false;
+    }
+    return updatesStartOn(from.updatesStartOffFile);
+}
+
 /** Saves the plugins' switch in config.json beside the rest, on as well as off: a saved answer
  * always wins over what a fresh install would choose. Throws when it can't. */
 export function savePluginUpdateChecks(configDir: string, on: boolean): void {
