@@ -5,6 +5,7 @@ export interface ReleaseNotes {
     lessons?: string;
     sections: { name: string; bullets: string[] }[];
     leftOut: { names: string[]; why: string }[];
+    notRun: { names: string[]; why: string }[];
 }
 /** What a release changed, as the notes are held to it. */
 export interface ReleaseFacts {

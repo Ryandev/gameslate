@@ -221,7 +221,10 @@ export const nextPack: GamePack = {
 
     it('runs support in its check, and support is in the release too', () => {
         const dir = scaffold();
-        expect(scripts(dir)['check:run']).toMatch(/&& yarn support$/);
+        /* the tests run through the tool that records the gated ones, and it ends the check (RELPAGE-17) */
+        expect(scripts(dir)['check:run']).toMatch(
+            /&& node tools\/gated-tests\.mjs run && .*&& yarn support && node tools\/gated-tests\.mjs report$/,
+        );
         expect(scripts(dir).support).toBe('mabel-plugin support plugin --built dist/demo');
         const release = fs.readFileSync(path.join(dir, '.github/workflows/release.yml'), 'utf8');
         expect(release).toContain('- run: yarn run check');

@@ -75,6 +75,10 @@ export const CORE_COPIES = [
     ['tools/release-page.mjs', 'tools/release-page.mjs'],
     ['tools/release-page.d.mts', 'tools/release-page.d.mts'],
     ['plugin/release-page.test.ts', 'tests/release-page.test.ts'],
+    /* and what it asks of the disc and cartridge tests: a record that they ran (RELPAGE-17, 18) */
+    ['tools/gated-tests.mjs', 'tools/gated-tests.mjs'],
+    ['tools/gated-tests.d.mts', 'tools/gated-tests.d.mts'],
+    ['plugin/gated-tests.test.ts', 'tests/gated-tests.test.ts'],
     /* a shared_save label names its save (TEMPLATE-23); the template's own file, for the core has no such game */
     [
         'plugin/verification-evidence.test.ts',

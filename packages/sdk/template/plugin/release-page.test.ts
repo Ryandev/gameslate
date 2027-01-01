@@ -130,6 +130,7 @@ describe("a release's notes", () => {
             doFirst: 'Build the maps again.',
             sections: [{ name: 'A: B', bullets: ['One line.', 'Two.'] }],
             leftOut: [{ names: ['plugin/x.ts', 'c-d'], why: "it's a rename: no more" }],
+            notRun: [],
             lessons: 'tests.md',
         });
         expect(() => parseNotes('Doors\n')).toThrow(/start with "# /);
@@ -624,7 +625,7 @@ feat(red): doors (RED-01)
         };
         /* the word checks are handed the text directly: only the length may be said of it */
         const problems = notesProblems(
-            { title: 'T', sections: [{ name: 'Alpha', bullets: [long] }], leftOut: [] },
+            { title: 'T', sections: [{ name: 'Alpha', bullets: [long] }], leftOut: [], notRun: [] },
             facts,
         );
         expect(problems).toHaveLength(1);
