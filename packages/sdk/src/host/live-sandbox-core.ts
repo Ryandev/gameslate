@@ -32,6 +32,7 @@ import {
     monotonicMs,
     PluginFault,
     QuickJsGuest,
+    type CallBudget,
     type HostFunction,
 } from './quickjs-guest-core.js';
 import { PluginLimits, READ_WINDOW_MS } from './plugin-limits.js';
@@ -70,6 +71,8 @@ export class PluginSandbox {
     private readonly limits: PluginLimits;
     private readonly log: (line: string) => void;
     private readonly now: () => number;
+    /* given to each guest only when this sandbox was given one: on real time a load is watched */
+    private readonly ownClock: { now?: () => number };
     private readonly wasm: readonly WasmFile[];
     private readonly memories = new Map<number, GameMemory>();
     private readonly sessionGames = new Map<
@@ -123,6 +126,7 @@ export class PluginSandbox {
         this.log = opts.log;
         this.onProblem = opts.onProblem ?? (() => undefined);
         this.now = opts.now ?? monotonicMs;
+        this.ownClock = opts.now ? { now: opts.now } : {};
         this.limits = opts.limits ?? new PluginLimits();
         this.wasm = opts.wasm ?? [];
         this.callMs = opts.callMs ?? SANDBOX_LIMITS.callMs;
@@ -147,7 +151,7 @@ export class PluginSandbox {
                 maxReadBytes: SANDBOX_LIMITS.maxReadBytes,
             },
             log,
-            now: this.now,
+            ...this.ownClock,
         });
     }
 
@@ -205,7 +209,7 @@ export class PluginSandbox {
     /** What `describe` said, as text: a reopen compares its hash with the load's (PLUGINLOAD-23). */
     describeText(): string {
         /* once, as the plugin loads, and it grows with the games in it: the load's budget (REPORTS-57) */
-        const raw = this.call('describe', [], {}, SANDBOX_LIMITS.loadMs);
+        const raw = this.call('describe', [], {}, 'load');
         guard(typeof raw === 'string', `${this.name}: describe() returned no text`);
         return raw;
     }
@@ -233,12 +237,12 @@ export class PluginSandbox {
         fn: ProblemContext['call'],
         args: ReadonlyArray<string | number>,
         served: Omit<ProblemContext, 'call'> = {},
-        budgetMs: number = this.callMs,
+        budget: CallBudget = this.callMs,
     ): unknown {
         const at: ProblemContext = { ...served, call: fn };
         let result: unknown;
         try {
-            result = this.guest.call(fn, args, budgetMs);
+            result = this.guest.call(fn, args, budget);
         } catch (e) {
             if (e instanceof PluginFault) this.record(e, at);
             throw e;

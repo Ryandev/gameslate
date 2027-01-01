@@ -222,8 +222,8 @@ much". Only one game is played at a time.
   declined) waits the same time, counted from the last ask for it. The time is on the monotonic clock
   (`monotonicMs`, testing.md "Time under load"; never `Date.now`) and read from one place. Why 30 s: a
   game that exits and starts again, and a reader's dropped attach that comes back, are inside it, and
-  nothing else keeps an engine. Not built: no install check holds a sandbox (PLUGINLOAD-16 is step 5; the
-  check frees its own at once). Held by: `engine-opener.test.ts`, on an injected clock, a plugin with an
+  nothing else keeps an engine. No install check holds a sandbox: it frees its own at once
+  (PLUGINLOAD-16). Held by: `engine-opener.test.ts`, on an injected clock, a plugin with an
   attached session for ten times the time stays open; the session ending starts the time; a new session
   at one millisecond short of the time keeps the same sandbox; a held wrapped game stays open until it
   is let go; `plugin-open-daemon.test.ts`, the daemon holds a wrapped game's plugin while it streams and
@@ -270,8 +270,13 @@ much". Only one game is played at a time.
   the module, its runtime, the memory object and anything that points at them (the views cache, the
   plugin's source objects handed to readers). The opener (`engine-opener.ts`) makes the engine; the
   loader's sources route their sessions to it (`LoadOptions.route`), so a session never runs in the
-  load's own sandbox, which still serves the packs and views until step 3 and still shares its one
-  engine. Held by: `engine-opener.test.ts`, two open sandboxes whose `getWasmMemory()` are different
+  load's own sandbox, which still serves the packs and views until step 3. **The loader makes one for each
+  plugin too**, and lets go of it when the plugin is replaced or removed; the asset code is asked its games in
+  another, which goes at once, since an engine never shrinks. Measured (2027-01-01, the 14 released plugins, all
+  loaded, after a collection): 552 MB resident with one shared engine, 637 MB with one each, and 774 MB had the asset
+  code stayed in the same one. A launch wrapper gives each update it takes an engine of its own.
+  Held by: `load-engines.test.ts`, which holds each engine's memory only weakly;
+  `by-game-load.test.ts`, a wrapper's second update waits for its engine; `engine-opener.test.ts`, two open sandboxes whose `getWasmMemory()` are different
   objects, and an open after a close a third; `loader.test.ts`, with a route a loaded source makes its
   sessions through it; the test of PLUGINLOAD-13 (it fails with a shared engine).
 - **PLUGINLOAD-15** What the sandbox library gives, as I read it in `quickjs-emscripten-core`'s
@@ -292,13 +297,18 @@ much". Only one game is played at a time.
   The engine's own limit refuses only a single piece that is too large, and too many pieces. So a load's time limit holds as well while it fills its memory,
   which it did for many seconds before. The fault is `over-memory`, also where no room is left for the engine to make its error.
   Held by: `guest-growth.test.ts` (long strings, byte arrays, small objects; the next guest of the same engine; an open game's smaller share). _(the lead, 2027-01-01)_
-- _PLUGINLOAD-16 (not built) The second engine the installer loads is made only when an install check
-  runs, and freed after it. Read: the install path loads its own (`cli/cli.ts:258`, passed to
-  `inspectGamesForInstall`, `plugins/install-check.ts:22`) beside the loader's. Each check opens its
-  plugin with an engine of its own and drops it (PLUGINLOAD-14), so the daemon holds no empty engine
-  between installs, and no engine is held for the installer: `loadQuickJs` is called by the opener only.
-  Held by: a started bundle with no install running has no engine other than those of open plugins
-  (count of `loadQuickJs` calls minus frees is the open count)._
+- **PLUGINLOAD-16** The installer's engine is made when an install check runs and let go after it,
+  whatever the check found, so none is held between installs; a collection is asked for then
+  (PLUGINLOAD-13). Held by: `load-engines.test.ts`, a plugin that can run and one that throws.
+- **PLUGINLOAD-26** **The time limit of a load holds whatever the code does.** A plugin that hasn't ended
+  half a second past its 3 seconds as it is loaded, described, opened for a game or checked by the installer (10
+  seconds for its asset code) is stopped from outside its engine, and nothing runs in that engine again.
+  - **Mabel starts**, now and at the next start: the plugin is refused with the reason a slow one has always
+    had, which Settings shows, and every other plugin loads, before it and after.
+  - **Asset code** is asked its games within its load's 10 seconds, not a build's 10 minutes.
+  - **On a clock a test gives**, nothing is watched: the watch knows only real time.
+  - Held by: `hanging-plugin.test.ts` (the loader, twice; the opener; the install check) and `load-watch.test.ts`.
+    _(the lead, 2027-01-01)_
 
 ## Limits (7)
 
@@ -409,7 +419,7 @@ Smallest first; each a PR of its own, each with its test, and each leaves `main`
 4. **GAMECODE step 6, straight after step 3, PlayStation first** (plugin-games.md): a game is the unit
    that loads, not a plugin, because the maintainer's word is "one game", not "one plugin". "A plugin's
    sandbox" in this file then reads "a game's".
-5. **The installer's engine** (PLUGINLOAD-16).
+5. **The installer's engine** (PLUGINLOAD-16; built 2027-01-01).
 6. **The limit and the check** (PLUGINLOAD-17, 18, 20, 24), with the figure of one game loaded; the
    figure for "no game" is set only once steps 1 to 3 are measured.
 

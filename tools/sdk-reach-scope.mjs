@@ -32,6 +32,7 @@ export const HOST_FILES_REACHED = [
     'guest-growth',
     'live-sandbox-core',
     'checked-state',
+    'load-watch',
     'log-line',
     'null-position',
     'plugin-limits',

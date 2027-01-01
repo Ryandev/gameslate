@@ -105,7 +105,13 @@ export interface InspectOptions {
     onProblem?: (record: ProblemRecord, said: string | undefined, call: SandboxCall) => void;
     /** what the plugin may spend, kept by whoever opens it again and again (PLUGINLOAD-21) */
     limits?: PluginLimits;
+    /** an engine for the look at the asset code, which the caller drops after: what that code fills
+     * isn't kept for as long as the plugin is loaded. With none, the live code's. */
+    assetEngine?: QuickJSWASMModule;
 }
+
+const assetEngineOf = (quickJs: QuickJSWASMModule, opts: InspectOptions) =>
+    opts.assetEngine ?? quickJs;
 
 function loadLive(
     quickJs: QuickJSWASMModule,
@@ -219,7 +225,7 @@ export function inspectPlugin(
     if (typeof loadedLive === 'string') return loadedLive;
     let assets: ReturnType<typeof loadAssets>;
     try {
-        assets = loadAssets(quickJs, manifest, {
+        assets = loadAssets(assetEngineOf(quickJs, opts), manifest, {
             code: assetBytes === null ? null : textOf(assetBytes),
             wasm,
             log: opts.log,
@@ -275,7 +281,7 @@ export function inspectByGame(
     const problem = undeclaredBuilds(manifest, facts) ?? factsProblem(facts);
     if (problem) return `its manifest's facts: ${problem}`;
     const clock = opts.now ? { now: opts.now } : {};
-    const assets = loadAssets(quickJs, manifest, {
+    const assets = loadAssets(assetEngineOf(quickJs, opts), manifest, {
         code: assetBytes === null ? null : textOf(assetBytes),
         wasm,
         log: opts.log,

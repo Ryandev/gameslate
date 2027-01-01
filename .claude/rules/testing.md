@@ -183,6 +183,7 @@ test can pass here and fail there. Why: from 2026-12-12 08:20 to 12-13 15:35 the
 on 53 pushes in a row (a child vitest's colour codes broke an assertion) and nobody looked.
 
 `vitest` checks no types: run `yarn typecheck` before a check on the PC, or a missing import costs a whole round (2026-12-31).
+A new file in `packages/sdk/src/host` takes `tests/sdk-reach-lint.test.ts` here first (2027-01-01).
 A targeted run for a web change takes `tests/no-outbound-requests.test.ts` and
 `tests/spec-trace.test.ts` too: a new request or a criterion fails only there (#871, 2026-12-28).
 
@@ -236,6 +237,9 @@ see if the code were wrong.
   picture to zoom in any demo game and passed; the first time it met one it crashed in WebKit, which refuses
   `new Touch`, and stopped the night's deploy (#841, 2026-12-27). A PR that adds or touches a `ui-check-*`
   gives its exit code from a run that reached it, in both engines.
+- **A limit is tried on the very thing it limits,** and its test accepts only that limit's own answer. One filled
+  the memory and passed for months, because it took "interrupted" as well as "out of memory": the memory limit
+  never answered (2027-01-01).
 - **A failure simulated through a switch isn't the failure.** Also break the real `catch` and see a test fail
   (#849, 2026-12-27).
 - **A layout test uses the real positions and the drawn sizes.** Four gates at made-up places all got names;

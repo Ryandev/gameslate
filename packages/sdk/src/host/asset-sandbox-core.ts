@@ -228,7 +228,8 @@ export class AssetSandbox {
     }
 
     games(): string[] {
-        const games = this.guest.call('games', []);
+        /* asked as the plugin loads, on the daemon's thread: the load's time, not a build's */
+        const games = this.guest.call('games', [], 'load');
         guard(
             Array.isArray(games) && games.every(g => typeof g === 'string'),
             `${this.name}: games() returned no list of ids`,

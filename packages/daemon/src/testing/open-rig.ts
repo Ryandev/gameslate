@@ -78,6 +78,8 @@ export function writeRigPlugin(
         code?: RigCode;
         /** WebAssembly modules beside the code, by file name */
         wasm?: Record<string, Uint8Array>;
+        /** the asset code, as a script */
+        assets?: string;
     } = {},
 ): string {
     const id = opts.id ?? 'demo';
@@ -93,6 +95,9 @@ export function writeRigPlugin(
         sdkApi: SDK_API,
         testedWith: ['9.9.9'],
         code: { file: 'live.js', sha256: sha(live) },
+        ...(opts.assets === undefined
+            ? {}
+            : { assets: { file: 'assets.js', sha256: sha(opts.assets) } }),
         ...(opts.wasm
             ? {
                   wasm: Object.entries(opts.wasm).map(([file, bytes]) => ({
@@ -103,6 +108,7 @@ export function writeRigPlugin(
             : {}),
         games: [{ id: game, title: game, builds: [] }],
     };
+    if (opts.assets !== undefined) fs.writeFileSync(path.join(dir, 'assets.js'), opts.assets);
     for (const [file, bytes] of Object.entries(opts.wasm ?? {}))
         fs.writeFileSync(path.join(dir, file), bytes);
     fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));

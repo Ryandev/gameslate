@@ -12,6 +12,7 @@ import {
     type PluginFaultKind,
 } from '../problems.js';
 import { GuestGrowth } from './guest-growth.js';
+import { engineStopped, watchLoad } from './load-watch.js';
 import { WasmInstances, type WasmSetup } from './wasm-core.js';
 import { guard } from '../guard.js';
 
@@ -30,6 +31,9 @@ export interface GuestLimits {
     callMs: number;
 }
 
+/** A call's time: milliseconds, or the load's, for a call that belongs to it. */
+export type CallBudget = number | 'load';
+
 export type HostFunction = (...args: QuickJSHandle[]) => QuickJSHandle | void;
 
 /* Budgets are kept on a monotonic clock: WSL and NTP step the wall clock, and a step
@@ -38,6 +42,8 @@ export const monotonicMs = (): number => performance.now();
 export const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 const CORRUPTED_GUESTS: QuickJsGuest[] = [];
+
+const ENGINE_STOPPED = 'its engine was stopped halfway through other code of the plugin';
 
 /**
  * A guest call that failed, as the core classified it (docs/specs/reports.md, REPORTS-10): the
@@ -141,7 +147,7 @@ export class QuickJsGuest {
     private corrupted = false;
 
     constructor(
-        quickJs: QuickJSWASMModule,
+        private readonly quickJs: QuickJSWASMModule,
         private readonly opts: {
             name: string;
             code: string;
@@ -154,10 +160,13 @@ export class QuickJsGuest {
             /** the plugin's WebAssembly modules and what they may import */
             wasm?: WasmSetup;
             log: (line: string) => void;
-            /** the clock the budgets are kept by (milliseconds, monotonic by default); a test passes its own */
+            /** the clock the budgets are kept by (milliseconds, monotonic by default); a test passes its
+             * own, and then no load is watched from outside: the watchdog knows only real time */
             now?: () => number;
         },
     ) {
+        if (engineStopped(quickJs))
+            throw new PluginFault(`${opts.name}: ${ENGINE_STOPPED}`, 'over-time');
         this.now = opts.now ?? monotonicMs;
         this.growth = new GuestGrowth(quickJs.getWasmMemory(), opts.limits.memoryBytes);
         this.runtime = quickJs.newRuntime();
@@ -172,15 +181,19 @@ export class QuickJsGuest {
         try {
             for (const [global, fns] of Object.entries(opts.host)) this.install(global, fns);
             if (opts.wasm) this.install('__gsWasm', this.wasmFunctions(opts.wasm));
-            this.withBudget(opts.limits.loadMs, () => {
-                const loaded = this.vm.evalCode(opts.code, `${opts.name}/${opts.file}`);
-                if (loaded.error) throw this.guestError('loading', loaded.error);
-                loaded.value.dispose();
-            });
+            this.withBudget(opts.limits.loadMs, () =>
+                this.watched('loading', () => {
+                    const loaded = this.vm.evalCode(opts.code, `${opts.name}/${opts.file}`);
+                    if (loaded.error) throw this.guestError('loading', loaded.error);
+                    loaded.value.dispose();
+                }),
+            );
         } catch (e) {
-            this.disposeEngineError();
-            this.vm.dispose();
-            this.runtime.dispose();
+            if (!engineStopped(quickJs)) {
+                this.disposeEngineError();
+                this.vm.dispose();
+                this.runtime.dispose();
+            }
             throw e;
         }
         this.api = this.vm.getProp(this.vm.global, opts.apiGlobal);
@@ -192,15 +205,16 @@ export class QuickJsGuest {
 
     /** Calls a guest function within the budget; its JSON-able result, dumped to the host. A
      * failure throws a `PluginFault`; a call after the guest was switched off, `SwitchedOffError`.
-     * `budgetMs` is the call's own budget where it isn't a live poll's (`describe` at load). */
+     * `budget` is `'load'` for a call that belongs to the load (`describe`): it has the load's time,
+     * and is stopped from outside past it. */
     call(
         fn: string,
         args: ReadonlyArray<string | number>,
-        budgetMs = this.opts.limits.callMs,
+        budget: CallBudget = this.opts.limits.callMs,
     ): unknown {
-        if (this.disabled) {
-            throw new SwitchedOffError(`${this.opts.name} is switched off: ${this.disabled}`);
-        }
+        const isLoad = budget === 'load';
+        const budgetMs = isLoad ? this.opts.limits.loadMs : budget;
+        this.refuseIfOff();
         this.interruptFired = false;
         this.refusedHook = null;
         this.disabledKind = null;
@@ -208,7 +222,8 @@ export class QuickJsGuest {
         const started = this.now();
         let result: unknown;
         try {
-            result = this.withBudget(budgetMs, () => this.callGuest(fn, args));
+            const run = () => this.callGuest(fn, args);
+            result = this.withBudget(budgetMs, isLoad ? () => this.watched(fn, run) : run);
         } catch (e) {
             const caught = e instanceof PluginFault ? e : this.hostFault(e);
             const slow = this.slowCall(fn, started, budgetMs);
@@ -236,6 +251,13 @@ export class QuickJsGuest {
         if (slow !== null && !this.disabled) this.disable(slow, 'over-time');
         this.callEnded(started);
         return result;
+    }
+
+    private refuseIfOff(): void {
+        /* another file of the plugin was stopped in this engine */
+        if (engineStopped(this.quickJs)) this.disable(ENGINE_STOPPED, 'over-time');
+        if (this.disabled)
+            throw new SwitchedOffError(`${this.opts.name} is switched off: ${this.disabled}`);
     }
 
     /* a limit broken during a call leaves the call running: what it held is known at its end */
@@ -273,6 +295,8 @@ export class QuickJsGuest {
     }
 
     dispose(): void {
+        /* not freed and not kept: the whole engine goes once nothing refers to it */
+        if (engineStopped(this.quickJs)) return;
         if (this.corrupted) {
             /* never freed (see `corrupted`); kept referenced so the library's finaliser doesn't
              * free it either. Its memory goes with the thread or process. */
@@ -377,8 +401,18 @@ export class QuickJsGuest {
         try {
             return this.growth.during(run);
         } finally {
-            this.runtime.removeInterruptHandler();
+            if (!engineStopped(this.quickJs)) this.runtime.removeInterruptHandler();
         }
+    }
+
+    /* `run`, a part of the load, ended from outside once it is past its time and the grace. Inside
+     * `growth.during`: code stopped this way runs no `finally` of its own. */
+    private watched<T>(what: string, run: () => T): T {
+        if (this.opts.now) return run();
+        /* the words of a load the engine interrupted */
+        const stopped = () =>
+            new PluginFault(`${this.opts.name}: ${what}: interrupted`, 'over-time');
+        return watchLoad(this.quickJs, this.opts.limits.loadMs, run, stopped);
     }
 
     private guestError(what: string, error: QuickJSHandle): PluginFault {

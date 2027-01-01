@@ -191,6 +191,17 @@ export function loadSafely(
     }
 }
 
+/* An engine for each plugin: one stopped halfway is no use to the next (PLUGINLOAD-26), and its memory
+ * goes when its plugin does (PLUGINLOAD-14). The asset code is only asked its games here, in an engine
+ * that goes at once: an engine never shrinks, and it fills far more than the live code. */
+async function loadInOwnEngine(
+    candidate: Candidate,
+    opts: LoadOptions,
+): Promise<InspectedPlugin | string> {
+    const assetEngine = candidate.manifest.assets ? { assetEngine: await loadQuickJs() } : {};
+    return loadSafely(await loadQuickJs(), candidate, { ...opts, ...assetEngine });
+}
+
 /** `candidate`'s part of an earlier load, if its folder and manifest are unchanged. */
 function reusable(previous: LoadedPlugins | undefined, candidate: Candidate): LoadedPlugins | null {
     const same = previous?.plugins.find(
@@ -350,8 +361,6 @@ export async function loadPlugins(
     out.refused = refused;
     out.hidden = found.filter(c => opts.isHidden?.(c) ?? false);
     const candidates = found.filter(c => !out.hidden.includes(c));
-    if (candidates.length === 0) return out;
-    const quickJs = await loadQuickJs();
     for (const candidate of candidates) {
         const { manifest } = candidate;
         const refusal =
@@ -361,7 +370,7 @@ export async function loadPlugins(
             addLoaded(out, kept);
             continue;
         }
-        const loaded = refusal ?? loadSafely(quickJs, candidate, opts);
+        const loaded = refusal ?? (await loadInOwnEngine(candidate, opts));
         if (typeof loaded === 'string') {
             opts.log(`[plugins] refused ${manifest.id} ${manifest.version}: ${loaded}`);
             out.refused.push({ name: manifest.id, version: manifest.version, reason: loaded });

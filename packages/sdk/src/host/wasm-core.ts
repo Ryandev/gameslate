@@ -200,7 +200,8 @@ export class WasmTimeout extends Error {
     readonly code = TIMEOUT_CODE;
 }
 
-const isWasmTimeout = (e: unknown): boolean =>
+/** Whether `e` is the watchdog's: what it ran was stopped halfway. */
+export const isWasmTimeout = (e: unknown): boolean =>
     typeof e === 'object' && e !== null && 'code' in e && e.code === TIMEOUT_CODE;
 
 /**
@@ -224,6 +225,12 @@ let watchdog: WasmWatchdog | null = null;
 export function setWasmWatchdog(w: WasmWatchdog): void {
     guard(watchdog === null || watchdog === w, 'a WebAssembly watchdog is already installed');
     watchdog = w;
+}
+
+/** `fn`, stopped after `ms` wherever it is, where this host has a watchdog; a page has none, and its
+ * Worker is stopped from outside. Stopped, it throws what `isWasmTimeout` knows. */
+export function runWatched<T>(ms: number, fn: () => T, what: string): T {
+    return watchdog ? watchdog.run(ms, fn, what) : fn();
 }
 
 interface Instance {

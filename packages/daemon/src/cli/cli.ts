@@ -43,7 +43,8 @@ import {
     type LoadedPlugins,
     type LoadOptions,
 } from '../plugins/loader.js';
-import { inspectGamesForInstall } from '../plugins/install-check.js';
+import type { EnginePluginOpener } from '../plugins/engine-opener.js';
+import { inspectInOwnEngine } from '../plugins/install-check.js';
 import { loadQuickJs } from '@mabelguide/sdk/host';
 import { wrapperReload } from '../plugins/reload-plugin.js';
 import type { DaemonConfigFile } from '../config/boundaries.js';
@@ -211,31 +212,32 @@ function pluginControl(
 
 /** Plugins added by URL: the installer, reloading the plugin folders into the daemon after a
  * change (a plugin whose folder didn't change keeps its loaded code), and its routes. */
-async function pluginInstaller(
+function pluginInstaller(
     paths: Paths,
     daemon: MabelDaemon,
     control: () => PluginControl,
     loadingAnd: Pick<LoadOptions, 'onProblem' | 'known' | 'only' | 'route'> & {
-        /** told of each reload, once the daemon runs on it */
-        reloaded: (loaded: LoadedPlugins) => void;
+        /** told of each reload, once the daemon runs on it, and of each engine dropped, so its
+         * memory is given back */
+        opener: Pick<EnginePluginOpener, 'reloaded' | 'engineDropped'>;
     },
-): Promise<{
+): {
     installer: PluginInstaller;
     routes: InstallRoutes;
     record: ReturnType<typeof wireListChecks>;
-}> {
-    const { reloaded, ...loading } = loadingAnd;
-    const quickJs = await loadQuickJs();
+} {
+    const { opener, ...loading } = loadingAnd;
     const log = (line: string) => console.error(line);
     const installer: PluginInstaller = new PluginInstaller({
         ...paths.installerFolders,
         fetch: publicFetch(),
         now: wallClockMs,
         inspect: (dir, manifest) =>
-            inspectGamesForInstall(quickJs, dir, manifest, {
+            inspectInOwnEngine(dir, manifest, {
                 coreVersion: CORE_VERSION,
                 log,
                 gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
+                engineDropped: () => opener.engineDropped(),
             }),
         pcProblem: pcProblemHere(line => console.error(line)),
         loaded: () => control().manifests(),
@@ -260,7 +262,7 @@ async function pluginInstaller(
             daemon.setRegistry(loaded.registry, loaded.registryManifests);
             control().setLoaded(loaded);
             disposeReplaced(previous, loaded);
-            reloaded(loaded);
+            opener.reloaded(loaded);
             log(
                 `[plugins] reloaded: ${loaded.plugins.map(p => `${p.manifest.id} ${p.manifest.version}`).join(', ') || 'none'}`,
             );
@@ -390,10 +392,10 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         programs: dev?.programs,
     });
     const own = startOwnReaders(daemon, deps, currentOs());
-    const install = await pluginInstaller(paths, daemon, () => control, {
+    const install = pluginInstaller(paths, daemon, () => control, {
         onProblem: problems.add,
         route: door,
-        reloaded: loaded => opener.reloaded(loaded),
+        opener,
         ...devLoad(dev),
     });
     const control = pluginControl(paths, plugins, daemon.consent, {

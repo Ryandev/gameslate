@@ -1,0 +1,104 @@
+import fs from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readPluginManifest } from '@mabelguide/sdk/host';
+import type * as SdkHost from '@mabelguide/sdk/host';
+import { loadRigPlugins, newRigRoot, rigMemory, writeRigPlugin } from '../testing/open-rig.js';
+import { gameFolderRoots } from '../game-folders/game-folders.js';
+import { collectGarbage } from './collect-garbage.js';
+import { inspectInOwnEngine } from './install-check.js';
+import { disposeReplaced } from './loader.js';
+
+/* The engines a load makes (PLUGINLOAD-14): counted, and held here only weakly, so a test sees which
+ * of them something still keeps. */
+const memories = vi.hoisted((): Array<WeakRef<WebAssembly.Memory>> => []);
+vi.mock('@mabelguide/sdk/host', async importOriginal => {
+    const real = await importOriginal<typeof SdkHost>();
+    const loadQuickJs: typeof real.loadQuickJs = async opts => {
+        const engine = await real.loadQuickJs(opts);
+        memories.push(new WeakRef(engine.getWasmMemory()));
+        return engine;
+    };
+    return { ...real, loadQuickJs };
+});
+
+let root = '';
+beforeEach(() => {
+    root = newRigRoot();
+    memories.length = 0;
+});
+afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+const write = (id: string, top = '', version = '1.0.0') =>
+    writeRigPlugin(root, { id, game: `${id}-game`, version, code: { top } });
+const kept = () => memories.map(memory => memory.deref() !== undefined);
+
+/* V8 frees what a collection found a moment after it, so it is asked until it has */
+async function keptOnceCollected(expected: boolean[]): Promise<boolean[]> {
+    for (let tries = 0; tries < 100; tries++) {
+        collectGarbage();
+        await new Promise(resolve => setTimeout(resolve, 20));
+        if (JSON.stringify(kept()) === JSON.stringify(expected)) break;
+    }
+    return kept();
+}
+
+describe('PLUGINLOAD-14: the engines of a load', () => {
+    it('PLUGINLOAD-14: each plugin has its own, and one that is refused keeps none', async () => {
+        write('a-one');
+        write('b-throws', "throw new Error('no');");
+        write('c-two');
+        const loaded = await loadRigPlugins(root);
+        expect(loaded.plugins.map(p => p.manifest.id)).toEqual(['a-one', 'c-two']);
+        expect(memories).toHaveLength(3);
+        expect(await keptOnceCollected([true, false, true])).toEqual([true, false, true]);
+        for (const source of loaded.sources)
+            expect(source.createSession(rigMemory())).not.toBeNull();
+    });
+
+    it('PLUGINLOAD-14: the engine its asset code was looked at in goes at once', async () => {
+        const assets = "globalThis.__gsAssets = { games: () => ['demo-game'] };";
+        writeRigPlugin(root, { assets });
+        const loaded = await loadRigPlugins(root);
+        expect([...loaded.assets.keys()]).toEqual(['demo-game']);
+        expect(memories).toHaveLength(2);
+        expect(await keptOnceCollected([false, true])).toEqual([false, true]);
+    });
+
+    it('PLUGINLOAD-14: a plugin that was replaced lets go of its own, and the others keep theirs', async () => {
+        write('a-one');
+        write('b-two');
+        const first = await loadRigPlugins(root);
+        write('b-two', '', '2.0.0');
+        const next = await loadRigPlugins(root, first);
+        disposeReplaced(first, next);
+        first.plugins.length = first.sources.length = first.packs.length = 0;
+        first.sandboxes.clear();
+        expect(next.plugins.map(p => p.manifest.version)).toEqual(['1.0.0', '2.0.0']);
+        expect(await keptOnceCollected([true, false, true])).toEqual([true, false, true]);
+    });
+});
+
+describe('PLUGINLOAD-16: the engine of an install check', () => {
+    it.each([
+        ['one that can run', '', null],
+        ['one that throws', "throw new Error('no');", 'threw'],
+    ])(
+        'PLUGINLOAD-16: is made for the check and let go after it (%s)',
+        async (_kind, top, found) => {
+            const dir = write('demo', top);
+            const read = readPluginManifest(dir);
+            if ('problem' in read) throw new Error(read.problem);
+            const engineDropped = vi.fn();
+            const checked = inspectInOwnEngine(dir, read.manifest, {
+                coreVersion: '9.9.9',
+                log: () => undefined,
+                gameFolders: gameFolderRoots('/home/user', () => undefined),
+                engineDropped,
+            });
+            expect(await checked.catch(() => 'threw')).toBe(found);
+            expect(memories).toHaveLength(1);
+            expect(engineDropped).toHaveBeenCalledOnce();
+            expect(await keptOnceCollected([false])).toEqual([false]);
+        },
+    );
+});

@@ -397,6 +397,33 @@ describe('GAMECODE-13: a plugin updated under a running wrapper is read again', 
         expect(records).toHaveLength(1);
     });
 
+    it('PLUGINLOAD-14: each update a wrapper takes has an engine of its own, asked for again until it is ready', async () => {
+        const { root, dir } = writePlugin({ a: undefined });
+        const loaded = await held(dir, root);
+        const control = { gate: () => ({ switchedOn: () => [...loaded.sources] }) };
+        const made: Array<(engine: QuickJSWASMModule) => void> = [];
+        const reload = wrapperReload(
+            quickJsOf,
+            loaded,
+            control,
+            () => new Promise(resolve => made.push(resolve)),
+        );
+        const update = (version: string) => {
+            const next = writePlugin({ a: describing('a', ` /* ${version} */`) }, version);
+            fs.cpSync(next.dir, dir, { recursive: true });
+        };
+        expect(reload('p')).toBeNull();
+        expect(made).toHaveLength(0);
+        update('2.0.0');
+        expect(reload('p')).toHaveLength(1);
+        update('3.0.0');
+        expect(reload('p')).toBeNull();
+        made[0]?.(quickJsOf);
+        await Promise.resolve();
+        expect(reload('p')).toHaveLength(1);
+        expect(loaded.plugins[0]?.manifest.version).toBe('3.0.0');
+    });
+
     it('GAMECODE-13: the same manifest with other bytes is a refusal (GAMECODE-10), not a reload', async () => {
         const { root, dir } = writePlugin({ a: undefined });
         const loaded = await held(dir, root);

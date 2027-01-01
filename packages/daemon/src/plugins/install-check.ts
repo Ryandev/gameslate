@@ -2,6 +2,7 @@ import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import type { PluginManifest } from '@mabelguide/sdk';
 import {
     checkGamesOneByOne,
+    loadQuickJs,
     type InspectedPlugin,
     type InspectOptions,
 } from '@mabelguide/sdk/host';
@@ -13,6 +14,20 @@ export type InstallCheckOptions = InspectOptions &
         /** gives the daemon the loop between two games (a test counts the pages answered) */
         yieldToLoop?: () => Promise<void>;
     };
+
+/** The installer's check in an engine made for it and dropped after it, whatever the check finds
+ * (PLUGINLOAD-16): `engineDropped` is told, so the memory is given back. */
+export async function inspectInOwnEngine(
+    dir: string,
+    manifest: PluginManifest,
+    opts: InstallCheckOptions & { engineDropped: () => void },
+): Promise<string | null> {
+    try {
+        return await inspectGamesForInstall(await loadQuickJs(), dir, manifest, opts);
+    } finally {
+        opts.engineDropped();
+    }
+}
 
 const yieldToEventLoop = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
 

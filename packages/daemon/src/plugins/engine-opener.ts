@@ -170,6 +170,14 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
             if (next.sandboxes.get(entry.manifest.id) !== entry.loadSandbox)
                 this.retire(key, entry);
         this.failures.kept(next.sandboxes);
+        this.engineDropped();
+    }
+
+    /** An engine nothing uses now was let go outside this opener (a reload's, an install check's):
+     * its memory goes with the next collection (PLUGINLOAD-13). */
+    engineDropped(): void {
+        this.collectPending = true;
+        this.collectIfQuiet();
     }
 
     /* whether the loaded plugin has a file for each game and none of its own */
@@ -268,7 +276,8 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
             return daemonLoop.run(LOOP_TASK.pluginOpen, () =>
                 openPluginLive(engine, dir, kept, {
                     log: this.deps.log,
-                    now: () => this.clock.now(),
+                    /* a clock only when one was given: on real time the open is watched */
+                    ...(this.deps.clock ? { now: () => this.clock.now() } : {}),
                     limits,
                     ...(this.deps.sdkVersion ? { sdkVersion: this.deps.sdkVersion } : {}),
                     ...(this.deps.onProblem ? { onProblem: this.deps.onProblem } : {}),
@@ -434,8 +443,7 @@ export class EnginePluginOpener implements PluginOpener, SessionRoute {
             this.retiring.delete(entry);
             entry.finish();
         }
-        this.collectPending = true;
-        this.collectIfQuiet();
+        this.engineDropped();
     }
 
     private closeFailed(entry: Entry, e: unknown): void {
