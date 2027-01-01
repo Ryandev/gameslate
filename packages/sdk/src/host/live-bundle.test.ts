@@ -99,7 +99,7 @@ describe('a plugin build and the live bundle', { timeout: BUILD_BUDGET_MS }, () 
         expect(live).not.toContain('PairingViewSchema');
         expect(live).not.toContain('UpdateStatusSchema');
         /* what the guest does run stays */
-        expect(live).toContain('SandboxMemoryInfoSchema');
+        expect(live).toContain('readSandboxMemoryInfo');
     });
 
     it('refuses an sdk schema its own code imports, naming the file and the import (TEMPLATE-30)', async () => {
