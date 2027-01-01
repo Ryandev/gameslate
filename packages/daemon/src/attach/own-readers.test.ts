@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeOpener } from '../testing/fake-opener.js';
 import { osFor, type Os } from '@mabelguide/sources';
 import { ImageHashes } from '../pack/image-hashes.js';
 import type * as netcmdAttach from './netcmd-attach.js';
@@ -70,6 +71,7 @@ function start(platform: 'win32' | 'linux', os: Os = osFor(platform)) {
         daemon,
         {
             hashes: new ImageHashes({ file: null, log: () => {} }),
+            opener: new FakeOpener(),
             problems: { add: vi.fn() } as unknown as ProblemLog,
             log,
             games: () => [],
@@ -160,6 +162,7 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
     it('SETTINGS-120, SETTINGS-367: the readers are given the gate’s own reason a file can’t be used', () => {
         const deps = ownReaderDeps({
             hashes: new ImageHashes({ file: null, log: () => {} }),
+            opener: new FakeOpener(),
             problems: { add: vi.fn() } as unknown as ProblemLog,
             log: () => {},
             control: () => ({ manifests: () => [], gate: () => ({ problem: () => 'damaged' }) }),
@@ -276,6 +279,7 @@ describe('the disc found by itself (searchedDiscSource)', () => {
         const discs = searchedDiscSource(
             {
                 hashes: new ImageHashes({ file: null, log: () => {} }),
+                opener: new FakeOpener(),
                 problems: { add: vi.fn() } as unknown as ProblemLog,
                 log: line => lines.push(line),
                 games: () => [],

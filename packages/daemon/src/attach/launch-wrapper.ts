@@ -17,13 +17,14 @@ import type { PackProvider } from '../pack/pack-views.js';
 import { buildIdOf } from './process-match.js';
 import { matchedWalk } from './process-walk.js';
 import type { PinnedSource } from '../config/build-pins.js';
-import { debugLog, openedOrReloaded, type RefusalNotice } from './open-first.js';
+import { openedForWrapper, type RefusalNotice } from './open-first.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { plainBuildId, type FoundVersion } from '../unsupported-version.js';
 import { logRefused, neverReadNotice } from './never-read.js';
 import { notReadNotice } from './reading-blocks.js';
 import { waitsToRestart } from './restart-wait.js';
 import { UnclaimedConsoles } from './unclaimed-console.js';
+import type { PluginOpener } from '../plugins/plugin-opener.js';
 
 /** What the wrapper asks before it opens a game and while it reads one (SETTINGS-74): the block
  * file is read at each ask, so a block made after launch stops the reading within a poll. */
@@ -238,6 +239,8 @@ export interface WrapperReading {
     problems: WrapperProblems;
     /** what the player blocked, asked again at every poll (SETTINGS-74) */
     gate: ReadingGate;
+    /** the one door to a plugin's code, awaited before a game's memory is opened (PLUGINLOAD-04) */
+    opener: PluginOpener;
 }
 
 /** Finds the game among the wrapped process and its descendants, then streams its state. */
@@ -276,9 +279,14 @@ export class WrappedGame {
         return this.reading.gate;
     }
 
-    tick(rootPid: number): void {
-        if (this.session && this.pid !== null) this.poll();
-        else this.scan(rootPid);
+    /* a scan awaits the plugin's open, so a tick that comes while one is under way does nothing */
+    private scanning = false;
+
+    async tick(rootPid: number): Promise<void> {
+        if (this.session && this.pid !== null) return this.poll();
+        if (this.scanning) return;
+        this.scanning = true;
+        await this.scan(rootPid).finally(() => (this.scanning = false));
     }
 
     stop(): void {
@@ -337,9 +345,9 @@ export class WrappedGame {
     /* A verified build id is required; a game with an unknown build is reported, never read:
      * after the whole walk, and only when no process of it was read, so a supported game found
      * after an unsupported one isn't called unsupported; and taken back once it is gone (SHELL-33) */
-    private scan(rootPid: number): void {
+    private async scan(rootPid: number): Promise<void> {
         const found: { detail?: string; message?: IpcMessage } = {};
-        const opened = this.scanWalk(rootPid, (detail, version) => {
+        const opened = await this.scanWalk(rootPid, (detail, version) => {
             if (found.detail !== undefined) return;
             found.detail = detail;
             found.message = unsupportedMessage(detail, version);
@@ -373,10 +381,10 @@ export class WrappedGame {
     }
 
     /* The walk itself: true once a game is opened; a game found but not read goes to `unsupported` */
-    private scanWalk(
+    private async scanWalk(
         rootPid: number,
         unsupported: (detail: string, version: FoundVersion | undefined) => void,
-    ): boolean {
+    ): Promise<boolean> {
         for (const { pid, match } of matchedWalk(
             rootPid,
             this.reading.plugins,
@@ -402,7 +410,7 @@ export class WrappedGame {
             else if (!plugin) this.unclaimed.check(pid);
             if (!plugin) continue;
             if (!this.mayOpen(plugin)) continue;
-            if (!openedOrReloaded(plugin, this.reading, debugLog, this.refusalNotice)) continue;
+            if (!(await openedForWrapper(plugin, pid, this.reading, this.refusalNotice))) continue;
             const reader = processesOf(currentOs()).openMemory(pid, peExePath);
             if ('refused' in reader) continue;
             const created = this.open(plugin, reader, emulated);
@@ -496,7 +504,10 @@ export async function runLaunchWrapper(
     game = new WrappedGame(reading, link);
     const timer = setInterval(() => {
         link.keepConnected();
-        if (child.pid) game.tick(child.pid);
+        if (child.pid)
+            game.tick(child.pid).catch((e: unknown) =>
+                console.error(`mabel run: ${e instanceof Error ? e.message : String(e)}`),
+            );
     }, POLL_MS);
 
     return await new Promise<number>(resolve => {

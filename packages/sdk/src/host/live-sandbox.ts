@@ -6,4 +6,4 @@
 export * from './live-sandbox-core.js';
 export { PluginLimits } from './plugin-limits.js';
 export * from './sandbox-limits.js';
-export { loadQuickJs } from './quickjs-guest.js';
+export { loadQuickJs, LIVE_ENGINE_MAX_BYTES } from './quickjs-guest.js';

@@ -83,6 +83,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [identity-check.md](identity-check.md) | `IDENT-`: `tools/identity-check.mjs`, the commit identities `.mailmap` declares (#224) |
 | [plugins-separate.md](plugins-separate.md) | `PLUGINS-`: our plugins leave the core and come with the installer as separate downloads (#547, #36; design only, not built) |
 | [plugin-games.md](plugin-games.md) | `GAMECODE-`: each game of a plugin in a file of its own, opened when it runs (#1249; design only, not built) |
+| [plugin-loading.md](plugin-loading.md) | `PLUGINLOAD-`: when a plugin's code is opened and closed, and the reader's open step (#339; step 1 built, the rest not) |
 | [release-plugins.md](release-plugins.md) | `RELPLUG-`: what `yarn release-plugins` refuses before it waits for a quiet machine (#241, #245) |
 | [release-page.md](release-page.md) | `RELPAGE-`: a release's page on GitHub, from notes written before the tag, and what stops a release whose notes don't fit it |
 | [remote-check.md](remote-check.md) | `REMOTE-`: `check-and-commit --remote`, the full check on the gaming PC |

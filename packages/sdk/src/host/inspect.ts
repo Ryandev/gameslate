@@ -1,12 +1,15 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
+import { guardNotNull } from '../guard.js';
 import { PluginManifestSchema, SDK_API, type PluginManifest } from '../plugin-package/manifest.js';
 import { contractProblemOfRaw, minSdkProblemOfRaw } from '../plugin-package/min-sdk.js';
 import type { PluginModule } from '../plugin/index.js';
 import { AssetSandbox, InputSet } from './asset-sandbox.js';
 import { describedProblem, factsProblem, undeclaredBuilds } from './described-problem.js';
-import { PluginSandbox } from './live-sandbox.js';
+import { PluginSandbox, type PluginLimits } from './live-sandbox.js';
+import { openGame } from './open-game.js';
 import { pinnedFile, textOf } from './pinned-file.js';
 import type { WasmFile } from './wasm-host.js';
 import { loadWasm } from './load-wasm.js';
@@ -81,6 +84,9 @@ export interface InspectedPlugin {
     /** a plugin by game: its games are opened one at a time, when found running or asked for
      * their pack, and nothing of its code ran at its load (GAMECODE-07) */
     byGame?: ByGamePlugin;
+    /** the hash of what `describe` said, which a reopen must meet again (PLUGINLOAD-23); a plugin
+     * by game has none: each game says its own when it is opened */
+    describedSha256: string | null;
     /** frees the live code's sandbox (a few MB): call it once the plugin is no longer used, or
      * right away when it was only inspected */
     dispose: () => void;
@@ -97,6 +103,8 @@ export interface InspectOptions {
      * the plugin's error said, for the PC's own page alone (REPORTS-26), and the call it
      * failed in: a failed `poll` stops the game's reading (REPORTS-25) */
     onProblem?: (record: ProblemRecord, said: string | undefined, call: SandboxCall) => void;
+    /** what the plugin may spend, kept by whoever opens it again and again (PLUGINLOAD-21) */
+    limits?: PluginLimits;
 }
 
 function loadLive(
@@ -108,9 +116,10 @@ function loadLive(
         log,
         now,
         onProblem,
+        limits,
     }: { code: string; wasm: readonly WasmFile[] } & Pick<
         InspectOptions,
-        'log' | 'now' | 'onProblem'
+        'log' | 'now' | 'onProblem' | 'limits'
     >,
 ) {
     const plugin = { id: manifest.id, version: manifest.version, sdkApi: manifest.sdkApi };
@@ -118,6 +127,7 @@ function loadLive(
         log,
         wasm,
         ...(now ? { now } : {}),
+        ...(limits ? { limits } : {}),
         ...(onProblem
             ? {
                   onProblem: (problem, said, call) =>
@@ -126,9 +136,13 @@ function loadLive(
             : {}),
     });
     try {
-        const description = sandbox.describe();
+        const text = sandbox.describeText();
+        const description = sandbox.parseDescription(text);
         const problem = describedProblem(manifest, description);
-        if (!problem) return { module: sandbox.module(description), sandbox };
+        if (!problem) {
+            const describedSha256 = createHash('sha256').update(text).digest('hex');
+            return { module: sandbox.module(description), sandbox, describedSha256 };
+        }
         sandbox.dispose();
         return problem;
     } catch (e) {
@@ -200,6 +214,7 @@ export function inspectPlugin(
         log: opts.log,
         ...clock,
         ...(opts.onProblem ? { onProblem: opts.onProblem } : {}),
+        ...(opts.limits ? { limits: opts.limits } : {}),
     });
     if (typeof loadedLive === 'string') return loadedLive;
     let assets: ReturnType<typeof loadAssets>;
@@ -225,6 +240,7 @@ export function inspectPlugin(
         registryGames: registry.games,
         registryManifests: registry.manifests,
         warnings,
+        describedSha256: loadedLive.describedSha256,
         dispose: () => loadedLive.sandbox.dispose(),
     };
 }
@@ -296,6 +312,61 @@ export function inspectByGame(
                   `${manifest.id} ${manifest.version} wasn't tested with core ${opts.coreVersion} (tested: ${manifest.testedWith.join(', ') || 'none'}); it may not work`,
               ],
         byGame: { games, pinCategories },
+        describedSha256: null,
         dispose: () => games.dispose(),
     };
+}
+
+/** What a reopen gives back: the plugin's module and what frees its engine's sandbox. */
+export interface ReopenedLive {
+    module: PluginModule;
+    sandbox: Pick<PluginSandbox, 'dispose'>;
+}
+
+/** A plugin's live code opened again, from the files as they are now (PLUGINLOAD-23): the manifest on
+ * disk is the one the load kept, the code and every module match their hashes and run those very
+ * bytes, and `describe` says what it said at the load. A plugin by game is opened for one game
+ * (`gameId`), through `openGame`, whose file is checked the same way. Anything else is the reason
+ * it is refused. */
+export function openPluginLive(
+    quickJs: QuickJSWASMModule,
+    dir: string,
+    kept: { manifest: PluginManifest; describedSha256: string | null; gameId?: string },
+    opts: Pick<InspectOptions, 'log' | 'now' | 'onProblem'> & {
+        limits: PluginLimits;
+        /** the core's sdk version, for the manifest's `minSdk`: a test gives its own */
+        sdkVersion?: string;
+    },
+): ReopenedLive | string {
+    const onDisk = readPluginManifest(dir, opts.sdkVersion);
+    if ('problem' in onDisk) return `its manifest changed: ${onDisk.problem}`;
+    if (JSON.stringify(onDisk.manifest) !== JSON.stringify(kept.manifest))
+        return 'its manifest changed since it was loaded';
+    if (!kept.manifest.code) return openGameLive(quickJs, dir, kept, opts);
+    const live = pinnedFile(dir, kept.manifest.code);
+    if (typeof live === 'string') return live;
+    const wasm = loadWasm(dir, kept.manifest);
+    if (typeof wasm === 'string') return wasm;
+    const opened = loadLive(quickJs, kept.manifest, { code: textOf(live), wasm, ...opts });
+    if (typeof opened === 'string') return opened;
+    if (opened.describedSha256 !== kept.describedSha256) {
+        opened.sandbox.dispose();
+        return 'its describe() says something else than it did when it was loaded';
+    }
+    return { module: opened.module, sandbox: opened.sandbox };
+}
+
+/* One game of a plugin by game, opened by its own file (GAMECODE-10): the manifest it is checked
+ * against is the one already compared with the disk. */
+function openGameLive(
+    quickJs: QuickJSWASMModule,
+    dir: string,
+    kept: { manifest: PluginManifest; gameId?: string },
+    opts: Pick<InspectOptions, 'log' | 'now' | 'onProblem'> & { limits: PluginLimits },
+): ReopenedLive | string {
+    const { gameId } = kept;
+    guardNotNull(gameId, `${kept.manifest.id} is a plugin by game: opening it takes a game`);
+    const opened = openGame(quickJs, { dir, manifest: kept.manifest, gameId }, opts);
+    if (typeof opened === 'string') return opened;
+    return { module: opened.live, sandbox: { dispose: opened.dispose } };
 }

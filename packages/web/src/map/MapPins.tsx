@@ -18,6 +18,7 @@ import { doneStatusWord } from './pinDone.js';
 import { findObjectiveNumber, type ObjectiveNumber } from './objective-number.js';
 import { NumberSquare } from '../widgets/NumberSquare.js';
 import { MapGlyph, type GlyphId, type PinRole } from './map-glyphs.js';
+import { useMarkPicture } from './usePictureUrl.js';
 import { nextLabel, NEXT_PIN_CLASS, type NextPin } from './next-pin.js';
 
 /* Map pins: registry pins (MapPinButton) and actors streamed live from the game (LiveActorPin). */
@@ -105,19 +106,23 @@ function pinAriaLabel(
         : undefined;
 }
 
+const TokenImage = ({ src, onError }: { src: string; onError: () => void }) => (
+    <img src={src} onError={onError} alt="" className="landmark-token-img" loading="lazy" />
+);
+
 /* What marks the pin's place: its objective's number, else its picture, its glyph or a dot. A way
  * out keeps its door, with the number on its corner: where its tag has no room, a number alone
  * wouldn't say it is the way out (MAP-516). */
 function PinToken(props: {
     kind: string;
     number?: string;
-    tokenUrl: string | null | undefined;
+    picture: ReturnType<typeof useMarkPicture>;
     glyph?: { glyph: GlyphId; role: PinRole } | null;
     ring: string;
     tint: MapLandmark['tint'];
     tick: ReactNode;
 }) {
-    const { number, tokenUrl, glyph, tick } = props;
+    const { number, picture, glyph, tick } = props;
     const pip = tick && <span className="token-done-pip">{tick}</span>;
     if (number !== undefined && props.kind === 'exit' && glyph)
         return (
@@ -132,10 +137,10 @@ function PinToken(props: {
                 {pip}
             </NumberSquare>
         );
-    if (tokenUrl)
+    if (picture.src)
         return (
             <span className={`landmark-token ${props.ring}`}>
-                <img src={tokenUrl} alt="" className="landmark-token-img" loading="lazy" />
+                <TokenImage src={picture.src} onError={picture.onError} />
                 {pip}
             </span>
         );
@@ -212,7 +217,8 @@ export function MapPinButton(props: {
     /** a boss pin whose boss is live on the Map: it steps back (MAP-366) */
     fought?: readonly string[];
 }) {
-    const { lm, kind, tokenUrl, done, glyph, objective } = props;
+    const { lm, kind, done, glyph, objective } = props;
+    const picture = useMarkPicture(props.tokenUrl);
     const name = objective?.words ?? props.label;
     const ring = glyph?.role === 'boss' ? 'is-boss-ring' : (PIN_RING_CLASS[kind] ?? 'is-item-ring');
     const fought = foughtLook(props.fought);
@@ -225,7 +231,10 @@ export function MapPinButton(props: {
             type="button"
             {...hold?.handlers}
             data-fought-by={fought.by}
-            className={pinButtonClasses({ ...props, opens }, !!objective || !!tokenUrl || !!glyph)}
+            className={pinButtonClasses(
+                { ...props, opens },
+                !!objective || !!picture.src || !!glyph,
+            )}
             style={{ left: props.left, top: props.top }}
             title={
                 done.done
@@ -240,7 +249,7 @@ export function MapPinButton(props: {
             <PinToken
                 kind={kind}
                 number={objective?.number}
-                tokenUrl={tokenUrl}
+                picture={picture}
                 glyph={glyph}
                 ring={ring}
                 tint={lm.tint}
@@ -297,7 +306,8 @@ export function LiveActorPin(props: {
     next?: NextPin;
     onOpen: (lm: MapLandmark) => void;
 }) {
-    const { actor, kind, view, tokenUrl } = props;
+    const { actor, kind, view } = props;
+    const picture = useMarkPicture(props.tokenUrl);
     const look = LIVE_ACTOR[kind];
     const p = projectWorldToMap3D(
         view,
@@ -330,7 +340,7 @@ export function LiveActorPin(props: {
                     )
                 }
             >
-                {tokenUrl ? (
+                {picture.src ? (
                     <span className={`landmark-token ${ring}`}>
                         {showFacing && (
                             <span
@@ -338,7 +348,7 @@ export function LiveActorPin(props: {
                                 style={{ transform: `rotate(${p.screenHeadingDeg.toFixed(1)}deg)` }}
                             />
                         )}
-                        <img src={tokenUrl} alt="" className="landmark-token-img" loading="lazy" />
+                        <TokenImage src={picture.src} onError={picture.onError} />
                     </span>
                 ) : (
                     <GlyphToken glyph={kind === 'npc' ? 'npc' : 'enemy'} role={glyphRole}>

@@ -1,5 +1,6 @@
 import createDebug from 'debug';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeOpener } from '../testing/fake-opener.js';
 import type { IpcMessage } from '../config/boundaries.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
@@ -41,6 +42,7 @@ vi.mock('@mabelguide/sources', async importOriginal => {
         openMemory: () => ({ read: () => null, close: () => {} }),
         exePath: () => '/emulator',
         isRunning: () => true,
+        stat: () => ({ ppid: 1, startTime: '1' }),
     };
     return {
         ...actual,
@@ -80,6 +82,7 @@ function wrapped() {
             providers: new Map(),
             hashes: new ImageHashes({ file: null, log: () => {} }),
             problems: new WrapperProblems(),
+            opener: new FakeOpener(),
             gate: { refused: () => false, titleOf: id => id },
         },
         link as never,
@@ -88,11 +91,11 @@ function wrapped() {
      * time before it is tried afresh, then lets that time pass */
     const attempt = async () => {
         const before = finishedSearches();
-        game.tick(1);
+        await game.tick(1);
         await vi.waitFor(() => expect(finishedSearches()).toBeGreaterThan(before), {
             timeout: 5000,
         });
-        game.tick(1);
+        await game.tick(1);
         table.now += 5000;
     };
     return { sent, attempt, types: () => sent.map(m => m.type) };

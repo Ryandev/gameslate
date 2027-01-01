@@ -201,10 +201,19 @@ export class PluginSandbox {
     }
 
     describe(): SandboxDescription {
+        return this.parseDescription(this.describeText());
+    }
+
+    /** What `describe` said, as text: a reopen compares its hash with the load's (PLUGINLOAD-23). */
+    describeText(): string {
         /* once, as the plugin loads, and it grows with the games in it: the load's budget (REPORTS-57) */
         const raw = this.call('describe', [], {}, SANDBOX_LIMITS.loadMs);
         guard(typeof raw === 'string', `${this.name}: describe() returned no text`);
-        return SandboxDescriptionSchema.parse(JSON.parse(raw));
+        return raw;
+    }
+
+    parseDescription(text: string): SandboxDescription {
+        return SandboxDescriptionSchema.parse(JSON.parse(text));
     }
 
     /** The plugin as the core uses it: sources and packs whose code runs in here. */

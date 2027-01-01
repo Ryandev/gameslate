@@ -57,6 +57,9 @@ describe('WINGAME-20: the shipped entry has no way to take a list', () => {
         expect(makers.sort()).toEqual([
             'packages/daemon/src/cli/cli.ts',
             'packages/daemon/src/cli/run-cli.ts',
+            /* takes the developer's list through the `devLoad` helper, the load's one place for it
+             * (it imports no parser: dev-windows.ts has none, and the next test says so) */
+            'packages/daemon/src/cli/start-load.ts',
         ]);
         expect(read('packages/daemon/src/cli/dev-windows.ts')).not.toMatch(/process\.argv/);
     });

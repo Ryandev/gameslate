@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
+import type { GameMemory } from '@mabelguide/sdk/plugin';
 import {
     declaredPinCategories,
     minSdkProblem,
@@ -27,6 +28,7 @@ import type { PackProvider } from '../pack/pack-views.js';
 import { packsSource, type PackSource } from '../pack/pack-source.js';
 import { byGamePacks } from '../pack/by-game-packs.js';
 import type { KnownEntry } from '../install/known-plugins.js';
+import type { SessionRoute } from './plugin-opener.js';
 import { releasePinned } from './release-pin.js';
 
 /*
@@ -72,7 +74,7 @@ export interface LoadedPlugins {
     refused: RefusedPlugin[];
     /** each loaded plugin's live sandbox, by plugin id, freed once a reload replaces it
      * (`disposeReplaced`) */
-    sandboxes: Map<string, { dispose: () => void }>;
+    sandboxes: Map<string, { dispose: () => void; describedSha256: string | null }>;
     /** each loaded plugin by game's open games, by game id: its pack is asked of them and its
      * sources open them (GAMECODE-09, 12) */
     byGame: Map<string, OpenGames>;
@@ -97,6 +99,9 @@ export interface LoadOptions {
     only?: string;
     /** the sdk version this core speaks, for a plugin's `minSdk`: a test gives its own */
     sdkVersion?: string;
+    /** where a loaded source's sessions are made: the daemon's opener, which runs each open in an
+     * engine of its own (PLUGINLOAD-14). With none, the load's own sandbox makes them. */
+    route?: SessionRoute;
 }
 
 export type Candidate = { manifest: PluginManifest; dir: string };
@@ -242,13 +247,28 @@ export function assetCodeOf(
 export function partOf(
     candidate: Candidate,
     inspected: InspectedPlugin,
-    known?: readonly KnownEntry[],
+    opts: Pick<LoadOptions, 'known' | 'route'>,
 ): LoadedPlugins {
+    const { known, route } = opts;
     const pinned = releasePinned(candidate.manifest, known);
+    const pluginId = candidate.manifest.id;
+    /* with a route, a session is made in the sandbox the opener opened, never the load's; a plugin
+     * by game has no `open` of its own then: the opener opens each game's file, in an engine that
+     * closes after its last session, so no copy is left in the load's (GAMECODE-19) */
+    const sources = route
+        ? inspected.live.sources.map(source => ({
+              ...source,
+              open: undefined,
+              createSession: (memory: GameMemory) =>
+                  route.createSession({ pluginId, gameId: source.gameId }, memory),
+              switchedOff: () => route.switchedOff(pluginId, source.gameId),
+              holdWhileRead: () => route.holdWhileRead(pluginId, source.gameId),
+          }))
+        : inspected.live.sources;
     const part: LoadedPlugins = {
         plugins: [candidate],
         packs: [...inspected.live.packs],
-        sources: pinnedSources(candidate.manifest, inspected.live.sources).map(source => ({
+        sources: pinnedSources(candidate.manifest, sources).map(source => ({
             ...source,
             releasePinned: pinned,
         })),
@@ -323,7 +343,9 @@ export async function loadPlugins(
         sandboxes: new Map(),
         byGame: new Map(),
     };
-    loadedWith.set(out, opts);
+    /* without `previous`, which holds its own: kept, every reload would keep every earlier load alive */
+    const { previous: _previous, ...withoutPrevious } = opts;
+    loadedWith.set(out, withoutPrevious);
     const { found, refused } = discover(dirs, opts.log, opts.only, opts.sdkVersion);
     out.refused = refused;
     out.hidden = found.filter(c => opts.isHidden?.(c) ?? false);
@@ -345,7 +367,7 @@ export async function loadPlugins(
             out.refused.push({ name: manifest.id, version: manifest.version, reason: loaded });
             continue;
         }
-        addLoaded(out, partOf(candidate, loaded, opts.known));
+        addLoaded(out, partOf(candidate, loaded, opts));
     }
     return out;
 }

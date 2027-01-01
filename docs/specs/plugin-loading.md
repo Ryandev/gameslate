@@ -97,15 +97,18 @@ much". Only one game is played at a time.
 
 ## The states (1)
 
-- _PLUGINLOAD-01 (not built) A plugin is in one of three states: **described** (a description, no
+- **PLUGINLOAD-01** A plugin is in one of three states: **described** (a description, no
   sandbox), **open** (a sandbox that answers calls) and **closing** (a sandbox being freed, which
   answers nothing). The moves, and only these: described to open when the core opens it for a reason of
   PLUGINLOAD-05; open to closing 30 seconds after its session ends (PLUGINLOAD-11), or when the plugin is
-  reloaded or removed; closing to described when the sandbox is freed; open to described never skips
-  closing. With no game running, no plugin is open. A plugin the player hid or one refused has no state:
-  it is not loaded. Held by: a table over the state machine with an injected clock, one row per move
-  and one per move that must be refused (opening a closing one asks it to finish first, closing an
-  attached one is refused)._
+  reloaded or removed (at once when nothing needs it, else when its last session ends: a reload keeps
+  the sandbox of a plugin it keeps, and a running game's session goes on); closing to described when the
+  sandbox is freed; open to described never skips closing. With no game running, no plugin is open. A
+  plugin the player hid or one refused has no state: it is not loaded. Until step 3 the load's own
+  sandbox still serves the packs and views; the state here is the open one a reader's session runs in.
+  Held by: `engine-opener.test.ts`, a table over the state machine with an injected clock, one row per
+  move and one per move that must be refused (opening a closing one asks it to finish first, closing an
+  attached one is refused), and the reload rows (kept, replaced, removed).
 - _PLUGINLOAD-02 (not built) At the start, and on a reload, each plugin is described once, one after
   another, and its sandbox is closed at once; a plugin whose folder and manifest are unchanged keeps
   its description and, if it is open for an attached game, its sandbox (the rule `reusable` has today,
@@ -122,27 +125,47 @@ much". Only one game is played at a time.
 
 ## Opening (2, 4)
 
-- _PLUGINLOAD-04 (not built) Every reader reaches a plugin's code only through one opener, which takes
-  the plugin and returns its open sandbox, or the reason it can't. A described plugin's source has its
+- **PLUGINLOAD-04** Every reader reaches a plugin's code only through one opener, which takes
+  the plugin and returns its open sandbox, or the reason it can't (`PluginOpener`,
+  `plugins/plugin-opener.ts`; today's `LoadedPluginOpener` returns the sandbox the load made, so nothing
+  changes for a player). A described plugin's source has its
   facts as data; its `createSession` opens nothing and calls only the sandbox already open. **The open
   is a step of its own in each reader, in this order:** match the program by the facts and ask the gate
   (`source-gate.ts`); await the open, one in flight; ask the gate again and check the process id and its
   start time are still the ones matched; only then open the game's memory, and make a `createSession`
-  that opens nothing. It cannot be a call inside `createSession`: every reader already holds the game's
+  that opens nothing (`openStep`, `attach/open-step.ts`). **The emulator reader on Windows
+  (`process-attach.ts`) is the one exception to the place of the memory, and only to that:** the program
+  it matched is an emulator, which may hold another game or only a menu, so it first opens the emulator's
+  memory and finds the named game's RAM in it (no code of the plugin runs on it: the platform's own
+  search does), asks the gate, awaits the open, asks the gate and the process again, and only then makes
+  the session. An emulator that does not hold the game opens nothing. What the order protects stays: no
+  code of the plugin runs on memory the gate no longer allows, and a plugin is opened only for a game
+  found running. It cannot be a call inside `createSession`: every reader already holds the game's
   memory before it calls it (`launch-wrapper.ts:394`, `direct-attach.ts:385`, `process-attach.ts:317`,
   `program-attach.ts:270`, `netcmd-memory.ts:198`), `sessionOn` calls it again on memory it holds
   (`sources/src/memory.ts:158` and 183), and it is synchronous while an engine's load is not. Never for
-  a program that only matched the facts. Held by: for each of the five readers, a test with a described
-  plugin that records the calls in order (gate, opener, gate, `openMemory`, `createSession`); one where
-  the player blocks the game during the open, after which no memory is opened and the sandbox is
-  closed; and one in which the program does not match: the opener is never called (finding a game
-  opens nothing)._
-- _PLUGINLOAD-05 (not built) A plugin is opened for two reasons and no other: its game was found
+  a program that only matched the facts. The network-command reader's step comes once RetroArch has
+  handed over the game, before its session is made (its memory is a socket, opened by the platform in
+  `sources`, which cannot call the daemon). Held by: for each of the five readers, a test that records the
+  calls in order (gate, opener, gate, `openMemory`, `createSession`; the emulator reader's is gate,
+  `openMemory`, gate, opener, gate, `createSession`, and an emulator that holds no game asks the opener
+  nothing), in `launch-wrapper-scan.test.ts`,
+  `direct-attach-scan.test.ts`, `process-attach.test.ts`, `program-attach.test.ts` and
+  `netcmd-attach.test.ts`; one where the player blocks the game, or the program starts again, during the
+  open, after which no memory is read and no session made (the second ask repeats the first's: the
+  network-command reader's answer of the player, the direct reader's wrapper still connected); one where the opener refuses; one where a
+  look comes while the open is awaited and does not ask again; and one in which the program does not
+  match: the opener is never called (finding a game opens nothing). Closing the sandbox after such a
+  block waits for PLUGINLOAD-11, as nothing closes yet._
+- **PLUGINLOAD-05** A plugin is opened for two reasons and no other: its game was found
   running (PLUGINLOAD-04), and an install check. **Nothing opens for a page:** the plugin list,
   permissions, Settings, the disc search, map jobs, `/api/packs`, `/api/plugins`, the welcome, Ref and
-  the views of a state all open nothing. Held by: GAMECODE-09's test that names each caller and counts
-  the opens, extended with the callers here, with every pinned plugin described and no game running:
-  the opens are 0._
+  the views of a state all open nothing. Held by: `plugin-open-daemon.test.ts`, which counts the opens
+  (0) across the pages that exist in a daemon with a real pack for the listed game and no game running:
+  the pack (Ref and the views come from it, 200), the plugin list, the answers Permissions and Settings
+  read, the disc search, the built-maps list and a map build's start, each asked 100 times, and the
+  welcome and resyncs (PLUGINLOAD-22), and the readers' tests above, in which a program
+  that only matched the facts opens nothing._
 - _PLUGINLOAD-06 (not built) What a page gets, by the kind of ask: (a) a fact, the list, a pack, the
   catalogue: the answer at once from the description, no wait; (b) a game the manifest does not list:
   refused as today, opening nothing. Views (`describeState`, `statusStrip`, `timelines`) are computed
@@ -159,77 +182,110 @@ much". Only one game is played at a time.
 
 ## A plugin that fails to open (3)
 
-- _PLUGINLOAD-08 (not built) A plugin that fails to open is loud (fail-loud.md): the failure is a
-  problem record (`onProblem`, REPORTS), a log line naming the plugin and the game once, and the
-  description stays, so the lists still show the game. The game's page says why in plain words ("the
-  plugin couldn't be started: <kind>", from the core's words, never the plugin's: security-design.md),
-  never a blank or an old picture. Remembered by plugin and file hash while it stays loaded (the
-  budget of PLUGINLOAD-21), and tried once more after 30 seconds when the cause was time alone
-  (GAMECODE-16's rule, applied to every open). The core never falls back to the description's last
-  state, or to an older version of the code, to seem fine. Held by: a plugin whose file throws, one
-  that runs over time, one over memory, and one whose file changed since the start (GAMECODE-10): each
-  asked ten times on an injected clock; the log has one line, the page's answer names the kind, and a
-  second plugin is unaffected._
-- _PLUGINLOAD-09 (not built) A failure at the start's description is what it is today: the plugin is
+- **PLUGINLOAD-08** A plugin that fails to open is loud (fail-loud.md). **Built:** the failure is
+  remembered by plugin id and file hash (`RETRY_FAILED_OPEN_AFTER_MS`, the budget of PLUGINLOAD-21: an
+  update to a good file does not wait out an old one's failure), tried again after 30 seconds, and
+  logged once for each reason (a changed reason is logged again); **from the third failure in a row
+  (`FAILURES_BEFORE_NOTICE`) the player is told, in the core's words and never the plugin's**
+  (security-design.md): a notice on the screens naming the plugin by its id, taken back when the plugin
+  opens again. The description stays, so the lists still show the game. The core never falls back to the
+  description's last state, or to an older version of the code, to seem fine. *Not built: a problem
+  record of its own, and the game's page saying why. A record's `kind` says how the plugin's live code
+  failed (REPORTS-10) and none says "the core refused to open it" (a changed file, a differing
+  description); a new kind is an sdk release, and a record of `threw` for it would be untrue. The notice
+  is the player's word until then.* Held by: `engine-opener.test.ts`, a plugin whose file changed since
+  the start (GAMECODE-10) asked on an injected clock: no notice at two failures, one at the third, one
+  log line for a reason across five, the notice taken back when it opens again, and an update of the
+  file not held up by the old one's failure.
+- **PLUGINLOAD-09** A failure at the start's description is what it is today: the plugin is
   refused and listed with its reason in the cog (GAMECODE-08). A close that throws is recorded as a
   problem and the sandbox's references are dropped all the same, so state returns to described; it never
-  leaves a plugin "closing" for good, and never throws into the caller. Held by: a sandbox whose
-  `dispose` throws: the state is described, one problem record, one log line._
-- _PLUGINLOAD-10 (not built) A sandbox the core switches off for breaking a limit (REPORTS-53) is not a
+  leaves a plugin "closing" for good, and never throws into the caller. The record says only that the
+  plugin threw (kind `threw`, call `closeSession`): it has no field for the error's words. Held by:
+  `engine-opener.test.ts`, a sandbox whose `dispose` throws: the state is described, one problem
+  record, one log line, and the plugin opens again.
+- **PLUGINLOAD-10** A sandbox the core switches off for breaking a limit (REPORTS-53) is not a
   close: its session ends and a restart is allowed as today, on the plugin's budget (GAMECODE-18);
-  a close never spends or renews a restart. Held by: the restart-budget tests run with a close and an
-  open between two calls (the GAMECODE-18 tests, repeated with the new states)._
+  a close never spends or renews a restart. Held by: `engine-opener.test.ts`, ten clean opens and
+  closes, then breaches: three get a fresh runtime each and the fourth waits, closed or not (the
+  budget is the plugin's, kept by the opener, never made new by an open); `engine-reopen.test.ts`, the
+  limits handed in are kept across opens.
 
 ## Closing (4)
 
-- _PLUGINLOAD-11 (not built, **the maintainer chooses**) A sandbox is closed **30 seconds after its
-  session ends** (a relaunch of the game, or an attach that dropped), and only when all of these hold:
-  no reader holds a session of it, no call is running, no install check is using it. A relaunch inside
-  the 30 seconds keeps the open sandbox. The time is on the monotonic clock (`monotonicMs`, testing.md
-  "Time under load"; never `Date.now`) and read from one place. Why 30 s: a game that exits and starts
-  again, and a reader's dropped attach that comes back, are inside it, and nothing else keeps an
-  engine. Held by: on an injected clock, a plugin with an attached session for ten times the time stays
-  open; the session ending starts the time; a new session at one second short of the time keeps the
-  same sandbox; a call running at the time ends it first._
-- _PLUGINLOAD-12 (not built) A close while a call is in flight, or a session being created, waits for
+- **PLUGINLOAD-11** (**the maintainer chooses the 30 seconds**: `CLOSE_AFTER_MS`, one constant, the
+  lead's proposal) A sandbox is closed **30 seconds after its session ends** (a relaunch of the game, or
+  an attach that dropped; for a wrapped game, when the daemon lets go of it as the game stops), and only
+  when all of these hold: no reader holds a session of it, no call is running. A relaunch inside the 30
+  seconds keeps the open sandbox. An open that makes no session (the program matched, the plugin
+  declined) waits the same time, counted from the last ask for it. The time is on the monotonic clock
+  (`monotonicMs`, testing.md "Time under load"; never `Date.now`) and read from one place. Why 30 s: a
+  game that exits and starts again, and a reader's dropped attach that comes back, are inside it, and
+  nothing else keeps an engine. Not built: no install check holds a sandbox (PLUGINLOAD-16 is step 5; the
+  check frees its own at once). Held by: `engine-opener.test.ts`, on an injected clock, a plugin with an
+  attached session for ten times the time stays open; the session ending starts the time; a new session
+  at one millisecond short of the time keeps the same sandbox; a held wrapped game stays open until it
+  is let go; `plugin-open-daemon.test.ts`, the daemon holds a wrapped game's plugin while it streams and
+  lets go when it stops.
+- **PLUGINLOAD-12** A close while a call is in flight, or a session being created, waits for
   it: the state is open until it ends. A game that starts as a sandbox is closing is not refused: the
-  close finishes, then the opener opens it again (PLUGINLOAD-01). Only one game is loaded at a time
-  (the maintainer's word is one game, not one plugin): a second game's open while another is attached
-  waits for the first to close, which GAMECODE step 6 makes a game's and not a plugin's. Held by: both
-  orders, with an attach arriving in each state._
-- _PLUGINLOAD-13 (not built) **A close asks for a collection.** Measured by the lead (2026-12-31, the
+  close finishes, then the opener opens it again (PLUGINLOAD-01). A reader that finds the sandbox
+  closed since it asked gets no session that time and the opener opens it again for the next try; but
+  **a reader's session keeps the engine open for as long as it lives**, whether or not the plugin has a
+  session at that moment (`sessionOn` asks the route for `holdWhileRead` before its first try and lets
+  go when the reading ends, or when the first try is declined), so a retry gap of up to 60 seconds
+  (`MAX_REOPEN_GAP_MS`) never outlasts the 30 seconds and a plugin that declines for a minute is read
+  again on the one engine. *Not built: only one game is loaded at a time (the maintainer's word
+  is one game, not one plugin): a second game's open while another is attached waits for the first to
+  close, which GAMECODE step 6 makes a game's and not a plugin's; waiting for a game that is still
+  being played would never end, so it waits for that step.* Held by: `engine-opener.test.ts`, a close
+  that falls due inside a session's creation waits and finds the session; an open that arrives while a
+  close runs opens a new sandbox after it; a session asked after the close finds it opened again; two
+  asks for one plugin make one engine; and through `sessionOn` on the loader's route, a plugin whose
+  session died and that declines new ones for 60 seconds on a stepped clock is read again on one engine
+  (it fails without the hold: with the engine closing between tries it was never read again), and
+  `tests/plugin-close-memory.test.ts` returns the memory with the sessions polled too. A wrapped game's
+  first-state hold goes to the ask still wanted: one that ends after the game stopped and started again
+  lets go at once (`plugin-open-daemon.test.ts`).
+- **PLUGINLOAD-13** **A close asks for a collection.** Measured by the lead (2026-12-31, the
   pinned library, Node 24, Linux, the process's own memory, five engines with 20 MB of data each): 111
   to 114 MB open; four closed and dropped, still 114 MB after 6 s idle; the same with a forced
   collection, 58 MB. The memory is given back, and an idle Node never does it by itself. After a close,
-  the core collects once, when no game is attached, by a way that needs no flag on the command line
-  (the first build finds it: `v8.setFlagsFromString` with `vm`, or the like). No worker is needed. Held
-  by: a test that runs the daemon as shipped, **with no `--expose-gc`** (a test with the flag passes on
-  nothing), opens and closes engines, and sees the process's own memory fall by about the closed
-  engines' size; it fails on code that does not collect, and a close with a game attached collects
-  nothing._
+  the core collects once, when no game is attached, by a way that needs no flag on the command line:
+  `v8.setFlagsFromString('--expose-gc')` and the `gc` of a `vm` context (`collect-garbage.ts`). It runs
+  in the next turn of the event loop, not in the job that closed the engine (measured on the Mac,
+  2026-12-31: collecting in that job left two engines of six, since V8 keeps a `WeakRef`'s target to the
+  end of the job). A close with a game attached waits: the collection comes when the last game's session
+  ends. No worker is needed. Held by: `tests/plugin-close-memory.test.ts`, which runs the daemon's
+  opener as shipped in a child of plain `node`, **with no `--expose-gc`** (a test with the flag passes
+  on nothing), opens six engines and closes them, and sees the process's own memory fall by their
+  size; it fails with no collection and with the collection in the closing job;
+  `engine-opener.test.ts`, one collection after a close with no game attached, none while one is.
 
 ## One memory for each sandbox (5, 6)
 
-- _PLUGINLOAD-14 (not built) Every sandbox is made from an engine module of its own, so it has a
+- **PLUGINLOAD-14** Every sandbox is made from an engine module of its own, so it has a
   WebAssembly memory of its own, and a close drops every reference to it so the memory can be freed:
   the module, its runtime, the memory object and anything that points at them (the views cache, the
-  plugin's source objects handed to readers). Today one `loadQuickJs()` in the loader (`loader.ts:306`)
-  makes one module for every plugin, so they share one memory, and a WebAssembly memory never shrinks:
-  closing a runtime inside it returns nothing to the system. Held by: two open sandboxes whose
-  `getWasmMemory()` are different objects; the test of PLUGINLOAD-13 (it fails with the shared engine of
-  today)._
-- _PLUGINLOAD-15 (not built) What the sandbox library gives, as I read it in `quickjs-emscripten-core`'s
+  plugin's source objects handed to readers). The opener (`engine-opener.ts`) makes the engine; the
+  loader's sources route their sessions to it (`LoadOptions.route`), so a session never runs in the
+  load's own sandbox, which still serves the packs and views until step 3 and still shares its one
+  engine. Held by: `engine-opener.test.ts`, two open sandboxes whose `getWasmMemory()` are different
+  objects, and an open after a close a third; `loader.test.ts`, with a route a loaded source makes its
+  sessions through it; the test of PLUGINLOAD-13 (it fails with a shared engine).
+- **PLUGINLOAD-15** What the sandbox library gives, as I read it in `quickjs-emscripten-core`'s
   types: `newQuickJSWASMModuleFromVariant` instantiates one module, and a module has one memory
   (`getWasmMemory(): WebAssembly.Memory`, `index.d.ts:1671`, 1928); runtimes made from it
   (`newRuntime`, line 1629) share that memory; the variant takes `wasmMemory` (line 1798), so a caller
-  may hand in a `WebAssembly.Memory` with its own `maximum`. Mabel's `loadQuickJs` (`quickjs-node.ts:15`)
-  reads the `.wasm` file and builds a variant from the bytes on every call. So the engine needs from
-  the build: nothing new for one memory each (a call to `loadQuickJs` for each open), but the first build
-  should read the file once and keep the bytes (and, if the library accepts it, one compiled
-  `WebAssembly.Module`), so an open does not re-read and re-compile (Unknowns). A per-module `maximum`
-  also makes the engine's own cap hold the PLUGINLOAD-17 figure, where `SANDBOX_LIMITS.memoryBytes`
-  caps only the runtime's heap. Held by: `packages/sdk/src/host/quickjs-node` test that two calls give
-  two memories, and the cap's test that a guest filling its heap fails inside the maximum._
+  may hand in a `WebAssembly.Memory` with its own `maximum`. Mabel's `loadQuickJs`
+  (`quickjs-node.ts`) builds a variant from the bytes on every call, so a call for each open is one
+  memory each; it reads the `.wasm` file once and keeps the bytes. **Not kept: a compiled
+  `WebAssembly.Module`**, since the variant takes bytes and an engine made in 5 ms in the first
+  measurement. With `maxBytes` the memory is made here, 256 pages to start and a `maximum` of its own:
+  `LIVE_ENGINE_MAX_BYTES`, 64 MB, **a proposal the maintainer chooses with PLUGINLOAD-17's figure**
+  (the runtime's heap is capped at 32 MB beside it); an asset job's engine is made with none. Held by:
+  `engine-reopen.test.ts`, two calls give two memories, the file is read once, an engine with a
+  maximum cannot grow past it and a guest filling its heap fails (`over-memory`) inside it.
 - _PLUGINLOAD-16 (not built) The second engine the installer loads is made only when an install check
   runs, and freed after it. Read: the install path loads its own (`cli/cli.ts:258`, passed to
   `inspectGamesForInstall`, `plugins/install-check.ts:22`) beside the loader's. Each check opens its
@@ -259,7 +315,7 @@ much". Only one game is played at a time.
 
 ## Security (8)
 
-- _PLUGINLOAD-19 (not built) Opening a plugin cannot make it run code the player did not pick. A
+- **PLUGINLOAD-19** Opening a plugin cannot make it run code the player did not pick. A
   game is found by the core from the manifests it loaded (a game no manifest lists opens nothing); the
   file that runs is the one the core hashed at the start (GAMECODE-10, for the one file today the
   manifest's `code`); a page can never name a plugin, a file, a hook or an argument, and **a page cannot
@@ -267,7 +323,7 @@ much". Only one game is played at a time.
   the PC can send (the same reason as GAMECODE-14). What an open runs is `describe` and nothing a page
   sent. Held by: a request for an unlisted id, for an id with `..`, a plugin's own id and a file name:
   all answered with the opener's count 0; and 1000 requests for one listed game in a row with no game
-  running: 0 opens._
+  running: 0 opens (`plugin-open-daemon.test.ts`).
 - _PLUGINLOAD-20 (not built) Every field that goes anywhere, and who controls it (security-design.md).
   Nothing new leaves the PC._
 
@@ -283,29 +339,38 @@ much". Only one game is played at a time.
 A closed sandbox holds no plugin state, so a plugin cannot keep anything across a close: no memory of an
 earlier game, no hidden store. A plugin still chooses when its code fails.
 
-- _PLUGINLOAD-21 (not built) **The cost of opens to a hostile plugin is bounded, across closes.** One
-  `PluginLimits` for a plugin id and file hash is kept by the opener and asked before an engine is made;
-  today the load path hands none on (`inspect.ts:150`), so restarts, the read budget and a switch-off
-  would be renewed by each reopen. A plugin that opens and then declines the session is run again at
-  every look (200 ms in the wrapper), so an open that ends in no session waits on `sessionOn`'s
-  doubling gap (`memory.ts`, `FIRST_REOPEN_GAP_MS` to `MAX_REOPEN_GAP_MS`) before the next. The file's
-  time and memory limits are the sandbox's (3 s load, 32 MB heap, the WebAssembly cap). Held by: ten
-  minutes of a plugin that opens and declines, and one that runs over time, on an injected clock: a
-  bounded number of opens (the count the gaps allow, stated in the test), not one for each look; and a
-  plugin switched off before a close is still switched off after the reopen._
-- _PLUGINLOAD-22 (not built) **A wrapped game.** Its session lives in the launch wrapper and the daemon
+- **PLUGINLOAD-21** **The cost of opens to a hostile plugin is bounded, across closes.** One
+  `PluginLimits` for a plugin id and file hash is kept by the opener and asked before an engine is made
+  (`restartWaitMs`: a plugin that broke a limit costs no engine until its restart is allowed), and
+  handed to each sandbox it opens (`InspectOptions.limits`); before, the load path handed none on, so
+  restarts, the read budget and a switch-off would have been renewed by each reopen. A plugin that opens
+  and then declines the session is run again at every look (200 ms in the wrapper): the sandbox stays
+  open while it is asked for, so that is one engine, and `sessionOn`'s doubling gap (`memory.ts`,
+  `FIRST_REOPEN_GAP_MS` to `MAX_REOPEN_GAP_MS`) spaces the retries of a session the plugin
+  declines. A plugin that fails to open is not tried again for 30 seconds
+  (`RETRY_FAILED_OPEN_AFTER_MS`, the 30 seconds of PLUGINLOAD-08 until that is built): at most one
+  engine in 30 seconds, not one for each look. The file's time and memory limits are the sandbox's (3 s
+  load, 32 MB heap, the WebAssembly cap). Held by: `engine-opener.test.ts`, ten minutes of a plugin that
+  opens and declines (one engine) and of one that fails to open (at most 21 in the ten minutes, one in
+  each 30 seconds), on an injected clock, and a plugin switched off before a close is still switched
+  off after it; `engine-reopen.test.ts`, the limits and their wait.
+- **PLUGINLOAD-22** **A wrapped game.** Its session lives in the launch wrapper and the daemon
   only runs the views, so a welcome or `resync` from a screen that is not paired reaches that call. The
-  daemon opens the plugin when it accepts that game's first state, after `gameBlocked` and `mayRead`;
-  closes it when the game stops or the wrapper goes (PLUGINLOAD-11); and `viewsMessage` never opens. Held
-  by: 1,000 welcomes and resyncs with the plugin closed: 0 opens; a first state from a blocked game: 0
-  opens; the first accepted state: one._
-- _PLUGINLOAD-23 (not built) **What a reopen checks, for a plugin of one file.** It uses the manifest
-  held since the load; hashes `code` and every `wasm` and runs those same bytes; refuses when the raw
-  `describe` differs from the one kept; and matches a game only by the kept facts. A plugin updated in
-  between goes through the whole load check (GAMECODE-10) and is not reopened from the old description.
-  Held by: a reopen after a changed `code`, after a changed `wasm`, after a `describe` that differs and
-  after an update on disk: each refused with a failed open (PLUGINLOAD-08), and an unchanged one reopened
-  on the same bytes._
+  daemon opens the plugin when it accepts that game's first state, after `gameBlocked` and `mayRead`
+  (`openForFirstState`, `server.ts`); closes it when the game stops or the wrapper goes (PLUGINLOAD-11:
+  today a stop only forgets the game, so a restart opens again, and nothing closes); and `viewsMessage`
+  never opens. Held by: 1,000 welcomes and resyncs with the plugin closed: 0 opens; a first state from
+  a blocked game: 0 opens; the first accepted state: one (`plugin-open-daemon.test.ts`).
+- **PLUGINLOAD-23** **What a reopen checks, for a plugin of one file.** It uses the manifest
+  held since the load (the one on disk must still be it); hashes `code` and every `wasm` and runs those
+  same bytes; refuses when the hash of what `describe` said differs from the one the load kept
+  (`InspectedPlugin.describedSha256`, a hash, since the description itself is not kept: step 3); and
+  matches a game only by the kept facts. A plugin updated in between goes through the whole load check
+  (GAMECODE-10) and is not reopened from the old description. The refusal is the failed open's kind
+  only, `failed`, to the reader; the reason goes to the PC's log (PLUGINLOAD-08's page sentence and
+  problem record are not built). Held by: `engine-reopen.test.ts` and `engine-opener.test.ts`, a reopen
+  after a changed `code`, after a changed `wasm`, after a `describe` that differs (the first file) and
+  after an update on disk: each refused, and an unchanged one reopened on the same bytes.
 
 ## Principles (9)
 
@@ -351,7 +416,12 @@ builds second makes them one.
 - **How the daemon, as shipped, asks for a collection** with no `--expose-gc` (PLUGINLOAD-13). The close
   test runs the daemon as shipped, or it passes on nothing. If a collection does not return the memory
   in the shipped daemon, the fallback is a worker thread for each sandbox (freed with the thread): then
-  stop and ask; the lead's measurement says it should not be needed.
+  stop and ask; the lead's measurement says it should not be needed. **Answered (step 2, a Mac, Node
+  24, the daemon's opener as shipped with no flag):** six open engines hold 95.5 MB of the process's
+  `external` memory (43.5 MB before, 139.0 MB open); closed, 43.0 MB after the collection, which must run
+  in the turn after the close (in the closing job two engines of six stayed); with no collection, 0
+  returned. Five engines with 120,000 strings each cost 5 to 6 ms apiece to make (27 ms in all), and
+  V8's own heap (`heapUsed`) stayed at 10 MB throughout. No worker is needed.
 - **The cost of an engine for each open:** the time to read and compile the `.wasm` (once, if the
   library takes a compiled module), and the resident size of an empty engine (the lead measured 16 MB set
   aside and about 2 MB used, and an open of 5 to 55 ms).

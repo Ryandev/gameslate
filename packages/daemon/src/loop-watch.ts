@@ -86,5 +86,15 @@ export class LoopWatch {
     }
 }
 
+/** The names the readers' periodic work runs under: a reader's look, and what it does after
+ * awaiting a plugin's open (REPORTS-28), carry the same one. */
+export const LOOP_TASK = {
+    emulatorRead: 'emulator memory read',
+    programRead: 'PC game memory read',
+    netcmdRead: 'RetroArch memory read',
+    processScan: 'process scan',
+    pluginOpen: 'plugin open',
+} as const;
+
 /** The daemon's watch: its timers run their work through it, and `mabel daemon` starts it. */
 export const daemonLoop = new LoopWatch(line => console.error(line));

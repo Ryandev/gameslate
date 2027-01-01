@@ -1,5 +1,5 @@
 /* The Node entry for the guest: the node-free core (quickjs-guest-core.ts), the engine loader that
  * reads its wasm from disk, and Node's watchdog for plugin WebAssembly (wasm-host.ts). */
 export * from './quickjs-guest-core.js';
-export { loadQuickJs } from './quickjs-node.js';
+export { loadQuickJs, LIVE_ENGINE_MAX_BYTES } from './quickjs-node.js';
 import './wasm-host.js';
