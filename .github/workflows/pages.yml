@@ -40,6 +40,7 @@ concurrency:
   group: ${{ !(github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v'))) && format('pages-none-{0}', github.run_id) || github.ref == 'refs/heads/main' && 'pages' || format('pages-{0}', github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# each job's timeout-minutes is some three to ten times what it takes, so one that hangs doesn't hold the next deploy for six hours
 jobs:
   # The engine is built in a job of its own, with nothing to publish and no permission but
   # reading: the toolchain it downloads (Emscripten, Node) runs here, not in the job that builds
@@ -53,6 +54,7 @@ jobs:
   # so what a pull request saves is never main's to read.
   engine:
     if: (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v'))) && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request')
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - name: Checkout mabel
@@ -116,6 +118,7 @@ jobs:
   # plugin repository's main (build.sh).
   plugin:
     if: (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v'))) && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request')
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - name: Checkout mabel
@@ -146,6 +149,7 @@ jobs:
     # a manual run from another branch, or a pull request, builds and checks the page (to try a
     # change before it is on main) but deploys nothing: the deploy job below is main only
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
       - name: Checkout mabel
@@ -173,8 +177,8 @@ jobs:
         run: node tools/site/fetch-tab-pictures.mjs "$RUNNER_TEMP/site-pictures"
 
       # what main publishes offers the newest release GitHub has out, not the version main carries, and
-      # lists the games of each plugin's own newest release. With no answer, or a plugin that doesn't fit,
-      # nothing is published (SITE-52). The token only reads public releases, and is here because GitHub
+      # lists the games of each plugin's own newest release. With no answer nothing is published; a plugin
+      # whose release doesn't fit is listed as it was, and named here (SITE-52). The token only reads public releases, and is here because GitHub
       # answers few questions without one
       - name: Ask what is out
         id: released
@@ -252,6 +256,7 @@ jobs:
   check:
     needs: build
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    timeout-minutes: 40
     runs-on: ubuntu-latest
     steps:
       - name: Checkout mabel
@@ -326,6 +331,7 @@ jobs:
   package:
     needs: [build, check]
     if: github.ref == 'refs/heads/main'
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - name: Take the page from the build job
@@ -376,6 +382,7 @@ jobs:
   # one artifact, never make a second).
   deploy:
     needs: package
+    timeout-minutes: 15
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       behind: ${{ steps.look.outputs.behind }}
+      refused: ${{ steps.look.outputs.refused }}
     steps:
       - name: Checkout mabel
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,7 +45,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
 
   # A run of main that waits or is going may have asked already, or is about to: it is left alone, so its
-  # place is never taken, and the next hour looks again. `last` is how main's last build of the site ended.
+  # place is never taken, and the next hour looks again. --branch goes by the branch's name alone, so a fork's
+  # pull request from its own main is in the list too: no pull request is a build of the site. `last` is how main's last build of the site ended.
   start:
     needs: look
     if: needs.look.outputs.behind == 'true'
@@ -61,7 +63,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          runs() { gh run list --workflow pages.yml --branch main --limit 50 --json status,conclusion --jq "$1"; }
+          runs() { gh run list --workflow pages.yml --branch main --limit 200 --json status,conclusion,event --jq "[.[] | select(.event != \"pull_request\")] | $1"; }
           last="$(runs '[.[] | select(.status == "completed") | .conclusion | select(. != "skipped" and . != "cancelled")][0] // empty')"
           echo "last=$last" >> "$GITHUB_OUTPUT"
           going="$(runs '[.[] | select(.status != "completed")] | length')"
@@ -86,6 +88,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           LOOK: ${{ needs.look.result }}
           BEHIND: ${{ needs.look.outputs.behind }}
+          REFUSED: ${{ needs.look.outputs.refused }}
           START: ${{ needs.start.result }}
           LAST: ${{ needs.start.outputs.last }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -94,25 +97,30 @@ jobs:
           title="site: it can't follow the plugins' releases"
           # only the Actions bot's own issue is ever edited or closed
           number="$(gh issue list --state open --app github-actions --limit 200 --json number,title --jq "[.[] | select(.title == \"$title\") | .number][0] // empty")"
-          if [ "$LOOK" = success ] && [ "$BEHIND" = false ]; then
-            [ -n "$number" ] || { echo "the site is up to date, and no issue is open"; exit 0; }
-            gh issue close "$number" --comment "The site has every plugin's newest release again: $RUN_URL"
-            exit 0
+          fine=false
+          if [ "$LOOK" = success ]; then
+            if [ "$BEHIND" = false ]; then fine=true
+            elif [ "$START" = success ] && { [ "$LAST" = success ] || [ -z "$LAST" ]; }; then fine=true
+            fi
           fi
-          if [ "$LOOK" = success ] && [ "$START" = success ] && { [ "$LAST" = success ] || [ -z "$LAST" ]; }; then
-            echo "the site is being made again: nothing to tell yet"
+          if [ "$fine" = true ] && [ -z "$REFUSED" ]; then
+            if [ "$BEHIND" = true ]; then echo "the site is being made again: nothing to tell yet"
+            elif [ -n "$number" ]; then gh issue close "$number" --comment "The site has every plugin's newest release again: $RUN_URL"
+            else echo "the site is up to date, and no issue is open"
+            fi
             exit 0
           fi
           body="$(printf '%s\n' \
-            "The site doesn't show the plugins' newest releases, and the old one stays up: $RUN_URL" \
+            "The site doesn't show every plugin's newest release: $RUN_URL" \
             '' \
+            "- Newest releases that don't fit, each plugin shown at an older one: ${REFUSED:-none}" \
             "- Looking for newer releases: $LOOK" \
             "- Starting the build of the site: $START" \
             "- How main's last build of the site ended: ${LAST:-not asked}" \
             '' \
-            "The failed step says why: the run above, or the newest red one of $PAGES_URL (\"Ask what is out\" names the plugin whose release doesn't fit)." \
+            "The failed step says why: the run above, or the newest one of $PAGES_URL (\"Ask what is out\" says why a plugin's release is refused, in a green run too)." \
             '' \
-            'It is tried again every hour, and this issue closes itself once the site has caught up.')"
+            'A refused release is tried again after a day, or when the plugin has a newer one; anything else every hour. This issue closes itself once the site has caught up.')"
           if [ -n "$number" ]; then
             gh issue edit "$number" --body "$body"
           else

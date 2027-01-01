@@ -33,6 +33,7 @@ interface Job {
     if?: string;
     permissions?: unknown;
     needs?: string[] | string;
+    'timeout-minutes'?: number;
     steps?: Array<{
         uses?: string;
         run?: string;
@@ -311,6 +312,11 @@ describe('the demo page workflow', () => {
             }
         },
     );
+
+    it('SITE-54: every job ends by itself, so one that hangs doesn’t hold the next deploy for six hours', () => {
+        for (const [name, job] of Object.entries((parse(text) as Workflow).jobs ?? {}))
+            expect(job['timeout-minutes'] ?? 360, name).toBeLessThanOrEqual(40);
+    });
 
     it('SITE-54: a run started on a branch has a group of its own and deploys nothing', () => {
         const wf = parse(text) as Workflow;

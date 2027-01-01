@@ -13,6 +13,7 @@ export interface GameRow {
 }
 export interface GameEntry {
     slug: string;
+    plugin: string;
     gameId: string;
     title: string;
     gameTitle: string;
@@ -38,7 +39,9 @@ export function siteGames(
     systems: { system: string; entries: GameEntry[] }[];
     entries: GameEntry[];
     count: number;
+    today: number;
 };
+export function clashIn(support: SupportData, app: AppReads): [GameEntry, GameEntry] | undefined;
 export function readOn(entry: Pick<GameEntry, 'windows' | 'proton'>): string;
 export function windowsPcGames(
     support: SupportData,

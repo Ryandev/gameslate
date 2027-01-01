@@ -1,7 +1,7 @@
 import type { Fetch, Pin } from './site/github.mjs';
-export function behind(options: {
+export function look(options: {
     fetch: Fetch;
     token?: string;
     pins: readonly Pin[];
     now?: () => number;
-}): Promise<string[]>;
+}): Promise<{ behind: string[]; refused: string[] }>;

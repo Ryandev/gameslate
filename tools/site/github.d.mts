@@ -4,6 +4,14 @@ export interface Pin {
     repo: string;
     version: string;
 }
+/** A pinned plugin at its newest release; `misfit` says why that is none to have. */
+export interface NewestPin extends Pin {
+    misfit?: string;
+}
+export class Misfit extends Error {
+    constructor(message: string, options?: { version?: string; cause?: unknown });
+    version: string;
+}
 export function oneLine(error: unknown): string;
 export function ask(options: {
     fetch: Fetch;
@@ -23,4 +31,4 @@ export function newestPins(options: {
     fetch: Fetch;
     token?: string;
     pins: readonly Pin[];
-}): Promise<Pin[]>;
+}): Promise<NewestPin[]>;

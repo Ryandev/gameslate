@@ -11,44 +11,59 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ask, newestPins, oneLine } from './site/github.mjs';
-import { MADE_FROM, SITE_URL } from './site/shell.mjs';
-import { isVersion } from './site/support.mjs';
+import { newestPins, oneLine } from './site/github.mjs';
+import { RETRY_MS, readMadeFrom } from './site/made-from.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const shown = version => (typeof version === 'string' && isVersion(version) ? version : 'none');
 
-/** What differs between the plugins' newest releases and what the site was made from, a line each. */
-export async function behind({ fetch, token, pins, now = () => Date.now() }) {
+/* why the site should be made again for a plugin, or '' */
+function behindBy(pin, { plugins, refused, now }) {
+    const out = pin.misfit
+        ? `its newest release can't be had (${pin.misfit})`
+        : `${pin.version} is out`;
+    const tried = refused.get(pin.id);
+    if (tried?.version === pin.version)
+        return now - tried.at < RETRY_MS ? '' : `${out}, and was refused over a day ago`;
+    /* a refusal of another release is out of date, whatever the site lists */
+    if (!tried && !pin.misfit && plugins.get(pin.id) === pin.version) return '';
+    return `${out}, and the site has ${plugins.get(pin.id) || 'none'}`;
+}
+
+/** The plugins' newest releases against what the published site was made from: `behind`, a line for each it
+ * should be made again for, and `refused`, the releases it tried and can't list (SITE-55). */
+export async function look({ fetch, token, pins, now = () => Date.now() }) {
     const newest = await newestPins({ fetch, token, pins });
-    /* asked with the time, or a copy kept on the way could be up to ten minutes old; a site published
-     * before this file was has none */
-    const made = await ask({
-        fetch,
-        what: 'what the site was made from',
-        url: `${SITE_URL}${MADE_FROM}?at=${now()}`,
-        accept: 'application/json',
-        mayLack: true,
+    const made = await readMadeFrom({ fetch, now });
+    const ours = new Set(pins.map(p => p.id));
+    const gone = [...made.plugins.keys(), ...made.refused.keys()].some(id => !ours.has(id));
+    const lines = newest.flatMap(pin => {
+        const line = behindBy(pin, { ...made, now: now() });
+        return line ? [`${pin.id}: ${line}`] : [];
     });
-    const had = new Map(Object.entries(made?.plugins ?? {}));
-    return [
-        ...newest
-            .filter(p => had.get(p.id) !== p.version)
-            .map(p => `${p.id}: ${p.version} is out, and the site has ${shown(had.get(p.id))}`),
-        ...(had.size > newest.length ? ['the site has a plugin that is no longer ours'] : []),
-    ];
+    return {
+        behind: [...lines, ...(gone ? ['the site has a plugin that is no longer ours'] : [])],
+        refused: pins.flatMap(({ id }) => {
+            const tried = made.refused.get(id);
+            return tried ? [`${id} ${tried.version || '(no release to have)'}`] : [];
+        }),
+    };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     try {
-        const lines = await behind({
+        const { behind, refused } = await look({
             fetch: globalThis.fetch,
             token: process.env.GITHUB_TOKEN,
             pins: JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins.lock.json'), 'utf8')).plugins,
         });
-        console.log(lines.join('\n') || "the site has every plugin's newest release");
+        for (const line of behind) console.log(oneLine(line));
+        if (behind.length === 0) console.log('the site need not be made again');
+        for (const release of refused) console.log(`refused by the site: ${release}`);
         if (process.env.GITHUB_OUTPUT)
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, `behind=${lines.length > 0}\n`);
+            fs.appendFileSync(
+                process.env.GITHUB_OUTPUT,
+                `behind=${behind.length > 0}\nrefused=${refused.join(', ')}\n`,
+            );
     } catch (e) {
         /* Reported: the run fails, and its last job opens the issue that says so. */
         console.error(`couldn't look: ${oneLine(e)}`);

@@ -101,6 +101,24 @@ const PC_GAME = {
     },
 };
 
+/* an address's own words for a link: the core's tables', then what the Mabel on offer brings. A plugin's
+ * release can name one of these, never another address or other words (SITE-56) */
+const OWN_LINKS = [
+    ...Object.values(EMULATORS).map(e => e.links),
+    ...Object.values(PORTS),
+    ...Object.values(PC_GAME).map(g => g.links ?? []),
+].flat();
+function linksOf(support, game) {
+    const brought = (support.brings ?? support.plugins)
+        .flatMap(p => p.games.flatMap(g => g.links ?? []))
+        .map(l => [l.label, l.url]);
+    const known = [...OWN_LINKS, ...brought];
+    return (game.links ?? []).flatMap(({ url }) => {
+        const own = known.find(([, at]) => at === url);
+        return own ? [own] : [];
+    });
+}
+
 /* What each `verification` says, in the player's words (memory-offsets.md, "What each verification
  * label means"): played by a person, or run and checked against the screen by an agent. */
 const TESTED = {
@@ -196,17 +214,19 @@ function entryOf(
     { system, runsIn, title, builds, links },
 ) {
     const record = recordOf(game);
+    const slug = slugOf(title);
+    if (!slug) throw new Error(`${game.gameId}: its name gives its page no address`);
+    const named = linksOf(support, game);
     const entry = {
-        slug: slugOf(title),
+        slug,
+        plugin: plugin.id,
         gameId: game.gameId,
         title,
         gameTitle: game.displayName ?? game.title,
         system,
         runsIn,
         emulator: runsIn in EMULATORS,
-        links: game.links
-            ? game.links.map(l => [l.label, l.url])
-            : (links ?? EMULATORS[runsIn]?.links ?? PORTS[runsIn]),
+        links: named.length > 0 ? named : (links ?? EMULATORS[runsIn]?.links ?? PORTS[runsIn]),
         stars: supportStars(record).stars,
         groups: supportGroups(record),
         played: builds.some(b => b.verification === 'live_played'),
@@ -253,26 +273,48 @@ function entriesOf(of) {
     return entries;
 }
 
+/* Each page at an address of its own. Of two games of one name, the one the Mabel on offer brings keeps the
+ * plain one, and the other's has its console after it; `clash` is two that one console has */
+function addressed(support, app) {
+    const entries = support.plugins.flatMap(p =>
+        p.games.flatMap(g =>
+            entriesOf({ support, plugin: p, game: g, readsEmulators: app.readsEmulators }),
+        ),
+    );
+    const brought = new Set((support.brings ?? []).flatMap(p => p.games.map(g => g.gameId)));
+    const first = entries.filter(e => brought.has(e.gameId));
+    const at = new Map();
+    for (const entry of [...first, ...entries.filter(e => !brought.has(e.gameId))]) {
+        const other = at.get(entry.slug);
+        if (other && other.system !== entry.system) entry.slug += `-${slugOf(entry.system)}`;
+        if (at.has(entry.slug)) return { entries, clash: [at.get(entry.slug), entry] };
+        at.set(entry.slug, entry);
+    }
+    return { entries };
+}
+
+/** The first two games that can't both have a page, or undefined. */
+export const clashIn = (support, app) => addressed(support, app).clash;
+
 const gamesIn = entries => new Set(entries.map(e => e.gameId)).size;
 
 /** Where Mabel reads this entry, in words: "Windows and Linux", "Linux, through Proton". */
 export const readOn = ({ windows, proton }) =>
     `${windows === 'Missing' ? '' : 'Windows and '}Linux${proton ? ', through Proton' : ''}`;
 
-/** The list: `systems` with their entries, most stars first, and `count`, each game once. */
-export function siteGames(support, { readsEmulators }) {
-    const entries = support.plugins.flatMap(p =>
-        p.games.flatMap(g => entriesOf({ support, plugin: p, game: g, readsEmulators })),
-    );
-    const twice = entries.find((e, i) => entries.findIndex(o => o.slug === e.slug) !== i);
-    if (twice) throw new Error(`two games have the address games/${twice.slug}/`);
+/** The list: `systems` with their entries, most stars first, `count`, each game once, and `today`, those of
+ * them that the Mabel on offer brings (SITE-53). */
+export function siteGames(support, app) {
+    const { entries, clash } = addressed(support, app);
+    if (clash) throw new Error(`two games have the address games/${clash[1].slug}/`);
     const systems = SYSTEMS.map(system => ({
         system,
         entries: entries
             .filter(e => e.system === system)
             .sort((a, b) => b.stars - a.stars || a.title.localeCompare(b.title)),
     })).filter(s => s.entries.length > 0);
-    return { systems, entries, count: gamesIn(entries) };
+    const today = gamesIn(entries.filter(e => e.needsNext !== 'all'));
+    return { systems, entries, count: gamesIn(entries), today };
 }
 
 /** The PC games Windows reads, each with its versions: the builds a record says ran there and were checked,

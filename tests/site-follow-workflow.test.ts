@@ -46,7 +46,10 @@ const fs = require('node:fs');
 const args = process.argv.slice(2);
 if (args[1] === 'list') {
     const jq = args[args.indexOf('--jq') + 1];
-    const r = require('node:child_process').spawnSync('jq', ['-r', jq], { input: process.env.LIST, encoding: 'utf8' });
+    /* a field that isn't asked for isn't there */
+    const fields = args[args.indexOf('--json') + 1].split(',');
+    const list = JSON.parse(process.env.LIST).map(o => Object.fromEntries(fields.map(f => [f, o[f]])));
+    const r = require('node:child_process').spawnSync('jq', ['-r', jq], { input: JSON.stringify(list), encoding: 'utf8' });
     process.stdout.write(r.stdout);
     process.stderr.write(r.stderr);
     process.exit(r.status);
@@ -132,6 +135,18 @@ describe('the hourly look for a plugin’s release', () => {
         );
     });
 
+    it('SITE-54: a pull request from a fork’s own main is no build of ours', () => {
+        const theirs = { event: 'pull_request', status: 'in_progress', conclusion: '' };
+        const failed = { event: 'pull_request', status: 'completed', conclusion: 'failure' };
+        const ours = { event: 'push', status: 'completed', conclusion: 'success' };
+        const { calls, output } = run(start.steps[0].run ?? '', {}, [theirs, failed, ours]);
+        expect(calls).toEqual([['workflow', 'run', 'pages.yml', '--ref', 'main']]);
+        expect(output).toBe('last=success');
+        expect(Number(/--limit (\d+)/.exec(start.steps[0].run ?? '')?.[1])).toBeGreaterThanOrEqual(
+            200,
+        );
+    });
+
     describe('telling us', () => {
         const title = "site: it can't follow the plugins' releases";
         const ours = { number: 7, title };
@@ -139,7 +154,14 @@ describe('the hourly look for a plugin’s release', () => {
         const tells = (env: Record<string, string>, open: object[]) =>
             run(
                 tell.steps[0].run ?? '',
-                { LOOK: 'success', BEHIND: 'true', START: 'success', LAST: 'success', ...env },
+                {
+                    LOOK: 'success',
+                    BEHIND: 'true',
+                    REFUSED: '',
+                    START: 'success',
+                    LAST: 'success',
+                    ...env,
+                },
                 open,
             ).calls;
 
@@ -155,6 +177,22 @@ describe('the hourly look for a plugin’s release', () => {
             expect(tells(env, [other, ours]).map(c => c.slice(0, 3))).toEqual([
                 ['issue', 'edit', '7'],
             ]);
+        });
+
+        it('SITE-55: a refused release is named until it fits, with the site up to date or being made', () => {
+            const REFUSED = 'snes 1.2.0, ps1 (no release to have)';
+            const upToDate = { BEHIND: 'false', START: 'skipped', LAST: '' };
+            const beingMade = { BEHIND: 'true', START: 'success', LAST: 'success' };
+            for (const env of [upToDate, beingMade]) {
+                const [opened, ...more] = tells({ ...env, REFUSED }, []);
+                expect(more).toEqual([]);
+                expect(opened.slice(0, 2)).toEqual(['issue', 'create']);
+                expect(opened.at(-1)).toContain(REFUSED);
+                expect(tells({ ...env, REFUSED }, [ours]).map(c => c.slice(0, 3))).toEqual([
+                    ['issue', 'edit', '7'],
+                ]);
+            }
+            expect(tell.steps[0].env?.REFUSED).toBe('${{ needs.look.outputs.refused }}');
         });
 
         it('SITE-55: a build under way is no news, and the issue closes once the site has caught up', () => {

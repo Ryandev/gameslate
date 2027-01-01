@@ -5,6 +5,7 @@ import KNOWN from '../packages/daemon/src/install/known-plugins.json' with { typ
 import { WINDOWS_PROGRAMS } from '../packages/daemon/src/attach/windows-programs.js';
 import { BASE, LATEST, setup } from '../packages/daemon/src/testing/install-harness.js';
 import { makeRelease } from '../packages/daemon/src/testing/plugin-release.js';
+import { faqGroups } from '../tools/site/faq.mjs';
 import { renderGamePage } from '../tools/site/game-page.mjs';
 import { siteGames, windowsPcGames } from '../tools/site/games.mjs';
 import { renderSitePage } from '../tools/site/page.mjs';
@@ -173,6 +174,40 @@ describe('what needs the next Mabel', () => {
             `The lists below are from version ${READ_AGAINST} of the plugin. Version 99.0.0 has come out since.`,
         );
         expect(page(READ_AGAINST).querySelector('[data-read-against]')).toBeNull();
+    });
+
+    it('SITE-53: the FAQ counts apart what works today and what needs the next Mabel, and once none does gives one number', () => {
+        const answer = (support: SupportData) => {
+            const questions = faqGroups(support, READS).flatMap(g => g.questions);
+            return words(parse(questions.find(q => q.id === 'games')?.a ?? '').querySelector('p'));
+        };
+        const three = plugin('1.1.0', [game('old'), game('new'), game('newer')]);
+        expect(answer(now({ plugins: [three] }))).toMatch(
+            /^1 today, and 2 more with the next Mabel, for Nintendo 64\./,
+        );
+        expect(answer(now({ plugins: [three], brings: [three] }))).toMatch(/^3 so far, for/);
+    });
+
+    it('SITE-56: a record’s link is shown only at an address we know, in our words', () => {
+        const ours = [['Get RetroArch', 'https://www.retroarch.com/']];
+        const link = (label: string, url: string) => ({ links: [{ label, url }] });
+        const shown = (over: Partial<SupportGame>, had: Partial<SupportGame> = {}) =>
+            siteGames(
+                now({
+                    brings: [plugin('1.0.0', [game('old', had)])],
+                    plugins: [plugin('1.1.0', [game('old', over)])],
+                }),
+                READS,
+            ).entries[0].links;
+        expect(shown(link('Get it free', 'https://example.com/x'))).toEqual(ours);
+        expect(shown(link('Get it free', 'https://www.retroarch.com/'))).toEqual(ours);
+        expect(shown(link('Get it free', 'https://www.retroarch.com/@example.com'))).toEqual(ours);
+        const had = link('Get the patch', 'https://example.com/patch');
+        const patch = [['Get the patch', 'https://example.com/patch']];
+        expect(shown(link('Free!', 'https://example.com/patch'), had)).toEqual(patch);
+        /* the data kept here is a Mabel release's own */
+        const kept = { release: 'v2.6.0', plugins: [plugin('1.0.0', [game('old', had)])] };
+        expect(siteGames(kept, READS).entries[0].links).toEqual(patch);
     });
 
     it('SITE-56: what a plugin’s release says is text on every page', () => {

@@ -71,5 +71,6 @@ write(`${SOH_PATH}index.html`, renderSohPage(support));
 write(WARNING_PATH, renderWarningPage());
 /* read by the hourly look for a plugin's newer release (tools/site-follow.mjs, SITE-54) */
 const versions = Object.fromEntries(support.plugins.map(p => [p.id, p.version]));
-write(MADE_FROM, `${JSON.stringify({ mabel: support.release, plugins: versions }, null, 2)}\n`);
+const made = { mabel: support.release, plugins: versions, refused: support.refused ?? {} };
+write(MADE_FROM, `${JSON.stringify(made, null, 2)}\n`);
 console.log(`site -> ${OUT}/index.html`);
