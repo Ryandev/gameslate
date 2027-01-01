@@ -460,7 +460,7 @@ describe('the safety section', () => {
         expect(fetches).toMatch(/once a day/);
         expect(fetches).toMatch(/internet address/);
         expect(read('packages/daemon/src/install/update-timers.ts')).toMatch(
-            /UPDATE_CHECK_MS = 60 * 60 * 1000/,
+            /UPDATE_CHECK_MS = 60 \* 60 \* 1000/,
         );
         expect(read('packages/daemon/src/updates/updater.ts')).toMatch(
             /CHECK_EVERY_MS = 24 \* 60 \* 60 \* 1000/,
