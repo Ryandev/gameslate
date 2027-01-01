@@ -39,6 +39,10 @@ OutputBaseFilename=Mabel-{#AppVersion}-Setup
 SetupIconFile={#SourceDir}\app\mabel.ico
 UninstallDisplayIcon={app}\mabel.ico
 UninstallDisplayName=Mabel
+; each run writes what it did to a file in the player's own temp folder: why Windows couldn't be asked
+; is there and nowhere else (INSTALLER-16)
+SetupLogging=yes
+UninstallLogging=yes
 WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
@@ -48,6 +52,9 @@ WelcomeLabel1=Install Mabel
 WelcomeLabel2=Mabel {#AppVersion} turns your phone into a second screen for the game you play on this computer.%n%nInstall puts it in your own programs folder, with a Start menu entry, and asks nothing else.%n%nAdvanced install lets you choose the folder and add a desktop icon.%n%nInstall also adds Mabel's game plugins; Advanced install lets you leave some out, and you can see what each may do in Settings > Plugins.
 FinishedLabel=Mabel is installed. It runs in the tray, by the clock, and opens in your browser.%n%nStart it again from the Start menu: Mabel.
 ClickNext=Click Install, or Advanced install... to choose the folder, or Cancel to exit Setup.
+; under why Setup stopped before copying a file, in place of Inno's "Setup cannot continue. Please
+; click Cancel to exit": Back is there, and pressing Install again asks again (INSTALLER-16)
+CannotContinue=Click Back and then Install to try again, or Cancel to exit Setup.
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop icon"; Flags: unchecked
@@ -427,8 +434,9 @@ begin
   end;
 end;
 
-{ Whether a program runs from `FileName`: Windows lets nobody write to a running program's file. }
-function RunsFrom(FileName: String): Boolean;
+{ Whether `FileName` can't be changed: a program runs from it, for Windows lets nobody write to a
+  running program's file, or this account may not. }
+function CannotChange(FileName: String): Boolean;
 var
   Opened: TFileStream;
 begin
@@ -442,14 +450,17 @@ begin
   end;
 end;
 
-{ What to tell the player when Windows can't be asked which programs run: '' when neither of
-  Mabel's own programs in `Dir` is in use, so there is nothing to stop (INSTALLER-16). }
+{ What to tell the player when Windows can't be asked which programs run: '' when both of Mabel's
+  own programs in `Dir` can be changed, so neither runs (INSTALLER-16). }
 function UnaskedProblem(Dir: String): String;
 begin
   Log('Windows could not be asked which programs run: ' + GetExceptionMessage);
   Result := '';
-  if RunsFrom(AddBackslash(Dir) + 'app\Mabel.exe') or RunsFrom(AddBackslash(Dir) + 'app\node\node.exe') then
-    Result := 'Mabel seems to be running and couldn''t be closed. Quit it from its tray icon (right-click, Quit Mabel), then try again.';
+  if CannotChange(AddBackslash(Dir) + 'app\Mabel.exe') or CannotChange(AddBackslash(Dir) + 'app\node\node.exe') then
+    Result := 'Mabel seems to be running, or your account may not change the files in ' + Dir + '. Quit Mabel from its tray icon (right-click, Quit Mabel), then try again. If it isn''t running, ask whoever looks after this computer about that folder.'
+  else
+    { it may have quit a moment ago: its launcher's cmd.exe ends just after it, as in StopFound }
+    Sleep(1000);
 end;
 
 { Stops the Mabel installed in `Dir`: the tray's Quit, then whatever is left after 20 s.

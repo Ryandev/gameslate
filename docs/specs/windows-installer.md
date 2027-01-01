@@ -153,8 +153,13 @@ used the zip to run the undo there before deleting the zip.
 - **INSTALLER-16** Install pressed by a screen reader or voice control installs as a click does, over
   a running Mabel too. They press by a message they wait on, and Windows lets Setup ask nothing of it
   until that is answered, so Setup answers it before it asks which programs run. When Windows can't be
-  asked at all, and Mabel's own programs in the folder aren't in use, Setup goes on; in use, it says
-  how to quit Mabel and to try again, with nothing installed. (Seen 2027-01-01: pressed so, Setup
+  asked at all, and the files of Mabel's own programs in the folder can be changed, neither runs and
+  Setup goes on. When they can't, it says that Mabel seems to be running or that the account may not
+  change them, and how to quit Mabel and try again (Back, then Install), with nothing installed. The uninstaller does the
+  same and removes nothing then. Why Windows couldn't be asked is in the log each run of Setup, and of
+  the uninstaller from Windows' Apps list, writes to the player's own temp folder (`%TEMP%\Setup Log
+  <date> #<number>.txt`, `%TEMP%\Uninstall Log …`). It stays on that computer: nothing in Mabel reads
+  or sends it. (Seen 2027-01-01: pressed so, Setup
   stopped with "Runtime error … SWbemLocator".)
 
 - **INSTALLER-15** **Keep Mabel up to date** (the maintainer, 2027-01-01: "We should assume automatic
