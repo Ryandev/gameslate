@@ -1445,7 +1445,7 @@ The sdk half:
   respectively. _(sdk, #794)_
 - **MAP-504** `pinStandsOn(pin, placeId)` is true when the pin's `opensPlace` or one of its
   `standsFor` is that place, and false for a pin that names none. The Map's "you are here" mark on
-  such a pin uses it with the player's place.
+  such a pin uses it with the player's place, but for a way out that isn't the floor's only one there (MAP-636).
 - **MAP-505** `placePinMarked` is true when Next's place is the pin's `opensPlace` or in its
   `standsFor`, and `reached` holds of Next's place and, where the pin opens one, of the pin's own
   place too (`opensPlace`): a mark for a place not yet reached tells the player something, so both
@@ -1527,6 +1527,10 @@ The web half.
   to marks no exit back to the place Next's step is in: with "Go south to the swamp" pinned to the town's south gate,
   the field beyond it marks no way back into town. Everywhere else, and on the Whole map, MAP-502 is as it was.
   _(a play test of both Zeldas, 2026-12-28: in the boss's room Next was on the door behind the player)_
+- **MAP-636** A way out is marked "you are here" only where it is the floor's one way out to the player's place. While
+  another there leads to the same place, by the place it opens or the one it is in, neither is: nothing says which of its
+  doors the player is at. The one way out still is, and so is a pin that is no way out. _(2027-01-01, the review of
+  mabelguide-ps1#20: in the cafe at Choras, Chrono Trigger's map of 600 A.D. had "you are here" on Zenan Bridge)_
 - **MAP-574** A place opened by tapping an exit is shown on the floor that holds its way back to the place left, not on the
   first floor listed; with no way back named, the first as before. Where several ways join the two places they pair by
   height, the lowest way in with the lowest way back and so on up, for a higher door is the higher one in both.

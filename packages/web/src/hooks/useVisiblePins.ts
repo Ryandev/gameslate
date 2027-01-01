@@ -48,7 +48,7 @@ export interface HeldPinText {
 }
 
 function usePinsAsSeen(
-    passed: readonly MapLandmark[],
+    { passed, floorPins }: Record<'passed' | 'floorPins', readonly MapLandmark[]>,
     p: Pick<
         MapPanelProps,
         'gameState' | 'manualDoneForGame' | 'pinRules' | 'locationId' | 'pinCategories'
@@ -86,7 +86,7 @@ function usePinsAsSeen(
         /** what NEXT names for the goal pins, for the pins to be ringed (MAP-442) */
         nextGoal: scope.nextGoal,
         /** the pins that open places: Next's, and the player's (MAP-502, MAP-504) */
-        placeMarks: placeMarksOf(scope, p.locationId),
+        placeMarks: placeMarksOf(scope, p.locationId, floorPins),
         /** how the level views a pin that passed the filters: shown, masked ("?") or withheld */
         viewOf: spotlightView,
         unseen: { ids, open: open !== null && ids.has(open) ? open : null, setOpen },
@@ -243,7 +243,12 @@ export function useVisiblePins(
     );
     /* A pin in a cell the level leaves out is held back by `usePinsAsSeen` (MAP-99), the one
      * place that also keeps it from links and the chat; `isPinVisible` doesn't ask twice. */
-    const seen = usePinsAsSeen(passed, p, isSpotlighted, cellView);
+    const seen = usePinsAsSeen(
+        { passed, floorPins: activeLayer.landmarks },
+        p,
+        isSpotlighted,
+        cellView,
+    );
     /* Recomputed every render: whether a note shows depends on the spotlight and route too. */
     const notes = visibleNotes(p, activeLayer, isSpotlighted);
     /* A nudge highlights only a local target, never a room that is most of the map. */
