@@ -121,3 +121,12 @@ export function pinCategoryReport(
         })),
     ];
 }
+
+/** What a run has done before its first part. */
+export const nothingBuilt = (): JobResult => ({
+    built: 0,
+    upToDate: 0,
+    failed: 0,
+    cancelled: false,
+    undeclaredPinCategories: [],
+});

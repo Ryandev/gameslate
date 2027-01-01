@@ -5,7 +5,7 @@ import type * as Host from '@mabelguide/sdk/host';
 import { PluginFault, loadQuickJs } from '@mabelguide/sdk/host';
 import type { AssetOutputWire } from '@mabelguide/sdk';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HeldUpError, orHeldUp, patiently } from './held-up.js';
+import { HeldUpError, orHeldUp, patiently, waitOut } from './held-up.js';
 import { runAssetJob, type AssetBuilder, type JobEvent } from './job.js';
 import type { openSandbox } from './job-listing.js';
 import { renewingSandbox } from './renewing-sandbox.js';
@@ -38,9 +38,9 @@ const nav = (id: string): AssetOutputWire => ({
     graph: { schemaVersion: 1, areas: [], links: [] },
 });
 const IDS = ['a', 'b', 'c', 'd'];
-const GUEST = `globalThis.__gsAssets = {
+const guest = (ids: readonly string[]) => `globalThis.__gsAssets = {
     games: () => ['g'],
-    listAssets: () => JSON.stringify({ assets: ${JSON.stringify(IDS)}.map(id => ({ id, label: id })), notes: [] }),
+    listAssets: () => JSON.stringify({ assets: ${JSON.stringify(ids)}.map(id => ({ id, label: id })), notes: [] }),
     buildAsset: (g, id) => JSON.stringify([{ kind: 'nav', id, graph: { schemaVersion: 1, areas: [], links: [] } }]),
 };`;
 
@@ -55,7 +55,11 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 const WAITS = [0, 0, 0];
-async function run(builders: AssetBuilder[] | null, tryAgainMs = WAITS, isCancelled = () => false) {
+const no = (): boolean => false;
+async function run(
+    builders: AssetBuilder[] | null,
+    { tryAgainMs = WAITS, ids = IDS, isCancelled = no, isHurried = no } = {},
+) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-held-up-'));
     const input = path.join(dir, 'input.bin');
     fs.writeFileSync(input, Uint8Array.of(1));
@@ -74,12 +78,12 @@ async function run(builders: AssetBuilder[] | null, tryAgainMs = WAITS, isCancel
             assetCode: { pluginId: 'p', name: 'P', version: '1.0.0', sha256: 'c'.repeat(64) },
             pinCategories: [],
             gameId: 'g',
-            code: GUEST,
+            code: guest(ids),
             inputs: [input],
             pick: 'files',
             outDir: path.join(dir, 'out'),
         },
-        { onEvent: e => events.push(e), isCancelled, log: () => {} },
+        { onEvent: e => events.push(e), isCancelled, isHurried, log: () => {} },
         { tryAgainMs, ...(builders ? { parallel: { count: builders.length, spawn } } : {}) },
     );
     return { result, events, kinds: events.map(e => e.kind) };
@@ -162,18 +166,33 @@ describe('what a busy PC stopped (ASSETS-75)', () => {
     });
 });
 
+describe('a part that is held up at every try (ASSETS-75)', () => {
+    it.each([
+        { good: 19, count: 4 },
+        { good: 200, count: 1 },
+    ])('holds up none of $good good ones, with $count builders', async ({ good, count }) => {
+        const ids = ['bad', ...Array.from({ length: good }, (_, i) => `good${i}`)];
+        const { list } = builders(count, (_, id) =>
+            id === 'bad' ? new HeldUpError('interrupted') : null,
+        );
+        const { result, events } = await run(list, { ids });
+        expect(result).toMatchObject({ built: good, failed: 1 });
+        expect(events.filter(e => e.kind === 'failed')).toMatchObject([{ id: 'bad' }]);
+    });
+});
+
 describe('how long a build waits for a busy PC (ASSETS-76)', () => {
     it('gives up after its tries in a row, and says why', async () => {
         const { seen, list } = builders(2, () => new HeldUpError('interrupted'));
         const { result, events } = await run(list);
         expect(result).toMatchObject({ built: 0, failed: 4 });
-        /* each builder's first, then the one's first and one after each wait */
-        expect(seen.tries).toHaveLength(2 + 1 + WAITS.length);
+        /* each builder's first, then the one's after each wait */
+        expect(seen.tries).toHaveLength(2 + WAITS.length);
         expect(events.at(-1)).toMatchObject({ error: 'the PC was too busy to build it' });
     });
 
     it('starts the row again after a part that worked', async () => {
-        /* held up three times before each part: more in all than the row holds */
+        /* held up three times before each part that works: more in all than the row holds */
         const { list } = builders(1, n => (n % 4 === 0 ? null : new HeldUpError('interrupted')));
         expect((await run(list)).result).toMatchObject({ built: 4, failed: 0 });
     });
@@ -184,8 +203,46 @@ describe('how long a build waits for a busy PC (ASSETS-76)', () => {
             isCancelled = true;
             return new HeldUpError('interrupted');
         });
-        const { result } = await run(list, [3_600_000], () => isCancelled);
+        const { result } = await run(list, {
+            tryAgainMs: [3_600_000],
+            isCancelled: () => isCancelled,
+        });
         expect(result).toMatchObject({ built: 0, failed: 0, cancelled: true });
+    });
+
+    it('a cancel during the last try is a cancel, and no part fails', async () => {
+        const { seen, list } = builders(1, () => new HeldUpError('interrupted'));
+        const isCancelled = () => seen.tries.length >= 1 + WAITS.length;
+        const { result, kinds } = await run(list, { isCancelled });
+        expect(result).toMatchObject({ built: 0, failed: 0, cancelled: true });
+        expect(kinds).not.toContain('failed');
+    });
+
+    it('the game quitting ends the wait it falls in, and no later one', async () => {
+        let hasQuit = false;
+        const isHurried = () => hasQuit;
+        setTimeout(() => (hasQuit = true), 20);
+        await waitOut(3_600_000, { isCancelled: () => false, isHurried });
+        expect(hasQuit).toBe(true);
+        const later = vi.fn();
+        let isCancelled = false;
+        const wait = waitOut(3_600_000, { isCancelled: () => isCancelled, isHurried }).then(later);
+        await new Promise(r => setTimeout(r, 250));
+        expect(later).not.toHaveBeenCalled();
+        isCancelled = true;
+        await wait;
+    });
+
+    it('waits before the one builder’s first try too, and the game quitting ends that wait', async () => {
+        let hasQuit = false;
+        const { list } = builders(1, n => {
+            if (n > 1) return null;
+            setTimeout(() => (hasQuit = true), 20);
+            return new HeldUpError('interrupted');
+        });
+        const ends = { tryAgainMs: [3_600_000], isHurried: () => hasQuit };
+        expect((await run(list, ends)).result).toMatchObject({ built: 4, failed: 0 });
+        expect(hasQuit).toBe(true);
     });
 
     it('opens the plugin’s own code again, to list the parts and to build them', async () => {
@@ -205,10 +262,12 @@ describe('how long a build waits for a busy PC (ASSETS-76)', () => {
 
     it('opens nothing more once cancelled, and never tries another fault again', async () => {
         const open = vi.fn(() => Promise.reject(new HeldUpError('interrupted')));
-        await expect(patiently(open, () => true, WAITS)).resolves.toBeNull();
+        await expect(patiently(open, { isCancelled: () => true }, WAITS)).resolves.toBeNull();
         expect(open).toHaveBeenCalledTimes(1);
         const broken = vi.fn(() => Promise.reject(new Error('no such file')));
-        await expect(patiently(broken, () => false, WAITS)).rejects.toThrow('no such file');
+        await expect(patiently(broken, { isCancelled: () => false }, WAITS)).rejects.toThrow(
+            'no such file',
+        );
         expect(broken).toHaveBeenCalledTimes(1);
     });
 });
@@ -237,6 +296,17 @@ describe('a sandbox let go of (ASSETS-77)', () => {
             typeof openSandbox
         >;
     };
+
+    it('has its files closed even when it can’t be freed', async () => {
+        const opened = fake(true);
+        const closed = vi.spyOn(opened.inputs, 'close');
+        vi.spyOn(opened.sandbox, 'dispose').mockImplementation(() => {
+            throw new Error('can’t be freed');
+        });
+        const sandbox = renewingSandbox(() => Promise.resolve(opened));
+        await expect(sandbox.build('g', 'a')).rejects.toThrow('can’t be freed');
+        expect(closed).toHaveBeenCalledTimes(1);
+    });
 
     it('is never used again, when the next one can’t be opened', async () => {
         const opens = [

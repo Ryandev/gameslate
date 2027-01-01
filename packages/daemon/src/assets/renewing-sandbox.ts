@@ -1,7 +1,14 @@
 import { ASSET_LIMITS, type BuiltAsset } from '@mabelguide/sdk/host';
 import { orHeldUp } from './held-up.js';
-import type { AssetBuilder } from './job.js';
 import type { openSandbox } from './job-listing.js';
+
+/** Something that builds one asset (the job's own sandbox, or a builder thread). */
+export interface AssetBuilder {
+    build(id: string): Promise<BuiltAsset>;
+    /* false once the builder can't build any more (its thread died); it then leaves the queue */
+    isAlive(): boolean;
+    close(): void;
+}
 
 /* A part's time is the wall's: one that ran out of it with less than half of it worked was held up. */
 const HELD_UP_BUILD_MS = ASSET_LIMITS.callMs / 2;
@@ -17,8 +24,11 @@ export function renewingSandbox(open: () => Promise<ReturnType<typeof openSandbo
     const letGo = () => {
         const old = current;
         current = null;
-        old?.sandbox.dispose();
-        old?.inputs.close();
+        try {
+            old?.sandbox.dispose();
+        } finally {
+            old?.inputs.close();
+        }
     };
     return {
         async build(gameId: string, id: string): Promise<BuiltAsset> {

@@ -15,12 +15,19 @@ import {
     waitsForParts,
     type Held,
 } from '@mabelguide/sdk/assets-core';
-import { engineKeeper, HeldUpError, patiently, TRY_AGAIN_MS } from './held-up.js';
+import { engineKeeper, HeldUpError, patiently, TRY_AGAIN_MS, waitOut } from './held-up.js';
 import { bringForward } from './job-priority.js';
 import { rest, restMs, restPacer } from './job-rest.js';
-import { builtEvent, failureLine, hasMaps, partsToRedo, pinCategoryReport } from './job-format.js';
+import {
+    builtEvent,
+    failureLine,
+    hasMaps,
+    nothingBuilt,
+    partsToRedo,
+    pinCategoryReport,
+} from './job-format.js';
 import { listAssets, openSandbox } from './job-listing.js';
-import { localBuilder } from './renewing-sandbox.js';
+import { localBuilder, type AssetBuilder } from './renewing-sandbox.js';
 import { listedNavs, unjoinedNavs } from './nav-check.js';
 import { AssetStamps, runKey } from './stamps.js';
 import type { WebpEncoder } from './webp.js';
@@ -28,6 +35,7 @@ import { AssetWriter } from './writer.js';
 import { daemonListsGap, TrailingFlush, type Later } from './trailing-flush.js';
 
 export { rest, restMs };
+export type { AssetBuilder };
 const debug = createDebug('mabel:assets');
 
 /*
@@ -117,14 +125,6 @@ export interface JobResult {
     undeclaredPinCategories: Array<{ from: 'current' | 'earlier build'; line: string }>;
 }
 
-const nothingBuilt = (): JobResult => ({
-    built: 0,
-    upToDate: 0,
-    failed: 0,
-    cancelled: false,
-    undeclaredPinCategories: [],
-});
-
 /** How a run ended. Any failed asset fails it: `extract-assets` exits 1, the cog says Failed.
  * Undeclared pin categories don't: they set only `extract-assets`' exit code (exitCodeOf). */
 export function runOutcome(r: JobResult): 'done' | 'failed' | 'cancelled' {
@@ -132,16 +132,8 @@ export function runOutcome(r: JobResult): 'done' | 'failed' | 'cancelled' {
     return r.failed > 0 ? 'failed' : 'done';
 }
 
-/** Something that builds one asset (the job's own sandbox, or a builder thread). */
 /** Builder threads: how many, and how to start one. */
 export type Parallel = { count: number; spawn: () => AssetBuilder };
-
-export interface AssetBuilder {
-    build(id: string): Promise<BuiltAsset>;
-    /* false once the builder can't build any more (its thread died); it then leaves the queue */
-    isAlive(): boolean;
-    close(): void;
-}
 
 interface RunOptions {
     webp?: WebpEncoder | null;
@@ -209,8 +201,8 @@ async function buildPart(
 }
 
 /* Builds stale assets off a shared queue until it's empty or the run is cancelled. A part the PC was too
- * busy for goes back first in the queue, and is tried again after each of `waitsMs`; with none left the
- * builder steps down, so the fewer builders of a busy PC have more of it (ASSETS-75). */
+ * busy for goes to the end of the queue, so it holds up no other. The builder waits after each, `waitsMs` in
+ * turn; with none left it steps down, so the fewer builders of a busy PC have more of it (ASSETS-75). */
 async function drain(
     run: Run,
     queue: AssetDescriptor[],
@@ -218,7 +210,8 @@ async function drain(
     waitsMs: readonly number[] = [],
 ): Promise<void> {
     const nextRest = restPacer(run.job.gentle === true);
-    let heldUpInARow = 0;
+    /* one who has waits comes after a part was put off, and waited for it once (drainAll) */
+    let heldUpInARow = waitsMs.length > 0 ? 1 : 0;
     for (let asset = queue.shift(); asset; asset = queue.shift()) {
         if (run.hooks.isCancelled()) {
             run.result.cancelled = true;
@@ -226,10 +219,10 @@ async function drain(
         }
         const began = monotonicMs();
         if (!(await buildPart(run, asset, builder))) {
-            queue.unshift(asset);
+            queue.push(asset);
             const waitMs = waitsMs[heldUpInARow++];
             if (waitMs === undefined) return;
-            await rest(waitMs, run.hooks.isCancelled);
+            await waitOut(waitMs, run.hooks);
             continue;
         }
         heldUpInARow = 0;
@@ -339,7 +332,11 @@ async function drainAll(
 ): Promise<void> {
     await Promise.all(builders.map(b => drain(run, queue, b)));
     const patient = builders.find(b => b.isAlive());
-    if (patient && queue.length) await drain(run, queue, patient, run.tryAgainMs);
+    if (patient && queue.length) {
+        await waitOut(run.tryAgainMs[0] ?? 0, run.hooks);
+        await drain(run, queue, patient, run.tryAgainMs);
+    }
+    if (queue.length && run.hooks.isCancelled()) run.result.cancelled = true;
     if (!run.result.cancelled) failRemaining(run, queue, patient?.isAlive() === true);
 }
 
@@ -476,7 +473,7 @@ export async function runAssetJob(
 ): Promise<JobResult> {
     const engine = engineKeeper(quickJs);
     const open = async () => openSandbox(await engine(), job, hooks.log);
-    const opened = await patiently(open, hooks.isCancelled, tryAgainMs);
+    const opened = await patiently(open, hooks, tryAgainMs);
     if (!opened) return { ...nothingBuilt(), cancelled: true };
     const builders: AssetBuilder[] = [];
     try {

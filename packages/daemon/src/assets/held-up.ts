@@ -42,23 +42,40 @@ export function engineKeeper(first: QuickJSWASMModule): () => Promise<QuickJSWAS
  * (ASSETS-76). A try that works starts the row again. */
 export const TRY_AGAIN_MS: readonly number[] = [5_000, 15_000, 30_000, 60_000, 120_000];
 
+/** What ends a wait: the run's cancel, or the game it was gentle for quitting (MAP-480). */
+export interface WaitEnds {
+    isCancelled: () => boolean;
+    isHurried?: () => boolean;
+}
+
+/** Waits `ms` for the PC to be less busy; the game quitting meanwhile ends this wait, and no later one. */
+export function waitOut(
+    ms: number,
+    { isCancelled, isHurried = () => false }: WaitEnds,
+): Promise<void> {
+    const hadQuit = isHurried();
+    return rest(ms, () => isCancelled() || (!hadQuit && isHurried()));
+}
+
 /** What `open` gives, tried again after each of `waitsMs` while the PC is too busy for it; null when the run
  * was cancelled meanwhile. */
 export async function patiently<T>(
     open: () => Promise<T>,
-    isCancelled: () => boolean,
+    ends: WaitEnds,
     waitsMs: readonly number[],
 ): Promise<T | null> {
-    for (const waitMs of waitsMs) {
+    for (let tries = 0; ; tries++) {
         try {
             return await open();
         } catch (e) {
             if (!(e instanceof HeldUpError)) throw e;
-            /* Recovered: tried again after the wait, and the last try below throws */
+            if (ends.isCancelled()) return null;
+            const waitMs = waitsMs[tries];
+            if (waitMs === undefined) throw e;
+            /* Recovered: tried again after the wait */
             debug('the PC was too busy to start a build: %s', e.message);
+            await waitOut(waitMs, ends);
+            if (ends.isCancelled()) return null;
         }
-        await rest(waitMs, isCancelled);
-        if (isCancelled()) return null;
     }
-    return open();
 }
