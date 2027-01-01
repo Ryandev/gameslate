@@ -1,5 +1,5 @@
 /**
- * ui:demo's map zoom helpers and the zoom checks without buttons (MAP-43): + and − on the focused
+ * ui:demo's map zoom helpers and the zooms beside the button (MAP-43): + and − on the focused
  * map, the double-click, and waiting out the zoom's easing. Split from ui-check-gestures.mjs.
  */
 
@@ -9,8 +9,7 @@ export const viewportWidth = page =>
         el => parseFloat(el.style.width) || el.getBoundingClientRect().width,
     );
 /**
- * Presses + or − on the focused map `times` times (MAP-43: the keyboard's zoom, now the tools have
- * no zoom buttons). The keys go to the map itself, as Tab would leave them.
+ * Presses + or − on the focused map `times` times (MAP-43: the keyboard's zoom). The keys go to the map itself, as Tab would leave them.
  */
 export async function zoomByKeys(page, key, times) {
     await page.focus('.map-stage');
