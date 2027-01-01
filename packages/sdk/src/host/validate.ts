@@ -14,6 +14,7 @@ import {
 import { inspectPlugin, readPluginManifest, type InspectedPlugin } from './inspect.js';
 import { loadCostLine, loadCostProblem, loadCosts } from './load-cost.js';
 import { loadQuickJs } from './quickjs-guest.js';
+import { errorText, PluginFault } from './quickjs-guest-core.js';
 import type { WasmFile } from './wasm-host.js';
 import {
     registryHintWhenProblems,
@@ -54,17 +55,24 @@ export async function validatePlugin(
     if ('problem' in read) return { report: [], problems: [`refused: ${read.problem}`] };
     const { manifest } = read;
     const quickJs = await loadQuickJs();
-    /* before the core's own checks, which a load this heavy can fail on a busy machine with no more
-     * said than "interrupted" */
-    const costs = loadCosts(quickJs, builtDir, manifest);
-    const tooCostly = costs.flatMap(cost => loadCostProblem(cost) ?? []);
-    if (tooCostly.length > 0) return { report: [], problems: tooCostly };
-    const result = inspectPlugin(quickJs, builtDir, manifest, {
-        coreVersion: opts.coreVersion ?? testedCore(manifest),
-        log: opts.log,
-        ...(opts.now ? { now: opts.now } : {}),
-    });
-    if (typeof result === 'string') return { report: [], problems: [`refused: ${result}`] };
+    const { costs, unrunnable } = loadCosts(quickJs, builtDir, manifest);
+    /* first: a load this heavy can fail the core's own checks with no more said than "interrupted" */
+    const loadProblems = [...costs.flatMap(cost => loadCostProblem(cost) ?? []), ...unrunnable];
+    /* a game's own file isn't run by the core's checks: a limit broken in them is something else's */
+    const isOneFileHeavy = costs.some(
+        cost => cost.game === undefined && loadCostProblem(cost) !== undefined,
+    );
+    const inspect = () =>
+        inspectPlugin(quickJs, builtDir, manifest, {
+            coreVersion: opts.coreVersion ?? testedCore(manifest),
+            log: opts.log,
+            ...(opts.now ? { now: opts.now } : {}),
+        });
+    const result = inspectedBeside(
+        { hasLoadProblem: loadProblems.length > 0, isOneFileHeavy },
+        inspect,
+    );
+    if (Array.isArray(result)) return { report: [], problems: [...loadProblems, ...result] };
     try {
         const { live, assets, registryGames, warnings } = result;
         const refuseCounts = opts.refuseProgressCounts ?? PROGRESS_COUNTS_REFUSED;
@@ -73,6 +81,7 @@ export async function validatePlugin(
         );
         const lists = listChecks(live.packs, opts.refuseUnreachableLists);
         const problems = [
+            ...loadProblems,
             ...(refuseCounts ? countProblems.map(w => `design rule 12: ${w}`) : []),
             ...lists.problems,
             ...mapDataProblems(builtDir, result),
@@ -106,6 +115,25 @@ export async function validatePlugin(
         };
     } finally {
         result.dispose();
+    }
+}
+
+/* What the core makes of the plugin, or why it refuses it. Beside a load problem a check that throws is
+ * told after it, but for a limit that the load problem already tells better. */
+function inspectedBeside(
+    load: { hasLoadProblem: boolean; isOneFileHeavy: boolean },
+    inspect: () => InspectedPlugin | string,
+): InspectedPlugin | string[] {
+    try {
+        const result = inspect();
+        return typeof result === 'string' ? [`refused: ${result}`] : result;
+    } catch (error) {
+        if (!load.hasLoadProblem) throw error;
+        /* Recovered: the load problem is the answer, and what else went wrong stands after it. */
+        const isLimit =
+            error instanceof PluginFault &&
+            (error.kind === 'over-time' || error.kind === 'over-memory');
+        return isLimit && load.isOneFileHeavy ? [] : [`refused: ${errorText(error)}`];
     }
 }
 

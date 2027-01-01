@@ -53,12 +53,12 @@ const LONG_CONDITION = `
     const steps = Array.from({ length: 400 }, (_, i) => ({ id: 'step-' + i, chapter: i % 60 }));
     const told = () => ({ any: Array.from({ length: 60 }, (_, chapter) => ({
         flag: 'after-' + steps.filter(step => step.chapter === chapter).pop().id })) });`;
-const ROWS = `Array.from({ length: 185 }, (_, i) => ({ id: 'row-' + i, rows: [{ revealWhen: when(i) }] }))`;
+const ROWS = `Array.from({ length: 185 }, (_, i) => ({ id: 'row-' + i, title: 'Row ' + i, rows: [{ label: 'Use', detail: 'None', revealWhen: when(i) }] }))`;
 const COPIED = `${LONG_CONDITION} const when = () => told(); return ${ROWS};`;
 const NAMED = `${LONG_CONDITION} conditions.told = told(); const when = () => ({ ref: 'told' }); return ${ROWS};`;
 
 const costOf = async ({ dir, manifest }: ReturnType<typeof builtPlugin>) => {
-    const costs = loadCosts(await loadQuickJs(), dir, manifest);
+    const { costs } = loadCosts(await loadQuickJs(), dir, manifest);
     expect(costs).toHaveLength(1);
     const [cost] = costs;
     if (cost === undefined) throw new Error('no cost');
@@ -76,9 +76,7 @@ describe('what a load costs', () => {
             expect(cost.letters).toBeLessThan(LOAD_LIMITS.letters / 4);
             /* the same work is the same count, however busy the machine is */
             expect((await costOf(built)).steps).toBe(cost.steps);
-            const { problems, report } = await validated(built.dir);
-            expect(report).toEqual([]);
-            expect(problems).toHaveLength(1);
+            const { problems } = await validated(built.dir);
             expect(problems[0]).toMatch(
                 /^load: [\d,]+ of 250 steps, .*stops a plugin that takes 3 s/,
             );
@@ -137,7 +135,8 @@ describe('what a load costs', () => {
         async () => {
             const cost = await costOf(builtPlugin('for (;;) {}'));
             expect(cost.games).toEqual([]);
-            expect(loadCostProblem(cost)).toContain('more than 2,500 steps, so it was stopped');
+            expect(cost.cutShort).toBe('steps');
+            expect(loadCostProblem(cost)).toContain('2,501 of 250 steps, stopped there');
         },
         ROOM_MS,
     );
@@ -146,14 +145,104 @@ describe('what a load costs', () => {
         const heavy = `for (let i = 0; i < 4_000_000; i++); ${describing('p', 'heavy')}`;
         const { dir, manifest } = byGamePlugin({ light: {}, heavy: { code: heavy } });
         kept(dir);
-        const costs = loadCosts(await loadQuickJs(), dir, manifest);
-        expect(costs.map(cost => cost.games.map(game => game.id))).toEqual([['light'], ['heavy']]);
-        expect(costs.map(cost => loadCostProblem(cost) !== undefined)).toEqual([false, true]);
+        const { costs, unrunnable } = loadCosts(await loadQuickJs(), dir, manifest);
+        expect(costs.map(cost => cost.game)).toEqual(['light', 'heavy']);
+        expect(unrunnable).toEqual([]);
+        const [light, heavyProblem] = costs.map(loadCostProblem);
+        expect(light).toBeUndefined();
+        /* the other games go on, so it never says that they go with it */
+        expect(heavyProblem).toMatch(/^load of heavy: /);
+        expect(heavyProblem).toContain("The plugin's other games aren't touched.");
+        expect(heavyProblem).not.toContain('every game in it');
     }, 120_000);
 
-    it('TEMPLATE-34: a file that cannot run is left to the core’s own checks', async () => {
+    it("TEMPLATE-34: a game's own file that cannot run is a problem led by its id, for no other check runs it", async () => {
+        const broken = { code: 'throw new Error("no such table");' };
+        const { dir, manifest } = byGamePlugin({ light: {}, broken });
+        kept(dir);
+        fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
+        const { problems } = await validated(dir);
+        expect(problems.filter(problem => problem.startsWith('light'))).toEqual([]);
+        expect(problems[0]).toMatch(/^broken: its file can't be run: .*no such table$/);
+    });
+
+    it("TEMPLATE-34: a game's own file has 16 MB, as in the app, and a plugin's one file 32", async () => {
+        const filling = "globalThis.held = 'x'.repeat(20 * 1024 * 1024);";
+        const quickJs = await loadQuickJs();
+        const one = builtPlugin(`${filling} return [];`);
+        expect(loadCosts(quickJs, one.dir, one.manifest).costs[0]?.cutShort).toBeUndefined();
+        const { dir, manifest } = byGamePlugin({
+            full: { code: `${filling} ${describing('p', 'full')}` },
+        });
+        kept(dir);
+        const { costs, unrunnable } = loadCosts(quickJs, dir, manifest);
+        expect(costs).toMatchObject([{ game: 'full', cutShort: 'memory' }]);
+        /* said once, as what it costs */
+        expect(unrunnable).toEqual([]);
+    });
+
+    it('TEMPLATE-34: running out of memory is the load problem, not an error thrown at the author', async () => {
+        const { dir } = builtPlugin("return 'x'.repeat(40 * 1024 * 1024);");
+        const { problems } = await validated(dir);
+        expect(problems).toHaveLength(1);
+        expect(problems[0]).toMatch(/^load: \d+ of 250 steps, out of memory there\./);
+    });
+
+    it(
+        'TEMPLATE-34: a file that fails past the limit has both told, the load first',
+        async () => {
+            const spin = 'for (let i = 0; i < 4_000_000; i++);';
+            const { dir } = builtPlugin(`${spin} throw new Error("broken");`);
+            const { problems } = await validated(dir);
+            expect(problems).toHaveLength(2);
+            expect(problems[0]).toMatch(/^load: \d+ of 250 steps, failed there\./);
+            expect(problems[1]).toMatch(/^refused: .*broken$/);
+        },
+        ROOM_MS,
+    );
+
+    it(
+        'TEMPLATE-34: the other checks run beside a load problem, which stands first',
+        async () => {
+            const { dir } = builtPlugin(COPIED);
+            const { problems, report } = await validated(dir);
+            expect(problems[0]).toMatch(/^load: /);
+            /* the made-up plugin has no maps */
+            expect(problems.slice(1)).toContainEqual(expect.stringMatching(/^map: big has a map/));
+            expect(report[0]).toContain('loads, with the problems below');
+        },
+        ROOM_MS,
+    );
+
+    it(
+        'TEMPLATE-34: a load that the other checks give up on keeps its own problem alone',
+        async () => {
+            const { dir } = builtPlugin(COPIED);
+            let clock = 0;
+            /* a machine so busy that each look at the clock is a second later */
+            const busy = () => (clock += 1000);
+            const { problems } = await validatePlugin(dir, { log: () => {}, now: busy });
+            expect(problems).toHaveLength(1);
+            expect(problems[0]).toMatch(/^load: /);
+        },
+        ROOM_MS,
+    );
+
+    it('TEMPLATE-35: too many letters with few written again is too much data, not a search or a table', async () => {
+        const rows = `return Array.from({ length: 4300 }, (_, i) => ({ id: 'row-' + i, text: String(i).repeat(1000 / String(i).length) }));`;
+        const { dir } = builtPlugin(rows);
+        const [problem = ''] = (await validated(dir)).problems;
+        expect(problem).toMatch(/^load: \d+ of 250 steps, 4,\d{3},\d{3} of 4,000,000 letters/);
+        expect(problem).toContain('there is too much data in one file: look at what big lists');
+        expect(problem).not.toContain('a search or a table');
+    });
+
+    it("TEMPLATE-34: a plugin's one file that cannot run is left to the core's own checks", async () => {
         const { dir, manifest } = builtPlugin('throw new Error("broken");');
-        expect(loadCosts(await loadQuickJs(), dir, manifest)).toEqual([]);
+        expect(loadCosts(await loadQuickJs(), dir, manifest)).toEqual({
+            costs: [],
+            unrunnable: [],
+        });
         fs.appendFileSync(path.join(dir, 'live.js'), ' ');
         expect((await validated(dir)).problems).toEqual([
             "refused: live.js doesn't match its hash",

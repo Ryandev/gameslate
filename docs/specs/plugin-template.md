@@ -132,10 +132,15 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
 - **TEMPLATE-34** `mabel-plugin validate`, which a plugin's `yarn run check` runs, refuses a build whose load comes near the app's 3 s limit:
   more than 250 steps, or a description of more than 4 million letters (`LOAD_LIMITS`, `packages/sdk/src/host/load-cost.ts`). A step is one read of the
   budget's clock, which the sandbox's engine makes after a fixed amount of its own work, so the count is the same on every machine and no
-  clock is asked; code that doesn't end is stopped at 2,500. It counts what the app loads: the plugin's one file, or each game's own file of a plugin by game. A build
+  clock is asked; code that doesn't end is stopped at 2,500. What it doesn't see is one long call of the engine's own: 300 searches of a text of 4 million letters
+  take 3.8 s and 4 steps. And a call into a plugin's WebAssembly costs at least one step, however short. It counts what the app loads: the plugin's one file, or
+  each game's own file of a plugin by game with the memory the app gives it (GAMECODE-19). Running out of memory is this problem too, and so is failing past 250 steps. A game's own
+  file that can't be run is a problem led by the game's id, for no other check runs it. The other checks run as well and stand after it, but for one that
+  only says the load was interrupted or out of memory. A build
   within the limits has its numbers printed, with the game of the most letters. The 14 plugins released on 2027-01-01 pass, the heaviest at
   185 steps and 3.3 million letters (the table: #1249). _(2027-01-01, #1249, carried over from #1083: a Super Nintendo branch went from 142 steps to 729
   with fewer letters than the PlayStation plugin has, was stopped twice on a busy laptop, and no check said so)_
 - **TEMPLATE-35** That refusal names the game with the most letters as the likeliest cause and says how many of them are conditions written again, the worst of those, how long it
   is, how often it stands and where first, and that a condition many rows use is written once by name in the catalogue's `conditions`. Where few
-  are repeated it says to look for a search or a table made anew for each row (#1249).
+  are repeated it says to look for a search or a table made anew for each row when the steps are over, and that there is too much data in one file when only the
+  letters are. In a plugin by game it names the game whose file it is, and says that the others aren't touched (#1249).
