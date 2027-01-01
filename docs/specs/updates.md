@@ -278,7 +278,8 @@ From then on, only builds that the root key's chain signs are installed.
 - **UPDATES-08** The updater exists only in the tester's build: the daemon started by
   `Mabel.cmd`, with `MABEL_APP_DIR` set to the top folder (holding `app\` and
   `update\`, so no plugin may read either: WINDOWS-07). Elsewhere, Settings shows no Updates
-  section.
+  section. Linux has an updater of its own (LINUXINSTALL-21), on from the first
+  start, whose place in Settings is #1316's.
   - Settings → Updates has a switch, "Check for updates and install them", **off by default**.
     While it is off, nothing is fetched and nothing is staged unless the tester taps a button.
   - The section shows:

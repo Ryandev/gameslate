@@ -360,9 +360,11 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   (the lead, #1120)
 - **LINUXINSTALL-53** The README and the manual give the install line itself, naming a release's
   tag, and point at nothing that says the line isn't finished. (the lead, #1120)
-- _LINUXINSTALL-21 (not built: #1436, and Settings' side with #1316) Mabel updates itself on Linux, with
-  Settings' switch and **Install**, as on Windows: "Updating itself" below says how. Until it is built,
-  re-running the install line updates._
+- _LINUXINSTALL-21 (not built: Settings' side, #1316) Mabel updates itself on Linux, with
+  Settings' switch and **Install now**, as on Windows: "Updating itself" below says how, and all of it but
+  LINUXINSTALL-71 is built. The switch is on until the player turns it off: nothing saved is on
+  (or off where LINUXINSTALL-73 says so), and a saved off stays off. An install of 2.6.0 or older has no updater: running the install line once more
+  brings it. The line goes on updating any install._
 - _LINUXINSTALL-22 (not built: `uninstall.md` owes it) Uninstall from Settings on Linux, which
   clears what the install made: the app folder, the command, the unit (disabled first), and the
   data when the player says so. The install records its version in `~/.local/share/mabel/.mabel-version`
@@ -548,6 +550,14 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
 - _LINUXINSTALL-71 (not built: Settings' side, #1316) Settings → Updates on Linux shows the result above in the
   core's words, and says "The updater on this PC didn't start" when a request hasn't been picked up 30 s
   after it was made. Always 30 s. (the lead, 2027-01-01)_
+- **LINUXINSTALL-73** Automatic updates are on from the first start, for Mabel and its plugins, and the
+  install asks nothing about them. `--no-updates` on the install line makes them start off: it leaves an empty
+  file, `updates-start-off`, beside `plugins-wanted.json`, before Mabel is started. While the file is there, an
+  updates switch that nobody has saved is off. A saved switch, on or off, always wins, so a later run with or
+  without the option changes none, and no run takes the file away. Mabel reads only whether it is there. It is part of the swap like the
+  plugin choice (an install that is put back leaves none). Only the manual install page tells of it.
+  (the maintainer, 2027-01-01: "have on by default, users can turn off"; #1316)
+  - Built for the plugins' switch. Mabel's own reads the same file once Settings has it on Linux (#1316).
 
 ## Testing
 

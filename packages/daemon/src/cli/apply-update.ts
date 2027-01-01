@@ -79,7 +79,7 @@ export async function servicePort(service = SERVICE_ENVIRONMENT): Promise<number
     }
 }
 
-interface ApplyUpdatePc {
+export interface ApplyUpdatePc {
     bundleDir: string;
     /** Mabel's socket, whose folder is its runtime folder; null where the OS has none */
     socketPath: string | null;

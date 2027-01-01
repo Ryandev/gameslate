@@ -14,8 +14,7 @@ import { WINDOWS_PROGRAMS } from '../attach/windows-programs.js';
 import { heldWithMabel } from '../install/held-with-mabel.js';
 import { PluginInstaller } from '../install/installer.js';
 import { publicOnlyFetch } from '../install/public-host.js';
-import { runApplyUpdate } from './apply-update.js';
-import { runDriveCommand } from './drive-command.js';
+import { runWithoutPlugins } from './without-plugins.js';
 import { loadAtStart } from './start-load.js';
 import { startingConfig, startOrStop, stopForSocketPath } from './start-notes.js';
 import { runLaunchWrapper, type WrapperProblems } from '../attach/launch-wrapper.js';
@@ -51,9 +50,8 @@ import { loadQuickJs } from '@mabelguide/sdk/host';
 import { wrapperReload } from '../plugins/reload-plugin.js';
 import type { DaemonConfigFile } from '../config/boundaries.js';
 import { MabelDaemon } from '../server.js';
-import { runLoopbackCommand } from '../loopback-commands.js';
 import { fixedOnByEnv } from '../network/network-access.js';
-import { commandOf, directAttachOn, type Command } from './commands.js';
+import { commandOf, directAttachOn } from './commands.js';
 import { ownReaderDeps, startOwnReaders } from '../attach/own-readers.js';
 import { pickOs } from './pick-os.js';
 import { extraAllowedHosts } from '../network/host-allowlist.js';
@@ -349,25 +347,6 @@ function startDaemonTimers(
     };
 }
 
-/** The commands that need no plugin loaded: their exit code, or null for another. */
-async function runWithoutPlugins(
-    sub: Command,
-    args: readonly string[],
-    paths: Paths,
-): Promise<number | null> {
-    if (sub === 'drive') return runDriveCommand(import.meta.url, args.slice(1));
-    if (sub !== 'apply-update')
-        return runLoopbackCommand(sub, args.slice(1), paths.port, terminalFor(paths));
-    return runApplyUpdate({
-        /* the install this bundle is part of */
-        bundleDir: path.dirname(fileURLToPath(import.meta.url)),
-        socketPath: paths.ipcSocketPath,
-        port: paths.port,
-        version: CORE_VERSION,
-        fetchFor: publicFetchFor,
-    });
-}
-
 export async function main(given: Os | undefined, dev?: DevWindows) {
     pickOs(given);
     const paths = startPaths(dev);
@@ -377,7 +356,14 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         console.error(sub.message);
         process.exit(sub.exit);
     }
-    const asked = await runWithoutPlugins(sub, args, paths);
+    const asked = await runWithoutPlugins(sub, args.slice(1), {
+        bundle: import.meta.url,
+        socketPath: paths.ipcSocketPath,
+        port: paths.port,
+        version: CORE_VERSION,
+        fetchFor: publicFetchFor,
+        terminal: terminalFor(paths),
+    });
     if (asked !== null) process.exit(asked);
     /* where a plugin's failures go: the daemon's problem log, or a wrapper's link to it; the
      * other commands keep none (docs/specs/reports.md) */
@@ -431,7 +417,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     });
     const timerDeps: UpdateTimerDeps = {
         installer: install.installer,
-        checksOn: () => pluginUpdateChecksOnAt(paths.configDir),
+        checksOn: () => pluginUpdateChecksOnAt(paths),
         record: {
             read: () => readUpdateState(paths.installerFolders.root),
             write: state => writeUpdateState(paths.installerFolders.root, state),

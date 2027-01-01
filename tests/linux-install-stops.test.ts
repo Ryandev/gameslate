@@ -65,7 +65,8 @@ const updateLine = (built: Built, node: string, more = ''): string =>
 const LOGIN = `[ ! -f "$HOME/${DATA}/.swap/mark" ] || sh "$HOME/${DATA}/.swap/install-release.sh" --recover\n`;
 
 /* 1.2.3 in place, and a 1.3.0 that changes every kind of thing an install changes: the program, Node, the
- * command, the units, a launcher, their record and the plugin choice with the daemon's record of it */
+ * command, the units, a launcher, their record, the plugin choice with the daemon's record of it, and how
+ * the updates switch starts */
 async function readyToUpdate(): Promise<{ pc: Pc; next: Built; update: string }> {
     server.publish(build('1.2.3', { launchers: { 'n64-mabel': '#!/bin/sh\n# 1.2.3\n' } }));
     const pc = newPc(server);
@@ -79,7 +80,7 @@ async function readyToUpdate(): Promise<{ pc: Pc; next: Built; update: string }>
         newNode: true,
         launchers: { 'n64-mabel': '#!/bin/sh\n# 1.3.0\n' },
     });
-    const update = updateLine(next, unpackedNode(next), '--plugins beta-game');
+    const update = updateLine(next, unpackedNode(next), '--plugins beta-game --no-updates');
     return { pc, next, update };
 }
 
@@ -140,6 +141,8 @@ describe('a run that is stopped half-way', () => {
             expect(whole.code, whole.err).toBe(0);
             const fresh = liveFiles(pc);
             expect(fresh).not.toEqual(old);
+            expect(fresh).toHaveProperty([`${DATA}/updates-start-off`]);
+            expect(old).not.toHaveProperty([`${DATA}/updates-start-off`]);
 
             const ended = { withMark: 0, old: 0, new: 0 };
             let stopped = true;

@@ -3,7 +3,7 @@
 # after checking the release; run by hand from an unpacked tarball it installs that tarball:
 #
 #   sh install-release.sh --node <unpacked Node folder> --node-sha256 <its pinned sha256> [--allow-downgrade]
-#                         [--plugins <plugin ids separated by commas, or none>] [--update]
+#                         [--plugins <plugin ids separated by commas, or none>] [--no-updates] [--update]
 #
 # --update is how Mabel's own updater runs it: nothing is asked or opened, it ends once the new Mabel
 # answers, and its exit code says how it went (LINUXINSTALL-57). An older release's updater runs a newer
@@ -15,6 +15,8 @@
 # --plugins records the plugins to add at Mabel's first start in plugins-wanted.json (a new
 # choice each time it is given). Without it a first install records nothing unless the stub gave
 # --plugins-default (all of the release's plugins), and a later run leaves the recorded choice.
+#
+# --no-updates: automatic updates start off, for Mabel and its plugins (LINUXINSTALL-73).
 #
 # Everything goes under your home folder, nothing needs root. Running it again changes only what
 # differs from this release (every file is compared, not a version number), and an update that
@@ -29,6 +31,7 @@ PLUGINS=''
 PLUGINS_SET=''
 PLUGINS_DEFAULT=''
 UPDATE=''
+NO_UPDATES=''
 RECOVER=''
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -37,9 +40,10 @@ while [ $# -gt 0 ]; do
     --allow-downgrade) ALLOW_DOWNGRADE=yes; shift ;;
     --plugins) PLUGINS="${2:-}"; PLUGINS_SET=yes; shift 2 ;;
     --plugins-default) PLUGINS_DEFAULT="${2:-}"; shift 2 ;;
+    --no-updates) NO_UPDATES=yes; shift ;;
     --update) UPDATE=yes; shift ;;
     --recover) RECOVER=yes; shift ;;
-    *) echo "usage: install-release.sh --node <folder> --node-sha256 <sha256> [--allow-downgrade] [--plugins <ids separated by commas, or none>] [--update]" >&2; exit 2 ;;
+    *) echo "usage: install-release.sh --node <folder> --node-sha256 <sha256> [--allow-downgrade] [--plugins <ids separated by commas, or none>] [--no-updates] [--update]" >&2; exit 2 ;;
   esac
 done
 
@@ -141,6 +145,8 @@ UNIT_NEW="$UNIT_DIR/.$SERVICE.new-$$"
 # record of its sha256s that tells the player's own changes from an older release's copy (LINUXINSTALL-44)
 LAUNCHER_RECORD="$DATA/launchers.sha256"
 LAUNCHER_RECORD_NEW="$DATA/.new-launchers-$$"
+# there: a switch for automatic updates that nobody has set is off (LINUXINSTALL-73). Nothing is read from it
+START_OFF="$DATA/updates-start-off"
 LAUNCH_PUT=''
 STATUS=''
 WANTED_NEW=''
@@ -626,6 +632,8 @@ if [ -n "$CHOICE" ]; then
 elif [ -e "$WANTED" ]; then
   unchanged "your plugin choice is kept"
 fi
+NEW_START_OFF=''
+if [ -n "$NO_UPDATES" ] && ! is_there "$START_OFF"; then NEW_START_OFF=yes; fi
 
 # --- the command and the unit, made ready beside their places before anything is stopped -------------
 # ready_file <source> <destination> <the copy made beside it> [mode]
@@ -778,6 +786,7 @@ swap_lines() {
     marked_copy wanted "$WANTED"
     marked_copy record "$RECORD"
   fi
+  [ -z "$NEW_START_OFF" ] || marked_copy "${START_OFF##*/}" "$START_OFF"
   # the restart mark this run makes: the old install it puts back has nothing to be restarted for
   is_there "$RESTART_MARK" || marked_move "${RESTART_MARK##*/}"
 }
@@ -802,7 +811,7 @@ keep_aside() {
   elif is_there "$DATA/$1"; then put_in "$DATA/$1" "$OLD/$1"; fi
 }
 
-if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$NEW_UPDATE_UNITS$CHOICE$LAUNCH_PUT$NEW_RECORD" ]; then
+if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$NEW_UPDATE_UNITS$CHOICE$NEW_START_OFF$LAUNCH_PUT$NEW_RECORD" ]; then
   clear_stage
   { mkdir "$NEW" && { [ -n "$HALF" ] || mkdir "$OLD"; }; } || die "couldn't make a folder in $DATA (is the disk full?). Nothing was changed."
   ITEMS=''
@@ -835,7 +844,7 @@ if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$NEW_UPDATE_UNITS$CHOICE$LAUNCH_P
   # an update always has the old install to go back to, whether or not its service was up at this moment,
   # and so has a run over a half, which the recovery stopped
   if [ -n "$UPDATE$HALF" ] || service_active; then WAS_ACTIVE=yes; fi
-  if [ -n "$NEW_PROGRAM$NEW_NODE$CHOICE$UPDATE" ] && [ -n "$WAS_ACTIVE" ]; then
+  if [ -n "$NEW_PROGRAM$NEW_NODE$CHOICE$NEW_START_OFF$UPDATE" ] && [ -n "$WAS_ACTIVE" ]; then
     # marked before the stop: a run that ends right after it leaves a Mabel the next login starts
     if [ -z "$HALF" ] && ! write_mark; then
       close_swap || true
@@ -888,9 +897,12 @@ if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$NEW_UPDATE_UNITS$CHOICE$LAUNCH_P
   if [ -n "$CHOICE" ]; then
     put_in "$WANTED_NEW" "$WANTED" || swap_failed "put the plugin choice in place"
   fi
+  if [ -n "$NEW_START_OFF" ]; then
+    printf '' > "$START_OFF" || swap_failed "write down that automatic updates start off"
+  fi
   # printf, not `: >`: dash ends the whole script (status 2) on a failed redirect of a special builtin, skipping the || below
-  # (the choice is read only as the daemon starts, so it needs the restart too)
-  if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_UNIT$CHOICE" ]; then
+  # (both choices are read as the daemon starts, so they need the restart too)
+  if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_UNIT$CHOICE$NEW_START_OFF" ]; then
     printf '' > "$RESTART_MARK" || swap_failed "write the restart mark"
   fi
 fi
@@ -973,6 +985,12 @@ if [ -n "$CHOICE" ]; then
   fi
   # until the release stops holding its plugins (PLUGINS-01) the choice is a record only (PLUGINS-89)
   [ -n "$BY_DEFAULT" ] || echo "  For now Mabel still loads every plugin that came with this release, and nothing already installed is removed."
+fi
+
+if [ -n "$NEW_START_OFF" ]; then
+  did "set automatic updates to start off, for Mabel and its plugins. A switch you have already set in Settings stays as you set it"
+elif [ -n "$NO_UPDATES" ]; then
+  unchanged "automatic updates start off"
 fi
 
 # --- wait for it, then say where to find it ------------------------------------------------------------

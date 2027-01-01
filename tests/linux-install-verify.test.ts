@@ -164,6 +164,45 @@ describe('the choice of plugins (PLUGINS-27)', () => {
         expect(choiceOf(bare).ids).toEqual([]);
     });
 
+    const startOff = (pc: Pc): string => path.join(pc.home, '.local/share/mabel/updates-start-off');
+
+    it('LINUXINSTALL-73: an install asks nothing about updates and leaves them on; --no-updates is there before Mabel first starts', async () => {
+        withRelease();
+        const plain = newPc(server);
+        expect((await plain.run()).code).toBe(0);
+        expect(fs.existsSync(startOff(plain))).toBe(false);
+        fs.rmSync(plain.home, { recursive: true, force: true });
+        const pc = newPc(server);
+        /* run by the fake systemctl as Mabel is started */
+        write(path.join(pc.state, 'on-restart'), `cp "${startOff(pc)}" "${pc.state}/seen"`);
+        const run = await pc.run({}, [], STUB, ['--no-updates', '--plugins', 'beta-game']);
+        expect(run.code, run.err).toBe(0);
+        expect(fs.readFileSync(path.join(pc.state, 'seen'), 'utf8')).toBe('');
+        expect(run.out).toContain('set automatic updates to start off, for Mabel and its plugins');
+        /* the option changes nothing else */
+        expect(choiceOf(pc).ids).toEqual(['beta-game']);
+    });
+
+    it('LINUXINSTALL-73: a later run, with the option or without, leaves the file and the saved settings as they are', async () => {
+        withRelease();
+        const pc = newPc(server);
+        expect((await pc.run()).code).toBe(0);
+        const settings = path.join(pc.home, '.config/mabel/config.json');
+        write(settings, '{"checkForPluginUpdates": true}');
+        const before = restarts(pc);
+        expect((await pc.run({}, [], STUB, ['--no-updates'])).code).toBe(0);
+        expect(fs.existsSync(startOff(pc))).toBe(true);
+        /* Mabel reads it as it starts */
+        expect(restarts(pc)).toBe(before + 1);
+        for (const args of [['--no-updates'], []]) {
+            const again = await pc.run({}, [], STUB, args);
+            expect(again.code, again.err).toBe(0);
+            expect(fs.existsSync(startOff(pc))).toBe(true);
+            expect(restarts(pc)).toBe(before + 1);
+        }
+        expect(fs.readFileSync(settings, 'utf8')).toBe('{"checkForPluginUpdates": true}');
+    });
+
     it('PLUGINS-27: an option given again writes a new installId and restarts Mabel so the choice is read', async () => {
         withRelease();
         const pc = newPc(server);

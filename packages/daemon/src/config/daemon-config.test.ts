@@ -5,7 +5,6 @@ import type * as Sources from '@mabelguide/sources';
 import { describe, expect, it, vi } from 'vitest';
 import {
     loadOrCreateDaemonConfig,
-    pluginUpdateChecksOn,
     pluginUpdateChecksOnAt,
     saveLanAccess,
 } from './daemon-config.js';
@@ -47,19 +46,44 @@ describe('the plugin list switch in config.json', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-config-list-'));
         try {
             const file = path.join(dir, 'config.json');
-            expect(pluginUpdateChecksOn(loadOrCreateDaemonConfig(dir).config)).toBe(true);
+            const from = { configDir: dir, updatesStartOffFile: path.join(dir, 'start-off') };
+            /* before the first start, and after it has saved everything else */
+            expect(pluginUpdateChecksOnAt(from)).toBe(true);
+            loadOrCreateDaemonConfig(dir);
+            expect(pluginUpdateChecksOnAt(from)).toBe(true);
             fs.writeFileSync(file, '{"checkForPluginUpdates": false}');
-            expect(pluginUpdateChecksOn(loadOrCreateDaemonConfig(dir).config)).toBe(false);
+            loadOrCreateDaemonConfig(dir);
+            expect(pluginUpdateChecksOnAt(from)).toBe(false);
             fs.writeFileSync(file, '{"checkForPluginUpdates": true}');
-            expect(pluginUpdateChecksOn(loadOrCreateDaemonConfig(dir).config)).toBe(true);
+            expect(pluginUpdateChecksOnAt(from)).toBe(true);
             fs.writeFileSync(file, '{"checkForPluginUpdates": "no"}');
             expect(() => loadOrCreateDaemonConfig(dir)).toThrow();
-            expect(() => pluginUpdateChecksOnAt(dir)).toThrow();
+            expect(() => pluginUpdateChecksOnAt(from)).toThrow();
             /* read at each ask: a change made while Mabel runs counts at the next one */
             fs.writeFileSync(file, '{"checkForPluginUpdates": false}');
-            expect(pluginUpdateChecksOnAt(dir)).toBe(false);
+            expect(pluginUpdateChecksOnAt(from)).toBe(false);
             fs.rmSync(file);
-            expect(pluginUpdateChecksOnAt(dir)).toBe(true);
+            expect(pluginUpdateChecksOnAt(from)).toBe(true);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it('LINUXINSTALL-73: starts off where the install said so, and a switch the player saved beats it both ways', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-config-start-off-'));
+        try {
+            const file = path.join(dir, 'config.json');
+            const from = { configDir: dir, updatesStartOffFile: path.join(dir, 'start-off') };
+            fs.writeFileSync(from.updatesStartOffFile, '');
+            expect(pluginUpdateChecksOnAt(from)).toBe(false);
+            /* the first start saves no answer of its own over it */
+            expect(loadOrCreateDaemonConfig(dir).firstRun).toBe(true);
+            expect(pluginUpdateChecksOnAt(from)).toBe(false);
+            fs.writeFileSync(file, '{"checkForPluginUpdates": true}');
+            expect(pluginUpdateChecksOnAt(from)).toBe(true);
+            fs.rmSync(from.updatesStartOffFile);
+            fs.writeFileSync(file, '{"checkForPluginUpdates": false}');
+            expect(pluginUpdateChecksOnAt(from)).toBe(false);
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }
