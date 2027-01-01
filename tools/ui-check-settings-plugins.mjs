@@ -33,6 +33,10 @@ const WINDOWS = [
     { name: 'phone', width: 390, height: 844 },
     { name: 'ipad', width: 820, height: 1180 },
 ];
+/* the narrowest phone the row is held on, beside the two above (SETTINGS-893) */
+const NARROW = { name: 'narrow', width: 360, height: 780 };
+const ROW_TEXT_PX = 180;
+const CARD_INSET_PX = 12;
 const PLACES = [
     { name: 'list', hash: '#settings/plugins', crumbs: ['Settings', 'Plugins'] },
     {
@@ -72,14 +76,15 @@ const info = update => ({ url: 'https://example.test/m.json', updates: true, aut
     previous: '0.9.0', update, checkError: null, index: null });
 const waiting = { version: '1.1.0', sha256: 'a'.repeat(64), wants, automatic: false, waitingForGame: false };
 const data = {
-    plugins: [plugin('quest', 'Example Quest', 'Ada Example', info(waiting)), plugin('gc', 'GameCube', null, null)],
+    plugins: [plugin('quest', 'Example Quest', 'Ada Example', info(waiting)), plugin('gc', 'GameCube', null, null),
+        plugin('snes', 'Super Nintendo', 'Example', { ...info(null), updates: false })],
     known: [{ id: 'sonic', name: 'Sonic', version: '0.3.0', games: [{ id: 's1', title: 'Sonic the Hedgehog' }],
         permissions: [{ key: 'read-sonic', label: 'Read Sonic while it runs' }], files: [], sha256: 'b'.repeat(64), blocked: null }],
     job: null, hidden: [], refused: [], installError: null, foldersError: null, reading: [],
     blocks: { problem: null, games: [], folders: [] },
 };
 const make = () => ({
-    titleStrip: null, connStatus: 'live', isGameRunning: false, gameId: null, gameTitle: null,
+    titleStrip: null, connStatus: 'live', isGameRunning: true, gameId: 'snes-g', gameTitle: 'Some game',
     connectedClients: 1, stayAwakeOn: false, onToggleStayAwake: noop,
     llmSettings: { kind: 'anthropic', apiKey: '', baseUrl: '', model: '', tokensPerDay: 0 }, onChangeLlmSettings: noop,
     aiUsage: { day: '', tokens: 0 }, chatOptions: { hintTier: 1, drawMapTrails: false },
@@ -98,6 +103,20 @@ window.mountPlugins = hash => {
     flushSync(() => createRoot(host).render(<SettingsPage {...make()} />));
 };
 `;
+
+const answer = (id, plugin, game) => ({
+    plugin: { id, name: plugin },
+    game: { id: `${id}-g`, name: game },
+    answer: 'allow',
+    offered: true,
+});
+const ANSWERS = JSON.stringify({
+    problem: null,
+    answers: [
+        answer('snes', 'Super Nintendo', 'An example game with quite a long name'),
+        answer('quest', 'Example Quest', 'Example Quest'),
+    ],
+});
 
 async function script() {
     const out = await build({
@@ -148,7 +167,21 @@ const measure = () => {
         icon: el.tagName === 'BUTTON' && el.querySelector('svg, img') !== null,
         hidden: css(el, 'display') === 'none' || el.getClientRects().length === 0,
     }));
+    const inset = (el, card) => el.getBoundingClientRect().left - card.getBoundingClientRect().left;
+    const add = [...document.querySelectorAll('.plugin-add button')].find(
+        b => b.textContent === 'Add',
+    );
     return {
+        rows: [...document.querySelectorAll('.plugin-row .plugin-row-text')].map(el => ({
+            what: el.textContent.slice(0, 40),
+            ...size(el),
+        })),
+        playing: document.querySelectorAll('.plugin-row .plugin-playing').length,
+        answers: [...document.querySelectorAll('.consent-answers .settings-row-title')].map(el => ({
+            what: el.textContent,
+            inset: inset(el, el.closest('.settings-list')),
+        })),
+        add: add && { off: add.disabled, opacity: Number(css(add, 'opacity')) },
         widest: Math.max(
             ...[...document.querySelector('.settings-page').children].map(c => size(c).w),
         ),
@@ -193,8 +226,19 @@ function judge(win, place, m, ok) {
             contrast(t.colour, t.on) >= TEXT_CONTRAST,
             `${at} SETTINGS-166 "${t.what}" is ${contrast(t.colour, t.on).toFixed(2)}:1`,
         );
-    if (place.name === 'list')
-        ok(m.states.length >= 2, `${at} SETTINGS-310 ${m.states.length} states for two plugins`);
+    if (place.name === 'list') judgeList(at, m, ok);
+}
+
+function judgeList(at, m, ok) {
+    ok(m.states.length >= 3, `${at} SETTINGS-310 ${m.states.length} states for three plugins`);
+    ok(m.playing === 1, `${at} SETTINGS-893 ${m.playing} rows say Playing, the check needs one`);
+    for (const r of m.rows)
+        ok(r.w >= ROW_TEXT_PX, `${at} SETTINGS-893 "${r.what}" has ${r.w}px for its name`);
+    ok(m.answers.length === 2, `${at} SETTINGS-894 ${m.answers.length} answers drawn, not 2`);
+    for (const a of m.answers)
+        ok(a.inset >= CARD_INSET_PX, `${at} SETTINGS-894 "${a.what}" is ${a.inset}px in`);
+    ok(m.add?.off === true, `${at} SETTINGS-895 Add is not off with nothing typed`);
+    ok((m.add?.opacity ?? 1) < 1, `${at} SETTINGS-895 Add is off and doesn't look it`);
 }
 
 async function main() {
@@ -206,7 +250,7 @@ async function main() {
     let measured = 0;
     const browser = await chromium.launch();
     try {
-        for (const win of WINDOWS) {
+        for (const win of [...WINDOWS, NARROW]) {
             const page = await browser.newPage({
                 viewport: { width: win.width, height: win.height },
             });
@@ -223,6 +267,9 @@ async function main() {
                     contentType: 'application/json',
                     body: '{"updater":false}',
                 }),
+            );
+            await page.route('http://settings.test/api/plugins/answers', r =>
+                r.fulfill({ status: 200, contentType: 'application/json', body: ANSWERS }),
             );
             await page.goto('http://settings.test/');
             await page.addScriptTag({ content: live });

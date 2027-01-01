@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { FakeOpener } from '../testing/fake-opener.js';
 import type * as Sources from '@mabelguide/sources';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { IpcMessage } from '../config/boundaries.js';
@@ -25,6 +26,7 @@ vi.mock('@mabelguide/sources', async importOriginal => {
             listPids: () => [],
             parentPid: () => null,
             isRunning: () => true,
+            stat: () => ({ ppid: 1, startTime: '1' }),
             exePath: () => '/games/game',
             openMemory: () => ({ pid: 7 }),
         }),
@@ -46,6 +48,7 @@ function wrapped(refused: () => boolean, problem: () => string | null = () => nu
             providers: new Map(),
             hashes: new ImageHashes({ file: null, log: () => {} }),
             problems: new WrapperProblems(),
+            opener: new FakeOpener(),
             gate: { refused, titleOf: () => 'Game', problem },
         },
         link as never,
@@ -54,44 +57,44 @@ function wrapped(refused: () => boolean, problem: () => string | null = () => nu
 }
 
 describe("the launch wrapper's gate", () => {
-    it('SETTINGS-74: a blocked game is never opened, and the player is told', () => {
+    it('SETTINGS-74: a blocked game is never opened, and the player is told', async () => {
         closed.length = 0;
         const { game, sent } = wrapped(() => true);
-        game.tick(100);
-        game.tick(100);
+        await game.tick(100);
+        await game.tick(100);
         expect(sent).toEqual([
             { type: 'bridge:unsupported', detail: 'Not read: Game is blocked in Settings.' },
         ]);
         expect(closed).toEqual([]);
     });
 
-    it('SETTINGS-74: a block made while the game is read stops it at the next poll, sending no more state', () => {
+    it('SETTINGS-74: a block made while the game is read stops it at the next poll, sending no more state', async () => {
         closed.length = 0;
         let blocked = false;
         const { game, sent } = wrapped(() => blocked);
-        game.tick(100);
-        game.tick(100);
+        await game.tick(100);
+        await game.tick(100);
         expect(sent.map(m => m.type)).toEqual(['bridge:reading', 'bridge:state']);
         blocked = true;
-        game.tick(100);
+        await game.tick(100);
         expect(closed).toEqual(['closed']);
         expect(sent.map(m => m.type)).toEqual(['bridge:reading', 'bridge:state', 'bridge:stopped']);
     });
 
-    it('SETTINGS-856: a console whose RAM is gone ends the session with no more state, and is looked for again', () => {
+    it('SETTINGS-856: a console whose RAM is gone ends the session with no more state, and is looked for again', async () => {
         closed.length = 0;
         const { game, sent } = wrapped(() => false);
-        game.tick(100);
-        game.tick(100);
+        await game.tick(100);
+        await game.tick(100);
         ram.gone = true;
         try {
-            game.tick(100);
+            await game.tick(100);
         } finally {
             ram.gone = false;
         }
         expect(closed).toEqual(['closed']);
-        game.tick(100);
-        game.tick(100);
+        await game.tick(100);
+        await game.tick(100);
         expect(sent.map(m => m.type)).toEqual([
             'bridge:reading',
             'bridge:state',
@@ -101,26 +104,26 @@ describe("the launch wrapper's gate", () => {
         ]);
     });
 
-    it('SETTINGS-75: a game blocked again after being allowed is told once more', () => {
+    it('SETTINGS-75: a game blocked again after being allowed is told once more', async () => {
         closed.length = 0;
         let blocked = true;
         const { game, sent } = wrapped(() => blocked);
-        game.tick(100);
-        game.tick(100);
+        await game.tick(100);
+        await game.tick(100);
         blocked = false;
-        game.tick(100);
+        await game.tick(100);
         blocked = true;
-        game.tick(100);
-        game.tick(100);
+        await game.tick(100);
+        await game.tick(100);
         expect(sent.filter(m => m.type === 'bridge:unsupported')).toHaveLength(2);
     });
 
-    it('SETTINGS-78: with the block file damaged, the notice says that, not that the game is blocked', () => {
+    it('SETTINGS-78: with the block file damaged, the notice says that, not that the game is blocked', async () => {
         const { game, sent } = wrapped(
             () => true,
             () => "Can't read what you blocked Mabel from reading: damaged",
         );
-        game.tick(100);
+        await game.tick(100);
         expect(sent).toEqual([
             {
                 type: 'bridge:unsupported',

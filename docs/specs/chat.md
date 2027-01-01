@@ -62,8 +62,12 @@
   feeds once for the page; the buttons come as soon as an AI is set up, and go when it is
   removed, with no reload. The room a hidden button leaves closes up: a row left with nothing in
   it takes no height, margin or rule (no empty row at a card's foot). Chat's own tab stays, with
-  its note (CHAT-05): that is where a player learns the chat exists. The Map's Nudge button stays
-  too: with no AI it still answers, with the registry's offline hint and the note (CHAT-05).
+  its note (CHAT-05): that is where a player learns the chat exists. The Map's Nudge button, and
+  the one a place with no map draws, wait for an AI too, and go with Chat's tab like every asking
+  button (SETTINGS-868). A nudge already open when the AI goes can still be closed, and nothing on it
+  asks. _(the maintainer, 2026-12-31, "like hide
+  it behind an AI api key being set", replacing the earlier choice to keep it with an offline
+  hint: 50 of 58 games had no such hint, and Next says what to do without an AI.)_
   A test lists every asking button (`chat/askButtons.test.tsx`), and a scan fails a file that
   draws one without reading the decision; `tools/ui-check-ask-hidden.mjs` measures it in the
   built CSS. _(#692: "do you think we should hide the ask in chat if its not setup?")_
@@ -130,7 +134,7 @@ Three new data sections, picked on the player's device: GUIDE, ROOM and REF.
   goes first, then the pack's own order, but ROOM's go in ROOM's order, nearest first. An item that Ref
   and the item guide both have an entry of goes once, Ref's, whatever the two are titled.
 - **CHAT-18** An entry goes only where Ref draws it by name at the level (SPOILERS-11, its
-  `when`, a row's `revealWhen`), and any line of it that names something unseen (SPOILERS-07) stays
+  `when`, a row's `revealWhen` as the pad reads it: PADREF-100), and any line of it that names something unseen (SPOILERS-07) stays
   behind, stricter than the page. A question that names an entry kept back gets nothing of it and
   isn't told there is one.
 - **CHAT-19** What an enemy's card says from the player's own game files (HP, weaknesses,

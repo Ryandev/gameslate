@@ -231,7 +231,7 @@ that fails a check is used, and a failed list never lowers what the core's own i
   which tries it at once and starts its waits over. These retries finish an install the player
   chose; they are not a check for updates and add no timer to the tester's build (UPDATES-17). While
   any wanted plugin is not installed yet, the first-run page says "Mabel's game plugins are on
-  their way" where it would say "No game streaming", and the Plugins page says which are waiting
+  their way" in the bar (the page's body is SHELL-57's), and the Plugins page says which are waiting
   and why. (the maintainer, 2026-12-25, #547) Built: the retries and "Try again" (`first-start.ts:17-22`,
   held by `first-start.test.ts`, PLUGINS-65, 66) and the front page's "Mabel's game plugins are on
   their way." (PLUGINS-95, `NoGameBanner.tsx:103`). Not built (no such text found in
@@ -389,11 +389,12 @@ and the daemon do with the file is held here.
   `plugins-wanted.json`: the zip's packer, the installer script, the Linux installer. A new
   `tools/package-*.mjs` fails a test until it is listed with its writer. (PLUGINS-01, 85)
 - **PLUGINS-94** With no plugin installed (the PC's plugin list empty, nothing hidden) the front
-  page says "No game plugins are installed. Add them in Settings → Plugins." in place of "No game
-  streaming", and the words Settings → Plugins open Settings at Plugins; until the list has come it
+  page's bar says "No game plugins are installed. Add them in Settings → Plugins.", and the words
+  Settings → Plugins are a button (not underlined: underline is only for what opens the browser,
+  SHELL-57) that opens Settings at Plugins; until the list has come it
   says nothing of plugins. (PLUGINS-25; the lead, #1093, 2026-12-29)
 - **PLUGINS-95** The front page tells three states apart from the PC's own record (PLUGINS-26: the
-  chosen plugins not installed yet) and its plugin list, where it would say "No game streaming":
+  chosen plugins not installed yet) and its plugin list, in its bar:
   - nothing installed and nothing wanted: PLUGINS-94's words;
   - chosen plugins not installed yet and any of them has not failed: "Mabel's game plugins are
     on their way." (PLUGINS-25's words for the first-run page), with no prompt to add any;

@@ -36,6 +36,10 @@
     {
       "path": "^docs/pictures/devices\\.png$",
       "why": "the README's picture: the site's own drawn screens showing Freedoom (BSD), a free game, and Mabel's own pages of it (README-03)"
+    },
+    {
+      "path": "^docs/pictures/download-windows\\.png$",
+      "why": "the red button on a release's page, drawn by us: the words 'Download for Windows' and Windows' logo, used to say what it is for (RELPAGE-15)"
     }
   ]
 }

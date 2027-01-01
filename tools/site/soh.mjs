@@ -6,7 +6,7 @@
  * the ports come from the support data, so they cannot say more than it does.
  */
 import { SEEN_HOW } from './support.mjs';
-import { DEMO_PATH, NAME, REPO_URL, RELEASES_URL, SOH_REPO_URL, esc, textPage } from './shell.mjs';
+import { DEMO_PATH, NAME, REPO_URL, SOH_REPO_URL, esc, textPage } from './shell.mjs';
 
 /** The game ids of the plugin's two games. */
 export const SOH_GAMES = ['ship-of-harkinian', '2ship2harkinian'];
@@ -103,7 +103,7 @@ ${list(NOT_TRACKED)}
 <section id="report" aria-labelledby="report-title">
 <h2 id="report-title">Report a problem</h2>
 ${list(REPORT_STEPS)}
-<p class="cta"><a class="btn" href="${SOH_REPO_URL}/issues" rel="noopener noreferrer">The plugin’s issues</a><a class="btn line" href="${RELEASES_URL}" rel="noopener noreferrer">Get ${NAME}</a><a class="btn line" href="../${DEMO_PATH}">Try the demo</a></p>
+<p class="cta"><a class="btn" href="${SOH_REPO_URL}/issues" rel="noopener noreferrer">The plugin’s issues</a><a class="btn line" href="../#get">Get ${NAME}</a><a class="btn line" href="../${DEMO_PATH}">Try the demo</a></p>
 </section>`;
     return textPage({
         up: '../',

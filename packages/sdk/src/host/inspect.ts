@@ -7,7 +7,8 @@ import { contractProblemOfRaw, minSdkProblemOfRaw } from '../plugin-package/min-
 import type { PluginModule } from '../plugin/index.js';
 import { ASSET_LIMITS, AssetSandbox, assetWasmFunctions, InputSet } from './asset-sandbox.js';
 import { describedProblem } from './described-problem.js';
-import { PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
+import { PluginSandbox, SANDBOX_LIMITS, type PluginLimits } from './live-sandbox.js';
+import { pinnedFile, textOf } from './pinned-file.js';
 import { wasmImportNames, wasmModuleProblem, type WasmFile } from './wasm-host.js';
 import { inspectPluginRegistry } from './plugin-registry.js';
 import type { GameManifest } from '../registry.js';
@@ -44,33 +45,24 @@ export function readPluginManifest(dir: string): ManifestResult {
     return { problem: `invalid manifest: ${issues}` };
 }
 
-/** A code file's bytes, or why it can't be trusted (missing, or not the file the manifest
- * hashed). */
-function pinnedFile(
-    dir: string,
-    code: { file: string; sha256: string },
-): Uint8Array<ArrayBuffer> | string {
-    const file = path.join(dir, code.file);
-    if (!fs.existsSync(file)) return `code file ${code.file} is missing`;
-    const bytes = new Uint8Array(fs.readFileSync(file));
-    const sha = createHash('sha256').update(bytes).digest('hex');
-    return sha === code.sha256 ? bytes : `${code.file} doesn't match its hash`;
-}
-
-/* The live code's bytes, and the asset code's when there is some, each as it was hashed. */
+/* The live code's bytes, and the asset code's when there is some, each as it was hashed. A plugin
+ * by game has no one file for all its games: it is opened a game at a time (`openGame`). */
 function pinnedCode(
     dir: string,
     manifest: PluginManifest,
 ): { live: Uint8Array; assetBytes: Uint8Array | null } | string {
+    if (manifest.code === undefined) return BY_GAME_NOT_HERE;
     const live = pinnedFile(dir, manifest.code);
     if (typeof live === 'string') return live;
     const assetBytes = manifest.assets ? pinnedFile(dir, manifest.assets) : null;
     return typeof assetBytes === 'string' ? assetBytes : { live, assetBytes };
 }
 
-/* The text of a code file whose bytes were hashed: the bytes that run are the bytes that were
- * hashed (WINGAME-02), never a second read of the file. */
-const textOf = (bytes: Uint8Array): string => Buffer.from(bytes).toString('utf8');
+/** Why a plugin by game isn't loaded as one whole: its games open one at a time, and the core's
+ * loader doesn't open them yet (#1249 step 6, second half), so it refuses the plugin rather than
+ * run half of it. */
+export const BY_GAME_NOT_HERE =
+    "this plugin's games are opened one at a time, which this core can't do yet";
 
 /* What the plugin's modules may import and how much memory they may start with: asset code's
  * allow-list when it has asset code (live code's is empty), checked again per sandbox when a
@@ -88,7 +80,7 @@ function wasmAllowance(manifest: PluginManifest) {
 }
 
 /** The plugin's WebAssembly modules, each matching its hash and the allow-list, or why not. */
-function loadWasm(dir: string, manifest: PluginManifest): WasmFile[] | string {
+export function loadWasm(dir: string, manifest: PluginManifest): WasmFile[] | string {
     const { allowed, maxMemoryBytes } = wasmAllowance(manifest);
     const modules: WasmFile[] = [];
     for (const entry of manifest.wasm ?? []) {
@@ -114,6 +106,8 @@ export interface InspectedPlugin {
     registryManifests: Record<string, GameManifest>;
     /** things that don't stop it loading (built for other core versions) */
     warnings: string[];
+    /** the hash of what `describe` said, which a reopen must meet again (PLUGINLOAD-23) */
+    describedSha256: string;
     /** frees the live code's sandbox (a few MB): call it once the plugin is no longer used, or
      * right away when it was only inspected */
     dispose: () => void;
@@ -130,6 +124,8 @@ export interface InspectOptions {
      * the plugin's error said, for the PC's own page alone (REPORTS-26), and the call it
      * failed in: a failed `poll` stops the game's reading (REPORTS-25) */
     onProblem?: (record: ProblemRecord, said: string | undefined, call: SandboxCall) => void;
+    /** what the plugin may spend, kept by whoever opens it again and again (PLUGINLOAD-21) */
+    limits?: PluginLimits;
 }
 
 function loadLive(
@@ -141,9 +137,10 @@ function loadLive(
         log,
         now,
         onProblem,
+        limits,
     }: { code: string; wasm: readonly WasmFile[] } & Pick<
         InspectOptions,
-        'log' | 'now' | 'onProblem'
+        'log' | 'now' | 'onProblem' | 'limits'
     >,
 ) {
     const plugin = { id: manifest.id, version: manifest.version, sdkApi: manifest.sdkApi };
@@ -151,6 +148,7 @@ function loadLive(
         log,
         wasm,
         ...(now ? { now } : {}),
+        ...(limits ? { limits } : {}),
         ...(onProblem
             ? {
                   onProblem: (problem, said, call) =>
@@ -159,9 +157,13 @@ function loadLive(
             : {}),
     });
     try {
-        const description = sandbox.describe();
+        const text = sandbox.describeText();
+        const description = sandbox.parseDescription(text);
         const problem = describedProblem(manifest, description);
-        if (!problem) return { module: sandbox.module(description), sandbox };
+        if (!problem) {
+            const describedSha256 = createHash('sha256').update(text).digest('hex');
+            return { module: sandbox.module(description), sandbox, describedSha256 };
+        }
         sandbox.dispose();
         return problem;
     } catch (e) {
@@ -232,6 +234,7 @@ export function inspectPlugin(
         log: opts.log,
         ...clock,
         ...(opts.onProblem ? { onProblem: opts.onProblem } : {}),
+        ...(opts.limits ? { limits: opts.limits } : {}),
     });
     if (typeof loadedLive === 'string') return loadedLive;
     let assets: ReturnType<typeof loadAssets>;
@@ -257,6 +260,35 @@ export function inspectPlugin(
         registryGames: registry.games,
         registryManifests: registry.manifests,
         warnings,
+        describedSha256: loadedLive.describedSha256,
         dispose: () => loadedLive.sandbox.dispose(),
     };
+}
+
+/** A plugin's live code opened again, from the files as they are now (PLUGINLOAD-23): the manifest on
+ * disk is the one the load kept, the code and every module match their hashes and run those very
+ * bytes, and `describe` says what it said at the load. Anything else is the reason it is refused. */
+export function openPluginLive(
+    quickJs: QuickJSWASMModule,
+    dir: string,
+    kept: { manifest: PluginManifest; describedSha256: string },
+    opts: Pick<InspectOptions, 'log' | 'now' | 'onProblem'> & { limits: PluginLimits },
+): { module: PluginModule; sandbox: PluginSandbox } | string {
+    const onDisk = readPluginManifest(dir);
+    if ('problem' in onDisk) return `its manifest changed: ${onDisk.problem}`;
+    if (JSON.stringify(onDisk.manifest) !== JSON.stringify(kept.manifest))
+        return 'its manifest changed since it was loaded';
+    /* a plugin by game has no one file for its games: it is opened a game at a time (`openGame`) */
+    if (!kept.manifest.code) return 'its games each have a file of their own';
+    const live = pinnedFile(dir, kept.manifest.code);
+    if (typeof live === 'string') return live;
+    const wasm = loadWasm(dir, kept.manifest);
+    if (typeof wasm === 'string') return wasm;
+    const opened = loadLive(quickJs, kept.manifest, { code: textOf(live), wasm, ...opts });
+    if (typeof opened === 'string') return opened;
+    if (opened.describedSha256 !== kept.describedSha256) {
+        opened.sandbox.dispose();
+        return 'its describe() says something else than it did when it was loaded';
+    }
+    return { module: opened.module, sandbox: opened.sandbox };
 }

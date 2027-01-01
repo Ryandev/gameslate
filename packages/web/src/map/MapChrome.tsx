@@ -1,3 +1,4 @@
+import { AskOnly } from '../chat/canAsk.js';
 import type { ReactNode, RefObject } from 'react';
 import { levelAbove, type MapLayer } from '@mabelguide/sdk';
 import type { Camera3DAngles } from './map-projection.js';
@@ -206,7 +207,7 @@ function captionTitleOf(
     return props.place.title;
 }
 
-/** Floor tabs, Note and Nudge; in single-panel mode also the panel options and settings. */
+/** Floor tabs, Note and, with an AI set up, Nudge (CHAT-13); in single-panel mode also the panel options and settings. */
 export function MapTopBar(props: {
     floors: readonly MapLayer[];
     activeFloorId: string;
@@ -257,16 +258,18 @@ export function MapTopBar(props: {
                     <IconPin />
                     <span>Note</span>
                 </button>
-                <button
-                    type="button"
-                    className={`tool-btn ${props.nudgeActive ? 'active' : ''}`}
-                    aria-label="Nudge"
-                    title="Get a subtle nudge on what to do next"
-                    onClick={props.onNudge}
-                >
-                    <IconCompass />
-                    <span>Nudge</span>
-                </button>
+                <AskOnly>
+                    <button
+                        type="button"
+                        className={`tool-btn ${props.nudgeActive ? 'active' : ''}`}
+                        aria-label="Nudge"
+                        title="Get a subtle nudge on what to do next"
+                        onClick={props.onNudge}
+                    >
+                        <IconCompass />
+                        <span>Nudge</span>
+                    </button>
+                </AskOnly>
                 <button
                     type="button"
                     className={`tool-btn icon-only ${props.optionsOpen ? 'active' : ''}`}

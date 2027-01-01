@@ -9,6 +9,7 @@ import { gameFolderRoots } from '../packages/daemon/src/game-folders/game-folder
 import { ImageHashes } from '../packages/daemon/src/pack/image-hashes.js';
 import { NetcmdAttach } from '../packages/daemon/src/attach/netcmd-attach.js';
 import { loadPlugins } from '../packages/daemon/src/plugins/loader.js';
+import { LoadedPluginOpener } from '../packages/daemon/src/plugins/plugin-opener.js';
 import { allowingDesk } from '../packages/daemon/src/testing/consent.js';
 
 /*
@@ -97,6 +98,7 @@ describe.runIf(LIVE)('reading RetroArch over its network commands, live', () => 
                 loaded.sources,
                 {
                     settings: { disc, port: PORT },
+                    opener: new LoadedPluginOpener(() => loaded),
                     hashes: new ImageHashes({ file: null, log: () => {} }),
                     problem: () => null,
                     log: () => {},

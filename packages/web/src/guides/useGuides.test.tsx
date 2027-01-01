@@ -47,7 +47,7 @@ describe('useGuides', () => {
         await act(async () => {
             saved = await h.result.current.add('https://www.ign.com/g', 'IGN');
         });
-        expect(saved).toEqual(IGN);
+        expect(saved).toEqual({ guide: IGN, needsReload: true });
         expect(bodies).toEqual([{ gameId: 'oot', url: 'https://www.ign.com/g', name: 'IGN' }]);
         expect(h.result.current.guides).toEqual([IGN]);
     });
@@ -145,6 +145,45 @@ describe('useGuides', () => {
         /* the reply to the save names the new origin, but the page's own policy is the first read's */
         expect(h.result.current.needsReload(NEW)).toBe(true);
         expect(h.result.current.needsReload({ ...IGN, via: ['https://cdn.example'] })).toBe(true);
+    });
+
+    it('GUIDES-20: a guide added after the first read was lost needs a reload: nothing says its site is allowed', async () => {
+        let up = false;
+        vi.stubGlobal('fetch', (_u: string, init?: RequestInit) => {
+            if (!up) return json({ error: 'down' }, 500);
+            const now = { guides: { oot: [IGN] }, frameOrigins: ['https://www.ign.com'] };
+            return json(init?.method === 'POST' ? { guide: IGN, ...now } : now);
+        });
+        let tick = 0;
+        const h = renderHook(() => useGuides('oot', tick));
+        await flush();
+        up = true;
+        await act(async () => {
+            await h.result.current.add(IGN.url, '');
+        });
+        expect(h.result.current.needsReload(IGN)).toBe(true);
+        /* the list read again names the new site, but this page's policy is older */
+        tick = 1;
+        h.rerender();
+        await flush();
+        expect(h.result.current.needsReload(IGN)).toBe(true);
+    });
+
+    it('GUIDES-21: a page served the policy with no guide sites needs a reload for any', async () => {
+        const meta = document.createElement('meta');
+        meta.name = 'mabel-policy';
+        meta.content = 'strict';
+        document.head.append(meta);
+        try {
+            vi.stubGlobal('fetch', () =>
+                json({ guides: { oot: [IGN] }, frameOrigins: ['https://www.ign.com'] }),
+            );
+            const h = renderHook(() => useGuides('oot'));
+            await flush();
+            expect(h.result.current.needsReload(IGN)).toBe(true);
+        } finally {
+            meta.remove();
+        }
     });
 
     it('GUIDES-16: with no first read there is nothing to say a reload is needed for', async () => {

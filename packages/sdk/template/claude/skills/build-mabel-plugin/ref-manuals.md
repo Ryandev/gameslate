@@ -198,7 +198,8 @@ Read when you write a walkthrough, a Ref manual or hint text.
     layout (Symphony of the Night's relic orbs, entity 0x0B) gave the zone of 20 relics, where
     the pack's old Where lines, written from memory, had never been checked against anything,
     and the guides then gave the room. A test that every Where line starts with its zone's name
-    keeps the line honest when the room detail changes.
+    keeps the line honest when the room detail changes. A line about the game's own screen names the run's picture or the
+    drawing function it is from, or is left out: two games had the numbers over a load the wrong way round (Pikmin, 2026-12-31).
   - **Where guides disagree on a number the game computes, read the comparison in the code,
     not its comment.** One guide gave 185% for Symphony of the Night's best ending, others
     "about 196%"; `boss/rbo6/e_conclude_fight.c` compares `g_RoomCount > 1846`, which the map
@@ -394,6 +395,11 @@ Read when you write a walkthrough, a Ref manual or hint text.
   - From 0.37.0 a row says what a move takes: `needs` (items, all of them; another way is another
     row), `also` (what isn't an item: "a shield in that hand"), `revealWhen` (not shown until
     learnt) and `sequence` (the motion before the press, written for facing right).
+  - **Write no "?" row for a button that waits for an item:** Mabel draws it (PADREF-100 to 103), from a
+    row whose `revealWhen` holds a `has` of every item in its `needs`. Whatever else holds the move
+    back goes in the same `revealWhen` (a story flag, a cast, or that another
+    hero is played): that part stays back at every spoiler level, with no "?". Why: a pack's own
+    "?" rows also hid the moves of a player who had asked for everything (2026-12-31).
   - A `sequence` step (a row's or an entry's, a song's included) may be `c-up`, `c-down`, `c-left`
     or `c-right` for the N64's C buttons: drawn as the arrow, named "C-Up" and so on. `up` and the
     rest are the D-pad, so an ocarina song written `up` reads as the D-pad. The sdk that adds

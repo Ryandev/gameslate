@@ -35,6 +35,13 @@ export class PluginLimits {
         return this.off;
     }
 
+    /** how long until a plugin switched off may have a fresh runtime, from `now`: 0 when it may
+     * now, and null when it isn't switched off. Asked before an engine is made for it, so a plugin
+     * that broke a limit costs no engine until its restart is allowed (PLUGINLOAD-21). */
+    restartWaitMs(now: number): number | null {
+        return this.off === null ? null : this.restarts.waitMs(this.off, now);
+    }
+
     /** the plugin broke a limit, or a restart's load failed: the first breach stands until a restart */
     switchOff(off: SwitchOff, replace = false): void {
         if (replace || this.off === null) this.off = off;

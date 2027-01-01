@@ -93,7 +93,7 @@ describe('Settings by keys alone, with no pad listed (STEAMENTRY-03)', () => {
         },
     );
 
-    it('STEAMENTRY-03: the yellow bar’s "How to set up Mabel" is reached by the arrows from the page and back, and Enter is left to the link', () => {
+    it('STEAMENTRY-03: the bar’s "Settings → Plugins" button is reached by the arrows from the page and back, and Enter is left to the button', () => {
         const host = document.createElement('div');
         document.body.append(host);
         const root = createRoot(host);
@@ -104,7 +104,8 @@ describe('Settings by keys alone, with no pad listed (STEAMENTRY-03)', () => {
                     connStatus="live"
                     gameUnread={false}
                     pageStale={false}
-                    lastPlayed={null}
+                    noPlugins="add"
+                    onOpenPlugins={() => {}}
                 />
             </div>
         );
@@ -115,8 +116,8 @@ describe('Settings by keys alone, with no pad listed (STEAMENTRY-03)', () => {
             </>
         );
         act(() => root.render(<Both />));
-        const link = host.querySelector<HTMLElement>('.no-game a');
-        expect(link?.textContent).toBe('How to set up Mabel');
+        const link = host.querySelector<HTMLElement>('.no-game button');
+        expect(link?.textContent).toBe('Settings → Plugins');
         const first = host.querySelector<HTMLElement>(
             '.settings-own a[href], .settings-own button',
         );

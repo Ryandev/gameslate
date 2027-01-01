@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -18,5 +19,17 @@ describe('the bar check', () => {
         );
         expect(run.stderr).toBe('');
         expect(run.status).toBe(0);
+    });
+});
+
+describe('the logo on a narrow phone', () => {
+    const css = readFileSync(path.resolve(__dirname, '../packages/web/src/styles.css'), 'utf8');
+    /* the demo has no game with a logo, so the rule's breakpoint is held on the stylesheet's text too */
+    it('SHELL-80: under 402 px the logo is clipped and its place has no minimum width', () => {
+        const rule = /@media \(max-width: 401px\) \{([^@]*?)\n\}/.exec(css);
+        expect(rule).not.toBeNull();
+        const body = rule?.[1] ?? '';
+        expect(body).toMatch(/\.fm-topbar-logo \{\s*min-width: 0;/);
+        expect(body).toMatch(/\.fm-topbar-logo \.fm-logo \{[^}]*clip-path: inset\(50%\)/);
     });
 });

@@ -18,8 +18,10 @@ Read before you read the game's actor list, or put enemies or people on a map or
   (a heart, gold) and a `chance` the game works out at each kill from the player's luck: an
   invented one is worse than none (mabelguide-ps1 `enemies.ts`, SOTN-16).
 - **A built picture shows on a card only if the actor's note names it** (`picture`): the map finds the
-  token by itself, the card doesn't. Test the notes file the build makes: all 15 Zelda bosses had a
-  picture and no card showed one (mabelguide-shipofharkinian, 2026-12-26).
+  token by itself, the card doesn't. The note's key must be `actorLabelToSlug(<the pin's label>)`, underscores
+  and all: keyed with hyphens, 9 of Super Metroid's 11 boss pins found no note, and only the one-word names worked.
+  So test every boss pin the build makes: its label's slug is in the notes, and that note's `picture` was built.
+  Count pictures that way, never by files: all 15 Zelda bosses had one and no card showed it (2026-12-26, 2026-12-31).
 - **An actor's picture is its map token too:** the map draws a live dot or an actor pin as
   `actors/<actorLabelToSlug(label)>` when that `purpose: 'actor'` image is built, no contract
   needed. A bestiary that keys its pictures by entry (`enemy-list-001`) draws none on the map:

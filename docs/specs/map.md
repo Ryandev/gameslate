@@ -22,7 +22,7 @@
   so the page shows through around them, as on the Zelda and Doom maps. A plugin's `background`
   colour is ignored. _(the maintainer, 2026-12-10: black backgrounds on Super Mario 64's and
   F-Zero X's maps "where it should be clear")_
-- **MAP-10** The map's Note and Nudge buttons show their icon and their word. Only on a phone
+- **MAP-10** The map's Note and Nudge (with an AI set up, CHAT-13) buttons show their icon and their word. Only on a phone
   held upright (under 520 px wide), where the row is short of room, do they drop to their icons
   alone, wherever the place name sits; their names stay for screen readers. _(the maintainer,
   2026-12-12, design call (l): "use both words and icons, drop to icons only where space is
@@ -1658,6 +1658,13 @@ Nothing is read from a game or a plugin.
   pin's card only when the pin itself is shown (a hidden or unseen pin draws none: a plugin that
   names another entry on its own pin reaches no more than its label does). The note it names is
   never sent to the chat. _(#626 item 4)_
+- **MAP-632** An enemy or person the game itself calls "?" (MAP-302) is drawn with no picture and no
+  icon of the pack's, and its card has no facts, even when it names its entry in the actor notes.
+  _(#1346, review)_
+- **MAP-635** A mark whose picture didn't come from the PC has its glyph in the picture's place (a
+  boss's skull, an enemy's, or a plain dot), never an empty ring. The picture is asked for again as
+  a floor's is (MAP-585's waits) while the mark is shown, and drawn when it comes; a mark drawn anew
+  asks for it at once. A mark off the screen asks for nothing. _(#1346, review)_
 
 
 ### A plan with heights has no stroke Hybrid draws at every height (#584)
@@ -2029,3 +2036,9 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   flat is cut by the Map's own edge and by nothing before it. Beyond the paper's edge is the bare Map: no
   other piece of its picture and no mark the game hasn't drawn yet. _(found on Super Metroid, 2026-12-31:
   turned with two fingers, its outer rooms were missing and their pins stood on nothing)_
+- **MAP-631** A floor drawn in 3D that is turned is drawn whole, as a flat sheet is (MAP-630): what leaves the
+  box it filled when it lay straight is cut by the Map's own edge and by nothing before it, at a phone's and
+  an iPad's size. A map that isn't turned draws on the canvas it had, so the old iPad pays for the larger one
+  only while a map is turned. The larger canvas is sized in percentages of the box, so a box that changes (the iPad
+  turned on its side, a panel opened beside the Map) takes the canvas with it with no new turn; at the 2048 px cap a
+  turned map on an iPad is drawn a little softer than a straight one. _(found on Silent Hill's school floor, 2026-12-31, #1331)_

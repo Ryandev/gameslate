@@ -3,7 +3,7 @@ import { planAddress, readQr, type Pixels, type QrReading } from './qr.js';
 import { guard } from '@mabelguide/sdk';
 
 /*
- * "Scan a QR code" beside Look up (issue #33). One photo through the file input's `capture` (a
+ * "Scan a QR code" beside Add (issue #33). One photo through the file input's `capture` (a
  * laptop gets a file picker): no camera permission to ask for and no live stream. A live
  * `getUserMedia` scanner, possible now the network side is https, is a follow-up. The code is
  * read out of the photo in the page. What it finds is the QR maker's text: it fills the field and
@@ -61,7 +61,7 @@ export function QrButton(props: { disabled: boolean; onPhoto: (photo: Blob) => v
 
 /**
  * Reads a photo inside the caller's busy lock and hands over its address; once the lock is off
- * and Look up is enabled again, focuses it. The player still presses it.
+ * and Add is enabled again, focuses it. The player still presses it.
  */
 export function useScan(
     busy: boolean,
@@ -77,7 +77,7 @@ export function useScan(
             lookUpButton.current?.focus();
         }
     }, [busy]);
-    /* the picker can finish while a Look up runs: that photo is dropped (the button is disabled
+    /* the picker can finish while a Add runs: that photo is dropped (the button is disabled
      * while busy, so this is only a picker opened before it) */
     const scan = (photo: Blob) => {
         if (busy) return Promise.resolve();

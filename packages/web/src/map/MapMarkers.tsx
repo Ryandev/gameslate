@@ -79,7 +79,8 @@ export function pinTokenUrl(
     art: LocalPinArt,
     pin: { id: string; kind: string; label: string; notes?: string },
 ): string | null {
-    if (!art.gameId) return null;
+    /* one the game itself calls "?" gets nothing that could say what it is (MAP-632) */
+    if (!art.gameId || pin.label === '?') return null;
     /* an enemy or NPC that names its own entry draws that entry's picture, as its card draws its
      * facts (MAP-457); else its label's */
     const isActor = pin.kind === 'enemy' || pin.kind === 'npc';
