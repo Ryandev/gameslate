@@ -234,8 +234,9 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   one. 999.0.1 is installed and set up as in WINDOWS-29, and must become 999.0.2 by itself with
   nothing lost. Then, switched off and started again with a newer version out, it asks for no update.
   Switched on, it fetches 999.0.3, whose start fails: 999.0.2 is put back, Settings says so, nothing is
-  lost, and it isn't fetched again. The private keys are in the script's memory only, and nothing built
-  is uploaded.
+  lost, and it isn't fetched again. The signing keys are in the script's memory
+  only. The https certificate's key is in a temporary folder on that machine until the end of the run.
+  Nothing built is uploaded.
 
   Not seen by it: the release workflow's own signing, and what WINDOWS-29 doesn't see.
 
@@ -251,9 +252,16 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   Until each is, what it puts right is a warning; then it fails the run.
 
 - **WINDOWS-32** What Setup does about updates, with the same kind of build. A plain first install has
-  "Keep Mabel up to date" ticked and leaves no `updates-start-off`. Run again, unticked or not, it
-  writes none, and Mabel's record of the switch stays byte for byte, on or off. A first install with
-  the box unticked leaves the file, empty; a second Setup leaves it there, and the uninstall removes it.
+  "Keep Mabel up to date" ticked and leaves no `updates-start-off`; started with nothing pressed,
+  updates are on for Mabel and its plugins, and still are after a restart. Run again, unticked or not,
+  Setup writes no such file, and Mabel's record of the switch stays byte for byte, on or off. A first
+  install with the box unticked leaves the file, empty, and a second Setup leaves it there; updates are
+  off for both, after a restart too. Switched on, they stay on with the file still there. The uninstall
+  removes it. Installed again unticked after updates were on, they are off for both, though a silent
+  uninstall keeps the plugins' older answer: the box is the last thing that person said. Before the
+  unticked first install the run also removes the player's own folders, so that it is a first one. Until
+  Mabel's own updater looks for the file (#1316), updates that are on after an unticked install are a
+  warning; then they fail the run.
 
 ### RetroArch left alone (the maintainer, 2026-12-18)
 

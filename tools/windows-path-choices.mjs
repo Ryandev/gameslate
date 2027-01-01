@@ -16,6 +16,13 @@ const VERSION = '999.0.1';
 const TASK = 'keepupdated';
 const UNTICKED = `/MERGETASKS=!${TASK}`;
 
+/* Mabel's own updater doesn't look for updates-start-off yet, and the plugins follow it (the lead,
+ * 2027-01-01, #1316). While this is `false`, updates that are on after an unticked install are expected
+ * and reported; set it `true` in the change that brings the fix, and the same thing fails the run. */
+const START_OFF_IS_OBEYED = false;
+
+const warn = line => console.log(`::warning title=Windows path::${line}`);
+
 const startsOff = places => path.join(places.app, 'updates-start-off');
 const savedSwitch = places => path.join(places.app, 'update', 'state.json');
 
@@ -68,20 +75,68 @@ async function secondSetupKeeps(places, setup, { on, extra }) {
     say(`${when}: the switch is still ${on ? 'on' : 'off'}, its record byte for byte as it was`);
 }
 
+/** Settings → Updates as the page is told it, Mabel's own and the plugins', with nothing pressed. */
+async function updatesNow() {
+    const { on, plugins } = await mabel.askMabel('/api/updates');
+    return { both: on === plugins.on ? on : null, told: `Mabel ${on}, its plugins ${plugins.on}` };
+}
+
+async function expectOn(when) {
+    const { both, told } = await updatesNow();
+    if (both !== true) throw new Error(`${when}: updates should be on for both, but are: ${told}`);
+    say(`${when}: updates are on for both`);
+}
+
+async function expectOff(when) {
+    const { both, told } = await updatesNow();
+    if (both === false) {
+        say(`${when}: updates are off for both`);
+        if (!START_OFF_IS_OBEYED) warn(`${when}: off, so set START_OFF_IS_OBEYED to true`);
+        return;
+    }
+    const problem = `${when}: updates should be off for both, but are on: ${told}`;
+    if (START_OFF_IS_OBEYED) throw new Error(problem);
+    warn(`KNOWN, #1316, ${problem}`);
+}
+
+async function restarted(places) {
+    await quit(places);
+    await start(places);
+}
+
+/** Uninstalls, and takes what a silent uninstall keeps for the player too: the next is a first install. */
+async function asIfNeverInstalled(places) {
+    await quit(places);
+    await steps.removed(places);
+    expectStartsOff(places, false, 'after the uninstall');
+    for (const folder of [places.config, places.data, places.app])
+        fs.rmSync(folder, { recursive: true, force: true });
+}
+
 async function plainInstall(places, setup) {
     mabel.installMabel(setup);
     expectTicked(true, 'a plain first install');
     expectStartsOff(places, false, 'a plain first install');
     await start(places);
+    await expectOn('a plain first install, nothing pressed');
     await steps.pluginsArrive();
-    say(
-        `a plain first install: updates are ${(await mabel.askMabel('/api/updates')).on ? 'on' : 'off'}`,
-    );
+    await restarted(places);
+    await expectOn('a plain first install, started again');
     await secondSetupKeeps(places, setup, { on: true, extra: [] });
     await secondSetupKeeps(places, setup, { on: false, extra: [] });
     await secondSetupKeeps(places, setup, { on: true, extra: [UNTICKED] });
+}
+
+/** Updates were on, and its silent uninstall keeps the plugins' answer: the box, unticked since, is the
+ * last thing that person said (the lead, 2027-01-01). */
+async function untickedAfterOn(places, setup) {
     await quit(places);
     await steps.removed(places);
+    mabel.installMabel(setup, [UNTICKED]);
+    expectStartsOff(places, true, 'installed again, unticked, after updates were on');
+    await start(places);
+    await expectOff('installed again, unticked, after updates were on');
+    await asIfNeverInstalled(places);
 }
 
 async function untickedInstall(places, setup) {
@@ -91,13 +146,15 @@ async function untickedInstall(places, setup) {
     mabel.installMabel(setup);
     expectStartsOff(places, true, 'a plain second Setup after it');
     await start(places);
-    const { on } = await mabel.askMabel('/api/updates');
-    /* the code that reads the file comes with PR 1467: what it says is printed, not judged, until then */
+    await expectOff('an unticked first install, nothing pressed');
     await steps.pluginsArrive();
-    say(`started after an unticked install: updates are ${on ? 'on' : 'off'}`);
-    await quit(places);
-    await steps.removed(places);
-    expectStartsOff(places, false, 'after the uninstall');
+    await restarted(places);
+    await expectOff('an unticked first install, started again');
+    await mabel.askMabel('/api/updates/switch', { on: true });
+    await restarted(places);
+    expectStartsOff(places, true, 'switched on and started again');
+    await expectOn('switched on after an unticked install, started again');
+    await asIfNeverInstalled(places);
 }
 
 async function main(report) {
@@ -109,8 +166,9 @@ async function main(report) {
     const setup = throwaway.packageSetup(here, VERSION);
     say(`built today's code as ${VERSION}`);
     await plainInstall(places, setup);
+    await untickedAfterOn(places, setup);
     await untickedInstall(places, setup);
-    say('done: Setup writes what was chosen on a first install, and nothing on a second');
+    say('done: updates start as the box said, and a saved answer wins over it');
 }
 
 const [report] = process.argv.slice(2);
