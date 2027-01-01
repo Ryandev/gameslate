@@ -46,6 +46,8 @@ type Action<T> = {
     schema: z.ZodType<T, z.ZodTypeDef, unknown>;
     /** an action on Mabel's own updater only: refused where there is none */
     needsUpdater: boolean;
+    /** what the page is told when the action couldn't start: a full disk, say */
+    failed: string;
     run: (parts: Parts, body: T) => void | Promise<void>;
 };
 
@@ -99,6 +101,7 @@ export class UpdateRoutes {
             post('/api/updates/switch', {
                 schema: UpdateSwitchBodySchema,
                 needsUpdater: false,
+                failed: "the switch couldn't be saved",
                 run: ({ updater, plugins }, b) => {
                     /* both answers are saved each time, on as well as off, so nothing decides the
                      * other by what it found saved or by default. Mabel's goes first: it can fail
@@ -120,6 +123,7 @@ export class UpdateRoutes {
             post('/api/updates/check', {
                 schema: EmptyBodySchema,
                 needsUpdater: false,
+                failed: "the check couldn't start",
                 run: ({ updater, plugins }) => {
                     const asked: Array<Promise<void>> = [];
                     if (plugins) asked.push(plugins.checkNow());
@@ -130,11 +134,13 @@ export class UpdateRoutes {
             post('/api/updates/install', {
                 schema: EmptyBodySchema,
                 needsUpdater: true,
+                failed: "the install couldn't be asked for",
                 run: ({ updater }) => updater?.installNow(),
             }),
             post('/api/updates/accept', {
                 schema: UpdateAcceptBodySchema,
                 needsUpdater: true,
+                failed: "the yes couldn't be taken",
                 run: ({ updater }, b) => updater?.accept(b.manifestSha256),
             }),
         ];
@@ -180,10 +186,10 @@ export class UpdateRoutes {
                 try {
                     started = action.run({ updater, plugins }, checked.data);
                 } catch (e) {
-                    /* Reported: the switch's record, or the staged build it removes, couldn't be written:
-                     * said in the window */
+                    /* Reported: the switch's record, the staged build it removes, or Linux' request
+                     * (LINUXINSTALL-66) couldn't be written: said in the window */
                     console.error('[updates]', e);
-                    return reply(500, { error: "the switch couldn't be saved" });
+                    return reply(500, { error: action.failed });
                 }
                 if (started) started.catch((e: unknown) => console.error('[updates]', e));
                 reply(200, this.view());

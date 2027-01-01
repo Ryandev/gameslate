@@ -69,14 +69,19 @@ function setup(without: 'versionFile' | 'unitFile' | 'requestDir' | null = null)
 }
 
 /* one press on Mabel's page, answered by the daemon's own routes */
-async function press(daemon: MabelDaemon, route: string, body: string): Promise<number> {
+async function press(
+    daemon: MabelDaemon,
+    route: string,
+    body: string,
+): Promise<{ status: number; body: unknown }> {
     const server = routeServer(daemon.updates.routes());
     await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
     const address = server.address();
     if (!address || typeof address === 'string') throw new Error('not listening');
     try {
         const url = `http://127.0.0.1:${address.port}${route}`;
-        return (await fetch(url, { method: 'POST', body })).status;
+        const answer = await fetch(url, { method: 'POST', body });
+        return { status: answer.status, body: await answer.json() };
     } finally {
         server.close();
     }
@@ -101,9 +106,13 @@ describe('startUpdates', () => {
             on: true,
             plugins: { on: false, lastCheckAt: 5, lastSuccessAt: 4, failure: 'unreachable' },
         });
-        expect(await press(s.daemon, '/api/updates/switch', '{"on":false}')).toBe(200);
+        expect(await press(s.daemon, '/api/updates/switch', '{"on":false}')).toMatchObject({
+            status: 200,
+        });
         expect(s.daemon.updates.view()).toMatchObject({ on: false });
-        expect(await press(s.daemon, '/api/updates/check', '{}')).toBe(200);
+        expect(await press(s.daemon, '/api/updates/check', '{}')).toMatchObject({
+            status: 200,
+        });
         expect(asked).toEqual(['plugins off', 'plugins checked']);
         await vi.waitFor(() =>
             expect(s.daemon.updates.view()).toMatchObject({
@@ -130,6 +139,16 @@ describe('startUpdates', () => {
             }),
         );
         for (const timer of timers) clearInterval(timer);
+    });
+
+    it('LINUXINSTALL-74: an Install now that can’t leave its request says that, not the switch’s words', async () => {
+        const s = setup();
+        for (const timer of s.start()) clearInterval(timer);
+        fs.rmSync(path.join(dir, 'run'), { recursive: true });
+        expect(await press(s.daemon, '/api/updates/install', '{}')).toEqual({
+            status: 500,
+            body: { error: "the install couldn't be asked for" },
+        });
     });
 
     it('UPDATES-08: on Windows too it starts on, or off when Setup was told so; a saved answer wins over both', () => {
