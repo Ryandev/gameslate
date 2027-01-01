@@ -390,14 +390,14 @@ export const DiscStatusSchema = z.discriminatedUnion('kind', [
         unreadable: z.array(z.string()),
         /** discs of a version of a game a plugin reads, that it doesn't read */
         otherVersions: z.array(z.string()),
-        /** the disc file types the games' own inputs declare, ".cue" and ".bin": what Mabel
-         * says it reads beside a form it can't (DISC-23) */
-        reads: z.array(z.string()),
         /** files found but not read that are named by none of the lists here, only counted
          * (DISC-27) */
         notNamed: z.number().int().nonnegative(),
-        /** discs in a form Mabel can't read, each with its file type (".chd"; DISC-23) */
-        otherForms: z.array(z.object({ file: z.string(), form: z.string() })),
+        /** discs in a form Mabel can't read, each with its file type (".chd") and the disc file
+         * types of the games that look in its folder, ".cue" and ".bin" (DISC-23) */
+        otherForms: z.array(
+            z.object({ file: z.string(), form: z.string(), reads: z.array(z.string()) }),
+        ),
         /** discs of a known game from another region, by the plugin's list of serials (DISC-24):
          * the region of the disc, and the region Mabel reads */
         otherRegions: z.array(
@@ -432,7 +432,7 @@ function readFormsSentence(reads: readonly string[]): string {
 function notReadMessages(status: Extract<DiscStatus, { kind: 'none' }>): string[] {
     return [
         ...status.otherForms.map(
-            f => `${f.file}: this is a ${f.form}.${readFormsSentence(status.reads)}`,
+            f => `${f.file}: this is a ${f.form}.${readFormsSentence(f.reads)}`,
         ),
         ...status.otherRegions.map(
             r =>

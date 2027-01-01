@@ -201,7 +201,7 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
         vi.stubEnv('MABEL_NETCMD_DISC', undefined);
         const look = vi
             .spyOn(DiscSearch.prototype, 'look')
-            .mockReturnValue({ kind: 'none', folders: [], notRead: [], reads: ['.cue'] });
+            .mockReturnValue({ kind: 'none', folders: [], notRead: [] });
         const given = vi.spyOn(ProcessAttach.prototype, 'setPlugins');
         const win = start('win32');
         win.pc.mockReturnValue({ homePath: '/home/user' } as PcGameFolders);
@@ -258,7 +258,7 @@ describe('the disc found by itself (searchedDiscSource)', () => {
             folder: '/home/user/Games/PSX',
         },
     });
-    const none: DiscLook = { kind: 'none', folders: ['~/Games/PSX'], notRead: [], reads: ['.cue'] };
+    const none: DiscLook = { kind: 'none', folders: ['~/Games/PSX'], notRead: [] };
 
     const noneStatus = {
         kind: 'none',
@@ -267,7 +267,6 @@ describe('the disc found by itself (searchedDiscSource)', () => {
         otherVersions: [],
         otherForms: [],
         otherRegions: [],
-        reads: ['.cue'],
         notNamed: 0,
     };
 
@@ -343,7 +342,7 @@ describe('the disc found by itself (searchedDiscSource)', () => {
             notice: expect.stringMatching(/didn't find a game disc/),
             whenEmulatorRuns: true,
         });
-        expect(asked({ kind: 'none', folders: [], notRead: [], reads: ['.cue'] })).toEqual({
+        expect(asked({ kind: 'none', folders: [], notRead: [] })).toEqual({
             notice: expect.stringMatching(/no game folder/),
             whenEmulatorRuns: true,
         });
@@ -355,7 +354,6 @@ describe('the disc found by itself (searchedDiscSource)', () => {
             asked({
                 kind: 'none',
                 folders: [],
-                reads: ['.cue'],
                 notRead: [{ name: 'A.cue', why: 'other-version' }],
             }),
         ).toEqual({ notice: expect.stringMatching(/It found A\.cue/) });
@@ -363,7 +361,6 @@ describe('the disc found by itself (searchedDiscSource)', () => {
             asked({
                 kind: 'none',
                 folders: [],
-                reads: ['.cue'],
                 notRead: [{ name: 'B.cue', why: 'unreadable' }],
             }),
         ).toEqual({ notice: expect.stringMatching(/It couldn't read B\.cue/) });
@@ -373,8 +370,7 @@ describe('the disc found by itself (searchedDiscSource)', () => {
             asked({
                 kind: 'none',
                 folders: [],
-                reads: ['.cue'],
-                notRead: [{ name: 'C.chd', why: 'other-form', form: '.chd' }],
+                notRead: [{ name: 'C.chd', why: 'other-form', form: '.chd', reads: ['.cue'] }],
             }),
         ).toEqual({
             notice: expect.stringMatching(/C\.chd: this is a \.chd/),
@@ -385,7 +381,6 @@ describe('the disc found by itself (searchedDiscSource)', () => {
             asked({
                 kind: 'none',
                 folders: [],
-                reads: ['.cue'],
                 notRead: [{ name: 'D.bin', why: 'other-region', region: 'Europe', reads: 'US' }],
             }),
         ).toEqual({ notice: expect.stringMatching(/D\.bin: this is the European disc/) });

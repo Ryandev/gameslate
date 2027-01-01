@@ -213,7 +213,6 @@ describe('the disc search', () => {
             kind: 'none',
             folders: ['~/ROMs/psx', '~/Games/PSX', '~/.local/share/chimera/content/ps1'],
             notRead: [],
-            reads: ['.cue', '.bin', '.iso', '.img'],
         });
         expect(discMessage(discStatusOf(look, pc()))).toBe(
             "Mabel didn't find a game disc. Put your disc's files in ~/ROMs/psx, or ~/Games/PSX, or ~/.local/share/chimera/content/ps1, and it finds it by itself.",
@@ -294,7 +293,6 @@ describe("a found cue's tracks (DISC-06)", () => {
             kind: 'none',
             folders: ['~/Games/PSX'],
             notRead: [{ name: 'Game.bin', why: 'unreadable' }],
-            reads: ['.cue', '.bin', '.iso', '.img'],
         });
         expect(discMessage(discStatusOf(look, pc()))).toMatch(
             /It couldn't read Game\.bin: Mabel\.log says why\.$/,
@@ -305,6 +303,15 @@ describe("a found cue's tracks (DISC-06)", () => {
         expect(lines.filter(l => /couldn't be read/.test(l))).toHaveLength(1);
         write('Games/PSX/Game.bin', `DISC:${BUILD}`);
         expect(s.look(games, [reader('g')]).kind).toBe('found');
+    });
+
+    it('DISC-27: a cue and its bin that both fail to read are one disc, named once', () => {
+        write('Games/PSX/Game.bin', 'BAD');
+        write('Games/PSX/Game.cue', 'FILE "Game.bin" BINARY\n');
+        const { s } = search();
+        const look = s.look([game('g', ['~/Games/PSX'])], [reader('g')]);
+        if (look.kind !== 'none') throw new Error('expected none');
+        expect(look.notRead).toEqual([{ name: 'Game.cue', why: 'unreadable' }]);
     });
 
     it('DISC-03: another version of a game a plugin reads is named; another game stays quiet', () => {
@@ -324,7 +331,6 @@ describe("a found cue's tracks (DISC-06)", () => {
             kind: 'none',
             folders: [],
             notRead: [{ name: '~/Games/PSX', why: 'unreadable' }],
-            reads: [],
         });
     });
 
@@ -394,7 +400,6 @@ describe('the disc search with files', () => {
             kind: 'none',
             folders: [],
             notRead: [],
-            reads: [],
         });
         expect(identified).toEqual([]);
     });
