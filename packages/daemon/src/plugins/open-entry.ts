@@ -22,6 +22,10 @@ export interface EntryInit {
     readers: () => number;
 }
 
+/** The open game to close for a third: the one used longest ago that no reader or call holds (GAMECODE-19). */
+export const usedLongestAgo = (open: Entry[]): Entry | undefined =>
+    open.filter(e => !e.needed && e.busy === 0).sort((a, b) => a.usedAt - b.usedAt)[0];
+
 export class Entry {
     state: 'open' | 'closing' = 'open';
     sessions = 0;
@@ -29,6 +33,8 @@ export class Entry {
     /* calls running in it now: a close waits for them (PLUGINLOAD-12) */
     busy = 0;
     closeWanted = false;
+    /* when it was last opened or asked for: the game used longest ago closes first (GAMECODE-19) */
+    usedAt = 0;
     /* reloaded or removed: closes as soon as nothing needs it, not after the wait */
     retired = false;
     cancelTimer: (() => void) | null = null;
@@ -37,12 +43,14 @@ export class Entry {
     finish: () => void = () => undefined;
     readonly manifest: PluginManifest;
     readonly key: string;
+    readonly gameId: string | undefined;
     readonly loadSandbox: object;
     private readonly readers: () => number;
 
     constructor(init: EntryInit) {
         this.manifest = init.manifest;
         this.key = init.key;
+        this.gameId = init.gameId;
         this.loadSandbox = init.loadSandbox;
         this.readers = init.readers;
         this.live = init.live;

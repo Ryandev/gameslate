@@ -217,10 +217,13 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   starts no session, and one opened past the wait starts one and spends a restart; a breach in one
   of two open sandboxes switches the other off; the old session of a healthy sandbox whose runtime
   another's breach had it replace answers `switchedOff`, and polls and closes with no problem record.
+  The daemon's opener holds it too, through the games' files (`engine-opener-by-game.test.ts`: "a breach in one game switches the whole plugin off, the other game too").
 - **GAMECODE-19** A plugin's open games together get what one plugin gets today: at most two
   open, 16 MB of memory each (32 MB in all). The one used longest ago is closed for a third, never one
   being read; with two being read, a third isn't opened, and the log says why. Held by: the third open in
-  each case, and a guest that fills its memory at 16 MB (`by-game.test.ts`, `OpenGames`).
+  each case, and a guest that fills its memory at 16 MB (`by-game.test.ts`, `OpenGames`), and through the daemon's opener
+  (`engine-opener-by-game.test.ts`: two working games read at once, a third closing the one used longest ago, a third
+  refused while two are read, with the log line).
 - _GAMECODE-20 (not built: only the cap's place is built, in `PluginLimits`, held by the test
   "the WebAssembly cap: a sandbox caps its WebAssembly memory at what the plugin limits say" in
   `packages/sdk/src/host/plugin-limits.test.ts`; the cap is still each module's own, and a sum over
