@@ -36,6 +36,7 @@ import {
 import { PLUGINS_SUBDIR, removeFolders, unpackToStaging } from './install-files.js';
 import * as known from './known-plugins.js';
 import { previewOf } from './preview.js';
+import { oursAsFetched, resolveAddress, type AddressPreview } from './address.js';
 import { checkedEntry, type CheckFailureKind } from './update-check.js';
 import { recordYes } from './record-yes.js';
 import { withHidden, withoutWanted, withRemoved } from './wanted-choice.js';
@@ -206,23 +207,52 @@ export class PluginInstaller {
         return [...loaded, ...pending].map(g => g.id);
     }
 
-    /** What `url` holds, for the player to confirm. Nothing is installed. */
-    preview(url: string): Promise<PluginPreview> {
+    /** What `address` holds, for the player to confirm. Nothing is installed. */
+    async preview(address: string): Promise<PluginPreview> {
+        return (await this.previewAddress(address)).preview;
+    }
+
+    /** `preview`, with what Mabel will fetch and, when the plugin's id is already installed from
+     * another address, that address (PLUGINS-104). The address is turned into a link before any
+     * request; one of ours is shown from the index and fetches nothing. */
+    async previewAddress(address: string): Promise<AddressPreview> {
+        const at = resolveAddress(address, this.index);
         return this.serial(async () => {
-            const fetched = await fetchPluginSource(this.opts.fetch, url);
+            const hostOk = at.host === 'github.com' ? githubHost : undefined;
+            const fetched = at.ours
+                ? oursAsFetched(at.ours)
+                : await fetchPluginSource(this.opts.fetch, at.url, hostOk);
             const { id } = fetched.manifest;
             const here = this.opts.loaded().find(p => p.manifest.id === id);
             const replaces = here
                 ? { version: here.manifest.version, preset: this.info(id, here.dir) === null }
                 : null;
-            return previewOf(fetched, replaces, known.knownEntry(id, this.index)?.manifest.name);
+            const knownAs = known.knownEntry(id, this.index)?.manifest.name;
+            return {
+                preview: previewOf(fetched, replaces, knownAs),
+                fetches: { url: at.url, host: at.host, replacesUrl: this.addressOf(id, at.url) },
+            };
         });
     }
 
-    /** Installs what `url` holds, provided its zip is still the one the player confirmed. */
-    install(url: string, sha256: string): Promise<void> {
+    /* the address an installed plugin is checked at, when it isn't `newUrl`: an index install's is
+     * the one the core makes from the index, never a stored one */
+    private addressOf(id: string, newUrl: string): string | null {
+        const held = this.find(id);
+        if (!held) return null;
+        const entry = known.knownEntry(id, this.index);
+        const old = held.kind === 'index' && entry ? known.latestManifestUrl(entry.repo) : held.url;
+        return old === newUrl ? null : old;
+    }
+
+    /** Installs what `address` holds, provided its zip is still the one the player confirmed. One
+     * of ours installs the index's plugin at the index's pin, never what a link serves. */
+    async install(address: string, sha256: string): Promise<void> {
+        const at = resolveAddress(address, this.index);
+        if (at.ours) return this.installKnown(at.ours.id, sha256);
         return this.serial(async () => {
-            const fetched = await fetchPluginSource(this.opts.fetch, url);
+            const hostOk = at.host === 'github.com' ? githubHost : undefined;
+            const fetched = await fetchPluginSource(this.opts.fetch, at.url, hostOk);
             const confirmed = fetched.kind === 'manifest' ? fetched.bundle.sha256 : fetched.sha256;
             guard(
                 confirmed === sha256,
@@ -230,7 +260,7 @@ export class PluginInstaller {
             );
             const zip =
                 fetched.kind === 'manifest'
-                    ? await downloadBundle(this.opts.fetch, fetched.bundle)
+                    ? await downloadBundle(this.opts.fetch, fetched.bundle, hostOk)
                     : fetched.zip;
             const previous = this.find(fetched.manifest.id);
             await this.activate(

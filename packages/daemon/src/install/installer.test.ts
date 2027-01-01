@@ -1231,7 +1231,9 @@ describe('PluginInstaller: known plugins (#36)', () => {
     });
 
     it('SETTINGS-94: a plugin added by URL under a known id says so, and takes the id over', async () => {
-        const { entry, release } = pinOf();
+        const { entry: own, release } = pinOf();
+        /* the index's plugin lives in another repository: LATEST is a stranger's link */
+        const entry = { ...own, repo: 'z/other' };
         const s = setup({ known: [entry] });
         s.routes.set(entry.url, release.zip);
         const installer = s.make();
@@ -1334,7 +1336,8 @@ describe("PluginInstaller: the player's Allow to read a game goes with the plugi
     });
 
     it('SETTINGS-127: a plugin whose source changes, a known one now from a URL, counts as added', async () => {
-        const { entry, release } = pinOf();
+        const { entry: own, release } = pinOf();
+        const entry = { ...own, repo: 'z/other' };
         const s = setup({ known: [entry] });
         s.routes.set(entry.url, release.zip);
         s.latest();
