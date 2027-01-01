@@ -537,3 +537,7 @@ Read before you write the plugin's tests.
   turns. "Grow more blue Pikmin" passed every test, though what was short has no Onion to grow it (Pikmin 2, 2026-12-31).
 - **After a change to what every game does at load, measure processor time too,** the versions taking turns: the counted steps don't see time
   spent inside one built-in call (2026-12-31).
+- **Ask the game's own routine, not a table the test wrote.** Calling the cartridge's routine for a hit, for every enemy and class of harm, found two
+  wrong cards; its set-up routine in each room found two enemies under each other's names, pictures and all (A Link to the Past, 2027-01-01).
+- **Test every marked door against the game's file:** does it lead to the part of the room where its person stands? A room is often two houses. It
+  found an inn marked at the house beside it after every other test and two looks at pictures had passed (A Link to the Past, 2026-12-31).
