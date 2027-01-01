@@ -106,6 +106,7 @@ async function plainInstall(places, setup) {
     await expectUpdates(true, 'a plain first install, started again');
     await secondSetupKeeps(places, setup, { on: true, extra: [] });
     await secondSetupKeeps(places, setup, { on: false, extra: [] });
+    await secondSetupKeeps(places, setup, { on: false, extra: [UNTICKED] });
     await secondSetupKeeps(places, setup, { on: true, extra: [UNTICKED] });
 }
 
@@ -114,6 +115,12 @@ async function plainInstall(places, setup) {
 async function untickedAfterOn(places, setup) {
     await quit(places);
     await steps.removed(places);
+    const kept = JSON.parse(fs.readFileSync(path.join(places.config, 'config.json'), 'utf8'));
+    if (kept.checkForPluginUpdates !== true)
+        throw new Error(
+            `no older yes is left for the box to win over: ${kept.checkForPluginUpdates}`,
+        );
+    say("after the uninstall: the plugins' older yes is still saved");
     mabel.installMabel(setup, [UNTICKED]);
     expectStartsOff(places, true, 'installed again, unticked, after updates were on');
     await start(places);

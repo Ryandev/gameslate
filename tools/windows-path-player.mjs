@@ -64,14 +64,20 @@ export function placesOfPlayer() {
     return { home, app: path.join(home, 'AppData', 'Local', 'Programs', 'Mabel') };
 }
 
-/** Makes the account: in "Users" alone, so it has no administrator's rights. Says its groups. */
-export const makePlayer = () =>
-    powershell(`
+/** Makes the account: in "Users" alone, so it has no administrator's rights. Returns its groups, asked
+ * of the account itself: a group whose members can't be listed would otherwise be missed. */
+export function makePlayer() {
+    const groups = powershell(`
 $secret = ConvertTo-SecureString $env:WINPATH_PASSWORD -AsPlainText -Force
 New-LocalUser -Name $env:WINPATH_PLAYER -Password $secret | Out-Null
 Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $env:WINPATH_PLAYER
-@(Get-LocalGroup | Where-Object { (Get-LocalGroupMember $_ -ErrorAction SilentlyContinue).Name -like "*\\$env:WINPATH_PLAYER" }).Name -join ', '
+$account = [ADSI]"WinNT://$env:COMPUTERNAME/$env:WINPATH_PLAYER,user"
+@($account.psbase.Invoke('Groups') | ForEach-Object { $_.GetType().InvokeMember('Name', 'GetProperty', $null, $_, $null) }) -join ', '
 `);
+    if (groups !== 'Users')
+        throw new Error(`the account is not in "Users" alone, but in: ${groups || 'none'}`);
+    return groups;
+}
 
 /** Starts a program as that account, as a double click on it would. */
 export const startAsPlayer = (file, parameters = '') =>

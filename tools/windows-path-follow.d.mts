@@ -38,11 +38,12 @@ export function firstCheck(seen: {
 }): {
     arrived: string[];
     waits: string[];
-    oldFiles: string[];
-    newGames: string[];
-    listLate: string[];
     wrong: string[];
 };
+export function behindTheList(
+    plugins: Pick<PluginNow, 'id' | 'version'>[],
+    pins: Pick<ManifestPart, 'id' | 'version'>[],
+): string[];
 export function dueAfterADay(
     plugins: Pick<PluginNow, 'id' | 'waiting'>[],
 ): { id: string; version: string }[];

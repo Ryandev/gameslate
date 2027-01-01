@@ -62,10 +62,10 @@ export function addedConsents(older, newer) {
  * What the plugins did at the first check after the update. `before` are the plugins' manifests on the
  * list of the Mabel before, `pins` those on the new Mabel's own, `after` the plugins as Mabel lists
  * them, `reads` the keys of the files the version in use lists. What holds back an update that should
- * have installed, or asks for more than it adds, is told by its cause; `wrong` is any other fault.
+ * have installed, or asks for more than it adds, is `wrong`, told by its cause.
  */
 export function firstCheck({ before, after, pins }) {
-    const found = { arrived: [], waits: [], oldFiles: [], newGames: [], listLate: [], wrong: [] };
+    const found = { arrived: [], waits: [], wrong: [] };
     for (const old of before) {
         const pin = pins.find(plugin => plugin.id === old.id);
         const now = after.find(plugin => plugin.id === old.id);
@@ -76,7 +76,7 @@ export function firstCheck({ before, after, pins }) {
         const highest = isOlder(old.version, pin.version) ? pin.version : old.version;
         if (isOlder(highest, now.version))
             found.wrong.push(`${old.id} went to ${now.version}, past ${highest}, without its day`);
-        if (highest !== old.version) judgeUpdate({ old, pin, now }, found);
+        else if (highest !== old.version) judgeUpdate({ old, pin, now }, found);
     }
     return found;
 }
@@ -92,16 +92,23 @@ function judgeUpdate({ old, pin, now }, found) {
     const games = now.pinAsks.filter(isGameAsk);
     const oldFiles = now.pinAsks.filter(({ key }) => now.reads.includes(key));
     const others = now.pinAsks.length - games.length - oldFiles.length;
-    if (games.length > 0) found.newGames.push(`${told}: asks for ${games.length} new games`);
+    if (games.length > 0) found.wrong.push(`${told}: asks for ${games.length} new games`);
     if (oldFiles.length > 0)
-        found.oldFiles.push(`${told}: asks for ${oldFiles.length} files the version in use lists`);
+        found.wrong.push(`${told}: asks for ${oldFiles.length} files the version in use lists`);
     if (adds.length > 0) {
         found.waits.push(`${told} adds ${adds.length}, asks for ${others}: ${adds.join('; ')}`);
         if (others !== adds.length)
             found.wrong.push(`${told} adds ${adds.length}, asks for ${others}`);
     } else if (others > 0) found.wrong.push(`${told} adds nothing, yet asks for ${others}`);
-    else if (now.pinAsks.length === 0) found.listLate.push(told);
+    else if (now.pinAsks.length === 0) found.wrong.push(`${told} did not come`);
 }
+
+/** The plugins still older than on this Mabel's own list, once every yes is given. */
+export const behindTheList = (plugins, pins) =>
+    plugins.flatMap(({ id, version }) => {
+        const pin = pins.find(listed => listed.id === id);
+        return pin && isOlder(version, pin.version) ? [`${id} ${version} -> ${pin.version}`] : [];
+    });
 
 /** The plugins that must have moved once a check a day on named the same zip again. */
 export const dueAfterADay = plugins =>

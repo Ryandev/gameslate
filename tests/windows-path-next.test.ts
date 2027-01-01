@@ -14,6 +14,7 @@ import { zipEntries } from '../tools/package-windows-tester.mjs';
 import {
     addedConsents,
     asIfOff,
+    behindTheList,
     consentsIn,
     dueAfterADay,
     fileAskKey,
@@ -216,7 +217,7 @@ describe('WINDOWS-31: whether plugins follow', () => {
     const newKey = fileAskKey({ folder: '~/New', pattern: '*.iso' });
     const gameAsk = { key: 'memory:second:second#second@image:aa', label: 'a new game' };
     const fileAsk = (key: string) => ({ key, label: 'some files' });
-    const none = { arrived: [], waits: [], oldFiles: [], newGames: [], listLate: [], wrong: [] };
+    const none = { arrived: [], waits: [], wrong: [] };
     const told = 'one 0.10.1 -> 0.17.0';
     const check = (newer: ManifestPart, now: Partial<PluginNow>) =>
         firstCheck({ before: [old], after: [{ ...plugin, ...now }], pins: [newer] });
@@ -257,14 +258,14 @@ describe('WINDOWS-31: whether plugins follow', () => {
 
     it('tells a plugin that came by itself from one that should have', () => {
         expect(check(withGame, { version: '0.17.0' })).toEqual({ ...none, arrived: [told] });
-        expect(check(pin, {})).toEqual({ ...none, listLate: [told] });
+        expect(check(pin, {})).toEqual({ ...none, wrong: [`${told} did not come`] });
         expect(check(withGame, { pinAsks: [gameAsk] })).toEqual({
             ...none,
-            newGames: [`${told}: asks for 1 new games`],
+            wrong: [`${told}: asks for 1 new games`],
         });
         expect(check(pin, { pinAsks: [fileAsk(savesKey)] })).toEqual({
             ...none,
-            oldFiles: [`${told}: asks for 1 files the version in use lists`],
+            wrong: [`${told}: asks for 1 files the version in use lists`],
         });
     });
 
@@ -290,6 +291,20 @@ describe('WINDOWS-31: whether plugins follow', () => {
         expect(check({ ...pin, version: '0.10.1' }, {})).toEqual(none);
         expect(firstCheck({ before: [old], after: [], pins: [pin] }).wrong).toHaveLength(1);
         expect(firstCheck({ before: [old], after: [plugin], pins: [] }).wrong).toHaveLength(1);
+    });
+
+    it('once every yes is given, names each plugin older than the list, and none past it', () => {
+        const pins = [pin, { id: 'two', version: '0.9.0' }];
+        expect(
+            behindTheList(
+                [
+                    { id: 'one', version: '0.10.1' },
+                    { id: 'two', version: '0.9.0' },
+                ],
+                pins,
+            ),
+        ).toEqual([told]);
+        expect(behindTheList([{ id: 'one', version: '0.18.0' }], pins)).toEqual([]);
     });
 
     it('a day on, expects only what installs by itself', () => {
@@ -341,14 +356,21 @@ const WORKFLOW = fs.readFileSync(path.join(REPO, '.github/workflows/windows-path
 
 describe('WINDOWS-30: the job', () => {
     it("runs on 2.6.0's source and today's, and keeps nothing of a build but pictures", () => {
-        expect(WORKFLOW).toContain('ref: v2.6.0');
+        expect(WORKFLOW).toMatch(/ref: [0-9a-f]{40} # v2\.6\.0$/m);
         expect(WORKFLOW).toMatch(/node tools\/windows-path-next\.mjs \S+ mabel-before/);
         const uploaded = [...WORKFLOW.matchAll(/^ {10}path: (.*)$/gm)]
             .map(([, files]) => files)
             .filter(files => files !== 'mabel-before');
-        expect(uploaded).toHaveLength(4);
+        expect(uploaded).toHaveLength(3);
         for (const files of uploaded) expect(files).toMatch(/\/windows-path\/\*\.png$/);
         expect(WORKFLOW).not.toMatch(/gh release|actions\/cache/);
+        for (const place of [
+            'updates/**',
+            'install/**',
+            'config/updates-start.ts',
+            'cli/apply-update.ts',
+        ])
+            expect(WORKFLOW).toContain(`- 'packages/daemon/src/${place}'`);
     });
 });
 

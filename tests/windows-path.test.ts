@@ -6,13 +6,23 @@ import { refuseOutsideActions } from '../tools/windows-path-mabel.mjs';
 
 /*
  * What the Windows path workflow compares and when it runs (docs/specs/windows.md, WINDOWS-29). The
- * path itself needs a Windows machine nobody uses: .github/workflows/windows-path.yml.
+ * path itself needs a Windows machine nobody uses: .github/workflows/windows-path-published.yml, and
+ * windows-path.yml for the next release.
  */
 
-const WORKFLOW = fs.readFileSync(
-    path.resolve(import.meta.dirname, '../.github/workflows/windows-path.yml'),
-    'utf8',
-);
+const REPO = path.resolve(import.meta.dirname, '..');
+const workflowOf = (name: string) =>
+    fs.readFileSync(path.join(REPO, '.github/workflows', name), 'utf8');
+
+/** The windows-path scripts one runs, itself included. */
+function scriptsOf(name: string, seen = new Set<string>()): Set<string> {
+    if (seen.has(name)) return seen;
+    seen.add(name);
+    const source = fs.readFileSync(path.join(REPO, 'tools', name), 'utf8');
+    for (const [, other = ''] of source.matchAll(/from '\.\/(windows-path-[\w-]+\.mjs)'/g))
+        scriptsOf(other, seen);
+    return seen;
+}
 
 const kept = {
     plugins: [
@@ -109,16 +119,27 @@ describe('WINDOWS-29: where and when it runs', () => {
         ).toThrow(/GitHub's own machines/);
     });
 
-    it('runs by hand and for its own paths, on both images, each to its end, with no secret', () => {
-        const triggers = WORKFLOW.slice(
-            WORKFLOW.indexOf('\non:'),
-            WORKFLOW.indexOf('\npermissions:'),
-        );
-        expect(triggers).toContain('workflow_dispatch:');
-        expect(triggers).toContain('paths:');
-        expect(triggers).not.toMatch(/push:|schedule:|pull_request_target/);
-        expect(WORKFLOW).toContain('os: [windows-latest, windows-2022]');
-        expect(WORKFLOW).toContain('fail-fast: false');
-        expect(WORKFLOW).not.toMatch(/secrets\.|continue-on-error|: write/);
+    it.each(['windows-path-published.yml', 'windows-path.yml'])(
+        'runs %s by hand and for its own paths, on both images, each to its end, with no secret',
+        name => {
+            const workflow = workflowOf(name);
+            const triggers = workflow.slice(
+                workflow.indexOf('\non:'),
+                workflow.indexOf('\npermissions:'),
+            );
+            expect(triggers).toContain('workflow_dispatch:');
+            expect(triggers).toContain('paths:');
+            expect(triggers).not.toMatch(/push:|schedule:|pull_request_target/);
+            expect(workflow).toContain('os: [windows-latest, windows-2022]');
+            expect(workflow).toContain('fail-fast: false');
+            expect(workflow).not.toMatch(/secrets\.|continue-on-error|: write/);
+        },
+    );
+
+    it('runs the published path for a change to its own scripts, each of them', () => {
+        const workflow = workflowOf('windows-path-published.yml');
+        expect(workflow).toContain('node tools/windows-path-published.mjs');
+        const listed = [...workflow.matchAll(/- 'tools\/([\w-]+\.mjs)'/g)].map(([, name]) => name);
+        expect(listed.sort()).toEqual([...scriptsOf('windows-path-published.mjs')].sort());
     });
 });

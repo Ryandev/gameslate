@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
     asIfOff,
+    behindTheList,
     dueAfterADay,
     fileAskKey,
     fileKeysOf,
@@ -31,17 +32,6 @@ const BROKEN = '999.0.3';
 /* a check comes a minute after the start, and a look every minute: two more of each fit in this */
 const LONG_ENOUGH_MS = 4 * MINUTE_MS;
 const A_DAY_ON_MS = 25 * 60 * MINUTE_MS;
-/* Three changes of #1434, and whether Mabel has each (the lead, 2027-01-01). While one is `false`, what
- * it will put right is expected and reported; set it `true` in the change that brings it, and the
- * same thing fails the run. */
-const BUILT = {
-    /* an update asks only for the files the version in use doesn't list */
-    onlyNewFilesAsk: true,
-    /* a plugin goes to the newer version on its own Mabel's list at the first check */
-    listAtOnce: false,
-    /* a new game read inside an emulator is no question of its own */
-    newGamesDontAsk: true,
-};
 
 const warn = line => console.log(`::warning title=Windows path::${line}`);
 
@@ -101,13 +91,6 @@ async function pluginCheckAfter(places, sinceMs) {
     if (lastFailure) throw new Error(`the plugins' check failed: ${lastFailure}`);
 }
 
-function expectBuilt(change, heldBack) {
-    if (heldBack.length === 0) return;
-    const told = `${change}: ${heldBack.join(' | ')}`;
-    if (BUILT[change]) throw new Error(told);
-    warn(`KNOWN, #1434, ${told}`);
-}
-
 const listedIn = checkout =>
     readJson(path.join(checkout, 'packages/daemon/src/install/known-plugins.json')).plugins.map(
         ({ manifest }) => manifest,
@@ -123,22 +106,12 @@ async function pluginsFollow(places, checkout, updatedAt) {
     const problems = after.filter(plugin => plugin.problem);
     if (problems.length > 0) throw new Error(`plugins say: ${JSON.stringify(problems)}`);
     if (found.wrong.length > 0) throw new Error(found.wrong.join('; '));
-    expectBuilt('onlyNewFilesAsk', found.oldFiles);
-    expectBuilt('newGamesDontAsk', found.newGames);
-    expectBuilt('listAtOnce', found.listLate);
-    const { arrived, oldFiles, newGames, listLate } = found;
     const { id } = throwaway.OLDER_PLUGIN;
-    if (![arrived, oldFiles, newGames, listLate].flat().some(told => told.startsWith(`${id} `)))
-        throw new Error(`${id}, whose newer version adds nothing, was not seen`);
-    if (arrived.length > 0 && Object.values(BUILT).includes(false))
-        warn(`${arrived.join(' | ')} came by itself: see which of BUILT to set true`);
+    if (!found.arrived.some(told => told.startsWith(`${id} `)))
+        throw new Error(
+            `${id} did not come by itself. If its newer version now adds a folder, a file, a download or a program (see "waits" above), name a plugin and release in OLDER_PLUGIN, tools/windows-path-throwaway.mjs, whose newer version on the list adds nothing`,
+        );
     if (found.waits.length === 0) warn('no newer plugin adds anything to say yes to: not seen');
-    const ahead = after.filter(({ id: plugin, waiting }) => {
-        const pin = pins.find(listed => listed.id === plugin);
-        return pin && waiting && isOlder(pin.version, waiting.version);
-    });
-    if (ahead.length === 0)
-        warn("no plugin has a release newer than today's list: that it waits was not seen");
 }
 
 /** What the page and the log say of each plugin with a newer version on the new Mabel's list. */
@@ -157,13 +130,9 @@ async function whatIsSaid(places, checkout, browser) {
         say(`Mabel.log says: ${line}`);
 }
 
-/** WINDOWS-31: a runner can't wait a day, so Mabel's saved times are moved back while it is quit. */
-async function aDayLater(places) {
-    const due = dueAfterADay(await pluginsNow());
-    if (due.length === 0) {
-        warn('no plugin may update by itself after its day, so what a day brings was not seen');
-        return;
-    }
+/** A runner can't wait a day, so Mabel's saved times are moved back while it is quit, and it is
+ * started again: its plugins' daily check is due. When that start was. */
+async function startedADayOn(places) {
     say(mabel.throughTray(places, ['menu', 'quit']));
     await mabel.waitFor(
         'Mabel to leave',
@@ -180,16 +149,28 @@ async function aDayLater(places) {
     const startedAt = Date.now();
     mabel.startFromStartMenu(places);
     await steps.comesUp();
-    await pluginCheckAfter(places, startedAt);
-    const now = await pluginsNow();
-    const late = due.filter(({ id, version }) =>
-        isOlder(now.find(plugin => plugin.id === id).version, version),
-    );
-    if (late.length > 0)
-        throw new Error(`a day on, still waiting: ${JSON.stringify({ late, now })}`);
-    say(
-        `as if the PC had been off for 25 hours (the saved times were moved): ${due.map(({ id, version }) => `${id} ${version}`).join(', ')} installed by itself ${Math.round((Date.now() - startedAt) / 1000)} s after the start`,
-    );
+    steps.oneMabelRuns(places);
+    return startedAt;
+}
+
+/** WINDOWS-31: a release newer than the list is seen by the first day's check, and installed by the
+ * second's (PLUGINS-111). */
+async function twoDaysOn(places) {
+    const came = [];
+    for (const day of ['a day on', 'two days on']) {
+        const due = dueAfterADay(await pluginsNow());
+        await pluginCheckAfter(places, await startedADayOn(places));
+        const now = await pluginsNow();
+        const late = due.filter(({ id, version }) =>
+            isOlder(now.find(plugin => plugin.id === id).version, version),
+        );
+        if (late.length > 0)
+            throw new Error(`${day}, still waiting: ${JSON.stringify({ late, now })}`);
+        came.push(...due.map(({ id, version }) => `${id} ${version}`));
+        say(`${day} (the saved times were moved): ${came.join(', ') || 'nothing was due'}`);
+    }
+    if (came.length === 0)
+        warn("no plugin has a release newer than today's list: that it waits a day was not seen");
 }
 
 /** WINDOWS-31: what waits for a yes arrives once the player gives it, as the page sends it. */
@@ -210,6 +191,9 @@ async function theYes(places) {
         say(
             `after a yes to each: ${asked.map(({ id, waiting }) => `${id} ${waiting.version}`).join(', ')}`,
         );
+    const behind = behindTheList(now, listedIn(process.cwd()));
+    if (behind.length > 0) throw new Error(`older than this Mabel's list: ${behind.join('; ')}`);
+    say(`all ${now.length} plugins are at their version on this Mabel's list, or past it`);
     await steps.restart(places);
 }
 
@@ -219,27 +203,33 @@ const ownRequests = github =>
         .requests()
         .filter(({ from }) => from === 'here')
         .map(({ pathname }) => pathname);
-const zipsAsked = (github, version) =>
-    ownRequests(github).filter(pathname => pathname.endsWith(`Mabel-${version}-windows.zip`))
-        .length;
+const asksFor = (pathnames, ending) =>
+    pathnames.filter(pathname => pathname.endsWith(ending)).length;
+const zipsAsked = (github, version) => asksFor(ownRequests(github), `Mabel-${version}-windows.zip`);
+const pluginRequests = github => github.requests().filter(({ from }) => from === 'GitHub').length;
 
-/** WINDOWS-30: switched off, a newer version is neither asked for nor installed. */
+/** WINDOWS-30, 31: switched off, with a newer Mabel out and the plugins' daily check due, nothing at
+ * all is asked of GitHub. */
 async function offMeansOff(places, github) {
     await mabel.askMabel('/api/updates/switch', { on: false });
     github.release(BROKEN);
-    const askedBefore = ownRequests(github).length;
-    await steps.restart(places);
+    const askedBefore = github.requests().length;
+    await startedADayOn(places);
     await settle(LONG_ENOUGH_MS);
-    const asked = ownRequests(github).slice(askedBefore);
+    const asked = github.requests().slice(askedBefore);
     const now = await mabel.askMabel('/api/updates');
-    if (asked.length > 0) throw new Error(`switched off, it asked for ${asked.join(', ')}`);
-    if (now.on || now.staged || now.installed !== TODAY)
+    if (asked.length > 0)
+        throw new Error(
+            `switched off, it asked for ${asked.map(({ pathname }) => pathname).join(', ')}`,
+        );
+    if (now.on || now.plugins.on || now.staged || now.installed !== TODAY)
         throw new Error(`switched off, yet: ${JSON.stringify(now)}`);
-    say(`switched off and started again: in ${LONG_ENOUGH_MS / 1000} s it asked for no update`);
+    say(`switched off, both checks due: in ${LONG_ENOUGH_MS / 1000} s GitHub was asked nothing`);
 }
 
 /** WINDOWS-30: a version whose start fails is put back, said, and not tried again. */
 async function brokenIsPutBack(places, github, used) {
+    const pluginsBefore = pluginRequests(github);
     await mabel.askMabel('/api/updates/switch', { on: true });
     let last = '';
     await mabel.waitFor(
@@ -259,15 +249,26 @@ async function brokenIsPutBack(places, github, used) {
         if (!log.includes(line)) throw new Error(`Mabel's log doesn't say "${line}"`);
     const tries = zipsAsked(github, BROKEN);
     if (tries !== 1) throw new Error(`${BROKEN} was fetched ${tries} times before it was put back`);
+    const askedBefore = ownRequests(github).length;
     await steps.restart(places);
     await settle(LONG_ENOUGH_MS);
     const again = await steps.lookAround(places, used.phone);
     if (again.installed !== TODAY) throw new Error(`runs as ${again.installed}`);
     steps.nothingLost(used.before, again, 'after the version that did not start');
-    const after = zipsAsked(github, BROKEN);
-    if (after !== tries) throw new Error(`${BROKEN} was fetched again after it was put back`);
+    /* it looked, was told of the broken one again, and left it: else this says nothing */
+    const looked = asksFor(ownRequests(github).slice(askedBefore), '/update-manifest.json');
+    if (looked === 0) throw new Error(`started again, it never looked for a newer version`);
+    if (zipsAsked(github, BROKEN) !== tries)
+        throw new Error(`${BROKEN} was fetched again after it was put back`);
+    /* the check that was due while the switch was off */
+    if (pluginRequests(github) === pluginsBefore)
+        throw new Error(
+            "switched on, the plugins' check that was due did not come: off is unproved",
+        );
     await used.open.shot('put-back');
-    say(`${BROKEN} did not start, ${TODAY} is back, and it is not tried again`);
+    say(
+        `${BROKEN} did not start, ${TODAY} is back; started again it looked ${looked} time(s) and did not fetch it; the plugins' check came once switched on`,
+    );
 }
 
 async function thePath(places, report, { github, setup, checkout }) {
@@ -276,7 +277,7 @@ async function thePath(places, report, { github, setup, checkout }) {
     await steps.updateKeepsAll(places, used, { from: BEFORE, expected: TODAY });
     await pluginsFollow(places, checkout, updatedAt);
     await whatIsSaid(places, checkout, used.open.browser);
-    await aDayLater(places);
+    await twoDaysOn(places);
     await theYes(places);
     await offMeansOff(places, github);
     await brokenIsPutBack(places, github, used);
