@@ -24,11 +24,7 @@ export interface GatedRecord {
     games: Record<string, { passed: number; skipped: number; failed?: number }>;
 }
 export function recordOf(files: GatedFile[], tree: string): GatedRecord;
-export function mergeRecords(
-    was: GatedRecord | undefined,
-    now: GatedRecord,
-    options: { onlyGated: boolean },
-): GatedRecord;
+export function mergeRecords(was: GatedRecord | undefined, now: GatedRecord): GatedRecord;
 export function gameLines(record: GatedRecord, now?: GatedRecord): string[];
 export function runOptions(args: string[]): { onlyGated?: boolean; games?: string[] } | undefined;
 export function workingTree(repo: string): string;

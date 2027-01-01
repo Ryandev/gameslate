@@ -101,17 +101,14 @@ export function recordOf(files, tree) {
 }
 
 /** The record with a run's games put in: what `was` says of the same tree stays, unless the run knows better (RELPAGE-22). */
-export function mergeRecords(was, now, { onlyGated }) {
+export function mergeRecords(was, now) {
     if (was?.tree !== now.tree) return now;
     const games = { ...was.games };
     for (const [id, next] of Object.entries(now.games)) {
         const old = games[id];
-        /* a run without the discs only skips: it says nothing of a pass, nor, unasked, of a failure */
-        const knowsLess =
-            old !== undefined &&
-            !next.failed &&
-            next.skipped > old.skipped &&
-            !(old.failed && onlyGated);
+        /* a run without the discs only skips, which says nothing of a pass; a failure takes a run of every test */
+        const allowed = old?.failed ? 0 : old?.skipped;
+        const knowsLess = old !== undefined && !next.failed && next.skipped > allowed;
         if (!knowsLess) games[id] = next;
     }
     return { tree: now.tree, games };
@@ -125,7 +122,7 @@ export const gameLines = (record, now) =>
             ([id, g]) =>
                 `gated tests of ${id}: ${g.passed} passed, ${g.skipped} skipped, ${g.failed ?? 0} failed` +
                 (now?.games[id] && now.games[id] !== g
-                    ? ' (from an earlier run on this tree: this one skipped more)'
+                    ? ` (from an earlier run on this tree: this one skipped ${now.games[id].skipped})`
                     : ''),
         );
 
@@ -136,26 +133,48 @@ const git = (repo, args, env = {}) =>
         stdio: ['ignore', 'pipe', 'pipe'],
     }).trim();
 
-/** The tree of what `fill` puts in an empty index, without the notes. */
+/** The tree of what `fill` puts in an empty index, without the notes and this tool's own files. */
 function treeWithoutNotes(repo, fill) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-gated-'));
     try {
         const env = { GIT_INDEX_FILE: path.join(dir, 'index') };
         git(repo, fill, env);
-        git(repo, ['rm', '-r', '-f', '-q', '--cached', '--ignore-unmatch', '--', NOTES_DIR], env);
+        const out = [NOTES_DIR, `${RECORD_FILE}*`];
+        git(repo, ['rm', '-r', '-f', '-q', '--cached', '--ignore-unmatch', '--', ...out], env);
         return git(repo, ['write-tree'], env);
     } finally {
         fs.rmSync(dir, { recursive: true, force: true });
     }
 }
 
-/** The tree the working tree would commit, the notes left out: what is tracked or new and not ignored. */
+/**
+ * The tree the working tree would commit, the notes left out: what is tracked or new and not ignored.
+ * A record half written by a killed run has a name git doesn't ignore, so that is left out by name.
+ */
 export const workingTree = repo => treeWithoutNotes(repo, ['add', '-A']);
 
-const readRecord = repo => {
+/** The record, or undefined when there is none; one that can't be read counts as none, and is named. */
+function readRecord(repo) {
     const file = path.join(repo, RECORD_FILE);
-    return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : undefined;
-};
+    if (!fs.existsSync(file)) return undefined;
+    try {
+        const record = JSON.parse(fs.readFileSync(file, 'utf8'));
+        if (typeof record?.tree === 'string' && typeof record.games === 'object' && record.games)
+            return record;
+    } catch {
+        /* half written: said below, and the next run writes it whole */
+    }
+    console.error(`${RECORD_FILE} can't be read, so it counts as no record`);
+    return undefined;
+}
+
+/** Writes `value` whole or not at all: a run stopped midway leaves the old file. */
+function writeWhole(repo, name, value) {
+    /* beside the file, for a rename can't cross disks */
+    const half = path.join(repo, `${RECORD_FILE}.half`);
+    fs.writeFileSync(half, value);
+    fs.renameSync(half, path.join(repo, name));
+}
 
 /** One game's reason its gated tests don't vouch for this tree, or undefined when they do. */
 function reasonFor({ id, title, record, tree, excused }) {
@@ -169,7 +188,7 @@ function reasonFor({ id, title, record, tree, excused }) {
     if (own === undefined)
         return `${title}: no record of its disc or cartridge tests running on this commit: ${there}`;
     if (own.failed)
-        return `${title}: ${own.failed} of its disc or cartridge tests failed on this commit: fix them and ${there}`;
+        return `${title}: ${own.failed} of its disc or cartridge tests failed on this commit: fix them, then ${there}, with none skipped`;
     if (excused) return undefined;
     const fix = `set the variables the check names and run ${runIt}, or write "Not run: <game id>: <why>" in the notes`;
     if (own.passed === 0)
@@ -242,16 +261,36 @@ function filesOf(repo, games) {
     return all.filter(f => games.includes(gameOfTest(f)));
 }
 
-/** What a run says of its gated files, or undefined when nothing can be told from it. */
-function resultsOf({ repo, out, status, wanted, readSource }) {
-    if (!fs.existsSync(out)) return undefined;
-    const report = JSON.parse(fs.readFileSync(out, 'utf8'));
-    /* it failed, and no file says why: an error outside every test, which could touch any of them */
-    if (status !== 0 && !report.testResults.some(f => f.status === 'failed')) return undefined;
+/*
+ * vitest's own report doesn't hold an error outside every test (one thrown after its test ended), and
+ * the exit status can't tell it from a failed test, so a reporter of ours counts them.
+ */
+const ERRORS_REPORTER = `import fs from 'node:fs';
+export default class {
+    onTestRunEnd(_modules, errors) {
+        fs.writeFileSync(new URL('errors.txt', import.meta.url), String(errors.length));
+    }
+}
+`;
+
+/** Why a run says nothing of any game, or undefined when its report can be used. */
+function brokenRun({ dir, report, status }) {
+    const errors = path.join(dir, 'errors.txt');
+    if (!report || !fs.existsSync(errors)) return 'the run ended before its report was written';
+    const count = Number(fs.readFileSync(errors, 'utf8'));
+    if (count !== 0)
+        return `an error outside every test, which could touch any game (${count} in all)`;
+    if (status !== 0 && !report.testResults.some(f => f.status === 'failed'))
+        return 'the run failed and no test file says why';
+    return undefined;
+}
+
+/** What a run says of its gated files; one it was to run and didn't has failed. */
+function resultsOf({ repo, report, wanted, readSource }) {
     const files = gatedFiles(report, repo, readSource);
-    if (status === 0) return files;
     const told = new Set(files.map(f => f.file));
     const lost = wanted.filter(f => !told.has(f));
+    for (const file of lost) console.error(`gated tests never ran: ${file}`);
     return [
         ...files,
         ...lost.map(file => ({ file, game: gameOfTest(file), passed: 0, skipped: 0, failed: 1 })),
@@ -266,27 +305,44 @@ export function run(repo, { onlyGated = false, games, spawn = spawnSync } = {}) 
         console.log('no gated tests in this repo');
         return 0;
     }
-    /* the tree the tests see: an edit made during the run is not what they vouch for */
+    /* read first: a run can take half an hour, and a file that can't be read is said before it */
+    const was = readRecord(repo);
     const tree = workingTree(repo);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-gated-'));
     const out = path.join(dir, 'report.json');
+    const reporter = path.join(dir, 'errors-reporter.mjs');
     try {
+        fs.writeFileSync(reporter, ERRORS_REPORTER);
         const which = onlyGated ? ['vitest', 'run', ...wanted] : ['test'];
         const { status } = spawn(
             'yarn',
-            [...which, '--reporter=default', '--reporter=json', `--outputFile.json=${out}`],
+            [
+                ...which,
+                '--reporter=default',
+                '--reporter=json',
+                `--reporter=${reporter}`,
+                `--outputFile.json=${out}`,
+            ],
             { cwd: repo, stdio: ['ignore', 'inherit', 'inherit'] },
         );
+        const report = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : undefined;
+        const broken =
+            workingTree(repo) === tree
+                ? brokenRun({ dir, report, status })
+                : 'files changed while the tests ran, so they vouch for no tree';
+        if (broken !== undefined) {
+            console.error(`gated tests: nothing recorded: ${broken}`);
+            return status || 1;
+        }
         const readSource = f => fs.readFileSync(path.join(repo, f), 'utf8');
-        const files = resultsOf({ repo, out, status, wanted, readSource });
-        if (files === undefined) return status || 1;
-        fs.writeFileSync(path.join(repo, REPORT_FILE), `${JSON.stringify(files)}\n`);
+        const files = resultsOf({ repo, report, wanted, readSource });
+        writeWhole(repo, REPORT_FILE, `${JSON.stringify(files)}\n`);
         const now = recordOf(files, tree);
-        const record = mergeRecords(readRecord(repo), now, { onlyGated });
-        fs.writeFileSync(path.join(repo, RECORD_FILE), `${JSON.stringify(record, null, 2)}\n`);
+        const record = mergeRecords(was, now);
+        writeWhole(repo, RECORD_FILE, `${JSON.stringify(record, null, 2)}\n`);
         /* the whole check ends with `report`, which prints them */
         if (onlyGated) for (const line of gameLines(record, now)) console.log(line);
-        return status ?? 1;
+        return status || (files.some(f => f.failed > 0) ? 1 : 0);
     } finally {
         fs.rmSync(dir, { recursive: true, force: true });
     }

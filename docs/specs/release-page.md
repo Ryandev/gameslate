@@ -143,16 +143,21 @@ the signed manifests are held to the repo's by the job that signs (RELPAGE-11, 1
   machine that has the discs, and writes the record for the tree it ran on; the refusal names that command (#1390, 2027-01-01).
 - **RELPAGE-20** The record is kept game by game. A run with a failing test still exits with its failure, and records the other
   games as they went; the failed one is recorded as failed with no test passed, so a release that names it is refused, with a
-  "Not run" line or without. A gated file that couldn't be loaded, or that a crashed run never reached, counts as failed. A run
-  that failed for a reason no test file carries records nothing (#1433, 2027-01-01: one failure cost eight games their record).
+  "Not run" line or without. A gated file that couldn't be loaded counts as failed, and so does one that never ran, whatever the
+  run's exit status was: the run then exits with a failure and names the file. A run with an error outside every test (one thrown
+  after its test ended, a worker that died) records nothing and says so, whatever else failed, for that error could touch any
+  game; so does one that failed with no file to say why (#1433, 2027-01-01: one failure cost eight games their record).
 - **RELPAGE-21** `node tools/gated-tests.mjs run --only-gated --games <id>,<id>` runs the gated files of those games alone and
-  puts them in the record of the same tree, beside the games already in it; a record of another tree is dropped whole. The tree
-  is the one the run started on. A name with no gated tests is refused before anything runs, naming the games that have some,
-  and so is `--games` without `--only-gated`. A game the record lacks is refused by name, with a "Not run" line or without, and
-  the refusal gives the command that runs it (#1433: two games take 9 minutes, all eight 28).
+  puts them in the record of the same tree, beside the games already in it; a record of another tree is dropped whole. When a
+  file changes while the tests run, they vouch for no tree: nothing is recorded, and the run says so and exits with a failure. A
+  name with no gated tests is refused before anything runs, naming the games that have some, and so is `--games` without
+  `--only-gated`. A game the record lacks is refused by name, with a "Not run" line or without, and the refusal gives the command
+  that runs it (#1433: two games take 9 minutes, all eight 28).
 - **RELPAGE-22** On one tree, a run that skips more of a game's tests than the record does leaves that game as it was, so a
-  plain `yarn run check` with no disc set can't spoil a good record. A failure always replaces what was there. Skips replace a
-  failure only in a run of `--only-gated`, and the release is still refused for the skips (#1433).
+  plain `yarn run check` with no disc set can't spoil a good record. A failure always replaces what was there, and only a run of
+  that game with no failure and no skip replaces a failure, so skips can't hide one behind a "Not run" line (ruled by the lead,
+  2027-01-01). The record is written whole or not at all. One that can't be read is named before the tests start, and counts as
+  none (#1433).
 - **RELPAGE-23** The names a skipped file wanted are read from `findLocalEnv('X')` as from `env.X`, `env['X']` and
   `requireLocalEnv('X')` (#1433: every line of a repo that reads its settings so said "names no variable it wanted").
 - **RELPAGE-24** `run --only-gated`, and the report that ends `yarn run check`, print one line for each game in the record: how
@@ -160,5 +165,5 @@ the signed manifests are held to the repo's by the job that signs (RELPAGE-11, 1
 - **RELPAGE-25** The tree of a record, and the release's it is held to, leave out `release-notes/` and only that folder, so a "Not
   run" line can be written after the run it speaks of. That is safe because the record speaks for the disc and cartridge tests
   alone, and none of them reads the folder: a gated file that names `release-notes` is refused, by the run and by the check of a
-  release. Two checks of the whole repo do read it (the old name, the gaming PC's address); no record holds them, and the full
+  release. The limit: a gated file that reads the folder through a helper it imports isn't seen. Two checks of the whole repo do read it (the old name, the gaming PC's address); no record holds them, and the full
   check runs both on the exact tree before every commit (#1433; decided by the lead, 2027-01-01).
