@@ -25,7 +25,6 @@ const LABELS = {
     statement: 'mabel-release-key-v1',
     manifest: 'mabel-update-manifest-v1',
     linuxManifest: 'mabel-linux-manifest-v1',
-    pluginList: 'mabel-plugin-list-v1',
 };
 
 /** `key`'s signature file for `bytes` as `kind`. */

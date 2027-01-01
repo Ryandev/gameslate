@@ -1,5 +1,5 @@
 import { wallClockMs } from '@mabelguide/sources';
-import { listCheckDue } from '../plugin-list/check-due.js';
+import { checkDue } from './check-due.js';
 import type { PluginInstaller } from './installer.js';
 import type { UpdateState } from './update-state.js';
 
@@ -8,7 +8,7 @@ const WAITING_UPDATES_MS = 60 * 1000;
 
 export interface UpdateTimerDeps {
     installer: Pick<PluginInstaller, 'checkForUpdates' | 'applyWaitingUpdates'>;
-    /** Settings → Plugins' "Check for plugin updates" (PLUGINS-21, 100), read at each tick */
+    /** Settings → Plugins' "Check for plugin updates" (PLUGINS-100), read at each tick */
     checksOn: () => boolean;
     /** the saved record of the last check (update-state.ts) */
     record: { read: () => UpdateState; write: (state: UpdateState) => void };
@@ -26,7 +26,7 @@ export function dailyPluginCheck(deps: UpdateTimerDeps): () => Promise<void> {
     const checkNow = pluginCheckNow(deps);
     return async () => {
         if (!checksOn()) return;
-        if (!listCheckDue(record.read().lastCheckAt, now())) return;
+        if (!checkDue(record.read().lastCheckAt, now())) return;
         await checkNow();
     };
 }

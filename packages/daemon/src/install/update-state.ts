@@ -17,7 +17,7 @@ const debug = createDebug('mabel:install');
 export const UPDATE_STATE_FILE = 'plugin-update-state.json';
 
 const UpdateStateSchema = z.object({
-    /** when the last check ended, whatever its outcome: what `listCheckDue` reads */
+    /** when the last check ended, whatever its outcome: what `checkDue` reads */
     lastCheckAt: z.number().nullable(),
     /** when a check last ended with every plugin read */
     lastSuccessAt: z.number().nullable(),

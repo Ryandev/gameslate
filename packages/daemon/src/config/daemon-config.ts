@@ -48,7 +48,7 @@ export interface PluginUpdateSwitch {
     updatesStartOffFile: string;
 }
 
-/** Whether plugins are checked for updates (PLUGINS-21): what the player saved, else on, unless the
+/** Whether plugins are checked for updates (PLUGINS-100): what the player saved, else on, unless the
  * install said updates start off (LINUXINSTALL-73). Read now, so a change made while Mabel runs counts
  * at the next ask. A settings file that can't be read throws (the daemon's start refuses it too). */
 export function pluginUpdateChecksOnAt(from: PluginUpdateSwitch): boolean {
