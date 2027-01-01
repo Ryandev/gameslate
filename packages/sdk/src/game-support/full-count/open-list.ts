@@ -78,6 +78,18 @@ export function openFeatures(file: Record66Or97, found: FoundCounts = {}): OpenF
     });
 }
 
+/** What the counts leave out of their whole, whatever the record answers: a `yes` is of the rest. */
+export function leftOutLines({ features }: Record66Or97, found: FoundCounts): string[] {
+    return FULL_FEATURE_LIST.flatMap(({ id, count }: FullFeatureDef) => {
+        const leftOut = found[id]?.leftOut;
+        if (leftOut === undefined || count.kind !== 'share' || count.leavesOut === undefined)
+            return [];
+        return [
+            `${id} (${features[id]?.state ?? 'not answered'}) leaves out ${leftOut} ${count.leavesOut}`,
+        ];
+    });
+}
+
 function namesText(missing: readonly string[], isWhole: boolean): string {
     const shown = isWhole ? missing : missing.slice(0, NAMES_ASKED);
     const rest = missing.length - shown.length;

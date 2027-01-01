@@ -4,3 +4,4 @@
   `countFullList`, `findPinPicture` and `bossNotesKeys` are the count and the app's own picture matching.
   `mabel-plugin support plugin --built dist/<id> --maps <built maps>` refuses a mark higher than the maps show; without `--maps` it names the marks it didn't check.
   `open-list` exits 1 when a mark is higher than the code finds.
+  Both refuse a `--maps` folder that isn't there. With `"featureList": 2`, `support` refuses a mark the pack alone shows is too high, where an older record gets a note.

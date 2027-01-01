@@ -2,10 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SupportFile } from '../game-support/support-file.js';
+import { NOT_IN_GAME } from '../game-support/full-list/not-in-game.js';
 import { sampleFile } from '../game-support/testing/sample-file.js';
 import { readBuiltGame } from './built-game.js';
 import { openLists } from './open-list.js';
-import { folderOf, sampleMaps, samplePlugin } from './testing/sample-plugin.js';
+import { folderOf, markAnEnemy, sampleMaps, samplePlugin } from './testing/sample-plugin.js';
 
 /* `mabel-plugin open-list` on a built plugin and a folder of built maps (SUPPORT-52). */
 
@@ -63,6 +64,30 @@ describe('open-list', () => {
         expect(await run({ record, mapsDir: maps([]) })).toMatchObject({ isTooHigh: true });
         expect(await run({ record, mapsDir: maps(['logo']) })).toMatchObject({ isTooHigh: false });
         expect(await run({ record })).toMatchObject({ isTooHigh: false });
+    });
+
+    it('SUPPORT-52: tells what a count leaves out, and fights by chance beside a marked enemy', async () => {
+        const base = sampleFile();
+        const record = {
+            ...base,
+            features: { ...base.features, 'map.enemies': { state: 'na' as const } },
+            notInGameReasons: { 'map.enemies': NOT_IN_GAME.fightsByChance.says },
+        };
+        const dir = maps([]);
+        const before = await textOf({ record, mapsDir: dir });
+        expect(before).toContain('Left out of a count:\n  missions.collectiblesOnMap');
+        expect(before).not.toContain('mark an enemy');
+        markAnEnemy(dir);
+        expect(await textOf({ record, mapsDir: dir })).toContain(
+            'the built maps mark an enemy: Imp',
+        );
+    });
+
+    it('SUPPORT-52: a folder of maps that is not there is a refusal, and one without the game says so', async () => {
+        const gone = path.join(maps([]), 'mistyped');
+        expect(await textOf({ mapsDir: gone })).toBe(`refused: --maps: no folder at ${gone}`);
+        const other = await textOf({ mapsDir: folder({ 'other-game/manifest.json': {} }) });
+        expect(other).toContain('The --maps folder has no built maps of this game');
     });
 
     it('SUPPORT-52: a game the plugin lacks is a refusal', async () => {

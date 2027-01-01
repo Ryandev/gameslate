@@ -13,7 +13,7 @@ export const MAP_MARKS = [
             'kinds of enemy in the game',
             'game',
         ),
-        notInGame: ['noEnemies'],
+        notInGame: ['noEnemies', 'fightsByChance'],
         fields: [
             'state.enemies',
             'landmark.kind=enemy',
@@ -30,7 +30,7 @@ export const MAP_MARKS = [
         subgroup: 'actors',
         says: "An enemy's mark on the Map is its own picture (bosses counted apart).",
         count: share('kinds whose picture the app finds by name', 'ordinary kinds listed', 'mabel'),
-        notInGame: ['noEnemies'],
+        notInGame: ['noEnemies', 'fightsByChance'],
         fields: ['actor.picture', 'asset.purpose=actor'],
     },
     {
@@ -54,7 +54,7 @@ export const MAP_MARKS = [
         subgroup: 'actors',
         says: 'You see how much health an enemy has left.',
         count: share('kinds seen with their health and its full value', 'kinds seen live', 'mabel'),
-        notInGame: ['noEnemies', 'noEnemyHealth'],
+        notInGame: ['noEnemies', 'fightsByChance', 'noEnemyHealth'],
         fields: ['enemy.health', 'enemy.health.left', 'enemy.health.full'],
     },
     {
@@ -64,7 +64,7 @@ export const MAP_MARKS = [
         subgroup: 'actors',
         says: 'Tap an enemy to read how to beat it.',
         count: share('kinds whose card says how to beat it', 'ordinary kinds listed', 'mabel'),
-        notInGame: ['noEnemies'],
+        notInGame: ['noEnemies', 'fightsByChance'],
         fields: ['actor.tip'],
     },
     {

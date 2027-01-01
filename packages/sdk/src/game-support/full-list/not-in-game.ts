@@ -9,6 +9,9 @@ interface Reason {
     /** the things are in the game and lack only this (an enemy with no picture), so a count that lists
      * them proves nothing: it needs a proof. Any other reason says there are none of them at all. */
     isLacking?: true;
+    /** they are in the game and never on the Map: what the Manual lists of them proves nothing, a proof
+     * does, and the features that take it agree, as for any reason about the whole game */
+    isNeverOnMap?: true;
 }
 
 export const NOT_IN_GAME = {
@@ -23,6 +26,11 @@ export const NOT_IN_GAME = {
     noHiddenRooms: { says: 'The game has no hidden rooms' },
     noRoomRecord: { says: 'The game keeps no record of rooms walked, or has none to miss' },
     noEnemies: { says: 'The game has no enemies' },
+    /* for the whole game: where some enemies walk about, the Map's enemy features are `partial` or `no` */
+    fightsByChance: {
+        says: 'Every fight starts by chance, and no enemy of the game walks about',
+        isNeverOnMap: true,
+    },
     noEnemyHealth: { says: 'No enemy of the game has health', isLacking: true },
     fewEnemies: { says: 'The game has fewer than ten kinds of enemy', isLacking: true },
     noNumbers: { says: 'The game gives its enemies no numbers', isLacking: true },

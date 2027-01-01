@@ -30,6 +30,10 @@ function readNotes(dir: string): Map<string, unknown> {
     );
 }
 
+/** What is wrong with a folder of built maps, before any game is looked for in it. */
+export const mapsDirProblem = (mapsDir: string | undefined): string | undefined =>
+    mapsDir === undefined || fs.existsSync(mapsDir) ? undefined : `--maps: no folder at ${mapsDir}`;
+
 /** The build of one game in a folder of built maps, one folder a game; undefined when it isn't there. */
 export function findBuiltGame(
     mapsDir: string,

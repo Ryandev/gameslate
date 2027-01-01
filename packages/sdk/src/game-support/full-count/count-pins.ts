@@ -20,6 +20,22 @@ interface PlacedPin {
     placeName: string | undefined;
 }
 
+/* every floor of the build, a shared one once */
+const floorsOf = (built: BuiltGame) => [
+    ...Object.values(built.locations).flatMap(({ map }) => map?.layers ?? []),
+    ...built.sharedLayers,
+];
+
+/** The ids of every pin a built map holds. */
+export const builtPinIds = (built: BuiltGame): ReadonlySet<string> =>
+    new Set(floorsOf(built).flatMap(layer => layer.landmarks.map(pin => pin.id)));
+
+/** The first mark of an enemy on a built map. */
+export const findEnemyPin = (built: BuiltGame): MapLandmark | undefined =>
+    floorsOf(built)
+        .flatMap(layer => layer.landmarks)
+        .find(pin => effectiveLandmarkKind(pin) === 'enemy');
+
 /* every pin once: a floor drawn in several places repeats its own */
 function pinsOf(built: BuiltGame): PlacedPin[] {
     const seen = new Map<string, PlacedPin>();

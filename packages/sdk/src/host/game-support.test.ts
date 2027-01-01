@@ -15,6 +15,7 @@ import {
     SAMPLE_README,
     SAMPLE_YAML,
 } from '../game-support/testing/sample-game.js';
+import { NOT_IN_GAME } from '../game-support/full-list/not-in-game.js';
 import { parseSupportYaml } from '../game-support/yaml.js';
 import type { GamePack } from '../pack/pack.js';
 import type { GameManifest } from '../registry.js';
@@ -23,7 +24,8 @@ import {
     supportContextsFromPlugin,
     verifyOrWriteSupportDocs,
 } from './game-support.js';
-import { sampleMaps, samplePlugin } from './testing/sample-plugin.js';
+import { compareWithCode } from './compare-with-code.js';
+import { markAnEnemy, sampleMaps, samplePlugin } from './testing/sample-plugin.js';
 import type { InspectedPlugin } from './inspect.js';
 
 const pack = (id: string) => ({ id, catalogue: { pinRules: [] } }) as unknown as GamePack;
@@ -179,6 +181,76 @@ describe('a game read from its support.json', () => {
         const dir = maps([]);
         fs.writeFileSync(path.join(dir, 'sample-game', 'manifest.json'), '{}');
         expect(verifyWith(madeUp, dir).problems.join()).toContain('support.json: the count failed');
+    });
+
+    it('SUPPORT-51: a folder of maps that is not there is refused, never read as no maps', async () => {
+        const plugin = samplePlugin();
+        dirs.push(plugin);
+        const { games, top } = fileFolder(madeUp);
+        const gone = path.join(maps([]), 'mistyped');
+        const { problems } = await checkPluginSupport({
+            gamesDir: games,
+            topReadmePath: top,
+            builtDir: plugin,
+            mapsDir: gone,
+            log: () => undefined,
+            now: () => 0,
+        });
+        expect(problems).toEqual([`--maps: no folder at ${gone}`]);
+    });
+
+    it('SUPPORT-51: on the full list, a mark the pack shows is too high is a problem, not a note', () => {
+        /* the sample pack says nothing of its items */
+        const older = withMarks({
+            'items.details': { state: 'yes', seen: 'a run' },
+            'map.overworld': {
+                state: 'yes',
+                seen: 'a run',
+                count: { have: 2, of: 2, from: 'the credits' },
+            },
+        });
+        const said = 'items.details is "yes" but the pack shows "no"';
+        expect(verifyWith(older).notes.join()).toContain(said);
+        expect(verifyWith(older).problems).toEqual([]);
+        const whole = compareWithCode(
+            { ...older, featureList: 2 },
+            { ...SAMPLE_CONTEXT, pack: packWithFoes },
+            undefined,
+        );
+        expect(whole.problems).toContain(said);
+        expect(whole.notes.join()).not.toContain(said);
+        /* the code does count it, so it isn't among those that stand on what was seen */
+        const uncounted = whole.unchecked.find(line => line.startsWith('no code counts'));
+        expect(uncounted).toContain('map.overworld');
+        expect(uncounted).not.toContain('items.details');
+    });
+
+    it('SUPPORT-51: fights said to start by chance fall where the given maps mark an enemy', () => {
+        const id = 'map.enemies';
+        const file = {
+            ...withMarks({ [id]: { state: 'na' } }),
+            notInGameReasons: { [id]: NOT_IN_GAME.fightsByChance.says },
+        };
+        const problems = (dir: string) => compareWithCode(file, SAMPLE_CONTEXT, dir).problems;
+        expect(problems(maps([]))).toEqual([]);
+        const dir = maps([]);
+        markAnEnemy(dir);
+        expect(problems(dir).join()).toContain('but the built maps mark an enemy: Imp');
+    });
+
+    it('SUPPORT-51: says how many a count leaves out, of a "yes" too', () => {
+        const entries = [
+            { id: 'a', name: 'First', mapCell: 'keep' },
+            { id: 'b', name: 'Second' },
+        ];
+        const coins = { id: 'coins', title: 'Coins', noun: 'coin', entries };
+        const catalogue = { ...SAMPLE_CONTEXT.pack.catalogue, collectibles: [coins] };
+        const id = 'missions.collectiblesOnMap';
+        const done = withMarks({ [id]: { state: 'yes', seen: 'a run' } });
+        const ctx = { ...SAMPLE_CONTEXT, pack: { ...SAMPLE_CONTEXT.pack, catalogue } };
+        expect(compareWithCode(done, ctx, undefined).unchecked).toContain(
+            `${id} (yes) leaves out 1 rows that say no place`,
+        );
     });
 
     it('SUPPORT-51: maps with no built plugin are refused', async () => {

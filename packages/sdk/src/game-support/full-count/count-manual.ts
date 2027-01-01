@@ -22,6 +22,8 @@ interface FoePage {
     notes?: string | undefined;
     name: string;
     isBoss: boolean;
+    /** whether the Manual opens it: an enemy of an undeclared list may be on the Map's cards alone */
+    hasPage: boolean;
     hasPicture: boolean;
     facts: ActorFacts;
 }
@@ -40,6 +42,27 @@ function bossChoices({ catalogue }: FullCountInput): ReadonlyMap<string, Readonl
 const entryPicture = ({ icon, item }: ReferenceEntry, input: FullCountInput): string | undefined =>
     (item === undefined ? undefined : input.catalogue.items.find(i => i.id === item)?.icon) ?? icon;
 
+/* the Manual lists them only when the pack says so: the built file alone feeds the Map's cards */
+const isListDeclared = ({ catalogue }: FullCountInput): boolean =>
+    catalogue.actorNotes?.reference !== undefined;
+
+/* the enemies of a list the Manual doesn't draw, each with the entry the pack wrote for it, if any */
+function pagesOfThePack(input: FullCountInput, built: BuiltGame): FoePage[] {
+    const entries = new Map(
+        input.catalogue.reference
+            .flatMap(s => s.entries)
+            .map(e => [actorLabelToSlug(e.title), e] as const),
+    );
+    return Object.entries(built.actorNotes ?? {}).flatMap(([notes, facts]) => {
+        const entry = entries.get(facts.name === undefined ? notes : actorLabelToSlug(facts.name));
+        const name = facts.name ?? entry?.title;
+        if (name === undefined) return [];
+        const icon = entry && entryPicture(entry, input);
+        const hasPicture = icon !== undefined && built.icons.has(icon);
+        return [{ notes, name, isBoss: false, hasPage: entry !== undefined, hasPicture, facts }];
+    });
+}
+
 function foePages(input: FullCountInput, built: BuiltGame): FoePage[] {
     const bossOf = bossChoices(input);
     const listed = Object.entries(built.actorNotes ?? {}).flatMap(([notes, facts]): FoePage[] =>
@@ -52,6 +75,7 @@ function foePages(input: FullCountInput, built: BuiltGame): FoePage[] {
                       isBoss: Object.entries(facts.filters ?? {}).some(([filter, chosen]) =>
                           chosen.some(c => bossOf.get(filter)?.has(c) ?? false),
                       ),
+                      hasPage: true,
                       hasPicture: facts.picture !== undefined && built.actors.has(facts.picture),
                       facts,
                   },
@@ -65,11 +89,12 @@ function foePages(input: FullCountInput, built: BuiltGame): FoePage[] {
             return {
                 name: e.title,
                 isBoss: true,
+                hasPage: true,
                 hasPicture: icon !== undefined && built.icons.has(icon),
                 facts: {},
             };
         });
-    return joined(listed, ownPages);
+    return joined(isListDeclared(input) ? listed : pagesOfThePack(input, built), ownPages);
 }
 
 /* A boss in the enemy list and in a Bosses section is one boss, whichever of the two has its picture. Two
@@ -95,7 +120,10 @@ function joined(listed: readonly FoePage[], ownPages: readonly FoePage[]): FoePa
 function countFoes(input: FullCountInput, built: BuiltGame): FoundCounts {
     const pages = foePages(input, built);
     const name = (p: FoePage) => p.name;
-    const isListed = Object.keys(built.actorNotes ?? {}).length > 0;
+    const isListed = pages.some(p => p.notes !== undefined);
+    /* what a page the pack wrote says of an enemy is in its own words: no code can tell */
+    const isReadable =
+        isListDeclared(input) || !pages.some(p => p.notes !== undefined && p.hasPage);
     const ordinary = pages.filter(p => !p.isBoss);
     const bosses = pages.filter(p => p.isBoss);
     /* a live enemy may name its entry or only itself: its mark is drawn by whichever it gives */
@@ -110,17 +138,24 @@ function countFoes(input: FullCountInput, built: BuiltGame): FoundCounts {
     return {
         ...(isListed && {
             'map.enemyPictures': tally(ordinary, name, onTheMap),
-            'ref.enemies': tally(ordinary, name, () => true),
-            'ref.enemyPictures': tally(ordinary, name, p => p.hasPicture),
-            'ref.enemyStats': tally(pages, name, p => p.facts.hp !== undefined),
-            /* one with no drop on its page may drop nothing: only those that say so are told */
-            'ref.enemyDrops': tally(
-                pages.filter(p => p.facts.drops !== undefined),
-                name,
-                () => true,
-            ),
-            'ref.enemyPlaces': tally(pages, name, p => p.facts.where !== undefined),
+            'ref.enemies': tally(ordinary, name, p => p.hasPage),
+            'ref.enemyPictures': tally(ordinary, name, p => p.hasPage && p.hasPicture),
         }),
+        ...(isListed &&
+            isReadable && {
+                'ref.enemyStats': tally(pages, name, p => p.hasPage && p.facts.hp !== undefined),
+                /* one with no drop on its page may drop nothing: only those that say so are told */
+                'ref.enemyDrops': tally(
+                    pages.filter(p => p.facts.drops !== undefined),
+                    name,
+                    p => p.hasPage,
+                ),
+                'ref.enemyPlaces': tally(
+                    pages,
+                    name,
+                    p => p.hasPage && p.facts.where !== undefined,
+                ),
+            }),
         'ref.bosses': tally(bosses, name, () => true),
         'ref.bossPictures': tally(bosses, name, p => p.hasPicture),
     };

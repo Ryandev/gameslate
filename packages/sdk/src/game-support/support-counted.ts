@@ -411,11 +411,13 @@ const RANK: Record<CountedMark, number> = { no: 0, partial: 1, yes: 2 };
  * A record's features against the count. A record that claims `yes` where the pack shows only
  * `partial` fails, naming the id, for the ids compared today (`FAILING_IDS`; one that claims
  * something where the pack has nothing is the code check's, and is said once there). Every other
- * difference, and every other id, is a note: the games' repos are not ready for more.
+ * difference, and every other id, is a note: the games' repos are not ready for more. An id the record
+ * is held to (`isHeld`: one that answers the full list) fails when it claims more than the pack shows.
  */
 export function compareWithCount(
     features: Features,
     counted: CountedMarks,
+    isHeld: (id: string) => boolean = () => false,
 ): { problems: string[]; notes: string[] } {
     const problems: string[] = [];
     const notes: string[] = [];
@@ -427,7 +429,9 @@ export function compareWithCount(
             if (mark !== 'no')
                 problems.push(`${id} is "${state}" but the pack shows only "${mark}"`);
         } else if (claimed > RANK[mark]) {
-            notes.push(`${id} is "${state}" but the pack shows "${mark}"`);
+            (isHeld(id) ? problems : notes).push(
+                `${id} is "${state}" but the pack shows "${mark}"`,
+            );
         } else if (claimed < RANK[mark] && !PRESENCE_ONLY.includes(id)) {
             notes.push(`${id} is "${state}" but the pack shows "${mark}": it can be marked more`);
         }

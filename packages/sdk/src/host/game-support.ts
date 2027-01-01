@@ -3,7 +3,6 @@ import path from 'node:path';
 import {
     checkSupportAgainstCode,
     checkSupportBody,
-    countedMarksOf,
     parseGameSupportReadme,
     spliceSupportTable,
     type GameSupport,
@@ -21,15 +20,9 @@ import {
     spliceGameSupportBlock,
     splitSupportFrontmatter,
 } from '../game-support/support-render.js';
-import { compareWithCount } from '../game-support/support-counted.js';
-import {
-    compareWithFullCount,
-    countFullList,
-    uncheckedMarks,
-} from '../game-support/full-count/count-full.js';
-import { isHeldToFullList } from '../game-support/full-list/full-list.js';
 import { isSafeGameId } from '../game-support/support-text.js';
-import { findBuiltGame } from './built-game.js';
+import { mapsDirProblem } from './built-game.js';
+import { compareOrSay } from './compare-with-code.js';
 import { inspectPlugin, readPluginManifest, type InspectedPlugin } from './inspect.js';
 import { loadQuickJs } from './quickjs-guest.js';
 import { readRegistryManifest } from './plugin-registry.js';
@@ -206,49 +199,6 @@ function checkReadmeBlock(
     return undefined;
 }
 
-type Compared = Pick<SupportCheckResult, 'problems' | 'notes' | 'unchecked'>;
-
-/* yes from partial, by what the pack shows (SUPPORT-39, SUPPORT-40), then the counts of the full list
- * (SUPPORT-51), those of the built maps with them when a folder of maps is given */
-function compareWithCode(
-    file: SupportFile,
-    ctx: SupportCodeContext,
-    mapsDir: string | undefined,
-): Compared {
-    const { catalogue, theme } = ctx.pack;
-    const marks = compareWithCount(file.features, countedMarksOf(ctx));
-    const built =
-        mapsDir === undefined
-            ? undefined
-            : findBuiltGame(mapsDir, { gameId: file.gameId, catalogue });
-    const found = countFullList({ catalogue, theme, built });
-    const counts = compareWithFullCount(file, found, id => isHeldToFullList(id, file.featureList));
-    const { needMaps, uncounted } = uncheckedMarks(file, found);
-    return {
-        problems: [...marks.problems, ...counts.problems, ...(built ? counts.notes : [])],
-        notes: [...marks.notes, ...(built ? [] : counts.notes)],
-        unchecked: [
-            ...(needMaps.length > 0
-                ? [`not checked, the built maps that show it are missing: ${needMaps.join(', ')}`]
-                : []),
-            ...(uncounted.length > 0
-                ? [`no code counts these, they stand on what was seen: ${uncounted.join(', ')}`]
-                : []),
-        ],
-    };
-}
-
-/* a folder of maps that can't be read is this record's problem, and the others are still checked */
-function compareOrSay(...args: Parameters<typeof compareWithCode>): Compared {
-    try {
-        return compareWithCode(...args);
-    } catch (e) {
-        /* Recovered: reported as a problem of this record, never passed over. */
-        const why = e instanceof Error ? e.message : String(e);
-        return { problems: [`the count failed: ${why}`], notes: [], unchecked: [] };
-    }
-}
-
 function loadFromRecord(
     place: Place,
     recordPath: string,
@@ -402,6 +352,8 @@ export async function checkPluginSupport(opts: {
         if (opts.mapsDir !== undefined) return refused('--maps needs --built: the built plugin');
         return verifyOrWriteSupportDocs(docs);
     }
+    const noMaps = mapsDirProblem(opts.mapsDir);
+    if (noMaps !== undefined) return refused(noMaps);
     const read = readPluginManifest(opts.builtDir);
     if ('problem' in read) return refused(read.problem);
     const inspected = inspectPlugin(await loadQuickJs(), opts.builtDir, read.manifest, {

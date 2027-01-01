@@ -9,6 +9,7 @@ import { NOT_IN_GAME } from '../full-list/not-in-game.js';
 import {
     compareWithFullCount,
     countFullList,
+    fightsByChanceProblems,
     recordedCount,
     uncheckedMarks,
 } from './count-full.js';
@@ -188,6 +189,92 @@ describe('the count of the full list', () => {
         expect(plain['ref.enemyPictures']?.listed).toBe(2);
     });
 
+    const undeclared = (reference: Catalogue['reference'], built = builtSample()) =>
+        countFullList({
+            catalogue: { ...builtCatalogue(), actorNotes: { file: 'notes/foes.json' }, reference },
+            built,
+        });
+    const FOE_IDS = ['ref.enemies', 'ref.enemyPictures', 'ref.enemyStats', 'ref.enemyPlaces'];
+
+    it('SUPPORT-50: enemies the pack declares no list for have no page, and keep their pictures on the Map', () => {
+        const [listed, bare] = [count(), undeclared([])];
+        for (const id of FOE_IDS) {
+            expect(listed[id]?.have, id).toBeGreaterThan(0);
+            expect(bare[id], id).toMatchObject({ have: 0, listed: 4 });
+        }
+        expect(listed['ref.enemyDrops']?.have).toBe(1);
+        expect(bare['ref.enemyDrops']).toMatchObject({ have: 0, listed: 1 });
+        expect(bare['ref.bosses']).toEqual({ have: 0, listed: 0, missing: [] });
+        expect(bare['map.enemyPictures']?.have).toBeGreaterThan(0);
+    });
+
+    it("SUPPORT-50: an enemy of an undeclared list has the page the pack wrote for it, with that page's picture", () => {
+        const entries = [
+            { id: 'i', title: 'Imp', icon: 'boat' },
+            { id: 'b', title: 'Big Bat' },
+        ];
+        const built = builtSample();
+        built.actorNotes = {
+            imp: { name: 'Imp' },
+            big_bat: { tip: 'Duck.' },
+            eel: { tip: 'Run.' },
+        };
+        const found = undeclared([{ id: 'beasts', title: 'Creatures', entries }], built);
+        /* a card with no name has its page's; one with neither is nobody to count */
+        expect(found['ref.enemies']).toEqual({ have: 2, listed: 2, missing: [] });
+        expect(found['ref.enemyPictures']).toEqual({ have: 1, listed: 2, missing: ['Big Bat'] });
+        /* what a page of the pack's own says of them no code can tell */
+        expect(found).not.toHaveProperty(['ref.enemyStats']);
+        /* a boss's page has its own picture, not the one of the Map's card */
+        const crab = [{ id: 'k', title: 'Big Crab', icon: 'nowhere' }];
+        const bosses = undeclared([{ id: 'bosses', title: 'Bosses', entries: crab }]);
+        expect(bosses['ref.bosses']).toMatchObject({ have: 1, listed: 1 });
+        expect(bosses['ref.bossPictures']?.missing).toEqual(['Big Crab']);
+    });
+
+    it('SUPPORT-50: a collectible opens the Map only when a built map holds its pin', () => {
+        const rows = (entries: NonNullable<Catalogue['collectibles'][number]['entries']>) => ({
+            ...builtCatalogue(),
+            collectibles: [{ id: 'coins', title: 'Coins', noun: 'coin', entries }],
+        });
+        const id = 'missions.collectiblesOnMap';
+        const placed = rows([
+            { id: 'a', name: 'First', pinId: 'c1' },
+            { id: 'b', name: 'Second', pinId: 'gone' },
+        ]);
+        const found = countFullList({ catalogue: placed, built: builtSample() });
+        expect(found[id]).toEqual({ have: 1, listed: 2, missing: ['Coins: Second'] });
+        /* with no maps nobody knows, and it is named as not checked */
+        const bare = countFullList({ catalogue: placed });
+        expect(bare).not.toHaveProperty([id]);
+        const features: Features = { [id]: { state: 'yes', seen: 'a run' } };
+        expect(uncheckedMarks({ features, featureList: 2 }, bare).needMaps).toEqual([id]);
+        const unpinned = rows([{ id: 'a', name: 'First', where: 'In the keep' }]);
+        expect(countFullList({ catalogue: unpinned })[id]?.listed).toBe(1);
+    });
+
+    it('SUPPORT-50: a list is opened by a count only when Items draws that count', () => {
+        const coins = { id: 'coins', label: 'Coins' };
+        const catalogue = (more: Partial<Catalogue>): Catalogue => ({
+            ...builtCatalogue(),
+            counters: [{ ...coins, opens: { checklist: 'coins' } }],
+            counterRow: [],
+            inventoryLayouts: [],
+            ...more,
+        });
+        const have = (more: Partial<Catalogue>) =>
+            countFullList({ catalogue: catalogue(more) })['items.countOpensList']?.have;
+        expect(have({})).toBe(0);
+        expect(have({ counterRow: [{ kind: 'count', counter: 'coins' }] })).toBe(1);
+        /* the set that names its own counter, the same */
+        const totalled = {
+            counters: [coins],
+            collectibles: builtCatalogue().collectibles.map(s => ({ ...s, counter: 'coins' })),
+        };
+        expect(have(totalled)).toBe(0);
+        expect(have({ ...totalled, counterRow: [{ kind: 'count', counter: 'coins' }] })).toBe(1);
+    });
+
     it('SUPPORT-50: every id counted is a feature of the list', () => {
         for (const id of Object.keys(count())) expect(findFullFeature(id)?.id).toBe(id);
     });
@@ -265,6 +352,30 @@ describe('a record against the count', () => {
         /* an older record is told, as ever */
         expect(na('ref.enemyStats', 'all too easy', false)).toMatchObject({ problems: [] });
         expect(na('ref.enemyStats', 'all too easy', false).notes).toHaveLength(1);
+    });
+
+    it('SUPPORT-51: fights by chance are refused where a built map marks an enemy, whatever the Manual lists', () => {
+        const ids = ['map.enemies', 'map.enemyPictures', 'map.enemyTips', 'map.enemyHealthBars'];
+        const says = NOT_IN_GAME.fightsByChance.says;
+        const file = {
+            features: Object.fromEntries(ids.map(id => [id, { state: 'na' as const }])),
+            notInGameReasons: Object.fromEntries(ids.map(id => [id, says])),
+        };
+        /* the Manual's list has enemies with pictures: that says nothing of the Map */
+        expect(compareWithFullCount(file, count(), () => true).problems).toEqual([]);
+        const built = builtSample();
+        expect(fightsByChanceProblems(file, built)).toEqual([]);
+        expect(fightsByChanceProblems(file, undefined)).toEqual([]);
+        built.locations['keep']?.map?.layers[0]?.landmarks.push({
+            id: 'e1',
+            label: 'Imp',
+            kind: 'enemy',
+            world: [0, 0, 0],
+        });
+        expect(fightsByChanceProblems(file, built)).toEqual(
+            ids.map(id => `${id} is "na" for "${says}", but the built maps mark an enemy: Imp`),
+        );
+        expect(fightsByChanceProblems({ ...file, notInGameReasons: {} }, built)).toEqual([]);
     });
 
     it('SUPPORT-51: names the marks nothing was compared with', () => {

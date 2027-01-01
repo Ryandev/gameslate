@@ -184,7 +184,7 @@ mark means is written in the ticket's tables; this part is the code that counts 
   `items.gamePictures`, `items.details`, `items.whereToFind`, `items.showOnMap`, `missions.walkthrough`,
   `missions.showOnMap`, `ref.controllerPicture`, `ref.onScreen`, `ref.moveButtons`, `ref.enemyFilters`,
   `ref.storySoFar`, `ref.backstory`, `ref.people`, `ref.fillsInAsYouPlay`, `chat.knowsYourGame`) report a
-  record that claims more than the count as a note on the check's result (`notes`), never a problem. So
+  record that claims more than the count as a note on the check's result (`notes`), never a problem, but for a record on the full list (SUPPORT-51). So
   does a record that marks less where the count has a share to say so. A `na` is not compared.
   What the count reads, so that it cannot be raised with nothing new to see:
   a summary of at least 15 characters and a place of at least 8 (a thing with only a pin has a place);
@@ -240,7 +240,12 @@ and the cut-offs stay the maintainer's.
   of the 31, a `na` gives one of them word for word; an older record's `na` on the 66 keeps its own words. A
   reason is about the whole game, so every feature that takes it has to be `na` with it: pictures of the
   enemies, the bosses or the people, and tips on them, are `na` only when they themselves are. "The game has no picture of any", and
-  any other reason by which things are there and only lack something, needs a `proof`. What a side quest
+  any other reason by which things are there and only lack something, needs a `proof`.
+  "Every fight starts by
+  chance, and no enemy of the game walks about" is for the Map's four enemy features alone, all of them together and each with a
+  `proof`; the Manual's pages go on being asked for. It is about the whole game: where some enemies walk about, those
+  features are `partial` or `no`. It is refused where a built map marks an enemy; enemies only a live state shows are not seen
+  by the check, and the proof stands for them. What a side quest
   gives you and how far along it is are `na` only when `missions.side` is, in every record. A game with no Map at all (a puzzle
   game) marks every one of the Map's `na` (what the app gives stays `yes`). _(the maintainer's rule: reasons come from a fixed list, never free text)_
 - **SUPPORT-48** What a game can give the app is read from the contract's own schemas, words of closed
@@ -261,16 +266,22 @@ and the cut-offs stay the maintainer's.
   missing. A picture counts when the app would find it: the Map, a card and the count ask one function
   (`map/pin-picture.ts`). With no built maps, what needs them is not counted, never "none". A chapter or a step
   counts as hidden unless its `revealWhen` holds on an empty save, as the app hides it; a quest only when its own, its section's or
-  its availability waits. A boss in the enemy list and in a Bosses section is one. Collectibles are counted over the rows
-  that say a place. The others are told by number in the count, and the check holds that number, so a place left off is never lost from sight.
-- **SUPPORT-51** The support check compares a record's counts, and its marks on the 31, with what the
-  code finds in the pack: a wrong number, a total below what Mabel itself lists, a mark above the
-  count, or a `na` on something the code lists is refused. For the 66 of an older record with no count it is a note, as in SUPPORT-40.
-  `support --maps <folder>` counts the built maps too, and then every mark above the count is refused, whichever list the
-  record answers. Without a game's maps it says, by name, which marks were not checked, and it always names those no code counts.
+  its availability waits. A boss in the enemy list and in a Bosses section is one. Where the pack
+  declares no enemy list (`actorNotes.reference`), an enemy of the built file has a page only when the pack wrote an entry of
+  its name, and the picture is that entry's; the Map's pictures are counted as ever. A list is opened by a count only
+  when Items draws that count. Collectibles are counted over the rows
+  that say a place, and one opens the Map by a pin only when a built map holds that pin. The others are told by number in the count, and the check holds that number, so a place left off is never lost from sight.
+- **SUPPORT-51** The support check compares a record with what the code finds. Of the counts of SUPPORT-50,
+  for the 31, for an entry that carries a count and for every id of a record with `featureList: 2`, it refuses a wrong number, a total
+  below what Mabel itself lists, a mark above the count, and a `na` on something the code lists. Of the marks the pack
+  alone settles (SUPPORT-40), a record with `featureList: 2` is refused one that is too high. For an older record both are
+  notes on the 66, but for the six of SUPPORT-39. `support --maps <folder>` counts the built maps too, and then every mark
+  above SUPPORT-50's count is refused, whichever list the record answers; a folder that isn't there is refused. It says, by
+  name, which marks it could not check (they need the built maps) and which no code counts, and how many a count leaves out, of a `yes` too.
 - **SUPPORT-52** `mabel-plugin open-list` prints what a game doesn't have yet, feature by feature: how
   many, the missing ones by name, what needs the game's total found, what an unanswered one can say,
-  and any mark that is higher than the code finds, which it ends on 1 for. With `--maps` it counts the built maps too. What a game
+  any mark that is higher than SUPPORT-50's count, which it ends on 1 for, and how many a count leaves
+  out. With `--maps` it counts the built maps too. What a game
   leaves out on purpose stays `no` or `partial`, and the note that says so is printed with it, so nobody adds it back
   by mistake. The build and add-game skills start from it.
 - _SUPPORT-53 (not built: #1372) A plugin's release runs `support --maps` on the games it releases, and a mark higher than

@@ -3,14 +3,16 @@ import path from 'node:path';
 import {
     compareWithFullCount,
     countFullList,
+    fightsByChanceProblems,
     isHeldToFullList,
+    leftOutLines,
     openFeatures,
     openListLines,
     parseSupportFile,
     type GamePack,
     type SupportFile,
 } from '../index.js';
-import { findBuiltGame } from './built-game.js';
+import { findBuiltGame, mapsDirProblem } from './built-game.js';
 import { inspectPlugin, readPluginManifest } from './inspect.js';
 import { loadQuickJs } from './quickjs-guest.js';
 
@@ -52,30 +54,35 @@ function linesFor(pack: GamePack, { gamesDir, mapsDir, isWhole }: OpenListOption
     const record = recordOf(gamesDir, pack.id);
     const found = countFullList({ catalogue, theme, built });
     const open = openFeatures(record ?? { features: {} }, found);
-    const { problems, notes } = compareWithFullCount(
-        record ?? { features: {}, notInGameReasons: {} },
-        found,
-        id => isHeldToFullList(id, record?.featureList),
+    const answered = record ?? { features: {}, notInGameReasons: {} };
+    const { problems, notes } = compareWithFullCount(answered, found, id =>
+        isHeldToFullList(id, record?.featureList),
     );
-    const tooHigh = [...problems, ...notes];
+    const tooHigh = [...problems, ...notes, ...fightsByChanceProblems(answered, built)];
+    const leftOut = leftOutLines(answered, found);
+    const noMaps =
+        mapsDir === undefined
+            ? 'No built maps were given (--maps)'
+            : 'The --maps folder has no built maps of this game';
     const lines = [
         ...openListLines(record?.displayName ?? pack.title, open, { isWhole }),
         '',
         ...(tooHigh.length > 0
             ? ['Marked higher than the code finds:', ...tooHigh.map(line => `  ${line}`), '']
             : []),
+        ...(leftOut.length > 0
+            ? ['Left out of a count:', ...leftOut.map(line => `  ${line}`), '']
+            : []),
         ...(record ? [] : ['No support.json yet: nothing is answered.']),
-        ...(built
-            ? []
-            : [
-                  'No built maps were given (--maps), so nothing about pictures and marks is counted.',
-              ]),
+        ...(built ? [] : [`${noMaps}, so nothing about pictures and marks is counted.`]),
     ];
     return { lines, isTooHigh: tooHigh.length > 0 };
 }
 
 /** The open list of one game, or of each game the plugin has. */
 export async function openLists(opts: OpenListOptions): Promise<OpenListResult> {
+    const noMaps = mapsDirProblem(opts.mapsDir);
+    if (noMaps !== undefined) return { problem: noMaps };
     const read = readPluginManifest(opts.builtDir);
     if ('problem' in read) return read;
     const inspected = inspectPlugin(await loadQuickJs(), opts.builtDir, read.manifest, {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FULL_FEATURE_LIST } from '../full-list/full-list.js';
 import type { Features } from '../support-features-schema.js';
-import { openFeatures, openListLines } from './open-list.js';
+import { leftOutLines, openFeatures, openListLines } from './open-list.js';
 
 /* What a game doesn't have yet, by name (SUPPORT-52). */
 
@@ -44,6 +44,16 @@ describe('the open list', () => {
         expect(line({}, { 'missions.collectiblesOnMap': coins })).toContain(
             'left out: 7 rows that say no place',
         );
+    });
+
+    it('SUPPORT-52: what a count leaves out is told of a feature that is done too', () => {
+        const id = 'missions.collectiblesOnMap';
+        const coins = { [id]: { have: 4, listed: 4, missing: [], leftOut: 7 } };
+        const done: Features = { [id]: { state: 'yes', seen: 'a run' } };
+        expect(leftOutLines({ features: done }, coins)).toEqual([
+            `${id} (yes) leaves out 7 rows that say no place`,
+        ]);
+        expect(leftOutLines({ features: done }, {})).toEqual([]);
     });
 
     it('SUPPORT-52: a gap that is part of another says so', () => {

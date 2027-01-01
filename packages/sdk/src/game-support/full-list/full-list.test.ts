@@ -287,6 +287,26 @@ describe('not in this game', () => {
         ]);
     });
 
+    it("SUPPORT-47: fights by chance take the Map's enemies alone, all of them, with a proof", () => {
+        const key = 'fightsByChance';
+        const ids = idsFor(key);
+        expect(ids).toEqual([
+            'map.enemies',
+            'map.enemyPictures',
+            'map.enemyHealthBars',
+            'map.enemyTips',
+        ]);
+        /* the Manual still lists them */
+        const answers = { 'ref.enemies': answered('ref.enemies', 'yes') };
+        expect(naFor(key, { answers, proof: true }).features['map.enemies']?.state).toBe('na');
+        expect(() => naFor(key, { answers })).toThrow(/map\.enemies\.proof: .* needs a proof/);
+        /* some walk about: that is a part of the whole, never "not in this game" */
+        const some = { 'map.enemies': answered('map.enemies', 'partial') };
+        expect(() =>
+            na(ids.slice(1), NOT_IN_GAME[key].says, { list: 2, answers: some, proof: true }),
+        ).toThrow('but map.enemies is "partial"');
+    });
+
     it('SUPPORT-47: every reason fits some feature, and is told once', () => {
         const words = Object.values(NOT_IN_GAME).map(r => r.says);
         expect(new Set(words).size).toBe(words.length);

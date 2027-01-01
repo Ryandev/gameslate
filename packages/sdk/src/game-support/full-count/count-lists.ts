@@ -9,6 +9,7 @@ import { readPath } from '../../catalogue/read-path.js';
 import type { CatalogueMission } from '../../catalogue/missions.js';
 import type { StepShow } from '../../guide.js';
 import { shownActorPicture } from '../../map/pin-picture.js';
+import { countersOnItems, findCounterChecklist } from '../../counter-opens.js';
 import { notMetWhenEmpty } from '../support-counted.js';
 import {
     tally,
@@ -17,6 +18,7 @@ import {
     type FoundCounts,
     type FullCountInput,
 } from './count-input.js';
+import { builtPinIds } from './count-pins.js';
 
 /* Items' and Missions' features that the pack and its built lists settle (SUPPORT-50). */
 
@@ -43,24 +45,26 @@ const isBuiltPicture = (
 };
 
 /* a row that opens the Map, or that says where it is in words */
-const opensMap = (r: CollectibleEntry) => r.pinId !== undefined || r.mapCell !== undefined;
 const saysAPlace = (r: CollectibleEntry) =>
-    opensMap(r) || [r.where, r.locationId, r.locationName].some(v => v !== undefined);
+    [r.pinId, r.mapCell, r.where, r.locationId, r.locationName].some(v => v !== undefined);
 
 function countCollectibles({ catalogue, built }: FullCountInput): FoundCounts {
     const sets = catalogue.collectibles;
     const opened = new Set([
-        ...sets.filter(s => s.counter !== undefined).map(s => s.id),
-        ...catalogue.counters.flatMap(c => (c.opens ? [c.opens.checklist] : [])),
+        ...[...countersOnItems(catalogue)].map(id => findCounterChecklist(catalogue, id)?.id),
         ...sets.flatMap(s => s.entries ?? []).flatMap(e => (e.opens ? [e.opens.checklist] : [])),
     ]);
     const lists = sets.map(s => rowsOf(s, built));
-    /* a list that can't be read here would pass for one with nothing in it */
-    const isWhole = lists.every(l => l !== undefined);
     const rows = sets.flatMap((s, i) =>
         (lists[i] ?? []).map(r => ({ ...r, title: `${s.title}: ${r.name}` })),
     );
     const placed = rows.filter(saysAPlace);
+    const pins = built && builtPinIds(built);
+    const opensMap = (r: CollectibleEntry) =>
+        r.mapCell !== undefined || (r.pinId !== undefined && (pins?.has(r.pinId) ?? false));
+    /* a list that can't be read here would pass for one with nothing in it, and a pin for one there */
+    const isSettled =
+        lists.every(l => l !== undefined) && (pins || rows.every(r => r.pinId === undefined));
     const leftOut = rows.length - placed.length;
     return {
         'items.countOpensList': tally(
@@ -68,7 +72,7 @@ function countCollectibles({ catalogue, built }: FullCountInput): FoundCounts {
             s => s.title,
             s => opened.has(s.id),
         ),
-        ...(isWhole && {
+        ...(isSettled && {
             'missions.collectiblesOnMap': {
                 ...tally(placed, r => r.title, opensMap),
                 ...(leftOut > 0 ? { leftOut } : {}),

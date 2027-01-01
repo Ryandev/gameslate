@@ -54,11 +54,9 @@ function heldProblem(
         const list = fits.map(key => `"${NOT_IN_GAME[key].says}"`).join(' or ');
         return [['notInGameReasons', def.id], `is na: the reason is one of a fixed list, ${list}`];
     }
-    if (reason.isLacking) {
-        return features[def.id]?.proof === undefined
-            ? [[...at, 'proof'], `"${words}" is a reason no count can show: it needs a proof`]
-            : undefined;
-    }
+    if ((reason.isLacking || reason.isNeverOnMap) && features[def.id]?.proof === undefined)
+        return [[...at, 'proof'], `"${words}" is a reason no count can show: it needs a proof`];
+    if (reason.isLacking) return undefined;
     const others = disagreeing(words, features);
     return others.length === 0
         ? undefined

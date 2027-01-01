@@ -1,6 +1,6 @@
 /*
  * Which features code counts (docs/specs/game-support.md, SUPPORT-51): a mark on one of these is
- * checked, and on any other stands on what somebody saw. `counted-ids.test.ts` holds both to the count.
+ * checked, and on any other stands on what somebody saw. `count-full.test.ts` holds both to the count.
  */
 
 /** Counted from the pack alone. */

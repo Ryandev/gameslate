@@ -20,7 +20,22 @@ export function folderOf(files: Record<string, unknown>): string {
 
 const pack = {
     ...SAMPLE_PACK,
-    catalogue: { ...SAMPLE_PACK.catalogue, reference: [] },
+    catalogue: {
+        ...SAMPLE_PACK.catalogue,
+        reference: [],
+        /* one that says where it is and one that doesn't: a count leaves the second out */
+        collectibles: [
+            {
+                id: 'coins',
+                title: 'Coins',
+                noun: 'coin',
+                entries: [
+                    { id: 'a', name: 'First', where: 'In the keep' },
+                    { id: 'b', name: 'Second' },
+                ],
+            },
+        ],
+    },
     theme: { logo: 'logo' },
 };
 
@@ -48,3 +63,29 @@ export const sampleMaps = (icons: string[]): string =>
         'sample-game/assets-manifest.json': { icons, actors: [] },
         'sample-game/notes/foes.json': { schemaVersion: 1, actors: { imp: { name: 'Imp' } } },
     });
+
+/** Puts a mark of an Imp on the sample game's built map. */
+export function markAnEnemy(mapsDir: string): void {
+    const layer = {
+        id: 'keep',
+        name: 'Keep',
+        priority: 0,
+        rooms: [],
+        svg: '',
+        affine: [1, 0, 0, 1, 0, 0],
+        headingOffsetDeg: 0,
+        headingSign: 1,
+        landmarks: [
+            { id: 'd1', label: 'Door', kind: 'exit', world: [1, 0, 0] },
+            { id: 'd2', label: 'Gate', kind: 'exit', world: [2, 0, 0] },
+            { id: 'e1', label: 'Imp', kind: 'enemy', world: [0, 0, 0] },
+        ],
+    };
+    const map = { viewBox: [100, 100], hysteresisMs: 0, layers: [layer] };
+    const manifest = {
+        schemaVersion: 1,
+        gameId: 'sample-game',
+        locations: { keep: { name: 'The Keep', map } },
+    };
+    fs.writeFileSync(path.join(mapsDir, 'sample-game', 'manifest.json'), JSON.stringify(manifest));
+}
