@@ -52,7 +52,7 @@ window.mountField = (w, h) => {
     window.__opened = [];
     const scope = { ...EVERYTHING_SCOPE, here: 'field', nextGoal: null };
     const gate = { here: 'field', shown: true, openable: () => true, hasMap: () => true };
-    const marks = { ...placeMarksOf(scope), card: lm => (exitToOpen(lm, gate) === undefined ? undefined : noop) };
+    const marks = { ...placeMarksOf(scope, 'field', [...gates, ...holes]), card: lm => (exitToOpen(lm, gate) === undefined ? undefined : noop) };
     flushSync(() =>
         createRoot(document.body).render(
             <div className="fm-map-panel">

@@ -66,7 +66,7 @@ window.mountWorld = next => {
                             gameState: null, pinRules: [], activeObjectives: [] }} categories={[]}
                             isSpotlit={() => false} doneState={() => ({ done: false, auto: false, manual: false })}
                             onOpen={noop} playerPinRef={{ current: null }} grouping={null} unseen={new Set()}
-                            placeNames={false} placeMarks={{ ...placeMarksOf(scope), lit: lm => lm.id === 'back_exit' }} />
+                            placeNames={false} placeMarks={{ ...placeMarksOf(scope, 'overworld', LANDMARKS), lit: lm => lm.id === 'back_exit' }} />
                     </div>
                 </div>
                 <div id="card" className="spot-popover" style={{ position: 'relative' }}>
