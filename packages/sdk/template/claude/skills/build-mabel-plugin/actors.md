@@ -359,3 +359,9 @@ Read before you read the game's actor list, or put enemies or people on a map or
 - **A list of enemies made from who stands there as a battle begins leaves out whoever comes later.** Read every place of each battle, filled or not,
   each enemy's own orders for who it calls in, and who is fought for a bet: seven had no card and no mark, bosses among them. A test lists
   everybody who can come and the few left out, each with why (Final Fantasy VI, 2027-01-01).
+- **Who may be named, and when, holds for the live marks too.** A live mark's label is drawn at every spoiler level; only Ref's names wait. So the one
+  table or test that says who may be named when (steps, side quests, Ref) is also run over the labels of everybody the game places as a room loads,
+  those who wait for a scene included, and over whoever fights as he is talked to or as the player walks in: those are called by what they are.
+  The Map named the chainsaw man in Resident Evil 4 and a dojo's master in Super Mario RPG before the player met them (2027-01-01).
+- **A list of who fights at a touch is collected from the other side too:** everybody on the disc whose script starts a fight and isn't on it must
+  equal a short written list, each with why. The marks that were there all passed while twelve enemies were missing (Super Mario RPG, 2027-01-01).
