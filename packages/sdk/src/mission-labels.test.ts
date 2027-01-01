@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Catalogue, CatalogueMission } from './catalogue/catalogue.js';
+import { MissionLabelsFileSchema } from './mission-labels.js';
 import {
     ambiguousMissionLabels,
     applyMissionLabels,
     createPackViewContext,
-    MissionLabelsFileSchema,
     unknownMissionLabels,
-} from './mission-labels.js';
+} from './pack-view-context.js';
 
 const mission = (id: string, title: string): CatalogueMission => ({
     id,

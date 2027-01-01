@@ -38,15 +38,3 @@ export const MissionLabelsFileSchema = z
     .object({ schemaVersion: z.literal(1), missions: MissionLabelsSchema })
     .strict();
 export type MissionLabelsFile = z.infer<typeof MissionLabelsFileSchema>;
-
-/* what the labels do to a catalogue, and the context a pack's code gets: in a module of their own, which
- * the sandbox guest can import without zod (TEMPLATE-31) */
-export {
-    ambiguousMissionLabels,
-    applyMissionLabels,
-    checkMissionLabels,
-    createPackViewContext,
-    noLabelsContext,
-    unknownMissionLabels,
-    type PackViewContext,
-} from './pack-view-context.js';

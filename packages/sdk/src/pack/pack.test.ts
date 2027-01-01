@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PackDataSchema, packToData, packViewsFor, type GamePack } from './pack.js';
-import { noLabelsContext } from '../mission-labels.js';
+import { noLabelsContext } from '../pack-view-context.js';
 import type { GameState } from '../types.js';
 
 const pack: GamePack = {
