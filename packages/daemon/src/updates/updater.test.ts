@@ -15,6 +15,7 @@ import {
 } from '../testing/tester-release.js';
 import { KeptNotes } from './kept-notes.js';
 import { sha256Hex } from './signed-files.js';
+import { updateStatementRecord, type StatementRecord } from './statement-record.js';
 import { FIRST_STATE, writeUpdateState } from './update-state.js';
 import { CHECK_EVERY_MS, FIRST_CHECK_AFTER_MS, RETRY_FAILED_AFTER_MS, Updater } from './updater.js';
 
@@ -32,7 +33,12 @@ const isZip = (url: string) => url.endsWith('-windows.zip?sig=x');
 /* The tester's folder with build 2.3.0 running, a fake GitHub, and an
  * updater over them; `publish` signs and serves a release with throwaway keys. */
 function setup(
-    opts: { installed?: string; rootKey?: 'none'; floor?: { serial: number; sha256: string } } = {},
+    opts: {
+        installed?: string;
+        rootKey?: 'none';
+        floor?: { serial: number; sha256: string };
+        record?: StatementRecord;
+    } = {},
 ) {
     const updateDir = path.join(appDir, 'update');
     fs.mkdirSync(path.join(appDir, 'app'), { recursive: true });
@@ -58,6 +64,7 @@ function setup(
             notes: new KeptNotes(appDir),
             rootKey: opts.rootKey === 'none' ? null : root.publicKey,
             floor,
+            ...(opts.record ? { record: opts.record } : {}),
             fetch: net.fetch,
             fetchZip: url => {
                 zipFetches.push(url);
@@ -678,6 +685,24 @@ describe('Updater: versions and statements', () => {
         });
         await updater.checkNow();
         expect(updater.view().status).toEqual({ kind: 'refused', reason: 'statement-older' });
+    });
+
+    it('PLUGINS-107: the updater reads the shared record, and raises it with the statement it verified', async () => {
+        const record = updateStatementRecord(
+            path.join(appDir, 'shared'),
+            path.join(appDir, 'update'),
+        );
+        record.raise({ serial: 5, sha256: 'a'.repeat(64) });
+        const s = setup({ record });
+        s.publish(testerRelease('2.4.0'), { statement: statementFile(3, s.release.publicKey) });
+        const updater = s.makeOff();
+        await updater.checkNow();
+        expect(updater.view().status).toEqual({ kind: 'refused', reason: 'statement-older' });
+        expect(record.current()?.serial).toBe(5);
+        s.publish(testerRelease('2.4.0'), { statement: statementFile(6, s.release.publicKey) });
+        await updater.checkNow();
+        expect(updater.view().status.kind).toBe('available');
+        expect(record.current()?.serial).toBe(6);
     });
 
     it('UPDATES-13: an expired statement is refused', async () => {

@@ -36,7 +36,7 @@ export function testerUpdater(opts: {
     restart: () => void;
     rootKey: string | null;
     floor: SeenStatement | null;
-    /** the statement record the signed plugin list shares (PLUGINS-21): never left out */
+    /** the record of the newest key statement the updater verified (PLUGINS-107): never left out */
     record: StatementRecord;
     notes?: KeptNotes;
     startsOn?: boolean;

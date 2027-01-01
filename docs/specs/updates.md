@@ -637,7 +637,8 @@ makes an update ours is the signature (UPDATES-11, UPDATES-13), never the addres
   not to be read turns nothing on: only a yes saved for the plugins keeps theirs on, and not where
   `updates-start-off` is. It stays so until the record is repaired (the lead, 2027-01-01). Turning the switch on asks
   nothing at once: the plugins' next hourly look asks when a check is due (a day after the last), and
-  Check now asks whenever the player wants. `config.json` is replaced whole (`replace-file.ts`), never
+  Check now asks whenever the player wants. A check whose time the disk refuses to save still counts
+  until Mabel stops: the plugins are asked once a day, not each hour. `config.json` is replaced whole (`replace-file.ts`), never
   written in place, so a power cut leaves the old file or the new one.
 
 ### Settings → Updates: the page (#1316; the maintainer approved the drawing on 2027-01-01, with one change: "you
