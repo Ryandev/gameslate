@@ -14,10 +14,9 @@ import {
     bridgeStateMessage,
     unsupportedMessage,
     runLaunchWrapper,
-    startFailure,
-    unstartedFailure,
     WrapperProblems,
 } from './launch-wrapper.js';
+import { startFailure, unstartedFailure } from './start-game.js';
 import type * as Sources from '@mabelguide/sources';
 
 /* these tests drive the Linux code paths (a fake or the real /proc): the barrel's currentOs is

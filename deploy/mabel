@@ -3,4 +3,31 @@
 # (~/.local/share/mabel/node), so it runs where no system Node is on PATH (Steam, systemd).
 DIR="$HOME/.local/share/mabel"
 export MABEL_WEB_DIR="$DIR/web"
+
+# A player's game always starts (PLUGINLOAD-42): `run [--] <game>` with Mabel's Node or its program gone, for
+# good or for the moment an update swaps them, runs the game itself. It comes back only when no game is named
+start_unread() {
+  shift
+  local word
+  for word in "$@"; do
+    [ "$word" = -- ] || continue
+    while [ "$1" != -- ]; do shift; done
+    shift
+    break
+  done
+  [ $# -gt 0 ] || return 0
+  # in a shell of its own: a log nobody reads, or a full disk, ends that one
+  (echo "mabel run: Mabel isn't all there, so this game runs unread." >&2)
+  export MABEL_WRAPPED=1
+  exec "$@"
+  exit
+}
+# an exec that fails goes on to the next line, with its code
+shopt -s execfail
+if [ "${1:-}" = run ] && { [ ! -x "$DIR/node/bin/node" ] || [ ! -f "$DIR/mabel.mjs" ]; }; then start_unread "$@"; fi
+# shellcheck disable=SC2093 # meant: what follows is for an exec that failed
 exec "$DIR/node/bin/node" --max-semi-space-size=4 "$DIR/mabel.mjs" "$@"
+failed=$?
+# only a Node that couldn't be started comes here: one that an update took away just now
+if [ "${1:-}" = run ]; then start_unread "$@"; fi
+exit "$failed"

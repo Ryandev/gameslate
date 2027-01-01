@@ -3,6 +3,7 @@ import type { DaemonConfigFile } from '../config/boundaries.js';
 import { loadOrCreateDaemonConfig } from '../config/daemon-config.js';
 import { PortTakenError } from '../network/listeners.js';
 import { findPrimaryLanIp } from '../network/mdns.js';
+import { NO_RESTART_EXIT } from './node-floor.js';
 
 /* what the start says before it goes on, apart from `main` */
 
@@ -29,7 +30,7 @@ function warnIfIpChanged(from: string | null, now: string | undefined): void {
 /** The exit code of a start that found its port taken (Linux's EADDRINUSE errno). The service unit's
  * `RestartPreventExitStatus=` names it, so systemd doesn't restart a start that can't succeed
  * (LINUXINSTALL-38). */
-export const PORT_TAKEN_EXIT = 98;
+export const PORT_TAKEN_EXIT = NO_RESTART_EXIT;
 
 /* the start, with a taken port said in one line and ended with its own exit code, no trace */
 export async function startOrStop(
