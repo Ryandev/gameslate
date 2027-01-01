@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { freedoom1Wad } from './freedoom-wad.mjs';
+import { readZip } from './package-windows-tester.mjs';
 import { lostBetween, missingFrom, stuckBecause } from './windows-path-judge.mjs';
 import * as mabel from './windows-path-mabel.mjs';
 import { becomesTheNewPage, openPage } from './windows-path-page.mjs';
@@ -90,10 +91,14 @@ async function pairThePhone(places) {
     return { target, cookie };
 }
 
+/* Windows has no `unzip` */
+const unzipHere = (zipFile, entry) => readZip(fs.readFileSync(zipFile)).get(entry);
+
 async function buildMaps(places) {
     const folder = path.join(places.home, 'Games', 'Doom', 'wads');
     fs.mkdirSync(folder, { recursive: true });
-    fs.copyFileSync(await freedoom1Wad(process.cwd()), path.join(folder, 'freedoom1.wad'));
+    const wad = await freedoom1Wad(process.cwd(), {}, undefined, { unzip: unzipHere });
+    fs.copyFileSync(wad, path.join(folder, 'freedoom1.wad'));
     const doomOf = list => list.plugins.find(plugin => plugin.id === DOOM.plugin);
     const source = await mabel.waitFor(
         'Mabel to offer the Doom folder',
