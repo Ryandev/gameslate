@@ -565,7 +565,8 @@ and a common word that is also an item's name ("Cucco") holds back whoever has i
   reads too, by the enemy's number and not his name, for the last Dracula is another entry (2026-12-31).
 - **Before a thing goes to another list, read the panel that draws that list, then look at the page.** The app draws no main
   missions when there is a walkthrough, so 25 ship parts moved there were gone from the screen with every test green; and a
-  collectible set opens only from its `counter`, shown in an Inventory layout: one without was released and never seen. A
+  collectible set opens only from its `counter`, shown in an Inventory layout: one without was released and never seen, and
+  Super Mario RPG's hidden chests passed every test and a review with none. A test asks that a layout draws the counter of every set. A
   thing not got yet is "Not seen yet" there, `where` and all, unless its `revealWhen` holds (Pikmin and Pikmin 2, 2027-01-01).
 - **A list that "can be opened", and a note about one, are tried at the middle level with nothing found yet,** drawn in the app.
   A row not found can't be tapped, so a list opened only from such rows is shut when it's needed. One total for several
