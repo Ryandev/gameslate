@@ -458,7 +458,6 @@ describe('a plugin that fails to open tells the player (PLUGINLOAD-08)', () => {
         await tryOnce();
         await tryOnce();
         expect(h.rig.notices).toEqual([]);
-        expect(h.rig.notices).toEqual([]);
         await tryOnce();
         expect(h.rig.notices).toEqual([expect.stringContaining('demo')]);
         await tryOnce();

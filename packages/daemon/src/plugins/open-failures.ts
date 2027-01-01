@@ -59,20 +59,29 @@ export class OpenFailures {
         this.failures.set(key, { pluginId: manifest.id, gameId, at: now, count, reason, notice });
     }
 
-    /* an open that worked ends the run of failures of every file of the plugin (and game), and takes
-     * back the notices they caused */
+    /* an open that worked ends the run of failures of every file of the plugin for that game, and takes
+     * back the notices they caused. A failure of the other shape (the plugin failed as one file and is
+     * now a file for each game, or the reverse) is about a file that is gone, so it goes too: a game
+     * that still fails says itself again at its next failure. */
     opened(manifest: PluginManifest, gameId: string | undefined): void {
-        for (const [key, failed] of [...this.failures])
-            if (failed.pluginId === manifest.id && failed.gameId === gameId) {
+        for (const [key, failed] of [...this.failures]) {
+            if (failed.pluginId !== manifest.id) continue;
+            const otherShape = (failed.gameId === undefined) !== (gameId === undefined);
+            if (failed.gameId === gameId || otherShape) {
                 this.failures.delete(key);
                 this.takeBack(failed);
             }
+        }
     }
 
-    /* a reload removed plugins: a notice kept for one is about code that is gone */
+    /* a reload removed plugins: a notice kept for one is about code that is gone, and so is what is
+     * remembered of its failures */
     kept(pluginIds: { has(id: string): boolean }): void {
-        for (const failed of this.failures.values())
-            if (!pluginIds.has(failed.pluginId)) this.takeBack(failed);
+        for (const [key, failed] of [...this.failures])
+            if (!pluginIds.has(failed.pluginId)) {
+                this.failures.delete(key);
+                this.takeBack(failed);
+            }
     }
 
     private takeBack(failed: Failure): void {
