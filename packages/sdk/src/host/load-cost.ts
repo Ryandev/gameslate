@@ -13,7 +13,7 @@ import { repeatedConditions } from './repeated-conditions.js';
 
 /*
  * What loading a plugin's live code costs, counted and not timed (docs/specs/plugin-template.md,
- * TEMPLATE-34): the app gives a load 3 s and refuses the plugin past it, with every game in it, and
+ * TEMPLATE-34): the app stops a load past its time and refuses the plugin, with every game in it, and
  * how long a load takes says as much of the machine as of the code. The sandbox's engine reads the
  * budget's clock after a fixed amount of its own work, so the reads, "steps", count that work the
  * same on every machine.
@@ -201,11 +201,13 @@ function adviceOn({ id, letters, catalogue }: GameSize, isOverSteps: boolean): s
         : `${few} there is too much data in one file: look at what ${id} lists most of, and leave out what no page shows.`;
 }
 
+const LOAD_TIME = `${SANDBOX_LIMITS.loadMs / 1000} s`;
+
 /* what the app does with a load past its limits */
 const whyItMatters = (game: string | undefined): string =>
     game === undefined
-        ? 'The app stops a plugin that takes 3 s to load or runs out of memory, and every game in it goes with it: on a slow PC this one comes near that.'
-        : `The app doesn't open a game whose file takes 3 s or runs out of memory: on a slow PC ${game} comes near that. The plugin's other games aren't touched.`;
+        ? `The app stops a plugin that takes ${LOAD_TIME} to load or runs out of memory, and every game in it goes with it: on a slow PC this one comes near that.`
+        : `The app doesn't open a game whose file takes ${LOAD_TIME} or runs out of memory: on a slow PC ${game} comes near that. The plugin's other games aren't touched.`;
 
 const ADVICE_CUT_SHORT = {
     steps: "Look for a loop that doesn't end, or a search made again for each row.",

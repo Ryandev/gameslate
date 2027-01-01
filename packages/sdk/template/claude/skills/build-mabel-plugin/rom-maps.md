@@ -449,7 +449,7 @@ Read before you decode a ROM or disc: its tables, packed data, collision, textur
   more than the picture does. A made-up scene for such a rule has water in it: a pool was lost and the
   tests passed (mabelguide-shipofharkinian, 2026-12-26).
 - **A cartridge can draw its own maps:** a small interpreter running the game's loading routines gives tiles, colours, doors and
-  chests with no format decoded by hand. Keep it in the asset half: the live half has 3 s to load.
+  chests with no format decoded by hand. Keep it in the asset half: the live half has little time to load (`mabel-plugin validate` holds it to 250 steps).
 - **A map that changes may renumber its doors,** so pins keyed by number moved. Compare the ways out under each value of each mark it hangs on, and
   read the script behind a way before naming where it leads: some count the ways taken before (Secret of Mana, Super Mario RPG, 2026-12-31).
 - **One floor's rooms may be moved by different amounts** from where their numbers put them: he and every pin need the same move.
