@@ -18,6 +18,8 @@ echo "==> Syncing Mabel bundle and web SPA to $HOST..."
 # the unit's sandbox needs the folders it may write to exist before it starts (226/NAMESPACE)
 ssh "$HOST" 'mkdir -p ~/.local/share/mabel/web ~/.local/bin ~/.config/systemd/user ~/.local/share/mabel/installed ~/.local/share/mabel/local-assets ~/.local/share/mabel/downloads'
 
+# not a release, so it never updates itself: the record of one goes (LINUXINSTALL-69)
+ssh "$HOST" 'rm -f ~/.local/share/mabel/.mabel-version'
 scp "$ROOT_DIR/dist/mabel.mjs" "$HOST:~/.local/share/mabel/mabel.mjs"
 # the developer tool `mabel drive` (gs-game calls it): the gaming PC is the developer's test
 # machine, so it gets the file no player build ships (PRINCIPLES-14, #337)

@@ -10,6 +10,7 @@ import {
     signedBy,
     UpdateRefused,
 } from '../packages/daemon/src/updates/signed-files.js';
+import { checkLinuxEntry } from '../packages/daemon/src/updates/linux-entry.js';
 import { zipEntries } from '../tools/package-windows-tester.mjs';
 import {
     buildBoth,
@@ -705,7 +706,17 @@ describe('the Linux entry (LINUXINSTALL-20)', () => {
         expect(() => verifyFile('statement', entry, sig.toString(), releasePublic)).toThrow(
             /does not verify/,
         );
-        /* the Windows manifest's signature is no Linux entry's, and the updater never takes the entry */
+        /* the Linux updater takes the entry the release tools make, and no other kind's signature on it */
+        const made = { releaseKey: releasePublic, serial: 1 };
+        expect(checkLinuxEntry({ bytes: entry, signature: sig }, made)).toMatchObject({
+            version: '2.4.0',
+            tarball: { size: fs.statSync(path.join(repo, 'release/mabel-2.4.0.tar.gz')).size },
+        });
+        const asManifest = fs.readFileSync(path.join(dir, 'update-manifest.json.sig'));
+        expect(() => checkLinuxEntry({ bytes: entry, signature: asManifest }, made)).toThrow(
+            UpdateRefused,
+        );
+        /* the Windows manifest's signature is no Linux entry's, and the Windows updater never takes the entry */
         const windowsSig = fs.readFileSync(path.join(dir, 'update-manifest.json.sig'));
         expect(() =>
             verifyFile('linuxManifest', entry, windowsSig.toString(), releasePublic),

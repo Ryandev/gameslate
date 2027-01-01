@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { wallClockMs } from '@mabelguide/sources';
-import { pluginUpdateChecksOnAt } from '../config/daemon-config.js';
+import { pluginUpdateChecksOnAt, type PluginUpdateSwitch } from '../config/daemon-config.js';
 import type { FetchFn } from '../install/fetch-plugin.js';
 import type { InstallRoutes } from '../install/install-routes.js';
 import type { PluginInstaller } from '../install/installer.js';
@@ -37,7 +37,7 @@ export interface ListWiringOptions {
 export function wireListChecks(o: {
     installer: ListWiringOptions['installer'];
     routes: Pick<InstallRoutes, 'listChecker'>;
-    paths: { installedRoot: string; configDir: string };
+    paths: { installedRoot: string } & PluginUpdateSwitch;
     tester: { appDir: string | undefined };
     fetch: () => FetchFn;
 }): StatementRecord {
@@ -48,7 +48,7 @@ export function wireListChecks(o: {
         fetch: o.fetch(),
         rootKey: UPDATE_ROOT_KEY,
         installer: o.installer,
-        switchOn: () => pluginUpdateChecksOnAt(o.paths.configDir),
+        switchOn: () => pluginUpdateChecksOnAt(o.paths),
         testerBuild: appDir !== undefined,
         now: wallClockMs,
     });
