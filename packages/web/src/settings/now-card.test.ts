@@ -58,24 +58,29 @@ describe('what the card at the top of Settings says', () => {
             'the same, paused for an update, which its own strip says',
             { unreadNotice: LAUNCH, consent: consentState({ paused: [doom] }) },
             UNREAD,
-            null,
+            'no-show',
         ],
         [
             'a game in an unsupported version',
             { unreadNotice: 'Doom 9.9 is not supported' },
             UNREAD,
-            null,
+            'no-show',
         ],
-        ['a plugin that stopped', { readingStopped: true }, UNREAD, null],
-        ['a game allowed that never sent anything', { gameSilent: true }, UNREAD, null],
-        ['a first question', { consent: consentState({ prompts: [prompt()] }) }, UNREAD, null],
+        ['a plugin that stopped', { readingStopped: true }, UNREAD, 'no-show'],
+        ['a game allowed that never sent anything', { gameSilent: true }, UNREAD, 'no-show'],
+        ['a first question', { consent: consentState({ prompts: [prompt()] }) }, UNREAD, 'no-show'],
         [
             'a game put off with Not now',
             { consent: consentState({ waiting: [doom] }) },
             UNREAD,
-            null,
+            'no-show',
         ],
-        ['a blocked game', { consent: consentState({ blockedAllowed: [doom] }) }, UNREAD, null],
+        [
+            'a blocked game',
+            { consent: consentState({ blockedAllowed: [doom] }) },
+            UNREAD,
+            'no-show',
+        ],
     ])('SETTINGS-897: %s is never "No game running"', (_what, over, title, action) => {
         const said = nowCard(facts({ ...over, noPlugins: 'add' }));
         expect(said.title).toBe(title);

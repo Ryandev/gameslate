@@ -59,6 +59,28 @@ describe('the card at the top of Settings', () => {
         await vi.waitFor(() => expect(line(r)).toBe('No game running'));
     });
 
+    it('SETTINGS-897, SETTINGS-901: with a game that isn’t read, "What to try" opens Help at a game that doesn’t show up', async () => {
+        const now = {
+            stream: 'not-streaming' as const,
+            live: true,
+            pageStale: false,
+            unreadNotice: null,
+            readingStopped: false,
+            gameSilent: true,
+            consent: null,
+            devices: 3,
+        };
+        const r = render(page({ now }));
+        expect(line(r)).toBe('A game is running, but Mabel isn’t reading it');
+        r.click(r.button('What to try'));
+        await arrived();
+        expect(window.location.hash).toBe('#settings/help/no-show');
+        expect(r.container.querySelector('[aria-expanded="true"]')?.textContent).toBe(
+            'My game doesn’t show up',
+        );
+        expect(r.container.querySelector('.unpaired-answer')?.textContent).toContain('games list');
+    });
+
     it('SETTINGS-167: with a game it names it, the devices under it and the one button', () => {
         const r = render(page({ isGameRunning: true, gameId: 'doom', gameTitle: 'Doom' }));
         expect(card(r)?.textContent).toBe('Playing Doom3 devices connectedAdd a phone or tablet');

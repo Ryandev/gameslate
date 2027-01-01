@@ -1,6 +1,6 @@
 /* Settings → Help (docs/specs/settings.md, SETTINGS-846, 901 to 904; pairing.md, PAIRING-21, 146):
- * the questions, by topic, one answered at a time. Share's i opens it with the public Wi-Fi question open, and the card at the top
- * of Settings with how to set up a game. */
+ * the questions, by topic, one answered at a time. Share's i opens it with the public Wi-Fi question
+ * open, and the card at the top of Settings with how to set up a game, or what to try. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { NetworkAccessResponse } from '@mabelguide/sdk';
 import { BrowserLink, SetupAnswer, StuckAnswer } from '../banners/SetupHelp.js';
@@ -20,6 +20,7 @@ export const NO_SHOW_QUESTION = 'My game doesn’t show up';
 export const MAPS_QUESTION = 'Where are my maps?';
 export const CONNECT_QUESTION = 'It won’t connect';
 export const UNSAFE_QUESTION = 'The browser says it isn’t safe';
+export const ANDROID_QUESTION = 'Android won’t open the certificate';
 /** The question Share's i asks, and its name to a screen reader. */
 export const WIFI_QUESTION = 'Is it safe on public Wi-Fi?';
 export const PRIMARY_QUESTION = 'What is the primary device?';
@@ -31,12 +32,16 @@ type Question =
     | typeof MAPS_QUESTION
     | typeof CONNECT_QUESTION
     | typeof UNSAFE_QUESTION
+    | typeof ANDROID_QUESTION
     | typeof WIFI_QUESTION
     | typeof PRIMARY_QUESTION
     | typeof SENDS_QUESTION
     | typeof STUCK_QUESTION;
 
-const ADDRESSED: Record<HelpQuestionId, Question> = { 'set-up': SETUP_QUESTION };
+const ADDRESSED: Record<HelpQuestionId, Question> = {
+    'set-up': SETUP_QUESTION,
+    'no-show': NO_SHOW_QUESTION,
+};
 
 /* The PC's answers that a line needs (its system, who keeps the switch, the certificate) leave that line
  * out until they are in: the rest is true without it */
@@ -130,47 +135,54 @@ function ConnectAnswer({ pc }: { pc: Pc }) {
     );
 }
 
-/* PAIRING-21: past a warning only on Mabel's own page, at the PC's own address, and why; what installing
- * the certificate gives away; and when a warning is one to stop at */
+/* PAIRING-21, 146: past a warning only on Mabel's own page, at the PC's own address, and why; what a
+ * device that went past it can't do; and when a warning is one to stop at */
 function UnsafeAnswer({ pc }: { pc: Pc }) {
     const authority = authorityOf(pc);
     return (
+        <>
+            <ul>
+                <li>
+                    Expected on Mabel’s own page only: your PC makes its own certificate, which the
+                    browser doesn’t know
+                </li>
+                <li>
+                    Go on only if you scanned the code on your own PC, on your own Wi-Fi, and the
+                    address is the one under that code. Anywhere else, don’t
+                </li>
+                <li>
+                    Android or a computer: in Chrome, tap <Whole>Advanced</Whole>, then{' '}
+                    <Whole>Proceed</Whole>. The device then can’t check it’s really your PC
+                </li>
+                <li>
+                    iPhone and iPad install the certificate instead. On any device it stops the
+                    warning, and lets the device check
+                </li>
+                <li>Installed it, and warned about it again later? Don’t go on</li>
+            </ul>
+            {authority !== null && (
+                <p className="help-certificate">
+                    To check a device has the right certificate, compare: {authority.fingerprint},{' '}
+                    valid until {authority.validUntil}
+                </p>
+            )}
+        </>
+    );
+}
+
+/* #1347: Android refuses to open the file it just downloaded, though nothing is wrong with it */
+function AndroidAnswer() {
+    return (
         <ul>
+            <li>That’s expected: it is installed from the phone’s own Settings</li>
             <li>
-                Expected on Mabel’s own page only: your PC makes its own certificate, which the
-                browser doesn’t know
-            </li>
-            <li>
-                Go on only if you scanned the code on your own PC, on your own Wi-Fi, and the
-                address is the PC’s, as shown under that code. Anywhere else, don’t
-            </li>
-            <li>
-                Android or a computer: in Chrome, tap <Whole>Advanced</Whole>, then{' '}
-                <Whole>Proceed</Whole>. That’s enough to use Mabel, but the device can’t check it’s
-                really your PC
-            </li>
-            <li>
-                Installing the certificate stops the warning, and lets the device check. iPhone and
-                iPad need it: the page has 4 short steps
-            </li>
-            <li>
-                Android says it can’t open the certificate? That’s expected. Open the phone’s own
-                Settings, search for “CA certificate”, tap <Whole>Install anyway</Whole> and choose
+                Open them, search for “CA certificate”, tap <Whole>Install anyway</Whole> and choose
                 the file you downloaded
             </li>
             <li>
                 Install it only on your own devices: a device that has it trusts any site this PC
                 signs for
             </li>
-            <li>
-                Installed it, and the browser warns about the certificate again later? Don’t go on
-            </li>
-            {authority !== null && (
-                <li>
-                    To check a device has the right certificate, compare: {authority.fingerprint},{' '}
-                    valid until {authority.validUntil}
-                </li>
-            )}
         </ul>
     );
 }
@@ -241,6 +253,9 @@ function Groups({ entry, pc }: { entry: EntryOf; pc: Pc }) {
                 </HelpEntry>
                 <HelpEntry {...entry(UNSAFE_QUESTION)}>
                     <UnsafeAnswer pc={pc} />
+                </HelpEntry>
+                <HelpEntry {...entry(ANDROID_QUESTION)}>
+                    <AndroidAnswer />
                 </HelpEntry>
                 <HelpEntry {...entry(WIFI_QUESTION)}>
                     <WifiAnswer pc={pc} />

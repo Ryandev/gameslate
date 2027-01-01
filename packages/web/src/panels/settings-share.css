@@ -294,6 +294,9 @@ p.share-line {
     padding: 0;
     font-size: inherit;
 }
+.share-help .unpaired-answer .help-certificate {
+    margin: 12px 0 0;
+}
 .share-help .no-game-actions {
     margin-top: 10px;
 }

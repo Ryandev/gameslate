@@ -108,7 +108,7 @@ export const hashOfShareStep = (step: ShareStep | null): string =>
 
 /** The questions of Help that something in the app leads to, each with an address that opens it
  * (SETTINGS-901). */
-const HELP_QUESTIONS = ['set-up'] as const;
+const HELP_QUESTIONS = ['set-up', 'no-show'] as const;
 export type HelpQuestionId = (typeof HELP_QUESTIONS)[number];
 const HELP_PREFIX = `${PREFIX}help/`;
 

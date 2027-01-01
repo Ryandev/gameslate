@@ -38,13 +38,14 @@ const EDGE_CONTRAST = 3;
 /* what the card is asked to say, and the words and buttons it must then hold */
 const ADD = 'Add a phone or tablet';
 const SET_UP = 'How to set up a game';
+const TRY = 'What to try';
 const UNREAD = 'A game is running, but Mabel isn’t reading it';
 const LONG_NAME = 'The Legend of Zelda: The Wind Waker, Supercalifragilisticexpialidocious Edition';
 const CASES = [
     { name: 'none', title: 'No game running', buttons: [SET_UP, ADD], devices: true },
     { name: 'playing', title: 'Playing Super Metroid', buttons: [ADD], devices: true },
     { name: 'long-name', title: `Playing ${LONG_NAME}`, buttons: [ADD], devices: true },
-    { name: 'silent', title: UNREAD, buttons: [ADD], devices: true },
+    { name: 'silent', title: UNREAD, buttons: [TRY, ADD], devices: true },
     { name: 'asking', title: 'Checking for a game…', buttons: [ADD], devices: true },
     { name: 'unlisted', title: 'Can’t tell if a game is running', buttons: [ADD], devices: true },
     {

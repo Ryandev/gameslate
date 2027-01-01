@@ -1821,8 +1821,9 @@ missing is the number on the cog.
   "Can’t read your PC"; when a game was allowed and its first data is on its way (FIRSTRUN-22),
   "Waiting for <game>…"; and when a game runs that isn't being read (started without Mabel, blocked,
   waiting for an answer, an unsupported version, its plugin stopped), "A game is running, but Mabel
-  isn’t reading it", with the reason in the strip above. "How to set up a game" is in that last one only
-  for a game started without Mabel. A game that was allowed and has sent nothing for 30 seconds
+  isn’t reading it", with the reason in the strip above. That last one has "What to try", which opens Help at
+  "My game doesn’t show up" (SETTINGS-901), or, for a game started without Mabel, "How to set up a
+  game". A game that was allowed and has sent nothing for 30 seconds
   (FIRSTRUN-22) is one that isn't being read. _(the maintainer, 2026-12-31, "mock up looks good"; the cases
   agreed the same day)_
 - **SETTINGS-898** A dropped link changes nothing on the card for 5 seconds (SHELL-26), the number of
@@ -3083,7 +3084,8 @@ place your accordian & maybe we add an i button next to 'Turn this off on public
 - **SETTINGS-846** **Help** is a page of Settings, first in the Help group, `#settings/help`: questions
   under three titles, all closed, one answered at a time on the whole page. "Your games": "How do I set
   up Mabel with my game?", "My game doesn’t show up", "Where are my maps?". "Sharing with other
-  devices": "It won’t connect", "The browser says it isn’t safe" (PAIRING-146), "Is it safe on public Wi-Fi?",
+  devices": "It won’t connect", "The browser says it isn’t safe" (PAIRING-146),
+  "Android won’t open the certificate" (PAIRING-147), "Is it safe on public Wi-Fi?",
   "What is the primary device?". "Anything
   else": "What does Mabel read and send?", "Still stuck?". The i of Share opens it
   a step under Share, `#settings/share/help`, with the public Wi-Fi question open and in view; the step
@@ -3104,6 +3106,7 @@ place your accordian & maybe we add an i button next to 'Turn this off on public
   page's own answers (SHELL-58, 59, 71, 76, 78), drawn from the same place, never a second copy. The
   first has an address, `#settings/help/set-up`, which opens Help with it open and in view, after a
   reload too; "How to set up a game", on the card at the top of Settings (SETTINGS-896), goes there.
+  "My game doesn’t show up" has one too, `#settings/help/no-show`, where "What to try" goes (SETTINGS-897).
   _(the maintainer, 2026-12-31: "it goes to the readme & is pretty useless, we wrote out some text for a
   page, why can we just not have that under Settings->Help and then the link stays in app to the
   settings->help redirect")_

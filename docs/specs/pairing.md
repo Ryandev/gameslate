@@ -1297,19 +1297,24 @@ PAIRING-21):
   to the PC." This replaces SETTINGS-22. "Don't continue" is for a device that installed the
   certificate: on one that didn't, the browser asks again now and then with nothing wrong.
   What trusting the certificate gives away is also said where
-  it is about to be done, and in Help: beside every Download of the landing page, "Install it only on
-  your own devices: a device that has it trusts any site this PC signs for."; under "The browser says it
-  isn’t safe", the same (PAIRING-146). _(security review, 2026-12-29: the notice had left Share, and
-  only the Connect card still said it; the lines moved from "Is it safe on public Wi-Fi?", 2026-12-31)_
+  it is about to be done: beside every Download of the landing page, "Install it only on
+  your own devices: a device that has it trusts any site this PC signs for."; and in Help, the same under
+  "Android won’t open the certificate" (PAIRING-147). _(security review, 2026-12-29: the notice had left
+  Share, and only the Connect card still said it; the lines moved from "Is it safe on public Wi-Fi?",
+  2026-12-31)_
 - **PAIRING-146** Help's "The browser says it isn’t safe" never says that a warning may be passed in
-  general. It says the warning is expected on Mabel's own page only, and why (the PC makes its own
-  certificate); to go on only after scanning the code on the player's own PC, on their own Wi-Fi, when
-  the address is the PC's, as shown under the code, and nowhere else; that a device that went past the
-  warning can't check it is really the PC; that iPhone and iPad need the certificate; that Android's
-  refusal to open the downloaded certificate is expected, and where to install it (PAIRING-32); whose
-  devices it is for; and that a warning later, on a device that installed it, is one to stop at. The
-  certificate to compare (PAIRING-20) is in this answer. _(#1347; the maintainer, 2026-12-31, of the
-  drawing: "mock up looks good"; the limits on going on: the lead)_
+  general. In at most five lines: the warning is expected on Mabel's own page only, and why (the PC makes
+  its own certificate); go on only after scanning the code on the player's own PC, on their own Wi-Fi,
+  when the address is the one under the code, and nowhere else; the way past in Chrome, and that the
+  device then can't check it is really the PC; that iPhone and iPad install the certificate, which on any
+  device stops the warning and lets it check; and that a warning later, on a device that installed it, is
+  one to stop at. The certificate to compare (PAIRING-20) is a line of its own under these, on the PC's
+  own page only. _(the maintainer, 2026-12-31, of the drawing: "mock up looks good"; the limits on going
+  on, and five lines: the lead)_
+- **PAIRING-147** "Android won’t open the certificate" is a question of its own in Help: that is
+  expected, for Android installs it from its own Settings (PAIRING-32); where: search "CA certificate",
+  Install anyway, the file downloaded; and only on the player's own devices, and why (PAIRING-21).
+  _(#1347; the maintainer met it, 2026-12-31)_
 - **PAIRING-22** The device secret, pairing codes and both certificates' private
   keys never appear in the journal, `Mabel.log`, a problem report or any answer but their
   own: a code only in Add a device's answer to the PC, a secret only in the answer that sets the

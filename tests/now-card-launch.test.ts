@@ -23,6 +23,6 @@ describe("the Settings card and the daemon's launch notice", () => {
     it("SETTINGS-897: the daemon's real notice for a game started without Mabel offers how to set one up; a blocked game's doesn't", () => {
         expect(actionFor(launchThroughMabel('Doom'))).toBe('set-up');
         expect(actionFor(launchThroughMabel('Doom', 'use the launcher'))).toBe('set-up');
-        expect(actionFor(notReadNotice('Doom'))).toBeNull();
+        expect(actionFor(notReadNotice('Doom'))).toBe('no-show');
     });
 });

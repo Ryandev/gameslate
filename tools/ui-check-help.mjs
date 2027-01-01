@@ -29,17 +29,21 @@ const WINDOWS = [
 ];
 const TAP_PX = 44;
 const PICTURE_PX = 1240;
+/* a line under an answer's bullets stands clear of them (PAIRING-146) */
+const UNDER_LIST_PX = 8;
 /* a word's letters stand closer than this; the space a flex gap puts between two halves is 6 px */
 const LETTER_GAP_PX = 2;
 
 const NO_GAME = ['Is my game supported?', 'How do I set up Mabel with my game?', 'Still stuck?'];
 
+const UNSAFE = 'The browser says it isn’t safe';
 const HELP = [
     'How do I set up Mabel with my game?',
     'My game doesn’t show up',
     'Where are my maps?',
     'It won’t connect',
-    'The browser says it isn’t safe',
+    UNSAFE,
+    'Android won’t open the certificate',
     'Is it safe on public Wi-Fi?',
     'What is the primary device?',
     'What does Mabel read and send?',
@@ -120,7 +124,12 @@ const measure = () => {
             return a && b && Math.abs(a.top - b.top) < 4 ? [b.left - a.right] : [];
         });
     };
+    const under = document.querySelector('.unpaired-answer ul + p');
     return {
+        underList: under
+            ? under.getBoundingClientRect().top -
+              under.previousElementSibling.getBoundingClientRect().bottom
+            : null,
         width: document.documentElement.clientWidth,
         overflow: document.documentElement.scrollWidth - window.innerWidth,
         controls: controls.map(el => ({
@@ -144,6 +153,9 @@ function judge(m, open) {
     const out = [];
     if (JSON.stringify(m.open) !== JSON.stringify(open))
         out.push(`the questions open are ${JSON.stringify(m.open)}`);
+    if (open[0] === UNSAFE && m.underList === null) out.push('no certificate under the bullets');
+    if (m.underList !== null && m.underList < UNDER_LIST_PX)
+        out.push(`the line under the bullets is ${m.underList.toFixed(0)}px from them`);
     if (m.overflow > 0) out.push(`the page is ${m.overflow}px wider than the window`);
     m.controls.forEach((c, i) => {
         const [w, h] = [c.box.right - c.box.left, c.box.bottom - c.box.top];

@@ -12,8 +12,9 @@ export interface NowCard {
     playing: boolean;
     title: string;
     hint: string | null;
-    /** the button before "Add a phone or tablet": how to set up a game, or the Plugins page */
-    action: 'set-up' | 'plugins' | null;
+    /** the button before "Add a phone or tablet": how to set up a game, what to try when one
+     * isn't read, or the Plugins page */
+    action: 'set-up' | 'no-show' | 'plugins' | null;
 }
 
 /** What the link to the PC says is happening, as the shell holds it (SETTINGS-897, 898). */
@@ -104,7 +105,7 @@ export function nowCard(f: NowFacts): NowCard {
     if (reading !== null) return card(`Waiting for ${reading}…`);
     if (runsUnread(f))
         return card('A game is running, but Mabel isn’t reading it', {
-            action: wantsSetUp(f) ? 'set-up' : null,
+            action: wantsSetUp(f) ? 'set-up' : 'no-show',
         });
     if (f.noPlugins !== null) return pluginsCard(f.noPlugins);
     return card('No game running', {

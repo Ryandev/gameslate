@@ -1409,14 +1409,14 @@ describe('SettingsPage', () => {
         act(() => window.history.back());
         await vi.waitFor(() => expect(window.location.hash).toBe('#settings/help'));
         await vi.waitFor(() => expect(open()).toBeUndefined());
-        expect(r.container.querySelectorAll('.unpaired-question')).toHaveLength(9);
+        expect(r.container.querySelectorAll('.unpaired-question')).toHaveLength(10);
     });
 
     it('SETTINGS-158, SETTINGS-846: Help is a page of its own, all closed, and a step under Share that a reload opens at its question', async () => {
         const r = await sharing();
         open(r, 'Help');
         expect(window.location.hash).toBe('#settings/help');
-        expect(r.container.querySelectorAll('.unpaired-question')).toHaveLength(9);
+        expect(r.container.querySelectorAll('.unpaired-question')).toHaveLength(10);
         expect(r.container.querySelector('.unpaired-answer')).toBeNull();
         r.unmount();
         window.location.hash = '#settings/share/help';

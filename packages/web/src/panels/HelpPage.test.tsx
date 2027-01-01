@@ -6,6 +6,7 @@ import { GAMES_LIST_URL } from '../settings/appConfig.js';
 import { render } from '../testing/render.js';
 import { AUTHORITY, NETWORK_OFF, NETWORK_ON } from '../testing/shareNetwork.js';
 import {
+    ANDROID_QUESTION,
     CONNECT_QUESTION,
     HelpPage,
     MAPS_QUESTION,
@@ -27,6 +28,7 @@ const GROUPS = {
     'Sharing with other devices': [
         CONNECT_QUESTION,
         UNSAFE_QUESTION,
+        ANDROID_QUESTION,
         WIFI_QUESTION,
         PRIMARY_QUESTION,
     ],
@@ -170,37 +172,38 @@ describe('Help (SETTINGS-846)', () => {
         expect(r.answer(UNSAFE_QUESTION)).not.toContain('compare');
     });
 
-    it('PAIRING-146: a warning is passed only on Mabel’s own page at the PC’s own address, and why, on every page', async () => {
+    it('PAIRING-146: a warning is passed only on Mabel’s own page at the PC’s own address, and why, on every page, in five lines', async () => {
         for (const network of [null, NETWORK_ON, { ...NETWORK_ON, here: false, fixed: true }]) {
-            const said = (await help(network)).answer(UNSAFE_QUESTION);
+            const r = await help(network);
+            const said = r.answer(UNSAFE_QUESTION);
             for (const part of [
                 'Expected on Mabel’s own page only: your PC makes its own certificate',
-                'Go on only if you scanned the code on your own PC, on your own Wi-Fi, and the address is the PC’s, as shown under that code. Anywhere else, don’t',
-                'the device can’t check it’s really your PC',
-                'iPhone and iPad need it',
+                'Go on only if you scanned the code on your own PC, on your own Wi-Fi, and the address is the one under that code. Anywhere else, don’t',
+                'Proceed. The device then can’t check it’s really your PC',
+                'iPhone and iPad install the certificate instead',
             ])
                 expect(said).toContain(part);
             /* the limits come before the way past */
             expect(said.indexOf('Anywhere else, don’t')).toBeLessThan(said.indexOf('Proceed'));
+            expect(r.container.querySelectorAll('.unpaired-answer li')).toHaveLength(5);
         }
     });
 
-    it('PAIRING-21, PAIRING-146: says what the certificate gives away, and stops only a device that installed it at a later warning', async () => {
+    it('PAIRING-21, PAIRING-146: stops only a device that installed the certificate at a later warning', async () => {
         const r = await help(NETWORK_ON);
-        const said = r.answer(UNSAFE_QUESTION);
-        expect(said).toContain(
-            'Install it only on your own devices: a device that has it trusts any site this PC signs for',
-        );
-        expect(said).toContain(
-            'Installed it, and the browser warns about the certificate again later? Don’t go on',
+        expect(r.answer(UNSAFE_QUESTION)).toContain(
+            'Installed it, and warned about it again later? Don’t go on',
         );
         expect(r.answer(WIFI_QUESTION)).not.toContain('certificate');
     });
 
-    it('PAIRING-146: Android’s own refusal of the file is said to be expected, before the way that works', async () => {
-        const said = (await help(NETWORK_ON)).answer(UNSAFE_QUESTION);
+    it('PAIRING-21, PAIRING-147: Android’s refusal is expected, then the way that works, and what the certificate gives away', async () => {
+        const said = (await help(NETWORK_ON)).answer(ANDROID_QUESTION);
         expect(said).toMatch(
-            /Android says it can’t open the certificate\? That’s expected\. Open the phone’s own Settings, search for “CA certificate”, tap Install anyway/,
+            /^That’s expected: it is installed from the phone’s own Settings.*search for “CA certificate”, tap Install anyway and choose the file you downloaded/,
+        );
+        expect(said).toContain(
+            'Install it only on your own devices: a device that has it trusts any site this PC signs for',
         );
     });
 
@@ -215,6 +218,9 @@ describe('Help (SETTINGS-846)', () => {
         const pc = await help({ ...NETWORK_ON, authority: AUTHORITY });
         expect(pc.answer(UNSAFE_QUESTION)).toContain(AUTHORITY.fingerprint);
         expect(pc.answer(UNSAFE_QUESTION)).toContain('2046-12-13');
+        /* a line of its own under the five */
+        const under = pc.container.querySelector('.unpaired-answer ul + p');
+        expect(under?.textContent).toContain(AUTHORITY.fingerprint);
         for (const view of [NETWORK_ON, NETWORK_OFF]) {
             const r = await help(view);
             expect(r.answer(UNSAFE_QUESTION)).not.toContain('compare');

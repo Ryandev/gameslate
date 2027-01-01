@@ -9,6 +9,7 @@ import { SettingsIcon } from './SettingsIcons.js';
 
 const ACTIONS = {
     'set-up': { label: 'How to set up a game', address: hashOfHelpQuestion('set-up') },
+    'no-show': { label: 'What to try', address: hashOfHelpQuestion('no-show') },
     plugins: { label: 'Open Plugins', address: hashOfPlace('plugins') },
 } as const;
 
