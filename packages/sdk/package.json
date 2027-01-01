@@ -1,6 +1,6 @@
 {
   "name": "@mabelguide/sdk",
-  "version": "0.63.0",
+  "version": "0.64.0",
   "description": "Build plugins for Mabel, the second-screen companion for PC games: the plugin contract, game-state and catalogue schemas, and the plugin builder.",
   "license": "MIT",
   "type": "module",
