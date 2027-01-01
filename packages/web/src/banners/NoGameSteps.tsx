@@ -5,7 +5,7 @@ import { ConnectCard, useCardAsk } from '../panels/ConnectCard.js';
 import { NoGameMark } from './NoGameMark.js';
 import { NoGameQuestions } from './NoGameQuestions.js';
 
-export { STEAM_LAUNCH_LINE } from './NoGameQuestions.js';
+export { STEAM_LAUNCH_LINE } from './SetupHelp.js';
 
 /** A game is running that the PC does not read, so the steps to start one are not for it
  * (FIRSTRUN-27): the PC says so by the line under the bar, which is how it tells Never, a blocked

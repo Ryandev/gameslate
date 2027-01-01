@@ -320,6 +320,27 @@ describe('where the page shows it', () => {
         expect(r.container.querySelector('.share-qr')).toBeNull();
     });
 
+    it('FIRSTRUN-01: the card the small button opens has the focus on its title, so a keyboard or a screen reader goes on from there', async () => {
+        const pc: Pc = { network: OFF, calls: [], unreadable: true };
+        stubPc(pc);
+        const r = render(<NoGameSteps pairing={PC} away={1} />, { attached: true });
+        await settle();
+        r.button(CONNECT_LABEL)?.focus();
+        r.click(r.button(CONNECT_LABEL));
+        await settle();
+        const title = r.container.querySelector('.connect-card h2');
+        expect(title?.textContent).toBe(CONNECT_LABEL);
+        expect(document.activeElement).toBe(title);
+        /* once: the card drawn anew when the PC answers later leaves the player where they went */
+        pc.unreadable = false;
+        r.click(r.button('Try again'));
+        const elsewhere = r.button('Is my game supported?');
+        elsewhere?.focus();
+        await settle();
+        expect(r.container.querySelector('.connect-actions')).not.toBeNull();
+        expect(document.activeElement).toBe(elsewhere);
+    });
+
     const shellOf = (
         stream: 'streaming' | 'not-streaming',
         pairing: PairingView | undefined = PC,

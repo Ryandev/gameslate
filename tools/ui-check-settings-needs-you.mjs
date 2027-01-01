@@ -47,7 +47,7 @@ const everything = base => new Proxy(base, { get: (t, k) => (k in t ? t[k] : noo
 const game = { id: 'mm', title: 'Majora', blocked: false, sources: [], maps: { state: 'none', lastBuildFailed: true } };
 const plugin = { id: 'soh', name: 'Ship of Harkinian', version: '1.0.0', untested: false, updateNotices: [],
     notices: false, author: null, installed: null, games: [game] };
-const consent = { type: 'consent:state', problem: null, paused: [], blockedAllowed: [], waiting: [],
+const consent = { type: 'consent:state', problem: null, paused: [], blockedAllowed: [], waiting: [], reading: [],
     prompts: [{ promptId: 'q1', kind: 'first', game: { id: 'oot', name: 'Ocarina of Time' },
         plugin: { id: 'soh', name: 'Ship of Harkinian', version: '1.0.0' }, program: { name: null, pid: null },
         file: null, build: null, started: 'through-mabel', warnings: [], builds: [], canAnswer: true }] };

@@ -355,6 +355,8 @@ describe('STEAMENTRY-22: Settings itself makes the sound', () => {
     });
     it('a Permissions switch, which says "Saving…" while the PC answers, is heard when drawn off', async () => {
         let readOn = true;
+        /* the PC answers the press only when the test lets it: a wait on the clock lost on a busy machine */
+        let answer: () => void = () => undefined;
         vi.stubGlobal(
             'fetch',
             vi.fn((url: string, init?: RequestInit) => {
@@ -362,20 +364,10 @@ describe('STEAMENTRY-22: Settings itself makes the sound', () => {
                     return Promise.resolve(new Response('{}', { status: 404 }));
                 if (init?.method === 'POST') {
                     readOn = false;
-                    return new Promise<Response>(done =>
-                        setTimeout(
-                            () =>
-                                done(
-                                    new Response(
-                                        JSON.stringify({
-                                            problem: null,
-                                            games: [permissionGame(false)],
-                                        }),
-                                    ),
-                                ),
-                            30,
-                        ),
-                    );
+                    return new Promise<Response>(done => {
+                        answer = () =>
+                            done(Response.json({ problem: null, games: [permissionGame(false)] }));
+                    });
                 }
                 return Promise.resolve(
                     new Response(
@@ -404,9 +396,11 @@ describe('STEAMENTRY-22: Settings itself makes the sound', () => {
         });
         act(() => sw?.click());
         await wait(10);
+        expect(readOn).toBe(false);
         expect(heard.flat()).toEqual([]);
-        await wait(80);
-        expect(find()?.getAttribute('aria-checked')).toBe('false');
+        answer();
+        await vi.waitFor(() => expect(find()?.getAttribute('aria-checked')).toBe('false'));
+        await wait(20);
         expect(sounds()).toEqual([[...TONES.off]]);
         window.location.hash = '';
     });

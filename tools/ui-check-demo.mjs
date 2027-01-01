@@ -58,7 +58,7 @@ import { mapNoMapUnreached } from './ui-check-map-no-map.mjs';
 import { mapCloseUpUnreached } from './ui-check-map-closeup.mjs';
 import { checkBusy } from './ui-check-busy.mjs';
 import { checkVitals } from './ui-check-vitals.mjs';
-import { openPanel, openSettingsPage, panelTabs } from './ui-check-nav.mjs';
+import { openPanel, openSettingsPage, panelTabs, tabsWhenSettled } from './ui-check-nav.mjs';
 import { checkZeldaReference, countQuestStones } from './ui-check-ref.mjs';
 import { withChat } from './demo-ai.mjs';
 import { checkDoomChat } from './ui-check-chat.mjs';
@@ -99,24 +99,6 @@ async function checkFacts(page, ctx, { game, url }) {
     const facts = await checkEntryFacts(ctx, { game, url, expect, outDir: OUT_DIR });
     for (const [what, n] of Object.entries({ ...reached, ...facts }))
         if (n > 0) reach('marks', what);
-}
-
-/* The pack and the notes file arrive by requests of their own, after the state: Ref is late on a loaded machine,
- * so the tabs are read until they are the wanted ones (10 s); one that never comes still fails in the caller,
- * and a tab that came and went is caught by one more read after 300 ms (#1123). */
-async function tabsWhenSettled(page, want) {
-    const same = tabs => JSON.stringify(tabs) === JSON.stringify(want);
-    const deadline = globalThis.performance.now() + 10_000;
-    let tabs = await panelTabs(page);
-    while (!same(tabs) && globalThis.performance.now() < deadline) {
-        await page.waitForTimeout(250);
-        tabs = await panelTabs(page);
-    }
-    if (same(tabs)) {
-        await page.waitForTimeout(300);
-        tabs = await panelTabs(page);
-    }
-    return tabs;
 }
 
 async function checkGame(browser, demo, { game, url }) {
@@ -299,7 +281,7 @@ async function checkDoom(page, game) {
         fullPage: true,
     });
 
-    await withChat(page, game, expect, () => checkDoomChat(page, game, expect));
+    await withChat(page, { game, expect }, () => checkDoomChat(page, game, expect));
 }
 
 const checkZelda = {

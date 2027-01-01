@@ -116,7 +116,8 @@ Linux the launch option is the player's yes to it, and the build question then f
   getting focus is ignored (a page of another site cannot get it pressed by a double-click). The
   empty page always offers a small button, paired or not (#1317: "stays, small, only on the screen
   of the computer Mabel runs on"), and it opens the whole card, which says what the press does
-  before it is pressed, so no warning is lost; the page has no whole card of its own, but for the
+  before it is pressed, so no warning is lost, and takes the focus the button had, on its title
+  (#1355); the page has no whole card of its own, but for the
   tray's ask (FIRSTRUN-04). The page reads the network's state once for everything on it, and again when the PC
   says in its heartbeat that it changed and when the window gets focus, so the card never says "will
   be" of a network that is on.
