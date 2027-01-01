@@ -52,7 +52,10 @@ export interface ConsentScreen {
 export type ExeRead = SeenExe | { kind: 'gone' };
 
 export interface ConsentDeskDeps extends FolderDeps {
-    consents: Pick<ReadingConsents, 'now' | 'record' | 'forget' | 'forgetAllows' | 'forgetGame'>;
+    consents: Pick<
+        ReadingConsents,
+        'now' | 'record' | 'forget' | 'forgetAllows' | 'forgetBuildAllows' | 'forgetGame'
+    >;
     blocks: Pick<ReadingBlocks, 'now'>;
     /** the loaded plugins, or null before they are (nothing is read then) */
     plugins: () => readonly { manifest: PluginManifest }[] | null;
@@ -348,6 +351,15 @@ export class ConsentDesk {
     /** Forgets a removed or re-added plugin's Allows (SETTINGS-125, 126); throws why not (128). */
     forgetPlugin(pluginId: string): void {
         if (this.deps.consents.forgetAllows(pluginId) === 'forgot') this.refresh();
+    }
+
+    /** Forgets a plugin's Allows for builds a new version dropped or changed the kind of (SETTINGS-906);
+     * throws why not. */
+    forgetBuildAllows(
+        pluginId: string,
+        gone: ReadonlyArray<{ gameId: string; buildId: string }>,
+    ): void {
+        if (this.deps.consents.forgetBuildAllows(pluginId, gone) === 'forgot') this.refresh();
     }
 
     /**

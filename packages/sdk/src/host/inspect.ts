@@ -129,20 +129,15 @@ function loadLive(
     manifest: PluginManifest,
     {
         code,
-        wasm,
         log,
         now,
         onProblem,
         limits,
-    }: { code: string; wasm: readonly WasmFile[] } & Pick<
-        InspectOptions,
-        'log' | 'now' | 'onProblem' | 'limits'
-    >,
+    }: { code: string } & Pick<InspectOptions, 'log' | 'now' | 'onProblem' | 'limits'>,
 ) {
     const plugin = { id: manifest.id, version: manifest.version, sdkApi: manifest.sdkApi };
     const sandbox = new PluginSandbox(quickJs, code, manifest.id, {
         log,
-        wasm,
         ...(now ? { now } : {}),
         ...(limits ? { limits } : {}),
         ...(onProblem
@@ -228,7 +223,6 @@ export function inspectPlugin(
     const clock = opts.now ? { now: opts.now } : {};
     const loadedLive = loadLive(quickJs, manifest, {
         code: textOf(live),
-        wasm,
         log: opts.log,
         ...clock,
         ...(opts.onProblem ? { onProblem: opts.onProblem } : {}),
@@ -365,7 +359,7 @@ export function openPluginLive(
     if (typeof live === 'string') return live;
     const wasm = loadWasm(dir, kept.manifest);
     if (typeof wasm === 'string') return wasm;
-    const opened = loadLive(quickJs, kept.manifest, { code: textOf(live), wasm, ...opts });
+    const opened = loadLive(quickJs, kept.manifest, { code: textOf(live), ...opts });
     if (typeof opened === 'string') return opened;
     if (opened.describedSha256 !== kept.describedSha256) {
         opened.sandbox.dispose();

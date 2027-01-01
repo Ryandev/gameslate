@@ -141,7 +141,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   update found at the plugin's link and for this Mabel's own pin (PLUGINS-102). An update found
   earlier whose asked lines have since changed (the pin kept at this Mabel) has its list rewritten
   at the next check. While the record of allowed files can't be read, the update asks as before and
-  no update installs itself (FILES-07). A new game is a new permission and still waits for a yes.
+  no update installs itself (FILES-07). A new game read inside an emulator is no permission of its own and waits for nothing (SETTINGS-905).
 - **FILES-11** A game's permissions page lists the files its maps are built from and every folder they
   are read from (FILES-34, SETTINGS-857), whenever its plugin has files to read, so what is read can be
   looked at any time. Showing a hidden built-in plugin again, or

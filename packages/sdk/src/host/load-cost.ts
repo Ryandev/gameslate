@@ -3,11 +3,12 @@ import { z } from 'zod';
 import { isPluginByGame, liveFileFor } from '../plugin-package/live-file.js';
 import type { PluginManifest } from '../plugin-package/manifest.js';
 import { PluginSandbox } from './live-sandbox.js';
-import { loadWasm } from './load-wasm.js';
 import { logLine } from './log-line.js';
 import { OPEN_GAME_MEMORY_BYTES } from './open-game.js';
 import { pinnedFile, textOf } from './pinned-file.js';
+import { engineStopped, watched } from './load-watch.js';
 import { errorText, PluginFault } from './quickjs-guest-core.js';
+import { SANDBOX_LIMITS } from './sandbox-limits.js';
 import { repeatedConditions } from './repeated-conditions.js';
 
 /*
@@ -18,8 +19,7 @@ import { repeatedConditions } from './repeated-conditions.js';
  * same on every machine.
  *
  * What a step doesn't see: one long call of the engine's own (300 searches of a text of 4 million
- * letters take 3.8 s and 4 steps). And a call into a plugin's WebAssembly costs at least one step,
- * however short it is.
+ * letters take 3.8 s and 4 steps).
  */
 
 /**
@@ -81,7 +81,10 @@ interface Measured {
     error?: unknown;
 }
 
-function measure(open: (now: () => number) => PluginSandbox): Measured {
+function measure(
+    open: (now: () => number) => PluginSandbox,
+    watch: (run: () => string) => string,
+): Measured {
     let steps = 0;
     /* stands still, so a busy machine changes nothing, until there is no doubt */
     const now = () => {
@@ -90,8 +93,10 @@ function measure(open: (now: () => number) => PluginSandbox): Measured {
     };
     let sandbox: PluginSandbox | undefined;
     try {
-        sandbox = open(now);
-        const text = sandbox.describeText();
+        const text = watch(() => {
+            sandbox = open(now);
+            return sandbox.describeText();
+        });
         const loadSteps = steps;
         const games = DescribedGames.parse(JSON.parse(text)).packs.map(pack => ({
             id: pack.id,
@@ -113,7 +118,7 @@ function measure(open: (now: () => number) => PluginSandbox): Measured {
  * What each file of live code the app loads costs: one for the plugin, or one for each game of a
  * plugin by game, opened as `openGame` opens it. A file whose bytes can't be read is left out, and so
  * is a plugin's one file that fails: the core's checks name both. They run no game's own file, so one
- * that fails is named here.
+ * that fails is named here. Code that only the watch ends leaves `quickJs` stopped: nothing may run in it.
  */
 export function loadCosts(
     quickJs: QuickJSWASMModule,
@@ -121,25 +126,40 @@ export function loadCosts(
     manifest: PluginManifest,
 ): LoadCosts {
     const result: LoadCosts = { costs: [], unrunnable: [] };
-    const wasm = loadWasm(dir, manifest);
-    if (typeof wasm === 'string') return result;
+    const { loadWallMs } = SANDBOX_LIMITS;
     const byGame = isPluginByGame(manifest);
     /* a plugin's one file is the same for every game */
     for (const { id } of byGame ? manifest.games : manifest.games.slice(0, 1)) {
         const bytes = pinnedFile(dir, liveFileFor(manifest, id));
         if (typeof bytes === 'string') continue;
         const settings = byGame ? { game: id, memoryBytes: OPEN_GAME_MEMORY_BYTES } : {};
+        const open = (now: () => number) =>
+            new PluginSandbox(quickJs, textOf(bytes), manifest.id, {
+                log: () => {},
+                now,
+                ...settings,
+            });
+        /* watched, since counted steps end no code that the engine can't interrupt */
         const { cost, error } = measure(
-            now =>
-                new PluginSandbox(quickJs, textOf(bytes), manifest.id, {
-                    log: () => {},
-                    wasm,
-                    now,
-                    ...settings,
-                }),
+            now => open(now),
+            run =>
+                watched(
+                    quickJs,
+                    { wallMs: loadWallMs, workMs: loadWallMs },
+                    run,
+                    () => new PluginFault(`${manifest.id}: loading: interrupted`, 'over-time'),
+                ),
         );
         if (cost) result.costs.push(byGame ? { ...cost, game: id } : cost);
         const isNamedByCost = cost !== undefined && cost.cutShort !== 'error';
+        if (engineStopped(quickJs)) {
+            if (!isNamedByCost)
+                result.unrunnable.push(
+                    `refused: ${byGame ? id : manifest.id}: loading: interrupted. Its code was still in one step of the engine's after ${loadWallMs / 1000} s: look for a regular expression that tries every way to match a text, or a search of a very long one.`,
+                );
+            /* nothing runs in that engine any more */
+            return result;
+        }
         if (byGame && error !== undefined && !isNamedByCost)
             result.unrunnable.push(`${id}: its file can't be run: ${logLine(errorText(error))}`);
     }

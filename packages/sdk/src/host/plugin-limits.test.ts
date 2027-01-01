@@ -3,7 +3,6 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Bytes } from '../index.js';
 import type { GameMemory } from '../plugin/index.js';
 import { loadQuickJs, PluginLimits, PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
-import { growModule } from './testing/wasm-modules.js';
 
 /*
  * GAMECODE-18, 20: what a plugin may spend belongs to the plugin, so a sandbox closed and another
@@ -76,7 +75,6 @@ function sandboxOf(
     opts: {
         limits: PluginLimits;
         now: () => number;
-        wasm?: { file: string; bytes: Uint8Array<ArrayBuffer> }[];
         mem?: GameMemory;
         onProblem?: (problem: unknown) => void;
     },
@@ -284,23 +282,5 @@ describe('PluginLimits', () => {
         const fresh = sandboxOf(code, { limits: new PluginLimits(), now });
         expect(fresh.open()).toBeNull();
         expect(fresh.lines.filter(l => /failed to start/.test(l))).toHaveLength(1);
-    });
-
-    /* The WebAssembly cap's criterion is built only in part: the cap on a module's memory is the plugin's limits'
-     * and a sandbox takes it from them. A sum over two sandboxes' modules is not built. */
-    it('the WebAssembly cap: a sandbox caps its WebAssembly memory at what the plugin limits say', () => {
-        const wasm = [{ file: 'g.wasm', bytes: growModule({ min: 1 }) }];
-        const grown = (limits: PluginLimits) => {
-            const code = guest(
-                `return JSON.stringify({ ...base, locationId: String(__gsWasm.call("g.wasm", "grow", 5)) });`,
-            );
-            return sandboxOf(code, { limits, now: () => 0, wasm })
-                .open()
-                ?.poll()?.locationId;
-        };
-        /* the page the module had before it grew by 5, within the default cap */
-        expect(grown(new PluginLimits())).toBe('1');
-        /* a cap of two pages refuses the growth */
-        expect(grown(new PluginLimits(2 * 64 * 1024))).toBe('-1');
     });
 });

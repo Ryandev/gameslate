@@ -89,10 +89,11 @@ describe('the installer script', () => {
         expect(routine('function ShouldSkipPage')).toMatch(
             /Result := \(not AdvancedInstall\) and \(\(PageID = wpSelectDir\) or \(PageID = wpSelectTasks\) or \(PageID = PluginsPage\.ID\)\)/,
         );
-        /* the tickbox starts unticked, and only it makes the desktop icon */
-        expect(section('Tasks')).toEqual([
+        /* the icon's tickbox starts unticked, and only it makes the desktop icon (and INSTALLER-15's) */
+        expect(section('Tasks')[0]).toBe(
             'Name: "desktopicon"; Description: "Create a desktop icon"; Flags: unchecked',
-        ]);
+        );
+        expect(section('Tasks')).toHaveLength(2);
         expect(section('Icons')[1]).toMatch(
             /^Name: "\{autodesktop\}\\Mabel".*; Tasks: desktopicon$/,
         );
@@ -154,7 +155,7 @@ describe('the installer script', () => {
         expect(routine('procedure QuitTrays')).toMatch(
             /if HasPid\(Pids, Owner\) then[\s\S]*PostMessage\(Wnd, WM_COMMAND, TRAY_QUIT, 0\)/,
         );
-        const stop = routine('function StopMabel');
+        const stop = routine('function StopFound');
         expect(stop.indexOf('QuitTrays')).toBeLessThan(stop.indexOf('EndProcesses'));
         expect(stop).toMatch(/WaitForFolder\(Dir, STOP_WAIT_MS\)/);
         expect(ISS).toContain('STOP_WAIT_MS = 20000;');
@@ -164,6 +165,25 @@ describe('the installer script', () => {
             /if CurUninstallStep = usUninstall then[\s\S]*StopMabel[\s\S]*RaiseException\(Problem\)/,
         );
         expect(ISS).toMatch(/CloseApplications=no/);
+    });
+
+    it('INSTALLER-16: a press that Setup is still answering is answered before Windows is asked, and a refused question is never passed over', () => {
+        const find = routine('function FolderProcesses');
+        expect(find.indexOf('ReplyMessage(0);')).toBeGreaterThan(0);
+        expect(find.indexOf('ReplyMessage(0);')).toBeLessThan(find.indexOf('CreateOleObject('));
+        /* nothing else asks Windows through COM: each such place would need the same */
+        expect(ISS.match(/CreateOleObject\(/g)).toHaveLength(1);
+        expect(routine('function StopMabel')).toMatch(
+            /try\s+Result := StopFound\(Dir\);\s+except\s+Result := UnaskedProblem\(Dir\);/,
+        );
+        /* both programs FolderProcesses looks for, or a running one is missed */
+        const unasked = routine('function UnaskedProblem');
+        expect(unasked).toContain("RunsFrom(AddBackslash(Dir) + 'app\\Mabel.exe')");
+        expect(unasked).toContain("RunsFrom(AddBackslash(Dir) + 'app\\node\\node.exe')");
+        expect(unasked).toMatch(/Quit it from its tray icon .*, then try again\./);
+        expect(routine('function RunsFrom')).toMatch(
+            /fmOpenReadWrite or fmShareDenyNone[\s\S]*except\s+Result := True;/,
+        );
     });
 
     it("INSTALLER-07, INSTALLER-09: an update's build is removed on uninstall and replaced on upgrade, and the Updates switch survives a second Setup", () => {
@@ -182,7 +202,32 @@ describe('the installer script', () => {
             'Type: filesandordirs; Name: "{app}\\app"',
             'Type: filesandordirs; Name: "{app}\\update"',
             'Type: files; Name: "{app}\\plugins-wanted.json"',
+            'Type: files; Name: "{app}\\updates-start-off"',
         ]);
+    });
+
+    it('INSTALLER-15: an unticked "Keep Mabel up to date" on a first Advanced install leaves updates-start-off; nothing else is ever written about updates', () => {
+        expect(section('Tasks')).toContain(
+            'Name: "keepupdated"; Description: "Keep Mabel up to date"; GroupDescription: "Updates:"; Check: OfferKeepUpdated',
+        );
+        /* ticked by default: no `unchecked` flag on it */
+        expect(section('Tasks').find(l => l.includes('keepupdated'))).not.toMatch(/unchecked/);
+        /* listed only where no Mabel is there yet, and remembered as offered */
+        const offer = routine('function OfferKeepUpdated');
+        expect(offer).toContain("not DirExists(AddBackslash(WizardDirValue) + 'app')");
+        expect(offer).toContain('UpdatesOffered := True');
+        /* written only on a first install that offered it and the player unticked, empty, beside plugins-wanted.json */
+        const write = routine('procedure WriteUpdatesChoice');
+        expect(write).toContain('if not (UpdatesOffered and FirstInstall) then Exit;');
+        expect(write).toContain("if WizardIsTaskSelected('keepupdated') then Exit;");
+        expect(write).toContain("ExpandConstant('{app}\\updates-start-off')");
+        expect(write).toContain("SaveStringToFile(FileName, '', False)");
+        expect(routine('procedure CurStepChanged')).toContain('WriteUpdatesChoice();');
+        /* never Mabel's own record, and removed with the install */
+        expect(ISS.slice(ISS.indexOf('\n[Code]'))).not.toMatch(/state\.json/);
+        expect(section('UninstallDelete')).toContain(
+            'Type: files; Name: "{app}\\updates-start-off"',
+        );
     });
 
     it('INSTALLER-08: asks whether to keep the data, keeps it when silent, and deletes it only on a No or /REMOVEDATA', () => {

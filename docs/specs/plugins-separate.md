@@ -645,8 +645,17 @@ in the order of #1434 (specs, then small PRs; the signed list's code last).
   Linux and Windows; each plugin keeps its own switch; Check now always asks once. Settings says when the last
   check succeeded, and a failed check shows one of a fixed list of sentences in the core's words, never a
   plugin's or a server's text. A newer zip is **downloaded at the check** and installed when no game of it runs
-  (asked again right before the swap, on every path); it is not downloaded when the game stops, for an author's
+  (asked again right before the swap, on every path), and only while the switch is on: switched off, a
+  waiting update is not installed by itself, even one that waited out its day (PLUGINS-110); it is not downloaded when the game stops, for an author's
   own host would learn when that was._
+- **PLUGINS-110** **Off means off.** With the one Updates switch off (Settings → Updates, PLUGINS-100),
+  a waiting update does not install by itself at any pass, the minute timer's or one after a check (Check
+  now) or after a plugin's own switch is turned on, however long it has waited; the switch read is the
+  live one, so turning it off while an update waits holds it. The switch is read before each plugin and
+  again just before its swap, so turning it off while a zip downloads holds that plugin too. One exception: a
+  version the index took back is still put back to this Mabel's pin with the switch off (PLUGINS-99). An explicit
+  press ("Update now", "Allow and update") still installs. Turned on again, a waited-out update installs at the next pass. _(the lead,
+  2027-01-01)_
 - **PLUGINS-101** **An update waits a day before it installs by itself.** A check about a day
   later must still name the same zip sha256; another sha256 starts the wait again. One "first seen" time
   is kept in the pending record (with a mark that a check a day on named the same zip again: only a check

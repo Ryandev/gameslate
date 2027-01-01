@@ -5,7 +5,7 @@ import { pinnedFile } from './pinned-file.js';
 import { wasmImportNames, wasmModuleProblem, type WasmFile } from './wasm-host.js';
 
 /* What the plugin's modules may import and how much memory they may start with: asset code's
- * allow-list when it has asset code (live code's is empty), checked again per sandbox when a
+ * allow-list when it has asset code (live code runs none, PLUGINLOAD-36), checked again per sandbox when a
  * module is instantiated. */
 function wasmAllowance(manifest: PluginManifest) {
     if (!manifest.assets)

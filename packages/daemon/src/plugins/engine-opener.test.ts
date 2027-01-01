@@ -158,9 +158,8 @@ describe('the close after 30 seconds (PLUGINLOAD-11, 12)', () => {
 
     it('PLUGINLOAD-11: a plugin held for a wrapped game stays open until it is let go', async () => {
         const h = await started();
-        const opened = await h.opener.open('demo');
-        if (!opened.success) throw new Error('not opened');
-        const release = opened.value.hold();
+        const release = h.opener.holdForGame('demo', 'demo-game');
+        await h.opener.open('demo');
         h.clock.advance(10 * CLOSE_AFTER_MS);
         expect(h.opener.stateOf('demo')).toBe('open');
         release();
