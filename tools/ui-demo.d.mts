@@ -10,6 +10,10 @@ export interface DemoPlace {
     why?: string;
 }
 export function unknownGames(asked: string | undefined, pluginsDir: string): string | undefined;
+export function notReady(
+    root: string,
+    env: NodeJS.ProcessEnv,
+): (dirs: readonly string[], only?: string) => string | undefined;
 export const HERE_FLAG: '--here';
 export function extractorGates(place: DemoPlace): boolean;
 type DemoResult = import('./remote-demo.mjs').DemoResult;

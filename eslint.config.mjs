@@ -316,7 +316,8 @@ const DRIVE_ONLY_FROM_CLI =
 
 /* #1440: names of two letters or more; coordinates and an unused value keep their one. A data field of an
  * outside format is not ours to name. */
-const NAME_LENGTH = { min: 2, properties: 'never', exceptions: ['x', 'y', 'z', '_'] };
+const SHORT_NAMES = ['x', 'y', 'z', '_'];
+const NAME_LENGTH = { min: 2, properties: 'never', exceptions: SHORT_NAMES };
 
 export default tseslint.config(
     {
@@ -346,7 +347,7 @@ export default tseslint.config(
                 tsconfigRootDir: import.meta.dirname,
             },
         },
-        plugins: { 'react-hooks': reactHooks },
+        plugins: { 'react-hooks': reactHooks, mabel },
         rules: {
             ...reactHooks.configs.recommended.rules,
             /* Errors: correctness */
@@ -376,6 +377,8 @@ export default tseslint.config(
             /* each counted apart in lint-caps.json (#1440) */
             'no-nested-ternary': 'warn',
             'id-length': ['warn', NAME_LENGTH],
+            /* the two kinds of name id-length lets through; a type's own parameter names and imports are left */
+            'mabel/short-name': ['warn', { exceptions: SHORT_NAMES }],
             complexity: ['warn', 15],
             'max-lines': ['warn', { max: 400, skipBlankLines: true, skipComments: true }],
             'max-lines-per-function': [
@@ -715,6 +718,7 @@ export default tseslint.config(
         rules: {
             'no-nested-ternary': 'error',
             'id-length': ['error', NAME_LENGTH],
+            'mabel/short-name': ['error', { exceptions: SHORT_NAMES }],
         },
     },
     {

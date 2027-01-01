@@ -19,7 +19,6 @@ import { REMOTE_ENV } from './remote-check.mjs';
 import { remoteDemoFromEnv } from './remote-demo.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PLUGINS = path.join(ROOT, 'dist/plugins');
 export const REMOTE_FLAG = '--remote';
 /* here whatever MABEL_CHECK_REMOTE says: yarn verify's, over unreleased builds */
 export const HERE_FLAG = '--here';
@@ -67,6 +66,18 @@ export function unknownGames(asked, pluginsDir) {
     const names = unknown.map(game => JSON.stringify(game)).join(', ');
     return `MABEL_DEMO_GAMES names ${names}, which no built plugin lists. The games there are: ${known.sort().join(', ')}`;
 }
+
+/** Asked before anything waits for the machine: why the demo can't start over those builds (`dirs`;
+ * `only`, one plugin's folder alone), or undefined (DEMO-73, DEMO-82). */
+export const notReady = (root, env) => (dirs, only) => {
+    const plugins = path.join(root, 'dist/plugins');
+    const asked = only === undefined ? dirs : dirs.filter(dir => readBuild(dir).id === only);
+    return (
+        notInstalled(asked, plugins) ??
+        notBuiltHere(root, only) ??
+        unknownGames(env.MABEL_DEMO_GAMES, plugins)
+    );
+};
 
 async function gate() {
     /* a full demo only: it is the pin's gate, and the one place the Doom extractor's check can't skip */
@@ -122,13 +133,7 @@ async function main(argv) {
     if (place.why !== undefined)
         console.error(`ui:demo: ${place.why}: running the demo here instead`);
     const result = await runAt(place, {
-        notBuilt: (dirs, only) =>
-            notInstalled(
-                only === undefined ? dirs : dirs.filter(dir => readBuild(dir).id === only),
-                PLUGINS,
-            ) ??
-            notBuiltHere(ROOT, only) ??
-            unknownGames(process.env.MABEL_DEMO_GAMES, PLUGINS),
+        notBuilt: notReady(ROOT, process.env),
         gate,
         here: demoHere,
         remote: fallback =>

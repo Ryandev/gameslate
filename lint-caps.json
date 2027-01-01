@@ -4,7 +4,8 @@
     "warnings": 18,
     "rules": {
       "no-nested-ternary": 27,
-      "id-length": 2219
+      "id-length": 2219,
+      "mabel/short-name": 4
     }
   },
   "packages/sources": {
@@ -12,7 +13,8 @@
     "warnings": 14,
     "rules": {
       "no-nested-ternary": 12,
-      "id-length": 781
+      "id-length": 781,
+      "mabel/short-name": 4
     }
   },
   "packages/drive": {
@@ -20,7 +22,8 @@
     "warnings": 43,
     "rules": {
       "no-nested-ternary": 11,
-      "id-length": 895
+      "id-length": 895,
+      "mabel/short-name": 0
     }
   },
   "packages/daemon": {
@@ -28,7 +31,8 @@
     "warnings": 99,
     "rules": {
       "no-nested-ternary": 21,
-      "id-length": 4089
+      "id-length": 4089,
+      "mabel/short-name": 74
     }
   },
   "packages/web": {
@@ -36,7 +40,8 @@
     "warnings": 80,
     "rules": {
       "no-nested-ternary": 82,
-      "id-length": 7095
+      "id-length": 7095,
+      "mabel/short-name": 352
     }
   },
   "tools": {
@@ -44,7 +49,8 @@
     "warnings": 0,
     "rules": {
       "no-nested-ternary": 20,
-      "id-length": 2791
+      "id-length": 2791,
+      "mabel/short-name": 19
     }
   },
   "scripts": {
@@ -52,7 +58,8 @@
     "warnings": 0,
     "rules": {
       "no-nested-ternary": 0,
-      "id-length": 0
+      "id-length": 0,
+      "mabel/short-name": 0
     }
   },
   "tests": {
@@ -60,7 +67,17 @@
     "warnings": 9,
     "rules": {
       "no-nested-ternary": 6,
-      "id-length": 1782
+      "id-length": 1767,
+      "mabel/short-name": 38
+    }
+  },
+  "deploy": {
+    "errors": 5,
+    "warnings": 3,
+    "rules": {
+      "no-nested-ternary": 0,
+      "id-length": 42,
+      "mabel/short-name": 0
     }
   }
 }
