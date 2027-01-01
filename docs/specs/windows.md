@@ -208,6 +208,77 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   neither the icon's rectangle nor a ^ button fails the step. The README says Windows (not only
   Windows 11) may put the icon under the ^ arrow.
 
+### The whole path, with the published releases (the lead, 2027-01-01)
+
+- **WINDOWS-29** `.github/workflows/windows-path-published.yml` takes a player's whole path on both
+  images, by hand or when a change touches its own scripts: the published 2.5.0 is installed with no
+  question into the folder every player gets and started as Setup's last page starts it; its page is
+  opened in Edge, and a page on this computer makes it the primary device; the installer's plugins
+  arrive; a stand-in phone pairs; Freedoom's maps are built; one plugin's switch is moved and one
+  pin marked done; Mabel is quit from the tray and started from the Start menu. Then updates are
+  switched on and nothing else is pressed: it must become the newest published release, one Mabel
+  running, the open page the new one by itself, and the plugins, switches, paired devices, maps and
+  marks all as they were, after another restart too. The uninstall leaves no process, no entry in
+  Windows' Apps list and no app. A part that isn't there before the update fails the run: nothing
+  was compared. It publishes nothing and holds no key.
+
+  Not seen by it: Setup's own pages (the install is silent), whether the browser window Mabel opens by
+  itself shows (its log says it opens one, and the claim may be that page's), a press on the Updates
+  switch (the page's request is sent in its place), SmartScreen, Windows' firewall question, a real
+  phone, a real game, a desktop edition of Windows.
+
+- **WINDOWS-30** `.github/workflows/windows-path.yml`, by hand or when a change touches what it
+  runs, shows the next release before it is one. Each run builds 2.6.0's source as 999.0.1 and the
+  branch's code as 999.0.2, to trust a root key made in that run: the key, its statement and one
+  older plugin (WINDOWS-31) are all that differs from a release's build. github.com on that machine
+  is a server of its own, which gives these builds as Mabel's releases and hands every other request
+  on to the real one. 999.0.1 is installed and set up as in WINDOWS-29, and must become 999.0.2 by
+  itself with nothing lost. Then, switched off and started again with a newer version out and the
+  plugins' daily check due, it asks GitHub for nothing at all. Switched on, the plugins' check
+  comes, and it fetches 999.0.3, whose start fails: 999.0.2 is put back, Settings says so and
+  nothing is lost. Started again it looks, is told of 999.0.3 once more, and doesn't fetch it. The
+  signing keys are in the script's memory only. The https certificate's key is in a temporary folder
+  on that machine until the end of the run. Nothing built is uploaded.
+
+  Not seen by it: the release workflow's own signing, and what WINDOWS-29 doesn't see.
+
+- **WINDOWS-31** After that update nothing is pressed for the plugins. What each newer version on the
+  new Mabel's own list adds is read from the two manifests: a folder or file line, a download, a
+  program of its own. At the first check after the start, a plugin whose newer version adds none of
+  these is at that version (PLUGINS-111), new games read inside an emulator and all; one that adds any
+  waits, and asks for just those; none is past its version on the list. So that there is always one that
+  adds nothing, 999.0.1 lists Dreamcast at 0.3.5. A release newer than the list is seen by the check a
+  day later, and installed by the one a day after that; a runner can't wait a day, so Mabel is quit and
+  the times it saved are moved back 25 hours, twice. A plugin that waits for a yes stays until it is
+  given, as the page sends it, and is then at the version it was given for. After that no plugin is
+  older than on the new Mabel's list. The run warns of a part it couldn't see: nothing to say yes to, or
+  no release newer than the list.
+
+- **WINDOWS-32** What Setup does about updates, with the same kind of build. A plain first install
+  has "Keep Mabel up to date" ticked and leaves no `updates-start-off`; started with nothing
+  pressed, updates are on for Mabel and its plugins, and still are after a restart. Run again,
+  unticked or not, over updates on and over updates off, Setup writes no such file, and Mabel's
+  record of the switch stays byte for byte. A first install with the box unticked leaves the file,
+  empty, and a second Setup leaves it there, unticked again or not; updates are off for both, after
+  a restart too. Switched on in Settings, they stay on with the file still there, and after one more
+  unticked Setup: a saved answer wins (UPDATES-08). The uninstall removes the file. Installed again
+  unticked after updates were on, they are off for both, though a silent uninstall keeps the
+  plugins' older answer: the box is the last thing that person said. Before the unticked first
+  install the run also removes the player's own folders, so that it is a first one.
+
+- **WINDOWS-33** Setup's own pages, pressed by an account made on the machine for the run, which
+  Windows lists in "Users" alone. Plainly: Install, then Finish with "Run Mabel now" on the page,
+  and Mabel answers and runs as that account. It is pressed as a screen reader presses
+  (INSTALLER-16) on a first install, and both so and with the mouse over a running Mabel, which
+  Setup closes first. With Windows' own service for it switched off, Setup can't ask which programs
+  run: it says Mabel seems to be running, and installs once Mabel is closed. Advanced install on a
+  second Setup doesn't offer "Keep Mabel up to date"; on a first one it does, ticked. Each page is
+  kept as a picture.
+
+  Not seen by it: the browser opening by itself and the tray's icon, for the desktop there is another
+  account's; SmartScreen, for a file made on the machine isn't marked as downloaded; an
+  administrator's question, which Setup never asks; a desktop edition of Windows.
+
 ### RetroArch left alone (the maintainer, 2026-12-18)
 
 - **WINDOWS-25** The setup never turns RetroArch's network commands on, never starts RetroArch,
