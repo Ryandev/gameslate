@@ -284,9 +284,12 @@ Read before you write the plugin's tests.
   the plain theme was unreadable on Castlevania's (2026-12-26).
 - **Measure again after the last edit, before a commit says "measured",** and read the diff after a `sed`:
   one that matches nothing says nothing, and the check then passes on the old code (2026-12-27).
-- **A count in `support.json` or a README is stale the day the work lands.** Say what is so without a number, and
-  hold the row's `state` in the test that counts. "46 of 59 steps marked" was counted before the commit that
-  marked ten more, and work was briefed on gaps that weren't there (2026-12-27).
+- **`support.json` says how many of how many, and names what is missing.** A game being worked on moves to the full list
+  (`featureList: 2`, 97 features, `docs/specs/game-support.md` (in the core repo)) in that work, not later, and the gaps
+  it names are the work list. A bare "yes" hides them: Metroid Prime's said "Pictures of the enemies: yes" with five of 72
+  missing (the maintainer, 2027-01-01: be granular). Count with `mabel-plugin support --maps` on freshly built maps, in the
+  commit that changes the thing counted; a number typed by hand is stale the day work lands (2026-12-27). The new
+  score is not published until the maintainer has seen every game's before and after.
 - **A search or count that finds none is run once on something it must find.** Shared pin ids were counted per
   file; every place is in one file, so it said none, and 191 of Ocarina's 495 were shared (2026-12-27).
 - **A new link from one page to another is tapped on a real save, from several places.** A list that starts on
