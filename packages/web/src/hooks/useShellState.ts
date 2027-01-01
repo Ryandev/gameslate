@@ -19,6 +19,8 @@ export function useShellState() {
     const [showGlobalSettings, setShowGlobalSettings] = useState(() =>
         isSettingsHash(window.location.hash),
     );
+    /* Settings' front page is on screen, as Settings itself says (SETTINGS-899) */
+    const [settingsFront, setSettingsFront] = useState(false);
     const openSettings = useSettingsAddress(showGlobalSettings, setShowGlobalSettings);
     const [problemFocus, setProblemFocus] = useState<ProblemFocus | null>(null);
     const openProblem = useCallback((problemId: number | null) => {
@@ -87,6 +89,8 @@ export function useShellState() {
         showGlobalSettings,
         setShowGlobalSettings,
         openSettings,
+        settingsFront,
+        setSettingsFront,
         problemFocus,
         openProblem,
         pluginFocus,
