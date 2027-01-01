@@ -1,47 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { parseVectorFloorplan } from './floorplan.js';
-import {
-    MAX_DRAWN_PX,
-    ROOM_READS_AT_PX,
-    levelAt,
-    nextLevel,
-    openingZoom,
-    ordinaryRoom,
-    zoomLevels,
-} from './zoomPresets.js';
+import { ROOM_READS_AT_PX, levelAt, nextLevel, openingZoom, ordinaryRoom } from './zoomPresets.js';
 
 const LEVELS = [1, 2, 3, 5, 8];
-const PHONE_PX = 366;
-const TV_PX = 1896;
 
 describe('MAP-43: the zoom button’s levels', () => {
-    it('are five, the same whatever the floor', () => {
-        expect(zoomLevels(PHONE_PX)).toEqual(LEVELS);
-        expect(zoomLevels(1000)).toEqual(LEVELS);
-    });
-
     it('a tap goes to the next level closer, and from the last or past it to the whole', () => {
-        expect(LEVELS.map(zoom => nextLevel(LEVELS, zoom))).toEqual([1, 2, 3, 4, 0]);
-        expect(nextLevel(LEVELS, 9)).toBe(0);
+        expect(LEVELS.map(zoom => nextLevel(zoom))).toEqual([2, 3, 5, 8, 1]);
+        expect(nextLevel(7.5)).toBe(1);
         /* from a pinch between two, the closer one; one so near that a tap would show nothing is passed */
-        expect([1.5, 2.5, 2.9].map(zoom => nextLevel(LEVELS, zoom))).toEqual([1, 2, 3]);
-        expect([1, 1.5, 2, 2.9, 4, 8, 9].map(zoom => levelAt(LEVELS, zoom))).toEqual([
-            0, 0, 1, 2, 2, 4, 4,
-        ]);
-    });
-});
-
-describe('MAP-634: how close a floor goes', () => {
-    it('on a large page the last level stops where the floor is drawn as large as it may be', () => {
-        const page = 1342;
-        expect(zoomLevels(page)).toEqual([1, 2, 3, 5, MAX_DRAWN_PX / page]);
-    });
-
-    it('six times always, so a TV has five levels too, each closer than the one before', () => {
-        const levels = zoomLevels(TV_PX);
-        expect(levels).toEqual([1, 2, 3, 5, 6]);
-        expect(nextLevel(levels, 6)).toBe(0);
-        expect(levelAt(levels, 6)).toBe(4);
+        expect([1.5, 2.5, 2.9].map(zoom => nextLevel(zoom))).toEqual([2, 3, 5]);
+        expect([1, 1.5, 2, 2.9, 4, 8].map(levelAt)).toEqual([0, 0, 1, 2, 2, 4]);
     });
 });
 
@@ -54,11 +23,11 @@ describe('MAP-633: where a floor opens', () => {
         ['reads only close up', 7, 8],
         ['reads at no level: the last', 1, 8],
     ])('a floor whose ordinary room %s (%s px) opens at %s', (_, roomPx, zoom) => {
-        expect(openingZoom(LEVELS, roomPx)).toBe(zoom);
+        expect(openingZoom(roomPx)).toBe(zoom);
     });
 
     it('one that names no rooms opens whole', () => {
-        expect(openingZoom(LEVELS, null)).toBe(1);
+        expect(openingZoom(null)).toBe(1);
     });
 });
 

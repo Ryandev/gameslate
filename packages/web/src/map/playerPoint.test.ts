@@ -28,6 +28,17 @@ describe('MAP-633: the player’s spot on the floor shown', () => {
         expect(playerPointOn(wide, pos(200, 0, 150))).toBeNull();
     });
 
+    it('on a floor painted from an angle is where the picture shows them; off it or behind the camera is none', () => {
+        /* at the origin, looking along z: u = 50 x / z + 50, v = 50 - 50 y / z */
+        const painted: MapLayer = {
+            ...floor,
+            camera: [50, 0, 50, 0, 0, -50, 50, 0, 0, 0, 1, 0],
+        };
+        expect(on(painted, pos(20, 0, 40))).toEqual({ u: 75, v: 50 });
+        expect(on(painted, pos(60, 0, 40))).toBeNull();
+        expect(on(painted, pos(20, 0, -40))).toBeNull();
+    });
+
     it('is none on a shared floor, whose picture their position does not fit', () => {
         expect(on(Object.assign({ ...floor }, { shared: true }))).toBeNull();
     });

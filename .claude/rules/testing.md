@@ -114,8 +114,9 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
   Zelda's pages (2026-12-26). A drawn thing with a real shape is compared with the real one's outline.
 - A before and after picture is taken on current `main`, at the spoiler level a new player has. One
   from an older build showed text that "Show how" already hid (2026-12-28).
-- A deliberate change to an approved screen: `MABEL_APPROVE_BASELINES=1 yarn ui:demo`, look at
-  `tests/ui-baselines/`, and commit the images with the change.
+- A deliberate change to an approved screen: look at and commit what
+  `MABEL_DEMO_GAMES=ship-of-harkinian,doom MABEL_APPROVE_BASELINES=1 yarn ui:demo` writes (the games with baselines).
+- A changed size or threshold is worked out for every demo floor at every demo size before the commit (2027-01-01).
 
 ## Test if meaningful
 

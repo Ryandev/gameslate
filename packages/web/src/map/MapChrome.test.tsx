@@ -106,14 +106,14 @@ describe('the Render / Outline / Hybrid switch (MAP-211)', () => {
         expect(names).toEqual(['Render', 'Follow']);
     });
 
-    it('MAP-43: zoomed, the readout says it goes back to the whole map, and does', () => {
+    it('MAP-43: zoomed, the readout is a whole number, says it goes back to the whole map, and does', () => {
         const reset = vi.fn();
-        const ui = tools('render', { zoomPct: 250, onResetView: reset });
+        const ui = tools('render', { zoomPct: 278, onResetView: reset });
         const names = [...ui.container.querySelectorAll('button')].map(
             b => b.getAttribute('aria-label') ?? b.textContent,
         );
-        expect(names).toEqual(['2.5×: back to the whole map', 'Render', 'Follow']);
-        const readout = ui.button('2.5×');
+        expect(names).toEqual(['3×: back to the whole map', 'Render', 'Follow']);
+        const readout = ui.button('3×');
         expect(readout?.title).toMatch(/^Back to the whole map/);
         ui.click(readout);
         expect(reset).toHaveBeenCalledOnce();

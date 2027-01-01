@@ -8,6 +8,9 @@ import { CONTROL_SELECTOR, MARKER_SELECTOR, closestFromEvent } from './stageTarg
  */
 
 export const MIN_ZOOM = 1;
+/** As close as any floor goes, on any page (MAP-634). */
+export const MAX_ZOOM = 8;
+export const zoomWithin = (zoom: number): number => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom));
 /** Whether the whole map is shown: Follow, which pulls the map to the player, ends there. */
 export const isWholeMap = (zoom: number): boolean => zoom <= MIN_ZOOM + 0.001;
 /** A double-tap or double-click zooms in to this; on a map zoomed past TOGGLE_OUT_ABOVE, back to 1. */
@@ -45,7 +48,7 @@ export function onWheel(ctx: GestureCtx, e: WheelEvent): void {
     const env = ctx.env();
     if (closestFromEvent(e, OVERLAY_SELECTOR)) return;
     const from = env.camRef.current.zoom;
-    const to = Math.max(MIN_ZOOM, Math.min(env.maxZoom(), from * wheelZoomFactor(e)));
+    const to = zoomWithin(from * wheelZoomFactor(e));
     /* at a limit the wheel scrolls the page (the demo page's), rather than being held by the map */
     if (Math.abs(to - from) < 1e-6) return;
     e.preventDefault();

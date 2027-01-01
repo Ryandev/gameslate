@@ -1,16 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
-import { MIN_ZOOM, isWholeMap } from './mapZoomGestures.js';
+import { MIN_ZOOM, isWholeMap, zoomWithin } from './mapZoomGestures.js';
 import type { Camera } from './useMapGestures.js';
-import {
-    FOLLOW_ZOOM,
-    ZOOM_LEVELS,
-    levelAt,
-    nextLevel,
-    openingZoom,
-    zoomLevels,
-    type MapPoint,
-} from '../map/zoomPresets.js';
+import { FOLLOW_ZOOM, levelAt, nextLevel, openingZoom, type MapPoint } from '../map/zoomPresets.js';
 import { FIRST_HUD, sameHud, type HudState } from './hudState.js';
 import { GroundStandIn, groundDrawn } from './groundStandIn.js';
 import {
@@ -148,27 +140,16 @@ export class MapCamera {
             zoomPct: Math.round(c.zoom * 100),
             follow: c.follow,
             offMiddle: this.isOffMiddle(),
-            step: levelAt(this.levels(), c.zoom),
+            step: levelAt(c.zoom),
         };
         this.setHud(prev => (sameHud(prev, now) ? prev : now));
     };
-
-    private levels = (): readonly number[] => {
-        const { vpW, vpH } = this.geomRef.current;
-        return zoomLevels(Math.max(vpW, vpH));
-    };
-
-    /** The closest the floor shown zooms (MAP-634). */
-    maxZoom = (): number => Math.max(...this.levels());
-
-    private zoomWithin = (zoom: number): number =>
-        Math.max(MIN_ZOOM, Math.min(this.maxZoom(), zoom));
 
     /** Where the floor shown opens with the player on it, before they have chosen a level (MAP-633). */
     private openingLevel(): number {
         const pxPerUnit = this.geomRef.current.vpW / this.vbW;
         const roomPx = this.ordinaryRoom === null ? null : this.ordinaryRoom * pxPerUnit;
-        return openingZoom(this.levels(), roomPx);
+        return openingZoom(roomPx);
     }
 
     /** What Follow zooms to from the whole floor. */
@@ -186,11 +167,8 @@ export class MapCamera {
     cycleZoom = (): void => {
         this.recomputeStageGeometry();
         const c = this.camRef.current;
-        const levels = this.levels();
-        const next = nextLevel(levels, c.zoom);
-        const zoom = levels[next] ?? MIN_ZOOM;
-        /* as the list has it: a larger page than this one may stop short of it */
-        if (this.levelIsKept) this.chosenLevel.current = ZOOM_LEVELS[next] ?? MIN_ZOOM;
+        const zoom = nextLevel(c.zoom);
+        if (this.levelIsKept) this.chosenLevel.current = zoom;
         const toPlayer = c.follow || isWholeMap(c.zoom);
         const at = toPlayer && !isWholeMap(zoom) ? this.playerPoint() : null;
         this.takeView();
@@ -238,14 +216,15 @@ export class MapCamera {
         return c.follow || Math.hypot(c.panX - was.panX, c.panY - was.panY) <= OFF_MIDDLE_PX;
     }
 
-    /** The floor shown as it opens: at the level the player chose, else at `opening`, on the player with
+    /** The level the player chose, where it counts; null where they chose none. */
+    private keptLevel = (): number | null => (this.levelIsKept ? this.chosenLevel.current : null);
+
+    /** The floor shown as it opens: at `opening`, on the player with
      * Follow on (unless they turned it off); whole, or followed where Follow is to stay. */
     private showStart(followed: boolean, opening: number): void {
         const c = this.camRef.current;
-        const chosen = this.levelIsKept ? this.chosenLevel.current : null;
-        const start = this.zoomWithin(chosen ?? opening);
-        const zoom = followed && isWholeMap(start) ? this.followZoom() : start;
         const at = this.playerPoint();
+        const zoom = followed && isWholeMap(opening) ? this.followZoom() : opening;
         if (at && !isWholeMap(zoom)) {
             this.showPlayer(at, zoom, followed || this.followPress.current !== 'off');
         } else {
@@ -261,7 +240,7 @@ export class MapCamera {
     openPlace = (): void => {
         this.recomputeStageGeometry();
         this.resumedOn = null;
-        this.showStart(this.followsAsAsked(), MIN_ZOOM);
+        this.showStart(this.followsAsAsked(), this.keptLevel() ?? MIN_ZOOM);
     };
 
     /**
@@ -273,26 +252,30 @@ export class MapCamera {
         this.setOn ??= this.floor;
         if (!this.isAsOpened() && this.setOn === this.floor) return;
         const putBack = this.camRef.current.follow && this.resumedOn === this.floor;
-        const opening = this.playerPoint() ? this.openingLevel() : MIN_ZOOM;
-        this.showStart(this.followsAsAsked() || putBack, opening);
+        /* the game says where they are, and it isn't on this drawing: close up would show its middle */
+        const level = this.playerPoint() ? (this.keptLevel() ?? this.openingLevel()) : MIN_ZOOM;
+        this.showStart(this.followsAsAsked() || putBack, level);
+    };
+
+    /** Another floor is shown, picked by hand or walked onto (which then opens, `openFloor`): at the level
+     * the player chose, but for a spot somebody asked for on it. */
+    changeFloor = (): void => {
+        const isAskedFor = !this.opened && (this.setOn === null || this.setOn === this.floor);
+        const chosen = this.keptLevel();
+        if (isAskedFor) return;
+        const asOpened = this.isAsOpened();
+        if (chosen !== null) this.zoomAroundPoint(chosen);
+        if (chosen !== null || asOpened) this.noteOpened();
     };
 
     /** The page changed size, or a bar on it: a floor still as it opened, or as Follow set it, opens again
-     * on another page, and any other view keeps within what the floor zooms to (MAP-634). */
+     * on another page. */
     resize = (): void => {
         const own = this.isAsOpened();
         this.recomputeStageGeometry();
         const another = isAnotherPage(this.openedOn, this.geomRef.current);
         if (own && another && this.playerPoint()) this.openFloor();
-        else this.keepWithinFloor();
-    };
-
-    /** A zoom past what the floor shown goes to comes back to it. */
-    keepWithinFloor = (): void => {
-        const asOpened = this.isAsOpened();
-        if (this.camRef.current.zoom > this.maxZoom()) this.zoomAroundPoint(this.maxZoom());
-        if (asOpened) this.noteOpened();
-        this.syncHudState();
+        else this.syncHudState();
     };
 
     /** the pan the map may have at `zoom`; one lower than now takes it back toward the middle */
@@ -363,7 +346,7 @@ export class MapCamera {
     zoomAroundPoint = (nextZoomRaw: number, clientX?: number, clientY?: number): void => {
         const stage = this.stageElRef.current;
         const c = this.camRef.current;
-        const nextZoom = this.zoomWithin(nextZoomRaw);
+        const nextZoom = zoomWithin(nextZoomRaw);
         if (!stage) {
             c.zoom = nextZoom;
         } else {
@@ -388,6 +371,11 @@ export class MapCamera {
 
     /** The player has zoomed by hand (a pinch says so itself). */
     tookZoom = (): void => this.takeView();
+
+    /** The player has dragged the map; one that moved nothing (the whole map stays put) took nothing. */
+    tookDrag = (): void => {
+        if (!this.isAsOpened()) this.takeView();
+    };
 
     /** The player's press. */
     toggleFollow = (): void => {
@@ -433,7 +421,7 @@ export class MapCamera {
     /** Centre on a map point at exactly this zoom (within what the map zooms), lower or higher: the Map's
      * own, to keep the place over a change of floor (MAP-334). */
     centerOnMapPointAtZoom = (u: number, v: number, zoom: number): void => {
-        this.centerAt(u, v, this.zoomWithin(zoom));
+        this.centerAt(u, v, zoomWithin(zoom));
         this.noteOpened();
     };
 
@@ -516,14 +504,17 @@ export function useMapCamera(opts: {
         const measure = camera.resize;
         measure();
         const stage = stageElRef.current;
+        let settled: number | undefined;
         const onWinResize = () => {
             measure();
-            window.setTimeout(measure, RESIZE_SETTLE_MS);
+            window.clearTimeout(settled);
+            settled = window.setTimeout(measure, RESIZE_SETTLE_MS);
         };
         window.addEventListener('resize', onWinResize);
         window.addEventListener('orientationchange', onWinResize);
         const unwatch = stage ? watchBars(stage, measure) : null;
         return () => {
+            window.clearTimeout(settled);
             window.removeEventListener('resize', onWinResize);
             window.removeEventListener('orientationchange', onWinResize);
             unwatch?.();

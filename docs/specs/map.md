@@ -258,7 +258,10 @@
     maintainer, 2027-01-01: "Do we really want the zoom levels changing between maps loading?")_ Another
     game, or Mabel's page loaded again, forgets it. A zoom by hand, a drag and the zoom readout choose
     nothing: the next floor opens at the level chosen before. Pressing Follow ends a choice of 1 times.
-  - Another place's map and a shared floor open whole, and a tap there chooses nothing.
+  - A floor picked by hand is shown at it too, about the middle of the page. A spot another screen asks for
+    comes before it.
+  - Another place's map, a shared floor, and a floor of their own that the player has no spot on open whole;
+    on the first two a tap chooses nothing.
   - From a zoom made by hand, a tap goes to the next level closer, or to the whole map when none is; a
     level less than a tenth closer is passed over.
   - With Follow on, a tap zooms about the player and Follow stays on, but for the tap to the whole map,
@@ -1610,8 +1613,9 @@ Nothing is read from a game or a plugin.
   place is never faded over the new one, and the floors of two places are not compared at all.
 - **MAP-337** Once the fade is over, a kept place that is well outside what the new floor draws (its
   landmarks' extent, padded by a tenth of the drawing) moves to the middle of that extent, but not at
-  the opening zoom, where all of it is on the screen (MAP-583); before the
-  fade is over the view doesn't move to it.
+  the opening zoom, where all of it is on the screen (MAP-583), nor while the player is on the screen (a
+  floor opened on them, MAP-633), nor on a floor with no landmarks; before the fade is over the view
+  doesn't move to it.
 - **MAP-338** With the device set to reduce motion there is no fade and no old drawing held, but the
   place and zoom are kept as in MAP-333 and MAP-334 (the off-floor check of MAP-337 runs at once).
 - **MAP-339** Tilted or turned, a change of floor is as it was, with no fade and no kept place: the
@@ -2068,8 +2072,8 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
 - **MAP-633** Before the player has chosen a level (MAP-43), a floor opens at the first of the five where its
   ordinary room (the middle one of its rooms' shorter sides) is at least 40 px wide, or at the last where
   none is, centred on the player with Follow on. It opens whole where its rooms read already, where its
-  drawing names no rooms, or where the player has no spot on it (none sent, a shared floor, one painted
-  from an angle, past its edge). Its rooms are the cells its `exploredWhen` names, with any its
+  drawing names no rooms, or where the player has no spot on it (none sent, a shared floor, past its
+  edge, outside the picture of one painted from an angle). Its rooms are the cells its `exploredWhen` names, with any its
   `secretWhen` adds; a floor with cells in `secretWhen` alone names none. _(The maintainer, 2026-12-31:
   "metroid starts out way too far". Crateria on an iPad drew a room 22 px wide, on a phone 7 px.)_
   - Each floor and place the player comes onto opens anew, once its drawing is read and they have a spot on
@@ -2083,11 +2087,12 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
     theirs: the next floor has it on only if it opens close.
   - Once the player presses Follow off, floors open centred on them with Follow off, until they press it
     again, tap the zoom button on the whole map or open their own place again from another's (MAP-499).
-    Another game, or Mabel's page loaded again, forgets a press of Follow. A drag ends Follow for that floor
-    only.
-- **MAP-634** By hand (pinch, wheel, keys) a floor zooms as close as the last level: 8 times, or as close as
-  draws it 9,000 px long where that is less (an iPad on its side stops at about 7.8), but never under 6
-  times, which a TV has. A page turned on its side brings a closer zoom back to what the floor goes to there.
+    Another game, or Mabel's page loaded again, forgets a press of Follow. A drag ends Follow: the
+    next floor has it on only if it opens close.
+- **MAP-634** By hand (pinch, wheel, keys) a floor zooms as close as the last level, 8 times, on every screen: a
+  phone and an iPad either way up, a laptop and a TV. The readout is a whole number, so a level reached by the
+  button reads as it is, and a pinch between two as the nearer. _(The maintainer, 2027-01-01: "just use whole
+  numbers though, not 7.8x, just 8x".)_
 - **MAP-637** (#1409) A way out may name the floor it leads to, `opensFloor` (a floor id, optional): a floor of the place in
   `opensPlace`, or with none of the place the way out is on. A way out without it reads and draws as before.
 - **MAP-638** A floor that `opensFloor` names is looked up when the map is read, like `opensPlace` (MAP-491): one the

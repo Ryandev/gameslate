@@ -67,6 +67,7 @@ export function onMouseMove(ctx: GestureCtx, e: MouseEvent): void {
     const clamped = env.clampPan(c.zoom, c.panX + dx, c.panY + dy);
     c.panX = clamped.panX;
     c.panY = clamped.panY;
+    env.tookDrag();
     g.lastX = e.clientX;
     g.lastY = e.clientY;
     env.applyCameraDom();

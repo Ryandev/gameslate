@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DRAG_PAST_SHARE, EDGE_PX } from './mapRoom.js';
 import { updateMarker, type AnimationEnv, type LoopState } from './useMapAnimation.js';
-import { MapCamera } from './useMapCamera.js';
+import { renderHook } from '../testing/renderHook.js';
+import { MapCamera, useMapCamera } from './useMapCamera.js';
 
 /* A 424×324 stage with no bars showing a 400×300 viewBox: one viewBox unit is one stage pixel at
  * zoom 1, and the whole map has 12 px round it. */
@@ -216,5 +217,35 @@ describe('MapCamera', () => {
         free.cycleZoom();
         expect(inTheMiddle(free)[0]).toBeCloseTo(200);
         expect(free.camRef.current.follow).toBe(false);
+    });
+});
+
+describe('useMapCamera', () => {
+    it('measures again once a turned page has settled, and not after the Map has gone', () => {
+        vi.useFakeTimers();
+        try {
+            const measuredAfter = (gone: boolean) => {
+                const none = { current: null };
+                const hook = renderHook(() =>
+                    useMapCamera({
+                        stageElRef: none,
+                        viewportElRef: none,
+                        vbW: 400,
+                        vbH: 300,
+                        onResetAngles: () => undefined,
+                    }),
+                );
+                const { camera: shown } = hook.result.current;
+                window.dispatchEvent(new Event('resize'));
+                const measure = vi.fn();
+                shown.recomputeStageGeometry = measure;
+                if (gone) hook.unmount();
+                vi.advanceTimersByTime(1000);
+                return measure.mock.calls.length;
+            };
+            expect([measuredAfter(false), measuredAfter(true)]).toEqual([1, 0]);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

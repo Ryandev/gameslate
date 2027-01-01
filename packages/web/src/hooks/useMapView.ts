@@ -116,7 +116,7 @@ function useCameraRooms(
     camera.floor = o.activeLayer.id;
     camera.ordinaryRoom = ordinary;
     camera.playerPoint = () => (o.playerHere ? playerPointOn(view3d, o.positionRef.current) : null);
-    useEffect(() => camera.keepWithinFloor(), [camera, o.activeLayer.id]);
+    useEffect(() => camera.changeFloor(), [camera, o.activeLayer.id]);
 }
 
 /** The height the 3D view turns around: the mesh's centre once loaded, else the floor's middle. */

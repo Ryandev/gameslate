@@ -57,8 +57,8 @@ function Panel({ layer }: { layer: MapLayer }) {
         applyCameraDom: camera.applyCameraDom,
         syncHudState: camera.syncHudState,
         clampPan: camera.clampPan,
-        maxZoom: camera.maxZoom,
         tookZoom: camera.tookZoom,
+        tookDrag: camera.tookDrag,
         gesturesEnabledRef: { current: false },
         hasMeshRef: { current: false },
         recomputeStageGeometryRef: { current: camera.recomputeStageGeometry },
@@ -105,8 +105,8 @@ function runFollow() {
         stageElRef: stage,
         pinElRef: { current: document.createElement('div') },
         clampPan: camera.clampPan,
-        maxZoom: camera.maxZoom,
         tookZoom: camera.tookZoom,
+        tookDrag: camera.tookDrag,
         applyCameraDom: camera.applyCameraDom,
     } as unknown as AnimationEnv;
     const st = { smoothU: null, smoothV: null } as unknown as LoopState;

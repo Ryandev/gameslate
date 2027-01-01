@@ -126,6 +126,10 @@ describe('MAP-633: the Map opens close to the player', () => {
             'fetch',
             vi.fn((url: string) => {
                 if (url.includes('unsent')) return new Promise(() => undefined);
+                if (url.includes('late'))
+                    return new Promise(done => {
+                        sendLate = () => done(new Response(svg(WIDE)));
+                    });
                 return Promise.resolve(
                     url.includes('.svg')
                         ? new Response(
@@ -147,6 +151,7 @@ describe('MAP-633: the Map opens close to the player', () => {
         vi.restoreAllMocks();
     });
 
+    let sendLate: () => void = () => undefined;
     const positionRef: { current: Position3D | null } = { current: null };
     const element = ({ at, ...over }: Over) => {
         positionRef.current = at;
@@ -184,8 +189,20 @@ describe('MAP-633: the Map opens close to the player', () => {
                 r.rerender(element(next));
                 await settle();
             },
-            /** the zoom the tools say; 1 with no readout */
+            /** the zoom the tools say, a whole number; 1 with no readout */
             zoom: () => Number.parseFloat(readout()?.textContent ?? '1'),
+            drawnPx: () =>
+                Number.parseFloat(
+                    r.container.querySelector<HTMLElement>('.map-viewport')?.style.width ?? '',
+                ),
+            /** how far the spot at `u` of the drawing's 800 is from the middle of an iPad's page, in px */
+            offMiddle: (u: number) => {
+                const { left, width } =
+                    r.container.querySelector<HTMLElement>('.map-viewport')?.style ?? {};
+                const px =
+                    Number.parseFloat(left ?? '') + (u / 800) * Number.parseFloat(width ?? '');
+                return Math.abs(px - 1180 / 2);
+            },
             following: () => r.button('Follow')?.classList.contains('active') === true,
             whole: () => r.click(readout() ?? undefined),
             tap: () => r.click(r.container.querySelector<HTMLElement>('.map-zoom') ?? undefined),
@@ -348,14 +365,21 @@ describe('MAP-633: the Map opens close to the player', () => {
         expect([map.zoom(), map.following()]).toEqual([OPENS, false]);
     });
 
-    it('MAP-634: a page turned that zooms less far brings a closer view back to what it goes to', async () => {
-        await turnTo(390, 740);
+    it.each([
+        ['a phone', 390, 740],
+        ['a phone on its side', 844, 390],
+        ['an iPad', 820, 1180],
+        ['an iPad on its side', 1180, 820],
+        ['a laptop', 1440, 900],
+        ['a TV', 1920, 1080],
+    ])('MAP-634: on %s the last tap is 8 times, and says so', async (_, width, height) => {
+        await turnTo(width, height);
         const map = await open({ at: ON_WIDE });
-        drag(map.r.container);
-        expect(map.zoom()).toBe(8);
-        await turnTo(1400, 900);
-        /* 9,000 px over the 1,376 it is drawn whole */
-        expect([map.zoom(), map.step()]).toEqual([6.5, 'Zoom: step 5 of 5']);
+        map.whole();
+        const whole = map.drawnPx();
+        for (const _level of [2, 3, 5, 8]) map.tap();
+        expect(map.drawnPx() / whole).toBeCloseTo(8, 2);
+        expect([map.zoom(), map.step()]).toEqual([8, 'Zoom: step 5 of 5']);
     });
 
     it('Follow pressed on the whole of a wide floor goes as close as it opens', async () => {
@@ -365,6 +389,36 @@ describe('MAP-633: the Map opens close to the player', () => {
         map.r.click(map.r.button('Follow'));
         expect([map.zoom(), map.following()]).toEqual([opened, true]);
     });
+
+    it('a drag before the new floor’s drawing has come stays', async () => {
+        const mapConfig = { ...MAP, layers: [...MAP.layers, floor('late', [400, 410])] };
+        const map = await open({ at: ON_WIDE, mapConfig });
+        /* the view they arrive with was theirs on the floor before */
+        drag(map.r.container);
+        await map.go({ at: pos(408, 405, 88), mapConfig });
+        drag(map.r.container);
+        const dragged = map.offMiddle(408);
+        expect(dragged).toBeGreaterThan(50);
+        sendLate();
+        await settle();
+        expect(map.following()).toBe(false);
+        expect(map.offMiddle(408)).toBeCloseTo(dragged, 0);
+    });
+
+    it.each([false, true])(
+        'a floor picked by hand and dragged leaves the player’s own to open anew (that one dragged before: %s)',
+        async draggedBefore => {
+            const map = await open({ at: ON_WIDE });
+            if (draggedBefore) drag(map.r.container);
+            map.r.click(map.r.button('small'));
+            await settle();
+            drag(map.r.container);
+            map.r.click(map.r.button('wide'));
+            await settle();
+            expect([map.zoom(), map.following()]).toEqual([OPENS, true]);
+            expect(map.offMiddle(408)).toBeLessThan(2);
+        },
+    );
 
     it('a new place opens afresh, whatever the last one was left at', async () => {
         const map = await open({ at: ON_WIDE });
@@ -387,8 +441,10 @@ describe('MAP-633: the Map opens close to the player', () => {
     it('a spot the Map was opened to show stays shown', async () => {
         const target = { landmarkId: 'chest', label: 'Chest' };
         const map = await open({ at: ON_WIDE, spotlight: { target, seq: 1 } });
-        expect(map.zoom()).toBe(2.1);
         expect(map.following()).toBe(false);
+        const shown = map.drawnPx();
+        map.whole();
+        expect(shown / map.drawnPx()).toBeCloseTo(2.1, 2);
     });
 
     it('with no spot of the player’s on the floor it opens whole', async () => {
@@ -434,14 +490,14 @@ describe('MAP-633: the Map opens close to the player', () => {
             }
         });
 
-        it('is there before the new place’s drawing, and without the player’s spot', async () => {
+        it('is there before the new place’s drawing; a floor the player has no spot on is whole', async () => {
             const mapConfig = { ...MAP, layers: [floor('unsent', [100, 110])] };
             const map = await open({ at: ON_WIDE });
             map.tap();
             await map.go({ at: ON_SMALL, mapConfig, locationId: 'unsent' });
             expect(map.zoom()).toBe(3);
             await map.go({ at: pos(5000, 5, 88), locationId: 'not-placed' });
-            expect([map.zoom(), map.following()]).toEqual([3, false]);
+            expect([map.zoom(), map.following()]).toEqual([1, false]);
             await map.go({ at: ON_WIDE, locationId: 'not-placed' });
             expect([map.zoom(), map.following()]).toEqual([3, true]);
         });
@@ -522,6 +578,39 @@ describe('MAP-633: the Map opens close to the player', () => {
             expect(map.zoom()).toBe(3);
         });
 
+        it('a floor picked by hand is shown at it from a shared floor, a pinch and with Follow on too', async () => {
+            const shared = Object.assign({ ...floor('world', [900, 910]) }, { shared: true });
+            const mapConfig = { ...MAP, layers: [...MAP.layers, shared] };
+            const map = await open({ at: ON_WIDE, mapConfig });
+            map.tap();
+            const pick = async (name: string) => {
+                map.r.click(map.r.button(name));
+                await settle();
+                return map.zoom();
+            };
+            expect(await pick('world')).toBe(1);
+            expect(await pick('small')).toBe(3);
+            pinch(map.r.container, 100, 200);
+            expect(map.zoom()).toBe(6);
+            expect(await pick('mid')).toBe(3);
+            expect(await pick('wide')).toBe(3);
+            expect(map.following()).toBe(true);
+            pinch(map.r.container, 100, 200);
+            expect(await pick('small')).toBe(3);
+        });
+
+        it('MAP-337: a floor opened on the player stays on them once the fade is over', async () => {
+            const map = await open({ at: ON_WIDE });
+            map.tap();
+            map.r.click(map.r.button('Follow'));
+            /* its one pin is at 40, and they stand at 408 */
+            await map.go({ at: ON_MID });
+            expect(map.offMiddle(408)).toBeLessThan(2);
+            await act(() => new Promise<void>(done => setTimeout(done, 600)));
+            expect([map.zoom(), map.following()]).toEqual([3, false]);
+            expect(map.offMiddle(408)).toBeLessThan(2);
+        });
+
         it('is kept over a change of tab, and goes with its game', async () => {
             const followMemo = memo();
             const map = await open({ at: ON_WIDE, followMemo, gameId: 'one' });
@@ -536,25 +625,17 @@ describe('MAP-633: the Map opens close to the player', () => {
             expect([again.zoom(), again.following()]).toEqual([1, false]);
         });
 
-        it('the last one is the last on a page that stops short of it too', async () => {
-            await turnTo(1400, 900);
-            const map = await open({ at: ON_WIDE });
-            for (const _ of [3, 5, 8]) map.tap();
-            expect([map.zoom(), map.step()]).toEqual([6.5, 'Zoom: step 5 of 5']);
-            await turnTo(390, 740);
-            await map.go({ at: ON_SMALL, locationId: 'next' });
-            expect(map.zoom()).toBe(8);
-        });
-
         it('a spot another screen asks for comes before it, until the next floor', async () => {
             const followMemo = memo();
             const target = { landmarkId: 'chest', label: 'Chest' };
             const spotlight = { target, seq: 1 };
             followMemo.level.current = 1;
             const map = await open({ at: ON_WIDE, followMemo, spotlight });
-            expect([map.zoom(), map.following()]).toEqual([2.1, false]);
+            expect(map.following()).toBe(false);
+            const shown = map.drawnPx();
             await map.go({ at: ON_MID, followMemo, spotlight });
             expect(map.zoom()).toBe(1);
+            expect(shown / map.drawnPx()).toBeCloseTo(2.1, 2);
         });
     });
 

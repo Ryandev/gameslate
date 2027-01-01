@@ -133,7 +133,7 @@ function ViewModeButtons(props: CameraToolsProps) {
  * The zoom button stands apart (MapZoomButton): with it, a phone's row would be two (MAP-44).
  */
 export function CameraTools(props: CameraToolsProps) {
-    const zoomText = `${Math.round(props.zoomPct / 10) / 10}×`;
+    const zoomText = `${Math.round(props.zoomPct / 100)}×`;
     return (
         <div className="panel-tools">
             {/* first in the row, which is held at its right end: one that came last would push the

@@ -2,7 +2,7 @@
 /*
  * Offline check of how close the Map opens and of its zoom button (docs/specs/map.md, MAP-43,
  * MAP-44, MAP-633): the real MapPanel over made-up floors in the real built CSS, on an iPad, on phones
- * both ways up and on a TV, in Chromium and WebKit. A wide floor of small rooms opens on the player
+ * both ways up, on a laptop and on a TV, in Chromium and WebKit. A wide floor of small rooms opens on the player
  * with a room large enough to read, and one press shows the whole of it; a floor of three large
  * rooms opens whole. The zoom button goes through the same five levels on each and round to the whole
  * again, by tap and by key, and the level tapped is there on the next floor; a page turned on its side opens again; it is a fingertip large and over nothing else in the bars.
@@ -26,6 +26,7 @@ const SIZES = [
     { name: 'phone', width: 390, height: 844 },
     { name: 'small phone', width: 340, height: 700 },
     { name: 'phone on its side', width: 844, height: 390 },
+    { name: 'laptop', width: 1440, height: 900 },
     { name: 'TV', width: 1920, height: 1080 },
 ];
 /* held one way, then the other */
@@ -41,8 +42,6 @@ const MID_ORDINARY = 24;
 const NARROW = [500, 535, 545, 560];
 /* as packages/web/src/map/zoomPresets.ts has it */
 const ROOM_READS_AT_PX = 40;
-const MAX_DRAWN_PX = 9000;
-const ALWAYS_ALLOWED = 6;
 const LEVELS = [1, 2, 3, 5, 8];
 /* what Follow zooms to on a floor that opens whole */
 const FOLLOWED = 2;
@@ -113,10 +112,6 @@ function checkButton(seen, at, need) {
 
 const longSide = ({ map }) => Math.max(map.width, map.height);
 
-/** The five levels on this page, by the whole floor's length there (MAP-43, MAP-634). */
-const levelsOn = wholePx =>
-    LEVELS.map(level => Math.min(level, Math.max(ALWAYS_ALLOWED, MAX_DRAWN_PX / wholePx)));
-
 /** Taps (or Enter, the keyboard's way) from the whole floor round to it again. */
 async function checkCycle(page, at, need) {
     await page.getByRole('button', { name: /back to the whole map/ }).click();
@@ -126,8 +121,7 @@ async function checkCycle(page, at, need) {
         `MAP-633: ${at}: one press did not show the whole floor`,
     );
     checkButton(whole, `${at}, whole`, need);
-    const levels = levelsOn(longSide(whole));
-    for (let step = 2; step <= levels.length; step++) {
+    for (let step = 2; step <= LEVELS.length; step++) {
         if (step % 2 === 0) await page.locator('.map-zoom').click();
         else {
             await page.locator('.map-zoom').focus();
@@ -138,8 +132,8 @@ async function checkCycle(page, at, need) {
         await picture(page, `${at.replace(/[ ,]+/g, '-')}-step${step}`);
         need(
             now.button?.lit === step &&
-                Math.abs(longSide(now) / longSide(whole) - levels[step - 1]) < 0.02,
-            `MAP-43: ${at}: tap ${step - 1} drew the map ${longSide(now) / longSide(whole)} times the whole, not ${levels[step - 1]}, "${now.button?.says}"`,
+                Math.abs(longSide(now) / longSide(whole) - LEVELS[step - 1]) < 0.02,
+            `MAP-43: ${at}: tap ${step - 1} drew the map ${longSide(now) / longSide(whole)} times the whole, not ${LEVELS[step - 1]}, "${now.button?.says}"`,
         );
         need(
             now.following && offMiddle(now) < NEAR_PX,
@@ -282,7 +276,7 @@ async function checkOptions(browser, built, at, need) {
 }
 
 /** The page turned on its side and back: a floor nobody has touched opens again at each shape, and one
- * the player brought closer is drawn no larger than that page's floor goes (MAP-633, MAP-634). */
+ * the player brought to the last level is at 8 times there too (MAP-633, MAP-634). */
 async function checkTurned(page, viewport, at, need) {
     const roomPx = seen => (seen.map.width / WIDE.mapConfig.viewBox[0]) * ORDINARY;
     const turnTo = async ({ width, height }) => {
@@ -302,14 +296,15 @@ async function checkTurned(page, viewport, at, need) {
         Math.abs(back.map.width - first.map.width) < 2,
         `MAP-633: ${at}: turned and back, the map went from ${first.map.width} to ${back.map.width} px wide`,
     );
-    while ((await page.evaluate(look)).button.lit < LEVELS.length)
-        await page.locator('.map-zoom').click();
+    /* at least one tap: a phone opens at the last level by itself, which is not the player's choice */
+    do await page.locator('.map-zoom').click();
+    while ((await page.evaluate(look)).button.lit < LEVELS.length);
     const close = await turnTo(onItsSide);
     await page.getByRole('button', { name: /back to the whole map/ }).click();
     const whole = longSide(await page.evaluate(look));
     need(
-        longSide(close) <= Math.max(MAX_DRAWN_PX, whole * ALWAYS_ALLOWED) + 1,
-        `MAP-634: ${at}: turned at the last level, the map is drawn ${longSide(close).toFixed(0)} px long`,
+        Math.abs(longSide(close) / whole - LEVELS.at(-1)) < 0.02,
+        `MAP-634: ${at}: turned at the last level, the map is ${longSide(close) / whole} times the whole`,
     );
 }
 
@@ -387,7 +382,7 @@ async function main() {
         process.exit(1);
     }
     console.log(
-        `ui-check-map-opening: ${engines.map(([e]) => e).join(' and ')}, a wide floor opens on the player's room, a small one whole, and the zoom button goes round its five levels at ${SIZES.length} sizes (MAP-43, MAP-633)`,
+        `ui-check-map-opening: ${engines.map(([e]) => e).join(' and ')}, a wide floor opens on the player's room, a small one whole, and the zoom button goes round its five levels at ${SIZES.length} sizes (MAP-43, MAP-633, MAP-634)`,
     );
 }
 
