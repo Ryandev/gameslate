@@ -3,6 +3,17 @@
 [![CI](https://github.com/mabelguide/mabelguide-{{id}}/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mabelguide/mabelguide-{{id}}/actions/workflows/ci.yml?query=branch%3Amain) [![Release](https://github.com/mabelguide/mabelguide-{{id}}/actions/workflows/release.yml/badge.svg)](https://github.com/mabelguide/mabelguide-{{id}}/actions/workflows/release.yml) [![Audit](https://github.com/mabelguide/mabelguide-{{id}}/actions/workflows/audit.yml/badge.svg?branch=main)](https://github.com/mabelguide/mabelguide-{{id}}/actions/workflows/audit.yml?query=branch%3Amain)
 A [Mabel](https://www.npmjs.com/package/@mabelguide/sdk) plugin for {{name}}.
 
+## Add it to Mabel
+
+Scan this code with Mabel (Settings → Plugins → Scan a QR code), or type its address there. The code is
+only this repository's address, `{{repository}}`: Mabel finds the latest release
+from it and keeps the plugin up to date. A phone's own camera opens this page.
+
+![QR code of this repository's address](docs/qr.svg)
+
+`yarn qr` draws it again from the `repository` field of `package.json` (which must be exactly
+`https://github.com/<owner>/<repo>`); `yarn run check` fails when the picture is not that address's code.
+
 ```bash
 yarn install     # `init` made this a git repository with its files staged and the hook on;
                  # in a fresh clone, install points git at .githooks: a commit runs the check
