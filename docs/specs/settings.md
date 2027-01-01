@@ -1296,6 +1296,20 @@ core: an older core carries older pins, and moving a PC to an older core is the 
   list, Settings and a Mabel update's ask. An image turned into a program waits, whatever its name, on every
   system. _(the maintainer, 2027-01-01, #1434: "a plugin just asks to
   read folders + files, thats the permissions")_
+- **SETTINGS-907** A plugin's own page says what Settings → Updates (UPDATES-45) draws for it (#1316, drawn 2027-01-01): a
+  plugin whose last check failed is "Not checked" in the list and on its page, with the sentence of the failure in
+  the warning colour ("Mabel couldn't reach the plugin's page.", "The page no longer holds this plugin.", "Mabel
+  couldn't read what the plugin's page holds.": the PC's sentences, never the plugin's or a server's text); a
+  waiting update reads "Version 1.3.0 is available." with **Update** (the drawing said "Update now"; the lead kept "Update", 2027-01-01; **Allow and update** when it wants more,
+  "Version 1.3.0 is available, wants:").
+- **SETTINGS-908** **One offer, one button, one question** on a plugin's page (the lead, 2027-01-01): a waiting
+  update and the core's newer pin of the same plugin are one offer, the newer of the two (the link's on a tie),
+  never "Update available" over "Update to" with two buttons and its question listed twice. It reads "Version X is
+  available." (", wants:" and the question once, with **Allow and update**, when it asks for something new). With the
+  Updates switch on and nothing new asked, a line says what is true: "X installs by itself within a day.", and while
+  its game runs "X installs by itself once you stop playing."; **Update** stays, the quiet way to have it at once
+  (PLUGINS-101). With the switch off there is no such line (the PC sends `automatic` false, PLUGINS-110), only the
+  button. "Installs itself shortly." is gone: it was said for the day's wait.
 - **SETTINGS-906** An Allow to read a game holds a build id and no kind, so it never outlives either. When
   another version of a plugin is installed, by any road (its link, a pin, a zip, "Update now", or by itself), the
   Allows it holds for build ids the new version no longer lists, or lists as another kind (a program or an
@@ -1355,7 +1369,7 @@ no sub-pages" (`docs/game-skins.md`).
   tabs (SHELL-01 to 06, unchanged).
 - **SETTINGS-157** Settings opens at a list of its pages, one row each, in four groups: This
   device (Spoilers, Chat AI, then the Keep the screen awake switch, SETTINGS-553), Your PC (Connection, Plugins, Share with another
-  device, Updates in the tester's build only, UPDATES-08), Help (Help, SETTINGS-846, How to read Mabel, Storage, Report a problem, About: SETTINGS-410, 820)
+  device, Updates whenever the PC answers, UPDATES-40), Help (Help, SETTINGS-846, How to read Mabel, Storage, Report a problem, About: SETTINGS-410, 820)
   and Danger zone (Factory reset, Uninstall Mabel). A row says a state or a count in a word beside the
   title (Connected, Offline, Awake, Limit needed, a number of plugins). A page is shown alone,
   under breadcrumbs: Settings, then the page's title. The step Settings returns to the list.
@@ -1367,7 +1381,7 @@ no sub-pages" (`docs/game-skins.md`).
   leaving Settings takes the address off. The address is read against the closed list of pages:
   anything else (an unknown page, a path, markup) opens the list, and is never used to build a
   path or HTML; the exceptions are a plugin's own page under Plugins (SETTINGS-313) and
-  Share's two, `#settings/share/add` and `#settings/share/help` (PAIRING-141, SETTINGS-846), and Help's question `#settings/help/set-up` (SETTINGS-901), from closed lists too. A page that is not there (Updates outside the tester's build) opens the list and the
+  Share's two, `#settings/share/add` and `#settings/share/help` (PAIRING-141, SETTINGS-846), and Help's question `#settings/help/set-up` (SETTINGS-901), from closed lists too. A page that is not there (Updates, before the PC has answered) opens the list and the
   address says so. Back and Forward follow the address: a Settings address opens Settings at
   that page, an empty one (a Settings address going to none: Back out of Settings) closes it, and any other
   (a pairing link's, which its own reader takes) leaves Settings, and the page it is on, as it is.
@@ -1889,7 +1903,7 @@ still reachable (the table in the commit that built this).
   read (SETTINGS-90).
 - **SETTINGS-312** A plugin's state is one of these words after a mark, the first that holds: "Update
   wants a new permission" (waiting on you, the only amber), "Update ready", "Needs an update", "Not
-  tested with this version", "Couldn't check for updates", "Built in", "Up to date". A plain zip,
+  tested with this version", "Not checked" (its last update check failed; SETTINGS-907), "Built in", "Up to date". A plain zip,
   which gets no update checks, says "No updates: added from a zip" and never "Up to date".
 - **SETTINGS-313** Each plugin page has its own address, `#settings/plugins/<id>`, and its
   credits `#settings/plugins/<id>/credits`. The id is matched against the plugins the PC lists and

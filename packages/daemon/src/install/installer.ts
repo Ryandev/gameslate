@@ -147,7 +147,8 @@ export class PluginInstaller {
             return !entry && this.isKeptDir(dir) ? this.keptInfo(id, dir) : null;
         if (!entry) return this.keptInfo(id, dir);
         const pending = entry.pending;
-        const automatic = this.installsItself(entry);
+        /* with the switch off it installs nothing by itself (PLUGINS-110), so the card says nothing of it (SETTINGS-908) */
+        const automatic = this.installsItself(entry) && this.updatesAllowed();
         return {
             url: entry.url,
             updates: entry.kind === 'manifest',

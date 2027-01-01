@@ -366,7 +366,7 @@ describe('SETTINGS-316: the old card is still all there, on the plugin page', ()
 
     it('has the update review, with what it wants, and sends only that version', () => {
         const r = open();
-        expect(r.text()).toContain('Update available: 0.2.0');
+        expect(r.text()).toContain('Version 0.2.0 is available, wants:');
         expect(r.text()).toContain('Read more files');
         r.click(r.button('Allow and update'));
         expect(r.api.update).toHaveBeenCalledWith('idtech1', SHA, []);

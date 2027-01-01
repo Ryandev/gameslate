@@ -35,7 +35,7 @@ export const InstalledInfoSchema = z.object({
             sha256: Sha256Schema,
             /** permissions it asks for that this version doesn't have: it waits for consent */
             wants: z.array(PluginPermissionSchema),
-            /** it installs itself (auto-update on, nothing new asked, not failed before) */
+            /** it installs itself (auto-update on, nothing new asked, not failed before, and the Updates switch on) */
             automatic: z.boolean(),
             /** it will install itself once no game from this plugin is running */
             waitingForGame: z.boolean(),

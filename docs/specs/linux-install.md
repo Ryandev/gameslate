@@ -552,9 +552,19 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
 - **LINUXINSTALL-70** The installer puts the two units in place with the same care as
   `mabel.service` (LINUXINSTALL-33), and enables them once the new Mabel has answered. If that fails the
   install stands, and it says that this PC won't update itself. The uninstall commands take them away.
-- _LINUXINSTALL-71 (not built: the page, #1316) Settings → Updates on Linux shows LINUXINSTALL-74's answer in the
-  core's words: an update that waits for a game says it installs once the player stops playing, and a request that
-  wasn't picked up says "The updater on this PC didn't start". (the lead, 2027-01-01)_
+- **LINUXINSTALL-71** Settings → Updates on Linux (UPDATES-40 to 47) words `linux.result` and `linux.request`
+  with `status`, in the core's words, nothing shown that a download said:
+  - `request` `after-game` with the switch on (also the minute after a game): "Mabel 2.7.0 installs once you stop
+    playing." No notes, no Install. `waiting`: "Asking the updater…" (beside a greyed Install with the switch off).
+    `not-picked-up`: "The updater didn't start." and Try again.
+  - `working`: "Mabel 2.7.0 is installing. This page comes back by itself." (`checking`: "Checking…").
+    `game-running` and `failed` with `no-answer`, switch on: the installs-once sentence. `switched-off`: with the
+    switch off "Mabel 2.7.0 is available." and Install. `held`: "Mabel 2.7.0 didn't start, so 2.6.0 was put back. It
+    won't install by itself again." `put-back`: "Mabel 2.7.0 didn't install. You still have 2.6.0." (`interrupted`:
+    "Mabel 2.7.0 didn't finish installing. You still have 2.6.0."), each with Try again; `half-installed`: "Mabel
+    2.7.0 only installed in part. Run the install line again to repair it." with Copy. `refused`, `failed`, `off`: one
+    sentence each; `installed` for the version that runs is "Up to date." with its notes (LINUXINSTALL-75).
+  - No Windows words: `update\state.json` and "its window says why" are never said. (the lead, 2027-01-01)
 - **LINUXINSTALL-74** On an install that updates itself (it has the version record of LINUXINSTALL-69
   and `mabel-update.path`), `GET /api/updates` answers as on Windows, and adds `linux`. Any other Linux
   install answers that it has no updater.

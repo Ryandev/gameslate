@@ -1,22 +1,25 @@
-/* Settings → Updates, in the tester's build only (docs/specs/updates.md, UPDATES-08..19): the
- * switch, the versions the PC and this page run, the last check, and Check now, Install now and
- * the yes to new plugin permissions. The release notes are plain text. */
-import { useCallback, useEffect, useState } from 'react';
+/* Settings → Updates (docs/specs/updates.md, UPDATES-40 to 47): one switch, Mabel's part, the plugins' part,
+ * when it last looked and Check now. The release notes are plain text. */
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { z } from 'zod';
 import {
     UpdatesResponseSchema,
     guard,
     type EmptyBodySchema,
     type PluginAsk,
+    type PluginView,
     type UpdateAcceptBodySchema,
-    type UpdateStatus,
     type UpdateSwitchBodySchema,
-    type UpdaterView,
     type UpdatesResponse,
 } from '@mabelguide/sdk';
-import { isWarning, statusWords, updatesUsable } from '../connection/updates.js';
+import { usePcOs } from '../hooks/usePcOs.js';
 import { CORE_VERSION } from '../connection/version.js';
+import { mabelPart, installLineOf, type Sentence } from '../connection/updates-mabel.js';
+import { pluginsPart } from '../connection/updates-plugins.js';
+import { hashOfPluginPlace } from '../settings/plugin-hash.js';
+import { CopyButton } from './CopyButton.js';
 import { OptionToggle } from './PanelChrome.js';
+import { InstalledRow } from './PluginRows.js';
 import { UNPAIRED_NOTE } from './pairing-notes.js';
 
 export type UpdateAction =
@@ -24,11 +27,15 @@ export type UpdateAction =
     | { route: 'check' | 'install'; body: z.infer<typeof EmptyBodySchema> }
     | { route: 'accept'; body: z.infer<typeof UpdateAcceptBodySchema> };
 
-/* while a check runs, the PC is asked again this often */
-const CHECKING_POLL_MS = 2000;
-export const UNREACHED = "The PC's update status couldn't be read.";
+/* while a check runs or an update installs, the PC is asked again this often (UPDATES-46) */
+export const UPDATES_POLL_MS = 2000;
+export const UNREACHED = "Mabel's update status couldn't be read.";
 
-/** The PC's updater, null until it answers; `act` sends a change and takes the answer. */
+const isRunning = (data: UpdatesResponse | null): boolean =>
+    data !== null && data.updater && mabelPart(data).working;
+
+/** The PC's updater, null until it answers; `act` sends a change and takes the answer. An answer older
+ * than one already taken is dropped, whichever request it belongs to (UPDATES-46). */
 export function useUpdates(enabled = true): {
     data: UpdatesResponse | null;
     error: string | null;
@@ -36,40 +43,56 @@ export function useUpdates(enabled = true): {
 } {
     const [data, setData] = useState<UpdatesResponse | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const take = useCallback(async (r: Response) => {
+    const issued = useRef(0);
+    const taken = useRef(0);
+    const take = useCallback(async (seq: number, r: Response) => {
         guard(r.ok, `HTTP ${r.status}`);
-        setData(UpdatesResponseSchema.parse(await r.json()));
+        const next = UpdatesResponseSchema.parse(await r.json());
+        if (seq < taken.current) return;
+        taken.current = seq;
+        setData(next);
         setError(null);
     }, []);
     const fail = useCallback((e: unknown) => {
         console.warn('[updates]', e);
         setError(UNREACHED);
     }, []);
-    const checking = data?.updater === true && data.status.kind === 'checking';
+    const running = isRunning(data);
     useEffect(() => {
         if (!enabled) return undefined;
         let stopped = false;
-        const read = () =>
-            fetch('/api/updates', { cache: 'no-store' })
-                .then(r => (stopped ? undefined : take(r)))
+        const read = () => {
+            issued.current += 1;
+            const seq = issued.current;
+            return fetch('/api/updates', { cache: 'no-store' })
+                .then(r => (stopped ? undefined : take(seq, r)))
                 .catch((e: unknown) => {
                     if (!stopped) fail(e);
                 });
+        };
+        /* read() ends in its own catch, which says so (fail), so nothing is left to wait for */
         void read();
-        const timer = checking ? setInterval(() => void read(), CHECKING_POLL_MS) : undefined;
+        const again = () => {
+            /* read() ends in its own catch, which says so (fail) */
+            void read();
+        };
+        const timer = running ? setInterval(again, UPDATES_POLL_MS) : undefined;
         return () => {
             stopped = true;
             clearInterval(timer);
         };
-    }, [enabled, checking, take, fail]);
+    }, [enabled, running, take, fail]);
     const act = useCallback(
         (action: UpdateAction) => {
+            issued.current += 1;
+            const seq = issued.current;
+            /* the chain below ends in fail, which says so */
             void fetch(`/api/updates/${action.route}`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(action.body),
             })
-                .then(take)
+                .then(r => take(seq, r))
                 .catch(fail);
         },
         [take, fail],
@@ -89,76 +112,168 @@ export function UpdatesUnread(props: { error: string }) {
     );
 }
 
+const Lines = (props: { sentences: readonly Sentence[] }) => (
+    <>
+        {props.sentences.map(s => (
+            <p key={s.text} className={s.warn ? 'update-warning' : undefined}>
+                {s.text}
+            </p>
+        ))}
+    </>
+);
+
+/* the switch as the PC says it: Mabel's own where it has one, else the plugins' */
+function switchOf(data: UpdatesResponse): boolean | null {
+    if (!data.updater) return data.plugins.on;
+    const { status } = data;
+    return status.kind === 'no-key' || status.kind === 'state-unreadable'
+        ? data.plugins.on
+        : data.on;
+}
+
 export function UpdatesSection(props: {
-    view: UpdaterView;
+    data: UpdatesResponse;
     error: string | null;
     act: (action: UpdateAction) => void;
     /** the PC or a paired device (PAIRING-16); undefined while the PC hasn't said */
     mayChange: boolean | undefined;
+    /** the plugins the PC lists: their rows and counts (UPDATES-45) */
+    plugins: readonly PluginView[] | undefined;
 }) {
-    const { view, act } = props;
+    const { data, act } = props;
     const mayChange = props.mayChange === true;
-    const status = view.status;
-    const usable = updatesUsable(status);
-    const staged = view.staged;
-    const stagedLine = staged && status.kind !== 'ready' && status.kind !== 'install-failed';
-    /* the notes of what the status names, else of the build waiting (UPDATES-08) */
-    const notes = 'notes' in status ? status : stagedLine ? staged : null;
+    const on = switchOf(data);
+    const mabel = data.updater ? mabelPart(data) : null;
+    const plugins = pluginsPart(data.plugins, on === true, props.plugins);
+    const lastCheckAt = Math.max(
+        data.updater ? (data.lastCheckAt ?? 0) : 0,
+        data.plugins.lastCheckAt ?? 0,
+    );
     return (
         <div className="settings-section updates-section">
             {props.mayChange === false && <p className="plugin-job-note">{UNPAIRED_NOTE}</p>}
-            {usable && (
-                <OptionToggle
-                    label="Check for updates and install them"
-                    disabled={!mayChange}
-                    checked={view.on}
-                    onToggle={() => act({ route: 'switch', body: { on: !view.on } })}
-                />
-            )}
+            <OptionToggle
+                label="Keep Mabel up to date"
+                disabled={!mayChange || on === null}
+                checked={on === true}
+                onToggle={() => act({ route: 'switch', body: { on: on !== true } })}
+            />
             {/* text sits on a dark plate, never on the gold page */}
             <div className="settings-plate update-lines">
-                <p>
-                    This PC runs Mabel {view.installed}; this page runs {CORE_VERSION}.
-                </p>
-                <p className={isWarning(status) ? 'update-warning' : undefined}>
-                    {statusWords(status)}
-                </p>
-                {stagedLine && (
-                    <p>Mabel {staged.version} is ready and installs at the next start.</p>
+                {data.updater ? (
+                    <MabelLines data={data} mayChange={mayChange} act={act} />
+                ) : (
+                    <NoUpdater />
                 )}
-                {props.error && <p className="update-warning">{props.error}</p>}
-                {status.kind !== 'state-unreadable' && (
-                    <p className="update-last">
-                        {view.lastCheckAt === null
-                            ? 'Never checked.'
-                            : `Last checked ${when(view.lastCheckAt)}.`}
+                {on === null && (
+                    <p className="update-warning">
+                        Whether plugins update by themselves can't be read.
                     </p>
                 )}
+                {plugins.shown && (
+                    <>
+                        <h3 className="update-heading">Plugins</h3>
+                        <Lines sentences={plugins.sentences} />
+                        <ul className="settings-list update-plugin-rows">
+                            {plugins.rows.map(row => (
+                                <InstalledRow
+                                    key={row.plugin.id}
+                                    plugin={row.plugin}
+                                    playing={false}
+                                    state={{ word: row.word, waiting: true }}
+                                    onGo={place => {
+                                        window.location.hash = hashOfPluginPlace(place);
+                                    }}
+                                />
+                            ))}
+                        </ul>
+                    </>
+                )}
+                {props.error && <p className="update-warning">{props.error}</p>}
+                <LastChecked at={lastCheckAt} updater={data.updater} />
             </div>
-            <AsksAndNotes status={status} notes={notes} />
-            {usable && mayChange && <UpdateButtons status={status} act={act} />}
+            {mayChange && (
+                <div className="qr-actions-row">
+                    <button
+                        type="button"
+                        className="tool-btn"
+                        disabled={mabel?.working === true}
+                        onClick={() => act({ route: 'check', body: {} })}
+                    >
+                        Check now
+                    </button>
+                </div>
+            )}
         </div>
     );
 }
 
-/* what the release's plugins ask for, and what changed, on their own plate */
-function AsksAndNotes(props: {
-    status: UpdateStatus;
-    notes: { version: string; notes: string } | null;
-}) {
-    const { status, notes } = props;
-    if (status.kind !== 'needs-yes' && !notes) return null;
+function LastChecked(props: { at: number; updater: boolean }) {
+    if (props.at > 0) return <p className="update-last">Last checked {when(props.at)}.</p>;
+    /* with an updater its own sentence says "Not checked yet." */
+    return props.updater ? null : <p className="update-last">Not checked yet.</p>;
+}
+
+/* without an updater of its own: the plugins alone, and on Linux the line that updates Mabel */
+function NoUpdater() {
+    const pc = usePcOs(true);
+    if (pc?.pcOs !== 'other') return null;
     return (
-        <div className="settings-plate update-lines">
-            {status.kind === 'needs-yes' && <PluginAsks plugins={status.plugins} />}
-            {notes && (
+        <>
+            <p>Run the install line to update Mabel.</p>
+            <CopyButton text={installLineOf(CORE_VERSION)} className="update-copy" />
+        </>
+    );
+}
+
+function MabelLines(props: {
+    data: Extract<UpdatesResponse, { updater: true }>;
+    mayChange: boolean;
+    act: (action: UpdateAction) => void;
+}) {
+    const { data, act } = props;
+    const part = mabelPart(data);
+    const { primary } = part;
+    return (
+        <>
+            <p>Mabel {data.installed}</p>
+            <Lines sentences={part.sentences} />
+            {part.asks.length > 0 && <PluginAsks plugins={part.asks} />}
+            {part.notes && (
                 <div className="update-notes">
-                    <span>What changed in {notes.version}</span>
+                    <span>What's new in {part.notes.version}</span>
                     {/* plain text from the signed release, never markup (UPDATES-19) */}
-                    <p>{notes.notes}</p>
+                    <ul>
+                        {part.notes.items.map(item => (
+                            <li key={item}>{item}</li>
+                        ))}
+                    </ul>
                 </div>
             )}
-        </div>
+            {primary && props.mayChange && (
+                <div className="update-primary">
+                    <button
+                        type="button"
+                        className="tool-btn update-install"
+                        disabled={primary.disabled}
+                        onClick={() =>
+                            act(
+                                primary.route === 'accept' && primary.manifestSha256 !== undefined
+                                    ? {
+                                          route: 'accept',
+                                          body: { manifestSha256: primary.manifestSha256 },
+                                      }
+                                    : { route: 'install', body: {} },
+                            )
+                        }
+                    >
+                        {primary.label}
+                    </button>
+                    {primary.beside && <span className="update-beside">{primary.beside}</span>}
+                </div>
+            )}
+            {part.copyLine && <CopyButton text={part.copyLine} className="update-copy" />}
+        </>
     );
 }
 
@@ -181,44 +296,5 @@ function PluginAsks(props: { plugins: readonly PluginAsk[] }) {
                 </li>
             ))}
         </ul>
-    );
-}
-
-function UpdateButtons(props: { status: UpdateStatus; act: (action: UpdateAction) => void }) {
-    const { status, act } = props;
-    if (status.kind === 'needs-yes')
-        return (
-            <div className="qr-actions-row">
-                <button
-                    type="button"
-                    className="tool-btn"
-                    onClick={() =>
-                        act({ route: 'accept', body: { manifestSha256: status.manifestSha256 } })
-                    }
-                >
-                    Allow and install
-                </button>
-            </div>
-        );
-    const busy = status.kind === 'checking';
-    return (
-        <div className="qr-actions-row">
-            <button
-                type="button"
-                className="tool-btn"
-                disabled={busy}
-                onClick={() => act({ route: 'check', body: {} })}
-            >
-                Check now
-            </button>
-            <button
-                type="button"
-                className="tool-btn"
-                disabled={busy}
-                onClick={() => act({ route: 'install', body: {} })}
-            >
-                Install now
-            </button>
-        </div>
     );
 }
