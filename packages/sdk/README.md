@@ -445,8 +445,8 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   out from the features, never typed in: `supportStars(file)` returns the stars, the percent, the
   features not yet `yes` by name and what is not in the game with its reason, and
   `supportStarsText` is the popup's words (Map 50, Items 15, Missions 15, Manual 15, Chat 5; 5 stars
-  only with a `playthrough: { date }` on record, else 4.5; the weights and cut-offs are constants
-  in `support-stars.ts`). The README's generated block carries the stars line. It adds what was tested (version, system, what it runs in, how, by `human` or `AI`), the name
+  only with a `playthrough: { date }` on record, else 4.5; half a star for
+  every whole 10%, rounded down; the weights and the step are constants in `support-stars.ts`). The README's generated block carries the stars line. It adds what was tested (version, system, what it runs in, how, by `human` or `AI`), the name
   to show, official links (https only, never a game or archive file) and an empty `pictures` field.
   `mabel-plugin support` reads the file when there is one, else the README's YAML, says which
   it read, and keeps the README's generated block in step. `mabel-plugin move-support
