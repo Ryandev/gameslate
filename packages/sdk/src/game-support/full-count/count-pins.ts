@@ -100,7 +100,7 @@ export function countPins({ catalogue, built }: FullCountInput): FoundCounts {
         'map.tapExit': tally(
             ofKind('exit'),
             where,
-            p => (p.pin.opensPlace ?? p.pin.area ?? p.pin.backTo) !== undefined,
+            p => (p.pin.opensPlace ?? p.pin.opensFloor ?? p.pin.area ?? p.pin.backTo) !== undefined,
         ),
         'map.pinGroups': tally(
             spots,

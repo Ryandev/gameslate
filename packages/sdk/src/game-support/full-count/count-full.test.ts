@@ -36,7 +36,7 @@ describe('the count of the full list', () => {
         ['map.peoplePictures', 1, ['Old man']],
         ['map.itemPictures', 1, ['Chest, The Keep', 'Chest, The Keep (2)', 'Coin Chest, The Keep']],
         ['map.holds', 1, ['Chest, The Keep', 'Chest, The Keep (2)']],
-        ['map.tapExit', 1, ['A hole, The Keep']],
+        ['map.tapExit', 2, ['A hole, The Keep']],
         ['map.pinGroups', 6, ['Lever, The Keep']],
         ['map.enemyPictures', 1, ['Bat']],
         ['ref.enemies', 2, []],
@@ -298,7 +298,7 @@ describe('a record against the count', () => {
 
     it.each<[string, Features[string], string]>([
         ['map.tapExit', { state: 'yes', seen }, '"partial" at most'],
-        ['map.tapExit', { state: 'yes', seen, count: { have: 2, of: 2 } }, 'the code finds 1'],
+        ['map.tapExit', { state: 'yes', seen, count: { have: 3, of: 3 } }, 'the code finds 2'],
         ['map.tapExit', { state: 'partial', count: { have: 1, of: 1 } }, 'finds 2'],
         ['look.tabIcons', { state: 'yes', seen }, '1 of 5'],
         [
@@ -312,7 +312,7 @@ describe('a record against the count', () => {
 
     it('SUPPORT-51: takes what is no more than the code finds, and a na', () => {
         const features: Features = {
-            'map.tapExit': { state: 'partial', count: { have: 1, of: 2 } },
+            'map.tapExit': { state: 'partial', count: { have: 2, of: 3 } },
             'look.logo': { state: 'yes', seen },
             'map.rivals': { state: 'na' },
         };
