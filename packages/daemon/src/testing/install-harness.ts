@@ -49,17 +49,14 @@ function pluginsIn(folder: string, refuse: string | undefined) {
 }
 
 /* The player's records an install reads and changes: the files the plugins may read, and the Allows to
- * read a game, forgotten by an install as the daemon's wiring does (SETTINGS-906). Tests read the
+ * read a game, kept or forgotten by an install as the daemon's wiring does (SETTINGS-906). Tests read the
  * Allows through their own `ReadingConsents` on `<root>/config`. */
 function recordsIn(base: string) {
     const config = path.join(base, 'config');
     return {
         fileGrants: new FileGrants(config, () => {}),
-        forgetBuildAllows: (
-            id: string,
-            builds: Parameters<ReadingConsents['forgetBuildAllows']>[1],
-        ) => {
-            const why = new ReadingConsents(config, () => {}).forgetBuildAllows(id, builds);
+        keepBuildAllows: (id: string, kept: Parameters<ReadingConsents['keepBuildAllows']>[1]) => {
+            const why = new ReadingConsents(config, () => {}).keepBuildAllows(id, kept);
             guard(why === 'forgot' || why === 'had-none', 'the Allows were not forgotten');
         },
     };
@@ -79,9 +76,10 @@ export function setup(
         known?: KnownEntry[];
         /** the installer's clock: a time of day, fixed at 1000 unless a test steps it */
         now?: () => number;
-        /** a real layout: the folders `daemonPaths` gives, the kept folder read before the
-         * installs folder (a later folder wins), and a hidden preset not loaded */
+        /** a real layout: the folders `daemonPaths` gives, the kept folder read first, a hidden preset not loaded */
         paths?: { installedRoot: string; keptPluginsDir: string };
+        /** runs as each reload starts (the player acts while an install loads) */
+        beforeReload?: () => void;
     } = {},
 ) {
     const base = opts.paths?.installedRoot ?? root;
@@ -121,7 +119,7 @@ export function setup(
         pcProblem: manifest => opts.pcProblem?.(manifest) ?? null,
         loaded: () => loaded,
         isRunning: games => games.some(g => world.running.includes(g)),
-        reload: () => Promise.resolve(reloadNow()),
+        reload: () => Promise.resolve().then(opts.beforeReload).then(reloadNow),
         ...recordsIn(base),
         ...(opts.known ? { known: opts.known } : {}),
     });

@@ -7,7 +7,7 @@ import { PERMISSION_CONTEXT } from '../config/build-pins.js';
 import { ReadingConsents } from '../attach/reading-consents.js';
 import { decide } from '../attach/consent-decision.js';
 import { addedHere } from '../config/permissions-here.js';
-import { installLatest, root, setup, versionOn } from '../testing/install-harness.js';
+import { installLatest, LATEST, root, setup, versionOn } from '../testing/install-harness.js';
 import { makeRelease } from '../testing/plugin-release.js';
 import type { PluginInstaller } from './installer.js';
 
@@ -190,10 +190,68 @@ describe('SETTINGS-906: an Allow for a build id never outlives its kind', () => 
         expect(versionOn()).toBe('1.0.0');
     });
 
+    it('SETTINGS-906: an Allow for an id the version in use does not list is not kept when an install adds it as a program', async () => {
+        const s = setup();
+        const installer = await installLatest(s, { builds: [OTHER] });
+        /* left by an older Mabel: the id is in no version's list now */
+        consentsOf().record(entryFor([OTHER.id, IMAGE.id], [OTHER.id, IMAGE.id]), true);
+        s.latest({ version: '1.1.0', builds: [OTHER, asProgram('zelda')] });
+        await updateNow(installer);
+        expect(versionOn()).toBe('1.1.0');
+        expect(['ask', 'paused']).toContain(decision([OTHER, asProgram('zelda')]).kind);
+        expect(consentsOf().now().entries).toEqual([entryFor([OTHER.id], [OTHER.id])]);
+    });
+
+    it('SETTINGS-906: an Allow pressed while the install loads is gone once it has loaded', async () => {
+        let during: (() => void) | null = null;
+        const s = setup({ beforeReload: () => during?.() });
+        const installer = await installLatest(s, { builds: [OTHER] });
+        s.latest({ version: '1.1.0', builds: [OTHER, asProgram('zelda')] });
+        during = () => {
+            /* the player's Allow for the id the new version lists as a program, between the forgetting and the load */
+            consentsOf().record(entryFor([IMAGE.id], [IMAGE.id]), true);
+            during = null;
+        };
+        await updateNow(installer);
+        expect(during).toBeNull();
+        expect(versionOn()).toBe('1.1.0');
+        expect(consentsOf().now().entries).toEqual([]);
+        expect(['ask', 'paused']).toContain(decision([OTHER, asProgram('zelda')]).kind);
+    });
+
+    it('SETTINGS-906: while the version in use cannot be read, no Allow of the plugin is kept', async () => {
+        const s = setup();
+        const installer = await installLatest(s, { builds: [OTHER, IMAGE] });
+        consentsOf().record(entryFor([OTHER.id, IMAGE.id], [OTHER.id, IMAGE.id]), true);
+        /* unreadable on disk and left out by the loader */
+        fs.rmSync(path.join(root, 'plugins/demo'), { recursive: true, force: true });
+        s.world.withdrawn = found => found.manifest.version === '1.0.0';
+        s.reloadNow();
+        s.latest({ version: '1.1.0', builds: [OTHER, IMAGE] });
+        await installer.install(LATEST, (await installer.preview(LATEST)).sha256);
+        expect(versionOn()).toBe('1.1.0');
+        expect(consentsOf().now().entries).toEqual([]);
+    });
+
+    it('SETTINGS-906: an Allow for the same id as the same kind is kept, as another kind dropped', async () => {
+        const s = setup();
+        const installer = await installLatest(s, { builds: [OTHER, IMAGE] });
+        consentsOf().record(entryFor([OTHER.id, IMAGE.id], [OTHER.id, IMAGE.id]), true);
+        s.latest({ version: '1.1.0', builds: [{ ...OTHER, name: 'game 2' }, IMAGE] });
+        await updateNow(installer);
+        expect(consentsOf().now().entries).toEqual([
+            entryFor([OTHER.id, IMAGE.id], [OTHER.id, IMAGE.id]),
+        ]);
+        s.latest({ version: '1.2.0', builds: [OTHER, asProgram('zelda')] });
+        await updateNow(installer);
+        expect(versionOn()).toBe('1.2.0');
+        expect(consentsOf().now().entries).toEqual([entryFor([OTHER.id], [OTHER.id])]);
+    });
+
     it('SETTINGS-906: the daemon wires the installer to the consent desk', () => {
         const cli = fs.readFileSync(path.join(import.meta.dirname, '../cli/cli.ts'), 'utf8');
         expect(cli).toContain(
-            'forgetBuildAllows: (id, builds) => daemon.consent.forgetBuildAllows(id, builds)',
+            'keepBuildAllows: (id, kept) => daemon.consent.keepBuildAllows(id, kept)',
         );
     });
 });
