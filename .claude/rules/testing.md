@@ -285,6 +285,9 @@ see if the code were wrong.
   standalone check that draws a changed file, which the typecheck doesn't see (#1183; two crashed on a prop, 2026-12-31).
 - **Words built from another part's string are tested with that part's real string,** never one made up for
   the test: a reason that already ended in a full stop got a second one (#942, #1023, 2026-12-29).
+- **After a reload a check waits for the bar to be live, never only for a tab to exist:** until the game streams
+  all five tabs stand there greyed (SHELL-24), so "Chat is there" passes with no AI, and a list read then names
+  tabs the device hasn't got. `panelTabs` waits by itself (DEMO-81, 2027-01-01).
 - **A page that polls and changes things is tested with its answers late, lost and out of order**
   (`packages/web/src/testing/heldPc.ts` holds each until the test lets it in): a lost read, an older
   read answered after a change, a second press before the first is answered, an answer after the page

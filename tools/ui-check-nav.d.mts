@@ -17,16 +17,33 @@ export function tabFailureMessage(label: string, state: TabState): string;
 export function tabNeverEnabledMessage(label: string, state: TabState): string;
 export function tabPackNeverLoadedMessage(label: string, state: TabState): string;
 
+/** How a wait for the tabs is paced; a test gives a clock of its own. */
+export interface Waiting {
+    timeoutMs?: number;
+    pollMs?: number;
+    now?: () => number;
+    sleep?: (ms: number) => Promise<unknown>;
+}
+
+/** What reading the bar's tabs asks of a page. */
+export interface BarPage {
+    evaluate(fn: () => { ids: string[]; live: boolean }): Promise<{ ids: string[]; live: boolean }>;
+}
+
+/** The panels on offer by the app's names, once the bar is live. */
+export function panelTabs(page: BarPage, options?: Waiting): Promise<string[]>;
+
+/** The tabs once they are `want`, or what they still were when the wait ran out. */
+export function tabsWhenSettled(
+    page: BarPage,
+    want: readonly string[],
+    options?: Waiting,
+): Promise<string[]>;
+
 export function openPanel(
     page: TabPage,
     label: string,
-    options?: {
-        timeoutMs?: number;
-        retryMs?: number;
-        pollMs?: number;
-        now?: () => number;
-        sleep?: (ms: number) => Promise<unknown>;
-    },
+    options?: Waiting & { retryMs?: number },
 ): Promise<void>;
 
 /** Settings' pages as the app's closed list names them. */
