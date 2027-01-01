@@ -674,6 +674,15 @@ in the order of #1434 (specs, then small PRs; the signed list's code last).
   unsupported-version notice reads the loaded manifest, not the index (`loader.ts`, PLUGINS-50). **PLUGINS-50 and WINGAME-02 read "the pinned one"** as
   this Mabel's pin, so a plugin updated from its link is no longer it. Proved by: `install/held-with-mabel.test.ts`
   (a fake Windows and a fake Linux through the real check) and `install/update-timers.test.ts`.
+- **PLUGINS-111** **This Mabel's own pin is the update, with no wait** (#1434, the lead, 2027-01-01). When the
+  list of the Mabel that runs pins a newer version of an index plugin than the one installed, the check makes that
+  pin the waiting update, already waited out: it installs at the first check after the start with nothing
+  pressed, as the pin of a plugin that stays with Mabel does (PLUGINS-102). The pin came with a signed Mabel, by
+  its hash, so PLUGINS-101's day is not asked of it. Anything the pin asks for that is new (PLUGINS-101's
+  difference) still waits for the player's yes, and the Updates switch turned off still stops it (PLUGINS-110). A
+  version at the plugin's link newer than the pin is not installed at that check and is not downloaded; it waits
+  its day (PLUGINS-101) counted from the next check on, once the pin is installed. A pin that is not newer changes
+  nothing. Built for Mabel 2.7.0. (`install/pin-at-once.test.ts`.)
 - _PLUGINS-109 (not built: #1434) The card draws the sentence PLUGINS-102 puts in the plugin's state
   (`updatesWithMabel`), a picture first (`design-calls.md`)._
 - _PLUGINS-103 (not built: #1434) **A newer plugin that needs a newer Mabel** (`minSdk`) waits, and Settings says so in

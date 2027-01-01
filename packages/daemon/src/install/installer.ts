@@ -436,7 +436,7 @@ export class PluginInstaller {
                     withdrawnBy: known.knownEntry(id, this.index),
                     installed: this.installedManifest(id),
                 });
-                this.save(id, result.entry);
+                this.save(id, this.withOwnPin(id, result.entry, index));
                 /* a check that read the manifest is the first look; one that failed leaves it for the next */
                 if (firstLook && result.failure === null)
                     clearInstalledByPlayer(this.opts.root, id);
@@ -499,6 +499,18 @@ export class PluginInstaller {
     /* an index plugin that stays at this Mabel's pin (PLUGINS-102) */
     private heldAtPin(id: string, entry: InstalledPlugin): boolean {
         return entry.kind === 'index' && (this.opts.heldWithMabel?.(id) ?? false);
+    }
+
+    /* this Mabel's own pin, when it is newer than what is installed, is the update at once, and
+     * whatever the link names waits its day from the next check (PLUGINS-111) */
+    private withOwnPin(id: string, entry: InstalledPlugin, pin: known.KnownEntry | undefined) {
+        if (!pin || !known.pinIsNewer(pin, entry.version)) return entry;
+        return pinnedEntry(
+            { fileGrants: this.opts.fileGrants },
+            entry,
+            pin,
+            this.installedManifest(id),
+        );
     }
 
     /* a held plugin's waiting update is this Mabel's pin when it is newer: no request */
