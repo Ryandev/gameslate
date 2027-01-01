@@ -105,7 +105,8 @@ export type UpdateStatus = z.infer<typeof UpdateStatusSchema>;
  * closed list the page words itself; null when it did not. */
 export const PluginUpdatesPartSchema = z
     .object({
-        on: z.boolean(),
+        /** null when the PC's settings file can't be read: not known, never "on" */
+        on: z.boolean().nullable(),
         lastCheckAt: z.number().int().nonnegative().nullable(),
         lastSuccessAt: z.number().int().nonnegative().nullable(),
         failure: z.enum(['unreachable', 'wrong-plugin', 'unreadable']).nullable(),

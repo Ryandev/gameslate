@@ -62,10 +62,22 @@ export class UpdateRoutes {
 
     /** What GET /api/updates answers. */
     view(): UpdatesResponse {
-        const plugins: PluginUpdatesPart = this.plugins
-            ? { on: this.plugins.on(), ...this.plugins.record() }
-            : { on: true, lastCheckAt: null, lastSuccessAt: null, failure: null };
+        const plugins = this.pluginsPart();
         return this.updater ? { ...this.updater.view(), plugins } : { updater: false, plugins };
+    }
+
+    /** The plugins' part; `on` is null when the PC's settings file can't be read: unknown, not "on". */
+    private pluginsPart(): PluginUpdatesPart {
+        if (!this.plugins)
+            return { on: true, lastCheckAt: null, lastSuccessAt: null, failure: null };
+        const record = this.plugins.record();
+        try {
+            return { on: this.plugins.on(), ...record };
+        } catch (e) {
+            /* Reported: the page says the switch is unknown, and the PC's log names the file */
+            console.error("[updates] the plugins' update switch can't be read:", e);
+            return { on: null, ...record };
+        }
     }
 
     routes(): Route[] {
@@ -87,9 +99,20 @@ export class UpdateRoutes {
                 needsUpdater: false,
                 run: ({ updater, plugins }, b) => {
                     /* both answers are saved each time, on as well as off, so nothing decides the
-                     * other by what it found saved or by default */
-                    plugins?.setOn(b.on);
-                    if (updater && !updater.refusedWhy()) updater.setOn(b.on);
+                     * other by what it found saved or by default. Mabel's goes first: it can fail
+                     * after side effects (off removes a staged build), the plugins' is one write,
+                     * and a refusal of either leaves the two answers as they were */
+                    const mabel = updater && !updater.refusedWhy() ? updater : null;
+                    const before = mabel?.view().on;
+                    mabel?.setOn(b.on);
+                    try {
+                        plugins?.setOn(b.on);
+                    } catch (e) {
+                        /* Reported: rethrown after Mabel's own answer is put back, so the 500 says the
+                         * switch was not saved and the two agree */
+                        if (mabel && before !== undefined) mabel.setOn(before);
+                        throw e;
+                    }
                 },
             }),
             post('/api/updates/check', {

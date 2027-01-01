@@ -272,6 +272,35 @@ describe('UpdateRoutes', () => {
             });
         }
     });
+
+    it('UPDATES-36: a switch that cannot be saved on one side leaves both answers as they were', async () => {
+        const { plugins } = fakePlugins();
+        const { call, updater } = await serve(true, { plugins });
+        if (!updater) throw new Error('no updater');
+        const before = updater.view().on;
+        plugins.setOn = () => {
+            throw new Error('EACCES');
+        };
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        expect((await call('POST', '/api/updates/switch', `{"on":${!before}}`)).status).toBe(500);
+        expect(updater.view().on).toBe(before);
+        expect(plugins.on()).toBe(true);
+        error.mockRestore();
+    });
+
+    it('UPDATES-36: a settings file that cannot be read makes the plugins’ switch unknown, and the page still gets Mabel’s part', async () => {
+        const { plugins } = fakePlugins();
+        plugins.on = () => {
+            throw new Error('bad config.json');
+        };
+        const { call } = await serve(true, { plugins });
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        expect(await call('GET', '/api/updates')).toMatchObject({
+            status: 200,
+            body: { updater: true, installed: '2.3.0', plugins: { on: null } },
+        });
+        error.mockRestore();
+    });
 });
 
 function clearSpies(spies: Record<string, { mockClear: () => void }>): void {
