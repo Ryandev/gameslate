@@ -281,8 +281,9 @@ see if the code were wrong.
   time passed vacuously on the old code (2026-12-30).
 - **A changed criterion is looked for by id in `tools/` and `tests/`** (`git grep MAP-578 tools tests`): the
   demo check that holds the old wording is changed with it, not found by the demo. For a component's new prop or
-  layout, commit, `yarn build:web`, then `node tools/ui-checks-for-diff.mjs origin/main`: it runs every
-  standalone check that draws a changed file, which the typecheck doesn't see (#1183; two crashed on a prop, 2026-12-31).
+  layout, or a function's new argument (`git grep` its name in `tools/` too), commit, `yarn build:web`, then
+  `node tools/ui-checks-for-diff.mjs origin/main`: it runs every standalone check that draws a changed file, which
+  the typecheck doesn't see (#1183; two crashed on a prop, 2026-12-31).
 - **Words built from another part's string are tested with that part's real string,** never one made up for
   the test: a reason that already ended in a full stop got a second one (#942, #1023, 2026-12-29).
 - **After a reload a check waits for the bar to be live, never only for a tab to exist:** until the game streams
