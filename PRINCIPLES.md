@@ -100,6 +100,7 @@ or keys in notes.
     Mabel, and keeps its small icon ([GUIDES-10 and 12](docs/specs/guides.md)).
   - **Mabel's own updates** (the Windows tester build): only the release files on
     GitHub, with a signature check ([UPDATES-10](docs/specs/updates.md)).
+  - **(Planned, #1434: every plugin, ours or added by link, updates from its own manifest link, once a day, with the same switch: [PLUGINS-97 to 108](docs/specs/plugins-separate.md); this entry is replaced when it is built.)**
   - **Our plugins' updates:** a small signed list from GitHub, at most once a day and never while
     none of our plugins is installed (but for the first start's install, and when you press Check
     now), with a switch to turn it off ([PLUGINS-21](docs/specs/plugins-separate.md)). The switch
