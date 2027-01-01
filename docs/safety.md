@@ -36,13 +36,15 @@ from can see your PC's internet address, as with any download.
 - **A plugin you add by its address.** When you type or scan an address under the settings' "Add
   plugin" and press Add, it fetches that URL (a plugin's `manifest.json`, or a zip and the `.zip.sha256` beside it). When you confirm,
   it fetches the zip the manifest names.
-- **Updates for plugins you added by a manifest URL.** It re-reads each of those URLs when you open the
-  settings (at most once a minute) and, except in the Windows tester build, a minute after it
-  starts and then hourly. In the Windows tester build only the check for Mabel's own updates
-  (below) runs on a timer. When a newer
+- **Updates for plugins, ours and those you added by a manifest URL.** Each plugin is asked for
+  its newest version at its own page: for one of ours, its repository's latest release on GitHub; for
+  one you added by address, that address. Mabel asks a minute after it starts and then looks every
+  hour, but only asks when a day has passed since the last check, and when you open the settings
+  under the same rule, and never while "Check for plugin updates" is off. In the Windows tester build
+  only the check for Mabel's own updates (below) runs on a timer: a plugin of ours isn't asked there,
+  and one added by address is asked when you open the settings. When a newer
   version installs (by itself if it asks for no new permissions, else after you confirm), it fetches
-  that version's zip. A plugin added as a plain zip, and Mabel's own plugins, are never
-  checked: a newer one of ours is offered when a new Mabel knows of it.
+  that version's zip. A plugin added as a plain zip is never checked.
 - **Files a plugin declares as downloads, when you build its maps.** A plugin may name exact files
   it needs from the web, each pinned by its sha256 and shown among its permissions (adding or
   changing one asks again). The daemon fetches them only when a build for that game starts,

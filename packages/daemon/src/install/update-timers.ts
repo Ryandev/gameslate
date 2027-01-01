@@ -18,7 +18,7 @@ export interface UpdateTimerDeps {
     now?: () => number;
 }
 
-const TICK_MS = 60 * 60 * 1000;
+const UPDATE_CHECK_MS = 60 * 60 * 1000;
 
 /** One daily check (PLUGINS-100), the same function for the timer and for Settings → Plugins
  * opening: it asks only when the switch is on and the last check ended over a day ago, and records
@@ -67,7 +67,7 @@ export function schedulePluginUpdates(
     };
     return [
         setTimeout(run, FIRST_UPDATE_CHECK_MS),
-        setInterval(run, TICK_MS),
+        setInterval(run, UPDATE_CHECK_MS),
         setInterval(applyWaiting, WAITING_UPDATES_MS),
     ].map(timer => timer.unref());
 }
