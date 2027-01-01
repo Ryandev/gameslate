@@ -703,7 +703,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-230** A boss (`boss`) may be sent without a position (sdk 0.36.0): many bosses float or
   stand fixed, so the game's own code holds none. `x`, `y` and `z` come together or not at all,
   and only a boss may have none: any other enemy, and every NPC, still needs all three, and a
-  state that breaks this is refused where it is read. A boss that gains or loses its position
+  state that breaks this is refused where it is read. A game started through Mabel's launch wrapper follows the same rule. A boss that gains or loses its position
   counts as a change. _(#501)_
 - _MAP-231 (replaced by MAP-300: no named bar for any boss, no longer built)_ A boss with no position that is in its fight (MAP-121) gets its named bar as any
   boss does, with the name the pack gives (MAP-122); it follows MAP-151 and MAP-153 by its `cell`
