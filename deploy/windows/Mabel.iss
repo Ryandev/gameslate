@@ -54,9 +54,14 @@ Name: "desktopicon"; Description: "Create a desktop icon"; Flags: unchecked
 
 [InstallDelete]
 ; an update's build and the one before it (docs/specs/updates.md, UPDATES-16) give way to this
-; installer's (INSTALLER-09)
+; installer's (INSTALLER-09). update\state.json stays: it holds the Updates switch, and a second
+; Setup must not turn updates back on for someone who turned them off
 Type: filesandordirs; Name: "{app}\app"
-Type: filesandordirs; Name: "{app}\update"
+Type: filesandordirs; Name: "{app}\update\next"
+Type: filesandordirs; Name: "{app}\update\previous"
+Type: filesandordirs; Name: "{app}\update\trial"
+Type: filesandordirs; Name: "{app}\update\put-back"
+Type: filesandordirs; Name: "{app}\update\incoming-*"
 
 [Files]
 ; the zip's own files, less the setup script, which the installer replaces (INSTALLER-10)
