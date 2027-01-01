@@ -111,7 +111,7 @@ function takeKept(parts, build, kept) {
  * The failures heard, each set aside until judged (this file's head). `changed()` is called when one is
  * found real; `closing(answered)` says whether WebKit answered just before the demo closes it on purpose.
  */
-function judgedFailures({ webkit, stopHeardMs, changed }) {
+function judgedFailures({ webkit, stopHeard, changed }) {
     let setAside = [];
     const failed = [];
     const waiting = new Set();
@@ -119,7 +119,7 @@ function judgedFailures({ webkit, stopHeardMs, changed }) {
     /* undefined until WebKit is closed on purpose */
     let atClose;
     const judge = async (entry, usedWebkit) => {
-        await sleep(stopHeardMs);
+        await stopHeard();
         /* once closed on purpose it can't answer: what it said just before decides */
         if (stopping || (usedWebkit && !(atClose ?? (await webkit.answers()))) || stopping) return;
         setAside = setAside.filter(e => e !== entry);
@@ -187,7 +187,7 @@ export function demoProgress({
     webkit,
     write,
     say = () => undefined,
-    stopHeardMs = STOP_HEARD_MS,
+    stopHeard = () => sleep(STOP_HEARD_MS),
 }) {
     const { rebuilt, passed } = takeKept(parts, build, kept);
     const started = new Set();
@@ -207,7 +207,7 @@ export function demoProgress({
                 ...failures.lists(),
             }),
         );
-    const failures = judgedFailures({ webkit, stopHeardMs, changed: save });
+    const failures = judgedFailures({ webkit, stopHeard, changed: save });
     const note = (line, part, usedWebkit) => {
         const entry = { ...(part === undefined ? {} : { part }), line: line.slice(0, MAX_LINE) };
         failures.add(entry, usedWebkit);

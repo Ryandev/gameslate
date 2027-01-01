@@ -19,6 +19,10 @@ Read before you read the game's actor list, or put enemies or people on a map or
   invented one is worse than none (mabelguide-ps1 `enemies.ts`, SOTN-16).
 - **Search the cartridge for every write to the byte that says what a thing is**, and name what each write makes of it, before
   the first list of kinds is written. Why: A Link to the Past's first list had four wrong names, found one review at a time.
+  A fight's own copy of that byte too: a number is a double nobody uses only once no fight, no call for help and no trick of an
+  enemy's leads to it. Why: most of EarthBound's bosses go over to a second number for more tricks, and left the Map mid-fight (2027-01-01).
+- **Say what an enemy's trick does from the routine it runs**, never from its neighbours in the list, and test that all which run one
+  routine are told alike. Why: a blow at everybody read "Auto Fight will do" (EarthBound, 2027-01-01).
 - **A built picture shows on a card only if the actor's note names it** (`picture`): the map finds the
   token by itself, the card doesn't. The note's key must be `actorLabelToSlug(<the pin's label>)`, underscores
   and all: keyed with hyphens, 9 of Super Metroid's 11 boss pins found no note, and only the one-word names worked.

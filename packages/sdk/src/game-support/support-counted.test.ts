@@ -308,7 +308,8 @@ describe('countedMarks: what a pack alone settles', () => {
     });
 
     it('SUPPORT-41: the app marks its own ids yes in every game', () => {
-        expect([...APP_GIVES_IDS].sort()).toEqual(['map.follow', 'map.notes', 'map.rotate']);
+        expect([...APP_GIVES_IDS].sort()).toEqual(['map.follow', 'map.notes']);
+        expect(count({})).not.toHaveProperty('map.rotate');
         const marks = count({});
         for (const id of APP_GIVES_IDS) expect(marks[id]).toBe('yes');
     });
@@ -393,12 +394,19 @@ describe('compareWithCount', () => {
     });
 
     it('SUPPORT-41: an app id marked no is a note', () => {
-        const { problems, notes } = compareWithCount(features('no', ['map.rotate']), {
-            'map.rotate': 'yes',
+        const { problems, notes } = compareWithCount(features('no', ['map.follow']), {
+            'map.follow': 'yes',
         });
         expect(problems).toEqual([]);
         expect(notes).toEqual([
-            'map.rotate is "no" but the pack shows "yes": it can be marked more',
+            'map.follow is "no" but the pack shows "yes": it can be marked more',
         ]);
+    });
+
+    it("SUPPORT-41: map.rotate is not the app's: a file that says no is not noted", () => {
+        expect(compareWithCount(features('no', ['map.rotate']), count({}))).toEqual({
+            problems: [],
+            notes: [],
+        });
     });
 });

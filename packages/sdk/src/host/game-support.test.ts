@@ -238,6 +238,48 @@ describe('a game read from its support.json', () => {
         expect(problems(dir).join()).toContain('but the built maps mark an enemy: Imp');
     });
 
+    describe('SUPPORT-54: where the links of the given maps lead', () => {
+        const yamlOnly = () =>
+            gamesFolder({
+                'plugin/sample-game/README.md': `---\n${SAMPLE_YAML}---\n${SAMPLE_BODY}`,
+                'README.md': TOP,
+            });
+        const check = (folder: Folder, mapsDir: string) =>
+            verifyOrWriteSupportDocs({
+                gamesDir: folder.games,
+                topReadmePath: folder.top,
+                codeByGame: new Map([['sample-game', SAMPLE_CONTEXT]]),
+                write: true,
+                mapsDir,
+            });
+        const manifestOf = (dir: string) => path.join(dir, 'sample-game', 'manifest.json');
+
+        it.each([
+            ['with a support.json', () => fileFolder()],
+            ['with only a README', yamlOnly],
+        ])('a dead link is refused and a way out to no map is said, of a game %s', (_, folder) => {
+            const dir = maps([]);
+            markAnEnemy(dir);
+            expect(check(folder(), dir).problems.join()).not.toContain('links in the built maps');
+            const gate = '"opensPlace":"gone","links":[{"label":"Enter","to":"keep"}]';
+            const text = fs.readFileSync(manifestOf(dir), 'utf8');
+            fs.writeFileSync(manifestOf(dir), text.replace('"id":"d2"', `"id":"d2",${gate}`));
+            const { problems, unchecked } = check(folder(), dir);
+            expect(problems.join()).toContain(
+                'sample-game: 1 links in the built maps lead to no pin of their floor: "d2" in keep to "keep"',
+            );
+            expect(unchecked.join()).toContain('"d2" in keep to "gone"');
+        });
+
+        it('maps that cannot be read are a problem, not passed over', () => {
+            const dir = maps([]);
+            fs.writeFileSync(manifestOf(dir), '{');
+            expect(check(yamlOnly(), dir).problems.join()).toContain(
+                "sample-game: its built maps can't be read",
+            );
+        });
+    });
+
     it('SUPPORT-51: says how many a count leaves out, of a "yes" too', () => {
         const entries = [
             { id: 'a', name: 'First', mapCell: 'keep' },
@@ -359,7 +401,7 @@ describe('a game read from its support.json', () => {
         );
     });
 
-    it("SUPPORT-41: a record that marks the app's rotate no gets a note", () => {
+    it("SUPPORT-41: a record that marks rotate no is left alone: a game's file says whether its map turns", () => {
         const file = sampleFile();
         const rotateNo = {
             ...file,
@@ -367,9 +409,7 @@ describe('a game read from its support.json', () => {
         };
         const { problems, notes } = verify(fileFolder(rotateNo, readmeWithBlock(rotateNo)), true);
         expect(problems).toEqual([]);
-        expect(notes).toContain(
-            'plugin/sample-game/support.json: map.rotate is "no" but the pack shows "yes": it can be marked more',
-        );
+        expect(notes.filter(n => n.includes('map.rotate'))).toEqual([]);
     });
 
     it('SUPPORT-01: still holds the README to its five sections and its Limitations', () => {

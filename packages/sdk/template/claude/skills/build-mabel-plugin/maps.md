@@ -411,6 +411,9 @@ Anything with a place to move through, a track or a board still gets one.
   every built map holds that each exit worded so has it (2026-12-28).
 - **A door says the name of the map it opens.** Take its label from the maps' own list of names, never a second table: two drifted until "Haunted
   House" opened "Ghost Hut". Use the name on the game's title card, and list each door that says otherwise with why (2026-12-28).
+- **A way out names its place in `opensPlace`, never in `links`:** a link leads to a pin of the same floor and a tap on it opened nothing in two
+  games (2027-01-01). `mabel-plugin support --built --maps` refuses it. Then compare each way in with the floor it opens, not only the place: the
+  app opens the nth way in on the floor of the nth way back, and 26 of Chrono Trigger's 121 opened the house next door.
 - **A hub needs a pin for each way out,** on the level the player stands on there, and Next rings the one that
   leads to its step's world (Demon's Souls, 2026-12-27).
 - **On a phone, a numbered callout goes beside a thin thing, not on it,** or it hides what it numbers
