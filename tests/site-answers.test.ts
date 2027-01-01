@@ -499,7 +499,7 @@ describe('the safety section', () => {
         expect(safe).not.toMatch(/never reads a game|can’t get banned/i);
         expect(answer('cost')).toMatch(/^No account, and it’s free/);
         expect(answer('updates')).toMatch(
-            /From Mabel 2\.7\.0, by itself, on Windows and Linux.*about once a day.*On Linux with an older one, run the install line once more first/,
+            /From Mabel 2\.7\.0, by itself, on Windows and Linux.*about once a day.*With 2\.6\.0 or older: on Linux, run the install line once more; on Windows, turn it on once/,
         );
         const hrefs = [...doc.querySelectorAll('.faq a')].map(a => a.getAttribute('href'));
         expect(hrefs).toEqual(expect.arrayContaining(Object.values(SAFETY_URL)));

@@ -198,11 +198,11 @@ const updates = () => ({
     q: 'How does it update?',
     a: `${p(`From ${n} 2.7.0, by itself, on Windows and Linux. It asks GitHub for a new version about once a day.`)}
 ${ul(
-    'To turn it off, open Settings, then <b>Updates</b>. If a new version won’t start, the old one comes back.',
-    'On Linux with an older one, run the install line once more first.',
+    'To turn it off: Settings, then <b>Updates</b>. If a new version won’t start, the old one comes back.',
+    'With 2.6.0 or older: on Linux, run the install line once more; on Windows, turn it on once.',
     'Games: look for an update button in Settings, then <b>Plugins</b>.',
 )}
-${p(`Both ways, ${n} checks that the new version is really ours. ${link(SAFETY_URL.updates, 'How it checks')}`)}`,
+${p(`${n} checks that each one is really ours. ${link(SAFETY_URL.updates, 'How it checks')}`)}`,
 });
 
 /* sources: docs/how-ai-is-used.md, which holds the whole statement and its figures.

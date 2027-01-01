@@ -60,8 +60,8 @@ from can see your PC's internet address, as with any download.
   same public-only rule) and fetches its `/favicon.ico`. The PC fetches nothing more from it later.
   The guide itself is opened by the device you read it on, as any web page is.
 - **Mabel's own updates (Windows and Linux).** From Mabel 2.7.0 they are on until you turn them off in
-  Settings → Updates; before that Windows had them off, and Linux had none. An https GET of 4 release assets
-  on `github.com/mabelguide/mabelguide`, about once a day while the switch is on, or when you choose
+  Settings → Updates; before that Windows had them off, and Linux had none. An https GET of 4 small release files
+  (up to 6 on Linux) on `github.com/mabelguide/mabelguide`, about once a day while the switch is on, or when you choose
   Check now or Install now, then, when there is a newer one, the release itself (Windows' zip or Linux's
   `.tar.gz`); the first request is always to that address.
   On Linux it also fetches Node from nodejs.org when the release asks for another one than is installed.
