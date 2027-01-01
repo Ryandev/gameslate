@@ -2075,15 +2075,17 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
     the last place is not one), and only while the view is still the Map's own: a zoom, a drag, Follow
     turned off, a route, a "Show on map" or cells asked for before that stay as they are. Walking onto
     another floor opens that one the same way until the player changes the view; room to room nothing
-    changes. The page turned on its side opens the floor again, where the view is still the Map's own.
+    changes. The page turned on its side, or a tenth wider or narrower, opens the floor again, where the
+    view is still the Map's own; less height alone (a browser's bar, a keyboard) moves nothing.
   - A new place opens afresh, at its own size: nothing of the last one's zoom is kept, before its drawing
-    comes either. Follow the player pressed stays on into it, and onto the next floor, at the zoom
-    Follow goes to there. Follow the Map put on itself (opening close, the zoom button, coming back from
-    another place's map or a shared floor) is no press of theirs: it goes with the place, and the next
+    comes either. Follow the player pressed stays on into it, onto the next floor and over a change of
+    tab, at the zoom Follow goes to there; zoomed by hand before the press, the next floor keeps that.
+    Follow the Map put on itself (opening close, the zoom button, coming back from another place's map or a shared floor) is no press of theirs: it goes with the place, and the next
     one has it on only if it opens close. A followed view closer than the next floor goes (MAP-634) opens as that floor does.
   - Once the player presses Follow off, a floor that opens close is centred on them with Follow off, on
-    coming back to the Map from another tab too, until they press it again or tap the zoom button on the
-    whole map (MAP-43). Mabel's page loaded again forgets it. A drag also ends Follow, but only for the
+    coming back to the Map from another tab too, until they press it again, tap the zoom button on the
+    whole map (MAP-43) or open their own place again from another's (MAP-499). Another game, or Mabel's
+    page loaded again, forgets a press of Follow. A drag also ends Follow, but only for the
     view it moves.
   - Another place's map, looked at from here, opens whole.
   _(The maintainer, 2026-12-31: "metroid starts out way too far". Crateria on an iPad drew a room 22 px

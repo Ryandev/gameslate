@@ -85,6 +85,7 @@ function slot(over: { locationId: string; withWalkthrough?: boolean }) {
             followMemo: {
                 now: { current: false },
                 press: { current: null },
+                game: { current: null },
                 resume: { current: false },
                 layer: { current: null },
             },

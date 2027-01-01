@@ -49,6 +49,7 @@ export function useShellState() {
     const followMemo = useRef<NonNullable<MapPanelProps['followMemo']>>({
         now: { current: false },
         press: { current: null },
+        game: { current: null },
         resume: { current: false },
         layer: { current: null },
     });

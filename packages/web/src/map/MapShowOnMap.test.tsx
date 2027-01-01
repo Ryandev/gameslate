@@ -117,6 +117,7 @@ function Harness() {
     const memo = useRef({
         now: { current: false },
         press: { current: null },
+        game: { current: null },
         resume: { current: false },
         layer: { current: null as string | null },
     }).current;

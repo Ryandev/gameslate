@@ -4,7 +4,12 @@ import { useOwnFloor } from '../hooks/useSharedFloorFollow.js';
 import { withOwnPlaceOpening } from './openPlace.js';
 import { useFloorTags } from '../hooks/useFloorTags.js';
 import { routeDestination, waypointFocus } from './map-focus.js';
-import { restoreFollow, takeReturnLayer, useMirrorFollow } from '../hooks/useFollowMemo.js';
+import {
+    followOnOpening,
+    forgetOtherGamesPress,
+    takeReturnLayer,
+    useMirrorFollow,
+} from '../hooks/useFollowMemo.js';
 import { useOnPlaceChange } from '../hooks/useOnPlaceChange.js';
 import { useMapGestures } from '../hooks/useMapGestures.js';
 import { useMapLayer } from '../hooks/useMapLayer.js';
@@ -149,7 +154,10 @@ function useArrivals(
 ) {
     const { activeLayer } = layer;
     /* the player's press of Follow outlasts the panel */
-    if (p.followMemo) v.camera.followPress = p.followMemo.press;
+    if (p.followMemo) {
+        forgetOtherGamesPress(p.followMemo, p.gameId);
+        v.camera.followPress = p.followMemo.press;
+    }
     useFocusOnArrival({ ...p, ...v, ...routing, activeLayer, layers: p.mapConfig.layers });
     useMapCellFocus(p, layer, v);
     useCloseStart(p, layer, v);
@@ -184,7 +192,7 @@ export function MapPanel(props: MapPanelProps) {
         layer.setManualLayerId(p.viewing?.layerId ?? takeReturnLayer(p.followMemo));
         pop.closeAll();
         v.resetForNewPlace(p.viewing !== undefined);
-        restoreFollow(p.followMemo, camera);
+        followOnOpening(p, camera);
     });
     useMirrorFollow(p, v.hudState.follow, camera);
     const routing = useMapRouting(p, { activeLayer, playerLayer, localAssetsRev, v, el });

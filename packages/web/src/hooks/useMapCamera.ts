@@ -40,6 +40,8 @@ const OFF_MIDDLE_PX = 4;
 const FOLLOW_NEARLY = 0.84;
 /* two zooms this near are the same one */
 const SAME_ZOOM = 0.001;
+/* a page this much wider or narrower is another page to open the floor on; less is a side panel's edge */
+const WIDTH_CHANGED = 0.1;
 const RESIZE_SETTLE_MS = 120;
 
 /* until the stage is measured */
@@ -78,6 +80,9 @@ export class MapCamera {
         ...this.camRef.current,
         byFloor: false,
     };
+
+    /** the page's width when the floor was opened for it */
+    private openedWidth = UNMEASURED.stW;
 
     /** the player's own last press of Follow. 'off': it doesn't come on by itself, but for a zoom in
      * from the whole map; 'on': it stays on into the next floor and place; null: the Follow that is on
@@ -211,8 +216,7 @@ export class MapCamera {
 
     /** The view as it is now is the Map's own. `byFloor`: opened for the floor shown. */
     private noteOpened(byFloor: boolean): void {
-        const { zoom, panX, panY, follow } = this.camRef.current;
-        this.opened = { zoom, panX, panY, follow, byFloor };
+        this.opened = { ...this.camRef.current, byFloor };
     }
 
     /** Whether the view is still the one the Map set: nobody has zoomed, dragged or centred it. */
@@ -254,6 +258,7 @@ export class MapCamera {
         this.recomputeStageGeometry();
         const c = this.camRef.current;
         if (!this.isAsOpened()) return;
+        this.openedWidth = this.geomRef.current.stW;
         /* on already, and not by a floor that opened close: put back after another place's map */
         const putBack = c.follow && this.opened?.byFloor === false;
         const close = this.closeStart();
@@ -270,15 +275,14 @@ export class MapCamera {
         this.redraw();
     };
 
-    /** The page changed size, or a bar on it: a floor still as it opened opens again on a page of
-     * another shape, and any other view keeps within what the floor zooms to (MAP-634). */
+    /** The page changed size, or a bar on it: a floor still as it opened opens again on a page turned or
+     * of another width (a browser's bar or a keyboard takes only height), and any other view keeps
+     * within what the floor zooms to (MAP-634). */
     resize = (): void => {
-        const { stW, stH } = this.geomRef.current;
         const reopens = this.isAsOpened() && this.opened?.byFloor === true;
         this.recomputeStageGeometry();
-        const now = this.geomRef.current;
-        const turned = now.stW !== stW || now.stH !== stH;
-        if (reopens && turned && this.playerPoint()) this.openFloor();
+        const wider = Math.abs(this.geomRef.current.stW / this.openedWidth - 1);
+        if (reopens && wider > WIDTH_CHANGED && this.playerPoint()) this.openFloor();
         else this.keepWithinFloor();
     };
 
@@ -294,10 +298,9 @@ export class MapCamera {
     /** A zoom past what the floor shown goes to comes back to it, once its drawing is read. */
     keepWithinFloor = (): void => {
         const asOpened = this.isAsOpened();
-        const byFloor = this.opened?.byFloor === true;
         if (this.drawingRead && this.camRef.current.zoom > this.maxZoom())
             this.zoomAroundPoint(this.maxZoom());
-        if (asOpened) this.noteOpened(byFloor);
+        if (asOpened) this.noteOpened(this.opened?.byFloor === true);
         this.syncHudState();
     };
 
@@ -400,11 +403,13 @@ export class MapCamera {
     resumeFollow = (): void => {
         const c = this.camRef.current;
         c.follow = true;
+        /* shown their own place again (MAP-499): an older press of Follow off is over */
+        if (this.followPress.current === 'off') this.followPress.current = null;
         const zoom = this.followZoom();
         const closer = c.zoom < zoom * FOLLOW_NEARLY;
         this.setPan(closer ? zoom : c.zoom, c.panX, c.panY);
-        /* its own zoom is the Map's to better once the floor's drawing is read */
-        if (closer) this.noteOpened(false);
+        /* its own zoom is the Map's to better on the next floor, or once the drawing is read */
+        if (closer || Math.abs(c.zoom - zoom) < SAME_ZOOM) this.noteOpened(false);
         else this.opened = null;
         this.redraw();
     };

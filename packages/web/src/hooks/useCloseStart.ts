@@ -24,11 +24,12 @@ export function useCloseStart(
     /* a first position may still be the last place's, off this floor: it opens once theirs comes */
     const placed = ready && camera.playerPoint() !== null;
     useEffect(() => {
-        if (visiting) last.current = null;
+        /* a place left before it was ready counts: back from it, this one opens again */
+        if (visiting || last.current?.place !== place) last.current = null;
         /* back from another floor it opens again, while the view is still the Map's */
         else if (!own && last.current) last.current.floor = null;
         if (visiting || !ready) return;
-        if (last.current?.place === place && last.current.floor === floor) return;
+        if (last.current?.floor === floor) return;
         camera.openFloor();
         /* a drawing that did not come is asked for again (MAP-594), and opens the floor then */
         if (vectorFloorplan && placed) last.current = { place, floor };

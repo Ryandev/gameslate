@@ -169,6 +169,8 @@ export interface MapPanelProps {
         now: { current: boolean };
         /** the player's own last press of Follow, while nothing of the Map's has replaced it (MAP-633) */
         press: { current: 'on' | 'off' | null };
+        /** the game `press` was made in */
+        game: { current: string | null };
         resume: { current: boolean };
         layer: { current: string | null };
     };

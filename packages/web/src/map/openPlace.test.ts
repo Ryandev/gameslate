@@ -9,6 +9,7 @@ function model(here: string) {
     const memo = {
         now: { current: false },
         press: { current: null },
+        game: { current: null },
         resume: { current: false },
         layer: { current: 'x' },
     };
