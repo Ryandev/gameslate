@@ -251,13 +251,21 @@ function placeData(grid, codewords) {
     }
 }
 
+/* where bit i of the first copy of the format information sits, around the top-left finder */
+function firstFormatCopy(i) {
+    if (i < 6) return [i, 8];
+    if (i < 8) return [i + 1, 8];
+    if (i === 8) return [8, 7];
+    return [8, 14 - i];
+}
+
 function writeFormat(dark, mask) {
     const size = dark.length;
     const info = bch((FORMAT_LEVEL_M << 3) | mask, FORMAT_POLY, 10) ^ FORMAT_XOR;
     const bit = i => ((info >> i) & 1) === 1;
     for (let i = 0; i < 15; i++) {
         /* first copy: around the top-left finder; second: split between the other two */
-        const [r1, c1] = i < 6 ? [i, 8] : i < 8 ? [i + 1, 8] : i === 8 ? [8, 7] : [8, 14 - i];
+        const [r1, c1] = firstFormatCopy(i);
         dark[r1][c1] = bit(i);
         const [r2, c2] = i < 8 ? [8, size - 1 - i] : [size - 15 + i, 8];
         dark[r2][c2] = bit(i);
