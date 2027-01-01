@@ -335,6 +335,22 @@ const TIMELINE_PILL_TEXT: Partial<Record<TimelineStatus, string>> = {
 const openPins = (e: TimelineEntry) =>
     e.status === 'done' || e.status === 'missed' ? undefined : e.pins;
 
+/* MISSIONS-77: no status, no pill; with no question either there is nothing to draw, so no empty box */
+function TimelineEntryRight({ e, onAsk }: { e: TimelineEntry; onAsk: AskGuide }) {
+    const ask = e.status === 'done' ? undefined : e.ask;
+    if (!e.status && !ask) return null;
+    return (
+        <div className="goal-item-right">
+            {e.status && (
+                <span className={`bomber-badge ${TIMELINE_PILL[e.status]}`}>
+                    {TIMELINE_PILL_TEXT[e.status] ?? e.status}
+                </span>
+            )}
+            {ask && <AskGuideButton onAsk={() => onAsk(ask)} />}
+        </div>
+    );
+}
+
 /* MISSIONS-22: facts, then detail, across the row's width (MISSIONS-18); an entry without facts
  * keeps its detail under its time. MISSIONS-51: only an entry with a time has a picture. */
 function TimelineEntryRow(
@@ -359,17 +375,7 @@ function TimelineEntryRow(
                 <span className="sq-fairy-reward">{e.when}</span>
                 {!hasFacts && detail}
             </div>
-            <div className="goal-item-right">
-                {/* MISSIONS-77: no status, no pill */}
-                {e.status !== undefined && (
-                    <span className={`bomber-badge ${TIMELINE_PILL[e.status]}`}>
-                        {TIMELINE_PILL_TEXT[e.status] ?? e.status}
-                    </span>
-                )}
-                {e.ask && e.status !== 'done' && (
-                    <AskGuideButton onAsk={() => onAsk(e.ask ?? e.title)} />
-                )}
-            </div>
+            <TimelineEntryRight e={e} onAsk={onAsk} />
             {hasFacts && (
                 <div className="goal-item-detail goal-facts">
                     <FactLines where={e.where} needsText={e.needsText} reward={e.reward} />
