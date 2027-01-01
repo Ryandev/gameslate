@@ -599,7 +599,7 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   - Mabel reads nothing in it. One that can't be looked at is said in the log and turns no updates on.
   - An install with no updater of its own keeps a saved switch: there the file only says what an unsaved one is.
     UPDATES-08 has the order on Windows.
-  - Built for the plugins' switch and, on Linux, Mabel's own (LINUXINSTALL-74).
+  - Built for the plugins' switch and for Mabel's own, on Linux (LINUXINSTALL-74) and on Windows (UPDATES-08).
 
 ## Testing
 
