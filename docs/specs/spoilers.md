@@ -133,7 +133,7 @@ the app would otherwise draw.
   items not read are counted, not named; pins only those the map draws by name (level 2 counts
   the "?" ones); the pack's facts, curated notes and pin context left out when they name something
   unseen, and curated notes left out at level 1. A curated note's parts (1, 2, 3) are kept in order up to the
-  first that names something unseen (#1422); the reply given with no AI set up follows the same rule. A revealed thing may be named. The prompt says
+  first that names something unseen (#1422); the reply given with no AI set up and the hint on a pin's card follow the same rule. A revealed thing may be named. The prompt says
   the level in the core's words. A nudge never points at a pin the map keeps back.
 - **SPOILERS-16** At levels 1 and 2 no suggested question names something unseen: one whose label
   or question does (a pack's chip, a pin's, an objective's) isn't offered, and at level 1 none

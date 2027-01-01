@@ -7,6 +7,7 @@ import { SUGGESTED_LEAD, userTurnText } from '../prompt/prompt-data.js';
 import { oneLayerMap, pin, state } from '../testing/fixtures.js';
 import { section } from '../testing/promptState.js';
 import { render } from '../testing/render.js';
+import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
 import { renderHook } from '../testing/renderHook.js';
 import type { SpotDeps } from './useMapAssist.js';
 import { spotCard, useNudge } from './useMapAssist.js';
@@ -26,6 +27,7 @@ function deps(sent: CompletionRequest[]): SpotDeps {
             diffRanks: undefined,
             objectives: new Map(),
             shuffled: false,
+            spoilers: EVERYTHING_SCOPE,
             manualDoneForGame: new Set(),
             pinRules: [],
             pinCategories: [],
