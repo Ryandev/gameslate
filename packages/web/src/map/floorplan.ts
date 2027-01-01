@@ -237,7 +237,7 @@ function reachOf(svgRoot: Element): number | undefined {
  * C1-safe XML -> pure geometric vector floorplan parser.
  * Never uses `innerHTML` / `dangerouslySetInnerHTML`, strips any scripts/events/text clutter,
  * and renders native `<svg>` vector primitives with `vector-effect="non-scaling-stroke"` so
- * zooming up to 6× stays 100% razor-sharp on Retina screens!
+ * zooming up to 8× stays 100% razor-sharp on Retina screens!
  */
 export function parseVectorFloorplan(rawSvg: string): ParsedVectorFloorplan | null {
     if (UNSAFE_SVG.test(rawSvg)) {
