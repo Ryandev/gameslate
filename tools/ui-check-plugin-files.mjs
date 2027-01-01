@@ -10,14 +10,12 @@
  */
 
 import { closeRouted } from './close-routed.mjs';
+import { reach, reachedBy } from './demo-reach.mjs';
 import { openSettingsPage } from './ui-check-nav.mjs';
-
-/* plugins checked over the run's games: a full run that checked none fails */
-let reached = 0;
 
 /** The run's failure when no game's plugin had files to show (a run over some games is excused). */
 export function pluginFilesUnreached(onlyGames) {
-    return onlyGames || reached > 0
+    return onlyGames || reachedBy('plugin-files').size > 0
         ? []
         : ['ui-check-plugin-files reached no plugin with asset code in any demo game'];
 }
@@ -144,7 +142,7 @@ export async function checkPluginFiles(browser, { game, port, expect }) {
             p.games.some(g => g.id === game),
         );
         if (!plugin?.features.assets.available) return;
-        reached++;
+        reach('plugin-files', game);
         const fail = (ok, what) => expect(game, ok, `plugin files: ${what}`);
         fail(!plugin.files.accepted, 'the demo PC starts with its files already accepted');
         const offered = await offerAFolder(ctx, plugin.id, game, plugin.files.lines[0]?.folder);

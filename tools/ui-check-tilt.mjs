@@ -4,16 +4,15 @@
  * atlas, no game data), so the map offers Tilt, and samples the 3D canvas where nothing is drawn.
  * The shared demo page keeps its approved map, which has no mesh.
  */
+import { reach, reachedBy } from './demo-reach.mjs';
 import { detailsMeasured } from './ui-check-missions.mjs';
 import { openPanel } from './ui-check-nav.mjs';
 import { placeholderPng } from './ui-check-slots.mjs';
 
-let tilted = 0;
-
 /** A probe that found nothing to measure on any game fails loud (MAP-02, MISSIONS-18). */
 export function unmeasured() {
     const none = [];
-    if (tilted === 0) none.push('[all] MAP-02 found no map to tilt');
+    if (reachedBy('tilt').size === 0) none.push('[all] MAP-02 found no map to tilt');
     if (detailsMeasured() === 0) none.push('[all] MISSIONS-18 found no mission row to measure');
     return none;
 }
@@ -105,7 +104,7 @@ export async function checkMapTilt(shared, game, expect) {
             .then(() => true)
             .catch(() => false);
         if (!drawn) return expect(game, false, 'MAP-02: Tilt drew no 3D canvas');
-        tilted += 1;
+        reach('tilt');
         await page.waitForTimeout(500);
         const light = (await cornerColours(page, canvas)).filter(p => luminance(p) > 0.6);
         expect(

@@ -146,8 +146,10 @@ export function silenceOptions({ cwd, hangsFile }) {
     };
 }
 
-/** How a run ended when it was stopped: a lapsed lease, or the last attempt's silence. */
-export function endedOf({ attempts = [] }, leaseLapsed) {
+/** How a run ended when it was stopped: a lapsed lease, the last attempt's silence, or, for one that
+ * did not pass, the laptop's connection closed. */
+export function endedOf({ attempts = [], status }, leaseLapsed, closed = false) {
     if (leaseLapsed) return 'lease';
-    return attempts[attempts.length - 1]?.ended === 'silence' ? 'silence' : undefined;
+    if (attempts[attempts.length - 1]?.ended === 'silence') return 'silence';
+    return closed && status !== 0 ? 'closed' : undefined;
 }

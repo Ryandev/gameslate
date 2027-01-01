@@ -4,6 +4,7 @@
  */
 
 import { DEMO_OLDER_MAPS } from './demo-games.mjs';
+import { reach, reachedBy } from './demo-reach.mjs';
 
 /**
  * What the strip covers, given the boxes read in the page. The page scrolls inside `.fm-main`,
@@ -48,9 +49,6 @@ function measureStrip() {
     };
 }
 
-/* the games whose pages showed the strip at least once this run */
-const seenIn = new Set();
-
 /**
  * The run's failures for a game that should show the strip and never did (a run over some games
  * is excused): the check above does nothing when no strip shows, so this is what makes it count.
@@ -64,13 +62,13 @@ export function stripUnseen(onlyGames, seen, wanted) {
 
 /** The run's failures for the demo games with older maps (DEMO_OLDER_MAPS) that never showed it. */
 export const stripMissed = onlyGames =>
-    stripUnseen(onlyGames, seenIn, Object.keys(DEMO_OLDER_MAPS));
+    stripUnseen(onlyGames, reachedBy('strip'), Object.keys(DEMO_OLDER_MAPS));
 
 /** Records a failure when the strip, showing, is fixed over the page or sits on a control. */
 export async function checkRebuildStrip(page, { game, at, expect }) {
     const strip = await page.evaluate(measureStrip);
     if (!strip) return;
-    seenIn.add(game);
+    reach('strip', game);
     expect(
         game,
         ['static', 'relative'].includes(strip.position),

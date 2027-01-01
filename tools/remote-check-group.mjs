@@ -11,6 +11,8 @@ import { silenceTracker } from './remote-check-silence.mjs';
 export const GAME_POLL_MS = 5_000;
 /* SIGTERM, then SIGKILL what's left this long after */
 export const KILL_GRACE_MS = 10_000;
+/* why a step ended when the laptop went, but for a lapsed lease ('lease') */
+export const LAPTOP_CLOSED = 'the laptop closed the connection';
 
 /* the status a shell gives a child ended by a signal */
 const signalStatus = signal => 128 + (os.constants.signals[signal] ?? 0);
@@ -76,7 +78,7 @@ export function runGroup(
             if (abandoned())
                 return abandoned.lapsed?.()
                     ? end('the laptop stopped sending its lease', 'lease')
-                    : end('the laptop closed the connection');
+                    : end(LAPTOP_CLOSED);
             watch.tick();
             if (now() - started - watch.pausedMs() > budgetMs)
                 return end(`it ran past its ${Math.round(budgetMs / 1000)} s budget`);
