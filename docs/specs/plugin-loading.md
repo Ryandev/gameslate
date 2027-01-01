@@ -361,10 +361,18 @@ much". Only one game is played at a time.
   check run a plugin's live code in an engine with the memory an opening gives it, so one too large is refused
   there, with its memory as the reason, and an update's old version stays. Asset code is looked at in an engine of
   its own, and a launch wrapper's update is taken in the same two (`updateEngines`). A plugin by game is held by each game's own share. Held by: `live-limit.test.ts`. _(the lead, 2027-01-01)_
-- **PLUGINLOAD-34** **A busy PC fails no good plugin.** The 3 seconds of a load (10 for asset code) are counted in the
+- **PLUGINLOAD-34** **A busy PC fails no good plugin.** The 8 seconds of each of a load's two steps (10 for asset code) are counted in the
   work of Mabel's own thread, so what other programs take of the PC isn't in them; 15 seconds of the wall's clock
   stand behind them. A poll keeps its time on the wall's clock: a game goes on beside it.
-  - Code the engine can interrupt is stopped after 3 seconds of work. Code it can't is stopped by the 15 seconds,
+  - **8 and not 3, for a PC that is slow rather than busy.** Work grows too where cores are slow or shared. Running PlayStation's file
+    (21 games) was the heaviest step of any plugin on 2027-01-01: 0.6 s of work on the gaming PC and 1.1 with every core taken; 1.8 on a laptop
+    at a load of 13, and up to 2.5. A PC half as fast as that laptop would have refused all 21 games at every start, and no player could
+    get past it. What a plugin may cost is held by `validate`, in steps and letters that are the same on every PC (TEMPLATE-34).
+  - **What it costs:** code that never ends holds Mabel for 8 seconds of work, not 3, or 16 when it only ends the first step. An open
+    of it is tried 7 times in the first hour and 4 in each after (PLUGINLOAD-37), so about 56 seconds and then 32, not 21 and 12; a plugin
+    restarted in a game (REPORTS-55), at most 8 times in an hour, so 64 seconds, not 24. Code the engine can't
+    interrupt costs what it did: 15.5 seconds each time.
+  - Code the engine can interrupt is stopped after 8 seconds of work. Code it can't is stopped by the 15 seconds,
     at 15.5, for only they can stop it: each such plugin adds that to a start, once, since the rest of it isn't run.
   - **Mabel answers no page until every plugin is loaded** as it starts; while plugins are loaded again, it answers
     between two of them.
@@ -460,8 +468,8 @@ earlier game, no hidden store. A plugin still chooses when its code fails.
   `FIRST_REOPEN_GAP_MS` to `MAX_REOPEN_GAP_MS`) spaces the retries of a session the plugin
   declines. A plugin that fails to open is not tried again for 30 seconds
   (`RETRY_FAILED_OPEN_AFTER_MS`, the 30 seconds of PLUGINLOAD-08 until that is built): at most one
-  engine in 30 seconds, not one for each look. The file's time and memory limits are the sandbox's (3 s
-  load, 32 MB heap, the WebAssembly cap). Held by: `engine-opener.test.ts`, ten minutes of a plugin that
+  engine in 30 seconds, not one for each look. The file's time and memory limits are the sandbox's (8 s
+  of work a load step, 32 MB heap, the WebAssembly cap). Held by: `engine-opener.test.ts`, ten minutes of a plugin that
   opens and declines (one engine) and of one that fails to open (at most 21 in the ten minutes, one in
   each 30 seconds), on an injected clock, and a plugin switched off before a close is still switched
   off after it; `engine-reopen.test.ts`, the limits and their wait.

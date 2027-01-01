@@ -370,13 +370,13 @@ Beside REPORTS-25, from its security review (#137):
 ### The load's time budget
 
 - **REPORTS-57** A plugin's `describe`, called once as the plugin is loaded, is held to the load's time
-  budget (3 s, `SANDBOX_LIMITS.loadMs`), not to a live poll's (250 ms): how long it takes grows with the
+  budget (8 s, `SANDBOX_LIMITS.loadMs`; 3 until 2027-01-01, PLUGINLOAD-34), not to a live poll's (250 ms): how long it takes grows with the
   games in the plugin, and on a busy PC a plugin was refused with every one of its games.
   - **A `describe` that takes 1 s** loads the plugin, which stays on, with no problem recorded.
-  - **One past 3 s** is refused with the reason it has always had (`describe` interrupted, and the
+  - **One past 8 s** is refused with the reason it has always had (`describe` interrupted, and the
     plugin switched off).
   - **Every other call keeps its budget:** a poll of 600 ms still switches the plugin off.
-  - **The worst load is longer:** each of the load's two steps (evaluating the code, then `describe`) has its own 3 s, so a load can take about 6 s before it is refused, up from about 3.25 s.
+  - **The worst load is longer:** each of the load's two steps (evaluating the code, then `describe`) has its own 8 s, so a load can work for about 16 s before it is refused.
   - **The asset sandbox:** asked its games at the load, it has its load's 10 s (PLUGINLOAD-26); a build's first
     call (`listAssets`) is held to `ASSET_LIMITS.callMs` (600 s), and is unchanged.
   - _(#1200, 2026-12-30: a laptop at a load of 18 measured the call at 143 to 166 ms, and once at 577 ms)_
