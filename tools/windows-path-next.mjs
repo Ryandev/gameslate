@@ -3,7 +3,8 @@
  * The next release before it is one (docs/specs/windows.md, WINDOWS-30, 31), on a Windows machine
  * GitHub throws away: 2.6.0's own source, built to trust a key made here, is installed and used; it
  * must become today's code by itself with everything kept, and plugins must follow; switched off,
- * nothing may be fetched; and a version that doesn't start must be put back. The builds are numbered
+ * nothing may be fetched; a version that doesn't start must be put back; and with the switch off the
+ * player installs one from Settings → Updates, whose words are read on the way. The builds are numbered
  * 999, signed with keys that exist only in this process, and stay on this machine.
  *   node tools/windows-path-next.mjs <report folder> <a checkout of 2.6.0, installed>
  */
@@ -11,24 +12,26 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+    aDayOn,
     asIfOff,
     behindTheList,
-    dueAfterADay,
     fileAskKey,
     fileKeysOf,
     firstCheck,
+    namedNewest,
 } from './windows-path-follow.mjs';
-import { isOlder } from './windows-path-judge.mjs';
 import * as mabel from './windows-path-mabel.mjs';
 import { githubHere } from './windows-path-network.mjs';
 import { wordsOfPlugins } from './windows-path-page.mjs';
 import * as steps from './windows-path-steps.mjs';
 import * as throwaway from './windows-path-throwaway.mjs';
+import { openUpdatesPage, saysNoUpdates } from './windows-path-updates-page.mjs';
 
 const { MINUTE_MS, say } = steps;
 const BEFORE = '999.0.1';
 const TODAY = '999.0.2';
 const BROKEN = '999.0.3';
+const CHOSEN = '999.0.4';
 /* a check comes a minute after the start, and a look every minute: two more of each fit in this */
 const LONG_ENOUGH_MS = 4 * MINUTE_MS;
 const A_DAY_ON_MS = 25 * 60 * MINUTE_MS;
@@ -47,9 +50,15 @@ async function makeBuilds(checkout, releases) {
     throwaway.buildMabel(here);
     throwaway.packageZip(here);
     throwaway.publishHere(here, keys, { version: TODAY, releases });
+    throwaway.stampCheckout(here, keys, CHOSEN);
+    throwaway.buildMabel(here);
+    throwaway.packageZip(here);
+    throwaway.publishHere(here, keys, { version: CHOSEN, releases });
     throwaway.breakBuild(here, keys, BROKEN);
     throwaway.publishHere(here, keys, { version: BROKEN, releases });
-    say(`built ${BEFORE} (2.6.0's source), ${TODAY} (today's) and ${BROKEN} (can't start)`);
+    say(
+        `built ${BEFORE} (2.6.0's source), ${TODAY} and ${CHOSEN} (today's) and ${BROKEN} (can't start)`,
+    );
     return setup;
 }
 
@@ -91,10 +100,9 @@ async function pluginCheckAfter(places, sinceMs) {
     if (lastFailure) throw new Error(`the plugins' check failed: ${lastFailure}`);
 }
 
-const listedIn = checkout =>
-    readJson(path.join(checkout, 'packages/daemon/src/install/known-plugins.json')).plugins.map(
-        ({ manifest }) => manifest,
-    );
+const listOf = checkout =>
+    readJson(path.join(checkout, 'packages/daemon/src/install/known-plugins.json')).plugins;
+const listedIn = checkout => listOf(checkout).map(({ manifest }) => manifest);
 
 /** WINDOWS-31: the plugins after the first check of the new version, nothing pressed. */
 async function pluginsFollow(places, checkout, updatedAt) {
@@ -114,17 +122,29 @@ async function pluginsFollow(places, checkout, updatedAt) {
     if (found.waits.length === 0) warn('no newer plugin adds anything to say yes to: not seen');
 }
 
-/** What the page and the log say of each plugin with a newer version on the new Mabel's list. */
-async function whatIsSaid(places, checkout, browser) {
+/** What the page says of each plugin with a newer version on the new Mabel's list. One that updated
+ * itself gets updates, whatever it was added from (SETTINGS-312). */
+async function whatIsSaid(checkout, browser) {
     const before = listedIn(checkout);
-    const moved = listedIn(process.cwd()).filter(
-        ({ id, version }) => before.find(old => old.id === id)?.version !== version,
-    );
+    const now = await pluginsNow();
+    const moved = listedIn(process.cwd())
+        .map(({ id, name, version }) => ({
+            name,
+            from: before.find(old => old.id === id)?.version,
+            to: now.find(plugin => plugin.id === id)?.version,
+            listed: version,
+        }))
+        .filter(({ from, listed }) => from !== listed);
     const words = await wordsOfPlugins(
         browser,
         moved.map(({ name }) => name),
     );
     for (const line of words) say(`its page in Settings says: ${line}`);
+    const wrong = moved.flatMap((plugin, at) => saysNoUpdates(plugin, words[at]));
+    if (wrong.length > 0) throw new Error(wrong.join('; '));
+}
+
+function whatTheLogSays(places) {
     const log = fs.readFileSync(path.join(places.app, 'Mabel.log'), 'utf8');
     for (const line of log.split(/\r?\n/).filter(text => text.includes('[plugins]')))
         say(`Mabel.log says: ${line}`);
@@ -154,23 +174,23 @@ async function startedADayOn(places) {
 }
 
 /** WINDOWS-31: a release newer than the list is seen by the first day's check, and installed by the
- * second's (PLUGINS-111). */
-async function twoDaysOn(places) {
+ * second's (PLUGINS-111), unless a newer one came out while the run went on. */
+async function twoDaysOn(places, github) {
+    const repos = listOf(process.cwd()).map(({ id, repo }) => ({ id, repo }));
     const came = [];
     for (const day of ['a day on', 'two days on']) {
-        const due = dueAfterADay(await pluginsNow());
-        await pluginCheckAfter(places, await startedADayOn(places));
-        const now = await pluginsNow();
-        const late = due.filter(({ id, version }) =>
-            isOlder(now.find(plugin => plugin.id === id).version, version),
-        );
-        if (late.length > 0)
-            throw new Error(`${day}, still waiting: ${JSON.stringify({ late, now })}`);
-        came.push(...due.map(({ id, version }) => `${id} ${version}`));
-        say(`${day} (the saved times were moved): ${came.join(', ') || 'nothing was due'}`);
+        const before = await pluginsNow();
+        const startedAt = await startedADayOn(places);
+        await pluginCheckAfter(places, startedAt);
+        const asked = github.requests().filter(({ at }) => at >= startedAt);
+        const named = namedNewest(asked, repos);
+        const found = aDayOn({ before, after: await pluginsNow(), named });
+        say(`${day} (the saved times were moved): ${JSON.stringify({ ...found, named })}`);
+        if (found.wrong.length > 0) throw new Error(`${day}: ${found.wrong.join('; ')}`);
+        came.push(...found.came);
     }
     if (came.length === 0)
-        warn("no plugin has a release newer than today's list: that it waits a day was not seen");
+        warn("no release newer than today's list had its day: that it then comes was not seen");
 }
 
 /** WINDOWS-31: what waits for a yes arrives once the player gives it, as the page sends it. */
@@ -208,9 +228,28 @@ const asksFor = (pathnames, ending) =>
 const zipsAsked = (github, version) => asksFor(ownRequests(github), `Mabel-${version}-windows.zip`);
 const pluginRequests = github => github.requests().filter(({ from }) => from === 'GitHub').length;
 
+const notesOf = version => ({ version, items: [throwaway.TEST_NOTES] });
+const UP_TO_DATE = { installed: TODAY, says: 'Up to date.', notes: notesOf(TODAY), press: [] };
+const PUT_BACK = {
+    installed: TODAY,
+    says: `Mabel ${BROKEN} didn't start, so Mabel ${TODAY} was put back. It won't install by itself again.`,
+    notes: null,
+    press: ['Try again'],
+};
+
+/** WINDOWS-34: Settings → Updates, opened now, in a tab of its own. */
+async function updatesPageShows(used, when, expected) {
+    const page = await openUpdatesPage(used.open.browser);
+    try {
+        say(`Settings → Updates, ${when}: ${await page.shows(when, expected)}`);
+    } finally {
+        await page.close();
+    }
+}
+
 /** WINDOWS-30, 31: switched off, with a newer Mabel out and the plugins' daily check due, nothing at
  * all is asked of GitHub. */
-async function offMeansOff(places, github) {
+async function offMeansOff(places, github, used) {
     await mabel.askMabel('/api/updates/switch', { on: false });
     github.release(BROKEN);
     const askedBefore = github.requests().length;
@@ -225,6 +264,7 @@ async function offMeansOff(places, github) {
     if (now.on || now.plugins.on || now.staged || now.installed !== TODAY)
         throw new Error(`switched off, yet: ${JSON.stringify(now)}`);
     say(`switched off, both checks due: in ${LONG_ENOUGH_MS / 1000} s GitHub was asked nothing`);
+    await updatesPageShows(used, 'switched off', { ...UP_TO_DATE, on: false });
 }
 
 /** WINDOWS-30: a version whose start fails is put back, said, and not tried again. */
@@ -271,16 +311,62 @@ async function brokenIsPutBack(places, github, used) {
     );
 }
 
+/** WINDOWS-34: switched off on the page itself, a newer Mabel is looked for, read about and installed
+ * by presses alone, and the page left open says what is new in it. */
+async function playerDecides(places, github, used) {
+    const page = await openUpdatesPage(used.open.browser);
+    await page.pressSwitch();
+    await page.shows('switched off by a press', { ...PUT_BACK, on: false });
+    const { on, plugins } = await mabel.askMabel('/api/updates');
+    if (on || plugins.on)
+        throw new Error(`the page's switch left Mabel ${on}, plugins ${plugins.on}`);
+    const before = await steps.lookAround(places, used.phone);
+    github.release(CHOSEN);
+    await page.press('Check now');
+    const found = await page.shows('Check now pressed', {
+        on: false,
+        installed: TODAY,
+        says: `Mabel ${CHOSEN} is available.`,
+        notes: notesOf(CHOSEN),
+        press: ['Install'],
+    });
+    say(`Settings → Updates, switched off, Check now pressed: ${found}`);
+    if (zipsAsked(github, CHOSEN) !== 0) throw new Error(`${CHOSEN} was fetched before Install`);
+    await page.press('Install');
+    await mabel.waitFor(
+        `${CHOSEN} to run`,
+        async () => (await mabel.askIfThere('/api/updates'))?.installed === CHOSEN,
+        5 * MINUTE_MS,
+    );
+    await steps.updateFoldersSettle(places);
+    steps.oneMabelRuns(places);
+    const after = await page.shows('Install pressed, the page not touched since', {
+        on: false,
+        installed: CHOSEN,
+        says: 'Up to date.',
+        notes: notesOf(CHOSEN),
+        press: [],
+    });
+    say(`Settings → Updates, after Install, by itself: ${after}`);
+    await page.close();
+    steps.nothingLost(before, await steps.lookAround(places, used.phone), 'after Install');
+}
+
 async function thePath(places, report, { github, setup, checkout }) {
     const used = await steps.setUpToUpdate(places, report, setup);
     const updatedAt = Date.now();
     await steps.updateKeepsAll(places, used, { from: BEFORE, expected: TODAY });
     await pluginsFollow(places, checkout, updatedAt);
-    await whatIsSaid(places, checkout, used.open.browser);
-    await twoDaysOn(places);
+    await whatIsSaid(checkout, used.open.browser);
+    whatTheLogSays(places);
+    await updatesPageShows(used, 'switched on, after the update', { ...UP_TO_DATE, on: true });
+    await twoDaysOn(places, github);
     await theYes(places);
-    await offMeansOff(places, github);
+    await whatIsSaid(checkout, used.open.browser);
+    await offMeansOff(places, github, used);
     await brokenIsPutBack(places, github, used);
+    await updatesPageShows(used, 'after the version that did not start', { ...PUT_BACK, on: true });
+    await playerDecides(places, github, used);
     await used.open.browser.close();
     await steps.uninstall(places);
 }
@@ -299,12 +385,12 @@ async function main(report, checkout) {
         github.release(TODAY);
         await thePath(places, report, { github, setup, checkout });
     } finally {
-        console.log(
-            `asked of github.com: ${JSON.stringify(github.requests().slice(-60), null, 1)}`,
-        );
+        console.log(`asked of github.com:\n${github.lastNotes(120).join('\n')}`);
         github.stop();
     }
-    say("done: 2.6.0's source became today's code by itself, and a broken version was put back");
+    say(
+        "done: 2.6.0's source became today's code by itself, a broken version was put back, and Install works",
+    );
 }
 
 const [report, checkout] = process.argv.slice(2);

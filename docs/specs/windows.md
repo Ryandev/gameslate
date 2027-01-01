@@ -227,14 +227,15 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   switch (the page's request is sent in its place), SmartScreen, Windows' firewall question, a real
   phone, a real game, a desktop edition of Windows.
 
-- **WINDOWS-30** `.github/workflows/windows-path.yml`, by hand or when a change touches what it
-  runs, shows the next release before it is one. Each run builds 2.6.0's source as 999.0.1 and the
-  branch's code as 999.0.2, to trust a root key made in that run: the key, its statement and one
-  older plugin (WINDOWS-31) are all that differs from a release's build. github.com on that machine
-  is a server of its own, which gives these builds as Mabel's releases and hands every other request
-  on to the real one. 999.0.1 is installed and set up as in WINDOWS-29, and must become 999.0.2 by
-  itself with nothing lost. Then, switched off and started again with a newer version out and the
-  plugins' daily check due, it asks GitHub for nothing at all. Switched on, the plugins' check
+- **WINDOWS-30** `.github/workflows/windows-path.yml`, by hand or when a change touches what it runs
+  (a new plugin pin alone doesn't), shows the next release before it is one. Each run builds 2.6.0's
+  source as 999.0.1 and the branch's code as 999.0.2, to trust a root key made in that run: the key,
+  its statement and one older plugin (WINDOWS-31) are all that differs from a release's build.
+  github.com on that machine is a server of its own, which gives these builds as Mabel's releases
+  and hands every other request on to the real one. 999.0.1 is installed and set up as in
+  WINDOWS-29, and must become 999.0.2 by itself with nothing lost. Then, switched off and started
+  again with a newer version out and the plugins' daily check due, it asks GitHub for nothing at
+  all; a request counts from the moment it comes, answered or not. Switched on, the plugins' check
   comes, and it fetches 999.0.3, whose start fails: 999.0.2 is put back, Settings says so and
   nothing is lost. Started again it looks, is told of 999.0.3 once more, and doesn't fetch it. The
   signing keys are in the script's memory only. The https certificate's key is in a temporary folder
@@ -242,17 +243,30 @@ never-readable list named only Linux places (the spike, 2026-12-16).
 
   Not seen by it: the release workflow's own signing, and what WINDOWS-29 doesn't see.
 
-- **WINDOWS-31** After that update nothing is pressed for the plugins. What each newer version on the
-  new Mabel's own list adds is read from the two manifests: a folder or file line, a download, a
+- **WINDOWS-31** After that update nothing is pressed for the plugins. What each newer version on
+  the new Mabel's own list adds is read from the two manifests: a folder or file line, a download, a
   program of its own. At the first check after the start, a plugin whose newer version adds none of
-  these is at that version (PLUGINS-111), new games read inside an emulator and all; one that adds any
-  waits, and asks for just those; none is past its version on the list. So that there is always one that
-  adds nothing, 999.0.1 lists Dreamcast at 0.3.5. A release newer than the list is seen by the check a
-  day later, and installed by the one a day after that; a runner can't wait a day, so Mabel is quit and
-  the times it saved are moved back 25 hours, twice. A plugin that waits for a yes stays until it is
+  these is at that version (PLUGINS-111), new games read inside an emulator and all; one that adds
+  any waits, and asks for just those; none is past its version on the list. So that there is always
+  one that adds nothing, 999.0.1 lists Dreamcast at 0.3.5. A release newer than the list is seen by
+  the check a day later, and installed by the one a day after that; a runner can't wait a day, so
+  Mabel is quit and the times it saved are moved back 25 hours, twice. Each of those checks is
+  judged by the version GitHub named newest at it: one published while the run goes on starts a day
+  of its own, and nothing installs that wasn't due. A plugin that waits for a yes stays until it is
   given, as the page sends it, and is then at the version it was given for. After that no plugin is
-  older than on the new Mabel's list. The run warns of a part it couldn't see: nothing to say yes to, or
-  no release newer than the list.
+  older than on the new Mabel's list. A plugin that updated itself never says on its page that it
+  gets no updates. The run warns of a part it couldn't see: nothing to say yes to, or no release
+  newer than the list.
+
+- **WINDOWS-34** The same run reads Settings → Updates in Edge at each state it can reach
+  (UPDATES-40 to 44). Switched on, after the update: "Up to date.", "What's new in 999.0.2", and
+  nothing to press but Check now. Switched off: the same. After 999.0.3 was put back: that it didn't
+  start, and Try again. Then the switch is turned off by a press on the page, and Check now finds
+  999.0.4, which is today's code again: "Mabel 999.0.4 is available.", "What's new in 999.0.4" and
+  Install, with nothing fetched yet. Install pressed, the page left open comes back by itself on
+  999.0.4 with "What's new in 999.0.4", no Install, the switch still off and nothing lost.
+
+  Not seen by it: the page while a game is read, an install that fails, and the yes a release may ask for.
 
 - **WINDOWS-32** What Setup does about updates, with the same kind of build. A plain first install
   has "Keep Mabel up to date" ticked and leaves no `updates-start-off`; started with nothing

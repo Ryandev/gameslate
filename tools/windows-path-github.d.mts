@@ -1,3 +1,14 @@
 export const GITHUB_HERE: string;
 export const LATEST_FILE: string;
 export function ownReleaseFile(releases: string, pathname: string): string | null;
+export interface NotedRequest {
+    at: number;
+    from: 'here' | 'GitHub';
+    pathname: string;
+}
+export function requestsIn(log: string): NotedRequest[];
+export function answerWith(deps: {
+    releases: string;
+    note: (line: { at: number; from: string; pathname: string; status?: number }) => void;
+    askGitHub: (request: { url: string }, response: object) => Promise<number>;
+}): (request: { url: string }, response: object) => Promise<void>;

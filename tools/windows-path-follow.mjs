@@ -110,11 +110,49 @@ export const behindTheList = (plugins, pins) =>
         return pin && isOlder(version, pin.version) ? [`${id} ${version} -> ${pin.version}`] : [];
     });
 
-/** The plugins that must have moved once a check a day on named the same zip again. */
-export const dueAfterADay = plugins =>
-    plugins
-        .filter(plugin => plugin.waiting?.automatic)
-        .map(plugin => ({ id: plugin.id, version: plugin.waiting.version }));
+const NAMED = /^\/([\w.-]+\/[\w.-]+)\/releases\/download\/v([\d.]+)\/manifest\.json$/;
+
+/** The newest version GitHub named for each plugin in these requests: `latest` is a redirect to it, so
+ * the last one asked for. `repos` is each plugin's id and its repository. */
+export function namedNewest(requests, repos) {
+    const named = {};
+    for (const { pathname } of requests) {
+        const [, repo, version] = NAMED.exec(pathname) ?? [];
+        const plugin = repos.find(listed => listed.repo === repo);
+        if (plugin) named[plugin.id] = version;
+    }
+    return named;
+}
+
+/**
+ * What a check a day on did, by what GitHub named newest at that very check: an update that waited
+ * installs when it is still the newest, and a release published meanwhile starts a day of its own
+ * (PLUGINS-101). Nothing else moves.
+ */
+export function aDayOn({ before, after, named }) {
+    const found = { came: [], startedAgain: [], wrong: [] };
+    for (const old of before) {
+        const now = after.find(plugin => plugin.id === old.id);
+        if (now) judgeDay({ old, now, newest: named[old.id] }, found);
+        else found.wrong.push(`${old.id} is gone`);
+    }
+    return found;
+}
+
+function judgeDay({ old, now, newest }, found) {
+    const due = old.waiting?.automatic ? old.waiting.version : null;
+    if (due === null && now.version === old.version) return;
+    const told = `${old.id} ${old.version} -> ${now.version}`;
+    if (now.version !== old.version) {
+        if (now.version === due && newest === due) found.came.push(told);
+        else found.wrong.push(`${told} without its day: ${due} was due, GitHub named ${newest}`);
+        return;
+    }
+    const waits = `${old.id} ${due} was due, GitHub named ${newest}, ${now.waiting?.version} waits`;
+    if (newest !== undefined && isOlder(due, newest) && now.waiting?.version === newest)
+        found.startedAgain.push(waits);
+    else found.wrong.push(waits);
+}
 
 const movedBack = (time, byMs) => (typeof time === 'number' && time > 0 ? time - byMs : time);
 
