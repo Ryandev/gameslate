@@ -21,3 +21,7 @@ export function useReadingWait(
     if (consent === null || key === '' || (waiting && !cannotRead)) return consent;
     return { ...consent, reading: [] };
 }
+
+/** Whether the PC still names a game it reads that the page (`waited`) has stopped waiting for. */
+export const gaveUpWaiting = (consent: ConsentState | null, waited: ConsentState | null): boolean =>
+    (consent?.reading.length ?? 0) > (waited?.reading.length ?? 0);

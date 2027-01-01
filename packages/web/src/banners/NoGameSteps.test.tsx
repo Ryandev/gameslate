@@ -229,6 +229,14 @@ describe('NoGameSteps: the page while no game runs', () => {
             expect(ruleOf('.no-game-q-body .no-game-run')).toContain('white-space: nowrap');
         });
 
+        it('SHELL-81: a button that opens the browser keeps its words whole, with the arrow after them', async () => {
+            const { r, open } = await page(network('other', false));
+            open('Still stuck?');
+            const words = r.container.querySelector('a.no-game-action .no-game-run');
+            expect(words?.firstChild?.textContent).toBe('Ask on Discord');
+            expect(words?.lastElementChild?.tagName).toBe('svg');
+        });
+
         it('SHELL-57: the spanner is one whole, closed shape, not a thin shape with a stray stroke', () => {
             const r = render(<IconWrench />);
             const paths = [...r.container.querySelectorAll('path')];
