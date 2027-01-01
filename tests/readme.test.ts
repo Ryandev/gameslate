@@ -52,9 +52,7 @@ describe('the README', () => {
         for (const { id, version } of pins.plugins) {
             expect(readme, `${id} ${version} is a churning number`).not.toContain(version);
         }
-        expect(readme).toContain(
-            '[Supported games](https://mabelguide.github.io/mabelguide/#games)',
-        );
+        expect(readme).toContain('[Supported games](https://playwithmabel.com/#games)');
         expect(readme).toContain('[its own repository](https://github.com/mabelguide)');
     });
 

@@ -6,7 +6,7 @@
 
 Mabel runs on your gaming PC, reads the game you're playing, and shows your map, items and next step on a phone, a tablet or a spare monitor.
 
-**[Website](https://mabelguide.github.io/mabelguide/)** · **[Try the demo](https://mabelguide.github.io/mabelguide/demo/)** · **[Supported games](https://mabelguide.github.io/mabelguide/#games)** · **[FAQ](https://mabelguide.github.io/mabelguide/faq/)** · **[Discord](https://discord.gg/nb8NW72Skd)**
+**[Website](https://playwithmabel.com/)** · **[Try the demo](https://playwithmabel.com/demo/)** · **[Supported games](https://playwithmabel.com/#games)** · **[FAQ](https://playwithmabel.com/faq/)** · **[Discord](https://discord.gg/nb8NW72Skd)**
 
 ![A Doom-style game on a monitor, with Mabel's map on a tablet and its items on a phone beside it](docs/pictures/devices.png)
 

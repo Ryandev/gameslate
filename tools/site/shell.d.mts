@@ -28,6 +28,7 @@ export function pageShell(page: {
     body: string;
     scripts?: readonly string[];
     bodyClass?: string;
+    goes?: string;
 }): string;
 export function textPage(page: {
     up: string;
@@ -35,4 +36,5 @@ export function textPage(page: {
     description: string;
     main: string;
     scripts?: readonly string[];
+    goes?: string;
 }): string;

@@ -14,9 +14,9 @@ describe('the addresses the no-game page opens', () => {
     });
 
     it("SHELL-79: the games list is the site's front page at the section its page names `games`", () => {
-        expect(GAMES_LIST_URL).toBe('https://mabelguide.github.io/mabelguide/#games');
-        /* the site is at that address (docs/development.md) and its list is the section with this id */
-        expect(read('docs/development.md')).toContain('(https://mabelguide.github.io/mabelguide/)');
+        const site = /export const SITE_URL = '([^']+)';/.exec(read('tools/site/shell.mjs'));
+        expect(site?.[1]).toBeDefined();
+        expect(GAMES_LIST_URL).toBe(`${site?.[1]}#games`);
         expect(read('tools/site/page.mjs')).toContain('id="games"');
     });
 });

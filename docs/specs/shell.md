@@ -368,7 +368,7 @@
   shows its steps when pressed. It starts on the system the PC runs
   (SHELL-59). _(the maintainer, 2026-12-31, #1317)_
 - **SHELL-77** "Is my game supported?" opens to "New games are always being added. For the full list,
-  please check the online games list:" and one link, `mabelguide.github.io/mabelguide/#games`, which
+  please check the online games list:" and one link, `playwithmabel.com/#games`, which
   opens the site's list in a new tab on a tap (`rel="noopener noreferrer"`), with nothing about
   the player or their game in the address. No search and no list of games is on this page: the
   list is kept in one place. _(the maintainer, 2026-12-31, #1317)_
@@ -377,8 +377,8 @@
   (`rel="noopener noreferrer"`, nothing about the player in the address), and **Report a problem**,
   which opens the sheet Settings has (REPORTS-01 to 04), unchanged. _(the maintainer, 2026-12-31, #1317)_
 - **SHELL-79** The two addresses the page opens, the games list and the Discord invite, are one
-  constant each in the web app, and equal the site's own (`DISCORD_URL` in `tools/site/shell.mjs`;
-  the games list is the site's front page at its `games` section). _(#1317)_
+  constant each in the web app, and equal the site's own (`DISCORD_URL` and `SITE_URL` in
+  `tools/site/shell.mjs`; the games list is the site's front page at its `games` section). _(#1317)_
 - **SHELL-81** Everything pressed on the no-game page is a finger's size (44 px or more each way), the
   games link included, and lies over nothing else pressed; the words of a button are never parted by a
   gap in the middle ("Ask on Discord"); and the small Connect button is in the middle of the page,

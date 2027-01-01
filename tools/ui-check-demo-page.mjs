@@ -39,6 +39,7 @@ import { checkFaq, checkFaqLinks } from './ui-check-faq.mjs';
 import { checkFrames } from './ui-check-frames.mjs';
 import { checkNoScript, checkPage, checkPlay, checkSite } from './ui-check-site.mjs';
 import { besidePages } from './ui-check-site-pages.mjs';
+import { checkShort } from './ui-check-site-short.mjs';
 import { slowBack } from './ui-check-site-window.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -413,13 +414,13 @@ try {
         }
         await site.close();
     }
-    const noScript = await browser.newContext({ javaScriptEnabled: false });
-    const plain = await noScript.newPage();
+    const plain = await browser.newPage({ javaScriptEnabled: false });
     await plain.goto(siteBase);
     await checkNoScript(plain, expect);
     await checkFaqLinks(plain, new URL('faq/', siteBase).href, 'with scripts off', expect);
-    await noScript.close();
-    /* SITE-37, in this check's one browser; the file run by itself takes WebKit too */
+    await plain.close();
+    await checkShort(browser, SITE, 'chromium', expect);
+    /* SITE-37, and 58 and 59 above, in this check's one browser; the file run by itself takes WebKit too */
     await checkFrames(browser, siteBase, { engine: 'chromium', games: ['games/doom/'] }, expect);
     const play = await openAt(browser, siteBase, { width: 1440, height: 900 }, seen);
     await checkPlay(play, { live: liveBuilt && engineBuilt, mapMs: MAP_MS }, expect);
