@@ -2,7 +2,7 @@
 /*
  * Setup's own pages, pressed as a player without an administrator's rights presses them
  * (docs/specs/windows.md, WINDOWS-33), on a Windows machine GitHub throws away: a plain Install to its
- * last page and Mabel in the browser; Advanced install on a second Setup, where "Keep Mabel up to
+ * last page and Mabel running, pressed by a mouse and as a screen reader presses, over a running Mabel too; Advanced install on a second Setup, where "Keep Mabel up to
  * date" isn't offered; and on a first one, where it is, ticked.
  *   node tools/windows-path-pages.mjs <report folder>
  */
@@ -76,37 +76,29 @@ async function leaveSetup() {
     await mabel.waitFor('Setup to leave', () => !player.isOpen(SETUP), MINUTE_MS);
 }
 
-async function plainInstall(setup, report) {
+const mabelsOwn = places =>
+    mabel.processesOf(places.app).filter(line => line.toLowerCase().endsWith('\\app\\mabel.exe'));
+
+/** Install, then Finish, each pressed as `press` says; over a running Mabel, it is another one after. */
+async function plainInstall(setup, { places, report, name, press }) {
+    const before = mabelsOwn(places);
     player.startAsPlayer(setup);
-    const first = await pageThatSays('Install Mabel', { report, name: 'plain-first' });
+    const first = await pageThatSays('Install Mabel', { report, name: `${name}-first` });
     for (const words of ['Install', 'Advanced install...', 'Cancel'])
         if (!has(first, words)) throw new Error(`the first page has no "${words}"`);
-    player.pressIn(SETUP, 'Install');
-    const last = await pageThatSays('Mabel is installed', { report, name: 'plain-last' });
+    player.pressIn(SETUP, 'Install', press);
+    const last = await pageThatSays('Mabel is installed', { report, name: `${name}-last` });
     if (!has(last, 'Run Mabel now')) throw new Error('the last page does not offer to run Mabel');
-    player.pressIn(SETUP, 'Finish');
+    const kept = mabelsOwn(places).filter(line => before.includes(line));
+    if (kept.length > 0) throw new Error(`Setup left the old Mabel running: ${kept.join('; ')}`);
+    player.pressIn(SETUP, 'Finish', press);
+    await mabel.waitFor('Setup to close', () => !player.isOpen(SETUP), MINUTE_MS);
     await steps.comesUp();
-    say('two presses, Install and Finish, and Mabel answers');
-}
-
-/** Whether a browser window came by itself, in that account. */
-async function browserOpens(report) {
-    let programs = [];
-    try {
-        await mabel.waitFor(
-            'a browser window to open by itself',
-            () => {
-                programs = player.programsOfPlayer();
-                return programs.some(({ name, title }) => name === 'msedge' && title !== '');
-            },
-            2 * MINUTE_MS,
-        );
-    } finally {
-        player.pictureOfScreen(path.join(report, 'browser.png'));
-        say(`that account runs: ${JSON.stringify(programs)}`);
-    }
-    if (!programs.some(({ name }) => name === 'Mabel'))
+    if (!player.programsOfPlayer().includes('Mabel'))
         throw new Error('Mabel does not run as that account');
+    const over = before.length > 0 ? 'over a running Mabel, which it closed' : 'a first install';
+    say(`${name}: Install and Finish pressed by ${press}, ${over}; Mabel answers, as that account`);
+    return before.length > 0;
 }
 
 async function removeMabel(places) {
@@ -120,8 +112,10 @@ async function removeMabel(places) {
 
 async function thePages(setup, report) {
     const places = player.placesOfPlayer();
-    await plainInstall(setup, report);
-    await browserOpens(report);
+    await plainInstall(setup, { places, report, name: 'reader', press: 'reader' });
+    for (const press of ['reader', 'mouse'])
+        if (!(await plainInstall(setup, { places, report, name: `${press}-over`, press })))
+            throw new Error('no Mabel was running to install over');
 
     const second = await toTheBoxes(setup, { report, name: 'second' });
     if (has(second, BOX)) throw new Error(`a second Setup offers "${BOX}"`);

@@ -221,7 +221,7 @@ jobs:
           corepack enable
           yarn install --immutable
 
-      - name: Press Setup's pages and see the browser open
+      - name: Press Setup's pages, by mouse and as a screen reader does
         run: node tools/windows-path-pages.mjs "$RUNNER_TEMP/windows-path"
 
       # a failed run says why in Mabel's own log; the machine is thrown away with the rest

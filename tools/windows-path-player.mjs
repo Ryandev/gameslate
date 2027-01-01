@@ -134,22 +134,11 @@ export const isOpen = program =>
         },
     ) !== '0';
 
-/**
- * Presses a button of a program's window by its words, with the mouse, as a player does. Not through the
- * accessibility interface: its press is a call the window is still answering while Setup looks for a
- * running Mabel, and Windows refuses Setup's question to it then (run 53167193292).
- */
-export const pressIn = (program, words) =>
-    powershell(
-        `${AUTOMATION}
+const MOUSE = `
 Add-Type -Namespace Winpath -Name Mouse -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, System.UIntPtr extra);
 '@
-$button = WindowsOf $env:WINPATH_PROGRAM | ForEach-Object { PartsOf $_ } |
-    Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' -and (Plain $_.Current.Name) -eq $env:WINPATH_WORDS } |
-    Select-Object -First 1
-if (-not $button) { throw "no button says $env:WINPATH_WORDS" }
 $place = $button.Current.BoundingRectangle
 $middle = New-Object System.Windows.Point ($place.X + $place.Width / 2), ($place.Y + $place.Height / 2)
 $there = [System.Windows.Automation.AutomationElement]::FromPoint($middle)
@@ -157,16 +146,32 @@ if ($there.Current.ProcessId -ne $button.Current.ProcessId) { throw "$env:WINPAT
 [Winpath.Mouse]::SetCursorPos([int]$middle.X, [int]$middle.Y) | Out-Null
 [Winpath.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
 [Winpath.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
-`,
+`;
+
+/* the press a screen reader or voice control gives: a message it waits on (INSTALLER-16) */
+const READER = `
+$button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+`;
+const PRESSES = { mouse: MOUSE, reader: READER };
+
+/** Presses a button of a program's window by its words, with the mouse or as a screen reader does. */
+export const pressIn = (program, words, press = 'mouse') =>
+    powershell(
+        `${AUTOMATION}
+$button = WindowsOf $env:WINPATH_PROGRAM | ForEach-Object { PartsOf $_ } |
+    Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' -and (Plain $_.Current.Name) -eq $env:WINPATH_WORDS } |
+    Select-Object -First 1
+if (-not $button) { throw "no button says $env:WINPATH_WORDS" }
+${PRESSES[press]}`,
         { WINPATH_PROGRAM: program, WINPATH_WORDS: words },
     );
 
-/** The programs that account runs, and the title of each one's window. */
+/** The names of the programs that account runs. */
 export const programsOfPlayer = () =>
     listFrom(
         powershell(`
 $programs = Get-Process -IncludeUserName | Where-Object { $_.UserName -like "*\\$env:WINPATH_PLAYER" } |
-    ForEach-Object { [pscustomobject]@{ name = $_.ProcessName; title = $_.MainWindowTitle } }
+    ForEach-Object { $_.ProcessName }
 ConvertTo-Json -Compress -InputObject @($programs)
 `),
     );

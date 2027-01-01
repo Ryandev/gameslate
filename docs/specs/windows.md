@@ -265,11 +265,13 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   warning; then they fail the run.
 
 - **WINDOWS-33** Setup's own pages, pressed by an account in "Users" alone, made on the machine for the
-  run. Plainly: Install, then Finish with "Run Mabel now" on the page, and Mabel answers, runs as that
-  account, and a browser window opens by itself. Advanced install on a second Setup doesn't offer "Keep
-  Mabel up to date"; on a first one it does, ticked. Each page is kept as a picture.
+  run. Plainly: Install, then Finish with "Run Mabel now" on the page, and Mabel answers and runs as
+  that account. It is pressed as a screen reader presses (INSTALLER-16) on a first install, and both so
+  and with the mouse over a running Mabel, which Setup closes first. Advanced install on a second Setup
+  doesn't offer "Keep Mabel up to date"; on a first one it does, ticked. Each page is kept as a picture.
 
-  Not seen by it: SmartScreen, for a file made on the machine isn't marked as downloaded; an
+  Not seen by it: the browser opening by itself and the tray's icon, for the desktop there is another
+  account's; SmartScreen, for a file made on the machine isn't marked as downloaded; an
   administrator's question, which Setup never asks; a desktop edition of Windows.
 
 ### RetroArch left alone (the maintainer, 2026-12-18)
