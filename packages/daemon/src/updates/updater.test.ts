@@ -1042,7 +1042,7 @@ describe('Updater: its saved state', () => {
         expect(s.make().view().on).toBe(true);
         fs.writeFileSync(path.join(s.updateDir, 'state.json'), '{"format":1,');
         const updater = s.make();
-        expect(updater.view().status).toEqual({ kind: 'state-unreadable' });
+        expect(updater.view()).toMatchObject({ on: false, status: { kind: 'state-unreadable' } });
         expect(() => updater.setOn(true)).toThrow(/can't be read/);
         await expect(updater.checkNow()).rejects.toThrow(/can't be read/);
         expect(fs.readFileSync(path.join(s.updateDir, 'state.json'), 'utf8')).toBe('{"format":1,');

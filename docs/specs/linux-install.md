@@ -592,6 +592,10 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
     clock). A press in Settings after that wins, at every later start. (the lead, 2027-01-01)
   - A run without the option, and an update, leave the file as it is and change no switch. No run takes it away, and
     an install that is put back has the old one again, its time too, or none.
+  - Where a yes in Settings can't be told from one an earlier install left, it ends in off, and a press turns it on.
+    That is so at the first start with an updater, over an install by hand that had the file and a yes saved after
+    it; and when an install was cut after Mabel had obeyed its new file, a yes was pressed, and the next login then
+    put the old file back. (the lead, 2027-01-01)
   - Mabel reads nothing in it. One that can't be looked at is said in the log and turns no updates on.
   - An install with no updater of its own keeps a saved switch: there the file only says what an unsaved one is.
     UPDATES-08 has the order on Windows.

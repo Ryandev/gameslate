@@ -443,7 +443,7 @@ From then on, only builds that the root key's chain signs are installed.
   window says why. _(#37 review, finding 6)_
 - **UPDATES-20** A missing `update/state.json` is the first start: switch off, no serial seen.
   One that is there but can't be read refuses every check and install, and Settings says
-  "Updates are off: the update record can't be read". It is never reset by itself
+  "Updates are off: the update record can't be read", and the switch reads as off. It is never reset by itself
   (`fail-loud.md`), and a build waiting in `update/next` is removed, since the launcher would
   swap it in with no record of it. A record the disk refuses to write (at the start, after a
   check, or when handing a build over) never stops Mabel: the check or hand-over ends as
