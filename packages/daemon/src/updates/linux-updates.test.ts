@@ -8,6 +8,7 @@ import { linuxRelease, nodePin, publishLinuxRelease } from '../testing/linux-rel
 import { fakeFetch, type FakeRoute } from '../testing/plugin-release.js';
 import { newKey, testerRelease } from '../testing/tester-release.js';
 import { KeptNotes } from './kept-notes.js';
+import { savedSwitchIsOn } from './linux-looks.js';
 import { LinuxUpdater } from './linux-updater.js';
 import { LinuxUpdates, type LinuxUpdatesOptions } from './linux-updates.js';
 import { updateStatementRecord } from './statement-record.js';
@@ -327,7 +328,85 @@ describe('the switch, and the buttons', () => {
     });
 });
 
+describe('a request made during a run of the updater', () => {
+    it('LINUXINSTALL-74: waits while the updater is at work, and is late 30 s after that run ended', async () => {
+        const s = setup();
+        const updates = s.make();
+        await updates.installNow();
+        const made = Math.floor(fs.lstatSync(path.join(s.requestDir, 'update-now')).mtimeMs);
+        s.pc.now = made - MINUTE;
+        s.say({ kind: 'working', step: 'downloading', version: '2.7.0' });
+        s.pc.now = made + 40 * MINUTE;
+        expect(requestOf(updates)).toEqual({ kind: 'waiting', since: made });
+        s.say({ kind: 'failed', reason: 'unreachable' });
+        s.pc.now += 29_999;
+        expect(requestOf(updates)).toEqual({ kind: 'waiting', since: made });
+        s.pc.now += 1;
+        expect(requestOf(updates)).toEqual({ kind: 'not-picked-up', since: made });
+    });
+
+    it('LINUXINSTALL-74: a run that was cut off, or one a clock put ahead, doesn’t hide that nothing takes it', async () => {
+        const s = setup();
+        const updates = s.make();
+        await updates.installNow();
+        const made = Math.floor(fs.lstatSync(path.join(s.requestDir, 'update-now')).mtimeMs);
+        s.pc.now = made;
+        s.say({ kind: 'working', step: 'downloading', version: '2.7.0' });
+        s.pc.now = made + 70 * MINUTE - 1;
+        expect(requestOf(updates)?.kind).toBe('waiting');
+        s.pc.now += 1;
+        expect(requestOf(updates)?.kind).toBe('not-picked-up');
+        s.pc.now = made + DAY;
+        s.say({ kind: 'up-to-date' });
+        s.pc.now = made + MINUTE;
+        expect(requestOf(updates)?.kind).toBe('not-picked-up');
+    });
+});
+
+describe('the switch as the updater reads it from the disk', () => {
+    const switchOf = (s: ReturnType<typeof setup>) => ({
+        configDir: s.configDir,
+        updatesStartOffFile: path.join(s.dataDir, 'updates-start-off'),
+    });
+
+    it('LINUXINSTALL-64: is what Settings last saved, or what Mabel takes an unsaved one to be', () => {
+        const s = setup();
+        const from = switchOf(s);
+        expect(savedSwitchIsOn(from)).toBe(true);
+        s.make().setOn(false);
+        expect(savedSwitchIsOn(from)).toBe(false);
+        s.make().setOn(true);
+        expect(savedSwitchIsOn(from)).toBe(true);
+        /* the install line has just been run with --no-updates, and Mabel hasn't obeyed it yet */
+        fs.writeFileSync(from.updatesStartOffFile, '');
+        expect(savedSwitchIsOn(from)).toBe(false);
+        fs.rmSync(from.updatesStartOffFile);
+        fs.rmSync(path.join(s.configDir, 'updates.json'));
+        fs.writeFileSync(path.join(s.configDir, 'config.json'), '{"checkForPluginUpdates":false}');
+        expect(savedSwitchIsOn(from)).toBe(false);
+    });
+
+    it.each(['updates.json', 'config.json'])(
+        'LINUXINSTALL-64: %s that is no file is never waited on',
+        name => {
+            const s = setup();
+            fs.mkdirSync(path.join(s.configDir, name), { recursive: true });
+            expect(() => savedSwitchIsOn(switchOf(s))).toThrow(`${name} is no file`);
+        },
+    );
+});
+
 describe('what it reads', () => {
+    it('LINUXINSTALL-74: a key statement that can’t be written down is the disk’s fault', async () => {
+        const s = setup();
+        s.publish('2.7.0');
+        /* a folder in the way of the file it is written to first */
+        fs.mkdirSync(path.join(s.notesDir, 'statement.json.new'), { recursive: true });
+        const updates = s.make();
+        await updates.checkNow();
+        expect(updates.view().status).toEqual({ kind: 'failed', reason: 'disk' });
+    });
+
     it.each(['{"format":1', '{"format":1,"outcome":{"kind":"exploded"}}', ''])(
         'LINUXINSTALL-74: a result it can’t read (%j) is no answer',
         text => {
@@ -412,6 +491,7 @@ describe('the whole way, with the real updater', () => {
             fetch: s.net.fetch,
             fetchLarge: s.net.fetch,
             askGame: () => Promise.resolve({ reading: false }),
+            isSwitchOn: () => true,
             run: () => {
                 fs.writeFileSync(path.join(s.dataDir, '.mabel-version'), '2.7.0\n');
                 return Promise.resolve(0);

@@ -3,6 +3,7 @@ import {
     guard,
     type LinuxRequest,
     type LinuxResult,
+    type LinuxUpdatesPart,
     type UpdateStatus,
     type UpdaterView,
 } from '@mabelguide/sdk';
@@ -11,13 +12,20 @@ import type { FetchFn } from '../install/fetch-plugin.js';
 import { isDiskError } from './disk-error.js';
 import type { KeptNotes } from './kept-notes.js';
 import { makeRequest, readResult, requestSince, withdrawIdleRequest } from './linux-asking.js';
-import { FIRST_LOOKS, readLooks, writeLooks, type LinuxLooks } from './linux-looks.js';
+import {
+    FIRST_LOOKS,
+    isStillToObey,
+    readLooks,
+    writeLooks,
+    type LinuxLooks,
+} from './linux-looks.js';
 import { notesOfRelease, signedRelease } from './linux-release.js';
 import { UpdateRecordUnreadable } from './linux-update-folder.js';
 import { UpdateUnreachable } from './release-fetch.js';
 import type { SettingsUpdater } from './settings-updater.js';
 import { UpdateRefused, type SeenStatement } from './signed-files.js';
-import type { StatementRecord } from './statement-record.js';
+import { StatementRecordUnwritable, type StatementRecord } from './statement-record.js';
+import { ZIP_FETCH_TIMEOUT_MS } from './tester-updater.js';
 import { CHECK_EVERY_MS, FIRST_CHECK_AFTER_MS, RETRY_FAILED_AFTER_MS } from './updater.js';
 
 /*
@@ -28,6 +36,9 @@ import { CHECK_EVERY_MS, FIRST_CHECK_AFTER_MS, RETRY_FAILED_AFTER_MS } from './u
 
 /** A request still there after this was not picked up (LINUXINSTALL-74). */
 const PICKED_UP_WITHIN_MS = 30 * 1000;
+/** A run's longest time at one step: two large downloads, and unpacking them. One that has said nothing for
+ * longer was cut off. */
+const STEP_AT_MOST_MS = 2 * ZIP_FETCH_TIMEOUT_MS + 10 * 60 * 1000;
 
 export interface LinuxUpdatesOptions {
     /** Mabel's settings folder, for its own record */
@@ -58,7 +69,8 @@ function outcomeOf(e: unknown): UpdateStatus {
     if (e instanceof UpdateRefused) return { kind: 'refused', reason: e.reason };
     if (e instanceof UpdateUnreachable) return { kind: 'failed', reason: 'unreachable' };
     if (e instanceof UpdateRecordUnreadable) return { kind: 'state-unreadable' };
-    return { kind: 'failed', reason: isDiskError(e) ? 'disk' : 'internal' };
+    const isDisk = e instanceof StatementRecordUnwritable || isDiskError(e);
+    return { kind: 'failed', reason: isDisk ? 'disk' : 'internal' };
 }
 
 /* whether the updater leaves `version` to a tap: it, or a newer one, was put back before */
@@ -105,7 +117,7 @@ export class LinuxUpdates implements SettingsUpdater {
      * (LINUXINSTALL-73). */
     obeyStartOff(startOff: StartOff, turnPluginsOff: () => void): void {
         if (this.unreadable || startOff.kind !== 'there') return;
-        if (startOff.mark === this.looks.startOffObeyed) return;
+        if (!isStillToObey(this.looks, startOff)) return;
         /* this run is off whether or not it can be written, and a later save of anything writes it too */
         this.looks = { ...this.looks, on: false, startOffObeyed: startOff.mark };
         try {
@@ -133,7 +145,7 @@ export class LinuxUpdates implements SettingsUpdater {
             status: this.status(),
             staged: null,
             ...(installedNotes !== null && { installedNotes }),
-            linux: { result: readResult(updateDir), request: this.request() },
+            linux: this.linuxPart(readResult(updateDir)),
         };
     }
 
@@ -144,12 +156,22 @@ export class LinuxUpdates implements SettingsUpdater {
         return this.looks.outcome;
     }
 
-    private request(): LinuxRequest {
+    private linuxPart(result: LinuxResult | null): LinuxUpdatesPart {
+        return { result, request: this.request(result) };
+    }
+
+    /* the updater takes one request at a time: one left during a run waits until that run has ended */
+    private isLate(since: number, result: LinuxResult | null): boolean {
+        const now = this.opts.now();
+        const lastWord = result !== null && result.at <= now ? result.at : 0;
+        const isAtWork = result?.outcome.kind === 'working' && now - lastWord < STEP_AT_MOST_MS;
+        return !isAtWork && now - Math.max(since, lastWord) >= PICKED_UP_WITHIN_MS;
+    }
+
+    private request(result: LinuxResult | null): LinuxRequest {
         const since = requestSince(this.opts.requestDir);
-        if (since !== null) {
-            const isLate = this.opts.now() - since >= PICKED_UP_WITHIN_MS;
-            return { kind: isLate ? 'not-picked-up' : 'waiting', since };
-        }
+        if (since !== null)
+            return { kind: this.isLate(since, result) ? 'not-picked-up' : 'waiting', since };
         const version = this.wanted();
         if (version === null || this.found === null) return { kind: 'none' };
         return { kind: 'after-game', version, since: this.found.since };

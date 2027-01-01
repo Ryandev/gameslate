@@ -291,6 +291,8 @@ From then on, only builds that the root key's chain signs are installed.
     that file, and the install after it has just been told no). The first change in Settings saves both,
     and from then on that counts. Where Mabel has no switch of its own to save, a saved plugins' answer
     wins as before. (the lead, 2027-01-01)
+  - The other way round too: while nothing is saved for Mabel itself, a saved no of the plugins (from an install
+    that had no updater of its own yet) means Mabel's switch is off. (the lead, 2027-01-01)
   - The section shows:
     - the version the PC runs, and the version the page runs;
     - when the last check was, and what it found;
@@ -609,7 +611,9 @@ makes an update ours is the signature (UPDATES-11, UPDATES-13), never the addres
   plugins alone and answer 200; install and the yes are still refused (404, 409). `GET /api/updates` gives
   the plugins' part everywhere: the switch they follow, when the last check ended and succeeded, and how it
   failed, as one of a closed list. With no answer saved for the plugins they follow the updater's saved
-  answer (a saved off stays off for both), and with neither, they are on. Turning the switch on asks
+  answer (a saved off stays off for both), and with neither, they are on. Mabel's own record there but
+  not to be read turns nothing on: only a yes saved for the plugins keeps theirs on, and not where
+  `updates-start-off` is. It stays so until the record is repaired (the lead, 2027-01-01). Turning the switch on asks
   nothing at once: the plugins' next hourly look asks when a check is due (a day after the last), and
   Check now asks whenever the player wants. `config.json` is replaced whole (`replace-file.ts`), never
   written in place, so a power cut leaves the old file or the new one.

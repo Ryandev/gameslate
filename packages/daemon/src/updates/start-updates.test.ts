@@ -168,7 +168,7 @@ describe('startUpdates', () => {
         expect(isOn()).toBe(false);
     });
 
-    describe.each(['Windows', 'Linux'])('on %s, with updates-start-off there', system => {
+    describe.each(['Windows', 'Linux'])('what both switches start as on %s', system => {
         /* Mabel as the daemon wires it: the plugins' switch first, then its own updater */
         const startBoth = (s: ReturnType<typeof setup>) => {
             const from = { ...s.paths };
@@ -214,9 +214,18 @@ describe('startUpdates', () => {
             expect(startBoth(s)).toEqual({ mabel: false, plugins: false });
         });
 
-        it('UPDATES-08, UPDATES-36: a record of its own that can’t be read answers for nobody', () => {
+        it("UPDATES-08: the plugins' saved no, from before this install had an updater, is Mabel's too, until Settings is changed", async () => {
             const s = setup();
-            fs.writeFileSync(s.paths.updatesStartOffFile, '');
+            fs.mkdirSync(s.paths.configDir, { recursive: true });
+            const file = path.join(s.paths.configDir, 'config.json');
+            fs.writeFileSync(file, '{"checkForPluginUpdates":false}');
+            expect(startBoth(s)).toEqual({ mabel: false, plugins: false });
+            await press(s.daemon, '/api/updates/switch', '{"on":true}');
+            expect(startBoth(s)).toEqual({ mabel: true, plugins: true });
+        });
+
+        it('UPDATES-36: a record of its own that can’t be read turns nothing on', () => {
+            const s = setup();
             const [folder, name] =
                 system === 'Windows'
                     ? [path.join(dir, 'update'), 'state.json']
@@ -224,8 +233,11 @@ describe('startUpdates', () => {
             fs.mkdirSync(folder, { recursive: true });
             fs.writeFileSync(path.join(folder, name), '{');
             expect(startBoth(s).plugins).toBe(false);
+            /* a yes that was saved stands, but not where the install said "off" */
             savedYes(s);
             expect(startBoth(s).plugins).toBe(true);
+            fs.writeFileSync(s.paths.updatesStartOffFile, '');
+            expect(startBoth(s).plugins).toBe(false);
         });
     });
 

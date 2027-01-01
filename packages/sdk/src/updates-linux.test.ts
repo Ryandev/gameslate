@@ -18,6 +18,7 @@ describe("how an update on Linux went, as the updater's file says it", () => {
             { kind: 'up-to-date' },
             { kind: 'installed', version: '2.7.0', from: '2.6.1' },
             { kind: 'game-running', version: '2.7.0' },
+            { kind: 'switched-off', version: '2.7.0' },
             { kind: 'held', version: '2.7.0' },
             { kind: 'put-back', version: '2.7.0', why: 'interrupted' },
             { kind: 'half-installed', version: '2.7.0' },

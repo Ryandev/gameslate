@@ -339,6 +339,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     }
     const asked = await runWithoutPlugins(sub, args.slice(1), {
         bundle: import.meta.url,
+        configDir: paths.configDir,
         socketPath: paths.ipcSocketPath,
         port: paths.port,
         version: CORE_VERSION,

@@ -60,6 +60,7 @@ async function installed() {
             fetch,
             fetchLarge: fetch,
             askGame: () => Promise.resolve(game),
+            isSwitchOn: () => true,
             run: async (program, args) => {
                 const line = [program, ...args].map(word => `'${word}'`).join(' ');
                 const ended = await pc.run(

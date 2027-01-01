@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { UpdateStatusSchema } from '@mabelguide/sdk';
+import { guard, UpdateStatusSchema } from '@mabelguide/sdk';
+import { mabelUpdatesStartOn, type PluginUpdateSwitch } from '../config/daemon-config.js';
 import { replaceFile } from '../config/replace-file.js';
+import { readStartOff, type StartOff } from '../config/updates-start.js';
 
 /*
  * Mabel's own record of updates on Linux, `~/.config/mabel/updates.json`: the switch, and what its last
@@ -55,4 +57,21 @@ export function writeLooks(dir: string, looks: LinuxLooks): void {
         flush: true,
     });
     replaceFile(temp, file);
+}
+
+/** Whether an install was told `--no-updates` and Mabel hasn't turned the switch off for it yet. */
+export const isStillToObey = (looks: LinuxLooks, startOff: StartOff): boolean =>
+    startOff.kind === 'there' && startOff.mark !== looks.startOffObeyed;
+
+/** The switch as the disk has it now, for the updater, which runs outside Mabel (LINUXINSTALL-64). Throws
+ * when it can't be read. */
+export function savedSwitchIsOn(from: PluginUpdateSwitch): boolean {
+    for (const name of [LOOKS_FILE, 'config.json']) {
+        /* a pipe there would be waited on for ever */
+        const found = fs.statSync(path.join(from.configDir, name), { throwIfNoEntry: false });
+        guard(found === undefined || found.isFile(), `${name} is no file`);
+    }
+    const looks = readLooks(from.configDir);
+    if (isStillToObey(looks, readStartOff(from.updatesStartOffFile))) return false;
+    return looks.on ?? mabelUpdatesStartOn(from);
 }

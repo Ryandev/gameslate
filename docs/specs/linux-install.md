@@ -499,6 +499,9 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   checks, just before the installer runs, the updater asks the running Mabel whether a game is being
   read, on the port its service is set to; an answer that redirects, or is over 4 KiB, is none. If one is, or
   Mabel doesn't answer, nothing is installed. A tap installs at once (UPDATES-15).
+  - It reads the saved Updates switch again then too: turned off meanwhile, or not to be read, nothing is
+    installed, and the result says `switched-off`. What Mabel saved can only stop an update here, never start one.
+    A tap isn't asked. (the lead, 2027-01-01)
 - **LINUXINSTALL-65** How it went is one file, `result.json` in that folder, replaced whole.
   Its words are a closed list, and nothing a download said is in it:
 
@@ -516,6 +519,7 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   | `up-to-date` | | the newest release is the installed one |
   | `installed` | `version`, `from` | the update is in and answered |
   | `game-running` | `version` | the switch's update waits: a game is being read |
+  | `switched-off` | `version` | the switch was turned off while its update was fetched, or can't be read; nothing was installed |
   | `held` | `version` | it failed before, or was stopped twice, so the switch leaves it; a tap tries it |
   | `put-back` | `version`, `why`: `failed` or `interrupted` | it didn't go in or didn't answer, or the PC stopped half-way; the old install is back |
   | `half-installed` | `version` | the old install couldn't be fully put back: the next login tries again, and LINUXINSTALL-72's file says what to run |
@@ -556,15 +560,18 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   install answers that it has no updater.
   - `linux.result` is LINUXINSTALL-65's file, or null when there is none or it can't be read as one.
   - `linux.request` is `none`; `after-game` with the version, an update found with the switch on and still to be asked for, as while a game is read;
-    `waiting`, asked for and not taken yet; or `not-picked-up`, still not taken 30 s later, always 30 s. All but
+    `waiting`, asked for and not taken yet; or `not-picked-up`, still not taken 30 s later. All but
     `none` say since when.
+  - The updater takes one request at a time, so one made during a run is `waiting` while the result says `working`,
+    and for 30 s after that run's last word. A `working` older than 70 minutes, longer than any step takes, was cut off and no longer counts.
   - Mabel looks a minute after its start and then once a day, as on Windows (UPDATES-09), with LINUXINSTALL-60's checks,
     and downloads no release itself. With the switch on, a newer release is asked for with `update-when-idle`,
     at once when no game is read, else once the game ends; Check now does the same. One the updater holds isn't
     asked for again; one it took isn't for a day, or for an hour when its answer is `failed`.
   - A clock that is set stops none of this: the first minute and the waits are counted on one nobody sets, and a
     last look said to be ahead of the clock is due. Turning the switch on looks, and asks, anew.
-  - With the switch off nothing is asked for, and a request of the switch not taken yet is taken away. Check now says which version is
+  - With the switch off nothing is asked for, and a request of the switch not taken yet is taken away; one the
+    updater has taken stops before the swap (LINUXINSTALL-64). Check now says which version is
     available, and **Install now** makes `update-now`.
   - The switch and what the last look found are Mabel's own record, `updates.json` in its settings folder; with no
     saved switch LINUXINSTALL-73 says what it is. A record that can't be read says so (`state-unreadable`), and

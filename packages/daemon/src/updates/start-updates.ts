@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import { PluginVersionSchema } from '@mabelguide/sdk';
 import { monotonicMs, wallClockMs } from '@mabelguide/sources';
 import type { DaemonPaths } from '../config/daemon-paths.js';
-import { readStartOff, updatesStartOn } from '../config/updates-start.js';
+import { mabelUpdatesStartOn } from '../config/daemon-config.js';
+import { readStartOff } from '../config/updates-start.js';
 import type { FetchFn } from '../install/fetch-plugin.js';
 import type { MabelDaemon } from '../server.js';
 import type { KeptNotes } from './kept-notes.js';
@@ -45,7 +46,7 @@ export function startUpdates(
     shutdown: (code: number) => Promise<void>,
 ): NodeJS.Timeout[] {
     if (build.appDir !== undefined) {
-        const startsOn = updatesStartOn(paths.updatesStartOffFile);
+        const startsOn = mabelUpdatesStartOn(paths);
         return startTesterUpdates({ ...build, startsOn }, daemon, fetchFor, shutdown);
     }
     return startLinuxUpdates(build, paths, { daemon, fetchFor });
@@ -69,7 +70,7 @@ function startLinuxUpdates(
         updateDir,
         requestDir,
         installed: installed.data,
-        startsOn: () => updatesStartOn(paths.updatesStartOffFile),
+        startsOn: () => mabelUpdatesStartOn(paths),
         rootKey,
         floor,
         record,

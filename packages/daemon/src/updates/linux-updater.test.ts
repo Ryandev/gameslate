@@ -53,6 +53,7 @@ function setup(change: Partial<LinuxUpdaterOptions> = {}) {
         },
         recover: (): number | null => 0,
         game: { reading: false } as GameAnswer,
+        isSwitchOn: () => true,
     };
     const ran: string[][] = [];
     const steps: string[] = [];
@@ -78,6 +79,7 @@ function setup(change: Partial<LinuxUpdaterOptions> = {}) {
         fetch,
         fetchLarge: fetch,
         askGame: () => Promise.resolve(pc.game),
+        isSwitchOn: () => pc.isSwitchOn(),
         run: (program, args) => {
             noteStep();
             ran.push([program, ...args]);
@@ -418,6 +420,38 @@ describe('a version that was put back', () => {
         expect(s.ran).toEqual([]);
         expect(fs.readFileSync(held, 'utf8')).toBe('{}');
     });
+});
+
+describe('the switch, turned off while its update is fetched', () => {
+    it.each([
+        ['off', () => false],
+        [
+            'unreadable',
+            () => {
+                throw new Error('no switch to read');
+            },
+        ],
+    ])(
+        'LINUXINSTALL-64: %s just before the swap, nothing is installed, a game or none; a tap installs all the same',
+        async (_saved, isSwitchOn) => {
+            const s = setup();
+            s.publish(s.release('2.7.0'));
+            s.pc.isSwitchOn = () => {
+                /* asked once everything is fetched and checked, not before */
+                expect(s.steps.at(-1)).toBe('downloading');
+                return isSwitchOn();
+            };
+            for (const game of [{ reading: false }, { reading: true }, null]) {
+                s.pc.game = game;
+                expect(await s.run('update-when-idle')).toEqual({
+                    kind: 'switched-off',
+                    version: '2.7.0',
+                });
+            }
+            expect(installers(s.ran)).toEqual([]);
+            expect(await s.run('update-now')).toMatchObject({ kind: 'installed' });
+        },
+    );
 });
 
 describe('a game that is being read', () => {

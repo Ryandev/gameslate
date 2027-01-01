@@ -28,6 +28,8 @@ export const LinuxOutcomeSchema = z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('installed'), version, from: version }).strict(),
     /* the switch's update waits: a game is being read */
     z.object({ kind: z.literal('game-running'), version }).strict(),
+    /* the switch was turned off while its update was fetched: nothing was installed */
+    z.object({ kind: z.literal('switched-off'), version }).strict(),
     /* it was put back before, so the switch leaves it alone */
     z.object({ kind: z.literal('held'), version }).strict(),
     z

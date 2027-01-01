@@ -49,6 +49,8 @@ export interface LinuxUpdaterOptions {
     /** the same, with the time a large download needs */
     fetchLarge: FetchFn;
     askGame: () => Promise<GameAnswer>;
+    /** the Updates switch as saved now; throws when it can't be read */
+    isSwitchOn: () => boolean;
     /** runs a program to its end, its words in the journal: its exit code, null when it was killed */
     run: (program: string, args: readonly string[]) => Promise<number | null>;
 }
@@ -232,10 +234,22 @@ export class LinuxUpdater {
         if (asked === 'idle') {
             /* the last thing before the swap: a download can take longer than starting a game */
             const game = await this.opts.askGame();
+            if (!this.switchIsStillOn()) return { kind: 'switched-off', version };
             if (game === null) return wentWrong('no-answer');
             if (game.reading) return { kind: 'game-running', version };
         }
         return this.install(ready, { asked, version, from: installed });
+    }
+
+    /* Mabel's word is only ever taken to stop: on installs nothing that wasn't asked for and checked */
+    private switchIsStillOn(): boolean {
+        try {
+            return this.opts.isSwitchOn();
+        } catch (e) {
+            /* Recovered: a switch that can't be read stops the update, as off does */
+            console.error("[updates] the Updates switch can't be read:", e);
+            return false;
+        }
     }
 
     private download(entry: LinuxEntry, work: string): Promise<ReadyRelease> {

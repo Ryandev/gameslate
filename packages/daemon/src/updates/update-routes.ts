@@ -20,9 +20,9 @@ import type { SettingsUpdater } from './settings-updater.js';
  *   POST /api/updates/check    {}                  Check now: Mabel and the plugins, once each
  *   POST /api/updates/install  {}                  Install now
  *   POST /api/updates/accept   { manifestSha256 }  yes to what that release's plugins ask for
- * None takes a URL, a path, a version or text. Outside the tester's build there is no updater:
- * the GET says so, install and accept are refused, and the switch and Check now reach the plugins
- * alone.
+ * None takes a URL, a path, a version or text. An install that can't update itself (start-updates.ts) has
+ * no updater: the GET says so, install and accept are refused, and the switch and Check now reach the
+ * plugins alone.
  */
 
 const MAX_BODY_CHARS = 200;
@@ -57,11 +57,12 @@ export class UpdateRoutes {
 
     constructor(private readonly updater: SettingsUpdater | null) {}
 
-    /** Mabel's own switch, for the plugins' to go by (install/update-switch.ts); null where the one switch
-     * can't save it: no updater, no key, or a record that can't be read and so says nothing. */
+    /** Mabel's own switch, for the plugins' to go by (install/update-switch.ts); null where there is none: no
+     * updater, or no key. A record that can't be read turns nothing on, so it counts as off. */
     updaterOn(): boolean | null {
-        if (!this.updater || this.updater.refusedWhy() !== null) return null;
-        return this.updater.view().on;
+        const view = this.updater?.view();
+        if (view === undefined || view.status.kind === 'no-key') return null;
+        return view.status.kind === 'state-unreadable' ? false : view.on;
     }
 
     /** What GET /api/updates answers. */
