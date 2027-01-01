@@ -36,8 +36,9 @@ export const LinuxOutcomeSchema = z.discriminatedUnion('kind', [
         .object({
             kind: z.literal('put-back'),
             version,
-            /** it didn't go in or didn't answer, or the PC stopped half-way */
-            why: z.enum(['failed', 'interrupted']),
+            /** `failed`: it didn't go in; `crashed`: it ended each time it was started; `no-answer`: it
+             * ran and didn't answer in 3 minutes; `interrupted`: the PC stopped half-way */
+            why: z.enum(['failed', 'crashed', 'no-answer', 'interrupted']),
         })
         .strict(),
     z.object({ kind: z.literal('half-installed'), version }).strict(),

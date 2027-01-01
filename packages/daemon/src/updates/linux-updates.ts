@@ -81,7 +81,7 @@ function isHeld(version: string, result: LinuxResult | null): boolean {
     const leaves =
         last.kind === 'held' ||
         last.kind === 'half-installed' ||
-        (last.kind === 'put-back' && last.why === 'failed');
+        (last.kind === 'put-back' && last.why !== 'interrupted');
     return leaves && compareVersions(version, last.version) <= 0;
 }
 

@@ -258,3 +258,29 @@
   words of its "Dropped by" line while no enemy can be named (ITEMS-93). Both fields are strict
   additions: an older core refuses the file and the pack, so a plugin using either needs the sdk that
   has them. Neither goes to the chat or off the PC. _(#766)_
+
+## Named, but never "met" (#1487)
+
+- **QUEST-103** An actor note may carry `namedWhen` beside or in place of `seenWhen`: the story has come to
+  where it lives, which says nothing of a meeting. Below level 3 Ref's list names an actor while either holds,
+  with its picture, where it lives and what it drops. One that is named only by `namedWhen` has no tick, no
+  ring, no unknown mark and no grey or dashed picture, in the list and on its card. `seenWhen` keeps meaning met.
+  _(#1487: three games with no record of a meeting ticked enemies the player may never have seen)_
+- **QUEST-104** The tick and the count look only at actors that have `seenWhen`. A list in which none has one
+  shows no "met/listed", and where each has a `namedWhen` its title says nothing of "not tracked". A mixed list
+  counts those that can be met. An actor with both is counted, and has the tick once met.
+- **QUEST-105** An actor whose `namedWhen` does not hold is kept back as an unmet one is (QUEST-10, QUEST-87), a
+  "?" tile or a count, but never said to be "not met": "Not met yet" holds only those that can be met (`seenWhen`),
+  and the rest are "Still to come: N". At level 1 they are "More still to come" with no number, and a chip whose
+  enemies are all of that kind says "Bosses: still to come." A group with nobody in it is not said. _(the lead, 2027-01-01)_
+  On the title screen, and before the game's state arrives, neither condition names an actor below level 3,
+  and none is counted as met or not met: no badge, no tick, and those kept back are "Not tracked".
+- **QUEST-106** One rule in the sdk (`actorNamed`) says whether an actor may be named. Ref's list, the Where line
+  of every card (QUEST-13), an item's "Dropped by" (ITEMS-93) and the plugin tests' label check (TEMPLATE-33) ask it.
+
+## Names under small pictures (#1486)
+
+- **QUEST-107** The name under a picture in a grid (the enemies, a manual's page, a slot of Ref) goes to a new
+  line at a space or a hyphen first, then before a capital inside a word ("Shadow / Dog"), after a middle dot or before a bracket. A word still too wide
+  for its tile is drawn in smaller letters, down to 8 px (7.5 px on a manual's phone page, REFMAN-43), and only
+  then breaks. Checked in the browser, in Chromium and WebKit, at two phones' widths and an iPad's. _(#1486: "Woodpeck / er" on a phone)_

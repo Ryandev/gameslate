@@ -208,7 +208,7 @@ describe('DEMO-76: the plugin starts afresh after breaking a limit', () => {
         const { run, clock, setBusy, tick } = busyRun('poll');
         expect(tick().said).toBeNull();
         setBusy(false);
-        /* just past the load's 3 s: further past would be a runaway's, whose restart comes at once */
+        /* just past the load's time (`SANDBOX_LIMITS.loadMs`): further past would be a runaway's, whose restart comes at once */
         clock.step = 500;
         expect(tick()).toEqual({ place: null, said: expect.stringMatching(/^over-time/) });
         clock.step = 1;

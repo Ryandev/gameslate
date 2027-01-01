@@ -54,6 +54,13 @@ describe('QUEST-09, QUEST-10: an actor named for the Ref list, with the record o
         ).toBe(false);
     });
 
+    it('QUEST-103: takes a namedWhen condition, and refuses a malformed one', () => {
+        const withNamed = (namedWhen: unknown) =>
+            ActorNotesFileSchema.safeParse({ actors: { bat: { name: 'Bat', namedWhen } } }).success;
+        expect(withNamed({ counter: 'story', gte: 4 })).toBe(true);
+        expect(withNamed({ bogus: 1 })).toBe(false);
+    });
+
     it("counts the list's section id among the Ref sections' ids", () => {
         const problems = checkCatalogue({
             items: [],

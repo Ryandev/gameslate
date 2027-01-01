@@ -278,7 +278,7 @@ export const LOOK_MANUAL_CHAT = [
             'mabel',
         ),
         notInGame: [],
-        fields: ['entry.revealWhen', 'page.revealWhen', 'actor.seenWhen'],
+        fields: ['entry.revealWhen', 'page.revealWhen', 'actor.seenWhen', 'actor.namedWhen'],
     },
     {
         id: 'chat.knowsYourGame',

@@ -105,12 +105,8 @@ or keys in notes.
     a GET with no query, cookie or body, a minute after Mabel starts (when the last check was over
     a day ago) and every 24 hours after, and a newer zip only when one is found
     ([PLUGINS-97, 98 and 100](docs/specs/plugins-separate.md)). The same switch as below turns it off.
-    Nothing else goes with it. (#1434 goes on: the signed list below is replaced once this is complete.)
-  - **Our plugins' updates:** a small signed list from GitHub, at most once a day and never while
-    none of our plugins is installed (but for the first start's install, and when you press Check
-    now), with a switch to turn it off ([PLUGINS-21](docs/specs/plugins-separate.md)). The switch
-    is in Mabel's settings file for now: its row on the Settings page is not drawn yet
-    ([PLUGINS-96](docs/specs/plugins-separate.md)).
+    Nothing else goes with it. Mabel asks for no signed list of plugins any more
+    ([PLUGINS-107](docs/specs/plugins-separate.md)).
 - These requests tell GitHub, or the site, your address and that you asked. They carry nothing
   about your games.
 - Held in part by a test: [PRINCIPLES-05](docs/specs/principles.md) fails when the code gains a

@@ -192,7 +192,7 @@ export class Updater implements SettingsUpdater {
         return {
             updater: true,
             installed: this.opts.installed,
-            on: this.state.on,
+            on: !this.unreadable && this.state.on,
             /* unknown when the record can't be read: not "never" */
             lastCheckAt: this.unreadable ? null : this.state.lastCheckAt,
             status: this.status(),

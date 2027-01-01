@@ -5,9 +5,8 @@ export const SIGNED_KINDS: {
     statement: string;
     manifest: string;
     linuxManifest: string;
-    pluginList: string;
 };
-export type SignedKind = 'statement' | 'manifest' | 'linuxManifest' | 'pluginList';
+export type SignedKind = 'statement' | 'manifest' | 'linuxManifest';
 export const LINUX_PRODUCT: string;
 export const RELEASE_DOWNLOADS: string;
 export function linuxManifestText(input: {
