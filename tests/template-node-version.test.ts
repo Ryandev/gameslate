@@ -8,7 +8,7 @@ const WORKFLOWS = path.join(
     '../packages/sdk/template/github/workflows',
 );
 
-/* the core needs 22.19 to open a plugin (LINUXINSTALL-77); 22 in a plugin's CI is the latest 22, but
+/* the core needs 22.19 to open a plugin; 22 in a plugin's CI is the latest 22, but
  * the template follows audit.yml onto 24 */
 describe('the plugin template workflows', () => {
     it.each(['ci.yml', 'release.yml', 'audit.yml'])('TEMPLATE-37: %s runs on Node 24', name => {
