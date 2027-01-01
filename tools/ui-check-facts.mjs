@@ -6,7 +6,15 @@
  */
 
 import { closeRouted } from './close-routed.mjs';
-import { forEachSubtab, openFolds, openPanel, panelTabs, PANEL_LABEL } from './ui-check-nav.mjs';
+import {
+    forEachSubtab,
+    openFolds,
+    openPanel,
+    panelTabs,
+    pickSubtab,
+    PANEL_LABEL,
+} from './ui-check-nav.mjs';
+import { pressFor, untilSo } from './ui-check-still.mjs';
 import {
     CHECK_ICON,
     checkRefIcons,
@@ -171,10 +179,9 @@ async function expectTiers(page, { game, at, scope, expect }) {
 async function openManualFacts(page) {
     const pages = page.locator('.ref-bar-entry');
     for (let i = 0; i < (await pages.count()); i++) {
-        await pages.nth(i).click();
-        await page.waitForTimeout(100);
+        await pickSubtab(pages.nth(i));
         const tile = page.locator('.ref-page .actor-tile-btn').first();
-        if (await tile.count()) await tile.click();
+        if (await tile.count()) await pressFor(page, tile, '.actor-details');
         for (const scope of ['.actor-details', '.ref-page .relic-card:first-child'])
             if (await page.locator(`${scope} .facts`).count()) return scope;
     }
@@ -195,9 +202,8 @@ async function checkRefEntry(page, { game, expect }) {
     } else {
         const head = page.locator('.guide-entry-head:visible').first();
         if (!(await head.count())) return 0;
-        await head.click();
+        await pressFor(page, head, scope);
     }
-    await page.waitForTimeout(150);
     const reached = await checkFactLines(page, { game, at: 'Ref:', scope, expect });
     expect(game, reached === 1, 'Ref: an opened entry shows no labelled facts'); /* QUEST-07 */
     await expectTiers(page, { game, at: 'Ref:', scope, expect });
@@ -211,7 +217,8 @@ async function checkItemDetail(page, { game, expect }) {
     const slots = page.locator('.mm-mask-slot:visible');
     for (let i = 0, n = await slots.count(); i < n; i++) {
         await slots.nth(i).click();
-        await page.waitForTimeout(80);
+        const picked = () => slots.nth(i).evaluate(el => el.classList.contains('is-selected'));
+        await untilSo(picked, { maxMs: 2000 }); /* the last one's details may still be there */
         if (!(await page.locator('.mm-mask-detail .facts').count())) continue;
         const scope = '.mm-mask-detail';
         const reached = await checkFactLines(page, { game, at: 'Inventory:', scope, expect });
@@ -237,8 +244,7 @@ async function checkTimelineEntry(page, { game, expect }) {
     await page.waitForTimeout(250);
     const sideTab = page.locator("button.inv-subtab:has-text('Side Quests')");
     if (!(await sideTab.count())) return 0;
-    await sideTab.click();
-    await page.waitForTimeout(250);
+    await pickSubtab(sideTab);
     const scope = '.timeline-list > .goal-item:first-child:has(.facts)';
     if (!(await page.locator(scope).count())) return 0;
     const at = 'Side Quests timeline:';
@@ -273,8 +279,7 @@ async function checkMissionRow(page, { game, expect }) {
     await openPanel(page, 'Missions');
     await page.waitForTimeout(250);
     const mainTab = page.locator("button.inv-subtab:has-text('Main Quests')");
-    if (await mainTab.count()) await mainTab.click();
-    await page.waitForTimeout(250);
+    if (await mainTab.count()) await pickSubtab(mainTab);
     const scope = '.goal-list > .goal-item:has(> .goal-facts) >> nth=0';
     if (!(await page.locator(scope).count())) return 0;
     const at = 'Main Quests:';

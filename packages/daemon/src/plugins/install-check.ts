@@ -6,6 +6,7 @@ import {
     type InspectOptions,
 } from '@mabelguide/sdk/host';
 import { monotonicMs } from '@mabelguide/sources';
+import { loadEngines } from './load-engine.js';
 import { startForInstall, type LoadOptions } from './loader.js';
 
 export type InstallCheckOptions = InspectOptions &
@@ -13,6 +14,21 @@ export type InstallCheckOptions = InspectOptions &
         /** gives the daemon the loop between two games (a test counts the pages answered) */
         yieldToLoop?: () => Promise<void>;
     };
+
+/** The installer's check in an engine made for it and dropped after it, whatever the check finds
+ * (PLUGINLOAD-16): `engineDropped` is told, so the memory is given back. */
+export async function inspectInOwnEngine(
+    dir: string,
+    manifest: PluginManifest,
+    opts: InstallCheckOptions & { engineDropped: () => void },
+): Promise<string | null> {
+    try {
+        const { engine, ...assetEngine } = await loadEngines(manifest);
+        return await inspectGamesForInstall(engine, dir, manifest, { ...opts, ...assetEngine });
+    } finally {
+        opts.engineDropped();
+    }
+}
 
 const yieldToEventLoop = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
 

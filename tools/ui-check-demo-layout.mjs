@@ -196,7 +196,7 @@ export async function checkPhoneMap(page) {
             }),
     );
     const cut = tools.filter(t => !inside(t.box, screen)).map(t => t.name);
-    /* DEMO-13: every map button, Follow among them (MAP-43: no zoom buttons) */
+    /* DEMO-13: every map button, Follow among them */
     expect(
         tools.some(t => t.name?.trim() === 'Follow') && cut.length === 0,
         `DEMO-13: at 390px the map's buttons ${JSON.stringify(cut)} are cut off (of ${tools.length})`,

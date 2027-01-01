@@ -337,8 +337,8 @@ Read before you write the plugin's tests.
   who has looked at each value on a real screen replaces it with "Every value read was seen on screen." (never both, nor an empty `## Caveats`): never write that line to pass the check.
   The standing lists for older games, `GAMES_WITHOUT_CAVEATS` and `MARKS_NOT_HELD_YET`, are in your own `plugin/held-marks.ts`. `plugin/caveats.test.ts` fails on the markers "(untested)", "(not seen)", "(no run)"
   or a bullet starting "not seen" / "no run" anywhere else, unless the line links to a Caveats that has entries (`#caveats`). Deleting the markers is not the fix (Final Fantasy IV, 2026-12-31).
-- **Measure the plugin's load beside its `describe` whenever a game joins:** a new game loads with all the others, each step has 3 s, and past it the
-  app refuses every game of the plugin ("loading: interrupted" in the daemon's log, which on a busy machine is the machine: least of several runs).
+- **Measure the plugin's load beside its `describe` whenever a game joins:** a new game loads with all the others, each step has 3 s of work (15 s on the clock), and past it the
+  app refuses every game of the plugin ("loading: interrupted" in the daemon's log).
   `mabel-plugin validate` counts the work, prints it and refuses 250 steps (TEMPLATE-34): read the number after each block that adds data.
   - A budget of your own counts work too, not the clock, which passed until the machine was busy. What costs
     most is asking which steps name a thing: one shared search of the texts for every game (mabelguide-ps1's LOAD-01 to 04).

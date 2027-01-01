@@ -3,8 +3,8 @@ import type { ParsedMeshData } from './mesh-gl.js';
 
 /*
  * A mesh that is only a picture lying flat (MAP-598): Silent Hill's paper maps, a sheet with the
- * marks drawn on it. Tilting or turning a flat picture only moves its corners, so it is drawn with
- * ordinary images and never needs the device's 3D graphics.
+ * marks drawn on it. Turning a flat picture only moves its corners, so it is drawn with ordinary
+ * images and never needs the device's 3D graphics, and it can't be tilted (MAP-647).
  */
 
 /** A rectangle of the mesh's picture, laid flat in the world. */

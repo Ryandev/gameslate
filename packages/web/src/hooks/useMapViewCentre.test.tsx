@@ -40,6 +40,8 @@ describe('MAP-500: centring across canvases', () => {
                 mapConfig: q.mapConfig,
                 placeViewBox: [100, 100],
                 mapOptions: q.mapOptions,
+                playerHere: true,
+                positionRef: { current: null },
                 gameId: null,
                 registryBaseUrl: '',
                 activeLayer: q.active,

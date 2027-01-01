@@ -39,6 +39,8 @@ export function newDirectAttach(
         ...(onProblem ? { onProblem } : {}),
     });
     door.bind(opener);
+    /* the engines the load looked at the plugins in */
+    opener.engineDropped();
     daemon.setPluginOpener(opener);
     const direct = new DirectAttach(daemon, [], {
         opener,

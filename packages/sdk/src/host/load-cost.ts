@@ -184,8 +184,8 @@ function adviceOn({ id, letters, catalogue }: GameSize, isOverSteps: boolean): s
 /* what the app does with a load past its limits */
 const whyItMatters = (game: string | undefined): string =>
     game === undefined
-        ? 'The app stops a plugin that takes 3 s to load or runs out of memory, and every game in it goes with it: on a busy PC this one comes near that.'
-        : `The app doesn't open a game whose file takes 3 s or runs out of memory: on a busy PC ${game} comes near that. The plugin's other games aren't touched.`;
+        ? 'The app stops a plugin that takes 3 s to load or runs out of memory, and every game in it goes with it: on a slow PC this one comes near that.'
+        : `The app doesn't open a game whose file takes 3 s or runs out of memory: on a slow PC ${game} comes near that. The plugin's other games aren't touched.`;
 
 const ADVICE_CUT_SHORT = {
     steps: "Look for a loop that doesn't end, or a search made again for each row.",

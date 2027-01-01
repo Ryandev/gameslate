@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DRAG_PAST_SHARE, EDGE_PX } from './mapRoom.js';
 import { updateMarker, type AnimationEnv, type LoopState } from './useMapAnimation.js';
-import { MapCamera } from './useMapCamera.js';
+import { renderHook } from '../testing/renderHook.js';
+import { MapCamera, useMapCamera } from './useMapCamera.js';
 
 /* A 424×324 stage with no bars showing a 400×300 viewBox: one viewBox unit is one stage pixel at
  * zoom 1, and the whole map has 12 px round it. */
@@ -144,7 +145,7 @@ describe('MapCamera', () => {
         c.centerOnMapPointAtZoom(200, 150, 0.4);
         expect(c.camRef.current.zoom).toBe(1);
         c.centerOnMapPointAtZoom(200, 150, 40);
-        expect(c.camRef.current.zoom).toBe(6);
+        expect(c.camRef.current.zoom).toBe(8);
     });
 
     it('MAP-315: says whether a point is on the screen, a margin in from its edges', () => {
@@ -189,5 +190,62 @@ describe('MapCamera', () => {
         const { c: following } = camera({ zoom: 3, follow: true });
         following.zoomOutUnlessFollowing();
         expect(following.camRef.current.zoom).toBe(3);
+    });
+
+    it('MAP-43: a tap on a turned map leaves it turned, all the way round', () => {
+        const { c } = camera();
+        const flat = vi.fn();
+        c.onResetAngles = flat;
+        const zooms = [2, 3, 5, 8, 1].map(() => {
+            c.cycleZoom();
+            return c.camRef.current.zoom;
+        });
+        expect(zooms).toEqual([2, 3, 5, 8, 1]);
+        expect(flat).not.toHaveBeenCalled();
+        expect(c.camRef.current).toEqual(WHOLE);
+    });
+
+    it('MAP-43: followed, a tap zooms about the player; dragged away, about the middle', () => {
+        const { c } = camera({ zoom: 2, follow: true });
+        c.playerPoint = () => ({ u: 260, v: 100 });
+        c.cycleZoom();
+        expect(inTheMiddle(c)[0]).toBeCloseTo(260);
+        expect(inTheMiddle(c)[1]).toBeCloseTo(100);
+        expect(c.camRef.current.follow).toBe(true);
+        const free = camera({ zoom: 2 }).c;
+        free.playerPoint = () => ({ u: 260, v: 100 });
+        free.cycleZoom();
+        expect(inTheMiddle(free)[0]).toBeCloseTo(200);
+        expect(free.camRef.current.follow).toBe(false);
+    });
+});
+
+describe('useMapCamera', () => {
+    it('measures again once a turned page has settled, and not after the Map has gone', () => {
+        vi.useFakeTimers();
+        try {
+            const measuredAfter = (gone: boolean) => {
+                const none = { current: null };
+                const hook = renderHook(() =>
+                    useMapCamera({
+                        stageElRef: none,
+                        viewportElRef: none,
+                        vbW: 400,
+                        vbH: 300,
+                        onResetAngles: () => undefined,
+                    }),
+                );
+                const { camera: shown } = hook.result.current;
+                window.dispatchEvent(new Event('resize'));
+                const measure = vi.fn();
+                shown.recomputeStageGeometry = measure;
+                if (gone) hook.unmount();
+                vi.advanceTimersByTime(1000);
+                return measure.mock.calls.length;
+            };
+            expect([measuredAfter(false), measuredAfter(true)]).toEqual([1, 0]);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

@@ -7,6 +7,7 @@
 import { openAllSections } from './ui-check-facts.mjs';
 import { forEachSubtab, openPanel } from './ui-check-nav.mjs';
 import { placeholderPng } from './ui-check-slots.mjs';
+import { untilSo } from './ui-check-still.mjs';
 
 /* QUEST-08: the picture the check's copy gives every Ref entry, served as a placeholder square */
 export const CHECK_ICON = 'ui_check_entry_icon';
@@ -71,14 +72,16 @@ export function widthsMatch(a, b) {
 /* the width of the large picture in the opened entry that `head` opens, or null when it has none;
  * the entry is closed again */
 async function openedPictureWidth(page, head) {
+    const opened = page.locator('.guide-entry:has(> .guide-entry-body), .actor-details');
+    const before = await opened.count();
     await head.click();
-    await page.waitForTimeout(150);
+    await untilSo(async () => (await opened.count()) > before);
     const pic = page.locator(
         '.guide-entry:has(> .guide-entry-body) .actor-picture, .actor-details .actor-picture',
     );
     const width = (await pic.count()) ? ((await pic.first().boundingBox())?.width ?? null) : null;
     await head.click();
-    await page.waitForTimeout(100);
+    await untilSo(async () => (await opened.count()) === before);
     return width;
 }
 

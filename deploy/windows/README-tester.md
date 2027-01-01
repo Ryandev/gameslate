@@ -116,7 +116,7 @@ Playing
 
 Updates
 -------
-- Updates are off until you turn them on: Settings, Updates. With them on, Mabel checks
+- Updates are on unless you turn them off: Settings, Updates. While they are on, Mabel checks
   Mabel's own releases on GitHub once a day and installs a new build only when its
   signature checks out, never while a game is being read (or at once, when you tap Install
   now). Each check tells GitHub this laptop's internet address. A plugin update that asks to

@@ -4,6 +4,7 @@ import {
     EmptyBodySchema,
     UpdateAcceptBodySchema,
     UpdateSwitchBodySchema,
+    type PluginUpdatesPart,
     type UpdatesResponse,
 } from '@mabelguide/sdk';
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
@@ -15,27 +16,68 @@ import type { Updater } from './updater.js';
  * Settings → Updates (docs/specs/updates.md, UPDATES-18), from Mabel's own page only (the
  * request handler checks the Host first, `allowsHost`):
  *   GET  /api/updates                              what the updater shows
- *   POST /api/updates/switch   { on }              the Updates switch
- *   POST /api/updates/check    {}                  Check now
+ *   POST /api/updates/switch   { on }              the one Updates switch: saves Mabel's and the plugins' answer
+ *   POST /api/updates/check    {}                  Check now: Mabel and the plugins, once each
  *   POST /api/updates/install  {}                  Install now
  *   POST /api/updates/accept   { manifestSha256 }  yes to what that release's plugins ask for
  * None takes a URL, a path, a version or text. Outside the tester's build there is no updater:
- * the GET says so and the POSTs are refused.
+ * the GET says so, install and accept are refused, and the switch and Check now reach the plugins
+ * alone.
  */
 
 const MAX_BODY_CHARS = 200;
 
+/** The plugins' side of the one switch and the one Check now (PLUGINS-100). */
+export interface PluginUpdates {
+    /** the switch the plugins follow: saved, else the updater's saved answer, else on */
+    on: () => boolean;
+    /** saves the answer, on as well as off */
+    setOn: (on: boolean) => void;
+    /** asks once, whatever the switch says */
+    checkNow: () => Promise<void>;
+    /** when the last check ended and succeeded, and how it failed */
+    record: () => Omit<PluginUpdatesPart, 'on'>;
+}
+
+/** what a route's action may touch: either part can be missing */
+type Parts = { updater: Updater | null; plugins: PluginUpdates | null };
+
 type Action<T> = {
     schema: z.ZodType<T, z.ZodTypeDef, unknown>;
-    run: (u: Updater, body: T) => void | Promise<void>;
+    /** an action on Mabel's own updater only: refused where there is none */
+    needsUpdater: boolean;
+    run: (parts: Parts, body: T) => void | Promise<void>;
 };
 
 export class UpdateRoutes {
+    /** set by whatever wires the plugins' timers, which needs the installer first */
+    plugins: PluginUpdates | null = null;
+
     constructor(private readonly updater: Updater | null) {}
+
+    /** The updater's saved answer, for the plugins' switch to fall back on when it has none. */
+    updaterOn(): boolean | null {
+        return this.updater ? this.updater.view().on : null;
+    }
 
     /** What GET /api/updates answers. */
     view(): UpdatesResponse {
-        return this.updater ? this.updater.view() : { updater: false };
+        const plugins = this.pluginsPart();
+        return this.updater ? { ...this.updater.view(), plugins } : { updater: false, plugins };
+    }
+
+    /** The plugins' part; `on` is null when the PC's settings file can't be read: unknown, not "on". */
+    private pluginsPart(): PluginUpdatesPart {
+        if (!this.plugins)
+            return { on: true, lastCheckAt: null, lastSuccessAt: null, failure: null };
+        const record = this.plugins.record();
+        try {
+            return { on: this.plugins.on(), ...record };
+        } catch (e) {
+            /* Reported: the page says the switch is unknown, and the PC's log names the file */
+            console.error("[updates] the plugins' update switch can't be read:", e);
+            return { on: null, ...record };
+        }
     }
 
     routes(): Route[] {
@@ -54,13 +96,44 @@ export class UpdateRoutes {
             },
             post('/api/updates/switch', {
                 schema: UpdateSwitchBodySchema,
-                run: (u, b) => u.setOn(b.on),
+                needsUpdater: false,
+                run: ({ updater, plugins }, b) => {
+                    /* both answers are saved each time, on as well as off, so nothing decides the
+                     * other by what it found saved or by default. Mabel's goes first: it can fail
+                     * after side effects (off removes a staged build), the plugins' is one write,
+                     * and a refusal of either leaves the two answers as they were */
+                    const mabel = updater && !updater.refusedWhy() ? updater : null;
+                    const before = mabel?.view().on;
+                    mabel?.setOn(b.on);
+                    try {
+                        plugins?.setOn(b.on);
+                    } catch (e) {
+                        /* Reported: rethrown after Mabel's own answer is put back, so the 500 says the
+                         * switch was not saved and the two agree */
+                        if (mabel && before !== undefined) mabel.setOn(before);
+                        throw e;
+                    }
+                },
             }),
-            post('/api/updates/check', { schema: EmptyBodySchema, run: u => u.checkNow() }),
-            post('/api/updates/install', { schema: EmptyBodySchema, run: u => u.installNow() }),
+            post('/api/updates/check', {
+                schema: EmptyBodySchema,
+                needsUpdater: false,
+                run: ({ updater, plugins }) => {
+                    const asked: Array<Promise<void>> = [];
+                    if (plugins) asked.push(plugins.checkNow());
+                    if (updater && !updater.refusedWhy()) asked.push(updater.checkNow());
+                    return Promise.all(asked).then(() => undefined);
+                },
+            }),
+            post('/api/updates/install', {
+                schema: EmptyBodySchema,
+                needsUpdater: true,
+                run: ({ updater }) => updater?.installNow(),
+            }),
             post('/api/updates/accept', {
                 schema: UpdateAcceptBodySchema,
-                run: (u, b) => u.accept(b.manifestSha256),
+                needsUpdater: true,
+                run: ({ updater }, b) => updater?.accept(b.manifestSha256),
             }),
         ];
     }
@@ -80,10 +153,13 @@ export class UpdateRoutes {
         if (!fromOwnPage(req)) return reply(403, { error: CROSS_ORIGIN });
         if (!action) return reply(200, this.view());
         const updater = this.updater;
-        if (!updater) return reply(404, { error: 'no updater in this build' });
-        /* the updater's own words ("this build has no update key"), never a download's text */
-        const why = updater.refusedWhy();
-        if (why) return reply(409, { error: `updates are off: ${why}` });
+        const plugins = this.plugins;
+        if (action.needsUpdater || !plugins) {
+            if (!updater) return reply(404, { error: 'no updater in this build' });
+            /* the updater's own words ("this build has no update key"), never a download's text */
+            const why = updater.refusedWhy();
+            if (why) return reply(409, { error: `updates are off: ${why}` });
+        }
         void readRequestBody(req, MAX_BODY_CHARS).then(
             body => {
                 if (body.kind === 'too-large') return reply(413, { error: 'too large' });
@@ -100,7 +176,7 @@ export class UpdateRoutes {
                  * next GET's status */
                 let started: void | Promise<void>;
                 try {
-                    started = action.run(updater, checked.data);
+                    started = action.run({ updater, plugins }, checked.data);
                 } catch (e) {
                     /* Reported: the switch's record, or the staged build it removes, couldn't be written:
                      * said in the window */

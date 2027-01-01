@@ -37,9 +37,25 @@ export function openedFirst(
         return false;
     }
     told.delete(plugin);
+    takeBack(plugin, notice);
+    return stillWanted();
+}
+
+function takeBack(plugin: GamePlugin, notice: RefusalNotice | undefined): void {
     const before = said.get(plugin);
     if (before !== undefined && notice?.clear(before)) said.delete(plugin);
-    return stillWanted();
+}
+
+/* A plugin of one file the wrapper couldn't open: updated since the wrapper started, it is read again
+ * as a game's file is (GAMECODE-13); else the player is told, in the core's words, until it opens. */
+function notOpened(plugin: PinnedSource, reading: Reloadable, notice?: RefusalNotice): void {
+    const fresh = reading.reload?.(plugin.pluginId);
+    if (fresh) {
+        reading.plugins = fresh;
+        return;
+    }
+    const refusal = `The plugin ${plugin.pluginId} could not be started, so its games can't be read now.`;
+    if (said.get(plugin) !== refusal && notice?.say(refusal)) said.set(plugin, refusal);
 }
 
 /** How a reader tells the player a game's file wouldn't open, once, and takes it back when it does (GAMECODE-26). */
@@ -91,5 +107,8 @@ export async function openedForWrapper(
         stillAllowed: () => !reading.gate.refused(plugin.gameId) && !waitsToRestart(plugin),
         stillTheSame: () => processesOf(currentOs()).stat(pid)?.startTime === started,
     });
-    return step === 'ready' && openedOrReloaded(plugin, reading, debugLog, notice);
+    if (step === 'failed') notOpened(plugin, reading, notice);
+    if (step !== 'ready') return false;
+    if (plugin.open === undefined) takeBack(plugin, notice);
+    return openedOrReloaded(plugin, reading, debugLog, notice);
 }

@@ -125,24 +125,27 @@ function shapePoints(s: VectorShape): Array<[number, number]> | null {
     }
 }
 
-/** The box round the named cells' shapes, or null when the drawing has none of them. */
-export function cellsBounds(plan: ParsedVectorFloorplan, cells: readonly string[]): Bounds | null {
+/** The box round some shapes, or null when none has a point. */
+export function shapesBounds(shapes: Iterable<VectorShape>): Bounds | null {
     let b: Bounds | null = null;
-    for (const shapes of cellShapes(plan, new Set(cells)).values())
-        for (const s of shapes)
-            for (const [u, v] of shapePoints(s) ?? []) {
-                if (!Number.isFinite(u) || !Number.isFinite(v)) continue;
-                b = b
-                    ? {
-                          minU: Math.min(b.minU, u),
-                          minV: Math.min(b.minV, v),
-                          maxU: Math.max(b.maxU, u),
-                          maxV: Math.max(b.maxV, v),
-                      }
-                    : { minU: u, minV: v, maxU: u, maxV: v };
-            }
+    for (const s of shapes)
+        for (const [u, v] of shapePoints(s) ?? []) {
+            if (!Number.isFinite(u) || !Number.isFinite(v)) continue;
+            b = b
+                ? {
+                      minU: Math.min(b.minU, u),
+                      minV: Math.min(b.minV, v),
+                      maxU: Math.max(b.maxU, u),
+                      maxV: Math.max(b.maxV, v),
+                  }
+                : { minU: u, minV: v, maxU: u, maxV: v };
+        }
     return b;
 }
+
+/** The box round the named cells' shapes, or null when the drawing has none of them. */
+export const cellsBounds = (plan: ParsedVectorFloorplan, cells: readonly string[]): Bounds | null =>
+    shapesBounds([...cellShapes(plan, new Set(cells)).values()].flat());
 
 /* the shape's geometry alone: a drawn shape's own opacity or stroke width isn't the mark's */
 const GEOMETRY = ['x', 'y', 'width', 'height', 'cx', 'cy', 'r', 'points', 'd'];
