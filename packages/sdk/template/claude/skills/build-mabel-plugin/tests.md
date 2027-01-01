@@ -551,3 +551,6 @@ Read before you write the plugin's tests.
   wrong cards; its set-up routine in each room found two enemies under each other's names, pictures and all (A Link to the Past, 2027-01-01).
 - **Test every marked door against the game's file:** does it lead to the part of the room where its person stands? A room is often two houses. It
   found an inn marked at the house beside it after every other test and two looks at pictures had passed (A Link to the Past, 2026-12-31).
+- **A break-it run shows three things: the edit landed, the test ran, and it failed.** vitest writes FAIL to stderr, so a script that
+  read only stdout said "not caught" eight times of tests that all bite; a gated test that was skipped looks like a pass (2027-01-01).
+- **A survey of many things has one in it that must fail.** Without it, "none found" and "never looked" read the same (2027-01-01).

@@ -617,6 +617,8 @@ Script the route per game as inputs plus checks, such as "Start until game state
   button settings, so take a picture after the first press in a menu and let the recipe try the other button; a scene wants a press at every
   text box; and a turn depends on the walls, so go the way he already looks. Wait for `in_stage` (`wait until`), not for seconds. The recipe's clock starts with
   its own program, so match pictures to reads by what changes in both (Suikoden, Final Fantasy VIII and IX, Spyro the Dragon, 2026-12-31).
+- **A press that calls helpers back undoes the work they are at.** In Pikmin 2 a whistle to gather the group also took the carriers
+  off their treasure: send the presses that gather before the work starts, then only wait (2027-01-01).
 - **Before the PC's turn, start the kit's own program there once with a harmless command,** remove an old "my turn is over" file, and have every wait give up on a frozen picture: four starts were refused
   in 28 seconds by a bundle nobody had loaded. In the run, stand in every screen a player can open: only that shows a menu no source names
   (EarthBound, Pikmin, Breath of Fire IV, 2026-12-31).

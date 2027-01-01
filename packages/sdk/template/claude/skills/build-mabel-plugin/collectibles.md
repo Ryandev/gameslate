@@ -563,3 +563,7 @@ and a common word that is also an item's name ("Cucco") holds back whoever has i
 - **The game's own list can miss a fight it scripts.** Symphony of the Night's Enemy List has no mark of the Dracula who opens the game, so he stood
   unticked after he was beaten. Check each boss's row after his fight; where the list has no mark, take the win Missions
   reads too, by the enemy's number and not his name, for the last Dracula is another entry (2026-12-31).
+- **Before a thing goes to another list, read the panel that draws that list, then look at the page.** The app draws no main
+  missions when there is a walkthrough, so 25 ship parts moved there were gone from the screen with every test green; and a
+  collectible set opens only from its `counter`, shown in an Inventory layout: one without was released and never seen. A
+  thing not got yet is "Not seen yet" there, `where` and all, unless its `revealWhen` holds (Pikmin and Pikmin 2, 2027-01-01).
