@@ -150,8 +150,7 @@ export function useMapView(o: MapViewOptions) {
     const { hasMeshLayer, hasCamera } = urls;
     const gesturesEnabledRef = useRef<boolean>(false);
     gesturesEnabledRef.current = mapOptions.enable3dGestures !== false && !hasCamera;
-    const hasMeshRef = useRef<boolean>(false);
-    hasMeshRef.current = hasMeshLayer;
+    const canTiltRef = useRef<boolean>(false);
     /* A new floor drops the mesh pivot and takes the angles it can show (anglesOnArrival). */
     useEffect(() => {
         setMeshCenterY(null);
@@ -205,7 +204,7 @@ export function useMapView(o: MapViewOptions) {
         angles3dRef,
         pivotYRef,
         gesturesEnabledRef,
-        hasMeshRef,
+        canTiltRef,
         recomputeStageGeometryRef,
         zoomAroundPointRef,
         setMeshCenterY,
@@ -218,6 +217,21 @@ export function useMapView(o: MapViewOptions) {
         centerCameraOnWorld,
         resetForNewPlace,
     };
+}
+
+/** What the floor's mesh says of tilting, once it is read (MAP-647): whether the gestures tilt, and a
+ * view that comes onto a flat map tilted is laid flat, turned as it was. */
+export function useTiltOf(
+    v: Pick<ReturnType<typeof useMapView>, 'canTiltRef' | 'angles3dRef' | 'setAngles3d'>,
+    { tilts, isFlat }: { tilts: boolean; isFlat: boolean },
+): void {
+    const { canTiltRef, angles3dRef, setAngles3d } = v;
+    canTiltRef.current = tilts;
+    useEffect(() => {
+        if (!isFlat || angles3dRef.current.pitchDeg >= 90) return;
+        angles3dRef.current = { ...angles3dRef.current, pitchDeg: 90 };
+        setAngles3d(angles3dRef.current);
+    }, [isFlat, angles3dRef, setAngles3d]);
 }
 
 /** The camera follows a new spotlight or trail (their seq), reading everything else as it is now. */

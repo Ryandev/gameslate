@@ -17,7 +17,7 @@ import { useMapGestures } from '../hooks/useMapGestures.js';
 import { useMapLayer } from '../hooks/useMapLayer.js';
 import { useMapPopovers, type MapPopovers } from '../hooks/useMapPopovers.js';
 import { useMapRouting, type MapElements } from '../hooks/useMapRouting.js';
-import { useFocusOnArrival, useMapView } from '../hooks/useMapView.js';
+import { useFocusOnArrival, useMapView, useTiltOf } from '../hooks/useMapView.js';
 import { useMapCellFocus } from '../hooks/useCellFocus.js';
 import { useCloseStart } from '../hooks/useCloseStart.js';
 import { useVisiblePins } from '../hooks/useVisiblePins.js';
@@ -107,7 +107,7 @@ function useStageGestures(v: ReturnType<typeof useMapView>, pop: MapPopovers, el
         angles3dRef: v.angles3dRef,
         setAngles3d: v.setAngles3d,
         gesturesEnabledRef: v.gesturesEnabledRef,
-        hasMeshRef: v.hasMeshRef,
+        canTiltRef: v.canTiltRef,
         recomputeStageGeometryRef: v.recomputeStageGeometryRef,
         zoomAroundPointRef: v.zoomAroundPointRef,
     });
@@ -168,6 +168,17 @@ function useArrivals(
     useCloseStart(p, layer, v);
 }
 
+/** What the shown floor is drawn with, and whether that lets it be tilted. */
+function useFloorPicture(
+    p: MapPanelProps,
+    v: ReturnType<typeof useMapView>,
+    { activeLayer, playerLayer }: ReturnType<typeof useMapLayer>,
+) {
+    const baseMap = useBaseMap(p, v, activeLayer, playerLayer);
+    useTiltOf(v, { tilts: baseMap.tilts, isFlat: baseMap.sheet !== null });
+    return baseMap;
+}
+
 export function MapPanel(props: MapPanelProps) {
     const layer = useMapLayer(props);
     const { activeLayer, playerLayer } = layer;
@@ -225,7 +236,7 @@ export function MapPanel(props: MapPanelProps) {
             pop.showSpotHint(p.getSpotHint(pins.destination()));
         }
     };
-    const baseMap = useBaseMap(p, v, activeLayer, playerLayer);
+    const baseMap = useFloorPicture(p, v, layer);
     const parts = { p, activeLayer, playerLayer, v, pins, pop, el, baseMap };
     const zoomKeys = useZoomKeysA11y();
     const floorTags = useFloorTags(p, { layer, routing, v, pins });

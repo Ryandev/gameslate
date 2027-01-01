@@ -28,7 +28,7 @@ function setup(zoom: number) {
         tookZoom: () => undefined,
         tookDrag: () => undefined,
         gesturesEnabledRef: { current: false },
-        hasMeshRef: { current: false },
+        canTiltRef: { current: false },
         recomputeStageGeometryRef: { current: () => undefined },
         zoomAroundPointRef: { current: zoomTo },
         suppressTapUntilRef: { current: 0 },

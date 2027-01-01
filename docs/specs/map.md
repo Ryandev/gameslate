@@ -1923,8 +1923,8 @@ outline would lose its lines, and in places it lies apart from where the player 
 - **MAP-596** A floor change the hold put off is made when the hold ends, though the player has stood still since (no new room or height): the Map doesn't stay on the old floor until they move. _(#1114)_
 - **MAP-598** A floor whose mesh is only a picture lying flat (rectangles of its picture, untinted, not
   repeated, no higher than 1% of their width: Silent Hill's paper maps and the marks on them) is drawn
-  with ordinary images, at any tilt or turn, and never by the device's 3D graphics: a tilt only moves a
-  flat picture's corners. It shows with 3D graphics refused, and its marks come and go by the cells they
+  with ordinary images, however it is turned, and never by the device's 3D graphics. It can't be tilted
+  (MAP-647). It shows with 3D graphics refused, and its marks come and go by the cells they
   name as before, and pieces that meet show no gap. No 3D canvas is made until the mesh has been read:
   while the PC doesn't give it, the Map says MAP-586's words, never that the device can't draw, and
   nothing about the device while the sheet is still being read, even when another floor's 3D was refused (#1165). _(the maintainer, 2026-12-30,
@@ -2059,7 +2059,7 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   as its place, or beginning with it, is said once, and a place whose name begins with the floor's (as a
   whole word) says the place alone. _(#1144, Resident Evil 2's
   laboratory on an iPad: the corner said "LABORATORY" while Next said "B4")_
-- **MAP-630** A flat sheet (MAP-598) that is turned or tilted is drawn whole: what leaves the box it filled when
+- **MAP-630** A flat sheet (MAP-598) that is turned is drawn whole: what leaves the box it filled when
   flat is cut by the Map's own edge and by nothing before it. Beyond the paper's edge is the bare Map: no
   other piece of its picture and no mark the game hasn't drawn yet. _(found on Super Metroid, 2026-12-31:
   turned with two fingers, its outer rooms were missing and their pins stood on nothing)_
@@ -2129,3 +2129,10 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
 - **MAP-646** A shared floor that a plugin's asset code outputs names only a drawing built by an asset of the same run
   (`maps/<id>.svg`); an address with a scheme, `//host/…`, a backslash form, a leading slash or dot segments, plain or
   encoded, names none and fails that asset with nothing of it written.
+- **MAP-647** (#1451) A floor whose mesh is a flat sheet (MAP-598) has no Tilt: no button, and two fingers or the
+  mouse don't tilt it. Turning it works as on any map, with North to put it back. _(the maintainer, 2027-01-01:
+  "why does super metroid have a 'tilt' on the map")_
+  - It is read from the mesh itself, in Outline too; no game says it. A floor with any real height keeps Tilt. One
+    with a painted picture has Tilt without its mesh being read, which happens only once it is tilted.
+  - The button never comes only to go: on a game's first floor it waits until the mesh is read, and on the next
+    ones it stays as it was on the floor before until theirs is. A view tilted meanwhile is laid flat.

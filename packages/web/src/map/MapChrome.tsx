@@ -68,7 +68,8 @@ const nextTilt = (prev: Camera3DAngles): Camera3DAngles =>
     prev.pitchDeg < 85 ? { yawDeg: 0, pitchDeg: 90 } : { yawDeg: prev.yawDeg || 24, pitchDeg: 46 };
 
 type CameraToolsProps = {
-    hasMeshLayer: boolean;
+    /** the floor shown has height to tilt (MAP-647) */
+    canTilt: boolean;
     isTiltedOrRotated: boolean;
     angles: Camera3DAngles;
     setAngles: (next: Camera3DAngles | ((prev: Camera3DAngles) => Camera3DAngles)) => void;
@@ -84,13 +85,13 @@ type CameraToolsProps = {
     onResetView: () => void;
 };
 
-/* Tilt (with a 3D mesh) or back to North (after a twist), and the Render / Outline / Hybrid switch. */
+/* Tilt (on a floor with height) or back to North (after a twist), and the Render / Outline / Hybrid switch. */
 function ViewModeButtons(props: CameraToolsProps) {
     const { angles } = props;
     const tilted = angles.pitchDeg < 85;
     return (
         <>
-            {props.hasMeshLayer && (
+            {props.canTilt && (
                 <button
                     type="button"
                     className={`tool-btn ${tilted ? 'active' : ''}`}
@@ -101,7 +102,7 @@ function ViewModeButtons(props: CameraToolsProps) {
                     <span>{tilted ? `${Math.round(angles.pitchDeg)}°` : 'Tilt'}</span>
                 </button>
             )}
-            {!props.hasMeshLayer && props.isTiltedOrRotated && (
+            {!props.canTilt && props.isTiltedOrRotated && (
                 <button
                     type="button"
                     className="tool-btn active map-tool-passing"

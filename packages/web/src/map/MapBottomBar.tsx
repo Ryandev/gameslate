@@ -97,7 +97,7 @@ export function MapBottomBar({
             />
             {!noMap && (
                 <CameraTools
-                    hasMeshLayer={base.hasMeshLayer}
+                    canTilt={baseMap.tilts}
                     isTiltedOrRotated={v.isTiltedOrRotated}
                     angles={v.angles3d}
                     setAngles={v.setAngles3d}

@@ -60,7 +60,7 @@ function Panel({ layer }: { layer: MapLayer }) {
         tookZoom: camera.tookZoom,
         tookDrag: camera.tookDrag,
         gesturesEnabledRef: { current: false },
-        hasMeshRef: { current: false },
+        canTiltRef: { current: false },
         recomputeStageGeometryRef: { current: camera.recomputeStageGeometry },
         zoomAroundPointRef: { current: camera.zoomAroundPoint },
         suppressTapUntilRef: { current: 0 },

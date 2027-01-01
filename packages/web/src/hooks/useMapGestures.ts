@@ -55,7 +55,7 @@ export interface GestureEnv {
     /** the player has dragged the map, a little further each time */
     tookDrag: () => void;
     gesturesEnabledRef: MutableRefObject<boolean>;
-    hasMeshRef: MutableRefObject<boolean>;
+    canTiltRef: MutableRefObject<boolean>;
     recomputeStageGeometryRef: MutableRefObject<() => void>;
     zoomAroundPointRef: MutableRefObject<
         (zoom: number, clientX?: number, clientY?: number) => void
@@ -194,7 +194,7 @@ function twistAndTilt(ctx: GestureCtx, { newAngleRad, midY, scaleFactor }: Pinch
         : env.angles3dRef.current.yawDeg;
     // Dragging 2 fingers UP/DOWN tilts 3D pitch (up -> steeper 3D cutaway down to 30°, down -> flat 90°)
     const nextPitch =
-        env.hasMeshRef.current && isSteadySpread && Math.abs(dyMid) > 0.6 && Math.abs(dAng) < 3.5
+        env.canTiltRef.current && isSteadySpread && Math.abs(dyMid) > 0.6 && Math.abs(dAng) < 3.5
             ? Math.max(30, Math.min(90, env.angles3dRef.current.pitchDeg + dyMid * 0.35))
             : env.angles3dRef.current.pitchDeg;
 
@@ -220,7 +220,7 @@ function pinchZoom(ctx: GestureCtx, { midX, midY, scaleFactor }: PinchSample): v
     const mapX = (fx - c.panX) / c.zoom;
     const mapY = (fy - c.panY) / c.zoom;
     /* pinched out to the whole map, the fingers no longer carry it: it stays in the middle */
-    const held = isWholeMap(nextZoom) || (env.gesturesEnabledRef.current && env.hasMeshRef.current);
+    const held = isWholeMap(nextZoom) || (env.gesturesEnabledRef.current && env.canTiltRef.current);
     const panDx = held ? 0 : midX - g.lastMidX;
     const panDy = held ? 0 : midY - g.lastMidY;
     const rawPanX = fx - mapX * nextZoom + panDx;

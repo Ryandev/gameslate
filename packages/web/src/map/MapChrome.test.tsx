@@ -31,7 +31,7 @@ function tools(
 ) {
     return render(
         <CameraTools
-            hasMeshLayer={false}
+            canTilt={false}
             isTiltedOrRotated={false}
             angles={{ yawDeg: 0, pitchDeg: 90 }}
             setAngles={() => {}}
