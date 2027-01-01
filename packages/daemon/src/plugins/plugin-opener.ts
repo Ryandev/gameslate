@@ -9,9 +9,6 @@ import type { LoadedPlugins } from './loader.js';
 
 export type OpenedPlugin = {
     readonly pluginId: string;
-    /** keeps the plugin open for something that makes no session here (a wrapped game, whose
-     * session lives in the launch wrapper); the returned call lets go, once */
-    hold(): () => void;
 };
 
 /** Why a plugin could not be opened, in the core's words and never the plugin's:
@@ -28,9 +25,10 @@ export type OpenResult =
 export interface PluginOpener {
     /** a plugin by game is opened for one game, each in an engine of its own (GAMECODE-19) */
     open(pluginId: string, gameId?: string): Promise<OpenResult>;
-    /** keeps the plugin for a game that is being read, whether it is open now or not: one that isn't is
-     * opened again when its views are asked; the returned call lets go, once */
-    holdWhileRead(pluginId: string, gameId?: string): () => void;
+    /** keeps the plugin until a game read elsewhere ends (a wrapped one, whose session lives in the launch
+     * wrapper), whether it is open now or not: one that isn't is opened again when its views are asked; the
+     * returned call lets go, once */
+    holdForGame(pluginId: string, gameId: string): () => void;
 }
 
 /** A game's views were asked of a plugin that isn't open: no game of it is being read, or an open is
@@ -110,11 +108,11 @@ export class LoadedPluginOpener implements PluginOpener {
         return Promise.resolve({
             success: true,
             kind: 'opened',
-            value: { pluginId, hold: () => NOTHING_HELD },
+            value: { pluginId },
         });
     }
 
-    holdWhileRead(): () => void {
+    holdForGame(): () => void {
         return NOTHING_HELD;
     }
 }

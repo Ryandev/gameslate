@@ -224,13 +224,8 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   each case, and a guest that fills its memory at 16 MB (`by-game.test.ts`, `OpenGames`), and through the daemon's opener
   (`engine-opener-by-game.test.ts`: two working games read at once, a third closing the one used longest ago, a third
   refused while two are read, with the log line).
-- _GAMECODE-20 (not built: only the cap's place is built, in `PluginLimits`, held by the test
-  "the WebAssembly cap: a sandbox caps its WebAssembly memory at what the plugin limits say" in
-  `packages/sdk/src/host/plugin-limits.test.ts`; the cap is still each module's own, and a sum over
-  two sandboxes would change what one sandbox with several modules gets today) The memory of
-  WebAssembly modules is capped for the plugin, not for each sandbox: two open games together get no
-  more than one plugin gets today. Held by: two games whose modules together pass the cap, each under
-  it alone._
+- _GAMECODE-20 (nothing left to build since PLUGINLOAD-36: live code runs no WebAssembly module, so an open game has no
+  module's memory to cap)_
 - **GAMECODE-21** A problem record names the game by its manifest id, in the field it has already,
   and a line of the code by game and line number, never by the plugin's file name. Held by: a fault in the second of two
   games, and a report whose text holds no `live.file` (`by-game.test.ts`).

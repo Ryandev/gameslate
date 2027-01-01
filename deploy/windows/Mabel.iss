@@ -51,6 +51,8 @@ ClickNext=Click Install, or Advanced install... to choose the folder, or Cancel 
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop icon"; Flags: unchecked
+; offered only where no Mabel is installed yet (INSTALLER-15): on a second Setup the answer lives in Settings
+Name: "keepupdated"; Description: "Keep Mabel up to date"; GroupDescription: "Updates:"; Check: OfferKeepUpdated
 
 [InstallDelete]
 ; an update's build and the one before it (docs/specs/updates.md, UPDATES-16) give way to this
@@ -84,6 +86,7 @@ Type: filesandordirs; Name: "{app}\app"
 Type: filesandordirs; Name: "{app}\update"
 ; the plugin choice this installer wrote beside them (PLUGINS-05)
 Type: files; Name: "{app}\plugins-wanted.json"
+Type: files; Name: "{app}\updates-start-off"
 
 [Code]
 const
@@ -110,11 +113,15 @@ var
   PluginList: TNewCheckListBox;
   { whether this run is a first install (PLUGINS-05), set before any file is copied }
   FirstInstall: Boolean;
+  { whether the "Keep Mabel up to date" task was offered this run: only where no Mabel is installed yet (INSTALLER-15) }
+  UpdatesOffered: Boolean;
 
 function FindWindowExW(Parent, ChildAfter: HWND; ClassName: String; WindowName: Longint): HWND;
   external 'FindWindowExW@user32.dll stdcall';
 function GetWindowThreadProcessId(Wnd: HWND; var ProcessId: Cardinal): Cardinal;
   external 'GetWindowThreadProcessId@user32.dll stdcall';
+function ReplyMessage(Answer: Longint): BOOL;
+  external 'ReplyMessage@user32.dll stdcall';
 function GetTickCount(): Longint;
   external 'GetTickCount@kernel32.dll stdcall';
 
@@ -332,7 +339,7 @@ end;
 { The Mabel processes of the folder `Dir`: those whose image is exactly its own
   app\Mabel.exe, or app\node\node.exe for a build from before Mabel.exe (WINDOWS-27),
   never matched by a prefix or a command line (INSTALLER-07). The launcher's cmd.exe ends with
-  it, as its exit isn't 75. }
+  it, as its exit isn't 75. Raises when Windows can't be asked: StopMabel answers for that. }
 function FolderProcesses(Dir: String): TPids;
 var
   Locator, Service, Items, Item: Variant;
@@ -342,6 +349,10 @@ begin
   SetArrayLength(Result, 0);
   Exe := AnsiLowercase(AddBackslash(Dir) + 'app\Mabel.exe');
   OldNode := AnsiLowercase(AddBackslash(Dir) + 'app\node\node.exe');
+  { a screen reader or voice control presses a button by a message it waits on, and Windows refuses
+    this question while that message is unanswered (INSTALLER-16): answer it first. After a click
+    or a key there is none, and this does nothing }
+  ReplyMessage(0);
   Locator := CreateOleObject('WbemScripting.SWbemLocator');
   Service := Locator.ConnectServer('.', 'root\CIMV2');
   Items := Service.ExecQuery('SELECT ProcessId, ExecutablePath FROM Win32_Process WHERE Name = ''Mabel.exe'' OR Name = ''node.exe''');
@@ -416,9 +427,34 @@ begin
   end;
 end;
 
+{ Whether a program runs from `FileName`: Windows lets nobody write to a running program's file. }
+function RunsFrom(FileName: String): Boolean;
+var
+  Opened: TFileStream;
+begin
+  Result := False;
+  if not FileExists(FileName) then Exit;
+  try
+    Opened := TFileStream.Create(FileName, fmOpenReadWrite or fmShareDenyNone);
+    Opened.Free;
+  except
+    Result := True;
+  end;
+end;
+
+{ What to tell the player when Windows can't be asked which programs run: '' when neither of
+  Mabel's own programs in `Dir` is in use, so there is nothing to stop (INSTALLER-16). }
+function UnaskedProblem(Dir: String): String;
+begin
+  Log('Windows could not be asked which programs run: ' + GetExceptionMessage);
+  Result := '';
+  if RunsFrom(AddBackslash(Dir) + 'app\Mabel.exe') or RunsFrom(AddBackslash(Dir) + 'app\node\node.exe') then
+    Result := 'Mabel seems to be running and couldn''t be closed. Quit it from its tray icon (right-click, Quit Mabel), then try again.';
+end;
+
 { Stops the Mabel installed in `Dir`: the tray's Quit, then whatever is left after 20 s.
   Returns '' when none of it runs any more, else what to tell the player. }
-function StopMabel(Dir: String): String;
+function StopFound(Dir: String): String;
 var
   Left: TPids;
 begin
@@ -434,6 +470,16 @@ begin
   else
     { its launcher's cmd.exe, whose working folder is this one, ends a moment after it }
     Sleep(1000);
+end;
+
+{ StopFound, and a plain sentence where Windows can't be asked which programs run }
+function StopMabel(Dir: String): String;
+begin
+  try
+    Result := StopFound(Dir);
+  except
+    Result := UnaskedProblem(Dir);
+  end;
 end;
 
 { Elevated, the install would go into the administrator's folders and start Mabel with its
@@ -547,9 +593,36 @@ begin
     SuppressibleMsgBox('Mabel could not save which game plugins you chose (' + FileName + '). It will not add any by itself: add them in Settings > Plugins.', mbError, MB_OK, IDOK);
 end;
 
+{ ---- keep Mabel up to date: the choice of a first install (INSTALLER-15) ---- }
+
+{ The task is listed only where the folder holds no Mabel yet. A second Setup never shows it: the
+  answer is in Settings, and Setup never writes what Mabel saved there. }
+function OfferKeepUpdated(): Boolean;
+begin
+  Result := not DirExists(AddBackslash(WizardDirValue) + 'app');
+  if Result then UpdatesOffered := True;
+end;
+
+{ Unticked: an empty file, updates-start-off, beside plugins-wanted.json. Mabel reads that it is
+  there, and never writes or removes it. Ticked, or a plain Install, leaves nothing: updates are on. }
+procedure WriteUpdatesChoice();
+var
+  FileName: String;
+begin
+  if not (UpdatesOffered and FirstInstall) then Exit;
+  if WizardIsTaskSelected('keepupdated') then Exit;
+  FileName := ExpandConstant('{app}\updates-start-off');
+  if not SaveStringToFile(FileName, '', False) then
+    SuppressibleMsgBox('Mabel could not save that you turned updates off (' + FileName + '). They are on: turn them off in Settings > Updates.', mbError, MB_OK, IDOK);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssPostInstall then WritePluginsChoice();
+  if CurStep = ssPostInstall then
+  begin
+    WritePluginsChoice();
+    WriteUpdatesChoice();
+  end;
 end;
 
 { ---- uninstall: stop it, then ask about the data (INSTALLER-07, 08) ---- }

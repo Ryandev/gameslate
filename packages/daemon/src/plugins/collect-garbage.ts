@@ -18,3 +18,35 @@ export function collectGarbage(): void {
     /* a timer must never keep the daemon from stopping */
     setTimeout(collect, 0).unref();
 }
+
+/** A collection wanted once an engine was let go, made only while no game is attached (PLUGINLOAD-13): it
+ * stops the thread a moment. */
+export class QuietCollection {
+    private isPending = false;
+
+    constructor(
+        private readonly deps: {
+            attached: () => number;
+            log: (line: string) => void;
+            collect?: (() => void) | undefined;
+        },
+    ) {}
+
+    wanted(): void {
+        this.isPending = true;
+        this.ifQuiet();
+    }
+
+    ifQuiet(): void {
+        if (!this.isPending || this.deps.attached() > 0) return;
+        this.isPending = false;
+        try {
+            (this.deps.collect ?? collectGarbage)();
+        } catch (e) {
+            /* Reported: the memory stays until Node collects by itself, and the PC's log says so. */
+            this.deps.log(
+                `[plugins] no collection after a close: ${e instanceof Error ? e.message : String(e)}`,
+            );
+        }
+    }
+}

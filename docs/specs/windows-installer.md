@@ -150,6 +150,24 @@ used the zip to run the undo there before deleting the zip.
   `Mabel-certificate-key-left-behind.txt`, into the home folder naming the folder and why it
   matters (the key is trusted by every device that installed Mabel's certificate). A later
   uninstall that does remove `tls\` deletes the note. The uninstall itself still finishes.
+- **INSTALLER-16** Install pressed by a screen reader or voice control installs as a click does, over
+  a running Mabel too. They press by a message they wait on, and Windows lets Setup ask nothing of it
+  until that is answered, so Setup answers it before it asks which programs run. When Windows can't be
+  asked at all, and Mabel's own programs in the folder aren't in use, Setup goes on; in use, it says
+  how to quit Mabel and to try again, with nothing installed. (Seen 2027-01-01: pressed so, Setup
+  stopped with "Runtime error … SWbemLocator".)
+
+- **INSTALLER-15** **Keep Mabel up to date** (the maintainer, 2027-01-01: "We should assume automatic
+  updates, have on by default, users can turn off & maybe during install (under advanced install only)
+  users can turn it off"). Advanced install's task page has one more task, "Keep Mabel up to date",
+  ticked, under "Updates:". It is listed only where no Mabel is installed yet: on a second Setup it is
+  not shown, the answer lives in Settings. A plain Install asks nothing and leaves updates on. Unticked on
+  a first install, Setup writes the empty file `updates-start-off` beside `plugins-wanted.json` (the install's
+  top folder); Mabel only reads that it is there and never writes or removes it (the lead's rule
+  for both systems: a saved switch always wins, and with none saved updates are on unless that file is
+  there). Setup writes nothing else about updates, and never Mabel's `update\state.json`. An uninstall
+  removes the file. _(not run on Windows here: CI builds the installer, `windows-installer.test.ts` reads the
+  script)_
 
 ## Criteria: the disc, found by itself (`packages/daemon/src/game-folders/disc-search.ts`)
 

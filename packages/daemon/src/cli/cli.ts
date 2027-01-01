@@ -58,7 +58,8 @@ import type { DaemonPaths as Paths } from '../config/daemon-paths.js';
 import { devLoad, networkOf, startPaths, type DevWindows } from './dev-windows.js';
 import { announceStart } from './announce.js';
 import { currentOs, processesOf, wallClockMs, type Os } from '@mabelguide/sources';
-import { startTesterUpdates } from '../updates/tester-updater.js';
+import { KeptNotes } from '../updates/kept-notes.js';
+import { startUpdates } from '../updates/start-updates.js';
 import { wireListChecks } from '../plugin-list/list-wiring.js';
 import type { Tray } from '../tray/tray.js';
 import { startWindowsTray } from '../tray/windows-tray.js';
@@ -352,6 +353,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     }
     const asked = await runWithoutPlugins(sub, args.slice(1), {
         bundle: import.meta.url,
+        configDir: paths.configDir,
         socketPath: paths.ipcSocketPath,
         port: paths.port,
         version: CORE_VERSION,
@@ -433,8 +435,9 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
         await daemon.stop();
         await endProcess(exitCode, control.looks);
     };
-    const tester = { ...TESTER, record: install.record };
-    updateTimers.push(...startTesterUpdates(tester, daemon, publicFetchFor, shutdown));
+    const notes = new KeptNotes(paths.installedRoot);
+    const build = { ...TESTER, record: install.record, notes };
+    updateTimers.push(...startUpdates({ build, paths }, daemon, publicFetchFor, shutdown));
     tray = startWindowsTray(TESTER.appDir, paths.port, {
         daemon,
         titleOf: gameId => gameTitle(control.manifests(), gameId),
