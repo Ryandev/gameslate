@@ -10,7 +10,8 @@
  *   node tools/gated-tests.mjs run --only-gated --games <id>,<id>
  *                                       those of these games alone, added to the same tree's record
  *   node tools/gated-tests.mjs report   names each gated file with a skipped test, and the
- *                                       variable names it wanted (never a value), then each game's result
+ *                                       variable names it wanted (never a value), then each game's result;
+ *                                       says so when no run has vouched for the files as they are now
  *
  * The record (`.gated-tests.json`, git-ignored) holds, per game, how many gated tests passed,
  * skipped and failed, and the tree they ran on: no path, no file name, no machine's name. The report
@@ -114,6 +115,15 @@ export function mergeRecords(was, now) {
     return { tree: now.tree, games };
 }
 
+/* what a game's line adds when the run just done knew less than the record: whose counts they are, and a kept failure's way out */
+function keptText(kept, now) {
+    if (now === undefined || now === kept) return '';
+    const whose = ` (from an earlier run on this tree: this one skipped ${now.skipped})`;
+    return kept.failed
+        ? `${whose}: the failure stays until none is skipped: supply the files they want, or delete ${RECORD_FILE} (every game's record) and run again`
+        : whose;
+}
+
 /** One line for each game of a record: its counts, and whether the run just done, `now`, knew less than they say. */
 export const gameLines = (record, now) =>
     Object.entries(record.games)
@@ -121,9 +131,7 @@ export const gameLines = (record, now) =>
         .map(
             ([id, g]) =>
                 `gated tests of ${id}: ${g.passed} passed, ${g.skipped} skipped, ${g.failed ?? 0} failed` +
-                (now?.games[id] && now.games[id] !== g
-                    ? ` (from an earlier run on this tree: this one skipped ${now.games[id].skipped})`
-                    : ''),
+                keptText(g, now?.games[id]),
         );
 
 const git = (repo, args, env = {}) =>
@@ -297,6 +305,16 @@ function resultsOf({ repo, report, wanted, readSource }) {
     ];
 }
 
+/** Says why nothing is recorded, and gives the run's exit status. */
+function nothingRecorded({ repo, broken, status, onlyGated }) {
+    const why = broken ?? 'files changed while the tests ran, so they vouch for no tree';
+    console.error(`gated tests: nothing recorded: ${why}`);
+    /* an older run's would be read as this one's */
+    fs.rmSync(path.join(repo, REPORT_FILE), { force: true });
+    /* a plain check is there to test, and people work on other files meanwhile: its tests have their say */
+    return broken === undefined && !onlyGated ? (status ?? 1) : status || 1;
+}
+
 /** Runs the tests (the gated files alone with `onlyGated`, of `games` alone when given), writes the report and the record; the exit status. */
 export function run(repo, { onlyGated = false, games, spawn = spawnSync } = {}) {
     const wanted = filesOf(repo, games);
@@ -305,8 +323,8 @@ export function run(repo, { onlyGated = false, games, spawn = spawnSync } = {}) 
         console.log('no gated tests in this repo');
         return 0;
     }
-    /* read first: a run can take half an hour, and a file that can't be read is said before it */
-    const was = readRecord(repo);
+    /* read for its warning alone: a run can take half an hour, and a file that can't be read is said before it */
+    readRecord(repo);
     const tree = workingTree(repo);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-gated-'));
     const out = path.join(dir, 'report.json');
@@ -326,19 +344,15 @@ export function run(repo, { onlyGated = false, games, spawn = spawnSync } = {}) 
             { cwd: repo, stdio: ['ignore', 'inherit', 'inherit'] },
         );
         const report = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : undefined;
-        const broken =
-            workingTree(repo) === tree
-                ? brokenRun({ dir, report, status })
-                : 'files changed while the tests ran, so they vouch for no tree';
-        if (broken !== undefined) {
-            console.error(`gated tests: nothing recorded: ${broken}`);
-            return status || 1;
-        }
+        const broken = brokenRun({ dir, report, status });
+        if (broken !== undefined || workingTree(repo) !== tree)
+            return nothingRecorded({ repo, broken, status, onlyGated });
         const readSource = f => fs.readFileSync(path.join(repo, f), 'utf8');
         const files = resultsOf({ repo, report, wanted, readSource });
-        writeWhole(repo, REPORT_FILE, `${JSON.stringify(files)}\n`);
+        writeWhole(repo, REPORT_FILE, `${JSON.stringify({ tree, files })}\n`);
         const now = recordOf(files, tree);
-        const record = mergeRecords(was, now);
+        /* read again: another run may have recorded a failure while this one went */
+        const record = mergeRecords(readRecord(repo), now);
         writeWhole(repo, RECORD_FILE, `${JSON.stringify(record, null, 2)}\n`);
         /* the whole check ends with `report`, which prints them */
         if (onlyGated) for (const line of gameLines(record, now)) console.log(line);
@@ -348,12 +362,33 @@ export function run(repo, { onlyGated = false, games, spawn = spawnSync } = {}) 
     }
 }
 
+/** The gated files of the last run, or undefined when it wasn't on `tree`, or left no report this tool reads. */
+function reportOn(repo, tree) {
+    const file = path.join(repo, REPORT_FILE);
+    if (!fs.existsSync(file)) return undefined;
+    try {
+        const last = JSON.parse(fs.readFileSync(file, 'utf8'));
+        /* the form before #1433 is a bare list, which names no tree */
+        return last?.tree === tree && Array.isArray(last.files) ? last.files : undefined;
+    } catch {
+        /* half written: the caller says there is none, and the next run writes it whole */
+        return undefined;
+    }
+}
+
 function report(repo) {
-    const files = JSON.parse(fs.readFileSync(path.join(repo, REPORT_FILE), 'utf8'));
-    for (const line of skippedLines(files, f => fs.readFileSync(path.join(repo, f), 'utf8')))
-        console.log(line);
+    const tree = workingTree(repo);
+    const files = reportOn(repo, tree);
     const record = readRecord(repo);
-    if (record) for (const line of gameLines(record)) console.log(line);
+    const isOfTree = record?.tree === tree;
+    if (files === undefined)
+        console.log(
+            `gated tests: no run vouches for the files as they are now (they changed during the tests or since), so which were skipped isn't known${isOfTree ? '; an earlier run on them says:' : ''}`,
+        );
+    else
+        for (const line of skippedLines(files, f => fs.readFileSync(path.join(repo, f), 'utf8')))
+            console.log(line);
+    if (isOfTree) for (const line of gameLines(record)) console.log(line);
 }
 
 const USAGE = 'usage: gated-tests.mjs run [--only-gated [--games <id>,<id>]] | report';

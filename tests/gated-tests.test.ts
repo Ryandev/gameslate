@@ -324,6 +324,15 @@ interface FileResult {
     tests: string[];
     status?: string;
 }
+/* what `gated-tests.mjs report` prints in the repo: a program of its own, as the check runs it */
+function reportLines() {
+    const tool = path.join(path.dirname(RELEASE_PAGE), 'gated-tests.mjs');
+    write('tools/gated-tests.mjs', fs.readFileSync(tool, 'utf8'));
+    const copy = path.join(repo, 'tools/gated-tests.mjs');
+    const r = spawnSync(process.execPath, [copy, 'report'], { env: outsideGit, encoding: 'utf8' });
+    expect({ status: r.status, stderr: r.stderr }).toEqual({ status: 0, stderr: '' });
+    return r.stdout.trim().split('\n');
+}
 /* stands in for `yarn vitest run`: writes the report vitest would, and says what it was asked */
 function fakeVitest(results: FileResult[], status: number | null = 0, during = () => {}) {
     const seen: string[][] = [];
@@ -494,6 +503,56 @@ describe('the games a release changes, alone', () => {
         expect(readGames()).toEqual({ red: PASSED, blue: PASSED });
     });
 
+    it("RELPAGE-21: a file changed during a plain check leaves the tests' own exit status, and nothing recorded", () => {
+        releasedWithTwoGames();
+        const good = [redPasses, bluePasses];
+        const runWith = (status: number | null) => {
+            warned = [];
+            const edits = fakeVitest(good, status, () =>
+                write('README.md', `${said.length}${status}x`),
+            );
+            return run(repo, { spawn: edits.spawn });
+        };
+        expect(runWith(0)).toBe(0);
+        expect(warned).toEqual([
+            'gated tests: nothing recorded: files changed while the tests ran, so they vouch for no tree',
+        ]);
+        expect(fs.existsSync(path.join(repo, RECORD_FILE))).toBe(false);
+        /* a run a signal ended has no status, and one with no file to blame is broken whatever changed */
+        expect(runWith(null)).toBe(1);
+        expect(runWith(3)).toBe(3);
+        const fails = fakeVitest([redPasses, blueFails], 1, () => write('README.md', 'y'));
+        expect(run(repo, { spawn: fails.spawn })).toBe(1);
+    });
+
+    it('RELPAGE-21: the report never passes off an older run, a broken file or none as this one', () => {
+        releasedWithTwoGames();
+        const skips = { file: BLUE_TEST, tests: ['skipped'] };
+        const none = /^gated tests: no run vouches for the files as they are now.*isn't known$/;
+        /* none yet, then one of the form before, then one cut short */
+        for (const old of [undefined, '[]', '{"tree": "ab', 'null']) {
+            if (old !== undefined) write('.gated-tests.report.json', old);
+            expect(reportLines()).toEqual([expect.stringMatching(none)]);
+        }
+        run(repo, { spawn: fakeVitest([redPasses, skips]).spawn });
+        expect(reportLines()).toHaveLength(3);
+        /* a file changes during the next check */
+        const edits = fakeVitest([redPasses, skips], 0, () => write('README.md', 'x'));
+        expect(run(repo, { spawn: edits.spawn })).toBe(0);
+        expect(reportLines()).toEqual([expect.stringMatching(none)]);
+        /* and is put back: the record is of these files, the lost report isn't made up */
+        fs.rmSync(path.join(repo, 'README.md'));
+        expect(reportLines()).toEqual([
+            expect.stringContaining('; an earlier run on them says:'),
+            'gated tests of blue: 0 passed, 1 skipped, 0 failed',
+            'gated tests of red: 2 passed, 0 skipped, 0 failed',
+        ]);
+        /* changed after the tests, before the report */
+        run(repo, { spawn: fakeVitest([redPasses, skips]).spawn });
+        write('README.md', 'z');
+        expect(reportLines()).toEqual([expect.stringMatching(none)]);
+    });
+
     it('RELPAGE-21: a game with no gated tests is refused before anything runs, and so is a flag that makes no sense', () => {
         releasedWithTwoGames();
         const { seen, spawn } = fakeVitest([]);
@@ -578,6 +637,32 @@ describe('a plain check after a good run', () => {
         expect(check().stderr).toContain('The blue Game: 1 of its disc or cartridge tests failed');
     });
 
+    it('RELPAGE-22: a failure another run records meanwhile is not written over by the old pass', () => {
+        releasedWithTwoGames();
+        run(repo, { onlyGated: true, spawn: fakeVitest([redPasses, bluePasses]).spawn });
+        const skips = [DISC_TEST, BLUE_TEST].map(file => ({ file, tests: ['skipped', 'skipped'] }));
+        const other = () =>
+            run(repo, { onlyGated: true, spawn: fakeVitest([redPasses, blueFails], 1).spawn });
+        run(repo, { spawn: fakeVitest(skips, 0, other).spawn });
+        expect(readGames()).toMatchObject({ red: PASSED, blue: { passed: 0, failed: 1 } });
+    });
+
+    it('RELPAGE-22: the line of a kept failure names the way out, and a kept pass needs none', () => {
+        releasedWithTwoGames();
+        run(repo, { onlyGated: true, spawn: fakeVitest([redPasses, blueFails], 1).spawn });
+        const skips = [DISC_TEST, BLUE_TEST].map(file => ({ file, tests: ['skipped', 'passed'] }));
+        run(repo, { onlyGated: true, spawn: fakeVitest(skips).spawn });
+        const [blue, red] = said.slice(-2);
+        expect(blue).toContain(
+            `supply the files they want, or delete ${RECORD_FILE} (every game's record) and run again`,
+        );
+        expect(red).not.toContain('delete');
+        /* and it is one */
+        fs.rmSync(path.join(repo, RECORD_FILE));
+        run(repo, { onlyGated: true, spawn: fakeVitest(skips).spawn });
+        expect(readGames()).toMatchObject({ blue: { failed: 0 } });
+    });
+
     it('RELPAGE-22: a record that cannot be read is named before the tests start, counts as none, and is written whole', () => {
         releasedWithTwoGames();
         for (const half of ['{"tree": "ab', '{"tree": "ab"}', 'null']) {
@@ -645,22 +730,13 @@ describe('what it says, and the notes', () => {
 
     it('RELPAGE-24: the report that ends the check names each game too', () => {
         releasedWithTwoGames();
-        const tool = path.join(path.dirname(RELEASE_PAGE), 'gated-tests.mjs');
-        write('tools/gated-tests.mjs', fs.readFileSync(tool, 'utf8'));
+        /* the tool is part of the tree, so it is there before the run */
+        reportLines();
         run(repo, {
             spawn: fakeVitest([redPasses, { file: BLUE_TEST, tests: ['skipped'] }]).spawn,
         });
         expect(said).toEqual([]);
-        const r = spawnSync(
-            process.execPath,
-            [path.join(repo, 'tools/gated-tests.mjs'), 'report'],
-            {
-                env: outsideGit,
-                encoding: 'utf8',
-            },
-        );
-        expect(r.stderr).toBe('');
-        expect(r.stdout.trim().split('\n')).toEqual([
+        expect(reportLines()).toEqual([
             `gated tests all skipped: ${BLUE_TEST} (1 skipped): wanted RED_DISC_PATH, RED_ROM_PATH`,
             'gated tests of blue: 0 passed, 1 skipped, 0 failed',
             'gated tests of red: 2 passed, 0 skipped, 0 failed',
