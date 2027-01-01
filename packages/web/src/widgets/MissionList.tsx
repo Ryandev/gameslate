@@ -312,7 +312,9 @@ export function MissionList(props: MissionListProps) {
     );
 }
 
-const TIMELINE_PILL: Record<TimelineView['entries'][number]['status'], string> = {
+type TimelineStatus = NonNullable<TimelineView['entries'][number]['status']>;
+
+const TIMELINE_PILL: Record<TimelineStatus, string> = {
     done: 'is-done-pill',
     /* can be replayed any time, so the open style, not missed's muted one (MISSIONS-31) */
     partial: 'is-soon-pill',
@@ -325,7 +327,7 @@ const TIMELINE_PILL: Record<TimelineView['entries'][number]['status'], string> =
 type TimelineEntry = TimelineView['entries'][number];
 
 /* the words the pill shows where the status isn't one itself */
-const TIMELINE_PILL_TEXT: Partial<Record<TimelineEntry['status'], string>> = {
+const TIMELINE_PILL_TEXT: Partial<Record<TimelineStatus, string>> = {
     partial: 'More to get',
 };
 
@@ -358,9 +360,12 @@ function TimelineEntryRow(
                 {!hasFacts && detail}
             </div>
             <div className="goal-item-right">
-                <span className={`bomber-badge ${TIMELINE_PILL[e.status]}`}>
-                    {TIMELINE_PILL_TEXT[e.status] ?? e.status}
-                </span>
+                {/* MISSIONS-77: no status, no pill */}
+                {e.status !== undefined && (
+                    <span className={`bomber-badge ${TIMELINE_PILL[e.status]}`}>
+                        {TIMELINE_PILL_TEXT[e.status] ?? e.status}
+                    </span>
+                )}
                 {e.ask && e.status !== 'done' && (
                     <AskGuideButton onAsk={() => onAsk(e.ask ?? e.title)} />
                 )}
@@ -411,7 +416,7 @@ export function TimelineList({
     const aligned = rows.some(r => hasArt(r.art));
     return (
         <div className="goal-section">
-            <div className="sec-kicker">
+            <div className="sec-kicker timeline-kicker">
                 <span>{timeline.title}</span>
                 {timeline.subtitle && <span>{timeline.subtitle}</span>}
             </div>

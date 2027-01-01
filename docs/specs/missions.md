@@ -197,7 +197,7 @@
   entries, and "Hide completed main quests" (or "Hide finished chapters") those of a Main Quests
   one. An entry with more to get (`partial`), missed or open stays, and a timeline left with no
   entry is not drawn (its heading with it), including one that had none to start with, whenever
-  its tab's "hide" option is on. _(#272 item 3)_
+  its tab's "hide" option is on. An entry with no `status` (MISSIONS-77) is never hidden by it. _(#272 item 3)_
 - **MISSIONS-36** A walkthrough chapter can say `optional: true` (an errand a player may leave).
   The next step (MISSIONS-03) is, in this order: (a) the first step to do in a chapter not yet
   behind the player that is not optional; (b) the untracked step after the furthest one done, in a
@@ -439,3 +439,9 @@
 - **MISSIONS-76** On a wide screen that picture stands at the card's right, clear of the words, and has no shade over it; on
   a phone it stands above them, shaded only at its foot. _(2026-12-31: on an iPad a whole place lay under the shade that
   keeps the words readable, and couldn't be made out)_
+- **MISSIONS-77** A timeline entry (`ui.timelines`) may leave out `status`: a list of values only, such as a game's own
+  best results, has none that is true. It is drawn plain: no pill, not dimmed, and neither "Hide completed side quests" nor
+  "Hide completed main quests" hides it; it keeps its Ask Guide button and its Show on map. An entry with a status is
+  drawn as before. An older core refuses a view with an entry that has none, so a plugin using it requires the sdk that adds
+  it (the lead names it when it is published). On a phone a timeline's heading of two words keeps to one line, and a
+  sentence beside it goes under it when they don't fit. _(#1373, Pikmin 2's High Scores)_
