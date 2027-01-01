@@ -201,6 +201,8 @@ describe('PluginInstaller: adding a plugin by URL', () => {
         await installer.install(LATEST, preview.sha256);
         expect(versionOn()).toBe('1.1.0');
         expect(installer.info('demo', path.join(root, 'plugins/demo'))?.autoUpdate).toBe(false);
+        /* added by link: its switch is shown */
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.fromIndex).toBeUndefined();
     });
 
     /* Review fix: the record of installs was a plain object, so `constructor` found

@@ -29,7 +29,7 @@ function Fact(props: { name: string; children: ReactNode }) {
 /* an address that breaks after a slash, never in the middle of a word; it stays on one line where it fits */
 export function AddressText({ url }: { url: string }) {
     /* each piece ends at a slash; its start in the address is its key */
-    const pieces = url.split(/(?<=\/)/).map((text, at, all) => ({
+    const pieces = (url.match(/[^/]*\/|[^/]+$/g) ?? []).map((text, at, all) => ({
         text,
         start: all.slice(0, at).join('').length,
     }));

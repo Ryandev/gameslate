@@ -167,6 +167,22 @@ function switchNote(data: UpdatesResponse, on: boolean | null): string | null {
     return null;
 }
 
+/* Check now pressed: the answer can take up to 30 s, so the button and a line say it is being asked
+ * until a look newer than the one shown is in (a failure or a put-back shown stays meanwhile) */
+function useAskingCheck(
+    lastCheckAt: number,
+    isWorking: boolean,
+): { saysChecking: boolean; isGrey: boolean; press: () => void } {
+    const [pressedAt, setPressedAt] = useState<number | null>(null);
+    const isAsking = pressedAt === lastCheckAt;
+    return {
+        /* a working updater says "Checking…" itself */
+        saysChecking: isAsking && !isWorking,
+        isGrey: isAsking || isWorking,
+        press: () => setPressedAt(lastCheckAt),
+    };
+}
+
 export function UpdatesSection(props: {
     data: UpdatesResponse;
     error: string | null;
@@ -186,6 +202,7 @@ export function UpdatesSection(props: {
         data.updater ? (data.lastCheckAt ?? 0) : 0,
         data.plugins.lastCheckAt ?? 0,
     );
+    const asking = useAskingCheck(lastCheckAt, mabel?.working === true);
     return (
         <div className="settings-section updates-section">
             {props.mayChange === false && <p className="plugin-job-note">{UNPAIRED_NOTE}</p>}
@@ -222,6 +239,7 @@ export function UpdatesSection(props: {
                         </ul>
                     </>
                 )}
+                {asking.saysChecking && <p>Checking…</p>}
                 {props.error && <p className="update-warning">{props.error}</p>}
                 <LastChecked at={lastCheckAt} updater={data.updater} />
             </div>
@@ -230,8 +248,11 @@ export function UpdatesSection(props: {
                     <button
                         type="button"
                         className="tool-btn"
-                        disabled={mabel?.working === true}
-                        onClick={() => act({ route: 'check', body: {} })}
+                        disabled={asking.isGrey}
+                        onClick={() => {
+                            asking.press();
+                            act({ route: 'check', body: {} });
+                        }}
                     >
                         Check now
                     </button>

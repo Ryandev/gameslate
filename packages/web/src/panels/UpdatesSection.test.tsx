@@ -391,6 +391,24 @@ describe('UpdatesSection: the switch on (UPDATES-41)', () => {
     });
 });
 
+describe('UpdatesSection: Check now answers at once', () => {
+    it.each([
+        ['a failure', linux({ kind: 'failed', reason: 'unreachable' })],
+        [
+            'a put-back',
+            linux({ kind: 'put-back', version: '2.7.0', why: 'failed' }, undefined, {}, found()),
+        ],
+    ])('with %s shown it says Checking… and greys the button on the press', (_name, data) => {
+        const s = section(data);
+        expect(s.text()).not.toContain('Checking…');
+        expect(s.button('Check now')?.disabled).toBe(false);
+        s.click(s.button('Check now'));
+        expect(s.acts).toEqual([{ route: 'check', body: {} }]);
+        expect(s.text()).toContain('Checking…');
+        expect(s.button('Check now')?.disabled).toBe(true);
+    });
+});
+
 describe('UpdatesSection: the switch off (UPDATES-42)', () => {
     it('Check now found one: available, what is new, Install, and Install asks', () => {
         const s = section(mabel(found(), { on: false }));

@@ -48,6 +48,8 @@ export const InstalledInfoSchema = z.object({
     /** a plugin kept at this Mabel's pin (PLUGINS-102): the core's sentence saying its updates
      * come with Mabel; absent for any other. The card does not draw it yet */
     updatesWithMabel: z.string().optional(),
+    /** true for a plugin from the core's index: it updates by itself, so it has no Update automatically switch (its setting is for a plugin added by link) */
+    fromIndex: z.literal(true).optional(),
     /** an index install (SETTINGS-93): the core's newer pin, not installed until the player
      * confirms it (SETTINGS-95); null for any other, or when the pin isn't newer */
     index: z

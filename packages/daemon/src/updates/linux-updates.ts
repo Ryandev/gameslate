@@ -1,4 +1,5 @@
 import {
+    type LinuxOutcome,
     compareVersions,
     guard,
     type LinuxRequest,
@@ -73,16 +74,44 @@ function outcomeOf(e: unknown): UpdateStatus {
     return { kind: 'failed', reason: isDisk ? 'disk' : 'internal' };
 }
 
-/* whether the updater leaves `version` to a tap: it, or a newer one, was put back before */
-function isHeld(version: string, result: LinuxResult | null): boolean {
-    const last = result?.outcome;
-    if (last === undefined) return false;
+/* whether a word of the updater can leave a version to a tap; every word is listed, so a new one must be placed */
+const CAN_LEAVE_TO_A_TAP: Record<LinuxOutcome['kind'], boolean> = {
+    held: true,
+    'half-installed': true,
+    'put-back': true,
+    failed: true,
+    working: false,
+    'up-to-date': false,
+    installed: false,
+    'game-running': false,
+    'switched-off': false,
+    refused: false,
+    off: false,
+};
+
+/* whether the updater leaves `version` to a tap: it, or a newer one, was put back before; a `silent`
+ * failure names no version: it is the one asked for, if the updater answered that ask */
+function isHeld(
+    version: string,
+    result: LinuxResult | null,
+    asked: { version: string; wallAt: number } | null,
+): boolean {
+    if (result === null) return false;
+    const last = result.outcome;
+    if (!CAN_LEAVE_TO_A_TAP[last.kind]) return false;
+    if (last.kind === 'failed') {
+        const isAnswerToAsk = asked !== null && result.at >= asked.wallAt;
+        return (
+            last.reason === 'silent' &&
+            isAnswerToAsk &&
+            compareVersions(version, asked.version) <= 0
+        );
+    }
     /* one stopped half-way is tried once more by the updater itself, which says "held" after that */
-    const leaves =
-        last.kind === 'held' ||
-        last.kind === 'half-installed' ||
-        (last.kind === 'put-back' && last.why !== 'interrupted');
-    return leaves && compareVersions(version, last.version) <= 0;
+    if (last.kind === 'put-back' && last.why === 'interrupted') return false;
+    if (last.kind === 'held' || last.kind === 'half-installed' || last.kind === 'put-back')
+        return compareVersions(version, last.version) <= 0;
+    return false;
 }
 
 export class LinuxUpdates implements SettingsUpdater {
@@ -161,7 +190,7 @@ export class LinuxUpdates implements SettingsUpdater {
     private isCutOff(result: LinuxResult | null): boolean {
         if (result?.outcome.kind !== 'working') return false;
         const now = this.opts.now();
-        return result.at <= now && now - result.at >= STEP_AT_MOST_MS;
+        return result.at > now || now - result.at >= STEP_AT_MOST_MS;
     }
 
     private linuxPart(result: LinuxResult | null): LinuxUpdatesPart {
@@ -248,7 +277,7 @@ export class LinuxUpdates implements SettingsUpdater {
         if (!this.isOn() || !this.lookedThisRun || outcome.kind !== 'available') return null;
         const { version } = outcome;
         const result = readResult(this.opts.updateDir);
-        if (isHeld(version, result)) return null;
+        if (isHeld(version, result, this.asked)) return null;
         const { asked } = this;
         if (asked === null || asked.version !== version) return version;
         const answer = result !== null && result.at >= asked.wallAt ? result.outcome.kind : null;

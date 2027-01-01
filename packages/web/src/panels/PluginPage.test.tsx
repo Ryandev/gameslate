@@ -635,6 +635,15 @@ describe('a plugin page: plugins added by URL', () => {
         expect(a.setAutoUpdate).toHaveBeenCalledWith('idtech1', false);
     });
 
+    it('has no Update automatically for a plugin from the index: it updates by itself and the switch changes nothing', () => {
+        const a = api({
+            data: data([{ ...plugin, installed: installedInfo({ fromIndex: true }) }]),
+        });
+        const r = render(<OnPluginPage mayChange api={a} />);
+        expect(r.button('Remove plugin')).toBeDefined();
+        expect(r.button(/Update automatically/)).toBeUndefined();
+    });
+
     /* the update waiting for a tap, with nothing new asked: its button is "Update" */
     const waiting = installedInfo({
         update: {

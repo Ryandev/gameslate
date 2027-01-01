@@ -312,7 +312,7 @@ export function InstalledControls(props: {
                 />
             )}
             {info.checkError && <p className="plugin-job-note is-error">{info.checkError}</p>}
-            {info.updates && (
+            {info.updates && !info.fromIndex && (
                 <OptionToggle
                     label="Update automatically (asks first if a version wants more)"
                     checked={info.autoUpdate}

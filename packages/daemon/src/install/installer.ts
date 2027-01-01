@@ -148,6 +148,11 @@ export class PluginInstaller {
         return entry.kind === 'manifest' || known.knownEntry(id, this.index) !== undefined;
     }
 
+    private fromIndex(entry: { kind: 'manifest' | 'zip' | 'index' }): { fromIndex?: true } {
+        if (entry.kind === 'index') return { fromIndex: true };
+        return {};
+    }
+
     /** What the cog shows for a loaded plugin: null for a preset (loaded from another folder). */
     info(id: string, dir: string): InstalledInfo | null {
         const entry = this.find(id);
@@ -171,6 +176,7 @@ export class PluginInstaller {
                   }
                 : null,
             checkError: entry.checkError,
+            ...this.fromIndex(entry),
             ...(this.heldAtPin(id, entry) ? { updatesWithMabel: UPDATES_WITH_MABEL } : {}),
             index: known.pinAhead(
                 entry.kind === 'index' ? known.knownEntry(id, this.index) : undefined,
