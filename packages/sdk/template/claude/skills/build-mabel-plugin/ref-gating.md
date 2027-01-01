@@ -15,6 +15,9 @@ Read with `ref-manuals.md`, before you gate any part of a manual on the player's
   - **Read from the scripts when a step's mark is made,** not only that it is: a test whose saves are built from the steps can't see one
     that comes an hour late. The testers' own menu, where a cartridge has one, lists the marks in the story's order (EarthBound's step
     "Look around the dark town" stood for a whole chapter, 2027-01-01).
+  - **"Behind him once any later step is done" suits a list, never the question of where he is now.** Steps can be done out of order, so a later mark
+    may be made before he walks in. Ask the game's own pair of marks, going in and coming out, and test one order the walkthrough doesn't have: with
+    EarthBound's monkeys done first, 106 things opened the Map outside while he was shut in a town (2027-01-01).
   - **A new README Caveat changes the pack's README tests.** A pack whose test counts its
     Caveats (mabelguide-dreamcast SA-03) fails on the bullet a manual adds: run the whole pack's
     tests, not only the manual's, before the lenses.
