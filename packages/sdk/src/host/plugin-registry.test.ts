@@ -191,6 +191,47 @@ describe('inspectPluginRegistry', () => {
     });
 });
 
+describe("MAP-644: a shared floor names a file of the game's own maps folder", () => {
+    const sharedFloor = (svg: string) => {
+        const base = gameManifest('g');
+        const layer = base.locations.room.map.layers[0];
+        return {
+            ...base,
+            sharedLayers: [{ ...layer, id: 'world', svg }],
+        };
+    };
+    const run = (svg: string) =>
+        inspectPluginRegistry(
+            pluginDir({ ...GOOD, 'games/g/manifest.json': sharedFloor(svg) }),
+            MANIFEST,
+        );
+
+    it('accepts one that is in its maps/', () => {
+        expect(run('games/g/maps/a.svg')).toMatchObject({ games: ['g'] });
+    });
+
+    it.each([
+        ['a file it does not have', 'games/g/maps/b.svg'],
+        ["another game's file", 'games/h/maps/a.svg'],
+        ['https:', 'https://host/x.svg'],
+        ['http:', 'http://host/x.svg'],
+        ['data:', 'data:image/svg+xml,<svg/>'],
+        ['javascript:', 'javascript:alert(1)'],
+        ['file:', 'file:///etc/hosts'],
+        ['two slashes', '//host/x.svg'],
+        ['a slash and a backslash', '/\\host/x.svg'],
+        ['two backslashes', '\\\\host\\x.svg'],
+        ['a leading slash', '/games/g/maps/a.svg'],
+        ['dot segments', 'games/g/maps/../maps/a.svg'],
+        ['dot segments, encoded', 'games/g/maps/%2e%2e/maps/a.svg'],
+        ['a backslash, encoded', 'games/g%5cmaps/a.svg'],
+    ])("refuses %s, in the words of a place's floor", (_what, svg) => {
+        expect(run(svg)).toMatch(
+            /^registry\/games\/g: shared layer world names .*, which isn't in its maps\//,
+        );
+    });
+});
+
 describe('registryPinCategoryProblems', () => {
     const pack = (id: string, pinCategories?: Catalogue['pinCategories']) => ({
         id,

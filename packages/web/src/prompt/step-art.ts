@@ -1,6 +1,5 @@
 import {
     layerViewBox,
-    resolveLayerSvgUrl,
     shownActorPicture,
     type EvaluationContext,
     type GameState,
@@ -16,6 +15,7 @@ import { findPinOnMap } from '../chat/nudge.js';
 import { projectOnCameraFloor } from '../map/camera-view.js';
 import { makeActorPictureSrc, type ActorNotes } from '../notes/actorNotes.js';
 import type { ImageExt } from '../widgets/common.js';
+import { floorDrawingUrl } from '../session/floorDrawingUrl.js';
 import { REGISTRY_URL } from '../settings/appConfig.js';
 import { floorWithheld } from '../spoilers/floorSpoilers.js';
 import type { PlaceCells, PlaceOutline, PlacePicture, StepArt } from '../widgets/step-art.js';
@@ -84,7 +84,7 @@ function placeOf(
 
 /* the floor's drawing, the build's own one asked for by its revision */
 function planUrlOf(deps: StepArtDeps, layer: MapLayer): string {
-    const svg = resolveLayerSvgUrl(REGISTRY_URL, layer.svg);
+    const svg = floorDrawingUrl(REGISTRY_URL, layer.svg);
     const local = deps.gameId !== null && svg.startsWith(`/local-assets/${deps.gameId}/`);
     return local && deps.rev ? `${svg}?r=${deps.rev}` : svg;
 }
