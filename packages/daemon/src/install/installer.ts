@@ -15,7 +15,9 @@ import {
     type PluginPermission,
     type PluginPreview,
 } from '@mabelguide/sdk';
+import { readPluginManifest } from '@mabelguide/sdk/host';
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
+import { changedBuilds } from './changed-builds.js';
 import { currentWants } from './pending-wants.js';
 import {
     downloadBundle,
@@ -516,28 +518,43 @@ export class PluginInstaller {
 
     private async applyWaiting(): Promise<void> {
         /* the one Updates switch off means nothing installs by itself, whatever has waited out its
-         * day (PLUGINS-100); "Update now" and "Allow and update" don't pass here */
-        if (this.opts.updatesOn?.() === false) return;
+         * day (PLUGINS-100); "Update now" and "Allow and update" don't pass here. Read before each
+         * plugin, and again just before its swap (PLUGINS-110): a switch turned off while an earlier
+         * plugin downloaded holds the rest */
+        if (!this.updatesAllowed()) return;
         this.holdPins();
         for (const [id, entry] of Object.entries(this.state.plugins)) {
+            if (!this.updatesAllowed()) return;
             /* only a check that named the same zip a day on (or the player's own first look) lets it go */
             if (!entry.pending?.waitedOut || !this.installsItself(entry)) continue;
             if (this.retryAfterCheck.has(id)) continue;
             if (this.opts.isRunning(this.gamesOf(id, entry))) continue;
-            await this.applyPending(id, 'by-itself').catch((e: unknown) => {
-                /* a failure waits for the next hourly check, whatever it was: a zip of up to 64 MB
-                 * isn't fetched every minute (PLUGINS-37). A version that failed its checks or
-                 * its load is said at the plugin (`activate`); any other failure (a dropped
-                 * connection, a full disk) records no zip, so that check tries it again
-                 * (PLUGINS-09). Shown in the cog */
-                this.retryAfterCheck.add(id);
-                if (e instanceof RejectedVersion) return;
-                this.save(id, {
-                    ...this.entry(id),
-                    checkError: `the update failed: ${errorText(e)}`,
-                });
-            });
+            await this.applyPending(id, 'by-itself', undefined, () => this.updatesAllowed()).catch(
+                (e: unknown) => {
+                    /* a failure waits for the next hourly check, whatever it was: a zip of up to 64 MB
+                     * isn't fetched every minute (PLUGINS-37). A version that failed its checks or
+                     * its load is said at the plugin (`activate`); any other failure (a dropped
+                     * connection, a full disk) records no zip, so that check tries it again
+                     * (PLUGINS-09). Shown in the cog */
+                    this.retryAfterCheck.add(id);
+                    if (e instanceof RejectedVersion) return;
+                    this.save(id, {
+                        ...this.entry(id),
+                        checkError: `the update failed: ${errorText(e)}`,
+                    });
+                },
+            );
         }
+    }
+
+    /* the manifest of the copy installed under `id`, even one the loader leaves out (a version the
+     * index took back, PLUGINS-99), else the loaded one */
+    private manifestInUse(id: string): PluginManifest | undefined {
+        if (this.find(id)) {
+            const read = readPluginManifest(path.join(this.pluginsDir, id));
+            if ('manifest' in read) return read.manifest;
+        }
+        return this.installedManifest(id);
     }
 
     /* the manifest of the version in use, the one whose file lines an update never asks again */
@@ -600,10 +617,17 @@ export class PluginInstaller {
         return lines.length === listed.size ? lines : null;
     }
 
+    private updatesAllowed(): boolean {
+        return this.opts.updatesOn?.() !== false;
+    }
+
+    /* `stillAllowed` is asked just before the swap, after the zip is fetched: false leaves the
+     * update waiting (PLUGINS-110) */
     private async applyPending(
         id: string,
         how: HowInstalled,
         fileKeys?: readonly string[],
+        stillAllowed: () => boolean = () => true,
     ): Promise<void> {
         const entry = this.entry(id);
         const pending = entry.pending;
@@ -638,6 +662,7 @@ export class PluginInstaller {
             onIndex ? githubHost : undefined,
         );
         const source = onIndex ? { ...entry, url: pending.bundle.url } : entry;
+        if (!stillAllowed()) return;
         await this.activate(zip, pending.manifest, source, { how, lines });
     }
 
@@ -683,6 +708,11 @@ export class PluginInstaller {
          * yes fails to save after the swap below: its builds then wait for a Review (FILES-22) */
         if (how === 'added' || how === 'first-start') this.opts.fileGrants.forget(manifest.id);
         const { id, version } = manifest;
+        /* another version of a plugin in use: an Allow holds no kind, so the ones for builds it no
+         * longer lists, or lists as another kind, are forgotten first (SETTINGS-906) */
+        const before = this.manifestInUse(id);
+        const changed = before ? changedBuilds(before, manifest) : [];
+        if (changed.length > 0) this.opts.forgetBuildAllows?.(id, changed);
         const staged = unpackToStaging(this.opts.root, files, id);
         const installed: InstalledPlugin = {
             ...source,

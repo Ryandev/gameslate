@@ -224,6 +224,7 @@ async function pluginInstaller(
         },
         heldWithMabel: heldWithMabel(currentOs(), WINDOWS_PROGRAMS),
         updatesOn: pluginSwitchOn(paths, () => daemon.updates.updaterOn()),
+        forgetBuildAllows: (id, builds) => daemon.consent.forgetBuildAllows(id, builds),
         fileGrants: fileGrantsForgettingFolders(paths.configDir, log, control, daemon.consent),
         reload: async () => {
             const previous = control().loadedPlugins();

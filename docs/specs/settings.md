@@ -370,8 +370,9 @@
   emulators count is Mabel's to decide, not the plugin's. The permission says which: "Read
   the memory of soh.elf (Ship of Harkinian, build 0cd3fd52…)" for a program, "Read Ocarina of
   Time running in an emulator (THE LEGEND OF ZELDA, CZLE.2, sha1 1a2b3c4d…)" for an image. An
-  update that turns a build into a program, or a program into an image, asks the player again; one that
-  pins another image asks for nothing (SETTINGS-905). _(the maintainer, 2026-12-13; asking again, review
+  update that turns an image into a program asks the player again (SETTINGS-905, 906); one that turns a
+  program into an image, or pins another image, asks for nothing (SETTINGS-905), but the Allow given for
+  that build id is forgotten, so the game asks before it is first read as an image (SETTINGS-906). _(the maintainer, 2026-12-13; asking again, review
   2026-12-13; an image asks nothing, 2027-01-01)_
 - **SETTINGS-49** A game image is read only when both its header id and its sha1 match a build
   its plugin lists: an N64 ROM's sha1 is of its big-endian (.z64) bytes whichever order the
@@ -1292,8 +1293,14 @@ core: an older core carries older pins, and moving a PC to an older core is the 
   and on this Mabel's pin alike. The manifest still lists every game and build (SETTINGS-47), "May read" still
   shows them, and the question Mabel asks before it first reads a game is unchanged: an update that
   installs itself answers it for nobody. One function (`addedHere`) gives this answer to the installer, the
-  list, Settings and a Mabel update's ask. _(the maintainer, 2027-01-01, #1434: "a plugin just asks to
+  list, Settings and a Mabel update's ask. An image turned into a program waits, whatever its name, on every
+  system. _(the maintainer, 2027-01-01, #1434: "a plugin just asks to
   read folders + files, thats the permissions")_
+- **SETTINGS-906** An Allow to read a game holds a build id and no kind, so it never outlives either. When
+  another version of a plugin is installed, by any road (its link, a pin, a zip, "Update now", or by itself), the
+  Allows it holds for build ids the new version no longer lists, or lists as another kind (a program or an
+  image) than the version before, are forgotten, and the game asks again the next time it is read. A Never stays.
+  What `reading-consents.json` keeps is unchanged.
 - **SETTINGS-95** When the index pins a newer version than an index install holds, its card
   says "Update to <version>" and the update installs only when the player confirms, with the
   permissions it adds (the difference between the pin's and the accepted ones, downloads and

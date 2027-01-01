@@ -651,8 +651,10 @@ in the order of #1434 (specs, then small PRs; the signed list's code last).
 - **PLUGINS-110** **Off means off.** With the one Updates switch off (Settings → Updates, PLUGINS-100),
   a waiting update does not install by itself at any pass, the minute timer's or one after a check (Check
   now) or after a plugin's own switch is turned on, however long it has waited; the switch read is the
-  live one, so turning it off while an update waits holds it. An explicit press ("Update now", "Allow and
-  update") still installs. Turned on again, a waited-out update installs at the next pass. _(the lead,
+  live one, so turning it off while an update waits holds it. The switch is read before each plugin and
+  again just before its swap, so turning it off while a zip downloads holds that plugin too. One exception: a
+  version the index took back is still put back to this Mabel's pin with the switch off (PLUGINS-99). An explicit
+  press ("Update now", "Allow and update") still installs. Turned on again, a waited-out update installs at the next pass. _(the lead,
   2027-01-01)_
 - **PLUGINS-101** **An update waits a day before it installs by itself.** A check about a day
   later must still name the same zip sha256; another sha256 starts the wait again. One "first seen" time
