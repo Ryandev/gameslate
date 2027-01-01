@@ -45,6 +45,7 @@ export function exitStatus(result: { status: number | null; error?: Error }): nu
 export function inheritedRunner(spawn: Spawn): Run;
 export function readHead(spawn: Spawn): string | undefined;
 export function identityProblem(message: string, spawn: Spawn): string | undefined;
+export function notesFit(paths: readonly string[], spawn: Spawn): boolean;
 export function readCommitTree(
     paths: readonly string[],
     spawn: Spawn,
