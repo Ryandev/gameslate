@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bossNotesKeys, findPinPicture, hasBossPicture } from './pin-picture.js';
+import { actorNotesKey, bossNotesKeys, findPinPicture, hasBossPicture } from './pin-picture.js';
 
 /* The one matching the app draws by and the count of pictures reads (SUPPORT-50). */
 
@@ -27,6 +27,17 @@ describe("a pin's picture", () => {
         expect(from('keep')).toBeDefined();
         expect(from()).toBeUndefined();
         expect(findPinPicture(pin('Sword'), { ...built, icons: undefined }, at)).toBeUndefined();
+    });
+
+    it('MAP-632: is none for one the game calls "?", though it names its entry or a rule fits it', () => {
+        const byKind = { pinRules: [{ id: 'k', match: { kind: 'enemy' }, icon: 'sword' }] };
+        const unnamed = { ...pin('?', 'enemy'), notes: 'crab' };
+        const drawn = { ...built, actors: new Set(['crab']) };
+        const looked = { ...byKind, locationId: 'keep' };
+        expect(findPinPicture({ ...unnamed, label: 'Crab' }, drawn, looked)?.id).toBe('crab');
+        expect(findPinPicture(pin('Bat', 'enemy'), drawn, looked)?.id).toBe('sword');
+        expect(findPinPicture(unnamed, drawn, looked)).toBeUndefined();
+        expect(actorNotesKey(NOTES, unnamed)).toBeUndefined();
     });
 
     it("SUPPORT-50: a boss's pin names each boss in it, the longest name winning", () => {

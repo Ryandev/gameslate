@@ -11,6 +11,9 @@ import { findPinIconAt, type PinRef } from './pins.js';
 
 type ActorNotes = ActorNotesFile['actors'];
 
+/** What the game itself calls one it doesn't name yet (MAP-302): nothing may say who it is. */
+const isUnnamed = ({ label }: { label: string }): boolean => label === '?';
+
 /** A picture the game's build made: `local-assets/<game>/<folder>/<id>`. */
 export interface BuiltPicture {
     folder: 'actors' | 'icons';
@@ -24,11 +27,13 @@ export interface BuiltPictures {
 }
 
 /** The notes entry of an actor: the one it names, else its label's key; none when the file lacks
- * both. The one place the key is worked out: the card's facts and the token's picture use it. */
+ * both, and none for one the game calls "?" (MAP-632), whatever it names. The one place the key is
+ * worked out: the card's facts and the token's picture use it. */
 export function actorNotesKey(
     notes: ActorNotes,
     pin: { label: string; notes?: string | undefined },
 ): string | undefined {
+    if (isUnnamed(pin)) return undefined;
     if (pin.notes !== undefined && Object.hasOwn(notes, pin.notes)) return pin.notes;
     const key = actorLabelToSlug(pin.label);
     return Object.hasOwn(notes, key) ? key : undefined;
@@ -79,6 +84,8 @@ export function findPinPicture(
     built: BuiltPictures,
     { pinRules, locationId }: { pinRules: readonly PinRule[]; locationId: string | undefined },
 ): BuiltPicture | undefined {
+    /* nor an icon, for a rule can match one by its kind alone (MAP-632) */
+    if (isUnnamed(pin)) return undefined;
     /* an enemy or NPC that names its own entry draws that entry's picture, as its card draws its
      * facts (MAP-457); else its label's */
     const isActor = pin.kind === 'enemy' || pin.kind === 'npc';

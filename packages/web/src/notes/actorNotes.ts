@@ -66,7 +66,7 @@ export function findActorFacts(
     if (!notes || !lm) return undefined;
     const kind = effectiveLandmarkKind(lm);
     if (kind !== 'enemy' && kind !== 'npc') return undefined;
-    const key = lm.label === '?' ? undefined : actorNotesKey(notes, lm);
+    const key = actorNotesKey(notes, lm);
     const facts = key === undefined ? undefined : notes[key];
     return key === undefined || facts === undefined ? undefined : { key, facts };
 }

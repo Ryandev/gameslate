@@ -227,11 +227,14 @@ and the cut-offs stay the maintainer's.
 - **SUPPORT-45** A record says which list it answers. With no `featureList` it is read as before: the 66
   are required, and any of the 31 may be answered beside them, so a game can fill them in one by one and
   a repo that hasn't is not refused. With `featureList: 2` all 97 are required, and one left out is
-  named. What the app gives every game is filled in either way.
+  named. What the app gives every game is filled in either way. A game takes `featureList: 2` when it
+  has been counted and its own work is next released, never all games at once. _(the lead, 2026-12-31)_
 - **SUPPORT-46** The stars, the website and the README's block go on reading the 66 until the lead turns
   the full list on: a record scores the same with the 31 answered or not. `fullListPercent` gives the
   score on the full list, by the same five weights, for setting the two side by side: The look shares
   the Manual's 15 points, what the app gives every game earns nothing, and an id with no answer is `no`.
+  When the website comes to show counts, it shows the numbers; the names of what is missing stay in the
+  record, and a boss's or a person's name is shown only behind its spoiler switch. _(the lead, 2026-12-31)_
 - **SUPPORT-47** What a side quest gives you and how far along it is are part of having side quests: they
   are `na` only when `missions.side` is, and are refused otherwise, naming it. In a record with
   `featureList: 2`, a `na` on a feature the list says every game could have is refused too, but for a
@@ -257,4 +260,6 @@ and the cut-offs stay the maintainer's.
   count is refused. For the 66 of an older record with no count it is a note, as in SUPPORT-40.
 - **SUPPORT-52** `mabel-plugin open-list` prints what a game doesn't have yet, feature by feature: how
   many, the missing ones by name, what needs the game's total found, what an unanswered one can say,
-  and any mark that is higher than the code finds. With `--maps` it counts the built maps too. The build and add-game skills start from it.
+  and any mark that is higher than the code finds. With `--maps` it counts the built maps too. What a game
+  leaves out on purpose stays `no` or `partial`, and the note that says so is printed with it, so nobody adds it back
+  by mistake. The build and add-game skills start from it.

@@ -25,6 +25,11 @@ describe('the open list', () => {
         expect(line(features)).toContain('Only in towns');
     });
 
+    it('SUPPORT-52: what a game leaves out on purpose is printed with why', () => {
+        const chosen: Features = { 'map.enemyPictures': { state: 'no', note: 'Plain on purpose' } };
+        expect(line(chosen)).toMatch(/\(map\.enemyPictures\): no\n.*\n\s+Plain on purpose/);
+    });
+
     it('SUPPORT-52: names what is missing, the first ten or all of them', () => {
         const found = { 'ref.bossPictures': { have: 3, listed: 15, missing: NAMES } };
         const short = line({}, found);

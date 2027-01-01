@@ -77,8 +77,7 @@ export function pinTokenUrl(
     art: LocalPinArt,
     pin: { id: string; kind: string; label: string; notes?: string },
 ): string | null {
-    /* one the game itself calls "?" gets nothing that could say what it is (MAP-632) */
-    if (!art.gameId || pin.label === '?') return null;
+    if (!art.gameId) return null;
     const picture = findPinPicture(pin, art, {
         /* with no live state no rule is asked, as nothing says where the player is */
         pinRules: art.gameState ? art.pinRules : [],

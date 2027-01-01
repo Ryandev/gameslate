@@ -195,6 +195,7 @@ export const MISSIONS = [
         id: 'missions.hiddenUntilReached',
         label: 'Later chapters stay hidden',
         group: 'missions',
+        /* a title that gives nothing away is still counted as shown: no pack can mark one so */
         says: "Chapters and quests you haven't reached don't give their names away.",
         count: share(
             'chapters, steps and quests that wait',
