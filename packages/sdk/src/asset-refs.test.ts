@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-    builtAssetProblems,
-    floorplanFile,
-    floorplansFromOtherAssets,
-    type AssetBuild,
-} from './asset-refs.js';
+import { floorplanFile, floorplansFromOtherAssets, type AssetBuild } from './asset-refs.js';
+import { builtAssetProblems } from './asset-refs-schema.js';
 import type { AssetOutput } from './assets.js';
 
 const floorplan = (id: string): AssetOutput => ({

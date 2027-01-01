@@ -1,4 +1,4 @@
-import type { MapLayer } from '../registry.js';
+import type { MapLayer } from '../registry-schema.js';
 
 /*
  * A floor painted from an angle carries its picture's own `camera` (MAP-544): a 3x4 matrix, row

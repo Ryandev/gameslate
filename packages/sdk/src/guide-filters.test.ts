@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ReferenceSectionSchema } from './guide.js';
+import { ReferenceSectionSchema } from './guide-schema.js';
 
 const filters = [
     {

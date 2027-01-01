@@ -1,5 +1,5 @@
-import type { GameSupport } from './game-support.js';
-import type { PackData } from '../pack/pack.js';
+import type { GameSupport } from './game-support-schema.js';
+import type { PackData } from '../pack/pack-schema.js';
 import { showsGamePictures } from '../pack/icons.js';
 
 /* the icons values that mean pictures built from the player's files */

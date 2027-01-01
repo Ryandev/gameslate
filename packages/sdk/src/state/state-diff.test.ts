@@ -1,6 +1,6 @@
-import type { GameState } from '../types.js';
+import type { GameState } from '../types-schema.js';
 import { describe, expect, it } from 'vitest';
-import { diffGameState } from './state-diff.js';
+import { diffGameState } from './state-diff-schema.js';
 
 const pos = { x: 0, y: 0, z: 0, headingDeg: 0, roomId: 1 };
 const enemy = { id: 'e1', label: 'Guard', x: 0, y: 0, z: 0, roomId: 1 };

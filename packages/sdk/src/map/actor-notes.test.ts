@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ActorNotesFileSchema } from './actor-notes.js';
-import { CatalogueSchema, checkCatalogue } from '../catalogue/catalogue.js';
+import { CatalogueSchema, checkCatalogue } from '../catalogue/catalogue-schema.js';
 
 describe('actor notes', () => {
     it('MAP-20: take an actor’s HP, stats, weaknesses and drops', () => {

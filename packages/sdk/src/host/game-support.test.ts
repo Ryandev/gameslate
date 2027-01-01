@@ -2,12 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-    GameSupportSchema,
-    SUPPORT_TABLE_END,
-    SUPPORT_TABLE_START,
-} from '../game-support/game-support.js';
-import { fileFromSupport, type SupportFile } from '../game-support/support-file.js';
+import { SUPPORT_TABLE_END, SUPPORT_TABLE_START } from '../game-support/game-support.js';
+import { GameSupportSchema } from '../game-support/game-support-schema.js';
+import { fileFromSupport, type SupportFile } from '../game-support/support-file-schema.js';
 import { insertGameSupportBlock } from '../game-support/support-render.js';
 import {
     SAMPLE_BODY,
@@ -18,7 +15,7 @@ import {
 import { NOT_IN_GAME } from '../game-support/full-list/not-in-game.js';
 import { parseSupportYaml } from '../game-support/yaml.js';
 import type { GamePack } from '../pack/pack.js';
-import type { GameManifest } from '../registry.js';
+import type { GameManifest } from '../registry-schema.js';
 import {
     checkPluginSupport,
     supportContextsFromPlugin,

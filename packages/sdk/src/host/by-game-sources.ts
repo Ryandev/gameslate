@@ -1,7 +1,7 @@
 import { guard, guardNotNull } from '../guard.js';
 import type { GamePlugin, PluginSession } from '../plugin/index.js';
-import type { PluginManifest } from '../plugin-package/manifest.js';
-import { SourceFactsSchema } from '../sandbox-protocol.js';
+import type { PluginManifest } from '../plugin-package/manifest-schema.js';
+import { SourceFactsSchema } from '../sandbox-protocol-schema.js';
 import type { OpenGames } from './open-games.js';
 
 /*

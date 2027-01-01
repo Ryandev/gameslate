@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalogue, CatalogueMission, CatalogueSlot } from './catalogue/catalogue.js';
+import type { CatalogueMission } from './catalogue/missions-schema.js';
+import type { Catalogue, CatalogueSlot } from './catalogue/catalogue-schema.js';
 import {
     counterByRole,
     counterRowViews,
@@ -22,8 +23,8 @@ import {
     variantShuffling,
 } from './status.js';
 import type { MissionReach, SlotView, VariantShuffling } from './status.js';
-import type { ObjectiveMeta } from './registry.js';
-import type { GameState } from './types.js';
+import type { ObjectiveMeta } from './registry-schema.js';
+import type { GameState } from './types-schema.js';
 
 const base: GameState = {
     phase: 'in_stage',

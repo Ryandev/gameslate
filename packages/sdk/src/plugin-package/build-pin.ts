@@ -1,5 +1,5 @@
 import { guard } from '../guard.js';
-import type { GameBuild } from './manifest.js';
+import type { GameBuild } from './manifest-schema.js';
 
 /** How the core matches a build (SETTINGS-48): a program by its build id; an image by its
  * header id and sha1. */

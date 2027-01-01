@@ -1,14 +1,14 @@
 import type { GamePack } from '../pack/pack.js';
-import type { GameCapability } from '../types.js';
-import type { ReferenceEntry, ReferenceSection } from '../guide.js';
-import type { ManualSection } from '../ref-manual.js';
+import type { GameCapability } from '../types-schema.js';
+import type { ReferenceEntry, ReferenceSection } from '../guide-schema.js';
+import type { ManualSection } from '../ref-manual-schema.js';
 import type { Features } from './support-features-schema.js';
 import { APP_GIVES_IDS } from './support-features.js';
 import { slotItemIds } from '../catalogue/catalogue.js';
 import { reachableListIds } from '../counter-opens.js';
 import { collectReferences, evaluate, type Condition } from '../condition.js';
 import { resolveNamedConditions } from '../catalogue/resolve-named-conditions.js';
-import type { GameState } from '../types.js';
+import type { GameState } from '../types-schema.js';
 import { markForShare, type CountedMark } from './counted-mark.js';
 
 /*

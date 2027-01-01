@@ -1,5 +1,5 @@
-import type { MapLayer } from '../registry.js';
-import type { Position3D } from '../types.js';
+import type { MapLayer } from '../registry-schema.js';
+import type { Position3D } from '../types-schema.js';
 import {
     findCameraGroundPoint,
     findCameraHeadingDeg,

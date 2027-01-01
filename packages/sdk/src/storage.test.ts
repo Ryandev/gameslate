@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_STORAGE_GAMES, StorageResponseSchema } from './storage.js';
+import { MAX_STORAGE_GAMES } from './storage.js';
+import { StorageResponseSchema } from './storage-schema.js';
 
 describe('StorageResponseSchema', () => {
     it('SETTINGS-413: an answer lists a bounded number of games', () => {

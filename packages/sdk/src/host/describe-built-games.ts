@@ -1,9 +1,9 @@
-import type { PinCategorySchema } from '../catalogue/pin-categories.js';
+import type { PinCategorySchema } from '../catalogue/pin-categories-schema.js';
 import { guard } from '../guard.js';
-import { PackDataSchema } from '../pack/pack.js';
+import { PackDataSchema } from '../pack/pack-schema.js';
 import { liveFileFor } from '../plugin-package/live-file.js';
-import { PluginManifestSchema } from '../plugin-package/manifest.js';
-import { SourceFactsShape } from '../sandbox-protocol.js';
+import { PluginManifestSchema } from '../plugin-package/manifest-schema.js';
+import { SourceFactsShape } from '../sandbox-protocol-schema.js';
 import { loadWasm } from './load-wasm.js';
 import { PluginSandbox, loadQuickJs } from './live-sandbox.js';
 import { OPEN_GAME_MEMORY_BYTES, openedGameProblem } from './open-game.js';

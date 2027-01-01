@@ -1,11 +1,11 @@
-import type { Catalogue } from '../catalogue/catalogue.js';
+import type { Catalogue } from '../catalogue/catalogue-schema.js';
 import type { Condition } from '../condition.js';
 import { evaluate } from '../condition.js';
 import { guard } from '../guard.js';
 import { findNextStep } from '../next-step.js';
 import { entryName, namesMatcher } from '../spoilers.js';
 import { createEvaluationContext } from '../status.js';
-import type { GameState } from '../types.js';
+import type { GameState } from '../types-schema.js';
 import { chapterUnread, walkthroughNow } from '../walkthrough-now.js';
 import { make, newGame, withStory, type Play } from './play-state.js';
 

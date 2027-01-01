@@ -1,5 +1,12 @@
-import { AssetOutputSchema, FloorplanDrawingSchema, FloorplanLayerSchema } from '../../assets.js';
-import { ActorFilterChoiceSchema, ActorFilterSchema } from '../../catalogue/actor-filters.js';
+import {
+    AssetOutputSchema,
+    FloorplanDrawingSchema,
+    FloorplanLayerSchema,
+} from '../../assets-schema.js';
+import {
+    ActorFilterChoiceSchema,
+    ActorFilterSchema,
+} from '../../catalogue/actor-filters-schema.js';
 import {
     CatalogueSchema,
     ChipSchema,
@@ -12,15 +19,15 @@ import {
     LevelProgressSchema,
     SlotSchema,
     VariantSchema,
-} from '../../catalogue/catalogue.js';
+} from '../../catalogue/catalogue-schema.js';
 import {
     MissionSchema,
     MissionSectionSchema,
     MissionStepSchema,
-} from '../../catalogue/missions.js';
-import { PinCategorySchema, PinRuleSchema } from '../../catalogue/pin-categories.js';
-import { ConditionSchema, PackConditionSchema } from '../../condition.js';
-import { RewardSchema } from '../../facts.js';
+} from '../../catalogue/missions-schema.js';
+import { PinCategorySchema, PinRuleSchema } from '../../catalogue/pin-categories-schema.js';
+import { ConditionSchema, PackConditionSchema } from '../../condition-schema.js';
+import { RewardSchema } from '../../facts-schema.js';
 import {
     ReferenceEntrySchema,
     ReferenceSectionSchema,
@@ -28,17 +35,17 @@ import {
     WalkthroughChapterSchema,
     WalkthroughSchema,
     WalkthroughStepSchema,
-} from '../../guide.js';
+} from '../../guide-schema.js';
 import { ActorDropSchema, ActorFactsSchema, ActorNotesFileSchema } from '../../map/actor-notes.js';
-import { CloseUpSchema } from '../../map/close-up.js';
+import { CloseUpSchema } from '../../map/close-up-schema.js';
 import { PinNotesFileSchema } from '../../map/pin-notes.js';
-import { RoomThingKindSchema, RoomThingSchema } from '../../map/room-things.js';
-import { MissionLabelsFileSchema } from '../../mission-labels.js';
-import { NavGraphSchema } from '../../navigation.js';
-import { PackDataSchema } from '../../pack/pack.js';
-import { PadIdSchema } from '../../pads/index.js';
-import { ManualSchema, ManualSectionSchema } from '../../ref-manual.js';
-import { ReferenceRowSchema } from '../../ref-pad.js';
+import { RoomThingKindSchema, RoomThingSchema } from '../../map/room-things-schema.js';
+import { MissionLabelsFileSchema } from '../../mission-labels-schema.js';
+import { NavGraphSchema } from '../../navigation-schema.js';
+import { PackDataSchema } from '../../pack/pack-schema.js';
+import { PadIdSchema } from '../../pads/index-schema.js';
+import { ManualSchema, ManualSectionSchema } from '../../ref-manual-schema.js';
+import { ReferenceRowSchema } from '../../ref-pad-schema.js';
 import {
     GameManifestSchema,
     HintGraphSchema,
@@ -50,10 +57,15 @@ import {
     ObjectiveMetaSchema,
     PlaceNameSchema,
     SharedLayerSchema,
-} from '../../registry.js';
-import { RowPinsSchema } from '../../row-pins.js';
-import { PackThemeSchema } from '../../theme/theme.js';
-import { EnemyActorSchema, GameStateSchema, NpcActorSchema, PartnerSchema } from '../../types.js';
+} from '../../registry-schema.js';
+import { RowPinsSchema } from '../../row-pins-schema.js';
+import { PackThemeSchema } from '../../theme/theme-schema.js';
+import {
+    EnemyActorSchema,
+    GameStateSchema,
+    NpcActorSchema,
+    PartnerSchema,
+} from '../../types-schema.js';
 import {
     PackViewsSchema,
     StatusStripViewSchema,

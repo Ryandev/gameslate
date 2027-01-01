@@ -3,8 +3,8 @@ import { z } from 'zod';
 import type { GamePack, InputFile } from '../index.js';
 import { guardNotNull } from '../guard.js';
 import type { AssetExtractor, GameMemory, GamePlugin } from './contract.js';
-import { SandboxDescriptionSchema } from '../sandbox-protocol.js';
-import { GameStateSchema, type GameState } from '../types.js';
+import { SandboxDescriptionSchema } from '../sandbox-protocol-schema.js';
+import { GameStateSchema, type GameState } from '../types-schema.js';
 import { exposeAssetsToHost, exposeToHost, UNREAD_POSITION_LOG } from './sandbox-guest.js';
 
 /* The guest side of the sandbox, run directly: which source starts a session. */

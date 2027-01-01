@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { HINT_WHEN_SDK, type PluginManifest } from '../plugin-package/manifest.js';
+import { HINT_WHEN_SDK } from '../plugin-package/manifest.js';
+import { type PluginManifest } from '../plugin-package/manifest-schema.js';
 import { SDK_VERSION } from '../plugin-package/min-sdk.js';
-import type { Catalogue } from '../catalogue/catalogue.js';
+import type { Catalogue } from '../catalogue/catalogue-schema.js';
 import {
     inspectPluginRegistry,
     readRegistryManifest,

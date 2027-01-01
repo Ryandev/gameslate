@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { PackThemeSchema } from '../../theme/theme.js';
-import { PackDataSchema } from '../../pack/pack.js';
-import { ManualKindSchema } from '../../ref-manual.js';
+import { PackThemeSchema } from '../../theme/theme-schema.js';
+import { PackDataSchema } from '../../pack/pack-schema.js';
+import { ManualKindSchema } from '../../ref-manual-schema.js';
 import { contractPaths, coveredBy, fieldFaults } from '../testing/contract-paths.js';
 import { gameContract } from '../testing/contract-roots.js';
 import { EXEMPT_FIELDS, EXEMPT_LEVELS } from '../testing/exempt-fields.js';

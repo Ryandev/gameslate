@@ -1,8 +1,10 @@
-import type { LocationNames, MissionLabels } from '../mission-labels.js';
+import type { LocationNames } from '../mission-labels.js';
+import type { MissionLabels } from '../mission-labels-schema.js';
 import { createPackViewContext } from '../pack-view-context.js';
-import type { GameState } from '../types.js';
+import type { GameState } from '../types-schema.js';
 import type { PackViews } from '../views.js';
-import type { GamePack, PackData } from './pack.js';
+import type { GamePack } from './pack.js';
+import type { PackData } from './pack-schema.js';
 
 /* What the sandbox guest does with a pack. Apart from `pack.ts`, which holds the schemas, because a
  * module that holds a schema takes zod into every plugin's live.js with it (TEMPLATE-31): this one

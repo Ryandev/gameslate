@@ -15,7 +15,7 @@ import {
     type GameManifest,
     type LocationMeta,
     type MapLayer,
-} from '../registry.js';
+} from '../registry-schema.js';
 
 /* MAP-36: places and floors as ordered levels, broadest first; MAP-41: the contract check. */
 

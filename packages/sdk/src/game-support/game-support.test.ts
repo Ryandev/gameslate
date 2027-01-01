@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
     checkSupportAgainstCode,
-    parseGameSupportReadme,
     renderSupportTable,
     spliceSupportTable,
     SUPPORT_TABLE_END,
     SUPPORT_TABLE_START,
 } from './game-support.js';
+import { parseGameSupportReadme } from './game-support-schema.js';
 import { checkLimitationsSection } from './limitations.js';
-import type { GameSupport, SupportCodeContext } from './game-support.js';
-import type { PinRule } from '../catalogue/catalogue.js';
+import type { SupportCodeContext } from './game-support.js';
+import type { GameSupport } from './game-support-schema.js';
+import type { PinRule } from '../catalogue/pin-categories-schema.js';
 import type { GamePack } from '../pack/pack.js';
-import type { GameManifest, MapLandmark as Landmark } from '../registry.js';
+import type { GameManifest, MapLandmark as Landmark } from '../registry-schema.js';
 
 const SAMPLE_README = `---
 gameId: sample-game

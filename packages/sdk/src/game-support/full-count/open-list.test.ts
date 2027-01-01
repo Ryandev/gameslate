@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { FULL_FEATURE_LIST } from '../full-list/full-list.js';
 import type { Features } from '../support-features-schema.js';
-import { leftOutLines, openFeatures, openListLines } from './open-list.js';
+import { leftOutLines } from './open-list.js';
+import { openFeatures, openListLines } from './open-list-schema.js';
 
 /* What a game doesn't have yet, by name (SUPPORT-52). */
 

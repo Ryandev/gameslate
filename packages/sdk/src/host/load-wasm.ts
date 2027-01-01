@@ -1,4 +1,4 @@
-import type { PluginManifest } from '../plugin-package/manifest.js';
+import type { PluginManifest } from '../plugin-package/manifest-schema.js';
 import { ASSET_LIMITS, assetWasmFunctions, InputSet } from './asset-sandbox.js';
 import { SANDBOX_LIMITS } from './live-sandbox.js';
 import { pinnedFile } from './pinned-file.js';

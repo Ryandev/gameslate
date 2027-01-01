@@ -1,0 +1,51 @@
+import { z } from 'zod';
+import { UNINSTALL_FAILURES } from './uninstall.js';
+
+/*
+ * Settings → Uninstall Mabel (docs/specs/uninstall.md): what the PC tells its own page about
+ * uninstalling it, and the one choice the page sends back.
+ */
+
+/** How the running Mabel was put on the PC: by the Windows installer (its uninstaller is
+ * found), from an unpacked folder (the tester's zip), or anywhere this page can't uninstall. */
+export const UninstallInstallSchema = z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('installer'), folder: z.string() }),
+    z.object({ kind: z.literal('unpacked'), folder: z.string() }),
+    z.object({ kind: z.literal('unsupported') }),
+]);
+export type UninstallInstall = z.infer<typeof UninstallInstallSchema>;
+
+/** GET /api/uninstall: another device learns only that it isn't the PC (UNINSTALL-02). The
+ * answers are read leniently, a key this page doesn't know being ignored, so a page opened before
+ * Mabel was updated still reads what a newer one sends (SETTINGS-588); the one choice the page
+ * sends is the PC's to read strictly. */
+export const UninstallResponseSchema = z.discriminatedUnion('here', [
+    z.object({ here: z.literal(false) }),
+    z.object({
+        here: z.literal(true),
+        install: UninstallInstallSchema,
+        /** the folders Mabel keeps its data in, as `~\…` (UNINSTALL-10) */
+        dataFolders: z.array(z.string()),
+        /** data folders an environment setting moved outside them: never removed */
+        movedFolders: z.array(z.string()),
+        /** whether Mabel has made its certificates (pairing.md) */
+        certificates: z.boolean(),
+        /** whether this run of Mabel has started its uninstaller */
+        started: z.boolean(),
+    }),
+]);
+export type UninstallResponse = z.infer<typeof UninstallResponseSchema>;
+
+/** POST /api/uninstall: the player's data choice, and nothing else. */
+export const UninstallBodySchema = z.object({ keepData: z.boolean() }).strict();
+export type UninstallBody = z.infer<typeof UninstallBodySchema>;
+export const UninstallFailureSchema = z.enum(UNINSTALL_FAILURES);
+export type UninstallFailure = z.infer<typeof UninstallFailureSchema>;
+
+/** The answer to POST /api/uninstall. */
+export const UninstallPostResponseSchema = z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('started') }),
+    z.object({ kind: z.literal('failed'), reason: UninstallFailureSchema }),
+    z.object({ kind: z.literal('refused'), error: z.string() }),
+]);
+export type UninstallPostResponse = z.infer<typeof UninstallPostResponseSchema>;

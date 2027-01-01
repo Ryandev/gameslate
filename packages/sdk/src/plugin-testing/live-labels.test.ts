@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalogue } from '../catalogue/catalogue.js';
-import type { GameState } from '../types.js';
+import type { Catalogue } from '../catalogue/catalogue-schema.js';
+import type { GameState } from '../types-schema.js';
 import { liveLabelsHeld } from './live-labels.js';
 import { newGame } from './play-state.js';
 

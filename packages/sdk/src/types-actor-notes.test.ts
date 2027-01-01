@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { LandmarkSchema } from './registry.js';
+import { LandmarkSchema } from './registry-schema.js';
 import { STATE_LIMITS } from './state/state-limits.js';
-import { EnemyActorSchema, NpcActorSchema } from './types.js';
+import { EnemyActorSchema, NpcActorSchema } from './types-schema.js';
 
 /* MAP-457: `notes`, a key of the actor notes file, is a bounded, non-empty id on a live enemy, a
  * live NPC and a landmark alike. */

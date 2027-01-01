@@ -1,20 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalogue } from './catalogue/catalogue.js';
-import { checkCatalogue } from './catalogue/catalogue.js';
+import type { Catalogue } from './catalogue/catalogue-schema.js';
+import { checkCatalogue } from './catalogue/catalogue-schema.js';
 import type { Condition, EvaluationContext } from './condition.js';
-import type { ReferenceEntry, Walkthrough, WalkthroughChapter } from './guide.js';
+import type { ReferenceEntry, Walkthrough, WalkthroughChapter } from './guide-schema.js';
+import { getChapterStatus, getReferenceEntryStatus, getStepStatus, referenceNow } from './guide.js';
 import {
-    getChapterStatus,
-    getReferenceEntryStatus,
-    getStepStatus,
     ReferenceEntrySchema,
     ReferenceSectionSchema,
-    referenceNow,
     WalkthroughChapterSchema,
     WalkthroughStepSchema,
-} from './guide.js';
+} from './guide-schema.js';
 import { findNextStep } from './next-step.js';
-import type { GameState } from './types.js';
+import type { GameState } from './types-schema.js';
 
 const state: GameState = {
     phase: 'in_stage',

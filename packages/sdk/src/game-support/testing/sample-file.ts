@@ -1,6 +1,6 @@
-import { GameSupportSchema } from '../game-support.js';
+import { GameSupportSchema } from '../game-support-schema.js';
 import { FEATURE_LIST, type FeatureValue } from '../support-features.js';
-import { fileFromSupport, parseSupportFile, type SupportFile } from '../support-file.js';
+import { fileFromSupport, parseSupportFile, type SupportFile } from '../support-file-schema.js';
 import { parseSupportYaml } from '../yaml.js';
 import { SAMPLE_YAML } from './sample-game.js';
 

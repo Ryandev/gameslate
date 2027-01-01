@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PAD_IDS, PADS, type PadId } from './index.js';
+import { PAD_IDS, PADS } from './index.js';
+import { type PadId } from './index-schema.js';
 
 const outlineOf = (pad: PadId, id: string, only?: string) => {
     const button = PADS[pad].buttons.find(b => b.id === id);

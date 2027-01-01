@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { GameState } from '../types.js';
+import type { GameState } from '../types-schema.js';
 import {
     launchPrefixFor,
     expandEnv,

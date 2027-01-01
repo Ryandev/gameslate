@@ -1,8 +1,8 @@
-import type { ReferenceEntry } from '../../guide.js';
+import type { ReferenceEntry } from '../../guide-schema.js';
 import type { ActorFacts } from '../../map/actor-notes.js';
 import { actorLabelToSlug } from '../../map/actor-slug.js';
 import { findPinPicture } from '../../map/pin-picture.js';
-import type { ManualKind } from '../../ref-manual.js';
+import type { ManualKind } from '../../ref-manual-schema.js';
 import { PANEL_IDS } from '../../theme/theme.js';
 import {
     tally,

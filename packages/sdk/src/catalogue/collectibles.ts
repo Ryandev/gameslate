@@ -1,4 +1,4 @@
-import type { Catalogue } from './catalogue.js';
+import type { Catalogue } from './catalogue-schema.js';
 import { entryFactProblems } from '../facts.js';
 
 /** A collectible set with nothing to list, an entry needing an item the catalogue lacks (ITEMS-27),

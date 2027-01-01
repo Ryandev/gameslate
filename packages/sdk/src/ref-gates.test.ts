@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalogue } from './catalogue/catalogue.js';
+import type { Catalogue } from './catalogue/catalogue-schema.js';
 import type { Condition } from './condition.js';
 import { evaluate } from './condition.js';
-import { ReferenceEntrySchema } from './guide.js';
+import { ReferenceEntrySchema } from './guide-schema.js';
 import { openAfter, REVEAL_ONLY_PREFIX, revealOnly, unpairedUnprovenGates } from './ref-gates.js';
 import { spoilerProblems, spoilerView } from './spoilers.js';
-import type { GameState } from './types.js';
+import type { GameState } from './types-schema.js';
 
 const state = (
     flags: Record<string, boolean>,

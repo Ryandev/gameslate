@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { AssetIdSchema } from '../assets.js';
-import { ConditionSchema } from '../condition.js';
+import { AssetIdSchema } from '../assets-schema.js';
+import { ConditionSchema } from '../condition-schema.js';
 import { CatalogueIdSchema } from '../catalogue/id.js';
 
 /*

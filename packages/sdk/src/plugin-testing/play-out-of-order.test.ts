@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalogue } from '../catalogue/catalogue.js';
+import type { Catalogue } from '../catalogue/catalogue-schema.js';
 import type { Condition } from '../condition.js';
 import { playAsNext } from './play-as-next.js';
 import { playOutOfOrder } from './play-out-of-order.js';

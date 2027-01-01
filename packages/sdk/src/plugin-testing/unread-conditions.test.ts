@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Catalogue } from '../catalogue/catalogue.js';
+import type { Catalogue } from '../catalogue/catalogue-schema.js';
 import type { Condition } from '../condition.js';
 import { revealOnly } from '../ref-gates.js';
-import type { GameState } from '../types.js';
+import type { GameState } from '../types-schema.js';
 import { unreadConditions } from './unread-conditions.js';
 
 const SDK = path.resolve(import.meta.dirname, '../..');

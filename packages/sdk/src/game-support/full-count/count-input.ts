@@ -1,8 +1,8 @@
-import type { Catalogue } from '../../catalogue/catalogue.js';
+import type { Catalogue } from '../../catalogue/catalogue-schema.js';
 import type { ActorNotesFile } from '../../map/actor-notes.js';
 import type { BuiltPictures } from '../../map/pin-picture.js';
-import type { PackTheme } from '../../theme/theme.js';
-import type { LocationMeta, SharedLayer } from '../../registry.js';
+import type { PackTheme } from '../../theme/theme-schema.js';
+import type { LocationMeta, SharedLayer } from '../../registry-schema.js';
 
 /*
  * What the count of the full list reads (docs/specs/game-support.md, SUPPORT-50), and how a count is

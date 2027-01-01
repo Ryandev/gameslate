@@ -1,6 +1,6 @@
 import { guard } from '../guard.js';
-import type { MonoAnswer } from '../mono.js';
-import type { UnityNative } from '../unity-place.js';
+import type { MonoAnswer } from '../mono-schema.js';
+import type { UnityNative } from '../unity-place-schema.js';
 import { readDigits, readList, readMap, readOffset, readRecord, readText } from './wire-read.js';
 
 /* `MonoAnswerSchema` (mono.ts) and `UnityNativeSchema` (unity-place.ts) without zod (TEMPLATE-31). */

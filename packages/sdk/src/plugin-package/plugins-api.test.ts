@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FoundFolderSchema } from './plugins-api.js';
+import { FoundFolderSchema } from './plugins-api-schema.js';
 
 describe('the folder the PC found a game running from', () => {
     it("FIRSTRUN-90: an older daemon's answer without lines still reads, with none", () => {

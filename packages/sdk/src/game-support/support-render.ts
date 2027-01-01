@@ -1,6 +1,7 @@
 import { guard } from '../guard.js';
 import { renderSupportTable } from './game-support.js';
-import { supportFromFile, type SupportFile } from './support-file.js';
+import { supportFromFile } from './support-file.js';
+import { type SupportFile } from './support-file-schema.js';
 import {
     supportGroupCount,
     supportGroups,

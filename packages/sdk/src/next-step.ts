@@ -1,11 +1,7 @@
 import { evaluate, type EvaluationContext } from './condition.js';
-import {
-    getStepStatus,
-    type Walkthrough,
-    type WalkthroughChapter,
-    type WalkthroughStep,
-} from './guide.js';
-import type { GameState } from './types.js';
+import { getStepStatus } from './guide.js';
+import { type Walkthrough, type WalkthroughChapter, type WalkthroughStep } from './guide-schema.js';
+import type { GameState } from './types-schema.js';
 import { storyUnreadBefore, walkthroughNow, type PlacedStep } from './walkthrough-now.js';
 
 /* Which step of a walkthrough is next, for every page, the Map and the chat alike. */

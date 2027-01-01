@@ -15,7 +15,8 @@ import type { FullFeatureDef } from './full-list/feature-def.js';
 import { countProblem, FeatureCountSchema } from './support-count-schema.js';
 import { notInGameProblems, type Problem } from './support-na.js';
 import { ProofSchema } from './support-proof-schema.js';
-import { NAME_MAX_CHARS, playerText, REASON_MAX_CHARS } from './support-text.js';
+import { NAME_MAX_CHARS, REASON_MAX_CHARS } from './support-text.js';
+import { playerText } from './support-text-schema.js';
 
 /*
  * The `features` of a support record (docs/specs/game-support.md, SUPPORT-22): one entry for each

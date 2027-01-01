@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PackData } from './pack.js';
+import type { PackData } from './pack-schema.js';
 import { iconUse, showsGamePictures } from './icons.js';
 
 const bare: PackData = {

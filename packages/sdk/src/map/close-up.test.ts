@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { AssetIdSchema } from '../assets.js';
-import { GameManifestSchema, MapLayerSchema, type MapLayer } from '../registry.js';
-import { CloseUpSchema } from './close-up.js';
+import { AssetIdSchema } from '../assets-schema.js';
+import { GameManifestSchema, MapLayerSchema, type MapLayer } from '../registry-schema.js';
+import { CloseUpSchema } from './close-up-schema.js';
 
 const lm = (id: string) => ({ id, label: id, world: [0, 0, 0] as [number, number, number] });
 const layer: MapLayer = {

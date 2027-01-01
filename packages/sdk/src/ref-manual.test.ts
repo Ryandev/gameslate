@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { checkCatalogue } from './catalogue/catalogue.js';
+import { checkCatalogue } from './catalogue/catalogue-schema.js';
 import type { Condition } from './condition.js';
-import { ReferenceEntrySchema, ReferenceSectionSchema } from './guide.js';
-import { listedManualSections, ManualSchema, manualProblems, totalsOfAll } from './ref-manual.js';
-import type { ManualRefs, ManualSection } from './ref-manual.js';
+import { ReferenceEntrySchema, ReferenceSectionSchema } from './guide-schema.js';
+import { listedManualSections, manualProblems, totalsOfAll } from './ref-manual.js';
+import { ManualSchema } from './ref-manual-schema.js';
+import type { ManualRefs } from './ref-manual.js';
+import type { ManualSection } from './ref-manual-schema.js';
 
 const sec = (id: string, entries: object[], extra: object = {}) =>
     ReferenceSectionSchema.parse({ id, title: id, entries, ...extra });

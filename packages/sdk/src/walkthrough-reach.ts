@@ -1,7 +1,8 @@
 import type { ConditionResult, EvaluationContext } from './condition.js';
-import { getStepStatus, type Walkthrough } from './guide.js';
+import { getStepStatus } from './guide.js';
+import { type Walkthrough } from './guide-schema.js';
 import { readNext } from './next-step.js';
-import type { GameState } from './types.js';
+import type { GameState } from './types-schema.js';
 import { walkthroughNow } from './walkthrough-now.js';
 
 export interface WalkthroughReach {

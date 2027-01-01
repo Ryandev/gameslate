@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mapPointToWorld, worldToMapPoint } from '../logic.js';
-import { GameManifestSchema, MapLayerSchema, type MapLayer } from '../registry.js';
+import { GameManifestSchema, MapLayerSchema, type MapLayer } from '../registry-schema.js';
 import { playerWorldPosition, roomPlaceOn, roomShiftProblems } from './room-shift.js';
 
 const lm = (id: string) => ({ id, label: id, world: [0, 0, 0] as [number, number, number] });

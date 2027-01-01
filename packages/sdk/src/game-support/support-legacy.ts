@@ -1,4 +1,4 @@
-import type { GameSupport } from './game-support.js';
+import type { GameSupport } from './game-support-schema.js';
 import type { FeatureValue } from './support-features.js';
 
 /*

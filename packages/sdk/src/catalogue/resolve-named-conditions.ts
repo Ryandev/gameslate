@@ -1,5 +1,5 @@
 import { guard } from '../guard.js';
-import type { Catalogue } from './catalogue.js';
+import type { Catalogue } from './catalogue-schema.js';
 
 /*
  * A pack is written with `{ ref: '<name>' }` where a condition goes and a `conditions` table that

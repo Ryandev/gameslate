@@ -1,14 +1,16 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
-    AssetOutputSchema,
-    FloorplanDrawingSchema,
     floorplanToSvg,
-    isValidAssetOutput,
     NOTES_MAX_CHARS,
     type AssetOutput,
-    type FloorplanDrawing,
     type FloorplanDrawingOutput,
 } from './assets.js';
+import {
+    AssetOutputSchema,
+    FloorplanDrawingSchema,
+    isValidAssetOutput,
+    type FloorplanDrawing,
+} from './assets-schema.js';
 import { encodeHeights } from './heights.js';
 import { MISSION_LABEL_MAX_CHARS, MISSION_LABELS_MAX } from './mission-labels.js';
 

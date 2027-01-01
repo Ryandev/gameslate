@@ -5,10 +5,10 @@ import type {
     LocationMapConfig,
     MapLayer,
     ObjectiveMeta,
-} from './registry.js';
+} from './registry-schema.js';
 import type { ConditionResult } from './condition.js';
 import { evaluate } from './condition.js';
-import type { GameState, ObjectiveStatus, Position3D } from './types.js';
+import type { GameState, ObjectiveStatus, Position3D } from './types-schema.js';
 import { guard } from './guard.js';
 import { findWorldOnCamera, projectOnCamera } from './map/camera-floor.js';
 import { roomPlaceOn } from './map/room-shift.js';

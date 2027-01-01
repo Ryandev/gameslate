@@ -3,7 +3,8 @@ import { duplicates } from '../arrays.js';
 import { markForShare, type CountedMark } from './counted-mark.js';
 import type { FullFeatureDef } from './full-list/feature-def.js';
 import type { FeatureValue } from './support-features.js';
-import { NAME_MAX_CHARS, playerText } from './support-text.js';
+import { NAME_MAX_CHARS } from './support-text.js';
+import { playerText } from './support-text-schema.js';
 
 /*
  * The count a feature's entry can carry (docs/specs/game-support.md, SUPPORT-49): how many there are,

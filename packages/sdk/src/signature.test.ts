@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { findPattern, resolveSignature, SignatureSchema } from './signature.js';
+import { findPattern, resolveSignature } from './signature.js';
+import { SignatureSchema } from './signature-schema.js';
 
 describe('signature patterns', () => {
     it.each([

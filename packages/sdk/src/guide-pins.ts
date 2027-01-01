@@ -1,7 +1,8 @@
 import type { EvaluationContext } from './condition.js';
-import { guideSections, type ReferenceEntry, type ReferenceSection } from './guide.js';
+import { guideSections } from './guide.js';
+import { type ReferenceEntry, type ReferenceSection } from './guide-schema.js';
 import { findRowPin, type LabelledRowPins } from './row-pins.js';
-import type { GameState } from './types.js';
+import type { GameState } from './types-schema.js';
 
 /* The guide's side of row-pins.ts: which pin an entry shows, and every list a catalogue gives. */
 

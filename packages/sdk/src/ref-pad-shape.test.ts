@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ReferenceEntry, ReferenceSection } from './guide.js';
-import { ReferenceEntrySchema, ReferenceSectionSchema } from './guide.js';
+import type { ReferenceEntry, ReferenceSection } from './guide-schema.js';
+import { ReferenceEntrySchema, ReferenceSectionSchema } from './guide-schema.js';
 import { buttonSummary, padProblems, padSets, padTapTargets, padUses } from './ref-pad.js';
 
 const entry = (id: string, rows: ReferenceEntry['rows'], extra: Partial<ReferenceEntry> = {}) =>

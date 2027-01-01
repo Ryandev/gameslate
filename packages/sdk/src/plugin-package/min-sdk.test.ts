@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { contractProblemOfRaw, minSdkProblem, minSdkProblemOfRaw, SDK_VERSION } from './min-sdk.js';
-import { PluginManifestSchema } from './manifest.js';
+import { contractProblemOfRaw, SDK_VERSION } from './min-sdk.js';
+import { minSdkProblem, minSdkProblemOfRaw } from './min-sdk-schema.js';
+import { PluginManifestSchema } from './manifest-schema.js';
 
 describe('SDK_VERSION', () => {
     it("SETTINGS-68: is the sdk package's own version", () => {

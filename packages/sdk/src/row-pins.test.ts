@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { catalogueFlagRefs, CatalogueSchema, checkCatalogue } from './catalogue/catalogue.js';
+import { catalogueFlagRefs } from './catalogue/catalogue.js';
+import { CatalogueSchema, checkCatalogue } from './catalogue/catalogue-schema.js';
 import { catalogueRowPins, findEntryPin } from './guide-pins.js';
-import { findRowPin, rowPinProblems, RowPinsSchema, type RowPin } from './row-pins.js';
-import type { GameState } from './types.js';
+import { findRowPin, rowPinProblems } from './row-pins.js';
+import { RowPinsSchema, type RowPin } from './row-pins-schema.js';
+import type { GameState } from './types-schema.js';
 import { TimelineEntrySchema } from './views.js';
 
 const state = (flags: Record<string, boolean>): GameState => ({

@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-    NavGraphSchema,
-    navGraphFaults,
-    navGraphProblems,
-    navReturnProblems,
-    type NavGraph,
-    type NavLink,
-} from './navigation.js';
+import { navGraphFaults, navGraphProblems, navReturnProblems } from './navigation.js';
+import { NavGraphSchema, type NavGraph, type NavLink } from './navigation-schema.js';
 
 const area = { floor: 0, loops: [[0, 0, 10, 0, 10, 10, 0, 10]] };
 const link = (extra: Partial<NavLink>): NavLink => ({

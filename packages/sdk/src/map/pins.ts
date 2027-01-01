@@ -1,7 +1,7 @@
-import type { PinRule } from '../catalogue/catalogue.js';
+import type { PinRule } from '../catalogue/pin-categories-schema.js';
 import type { Condition } from '../condition.js';
 import { evaluate } from '../condition.js';
-import type { GameState } from '../types.js';
+import type { GameState } from '../types-schema.js';
 
 /*
  * Pack knowledge about registry map pins: when a pin counts as collected and when it isn't

@@ -3,7 +3,7 @@ import {
     UninstallBodySchema,
     UninstallPostResponseSchema,
     UninstallResponseSchema,
-} from './uninstall.js';
+} from './uninstall-schema.js';
 
 describe('SETTINGS-588: the page reads the PC’s uninstall answers leniently', () => {
     const view = {

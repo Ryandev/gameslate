@@ -1,5 +1,5 @@
-import type { PinRule } from '../catalogue/catalogue.js';
-import type { StepShow } from '../guide.js';
+import type { PinRule } from '../catalogue/pin-categories-schema.js';
+import type { StepShow } from '../guide-schema.js';
 import { actorLabelToSlug } from './actor-slug.js';
 import type { ActorNotesFile } from './actor-notes.js';
 import { findPinIconAt, type PinRef } from './pins.js';

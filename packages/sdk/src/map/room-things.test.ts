@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { checkCatalogue, type Catalogue } from '../catalogue/catalogue.js';
-import { RoomThingKindSchema, RoomThingSchema } from './room-things.js';
+import { checkCatalogue, type Catalogue } from '../catalogue/catalogue-schema.js';
+import { RoomThingKindSchema, RoomThingSchema } from './room-things-schema.js';
 
 const kind = { id: 'floor_switch', name: 'Floor switch', reference: 'stomp' };
 const thing = { id: 'sw_1', kind: 'floor_switch', room: 8, world: [1, 2, 3] };

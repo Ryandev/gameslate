@@ -1,16 +1,16 @@
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { guardNotNull } from '../guard.js';
 import { liveFileFor } from '../plugin-package/live-file.js';
-import type { PluginManifest } from '../plugin-package/manifest.js';
+import type { PluginManifest } from '../plugin-package/manifest-schema.js';
 import type { PluginModule } from '../plugin/index.js';
-import { PackDataSchema } from '../pack/pack.js';
-import { SourceFactsShape, type SandboxDescription } from '../sandbox-protocol.js';
-import { PinCategorySchema } from '../catalogue/pin-categories.js';
+import { PackDataSchema } from '../pack/pack-schema.js';
+import { SourceFactsShape, type SandboxDescription } from '../sandbox-protocol-schema.js';
+import { PinCategorySchema } from '../catalogue/pin-categories-schema.js';
 import { describedProblem, factsProblem } from './described-problem.js';
 import { loadWasm } from './load-wasm.js';
 import { PluginSandbox, type PluginLimits } from './live-sandbox.js';
 import { pinnedFile, textOf, type ReadFile } from './pinned-file.js';
-import type { ProblemRecord } from '../problems.js';
+import type { ProblemRecord } from '../problems-schema.js';
 import type { SandboxCall } from './sandbox-problems.js';
 
 /*

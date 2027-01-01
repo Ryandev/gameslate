@@ -1,6 +1,6 @@
 import { selectMapLayer } from '../logic.js';
-import type { LocationMeta } from '../registry.js';
-import type { Position3D } from '../types.js';
+import type { LocationMeta } from '../registry-schema.js';
+import type { Position3D } from '../types-schema.js';
 
 /*
  * A place or a floor as ordered levels, broadest first (MAP-36, sdk 0.16.0): ["Lea Monde", "Wine

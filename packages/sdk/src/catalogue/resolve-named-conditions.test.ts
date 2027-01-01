@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Condition, ConditionResult } from '../condition.js';
-import { collectReferences, ConditionSchema, evaluate } from '../condition.js';
+import { collectReferences, evaluate } from '../condition.js';
+import { ConditionSchema } from '../condition-schema.js';
 import { unpairedUnprovenGates } from '../ref-gates.js';
 import {
     MAX_NAMED_DEPTH,
@@ -9,9 +10,9 @@ import {
     resolveNamedConditionsOf,
 } from './resolve-named-conditions.js';
 import { createEvaluationContext } from '../status.js';
-import type { GameState } from '../types.js';
-import type { Catalogue } from './catalogue.js';
-import { CatalogueSchema, checkCatalogue } from './catalogue.js';
+import type { GameState } from '../types-schema.js';
+import type { Catalogue } from './catalogue-schema.js';
+import { CatalogueSchema, checkCatalogue } from './catalogue-schema.js';
 
 const base: Catalogue = {
     items: [{ id: 'key', label: 'Key' }],

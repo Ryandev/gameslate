@@ -4,7 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { LIVE_FILES_SDK, PluginManifestSchema, SDK_API } from '../plugin-package/manifest.js';
+import { SDK_API } from '../plugin-package/manifest.js';
+import { LIVE_FILES_SDK } from '../plugin-package/live-file-problems.js';
+import { PluginManifestSchema } from '../plugin-package/manifest-schema.js';
 import { loadQuickJs } from './live-sandbox.js';
 import { openGame, type OpenedGame } from './open-game.js';
 

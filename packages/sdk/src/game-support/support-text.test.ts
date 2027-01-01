@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { GameSupportSchema } from './game-support.js';
-import { fileFromSupport, parseSupportFile, type SupportFile } from './support-file.js';
+import { GameSupportSchema } from './game-support-schema.js';
+import { fileFromSupport, parseSupportFile, type SupportFile } from './support-file-schema.js';
 import {
     GAME_SUPPORT_END,
     insertGameSupportBlock,

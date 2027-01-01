@@ -1,15 +1,10 @@
-import type { Catalogue } from '../catalogue/catalogue.js';
-import {
-    DEFAULT_SPOILER_LEVEL,
-    entryName,
-    namesMatcher,
-    unseenNames,
-    type SpoilerLevel,
-} from '../spoilers.js';
+import type { Catalogue } from '../catalogue/catalogue-schema.js';
+import { DEFAULT_SPOILER_LEVEL, entryName, namesMatcher, unseenNames } from '../spoilers.js';
+import { type SpoilerLevel } from '../spoilers-schema.js';
 import { evaluate } from '../condition.js';
 import type { ActorNotesFile } from '../map/actor-notes.js';
 import { createEvaluationContext } from '../status.js';
-import type { GameState } from '../types.js';
+import type { GameState } from '../types-schema.js';
 
 /*
  * For a plugin's own tests, never its `live.ts` (TEMPLATE-33, #1411): a live enemy's or person's label

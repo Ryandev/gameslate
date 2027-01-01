@@ -1,15 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { checkCatalogue, type Catalogue } from './catalogue/catalogue.js';
+import { checkCatalogue, type Catalogue } from './catalogue/catalogue-schema.js';
 import type { Condition } from './condition.js';
-import {
-    getChapterStatus,
-    WalkthroughSchema,
-    type Walkthrough,
-    type WalkthroughStep,
-} from './guide.js';
+import { getChapterStatus } from './guide.js';
+import { WalkthroughSchema, type Walkthrough, type WalkthroughStep } from './guide-schema.js';
 import { findNextStep, walkthroughUnread } from './next-step.js';
 import { spoilerProblems, unseenNames } from './spoilers.js';
-import type { GameState } from './types.js';
+import type { GameState } from './types-schema.js';
 import { walkthroughNow } from './walkthrough-now.js';
 import { walkthroughReach } from './walkthrough-reach.js';
 

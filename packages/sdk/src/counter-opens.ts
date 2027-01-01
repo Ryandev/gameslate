@@ -1,4 +1,4 @@
-import type { Catalogue, CollectibleSet } from './catalogue/catalogue.js';
+import type { Catalogue, CollectibleSet } from './catalogue/catalogue-schema.js';
 
 /*
  * Design rule 12 (docs/game-skins.md): every progress count opens what's left. A count a

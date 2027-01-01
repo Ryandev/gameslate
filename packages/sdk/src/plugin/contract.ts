@@ -11,7 +11,7 @@ import type {
     MonoQuery,
     Signature,
 } from '../index.js';
-import type { WrapperMayOmit } from '../sandbox-protocol.js';
+import type { WrapperMayOmit } from '../sandbox-protocol-schema.js';
 
 /**
  * What a plugin may do with the matched game's memory: read it, and nothing else. The core opens
@@ -74,7 +74,7 @@ export interface BuildSupport {
     ramAnchor?: N64RamAnchor;
 }
 
-export type { WrapperMayOmit } from '../sandbox-protocol.js';
+export type { WrapperMayOmit } from '../sandbox-protocol-schema.js';
 
 /** A memory-read state source for one game. A plugin lists its sources in its live.ts. */
 export interface GamePlugin {

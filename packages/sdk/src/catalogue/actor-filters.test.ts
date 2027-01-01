@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { actorFilterEntryProblems } from './actor-filters.js';
-import { CatalogueSchema, catalogueFlagRefs, checkCatalogue } from './catalogue.js';
-import type { Catalogue } from './catalogue.js';
+import { catalogueFlagRefs } from './catalogue.js';
+import { CatalogueSchema, checkCatalogue } from './catalogue-schema.js';
+import type { Catalogue } from './catalogue-schema.js';
 import { ActorNotesFileSchema } from '../map/actor-notes.js';
-import { EnemyActorSchema } from '../types.js';
+import { EnemyActorSchema } from '../types-schema.js';
 
 const base: Catalogue = {
     items: [],

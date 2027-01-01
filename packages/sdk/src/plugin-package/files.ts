@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { PluginManifest } from './manifest.js';
+import type { PluginManifest } from './manifest-schema.js';
 
 /*
  * The files a plugin's asset code reads, as its manifest declares them (FILES-01..03,

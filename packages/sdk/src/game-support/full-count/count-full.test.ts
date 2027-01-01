@@ -3,16 +3,11 @@ import { findFullFeature } from '../full-list/full-list.js';
 import type { Features } from '../support-features-schema.js';
 import { countProblem, type RecordedCount } from '../support-count-schema.js';
 import { builtCatalogue, builtSample } from '../testing/sample-built.js';
-import type { Catalogue } from '../../catalogue/catalogue.js';
-import type { CatalogueMission } from '../../catalogue/missions.js';
+import type { Catalogue } from '../../catalogue/catalogue-schema.js';
+import type { CatalogueMission } from '../../catalogue/missions-schema.js';
 import { NOT_IN_GAME } from '../full-list/not-in-game.js';
-import {
-    compareWithFullCount,
-    countFullList,
-    fightsByChanceProblems,
-    recordedCount,
-    uncheckedMarks,
-} from './count-full.js';
+import { fightsByChanceProblems, recordedCount, uncheckedMarks } from './count-full.js';
+import { compareWithFullCount, countFullList } from './count-full-schema.js';
 import { COUNTED_FROM_PACK, COUNTED_WITH_MAPS } from './counted-ids.js';
 import type { FoundCounts } from './count-input.js';
 

@@ -1,4 +1,4 @@
-import type { Catalogue } from './catalogue/catalogue.js';
+import type { Catalogue } from './catalogue/catalogue-schema.js';
 import type { Condition } from './condition.js';
 
 /*

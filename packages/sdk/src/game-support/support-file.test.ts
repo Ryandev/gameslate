@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { GameSupportSchema } from './game-support.js';
-import {
-    checkSupportFileExtras,
-    parseSupportFile,
-    supportFromFile,
-    supportScore,
-} from './support-file.js';
+import { GameSupportSchema } from './game-support-schema.js';
+import { checkSupportFileExtras, supportFromFile, supportScore } from './support-file.js';
+import { parseSupportFile } from './support-file-schema.js';
 import { FEATURE_IDS, FEATURE_LIST, IDS_NOT_READ_FROM_PACK } from './support-features.js';
 import { LEGACY_FLAGS } from './support-legacy.js';
 import { sampleFile as sample } from './testing/sample-file.js';

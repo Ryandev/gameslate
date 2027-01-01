@@ -1,8 +1,8 @@
-import type { Catalogue, CatalogueChip, CatalogueCounter } from './catalogue/catalogue.js';
+import type { Catalogue, CatalogueChip, CatalogueCounter } from './catalogue/catalogue-schema.js';
 import type { EvaluationContext } from './condition.js';
 import { evaluate, readCounter } from './condition.js';
 import { getCounterView } from './status.js';
-import type { GameState } from './types.js';
+import type { GameState } from './types-schema.js';
 
 /** Values a chip's label and prompt may reference: `{location}`, `{difficulty}`, `{counter:id}`. */
 export interface ChipVars {

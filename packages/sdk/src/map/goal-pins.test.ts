@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LandmarkSchema } from '../registry.js';
+import { LandmarkSchema } from '../registry-schema.js';
 import type { GoalRef, NextGoal } from './goal-pins.js';
 import type {
     GoalRef as IndexGoalRef,

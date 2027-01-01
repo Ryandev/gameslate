@@ -5,7 +5,7 @@ import {
     GameStateSchema,
     MapTrailSchema,
     SpotlightTargetSchema,
-} from '../types.js';
+} from '../types-schema.js';
 import { PackViewsSchema } from '../views.js';
 
 /* SETTINGS-51 (security audit 2026-12-12, M2): a plugin's state and views are bounded, so it can't copy game

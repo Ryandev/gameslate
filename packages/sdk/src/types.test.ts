@@ -1,13 +1,12 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
+import { findInventoryContradiction, playReachedAfter } from './types.js';
 import {
-    findInventoryContradiction,
     GameStateSchema,
     OptionalStateFieldSchema,
-    playReachedAfter,
     type GamePhase,
     type GameState,
     type OptionalStateField,
-} from './types.js';
+} from './types-schema.js';
 
 type OptionalKeys<T> = { [K in keyof T]-?: undefined extends T[K] ? K : never }[keyof T];
 

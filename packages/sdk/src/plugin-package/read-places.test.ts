@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { mergedPlaces, readPlaces, type ReadPlace } from './read-places.js';
+import { mergedPlaces, readPlaces } from './read-places.js';
+import { type ReadPlace } from './read-places-schema.js';
 
 describe('readPlaces (FILES-34, 35)', () => {
     it('FILES-35: keeps a subfolder apart from its folder, and a star as each folder inside', () => {

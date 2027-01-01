@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalogue, CatalogueCounter, CollectibleSet } from './catalogue/catalogue.js';
-import { checkCatalogue } from './catalogue/catalogue.js';
+import type { Catalogue, CatalogueCounter, CollectibleSet } from './catalogue/catalogue-schema.js';
+import { checkCatalogue } from './catalogue/catalogue-schema.js';
 import {
     findCounterChecklist,
     listReachLine,

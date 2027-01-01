@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildPlugin } from '../../build/build-plugin.mjs';
-import { PluginManifestSchema } from '../plugin-package/manifest.js';
+import { PluginManifestSchema } from '../plugin-package/manifest-schema.js';
 import { describeBuiltGames } from './describe-built-games.js';
 import { loadQuickJs } from './live-sandbox.js';
 import { openGame } from './open-game.js';

@@ -1,6 +1,6 @@
-import type { PinCategory } from '../catalogue/catalogue.js';
+import type { PinCategory } from '../catalogue/pin-categories-schema.js';
 import type { GamePack } from '../pack/pack.js';
-import type { GameManifest } from '../registry.js';
+import type { GameManifest } from '../registry-schema.js';
 
 /*
  * A pin whose `category` its pack doesn't declare in `catalogue.pinCategories` still draws and is

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PluginManifestSchema } from './manifest.js';
+import { PluginManifestSchema } from './manifest-schema.js';
 import { addedPermissions, pluginPermissions } from './permissions.js';
 
 const sha = 'a'.repeat(64);

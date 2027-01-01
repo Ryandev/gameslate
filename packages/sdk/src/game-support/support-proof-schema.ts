@@ -1,11 +1,6 @@
 import { z } from 'zod';
-import {
-    isRealDay,
-    NAME_MAX_CHARS,
-    pictureProblem,
-    playerText,
-    textField,
-} from './support-text.js';
+import { isRealDay, NAME_MAX_CHARS, pictureProblem } from './support-text.js';
+import { playerText, textField } from './support-text-schema.js';
 
 /*
  * The proof a mark can carry (docs/specs/game-support.md, SUPPORT-30 to SUPPORT-32): a test, by

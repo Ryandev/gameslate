@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalogue } from './catalogue/catalogue.js';
-import { checkCatalogue } from './catalogue/catalogue.js';
-import type { ReferenceEntry } from './guide.js';
-import { ReferenceEntrySchema, ReferenceSectionSchema } from './guide.js';
-import { PADS, type PadId } from './pads/index.js';
+import type { Catalogue } from './catalogue/catalogue-schema.js';
+import { checkCatalogue } from './catalogue/catalogue-schema.js';
+import type { ReferenceEntry } from './guide-schema.js';
+import { ReferenceEntrySchema, ReferenceSectionSchema } from './guide-schema.js';
+import { PADS } from './pads/index.js';
+import { type PadId } from './pads/index-schema.js';
 import {
     ROW_WHEN_WORDS,
     buttonSummary,
@@ -13,8 +14,9 @@ import {
     padProblems,
 } from './ref-pad.js';
 import { evaluate } from './condition.js';
-import type { GameState } from './types.js';
-import { spoilerView, type SpoilerLevel } from './spoilers.js';
+import type { GameState } from './types-schema.js';
+import { spoilerView } from './spoilers.js';
+import { type SpoilerLevel } from './spoilers-schema.js';
 
 const entry = (id: string, rows: ReferenceEntry['rows'], extra: Partial<ReferenceEntry> = {}) =>
     ReferenceEntrySchema.parse({ id, title: id, rows, ...extra });

@@ -1,9 +1,9 @@
-import type { Catalogue } from '../catalogue/catalogue.js';
+import type { Catalogue } from '../catalogue/catalogue-schema.js';
 import { resolveNamedConditions } from '../catalogue/resolve-named-conditions.js';
 import type { Condition } from '../condition.js';
 import { evaluate } from '../condition.js';
 import { guard } from '../guard.js';
-import type { GameState } from '../types.js';
+import type { GameState } from '../types-schema.js';
 
 /* A made-up play of a catalogue, for the walks beside this file: a new game, and any condition made to hold in it. */
 

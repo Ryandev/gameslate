@@ -8,8 +8,8 @@ import {
     objectivesById,
     selectMapLayer,
 } from './logic.js';
-import type { GameManifest, HintGraph, HintNode, ObjectiveMeta } from './registry.js';
-import type { GameState } from './types.js';
+import type { GameManifest, HintGraph, HintNode, ObjectiveMeta } from './registry-schema.js';
+import type { GameState } from './types-schema.js';
 
 const held: GameState = {
     phase: 'in_stage',

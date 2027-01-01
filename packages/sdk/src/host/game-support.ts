@@ -3,17 +3,12 @@ import path from 'node:path';
 import {
     checkSupportAgainstCode,
     checkSupportBody,
-    parseGameSupportReadme,
     spliceSupportTable,
-    type GameSupport,
     type SupportCodeContext,
 } from '../game-support/game-support.js';
-import {
-    checkSupportFileExtras,
-    parseSupportFile,
-    supportFromFile,
-    type SupportFile,
-} from '../game-support/support-file.js';
+import { parseGameSupportReadme, type GameSupport } from '../game-support/game-support-schema.js';
+import { checkSupportFileExtras, supportFromFile } from '../game-support/support-file.js';
+import { parseSupportFile, type SupportFile } from '../game-support/support-file-schema.js';
 import {
     GAME_SUPPORT_END,
     GAME_SUPPORT_START,

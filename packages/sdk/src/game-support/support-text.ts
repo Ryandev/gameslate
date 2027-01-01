@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 /*
  * Free text in a support record that ends up in a README: how long it may be, what it may not hold,
  * and how it is written into a Markdown cell or line (docs/specs/game-support.md, SUPPORT-17).
@@ -18,15 +16,7 @@ export const isSafeGameId = (id: string): boolean =>
     id.length > 0 && !/[/\\]/.test(id) && !id.includes('..') && !id.startsWith('.');
 
 /* the generated block's own markers, or anything shaped like them, in a text field */
-const MARKER = /mabel:game-support/i;
-
-/** A text field of a record: at most `max` characters, never the block's markers. */
-export const textField = (max: number) =>
-    z
-        .string()
-        .min(1)
-        .max(max)
-        .refine(text => !MARKER.test(text), 'must not hold the README block markers');
+export const MARKER = /mabel:game-support/i;
 
 /* what players don't read: a file's name, an id from a spec, a word from the work */
 const FILE_NAME = /\b[A-Za-z][\w-]+\.(?:ts|tsx|mjs|cjs|json|md|yml|yaml)\b/i;
@@ -121,13 +111,6 @@ export function playerTextProblem(text: string): string | undefined {
     if (WORKING_WORD.test(text)) return 'is read by players: it must not use a working word';
     return undefined;
 }
-
-/** A text field players read (a note, a `seen`, a reason): `textField`, and none of the above. */
-export const playerText = (max: number) =>
-    textField(max).superRefine((text, ctx) => {
-        const problem = playerTextProblem(text);
-        if (problem !== undefined) ctx.addIssue({ code: z.ZodIssueCode.custom, message: problem });
-    });
 
 /** Text in a Markdown cell or line: one line (white space and line breaks collapsed), and no
  * character that Markdown would read as table, link, HTML or code (backslash first, so an escape

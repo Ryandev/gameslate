@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { LIVE_FILES_SDK, PluginManifestSchema, SDK_API } from '../../plugin-package/manifest.js';
+import { SDK_API } from '../../plugin-package/manifest.js';
+import { LIVE_FILES_SDK } from '../../plugin-package/live-file-problems.js';
+import { PluginManifestSchema } from '../../plugin-package/manifest-schema.js';
 
 /*
  * A plugin by game written to a temporary folder, for tests of opening games on demand. Each game

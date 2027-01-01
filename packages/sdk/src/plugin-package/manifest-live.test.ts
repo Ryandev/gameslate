@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { LIVE_FILES_SDK, PluginManifestSchema, SDK_API } from './manifest.js';
-import { minSdkProblemOfRaw } from './min-sdk.js';
+import { SDK_API } from './manifest.js';
+import { LIVE_FILES_SDK } from './live-file-problems.js';
+import { PluginManifestSchema } from './manifest-schema.js';
+import { minSdkProblemOfRaw } from './min-sdk-schema.js';
 
 /*
  * A manifest has either `code` for every game, or a `live` file for each of them (GAMECODE-01,

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { guestToRa } from '../n64-address.js';
-import { GameStateSchema, type GameState } from '../types.js';
+import { GameStateSchema, type GameState } from '../types-schema.js';
 import { guard } from '../guard.js';
 
 /*

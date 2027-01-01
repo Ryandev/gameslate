@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PAD_IDS, PADS, type PadId } from './index.js';
+import { PAD_IDS, PADS } from './index.js';
+import { type PadId } from './index-schema.js';
 import type { Pad, PadButton } from './types.js';
 
 type Point = readonly [number, number];

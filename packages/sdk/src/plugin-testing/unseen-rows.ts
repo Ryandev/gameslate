@@ -1,4 +1,4 @@
-import type { Catalogue } from '../catalogue/catalogue.js';
+import type { Catalogue } from '../catalogue/catalogue-schema.js';
 import type { Condition, EvaluationContext } from '../condition.js';
 import { belongsNow } from '../guide.js';
 import { guard } from '../guard.js';
@@ -12,7 +12,7 @@ import {
     type SpoilerFacts,
 } from '../spoilers.js';
 import { createEvaluationContext } from '../status.js';
-import type { GameState } from '../types.js';
+import type { GameState } from '../types-schema.js';
 import { make, newGame, withStory, type Play } from './play-state.js';
 
 /*

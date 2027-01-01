@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalogue } from './catalogue/catalogue.js';
+import type { Catalogue } from './catalogue/catalogue-schema.js';
 import { fillChipText, getActiveChips } from './chips.js';
-import type { GameState } from './types.js';
+import type { GameState } from './types-schema.js';
 
 const state: GameState = {
     phase: 'in_stage',

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import type { BuildSupport } from './plugin/contract.js';
-import { SandboxSourceSchema } from './sandbox-protocol.js';
+import { SandboxSourceSchema } from './sandbox-protocol-schema.js';
 
 /* the contract's hand-written type and the schema must stay the same shape, both ways */
 type SchemaBuild = z.infer<typeof SandboxSourceSchema>['supportedBuildIds'][number][1];

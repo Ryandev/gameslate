@@ -1,7 +1,8 @@
 import { actorLabelToSlug } from '../../map/actor-slug.js';
 import { BOSS_CATEGORY, findPinPicture, hasBossPicture } from '../../map/pin-picture.js';
 import { pinRuleMatchesAt } from '../../map/pins.js';
-import { effectiveLandmarkKind, type LandmarkKind, type MapLandmark } from '../../registry.js';
+import { effectiveLandmarkKind } from '../../registry.js';
+import { type LandmarkKind, type MapLandmark } from '../../registry-schema.js';
 import {
     tally,
     tallyNames,

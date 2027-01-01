@@ -1,6 +1,6 @@
-import type { MapLayer } from '../registry.js';
-import type { SpoilerLevel } from '../spoilers.js';
-import type { EnemyActor, GameState } from '../types.js';
+import type { MapLayer } from '../registry-schema.js';
+import type { SpoilerLevel } from '../spoilers-schema.js';
+import type { EnemyActor, GameState } from '../types-schema.js';
 import { cellViewFor } from './cells.js';
 
 type HidingLayer = Pick<MapLayer, 'exploredWhen' | 'secretWhen'>;

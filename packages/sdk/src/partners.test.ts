@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GameStateSchema, MAX_PLAYER_NUMBER, type GameState } from './types.js';
+import { MAX_PLAYER_NUMBER } from './types.js';
+import { GameStateSchema, type GameState } from './types-schema.js';
 
 const base: GameState = {
     phase: 'in_stage',

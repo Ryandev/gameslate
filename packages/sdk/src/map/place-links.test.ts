@@ -5,7 +5,7 @@ import {
     MapLayerSchema,
     type GameManifest,
     type MapLayer,
-} from '../registry.js';
+} from '../registry-schema.js';
 import * as sdk from '../index.js';
 import {
     layerViewBox,

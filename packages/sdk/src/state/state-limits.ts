@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 /*
  * How big a plugin's state and views may be (docs/plugin-architecture.md § Capabilities, security
  * audit M2). Both go to every viewer and into the AI prompt, so a plugin that copied game memory
@@ -36,15 +34,3 @@ export const STATE_LIMITS = {
     /** a state's views as JSON (real: 6.8 KB, the MM notebook) */
     viewsJsonChars: 64 * 1024,
 } as const;
-
-export const boundedId = () => z.string().max(STATE_LIMITS.idChars);
-export const boundedText = () => z.string().max(STATE_LIMITS.textChars);
-
-/** A record with bounded keys and at most `STATE_LIMITS.recordKeys` of them. */
-export function boundedRecord<T extends z.ZodTypeAny>(value: T) {
-    return z
-        .record(boundedId(), value)
-        .refine(r => Object.keys(r).length <= STATE_LIMITS.recordKeys, {
-            message: `more than ${STATE_LIMITS.recordKeys} keys`,
-        });
-}

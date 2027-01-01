@@ -3,7 +3,7 @@ import { FEATURE_LIST, type FeatureValue } from './support-features.js';
 import { COUNTED_FROM_PACK } from './full-count/counted-ids.js';
 import { findFullFeature } from './full-list/full-list.js';
 import type { FeatureEntryRecord } from './support-features-schema.js';
-import type { SupportFile } from './support-file.js';
+import type { SupportFile } from './support-file-schema.js';
 import type { Proof } from './support-proof-schema.js';
 import { pictureProblem, playerTextProblem } from './support-text.js';
 

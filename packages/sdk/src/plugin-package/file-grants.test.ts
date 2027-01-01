@@ -7,7 +7,7 @@ import {
     pluginFileGrants,
     unacceptedGrants,
 } from './file-grants.js';
-import { PluginManifestSchema } from './manifest.js';
+import { PluginManifestSchema } from './manifest-schema.js';
 
 const sha = '0'.repeat(64);
 

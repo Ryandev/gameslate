@@ -1,15 +1,16 @@
-import { z } from 'zod';
-import type { Catalogue, CatalogueChip } from './catalogue/catalogue.js';
-import type { CatalogueMission, MissionSection } from './catalogue/missions.js';
+import type { Catalogue, CatalogueChip } from './catalogue/catalogue-schema.js';
+import type { CatalogueMission, MissionSection } from './catalogue/missions-schema.js';
 import type { Condition, ConditionResult, EvaluationContext } from './condition.js';
 import { evaluate } from './condition.js';
-import type { ReferenceEntry, Walkthrough } from './guide.js';
+import type { ReferenceEntry, Walkthrough } from './guide-schema.js';
 import { getReferenceEntryStatus } from './guide.js';
-import type { LocationMeta, MapLayer } from './registry.js';
-import { getMissionReach, type MissionReach } from './status.js';
-import type { GameState } from './types.js';
+import type { LocationMeta, MapLayer } from './registry-schema.js';
+import { getMissionReach } from './status.js';
+import type { MissionReach } from './status.js';
+import type { GameState } from './types-schema.js';
 import { chapterThere } from './walkthrough-now.js';
 import { walkthroughReach } from './walkthrough-reach.js';
+import type { SpoilerLevel } from './spoilers-schema.js';
 
 /*
  * How much of a game the app draws before the player has seen it (docs/specs/spoilers.md, design
@@ -19,8 +20,6 @@ import { walkthroughReach } from './walkthrough-reach.js';
  */
 
 export const SPOILER_LEVELS = ['found', 'left', 'all'] as const;
-export const SpoilerLevelSchema = z.enum(SPOILER_LEVELS);
-export type SpoilerLevel = z.infer<typeof SpoilerLevelSchema>;
 
 /** The dropdown's words, in its order (SPOILERS-01). */
 export const SPOILER_LEVEL_LABELS: Record<SpoilerLevel, string> = {

@@ -20,7 +20,7 @@ import { openSettingsHome } from './ui-check-nav.mjs';
 import {
     UninstallPostResponseSchema,
     UninstallResponseSchema,
-} from '../packages/sdk/src/uninstall.ts';
+} from '../packages/sdk/src/uninstall-schema.ts';
 
 /* where ui-check-demo.mjs keeps its screenshots */
 const OUT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../.harness');

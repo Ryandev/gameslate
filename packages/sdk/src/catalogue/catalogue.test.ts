@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalogue } from './catalogue.js';
-import { CatalogueSchema, catalogueFlagRefs, checkCatalogue } from './catalogue.js';
+import type { Catalogue } from './catalogue-schema.js';
+import { catalogueFlagRefs } from './catalogue.js';
+import { CatalogueSchema, checkCatalogue } from './catalogue-schema.js';
 
 const valid: Catalogue = {
     items: [

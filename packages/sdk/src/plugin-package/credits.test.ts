@@ -8,10 +8,10 @@ import {
     creditHost,
     creditUrlProblem,
     plainTextProblem,
-    PluginCreditSchema,
 } from './credits.js';
-import { PluginManifestSchema } from './manifest.js';
-import { PluginViewSchema } from './plugins-api.js';
+import { PluginCreditSchema } from './credits-schema.js';
+import { PluginManifestSchema } from './manifest-schema.js';
+import { PluginViewSchema } from './plugins-api-schema.js';
 
 /* #32 and its security review (2026-12-14): every field is the plugin author's, so hostile */
 

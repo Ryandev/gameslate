@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { strokesAtEveryHeight } from './floorplan-strokes.js';
-import type { FloorplanDrawingOutput, FloorplanLayer } from './assets.js';
+import type { FloorplanDrawingOutput } from './assets.js';
+import type { FloorplanLayer } from './assets-schema.js';
 
 const heights = { data: new Uint8Array(0), reach: 900 };
 const stroked = (stroke: string, extra: Partial<FloorplanLayer> = {}): FloorplanLayer => ({

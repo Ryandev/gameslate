@@ -5,14 +5,15 @@ import type { GamePack } from '../pack/pack.js';
 import { pinCellProblems } from '../map/cells.js';
 import { declaredPinCategories, undeclaredPinCategories } from '../map/pin-categories.js';
 import { conditionReferenceProblems } from '../catalogue/catalogue.js';
-import { HINT_WHEN_SDK, type PluginManifest } from '../plugin-package/manifest.js';
-import { compareVersions } from '../plugin-package/permissions.js';
+import { HINT_WHEN_SDK } from '../plugin-package/manifest.js';
+import { type PluginManifest } from '../plugin-package/manifest-schema.js';
+import { compareVersions } from '../plugin-package/permissions-schema.js';
 import {
     GameManifestSchema,
     HintGraphSchema,
     type GameManifest,
     type HintGraph,
-} from '../registry.js';
+} from '../registry-schema.js';
 
 /*
  * A plugin's registry data: the committed, simplified map data for its games, served by the core

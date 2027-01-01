@@ -1,5 +1,5 @@
 import { guardNotNull } from '../guard.js';
-import type { PluginManifest } from './manifest.js';
+import type { PluginManifest } from './manifest-schema.js';
 
 /**
  * The file that runs for a game, with the hash the manifest pins for it (GAMECODE-02). Every check

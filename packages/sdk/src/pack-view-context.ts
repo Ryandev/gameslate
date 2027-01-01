@@ -1,6 +1,7 @@
-import type { Catalogue } from './catalogue/catalogue.js';
+import type { Catalogue } from './catalogue/catalogue-schema.js';
 import { guard } from './guard.js';
-import type { LocationNames, MissionLabels } from './mission-labels.js';
+import type { LocationNames } from './mission-labels.js';
+import type { MissionLabels } from './mission-labels-schema.js';
 
 /*
  * What a mission's labels do to a catalogue, and the context a pack's code gets (`mission-labels.ts`

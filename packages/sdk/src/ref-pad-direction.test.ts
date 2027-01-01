@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ReferenceEntrySchema, ReferenceSectionSchema } from './guide.js';
+import { ReferenceEntrySchema, ReferenceSectionSchema } from './guide-schema.js';
 import { padProblems, padUses } from './ref-pad.js';
 
 const entry = (rows: object[]) => ReferenceEntrySchema.parse({ id: 'e', title: 'T', rows });

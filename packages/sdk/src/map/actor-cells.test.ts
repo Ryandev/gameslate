@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { actorsInDrawnCells, stateWithDrawnActors, unnamedActorCells } from './actor-cells.js';
-import { EnemyActorSchema, type EnemyActor, type PlacedActor, type GameState } from '../types.js';
+import { type PlacedActor } from '../types.js';
+import { EnemyActorSchema, type EnemyActor, type GameState } from '../types-schema.js';
 
 const base: GameState = {
     phase: 'in_stage',

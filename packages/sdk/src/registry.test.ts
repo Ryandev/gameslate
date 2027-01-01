@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import type { GameManifest, LocalManifest, ObjectiveMeta } from './registry.js';
+import type { GameManifest, LocalManifest, ObjectiveMeta } from './registry-schema.js';
 import { getObjectiveStatus } from './logic.js';
 import {
     effectiveLandmarkKind,
+    mergeLocalAssets,
+    mergeLocalManifest,
+    resolveLayerSvgUrl,
+} from './registry.js';
+import {
     LandmarkSchema,
     GameManifestSchema,
     HintGraphSchema,
     usesRetiredPinFields,
     LocalManifestSchema,
-    mergeLocalAssets,
-    mergeLocalManifest,
-    resolveLayerSvgUrl,
-} from './registry.js';
-import type { GameState } from './types.js';
+} from './registry-schema.js';
+import type { GameState } from './types-schema.js';
 
 const layer = {
     id: 'e1m1',

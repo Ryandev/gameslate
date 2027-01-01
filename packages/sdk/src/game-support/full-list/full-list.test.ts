@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FEATURE_IDS, FEATURE_LIST, type FeatureValue } from '../support-features.js';
-import { parseSupportFile, supportScore } from '../support-file.js';
+import { supportScore } from '../support-file.js';
+import { parseSupportFile } from '../support-file-schema.js';
 import { renderGameSupportBlock } from '../support-render.js';
 import { supportStars } from '../support-stars.js';
 import { playerTextProblem } from '../support-text.js';

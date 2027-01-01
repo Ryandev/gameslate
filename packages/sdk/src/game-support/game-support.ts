@@ -1,16 +1,16 @@
-import { z } from 'zod';
 import { checkLimitationsSection } from './limitations.js';
-import { parseSupportYaml } from './yaml.js';
-import { supportShape } from './support-shape.js';
 import { markdownText } from './support-text.js';
-import type { GameCapability } from '../types.js';
+import type { GameCapability } from '../types-schema.js';
 import type { GamePack } from '../pack/pack.js';
 import { checkIconsAgainstCode } from './icons.js';
 import { pinRuleMatchesAt } from '../map/pins.js';
-import { effectiveLandmarkKind, type GameManifest, type MapLandmark } from '../registry.js';
+import { effectiveLandmarkKind } from '../registry.js';
+import type { GameManifest, MapLandmark } from '../registry-schema.js';
 import { guard } from '../guard.js';
-import { countedMarks, type CountedMarks } from './support-counted.js';
+import { countedMarks } from './support-counted.js';
+import type { CountedMarks } from './support-counted.js';
 import { reachableListIds } from '../counter-opens.js';
+import type { GameSupport } from './game-support-schema.js';
 
 /*
  * Per-game README support specification: YAML frontmatter + required Markdown sections, validated
@@ -29,11 +29,7 @@ export const REQUIRED_SUPPORT_HEADINGS = [
     '## Verification',
 ] as const;
 
-export { SupportBuildSchema } from './support-shape.js';
-
-/* the README YAML's shape: each feature a plain true or false (support.json says it in three words) */
-export const GameSupportSchema = supportShape(z.boolean());
-export type GameSupport = z.infer<typeof GameSupportSchema>;
+export { SupportBuildSchema } from './support-shape-schema.js';
 
 /** The five required sections in order and the Limitations rules: what a game's README body
  * must hold, whether its record is the YAML above it or a support.json beside it. */
@@ -53,24 +49,6 @@ export function checkSupportBody(body: string): string[] {
     }
     checkLimitationsSection(body, problems);
     return problems;
-}
-
-/** Parses a per-game `<game>/README.md` into its validated `GameSupport` spec and checks required headings. */
-export function parseGameSupportReadme(markdown: string): {
-    support: GameSupport;
-    body: string;
-    problems: string[];
-} {
-    const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(markdown);
-    guard(match, 'missing YAML frontmatter ("--- ... ---") at start of README.md');
-    const [, yamlBlock = '', body = ''] = match;
-    const value = parseSupportYaml(yamlBlock);
-    const parsed = GameSupportSchema.safeParse(value);
-    if (!parsed.success) {
-        const issues = parsed.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; ');
-        throw new Error(`invalid support frontmatter: ${issues}`);
-    }
-    return { support: parsed.data, body, problems: checkSupportBody(body) };
 }
 
 export interface SupportCodeContext {

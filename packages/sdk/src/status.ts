@@ -1,20 +1,20 @@
+import type { CounterRole } from './catalogue/catalogue.js';
+import type { CatalogueMission } from './catalogue/missions-schema.js';
 import type {
     Catalogue,
     CatalogueCounter,
     CatalogueItem,
     CatalogueLayout,
-    CounterRole,
     CounterRowCell,
-    CatalogueMission,
     CollectibleEntry,
-} from './catalogue/catalogue.js';
-import type { ReferenceEntry } from './guide.js';
+} from './catalogue/catalogue-schema.js';
+import type { ReferenceEntry } from './guide-schema.js';
 import type { Condition, ConditionResult, EvaluationContext } from './condition.js';
 import { evaluate, readCounter } from './condition.js';
 import type { ObjectiveView } from './logic.js';
 import { getObjectiveStatus } from './logic.js';
-import type { ObjectiveMeta } from './registry.js';
-import type { GameState } from './types.js';
+import type { ObjectiveMeta } from './registry-schema.js';
+import type { GameState } from './types-schema.js';
 import { guard } from './guard.js';
 
 /*

@@ -1,10 +1,11 @@
 import { evaluate } from '../condition.js';
-import type { GameManifest, MapLayer } from '../registry.js';
-import { spoilerView, type SpoilerLevel, type SpoilerView } from '../spoilers.js';
-import type { CollectibleEntry } from '../catalogue/catalogue.js';
+import type { GameManifest, MapLayer } from '../registry-schema.js';
+import { spoilerView, type SpoilerView } from '../spoilers.js';
+import { type SpoilerLevel } from '../spoilers-schema.js';
+import type { CollectibleEntry } from '../catalogue/catalogue-schema.js';
 import type { CollectibleStatus } from '../status.js';
-import type { NavGraph } from '../navigation.js';
-import type { GameState } from '../types.js';
+import type { NavGraph } from '../navigation-schema.js';
+import type { GameState } from '../types-schema.js';
 
 /*
  * MAP-19: which cells of a map layer's drawing the spoiler level draws. A cell its layer's

@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import type { Catalogue } from '../catalogue/catalogue.js';
+import type { Catalogue } from '../catalogue/catalogue-schema.js';
 import { resolveNamedConditions } from '../catalogue/resolve-named-conditions.js';
 import { conditionSites, type Site } from '../catalogue/sites.js';
-import { ConditionSchema, evaluate, type Condition } from '../condition.js';
+import { evaluate, type Condition } from '../condition.js';
+import { ConditionSchema } from '../condition-schema.js';
 import { REVEAL_ONLY_PREFIX } from '../ref-gates.js';
-import type { GameState } from '../types.js';
+import type { GameState } from '../types-schema.js';
 
 /*
  * For a plugin's own tests, never its `live.ts`: what the pack's conditions ask that the reader's

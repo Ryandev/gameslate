@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FEATURE_LIST, type FeatureValue } from './support-features.js';
-import { parseSupportFile } from './support-file.js';
+import { parseSupportFile } from './support-file-schema.js';
 import { applyProofs, markWithProof, type ProofChecks, type TestLookup } from './support-proof.js';
 import type { Proof } from './support-proof-schema.js';
 import { supportStars } from './support-stars.js';

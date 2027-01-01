@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { SupportFile } from '../game-support/support-file.js';
+import type { SupportFile } from '../game-support/support-file-schema.js';
 import { NOT_IN_GAME } from '../game-support/full-list/not-in-game.js';
 import { sampleFile } from '../game-support/testing/sample-file.js';
 import { readBuiltGame } from './built-game.js';

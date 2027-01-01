@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GamePack } from '../pack/pack.js';
-import type { ReferenceEntry } from '../guide.js';
+import type { ReferenceEntry } from '../guide-schema.js';
 import { SAMPLE_PACK } from './testing/sample-game.js';
 import { countedMarks, type CountedMarks } from './support-counted.js';
 

@@ -17,7 +17,16 @@ export interface BuildPluginOptions {
         dir: string,
         manifest: BuiltManifest,
     ) => Promise<Record<string, { sources: unknown[]; pinCategories: unknown[] }>>;
+    /** called with one line for each live file: whether zod is in it, and which import brought it */
+    report?: (line: string) => void;
 }
+
+/** For tests: `{ bytes, line }`, how much of an esbuild result's output is zod and the build's line
+ * about it. `entry` is the metafile name of the generated entry module. */
+export function zodReport(
+    metafile: unknown,
+    options: { label: string; entry: string },
+): { bytes: number; line: string };
 
 /** The built manifest (id, version, code hashes, …). */
 export interface BuiltManifest {

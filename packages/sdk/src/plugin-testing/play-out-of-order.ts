@@ -1,7 +1,8 @@
-import type { Catalogue } from '../catalogue/catalogue.js';
+import type { Catalogue } from '../catalogue/catalogue-schema.js';
 import type { Condition } from '../condition.js';
 import { guard, guardNotNull } from '../guard.js';
-import { getStepStatus, type Walkthrough } from '../guide.js';
+import { getStepStatus } from '../guide.js';
+import { type Walkthrough } from '../guide-schema.js';
 import { findNextStep } from '../next-step.js';
 import { createEvaluationContext } from '../status.js';
 import { walkthroughNow, type PlacedStep } from '../walkthrough-now.js';

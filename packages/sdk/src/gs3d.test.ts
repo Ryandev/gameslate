@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isValidAssetOutput } from './assets.js';
+import { isValidAssetOutput } from './assets-schema.js';
 import {
     GS3D_VERTEX_BYTES,
     indexMesh,

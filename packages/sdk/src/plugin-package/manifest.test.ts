@@ -14,11 +14,11 @@ import {
     SHA1S_SDK,
     MAPS_SINCE_SDK,
     MIN_SDK_FLOOR,
-    PluginManifestSchema,
 } from './manifest.js';
+import { PluginManifestSchema } from './manifest-schema.js';
 import { DISC_REGION_SDK } from './disc-regions.js';
 import { SDK_VERSION } from './min-sdk.js';
-import { compareVersions } from './permissions.js';
+import { compareVersions } from './permissions-schema.js';
 import { homeFolderProblem } from '../game-folders.js';
 
 /* Review fix: a sandboxed plugin can read every file in a folder it offers and show it in what it

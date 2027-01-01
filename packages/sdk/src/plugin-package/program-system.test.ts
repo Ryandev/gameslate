@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { programSystem, programSystems, worksWhere } from './program-system.js';
+import { programSystem, programSystems } from './program-system.js';
+import { worksWhere } from './program-system-schema.js';
 
 describe('programSystem', () => {
     it.each([

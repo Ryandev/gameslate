@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { findMapPointToWorld, mapPointToWorld, worldToMapPoint } from '../logic.js';
-import { MapLayerSchema, type MapLayer } from '../registry.js';
+import { MapLayerSchema, type MapLayer } from '../registry-schema.js';
 import {
     findCameraGroundPoint,
     findCameraHeadingDeg,

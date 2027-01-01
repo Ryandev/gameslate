@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { GameBuildSchema } from './plugin-package/manifest.js';
-import { ServerWsMessageSchema } from './types.js';
-import { BuildVersionSchema, UnsupportedVersionSchema } from './unsupported-version.js';
+import { GameBuildSchema } from './plugin-package/manifest-schema.js';
+import { ServerWsMessageSchema } from './types-schema.js';
+import { BuildVersionSchema, UnsupportedVersionSchema } from './unsupported-version-schema.js';
 
 const notice = { game: 'Game', works: ['9.1.2'], supportUrl: null, buildId: 'abc' };
 

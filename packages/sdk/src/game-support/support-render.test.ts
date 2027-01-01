@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { GameSupportSchema, renderSupportTable } from './game-support.js';
-import {
-    fileFromSupport,
-    parseSupportFile,
-    supportFromFile,
-    type SupportFile,
-} from './support-file.js';
+import { renderSupportTable } from './game-support.js';
+import { GameSupportSchema } from './game-support-schema.js';
+import { supportFromFile } from './support-file.js';
+import { fileFromSupport, parseSupportFile, type SupportFile } from './support-file-schema.js';
 import {
     GAME_SUPPORT_END,
     GAME_SUPPORT_START,

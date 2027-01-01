@@ -1,14 +1,8 @@
-import { z } from 'zod';
-import {
-    ConditionSchema,
-    evaluate,
-    PackConditionSchema,
-    type Condition,
-    type EvaluationContext,
-} from './condition.js';
+import { evaluate } from './condition.js';
+import type { Condition, EvaluationContext } from './condition.js';
 import type { KnownGoalPins } from './map/goal-pins.js';
-import { boundedId, STATE_LIMITS } from './state/state-limits.js';
-import type { GameState } from './types.js';
+import type { GameState } from './types-schema.js';
+import type { RowPin } from './row-pins-schema.js';
 
 /*
  * Where a row's next part is (MISSIONS-55, ITEMS-91): a list of map pins tried in order, the first
@@ -16,41 +10,7 @@ import type { GameState } from './types.js';
  * item's card at the one still to take. A pin is named as a walkthrough step names it.
  */
 
-const MAX_ROW_PINS = 40;
-
-export const RowPinsSchema = z
-    .array(
-        z
-            .object({
-                /** absent: for when every one before it reads unmet, so it ends the list */
-                when: PackConditionSchema.optional(),
-                pinId: z.string().min(1),
-                locationId: z.string().min(1),
-            })
-            .strict(),
-    )
-    .min(1)
-    .max(MAX_ROW_PINS);
-
-/** `RowPinsSchema` with a view's bounds: a pack's views come from its sandboxed code, after its
- * catalogue's names are resolved, so a `when` here holds no `{ ref }`. */
-export const ViewRowPinsSchema = z
-    .array(
-        z
-            .object({
-                when: ConditionSchema.refine(
-                    c => JSON.stringify(c).length <= STATE_LIMITS.textChars,
-                    { message: `more than ${STATE_LIMITS.textChars} characters of condition` },
-                ).optional(),
-                pinId: boundedId().min(1),
-                locationId: boundedId().min(1),
-            })
-            .strict(),
-    )
-    .min(1)
-    .max(MAX_ROW_PINS);
-
-export type RowPin = z.infer<typeof RowPinsSchema>[number];
+export const MAX_ROW_PINS = 40;
 
 /**
  * The pin to show now: the first whose `when` is met. One with no `when` stands for "none of those

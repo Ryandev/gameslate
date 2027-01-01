@@ -9,6 +9,9 @@ import { findUnboundedCalls } from './spread-limit.mjs';
 import { findTypeAssertions } from './type-assertions.mjs';
 import { renderLicences } from './third-party-licences.mjs';
 import { zipFolder } from './zip.mjs';
+import { zodReport } from './zod-report.mjs';
+
+export { zodReport } from './zod-report.mjs';
 
 export { runInSandbox } from './run-in-sandbox.mjs';
 export { zipEntries } from './zip.mjs';
@@ -106,7 +109,7 @@ const contributorsOf = (srcDir, result) =>
 
 /* Bundles `contents`, a script in `srcDir`, as the sandbox takes it: into `outfile`, or with none only
  * to see that it would. The modules it read, and a report on each source check that failed. */
-async function bundleForSandbox({ srcDir, contents, outfile, alias, live = false }) {
+async function bundleForSandbox({ srcDir, contents, outfile, alias, live = false, label = '' }) {
     const result = await esbuild.build({
         absWorkingDir: srcDir,
         stdin: {
@@ -136,24 +139,28 @@ async function bundleForSandbox({ srcDir, contents, outfile, alias, live = false
     const reports = finds
         .map(find => find(contributors, path.dirname(srcDir)))
         .filter(report => report !== undefined);
-    return { inputs: inputsOf(srcDir, result), reports };
+    const zod = live ? zodReport(result.metafile, { label, entry: SANDBOX_ENTRY }).line : undefined;
+    return { inputs: inputsOf(srcDir, result), reports, zod };
 }
 
 /* a sandbox script: `entry`'s default export handed to the sdk's `expose` function */
-async function buildSandboxed({ srcDir, entry, expose, outfile, alias }) {
+async function buildSandboxed({ srcDir, entry, expose, outfile, alias, report }) {
     const contents = [
         `import plugin from './${entry}';`,
         `import { ${expose} } from '@mabelguide/sdk/plugin';`,
         `${expose}(plugin);`,
     ];
-    const { inputs, reports } = await bundleForSandbox({
+    const { inputs, reports, zod } = await bundleForSandbox({
         srcDir,
         contents,
         outfile,
         alias,
         live: expose === 'exposeToHost',
+        label: path.basename(outfile),
     });
     if (reports.length) throw new Error(reports.join('\n'));
+    /* no `report` given: the build says nothing */
+    if (zod !== undefined) report?.(zod);
     return inputs;
 }
 
@@ -223,7 +230,8 @@ function copyWasm(srcDir, outDir, manifest) {
 /**
  * Builds `srcDir` into `outDir` (replaced). `testedWith`: the core versions it was tested with.
  * `alias`: esbuild aliases for the sandbox builds (a monorepo pointing at sources). Returns the
- * built manifest.
+ * built manifest. `report`: called with one line for each live file, saying whether zod is in it and
+ * which import brought it (TEMPLATE-34); it does nothing by default.
  */
 export async function buildPlugin({
     srcDir,
@@ -232,6 +240,7 @@ export async function buildPlugin({
     alias = {},
     release,
     describeGames = defaultDescribeGames,
+    report,
 }) {
     if (fs.existsSync(path.join(srcDir, 'extract.ts')))
         throw new Error(
@@ -251,7 +260,7 @@ export async function buildPlugin({
     const bundled = [];
     let built;
     if (byGame) {
-        const games = await buildGames({ srcDir, outDir, manifest, alias });
+        const games = await buildGames({ srcDir, outDir, manifest, alias, report });
         bundled.push(...games.bundled);
         built = { ...manifest, testedWith, games: games.games };
         delete built.code;
@@ -264,6 +273,7 @@ export async function buildPlugin({
                 expose: 'exposeToHost',
                 outfile: live,
                 alias,
+                report,
             })),
         );
         built = { ...manifest, testedWith, code: { file: LIVE_FILE, sha256: hashOf(live) } };
@@ -280,6 +290,7 @@ export async function buildPlugin({
                 expose: 'exposeAssetsToHost',
                 outfile: out,
                 alias,
+                report,
             })),
         );
         built.assets = { file: ASSETS_FILE, sha256: hashOf(out) };
@@ -305,7 +316,7 @@ export async function buildPlugin({
 /* The games a plugin by game lists, each with a file of its own: one bundle per `live/<id>.ts`,
  * nothing shared between the files, since every game runs in a sandbox of its own (GAMECODE-31).
  * Each game's manifest entry gets its file and hash; the facts come once the files are there. */
-async function buildGames({ srcDir, outDir, manifest, alias }) {
+async function buildGames({ srcDir, outDir, manifest, alias, report }) {
     const dir = path.join(srcDir, LIVE_GAMES_DIR);
     const files = fs
         .readdirSync(dir, { withFileTypes: true })
@@ -332,6 +343,7 @@ async function buildGames({ srcDir, outDir, manifest, alias }) {
                 expose: 'exposeToHost',
                 outfile,
                 alias,
+                report,
             })),
         );
         games.push({

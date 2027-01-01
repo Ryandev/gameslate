@@ -1,5 +1,5 @@
-import type { Catalogue } from '../../catalogue/catalogue.js';
-import type { MapLandmark, MapLayer } from '../../registry.js';
+import type { Catalogue } from '../../catalogue/catalogue-schema.js';
+import type { MapLandmark, MapLayer } from '../../registry-schema.js';
 import type { BuiltGame } from '../full-count/count-input.js';
 import { SAMPLE_PACK } from './sample-game.js';
 

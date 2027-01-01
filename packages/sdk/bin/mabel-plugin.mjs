@@ -171,6 +171,7 @@ if (command === 'overlap' && dir && positionals.length > 2) {
         outDir: path.resolve(values.out),
         testedWith: values['tested-with'] ?? [],
         release: values.release ? path.resolve(values.release) : undefined,
+        report: line => console.log(line),
     });
     console.log(`built ${built.id} ${built.version} -> ${values.out}`);
     if (values.release) console.log(`release (zip, .sha256, manifest.json) -> ${values.release}`);

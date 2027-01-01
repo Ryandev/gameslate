@@ -1,10 +1,5 @@
-import {
-    GameStateSchema,
-    isPlaced,
-    OptionalStateFieldSchema,
-    type GameState,
-    type OptionalStateField,
-} from '../types.js';
+import { isPlaced } from '../types.js';
+import type { GameState, OptionalStateField } from '../types-schema.js';
 
 /*
  * What changed between two samples of the same game in the same location, as the patch sent to
@@ -20,7 +15,7 @@ const ACTOR_EPSILON = 0.6;
  * Fields compared below rather than by value. Everything else in GameState is compared by value and
  * is discrete, so a field added to the schema is patched without touching this file.
  */
-const COMPARED_SEPARATELY = new Set<keyof GameState>([
+export const COMPARED_SEPARATELY = new Set<keyof GameState>([
     /* a new location sends state:full */
     'locationId',
     /* `asOf` changes every sample; it describes the sample, not the game */
@@ -32,7 +27,6 @@ const COMPARED_SEPARATELY = new Set<keyof GameState>([
     /* changes continuously (MM clock), so it is a live frame, not a discrete one */
     'counters',
 ]);
-const DISCRETE_FIELDS = GameStateSchema.keyof().options.filter(k => !COMPARED_SEPARATELY.has(k));
 
 export interface StateDiff {
     patch: Partial<GameState>;
@@ -47,13 +41,18 @@ export interface StateDiff {
     live: boolean;
 }
 
-const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+export const sameValue = (a: unknown, b: unknown): boolean =>
+    JSON.stringify(a) === JSON.stringify(b);
 
-function setField<K extends keyof GameState>(patch: Partial<GameState>, k: K, v: GameState[K]) {
+export function setField<K extends keyof GameState>(
+    patch: Partial<GameState>,
+    k: K,
+    v: GameState[K],
+) {
     patch[k] = v;
 }
 
-function positionMoved(a: GameState['position'], b: GameState['position']): boolean {
+export function positionMoved(a: GameState['position'], b: GameState['position']): boolean {
     if (a === null || b === null) return a !== b;
     const raw = Math.abs(b.headingDeg - a.headingDeg) % 360;
     const turned = raw > 180 ? 360 - raw : raw;
@@ -88,7 +87,7 @@ function headingTurned(a: number | undefined, b: number | undefined): boolean {
 }
 
 /** 'changed' when actors appear, leave or swap rooms or cells; 'moved' when they only walk about. */
-function actorChange(a: Actors, b: Actors): ActorChange {
+export function actorChange(a: Actors, b: Actors): ActorChange {
     if (a === undefined || b === undefined) return a === b ? 'none' : 'changed';
     if (a.length !== b.length) return 'changed';
     let moved = false;
@@ -125,7 +124,7 @@ function partnerMoved(a: PartnerPosition, b: PartnerPosition): boolean {
 }
 
 /** 'changed' when a partner joins, leaves or changes place; 'moved' when they only walk about. */
-function partnerChange(a: Partners, b: Partners): ActorChange {
+export function partnerChange(a: Partners, b: Partners): ActorChange {
     if (a === undefined || b === undefined) return a === b ? 'none' : 'changed';
     if (a.length !== b.length) return 'changed';
     let moved = false;
@@ -137,44 +136,4 @@ function partnerChange(a: Partners, b: Partners): ActorChange {
         } else if (partnerMoved(x.position, y.position)) moved = true;
     }
     return moved ? 'moved' : 'none';
-}
-
-export function diffGameState(prev: GameState, next: GameState): StateDiff {
-    const patch: Partial<GameState> = {};
-    let discrete = false;
-    let live = false;
-    for (const k of DISCRETE_FIELDS) {
-        if (sameValue(prev[k], next[k])) continue;
-        setField(patch, k, next[k]);
-        discrete = true;
-    }
-    if (!sameValue(prev.counters, next.counters)) {
-        patch.counters = next.counters;
-        live = true;
-    }
-    if (positionMoved(prev.position, next.position)) {
-        patch.position = next.position;
-        live = true;
-    }
-    for (const k of ['enemies', 'npcs'] as const) {
-        const change = actorChange(prev[k], next[k]);
-        if (change === 'none') continue;
-        if (k === 'enemies') patch.enemies = next.enemies;
-        else patch.npcs = next.npcs;
-        if (change === 'changed') discrete = true;
-        else live = true;
-    }
-    const partners = partnerChange(prev.partners, next.partners);
-    if (partners !== 'none') {
-        patch.partners = next.partners;
-        if (partners === 'changed') discrete = true;
-        else live = true;
-    }
-    const removed = OptionalStateFieldSchema.options.filter(
-        k => prev[k] !== undefined && next[k] === undefined,
-    );
-    for (const k of removed) delete patch[k];
-    /* a pack stopping to report a field is a fact, not a sample to drop under backpressure */
-    if (removed.length > 0) discrete = true;
-    return { patch, removed, discrete, live };
 }

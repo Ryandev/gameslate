@@ -8,9 +8,9 @@ import {
     pinCellProblems,
     type MapCellRow,
 } from './cells.js';
-import type { GameManifest } from '../registry.js';
-import type { SpoilerLevel } from '../spoilers.js';
-import type { GameState } from '../types.js';
+import type { GameManifest } from '../registry-schema.js';
+import type { SpoilerLevel } from '../spoilers-schema.js';
+import type { GameState } from '../types-schema.js';
 
 const unread: GameState = {
     phase: 'in_stage',

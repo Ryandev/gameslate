@@ -1,5 +1,5 @@
 import { guard } from '../guard.js';
-import type { SandboxInputFile, SandboxMemoryInfo } from '../sandbox-protocol.js';
+import type { SandboxInputFile, SandboxMemoryInfo } from '../sandbox-protocol-schema.js';
 import { readDigits, readList, readOffset, readRecord, readText } from './wire-read.js';
 
 /* `SandboxMemoryInfoSchema` and `SandboxInputFilesSchema` (sandbox-protocol.ts) without zod

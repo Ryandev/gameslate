@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { fuzzParameters } from '../testing/fuzz-settings.js';
-import { PluginManifestSchema } from './manifest.js';
+import { PluginManifestSchema } from './manifest-schema.js';
 
 /*
  * Property tests of the plugin manifest, which a plugin's author and any URL a player adds

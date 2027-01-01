@@ -1,4 +1,4 @@
-import type { Catalogue } from './catalogue.js';
+import type { Catalogue } from './catalogue-schema.js';
 import type { Condition } from '../condition.js';
 import { collectReferences } from '../condition.js';
 import { guideConditionSites, guideSections } from '../guide.js';

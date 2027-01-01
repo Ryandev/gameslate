@@ -4,8 +4,8 @@ import {
     type ConditionResult,
     type EvaluationContext,
 } from './condition.js';
-import type { Walkthrough, WalkthroughChapter, WalkthroughStep } from './guide.js';
-import type { GameState } from './types.js';
+import type { Walkthrough, WalkthroughChapter, WalkthroughStep } from './guide-schema.js';
+import type { GameState } from './types-schema.js';
 
 /*
  * Which chapters and steps of a walkthrough are there now (MISSIONS-67 to 70): a game with several

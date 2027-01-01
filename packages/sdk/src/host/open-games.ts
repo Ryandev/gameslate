@@ -1,5 +1,5 @@
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import type { PluginManifest } from '../plugin-package/manifest.js';
+import type { PluginManifest } from '../plugin-package/manifest-schema.js';
 import { openGame, type OpenedGame, type OpenGameOptions } from './open-game.js';
 import { liveFileFor } from '../plugin-package/live-file.js';
 import { monotonicMs, PluginFault, SwitchedOffError } from './quickjs-guest-core.js';

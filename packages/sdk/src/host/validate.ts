@@ -1,6 +1,7 @@
-import type { PackData } from '../pack/pack.js';
-import { MABEL_IMPORT_SDK, type PluginManifest } from '../plugin-package/manifest.js';
-import { compareVersions } from '../plugin-package/permissions.js';
+import type { PackData } from '../pack/pack-schema.js';
+import { MABEL_IMPORT_SDK } from '../plugin-package/manifest.js';
+import { type PluginManifest } from '../plugin-package/manifest-schema.js';
+import { compareVersions } from '../plugin-package/permissions-schema.js';
 import { programSystems } from '../plugin-package/program-system.js';
 import type { GamePlugin } from '../plugin/contract.js';
 import { repeatedCountWarnings } from '../count-repeats.js';

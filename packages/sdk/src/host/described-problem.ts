@@ -1,5 +1,5 @@
-import type { PluginManifest } from '../plugin-package/manifest.js';
-import { PluginFactsSchema, type SandboxDescription } from '../sandbox-protocol.js';
+import type { PluginManifest } from '../plugin-package/manifest-schema.js';
+import { PluginFactsSchema, type SandboxDescription } from '../sandbox-protocol-schema.js';
 
 /* Why a plugin's description of itself is refused, or null: what its code says against what its
  * manifest declares, then its facts against their limits (GAMECODE-05). A refusal is a sentence in

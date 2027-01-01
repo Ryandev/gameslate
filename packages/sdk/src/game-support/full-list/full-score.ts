@@ -1,5 +1,5 @@
 import { scorePercent } from '../support-stars.js';
-import type { SupportFile } from '../support-file.js';
+import type { SupportFile } from '../support-file-schema.js';
 import { FULL_FEATURE_LIST, scoredWith } from './full-list.js';
 
 /**

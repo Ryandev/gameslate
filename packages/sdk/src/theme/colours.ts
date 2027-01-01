@@ -1,5 +1,6 @@
 /* eslint-disable mabel/no-manual-guard -- tools/ui-check-bar.mjs loads this file with Node alone, which can't resolve the sdk index (code-quality.md, "Guards") */
-import type { PackTheme, ThemeColour } from './theme.js';
+import type { ThemeColour } from './theme.js';
+import type { PackTheme } from './theme-schema.js';
 
 /*
  * Measuring a pack's theme as the app draws it (docs/game-skins.md in the core, the UI checklist):

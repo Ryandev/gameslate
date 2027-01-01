@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PackTheme } from './theme.js';
+import type { PackTheme } from './theme-schema.js';
 import {
     cielab,
     contrast,

@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { guard } from '../guard.js';
-import { parseGameSupportReadme } from '../game-support/game-support.js';
-import { fileFromSupport, formatSupportJson, unfilledNotes } from '../game-support/support-file.js';
+import { parseGameSupportReadme } from '../game-support/game-support-schema.js';
+import { formatSupportJson, unfilledNotes } from '../game-support/support-file.js';
+import { fileFromSupport } from '../game-support/support-file-schema.js';
 import { insertGameSupportBlock, splitSupportFrontmatter } from '../game-support/support-render.js';
 
 /*

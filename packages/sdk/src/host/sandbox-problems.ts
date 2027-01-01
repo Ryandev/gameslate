@@ -1,5 +1,5 @@
-import { PluginIdSchema } from '../plugin-package/manifest.js';
-import { BuildIdSchema, PluginProblemSchema, type PluginProblem } from '../problems.js';
+import { PluginIdSchema } from '../plugin-package/manifest-schema.js';
+import { BuildIdSchema, PluginProblemSchema, type PluginProblem } from '../problems-schema.js';
 import type { PluginFault } from './quickjs-guest-core.js';
 
 /*

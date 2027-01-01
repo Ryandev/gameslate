@@ -1,5 +1,5 @@
-import type { Manual } from '../ref-manual.js';
-import type { PackData } from './pack.js';
+import type { Manual } from '../ref-manual-schema.js';
+import type { PackData } from './pack-schema.js';
 
 /** The game's own pictures a pack names, by where the app draws each. */
 export interface IconUse {

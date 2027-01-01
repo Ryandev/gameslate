@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalogue, PinCategory } from '../catalogue/catalogue.js';
+import type { PinCategory } from '../catalogue/pin-categories-schema.js';
+import type { Catalogue } from '../catalogue/catalogue-schema.js';
 import {
     declaredPinCategories,
     undeclaredPinCategories,
     type DeclaredPinCategories,
 } from './pin-categories.js';
-import type { GameManifest } from '../registry.js';
+import type { GameManifest } from '../registry-schema.js';
 
 const pin = (id: string, category?: string) => ({
     id,

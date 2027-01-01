@@ -7,7 +7,7 @@ import {
     type FeatureValue,
     type MapSubgroup,
 } from './support-features.js';
-import type { SupportFile } from './support-file.js';
+import type { SupportFile } from './support-file-schema.js';
 
 /*
  * A game's stars, worked out from its feature list and never typed in (the maintainer, 2026-12-26;

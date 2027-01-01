@@ -1,14 +1,13 @@
 import { countedMarksOf, type SupportCodeContext } from '../game-support/game-support.js';
+import { fightsByChanceProblems, uncheckedMarks } from '../game-support/full-count/count-full.js';
 import {
     compareWithFullCount,
     countFullList,
-    fightsByChanceProblems,
-    uncheckedMarks,
-} from '../game-support/full-count/count-full.js';
+} from '../game-support/full-count/count-full-schema.js';
 import { leftOutLines } from '../game-support/full-count/open-list.js';
 import { isHeldToFullList } from '../game-support/full-list/full-list.js';
 import { compareWithCount } from '../game-support/support-counted.js';
-import type { SupportFile } from '../game-support/support-file.js';
+import type { SupportFile } from '../game-support/support-file-schema.js';
 import { findBuiltGame } from './built-game.js';
 
 /* A game's record against its pack and its built maps (docs/specs/game-support.md, SUPPORT-51). */

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { PackDataSchema, packToData, packViewsFor, type GamePack } from './pack.js';
+import { packToData, packViewsFor, type GamePack } from './pack.js';
+import { PackDataSchema } from './pack-schema.js';
 import { noLabelsContext } from '../mission-labels.js';
-import type { GameState } from '../types.js';
+import type { GameState } from '../types-schema.js';
 
 const pack: GamePack = {
     id: 'puzzle',

@@ -1,5 +1,5 @@
-export { parseGameSupportReadme } from '../../packages/sdk/src/game-support/game-support.js';
-export { parseSupportFile } from '../../packages/sdk/src/game-support/support-file.js';
+export { parseGameSupportReadme } from '../../packages/sdk/src/game-support/game-support-schema.js';
+export { parseSupportFile } from '../../packages/sdk/src/game-support/support-file-schema.js';
 export { statesFromFlags } from '../../packages/sdk/src/game-support/support-legacy.js';
 export {
     FEATURE_LIST,

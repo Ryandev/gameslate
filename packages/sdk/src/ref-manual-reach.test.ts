@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { checkCatalogue } from './catalogue/catalogue.js';
-import { ReferenceSectionSchema } from './guide.js';
-import { ManualSchema, manualReachProblems, manualSectionRevealed } from './ref-manual.js';
+import { checkCatalogue } from './catalogue/catalogue-schema.js';
+import { ReferenceSectionSchema } from './guide-schema.js';
+import { manualReachProblems, manualSectionRevealed } from './ref-manual.js';
+import { ManualSchema } from './ref-manual-schema.js';
 import type { ManualRefs } from './ref-manual.js';
 
 const sec = (id: string) =>

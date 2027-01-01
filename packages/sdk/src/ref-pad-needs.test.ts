@@ -1,11 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { ReferenceEntry } from './guide.js';
-import {
-    guideConditionSites,
-    guideItemReferences,
-    ReferenceEntrySchema,
-    ReferenceSectionSchema,
-} from './guide.js';
+import type { ReferenceEntry } from './guide-schema.js';
+import { guideConditionSites, guideItemReferences } from './guide.js';
+import { ReferenceEntrySchema, ReferenceSectionSchema } from './guide-schema.js';
 import { buttonSummary, padProblems, padUses, SEQUENCE_WORDS } from './ref-pad.js';
 
 const row = (label: string, extra: object = {}) => ({

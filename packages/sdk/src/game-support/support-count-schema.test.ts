@@ -9,7 +9,7 @@ import {
     type CountedEntry,
     type RecordedCount,
 } from './support-count-schema.js';
-import { parseSupportFile } from './support-file.js';
+import { parseSupportFile } from './support-file-schema.js';
 import { sampleFile } from './testing/sample-file.js';
 
 /* The count a record's entry carries (docs/specs/game-support.md, SUPPORT-49). */

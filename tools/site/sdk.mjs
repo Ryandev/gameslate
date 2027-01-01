@@ -20,11 +20,11 @@ export const {
     worksWhere,
 } = await loadTs(
     [
-        `export { parseGameSupportReadme } from '${FROM}/game-support.ts';`,
-        `export { parseSupportFile } from '${FROM}/support-file.ts';`,
+        `export { parseGameSupportReadme } from '${FROM}/game-support-schema.ts';`,
+        `export { parseSupportFile } from '${FROM}/support-file-schema.ts';`,
         `export { statesFromFlags } from '${FROM}/support-legacy.ts';`,
         `export { FEATURE_LIST, GROUP_LABEL, MAP_SUBGROUPS, MAP_SUBGROUP_LABEL } from '${FROM}/support-features.ts';`,
         `export { supportGroups, supportStars } from '${FROM}/support-stars.ts';`,
-        `export { worksWhere } from './packages/sdk/src/plugin-package/program-system.ts';`,
+        `export { worksWhere } from './packages/sdk/src/plugin-package/program-system-schema.ts';`,
     ].join('\n'),
 );

@@ -1,9 +1,9 @@
-import { z } from 'zod';
-import { PackConditionSchema, type Condition } from './condition.js';
-import { CatalogueIdSchema as Id } from './catalogue/id.js';
-import type { ReferenceEntry, ReferenceSection } from './guide.js';
-import { PADS, type PadId } from './pads/index.js';
+import type { Condition } from './condition.js';
+import type { ReferenceEntry, ReferenceSection } from './guide-schema.js';
+import { PADS } from './pads/index.js';
+import type { PadId } from './pads/index-schema.js';
 import type { SpoilerView } from './spoilers.js';
+import type { ReferenceRow, RowWhen } from './ref-pad-schema.js';
 
 /*
  * A Ref entry's rows on the game's pad (docs/specs/pad-ref.md, #537): the row's words, the
@@ -30,8 +30,6 @@ export const ROW_WHEN_WORDS = [
     'pressed in',
     'pressed again',
 ] as const;
-export const RowWhenSchema = z.enum(ROW_WHEN_WORDS);
-export type RowWhen = z.infer<typeof RowWhenSchema>;
 export const ROW_WHEN_MAX = 3;
 
 /** The longest `short`: a few words fit a line beside the pad (PADREF-22). */
@@ -40,11 +38,6 @@ export const ROW_SHORT_MAX = 40;
 /** The most buttons a row names, and the longest button id (PADREF-12). */
 export const ROW_BUTTONS_MAX = 16;
 export const ROW_BUTTON_ID_MAX = 24;
-
-const ButtonIdsSchema = z
-    .array(z.string().min(1).max(ROW_BUTTON_ID_MAX))
-    .min(1)
-    .max(ROW_BUTTONS_MAX);
 
 /** The steps a row's `sequence` may hold: the words the web draws as arrows (PADREF-37). Six are
  * relative to the way the player faces; the last four are the N64's C buttons (PADREF-97). */
@@ -69,49 +62,13 @@ export const ROW_SEQUENCE_MAX = 8;
 export const ROW_NEEDS_MAX = 6;
 export const ROW_ALSO_MAX = 4;
 export const ROW_ALSO_LENGTH = 40;
-const isSequenceWord = (w: string) => SEQUENCE_WORDS.some(x => x === w.toLowerCase());
-const SequenceWordSchema = z.string().refine(isSequenceWord, 'a word the pad draws');
+export const isSequenceWord = (w: string) => SEQUENCE_WORDS.some(x => x === w.toLowerCase());
 /** The way a held D-pad is held: a sequence's words but `a`, which is no direction (PADREF-53), and
  * the C buttons, which are not the D-pad (PADREF-97). */
-const isDirectionWord = (w: string) =>
+export const isDirectionWord = (w: string) =>
     w.toLowerCase() !== 'a' && !w.toLowerCase().startsWith('c-') && isSequenceWord(w);
-const DirectionWordSchema = z.string().refine(isDirectionWord, 'a direction the pad draws');
 /** The id of the D-pad on every pad (`pads/*.ts`): the only button a direction may go on. */
 const DPAD_ID = 'dpad';
-
-/** A Ref entry's row: a label and its detail, and optionally the pad's buttons it is for. */
-export const ReferenceRowSchema = z
-    .object({
-        label: z.string(),
-        detail: z.string(),
-        /** the pad's button ids you press: any of them does it; a group's id (the N64's `C`)
-         * is all its buttons (PADREF-12, PADREF-17, PADREF-27) */
-        buttons: ButtonIdsSchema.optional(),
-        /** the buttons held meanwhile, never one that is also in `buttons` (PADREF-24) */
-        with: ButtonIdsSchema.optional(),
-        /** the way the D-pad, in `with` or pressed by itself in `buttons`, is held: `down` on
-         * foot, `up` as the wolf. A D-pad without it stays valid (PADREF-53, PADREF-66) */
-        withDirection: DirectionWordSchema.optional(),
-        /** what the move needs: 1 to 3 words, none twice (PADREF-21, PADREF-23) */
-        when: z
-            .array(RowWhenSchema)
-            .min(1)
-            .max(ROW_WHEN_MAX)
-            .refine(w => new Set(w).size === w.length, 'a word twice')
-            .optional(),
-        /** a few words for the line on the pad (PADREF-22, PADREF-26) */
-        short: z.string().min(1).max(ROW_SHORT_MAX).optional(),
-        /** the items it takes, all of them; another way is another row (PADREF-33) */
-        needs: z.array(Id).min(1).max(ROW_NEEDS_MAX).optional(),
-        /** held back until this holds, as an entry's (PADREF-34) */
-        revealWhen: PackConditionSchema.optional(),
-        /** plain needs that aren't collected things, always shown (PADREF-35) */
-        also: z.array(z.string().min(1).max(ROW_ALSO_LENGTH)).min(1).max(ROW_ALSO_MAX).optional(),
-        /** the motion before the press in `buttons` (PADREF-37) */
-        sequence: z.array(SequenceWordSchema).min(1).max(ROW_SEQUENCE_MAX).optional(),
-    })
-    .strict();
-export type ReferenceRow = z.infer<typeof ReferenceRowSchema>;
 
 /** The pad an entry draws on: its own, else its section's; none draws as today (PADREF-18). */
 export function entryPad(

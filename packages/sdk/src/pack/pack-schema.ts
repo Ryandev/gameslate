@@ -1,0 +1,41 @@
+import { z } from 'zod';
+import { CatalogueSchema } from '../catalogue/catalogue-schema.js';
+import { PackThemeSchema } from '../theme/theme-schema.js';
+
+/**
+ * A pack's data: everything the web app needs about one game that doesn't depend on the live
+ * state. The daemon serves it (`/api/packs/<gameId>`); shared code never branches on `id`.
+ */
+export const PackDataSchema = z.object({
+    id: z.string(),
+    title: z.string(),
+    catalogue: CatalogueSchema,
+    /** Scale of the game's world coordinates, for distances shown to the player and the AI. */
+    world: z.object({
+        unitsPerMeter: z.number().positive(),
+        /** true when +Z points north (Doom); otherwise +Z points south (the Zelda ports). */
+        northIsPositiveZ: z.boolean().optional(),
+    }),
+    /** Panels the game leaves out because they wouldn't help its player. */
+    panels: z
+        .object({
+            /** false: play has no space to map (a single-screen puzzle); the map panel isn't offered */
+            map: z.boolean().optional(),
+        })
+        .optional(),
+    /** the game's colours and logo in the app (sdk 0.4.1; an older core ignores it) */
+    theme: PackThemeSchema.optional(),
+});
+export type PackData = z.infer<typeof PackDataSchema>;
+
+/** A pack's data as the daemon serves it, with what the core knows about the game. */
+export const ServedPackDataSchema = PackDataSchema.extend({
+    /** a loaded plugin's asset code builds this game's maps and assets from the player's own
+     * files (the cog's build button) */
+    buildsAssets: z.boolean(),
+    /** why the mission labels extracted on this PC aren't shown (a labels file that is broken,
+     * or built for another version of the pack): the titles are the committed ones until the
+     * player rebuilds the game's assets */
+    missionLabelsProblem: z.string().optional(),
+});
+export type ServedPackData = z.infer<typeof ServedPackDataSchema>;

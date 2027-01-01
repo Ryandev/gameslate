@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { diffGameState } from './state/state-diff.js';
-import { EnemyActorSchema, NpcActorSchema, isPlaced, type GameState } from './types.js';
+import { diffGameState } from './state/state-diff-schema.js';
+import { isPlaced } from './types.js';
+import { EnemyActorSchema, NpcActorSchema, type GameState } from './types-schema.js';
 
 const placed = { id: 'e1', label: 'Boss', x: 1, y: 2, z: 3 };
 const floating = { id: 'b1', label: 'Boss' };

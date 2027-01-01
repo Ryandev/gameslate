@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { PluginManifestSchema, SHA1S_SDK } from './manifest.js';
-import { addedPermissions, compareVersions, pluginPermissions } from './permissions.js';
+import { SHA1S_SDK } from './manifest.js';
+import { PluginManifestSchema } from './manifest-schema.js';
+import { addedPermissions, pluginPermissions } from './permissions.js';
+import { compareVersions } from './permissions-schema.js';
 
 const sha = 'a'.repeat(64);
 const manifest = (over: Record<string, unknown> = {}) =>

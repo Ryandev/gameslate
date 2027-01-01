@@ -4,7 +4,7 @@ import type {
     MapLandmark,
     MapLayer,
     SharedLayer,
-} from '../registry.js';
+} from '../registry-schema.js';
 import type { NextGoal } from './goal-pins.js';
 
 /*

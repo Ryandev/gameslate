@@ -1,15 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalogue } from './catalogue/catalogue.js';
-import {
-    CatalogueSchema,
-    checkCatalogue,
-    ItemSchema,
-    MissionSchema,
-    PinRuleSchema,
-} from './catalogue/catalogue.js';
+import type { Catalogue } from './catalogue/catalogue-schema.js';
+import { MissionSchema } from './catalogue/missions-schema.js';
+import { PinRuleSchema } from './catalogue/pin-categories-schema.js';
+import { CatalogueSchema, checkCatalogue, ItemSchema } from './catalogue/catalogue-schema.js';
 import type { Condition } from './condition.js';
-import { WalkthroughChapterSchema, WalkthroughStepSchema } from './guide.js';
-import { LandmarkSchema, LocationMetaSchema, MapLayerSchema } from './registry.js';
+import { WalkthroughChapterSchema, WalkthroughStepSchema } from './guide-schema.js';
+import { LandmarkSchema, LocationMetaSchema, MapLayerSchema } from './registry-schema.js';
 import {
     findPinArea,
     findPinContextRevealWhen,
@@ -18,7 +14,8 @@ import {
     isPinFindable,
     isPinHidden,
 } from './map/pins.js';
-import type { SpoilerFacts, SpoilerLevel, SpoilerView } from './spoilers.js';
+import type { SpoilerFacts, SpoilerView } from './spoilers.js';
+import type { SpoilerLevel } from './spoilers-schema.js';
 import {
     DEFAULT_SPOILER_LEVEL,
     SPOILER_LEVEL_LABELS,
@@ -34,7 +31,7 @@ import {
     spoilerView,
     unseenNames,
 } from './spoilers.js';
-import type { GameState } from './types.js';
+import type { GameState } from './types-schema.js';
 import { walkthroughReach } from './walkthrough-reach.js';
 
 const state: GameState = {

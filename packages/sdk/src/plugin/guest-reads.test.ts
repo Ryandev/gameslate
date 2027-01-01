@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MonoAnswerSchema } from '../mono.js';
-import { SandboxInputFilesSchema, SandboxMemoryInfoSchema } from '../sandbox-protocol.js';
+import { MonoAnswerSchema } from '../mono-schema.js';
+import { SandboxInputFilesSchema, SandboxMemoryInfoSchema } from '../sandbox-protocol-schema.js';
 import { readMonoAnswer } from './mono-answer-read.js';
 import { readSandboxInputFiles, readSandboxMemoryInfo } from './sandbox-answers-read.js';
 

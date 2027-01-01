@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { PinRule } from '../catalogue/catalogue.js';
-import { PinRuleSchema } from '../catalogue/catalogue.js';
+import type { PinRule } from '../catalogue/pin-categories-schema.js';
+import { PinRuleSchema } from '../catalogue/pin-categories-schema.js';
 import { findPinIcon, isPinCollected, isPinHidden } from './pins.js';
-import type { GameState } from '../types.js';
+import type { GameState } from '../types-schema.js';
 
 const state: GameState = {
     phase: 'in_stage',

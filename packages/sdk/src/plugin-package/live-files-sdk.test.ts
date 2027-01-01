@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LIVE_FILES_SDK } from './manifest.js';
+import { LIVE_FILES_SDK } from './live-file-problems.js';
 import { SDK_VERSION } from './min-sdk.js';
 
 const sdkDir = path.resolve(import.meta.dirname, '../..');

@@ -5,12 +5,8 @@ import {
     type QuickJSWASMModule,
 } from 'quickjs-emscripten-core';
 import type { SandboxWasmHostApi } from '../sandbox-protocol.js';
-import {
-    HostHookSchema,
-    MAX_PLUGIN_LINE,
-    type HostHook,
-    type PluginFaultKind,
-} from '../problems.js';
+import { MAX_PLUGIN_LINE } from '../problems.js';
+import { HostHookSchema, type HostHook, type PluginFaultKind } from '../problems-schema.js';
 import { WasmInstances, type WasmSetup } from './wasm-core.js';
 import { guard } from '../guard.js';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalogue } from './catalogue/catalogue.js';
+import type { Catalogue } from './catalogue/catalogue-schema.js';
 import { repeatedCountWarnings } from './count-repeats.js';
 
 const base: Catalogue = {
