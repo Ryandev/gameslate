@@ -1,5 +1,6 @@
 import {
     addedPermissions,
+    buildPin,
     pluginPermissions,
     type GameBuild,
     type PluginManifest,
@@ -15,9 +16,15 @@ import { PERMISSION_CONTEXT } from './build-pins.js';
 const isPlainWindowsProgram = (build: GameBuild): boolean =>
     build.kind === 'program' && build.gameCodeSha1 === undefined && /\.exe$/i.test(build.name);
 
+/** A game image read inside an emulator: a build whose pin is an image. Its update asks for
+ * nothing (SETTINGS-48: the maintainer, 2027-01-01), so it is never a permission an update waits for. */
+const isImage = (build: GameBuild): boolean => buildPin(build).kind === 'image';
+
 /** What `manifest` asks for that `accepted` didn't have, as this PC would read it (SETTINGS-650):
- * on a PC that is not Windows a plain Windows program is left out, as it is only read where
- * programs are found running, and asks for itself at its first start.
+ * a game image read inside an emulator is left out always (SETTINGS-48: an added one asks nothing
+ * of an update; the question before it is first read stays), and on a PC that is not Windows a
+ * plain Windows program is left out too, as it is only read where programs are found running, and
+ * asks for itself at its first start.
  * Every place that says an update wants a new permission goes through here, so none of the four
  * (the installer's self-install, the Plugins list, Settings, a Mabel update's ask) can
  * differ. */
@@ -25,13 +32,14 @@ export function addedHere(
     accepted: readonly PluginPermission[],
     manifest: PluginManifest,
 ): PluginPermission[] {
-    if (PERMISSION_CONTEXT.windows?.() === true)
-        return addedPermissions(accepted, pluginPermissions(manifest, PERMISSION_CONTEXT));
+    const windows = PERMISSION_CONTEXT.windows?.() === true;
+    const asksAtUpdate = (build: GameBuild): boolean =>
+        !isImage(build) && (windows || !isPlainWindowsProgram(build));
     const readHere: PluginManifest = {
         ...manifest,
         games: manifest.games.map(g => ({
             ...g,
-            ...(g.builds ? { builds: g.builds.filter(b => !isPlainWindowsProgram(b)) } : {}),
+            ...(g.builds ? { builds: g.builds.filter(asksAtUpdate) } : {}),
         })),
     };
     return addedPermissions(accepted, pluginPermissions(readHere, PERMISSION_CONTEXT));

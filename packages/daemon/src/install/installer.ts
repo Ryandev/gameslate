@@ -515,6 +515,9 @@ export class PluginInstaller {
     }
 
     private async applyWaiting(): Promise<void> {
+        /* the one Updates switch off means nothing installs by itself, whatever has waited out its
+         * day (PLUGINS-100); "Update now" and "Allow and update" don't pass here */
+        if (this.opts.updatesOn?.() === false) return;
         this.holdPins();
         for (const [id, entry] of Object.entries(this.state.plugins)) {
             /* only a check that named the same zip a day on (or the player's own first look) lets it go */

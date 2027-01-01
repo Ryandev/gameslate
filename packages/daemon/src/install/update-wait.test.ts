@@ -1,6 +1,9 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { savePluginUpdateChecks } from '../config/daemon-config.js';
+import { pluginSwitchOn } from './update-switch.js';
 import { firstStartRig, pinFor } from '../testing/first-start-rig.js';
 import { makeRelease, type ReleaseOptions } from '../testing/plugin-release.js';
 import { root, versionOn } from '../testing/install-harness.js';
@@ -204,5 +207,67 @@ describe('PLUGINS-98: the first check after the player’s own install takes the
         publish('1.1.0');
         await installer.checkForUpdates();
         expect(keys()).toEqual(before);
+    });
+});
+
+describe('PLUGINS-110: off means off', () => {
+    let configDir = '';
+    beforeEach(() => {
+        configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-off-means-off-'));
+    });
+    afterEach(() => fs.rmSync(configDir, { recursive: true, force: true }));
+
+    /* the installer reads the switch the way the daemon wires it: the saved config, live */
+    const switchFrom = () =>
+        pluginSwitchOn(
+            { configDir, updatesStartOffFile: path.join(configDir, 'updates-start-off') },
+            () => null,
+        );
+
+    /* an update that has waited out its day while its game ran, and then the game ends */
+    async function waitedOut() {
+        const { clock, rig, publish, firstLook } = await installedByPlayer();
+        const installer = rig.make({ updatesOn: switchFrom() });
+        await firstLook();
+        publish('1.1.0');
+        await installer.checkForUpdates();
+        clock.at += DAY_MS + HOUR_MS;
+        rig.s.world.running = ['demo-game'];
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        rig.s.world.running = [];
+        const pendingOf = () =>
+            installer.info('demo', path.join(root, 'plugins/demo'))?.update ?? null;
+        return { installer, pendingOf };
+    }
+
+    it('the switch turned off while an update waits: the minute pass does not install it', async () => {
+        const { installer } = await waitedOut();
+        savePluginUpdateChecks(configDir, false);
+        await installer.applyWaitingUpdates();
+        expect(versionOn()).toBe('1.0.0');
+    });
+
+    it('turned on again, the waited-out update installs at the next pass', async () => {
+        const { installer } = await waitedOut();
+        savePluginUpdateChecks(configDir, false);
+        await installer.applyWaitingUpdates();
+        savePluginUpdateChecks(configDir, true);
+        await installer.applyWaitingUpdates();
+        expect(versionOn()).toBe('1.1.0');
+    });
+
+    it('a check (Check now) with the switch off installs nothing by itself', async () => {
+        const { installer } = await waitedOut();
+        savePluginUpdateChecks(configDir, false);
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.0.0');
+    });
+
+    it('an explicit press installs with the switch off', async () => {
+        const { installer, pendingOf } = await waitedOut();
+        savePluginUpdateChecks(configDir, false);
+        await installer.update('demo', pendingOf()?.sha256 ?? '');
+        expect(versionOn()).toBe('1.1.0');
     });
 });
