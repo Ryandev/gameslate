@@ -111,7 +111,7 @@ it('LINUXINSTALL-57, 63: a release that doesn’t answer is put back, and the sw
     expect(await ask(broken, 'update-now'), said.text).toEqual({
         kind: 'put-back',
         version: '1.3.0',
-        why: 'failed',
+        why: 'no-answer',
     });
     expect(read(dataDir, 'mabel.mjs').toString()).toContain('fake daemon 1.2.3');
     expect(fs.existsSync(path.join(pc.state, 'active'))).toBe(true);
