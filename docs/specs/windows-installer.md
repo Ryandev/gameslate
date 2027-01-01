@@ -110,7 +110,10 @@ used the zip to run the undo there before deleting the zip.
   holds kept logs.
 - **INSTALLER-09** Installing over an installed Mabel stops it as INSTALLER-07 does first,
   keeps its data and settings, and replaces its files; an update's build in `app\` is replaced by
-  the installer's.
+  the installer's. What an update keeps in `update\` that is not a build (`state.json`: the Updates
+  switch, the last check and the key statements seen) stays, so a second Setup never turns updates back
+  on for someone who turned them off; the staged build, the one before it and the launcher's marks go
+  (the lead, 2027-01-01, #1316).
 - **INSTALLER-10** The installer asks nothing about the game and changes nothing outside its
   folder, the shortcuts and its Apps list entry: no firewall rule, no environment variable, no
   administrator prompt. It doesn't carry `Setup-Mabel.ps1`. Started elevated ("Run as
@@ -147,6 +150,18 @@ used the zip to run the undo there before deleting the zip.
   `Mabel-certificate-key-left-behind.txt`, into the home folder naming the folder and why it
   matters (the key is trusted by every device that installed Mabel's certificate). A later
   uninstall that does remove `tls\` deletes the note. The uninstall itself still finishes.
+
+- **INSTALLER-15** **Keep Mabel up to date** (the maintainer, 2027-01-01: "We should assume automatic
+  updates, have on by default, users can turn off & maybe during install (under advanced install only)
+  users can turn it off"). Advanced install's task page has one more task, "Keep Mabel up to date",
+  ticked, under "Updates:". It is listed only where no Mabel is installed yet: on a second Setup it is
+  not shown, the answer lives in Settings. A plain Install asks nothing and leaves updates on. Unticked on
+  a first install, Setup writes the empty file `updates-start-off` beside `plugins-wanted.json` (the install's
+  top folder); Mabel only reads that it is there and never writes or removes it (the lead's rule
+  for both systems: a saved switch always wins, and with none saved updates are on unless that file is
+  there). Setup writes nothing else about updates, and never Mabel's `update\state.json`. An uninstall
+  removes the file. _(not run on Windows here: CI builds the installer, `windows-installer.test.ts` reads the
+  script)_
 
 ## Criteria: the disc, found by itself (`packages/daemon/src/game-folders/disc-search.ts`)
 
