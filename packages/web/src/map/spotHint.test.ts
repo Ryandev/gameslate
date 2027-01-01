@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SpotContext } from './spotHint.js';
 import { buildSpotHint, spotQuestion, whereFromPlayer } from './spotHint.js';
+import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
 import { hint, hintGraph, pin, state } from '../testing/fixtures.js';
 
 function ctx(over: Partial<SpotContext> = {}): SpotContext {
@@ -10,6 +11,7 @@ function ctx(over: Partial<SpotContext> = {}): SpotContext {
         diffRanks: undefined,
         objectives: new Map(),
         shuffled: false,
+        spoilers: EVERYTHING_SCOPE,
         manualDoneForGame: new Set(),
         pinRules: [],
         pinCategories: [],
@@ -19,6 +21,22 @@ function ctx(over: Partial<SpotContext> = {}): SpotContext {
         ...over,
     };
 }
+
+describe('SPOILERS-15: the card hint follows the level (#1422)', () => {
+    const graph = hintGraph(hint('h', 'Go up.', 'Try the Deep Cave.'));
+    const scope = (level: 'found' | 'left') => ({
+        ...EVERYTHING_SCOPE,
+        level,
+        namesUnseen: (text: string) => text.includes('Deep Cave'),
+    });
+    it('keeps the parts before one naming something unseen, and none at "found"', () => {
+        const left = buildSpotHint(ctx({ hintGraph: graph, spoilers: scope('left') }), null);
+        expect(left.tier1).toBe('Go up.');
+        expect(left.tier2).toBeUndefined();
+        const found = buildSpotHint(ctx({ hintGraph: graph, spoilers: scope('found') }), null);
+        expect(found.tier1).toBe('Explore Forest Temple with your current equipment.');
+    });
+});
 
 describe('buildSpotHint', () => {
     it('describes the area when no pin is selected, preferring a registry hint', () => {
