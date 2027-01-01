@@ -229,7 +229,7 @@ Read before you write the plugin's tests.
   times (2026-12-26). In Ref, use one entry whose rows have a `revealWhen` each.
 - **Run the pack's own source on every screen with no save** (boot, title, loading, a movie, game over; the title after a game and after
   a demo too, for it can keep the last one's values) and
-  hold each `revealWhen` and enemy `seenWhen` against a new game's: none may be open there that a new game
+  hold each `revealWhen` and enemy `seenWhen` and `namedWhen` against a new game's: none may be open there that a new game
   keeps shut. An unknown `seenWhen` was once drawn by name, so Chrono Trigger and Castlevania named every boss on
   the title screen, with every test on real saves passing (2026-12-29); the app now names an enemy below
   Everything only once its `seenWhen` is met (QUEST-10), but the source still must not call one met there. mabelguide-ps1's
