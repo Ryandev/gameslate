@@ -90,6 +90,32 @@ describe('SPOILERS-07: the names a level keeps back', () => {
         expect(scope.namesUnseen('Thick fry pan and a Fry pan')).toBe(true);
     });
 
+    it('SPOILERS-87: one scope reads each item once, not once per list', () => {
+        const pans = packData({
+            items: [
+                { id: 'pan', label: 'Fry pan' },
+                { id: 'thick', label: 'Thick fry pan' },
+            ],
+        }).catalogue;
+        let reads = 0;
+        for (const item of pans.items) {
+            Object.defineProperty(item, 'revealWhen', {
+                get: () => {
+                    reads += 1;
+                    return undefined;
+                },
+            });
+        }
+        scopeAt('left', {
+            catalogue: pans,
+            state: state({ inventory: ['thick'] }),
+            manifest,
+            reveals: [],
+            visited: [],
+        });
+        expect(reads).toBe(pans.items.length);
+    });
+
     it('SPOILERS-30: the place an attract demo plays before play is no area visited', () => {
         const demo = { ...s, phase: 'title' as const };
         const scope = scopeAt('left', {

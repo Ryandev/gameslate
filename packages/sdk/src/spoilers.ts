@@ -204,17 +204,18 @@ const safeOf = (c: Condition | undefined, state: GameState, ctx: EvaluationConte
     c ? evaluate(c, state, ctx) : undefined;
 
 /** The names the scope knows of, apart: those a level keeps back and those that may be shown. */
-interface NameLists {
+export interface NameLists {
     held: string[];
     shown: string[];
 }
 
-function nameLists(p: UnseenInput): NameLists {
+/** Both lists from one walk of the catalogue: the scope asks once per state the game sends. */
+export function nameLists(p: UnseenInput): NameLists {
     const { catalogue: cat, state, ctx, level } = p;
     const lists: NameLists = { held: [], shown: [] };
     const add = (name: string, isHeld: boolean): void => {
         const list = isHeld ? lists.held : lists.shown;
-        list[list.length] = name;
+        list.push(name);
     };
     if (level === 'all') return lists;
     const unseen = (key: string, facts: SpoilerFacts) =>

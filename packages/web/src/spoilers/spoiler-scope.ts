@@ -4,8 +4,7 @@ import {
     reachedAreas,
     spoilerView,
     saveReadIn,
-    shownNames,
-    unseenNames,
+    nameLists,
     type Catalogue,
     type GameManifest,
     type GameState,
@@ -96,27 +95,35 @@ function areaNames(p: SpoilerScopeInput): { unvisited: string[]; visited: string
 
 /* The held-back names, with the names that may be shown beside them: a held-back name inside a
  * longer shown one hides nothing (SPOILERS-87). */
-const namesMatcherOf = (input: UnseenInput) => namesMatcher(unseenNames(input), shownNames(input));
+function namesMatcherOf(input: UnseenInput) {
+    const { held, shown } = nameLists(input);
+    return namesMatcher(held, shown);
+}
+
+function namesUnseenOf(
+    p: SpoilerScopeInput,
+    areas: ReturnType<typeof areaNames>,
+    isRevealed: (key: string) => boolean,
+) {
+    if (p.level === 'all') return namesMatcher([]);
+    if (!p.catalogue || !p.state) return namesMatcher(areas.unvisited, areas.visited);
+    return namesMatcherOf({
+        catalogue: p.catalogue,
+        state: p.state,
+        ctx: createEvaluationContext(p.catalogue, p.state),
+        level: p.level,
+        isRevealed,
+        unvisitedAreas: areas.unvisited,
+        visitedAreas: areas.visited,
+    });
+}
 
 export function buildSpoilerScope(input: SpoilerScopeInput): SpoilerScope {
     const p = withReachedAreas(input);
     const revealed = new Set(p.reveals);
     const isRevealed = (key: string) => revealed.has(key);
     const areas = areaNames(p);
-    const namesUnseen =
-        p.level === 'all'
-            ? namesMatcher([])
-            : !p.catalogue || !p.state
-              ? namesMatcher(areas.unvisited, areas.visited)
-              : namesMatcherOf({
-                    catalogue: p.catalogue,
-                    state: p.state,
-                    ctx: createEvaluationContext(p.catalogue, p.state),
-                    level: p.level,
-                    isRevealed,
-                    unvisitedAreas: areas.unvisited,
-                    visitedAreas: areas.visited,
-                });
+    const namesUnseen = namesUnseenOf(p, areas, isRevealed);
     return {
         level: p.level,
         visited: p.visited,
