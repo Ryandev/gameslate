@@ -4,8 +4,8 @@ Moved here from the README when it was rewritten for players (#313). Nothing her
 
 ## Try the site and the demo yourself
 
-The project's site, [mabelguide.github.io/mabelguide](https://mabelguide.github.io/mabelguide/), says what
-Mabel does, and its [live demo](https://mabelguide.github.io/mabelguide/demo/) runs Freedoom beside
+The project's site, [playwithmabel.com](https://playwithmabel.com/), says what
+Mabel does, and its [live demo](https://playwithmabel.com/demo/) runs Freedoom beside
 the real app, with nothing to install. Both are built by
 [`.github/workflows/pages.yml`](../.github/workflows/pages.yml), send nothing anywhere, and are
 specified in [specs/site.md](specs/site.md) and [specs/demo-page.md](specs/demo-page.md). Build them

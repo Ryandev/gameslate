@@ -17,8 +17,10 @@ export const WARNING_PATH = 'warning.html';
 /** The page for Ship of Harkinian. */
 export const SOH_PATH = 'shipofharkinian/';
 export const REPO_URL = 'https://github.com/mabelguide/mabelguide';
-/** Where the site is published, and its own word for what it was made from (SITE-54). */
-export const SITE_URL = 'https://mabelguide.github.io/mabelguide/';
+/** Where the site is published (SITE-57). Its own pages never say it: their links are relative, so the site is
+ * the same at a domain's root and below a folder (SITE-58). */
+export const SITE_URL = 'https://playwithmabel.com/';
+/** What the site says it was made from (SITE-54). */
 export const MADE_FROM = 'made-from.json';
 export const RELEASES_URL = `${REPO_URL}/releases/latest`;
 export const ISSUES_URL = `${REPO_URL}/issues`;
@@ -85,9 +87,18 @@ export const siteFooter = up =>
 
 /**
  * A whole page. `up` is the way to the site's root ('' there, '../' in a folder); `body` is all of
- * it, header and footer included; `scripts` are the site's own files it runs.
+ * it, header and footer included; `scripts` are the site's own files it runs; `goes` is where a page that
+ * only leads on goes by itself (SITE-59).
  */
-export function pageShell({ up, title, description, body, scripts = [], bodyClass = 'plain' }) {
+export function pageShell({
+    up,
+    title,
+    description,
+    body,
+    scripts = [],
+    bodyClass = 'plain',
+    goes,
+}) {
     return `<!doctype html>
 <html lang="en">
 <head>
@@ -95,7 +106,7 @@ export function pageShell({ up, title, description, body, scripts = [], bodyClas
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#f6f7f5">
+${goes ? `<meta http-equiv="refresh" content="0; url=${esc(goes)}">\n` : ''}<meta name="theme-color" content="#f6f7f5">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="icon" type="image/svg+xml" href="${up}icon.svg">
@@ -110,11 +121,12 @@ ${body}
 }
 
 /** A page beside the front page: the bar, one column of text, the footer. */
-export const textPage = ({ up, title, description, main, scripts }) =>
+export const textPage = ({ up, title, description, main, scripts, goes }) =>
     pageShell({
         up,
         title,
         description,
         scripts,
+        goes,
         body: `${siteHeader(up)}\n<main id="main" class="w text">\n${main}\n</main>\n${siteFooter(up)}`,
     });
