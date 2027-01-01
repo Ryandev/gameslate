@@ -931,10 +931,10 @@ change what is read.
   update adds is not a new permission: the update of a plugin the player added installs itself,
   as one that adds nothing. Only that build is left out, for its id is the program itself, so an
   Allow by id is sound. Everything else it adds is still asked, as before: another Linux build, a
-  game in an emulator, a file or a download, and an `.exe` that writes no kind (an image), or
-  carries a `gameCodeSha1` (another game's code on a shared player program), or keeps an allowed
+  file or a download, and an `.exe` that carries a `gameCodeSha1` (another game's code on a shared player program), or keeps an allowed
   id but changes what it covers (a new pin; a Linux build renamed `*.exe`), in one update or in
-  two. Why: "so under your scenario linux users would not be bothered" (the maintainer, #876);
+  two. A game in an emulator is no longer among them (SETTINGS-905), and an `.exe` that writes no
+  kind is read as an image, so it is not either. Why: "so under your scenario linux users would not be bothered" (the maintainer, #876);
   and a permission key holds the pin where an Allow holds only build ids, so a filter that
   drops more than the program lets an update read what the player never allowed. Follows #909.
 - **SETTINGS-651** The same update does not make the Plugins list say "Update wants a new
@@ -944,8 +944,8 @@ change what is read.
   an index pin that only adds one is not a newer ask.
 - **SETTINGS-654** On Windows, where that program is what would be read, an update of a plugin added by URL still asks for
   it; so does a PC that is not Windows for an update that adds a Windows program and anything
-  else, which lists what is read there (the Linux build, or a game in an emulator even when its file
-  is named `*.exe`), not the Windows program.
+  else, which lists what is read there (the Linux build), not the Windows program, and not a game in
+  an emulator either, even when its file is named `*.exe` (SETTINGS-905).
 - **SETTINGS-667** On a Windows PC, a Linux build (a `kind: "program"` build not named `*.exe`)
   cannot run there, so it is not one of the builds an Allow must cover: a game whose Windows
   program was allowed is Allowed, not Partly allowed, though the Linux build was never answered.
@@ -1170,7 +1170,7 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-611 | an update that only adds the `.exe` leaves an allowed game read, with no pause and no question |
 | SETTINGS-612 | the `.exe` asks at its own first start, nothing of it is kept or shown before the answer, an Allow for another build never covers it |
 | SETTINGS-613 | an update adding a Linux build as well pauses, whichever build runs, and the question lists every build with only the new one marked, the `.exe` saying it asks when started |
-| SETTINGS-650 | on Linux an update adding only a `*.exe` program build installs itself with nothing wanted; an added Linux build, image, second game, file or download, or an `.exe` with no written kind or with a `gameCodeSha1` (also one keeping an allowed id, over two updates), still holds it |
+| SETTINGS-650 | on Linux an update adding only a `*.exe` program build installs itself with nothing wanted; an added Linux build, file or download, or an `.exe` with a `gameCodeSha1` (also one keeping an allowed id, over two updates), still holds it; an added image, or an `.exe` with no written kind, does not (SETTINGS-905) |
 | SETTINGS-667 | on a Windows PC a game whose `.exe` was allowed is Allowed with its Linux build and its console image unanswered (Ship of Harkinian's and 2 Ship's real build lists); on another PC the same answers are Partly allowed, and the image counts there; on a Windows PC a disc game's unanswered image counts (its second disc too); an Allow covering none of the builds listed now is not Allowed |
 | SETTINGS-668 | the Plugins page's answers list says Blocked, not "Allowed to read", for a blocked game with an Allow; a game not blocked, and a Never, read as before |
 | SETTINGS-710 | the Plugins answers list says Blocked for a game Permissions says is Blocked, folders all off with live reading on included; a game Permissions doesn't list, and a game not blocked, read as before |
@@ -1297,9 +1297,12 @@ core: an older core carries older pins, and moving a PC to an older core is the 
   system. _(the maintainer, 2027-01-01, #1434: "a plugin just asks to
   read folders + files, thats the permissions")_
 - **SETTINGS-906** An Allow to read a game holds a build id and no kind, so it never outlives either. When
-  another version of a plugin is installed, by any road (its link, a pin, a zip, "Update now", or by itself), the
-  Allows it holds for build ids the new version no longer lists, or lists as another kind (a program or an
-  image) than the version before, are forgotten, and the game asks again the next time it is read. A Never stays.
+  another version of a plugin is installed, by any road (its link, a pin, a zip, "Update now", or by itself), an
+  Allow is kept only for a build id that the version before and the new version both list, as the same kind (a
+  program or an image). Every other Allow of that plugin is forgotten, and the game asks again the next time it
+  is read: one for an id the version before did not list, one for an id the new version lists as another kind or
+  not at all, and all of them when the version before can't be read. An Allow given while the install is
+  still loading is not carried over either. A Never stays.
   What `reading-consents.json` keeps is unchanged.
 - **SETTINGS-95** When the index pins a newer version than an index install holds, its card
   says "Update to <version>" and the update installs only when the player confirms, with the
