@@ -66,8 +66,8 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
 - **TEMPLATE-33** `@mabelguide/sdk/testing` exports `liveLabelsHeld(catalogue, samples, { level?, actors? })` (#1411): for each sample state (a name and a
   `GameState`) it holds each live enemy's and person's `label` against the names Ref and the walkthrough keep back in that state (`unseenNames`
   over the catalogue without its items and missions, so a label that shares a word with an item is no give-away; a walkthrough step gated by
-  its own `revealWhen`; and, when the plugin gives its actor notes (`actors` of the local file), each enemy's `name` whose `seenWhen` does not hold,
-  or that has none, unless the pack says its names are no spoiler, QUEST-10 and QUEST-14), at `level`, the default a new player has. It gives a line for each
+  its own `revealWhen`; and, when the plugin gives its actor notes (`actors` of the local file), each enemy's `name` that
+  neither its `seenWhen` nor its `namedWhen` opens (QUEST-106), unless the pack says its names are no spoiler, QUEST-10 and QUEST-14), at `level`, the default a new player has. It gives a line for each
   label that names one, naming the sample, the mark and the held-back name. An enemy whose entry opens in the same state is not flagged. It also gives how many live marks it
   looked at and how many states hold a boss, and a sentence that says when it found no live mark, when no state has a boss waiting and when
   no actor notes were given, so an empty list is never read as a pass on nothing. Held by: `plugin-testing/live-labels.test.ts`. _(2027-01-01: a strong enemy stood

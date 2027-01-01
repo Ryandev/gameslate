@@ -108,7 +108,9 @@ function Tile({
                         <span className="actor-tile-name" title={t.name} style={nameStyle(t.name)}>
                             {t.name}
                         </span>
-                        {showMark && <StatusMark status={t.mark} kind={markKind} />}
+                        {showMark && t.mark !== 'named' && (
+                            <StatusMark status={t.mark} kind={markKind} />
+                        )}
                     </span>
                 )}
             </button>

@@ -105,16 +105,21 @@ export function passesFilters(
 }
 
 /**
- * The line for a chip whose enemies are all held back: none are met yet, naming none and giving no
- * count (the page gives the count). A place says "in <place>"; a kind says its own word.
+ * The line for a chip whose enemies are all held back: none are met yet, or where none can be met
+ * (QUEST-105) they are still to come. It names none and gives no count (the page gives the count).
+ * A place says "in <place>"; a kind says its own word.
  */
 export function heldBackWords(
     filters: readonly ActorFilter[],
     held: Readonly<Record<string, string>>,
+    canBeMet: boolean,
 ): string {
     const choice = filters.flatMap(f => f.choices.filter(c => c.id === held[f.id]))[0];
+    const isPlace = choice !== undefined && choicePlaces(choice).length > 0;
+    if (!canBeMet)
+        return `${isPlace ? `Enemies in ${choice.label}` : (choice?.label ?? 'Enemies')}: still to come.`;
     if (choice === undefined) return 'No enemies met yet.';
-    if (choicePlaces(choice).length > 0) return `No enemies in ${choice.label} met yet.`;
+    if (isPlace) return `No enemies in ${choice.label} met yet.`;
     return `No ${choice.label.toLowerCase()} met yet.`;
 }
 
