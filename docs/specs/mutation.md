@@ -49,6 +49,11 @@ runaway watchdog killing about 650 test runs (`unattended-work.md`).
   reused, and so is a manual run started with `force`. Why: Stryker reuses a kill while the mutant's
   code and the killing test's own lines are unchanged, so on the other nights a weakened helper,
   fixture, `testing/` fake, `packages/sources`, `yarn.lock` or config doesn't show.
+- **MUTATION-13** A test of how much a built file weighs holds its limit wherever the file is built from what we
+  wrote, and has none where the build took in Stryker's counting code (`sizeCap` in
+  `packages/sdk/src/host/testing/size-cap.ts`); everything else it checks of the file it checks there too. Why: a
+  plugin's game file of under 40,000 bytes weighed 49,013 on rewritten code, and stopped a part of the sdk's night
+  (2027-01-01); the guest's own cap (TEMPLATE-32) would have stopped it next.
 
 ## Design calls made while building (2026-12-21, for the maintainer's review)
 
