@@ -55,3 +55,6 @@ releases plugin repos and pins them, each with the notes its own repo holds. It 
   checks every release, then writes the lock, the manifest copies and the index once. One bad release and
   nothing is written. A plugin of the lock that was never pinned and isn't named stops it, by name. _(the lead session,
   2026-12-31: a new plugin had to be named first, for the index was made after each pin)_
+- **RELPLUG-12** Once the releases are out, before the pins, the tool starts the website's workflow on `main`, so the site lists
+  them (SITE-54), also when a later plugin of the run failed. Where it can't, it says so and goes on: the site looks by
+  itself within the hour. _(the maintainer, 2027-01-01)_

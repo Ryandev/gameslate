@@ -29,6 +29,26 @@ const badIcons = page =>
             .map(e => e.closest('button, li').textContent),
     );
 
+/* a game's name, and what it needs, whole in its own row and clear of the stars (SITE-53) */
+const badRows = page =>
+    page.evaluate(() =>
+        [...document.querySelectorAll('.sys li a')]
+            .filter(a => a.getClientRects().length > 0)
+            .filter(a => {
+                const row = a.getBoundingClientRect();
+                const stars = a.querySelector('.stars').getBoundingClientRect();
+                return [...a.querySelectorAll('span, .next')].some(e => {
+                    if (e.matches('.stars')) return false;
+                    const range = document.createRange();
+                    range.selectNodeContents(e);
+                    const text = range.getBoundingClientRect();
+                    const out = text.right > stars.left || text.left < row.left;
+                    return text.width === 0 || out || text.bottom > row.bottom;
+                });
+            })
+            .map(a => a.dataset.game),
+    );
+
 export async function checkSystems(page, at, expect) {
     const reads = system =>
         page.evaluate(
@@ -75,6 +95,8 @@ export async function checkSystems(page, at, expect) {
         expect(few.top === 0 && few.wide <= 0, `SITE-49: ${at}: moved: ${few.top}, ${few.wide}`);
         const bad = await badIcons(page);
         expect(bad.length === 0, `SITE-48: ${at}: icons not solid or too small: ${bad}`);
+        const cut = await badRows(page);
+        expect(cut.length === 0, `SITE-53: ${at}: ${name}: words out of their row: ${cut}`);
     }
     await press('All');
     const after = await seen(page);

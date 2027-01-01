@@ -111,7 +111,7 @@ person.** Don't play a game by screenshot → input → screenshot. Instead:
    position log, plan the next run's numbers from it, and end a leg by walking into the thing
    (a pot stops Link, facing it). In Demon's Souls a strafe swings the camera and bends the path,
    and R3 locks on when an enemy is near: check the route against the walkable floor before the
-   run (2026-12-23). Plan the route on the room's ground drawn from the player's own
+   run (2026-12-23), and its heights on the built map: a start swam under the dock (Super Mario Sunshine, 2027-01-01). Plan the route on the room's ground drawn from the player's own
    files, with the pot and the spawn from the room's actor list.
    To catch the memory behind a state change you can't time (a stage or place switching as a
    walk crosses a doorway), have the script that tails your scratch daemon's state log run
@@ -619,6 +619,8 @@ Script the route per game as inputs plus checks, such as "Start until game state
   make the run's starting save there too. Rehearse a walk with its presses two frames off either
   way, and let walls stop it, never a tap that must end in a gap: one that passed five times here missed on the PC. A way that works in one rehearsal of
   several is dropped (EarthBound, Spyro the Dragon, Super Mario RPG, Secret of Mana, 2026-12-31).
+- **Look in the saved memory images before asking for a run on the PC.** They answered what a run had been planned for (Metroid Prime 2), and a
+  live mark is proved by laying it over the picture kept beside one (EarthBound). Ask only for what they can't show (2027-01-01).
 - **What a blind recipe trips on:** the first answer of a choice box is often the refusal, so read the choice in the script; a stranger's save brings its own
   button settings, so take a picture after the first press in a menu and let the recipe try the other button; a scene wants a press at every
   text box; and a turn depends on the walls, so go the way he already looks. Wait for `in_stage` (`wait until`), not for seconds. The recipe's clock starts with

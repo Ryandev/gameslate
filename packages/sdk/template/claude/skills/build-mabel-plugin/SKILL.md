@@ -22,12 +22,12 @@ checked. A plugin never shows a human opponent's position, health or items.
 
 ## Read the file that applies
 
-The pitfalls, and the sections that only some games need, are in the files beside this one.
-Read each when its line says, not before. They cite sections by the numbers here (§1 to §8):
+Pitfalls, and what only some games need, are in the files beside this one. Read each
+when its line says, not before. They cite sections by the numbers here (§1 to §8):
 §3 is in this file, `collectibles.md`, `collected-state.md` and `spoilers.md`; §4 in
 `addresses.md` and `decomp.md`; §5 in `assets.md`, `maps.md`,
 `drawn-maps.md`, `height-shading.md`, `actors.md` and `rom-maps.md`
-(§5, item 20, the theme, is in `assets.md`); §6 in `tests.md`. A new lesson goes in the file it
+(§5, item 20, the theme, is in `assets.md`); §6 in `tests.md` and `next-tests.md`. A new lesson goes in the file it
 belongs to, and here only when every plugin needs it.
 
 **By step:**
@@ -43,6 +43,7 @@ belongs to, and here only when every plugin needs it.
 - `actors.md`: Read before you read the game's actor list, or put enemies or people on a map or in the Ref.
 - `assets.md`: Read when the plugin has `assets.ts` or committed map data: extractors, pictures, game text, the sandbox's limits, the theme.
 - `tests.md`: Read before you write the plugin's tests.
+- `next-tests.md`: Read when the plugin has a walkthrough or side quests: testing steps, marks and Next.
 - `ref-manuals.md`: Read when you write a walkthrough, a Ref manual or hint text.
 - `ref-gating.md`: Read with `ref-manuals.md`, before you gate any part of a manual on the player's progress.
 
@@ -83,8 +84,7 @@ belongs to, and here only when every plugin needs it.
    its offsets and structs come from, the TAS movies its runs replay, the emulators it was checked
    in, the map, cheat-code and RAM-map sources its leads came from, and any asset or texture pack
    it reads. `url` is the project's own https page as a browser writes it (no `?`, `#` or port);
-   `for` says what was used in a few words. Keep `THIRD_PARTY_NOTICES.md` for the licence texts:
-   the card links it from the same dropdown.
+   `for` says what was used in a few words. Keep `THIRD_PARTY_NOTICES.md` for the licence texts.
 7. **`minSdk` only when needed** (sdk ≥0.14.0, SETTINGS-69): set `minSdk` in
    `plugin/manifest.json` only for a feature the sdk README marks "requires `@mabelguide/sdk`
    ^0.14.0" or later, to that version. Never set it to the sdk you build with: an older core
@@ -92,7 +92,7 @@ belongs to, and here only when every plugin needs it.
    the key, so the schema refuses a `minSdk` below 0.14.0: older features need no `minSdk`.
 8. **Notes for players**: `release-notes/<version>.md`, written before the tag, says per game what a player
    notices (`.claude/rules/commits-and-releases.md`); `node tools/release-page.mjs check <version>` passes.
-   The release stops without them. A game the manifest doesn't list has no heading there; `mapsSince` moves with the version.
+   A game the manifest doesn't list has no heading there; `mapsSince` moves with the version.
 
 ## 1. Pick the state source
 
