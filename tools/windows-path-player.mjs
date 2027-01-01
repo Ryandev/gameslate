@@ -1,0 +1,150 @@
+/*
+ * An ordinary account on a throwaway Windows machine, and the windows it has open
+ * (docs/specs/windows.md, WINDOWS-33): programs are started as that account, and read and pressed
+ * through Windows' own accessibility interface, as a screen reader does.
+ */
+import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import os from 'node:os';
+import path from 'node:path';
+
+const PLAYER = 'mabelplayer';
+const POWERSHELL_MS = 120_000;
+/* for this run only, and never printed */
+const password = `Aa1!${randomBytes(18).toString('base64url')}`;
+
+const AUTOMATION = `
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$every = [System.Windows.Automation.Condition]::TrueCondition
+function WindowsOf($name) {
+    $ids = @(Get-Process | Where-Object { $_.ProcessName -like $name } | ForEach-Object { $_.Id })
+    @([System.Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $every)) |
+        Where-Object { $ids -contains $_.Current.ProcessId }
+}
+function PartsOf($window) { @($window.FindAll('Descendants', $every)) }
+function Plain($text) { ($text -replace '&', '').Trim() }
+`;
+
+function powershell(script, values = {}) {
+    return execFileSync(
+        'powershell.exe',
+        ['-NoProfile', '-Command', `$ErrorActionPreference = 'Stop'\n${script}`],
+        {
+            encoding: 'utf8',
+            timeout: POWERSHELL_MS,
+            env: { ...process.env, WINPATH_PLAYER: PLAYER, WINPATH_PASSWORD: password, ...values },
+        },
+    ).trim();
+}
+
+/** Where that account's own things are, once it has started a program: beside this account's. */
+export function placesOfPlayer() {
+    const home = path.join(path.dirname(os.homedir()), PLAYER);
+    return { home, app: path.join(home, 'AppData', 'Local', 'Programs', 'Mabel') };
+}
+
+/** Makes the account: in "Users" alone, so it has no administrator's rights. Says its groups. */
+export const makePlayer = () =>
+    powershell(`
+$secret = ConvertTo-SecureString $env:WINPATH_PASSWORD -AsPlainText -Force
+New-LocalUser -Name $env:WINPATH_PLAYER -Password $secret | Out-Null
+Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $env:WINPATH_PLAYER
+@(Get-LocalGroup | Where-Object { (Get-LocalGroupMember $_ -ErrorAction SilentlyContinue).Name -like "*\\$env:WINPATH_PLAYER" }).Name -join ', '
+`);
+
+/** Starts a program as that account, as a double click on it would. */
+export const startAsPlayer = (file, parameters = '') =>
+    powershell(
+        `
+$secret = ConvertTo-SecureString $env:WINPATH_PASSWORD -AsPlainText -Force
+$player = New-Object System.Management.Automation.PSCredential("$env:COMPUTERNAME\\$env:WINPATH_PLAYER", $secret)
+$more = @{}
+if ($env:WINPATH_PARAMETERS) { $more.ArgumentList = $env:WINPATH_PARAMETERS }
+Start-Process -FilePath $env:WINPATH_FILE -Credential $player -LoadUserProfile -WorkingDirectory $env:PUBLIC @more
+`,
+        { WINPATH_FILE: file, WINPATH_PARAMETERS: parameters },
+    );
+
+/* PowerShell gives an empty list as one null */
+const listFrom = text => JSON.parse(text).filter(entry => entry !== null);
+
+/** What the windows of a program show: each part's kind, words, and whether it is ticked. */
+const readParts = program =>
+    listFrom(
+        powershell(
+            `${AUTOMATION}
+$parts = foreach ($window in WindowsOf $env:WINPATH_PROGRAM) {
+    foreach ($part in @($window) + @(PartsOf $window)) {
+        $toggle = $null
+        $ticked = $null
+        if ($part.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$toggle)) {
+            $ticked = $toggle.Current.ToggleState -eq 'On'
+        }
+        [pscustomobject]@{
+            kind = $part.Current.ControlType.ProgrammaticName -replace '^ControlType\\.', ''
+            words = Plain $part.Current.Name
+            ticked = $ticked
+        }
+    }
+}
+ConvertTo-Json -Compress -InputObject @($parts)
+`,
+            { WINPATH_PROGRAM: program },
+        ),
+    );
+
+/** `readParts`, or an empty list while the window changes under the reader, saying what went wrong. */
+export function partsOf(program) {
+    try {
+        return readParts(program);
+    } catch (error) {
+        /* Recovered: a page that closes while it is read; every caller asks again within its own budget */
+        console.log(`the window could not be read: ${String(error.stderr ?? error).slice(0, 300)}`);
+        return [];
+    }
+}
+
+/** Whether a program is running at all. */
+export const isOpen = program =>
+    powershell(
+        '@(Get-Process | Where-Object { $_.ProcessName -like $env:WINPATH_PROGRAM }).Count',
+        {
+            WINPATH_PROGRAM: program,
+        },
+    ) !== '0';
+
+/** Presses a button of a program's window by its words. */
+export const pressIn = (program, words) =>
+    powershell(
+        `${AUTOMATION}
+$button = WindowsOf $env:WINPATH_PROGRAM | ForEach-Object { PartsOf $_ } |
+    Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' -and (Plain $_.Current.Name) -eq $env:WINPATH_WORDS } |
+    Select-Object -First 1
+if (-not $button) { throw "no button says $env:WINPATH_WORDS" }
+$button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+`,
+        { WINPATH_PROGRAM: program, WINPATH_WORDS: words },
+    );
+
+/** The programs that account runs, and the title of each one's window. */
+export const programsOfPlayer = () =>
+    listFrom(
+        powershell(`
+$programs = Get-Process -IncludeUserName | Where-Object { $_.UserName -like "*\\$env:WINPATH_PLAYER" } |
+    ForEach-Object { [pscustomobject]@{ name = $_.ProcessName; title = $_.MainWindowTitle } }
+ConvertTo-Json -Compress -InputObject @($programs)
+`),
+    );
+
+/** A picture of the whole screen. */
+export const pictureOfScreen = file =>
+    powershell(
+        `
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+$picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+[System.Drawing.Graphics]::FromImage($picture).CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
+$picture.Save($env:WINPATH_PICTURE)
+`,
+        { WINPATH_PICTURE: file },
+    );

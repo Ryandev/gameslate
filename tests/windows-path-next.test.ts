@@ -20,7 +20,7 @@ import { publicKeyText } from '../tools/update-signing.mjs';
 
 /*
  * What the Windows path run of the next release judges and makes (docs/specs/windows.md, WINDOWS-30
- * to 32). The run itself needs a Windows machine nobody uses: .github/workflows/windows-path.yml.
+ * to 33). The run itself needs a Windows machine nobody uses: .github/workflows/windows-path.yml.
  */
 
 const REPO = path.resolve(import.meta.dirname, '..');
@@ -286,7 +286,7 @@ describe('WINDOWS-30: the job', () => {
         const uploaded = [...WORKFLOW.matchAll(/^ {10}path: (.*)$/gm)]
             .map(([, files]) => files)
             .filter(files => files !== 'mabel-before');
-        expect(uploaded).toHaveLength(3);
+        expect(uploaded).toHaveLength(4);
         for (const files of uploaded) expect(files).toMatch(/\/windows-path\/\*\.png$/);
         expect(WORKFLOW).not.toMatch(/gh release|actions\/cache/);
     });
@@ -297,5 +297,17 @@ describe('WINDOWS-32: the job', () => {
         expect(WORKFLOW).toContain('node tools/windows-path-choices.mjs');
         const script = fs.readFileSync(path.join(REPO, 'tools/windows-path-choices.mjs'), 'utf8');
         expect(script).toContain('steps.onlyOnAnEmptyMachine()');
+    });
+});
+
+describe('WINDOWS-33: the job', () => {
+    it("presses Setup's pages as an account of its own, in Users alone", () => {
+        expect(WORKFLOW).toContain('node tools/windows-path-pages.mjs');
+        const script = fs.readFileSync(path.join(REPO, 'tools/windows-path-pages.mjs'), 'utf8');
+        expect(script).toContain('steps.onlyOnAnEmptyMachine()');
+        const account = fs.readFileSync(path.join(REPO, 'tools/windows-path-player.mjs'), 'utf8');
+        expect(account.match(/Add-LocalGroupMember.*/g)).toEqual([
+            "Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $env:WINPATH_PLAYER",
+        ]);
     });
 });

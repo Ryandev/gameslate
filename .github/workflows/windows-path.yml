@@ -1,6 +1,6 @@
 name: Windows path
 
-# A player's whole path on a real Windows (docs/specs/windows.md, WINDOWS-29 to 32): the published
+# A player's whole path on a real Windows (docs/specs/windows.md, WINDOWS-29 to 33): the published
 # 2.5.0 installed, set up, updated by itself to the newest published release, and uninstalled; and
 # 2.6.0's source updated to today's code. By hand, and when a change touches what it runs: never on
 # every push, for it builds Mabel and a game's maps. It publishes nothing and holds no secret; its
@@ -185,6 +185,59 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-path-choices-${{ matrix.os }}
+          path: ${{ runner.temp }}/windows-path/*.png
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # WINDOWS-33: the same kind of test build; its Setup is pressed page by page by a new account that is
+  # no administrator, made on the machine and thrown away with it
+  pages:
+    name: Setup's pages as an ordinary account (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+
+      - name: Checkout mabel
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Enable Corepack & install dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Press Setup's pages and see the browser open
+        run: node tools/windows-path-pages.mjs "$RUNNER_TEMP/windows-path"
+
+      # a failed run says why in Mabel's own log; the machine is thrown away with the rest
+      - name: Show Mabel's log
+        if: always()
+        run: |
+          for log in Mabel.previous.log Mabel.log; do
+            echo "== $log"
+            cat "$USERPROFILE/../mabelplayer/AppData/Local/Programs/Mabel/$log" 2>/dev/null || echo 'not there'
+          done
+
+      - name: Keep the pictures of the page
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-path-pages-${{ matrix.os }}
           path: ${{ runner.temp }}/windows-path/*.png
           if-no-files-found: ignore
           retention-days: 14

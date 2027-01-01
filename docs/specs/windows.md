@@ -263,6 +263,14 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   Mabel's own updater looks for the file (#1316), updates that are on after an unticked install are a
   warning; then they fail the run.
 
+- **WINDOWS-33** Setup's own pages, pressed by an account in "Users" alone, made on the machine for the
+  run. Plainly: Install, then Finish with "Run Mabel now" on the page, and Mabel answers, runs as that
+  account, and a browser window opens by itself. Advanced install on a second Setup doesn't offer "Keep
+  Mabel up to date"; on a first one it does, ticked. Each page is kept as a picture.
+
+  Not seen by it: SmartScreen, for a file made on the machine isn't marked as downloaded; an
+  administrator's question, which Setup never asks; a desktop edition of Windows.
+
 ### RetroArch left alone (the maintainer, 2026-12-18)
 
 - **WINDOWS-25** The setup never turns RetroArch's network commands on, never starts RetroArch,
