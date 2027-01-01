@@ -233,7 +233,7 @@ From then on, only builds that the root key's chain signs are installed.
 - **UPDATES-28** The release workflow rehearses itself: a pull request to `main`, or a push to
   `main`, that changes the release tooling (`release.yml`, `tools/package-*.mjs`,
   `tools/release-manifest.mjs`, the page's `tools/release-page.mjs`, `tools/release-notes.mjs`,
-  `tools/release-private.mjs`, `tools/release-draft.mjs`, `tools/secret-patterns.ere` and `release-notes/**`, `tools/remove-after-exit.mjs`, `tools/update-signing.mjs`, `tools/windows-exe.mjs`,
+  `tools/release-private.mjs`, `tools/release-draft.mjs`, `tools/gated-tests.mjs`, `tools/secret-patterns.ere` and `release-notes/**`, `tools/remove-after-exit.mjs`, `tools/update-signing.mjs`, `tools/windows-exe.mjs`,
   `deploy/windows/**` with the Node pin, `deploy/update-keys/**`, `plugins.lock.json`, which the
   manifest names, and every file of the repo's those scripts import), or a manual run, runs the build, installer and vouch jobs for real. So a release
   that would break is seen before anyone tags it. _(2026-12-19: v2.4.0 and v2.4.1 failed in

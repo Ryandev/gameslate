@@ -22,6 +22,7 @@ on:
       - tools/package-*.mjs
       - tools/release-manifest.mjs
       # the release's page, its notes and the token shapes it looks for
+      - tools/gated-tests.mjs
       - tools/release-draft.mjs
       - tools/release-notes.mjs
       - tools/release-page.mjs
