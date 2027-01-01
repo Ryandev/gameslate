@@ -18,9 +18,9 @@
     {
       "id": "gamecube",
       "repo": "mabelguide/mabelguide-gamecube",
-      "version": "0.15.0",
-      "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.15.0/gamecube-0.15.0.zip",
-      "sha256": "2bff369f0e6ac3bb8be2dc589a0bf01bb1730e11e501444c1cea1914063f4d3a"
+      "version": "0.16.0",
+      "url": "https://github.com/mabelguide/mabelguide-gamecube/releases/download/v0.16.0/gamecube-0.16.0.zip",
+      "sha256": "d2614ec8e64db496e008c7a33cb64075a094cadd8ab3a78a8dbd98b7667bb40d"
     },
     {
       "id": "hollow-knight",
@@ -74,9 +74,9 @@
     {
       "id": "snes",
       "repo": "mabelguide/mabelguide-snes",
-      "version": "0.7.0",
-      "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.7.0/snes-0.7.0.zip",
-      "sha256": "066010e9d0cc1fcc4a4ddc9861131996d44a6a4cb8e9874bced7717c6047006f"
+      "version": "0.8.0",
+      "url": "https://github.com/mabelguide/mabelguide-snes/releases/download/v0.8.0/snes-0.8.0.zip",
+      "sha256": "b8cc85683c1a60caa844b848db7c851ea3c1773806ee8e8f75bb51ca9eee247f"
     },
     {
       "id": "timesplitters-2",
