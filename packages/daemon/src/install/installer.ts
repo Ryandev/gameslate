@@ -46,6 +46,7 @@ import {
 import { recordYes } from './record-yes.js';
 import { withHidden, withoutWanted, withRemoved } from './wanted-choice.js';
 import { wantedHostFor } from './wanted-host.js';
+import { WITHDRAWN_NOTICE, withdrawnLoad } from './withdrawn.js';
 import { adoptChoice, tryWanted, type WantedHost, type WantedOutcome } from './wanted-install.js';
 
 /*
@@ -363,6 +364,7 @@ export class PluginInstaller {
      * themselves. Says how many plugins it asked about and how the first failure failed. */
     checkForUpdates(): Promise<{ checked: number; failure: CheckFailureKind | null }> {
         return this.serial(async () => {
+            await this.replaceAllWithdrawn();
             this.retryAfterCheck.clear();
             let checked = 0;
             let failure: CheckFailureKind | null = null;
@@ -377,6 +379,7 @@ export class PluginInstaller {
                 const result = await checkedEntry(this.opts, id, entry, {
                     index,
                     takeAtOnce: firstLook,
+                    withdrawnBy: known.knownEntry(id, this.index),
                 });
                 this.save(id, result.entry);
                 /* a check that read the manifest is the first look; one that failed leaves it for the next */
@@ -388,6 +391,49 @@ export class PluginInstaller {
             await this.applyWaiting();
             return { checked, failure };
         });
+    }
+
+    /** The loader's question (PLUGINS-99): whether a found plugin is a version or a zip the index
+     * takes back, so it isn't loaded. Read from the record as it is now. */
+    isWithdrawn = (found: { manifest: { id: string; version: string }; dir: string }): boolean =>
+        withdrawnLoad(this.state, this.opts.root, this.index)(found);
+
+    /** Replaces each installed copy the index takes back by the index's pin, even a lower version
+     * (PLUGINS-99): the pin's zip by its hash, on GitHub's hosts, as an index install. A pin that
+     * can't be fetched leaves the plugin not loaded, saying so in the core's words; a pin that asks
+     * for more than was accepted waits for the player, who sees it as a newer pin of the index. */
+    replaceWithdrawn(): Promise<void> {
+        return this.serial(() => this.replaceAllWithdrawn());
+    }
+
+    private async replaceAllWithdrawn(): Promise<void> {
+        for (const [id, entry] of Object.entries(this.state.plugins)) {
+            const pin = known.knownEntry(id, this.index);
+            if (!pin || !known.takenBackFor(entry.kind, pin, entry)) continue;
+            await this.replaceByPin(id, entry, pin);
+        }
+    }
+
+    private async replaceByPin(id: string, entry: InstalledPlugin, pin: known.KnownEntry) {
+        const asked = known.addedByPin(pin, entry.permissions);
+        if (asked.length > 0) {
+            this.save(id, { ...entry, checkError: WITHDRAWN_NOTICE });
+            return;
+        }
+        try {
+            const zip = await downloadKnownZip(this.opts.fetch, pin);
+            await this.activate(
+                zip,
+                pin.manifest,
+                { url: pin.url, kind: 'index', autoUpdate: false },
+                'by-itself',
+            );
+        } catch (e) {
+            /* Recovered: the copy stays not loaded (`isWithdrawn`) and says so in the core's
+             * words; the next start or check tries again. The cause is logged here only. */
+            log('replacing withdrawn %s failed: %s', id, errorText(e));
+            this.save(id, { ...this.entry(id), checkError: WITHDRAWN_NOTICE });
+        }
     }
 
     /** Installs the pending updates that may install themselves and whose games aren't running. */
@@ -455,10 +501,26 @@ export class PluginInstaller {
         );
     }
 
+    private takenBack(
+        id: string,
+        entry: InstalledPlugin,
+        pending: NonNullable<InstalledPlugin['pending']>,
+    ) {
+        const pin = known.knownEntry(id, this.index);
+        const what = { version: pending.manifest.version, sha256: pending.bundle.sha256 };
+        return known.takenBackFor(entry.kind, pin, what);
+    }
+
     private async applyPending(id: string, how: HowInstalled): Promise<void> {
         const entry = this.entry(id);
         const pending = entry.pending;
         guard(pending, `${id} has no update waiting`);
+        /* one found before the index took it back is dropped, whoever asks (PLUGINS-99) */
+        const takenBack = this.takenBack(id, entry, pending);
+        if (takenBack) {
+            this.save(id, { ...entry, pending: null });
+            throw new Error(`${id}'s waiting update was taken back by Mabel`);
+        }
         /* the yes covers only the file lines shown: a pending found before they were listed (an
          * older core's), or a record changed since, shows them again first (FILES-08, 13) */
         const shown = new Set(this.wantsNow(pending).map(w => w.key));

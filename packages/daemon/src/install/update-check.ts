@@ -4,7 +4,13 @@ import { addedHere } from '../config/permissions-here.js';
 import type { FileGrants } from '../plugins/file-grants.js';
 import { fetchPluginSource, githubHost, NetworkFailure, type FetchFn } from './fetch-plugin.js';
 import type { InstalledPlugin } from './install-state.js';
-import { latestManifestUrl, pinIsNewer, releaseZipUrl, type KnownEntry } from './known-plugins.js';
+import {
+    takenBackFor,
+    latestManifestUrl,
+    pinIsNewer,
+    releaseZipUrl,
+    type KnownEntry,
+} from './known-plugins.js';
 
 const log = createDebug('mabel:install');
 
@@ -69,11 +75,14 @@ export async function checkedEntry(
     {
         index,
         takeAtOnce = false,
+        withdrawnBy,
     }: {
         /** the index's entry of an index plugin */
         index?: KnownEntry;
         /** the player installed this plugin themselves and it has not been checked yet (PLUGINS-98) */
         takeAtOnce?: boolean;
+        /** the index's entry for this id, whatever kind the plugin is: what it takes back is never offered */
+        withdrawnBy?: KnownEntry;
     } = {},
 ): Promise<CheckedEntry> {
     const url = index ? latestManifestUrl(index.repo) : entry.url;
@@ -88,7 +97,12 @@ export async function checkedEntry(
                   sha256: fetched.bundle.sha256,
               }
             : fetched.bundle;
-        const newer = compareVersions(manifest.version, entry.version) > 0;
+        /* a version or zip the index takes back is never offered (PLUGINS-99) */
+        const taken = takenBackFor(entry.kind, withdrawnBy ?? index, {
+            version: manifest.version,
+            sha256: bundle.sha256,
+        });
+        const newer = !taken && compareVersions(manifest.version, entry.version) > 0;
         const wants = [
             ...addedHere(entry.permissions, manifest),
             ...fileGrantPermissions(deps.fileGrants.getUnaccepted(manifest)),

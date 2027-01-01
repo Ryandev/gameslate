@@ -71,13 +71,22 @@ export function setup(
     const routes = new Map<string, FakeRoute>();
     const net = fakeFetch(routes);
     let loaded: Array<{ manifest: PluginManifest; dir: string }> = [];
-    const world = { running: new Array<string>(), reloads: 0 };
+    /* `withdrawn` is the installer's own question to the loader (PLUGINS-99): a test sets it, so a reload
+     * leaves out what the real loader would; `refuse` is a version the loader can't load, set late */
+    const world: {
+        running: string[];
+        reloads: number;
+        withdrawn: ((found: { manifest: PluginManifest; dir: string }) => boolean) | null;
+        refuse: string | undefined;
+    } = { running: [], reloads: 0, withdrawn: null, refuse: undefined };
     const pluginsDir = path.join(base, 'plugins');
     const foldersRead = opts.paths ? [opts.paths.keptPluginsDir, pluginsDir] : [pluginsDir];
     const reloadNow = () => {
         world.reloads++;
         const hidden = hiddenPresets(base, current?.hiddenIds() ?? new Set());
-        const found = foldersRead.flatMap(folder => pluginsIn(folder, opts.refuse));
+        const found = foldersRead
+            .flatMap(folder => pluginsIn(folder, world.refuse ?? opts.refuse))
+            .filter(p => !(world.withdrawn?.(p) ?? false));
         const byId = new Map(found.filter(p => !hidden(p)).map(p => [p.manifest.id, p]));
         loaded = [
             ...(opts.others ?? []).map(m => ({ manifest: m, dir: '/presets/x' })),

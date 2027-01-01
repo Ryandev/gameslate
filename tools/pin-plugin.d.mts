@@ -4,6 +4,8 @@ export interface PluginPin {
     version: string;
     url: string;
     sha256: string;
+    /** versions and zip hashes the core takes back (PLUGINS-99) */
+    withdrawn?: { versions: string[]; sha256: string[] };
 }
 export interface PluginLock {
     plugins: PluginPin[];
