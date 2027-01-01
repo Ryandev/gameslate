@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { PluginVersionSchema } from '@mabelguide/sdk';
-import { wallClockMs } from '@mabelguide/sources';
+import { monotonicMs, wallClockMs } from '@mabelguide/sources';
 import type { DaemonPaths } from '../config/daemon-paths.js';
 import { updatesStartOn } from '../config/updates-start.js';
 import type { FetchFn } from '../install/fetch-plugin.js';
@@ -73,6 +73,7 @@ function startLinuxUpdates(
         notes,
         fetch: fetchFor(SMALL_FETCH_TIMEOUT_MS),
         now: wallClockMs,
+        monotonicNow: monotonicMs,
         isGameRead: () => daemon.activeGame() !== null,
     });
     daemon.updates = new UpdateRoutes(updates);

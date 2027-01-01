@@ -235,6 +235,21 @@ describe('Updater: the switch and when it checks', () => {
         expect(updater.view().status).toMatchObject({ kind: 'ready', version: '2.4.0' });
     });
 
+    it('UPDATES-09: after the clock is set back, the next tick checks, not the day the record names', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        await checkAfterStart(s, updater);
+        s.clock.now += CHECK_EVERY_MS;
+        await updater.tick();
+        s.net.requests.length = 0;
+        await updater.tick();
+        expect(s.net.requests).toEqual([]);
+        s.clock.now -= 60 * 60 * 1000;
+        await updater.tick();
+        expect(s.net.requests).toContain(MANIFEST);
+    });
+
     it('UPDATES-09: two checks at once fetch once', async () => {
         const s = setup();
         const updater = switchedOn(s);

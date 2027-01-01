@@ -287,7 +287,8 @@ export class Updater implements SettingsUpdater {
     /* once each run, then daily; a check that couldn't finish, hourly */
     private due(now: number): boolean {
         const last = this.state.lastCheckAt;
-        if (!this.checkedThisRun || last === null) return true;
+        /* ahead of the clock is due: a clock that was wrong must not stop the checks */
+        if (!this.checkedThisRun || last === null || last > now) return true;
         const wait = this.state.outcome.kind === 'failed' ? RETRY_FAILED_AFTER_MS : CHECK_EVERY_MS;
         return now - last >= wait;
     }

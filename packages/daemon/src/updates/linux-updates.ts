@@ -45,7 +45,10 @@ export interface LinuxUpdatesOptions {
     record: StatementRecord;
     notes: KeptNotes;
     fetch: FetchFn;
+    /** wall clock, ms since the epoch: what is shown and stored */
     now: () => number;
+    /** a clock nobody sets, for how long something took */
+    monotonicNow: () => number;
     isGameRead: () => boolean;
 }
 
@@ -73,17 +76,18 @@ export class LinuxUpdates implements SettingsUpdater {
     private looks: LinuxLooks = FIRST_LOOKS;
     /** updates.json is there and can't be read: nothing is asked for until someone looks */
     private readonly unreadable: boolean = false;
+    /** on the clock nobody sets, as is `asked.at` */
     private readonly startedAt: number;
     private looking: Promise<void> | null = null;
     /** whether a look has ended since the start, or since the switch went on */
     private lookedThisRun = false;
     /** the version the switch last asked for in this run */
-    private asked: { version: string; at: number } | null = null;
+    private asked: { version: string; at: number; wallAt: number } | null = null;
     /** since when the version found has waited to be asked for */
     private found: { version: string; since: number } | null = null;
 
     constructor(private readonly opts: LinuxUpdatesOptions) {
-        this.startedAt = opts.now();
+        this.startedAt = opts.monotonicNow();
         try {
             this.looks = readLooks(opts.configDir);
         } catch (e) {
@@ -151,8 +155,9 @@ export class LinuxUpdates implements SettingsUpdater {
         /* before the switch is saved: off never leaves a request behind */
         if (!on) withdrawIdleRequest(this.opts.requestDir);
         this.save({ ...this.looks, on });
-        /* on looks at the next tick, whenever the last look was */
+        /* on looks at the next tick, whenever the last look was, and asks anew for what it finds */
         if (on) this.lookedThisRun = false;
+        this.asked = null;
     }
 
     /** Check now: with the switch on, a newer release found is asked for at once. */
@@ -176,15 +181,16 @@ export class LinuxUpdates implements SettingsUpdater {
     /** Every minute: the switch's looks, and its request once no game is read. */
     async tick(): Promise<void> {
         if (this.refusedWhy() !== null || !this.isOn()) return;
-        const now = this.opts.now();
-        if (now - this.startedAt >= FIRST_CHECK_AFTER_MS && this.isDue(now)) await this.look();
+        const hasSettled = this.opts.monotonicNow() - this.startedAt >= FIRST_CHECK_AFTER_MS;
+        if (hasSettled && this.isDue(this.opts.now())) await this.look();
         this.askWhenIdle();
     }
 
-    /* once each run, then daily; a look that couldn't finish, hourly */
+    /* once each run, then daily; a look that couldn't finish, hourly. One said to be ahead of the clock is
+     * due: a clock that was wrong must not stop the looks */
     private isDue(now: number): boolean {
         const { lastCheckAt, outcome } = this.looks;
-        if (!this.lookedThisRun || lastCheckAt === null) return true;
+        if (!this.lookedThisRun || lastCheckAt === null || lastCheckAt > now) return true;
         const wait = outcome.kind === 'failed' ? RETRY_FAILED_AFTER_MS : CHECK_EVERY_MS;
         return now - lastCheckAt >= wait;
     }
@@ -198,20 +204,20 @@ export class LinuxUpdates implements SettingsUpdater {
         if (isHeld(version, result)) return null;
         const { asked } = this;
         if (asked === null || asked.version !== version) return version;
-        const answer = result !== null && result.at >= asked.at ? result.outcome.kind : null;
+        const answer = result !== null && result.at >= asked.wallAt ? result.outcome.kind : null;
         /* a game was started while the updater fetched it: asked again once that one ends */
         if (answer === 'game-running') return version;
         const wait = answer === 'failed' ? RETRY_FAILED_AFTER_MS : CHECK_EVERY_MS;
-        return this.opts.now() - asked.at >= wait ? version : null;
+        return this.opts.monotonicNow() - asked.at >= wait ? version : null;
     }
 
     private askWhenIdle(): void {
-        const { requestDir, isGameRead, now } = this.opts;
+        const { requestDir, isGameRead, now, monotonicNow } = this.opts;
         if (requestSince(requestDir) !== null || isGameRead()) return;
         const version = this.wanted();
         if (version === null) return;
         makeRequest(requestDir, 'idle');
-        this.asked = { version, at: now() };
+        this.asked = { version, at: monotonicNow(), wallAt: now() };
     }
 
     /* one look at a time: whoever asks during one waits for it */

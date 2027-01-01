@@ -43,7 +43,7 @@ function setup(change: Partial<LinuxUpdatesOptions> = {}) {
     const net = fakeFetch(routes);
     const keys = { root: newKey(), release: newKey() };
     /* real time, since a request's own time is the file's */
-    const pc = { now: Date.now(), isGameRead: false };
+    const pc = { now: Date.now(), monotonicNow: 0, isGameRead: false };
     const make = (more: Partial<LinuxUpdatesOptions> = {}) =>
         new LinuxUpdates({
             configDir,
@@ -57,6 +57,7 @@ function setup(change: Partial<LinuxUpdatesOptions> = {}) {
             notes: new KeptNotes(notesDir),
             fetch: net.fetch,
             now: () => pc.now,
+            monotonicNow: () => pc.monotonicNow,
             isGameRead: () => pc.isGameRead,
             ...change,
             ...more,
@@ -81,6 +82,7 @@ function setup(change: Partial<LinuxUpdatesOptions> = {}) {
     };
     const tickAfter = async (updates: LinuxUpdates, waitMs: number) => {
         pc.now += waitMs;
+        pc.monotonicNow += waitMs;
         await updates.tick();
     };
     return {
@@ -207,7 +209,56 @@ describe('when Mabel looks for a newer release, and what it asks for', () => {
     });
 });
 
+describe('a clock that is set', () => {
+    it('LINUXINSTALL-74: back, just after the start: the first look is still a minute on', async () => {
+        const s = setup();
+        s.publish('2.7.0');
+        const updates = s.make();
+        s.pc.now -= 2 * DAY;
+        await s.tickAfter(updates, MINUTE);
+        expect(s.requests()).toEqual(['update-when-idle']);
+    });
+
+    it('LINUXINSTALL-74: back, after a look: the next tick looks, not the day it said', async () => {
+        const s = setup();
+        s.publish('2.6.0');
+        const updates = s.make();
+        await s.tickAfter(updates, MINUTE);
+        s.publish('2.7.0');
+        s.pc.now -= 400 * DAY;
+        await s.tickAfter(updates, MINUTE);
+        expect(s.requests()).toEqual(['update-when-idle']);
+    });
+
+    it('LINUXINSTALL-74: back, after a request was taken: asked again a day on, as ever', async () => {
+        const s = setup();
+        s.publish('2.7.0');
+        const updates = s.make();
+        await s.tickAfter(updates, MINUTE);
+        s.takeRequests();
+        s.pc.now -= 400 * DAY;
+        await s.tickAfter(updates, DAY - 1);
+        expect(s.requests()).toEqual([]);
+        await s.tickAfter(updates, 1);
+        expect(s.requests()).toEqual(['update-when-idle']);
+    });
+});
+
 describe('the switch, and the buttons', () => {
+    it('LINUXINSTALL-74: off and on again after a request nobody took asks again, once it has looked', async () => {
+        const s = setup();
+        s.publish('2.7.0');
+        const updates = s.make();
+        await s.tickAfter(updates, MINUTE);
+        expect(s.requests()).toEqual(['update-when-idle']);
+        updates.setOn(false);
+        expect(s.requests()).toEqual([]);
+        updates.setOn(true);
+        expect(s.requests()).toEqual([]);
+        await s.tickAfter(updates, MINUTE);
+        expect(s.requests()).toEqual(['update-when-idle']);
+    });
+
     it('LINUXINSTALL-74: off looks at nothing and asks for nothing; Check now says what is available', async () => {
         const s = setup({ startsOn: () => false });
         s.publish('2.7.0');

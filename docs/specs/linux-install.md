@@ -401,6 +401,7 @@ a second user unit does the work, outside the box:
 | What | Who controls it | Who receives it |
 |---|---|---|
 | GETs of `release-key.json`, `linux-manifest.json` and their signatures, from `releases/latest/download/` | the core: fixed addresses | GitHub |
+| Mabel's own look (LINUXINSTALL-74): the same four, then `update-manifest.json` and its signature for the notes, unless that version's are kept | the core: fixed addresses | GitHub, about once a day while the switch is on, and on Check now |
 | A GET of the tarball, its address made from the signed version | the signed entry | GitHub |
 | A GET of Node, only when the release's pin differs from the installed one | the tarball's `node-pin`, covered by the signed entry | nodejs.org |
 | This PC's address, the time, default headers | the network, the core | the same |
@@ -561,6 +562,8 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
     and downloads no release itself. With the switch on, a newer release is asked for with `update-when-idle`,
     at once when no game is read, else once the game ends; Check now does the same. One the updater holds isn't
     asked for again; one it took isn't for a day, or for an hour when its answer is `failed`.
+  - A clock that is set stops none of this: the first minute and the waits are counted on one nobody sets, and a
+    last look said to be ahead of the clock is due. Turning the switch on looks, and asks, anew.
   - With the switch off nothing is asked for, and a request of the switch not taken yet is taken away. Check now says which version is
     available, and **Install now** makes `update-now`.
   - The switch and what the last look found are Mabel's own record, `updates.json` in its settings folder; with no

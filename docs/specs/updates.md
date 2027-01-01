@@ -88,7 +88,7 @@ until 2026-12-18) names a path that stays the same across updates.
 | The zip download: the same, plus which version was fetched | the core (the URL is built from the signed manifest's version and fixed name) | GitHub's release asset hosts |
 | Redirect targets | GitHub (a `Location` header) | followed only to `github.com/mabelguide/mabelguide/releases/…`, `objects.githubusercontent.com` or `release-assets.githubusercontent.com`, over https, at most 5 hops |
 | `release-key.json` and its signature | the maintainer (signed with the root key on their machine) | the updater, which checks it against the built-in root key |
-| `update-manifest.json` and its signature | the release job (signed with the release key) | the updater, which checks it against the statement's release key |
+| `update-manifest.json` and its signature | the release job (signed with the release key) | the updater, which checks it against the statement's release key; on Linux, Mabel's own look, for the notes only (LINUXINSTALL-74) |
 | `linux-manifest.json` and its signature (the Linux install's own entry, LINUXINSTALL-20) | the release job (signed with the release key, under its own kind) | the Linux install's check (`verify-release.mjs`) and the Linux updater (LINUXINSTALL-60), never the Windows one |
 | The release notes | whoever wrote the tag's message (the maintainer), carried in the signed manifest | Settings, as plain text: never Markdown, never a link |
 | The release's own body, title and tag on GitHub | anyone with write access to the repo (not signed) | never read |
@@ -294,7 +294,7 @@ From then on, only builds that the root key's chain signs are installed.
   the maintainer's brief for this build, 2026-12-17)_
 - **UPDATES-09** With the switch on, the PC checks a minute after each start (and after the
   switch is turned on) and every 24 hours after that, and stages what it finds. A check that
-  couldn't finish (GitHub unreachable, the disk) is tried again an hour later. **Check now** checks once, whatever the switch: with
+  couldn't finish (GitHub unreachable, the disk) is tried again an hour later. A last check said to be ahead of the clock is due. **Check now** checks once, whatever the switch: with
   the switch on it stages too; with it off it fetches only the statement and the manifest and
   shows "Mabel <version> is available" with its notes, staging nothing (the launcher
   installs whatever is staged, so staging is installing). Two checks never run at once.

@@ -68,7 +68,7 @@ function setup(without: 'versionFile' | 'unitFile' | 'requestDir' | null = null)
 
 describe('startUpdates', () => {
     it('LINUXINSTALL-74: an install with the version record and the unit updates itself: looked at each minute', async () => {
-        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date', 'performance'] });
         const s = setup();
         const release = linuxRelease({ dir, pack: packReproducibleTarGz }, '2.7.0', { file: 'x' });
         publishLinuxRelease(s.routes, release, { root: s.root, release: newKey() });
