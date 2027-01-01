@@ -7,6 +7,10 @@ Read with `ref-manuals.md`, before you gate any part of a manual on the player's
     said Sonic "holds" two emeralds that the next scene's sleeping gas takes, so it was wrong
     for nearly all the time it showed. And a part never tells another story's ending, even a
     scene its own character sees ("Big has Froggy back", in Sonic's story; SA-19).
+  - **Nothing hangs on one mark of the save alone: the game may take it back.** Whoever was met, beaten or told of is told by that
+    mark or any later step of the story. The test drops each mark in turn from a save near the end, and every entry still shows.
+    Why: late in EarthBound two people and the first boss read as never met, and only a picture of a recorded run showed it
+    (2027-01-01); the walkthrough's steps had the rule already, the people and bosses didn't.
   - **A new README Caveat changes the pack's README tests.** A pack whose test counts its
     Caveats (mabelguide-dreamcast SA-03) fails on the bullet a manual adds: run the whole pack's
     tests, not only the manual's, before the lenses.

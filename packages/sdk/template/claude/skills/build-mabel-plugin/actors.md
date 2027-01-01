@@ -17,6 +17,8 @@ Read before you read the game's actor list, or put enemies or people on a map or
   every row of the name agrees on, and never pick a row. Leave out a drop the game names nowhere
   (a heart, gold) and a `chance` the game works out at each kill from the player's luck: an
   invented one is worse than none (mabelguide-ps1 `enemies.ts`, SOTN-16).
+- **Search the cartridge for every write to the byte that says what a thing is**, and name what each write makes of it, before
+  the first list of kinds is written. Why: A Link to the Past's first list had four wrong names, found one review at a time.
 - **A built picture shows on a card only if the actor's note names it** (`picture`): the map finds the
   token by itself, the card doesn't. The note's key must be `actorLabelToSlug(<the pin's label>)`, underscores
   and all: keyed with hyphens, 9 of Super Metroid's 11 boss pins found no note, and only the one-word names worked.
