@@ -568,6 +568,16 @@ select {
     align-items: center;
 }
 
+/* a timeline's two-word heading stays on one line; a sentence beside it drops under it when they
+ * don't fit (MISSIONS-77) */
+.timeline-kicker {
+    flex-wrap: wrap;
+    column-gap: 12px;
+}
+.timeline-kicker > :first-child {
+    white-space: nowrap;
+}
+
 /* --- Per-Panel Options Popover / Strip --- */
 
 .panel-config-pop {
