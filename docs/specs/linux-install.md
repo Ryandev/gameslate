@@ -138,7 +138,7 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   fails saying where to read the log when it doesn't. Mabel loads every plugin before it answers, which takes
   a slow PC about a minute. It waits no longer for a Mabel that can't answer: one that systemd leaves down, or
   that has ended twice since it was started (systemd starts one that ended again after 3 s), seen so at two looks
-  in a row. Time the PC sleeps isn't counted. (the lead, 2027-01-01)
+  in a row. Of the time the PC sleeps, all but the first 30 s isn't counted. (the lead, 2027-01-01)
 - **LINUXINSTALL-12** It prints `mabel status`'s own links and, under them, a QR code for the
   "If that doesn't open" link: the PC's IP address, never a `.local` name, which Android doesn't
   resolve (`pairing.md`, PAIRING-36). The code is Settings' own encoder (`packages/web/src/qr.ts`,

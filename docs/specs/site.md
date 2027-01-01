@@ -1,6 +1,6 @@
 # The Pages site
 
-The site on GitHub Pages: a front page that sells the app, a page a game, and the pages a tap from
+The site on GitHub Pages, at [playwithmabel.com](https://playwithmabel.com/): a front page that sells the app, a page a game, and the pages a tap from
 them. The live demo (`demo-page.md`) is in its own folder, `demo/`. The front page is the one the
 maintainer approved, words and look, on 2026-12-28 (#428, whose comments hold every decision; a later
 one wins). `tools/build-site.mjs` writes it all from `tools/site/`.
@@ -14,6 +14,7 @@ one wins). `tools/build-site.mjs` writes it all from `tools/site/`.
 | `faq/` | Questions a player asks, in groups, each closed until opened, with a short answer | `faq.mjs` |
 | `warning.html` | Why a phone shows a warning, and what to press | `warning.mjs` |
 | `shipofharkinian/` | The Ship of Harkinian page | `soh.mjs` |
+| `install/`, `games/`, `help/`, `discord/` | Short addresses that go on by themselves (SITE-59) | `short.mjs` |
 
 ## Decisions
 
@@ -382,7 +383,21 @@ What comes back is a plugin's: data, read by the sdk's schemas and escaped (SITE
   An answer over 4 MB, or a release with more than 200 files that may be records, is refused before it is read through. A record's `links`
   are shown only where the address is in the core's own table or in what the newest Mabel brings, and in the words that has
   for it. _(the maintainer, 2027-01-01; the limits and the links: the lead, 2027-01-01)_
+- **SITE-57** The site's address is `https://playwithmabel.com/`, and one line says so (`SITE_URL` in `tools/site/shell.mjs`).
+  The app's link to the games list is that address too. Plugins, releases and the Linux install line stay on GitHub. No
+  page, and nothing else here but what tells of it, names the address until 2027-01-01,
+  `https://mabelguide.github.io/mabelguide/`. Mabel 2.6.0 still opens its `#games`, and GitHub sends it on.
+  _(the maintainer, 2027-01-01)_
+  After a change of address, look at the front page itself: on 2027-01-01 it went on answering a 404 kept from before
+  the switch while every other page was there. GitHub kept it for an hour, then the page came back by itself.
+- **SITE-58** The site is the same at the root of a domain and below a folder: each link, picture, script, font and the
+  demo is named from the page it is on, never from the domain's root, and every page named is there.
+- **SITE-59** Four short addresses go on by themselves, with scripts off too and with nothing counted: `/install` to the
+  front page with "Get Mabel" open (with scripts off, to its button), `/games` to the list of games, `/help` to the three
+  steps that set Mabel up, and `/discord` to the Discord invite. Each is a file of the site with the same link to press.
+  _(the lead, 2027-01-01)_
 
+SITE-58 and 59 are checked in Chromium and WebKit by `node tools/ui-check-site-short.mjs`.
 SITE-41 to 46 and 48 to 51 are checked in Chromium and WebKit, at 360, 390 and 430 px, by `node tools/ui-check-site-phone.mjs`,
 SITE-50 and 51 at 820 and 1440 px too; the
 demo page's check runs it at 390 px, with the Back of SITE-45 held 300 ms and each next page 600 at 390 and 820 px, so

@@ -7,8 +7,9 @@
  * a dark one. The real ActorSection is drawn over two made-up pictures, one light and one dark
  * (the demo builds no game art). Two more lists are drawn over made-up creatures: one whose every
  * enemy is opened by the story (QUEST-103), which has no mark, no grey picture and no count, and a
- * mixed one, whose count and marks are of those that can be met (QUEST-104). Pictures go to --out (default: the system temp folder), named
- * tile-tick-<label>-<phone|ipad>.png, `-named` or `-mixed` before the size for the other two, the
+ * mixed one, whose count and marks are of those that can be met (QUEST-104). A third has bosses that are
+ * absent until they may be named (QUEST-108). Pictures go to --out (default: the system temp folder), named
+ * tile-tick-<label>-<phone|ipad>.png, `-named`, `-mixed` or `-absent` before the size for the others, the
  * label `after` unless `--label before`; `--before` only
  * takes the pictures and asserts nothing. No baseline is read or written.
  * Run `yarn build:web` first.
@@ -119,6 +120,7 @@ const NOTES = {
 const flags = { ant: true, bee: true, merman: true, imp: true, owl: false, shore: true, peak: false };
 const told = (name, picture, flag) => ({ name, hp: 3, picture, where: ['The shore'], namedWhen: { flag } });
 const met = (name, picture, flag) => ({ name, hp: 3, picture, seenWhen: { flag } });
+const boss = facts => ({ ...facts, absentUntilNamed: true });
 const LISTS = {
     tick: { level: 'all', notes: NOTES },
     named: { level: 'left', notes: {
@@ -129,6 +131,10 @@ const LISTS = {
         crab: told('Tide Crab', 'crab', 'shore'), wolf: met('Dune Wolf', 'wolf', 'ant'),
         moth: told('Lamp Moth', 'moth', 'shore'), slime: met('Moss Slime', 'slime', 'bee'),
         ogre: met('Peak Ogre', 'ogre', 'owl'), newt: told('Reed Newt', 'newt', 'peak') } },
+    absent: { level: 'left', notes: {
+        crab: told('Tide Crab', 'crab', 'shore'), ogre: boss(told('Peak Ogre', 'ogre', 'peak')),
+        wolf: met('Dune Wolf', 'wolf', 'ant'), newt: boss(met('Reed Newt', 'newt', 'owl')),
+        slime: met('Moss Slime', 'slime', 'owl'), moth: boss(told('Lamp Moth', 'moth', 'shore')) } },
 };
 window.mount = list => {
     const { level, notes } = LISTS[list];
@@ -222,6 +228,13 @@ const WANTED = {
             plain('Lamp Moth'),
             ['Moss Slime', 'Met', IN_COLOUR],
         ],
+    },
+    /* QUEST-108: two bosses nobody may name are not there, and the third is */
+    absent: {
+        badge: '1/2',
+        untracked: 0,
+        heldBack: 1,
+        tiles: [plain('Tide Crab'), ['Dune Wolf', 'Met', IN_COLOUR], plain('Lamp Moth')],
     },
 };
 

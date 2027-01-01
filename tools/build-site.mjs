@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The Pages site (docs/specs/site.md), beside the live demo in its own folder: the front page, a page
- * a game, `faq/`, `warning.html` and `shipofharkinian/`, with their sheet, scripts, font and
+ * a game, `faq/`, `warning.html`, `shipofharkinian/` and the short addresses, with their sheet, scripts, font and
  * pictures, written into packages/web/dist-demo. Run by `yarn build:demo` after the demo is built
  * into dist-demo/demo/. The pictures of the app are taken from the built demo by
  * tools/site-shots.mjs.
@@ -17,6 +17,7 @@ import { renderSitePage } from './site/page.mjs';
 import { picturesFolder, readPictures } from './site/pictures.mjs';
 import { missingTabPictures } from './site/tab-pictures.mjs';
 import { FAQ_PATH, MADE_FROM, WARNING_PATH } from './site/shell.mjs';
+import { SHORT, renderShortPage } from './site/short.mjs';
 import { sohPages } from './site/soh.mjs';
 import { readSupport } from './site/support.mjs';
 import { renderWarningPage } from './site/warning.mjs';
@@ -69,6 +70,7 @@ for (const entry of siteGames(support, app).entries) {
 }
 write(`${FAQ_PATH}index.html`, renderFaqPage(support, app));
 for (const [file, html] of Object.entries(sohPages(support))) write(file, html);
+for (const short of SHORT) write(`${short.path}index.html`, renderShortPage(short));
 write(WARNING_PATH, renderWarningPage());
 /* read by the hourly look for a plugin's newer release (tools/site-follow.mjs, SITE-54) */
 write(MADE_FROM, `${JSON.stringify(madeFromOf(support), null, 2)}\n`);
