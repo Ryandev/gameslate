@@ -1,11 +1,8 @@
 import type { QuickJSHandle, QuickJSWASMModule } from 'quickjs-emscripten-core';
 import {
-    GameStateSchema,
-    findInventoryContradiction,
     MONO_LIMITS,
     SandboxDescriptionSchema,
     STATE_LIMITS,
-    schemaPathShape,
     type PluginFaultKind,
     type GamePack,
     type GameState,
@@ -26,6 +23,7 @@ import {
     type PluginSession,
     type SwitchedOff,
 } from '../plugin/index.js';
+import { checkedState } from './checked-state.js';
 import { commandLineForGuest } from './guest-command-line.js';
 import { logLine } from './log-line.js';
 import { nullPositionToNone } from './null-position.js';
@@ -415,20 +413,9 @@ export class PluginSandbox {
         const { state, unread } = nullPositionToNone(json.value);
         /* through the plugin's log and its dedupe, as the guest says it */
         if (unread) this.sessionLog(handle, UNREAD_POSITION_LOG);
-        const parsed = GameStateSchema.safeParse(state);
-        if (!parsed.success) {
-            const issue = parsed.error.issues[0];
-            throw this.fault(
-                'invalid-state',
-                `invalid state (${issue?.path.join('.')}: ${issue?.message})`,
-                at,
-                issue ? schemaPathShape(GameStateSchema, issue.path) : undefined,
-            );
-        }
-        const contradiction = findInventoryContradiction(parsed.data);
-        if (contradiction)
-            throw this.fault('invalid-state', `invalid state (${contradiction})`, at);
-        return parsed.data;
+        return checkedState(state, (message, path) =>
+            this.fault('invalid-state', message, at, path),
+        );
     }
 
     /* a session's log line, dropped when it's the same as the session's last */

@@ -10,6 +10,7 @@ import type { IpcMessage } from '../config/boundaries.js';
 import { posixHost } from '../game-folders/folder-host.js';
 import { ImageHashes } from '../pack/image-hashes.js';
 import { loadPlugins } from '../plugins/loader.js';
+import { FakeOpener } from '../testing/fake-opener.js';
 import { WrappedGame, WrapperProblems } from './launch-wrapper.js';
 
 /*
@@ -36,6 +37,7 @@ vi.mock('@mabelguide/sources', async importOriginal => {
         },
         exePath: (pid: number) => `/games/p${pid}`,
         isRunning: () => true,
+        stat: () => ({ startTime: '1' }),
     };
     return {
         ...actual,
@@ -141,12 +143,13 @@ describe('GAMECODE-25, 26: a launch wrapper meets a game file that fails', () =>
                     providers: new Map(),
                     hashes: new ImageHashes({ file: null, log: () => {} }),
                     problems: new WrapperProblems(),
+                    opener: new FakeOpener(),
                     gate: { refused: () => false, titleOf: id => id },
                 },
                 { send: (m: IpcMessage) => (sent.push(m), true) } as never,
             );
             const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-            for (let i = 0; i < 10; i++) game.tick(1);
+            for (let i = 0; i < 10; i++) await game.tick(1);
             expect(table.opened).toEqual([]);
             expect(sent).toEqual([
                 { type: 'bridge:unsupported', detail: 'a: its file failed as it was run' },

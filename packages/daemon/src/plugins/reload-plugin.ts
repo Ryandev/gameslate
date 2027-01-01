@@ -61,7 +61,7 @@ export function reloadPlugin(
         return null;
     }
     failed.delete(pluginId);
-    const part = partOf(candidate, loaded, opts.known);
+    const part = partOf(candidate, loaded, opts);
     const games = new Set(old.manifest.games.map(g => g.id));
     held.sandboxes.get(pluginId)?.dispose();
     held.plugins.splice(held.plugins.indexOf(old), 1, ...part.plugins);

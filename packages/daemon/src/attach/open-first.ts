@@ -1,6 +1,9 @@
 import debug from 'debug';
-import type { GamePlugin } from '@mabelguide/sources';
+import { currentOs, processesOf, type GamePlugin } from '@mabelguide/sources';
 import type { PinnedSource } from '../config/build-pins.js';
+import type { PluginOpener } from '../plugins/plugin-opener.js';
+import { openStep } from './open-step.js';
+import { waitsToRestart } from './restart-wait.js';
 
 const log = debug('mabel:open-first');
 
@@ -69,4 +72,24 @@ export function openedOrReloaded(
     const fresh = plugin.open === undefined ? null : reading.reload?.(plugin.pluginId);
     if (fresh) reading.plugins = fresh;
     return false;
+}
+
+/**
+ * A wrapper's open of a plugin for the game it found in process `pid`: the plugin is opened before
+ * the game's memory, then the gate and the process are asked again (the player may have blocked the
+ * game, or the pid been reused: PLUGINLOAD-04), then a plugin by game's file is opened (GAMECODE-12).
+ * False: no memory is to be opened.
+ */
+export async function openedForWrapper(
+    plugin: PinnedSource,
+    pid: number,
+    reading: Reloadable & { opener: PluginOpener },
+    notice?: RefusalNotice,
+): Promise<boolean> {
+    const started = processesOf(currentOs()).stat(pid)?.startTime;
+    const step = await openStep(reading.opener, plugin, {
+        stillAllowed: () => !reading.gate.refused(plugin.gameId) && !waitsToRestart(plugin),
+        stillTheSame: () => processesOf(currentOs()).stat(pid)?.startTime === started,
+    });
+    return step === 'ready' && openedOrReloaded(plugin, reading, debugLog, notice);
 }

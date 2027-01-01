@@ -349,7 +349,7 @@ describe('GAMECODE-13: a plugin updated under a running wrapper is read again', 
         const { root, dir } = writePlugin({ a: undefined });
         const loaded = await loadPlugins([root], options({ gameFolders }));
         const update = writePlugin({ a: undefined }, '2.0.0', {
-            game: { inputs: [{ label: 'G', folders: ['~/Games/g'] }] },
+            game: { inputs: [{ label: 'G', folders: ['~/Games/g'], files: ['a.iso'] }] },
         });
         fs.cpSync(update.dir, dir, { recursive: true });
         const { refused } = await loadPlugins([update.root], options({ gameFolders }));

@@ -789,6 +789,11 @@ describe('PLUGINLOAD-04: the emulator reader opens the plugin once the emulator 
         const base = pluginPolling([state('a'), state('b')]);
         const plugin: PinnedSource = {
             ...base,
+            /* a plugin by game's own file open (GAMECODE-12) */
+            open: () => {
+                calls.push('file');
+                return null;
+            },
             switchedOff: () => {
                 calls.push('gate');
                 return off() ? { retryInMs: 60_000 } : null;
@@ -827,16 +832,38 @@ describe('PLUGINLOAD-04: the emulator reader opens the plugin once the emulator 
             });
         });
         await rig.tick();
-        expect(rig.calls.slice(0, 6)).toEqual([
-            'gate',
+        /* a plugin by game's file opens after the open step, into the reading (GAMECODE-12) */
+        expect(rig.calls.filter(c => c !== 'gate').slice(0, 4)).toEqual([
             'openMemory',
-            'gate',
             'open',
-            'gate',
+            'file',
             'createSession',
         ]);
         expect(during).toHaveBeenCalledTimes(1);
-        expect(during).toHaveBeenCalledWith('p');
+        expect(during).toHaveBeenCalledWith('p', 'g');
+    });
+
+    it("GAMECODE-12: an emulator that holds another game, or a menu, never opens a plugin by game's file", async () => {
+        const opener = new FakeOpener();
+        const { platform } = platformFor(new Map());
+        const { access } = emulatorsOf([RETROARCH]);
+        const opens: string[] = [];
+        const rig = attachWithOpener({
+            platform,
+            emulators: access,
+            plugin: {
+                ...pluginPolling([state('a'), state('b')]),
+                open: () => {
+                    opens.push('file');
+                    return null;
+                },
+            },
+            disc: () => ({ path: DISC }),
+            opener,
+        });
+        await rig.tick();
+        await rig.tick();
+        expect(opens).toEqual([]);
     });
 
     it('REPORTS-28: what follows the open, the memory and the session, runs under the same name as the look', async () => {
@@ -854,12 +881,13 @@ describe('PLUGINLOAD-04: the emulator reader opens the plugin once the emulator 
         } finally {
             run.mockRestore();
         }
-        expect(rig.calls.slice(0, 7)).toEqual([
+        expect(rig.calls.slice(0, 8)).toEqual([
             'gate',
             'openMemory',
             'gate',
             'gate',
             'in:emulator memory read',
+            'file',
             'createSession',
             'out:emulator memory read',
         ]);

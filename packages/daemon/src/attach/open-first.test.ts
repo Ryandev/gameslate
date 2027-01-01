@@ -73,20 +73,24 @@ describe('GAMECODE-12: the file opens first, and the gate is asked again after',
     });
 });
 
-/* A reader that opens memory without opening the game first would pass every test above. */
-describe('GAMECODE-12: every reader opens the game before it opens memory', () => {
-    const readers: Array<[string, RegExp]> = [
-        ['launch-wrapper.ts', /\.openMemory\(/],
-        ['direct-attach.ts', /\.openMemory\(/],
-        ['process-attach.ts', /this\.openOrRefuse\(/],
-        ['program-attach.ts', /this\.openedOrFailed\(/],
-        ['netcmd-attach.ts', /await attach\(\)/],
+/* A reader that opens memory without opening the game first would pass every test above. The game's
+ * file opens after the plugin's open step (PLUGINLOAD-04) and only once the reader holds the game
+ * (an emulator holding another game or a menu opens none): `after` is what comes before it,
+ * `before` what it must come before. */
+describe('GAMECODE-12: every reader opens the game after the open step, before it reads', () => {
+    const readers: Array<[string, RegExp | null, RegExp]> = [
+        ['launch-wrapper.ts', null, /\.openMemory\(/],
+        ['direct-attach.ts', null, /\.openMemory\(/],
+        ['process-attach.ts', /this\.openOrRefuse\(/, /sessionOn\(plugin/],
+        ['program-attach.ts', null, /this\.openedOrFailed\(/],
+        ['netcmd-attach.ts', /await attach\(\)/, /this\.startSession\(/],
     ];
-    it.each(readers)('GAMECODE-12: %s asks openedFirst before it opens memory', (file, opens) => {
+    it.each(readers)('GAMECODE-12: %s asks openedFirst in its place', (file, after, before) => {
         const text = fs.readFileSync(path.join(import.meta.dirname, file), 'utf8');
-        const at = text.search(opens);
-        const call = text.search(/(?<!private )(?:openedFirst|openedOrReloaded)\(/);
+        const call = text.search(/(?<!private )(?:openedFirst|openedForWrapper)\(/);
         expect(call).toBeGreaterThan(-1);
-        expect(call).toBeLessThan(at);
+        expect(call).toBeLessThan(text.search(before));
+        expect(text.search(/(?:await openStep|openedForWrapper)\(/)).toBeLessThanOrEqual(call);
+        expect(after ? text.search(after) : -1).toBeLessThan(call);
     });
 });
