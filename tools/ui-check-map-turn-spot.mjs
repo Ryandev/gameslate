@@ -4,7 +4,8 @@
  * over a made-up floor, flat and in 3D, in the real built CSS, at a phone's and an iPad's size, in
  * Chromium and WebKit. At 8 times and dragged off its middle, two fingers turn it 45 degrees: the pin
  * between them stays where it is, at every step of the turn and not only at its end. North (flat) then
- * turns it back about the middle of the page. No screenshot is kept. Run `yarn build:web` first, then
+ * turns it back about the middle of the page. The player's arrow stands in a corner of the floor, on a pin
+ * of its own: it is on that pin at every step, with Follow off and on. No screenshot is kept. Run `yarn build:web` first, then
  * `node tools/ui-check-map-turn-spot.mjs`.
  */
 import path from 'node:path';
@@ -34,16 +35,19 @@ const NEAR_PX = 2;
 const PINS = [
     ['spot', 60, 110],
     ['corner', 6, 6],
+    ['under the player', 6, 140],
 ];
+const PLAYER = { x: 6, y: 0, z: 140, headingDeg: 0 };
 const ATLAS =
     '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="170"><rect width="200" height="170" fill="rgb(200,180,120)"/></svg>';
 const PLAN =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 150"><g fill="#5b6466" stroke="none"><path data-cell="paper" d="M0 0H200V150H0Z"/></g></svg>';
 const mark = kind => (id, x, z) => ({ id, label: id, world: [x, 0, z], kind });
 const calibration = mark('calibration');
+const UNDER = PINS[2][0];
 const MAP = {
     gameId: 'floor3d',
-    state: { flags: { found: true, crossed: true, later: false } },
+    state: { flags: { found: true, crossed: true, later: false }, position: PLAYER },
     mapConfig: {
         viewBox: [200, 150],
         hysteresisMs: 0,
@@ -134,13 +138,23 @@ async function lookAtPin(page, id) {
     return null;
 }
 
-/* Runs in the page: two fingers either side of `at` turn by `deg`; the pin's furthest place from where it
- * was, read in the same task as each step, as the next frame would draw it. WebKit has no Touch to make. */
-function twist([name, at, deg]) {
+/* Runs in the page: two fingers either side of `at` turn by `deg`, a step a frame. Answers the pin's furthest
+ * place from where it was, and the arrow's from the pin under it, as each frame draws them. WebKit has no
+ * Touch to make. */
+async function twist([name, under, at, deg]) {
     const stage = document.querySelector('.map-stage');
-    const pin = [...document.querySelectorAll('.map-landmark')].find(el =>
-        (el.getAttribute('aria-label') ?? el.textContent ?? '').includes(name),
-    );
+    const middleOf = el => {
+        const r = el.getBoundingClientRect();
+        return [r.left + r.width / 2, r.top + r.height / 2];
+    };
+    const placeOf = label =>
+        middleOf(
+            [...document.querySelectorAll('.map-landmark')].find(el =>
+                (el.getAttribute('aria-label') ?? el.textContent ?? '').includes(label),
+            ),
+        );
+    const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const nextFrame = () => new Promise(done => window.requestAnimationFrame(done));
     const fire = (type, touches) => {
         const e = new window.Event(type, { bubbles: true, cancelable: true });
         Object.defineProperty(e, 'touches', { value: touches });
@@ -157,21 +171,40 @@ function twist([name, at, deg]) {
             clientY: at[1] + side * dy,
         }));
     };
-    const moved = () => {
-        const r = pin.getBoundingClientRect();
-        return Math.hypot(r.left + r.width / 2 - at[0], r.top + r.height / 2 - at[1]);
-    };
-    let most = 0;
+    const most = { moved: 0, offPin: 0 };
     fire('touchstart', fingers(0));
     for (let now = 5; now <= deg; now += 5) {
         fire('touchmove', fingers(now));
-        most = Math.max(most, moved());
+        await nextFrame();
+        /* after every callback of that frame, the arrow's own among them */
+        await new Promise(done => window.setTimeout(done));
+        const arrow = middleOf(document.querySelector('.player-pin'));
+        most.moved = Math.max(most.moved, apart(placeOf(name), at));
+        most.offPin = Math.max(most.offPin, apart(arrow, placeOf(under)));
     }
     fire('touchend', []);
     return most;
 }
 
 const isTurned = page => page.locator('button:has-text("North")').count();
+
+/* Followed: turned back the other way, the arrow is still on its spot, and no further from the middle */
+async function checkFollowed(page, where, { at, need }) {
+    await page.click('button:has-text("Follow")');
+    await page.waitForTimeout(1200);
+    const most = await page.evaluate(twist, [UNDER, UNDER, at, TURN_DEG]);
+    need(
+        most.offPin <= NEAR_PX,
+        `${where}, followed: the player's arrow stood ${most.offPin.toFixed(0)} px off its place on the turned map`,
+    );
+    await page.waitForTimeout(1200);
+    const stage = await page.locator('.map-stage').boundingBox();
+    const now = await pinAt(page, UNDER);
+    need(
+        now !== null && isWellOn(stage, now),
+        `${where}, followed: the player is not on the page after the turn`,
+    );
+}
 
 async function checkPin(page, where, { id, flat, need }) {
     const looked = await lookAtPin(page, id);
@@ -180,7 +213,7 @@ async function checkPin(page, where, { id, flat, need }) {
     const others = PINS.map(([name]) => name).filter(name => name !== id);
     const other = () => pinAt(page, others[0]);
     const was = await other();
-    const most = await page.evaluate(twist, [id, at, TURN_DEG]);
+    const most = await page.evaluate(twist, [id, UNDER, at, TURN_DEG]);
     await page.waitForTimeout(400);
     const after = await pinAt(page, id);
     const now = await other();
@@ -191,11 +224,16 @@ async function checkPin(page, where, { id, flat, need }) {
         `${where}: the map did not turn, so it wasn't looked at`,
     );
     need(
-        most <= NEAR_PX && after !== null && apart(after, at) <= NEAR_PX,
-        `${where}: turned ${TURN_DEG} degrees, the pin between the fingers went ${most.toFixed(0)} px away on the way, and ended ${after ? apart(after, at).toFixed(0) : '?'} px away`,
+        most.moved <= NEAR_PX && after !== null && apart(after, at) <= NEAR_PX,
+        `${where}: turned ${TURN_DEG} degrees, the pin between the fingers went ${most.moved.toFixed(0)} px away on the way, and ended ${after ? apart(after, at).toFixed(0) : '?'} px away`,
     );
+    need(
+        most.offPin <= NEAR_PX,
+        `${where}: the player's arrow stood ${most.offPin.toFixed(0)} px off its place on the turned map`,
+    );
+    if (id === UNDER) await checkFollowed(page, where, { at, need });
     /* in the corner the middle of the page may be past the floor's edge, which then holds the map */
-    if (!flat || id === 'corner') return;
+    if (!flat || id !== 'spot') return;
     if (!need((await isTurned(page)) === 1, `${where}: no North on a turned flat map`)) return;
     await page.click('button:has-text("North")');
     await page.waitForTimeout(400);
@@ -259,7 +297,7 @@ async function main() {
         process.exit(1);
     }
     console.log(
-        `ui-check-map-turn-spot: ${engines.map(([e]) => e).join(' and ')}, a map turned at 8 times keeps the pin between the fingers in its place, flat and in 3D, on a phone and an iPad (MAP-648)`,
+        `ui-check-map-turn-spot: ${engines.map(([e]) => e).join(' and ')}, a map turned at 8 times keeps the pin between the fingers in its place and the player's arrow on its spot, flat and in 3D, on a phone and an iPad (MAP-648)`,
     );
 }
 

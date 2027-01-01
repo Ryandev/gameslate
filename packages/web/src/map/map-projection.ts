@@ -170,7 +170,3 @@ export function findUnprojectMap3DToWorld(
     if (view.layer.camera) return findMapPointToWorld(view.layer, uScreen, vScreen, fallbackY);
     return unprojectMap3DToWorld(view, uScreen, vScreen, fallbackY);
 }
-
-/** A map point's offset as a CSS percentage of the map, kept 1% inside its edges. */
-export const mapPercent = (n: number, of: number): string =>
-    `${Math.max(1, Math.min(99, (n / of) * 100)).toFixed(2)}%`;

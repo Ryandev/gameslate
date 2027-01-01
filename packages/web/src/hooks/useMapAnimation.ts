@@ -3,6 +3,8 @@ import type { MapLayer, MapTrail, NavLink, Position3D } from '@mabelguide/sdk';
 import type { FloorChange, NavMap, Route } from '../nav/navMap.js';
 import { nextTurn, routeStops, routeThrough, startingAt } from '../nav/routeThrough.js';
 import { MARKER_EASE } from '../map/height-shade.js';
+import { heldOnFloor } from '../map/held-on-floor.js';
+import type { MapPoint } from '../map/zoomPresets.js';
 import { waypointLayer } from '../map/map-focus.js';
 import {
     findProjectWorldToMap3D,
@@ -68,6 +70,8 @@ export interface AnimationEnv {
 export interface LoopState {
     smoothU: number | null;
     smoothV: number | null;
+    /** how the map was turned when the marker was last drawn */
+    angles?: Camera3DAngles;
     lastTrailKey: string;
     /** the last planned route, re-planned when the player enters another area or it gets old */
     planned: { key: string; at: number; route: Route | null } | null;
@@ -141,6 +145,27 @@ function followPlayer(env: AnimationEnv, pctX: number, pctY: number): void {
     env.applyCameraDom();
 }
 
+/* The marker eased toward `to`, but for a turn of the map, which it makes with the map: followed, it stays
+ * where it is on the page and the map turns about it (MAP-648). */
+function easedMarker(env: AnimationEnv, st: LoopState, to: MapPoint): MapPoint {
+    const { yawDeg, pitchDeg } = env.angles3dRef.current;
+    const isTurned = st.angles?.yawDeg !== yawDeg || st.angles.pitchDeg !== pitchDeg;
+    const from =
+        st.smoothU === null || st.smoothV === null ? null : { u: st.smoothU, v: st.smoothV };
+    const ease = (now: number, next: number) => now + (next - now) * MARKER_EASE;
+    const at = !from || isTurned ? to : { u: ease(from.u, to.u), v: ease(from.v, to.v) };
+    const c = env.camRef.current;
+    if (from && isTurned && c.follow) {
+        const { vpW, vpH } = env.geomRef.current;
+        c.panX -= ((at.u - from.u) / env.vbW) * vpW * c.zoom;
+        c.panY -= ((at.v - from.v) / env.vbH) * vpH * c.zoom;
+    }
+    st.angles = { yawDeg, pitchDeg };
+    st.smoothU = at.u;
+    st.smoothV = at.v;
+    return at;
+}
+
 export function updateMarker(env: AnimationEnv, st: LoopState, pos: Position3D | null): void {
     const pinEl = env.pinElRef.current;
     if (!pinEl) return;
@@ -150,16 +175,16 @@ export function updateMarker(env: AnimationEnv, st: LoopState, pos: Position3D |
         pinEl.style.opacity = '0';
         return;
     }
-    const proj = findProjectWorldToMap3D(viewOf(env), inRoomUnits(pos));
+    const view = viewOf(env);
+    const proj = findProjectWorldToMap3D(view, inRoomUnits(pos));
     /* behind a camera floor's camera the player isn't on its picture: no marker, no easing (MAP-549) */
     if (!proj) {
         pinEl.style.opacity = '0';
         return;
     }
-    st.smoothU = st.smoothU === null ? proj.u : st.smoothU + (proj.u - st.smoothU) * MARKER_EASE;
-    st.smoothV = st.smoothV === null ? proj.v : st.smoothV + (proj.v - st.smoothV) * MARKER_EASE;
-    const pctX = Math.max(0, Math.min(100, (st.smoothU / env.vbW) * 100));
-    const pctY = Math.max(0, Math.min(100, (st.smoothV / env.vbH) * 100));
+    const { u, v } = easedMarker(env, st, heldOnFloor(view, proj));
+    const pctX = (u / env.vbW) * 100;
+    const pctY = (v / env.vbH) * 100;
     pinEl.style.opacity = '1';
     pinEl.style.left = `${pctX.toFixed(2)}%`;
     pinEl.style.top = `${pctY.toFixed(2)}%`;

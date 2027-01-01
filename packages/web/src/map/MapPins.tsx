@@ -10,6 +10,7 @@ import { IconCheck } from '../icons.js';
 import { NextWords, OpensMapBadge, PinName } from './MapPinWords.js';
 import { OPENS_MAP_CLASS } from './exit-pins.js';
 import { inRoomUnits, projectWorldToMap3D, type MapView3D } from './map-projection.js';
+import { markPlace } from './held-on-floor.js';
 import { openNearestPin } from './pin-hit.js';
 import { useHoldForCard } from './pinHold.js';
 import { barFill } from './enemyHealth.js';
@@ -314,8 +315,6 @@ export function LiveActorPin(props: {
         inRoomUnits({ ...actor, headingDeg: actor.headingDeg ?? 0 }),
     );
     if (p.behindCamera) return null;
-    const pct = (n: number, of: number) =>
-        `${Math.max(1, Math.min(99, (n / of) * 100)).toFixed(2)}%`;
     const showFacing = hasFacing(kind, actor);
     /* only an enemy's health is drawn: an NPC carries none (MAP-301) */
     const fill = kind === 'enemy' ? barFill(actor.health) : null;
@@ -325,7 +324,7 @@ export function LiveActorPin(props: {
             <button
                 type="button"
                 className={`map-landmark ${look.className}${isBoss ? ' is-live-boss' : ''} has-token${fill === null ? '' : ' has-health-bar'}${props.isOpen ? ' is-open-pin' : ''}${props.next ? ` ${NEXT_PIN_CLASS}` : ''}`}
-                style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
+                style={markPlace(view, p)}
                 data-actor-id={actor.id}
                 title={`${actor.label} (${look.title})`}
                 onClick={e =>
@@ -366,10 +365,7 @@ export function LiveActorPin(props: {
                 </span>
             </button>
             {fill !== null && (
-                <span
-                    className="enemy-bar-layer"
-                    style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
-                >
+                <span className="enemy-bar-layer" style={markPlace(view, p)}>
                     <EnemyBar fill={fill} className="is-under-pin" />
                 </span>
             )}
@@ -402,13 +398,11 @@ export function NotePin(props: {
         headingDeg: 0,
     });
     if (p.behindCamera) return null;
-    const pct = (n: number, of: number) =>
-        `${Math.max(1, Math.min(99, (n / of) * 100)).toFixed(2)}%`;
     return (
         <button
             type="button"
             className={`map-landmark kind-note ${done ? 'is-done' : ''} ${props.isSpotlighted ? 'is-spotlight' : ''}${props.isOpen ? ' is-open-pin' : ''}`}
-            style={{ left: pct(p.u, view.vbW), top: pct(p.v, view.vbH) }}
+            style={markPlace(view, p)}
             title={note.note ? `${note.label} — ${note.note}` : note.label}
             onClick={e => {
                 e.stopPropagation();

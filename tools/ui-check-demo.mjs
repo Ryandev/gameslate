@@ -394,7 +394,7 @@ const launch = async engine =>
     showingEverything(
         /* DEMO-82 */
         watchLinks(await (engine === webkit ? launchWebkit(engine) : engine.launch()), where =>
-            expect('links', false, `DEMO-82: the browser's own blue on a link: ${where}`),
+            expect('links', false, `DEMO-82: a link in the browser's own colour: ${where}`),
         ),
         games,
     );

@@ -38,8 +38,11 @@ const placeOf = (floor: string): Partial<MapPanelProps> => ({
 
 const settle = () => act(async () => new Promise(resolve => setTimeout(resolve, 20)));
 
+/* a turn by hand is drawn in the page's next frame (MAP-648) */
+const nextFrame = () => act(() => new Promise<void>(done => requestAnimationFrame(() => done())));
+
 /** A shift-drag on the Map, which turns it by `right` and tilts it by `up`. */
-const shiftDrag = (root: HTMLElement, { right = 0, up = 0 }) =>
+const shiftDrag = (root: HTMLElement, { right = 0, up = 0 }) => {
     act(() => {
         const at = (x: number, y: number) => ({ clientX: x, clientY: y, bubbles: true });
         root.querySelector('.map-stage')?.dispatchEvent(
@@ -48,9 +51,11 @@ const shiftDrag = (root: HTMLElement, { right = 0, up = 0 }) =>
         window.dispatchEvent(new MouseEvent('mousemove', at(200 + right, 200 - up)));
         window.dispatchEvent(new MouseEvent('mouseup'));
     });
+    return nextFrame();
+};
 
 /** Two fingers, side by side, drawn up the Map together. */
-const twoFingersUp = (root: HTMLElement) =>
+const twoFingersUp = (root: HTMLElement) => {
     act(() => {
         const touch = (type: string, y: number) => {
             const touches = [150, 250].map(x => ({ clientX: x, clientY: y }));
@@ -62,6 +67,8 @@ const twoFingersUp = (root: HTMLElement) =>
         touch('touchstart', 300);
         for (const y of [280, 260, 240, 220]) touch('touchmove', y);
     });
+    return nextFrame();
+};
 
 describe('MAP-647: a flat map has no Tilt', () => {
     /* each floor's mesh, given when the test lets it through */
@@ -128,11 +135,11 @@ describe('MAP-647: a flat map has no Tilt', () => {
     it('is not tilted by two fingers or the mouse, and turns, with North to put it back', async () => {
         const map = await open('paper');
         await map.read('paper');
-        twoFingersUp(map.root);
-        shiftDrag(map.root, { up: -60 });
-        shiftDrag(map.root, { up: 60 });
+        await twoFingersUp(map.root);
+        await shiftDrag(map.root, { up: -60 });
+        await shiftDrag(map.root, { up: 60 });
         expect(map.buttons()).not.toContain('North');
-        shiftDrag(map.root, { right: 60 });
+        await shiftDrag(map.root, { right: 60 });
         expect(map.buttons()).toContain('North');
         map.press('North');
         expect(map.buttons()).not.toContain('North');
@@ -142,7 +149,7 @@ describe('MAP-647: a flat map has no Tilt', () => {
         const map = await open('tower');
         await map.read('tower');
         expect(map.buttons()).toContain('Tilt');
-        shiftDrag(map.root, { up: 60 });
+        await shiftDrag(map.root, { up: 60 });
         expect(map.buttons()).toContain('69°');
     });
 
@@ -170,7 +177,7 @@ describe('MAP-647: a flat map has no Tilt', () => {
         const map = await open('tower');
         await map.read('tower');
         await map.go('paper');
-        shiftDrag(map.root, { up: 60 });
+        await shiftDrag(map.root, { up: 60 });
         expect(map.buttons()).toContain('69°');
         await map.read('paper');
         expect(map.tilts()).toBe(false);
