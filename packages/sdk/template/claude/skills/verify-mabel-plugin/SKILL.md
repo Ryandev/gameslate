@@ -63,6 +63,12 @@ person.** Don't play a game by screenshot → input → screenshot. Instead:
    the game's own pages; say in the report that it was filled in (Hollow Knight, 2026-12-29).
    Before writing a step that uses something, read in the game's files how it is used: a bell to be looked at was
    struck, and the try was lost. Measure the jump and the walking speed from the first run before planning a climb.
+   **A fight isn't something a blind run can prove:** a recipe that waits for an enemy to come close is struck first, and the player died twice
+   without landing a blow. Leave hits and kills to somebody playing, and say "not seen" until then.
+   **A talk that opens by itself ends when the player's own routine in memory says so,** not after so many presses: in Resident Evil 4's radio
+   call it is 5 until the call is over, so press A while it is 5, then B until he can turn, for A opens the file the call leaves behind.
+   **Log the game's frame counter with every sample:** it alone tells a frozen emulator from a paused game. Keep a frozen start's dumps
+   (Resident Evil 4, 2027-01-01).
    PS3 lessons (Demon's Souls, 2026-12-14): a shared save is often PFD-encrypted and from another
    region. Decrypt its data files with the game's secure file id (save editors list it), rename
    the folder to the pinned disc's title id with the `PARAM.SFO`'s directory name to match, and

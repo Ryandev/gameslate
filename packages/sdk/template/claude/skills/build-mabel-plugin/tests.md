@@ -561,3 +561,6 @@ Read before you write the plugin's tests.
 - **Commits picked onto another game's branch conflict on the generated support rows each time.** Use `git cherry-pick -X ours`, make the rows anew
   (`yarn support --write`) in the release commit, and compare each game's folder with its own branch afterwards: `git diff <branch> -- plugin/<id>`
   is empty but for `support.json`'s rows (the Super Nintendo's 0.8.0, 2027-01-01).
+- **A step that uses a thing up is played to the moment after:** the thing gone from the bag and the game's own mark made, Next must not ask for it
+  again. Read that mark in the script of the place itself. Saves from the end of a game prove only that a mark is ever set: one door's number off
+  was open there too (Resident Evil 4, 2027-01-01).
