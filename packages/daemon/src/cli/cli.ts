@@ -13,6 +13,7 @@ import { hiddenPresets } from '../install/install-files.js';
 import { WINDOWS_PROGRAMS } from '../attach/windows-programs.js';
 import { heldWithMabel } from '../install/held-with-mabel.js';
 import { PluginInstaller } from '../install/installer.js';
+import { buildAllowHooks } from '../install/build-allow-hooks.js';
 import { publicOnlyFetch } from '../install/public-host.js';
 import { runWithoutPlugins } from './without-plugins.js';
 import { packCatalogOf, resolveGame } from './loaded-packs.js';
@@ -230,8 +231,7 @@ function pluginInstaller(
         },
         heldWithMabel: heldWithMabel(currentOs(), WINDOWS_PROGRAMS),
         updatesOn: pluginSwitchOn(paths, () => daemon.updates.updaterOn()),
-        keepBuildAllows: (id, kept) => daemon.consent.keepBuildAllows(id, kept),
-        checkBuildAllows: () => daemon.consent.checkAllowsWritable(),
+        ...buildAllowHooks(daemon.consent),
         fileGrants: fileGrantsForgettingFolders(paths.configDir, log, control, daemon.consent),
         reload: async () => {
             const previous = control().loadedPlugins();

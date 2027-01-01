@@ -1305,10 +1305,11 @@ core: an older core carries older pins, and moving a PC to an older core is the 
   not at all, and all of them when the version before can't be read. An Allow given while the install is
   still loading is not carried over either. A Never stays.
   What `reading-consents.json` keeps is unchanged. A plugin added over an installed one (its link, or a
-  known plugin installed anew) keeps none, one pressed while it loads included (SETTINGS-126). A version
-  this PC refuses, or that fails to load, costs no Allow. The answers are only checked to be readable and
-  writable before the version goes in; when the file fails after it, the plugin says the new version is
-  installed but a saved answer could not be updated.
+  known plugin installed anew) keeps none, one pressed while it loads included (SETTINGS-126); its
+  Allows are forgotten when it starts, so an add this PC refuses, or that fails to load, has cost them
+  (SETTINGS-125, 128). Only an update costs no Allow when it is refused or fails to load. When the
+  answers of an update can't be saved, the new version is not installed: the plugin says so, the version
+  before stays, and its Allows stay as they were.
 - **SETTINGS-95** When the index pins a newer version than an index install holds, its card
   says "Update to <version>" and the update installs only when the player confirms, with the
   permissions it adds (the difference between the pin's and the accepted ones, downloads and

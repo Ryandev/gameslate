@@ -6,6 +6,7 @@ import { readPluginManifest } from '@mabelguide/sdk/host';
 import { guard, type PluginManifest } from '@mabelguide/sdk';
 import { ReadingConsents } from '../attach/reading-consents.js';
 import { FileGrants } from '../plugins/file-grants.js';
+import { buildAllowHooks } from '../install/build-allow-hooks.js';
 import { hiddenPresets } from '../install/install-files.js';
 import { PluginInstaller } from '../install/installer.js';
 import type { KnownEntry } from '../install/known-plugins.js';
@@ -49,17 +50,19 @@ function pluginsIn(folder: string, refuse: string | undefined) {
 }
 
 /* The player's records an install reads and changes: the files the plugins may read, and the Allows to
- * read a game, kept or forgotten by an install as the daemon's wiring does (SETTINGS-906). Tests read the
+ * read a game, kept or forgotten by an install through the daemon's own `buildAllowHooks` (SETTINGS-906). Tests read the
  * Allows through their own `ReadingConsents` on `<root>/config`. */
 function recordsIn(base: string) {
     const config = path.join(base, 'config');
     return {
         fileGrants: new FileGrants(config, () => {}),
-        checkBuildAllows: () => new ReadingConsents(config, () => {}).checkWritable(),
-        keepBuildAllows: (id: string, kept: Parameters<ReadingConsents['keepBuildAllows']>[1]) => {
-            const why = new ReadingConsents(config, () => {}).keepBuildAllows(id, kept);
-            guard(why === 'forgot' || why === 'had-none', 'the Allows were not forgotten');
-        },
+        ...buildAllowHooks({
+            checkAllowsWritable: () => new ReadingConsents(config, () => {}).checkWritable(),
+            keepBuildAllows: (id, kept) => {
+                const why = new ReadingConsents(config, () => {}).keepBuildAllows(id, kept);
+                guard(why === 'forgot' || why === 'had-none', 'the Allows were not forgotten');
+            },
+        }),
     };
 }
 

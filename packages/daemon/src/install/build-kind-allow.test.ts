@@ -9,9 +9,9 @@ import { decide } from '../attach/consent-decision.js';
 import { addedHere } from '../config/permissions-here.js';
 import { installLatest, LATEST, root, setup, versionOn } from '../testing/install-harness.js';
 import { makeRelease } from '../testing/plugin-release.js';
+import { buildAllowHooks } from './build-allow-hooks.js';
 import type { PluginInstaller } from './installer.js';
 import { readInstallState } from './install-state.js';
-import { wasInstalledByPlayer } from './player-installs.js';
 
 /*
  * An image turned into a program waits, whatever its name (SETTINGS-905), and an Allow given for a
@@ -278,28 +278,60 @@ describe('SETTINGS-906: an Allow for a build id never outlives its kind', () => 
         expect(consentsOf().now().entries).toEqual([allow]);
     });
 
-    it('SETTINGS-906: when the answers fail to save after the version is in, it says so and the install is finished', async () => {
+    it('SETTINGS-906: when the answers fail to save, the install is refused and the old version is back with its Allow', async () => {
         let during: (() => void) | null = null;
         const s = setup({ beforeReload: () => during?.() });
-        const installer = await installLatest(s, { builds: [OTHER] });
-        s.latest({ version: '1.1.0', builds: [OTHER] });
+        const installer = await installLatest(s, { builds: [OTHER, IMAGE] });
+        const allow = entryFor([OTHER.id, IMAGE.id], [OTHER.id, IMAGE.id]);
+        consentsOf().record(allow, true);
+        const answersFile = path.join(root, 'config', 'reading-consents.json');
+        const saved = fs.readFileSync(answersFile, 'utf8');
+        /* the new version lists the image as a program, so the save has an Allow to forget */
+        s.latest({ version: '1.1.0', builds: [OTHER, asProgram('zelda')] });
         /* the answers file is damaged while the new version loads: the first look at it was fine */
         during = () => {
-            fs.writeFileSync(path.join(root, 'config', 'reading-consents.json'), '{ not json');
+            fs.writeFileSync(answersFile, '{ not json');
             during = null;
         };
         await expect(
             installer.install(LATEST, (await installer.preview(LATEST)).sha256),
-        ).rejects.toThrow(/1\.1\.0 is installed, but a saved answer could not be updated/);
-        expect(versionOn()).toBe('1.1.0');
-        expect(readInstallState(root).plugins['demo']?.version).toBe('1.1.0');
-        expect(wasInstalledByPlayer(root, 'demo')).toBe(true);
+        ).rejects.toThrow(/1\.1\.0 was not installed, because a saved answer could not be updated/);
+        expect(during).toBeNull();
+        expect(versionOn()).toBe('1.0.0');
+        expect(readInstallState(root).plugins['demo']?.version).toBe('1.0.0');
+        expect(readInstallState(root).loading).toBeNull();
+        fs.writeFileSync(answersFile, saved);
+        expect(consentsOf().now().entries).toEqual([allow]);
     });
 
-    it('SETTINGS-906: the daemon wires the installer to the consent desk', () => {
+    it("SETTINGS-906: a damaged answers file refuses the install before anything changes, through the daemon's own hooks", async () => {
+        const s = setup();
+        const installer = await installLatest(s, { builds: [OTHER] });
+        const answersFile = path.join(root, 'config', 'reading-consents.json');
+        fs.writeFileSync(answersFile, '{ not json');
+        s.latest({ version: '1.1.0', builds: [OTHER] });
+        const reloads = s.world.reloads;
+        await expect(
+            installer.install(LATEST, (await installer.preview(LATEST)).sha256),
+        ).rejects.toThrow();
+        expect(versionOn()).toBe('1.0.0');
+        expect(s.world.reloads).toBe(reloads);
+        expect(fs.readFileSync(answersFile, 'utf8')).toBe('{ not json');
+    });
+
+    it('SETTINGS-906: the daemon gives the installer both hooks, from its consent desk', () => {
+        const calls: string[] = [];
+        const hooks = buildAllowHooks({
+            keepBuildAllows: (id, kept) => calls.push(`keep ${id} ${kept.length}`),
+            checkAllowsWritable: () => calls.push('check'),
+        });
+        hooks.checkBuildAllows();
+        hooks.keepBuildAllows('demo', [{ gameId: GAME, buildId: OTHER.id }]);
+        expect(calls).toEqual(['check', 'keep demo 1']);
+    });
+
+    it('SETTINGS-906: cli.ts hands the installer those hooks, the desk in use', () => {
         const cli = fs.readFileSync(path.join(import.meta.dirname, '../cli/cli.ts'), 'utf8');
-        expect(cli).toContain(
-            'keepBuildAllows: (id, kept) => daemon.consent.keepBuildAllows(id, kept)',
-        );
+        expect(cli).toContain('...buildAllowHooks(daemon.consent),');
     });
 });

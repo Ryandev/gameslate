@@ -33,9 +33,9 @@ export interface InstallerOptions {
     updatesOn?: () => boolean;
     /** keeps the player's Allows to read a plugin's games only for these builds, those the version in
      * use and the one installed both list as the same kind, and forgets the rest (SETTINGS-906).
-     * Asked once the new version has loaded and its record is saved (a version refused costs no
-     * Allow). Throws why not: the version is then installed, and the plugin says so. Nothing
-     * forgotten when left out */
+     * Asked once the new version has loaded, just before its record is written (a version refused
+     * costs no Allow). Throws why not: the install is then refused and the version in use put back.
+     * Nothing forgotten when left out */
     keepBuildAllows?: (
         pluginId: string,
         kept: ReadonlyArray<{ gameId: string; buildId: string }>,

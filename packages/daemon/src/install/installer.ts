@@ -724,10 +724,12 @@ export class PluginInstaller {
         const { id, version } = manifest;
         /* another version of a plugin in use: an Allow holds no kind, so only those for builds both
          * versions list as the same kind are kept, none while the version in use can't be read, and
-         * none for a plugin added over it (SETTINGS-126). It is done once the new version is in, so
-         * a version this PC refuses costs the player nothing; before, the file is only checked to
-         * be readable and writable (SETTINGS-906). A plugin not installed yet has none to keep or
-         * forget here (SETTINGS-125) */
+         * none for a plugin added over it (SETTINGS-126). It is done inside `commit`, once the new
+         * version has loaded and just before its record is written, so a version this PC refuses
+         * costs the player nothing, and one whose answers can't be saved is refused with the old
+         * version back; before, the file is only checked to be readable and writable
+         * (SETTINGS-906). A plugin not installed yet has none to keep or forget here
+         * (SETTINGS-125) */
         const inUse = this.find(id) !== undefined || this.installedManifest(id) !== undefined;
         const kept =
             how === 'added' || how === 'first-start'
@@ -754,14 +756,19 @@ export class PluginInstaller {
                 sha256: installed.sha256,
                 /* the record and the end of the mark in one write: a crash between would leave
                  * the new version recorded and the working copy put back */
-                commit: () =>
+                commit: () => {
+                    /* before the record: if this fails the old version is put back; if the process
+                     * dies after it, the next start puts the old one back. The worst case is an
+                     * Allow asked for again, never one the new version did not earn */
+                    if (inUse) this.forgetAllows(id, version, kept);
                     this.write({
                         ...this.state,
                         loading: null,
                         plugins: { ...this.state.plugins, [id]: installed },
                         wanted: withoutWanted(this.state, id).wanted,
                         removed: withRemoved(this.state, id, false).removed,
-                    }),
+                    });
+                },
             });
         } finally {
             staged.cleanup();
@@ -774,11 +781,9 @@ export class PluginInstaller {
             recordYes(this.opts.fileGrants, manifest, lines);
             markInstalledByPlayer(this.opts.root, id, this.opts.now());
         }
-        /* last, once the install's own records are made: the new version is in whatever this does */
-        if (inUse) this.keepAllowsAfterInstall(id, version, kept);
     }
 
-    private keepAllowsAfterInstall(
+    private forgetAllows(
         id: string,
         version: string,
         kept: ReadonlyArray<{ gameId: string; buildId: string }>,
@@ -787,7 +792,7 @@ export class PluginInstaller {
             this.opts.keepBuildAllows?.(id, kept);
         } catch (cause) {
             throw new Error(
-                `${id} ${version} is installed, but a saved answer could not be updated: ${errorText(cause)}`,
+                `${id} ${version} was not installed, because a saved answer could not be updated: ${errorText(cause)}`,
                 { cause },
             );
         }
