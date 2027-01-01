@@ -25,12 +25,20 @@ const describing = (text: string) =>
 const source = (hints: string) =>
     `'{"id":"b-bad","packs":[],"sources":[{"gameId":"b-game","stateSchemaVersion":2,' +
      '"capabilities":[],"supportedBuildIds":[],"executableHints":[' + ${hints} + ']}]}'`;
-/* a pack whose every pin rule holds a condition of no kind: each makes an issue for every kind there is */
-const wrongRules = (count: number) =>
+/* a pack whose pin rules are `rules`, a script's expression */
+const withRules = (rules: string) =>
     `'{"id":"b-bad","sources":[],"packs":[{"id":"b-game","title":"g","world":{"unitsPerMeter":1},' +
      '"catalogue":{"items":[],"counters":[],"flagSets":[],"inventoryLayouts":[],"missions":[],' +
-     '"collectibles":[],"reference":[],"chips":[],"pinRules":[' +
-     '{"hiddenWhen":{}},'.repeat(${count}) + '{"hiddenWhen":{}}]}}]}'`;
+     '"collectibles":[],"reference":[],"chips":[],"pinRules":[' + ${rules} + ']}}]}'`;
+/* every rule's condition is of no kind: each makes an issue for every kind there is */
+const wrongRules = (count: number) =>
+    withRules(`'{"hiddenWhen":{}},'.repeat(${count}) + '{"hiddenWhen":{}}'`);
+/* one rule's condition, `depth` deep round `width` empty ones */
+const deepRule = (depth: number, width: number) =>
+    withRules(
+        `'{"hiddenWhen":' + '{"not":'.repeat(${depth}) + '{"all":[' + '{},'.repeat(${width}) +
+         '{}]}' + '}'.repeat(${depth}) + '}'`,
+    );
 /* room for a loaded machine; not a budget */
 const ROOM_MS = 120_000;
 
@@ -39,6 +47,12 @@ describe('PLUGINLOAD-30: what a plugin describes', () => {
         ['five million wrong values', source("'0,'.repeat(5_000_000) + '0'"), /characters/],
         ['a million wrong values', source("'0,'.repeat(1_000_000) + '0'"), /values/],
         ['conditions wrong in every way', wrongRules(150_000), /too many places/],
+        ['a small condition, far too deep', deepRule(1_300, 23_000), /deep/],
+        [
+            'a condition as deep as may be, wrong everywhere',
+            deepRule(80, 60_000),
+            /places|hiddenWhen/,
+        ],
         ['one wrong value', source("'0'"), /executableHints\.0/],
         ['more program names than a source may have', source(`'"a",'.repeat(60) + '"a"'`), /50/],
         ['no JSON', "'{'", /JSON/],

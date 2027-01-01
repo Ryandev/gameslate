@@ -13,7 +13,7 @@ import {
 /*
  * What a plugin's `describe` returned, checked. It is parsed on the daemon's thread, outside the
  * sandbox and its time, so what it may cost is bounded first: by its length, by how many values it
- * holds, by how many faults are found in it, and by telling only the first.
+ * holds and how deep, by how many faults are found in it, and by telling only the first.
  */
 
 /** The most a plugin may describe, beside the released plugins' most (2027-01-01, PlayStation's 21
@@ -21,26 +21,38 @@ import {
 export const DESCRIBED_LIMITS = {
     chars: 8 * 1024 * 1024,
     values: 500_000,
+    /* one value inside another: each fault found keeps the whole way to it (the most of a released
+     * plugin: 35) */
+    depth: 100,
     /* made as one pack is checked, right or wrong: each branch a union tries and leaves makes its own
      * (the most of a released plugin: 117,000) */
-    issuesInOne: 300_000,
+    issuesInOne: 200_000,
 } as const;
 
 /* how much of an issue is told: its words can hold the plugin's own */
 const ISSUE_CHARS = 200;
 
-/* whether `value` holds more than `most` values, itself among them; it stops counting there */
-function holdsOver(value: unknown, most: number): boolean {
-    const waiting = [value];
+/* refuses a description of too many values, or of one too deep in the others, and looks no further */
+function guardSize(described: unknown): void {
+    let layer = [described];
     let counted = 0;
-    while (waiting.length > 0) {
-        const next = waiting.pop();
-        counted++;
-        if (counted + waiting.length > most) return true;
-        if (typeof next !== 'object' || next === null) continue;
-        for (const inner of Object.values(next)) waiting.push(inner);
+    for (let depth = 0; layer.length > 0; depth++) {
+        guard(
+            depth <= DESCRIBED_LIMITS.depth,
+            `it describes values more than ${DESCRIBED_LIMITS.depth} deep in one another`,
+        );
+        const inside: unknown[] = [];
+        for (const value of layer) {
+            counted++;
+            if (typeof value !== 'object' || value === null) continue;
+            for (const inner of Object.values(value)) inside.push(inner);
+            guard(
+                counted + inside.length <= DESCRIBED_LIMITS.values,
+                `it describes more than ${DESCRIBED_LIMITS.values} values`,
+            );
+        }
+        layer = inside;
     }
-    return false;
 }
 
 /* zod's own message writes every issue out, which for a million of them is no message at all */
@@ -88,10 +100,7 @@ export function parseDescribed(text: string): SandboxDescription {
     } catch {
         throw new Error('what it describes is not JSON');
     }
-    guard(
-        !holdsOver(described, DESCRIBED_LIMITS.values),
-        `it describes more than ${DESCRIBED_LIMITS.values} values`,
-    );
+    guardSize(described);
     const outline = parsedOrFirstIssue(OutlineSchema, described);
     return {
         id: outline.id,

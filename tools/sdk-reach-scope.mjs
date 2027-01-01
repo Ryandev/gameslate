@@ -31,6 +31,7 @@ export const HOST_FILES_REACHED = [
     'guest-command-line',
     'guest-growth',
     'guest-throws',
+    'guest-wasm',
     'live-sandbox-core',
     'checked-state',
     'described-text',

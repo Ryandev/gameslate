@@ -11,8 +11,6 @@ const LONG_SEARCH = `const long = 'ab'.repeat(2_000_000); let found = 0;
     for (let i = 0; i < 9_000; i++) found += long.indexOf('bb');`;
 const LONG_MATCH = `/^(a+)+$/.test('a'.repeat(40) + 'b');`;
 
-const LONG_SEARCH_OF_SECONDS = LONG_SEARCH.replace('9_000', '1_500');
-
 /* a module whose `f` fills its memory `times` times over, with no loop: nothing stops it between two */
 function fillingModule(times: number, pages = 256): Uint8Array<ArrayBuffer> {
     const leb = (value: number): number[] =>
@@ -131,54 +129,76 @@ describe('PLUGINLOAD-26: a load ends at its time whatever its code does', () => 
         sandbox.dispose();
     });
 
-    it('PLUGINLOAD-28: a module that runs past every limit of a load stops it, and the guest does not go on', async () => {
-        const engine = await loadQuickJs();
-        const code = `${fine} try { __gsWasm.call('m.wasm', 'f'); } catch (e) {} ${LONG_SEARCH_OF_SECONDS}`;
-        const fault = faultOf(
-            () =>
-                new QuickJsGuest(engine, {
-                    name: 'demo',
-                    code,
-                    file: 'live.js',
-                    limits: LIMITS,
-                    apiGlobal: '__gs',
-                    host: {},
-                    log: () => undefined,
-                    wasm: {
-                        modules: [{ file: 'm.wasm', bytes: fillingModule(700) }],
-                        functions: () => ({}),
-                        maxMemoryBytes: 16 << 20,
-                        maxReadBytes: 1,
-                    },
-                }),
-        );
-        expect(fault).toEqual({ message: 'demo: loading: interrupted', kind: 'over-time' });
-        expect(engineStopped(engine)).toBe(true);
+    const MODULE_CALLS = [
+        "call('m.wasm', 'f')",
+        "read('m.wasm', 0, 1)",
+        "write('m.wasm', 0, new ArrayBuffer(1))",
+        "memoryBytes('m.wasm')",
+    ];
+    /* what each way into a module answers, as a list */
+    const CALLS = `[${MODULE_CALLS.map(
+        call =>
+            `(() => { try { __gsWasm.${call}; return 'ran'; } catch (e) { return e.message; } })()`,
+    ).join(', ')}]`;
+    const refusals = MODULE_CALLS.map(
+        () =>
+            'a WebAssembly module is not called while its plugin loads: call it in the work that needs it',
+    );
+    /* one fill: it ends at once, so a module that does run fails the test and never holds it */
+    const wasm = {
+        modules: [{ file: 'm.wasm', bytes: fillingModule(1) }],
+        functions: () => ({}),
+        maxMemoryBytes: 16 << 20,
+        maxReadBytes: 1,
+    };
+
+    it('PLUGINLOAD-28: no module of a plugin runs while it loads, and one runs in a call after', async () => {
+        const sandbox = new QuickJsGuest(await loadQuickJs(), {
+            name: 'demo',
+            code: `const asRun = ${CALLS};
+                globalThis.__gs = { describe: () => [asRun, ${CALLS}], poll: () => ${CALLS} };`,
+            file: 'live.js',
+            limits: LIMITS,
+            apiGlobal: '__gs',
+            host: {},
+            log: () => undefined,
+            wasm,
+        });
+        expect(sandbox.call('describe', [], 'load')).toEqual([refusals, refusals]);
+        expect(sandbox.call('poll', [], 5_000)).toEqual(['ran', 'ran', 'ran', 'ran']);
+        sandbox.dispose();
     });
 
-    it.each([
-        ['its own', 'for (let i = 0; i < 200; i++) kept.push(new Uint8Array(1 << 20).fill(1));'],
-        ["a module's", "__gsWasm.call('m.wasm', 'f');"],
-    ])(
-        'PLUGINLOAD-29: a look at asset code for its games has small limits (%s memory), not a build’s',
-        async (_whose, work) => {
-            const look = (forGames: boolean) => {
-                const sandbox = new AssetSandbox(engine, {
-                    name: 'demo',
-                    code: `globalThis.kept = []; globalThis.__gsAssets = { games: () => { ${work} return []; } };`,
-                    inputs: new InputSet([]),
-                    log: () => undefined,
-                    now: () => 0,
-                    wasm: [{ file: 'm.wasm', bytes: fillingModule(1, 1024) }],
-                    ...(forGames ? { forGames } : {}),
-                });
-                return sandbox.games();
-            };
-            const engine = await loadQuickJs();
-            expect(() => look(true)).toThrow(/out of memory|more memory than a module may have/);
-            expect(look(false)).toEqual([]);
-        },
-    );
+    it('PLUGINLOAD-28: nor while asset code says its games', async () => {
+        const sandbox = new AssetSandbox(await loadQuickJs(), {
+            name: 'demo',
+            code: `globalThis.__gsAssets = { games: () => ${CALLS} };`,
+            inputs: new InputSet([]),
+            log: () => undefined,
+            wasm: wasm.modules,
+        });
+        expect(sandbox.games()).toEqual(refusals);
+        sandbox.dispose();
+    });
+
+    it('PLUGINLOAD-29: a look at asset code for its games has small limits, not a build’s', async () => {
+        const engine = await loadQuickJs();
+        const look = (forGames: boolean) => {
+            const filling =
+                'for (let i = 0; i < 200; i++) kept.push(new Uint8Array(1 << 20).fill(1));';
+            const sandbox = new AssetSandbox(engine, {
+                name: 'demo',
+                code: `globalThis.kept = []; globalThis.__gsAssets = { games: () => { ${filling} return []; } };`,
+                inputs: new InputSet([]),
+                log: () => undefined,
+                now: () => 0,
+                ...(forGames ? { forGames } : {}),
+            });
+            return sandbox.games();
+        };
+        expect(() => look(true)).toThrow(/out of memory/);
+        expect(look(false)).toEqual([]);
+    });
 
     it('PLUGINLOAD-26: asset code that lists its games has the time of a load, not of a build', async () => {
         let clock = 0;

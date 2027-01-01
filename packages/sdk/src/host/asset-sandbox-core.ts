@@ -47,11 +47,8 @@ export const ASSET_LIMITS = {
 } as const;
 
 /** What asset code may use while it is only asked its games, as its plugin loads: no file is read and
- * nothing is built. The released plugins' most is 24 MB, and none runs a module (2027-01-01). */
-export const ASSET_GAMES_LIMITS = {
-    memoryBytes: 64 * 1024 * 1024,
-    wasmMemoryBytes: 16 * 1024 * 1024,
-} as const;
+ * nothing is built, and no module runs. The released plugins' most is 24 MB (2027-01-01). */
+export const ASSET_GAMES_MEMORY_BYTES = 64 * 1024 * 1024;
 
 /** What asset code's WebAssembly may import from `mabel`: an input range read into its
  * memory, `input_read(handle: i32, offset: i64, length: i32, ptr: i32)`. */
@@ -205,12 +202,12 @@ export class AssetSandbox {
             now?: () => number;
             /** the most output bytes one asset may emit; a test lowers it (default `ASSET_LIMITS.maxOutputBytes`) */
             maxOutputBytes?: number;
-            /** only asked its games: it has `ASSET_GAMES_LIMITS`, not a build's memory */
+            /** only asked its games: it has `ASSET_GAMES_MEMORY_BYTES`, not a build's memory */
             forGames?: boolean;
         },
     ) {
         const { name, code, log, wasm = [] } = opts;
-        const memory = opts.forGames ? ASSET_GAMES_LIMITS : ASSET_LIMITS;
+        const memoryBytes = opts.forGames ? ASSET_GAMES_MEMORY_BYTES : ASSET_LIMITS.memoryBytes;
         this.name = name;
         this.maxOutputBytes = opts.maxOutputBytes ?? ASSET_LIMITS.maxOutputBytes;
         this.inputs = opts.inputs;
@@ -218,13 +215,13 @@ export class AssetSandbox {
             name,
             code,
             file: 'assets.js',
-            limits: { ...ASSET_LIMITS, memoryBytes: memory.memoryBytes },
+            limits: { ...ASSET_LIMITS, memoryBytes },
             apiGlobal: '__gsAssets',
             host: { __gsAssetsHost: this.capabilities() },
             wasm: {
                 modules: wasm,
                 functions: assetWasmFunctions(opts.inputs),
-                maxMemoryBytes: memory.wasmMemoryBytes,
+                maxMemoryBytes: ASSET_LIMITS.wasmMemoryBytes,
                 maxReadBytes: ASSET_LIMITS.maxReadBytes,
             },
             log,
