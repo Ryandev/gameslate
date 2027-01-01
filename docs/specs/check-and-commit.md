@@ -26,3 +26,7 @@ template's copy) runs the whole check, then commits only the named paths.
   runner pauses a check by that group. A leftover is still possible when the parent dies while the
   command already runs: the waiter passes SIGTERM and SIGHUP on to it, but a parent stopped with
   SIGKILL sends nothing, so that command runs on to its end, holding the marker until then. A check started in the background by a shell that then ends (`sh -c "yarn check &"`) has a parent that goes at once, so it stops: start it from a parent that lives until it ends. The second test of a parent that has gone matters on Windows, where the parent id never changes.
+- **COMMIT-05** `--on <sha>` (7 characters of it or more) refuses at once, before the check, unless HEAD is
+  that commit, naming both; a branch's name isn't taken, since it may be what moved. Why: on 2027-01-01 a
+  commit meant for the tip of a stack went on the commit before it. Its check passed, since a check reads only the
+  tree, and it was handed on with the wrong parent.

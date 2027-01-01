@@ -22,7 +22,10 @@
  * (`remote-check.mjs`; `docs/specs/remote-check.md` (in the core repo)): the tree about to be committed is pushed
  * there and checked, and the commit is made here as before, only on its exit 0.
  *
- *   yarn check-and-commit [--remote] -m "type(scope): description" <path>...
+ * With `--on <sha>` it refuses at once unless HEAD is that commit: for a commit stacked on another, whose
+ * check says nothing of what it stands on (COMMIT-05).
+ *
+ *   yarn check-and-commit [--remote] [--on <sha>] -m "type(scope): description" <path>...
  *   node tools/check-and-commit.mjs --tree-checked   # in a pre-commit hook: exit 0 = skip
  */
 import { spawnSync } from 'node:child_process';
@@ -48,15 +51,22 @@ export const COMMIT_PATHS_ENV = 'MABEL_COMMIT_PATHS';
 
 export const REMOTE_FLAG = '--remote';
 
-/** Parses `[--remote] -m <message> <path>...`; the problem as a string. */
+/* the start of a commit id. A branch's name would say nothing: it may be what moved */
+const COMMIT_ID = /^[0-9a-f]{7,64}$/;
+
+/** Parses `[--remote] [--on <sha>] -m <message> <path>...`; the problem as a string. */
 export function parseArgs(argv) {
     const paths = [];
     let message;
     let remote = false;
+    let on;
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
         if (arg === REMOTE_FLAG) remote = true;
-        else if (arg === '-m') {
+        else if (arg === '--on') {
+            on = argv[++i];
+            if (!COMMIT_ID.test(on ?? '')) return '--on takes a commit id, at least 7 characters';
+        } else if (arg === '-m') {
             message = argv[++i];
             if (!message) return 'usage: check-and-commit -m "<message>" <path>...';
         } else paths.push(arg);
@@ -73,7 +83,7 @@ export function parseArgs(argv) {
             `a path argument holds a newline (${JSON.stringify(split)}): the shell passed several ` +
             'paths as one word. Pass them literally, or through `xargs -a <file>`'
         );
-    return { message, paths, remote };
+    return { message, paths, remote, on };
 }
 
 /**
@@ -136,11 +146,16 @@ export function localCheck(run) {
  * it can't tell: then the hook runs in full. `git.readHead` is HEAD's commit (undefined before
  * the first), `onDisk` whether a path is in the working tree. `commit.check` is
  * `localCheck(run)` unless given (`remoteCheck`, which checks the very tree read here, on the
- * gaming PC).
+ * gaming PC). With `commit.on`, nothing is done unless HEAD is that commit.
  */
-export function checkAndCommit({ message, paths, check }, run, git, onDisk) {
+export function checkAndCommit({ message, paths, check, on }, run, git, onDisk) {
     const { readTree, readHead } = git;
     const head = readHead();
+    if (on !== undefined && !head?.startsWith(on))
+        return {
+            committed: false,
+            reason: `HEAD is ${head?.slice(0, 12) ?? 'unknown'}, not ${on}: nothing checked, nothing committed`,
+        };
     /* on the commit read, so a commit landing between the two reads can't skew the comparison */
     const tree = readTree(paths, head);
     const verdict = (check ?? localCheck(run))({ paths, tree, head });
