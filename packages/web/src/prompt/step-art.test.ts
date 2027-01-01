@@ -55,6 +55,23 @@ describe('MISSIONS-42: the place of a step', () => {
     });
 });
 
+describe('MAP-645: a step picture asks for no drawing from another origin', () => {
+    it.each(['//host/x.svg', '/\\host/x.svg', 'https://host/x.svg', 'data:image/svg+xml,<svg/>'])(
+        'leaves out %s',
+        svg => {
+            const floor = oneLayerMap([boss]);
+            const [layer] = floor.layers;
+            if (!layer) throw new Error('no layer');
+            const place = stepArtFor(
+                deps({ mapOf: () => ({ ...floor, layers: [{ ...layer, svg }] }) }),
+                step(),
+                'here',
+            )?.place;
+            expect(place?.outline?.planUrl).toBe('/registry/no-such-floor.svg');
+        },
+    );
+});
+
 describe('MISSIONS-44: who or what a step shows', () => {
     it("MISSIONS-44: `shows` in order: an actor's picture, an item's icon, an icon of the pack", () => {
         const s = step({ shows: [{ item: 'sling' }, { actor: 'ganon' }] });

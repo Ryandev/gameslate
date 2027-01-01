@@ -121,6 +121,29 @@ describe('MAP-507: an asset outputs sharedLayers', () => {
     });
 });
 
+describe('MAP-646: a shared floor an asset outputs names a drawing the run built', () => {
+    it.each([
+        ['a scheme', 'https://host/x.svg'],
+        ['a data address', 'data:image/svg+xml,<svg/>'],
+        ['a javascript address', 'javascript:alert(1)'],
+        ['a file address', 'file:///etc/hosts'],
+        ['no scheme, two slashes', '//host/x.svg'],
+        ['a leading slash', '/maps/c.map01.svg'],
+        ['dot segments', 'maps/../../x.svg'],
+        ['dot segments, encoded', 'maps/%2e%2e/x.svg'],
+        ['a backslash', 'maps\\c.map01.svg'],
+        ['a backslash, encoded', 'maps%5cc.map01.svg'],
+        ['two backslashes', '\\\\host\\x.svg'],
+    ])('refuses %s, writing nothing of the asset', (_what, svg) => {
+        const dir = tmp();
+        const w = new AssetWriter(dir, 'game');
+        expect(() => w.write([floorplan, sharedFloor('overworld', svg)], [])).toThrow(
+            /its layers draw .*, which isn't built/,
+        );
+        expect(fs.existsSync(path.join(dir, 'manifest.json'))).toBe(false);
+    });
+});
+
 describe('AssetWriter', () => {
     it('MAP-56: writes a version 2 mesh as the plugin built it', () => {
         const dir = tmp();

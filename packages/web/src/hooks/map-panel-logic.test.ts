@@ -39,7 +39,7 @@ describe('baseLayerFor', () => {
         ({
             activeLayer: layer,
             gameId: 'g',
-            registryBaseUrl: 'https://reg',
+            registryBaseUrl: '/registry',
             localAssetsRev: '7',
             localImageExt: 'png',
             mapOptions: {},
@@ -50,6 +50,20 @@ describe('baseLayerFor', () => {
         const base = baseLayerFor(opts({ localMapLayers: new Set(['f1']) }));
         expect(base.renderedMapUrl).toBe('/local-assets/g/maps/f1.png?r=7');
         expect(base).toMatchObject({ hasTexturedView: true, showRendered3d: true });
+    });
+
+    it.each([
+        ['two slashes', '//host/x.svg'],
+        ['a slash and a backslash', '/\\host/x.svg'],
+        ['https:', 'https://host/x.svg'],
+        ['data:', 'data:image/svg+xml,<svg/>'],
+        ['javascript:', 'javascript:alert(1)'],
+        ['file:', 'file:///etc/hosts'],
+    ])('MAP-645: a floor naming %s asks for no drawing from another origin', (_what, svg) => {
+        const base = baseLayerFor(
+            opts({ activeLayer: { ...layer, svg }, registryBaseUrl: '/registry' }),
+        );
+        expect(base.rawSvgUrl).toBe('/registry/no-such-floor.svg');
     });
 
     it("respects the player's choice of the plain map, and has no texture without local assets", () => {
@@ -120,7 +134,7 @@ describe('MAP-591, MAP-592: a map that opens in Outline', () => {
             {
                 activeLayer: { id: 'f1', svg: 'maps/f1.svg', opensAs } as MapLayer,
                 gameId: 'g',
-                registryBaseUrl: 'https://reg',
+                registryBaseUrl: '/registry',
                 localImageExt: 'webp',
                 localMapLayers: new Set(picture ? ['f1'] : []),
                 mapOptions,
@@ -172,7 +186,7 @@ describe('MAP-32: a drawing the PC built carries the assets revision', () => {
         ({
             activeLayer: layerAt(svg),
             gameId,
-            registryBaseUrl: 'https://reg',
+            registryBaseUrl: '/registry',
             localAssetsRev: '7',
             localImageExt: 'png',
             mapOptions: {},
@@ -180,7 +194,7 @@ describe('MAP-32: a drawing the PC built carries the assets revision', () => {
 
     it.each<[string, string, string | null, string]>([
         ['built on the PC', '/local-assets/g/maps/f1.svg', 'g', '/local-assets/g/maps/f1.svg?r=7'],
-        ["the registry's", 'maps/f1.svg', 'g', 'https://reg/maps/f1.svg'],
+        ["the registry's", 'maps/f1.svg', 'g', '/registry/maps/f1.svg'],
         ["another game's", '/local-assets/h/maps/f1.svg', 'g', '/local-assets/h/maps/f1.svg'],
         ['with no game', '/local-assets/g/maps/f1.svg', null, '/local-assets/g/maps/f1.svg'],
     ])('MAP-32: a drawing %s', (_, svg, gameId, url) => {

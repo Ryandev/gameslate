@@ -2063,3 +2063,18 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   Where either names no cell, both stay: no guess by distance. The link leaves before ways close together are made one, so
   a plain door to the same floor keeps its tag. With the pin held back ("?") or filtered out, the tag is there; the route's
   own tag stays and the route goes on using the link. _(#1421)_
+
+- **MAP-644** A game's registry data is accepted only when each of its shared floors (`sharedLayers`) names a file of
+  the game's own `maps/` folder, as `games/<gameId>/maps/<file>.svg`, the rule a place's floor already has. A name that is
+  anything else (a file it lacks, another game's file, an address with a scheme, `//host/…`, a backslash form, a leading
+  slash, dot segments, plain or encoded) is refused in the same words: "shared layer <id> names <name>, which isn't in
+  its maps/".
+
+- **MAP-645** The page asks for a floor's drawing only from its own address. A drawing address (a place's floor or a shared
+  one, in the Map and in a step's picture) that resolves, against where the page is, to another origin (`//host/…`,
+  `/\host/…`, `http:`, `https:`, `data:`, `javascript:`, `file:`) is treated as a drawing the PC does not have: nothing is
+  asked of the other origin, the floor draws no picture and nothing crashes.
+
+- **MAP-646** A shared floor that a plugin's asset code outputs names only a drawing built by an asset of the same run
+  (`maps/<id>.svg`); an address with a scheme, `//host/…`, a backslash form, a leading slash or dot segments, plain or
+  encoded, names none and fails that asset with nothing of it written.
