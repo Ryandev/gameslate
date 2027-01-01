@@ -37,6 +37,7 @@ import { routeAllFor } from '../nav/routeAll.js';
 import { pinsToRoute } from '../spoilers/pinSpoilers.js';
 import { exitTapped } from './exitTap.js';
 import { useLitExit } from '../hooks/useLitExit.js';
+import { useExitFloor, type ExitFloor } from '../hooks/useExitFloor.js';
 import { GROUP_RADIUS_PX } from './numbered-pins.js';
 import { SpotPopover } from './SpotPopover.js';
 import { spotCardExtras } from './OpenMapButton.js';
@@ -300,10 +301,17 @@ function pinOpener(
     p: MapPanelProps,
     pins: ReturnType<typeof useVisiblePins>,
     pop: MapPopovers,
+    floor: ExitFloor,
 ): (lm: MapLandmark, note?: CustomMapPin) => void {
     return (lm, note) => {
         /* a "?" pin keeps its place (MAP-510) but not its name: its tap is its card */
-        const to = note || pins.unseen.ids.has(lm.id) ? undefined : exitTapped(p, pins, lm);
+        const held = note || pins.unseen.ids.has(lm.id);
+        const toFloor = held ? undefined : floor.floorOf(lm);
+        if (toFloor !== undefined) {
+            floor.go(lm, toFloor);
+            return;
+        }
+        const to = held ? undefined : exitTapped(p, pins, lm);
         if (to !== undefined) {
             p.openPlace?.open(to, { placeId: p.locationId }, lm);
             return;
@@ -320,14 +328,15 @@ function placeMarksOf(
     p: MapPanelProps,
     pins: ReturnType<typeof useVisiblePins>,
     pop: MapPopovers,
-    litExit: readonly string[],
+    { lit: litExit, floor }: { lit: readonly string[]; floor: ExitFloor },
 ): PlaceMarks {
     return {
         ...pins.placeMarks,
         lit: lm => litExit.includes(lm.id),
         /* an exit whose tap opens its map: its card by a long press or a right click (MAP-518) */
         card: lm =>
-            pins.unseen.ids.has(lm.id) || exitTapped(p, pins, lm) === undefined
+            pins.unseen.ids.has(lm.id) ||
+            (exitTapped(p, pins, lm) === undefined && floor.floorOf(lm) === undefined)
                 ? undefined
                 : () => pop.openSpotCardForLandmark(lm),
     };
@@ -346,9 +355,15 @@ export function MapViewport({
 }: MapPartProps & { floorTags: FloorTags }) {
     const { gameState, manualDoneForGame, pinRules } = p;
     const tilted = v.isTiltedOrRotated;
+    const floor = useExitFloor(p, {
+        activeLayer,
+        floorTags,
+        drawn: lm => pins.viewOf(lm) === 'shown',
+    });
     const litExit = useLitExit(
         p.viewing?.cameFrom,
         pins.landmarks.filter(lm => !pins.unseen.ids.has(lm.id)),
+        floor.left,
     );
     /* Each render, labels clear the player as drawn then; a label shown by hover or tap stays over. */
     useLayoutEffect(() => {
@@ -389,14 +404,14 @@ export function MapViewport({
                 isSpotlit={pins.isSpotlighted}
                 openId={pop.spotCard?.payload.landmark?.id}
                 doneState={lm => getLandmarkDoneState(lm, gameState, manualDoneForGame, pinRules)}
-                onOpen={pinOpener(p, pins, pop)}
+                onOpen={pinOpener(p, pins, pop, floor)}
                 playerPinRef={el.playerPin}
                 grouping={pinGrouping(v, p.mapOptions.groupPinsBelowZoom)}
                 placeNames={p.mapOptions.showPlaceNames !== false}
                 unseen={pins.unseen.ids}
                 nextActorIds={pins.nextActorIds}
                 nextGoal={pins.nextGoal}
-                placeMarks={placeMarksOf(p, pins, pop, litExit)}
+                placeMarks={placeMarksOf(p, pins, pop, { lit: litExit, floor })}
                 nextPinId={pins.nextPinId}
             />
             {/* after the pins, so a tag is over them and takes its own tap (MAP-353) */}
