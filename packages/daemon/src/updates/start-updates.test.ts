@@ -6,6 +6,7 @@ import { packReproducibleTarGz } from '../../../../tools/reproducible-tar.mjs';
 import type { MabelDaemon } from '../server.js';
 import { linuxRelease, publishLinuxRelease } from '../testing/linux-release.js';
 import { fakeFetch, type FakeRoute } from '../testing/plugin-release.js';
+import { routeServer } from '../testing/route-server.js';
 import { newKey } from '../testing/tester-release.js';
 import { KeptNotes } from './kept-notes.js';
 import { startUpdates } from './start-updates.js';
@@ -66,7 +67,50 @@ function setup(without: 'versionFile' | 'unitFile' | 'requestDir' | null = null)
     return { daemon, game, net, paths, root, routes, start };
 }
 
+/* one press on Mabel's page, answered by the daemon's own routes */
+async function press(daemon: MabelDaemon, route: string, body: string): Promise<number> {
+    const server = routeServer(daemon.updates.routes());
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('not listening');
+    try {
+        const url = `http://127.0.0.1:${address.port}${route}`;
+        return (await fetch(url, { method: 'POST', body })).status;
+    } finally {
+        server.close();
+    }
+}
+
 describe('startUpdates', () => {
+    it('LINUXINSTALL-74, UPDATES-36: the one switch and Check now reach the plugins too', async () => {
+        const s = setup();
+        const asked: string[] = [];
+        s.daemon.updates.plugins = {
+            on: () => false,
+            setOn: on => asked.push(`plugins ${on ? 'on' : 'off'}`),
+            checkNow: () => {
+                asked.push('plugins checked');
+                return Promise.resolve();
+            },
+            record: () => ({ lastCheckAt: 5, lastSuccessAt: 4, failure: 'unreachable' }),
+        };
+        for (const timer of s.start()) clearInterval(timer);
+        expect(s.daemon.updates.view()).toMatchObject({
+            updater: true,
+            on: true,
+            plugins: { on: false, lastCheckAt: 5, lastSuccessAt: 4, failure: 'unreachable' },
+        });
+        expect(await press(s.daemon, '/api/updates/switch', '{"on":false}')).toBe(200);
+        expect(s.daemon.updates.view()).toMatchObject({ on: false });
+        expect(await press(s.daemon, '/api/updates/check', '{}')).toBe(200);
+        expect(asked).toEqual(['plugins off', 'plugins checked']);
+        await vi.waitFor(() =>
+            expect(s.daemon.updates.view()).toMatchObject({
+                status: { kind: 'failed', reason: 'unreachable' },
+            }),
+        );
+    });
+
     it('LINUXINSTALL-74: an install with the version record and the unit updates itself: looked at each minute', async () => {
         vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date', 'performance'] });
         const s = setup();

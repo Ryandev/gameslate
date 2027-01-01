@@ -581,7 +581,7 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   without the option changes none, and no run takes the file away. Mabel reads only whether it is there. It is part of the swap like the
   plugin choice (an install that is put back leaves none). Only the manual install page tells of it.
   (the maintainer, 2027-01-01: "have on by default, users can turn off"; #1316)
-  - Built for the plugins' switch. Mabel's own reads the same file once Settings has it on Linux (#1316).
+  - Built for the plugins' switch and, on Linux, Mabel's own (LINUXINSTALL-74).
 
 ## Testing
 

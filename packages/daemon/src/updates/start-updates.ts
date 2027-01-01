@@ -76,7 +76,10 @@ function startLinuxUpdates(
         monotonicNow: monotonicMs,
         isGameRead: () => daemon.activeGame() !== null,
     });
-    daemon.updates = new UpdateRoutes(updates);
+    /* the plugins' side of the one switch was wired before this updater: keep it */
+    const routes = new UpdateRoutes(updates);
+    routes.plugins = daemon.updates.plugins;
+    daemon.updates = routes;
     const report = (e: unknown) => console.error('[updates]', e);
     const timer = setInterval(() => {
         /* dropped: how a look ended is in its record, and anything else is said in the journal */
