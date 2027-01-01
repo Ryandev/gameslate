@@ -404,7 +404,9 @@ const REAL_TOOLS = [
     'touch',
     'cp',
     'mv',
+    'flock',
     'rmdir',
+    'ln',
     'chmod',
     'basename',
     'dirname',
@@ -413,6 +415,43 @@ const REAL_TOOLS = [
     'find',
     'sort',
 ];
+
+/* FAKE_KILL_AT=<n>: the installer is killed at the n-th moment just before or just after a call to one of
+ * the tools below, as a power cut would stop it there (LINUXINSTALL-54). `rm` isn't one of them: the moment
+ * after it is the moment before the next of these. */
+const KILL_AT = [
+    'if [ -n "${FAKE_KILL_AT:-}" ]; then',
+    '  step=0; [ ! -f "$FAKE_STATE/steps" ] || read -r step < "$FAKE_STATE/steps"',
+    '  step=$((step + 1)); echo "$step" > "$FAKE_STATE/steps"',
+    '  if [ "$step" = "$FAKE_KILL_AT" ]; then kill -KILL "$PPID"; exit 1; fi',
+    'fi',
+].join('\n');
+const counted = (found: string): string =>
+    `${KILL_AT}\n"${found}" "$@"\nresult=$?\n${KILL_AT}\nexit "$result"`;
+
+type Fake = (name: string, body: string) => void;
+function fakeDisk(fake: Fake, pc: { bin: string; flock: boolean }): void {
+    /* the disk isn't really flushed (a whole file system's worth, for every install): only recorded,
+     * with what was there at that moment */
+    fake(
+        'sync',
+        [
+            'data="$HOME/.local/share/mabel"',
+            'if [ -f "$data/.swap/mark" ]; then mark="with the mark"; else mark="no mark"; fi',
+            'version=none; [ ! -f "$data/.mabel-version" ] || read -r version < "$data/.mabel-version"',
+            'if [ -f "$FAKE_STATE/active" ]; then mabel=running; else mabel=stopped; fi',
+            'echo "$mark, $version in place, Mabel $mabel" >> "$FAKE_STATE/syncs"',
+            KILL_AT,
+            'exit 0',
+        ].join('\n'),
+    );
+    /* macOS has no flock: perl takes the same lock on the descriptor it is handed */
+    if (pc.flock && !fs.existsSync(path.join(pc.bin, 'flock')))
+        fake(
+            'flock',
+            `exec /usr/bin/perl -e 'open(my $held, "<&=", $ARGV[1]) or exit 1; exit(flock($held, 6) ? 0 : 1)' -- "$@"`,
+        );
+}
 
 export function pcTools(without: string[]): string {
     const bin = path.join(tmp, 'pc-bin');
@@ -430,8 +469,9 @@ export function pcTools(without: string[]): string {
             /* the real tool, which fails on the arguments FAKE_FAIL_CP / FAKE_FAIL_MV match (a full disk) */
             fake(
                 tool,
-                `pat="\${FAKE_FAIL_${tool.toUpperCase()}:-}"\n[ -z "$pat" ] || case "$*" in *$pat*) echo "${tool}: no space left on device" >&2; exit 1;; esac\nexec "${found}" "$@"`,
+                `pat="\${FAKE_FAIL_${tool.toUpperCase()}:-}"\n[ -z "$pat" ] || case "$*" in *$pat*) echo "${tool}: no space left on device" >&2; exit 1;; esac\n${counted(found)}`,
             );
+        else if (tool === 'mkdir') fake(tool, counted(found));
         else if (tool === 'tar')
             /* the real tar, which records every call: the order of what it is asked to open is
              * what "nothing is unpacked unless the signature passes" is about */
@@ -456,7 +496,13 @@ export function pcTools(without: string[]): string {
         fake(
             'systemctl',
             [
+                KILL_AT,
                 'echo "$*" >> "$FAKE_STATE/calls"',
+                /* on-stop, on-restart: the test's own lines, run as the service does either */
+                'case "$*" in',
+                '  "--user stop "*) [ ! -f "$FAKE_STATE/on-stop" ] || . "$FAKE_STATE/on-stop" ;;',
+                '  "--user restart "*) [ ! -f "$FAKE_STATE/on-restart" ] || . "$FAKE_STATE/on-restart" ;;',
+                'esac',
                 'case "$*" in',
                 '  *show-environment*) [ ! -f "$FAKE_STATE/manager-down" ]; exit $? ;;',
                 '  *daemon-reload*) [ ! -f "$FAKE_STATE/reload-fails" ]; exit $? ;;',
@@ -467,8 +513,12 @@ export function pcTools(without: string[]): string {
                 /* int-on-stop: Ctrl-C reaches the installer while it waits for the stop */
                 '  *stop*) [ ! -f "$FAKE_STATE/stop-fails" ] || exit 1; [ ! -f "$FAKE_STATE/stop-fails-down" ] || { rm -f "$FAKE_STATE/active"; exit 1; }; [ ! -f "$FAKE_STATE/int-on-stop" ] || kill -INT "$PPID"; rm -f "$FAKE_STATE/active" ;;',
                 'esac',
+                'result=$?',
+                KILL_AT,
+                'exit "$result"',
             ].join('\n'),
         );
+    fakeDisk(fake, { bin, flock: !without.includes('flock') });
     /* a system setting is never changed: these only record that they were called */
     for (const name of ['sysctl', 'sudo', 'su', 'pkexec'])
         fake(name, 'echo "$0 $*" >> "$FAKE_STATE/forbidden"');

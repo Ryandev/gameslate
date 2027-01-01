@@ -3,7 +3,14 @@
 # after checking the release; run by hand from an unpacked tarball it installs that tarball:
 #
 #   sh install-release.sh --node <unpacked Node folder> --node-sha256 <its pinned sha256> [--allow-downgrade]
-#                         [--plugins <plugin ids separated by commas, or none>]
+#                         [--plugins <plugin ids separated by commas, or none>] [--update]
+#
+# --update is how Mabel's own updater runs it: nothing is asked or opened, it ends once the new Mabel
+# answers, and its exit code says how it went (LINUXINSTALL-57). An older release's updater runs a newer
+# release's copy of this file, so that call and those codes never change.
+#
+# --recover, alone, puts the old install back after a run that was stopped half-way (LINUXINSTALL-54):
+# the copy a run leaves in ~/.local/share/mabel/.swap while its swap is open is run with it.
 #
 # --plugins records the plugins to add at Mabel's first start in plugins-wanted.json (a new
 # choice each time it is given). Without it a first install records nothing unless the stub gave
@@ -21,6 +28,8 @@ ALLOW_DOWNGRADE=''
 PLUGINS=''
 PLUGINS_SET=''
 PLUGINS_DEFAULT=''
+UPDATE=''
+RECOVER=''
 while [ $# -gt 0 ]; do
   case "$1" in
     --node) NODE_DIR="${2:-}"; shift 2 ;;
@@ -28,13 +37,27 @@ while [ $# -gt 0 ]; do
     --allow-downgrade) ALLOW_DOWNGRADE=yes; shift ;;
     --plugins) PLUGINS="${2:-}"; PLUGINS_SET=yes; shift 2 ;;
     --plugins-default) PLUGINS_DEFAULT="${2:-}"; shift 2 ;;
-    *) echo "usage: install-release.sh --node <folder> --node-sha256 <sha256> [--allow-downgrade] [--plugins <ids separated by commas, or none>]" >&2; exit 2 ;;
+    --update) UPDATE=yes; shift ;;
+    --recover) RECOVER=yes; shift ;;
+    *) echo "usage: install-release.sh --node <folder> --node-sha256 <sha256> [--allow-downgrade] [--plugins <ids separated by commas, or none>] [--update]" >&2; exit 2 ;;
   esac
 done
 
+# what a failed run ends with: 1, but for the updater and a recovery, which act on which it was
+ENDS_UNCHANGED=1
+ENDS_PUT_BACK=1
+ENDS_HALF=1
+ENDS_BUSY=1
+if [ -n "$UPDATE$RECOVER" ]; then
+  ENDS_UNCHANGED=10
+  ENDS_PUT_BACK=11
+  ENDS_HALF=12
+  ENDS_BUSY=13
+fi
+FAIL_CODE="$ENDS_UNCHANGED"
 die() {
   echo "Mabel install: $*" >&2
-  exit 1
+  exit "$FAIL_CODE"
 }
 
 # comma_space <a,b,c>: the list as it is said aloud, "a, b, c"
@@ -69,10 +92,12 @@ WANT_IDS=''
 if [ -n "$PLUGINS_SET" ]; then check_plugin_list "$PLUGINS"; PLUGINS="$WANT_IDS"; fi
 if [ -n "$PLUGINS_DEFAULT" ]; then check_plugin_list "$PLUGINS_DEFAULT"; PLUGINS_DEFAULT="$WANT_IDS"; fi
 
-[ -n "$NODE_DIR" ] && [ -x "$NODE_DIR/bin/node" ] || die "--node must name an unpacked Node folder."
-case "$NODE_SHA" in
-  '' | *[!0-9a-f]*) die "--node-sha256 must be Node's sha256." ;;
-esac
+if [ -z "$RECOVER" ]; then
+  [ -n "$NODE_DIR" ] && [ -x "$NODE_DIR/bin/node" ] || die "--node must name an unpacked Node folder."
+  case "$NODE_SHA" in
+    '' | *[!0-9a-f]*) die "--node-sha256 must be Node's sha256." ;;
+  esac
+fi
 case "${HOME:-}" in
   /?*) ;;
   *) die "HOME isn't set to a folder." ;;
@@ -99,6 +124,12 @@ RESTART_MARK="$DATA/.restart-needed"
 # out, whatever the way (a failure, or Ctrl-C before the swap)
 NEW="$DATA/.new-$$"
 OLD="$DATA/.old-$$"
+# what an open swap changes, written before its first move, beside a copy of this installer (LINUXINSTALL-54)
+SWAP="$DATA/.swap"
+MARK="$SWAP/mark"
+LOCK="$DATA/.install-lock"
+# what a player finds when Mabel itself may not be there to say it (LINUXINSTALL-72)
+REPAIR_NOTE="$DATA/HOW-TO-REPAIR-MABEL.txt"
 CMD_NEW="$BIN/.mabel.new-$$"
 UNIT_NEW="$UNIT_DIR/.$SERVICE.new-$$"
 # the console launchers in the download's bin/ (LINUXINSTALL-42): what the install put in $BIN, and the
@@ -182,6 +213,158 @@ is_older() {
   return 1
 }
 
+# --- one run at a time (LINUXINSTALL-56) ----------------------------------------------------------------
+# The lock is the kernel's, on descriptor 9: it goes when this run ends, however it ends.
+busy() {
+  FAIL_CODE="$ENDS_BUSY"
+  die "another install of Mabel is running. Nothing was changed: run this again once it has ended."
+}
+take_lock() {
+  command -v flock > /dev/null 2>&1 || die "the program 'flock' is missing (your distribution's util-linux package has it). Nothing was changed."
+  # tried in a shell of its own first: a failed `exec` redirect would end this one with no message
+  (: >> "$LOCK") 2> /dev/null || die "couldn't write $LOCK (is the disk full, or the folder read-only?). Nothing was changed."
+  exec 9>> "$LOCK"
+  flock -n 9 || busy
+}
+
+# --- the swap's mark, and putting the old install back (LINUXINSTALL-54) ---------------------------------
+# The mark's first line names the format, the folder the old install is in and the new version. Each line
+# after it is one thing the swap changes: <moved|copied> <had|none> <its name in that folder> <its place>.
+# "moved": the old one goes aside into the folder. "copied": a copy of it was made there first. "none":
+# there was none before. Putting back reads only the mark and what is on the disk, so it comes to the
+# same end from any moment of a swap, or of an earlier putting back.
+flush() { sync -f "$DATA" "$BIN" "$UNIT_DIR" 2> /dev/null || sync; }
+is_there() { [ -e "$1" ] || [ -L "$1" ]; }
+had() { if is_there "$1"; then echo had; else echo none; fi; }
+plain_file() { [ -f "$1" ] && [ ! -L "$1" ]; }
+
+put_back_moved() {
+  if is_there "$OLD/$saved"; then rm -rf "$place" && mv "$OLD/$saved" "$place"
+  elif [ "$was" = none ]; then rm -rf "$place"; fi
+}
+put_back_copied() {
+  if [ "$was" = none ]; then rm -rf "$place"; return; fi
+  # the copy made beside the place has a hidden name only this installer uses (LINUXINSTALL-48): a
+  # player's own <name>.back-<number> is never taken for it. The daemon's folder gets only the whole file
+  back_dir="${place%/*}"
+  [ "$back_dir" != "$DATA/installed" ] || back_dir="$DATA"
+  back_tmp="$back_dir/.${place##*/}.back-$$"
+  # a link or a folder in its place is taken away, never written through or into
+  if [ -L "$place" ] || [ -d "$place" ]; then rm -rf "$place"; fi
+  { cp -RPp "$OLD/$saved" "$back_tmp" && mv -f "$back_tmp" "$place"; } || { rm -f "$back_tmp"; return 1; }
+}
+# put the old of everything the mark names back; fails when something stayed in $OLD. With no mark
+# nothing was moved yet
+put_back() {
+  [ -f "$MARK" ] || return 0
+  put_rc=0
+  while read -r how was saved place; do
+    case "$how" in
+      moved) put_back_moved ;;
+      copied) put_back_copied ;;
+      *) continue ;;
+    esac || { echo "Mabel install: couldn't put back $place: it is in $OLD/$saved." >&2; put_rc=1; }
+  done < "$MARK"
+  return "$put_rc"
+}
+# the swap is over, one way or the other: what it left on the disk is flushed before the mark goes
+close_swap() {
+  SWAP_OPEN=''
+  [ -d "$SWAP" ] || return 0
+  flush && rm -f "$MARK" && flush && rm -rf "$SWAP" "$REPAIR_NOTE"
+}
+# the mark stays too, so the next login tries again: this is for when that doesn't help either
+write_repair_note() {
+  echo "An update of Mabel stopped half-way, and the version before it couldn't be fully put back.
+
+Log out and in again first (or restart the PC): Mabel then tries once more by itself.
+If it still doesn't open, run this line in a terminal. Your settings, plugins and maps stay:
+
+  curl -fsSL https://raw.githubusercontent.com/mabelguide/mabelguide/v$1/deploy/linux/install.sh | sh
+
+What is left of the version before is in $OLD." > "$REPAIR_NOTE" || echo "Mabel install: couldn't write $REPAIR_NOTE." >&2
+}
+
+STOPPED=''
+WAS_ACTIVE=''
+# back_out: the old install of what this run swapped put back, and the service started again if this
+# run took it down; BACK_NOTE says which of those happened (the last line is only as true as that)
+BACK_NOTE=''
+back_out() {
+  SWAP_OPEN=''
+  trap '' INT TERM HUP PIPE QUIT
+  # a new Mabel that started but never answered may still run: it is stopped before its files go
+  [ -z "$STOPPED" ] || systemctl --user stop "$SERVICE" || true
+  if ! { put_back && close_swap; }; then
+    KEEP_OLD=yes
+    FAIL_CODE="$ENDS_HALF"
+    write_repair_note "$VERSION"
+    BACK_NOTE="The old install could NOT be fully put back: what is left of it is in $OLD.${STOPPED:+ Mabel is STOPPED.}"
+    return 1
+  fi
+  FAIL_CODE="$ENDS_PUT_BACK"
+  systemctl --user daemon-reload || true
+  back_tail=''
+  if [ -n "$STOPPED" ]; then
+    if systemctl --user restart "$SERVICE"; then
+      rm -f "$RESTART_MARK"
+      back_tail=" Mabel is running again, as it was."
+    else
+      back_tail=" Mabel is STOPPED: the old one wouldn't start either, see 'journalctl --user -u mabel'."
+    fi
+  fi
+  BACK_NOTE="The old install is put back.$back_tail"
+}
+# back_to_old <what went wrong>: back_out, then the run ends
+back_to_old() {
+  echo "Mabel install: $1. Putting the old install back." >&2
+  back_out || die "$1. $BACK_NOTE"
+  clear_stage
+  die "$1. $BACK_NOTE"
+}
+swap_failed() { back_to_old "couldn't $1"; }
+# keep_old_note: when this run's .old-<pid> holds anything it is kept, and `kept` says where
+keep_old_note() {
+  kept=''
+  for held in "$OLD"/* "$OLD"/.[!.]*; do
+    if [ -e "$held" ]; then
+      KEEP_OLD=yes
+      kept=" The old install is kept in $OLD."
+      break
+    fi
+  done
+}
+
+# recover: --recover's whole work. A run that is still at it holds the lock, so this one ends there
+recover() {
+  [ -d "$DATA" ] || return 0
+  take_lock
+  [ -f "$MARK" ] || return 0
+  read -r mark_word mark_format mark_old VERSION < "$MARK" || die "$MARK is unreadable."
+  [ "$mark_word $mark_format" = "mabel-swap 1" ] || die "$MARK isn't one this installer wrote."
+  case "${mark_old#.old-}" in
+    '' | *[!0-9]*) die "$MARK names no folder of this installer's." ;;
+  esac
+  # kept until all of it is back: it is the only copy of the old install
+  KEEP_OLD=yes
+  OLD="$DATA/$mark_old"
+  NEW="$DATA/.new-${mark_old#.old-}"
+  echo "The install of Mabel $VERSION was stopped half-way. Putting the old install back."
+  # the old Mabel is started when there is one: a first install that was stopped leaves none
+  STOPPED=yes
+  if grep -q "^moved none mabel.mjs " "$MARK"; then
+    STOPPED=''
+    systemctl --user stop "$SERVICE" || true
+  fi
+  back_out || die "$BACK_NOTE"
+  KEEP_OLD=''
+  echo "$BACK_NOTE"
+}
+if [ -n "$RECOVER" ]; then
+  recover
+  exit 0
+fi
+
 # The release's unit has the gaming PC's own lines between two markers: they keep the network
 # switch on, which a desktop's player turns on and off themselves (docs/specs/linux-install.md,
 # LINUXINSTALL-26). A desktop's unit is the same file without them.
@@ -200,6 +383,26 @@ desktop_unit() {
 systemctl --user show-environment > /dev/null 2>&1 ||
   die "systemd's user manager didn't answer. Log in at the computer (or with 'loginctl enable-linger') and run this again. Nothing was changed."
 valid_version "$VERSION" || die "this folder isn't a Mabel release (its name is $(basename "$HERE"))."
+umask 077
+# A folder (or a link to one) can't hold the plugin choice, whether or not one is given: mv would put the
+# new file inside it and the install would say it worked (PLUGINS-87). Looked at before anything is made
+WANTED="$DATA/plugins-wanted.json"
+if [ -d "$WANTED" ]; then die "$WANTED is a folder: move it away and run this again. Nothing was changed."; fi
+if [ ! -d "$DATA" ]; then
+  mkdir -p "$DATA" || die "couldn't make $DATA (is its parent read-only?). Nothing of Mabel was changed."
+  did "made $DATA"
+fi
+# a run that was stopped half-way is put right first, by its own copy of the installer, which knows its mark
+if [ -f "$MARK" ]; then
+  recovered=0
+  sh "$SWAP/install-release.sh" --recover || recovered=$?
+  case "$recovered" in
+    0) did "put right an install that was stopped half-way" ;;
+    13) busy ;;
+    *) echo "  the old install couldn't be put back whole: this release goes in over it" ;;
+  esac
+fi
+take_lock
 INSTALLED="$(cat "$DATA/.mabel-version" 2> /dev/null || true)"
 if valid_version "$INSTALLED" && is_older "$VERSION" "$INSTALLED"; then
   [ -n "$ALLOW_DOWNGRADE" ] ||
@@ -210,11 +413,9 @@ if ! valid_version "$INSTALLED" && [ -e "$DATA/mabel.mjs" ]; then
   echo "Mabel is already installed here with no version record (an install by hand): whether this release, $VERSION, is older can't be told, so it is not checked."
 fi
 
-# --- the plugin choice's place, looked at before anything is made (PLUGINS-87, LINUXINSTALL-41) --------
-# A folder (or a link to one) can't hold the file, whether or not a choice is given: mv would put the
-# new file inside it and the install would say it worked. A link to a file is never replaced by a plain
+# --- the plugin choice's place, looked at before anything is changed (PLUGINS-87, LINUXINSTALL-41) ------
+# A link to a file is never replaced by a plain
 # file, so a run that would write a choice refuses it; a run with none leaves the link alone.
-WANTED="$DATA/plugins-wanted.json"
 WANTED_NEW="$DATA/.new-wanted-$$"
 # what the daemon keeps of the choice it has read (and of everything else it records)
 RECORD="$DATA/installed/installed.json"
@@ -226,11 +427,12 @@ elif [ -n "$PLUGINS_DEFAULT" ] && [ -z "$INSTALLED" ] && [ ! -e "$DATA/mabel.mjs
   CHOICE="$PLUGINS_DEFAULT"
   BY_DEFAULT=yes
 fi
-if [ -d "$WANTED" ]; then die "$WANTED is a folder: move it away and run this again. Nothing was changed."; fi
 if [ -n "$CHOICE" ] && [ -L "$WANTED" ]; then die "$WANTED is a link: this install would replace it with a file of its own. Move it away and run this again, or edit the file it points to. Nothing was changed."; fi
 if [ -e "$LAUNCHER_RECORD" ] && [ ! -f "$LAUNCHER_RECORD" ]; then die "$LAUNCHER_RECORD is a folder or not a plain file: move it away and run this again. Nothing was changed."; fi
 
-umask 077
+# the daemon's record of the choice goes with the choice (LINUXINSTALL-40): only a plain file is copied (LINUXINSTALL-55)
+if [ -n "$CHOICE" ] && is_there "$RECORD" && ! plain_file "$RECORD"; then die "$RECORD is not a plain file: move it away and run this again. Nothing was changed."; fi
+
 echo "Installing Mabel $VERSION into $DATA"
 
 # --- the folders, including the three the service's sandbox needs to exist before it starts ----------
@@ -422,92 +624,31 @@ fi
 rm -f "$UNIT_CHECK"
 
 # --- the program and Node: copied beside the old, then swapped in, and the old put back if it fails ----
-STOPPED=''
-WAS_ACTIVE=''
-MOVED=''
-RECORD_OUT=''
-CMD_SWAPPED=''
-UNIT_SWAPPED=''
-LAUNCH_SWAPPED=''
-RECORD_SWAPPED=''
-WANTED_SWAPPED=''
-MARK_MADE=''
-
-# restore_file <saved copy> <its place> [mode]: none saved means there was none before
-restore_file() {
-  # the copy made beside the place has a hidden name only this installer uses (LINUXINSTALL-48): a
-  # player's own <name>.back-<number> is never taken for it
-  restore_tmp="${2%/*}/.${2##*/}.back-$$"
-  if [ -e "$1" ]; then
-    { cp "$1" "$restore_tmp" && mv -f "$restore_tmp" "$2" && { [ -z "${3:-}" ] || chmod "$3" "$2"; }; } || { rm -f "$restore_tmp"; return 1; }
-  else
-    rm -f "$2"
+# marked <moved|copied> <had|none> <name in $OLD> <its place>: one line of the mark
+marked() { printf '%s %s %s %s\n' "$1" "$2" "$3" "$4"; }
+marked_move() { marked moved "$(had "$DATA/$1")" "$1" "$DATA/$1"; }
+marked_copy() { marked copied "$(had "$OLD/$1")" "$1" "$2"; }
+mark_lines() {
+  echo "mabel-swap 1 ${OLD##*/} $VERSION"
+  for item in $ITEMS; do marked_move "$item"; done
+  [ -z "$NEW_PROGRAM" ] || marked_move .mabel-version
+  [ -z "$NEW_CMD" ] || marked_copy command "$BIN/mabel"
+  [ -z "$NEW_UNIT" ] || marked_copy unit "$UNIT_DIR/$SERVICE"
+  for put in $LAUNCH_PUT; do marked_copy "launchers/$put" "$BIN/$put"; done
+  [ -z "$NEW_RECORD" ] || marked_copy launchers.sha256 "$LAUNCHER_RECORD"
+  if [ -n "$CHOICE" ]; then
+    marked_copy wanted "$WANTED"
+    marked_copy record "$RECORD"
   fi
+  # the restart mark this run makes: the old install it puts back has nothing to be restarted for
+  is_there "$RESTART_MARK" || marked_move "${RESTART_MARK##*/}"
+  echo end
 }
-# put the old of everything this run swapped back; fails when something stayed in $OLD
-put_back() {
-  put_rc=0
-  for item in $MOVED; do
-    rm -rf "${DATA:?}/$item"
-    if [ -e "$OLD/$item" ]; then
-      mv "$OLD/$item" "$DATA/$item" || { echo "Mabel install: couldn't put back $item: it is in $OLD." >&2; put_rc=1; }
-    fi
-  done
-  if [ -n "$RECORD_OUT" ]; then
-    rm -f "$DATA/.mabel-version"
-    if [ -e "$OLD/.mabel-version" ]; then mv "$OLD/.mabel-version" "$DATA/.mabel-version" || put_rc=1; fi
-  fi
-  if [ -n "$CMD_SWAPPED" ]; then restore_file "$OLD/command" "$BIN/mabel" 755 || put_rc=1; fi
-  for put in $LAUNCH_SWAPPED; do restore_file "$OLD/launchers/$put" "$BIN/$put" 755 || put_rc=1; done
-  if [ -n "$RECORD_SWAPPED" ]; then restore_file "$OLD/launchers.sha256" "$LAUNCHER_RECORD" || put_rc=1; fi
-  if [ -n "$UNIT_SWAPPED" ]; then restore_file "$OLD/unit" "$UNIT_DIR/$SERVICE" || put_rc=1; fi
-  # the old choice back (or none, for a first install), and the restart mark this run made: the old
-  # install it puts back has nothing to be restarted for
-  if [ -n "$WANTED_SWAPPED" ]; then restore_file "$OLD/wanted" "$WANTED" || put_rc=1; restore_file "$OLD/record" "$RECORD" || put_rc=1; fi
-  if [ -n "$MARK_MADE" ]; then rm -f "$RESTART_MARK"; fi
-  return "$put_rc"
-}
-# back_out: the old install of what this run swapped put back, and the service started again if this
-# run took it down; BACK_NOTE says which of those happened (the last line is only as true as that)
-BACK_NOTE=''
-back_out() {
-  SWAP_OPEN=''
-  trap '' INT TERM HUP PIPE QUIT
-  if ! put_back; then
-    KEEP_OLD=yes
-    BACK_NOTE="The old install could NOT be fully put back: what is left of it is in $OLD.${STOPPED:+ Mabel is STOPPED.}"
-    return 1
-  fi
-  [ -z "$UNIT_SWAPPED" ] || systemctl --user daemon-reload || true
-  back_tail=''
-  if [ -n "$STOPPED" ]; then
-    if systemctl --user restart "$SERVICE"; then
-      rm -f "$RESTART_MARK"
-      back_tail=" Mabel is running again, as it was."
-    else
-      back_tail=" Mabel is STOPPED: the old one wouldn't start either, see 'journalctl --user -u mabel'."
-    fi
-  fi
-  BACK_NOTE="The old install is put back.$back_tail"
-}
-# back_to_old <what went wrong>: back_out, then the run ends
-back_to_old() {
-  echo "Mabel install: $1. Putting the old install back." >&2
-  back_out || die "$1. $BACK_NOTE"
-  clear_stage
-  die "$1. $BACK_NOTE"
-}
-swap_failed() { back_to_old "couldn't $1"; }
-# keep_old_note: when this run's .old-<pid> holds anything it is kept, and `kept` says where
-keep_old_note() {
-  kept=''
-  for held in "$OLD"/* "$OLD"/.[!.]*; do
-    if [ -e "$held" ]; then
-      KEEP_OLD=yes
-      kept=" The old install is kept in $OLD."
-      break
-    fi
-  done
+# the new files and the kept old ones are on the disk before the mark is, and the mark before any move.
+# Its last line says it is whole: a full disk cuts a file short
+write_mark() {
+  rm -rf "$SWAP" && mkdir "$SWAP" && cp "$HERE/install-release.sh" "$SWAP/install-release.sh" &&
+    mark_lines > "$MARK.new" && grep -q '^end$' "$MARK.new" && flush && mv "$MARK.new" "$MARK" && flush
 }
 
 if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$CHOICE$LAUNCH_PUT$NEW_RECORD" ]; then
@@ -529,31 +670,36 @@ if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$CHOICE$LAUNCH_PUT$NEW_RECORD" ];
   # 0555 would stop the next update from removing it)
   chmod -R u+rwX "$NEW" || die "couldn't set the modes of the new files. Nothing was changed."
   # what the command and the unit were, kept until the restart works
-  if [ -n "$NEW_CMD" ] && [ -e "$BIN/mabel" ]; then cp "$BIN/mabel" "$OLD/command" || die "couldn't keep the old mabel command (is the disk full?). Nothing was changed."; fi
-  if [ -n "$NEW_UNIT" ] && [ -e "$UNIT_DIR/$SERVICE" ]; then cp "$UNIT_DIR/$SERVICE" "$OLD/unit" || die "couldn't keep the old $SERVICE (is the disk full?). Nothing was changed."; fi
-  if [ -n "$CHOICE" ] && [ -e "$WANTED" ]; then cp "$WANTED" "$OLD/wanted" || die "couldn't keep the old plugin choice (is the disk full?). Nothing was changed."; fi
+  if [ -n "$NEW_CMD" ] && [ -e "$BIN/mabel" ]; then cp -RPp "$BIN/mabel" "$OLD/command" || die "couldn't keep the old mabel command (is the disk full?). Nothing was changed."; fi
+  if [ -n "$NEW_UNIT" ] && [ -e "$UNIT_DIR/$SERVICE" ]; then cp -RPp "$UNIT_DIR/$SERVICE" "$OLD/unit" || die "couldn't keep the old $SERVICE (is the disk full?). Nothing was changed."; fi
+  if [ -n "$CHOICE" ] && [ -e "$WANTED" ]; then cp -RPp "$WANTED" "$OLD/wanted" || die "couldn't keep the old plugin choice (is the disk full?). Nothing was changed."; fi
   # the launchers this run replaces and their record, kept like the command until the restart works
   # (its folder only when there is something to keep: an empty one would say an old install is kept)
   for put in $LAUNCH_PUT; do
-    if [ -e "$BIN/$put" ]; then mkdir -p "$OLD/launchers" && cp "$BIN/$put" "$OLD/launchers/$put" || die "couldn't keep the old $put (is the disk full?). Nothing was changed."; fi
+    if [ -e "$BIN/$put" ]; then mkdir -p "$OLD/launchers" && cp -RPp "$BIN/$put" "$OLD/launchers/$put" || die "couldn't keep the old $put (is the disk full?). Nothing was changed."; fi
   done
-  if [ -n "$NEW_RECORD" ] && [ -f "$LAUNCHER_RECORD" ]; then cp "$LAUNCHER_RECORD" "$OLD/launchers.sha256" || die "couldn't keep the old record of the console launchers (is the disk full?). Nothing was changed."; fi
-  # what the daemon recorded of the choice goes with it (LINUXINSTALL-40): the new daemon reads the new
-  # file into installed.json, and an old file put back beside that record would be read as another choice
-  if [ -n "$CHOICE" ] && [ -f "$RECORD" ]; then cp "$RECORD" "$OLD/record" || die "couldn't keep the old plugin record (is the disk full?). Nothing was changed."; fi
+  if [ -n "$NEW_RECORD" ] && [ -f "$LAUNCHER_RECORD" ]; then cp -RPp "$LAUNCHER_RECORD" "$OLD/launchers.sha256" || die "couldn't keep the old record of the console launchers (is the disk full?). Nothing was changed."; fi
 
   # everything is in place beside the old: only now does it stop the service. Not interrupted from
   # here: not until the new install has answered, or the old one is back (the stop may be what a
   # Ctrl-C would cut, leaving it stopped), and the end of the run puts the old one back.
   trap '' INT TERM HUP PIPE QUIT
   SWAP_OPEN=yes
-  if service_active; then WAS_ACTIVE=yes; fi
-  if [ -n "$NEW_PROGRAM$NEW_NODE" ] && [ -n "$WAS_ACTIVE" ]; then
+  # an update always has the old install to go back to, whether or not its service was up at this moment
+  if [ -n "$UPDATE" ] || service_active; then WAS_ACTIVE=yes; fi
+  if [ -n "$NEW_PROGRAM$NEW_NODE$CHOICE$UPDATE" ] && [ -n "$WAS_ACTIVE" ]; then
     # a stop that ends with an error may still have taken the service down: then it is this run's to start again
     systemctl --user stop "$SERVICE" || { if ! service_active; then STOPPED=yes; fi; back_to_old "couldn't stop Mabel to replace it"; }
     STOPPED=yes
     did "stopped Mabel to replace it"
   fi
+  # what the daemon recorded of the choice goes with it (LINUXINSTALL-40): the new daemon reads the new
+  # file into installed.json, and an old file put back beside that record would be read as another choice.
+  # Copied with the daemon that writes it stopped
+  if [ -n "$CHOICE" ] && is_there "$RECORD"; then
+    { cp -RPp "$RECORD" "$OLD/record" && plain_file "$OLD/record"; } || back_to_old "couldn't keep the old plugin record"
+  fi
+  write_mark || back_to_old "couldn't write down what the swap changes (is the disk full?)"
 
   # swap: the old of each item goes aside, the new goes in; the version record is out first and in
   # last, so a swap that stopped half way is never taken for a finished install
@@ -561,13 +707,11 @@ if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$CHOICE$LAUNCH_PUT$NEW_RECORD" ];
     if [ -e "$DATA/.mabel-version" ]; then
       mv "$DATA/.mabel-version" "$OLD/.mabel-version" || swap_failed "move the old version record"
     fi
-    RECORD_OUT=yes
   fi
   for item in $ITEMS; do
     if [ -e "$DATA/$item" ] || [ -L "$DATA/$item" ]; then
       mv "$DATA/$item" "$OLD/$item" || swap_failed "move the old $item aside"
     fi
-    MOVED="$MOVED $item"
     mv "$NEW/$item" "$DATA/$item" || swap_failed "move the new $item in"
   done
   if [ -n "$NEW_PROGRAM" ]; then
@@ -575,28 +719,22 @@ if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_CMD$NEW_UNIT$CHOICE$LAUNCH_PUT$NEW_RECORD" ];
   fi
   if [ -n "$NEW_CMD" ]; then
     mv -f "$CMD_NEW" "$BIN/mabel" || swap_failed "put the mabel command in place"
-    CMD_SWAPPED=yes
   fi
   if [ -n "$NEW_UNIT" ]; then
     mv -f "$UNIT_NEW" "$UNIT_DIR/$SERVICE" || swap_failed "put the $SERVICE user service in place"
-    UNIT_SWAPPED=yes
   fi
   for put in $LAUNCH_PUT; do
-    LAUNCH_SWAPPED="$LAUNCH_SWAPPED $put"
     mv -f "$BIN/.launcher-$put.new-$$" "$BIN/$put" || swap_failed "put $put in place"
   done
   if [ -n "$NEW_RECORD" ]; then
-    RECORD_SWAPPED=yes
     mv -f "$LAUNCHER_RECORD_NEW" "$LAUNCHER_RECORD" || swap_failed "write the record of the console launchers"
   fi
   if [ -n "$CHOICE" ]; then
-    WANTED_SWAPPED=yes
     mv -f "$WANTED_NEW" "$WANTED" || swap_failed "put the plugin choice in place"
   fi
   # printf, not `: >`: dash ends the whole script (status 2) on a failed redirect of a special builtin, skipping the || below
   # (the choice is read only as the daemon starts, so it needs the restart too)
   if [ -n "$NEW_PROGRAM$NEW_NODE$NEW_UNIT$CHOICE" ]; then
-    [ -e "$RESTART_MARK" ] || MARK_MADE=yes
     printf '' > "$RESTART_MARK" || swap_failed "write the restart mark"
   fi
 fi
@@ -628,9 +766,9 @@ if [ -n "$NEW_UNIT" ]; then did "wrote the $SERVICE user service"; else unchange
 # and starts; otherwise the new files stay, and the next run finishes the job
 post_fail() {
   if [ -n "$STOPPED" ]; then back_to_old "$1"; fi
-  SWAP_OPEN=''
   # the old install may be the only working copy: kept, and named, like a release that doesn't answer
   keep_old_note
+  close_swap || true
   rm -rf "$NEW"
   die "$1. $2$kept"
 }
@@ -685,17 +823,30 @@ if [ -z "$answered" ] && [ -n "$SWAP_OPEN" ] && [ -n "$WAS_ACTIVE" ]; then
   STOPPED=yes
   back_to_old "the new Mabel started but didn't answer within $WAIT_SECONDS seconds"
 fi
-SWAP_OPEN=''
 trap 'exit 1' INT TERM HUP
 if [ -z "$answered" ]; then
   # the old install may be the only working copy (a run killed half way leaves the service off, so
   # the next run is this case): it is kept, with whatever older ones are, until a release has answered
   keep_old_note
+  close_swap || true
   echo "Mabel was installed but didn't answer within $WAIT_SECONDS seconds: see 'journalctl --user -u mabel'.$kept" >&2
   exit 1
 fi
+# answered: from here the new install stays. The old one goes only once the mark has, or the next login
+# would put back what is no longer there
+if ! close_swap; then
+  KEEP_OLD=yes
+  FAIL_CODE="$ENDS_HALF"
+  die "Mabel $VERSION is installed and running, but $SWAP couldn't be removed (is the disk full, or read-only?): remove that folder, or the old install is put back at the next login"
+fi
 clear_stage
 remove_stale "$DATA"/.old-*
+# the next run may start: nothing opened below holds it up
+exec 9>&-
+if [ -n "$UPDATE" ]; then
+  echo "Mabel $VERSION is installed and running."
+  exit 0
+fi
 
 echo
 if [ -n "$DID" ]; then echo "Mabel $VERSION is installed and running."; else echo "Nothing to change: Mabel $VERSION was already installed and is running."; fi

@@ -410,25 +410,32 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
 
 ### The installer's own safety (`install-release.sh`)
 
-- _LINUXINSTALL-54 (not built: #1436) A stop at any moment of the swap (a power cut, `kill -9`) leaves no
-  PC without Mabel. Before the first file is moved, what will change, and whether each was there before, is
-  written to `~/.local/share/mabel/.swap/mark` beside a copy of this installer, and flushed to the disk with
-  the old and new files. The mark goes only once the new install has answered, or the old one is back.
-  While it is there, `install-release.sh --recover` (that copy) puts the old install back and starts it, and
-  can itself be stopped and run again. The next run of any installer does this before anything else. Once the
-  mark is gone, the new install stays. A test stops the run after every step that changes a file._
-- _LINUXINSTALL-55 (not built: #1436) The install copies only plain files from the install it replaces. A
-  record of the plugin choice (`installed/installed.json`) that isn't a plain file is named, and the run
-  ends before anything is changed. It is copied with Mabel stopped, and put back in one move._
-- _LINUXINSTALL-56 (not built: #1436) One run of the installer at a time, by hand or by the updater: a second
-  one says another is running, changes nothing and ends. The lock is the kernel's (`flock`), so a run
-  that was killed holds nothing. What the run opens at its end (Steam, the page) doesn't hold it._
-- _LINUXINSTALL-57 (not built: #1436) `--update` is how the updater runs the installer, and every later
-  release keeps it: `install-release.sh --update --node <folder> --node-sha256 <sha256>`. It asks nothing,
-  offers nothing to Steam and opens no page: it ends once the new Mabel answers. Its exit code says how
-  it went: 0 the release is installed and answers; 10 nothing was changed; 11 the old install is put back;
-  12 it couldn't be fully put back; 13 another install is running. Without `--update`
-  the codes are what they were._
+- **LINUXINSTALL-54** A stop at any moment of the swap (a power cut, `kill -9`) leaves no PC without
+  Mabel. Before the first file is moved, what will change, and whether each was there before, is written to
+  `~/.local/share/mabel/.swap/mark` beside a copy of this installer, and flushed to the disk with the old
+  and new files. While the mark is there, `install-release.sh --recover` (that copy) puts the old install
+  back and starts it, and can itself be stopped and run again; of a first install it leaves nothing. The next
+  run of any installer does this before anything else. The mark goes once the new install has answered, the
+  old one is back, or a run has ended by itself saying what it left (LINUXINSTALL-34). Tested by stopping the
+  installer at every moment around each step that changes something, and the putting back the same way.
+- **LINUXINSTALL-55** The install copies only plain files from the install it replaces. A record of the
+  plugin choice (`installed/installed.json`) that isn't a plain file is named, and the run ends before
+  anything is changed. It is copied with Mabel stopped, and a plain file is what is put back.
+- **LINUXINSTALL-56** One run of the installer at a time, by hand or by the updater: a second one says
+  another is running, changes nothing and ends. The lock is the kernel's (`flock`, of util-linux), so a
+  run that was killed holds nothing. What the run opens at its end (Steam, the page) doesn't hold it.
+- **LINUXINSTALL-57** `--update` is how the updater runs the installer, and every later release keeps it:
+  `install-release.sh --update --node <folder> --node-sha256 <sha256>`. It asks nothing, offers nothing to
+  Steam and opens no page: it ends once the new Mabel answers. A release that doesn't answer is always
+  put back, whether or not the service was up just before. Its exit code says how it went: 0 the release is
+  installed and answers; 10 nothing was changed; 11 the old install is put back; 12 it couldn't be fully put
+  back; 13 another install is running. `--recover` ends with the same codes. Without either, a failed run ends
+  with 1, as before.
+- **LINUXINSTALL-72** When the old install can't be fully put back, Mabel may not be there to say so. The
+  mark and what is left of the old install stay, so the next login tries again by itself; and
+  `~/.local/share/mabel/HOW-TO-REPAIR-MABEL.txt` says so in plain words, with the install line to run if that
+  doesn't help. The install line goes in over such a half. The file goes once Mabel is whole. _(the lead,
+  2027-01-01)_
 
 ### What a release's tarball may hold
 
@@ -480,7 +487,7 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   | `game-running` | `version` | the switch's update waits: a game is being read |
   | `held` | `version` | put back before, so the switch leaves it; a tap tries it |
   | `put-back` | `version`, `why`: `failed` or `interrupted` | it didn't go in or didn't answer, or the PC stopped half-way; the old install is back |
-  | `half-installed` | `version` | the old install couldn't be fully put back: the install line repairs it |
+  | `half-installed` | `version` | the old install couldn't be fully put back: the next login tries again, and LINUXINSTALL-72's file says what to run |
   | `refused` | `reason`: UPDATES-19's list | a check failed; nothing was installed |
   | `failed` | `reason`: `unreachable`, `disk`, `busy` (another install runs), `no-answer` (the switch asked and Mabel didn't say whether a game is read), `internal` | it couldn't finish; nothing was installed |
   | `off` | `reason`: `no-key`, `record-unreadable`, `not-a-release` (LINUXINSTALL-69) | this install can't update itself |
