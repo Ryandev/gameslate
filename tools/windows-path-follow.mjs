@@ -8,6 +8,10 @@ import { isOlder } from './windows-path-judge.mjs';
 export const fileAskKey = ({ folder, pattern, folderNames }) =>
     `files:${JSON.stringify(folderNames === undefined ? [folder, pattern] : [folder, pattern, folderNames])}`;
 
+/** The files among what an update asks for: a yes names the lines its card listed (FILES-48). */
+export const fileKeysOf = asks =>
+    asks.map(({ key }) => key).filter(key => key.startsWith('files:'));
+
 /* an ask for a game inside an emulator, as Mabel keys it: `memory:<game>:<build>#<name>@image:<sha1s>` */
 const isGameAsk = ({ key }) => /^memory:.*@image:/.test(key);
 

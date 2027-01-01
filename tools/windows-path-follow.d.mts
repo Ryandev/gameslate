@@ -12,6 +12,7 @@ export function fileAskKey(grant: {
     pattern: string;
     folderNames?: 'wide' | undefined;
 }): string;
+export function fileKeysOf(asks: { key: string }[]): string[];
 export interface ManifestPart {
     id: string;
     version: string;

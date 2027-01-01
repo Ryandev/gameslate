@@ -1,7 +1,7 @@
 /*
  * An ordinary account on a throwaway Windows machine, and the windows it has open
- * (docs/specs/windows.md, WINDOWS-33): programs are started as that account, and read and pressed
- * through Windows' own accessibility interface, as a screen reader does.
+ * (docs/specs/windows.md, WINDOWS-33): programs are started as that account, read through
+ * Windows' own accessibility interface, and pressed with the mouse.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -15,7 +15,7 @@ const POWERSHELL_MS = 120_000;
 const password = `Aa1!${randomBytes(18).toString('base64url')}`;
 
 const AUTOMATION = `
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
 $every = [System.Windows.Automation.Condition]::TrueCondition
 function WindowsOf($name) {
     $ids = @(Get-Process | Where-Object { $_.ProcessName -like $name } | ForEach-Object { $_.Id })
@@ -134,15 +134,29 @@ export const isOpen = program =>
         },
     ) !== '0';
 
-/** Presses a button of a program's window by its words. */
+/**
+ * Presses a button of a program's window by its words, with the mouse, as a player does. Not through the
+ * accessibility interface: its press is a call the window is still answering while Setup looks for a
+ * running Mabel, and Windows refuses Setup's question to it then (run 53167193292).
+ */
 export const pressIn = (program, words) =>
     powershell(
         `${AUTOMATION}
+Add-Type -Namespace Winpath -Name Mouse -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, System.UIntPtr extra);
+'@
 $button = WindowsOf $env:WINPATH_PROGRAM | ForEach-Object { PartsOf $_ } |
     Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' -and (Plain $_.Current.Name) -eq $env:WINPATH_WORDS } |
     Select-Object -First 1
 if (-not $button) { throw "no button says $env:WINPATH_WORDS" }
-$button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+$place = $button.Current.BoundingRectangle
+$middle = New-Object System.Windows.Point ($place.X + $place.Width / 2), ($place.Y + $place.Height / 2)
+$there = [System.Windows.Automation.AutomationElement]::FromPoint($middle)
+if ($there.Current.ProcessId -ne $button.Current.ProcessId) { throw "$env:WINPATH_WORDS is covered by $($there.Current.Name)" }
+[Winpath.Mouse]::SetCursorPos([int]$middle.X, [int]$middle.Y) | Out-Null
+[Winpath.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+[Winpath.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
 `,
         { WINPATH_PROGRAM: program, WINPATH_WORDS: words },
     );

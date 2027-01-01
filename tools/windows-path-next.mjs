@@ -10,7 +10,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { asIfOff, dueAfterADay, fileAskKey, firstCheck } from './windows-path-follow.mjs';
+import {
+    asIfOff,
+    dueAfterADay,
+    fileAskKey,
+    fileKeysOf,
+    firstCheck,
+} from './windows-path-follow.mjs';
 import { isOlder } from './windows-path-judge.mjs';
 import * as mabel from './windows-path-mabel.mjs';
 import { githubHere } from './windows-path-network.mjs';
@@ -24,12 +30,12 @@ const BROKEN = '999.0.3';
 /* a check comes a minute after the start, and a look every minute: two more of each fit in this */
 const LONG_ENOUGH_MS = 4 * MINUTE_MS;
 const A_DAY_ON_MS = 25 * 60 * MINUTE_MS;
-/* Three changes of #1434 that Mabel doesn't have yet (the lead, 2027-01-01). While one is `false`, what
+/* Three changes of #1434, and whether Mabel has each (the lead, 2027-01-01). While one is `false`, what
  * it will put right is expected and reported; set it `true` in the change that brings it, and the
  * same thing fails the run. */
 const BUILT = {
     /* an update asks only for the files the version in use doesn't list */
-    onlyNewFilesAsk: false,
+    onlyNewFilesAsk: true,
     /* a plugin goes to the newer version on its own Mabel's list at the first check */
     listAtOnce: false,
     /* a new game read inside an emulator is no question of its own */
@@ -76,6 +82,7 @@ async function pluginsNow() {
                 sha256: installed.update.sha256,
                 version: installed.update.version,
                 automatic: installed.update.automatic,
+                asks: installed.update.wants,
             },
             problem: installed.checkError,
         }));
@@ -172,7 +179,11 @@ async function aDayLater(places) {
 async function theYes(places) {
     const asked = (await pluginsNow()).filter(({ waiting }) => waiting && !waiting.automatic);
     for (const { id, waiting } of asked)
-        await mabel.askMabel('/api/plugins/update', { pluginId: id, sha256: waiting.sha256 });
+        await mabel.askMabel('/api/plugins/update', {
+            pluginId: id,
+            sha256: waiting.sha256,
+            fileKeys: fileKeysOf(waiting.asks),
+        });
     const now = await pluginsNow();
     const missing = asked.filter(
         ({ id, waiting }) => now.find(plugin => plugin.id === id).version !== waiting.version,

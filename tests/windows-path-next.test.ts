@@ -17,6 +17,7 @@ import {
     consentsIn,
     dueAfterADay,
     fileAskKey,
+    fileKeysOf,
     firstCheck,
     type ManifestPart,
     type PluginNow,
@@ -306,7 +307,9 @@ describe('WINDOWS-31: whether plugins follow', () => {
             { folder: '~/ROMs', pattern: '*.iso' },
             { folder: '~/Games/*', pattern: 'a/*.wad', folderNames: 'wide' },
         ];
-        expect(grants.map(fileAskKey)).toEqual(fileGrantPermissions(grants).map(({ key }) => key));
+        const keys = fileGrantPermissions(grants).map(({ key }) => key);
+        expect(grants.map(fileAskKey)).toEqual(keys);
+        expect(fileKeysOf([gameAsk, ...fileGrantPermissions(grants)])).toEqual(keys);
     });
 
     it('moves back only the times that are saved', () => {
