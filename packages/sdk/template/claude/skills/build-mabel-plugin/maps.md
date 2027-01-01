@@ -402,6 +402,9 @@ Anything with a place to move through, a track or a board still gets one.
   exit `area`, not `opensPlace`, and mark who the player came in for (Majora's Moon trials, 2026-12-28). Every map also needs a way out: list those with none and say why.
 - **Every step has a pin, or a written reason it can't,** held by a test for each game. Look for a pin already there before writing the
   reason; somebody who moves by the day needs one a day (2026-12-28).
+- **A new kind of pin is drawn first on the fullest map, on a phone and an iPad,** names and all: Metroid Prime 2's lights, some 270
+  of them, buried every door and item. Show such a kind near the player alone (a `hiddenWhen` on the room they are in and those a
+  doorway joins to it), and where its names still crowd, off by default (2027-01-01).
 - **A step's pin names a `cell` the outline draws,** or the step's picture on the Next card shows the floor's middle: every pinned step of Metroid Prime did. After "Show how",
   look at that card for one step of each kind, not only at the Map (2026-12-31).
 - **A boss's pin needs a line of its own ("A boss."),** or its hint falls back to "Enemy in" and the place, which its card already says (Final Fantasy VIII, 2026-12-31).

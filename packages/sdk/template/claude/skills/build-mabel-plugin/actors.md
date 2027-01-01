@@ -32,7 +32,9 @@ Read before you read the game's actor list, or put enemies or people on a map or
   `actors/<actorLabelToSlug(label)>` when that `purpose: 'actor'` image is built, no contract
   needed. A bestiary that keys its pictures by entry (`enemy-list-001`) draws none on the map:
   file the first entry of each name under the name's key, and let a later entry of the name keep
-  its own id (mabelguide-ps1 `sotnEnemyPictureIds`, SOTN-38). A token is 28 px, so a tall, thin
+  its own id (mabelguide-ps1 `sotnEnemyPictureIds`, SOTN-38). Test that each picture's id is its page's
+  key, and look at one drawn Map before counting: Metroid Prime's were filed under `creature-<key>`, so
+  every mark was a skull while every count passed (2027-01-01). A token is 28 px, so a tall, thin
   bestiary page reads small: show the maintainer a before and after first.
 - **Actor tokens from a game's own models** (OoT's `zelda/tools/token.ts` in
   mabelguide-shipofharkinian, The Wind Waker's `wind-waker/tools/token.ts` in mabelguide-gamecube):
