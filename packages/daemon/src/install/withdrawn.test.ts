@@ -44,6 +44,8 @@ async function installedThenWithdrawn(
     rig.s.routes.set(entry.url, pin.release.zip);
     rig.s.net.requests.length = 0;
     const installer = new PluginInstaller({ ...rig.s.options(), known: [entry] });
+    /* a reload leaves out what the real loader would refuse */
+    rig.s.world.withdrawn = installer.isWithdrawn;
     return { rig, requests: rig.s.net.requests, installer, pin };
 }
 
@@ -135,6 +137,56 @@ async function checking(withdrawn: (zipSha: string) => Withdrawn) {
     rig.s.routes.set(releaseZipUrl(REPO, 'demo', '1.1.0'), release.zip);
     return { requests: rig.s.net.requests, installer };
 }
+
+describe('PLUGINS-99: a replacement that fails leaves the taken-back copy unloaded', () => {
+    it('a pin the loader refuses: what is loaded afterwards is not the withdrawn copy', async () => {
+        const { rig, installer } = await installedThenWithdrawn(
+            '9.0.0',
+            { version: '1.0.0' },
+            () => ({ versions: ['9.0.0'], sha256: [] }),
+        );
+        rig.s.world.refuse = '1.0.0';
+        await installer.replaceWithdrawn();
+        expect(rig.s.installed().map(p => p.manifest.version)).not.toContain('9.0.0');
+        expect(readInstallState(root).plugins['demo']?.checkError).toBe(WITHDRAWN_NOTICE);
+    });
+
+    it('a taken-back zip of the same version is replaced by the pin of that version, and the new copy loads', async () => {
+        const { rig, installer, pin } = await installedThenWithdrawn(
+            '1.0.0',
+            { version: '1.0.0' },
+            sha => ({ versions: [], sha256: [sha] }),
+            { live: '/* a different build */\n' },
+        );
+        await installer.replaceWithdrawn();
+        expect(rig.s.installed().map(p => p.manifest.version)).toEqual(['1.0.0']);
+        expect(readInstallState(root).plugins['demo']?.sha256).toBe(pin.entry.sha256);
+    });
+
+    it('another author’s version added by its link, under an id of the index, is not replaced by our pin', async () => {
+        const { rig } = await installedThenWithdrawn('9.0.0', { version: '1.0.0' }, () => ({
+            versions: ['9.0.0'],
+            sha256: [],
+        }));
+        const file = path.join(root, STATE_FILE);
+        const state = JSON.parse(readFileSync(file, 'utf8'));
+        state.plugins.demo = {
+            ...state.plugins.demo,
+            kind: 'manifest',
+            url: 'https://example.com/m.json',
+        };
+        writeFileSync(file, JSON.stringify(state));
+        const pin = pinFor('demo', { version: '1.0.0' });
+        const entry: KnownEntry = { ...pin.entry, withdrawn: { versions: ['9.0.0'], sha256: [] } };
+        const installer = new PluginInstaller({ ...rig.s.options(), known: [entry] });
+        rig.s.world.withdrawn = installer.isWithdrawn;
+        await installer.replaceWithdrawn();
+        rig.s.world.withdrawn = null;
+        expect(versionOn()).toBe('9.0.0');
+        rig.s.reloadNow();
+        expect(installer.isWithdrawn(found())).toBe(false);
+    });
+});
 
 describe('PLUGINS-99: a check never offers a withdrawn version or hash', () => {
     it('a withdrawn version is not offered, and its zip is not fetched', async () => {
