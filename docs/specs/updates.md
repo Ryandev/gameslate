@@ -584,6 +584,21 @@ makes an update ours is the signature (UPDATES-11, UPDATES-13), never the addres
   - the floor is raised by hand, in the change that makes a new statement, and is exactly the statement in `deploy/update-keys/release-key.json`, its serial and its sha256 (a test fails when either differs: a floor above it, or a mistyped sha256, would make every install of the build refuse its updates).
   _(the lead's audit of 2026-12-31)_
 
+- **UPDATES-36** **One switch and one Check now, for Mabel and its plugins** (the lead's reading of the
+  maintainer's 2027-01-01: "We should assume automatic updates, have on by default, users can turn
+  off"). `POST /api/updates/switch` saves the answer for both, on as well as
+  off, each time: Mabel's own in `update/state.json` and the plugins' in `config.json`
+  (`checkForPluginUpdates`), so neither is left to be decided by what the other found saved or by a default.
+  `POST /api/updates/check` asks Mabel's release and every plugin's link once each, whatever the switch says.
+  Where Mabel has no updater (not the tester build) or no update key, the same two requests reach the
+  plugins alone and answer 200; install and the yes are still refused (404, 409). `GET /api/updates` gives
+  the plugins' part everywhere: the switch they follow, when the last check ended and succeeded, and how it
+  failed, as one of a closed list. With no answer saved for the plugins they follow the updater's saved
+  answer (a saved off stays off for both), and with neither, they are on. Turning the switch on asks
+  nothing at once: the plugins' next hourly look asks when a check is due (a day after the last), and
+  Check now asks whenever the player wants. `config.json` is replaced whole (`replace-file.ts`), never
+  written in place, so a power cut leaves the old file or the new one.
+
 ### Not built yet
 
 - _UPDATES-22 (not built: #23) The installer is signed for SmartScreen (Authenticode). That

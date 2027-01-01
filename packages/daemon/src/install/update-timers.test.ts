@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CheckFailureKind } from './update-check.js';
 import { NEVER_CHECKED, type UpdateState } from './update-state.js';
-import { dailyPluginCheck, schedulePluginUpdates, type UpdateTimerDeps } from './update-timers.js';
+import {
+    dailyPluginCheck,
+    pluginCheckNow,
+    schedulePluginUpdates,
+    type UpdateTimerDeps,
+} from './update-timers.js';
 
 afterEach(() => vi.useRealTimers());
 
@@ -58,6 +63,22 @@ describe('dailyPluginCheck', () => {
         };
         await dailyPluginCheck({ ...r.deps, installer })();
         expect(asked).toEqual([[]]);
+    });
+});
+
+describe('pluginCheckNow', () => {
+    it('UPDATES-36: Check now asks once whatever the switch says and however fresh the last check is, and records it', async () => {
+        const r = rig({
+            on: false,
+            start: { lastCheckAt: 1_000, lastSuccessAt: 1_000, lastFailure: null },
+            now: () => 2_000,
+        });
+        await pluginCheckNow(r.deps)();
+        expect(r.checks()).toBe(1);
+        expect(r.saved()).toEqual({ lastCheckAt: 2_000, lastSuccessAt: 2_000, lastFailure: null });
+        /* the daily one, same switch and same record, asks nothing */
+        await dailyPluginCheck(r.deps)();
+        expect(r.checks()).toBe(1);
     });
 });
 
