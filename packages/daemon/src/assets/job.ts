@@ -1,7 +1,6 @@
 import createDebug from 'debug';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import {
-    undeclaredPinCategories,
     type AssetDescriptor,
     type DeclaredPinCategories,
     type InputPick,
@@ -16,10 +15,12 @@ import {
     waitsForParts,
     type Held,
 } from '@mabelguide/sdk/assets-core';
+import { engineKeeper, HeldUpError, patiently, TRY_AGAIN_MS } from './held-up.js';
 import { bringForward } from './job-priority.js';
 import { rest, restMs, restPacer } from './job-rest.js';
-import { builtEvent, failureLine, hasMaps, partsToRedo } from './job-format.js';
+import { builtEvent, failureLine, hasMaps, partsToRedo, pinCategoryReport } from './job-format.js';
 import { listAssets, openSandbox } from './job-listing.js';
+import { localBuilder } from './renewing-sandbox.js';
 import { listedNavs, unjoinedNavs } from './nav-check.js';
 import { AssetStamps, runKey } from './stamps.js';
 import type { WebpEncoder } from './webp.js';
@@ -82,6 +83,8 @@ export type JobEvent =
     | { kind: 'listed'; total: number; notes: string[] }
     /* a builder took it: several run at once across builder threads */
     | { kind: 'started'; id: string; label: string }
+    /* the PC was too busy for it: it is tried again later in this run (ASSETS-75) */
+    | { kind: 'putOff'; id: string; label: string }
     /* a gentle builder is resting between parts (MAP-321); the next `started` ends it */
     | { kind: 'resting' }
     /* `locations`: the places whose maps this part has just written into the index (MAP-52);
@@ -140,6 +143,13 @@ export interface AssetBuilder {
     close(): void;
 }
 
+interface RunOptions {
+    webp?: WebpEncoder | null;
+    parallel?: Parallel;
+    /** the waits between tries while the PC is too busy; a test shortens them */
+    tryAgainMs?: readonly number[];
+}
+
 type Hooks = {
     onEvent: (e: JobEvent) => void;
     isCancelled: () => boolean;
@@ -171,26 +181,58 @@ interface Run {
     current: Set<string>;
     /** the timer that lists a part the once-a-second write held back (ASSETS-73) */
     trailing: TrailingFlush;
+    /** the waits between tries while the PC is too busy (ASSETS-76) */
+    tryAgainMs: readonly number[];
 }
 
-/* builds stale assets off a shared queue until it's empty or the run is cancelled */
-async function drain(run: Run, queue: AssetDescriptor[], builder: AssetBuilder): Promise<void> {
+/* One part built and stored, or failed; false when the PC was too busy for it, and it is neither. */
+async function buildPart(
+    run: Run,
+    asset: AssetDescriptor,
+    builder: AssetBuilder,
+): Promise<boolean> {
+    run.hooks.onEvent({ kind: 'started', id: asset.id, label: asset.label });
+    try {
+        const built = await builder.build(asset.id);
+        if (store(run, asset, built)) storeHeld(run);
+    } catch (e) {
+        if (e instanceof HeldUpError) {
+            /* Recovered: the part goes back in the queue (drain), and no failure is told */
+            run.hooks.onEvent({ kind: 'putOff', id: asset.id, label: asset.label });
+            return false;
+        }
+        /* Recovered: one asset failing to build is recorded against that asset (fail) so the
+         * rest of the run continues */
+        fail(run, asset, errorText(e));
+    }
+    return true;
+}
+
+/* Builds stale assets off a shared queue until it's empty or the run is cancelled. A part the PC was too
+ * busy for goes back first in the queue, and is tried again after each of `waitsMs`; with none left the
+ * builder steps down, so the fewer builders of a busy PC have more of it (ASSETS-75). */
+async function drain(
+    run: Run,
+    queue: AssetDescriptor[],
+    builder: AssetBuilder,
+    waitsMs: readonly number[] = [],
+): Promise<void> {
     const nextRest = restPacer(run.job.gentle === true);
+    let heldUpInARow = 0;
     for (let asset = queue.shift(); asset; asset = queue.shift()) {
         if (run.hooks.isCancelled()) {
             run.result.cancelled = true;
             return;
         }
-        run.hooks.onEvent({ kind: 'started', id: asset.id, label: asset.label });
         const began = monotonicMs();
-        try {
-            const built = await builder.build(asset.id);
-            if (store(run, asset, built)) storeHeld(run);
-        } catch (e) {
-            /* Recovered: one asset failing to build is recorded against that asset (fail) so the
-             * rest of the run continues */
-            fail(run, asset, errorText(e));
+        if (!(await buildPart(run, asset, builder))) {
+            queue.unshift(asset);
+            const waitMs = waitsMs[heldUpInARow++];
+            if (waitMs === undefined) return;
+            await rest(waitMs, run.hooks.isCancelled);
+            continue;
         }
+        heldUpInARow = 0;
         if (!builder.isAlive()) return;
         /* a build beside a running game takes half the thread's time: Node sets no priority for
          * one thread, so it rests as long as each part took, in rests of a few seconds (MAP-322) */
@@ -289,6 +331,18 @@ function buildAndFlush(
     );
 }
 
+/* Every builder at once, then what a busy PC left over by one of them alone (ASSETS-75, ASSETS-76). */
+async function drainAll(
+    run: Run,
+    queue: AssetDescriptor[],
+    builders: readonly AssetBuilder[],
+): Promise<void> {
+    await Promise.all(builders.map(b => drain(run, queue, b)));
+    const patient = builders.find(b => b.isAlive());
+    if (patient && queue.length) await drain(run, queue, patient, run.tryAgainMs);
+    if (!run.result.cancelled) failRemaining(run, queue, patient?.isAlive() === true);
+}
+
 /* Builds the stale parts, then those whose pictures are in another format than this run's code
  * writes (MAP-118): kept ones, and any built before the format was known. Leftovers fail. */
 async function buildQueued(
@@ -298,21 +352,23 @@ async function buildQueued(
     builders: readonly AssetBuilder[],
 ): Promise<void> {
     const stale = [...queue];
-    await Promise.all(builders.map(b => drain(run, queue, b)));
+    await drainAll(run, queue, builders);
     const built = stale.filter(a => run.builtIds.has(a.id));
     const redo = run.result.cancelled
         ? []
         : partsToRedo(run.writer.writtenFormat, { kept, built }, id => run.stamps.getFiles(id));
     for (const a of redo) run.redo.set(a.id, kept.includes(a) ? 'upToDate' : 'built');
-    await Promise.all(builders.map(b => drain(run, redo, b)));
-    if (!run.result.cancelled) failRemaining(run, [...queue, ...redo]);
+    await drainAll(run, redo, builders);
     failHeld(run);
 }
 
-/* what's left when every builder died: failed, so the job ends instead of waiting forever */
-function failRemaining(run: Run, queue: AssetDescriptor[]) {
-    for (let asset = queue.shift(); asset; asset = queue.shift())
-        fail(run, asset, 'no builder thread was left to build it');
+/* what's left when every builder died, or the PC stayed too busy: failed, so the job ends instead of
+ * waiting forever */
+function failRemaining(run: Run, queue: AssetDescriptor[], hasBuilder: boolean) {
+    const why = hasBuilder
+        ? 'the PC was too busy to build it'
+        : 'no builder thread was left to build it';
+    for (let asset = queue.shift(); asset; asset = queue.shift()) fail(run, asset, why);
 }
 
 const doneCount = (run: Run) =>
@@ -345,25 +401,6 @@ function failUnjoinedNavs(run: Run, assets: readonly AssetDescriptor[], written:
             total: run.total,
         });
     }
-}
-
-/* Undeclared categories in the written map, told apart by who built the pins: this plugin's
- * asset code points at its pack's catalogue; an earlier build's maps only need rebuilding. */
-function pinCategoryReport(run: Run, written: LocalManifest): JobResult['undeclaredPinCategories'] {
-    const { gameId, pinCategories } = run.job;
-    const locations = Object.entries(written.locations);
-    const part = (current: boolean) =>
-        Object.fromEntries(locations.filter(([id]) => run.current.has(id) === current));
-    return [
-        ...undeclaredPinCategories(gameId, part(true), pinCategories).map(line => ({
-            from: 'current' as const,
-            line,
-        })),
-        ...undeclaredPinCategories(gameId, part(false), pinCategories).map(line => ({
-            from: 'earlier build' as const,
-            line: `${line}; in a map an earlier build left, which rebuilding it replaces`,
-        })),
-    ];
 }
 
 /* Whether the run lists exactly what it built. Without recorded entries (first run, or older
@@ -400,6 +437,32 @@ function recordJobRun(run: Run, hadMaps: boolean, written: LocalManifest): void 
     );
 }
 
+/* What is to be built, and what an earlier run built from the same code and inputs, which is listed as it is. */
+function sortOut(run: Run, assets: readonly AssetDescriptor[]) {
+    const stale: AssetDescriptor[] = [];
+    const kept: AssetDescriptor[] = [];
+    for (const asset of assets) {
+        if (!run.stamps.isUpToDate(asset.id)) {
+            stale.push(asset);
+            continue;
+        }
+        kept.push(asset);
+        run.result.upToDate++;
+        const index = run.stamps.indexOf(asset.id);
+        run.writer.keep(index, run.stamps.formatOf(asset.id));
+        for (const id of index.locations) run.current.add(id);
+        run.writer.keepFiles(run.stamps.getFiles(asset.id));
+        run.hooks.onEvent({
+            kind: 'upToDate',
+            id: asset.id,
+            label: asset.label,
+            done: doneCount(run),
+            total: run.total,
+        });
+    }
+    return { stale, kept };
+}
+
 /**
  * Runs a job: lists in the job's own sandbox, skips assets already up to date, and builds the
  * rest in that sandbox or, with `parallel`, across builder threads (each with its own sandbox).
@@ -409,12 +472,15 @@ export async function runAssetJob(
     quickJs: QuickJSWASMModule,
     job: AssetJob,
     hooks: Hooks,
-    { webp = null, parallel }: { webp?: WebpEncoder | null; parallel?: Parallel } = {},
+    { webp = null, parallel, tryAgainMs = TRY_AGAIN_MS }: RunOptions = {},
 ): Promise<JobResult> {
-    const { inputs, sandbox } = openSandbox(quickJs, job, hooks.log);
+    const engine = engineKeeper(quickJs);
+    const open = async () => openSandbox(await engine(), job, hooks.log);
+    const opened = await patiently(open, hooks.isCancelled, tryAgainMs);
+    if (!opened) return { ...nothingBuilt(), cancelled: true };
     const builders: AssetBuilder[] = [];
     try {
-        const { assets, notes } = listAssets(sandbox, job);
+        const { assets, notes } = listAssets(opened.sandbox, job);
         hooks.onEvent({ kind: 'listed', total: assets.length, notes });
         /* nothing recognised in the inputs (a wrong or empty folder) says nothing about what an
          * earlier run built: finishing as a complete run would delete all of it */
@@ -441,38 +507,19 @@ export async function runAssetJob(
             redo: new Map(),
             builtIds: new Set(),
             current: new Set(),
+            tryAgainMs,
         };
-        const stale: AssetDescriptor[] = [];
-        const kept: AssetDescriptor[] = [];
-        for (const asset of assets) {
-            if (!run.stamps.isUpToDate(asset.id)) {
-                stale.push(asset);
-                continue;
-            }
-            kept.push(asset);
-            run.result.upToDate++;
-            const index = run.stamps.indexOf(asset.id);
-            run.writer.keep(index, run.stamps.formatOf(asset.id));
-            for (const id of index.locations) run.current.add(id);
-            run.writer.keepFiles(run.stamps.getFiles(asset.id));
-            hooks.onEvent({
-                kind: 'upToDate',
-                id: asset.id,
-                label: asset.label,
-                done: doneCount(run),
-                total: run.total,
-            });
-        }
+        const { stale, kept } = sortOut(run, assets);
         /* the player's place first, so its map is stored while the rest build (MAP-51) */
         const queue = currentLocationFirst(stale, job.firstLocation);
         hooks.watchPlace?.(place => bringForward(queue, place));
         const count = Math.min(parallel?.count ?? 1, queue.length);
         for (let i = 0; i < count; i++)
-            builders.push(parallel ? parallel.spawn() : localBuilder(quickJs, job, hooks.log));
+            builders.push(parallel ? parallel.spawn() : localBuilder(open, job.gameId));
         if (queue.length) await buildAndFlush(run, queue, kept, builders);
         const written = run.writer.finish({ complete: replacesIndex(run) });
         failUnjoinedNavs(run, assets, written);
-        run.result.undeclaredPinCategories = pinCategoryReport(run, written);
+        run.result.undeclaredPinCategories = pinCategoryReport(job, run.current, written);
         run.stamps.save();
         recordJobRun(run, hadMaps, written);
         if (runOutcome(run.result) === 'failed')
@@ -480,52 +527,7 @@ export async function runAssetJob(
         return run.result;
     } finally {
         for (const b of builders) b.close();
-        sandbox.dispose();
-        inputs.close();
+        opened.sandbox.dispose();
+        opened.inputs.close();
     }
-}
-
-/**
- * A sandbox for building that's replaced once it switches itself off (out of memory, over its
- * budget), so the asset that broke a limit fails alone instead of every asset after it. On the
- * PC, one MM map over its memory limit took 79 others down with it.
- */
-export function renewingSandbox(open: () => ReturnType<typeof openSandbox>) {
-    let current = open();
-    return {
-        build(gameId: string, id: string) {
-            try {
-                return current.sandbox.build(gameId, id);
-            } finally {
-                if (current.sandbox.switchedOff) {
-                    current.sandbox.dispose();
-                    current.inputs.close();
-                    current = open();
-                }
-            }
-        },
-        close() {
-            current.sandbox.dispose();
-            current.inputs.close();
-        },
-    };
-}
-
-/* a sandbox on this thread as a builder (one asset at a time) */
-function localBuilder(
-    quickJs: QuickJSWASMModule,
-    job: AssetJob,
-    log: (l: string) => void,
-): AssetBuilder {
-    const sandbox = renewingSandbox(() => openSandbox(quickJs, job, log));
-    return {
-        build: id => Promise.resolve().then(() => sandbox.build(job.gameId, id)),
-        isAlive: () => true,
-        close: () => sandbox.close(),
-    };
-}
-
-/** A builder thread's own sandbox over the job's files (it runs in that thread). */
-export function threadSandbox(quickJs: QuickJSWASMModule, job: AssetJob, log: (l: string) => void) {
-    return openSandbox(quickJs, job, log);
 }

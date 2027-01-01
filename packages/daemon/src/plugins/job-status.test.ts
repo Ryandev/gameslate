@@ -29,6 +29,17 @@ describe('the status of a running job, event by event', () => {
         expect(s.building).toEqual(['West Clock Town']);
     });
 
+    it('ASSETS-75: a part put off is not being built, nor failed, and is named again when it is tried again', () => {
+        const s = status();
+        const part = { id: 'a', label: 'East Clock Town' };
+        applyJobEvent(s, { kind: 'started', ...part });
+        applyJobEvent(s, { kind: 'putOff', ...part });
+        expect(s.building).toEqual([]);
+        expect([s.done, s.failed, s.failures, s.current]).toEqual([0, 0, [], undefined]);
+        applyJobEvent(s, { kind: 'started', ...part });
+        expect(s.building).toEqual(['East Clock Town']);
+    });
+
     it('MAP-321: a failed part is counted as before, and a rest counts nothing', () => {
         const s = status();
         applyJobEvent(s, { kind: 'resting' });

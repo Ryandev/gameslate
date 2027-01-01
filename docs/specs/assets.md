@@ -62,6 +62,17 @@ and other programs' (a virus scanner, a backup).
   written: after the write that lists the part, or the trailing write that ends the gap, never
   when the part lands while its write is held back. So the page's last word after a build's
   parts comes after the list holding every one of them. (#1235)
+- **ASSETS-75** A part of a build that was stopped only because other programs had the PC (its time ran out before
+  Mabel's thread had worked that long on it) is not a failure. It is tried again in the same build, by one builder
+  alone once the others are done, and the page names it neither as failed nor as being built meanwhile. A part that
+  failed by itself, or used its time up, is not tried again. _(the lead, 2027-01-01)_
+- **ASSETS-76** While the PC stays too busy the build waits longer before each try: 5 seconds, 15, 30, 60, then 120. A
+  part that works starts that row again. After the last try what is left fails as "the PC was too busy to build it",
+  and the next build makes only those. The load of the plugin's code that lists the parts waits the same way. A cancel
+  ends a wait at once.
+- **ASSETS-77** A sandbox that switched itself off is let go of once and never used again, also when the next one can't
+  be opened: the part after it opens one of its own. Why: one such failure made every later part of that thread fail
+  at once, "Lifetime not alive" (223 parts of 245, 2027-01-01).
 - **ASSETS-64** Every other place the daemon replaces a file that is sent to a page or stays open
   while Mabel runs (the build's stamps and downloads, the problem log, the saved picture hashes, a
   plugin's install state and its folders) goes through it too; a test lists every other way the

@@ -3,7 +3,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import type { JobEvent } from './job.js';
+import { undeclaredPinCategories, type LocalManifest } from '@mabelguide/sdk';
+import type { AssetJob, JobEvent, JobResult } from './job.js';
 import { ASSETS_MANIFEST, MANIFEST } from './writer.js';
 
 type ImageFormat = 'png' | 'webp';
@@ -96,4 +97,27 @@ export function builtEvent(
  * can draw them while the rest build (MAP-52, MAP-140, ASSETS-74). */
 export function announcesAssets(e: JobEvent): boolean {
     return e.kind === 'listsWritten';
+}
+
+/** Undeclared categories in the written map, told apart by who built the pins: this plugin's
+ * asset code points at its pack's catalogue; an earlier build's maps only need rebuilding. */
+export function pinCategoryReport(
+    job: Pick<AssetJob, 'gameId' | 'pinCategories'>,
+    current: ReadonlySet<string>,
+    written: LocalManifest,
+): JobResult['undeclaredPinCategories'] {
+    const { gameId, pinCategories } = job;
+    const locations = Object.entries(written.locations);
+    const part = (isCurrent: boolean) =>
+        Object.fromEntries(locations.filter(([id]) => current.has(id) === isCurrent));
+    return [
+        ...undeclaredPinCategories(gameId, part(true), pinCategories).map(line => ({
+            from: 'current' as const,
+            line,
+        })),
+        ...undeclaredPinCategories(gameId, part(false), pinCategories).map(line => ({
+            from: 'earlier build' as const,
+            line: `${line}; in a map an earlier build left, which rebuilding it replaces`,
+        })),
+    ];
 }
