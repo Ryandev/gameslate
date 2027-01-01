@@ -241,6 +241,15 @@ function judgeList(at, m, ok) {
     ok((m.add?.opacity ?? 1) < 1, `${at} SETTINGS-895 Add is off and doesn't look it`);
 }
 
+/* the answers come from a request of their own, which a busy machine answers after any fixed wait */
+async function answersDrawn(page) {
+    try {
+        await page.locator('.consent-answers .settings-row-title').nth(1).waitFor();
+    } catch {
+        /* never drawn: judgeList counts them and says so */
+    }
+}
+
 async function main() {
     const sheet = builtStylesheet(ASSETS, SRC_SHELL_CSS);
     const live = await script();
@@ -276,6 +285,7 @@ async function main() {
             for (const place of PLACES) {
                 await page.evaluate(hash => window.mountPlugins(hash), place.hash);
                 await page.waitForTimeout(150);
+                if (place.name === 'list') await answersDrawn(page);
                 const m = await page.evaluate(measure);
                 const full = await page.evaluate(
                     () => document.querySelector('.settings-page').scrollHeight,

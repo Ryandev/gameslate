@@ -8,7 +8,7 @@ import { FirstBootBanner } from './FirstBootBanner.js';
 import { ConsentToast, consentSpeaksOf } from './ConsentBanners.js';
 import { RebuildWhileIdle } from './RebuildWhileIdle.js';
 import { consentHoldsGame, consentReadingGame } from './ConsentBanners.js';
-import { NoGameBanner, type StreamStatus } from './NoGameBanner.js';
+import { NoGameBanner, type SettingsWhere, type StreamStatus } from './NoGameBanner.js';
 import { useNoPlugins } from './useNoPlugins.js';
 import { PackProblemBanner } from './PackProblemBanner.js';
 import { PairingRefusedBanner } from './PairingRefusedBanner.js';
@@ -16,6 +16,16 @@ import { ReadingStoppedLine } from '../ReadingStoppedLine.js';
 import { StalePageBanner } from './StalePageBanner.js';
 import { UnreadGameBanner } from './UnreadGameBanner.js';
 import { unsupportedSentence, versionToSay } from './UnsupportedVersionScreen.js';
+
+/* the no-game strip's way into Settings, and where Settings is while it is open: its front page's card
+ * says what the strip would */
+const settingsShare = (shell: AppModel['shell']) => {
+    const where: SettingsWhere = shell.settingsFront ? 'front' : 'page';
+    return {
+        onOpenPlugins: () => shell.openSettings('plugins'),
+        settings: shell.showGlobalSettings ? where : undefined,
+    };
+};
 
 const NONE: ConsentState['paused'] = [];
 
@@ -95,7 +105,7 @@ export function ShellBanners({
                 asked={consentHoldsGame(m.live.consent) || reading !== null}
                 reading={reading}
                 noPlugins={noPlugins}
-                onOpenPlugins={() => m.shell.openSettings('plugins')}
+                {...settingsShare(m.shell)}
             />
             {/* the last game's problems are not this screen's message (SHELL-23) */}
             {stream === 'streaming' && (
