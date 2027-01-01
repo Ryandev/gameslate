@@ -579,7 +579,7 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   - The notes come from Windows' signed manifest, checked the same way, and only when it is for the same
     version. Without them the update goes on, and `notes` is empty. _(the lead, 2027-01-01)_
 - **LINUXINSTALL-75** After an update, the answer has `installedNotes`: what is new in the version
-  that runs, kept from the look that found it. With none known the field is left out. Windows gives the same (UPDATES-37). _(the maintainer,
+  that runs, kept from the look that found it. With none known the field is left out. Windows gives the same (UPDATES-39). _(the maintainer,
   2027-01-01: the page shows "What's new" under the version after an update)_
 - **LINUXINSTALL-73** Automatic updates are on from the first start, for Mabel and its plugins, and the
   install asks nothing about them. `--no-updates` on the install line makes them start off: it leaves an empty

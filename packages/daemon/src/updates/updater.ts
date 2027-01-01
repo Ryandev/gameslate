@@ -61,7 +61,7 @@ export interface UpdaterOptions {
     record?: StatementRecord;
     /** what the switch is before anything is saved (UPDATES-08): on when left out */
     startsOn?: boolean;
-    /** the notes of the last release found, for the page to show once it runs (UPDATES-37) */
+    /** the notes of the last release found, for the page to show once it runs (UPDATES-39) */
     notes?: KeptNotes;
     /** the version this build is */
     installed: string;

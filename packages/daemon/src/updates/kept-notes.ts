@@ -6,7 +6,7 @@ import { replaceFile } from '../config/replace-file.js';
 
 /*
  * The notes of the newest release a look has found, kept so that the version it installs can still say
- * what is new in it (docs/specs/linux-install.md, LINUXINSTALL-75; docs/specs/updates.md, UPDATES-37). A
+ * what is new in it (docs/specs/linux-install.md, LINUXINSTALL-75; docs/specs/updates.md, UPDATES-39). A
  * file of its own: an older Mabel, put back after a failed update, reads `state.json` strictly and would
  * refuse a new field there. Only the last one is kept, and no update depends on it.
  */

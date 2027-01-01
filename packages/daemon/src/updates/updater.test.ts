@@ -1010,7 +1010,7 @@ describe('Updater: going back, and checks that overlap', () => {
 });
 
 describe('Updater: what is new in the version that runs', () => {
-    it('UPDATES-37: the update it installed has its notes after the restart, in a file of their own', async () => {
+    it('UPDATES-39: the update it installed has its notes after the restart, in a file of their own', async () => {
         const s = setup();
         s.publish(testerRelease('2.4.0'));
         const before = s.make();
@@ -1023,7 +1023,7 @@ describe('Updater: what is new in the version that runs', () => {
         );
     });
 
-    it('UPDATES-37: an install by Setup.exe has them once it has looked, and an older release leaves them', async () => {
+    it('UPDATES-39: an install by Setup.exe has them once it has looked, and an older release leaves them', async () => {
         const s = setup();
         s.publish(testerRelease('2.3.0'));
         const updater = s.make();
