@@ -123,20 +123,20 @@ describe('PLUGINS-99: a withdrawn version is not loaded and is replaced by the p
     });
 });
 
-describe('PLUGINS-99: a check never offers a withdrawn version or hash', () => {
-    async function checking(withdrawn: (zipSha: string) => Withdrawn) {
-        const pin = pinFor('demo', { version: '1.0.0' });
-        const release = makeRelease({ id: 'demo', games: ['demo-game'], version: '1.1.0' });
-        const rig = firstStartRig([pin]);
-        await rig.make().installKnown('demo', pin.entry.sha256);
-        const entry: KnownEntry = { ...pin.entry, withdrawn: withdrawn(shaOf(release.zip)) };
-        const installer = new PluginInstaller({ ...rig.s.options(), known: [entry] });
-        rig.s.net.requests.length = 0;
-        rig.s.routes.set(latestManifestUrl(REPO), JSON.stringify(release.published));
-        rig.s.routes.set(releaseZipUrl(REPO, 'demo', '1.1.0'), release.zip);
-        return { requests: rig.s.net.requests, installer };
-    }
+async function checking(withdrawn: (zipSha: string) => Withdrawn) {
+    const pin = pinFor('demo', { version: '1.0.0' });
+    const release = makeRelease({ id: 'demo', games: ['demo-game'], version: '1.1.0' });
+    const rig = firstStartRig([pin]);
+    await rig.make().installKnown('demo', pin.entry.sha256);
+    const entry: KnownEntry = { ...pin.entry, withdrawn: withdrawn(shaOf(release.zip)) };
+    const installer = new PluginInstaller({ ...rig.s.options(), known: [entry] });
+    rig.s.net.requests.length = 0;
+    rig.s.routes.set(latestManifestUrl(REPO), JSON.stringify(release.published));
+    rig.s.routes.set(releaseZipUrl(REPO, 'demo', '1.1.0'), release.zip);
+    return { requests: rig.s.net.requests, installer };
+}
 
+describe('PLUGINS-99: a check never offers a withdrawn version or hash', () => {
     it('a withdrawn version is not offered, and its zip is not fetched', async () => {
         const { requests, installer } = await checking(() => ({ versions: ['1.1.0'], sha256: [] }));
         await installer.checkForUpdates();
@@ -180,9 +180,52 @@ describe('PLUGINS-99: what the index takes back holds however the version is wri
         const state = JSON.parse(readFileSync(file, 'utf8'));
         state.plugins.demo = { ...state.plugins.demo, kind: 'manifest', url, autoUpdate: false };
         writeFileSync(file, JSON.stringify(state));
-        const entry: KnownEntry = { ...pin.entry, withdrawn: { versions: ['1.1.0'], sha256: [] } };
+        const entry: KnownEntry = {
+            ...pin.entry,
+            withdrawn: { versions: [], sha256: [shaOf(release.zip)] },
+        };
         const installer = new PluginInstaller({ ...rig.s.options(), known: [entry] });
         await installer.checkForUpdates();
         expect(readInstallState(root).plugins['demo']?.pending).toBeNull();
+        /* another author's 1.1.0 is not ours: a version we took back does not bind it */
+        const byVersion: KnownEntry = {
+            ...pin.entry,
+            withdrawn: { versions: ['1.1.0'], sha256: [] },
+        };
+        await new PluginInstaller({ ...rig.s.options(), known: [byVersion] }).checkForUpdates();
+        expect(readInstallState(root).plugins['demo']?.pending?.manifest.version).toBe('1.1.0');
+    });
+
+    it('a waiting update the index has since taken back is dropped, for the Update button too', async () => {
+        const pin = pinFor('demo', { version: '1.0.0' });
+        const release = makeRelease({ id: 'demo', games: ['demo-game'], version: '1.1.0' });
+        const rig = firstStartRig([pin]);
+        await rig.make().installKnown('demo', pin.entry.sha256);
+        rig.s.routes.set(releaseZipUrl(REPO, 'demo', '1.1.0'), release.zip);
+        /* an update found while it was still on offer, waiting for the player's yes */
+        const file = path.join(root, STATE_FILE);
+        const state = JSON.parse(readFileSync(file, 'utf8'));
+        const sha256 = shaOf(release.zip);
+        state.plugins.demo.pending = {
+            manifest: release.published,
+            bundle: { url: releaseZipUrl(REPO, 'demo', '1.1.0'), sha256 },
+            wants: [],
+            firstSeenAt: 0,
+            waitedOut: true,
+        };
+        writeFileSync(file, JSON.stringify(state));
+        const taken: KnownEntry = { ...pin.entry, withdrawn: { versions: ['1.1.0'], sha256: [] } };
+        const later = new PluginInstaller({ ...rig.s.options(), known: [taken] });
+        await expect(later.update('demo', sha256)).rejects.toThrow(/taken back/);
+        expect(versionOn()).toBe('1.0.0');
+        expect(readInstallState(root).plugins['demo']?.pending).toBeNull();
+    });
+
+    it('the start puts the pin in the place of a withdrawn copy on every OS', () => {
+        const cli = readFileSync(new URL('../cli/cli.ts', import.meta.url), 'utf8');
+        expect(cli).toMatch(/void install\.installer\.replaceWithdrawn\(\)/);
+        expect(cli).not.toMatch(
+            /TESTER\.appDir[^;]{0,40}\s+(?:void\s+)?install\.installer\.replaceWithdrawn/,
+        );
     });
 });

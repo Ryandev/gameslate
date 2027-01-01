@@ -425,13 +425,11 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     daemon.setPluginControl(control);
     install.routes.startFirstStart();
     /* a copy the index takes back was not loaded at the start: its pin goes in its place
-     * (PLUGINS-99); the tester's build changes plugins only through the core's signed channel */
-    if (TESTER.appDir === undefined) {
-        /* nothing waits on it; a failure is reported here and the next check tries again */
-        void install.installer.replaceWithdrawn().catch((e: unknown) => {
-            console.error(`[plugins] withdrawn: ${e instanceof Error ? e.message : String(e)}`);
-        });
-    }
+     * (PLUGINS-99), on every OS. Nothing waits on it; a failure is reported here and the next
+     * check tries again */
+    void install.installer.replaceWithdrawn().catch((e: unknown) => {
+        console.error(`[plugins] withdrawn: ${e instanceof Error ? e.message : String(e)}`);
+    });
     const stopTimers = startDaemonTimers(daemon, { direct, own }, control);
 
     let tray: Tray | null = null;

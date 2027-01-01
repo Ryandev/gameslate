@@ -502,10 +502,30 @@ export class PluginInstaller {
         );
     }
 
+    private takenBack(
+        id: string,
+        entry: InstalledPlugin,
+        pending: NonNullable<InstalledPlugin['pending']>,
+    ) {
+        const pin = known.knownEntry(id, this.index);
+        const what = { version: pending.manifest.version, sha256: pending.bundle.sha256 };
+        if (entry.kind === 'index') return known.isWithdrawn(pin, what);
+        return known.isWithdrawn(
+            pin && { withdrawn: { versions: [], sha256: pin.withdrawn?.sha256 ?? [] } },
+            what,
+        );
+    }
+
     private async applyPending(id: string, how: HowInstalled): Promise<void> {
         const entry = this.entry(id);
         const pending = entry.pending;
         guard(pending, `${id} has no update waiting`);
+        /* one found before the index took it back is dropped, whoever asks (PLUGINS-99) */
+        const takenBack = this.takenBack(id, entry, pending);
+        if (takenBack) {
+            this.save(id, { ...entry, pending: null });
+            throw new Error(`${id}'s waiting update was taken back by Mabel`);
+        }
         /* the yes covers only the file lines shown: a pending found before they were listed (an
          * older core's), or a record changed since, shows them again first (FILES-08, 13) */
         const shown = new Set(this.wantsNow(pending).map(w => w.key));

@@ -634,8 +634,10 @@ in the order of #1434 (specs, then small PRs; the signed list's code last).
   (`isWithdrawn` of `plugins/loader.ts`, from the install record at the start and at each reload); the daemon's
   start and each check put the pin's zip in its place, by its hash, as an index install, on GitHub's hosts only.
   With no network the copy stays not loaded and says so in a fixed sentence, and the next start or check tries
-  again. A pin that asks for more than was accepted is not installed by this. Not in the tester's build, which
-  changes plugins only through the core's signed channel (UPDATES-17: there the copy stays not loaded). The
+  again, on every OS. A pin that asks for more than was accepted is not installed by this. A version is
+  compared as numbers (`01.0.0` is `1.0.0`). A plugin added by another link under an id of the index is another
+  author's: only a zip hash the index took back counts for it, never a version, and our pin is never put in its
+  place. An update found before the index took it back is dropped when it is applied, whoever asks. The
   check's own zip of a kept copy (PLUGINS-92's data-folder copy) is not judged. (`install/withdrawn.test.ts`,
   `plugins/loader.test.ts`, `tests/known-plugins.test.ts`.)
 - _PLUGINS-100 (not built: #1434; built so far, held by `install/update-timers.test.ts` and `install/index-update.test.ts`: the automatic check, once a minute after the start when the last one ended over a day ago and then every 24 hours, for every plugin, index or link, stopped by the saved `checkForPluginUpdates`, with the time of the last success and one of the core's kinds of failure kept in `plugin-update-state.json`. Not built: **Check now**, and Settings saying when the last check succeeded and the failure's sentence) **When it checks.** Once a day and on **Check now**, not every hour. One switch,
