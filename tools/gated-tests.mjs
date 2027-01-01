@@ -1,10 +1,13 @@
 /*
- * The tests that need the player's own disc or cartridge (`*.disc.test.ts`, `*.cart.test.ts`) skip
- * when their variable isn't set, and the run still exits 0. This tool makes that visible, and
+ * The tests that need the player's own disc or cartridge skip when their variable isn't set, and the
+ * run still exits 0. A gated file is told by what it does (`skipIf`, `runIf`, a `? describe :`), not
+ * by its name: most disc tests don't end in `.disc.test.ts` (#1390 round 2). This tool makes that visible, and
  * leaves a record a release can ask for (RELPAGE-17, RELPAGE-18; `docs/specs/release-page.md` (in the core repo)).
  *
  *   node tools/gated-tests.mjs run      yarn test, keeping what ran: the record and the report
- *   node tools/gated-tests.mjs report   names each gated file whose tests all skipped, and the
+ *   node tools/gated-tests.mjs run --only-gated
+ *                                       the gated files alone, on the machine that has the discs
+ *   node tools/gated-tests.mjs report   names each gated file with a skipped test, and the
  *                                       variable names it wanted (never a value)
  *
  * The record (`.gated-tests.json`, git-ignored) holds, per game, how many gated tests passed and
@@ -19,7 +22,15 @@ import { fileURLToPath } from 'node:url';
 
 export const RECORD_FILE = '.gated-tests.json';
 export const REPORT_FILE = '.gated-tests.report.json';
-export const GATED = /\.(?:disc|cart)\.test\.ts$/;
+
+/* a test that gates itself on something: `it.skipIf(x)`, `describe.runIf(x)`, `x ? describe : describe.skip` */
+const GATES = /\.(?:skipIf|runIf)\s*\(|\?\s*(?:describe|it|test)(?:\.\w+)*\s*:/;
+/* these gate on something that isn't a disc or a cartridge; outside a game's folder they belong to no game anyway */
+const NOT_DISC = /(?:^|\/)(?:machine-paths|env-example|assets\.sandbox)\.test\.ts$/;
+
+/** Whether a test file, by its path and source, holds tests that skip on something the machine may lack. */
+export const isGated = (file, source) =>
+    /\.test\.ts$/.test(file) && !NOT_DISC.test(file) && GATES.test(source);
 
 /** The game a gated test file belongs to: `plugin/<id>/x.disc.test.ts` is `<id>`. */
 export const gameOfTest = file => /^plugin\/([^/]+)\//.exec(file)?.[1];
@@ -36,11 +47,11 @@ export function wantedVariables(source) {
 }
 
 /** The gated files of a vitest JSON report: `{ file, game, passed, skipped, failed }`, file from `root`. */
-export function gatedFiles(report, root) {
+export function gatedFiles(report, root, readSource) {
     const files = [];
     for (const { name, assertionResults } of report.testResults) {
         const file = path.relative(root, name).split(path.sep).join('/');
-        if (!GATED.test(file)) continue;
+        if (gameOfTest(file) === undefined || !isGated(file, readSource(file))) continue;
         const count = status => assertionResults.filter(a => a.status === status).length;
         files.push({
             file,
@@ -53,13 +64,17 @@ export function gatedFiles(report, root) {
     return files;
 }
 
-/** The lines the check ends with: each gated file that ran nothing, and what it wanted. */
+/** The lines the check ends with: each gated file with a skipped test, its counts, and what it wanted. */
 export function skippedLines(files, readSource) {
     const lines = [];
-    for (const f of files.filter(x => x.passed === 0 && x.failed === 0)) {
+    for (const f of files.filter(x => x.skipped > 0)) {
         const wanted = wantedVariables(readSource(f.file));
         const says = wanted.length ? `wanted ${wanted.join(', ')}` : 'names no variable it wanted';
-        lines.push(`gated tests all skipped: ${f.file} (${f.skipped} skipped): ${says}`);
+        const counts =
+            f.passed === 0
+                ? `gated tests all skipped: ${f.file} (${f.skipped} skipped)`
+                : `gated tests partly skipped: ${f.file} (${f.skipped} skipped, ${f.passed} passed)`;
+        lines.push(`${counts}: ${says}`);
     }
     return lines;
 }
@@ -94,28 +109,53 @@ export function workingTree(repo) {
     }
 }
 
+const RUN_GATED = 'node tools/gated-tests.mjs run --only-gated';
+
 /** One game's reason its gated tests don't vouch for this tree, or undefined when they do. */
-function reasonFor({ title, own, record, tree }) {
+function reasonFor({ title, own, record, tree, excused }) {
     if (record === undefined)
-        return `${title}: no record of its disc or cartridge tests running (${RECORD_FILE}): run yarn run check on this commit`;
+        return `${title}: no record of its disc or cartridge tests running (${RECORD_FILE}): run ${RUN_GATED} on this commit, where the discs are`;
     if (record.tree !== tree)
-        return `${title}: its disc or cartridge tests last ran on another tree than this release's: run yarn run check on this commit`;
+        return `${title}: its disc or cartridge tests last ran on another tree than this release's: run ${RUN_GATED} on this commit, where the discs are`;
+    if (excused) return undefined;
+    const fix = `set the variables the check names and run ${RUN_GATED}, or write "Not run: <game id>: <why>" in the notes`;
     if (!own || own.passed === 0)
-        return `${title}: its disc or cartridge tests all skipped on this commit (${own?.skipped ?? 0} skipped, 0 passed): set the variables the check names and run it again`;
+        return `${title}: its disc or cartridge tests all skipped on this commit (${own?.skipped ?? 0} skipped, 0 passed): ${fix}`;
+    if (own.skipped > 0)
+        return `${title}: ${own.skipped} of its disc or cartridge tests skipped on this commit (${own.passed} passed): ${fix}`;
     return undefined;
 }
 
+/** The gated test files tracked at `at`, or in the working tree when `at` is undefined. */
+function gatedPaths(repo, at) {
+    const names = at
+        ? git(repo, ['ls-tree', '-r', '--name-only', at, '--', 'plugin/'])
+        : git(repo, ['ls-files', '--cached', '--others', '--exclude-standard', '--', 'plugin/']);
+    const source = f =>
+        at ? git(repo, ['show', `${at}:${f}`]) : fs.readFileSync(path.join(repo, f), 'utf8');
+    return [...new Set(names.split('\n'))]
+        .filter(f => gameOfTest(f) !== undefined && f.endsWith('.test.ts'))
+        .filter(f => isGated(f, source(f)));
+}
+
 /** A game with gated tests at `at`, and no record of them passing on that tree, is named. */
-export function gatedProblems({ repo, at, games }) {
-    const tracked = git(repo, ['ls-tree', '-r', '--name-only', at, '--', 'plugin/']).split('\n');
-    const gated = new Set(tracked.filter(f => GATED.test(f)).map(gameOfTest));
+export function gatedProblems({ repo, at, games, notRun = [] }) {
+    const gated = new Set(gatedPaths(repo, at).map(gameOfTest));
     const wanted = games.filter(g => gated.has(g.id));
     if (!wanted.length) return [];
     const file = path.join(repo, RECORD_FILE);
     const record = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : undefined;
     const tree = git(repo, ['rev-parse', `${at}^{tree}`]);
     return wanted
-        .map(g => reasonFor({ title: g.title, own: record?.games?.[g.id], record, tree }))
+        .map(g =>
+            reasonFor({
+                title: g.title,
+                own: record?.games?.[g.id],
+                record,
+                tree,
+                excused: notRun.includes(g.id),
+            }),
+        )
         .filter(reason => reason !== undefined);
 }
 
@@ -123,22 +163,26 @@ export function gatedProblems({ repo, at, games }) {
 export function requireGatedTests({ repo, at = 'HEAD', notes, release }) {
     if (release.noun !== 'game') return;
     const headed = release.games.filter(g => notes.sections.some(s => s.name === g.title));
-    const problems = gatedProblems({ repo, at, games: headed });
+    const notRun = notes.notRun.flatMap(n => n.names);
+    const problems = gatedProblems({ repo, at, games: headed, notRun });
     if (problems.length)
         throw new Error(`disc or cartridge tests that didn't run:\n- ${problems.join('\n- ')}`);
 }
 
-function run(repo) {
+/** Runs the tests (the gated files alone with `onlyGated`), writes the report and the record; the exit status. */
+export function run(repo, { onlyGated = false, spawn = spawnSync } = {}) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-gated-'));
     const out = path.join(dir, 'report.json');
     try {
-        const { status } = spawnSync(
+        const which = onlyGated ? ['vitest', 'run', ...gatedPaths(repo, undefined)] : ['test'];
+        const { status } = spawn(
             'yarn',
-            ['test', '--reporter=default', '--reporter=json', `--outputFile.json=${out}`],
+            [...which, '--reporter=default', '--reporter=json', `--outputFile.json=${out}`],
             { cwd: repo, stdio: ['ignore', 'inherit', 'inherit'] },
         );
         if (status !== 0) return status ?? 1;
-        const files = gatedFiles(JSON.parse(fs.readFileSync(out, 'utf8')), repo);
+        const readSource = f => fs.readFileSync(path.join(repo, f), 'utf8');
+        const files = gatedFiles(JSON.parse(fs.readFileSync(out, 'utf8')), repo, readSource);
         fs.writeFileSync(path.join(repo, REPORT_FILE), `${JSON.stringify(files)}\n`);
         const record = recordOf(files, workingTree(repo));
         fs.writeFileSync(path.join(repo, RECORD_FILE), `${JSON.stringify(record, null, 2)}\n`);
@@ -156,11 +200,12 @@ function report(repo) {
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-    const [command] = process.argv.slice(2);
-    if (command === 'run') process.exit(run(repo));
+    const [command, flag] = process.argv.slice(2);
+    if (command === 'run' && (flag === undefined || flag === '--only-gated'))
+        process.exit(run(repo, { onlyGated: flag === '--only-gated' }));
     else if (command === 'report') report(repo);
     else {
-        console.error('usage: gated-tests.mjs run | report');
+        console.error('usage: gated-tests.mjs run [--only-gated] | report');
         process.exit(1);
     }
 }
