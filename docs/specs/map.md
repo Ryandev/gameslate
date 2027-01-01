@@ -2136,3 +2136,5 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
     with a painted picture has Tilt without its mesh being read, which happens only once it is tilted.
   - The button never comes only to go: on a game's first floor it waits until the mesh is read, and on the next
     ones it stays as it was on the floor before until theirs is. A view tilted meanwhile is laid flat.
+- **MAP-648** The words a note of the player's own offers at a tap fit any game: "Locked", "Come back", "Can't reach
+  yet" and "Need an item". Its empty field names no one game's things either. _(the lead, 2027-01-01)_

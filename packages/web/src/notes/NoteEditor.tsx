@@ -2,8 +2,8 @@ import type { ChangeEvent, Dispatch, MutableRefObject, SetStateAction } from 're
 import { IconClose } from '../icons.js';
 import type { NoteDraft } from './note-draft.js';
 
-/* One-tap labels for the most common reasons to come back to a spot. */
-const QUICK_LABELS = ['Need Hookshot', 'Need Bombs', 'Locked', 'Come back'];
+/* One-tap labels for the most common reasons to come back to a spot, in any game (MAP-648). */
+const QUICK_LABELS = ['Locked', 'Come back', 'Can’t reach yet', 'Need an item'];
 
 function QuickLabels(props: {
     setDraft: Dispatch<SetStateAction<NoteDraft | null>>;
@@ -67,7 +67,7 @@ export function NoteEditor(props: {
                     className="fm-input"
                     type="text"
                     maxLength={120}
-                    placeholder="Label (e.g. Need Hookshot here)"
+                    placeholder="Label (e.g. Locked, needs a key)"
                     value={draft.label}
                     onChange={setField('label')}
                 />
