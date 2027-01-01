@@ -120,3 +120,7 @@ Read for a PS1 game. Its build ids are in `addresses.md`.
   look at the place during the winnings, before either is called proved (Breath of Fire IV, 2026-12-31).
 - **Measure the load limits before a game is built and first thing after a rebase:** `yarn vitest run plugin/load.test.ts` takes seconds and can
   stop everything else. A `display` map is paid for once per counter: give each only its own names (2026-12-31).
+- **Pages of a group that is switched off cost letters and show nothing:** leave them out with the group. Before cutting words, weigh the built pack by kind of
+  counter: a table of names four times over was 9,700 letters (Final Fantasy VIII, 2027-01-01).
+- **Each branch under the letter limit can be over it together:** run `plugin/load.test.ts` on the release branch after every merge, not at its end (0.25.0, 2027-01-01).
+- **A party's name in the game's text may be an order and a number,** so a search for its letters finds nobody (Breath of Fire IV, 2026-12-31).
