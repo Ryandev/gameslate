@@ -54,12 +54,16 @@ ENDS_PUT_BACK=1
 ENDS_HALF=1
 ENDS_BUSY=1
 ENDS_SILENT=1
+ENDS_FELL=1
+ENDS_SLOW=1
 if [ -n "$UPDATE$RECOVER" ]; then
   ENDS_UNCHANGED=10
   ENDS_PUT_BACK=11
   ENDS_HALF=12
   ENDS_BUSY=13
   ENDS_SILENT=14
+  ENDS_FELL=15
+  ENDS_SLOW=16
 fi
 FAIL_CODE="$ENDS_UNCHANGED"
 die() {
@@ -119,7 +123,9 @@ UNIT_DIR="$HOME/.config/systemd/user"
 SERVICE=mabel.service
 # what installs an update Mabel asked for (LINUXINSTALL-66 to 70): the first is started by the second
 UPDATE_UNITS="mabel-update.service mabel-update.path"
-WAIT_SECONDS="${MABEL_WAIT_SECONDS:-60}"
+# Mabel loads every plugin before it answers, a minute's work on a slow PC: a slow start is no failed one
+WAIT_SECONDS="${MABEL_WAIT_SECONDS:-180}"
+UPTIME_FILE="${MABEL_UPTIME_FILE:-/proc/uptime}"
 # the daemon reads other programs' memory through /proc: where the kernel says how far it may
 YAMA_FILE="${MABEL_YAMA_FILE:-/proc/sys/kernel/yama/ptrace_scope}"
 # what a release replaces as a whole: files of the program, then its folder. Never plugins/: the
@@ -233,16 +239,42 @@ mabel_answers() {
 }
 # seconds since the PC started: a clock that is set meanwhile moves no deadline
 seconds_up() {
-  if [ -r /proc/uptime ]; then read -r up_for _ < /proc/uptime; echo "${up_for%%.*}"
+  if [ -r "$UPTIME_FILE" ]; then read -r up_for _ < "$UPTIME_FILE"; echo "${up_for%%.*}"
   else date +%s; fi
 }
-# asked once more after the time is up: a PC that slept meanwhile has used all of it
+# service_says <property>: nothing when systemd doesn't say
+service_says() { user_systemctl show -p "$1" --value "$SERVICE" 2> /dev/null || true; }
+# how often systemd has started Mabel again since the last start that was asked for
+times_restarted() {
+  restarts="$(service_says NRestarts)"
+  case "$restarts" in '' | *[!0-9]*) echo 0 ;; *) echo "$restarts" ;; esac
+}
+# keeps_ending <times restarted before the wait>: no Mabel will answer, however long it is waited for. It
+# stays down, or it has ended twice: systemd starts one that ended again 3 s later, and one end may be chance
+keeps_ending() {
+  ended_before=$(($(times_restarted) - $1))
+  case "$(service_says ActiveState) $(service_says SubState)" in
+    "failed "* | "inactive "*) return 0 ;;
+    *" auto-restart"*) ended_before=$((ended_before + 1)) ;;
+  esac
+  [ "$ended_before" -ge 2 ]
+}
+# wait_for_answer: fails when no Mabel answers, with NO_ANSWER saying why, and FELL set when it was not the time.
+# Asked once more after the time is up: a PC that slept meanwhile has used all of it
 wait_for_answer() {
+  FELL=''
+  NO_ANSWER="didn't answer within $WAIT_SECONDS seconds"
   wait_until=$(($(seconds_up) + WAIT_SECONDS))
+  restarted_before="$(times_restarted)"
   while :; do
     last_try=''
     [ "$(seconds_up)" -lt "$wait_until" ] || last_try=yes
     if mabel_answers; then return 0; fi
+    if keeps_ending "$restarted_before"; then
+      FELL=yes
+      NO_ANSWER="ended by itself each time it was started"
+      return 1
+    fi
     [ -z "$last_try" ] || return 1
     sleep 1
   done
@@ -384,6 +416,8 @@ left_half() {
 # back_out: the old install of what this run swapped put back, and the service started again if this
 # run took it down; BACK_NOTE says which of those happened (the last line is only as true as that)
 BACK_NOTE=''
+# what a run ends with once the old Mabel answers again: why the new one was not kept (LINUXINSTALL-57)
+BACK_CODE="$ENDS_PUT_BACK"
 back_out() {
   SWAP_OPEN=''
   trap '' INT TERM HUP PIPE QUIT
@@ -409,7 +443,7 @@ back_out() {
     if ! user_systemctl restart "$SERVICE"; then
       back_tail=" Mabel is STOPPED: the old one wouldn't start either, see 'journalctl --user -u mabel'."
     elif wait_for_answer; then
-      FAIL_CODE="$ENDS_PUT_BACK"
+      FAIL_CODE="$BACK_CODE"
       rm -f "$RESTART_MARK"
       back_tail=" Mabel is running again, as it was."
     else
@@ -1004,11 +1038,12 @@ if [ -z "$answered" ] && [ -n "$SWAP_OPEN" ] && [ -n "$WAS_ACTIVE" ]; then
   # a unit of Type=simple is "started" once its process is: a release that crashes at start passes
   # the restart, and only this tells. A run that replaced a working install does not keep it.
   STOPPED=yes
-  back_to_old "the new Mabel started but didn't answer within $WAIT_SECONDS seconds"
+  if [ -n "$FELL" ]; then BACK_CODE="$ENDS_FELL"; else BACK_CODE="$ENDS_SLOW"; fi
+  back_to_old "the new Mabel was started but $NO_ANSWER"
 fi
 if [ -z "$answered" ]; then
   leave_new_in
-  die "Mabel was installed but didn't answer within $WAIT_SECONDS seconds: see 'journalctl --user -u mabel'.$kept"
+  die "Mabel was installed but $NO_ANSWER: see 'journalctl --user -u mabel'.$kept"
 fi
 # what waits for an update to be asked for: only now, since an install that is put back may have had none.
 # Mabel works without it, so a refusal is said and the install stands (LINUXINSTALL-70)
