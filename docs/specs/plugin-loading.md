@@ -187,8 +187,9 @@ much". Only one game is played at a time.
   update to a good file does not wait out an old one's failure), tried again after 30 seconds, and
   logged once for each reason (a changed reason is logged again); **from the third failure in a row
   (`FAILURES_BEFORE_NOTICE`) the player is told, in the core's words and never the plugin's**
-  (security-design.md): a notice on the screens naming the plugin by its id, taken back when the plugin
-  opens again. The description stays, so the lists still show the game. The core never falls back to the
+  (security-design.md): a notice on the screens naming the plugin by its id, said again at each failure
+  from the third on (a line that replaced it comes back), and taken back when the plugin opens well
+  (whichever file failed before) or the reload removes the plugin. The description stays, so the lists still show the game. The core never falls back to the
   description's last state, or to an older version of the code, to seem fine. *Not built: a problem
   record of its own, and the game's page saying why. A record's `kind` says how the plugin's live code
   failed (REPORTS-10) and none says "the core refused to open it" (a changed file, a differing
