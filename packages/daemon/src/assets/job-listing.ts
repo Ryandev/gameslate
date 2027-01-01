@@ -1,6 +1,7 @@
 import createDebug from 'debug';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import { AssetSandbox, InputSet, PluginFault } from '@mabelguide/sdk/host';
+import { ASSET_LIMITS, AssetSandbox, InputSet, PluginFault } from '@mabelguide/sdk/host';
+import { orHeldUp } from './held-up.js';
 import type { AssetJob } from './job.js';
 
 const debug = createDebug('mabel:assets');
@@ -48,19 +49,24 @@ export function plainForLog(text: string): string {
         .slice(0, 300);
 }
 
-/** The player's files opened for a job and the plugin's asset code loaded to read them. */
+/** The player's files opened for a job and the plugin's asset code loaded to read them; a
+ * `HeldUpError` when the PC was too busy to load it. */
 export function openSandbox(quickJs: QuickJSWASMModule, job: AssetJob, log: (l: string) => void) {
     const inputs = new InputSet(job.inputs, job.inputRoot, job.namedInputs, job.checkedDirs);
     try {
         return {
             inputs,
-            sandbox: new AssetSandbox(quickJs, {
-                name: job.pluginId,
-                code: job.code,
-                wasm: job.wasm,
-                inputs,
-                log,
-            }),
+            sandbox: orHeldUp(
+                ASSET_LIMITS.loadMs,
+                () =>
+                    new AssetSandbox(quickJs, {
+                        name: job.pluginId,
+                        code: job.code,
+                        wasm: job.wasm,
+                        inputs,
+                        log,
+                    }),
+            ),
         };
     } catch (e) {
         inputs.close();
