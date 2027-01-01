@@ -283,6 +283,34 @@ describe('STEAMENTRY-31: an update’s restart', () => {
         expect(r.did).toEqual([WAITS, ...RESTARTED]);
     });
 
+    it.each(['drop', 'wait'] as const)(
+        'STEAMENTRY-31: told "%s" while it waits for a drive, it restarts nothing once the drive answers',
+        async said => {
+            const r = rig();
+            await r.advance(RESTART_AFTER_MS);
+            let wish: 'go' | 'wait' | 'drop' = 'go';
+            r.on.look = true;
+            void r.stop.restartForUpdate(() => wish);
+            await r.advance(LOOK_WAIT_MS / 2);
+            wish = said;
+            r.on.look = false;
+            await r.advance(STOP_LIMIT_MS);
+            expect(r.did).toEqual(said === 'wait' ? [WAITS] : []);
+        },
+    );
+
+    it('STEAMENTRY-31: a Quit while it waits for a drive ends Mabel for good', async () => {
+        const r = rig();
+        await r.advance(RESTART_AFTER_MS);
+        r.on.look = true;
+        void r.stop.restartForUpdate(() => 'go');
+        await r.advance(LOOK_WAIT_MS / 2);
+        r.stop.quit();
+        r.on.look = false;
+        await r.advance(STOP_LIMIT_MS);
+        expect(r.did.filter(d => d !== WAITS)).toEqual(['close', 'end 0']);
+    });
+
     it('STEAMENTRY-31: a second ask takes the first one’s place, with one wait and one line', async () => {
         const r = rig();
         await r.advance(RESTART_AFTER_MS);

@@ -94,7 +94,8 @@ export class MabelStop {
     /** Asks for a restart: null once it is under way (Mabel ends in ANSWER_FIRST_MS), else why not,
      * with nothing stopped. */
     async restart(): Promise<RestartRefusal | null> {
-        return this.offered ? this.begin() : 'not-offered';
+        if (!this.offered) return 'not-offered';
+        return (await this.heldUp()) ?? this.agree();
     }
 
     /** The updater's: the launcher is there by then, and its restart waits for what refuses it.
@@ -108,7 +109,11 @@ export class MabelStop {
         while (!this.quitting && !this.restarting) {
             const now = this.update();
             if (now === 'drop') break;
-            if (now === 'go' && (await this.begin()) === null) break;
+            if (now === 'go' && (await this.heldUp()) === null) {
+                /* asked again: it may have been turned off, or a game begun, during the wait */
+                if (this.update() !== 'go') continue;
+                if (this.agree() === null) break;
+            }
             if (!said)
                 this.deps.log(`[stop] an update waits for a moment to restart ${PRODUCT_NAME}`);
             said = true;
@@ -123,16 +128,16 @@ export class MabelStop {
         this.closeOnce();
     }
 
-    private async begin(): Promise<RestartRefusal | null> {
-        if (this.restarting || this.quitting) return 'stopping';
+    /* what stands in the way now, after a short wait for a look at the disk to end */
+    private async heldUp(): Promise<RestartRefusal | null> {
+        return this.refusal() ?? (await this.waitForLook());
+    }
+
+    /* The yes, with no wait in it: the wait before it let other things happen, another restart's yes
+     * among them, so all is asked again. */
+    private agree(): RestartRefusal | null {
         const why = this.refusal();
         if (why !== null) return why;
-        const held = await this.waitForLook();
-        /* asked again: the wait let other things happen, another restart's yes among them. Claimed
-         * only after it, or a press meanwhile would be told Mabel is stopping when it isn't */
-        if (this.restarting || this.quitting) return 'stopping';
-        const late = held ?? this.refusal();
-        if (late !== null) return late;
         this.restarting = true;
         /* one begun now could hold Mabel past its end, and where a killed one isn't started again
          * it would stay down */
@@ -144,6 +149,7 @@ export class MabelStop {
     }
 
     private refusal(): RestartRefusal | null {
+        if (this.restarting || this.quitting) return 'stopping';
         if (this.deps.uninstall.holding()) return 'uninstalling';
         if (this.deps.onTrial()) return 'update-trial';
         if (this.now() - this.startedAt < RESTART_AFTER_MS) return 'too-soon';
@@ -156,6 +162,8 @@ export class MabelStop {
         if (this.deps.evenKilled) return null;
         const until = this.now() + LOOK_WAIT_MS;
         while (this.deps.looks.held() && this.now() < until) await this.sleep(LOOK_POLL_MS);
+        /* a Quit meanwhile is the better answer */
+        if (this.quitting) return 'stopping';
         return this.deps.looks.held() ? 'disk-look' : null;
     }
 
