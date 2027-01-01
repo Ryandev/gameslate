@@ -18,17 +18,15 @@ export const WITHDRAWN_NOTICE =
 
 /** The loader's `isWithdrawn`: whether a found plugin in the installs folder is a version or a zip
  * the index takes back. The record's zip hash counts only while the record names the version in
- * the folder, and `replacing` ids are skipped: the replacement is being loaded. */
+ * the folder. */
 export function withdrawnLoad(
     state: Pick<InstallState, 'plugins'>,
     root: string,
     index: readonly KnownEntry[],
-    replacing: ReadonlySet<string> = new Set(),
 ): (found: { manifest: { id: string; version: string }; dir: string }) => boolean {
     const installed = path.resolve(root, PLUGINS_SUBDIR);
     return ({ manifest, dir }) => {
-        if (path.dirname(path.resolve(dir)) !== installed || replacing.has(manifest.id))
-            return false;
+        if (path.dirname(path.resolve(dir)) !== installed) return false;
         const entry = knownEntry(manifest.id, index);
         const recorded = Object.hasOwn(state.plugins, manifest.id)
             ? state.plugins[manifest.id]

@@ -75,6 +75,12 @@ export const KnownEntrySchema = KnownEntryFieldsSchema.extend({
     );
 export type KnownEntry = z.infer<typeof KnownEntrySchema>;
 
+/* 1.0.0, 01.0.0 and 1.0.00 are one version to the sdk's comparison, so to this one too */
+const DIGITS = /^\d+\.\d+\.\d+$/;
+const numbers = (v: string) => v.split('.').map(Number).join('.');
+const sameVersion = (a: string, b: string): boolean =>
+    a === b || (DIGITS.test(a) && DIGITS.test(b) && numbers(a) === numbers(b));
+
 /** Whether the index takes this version or this zip back (PLUGINS-99). A hash is judged only when
  * one is given: a manifest read from a link has the zip's hash, an install record too. */
 export function isWithdrawn(
@@ -84,7 +90,7 @@ export function isWithdrawn(
     const lists = entry?.withdrawn;
     if (!lists) return false;
     return (
-        lists.versions.includes(what.version) ||
+        lists.versions.some(v => sameVersion(v, what.version)) ||
         (what.sha256 !== undefined && lists.sha256.includes(what.sha256))
     );
 }

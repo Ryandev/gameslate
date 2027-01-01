@@ -90,7 +90,6 @@ export class PluginInstaller {
     /** plugins whose automatic update failed since the last check: not tried again until the next */
     private readonly retryAfterCheck = new Set<string>();
     /** plugins whose withdrawn copy is being replaced: their new copy loads (PLUGINS-99) */
-    private readonly replacing = new Set<string>();
     /** the core's index of known plugins (SETTINGS-86) */
     private readonly index: readonly known.KnownEntry[];
 
@@ -381,6 +380,7 @@ export class PluginInstaller {
                 const result = await checkedEntry(this.opts, id, entry, {
                     index,
                     takeAtOnce: firstLook,
+                    withdrawnBy: known.knownEntry(id, this.index),
                 });
                 this.save(id, result.entry);
                 /* a check that read the manifest is the first look; one that failed leaves it for the next */
@@ -397,7 +397,7 @@ export class PluginInstaller {
     /** The loader's question (PLUGINS-99): whether a found plugin is a version or a zip the index
      * takes back, so it isn't loaded. Read from the record as it is now. */
     isWithdrawn = (found: { manifest: { id: string; version: string }; dir: string }): boolean =>
-        withdrawnLoad(this.state, this.opts.root, this.index, this.replacing)(found);
+        withdrawnLoad(this.state, this.opts.root, this.index)(found);
 
     /** Replaces each installed copy the index takes back by the index's pin, even a lower version
      * (PLUGINS-99): the pin's zip by its hash, on GitHub's hosts, as an index install. A pin that
@@ -421,7 +421,6 @@ export class PluginInstaller {
             this.save(id, { ...entry, checkError: WITHDRAWN_NOTICE });
             return;
         }
-        this.replacing.add(id);
         try {
             const zip = await downloadKnownZip(this.opts.fetch, pin);
             await this.activate(
@@ -435,8 +434,6 @@ export class PluginInstaller {
              * words; the next start or check tries again. The cause is logged here only. */
             log('replacing withdrawn %s failed: %s', id, errorText(e));
             this.save(id, { ...this.entry(id), checkError: WITHDRAWN_NOTICE });
-        } finally {
-            this.replacing.delete(id);
         }
     }
 

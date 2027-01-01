@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { firstStartRig, pinFor } from '../testing/first-start-rig.js';
 import { makeRelease, type ReleaseOptions } from '../testing/plugin-release.js';
 import { root, versionOn } from '../testing/install-harness.js';
 import { PluginInstaller } from './installer.js';
-import { latestManifestUrl, releaseZipUrl, type KnownEntry } from './known-plugins.js';
-import { readInstallState } from './install-state.js';
+import { isWithdrawn, latestManifestUrl, releaseZipUrl, type KnownEntry } from './known-plugins.js';
+import { readInstallState, STATE_FILE } from './install-state.js';
 import { WITHDRAWN_NOTICE } from './withdrawn.js';
 
 /*
@@ -155,5 +156,33 @@ describe('PLUGINS-99: a check never offers a withdrawn version or hash', () => {
         const { installer } = await checking(() => ({ versions: ['1.2.0'], sha256: [] }));
         await installer.checkForUpdates();
         expect(versionOn()).toBe('1.1.0');
+    });
+});
+
+describe('PLUGINS-99: what the index takes back holds however the version is written or the plugin came', () => {
+    it('a version written with leading zeros is the same version', () => {
+        const entry = { withdrawn: { versions: ['1.0.0'], sha256: [] } };
+        expect(isWithdrawn(entry, { version: '01.0.0' })).toBe(true);
+        expect(isWithdrawn(entry, { version: '1.0.00' })).toBe(true);
+        expect(isWithdrawn(entry, { version: '1.0.1' })).toBe(false);
+    });
+
+    it('a plugin added by its link is not offered a version the index takes back', async () => {
+        const pin = pinFor('demo', { version: '1.0.0' });
+        const release = makeRelease({ id: 'demo', games: ['demo-game'], version: '1.1.0' });
+        const rig = firstStartRig([pin]);
+        await rig.make().installKnown('demo', pin.entry.sha256);
+        const url = 'https://example.com/demo/manifest.json';
+        rig.s.routes.set(url, JSON.stringify(release.published));
+        rig.s.routes.set(release.published.bundle?.url ?? url, release.zip);
+        /* the same plugin, as if the player had added it by this link */
+        const file = path.join(root, STATE_FILE);
+        const state = JSON.parse(readFileSync(file, 'utf8'));
+        state.plugins.demo = { ...state.plugins.demo, kind: 'manifest', url, autoUpdate: false };
+        writeFileSync(file, JSON.stringify(state));
+        const entry: KnownEntry = { ...pin.entry, withdrawn: { versions: ['1.1.0'], sha256: [] } };
+        const installer = new PluginInstaller({ ...rig.s.options(), known: [entry] });
+        await installer.checkForUpdates();
+        expect(readInstallState(root).plugins['demo']?.pending).toBeNull();
     });
 });
