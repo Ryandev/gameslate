@@ -2042,3 +2042,18 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   only while a map is turned. The larger canvas is sized in percentages of the box, so a box that changes (the iPad
   turned on its side, a panel opened beside the Map) takes the canvas with it with no new turn; at the 2048 px cap a
   turned map on an iPad is drawn a little softer than a straight one. _(found on Silent Hill's school floor, 2026-12-31, #1331)_
+- **MAP-637** (#1409) A way out may name the floor it leads to, `opensFloor` (a floor id, optional): a floor of the place in
+  `opensPlace`, or with none of the place the way out is on. A way out without it reads and draws as before.
+- **MAP-638** A floor that `opensFloor` names is looked up when the map is read, like `opensPlace` (MAP-491): one the
+  place does not have (its own floors and the shared floors offered there) fails, and the words name the pin, the floor
+  and the place. On a shared floor with no `opensPlace` every place that offers it must have the floor.
+- **MAP-639** Tapping a way out that names a floor of the place the Map shows shows that floor, with no card, under the
+  rules of MAP-518 (the level draws it by name, and the floor is not held back); a long press or a right click opens its
+  card. A way out that names the floor already shown keeps its card. With `opensPlace` naming another place, the tap opens
+  that place on that floor, in place of the floor MAP-574 would choose.
+- **MAP-640** On the floor a tap on such a way out shows, every way out there that names the floor just left lights for
+  1.5 s, as MAP-519 does for a place: only a pin the level draws counts, and it lights once.
+- **MAP-641** A way out's `opensFloor` makes no route and no floor tag: the routes Next and a route's steps draw are
+  those of a pack without it.
+- **MAP-642** The support feature "Tap a stair to change floor" (`map.stairLinks`) counts `landmark.opensFloor` among the
+  fields that make it, so a game whose ways between floors are ways out with `opensFloor` has it.

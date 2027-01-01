@@ -1,4 +1,10 @@
-import type { GameManifest, LocationMapConfig, MapLayer, SharedLayer } from '../registry.js';
+import type {
+    GameManifest,
+    LocationMapConfig,
+    MapLandmark,
+    MapLayer,
+    SharedLayer,
+} from '../registry.js';
 import type { NextGoal } from './goal-pins.js';
 
 /*
@@ -63,10 +69,39 @@ export function placeLayers(manifest: Placed, placeId: string): MapLayer[] {
     return [...own, ...shared.map(({ places: _places, ...layer }) => layer)];
 }
 
-const opensProblems = (layer: MapLayer, where: string, known: (id: string) => boolean) => {
+/* the floor ids a place shows: its own and the shared floors offered in it */
+const floorIdsOf = (manifest: Placed, placeId: string): Set<string> =>
+    new Set(placeLayers(manifest, placeId).map(l => l.id));
+
+/* what is wrong with the floor a pin's `opensFloor` names (MAP-638): it is looked for in the place
+ * the pin opens, or with none in every place the pin's floor is drawn in (`drawnIn`) */
+const opensFloorProblems = (
+    lm: MapLandmark,
+    where: string,
+    manifest: Placed,
+    drawnIn: readonly string[],
+): string[] => {
+    const floor = lm.opensFloor;
+    if (floor === undefined) return [];
+    const places = lm.opensPlace === undefined ? drawnIn : [lm.opensPlace];
+    return places
+        .filter(id => Object.hasOwn(manifest.locations, id) && !floorIdsOf(manifest, id).has(floor))
+        .map(
+            id =>
+                `${where}, pin "${lm.id}" opens floor "${floor}", which place ${id} does not have`,
+        );
+};
+
+const opensProblems = (
+    layer: MapLayer,
+    where: string,
+    known: (id: string) => boolean,
+    floorProblems: (lm: MapLandmark) => string[],
+) => {
     const problems: string[] = [];
     const namedBy = new Map<string, number>();
     for (const lm of layer.landmarks) {
+        for (const problem of floorProblems(lm)) problems.push(problem);
         const places = new Set([
             ...(lm.opensPlace ? [lm.opensPlace] : []),
             ...(lm.standsFor ?? []),
@@ -119,11 +154,22 @@ export function placeLinkProblems(manifest: Placed): string[] {
     return [
         ...Object.entries(manifest.locations).flatMap(([placeId, loc]) =>
             (loc.map?.layers ?? []).flatMap(l =>
-                opensProblems(l, `place ${placeId}, floor ${l.id}`, known),
+                opensProblems(l, `place ${placeId}, floor ${l.id}`, known, lm =>
+                    opensFloorProblems(lm, `place ${placeId}, floor ${l.id}`, manifest, [placeId]),
+                ),
             ),
         ),
         ...shared.flatMap((l, i) => [
-            ...opensProblems(l, `shared floor ${l.id}`, known),
+            ...opensProblems(l, `shared floor ${l.id}`, known, lm =>
+                opensFloorProblems(
+                    lm,
+                    `shared floor ${l.id}`,
+                    manifest,
+                    Object.keys(manifest.locations).filter(
+                        id => manifest.locations[id]?.map !== undefined && offeredIn(l, id),
+                    ),
+                ),
+            ),
             ...sharedProblems(manifest, l, shared.slice(0, i)),
         ]),
     ];

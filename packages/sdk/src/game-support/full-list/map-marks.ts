@@ -207,7 +207,13 @@ export const MAP_MARKS = [
         says: 'Tap a stair and the Map changes to its other floor.',
         count: share('stairs with a tag to tap', 'ways between floors on the built map', 'mabel'),
         notInGame: ['oneFloor'],
-        fields: ['nav.links', 'nav.links.toLayer', 'nav.links.kind=lift', 'nav.links.kind=door'],
+        fields: [
+            'nav.links',
+            'nav.links.toLayer',
+            'nav.links.kind=lift',
+            'nav.links.kind=door',
+            'landmark.opensFloor',
+        ],
     },
     {
         id: 'map.lockedDoors',
