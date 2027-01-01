@@ -32,6 +32,7 @@ import {
     spoilerKey,
     spoilerProblems,
     spoilerView,
+    shownNames,
     unseenNames,
 } from './spoilers.js';
 import type { GameState } from './types.js';
@@ -203,6 +204,69 @@ describe('namesMatcher (SPOILERS-07, BROWSER-11)', () => {
     });
     it('names nothing with no names', () => {
         expect(namesMatcher([])('anything')).toBe(false);
+    });
+});
+
+const chapterFor = (title: string, done: Condition) =>
+    WalkthroughChapterSchema.parse({
+        id: title.toLowerCase().replace(/\W+/g, '-'),
+        title,
+        steps: [
+            { id: `${title.toLowerCase().replace(/\W+/g, '-')}-1`, title: 'Go', text: 'x', done },
+        ],
+    });
+
+describe('namesMatcher with names that may be shown (SPOILERS-87)', () => {
+    const held = ['Fry pan', 'Ribbon'];
+    const shown = ['Thick fry pan', 'Red ribbon'];
+    it.each<[string, string[], string[], string, boolean]>([
+        ['inside a longer shown name', held, shown, 'Sells Thick fry pan', false],
+        ['inside it, any case and a leading article', held, shown, 'the THICK FRY PAN', false],
+        ['the short name alone', held, shown, 'Sells Fry pan', true],
+        ['the short name alone at the start', held, shown, 'Fry pan, sold here', true],
+        ['both, the short name elsewhere', held, shown, 'Thick fry pan and a Fry pan', true],
+        ['both, the short name first', held, shown, 'A Fry pan and a Thick fry pan', true],
+        ['two shown names, none held', held, shown, 'Thick fry pan, Red ribbon', false],
+        ['a shown name inside a held one', ['Thick fry pan'], ['Fry pan'], 'Thick fry pan', true],
+        ['a held name in both lists', ['Fry pan'], ['Fry pan', 'Thick fry pan'], 'Fry pan', true],
+        ['a longer name only partly shown', ['Fry pan'], ['Thick fry'], 'Thick fry pan', true],
+        [
+            'overlap: the held name ends past the shown',
+            ['Pan shop'],
+            ['Fry pan'],
+            'Fry pan shop',
+            true,
+        ],
+        [
+            'overlap: the held name starts before the shown',
+            ['Big fry'],
+            ['Fry pan'],
+            'Big fry pan',
+            true,
+        ],
+        [
+            'the longest at the spot, three deep',
+            ['Pan'],
+            ['Fry pan', 'Thick fry pan'],
+            'Thick fry pan',
+            false,
+        ],
+        ['no shown names is as before', held, [], 'Sells Thick fry pan', true],
+        ['a held name after a shown one, separate', held, shown, 'Red ribbon, Ribbon', true],
+    ])('%s', (...[, heldNames, mayShow, text, named]) => {
+        expect(namesMatcher(heldNames, mayShow)(text)).toBe(named);
+    });
+    it('keeps whole-word matching: a shown name inside a word covers nothing', () => {
+        expect(namesMatcher(['Fry pan'], ['Thick fry pan'])('Rethick fry pan')).toBe(true);
+    });
+    it('stays fast with 2,000 names in each list', () => {
+        const many = (p: string) => Array.from({ length: 2000 }, (_, i) => `${p} thing ${i}`);
+        const matcher = namesMatcher(many('Held'), many('Shown'));
+        const text = 'Sells Shown thing 7 and Held thing 1999 and more words to read here';
+        const started = performance.now();
+        for (let i = 0; i < 200; i++) expect(matcher(text)).toBe(true);
+        /* not a budget (testing.md, Time under load): a scan per text, not per name */
+        expect(performance.now() - started).toBeLessThan(20_000);
     });
 });
 
@@ -386,6 +450,75 @@ describe('unseenNames (SPOILERS-07)', () => {
     });
     it('keeps nothing back at level 3', () => {
         expect(names('all')).toEqual([]);
+    });
+    it('SPOILERS-87: the names that may be shown are the rest, visited areas too', () => {
+        const input = {
+            catalogue: cat,
+            state,
+            ctx: {},
+            level: 'left' as const,
+            isRevealed: () => false,
+            unvisitedAreas: ['Lost Woods'],
+            visitedAreas: ['Kokiri Forest'],
+        };
+        const shown = shownNames(input);
+        expect(shown).toEqual(
+            expect.arrayContaining(['Slingshot', 'Dungeon Map', 'Lullaby', 'Kokiri Forest']),
+        );
+        /* a name is in one list only */
+        expect(shown.filter(n => unseenNames(input).includes(n))).toEqual([]);
+        expect(shownNames({ ...input, level: 'all' })).toEqual([]);
+    });
+    it('SPOILERS-87: only what the player has been told of may be shown, not a title merely drawn', () => {
+        const told = chapterFor('Act II, Play Ellone', MET);
+        const amy = ItemSchema.parse({ id: 'amy', label: 'Amy' });
+        const ellone = ItemSchema.parse({ id: 'ellone', label: 'Ellone' });
+        const ask = (level: SpoilerLevel) =>
+            shownNames({
+                catalogue: {
+                    ...empty,
+                    items: [amy, ellone],
+                    missions: [
+                        MissionSchema.parse({
+                            id: 'q',
+                            title: 'Playing as Amy',
+                            group: 'main',
+                            done: UNMET,
+                        }),
+                    ],
+                    walkthrough: { chapters: [told] },
+                    reference: [
+                        {
+                            id: 'who',
+                            title: 'Who',
+                            /* nobody finds these: `none` is drawn at every level but earned at none */
+                            entries: [{ id: 'g', title: 'E-102 Gamma, the robot with a gun arm' }],
+                        },
+                    ],
+                },
+                state: { ...state, inventory: ['ellone'] },
+                ctx: {},
+                level,
+                isRevealed: () => false,
+                unvisitedAreas: [],
+            });
+        for (const level of ['found', 'left'] as const) {
+            const shown = ask(level);
+            expect(shown, level).not.toContain('Playing as Amy');
+            expect(shown, level).not.toContain('E-102 Gamma, the robot with a gun arm');
+            /* what the player holds and a chapter they are in are told of */
+            expect(shown, level).toEqual(expect.arrayContaining(['Ellone', 'Act II, Play Ellone']));
+        }
+        /* a Reveal pressed is being told */
+        const revealed = shownNames({
+            catalogue: { ...empty, items: [amy] },
+            state,
+            ctx: {},
+            level: 'found',
+            isRevealed: key => key === spoilerKey.item('amy'),
+            unvisitedAreas: [],
+        });
+        expect(revealed).toContain('Amy');
     });
     it('SPOILERS-13: a revealed thing stops being unseen', () => {
         expect(names('left', [spoilerKey.item('hookshot')])).not.toContain('Hookshot');
