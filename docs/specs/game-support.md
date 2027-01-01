@@ -203,8 +203,8 @@ mark means is written in the ticket's tables; this part is the code that counts 
 - _SUPPORT-40a (not built: #1284 step 3) A pin no built map holds counts as opened for `items.showOnMap`
   and `missions.showOnMap`._
 - _SUPPORT-40b (not built: #1284 step 4) A short list passes as the whole, as there is no total yet._
-- **SUPPORT-41** What the app gives is one list, `APP_GIVES_IDS` (the sdk's own `appGives` ids and
-  `map.rotate`), and `countedMarks` marks each `yes`: a builder cannot mark them otherwise unseen. A record's
+- **SUPPORT-41** What the app gives is one list, `APP_GIVES_IDS` (the sdk's own `appGives` ids; `map.rotate`
+  is not among them, a game's file says whether its map turns), and `countedMarks` marks each `yes`: a builder cannot mark them otherwise unseen. A record's
   `no` there is a note.
 - _SUPPORT-42 (not built: #1284 step 3) The 17 ids a built map settles are counted from a file of counts the build writes._
 - _SUPPORT-43 (not built: #1284 step 4) The marks of the 66 read the totals a record declares (SUPPORT-49 has the place for them).

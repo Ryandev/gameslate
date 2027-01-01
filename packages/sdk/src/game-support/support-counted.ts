@@ -382,7 +382,7 @@ function refMarks(cat: Catalogue): CountedMarks {
 /**
  * The highest mark the pack alone supports, by feature id. Ids that need a built map's files, the
  * game's own totals or a look are not here. `chat.hints` is not either: its hints are a registry
- * file, not the pack. `map.rotate`, `map.follow` and `map.notes` are the app's: `yes`.
+ * file, not the pack. `map.follow` and `map.notes` are the app's: `yes`.
  */
 export function countedMarks(input: CountInput): CountedMarks {
     /* a pack's `{ ref }` conditions are named ones: resolved once, before anything is evaluated */
