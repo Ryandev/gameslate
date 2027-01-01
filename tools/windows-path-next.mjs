@@ -24,14 +24,16 @@ const BROKEN = '999.0.3';
 /* a check comes a minute after the start, and a look every minute: two more of each fit in this */
 const LONG_ENOUGH_MS = 4 * MINUTE_MS;
 const A_DAY_ON_MS = 25 * 60 * MINUTE_MS;
-/* Two changes of #1434 that Mabel doesn't have yet (the lead, 2027-01-01). While one is `false`, what
+/* Three changes of #1434 that Mabel doesn't have yet (the lead, 2027-01-01). While one is `false`, what
  * it will put right is expected and reported; set it `true` in the change that brings it, and the
  * same thing fails the run. */
 const BUILT = {
-    /* a plugin goes to the newer version on its own Mabel's list at the first check */
-    listAtOnce: false,
     /* an update asks only for the files the version in use doesn't list */
     onlyNewFilesAsk: false,
+    /* a plugin goes to the newer version on its own Mabel's list at the first check */
+    listAtOnce: false,
+    /* a new game read inside an emulator is no question of its own */
+    newGamesDontAsk: false,
 };
 
 const warn = line => console.log(`::warning title=Windows path::${line}`);
@@ -98,32 +100,36 @@ function expectBuilt(change, heldBack) {
     warn(`KNOWN, #1434, ${told}`);
 }
 
-/** WINDOWS-31: the plugins after the first check of the new version, nothing pressed. */
-async function pluginsFollow(places, before, updatedAt) {
-    await pluginCheckAfter(places, updatedAt);
-    const index = readJson(
-        path.join(process.cwd(), 'packages/daemon/src/install/known-plugins.json'),
+const listedIn = checkout =>
+    readJson(path.join(checkout, 'packages/daemon/src/install/known-plugins.json')).plugins.map(
+        ({ manifest }) => manifest,
     );
-    const pins = Object.fromEntries(index.plugins.map(plugin => [plugin.id, plugin.version]));
+
+/** WINDOWS-31: the plugins after the first check of the new version, nothing pressed. */
+async function pluginsFollow(places, checkout, updatedAt) {
+    await pluginCheckAfter(places, updatedAt);
     const after = await pluginsNow();
-    const found = firstCheck({ before: before.plugins, after, pins });
-    say(`plugins after the first check: ${JSON.stringify(found)}`);
+    const pins = listedIn(process.cwd());
+    const found = firstCheck({ before: listedIn(checkout), after, pins });
+    say(`plugins after the first check: ${JSON.stringify(found, null, 1)}`);
     const problems = after.filter(plugin => plugin.problem);
     if (problems.length > 0) throw new Error(`plugins say: ${JSON.stringify(problems)}`);
     if (found.wrong.length > 0) throw new Error(found.wrong.join('; '));
-    if (found.newAsks.length > 0) warn(`plugins wait for a yes: ${found.newAsks.join(' | ')}`);
     expectBuilt('onlyNewFilesAsk', found.oldFiles);
-    expectBuilt('listAtOnce', found.stayed);
+    expectBuilt('newGamesDontAsk', found.newGames);
+    expectBuilt('listAtOnce', found.listLate);
+    const { arrived, oldFiles, newGames, listLate } = found;
     const { id } = throwaway.OLDER_PLUGIN;
-    if (
-        ![...found.arrived, ...found.stayed, ...found.oldFiles].some(told =>
-            told.startsWith(`${id} `),
-        )
-    )
+    if (![arrived, oldFiles, newGames, listLate].flat().some(told => told.startsWith(`${id} `)))
         throw new Error(`${id}, whose newer version adds nothing, was not seen`);
-    if (found.arrived.length > 0 && Object.values(BUILT).includes(false))
-        warn(`${found.arrived.join(' | ')}: #1434 is in, so set both of BUILT to true`);
-    if (found.newerWaits.length === 0)
+    if (arrived.length > 0 && Object.values(BUILT).includes(false))
+        warn(`${arrived.join(' | ')} came by itself: see which of BUILT to set true`);
+    if (found.waits.length === 0) warn('no newer plugin adds anything to say yes to: not seen');
+    const ahead = after.filter(({ id: plugin, waiting }) => {
+        const pin = pins.find(listed => listed.id === plugin);
+        return pin && waiting && isOlder(pin.version, waiting.version);
+    });
+    if (ahead.length === 0)
         warn("no plugin has a release newer than today's list: that it waits was not seen");
 }
 
@@ -236,11 +242,11 @@ async function brokenIsPutBack(places, github, used) {
     say(`${BROKEN} did not start, ${TODAY} is back, and it is not tried again`);
 }
 
-async function thePath(places, report, { github, setup }) {
+async function thePath(places, report, { github, setup, checkout }) {
     const used = await steps.setUpToUpdate(places, report, setup);
     const updatedAt = Date.now();
     await steps.updateKeepsAll(places, used, { from: BEFORE, expected: TODAY });
-    await pluginsFollow(places, used.before, updatedAt);
+    await pluginsFollow(places, checkout, updatedAt);
     await aDayLater(places);
     await theYes(places);
     await offMeansOff(places, github);
@@ -261,7 +267,7 @@ async function main(report, checkout) {
         /* read by each Mabel as it starts; the page, the phone and this script never see it */
         process.env.NODE_EXTRA_CA_CERTS = github.authority;
         github.release(TODAY);
-        await thePath(places, report, { github, setup });
+        await thePath(places, report, { github, setup, checkout });
     } finally {
         console.log(
             `asked of github.com: ${JSON.stringify(github.requests().slice(-60), null, 1)}`,

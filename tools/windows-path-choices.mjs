@@ -168,7 +168,11 @@ async function main(report) {
     await plainInstall(places, setup);
     await untickedAfterOn(places, setup);
     await untickedInstall(places, setup);
-    say('done: updates start as the box said, and a saved answer wins over it');
+    say(
+        START_OFF_IS_OBEYED
+            ? 'done: updates start as the box said, and a saved answer wins over it'
+            : 'done: Setup does as the box said; Mabel does not yet (the warnings)',
+    );
 }
 
 const [report] = process.argv.slice(2);

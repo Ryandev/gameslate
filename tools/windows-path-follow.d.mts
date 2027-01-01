@@ -12,17 +12,35 @@ export function fileAskKey(grant: {
     pattern: string;
     folderNames?: 'wide' | undefined;
 }): string;
+export interface ManifestPart {
+    id: string;
+    version: string;
+    assets?: unknown;
+    games: {
+        id: string;
+        inputs?: {
+            folders: string[];
+            files?: string[];
+            extensions?: string[];
+            subfolders?: string[];
+        }[];
+        downloads?: { url: string; sha256: string }[];
+        builds?: { id: string; name: string; kind?: string; gameCodeSha1?: string[] }[];
+    }[];
+}
+export function consentsIn(manifest: ManifestPart): Set<string>;
+export function addedConsents(older: ManifestPart, newer: ManifestPart): string[];
 export function firstCheck(seen: {
-    before: { id: string; version: string }[];
+    before: ManifestPart[];
     after: PluginNow[];
-    pins: Record<string, string>;
+    pins: ManifestPart[];
 }): {
     arrived: string[];
-    stayed: string[];
-    wrong: string[];
-    newAsks: string[];
+    waits: string[];
     oldFiles: string[];
-    newerWaits: string[];
+    newGames: string[];
+    listLate: string[];
+    wrong: string[];
 };
 export function dueAfterADay(
     plugins: Pick<PluginNow, 'id' | 'waiting'>[],

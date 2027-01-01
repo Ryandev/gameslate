@@ -3,10 +3,24 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { fileGrantPermissions, type FileGrant } from '@mabelguide/sdk';
+import {
+    fileGrantPermissions,
+    pluginFileGrants,
+    PluginManifestSchema,
+    type FileGrant,
+} from '@mabelguide/sdk';
 import { checkManifest, checkStatement } from '../packages/daemon/src/updates/signed-files.js';
 import { zipEntries } from '../tools/package-windows-tester.mjs';
-import { asIfOff, dueAfterADay, fileAskKey, firstCheck } from '../tools/windows-path-follow.mjs';
+import {
+    addedConsents,
+    asIfOff,
+    consentsIn,
+    dueAfterADay,
+    fileAskKey,
+    firstCheck,
+    type ManifestPart,
+    type PluginNow,
+} from '../tools/windows-path-follow.mjs';
 import { ownReleaseFile } from '../tools/windows-path-github.mjs';
 import {
     listOlderPlugin,
@@ -182,64 +196,107 @@ describe("WINDOWS-30: what stands in for GitHub on the run's machine", () => {
 });
 
 describe('WINDOWS-31: whether plugins follow', () => {
-    const plugin = {
+    const image = (id: string) => ({ id, builds: [{ id, name: id, kind: 'image' }] });
+    const saves = { folders: ['~/ROMs'], extensions: ['.iso'] };
+    const old = {
         id: 'one',
         version: '0.10.1',
-        pinAsks: [],
-        reads: ['files:old'],
-        waiting: null,
+        assets: {},
+        games: [{ ...image('first'), inputs: [saves] }],
     };
-    const before = [{ id: 'one', version: '0.10.1' }];
-    const pins = { one: '0.17.0' };
-    const none = { arrived: [], stayed: [], wrong: [], newAsks: [], oldFiles: [], newerWaits: [] };
+    const savesKey = fileAskKey({ folder: '~/ROMs', pattern: '*.iso' });
+    const plugin = { id: 'one', version: '0.10.1', pinAsks: [], reads: [savesKey], waiting: null };
+    const pin = { ...old, version: '0.17.0' };
+    const withGame = { ...pin, games: [...old.games, { ...image('second'), inputs: [saves] }] };
+    const withFolder = {
+        ...pin,
+        games: [...old.games, { ...image('second'), inputs: [{ ...saves, folders: ['~/New'] }] }],
+    };
+    const newKey = fileAskKey({ folder: '~/New', pattern: '*.iso' });
+    const gameAsk = { key: 'memory:second:second#second@image:aa', label: 'a new game' };
+    const fileAsk = (key: string) => ({ key, label: 'some files' });
+    const none = { arrived: [], waits: [], oldFiles: [], newGames: [], listLate: [], wrong: [] };
+    const told = 'one 0.10.1 -> 0.17.0';
+    const check = (newer: ManifestPart, now: Partial<PluginNow>) =>
+        firstCheck({ before: [old], after: [{ ...plugin, ...now }], pins: [newer] });
 
-    it('tells a plugin at the new pin from one that stayed', () => {
-        const arrived = firstCheck({ before, after: [{ ...plugin, version: '0.17.0' }], pins });
-        expect(arrived).toEqual({ ...none, arrived: ['one 0.10.1 -> 0.17.0, is 0.17.0'] });
-        expect(firstCheck({ before, after: [plugin], pins })).toEqual({
+    it('takes a folder, a file, a download and a program for a yes, and a game in an emulator for none', () => {
+        const adding = (game: Partial<ManifestPart['games'][number]>) =>
+            addedConsents(old, { ...pin, games: [...old.games, { id: 'second', ...game }] });
+        expect(adding(image('second'))).toEqual([]);
+        expect(adding({ inputs: [saves] })).toEqual([]);
+        expect(adding({ inputs: [{ ...saves, extensions: ['.gcm'] }] })).toHaveLength(1);
+        expect(adding({ inputs: [{ ...saves, folders: ['~/New'] }] })).toEqual([newKey]);
+        expect(adding({ downloads: [{ url: 'https://example.com/a', sha256: 'aa' }] })).toEqual([
+            'download:https://example.com/a#aa',
+        ]);
+        expect(adding({ builds: [{ id: 'b', name: 'b.exe', kind: 'program' }] })).toHaveLength(1);
+        const turned = [{ id: 'first', builds: [{ id: 'first', name: 'first', kind: 'program' }] }];
+        expect(addedConsents(old, { ...pin, games: turned })).toHaveLength(1);
+    });
+
+    it("finds the files Mabel's own code finds in every plugin on the list", () => {
+        const list = z
+            .object({ plugins: z.array(z.object({ manifest: PluginManifestSchema })) })
+            .parse(
+                JSON.parse(
+                    fs.readFileSync(
+                        path.join(REPO, 'packages/daemon/src/install/known-plugins.json'),
+                        'utf8',
+                    ),
+                ),
+            );
+        expect(list.plugins.length).toBeGreaterThan(0);
+        for (const { manifest } of list.plugins) {
+            const found = [...consentsIn(manifest)].filter(key => key.startsWith('files:'));
+            const grants = pluginFileGrants(manifest).map(fileAskKey);
+            expect(found.sort(), manifest.id).toEqual(grants.sort());
+        }
+    });
+
+    it('tells a plugin that came by itself from one that should have', () => {
+        expect(check(withGame, { version: '0.17.0' })).toEqual({ ...none, arrived: [told] });
+        expect(check(pin, {})).toEqual({ ...none, listLate: [told] });
+        expect(check(withGame, { pinAsks: [gameAsk] })).toEqual({
             ...none,
-            stayed: ['one 0.10.1 -> 0.17.0, is 0.10.1'],
+            newGames: [`${told}: asks for 1 new games`],
+        });
+        expect(check(pin, { pinAsks: [fileAsk(savesKey)] })).toEqual({
+            ...none,
+            oldFiles: [`${told}: asks for 1 files the version in use lists`],
         });
     });
 
-    it('is wrong past the pin, or gone, or not on the list', () => {
-        const past = firstCheck({ before, after: [{ ...plugin, version: '0.18.0' }], pins });
-        expect(past.wrong).toEqual(['one went to 0.18.0, past 0.17.0, without its day']);
-        expect(firstCheck({ before, after: [], pins }).wrong).toHaveLength(1);
-        expect(firstCheck({ before, after: [plugin], pins: {} }).wrong).toHaveLength(1);
+    it('lets one that adds a folder wait, and is wrong when it came or asks for another thing', () => {
+        expect(check(withFolder, { pinAsks: [fileAsk(newKey)] })).toEqual({
+            ...none,
+            waits: [`${told} adds 1, asks for 1: ${newKey}`],
+        });
+        expect(check(withFolder, { version: '0.17.0' }).wrong).toEqual([
+            `${told} came without a yes to ${newKey}`,
+        ]);
+        expect(check(withFolder, {}).wrong).toEqual([`${told} adds 1, asks for 0`]);
+        expect(check(pin, { pinAsks: [fileAsk(newKey)] }).wrong).toEqual([
+            `${told} adds nothing, yet asks for 1`,
+        ]);
     });
 
-    it('is wrong for a plugin past a pin that did not move', () => {
-        const moved = { ...plugin, version: '0.10.2' };
-        expect(firstCheck({ before, after: [moved], pins: { one: '0.10.1' } }).wrong).toHaveLength(
-            1,
-        );
-        expect(firstCheck({ before, after: [plugin], pins: { one: '0.10.1' } })).toEqual(none);
+    it('is wrong past the pin, moved or not, or gone, or not on the list', () => {
+        expect(check(pin, { version: '0.18.0' }).wrong).toEqual([
+            'one went to 0.18.0, past 0.17.0, without its day',
+        ]);
+        expect(check({ ...pin, version: '0.10.1' }, { version: '0.10.2' }).wrong).toHaveLength(1);
+        expect(check({ ...pin, version: '0.10.1' }, {})).toEqual(none);
+        expect(firstCheck({ before: [old], after: [], pins: [pin] }).wrong).toHaveLength(1);
+        expect(firstCheck({ before: [old], after: [plugin], pins: [] }).wrong).toHaveLength(1);
     });
 
-    it("counts a zip newer than the pin that waits, and a pin that waits for the player's yes", () => {
-        const waiting = { version: '0.18.0', automatic: true };
-        const after = [{ ...plugin, version: '0.17.0', waiting }];
-        expect(firstCheck({ before, after, pins }).newerWaits).toEqual(['one 0.18.0']);
-        const saves = { key: 'files:old', label: 'the saves' };
-        const asking = (pinAsks: { key: string; label: string }[]) =>
-            firstCheck({ before, after: [{ ...plugin, pinAsks }], pins });
-        expect(asking([saves, { key: 'game:new', label: 'a new game' }])).toEqual({
-            ...none,
-            newAsks: [
-                'one 0.10.1 -> 0.17.0, is 0.10.1: asks a new game; and 1 files the version in use lists too',
-            ],
-        });
-        expect(asking([saves])).toEqual({
-            ...none,
-            oldFiles: [
-                'one 0.10.1 -> 0.17.0, is 0.10.1: asks only for 1 files the version in use lists too',
-            ],
-        });
+    it('a day on, expects only what installs by itself', () => {
         expect(
             dueAfterADay([
-                ...after,
+                { id: 'one', waiting: { version: '0.18.0', automatic: true } },
                 { id: 'two', waiting: { version: '1.0.0', automatic: false } },
+                { id: 'three', waiting: null },
             ]),
         ).toEqual([{ id: 'one', version: '0.18.0' }]);
     });

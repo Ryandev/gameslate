@@ -3,10 +3,10 @@
  * (docs/specs/windows.md, WINDOWS-29): installed by its Setup.exe into the folder every player gets,
  * started as the last page and the Start menu start it, quit from the tray, uninstalled.
  */
-/* global AbortSignal */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -68,21 +68,43 @@ export async function waitFor(what, check, budgetMs) {
     }
 }
 
-/** Asks Mabel as its own page on this computer does; throws on any answer but a 2xx. */
-export async function askMabel(route, body) {
-    const answer = await fetch(`http://127.0.0.1:${PORT}${route}`, {
-        signal: AbortSignal.timeout(REQUEST_MS),
-        ...(body === undefined
-            ? {}
-            : {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(body),
-              }),
+/** Asks Mabel as its own page on this computer does; throws on any answer but a 2xx. Each time over a
+ * connection of its own: one kept from before may be closing just as it is used, which Windows answers
+ * with a reset. */
+export function askMabel(route, body) {
+    const text = body === undefined ? undefined : JSON.stringify(body);
+    return new Promise((resolve, reject) => {
+        const request = http.request(
+            {
+                host: '127.0.0.1',
+                port: PORT,
+                path: route,
+                method: text === undefined ? 'GET' : 'POST',
+                headers: text === undefined ? {} : { 'Content-Type': 'application/json' },
+                timeout: REQUEST_MS,
+                agent: false,
+            },
+            answer => {
+                let said = '';
+                answer.setEncoding('utf8');
+                answer.on('data', chunk => (said += chunk));
+                answer.on('error', reject);
+                answer.on('end', () => {
+                    if (answer.statusCode >= 200 && answer.statusCode < 300)
+                        resolve(JSON.parse(said));
+                    else
+                        reject(
+                            new Error(
+                                `${route} answered ${answer.statusCode}: ${said.slice(0, 300)}`,
+                            ),
+                        );
+                });
+            },
+        );
+        request.on('timeout', () => request.destroy(new Error(`${route}: no answer`)));
+        request.on('error', reject);
+        request.end(text);
     });
-    const text = await answer.text();
-    if (!answer.ok) throw new Error(`${route} answered ${answer.status}: ${text.slice(0, 300)}`);
-    return JSON.parse(text);
 }
 
 /** `askMabel`, or null while Mabel is stopped, starting or swapping itself. */

@@ -240,16 +240,17 @@ never-readable list named only Linux places (the spike, 2026-12-16).
 
   Not seen by it: the release workflow's own signing, and what WINDOWS-29 doesn't see.
 
-- **WINDOWS-31** After that update nothing is pressed for the plugins. At the first check after the
-  start, a plugin whose version on the new Mabel's own list is newer, and that asks for nothing its
-  version in use doesn't list, is at that version, and no plugin is past its version on the list. So
-  that there is always one, 999.0.1 lists Dreamcast at 0.3.5, and 0.3.6 adds nothing to it. A check a
-  day later installs a newer version that waited; a runner can't wait a day, so Mabel is quit and the
-  times it saved are moved back 25 hours. A plugin that asks for something new stays until the yes is
-  given, as the page sends it, and is then at the version it was given for. The run warns which
-  plugins waited for a yes, and which part it couldn't see because nothing newer was out. Two changes of
-  #1434 aren't in Mabel yet: its own list at once, and no new ask for files the version in use lists.
-  Until each is, what it puts right is a warning; then it fails the run.
+- **WINDOWS-31** After that update nothing is pressed for the plugins. What each newer version on the
+  new Mabel's own list adds is read from the two manifests: a folder or file line, a download, a
+  program of its own. At the first check after the start, a plugin whose newer version adds none of
+  these is at that version, new games read inside an emulator and all; one that adds any waits, and
+  asks for just those; none is past its version on the list. So that there is always one that adds
+  nothing, 999.0.1 lists Dreamcast at 0.3.5. A check a day later installs a newer version that waited; a
+  runner can't wait a day, so Mabel is quit and the times it saved are moved back 25 hours. A plugin
+  that waits for a yes stays until it is given, as the page sends it, and is then at the version it was
+  given for. The run warns of a part it couldn't see because nothing newer was out. Three changes of
+  #1434 aren't in Mabel yet: its own list at once, no new ask for files the version in use lists, and
+  none for a game in an emulator. Until each is, what it puts right is a warning; then it fails the run.
 
 - **WINDOWS-32** What Setup does about updates, with the same kind of build. A plain first install has
   "Keep Mabel up to date" ticked and leaves no `updates-start-off`; started with nothing pressed,

@@ -8,39 +8,95 @@ import { isOlder } from './windows-path-judge.mjs';
 export const fileAskKey = ({ folder, pattern, folderNames }) =>
     `files:${JSON.stringify(folderNames === undefined ? [folder, pattern] : [folder, pattern, folderNames])}`;
 
+/* an ask for a game inside an emulator, as Mabel keys it: `memory:<game>:<build>#<name>@image:<sha1s>` */
+const isGameAsk = ({ key }) => /^memory:.*@image:/.test(key);
+
+/* the files one of a manifest's locations names: its list, or its types at the top and in each subfolder */
+function patternsOf({ files, extensions, subfolders = [] }) {
+    if (files) return files;
+    const names = extensions?.map(extension => `*${extension}`) ?? ['*'];
+    return ['', ...subfolders.map(subfolder => `${subfolder}/`)].flatMap(place =>
+        names.map(name => `${place}${name}`),
+    );
+}
+
+const filesOfLocation = location =>
+    patternsOf(location).flatMap(pattern =>
+        location.folders.map(folder =>
+            fileAskKey({
+                folder,
+                pattern,
+                folderNames: pattern.startsWith('*/') ? 'wide' : undefined,
+            }),
+        ),
+    );
+
+const downloadsOf = ({ downloads = [] }) =>
+    downloads.map(({ url, sha256 }) => `download:${url}#${sha256}`);
+
+const programsOf = ({ id: game, builds = [] }) =>
+    builds
+        .filter(({ kind }) => kind !== 'image')
+        .map(({ id, name, gameCodeSha1 }) => `program:${game}:${id}:${name}:${gameCodeSha1 ?? ''}`);
+
+/** What a player says yes to, read from a manifest itself and not through Mabel's own code, which is
+ * what is being judged. */
+export function consentsIn({ games, assets }) {
+    const files = assets ? games.flatMap(({ inputs = [] }) => inputs.flatMap(filesOfLocation)) : [];
+    return new Set([...files, ...games.flatMap(downloadsOf), ...games.flatMap(programsOf)]);
+}
+
+/** The folder and file lines, downloads and programs a newer version adds: with any, it waits for the
+ * player's yes, and with none it installs by itself, new games in an emulator and all (the maintainer,
+ * 2027-01-01, #1434). */
+export function addedConsents(older, newer) {
+    const had = consentsIn(older);
+    return [...consentsIn(newer)].filter(consent => !had.has(consent));
+}
+
 /**
- * What the first check after the update should have done: a plugin whose pin in this Mabel's own list
- * is newer, and asks for nothing new, is at that pin, and no plugin is past it. `before` and `after`
- * are the plugins as Mabel lists them, `reads` the keys of the files the version in use lists, `pins` the list's versions by id.
+ * What the plugins did at the first check after the update. `before` are the plugins' manifests on the
+ * list of the Mabel before, `pins` those on the new Mabel's own, `after` the plugins as Mabel lists
+ * them, `reads` the keys of the files the version in use lists. What holds back an update that should
+ * have installed, or asks for more than it adds, is told by its cause; `wrong` is any other fault.
  */
 export function firstCheck({ before, after, pins }) {
-    const found = { arrived: [], stayed: [], wrong: [], newAsks: [], oldFiles: [], newerWaits: [] };
-    for (const held of before) {
-        const pin = pins[held.id];
-        const now = after.find(plugin => plugin.id === held.id);
-        if (!now || !pin) {
-            found.wrong.push(`${held.id} is gone, or this Mabel's list doesn't hold it`);
+    const found = { arrived: [], waits: [], oldFiles: [], newGames: [], listLate: [], wrong: [] };
+    for (const old of before) {
+        const pin = pins.find(plugin => plugin.id === old.id);
+        const now = after.find(plugin => plugin.id === old.id);
+        if (!pin || !now) {
+            found.wrong.push(`${old.id} is gone, or this Mabel's list doesn't hold it`);
             continue;
         }
-        const highest = isOlder(held.version, pin) ? pin : held.version;
+        const highest = isOlder(old.version, pin.version) ? pin.version : old.version;
         if (isOlder(highest, now.version))
-            found.wrong.push(`${held.id} went to ${now.version}, past ${highest}, without its day`);
-        if (now.waiting && isOlder(pin, now.waiting.version))
-            found.newerWaits.push(`${held.id} ${now.waiting.version}`);
-        if (highest === held.version) continue;
-        const told = `${held.id} ${held.version} -> ${pin}, is ${now.version}`;
-        const fresh = now.pinAsks.filter(ask => !now.reads.includes(ask.key));
-        const old = now.pinAsks.length - fresh.length;
-        if (fresh.length > 0)
-            found.newAsks.push(
-                `${told}: asks ${fresh.map(ask => ask.label).join('; ')}; and ${old} files the version in use lists too`,
-            );
-        else if (old > 0)
-            found.oldFiles.push(`${told}: asks only for ${old} files the version in use lists too`);
-        else if (now.version === pin) found.arrived.push(told);
-        else found.stayed.push(told);
+            found.wrong.push(`${old.id} went to ${now.version}, past ${highest}, without its day`);
+        if (highest !== old.version) judgeUpdate({ old, pin, now }, found);
     }
     return found;
+}
+
+function judgeUpdate({ old, pin, now }, found) {
+    const adds = addedConsents(old, pin);
+    const told = `${old.id} ${old.version} -> ${pin.version}`;
+    if (now.version === pin.version) {
+        if (adds.length > 0) found.wrong.push(`${told} came without a yes to ${adds.join('; ')}`);
+        else found.arrived.push(told);
+        return;
+    }
+    const games = now.pinAsks.filter(isGameAsk);
+    const oldFiles = now.pinAsks.filter(({ key }) => now.reads.includes(key));
+    const others = now.pinAsks.length - games.length - oldFiles.length;
+    if (games.length > 0) found.newGames.push(`${told}: asks for ${games.length} new games`);
+    if (oldFiles.length > 0)
+        found.oldFiles.push(`${told}: asks for ${oldFiles.length} files the version in use lists`);
+    if (adds.length > 0) {
+        found.waits.push(`${told} adds ${adds.length}, asks for ${others}: ${adds.join('; ')}`);
+        if (others !== adds.length)
+            found.wrong.push(`${told} adds ${adds.length}, asks for ${others}`);
+    } else if (others > 0) found.wrong.push(`${told} adds nothing, yet asks for ${others}`);
+    else if (now.pinAsks.length === 0) found.listLate.push(told);
 }
 
 /** The plugins that must have moved once a check a day on named the same zip again. */
