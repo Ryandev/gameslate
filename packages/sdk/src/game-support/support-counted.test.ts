@@ -44,6 +44,33 @@ describe('markForShare', () => {
     });
 });
 
+describe('missions.collectibles counts a list that can be opened (ITEMS-104)', () => {
+    const list = (id: string, counter?: string) => ({
+        id,
+        title: id,
+        noun: id,
+        entries: [{ id: 'a', name: 'A' }],
+        ...(counter ? { counter } : {}),
+    });
+    const drawnCounter = { id: 'n', label: 'N' };
+    const layout = { kind: 'counters' as const, id: 'p', title: 'P', counters: ['n'] };
+
+    it('ITEMS-104: a game whose only list nobody can open counts none, and one that opens counts', () => {
+        const unreachable = count({
+            collectibles: [list('shards')],
+            counters: [drawnCounter],
+            inventoryLayouts: [layout],
+        });
+        expect(unreachable['missions.collectibles']).toBe('no');
+        const reachable = count({
+            collectibles: [list('shards', 'n')],
+            counters: [drawnCounter],
+            inventoryLayouts: [layout],
+        });
+        expect(reachable['missions.collectibles']).toBe('yes');
+    });
+});
+
 describe('countedMarks: what a pack alone settles', () => {
     it('SUPPORT-38: reads the pack only, giving the six ids compared today', () => {
         const marks = countedMarks({
