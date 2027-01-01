@@ -32,7 +32,7 @@
   maintainer approved, 2026-12-09: "section titles on the gold, items on dark panels"; found by
   the review of Missions)_
 - **MISSIONS-12** A game with no written guide (the N64 games) shows its place's objectives card
-  on Missions; when the place has none, the card says so in words on a dark plate, never as pale
+  on Missions; when the place has none and nothing else stands on the page (MISSIONS-74), the card says so in words on a dark plate, never as pale
   text on the gold. _(the UI checklist, 2026-12-09; found in the N64 skin screenshots,
   2026-12-10)_
 - **MISSIONS-13** The objectives card doesn't repeat the name the page's heading gives: with
@@ -197,7 +197,7 @@
   entries, and "Hide completed main quests" (or "Hide finished chapters") those of a Main Quests
   one. An entry with more to get (`partial`), missed or open stays, and a timeline left with no
   entry is not drawn (its heading with it), including one that had none to start with, whenever
-  its tab's "hide" option is on. _(#272 item 3)_
+  its tab's "hide" option is on. An entry with no `status` (MISSIONS-77) is never hidden by it. _(#272 item 3)_
 - **MISSIONS-36** A walkthrough chapter can say `optional: true` (an errand a player may leave).
   The next step (MISSIONS-03) is, in this order: (a) the first step to do in a chapter not yet
   behind the player that is not optional; (b) the untracked step after the furthest one done, in a
@@ -251,8 +251,8 @@
 - **MISSIONS-42** The walkthrough's next step is a big picture card. Behind its words sits the
   piece of the step's place's own map (the Render picture) around the step's pin; in front, at the
   right, who or what the step is about (MISSIONS-44); with nobody to show, a gold ring marks the
-  spot; a step with no pin but a known place gets that place's whole map, no ring. A dark fade
-  under the words keeps them readable. On a phone the picture is on top and
+  spot; a step with no pin but a known place gets that place's whole map, no ring (MISSIONS-75). A
+  dark fade under the words keeps them readable, where the picture is under them (MISSIONS-76). On a phone the picture is on top and
   the words under it. However long the directions, "Next" keeps the space above it that the last
   line has below: the card grows. _(the maintainer, 2026-12-26, #731: Missions is "a bit of a slab of text";
   sketched and approved: "looks good, I'm happy with that")_
@@ -416,4 +416,33 @@
   played (or a `{ ref }` to one of the catalogue's) held from the start. It throws when a step still
   waits for a story at the end, when no step is there at all, and on a variant the catalogue
   doesn't declare: a test that never played a step would pass. With no `variants` declared the pack
-  check still allows any name, but the story may name only a variant some `when` of the walkthrough does. _(#1129)_
+  check still allows any name, but the story may name only a variant some `when` of the walkthrough does.
+  Beside it, `unseenRows(catalogue, story?)` (TEMPLATE-21) plays every item and every mission and Ref entry done and names the
+  Missions and Ref rows that still read "Not seen yet" at the strictest level. _(#1129)_
+- **MISSIONS-73** A step with no pin (or whose pin isn't on the map) takes, for its place's picture,
+  the first of the place's built floors the Map draws at the player's level and state: a floor its
+  `revealWhen` withholds (SPOILERS-36) is passed over, as the Map's floor list passes it over. With no such floor the step has
+  no picture of its place (SPOILERS-85's stand-in on a card and a trail stop, nothing on the Next card).
+  A floor whose cells are all held back is SPOILERS-85's own cut and is not chosen between here. _(2026-12-31, #1170)_
+- **MISSIONS-74** Narrows MISSIONS-13: on Main Quests an area with no objectives draws no objectives card when other sections
+  (main missions or a main timeline) stand on the page; with nothing else on the page the card stays and says "No objectives
+  here yet". _(#1282, 2026-12-31: Pikmin 2 opened Missions on an empty box above eight sections)_
+- **MISSIONS-75** A step's picture with no spot (before Show how, or a step with no pin) shows all of its place that is
+  drawn for this player, as large as fits and with a little air, never the middle of the floor's picture: that is often
+  margin, or rooms not found yet, and looked like an empty dark card. On a floor that holds rooms back the size and place
+  of the picture come from the rooms the Map draws now, and nothing else, so it tells no more than the Map; a floor that
+  holds nothing back is fitted to all its drawing holds. The floor's own size has no part in it: a room not found, added
+  to a floor, leaves the picture as it was. While the floor's drawing is read the picture's box waits empty; one that can't
+  be read, or holds nothing to measure, leaves the whole floor's picture inside the box, where nothing is held back. With
+  none of the rooms drawn, or found rooms that can't be measured, it is SPOILERS-85's stand-in, as before.
+  _(2026-12-31: Metroid Prime's Next card was black at the frigate's start, its first room being a tenth of the picture)_
+- **MISSIONS-76** On a wide screen that picture stands at the card's right, clear of the words, and has no shade over it; on
+  a phone it stands above them, shaded only at its foot. _(2026-12-31: on an iPad a whole place lay under the shade that
+  keeps the words readable, and couldn't be made out)_
+- **MISSIONS-77** A timeline entry (`ui.timelines`) may leave out `status`: a list of values only, such as a game's own
+  best results, has none that is true. It is drawn plain: no pill, not dimmed, and neither "Hide completed side quests" nor
+  "Hide completed main quests" hides it; it keeps its Ask Guide button and its Show on map, and
+  with no question has no empty space at its right. An entry with a status is drawn as before. An older core refuses a view with an entry that has none, so a plugin using it requires the sdk that adds
+  it (the lead names it when it is published). On a phone a timeline's heading of two words keeps to one line, and a
+  sentence beside it goes under it when they don't fit; a heading too long for the page breaks
+  inside its box. _(#1373, Pikmin 2's High Scores)_

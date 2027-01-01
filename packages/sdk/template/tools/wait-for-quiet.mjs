@@ -205,13 +205,18 @@ export async function waitForQuiet(self, { maxLoad, timeoutMs }, deps) {
     let said = '';
     let saidAt = -Infinity;
     for (;;) {
+        deps.guardParent?.();
         const others = liveOthers(deps, self.pid);
         const reasons = busyReasons({ load: deps.loadAverage(), others, maxLoad });
         if (reasons.length === 0) {
             const claim = { ...self, startedAt: deps.wallClock() };
             deps.markers.write(claim);
             const ahead = liveOthers(deps, self.pid).filter(m => claimedBefore(m, claim));
-            if (ahead.length === 0) return;
+            if (ahead.length === 0) {
+                /* the last look before the command starts */
+                deps.guardParent?.();
+                return;
+            }
             deps.markers.remove(self.pid);
             reasons.push(...ahead.map(describeMarker));
         }
@@ -228,6 +233,19 @@ export async function waitForQuiet(self, { maxLoad, timeoutMs }, deps) {
         }
         await deps.sleep(Math.min(POLL_MS, timeoutMs - waited));
     }
+}
+
+/**
+ * Throws once the process that started us has gone: a stopped check's waiter would otherwise
+ * run a whole check nobody reads (#1207, COMMIT-04). `parentPid` is the one at our start.
+ */
+export function parentGuard(parentPid, currentPpid = () => process.ppid, exists = pidExists) {
+    return () => {
+        if (currentPpid() !== parentPid || !exists(parentPid))
+            throw new Error(
+                `wait-for-quiet: the process that started it (pid ${parentPid}) has gone; not starting the command`,
+            );
+    };
 }
 
 /** Whether a holder above us (HOLDER_ENV) is still running: then we neither wait nor hold. */
@@ -252,7 +270,7 @@ export function parseArgs(argv) {
         const arg = argv[i];
         if (arg === '--') {
             const rest = argv.slice(i + 1);
-            opts.wait = !rest.includes(NO_WAIT);
+            if (rest.includes(NO_WAIT)) opts.wait = false;
             opts.command = rest.filter(a => a !== NO_WAIT);
             break;
         }
@@ -341,6 +359,7 @@ async function main(argv) {
                 markers,
                 isLive,
                 log: line => console.error(line),
+                guardParent: parentGuard(process.ppid),
             },
         );
     if (!opts.command.length) return;

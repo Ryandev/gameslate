@@ -1,14 +1,77 @@
 {
-  "release": "v2.4.2",
+  "release": "v2.6.0",
   "plugins": [
+    {
+      "id": "blasphemous",
+      "repo": "mabelguide/mabelguide-blasphemous",
+      "version": "0.4.1",
+      "games": [
+        {
+          "gameId": "blasphemous",
+          "title": "Blasphemous",
+          "source": "readme",
+          "builds": [
+            {
+              "id": "c25a070b81b5c2cfe297457cf768cd9f8ee1862e",
+              "label": "Steam, native Linux",
+              "verification": "unit_only"
+            },
+            {
+              "id": "8ef8e2a93af6344fabadd29405218f32",
+              "label": "Steam, Windows, through Proton on Linux",
+              "verification": "unit_only"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.routes",
+              "map.notes",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.side",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "ref.controls",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "items.carried": ""
+            },
+            "no": ["map.tilt3d", "items.equipment", "missions.timeline", "chat.hints"],
+            "na": []
+          },
+          "path": "plugin/blasphemous/README.md"
+        }
+      ]
+    },
     {
       "id": "dreamcast",
       "repo": "mabelguide/mabelguide-dreamcast",
-      "version": "0.2.4",
+      "version": "0.3.6",
       "games": [
         {
           "gameId": "sonic-adventure",
           "title": "Sonic Adventure",
+          "source": "readme",
           "builds": [
             {
               "id": "MK-51000.V1.005",
@@ -16,6 +79,48 @@
               "verification": "shared_save"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.side",
+              "missions.collectibles",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "items.carried": ""
+            },
+            "no": [
+              "map.tilt3d",
+              "map.rotate",
+              "map.people",
+              "map.routes",
+              "map.notes",
+              "items.equipment",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/sonic-adventure/README.md"
         }
       ]
@@ -23,11 +128,443 @@
     {
       "id": "gamecube",
       "repo": "mabelguide/mabelguide-gamecube",
-      "version": "0.8.23",
+      "version": "0.10.1",
       "games": [
+        {
+          "gameId": "metroid-prime",
+          "title": "Metroid Prime",
+          "source": "record",
+          "builds": [
+            {
+              "id": "GM8E01.00",
+              "label": "US disc, first revision (GM8E01)",
+              "verification": "shared_save"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.tilt3d",
+              "map.rotate",
+              "map.floors",
+              "map.wholeMap",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.items",
+              "map.exits",
+              "map.clearsFound",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals"
+            ],
+            "partial": {
+              "map.floorNames": "The levels are numbered, as the game gives them no names.",
+              "map.fogOfWar": "A room is grey until the game's own map shows it; the tilted map leaves it out.",
+              "map.secretAreasHidden": "A room the game's map doesn't show yet is grey, so its shape shows.",
+              "map.pointsOfInterest": "Save and Missile Stations, but not the Map Stations.",
+              "map.nextMarked": "Once the game's own hint for the place is due; not seen in play.",
+              "items.whereToFind": "Tanks, expansions and artifacts say their room; the upgrades don't yet.",
+              "missions.walkthrough": "Tested on made-up memory: no shared save from the middle of the story was found.",
+              "missions.side": "The artifacts, two Energy Tanks, the Charge Beam and any upgrade gone past, not every secret.",
+              "missions.requirements": "A step names the upgrades its place takes, but not every fight.",
+              "missions.collectibles": "Tanks, expansions, artifacts and rooms are listed on the Items tab.",
+              "missions.showOnMap": "Once the game's own map shows the room.",
+              "chat.knowsYourGame": "It is told the world, energy, missiles, what was found and the next step."
+            },
+            "no": [
+              "map.hybrid",
+              "map.heightShading",
+              "map.floorsBelow",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.stairLinks",
+              "map.routes",
+              "items.gamePictures",
+              "items.details",
+              "items.showOnMap",
+              "missions.main",
+              "missions.optionalBosses",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.onScreen",
+              "ref.howToPlay",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemies",
+              "ref.enemyPictures",
+              "ref.enemyWeaknesses",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "ref.fillsInAsYouPlay",
+              "chat.suggestions",
+              "chat.hints"
+            ],
+            "na": ["map.rivals", "items.level", "missions.timeline"]
+          },
+          "path": "plugin/metroid-prime/README.md"
+        },
+        {
+          "gameId": "metroid-prime-2",
+          "title": "Metroid Prime 2: Echoes",
+          "source": "record",
+          "builds": [
+            {
+              "id": "G2ME01.00",
+              "label": "US disc, first revision (G2ME01); may stay black as it starts: start it again",
+              "verification": "unit_only"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.tilt3d",
+              "map.rotate",
+              "map.floors",
+              "map.wholeMap",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.items",
+              "map.exits",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals"
+            ],
+            "partial": {
+              "map.floorNames": "Aether and Dark Aether by name; the levels within them are numbered, as the game gives them no names.",
+              "map.fogOfWar": "A room is grey until the game's own map shows it; the tilted map leaves it out.",
+              "map.secretAreasHidden": "A room the game's map doesn't show yet is grey, so its shape shows.",
+              "map.pointsOfInterest": "Save and Ammo Stations, but not the Map Stations.",
+              "map.clearsFound": "By the game’s own record: all taken on a finished save, none in a new game. No pickup was watched being taken.",
+              "map.nextMarked": "Once the game’s own hint for the place is due; not seen in play.",
+              "items.whereToFind": "Tanks, expansions and keys say their room; the upgrades don’t yet.",
+              "missions.walkthrough": "Tested on made-up memory; not seen in play.",
+              "missions.side": "What she went past, not every secret.",
+              "missions.requirements": "A step names the upgrades its place takes, but not every fight.",
+              "missions.collectibles": "Tanks, expansions, keys and rooms are listed on the Items tab.",
+              "missions.showOnMap": "Once the game's own map shows the room.",
+              "chat.knowsYourGame": "It is told the world, energy, missiles, what was found and the next step."
+            },
+            "no": [
+              "map.hybrid",
+              "map.heightShading",
+              "map.floorsBelow",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.stairLinks",
+              "map.routes",
+              "items.gamePictures",
+              "items.details",
+              "items.showOnMap",
+              "missions.main",
+              "missions.optionalBosses",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.onScreen",
+              "ref.howToPlay",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemies",
+              "ref.enemyPictures",
+              "ref.enemyWeaknesses",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "ref.fillsInAsYouPlay",
+              "chat.suggestions",
+              "chat.hints"
+            ],
+            "na": ["map.rivals", "items.level", "missions.timeline"]
+          },
+          "path": "plugin/metroid-prime-2/README.md"
+        },
+        {
+          "gameId": "paper-mario-ttyd",
+          "title": "Paper Mario: The Thousand-Year Door",
+          "source": "record",
+          "builds": [
+            {
+              "id": "G8ME01.00",
+              "label": "US disc, first revision (G8ME01)",
+              "verification": "shared_save"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.hybrid",
+              "map.rotate",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.notes",
+              "items.vitals",
+              "items.level",
+              "items.gamePictures",
+              "items.details",
+              "missions.side",
+              "missions.collectibles",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.howToPlay",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemies",
+              "ref.enemyWeaknesses",
+              "ref.fillsInAsYouPlay"
+            ],
+            "partial": {
+              "map.everyArea": "Every room of the story and the side ways, 239 of them. Four places Bowser is only seen in have no map.",
+              "map.secretAreasHidden": "A room's name and pins wait until you have been there, but its outline shows.",
+              "map.items": "What lies in a room, a block or a chest. Not what people or furniture give, nor what a job alone puts there.",
+              "map.clearsFound": "Each pin follows the save's own flag for it. One Star Piece was seen ticking as it was picked up; the other kinds not.",
+              "map.nextMarked": "Seen for three steps in the running game; the rest are still to be checked in play.",
+              "items.carried": "Right on the game's own page for one save. Key items were never compared.",
+              "items.equipment": "The first page of badges, worn and not, was right for one save. The rest were never compared.",
+              "items.counts": "All of them match the game's own page for two saves. Only a Star Piece was seen going up.",
+              "items.whereToFind": "Badges, Star Pieces, Shine Sprites and dishes say where. Things to use do not.",
+              "missions.walkthrough": "The whole story, in 218 steps. Three were seen in the running game; most are still to be.",
+              "missions.requirements": "A step names the partner or trick it needs, but not every one.",
+              "missions.showOnMap": "A step leads to its room; only some have a spot of their own there.",
+              "chat.knowsYourGame": "It is told the room, health, Flower Points, coins and the next step, but not every flag."
+            },
+            "no": [
+              "map.tilt3d",
+              "map.heightShading",
+              "map.floors",
+              "map.floorNames",
+              "map.floorsBelow",
+              "map.wholeMap",
+              "map.fogOfWar",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.stairLinks",
+              "map.routes",
+              "items.showOnMap",
+              "missions.main",
+              "missions.optionalBosses",
+              "ref.onScreen",
+              "ref.enemyPictures",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.suggestions",
+              "chat.hints"
+            ],
+            "na": ["map.rivals", "missions.timeline"]
+          },
+          "path": "plugin/paper-mario-ttyd/README.md"
+        },
+        {
+          "gameId": "resident-evil-4",
+          "title": "Resident Evil 4",
+          "source": "record",
+          "builds": [
+            {
+              "id": "G4BE08.00",
+              "label": "US disc 1 (G4BE08)",
+              "verification": "unit_only"
+            },
+            {
+              "id": "G4BE08.00.d2",
+              "label": "US disc 2 (G4BE08)",
+              "verification": "unit_only"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.hybrid",
+              "map.tilt3d",
+              "map.rotate",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "items.details",
+              "missions.side",
+              "missions.collectibles",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.howToPlay",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemies",
+              "ref.enemyWeaknesses",
+              "ref.fillsInAsYouPlay"
+            ],
+            "partial": {
+              "map.floorNames": "The game gives its floors no names: they are Upper level, Lower level or numbered.",
+              "map.wholeMap": "Each room is a map of its own, as the game loads them; there is none of the whole village or castle.",
+              "map.everyArea": "All of the main story but the lorry tunnel, which has no ground of its own. Not the side games.",
+              "map.secretAreasHidden": "A room's name and pins wait until you have been there, but its outline shows.",
+              "map.items": "What lies in a room, but not what crates and enemies drop or a scene hands you.",
+              "map.nextMarked": "Seen moving on twice in the running game; most steps are still to be checked in play.",
+              "items.whereToFind": "Treasures, medallions and keys say where they are; guns say where they are sold or found.",
+              "items.showOnMap": "The treasures and the medallions lead to their pins; keys and guns do not.",
+              "missions.walkthrough": "Every chapter from start to end. Two steps were seen in the running game, the rest rests on shared saves of the end.",
+              "missions.requirements": "Steps name the keys they take, but not what a fight wants.",
+              "missions.showOnMap": "Most steps and side quests have a spot on the Map; still to be checked in play.",
+              "chat.knowsYourGame": "It is told the room, health, money and the next step, but not every gun and round.",
+              "chat.suggestions": "Two: what to sell, and how to save bullets."
+            },
+            "no": [
+              "map.heightShading",
+              "map.floorsBelow",
+              "map.fogOfWar",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.stairLinks",
+              "map.routes",
+              "missions.main",
+              "missions.optionalBosses",
+              "ref.onScreen",
+              "ref.enemyPictures",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": ["map.rivals", "items.level", "missions.timeline"]
+          },
+          "path": "plugin/resident-evil-4/README.md"
+        },
+        {
+          "gameId": "super-mario-sunshine",
+          "title": "Super Mario Sunshine",
+          "source": "record",
+          "builds": [
+            {
+              "id": "GMSE01.00",
+              "label": "US disc, first revision (GMSE01)",
+              "verification": "unit_only"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.hybrid",
+              "map.tilt3d",
+              "map.rotate",
+              "map.floors",
+              "map.floorNames",
+              "map.wholeMap",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.gamePictures",
+              "items.details",
+              "items.whereToFind",
+              "missions.side",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.howToPlay",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemies",
+              "ref.enemyWeaknesses",
+              "ref.fillsInAsYouPlay"
+            ],
+            "partial": {
+              "map.render": "Each place as its last episode leaves it, by day, without slime. The underground passages have an outline alone.",
+              "map.secretAreasHidden": "A place's name and pins wait until you have been there, but its outline shows.",
+              "map.items": "What the disc places. A Shine Sprite that a fight, a race or 100 coins brings out has no pin.",
+              "map.clearsFound": "Each pin follows the save's own flag for it, right on shared saves; one ticking as it is picked up is not seen in play.",
+              "map.nextMarked": "Seen for one step in the running game; the rest are still to be checked in play.",
+              "items.counts": "Shine Sprites, blue coins and lives match the game's own screen on two shared saves; none was picked up in the runs.",
+              "items.vitals": "Water was watched going down in the running game. Health was read full; losing it is not seen in play.",
+              "missions.walkthrough": "To the end of the story, 51 Shine Sprites. One step was seen in the running game; most are still to be.",
+              "missions.requirements": "An episode names the nozzle it needs, but not every trick.",
+              "missions.showOnMap": "Steps with a spot on the disc lead to it; a Shine Sprite that something brings out has none.",
+              "chat.knowsYourGame": "It is told the place, the episode, health, lives, what was found and the next step, but not every flag."
+            },
+            "no": [
+              "map.heightShading",
+              "map.floorsBelow",
+              "map.fogOfWar",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.stairLinks",
+              "map.routes",
+              "items.showOnMap",
+              "missions.main",
+              "missions.optionalBosses",
+              "missions.collectibles",
+              "ref.onScreen",
+              "ref.enemyPictures",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.suggestions",
+              "chat.hints"
+            ],
+            "na": ["map.rivals", "items.level", "missions.timeline"]
+          },
+          "path": "plugin/super-mario-sunshine/README.md"
+        },
         {
           "gameId": "wind-waker",
           "title": "The Legend of Zelda: The Wind Waker",
+          "source": "record",
           "builds": [
             {
               "id": "GZLE01.00",
@@ -35,25 +572,283 @@
               "verification": "shared_save"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.hybrid",
+              "map.tilt3d",
+              "map.rotate",
+              "map.heightShading",
+              "map.floors",
+              "map.floorNames",
+              "map.wholeMap",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.enemies",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "items.details",
+              "items.whereToFind",
+              "missions.main",
+              "missions.side",
+              "missions.collectibles",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.howToPlay",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemies",
+              "ref.enemyWeaknesses",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "ref.fillsInAsYouPlay",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "map.render": "Painted rooms, but not the few the game lights in a way the disc doesn't hold.",
+              "map.floorsBelow": "Built with the maps, still to be looked at in each dungeon.",
+              "map.secretAreasHidden": "An island's name and pins wait until you have been there, but its outline shows.",
+              "map.enemyPictures": "Most have a picture, but 18 kinds keep a plain marker.",
+              "map.enemyHealthBars": "Read from the running game, but still to be watched falling in a fight.",
+              "map.enemyTips": "Written for every enemy and tested, still to be seen beside a live one.",
+              "map.bosses": "Marked while the fight is on, still to be checked in play.",
+              "map.bossTips": "Written for every boss and tested, still to be seen beside a live one.",
+              "map.nextMarked": "Every step of the story has a spot on the Map, still to be checked in play.",
+              "missions.walkthrough": "17 chapters and 71 steps from start to end, still to be checked in play.",
+              "missions.requirements": "Quests and the steps for the Triforce Charts list the items they take. The story's other steps do not.",
+              "missions.showOnMap": "Every quest has it; the side quests' spots are still to be checked on maps built from the disc.",
+              "ref.enemyPictures": "Every enemy but the Beamos has one; those of the newly listed are still to be looked at.",
+              "chat.hints": "There are 16 hints, each in three steps, still to be checked in play."
+            },
+            "no": [
+              "map.fogOfWar",
+              "map.stairLinks",
+              "map.routes",
+              "items.showOnMap",
+              "ref.onScreen"
+            ],
+            "na": ["map.rivals", "items.level", "missions.optionalBosses", "missions.timeline"]
+          },
           "path": "plugin/wind-waker/README.md"
+        }
+      ]
+    },
+    {
+      "id": "hollow-knight",
+      "repo": "mabelguide/mabelguide-hollow-knight",
+      "version": "0.1.1",
+      "games": [
+        {
+          "gameId": "hollow-knight",
+          "title": "Hollow Knight",
+          "displayName": "Hollow Knight",
+          "source": "record",
+          "builds": [
+            {
+              "id": "2e9b195c70bf994e93965d18e2dd90bc",
+              "label": "Steam, Windows 1.5.12620",
+              "verification": "unit_only"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.wholeMap",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.fogOfWar",
+              "map.secretAreasHidden",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.nextMarked",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.walkthrough",
+              "missions.side",
+              "missions.showOnMap"
+            ],
+            "partial": {},
+            "no": [
+              "map.render",
+              "map.hybrid",
+              "map.tilt3d",
+              "map.rotate",
+              "map.heightShading",
+              "map.floors",
+              "map.floorNames",
+              "map.floorsBelow",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.rivals",
+              "map.items",
+              "map.stairLinks",
+              "map.routes",
+              "items.level",
+              "items.details",
+              "items.whereToFind",
+              "items.showOnMap",
+              "missions.optionalBosses",
+              "missions.requirements",
+              "missions.collectibles",
+              "missions.timeline",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.onScreen",
+              "ref.howToPlay",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemies",
+              "ref.enemyPictures",
+              "ref.enemyWeaknesses",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "ref.fillsInAsYouPlay",
+              "chat.knowsYourGame",
+              "chat.suggestions",
+              "chat.hints"
+            ],
+            "na": []
+          },
+          "path": "plugin/README.md"
         }
       ]
     },
     {
       "id": "idtech1",
       "repo": "mabelguide/mabelguide-idtech1",
-      "version": "0.8.8",
+      "version": "0.11.2",
       "games": [
         {
           "gameId": "doom",
           "title": "Doom (idTech 1)",
+          "source": "record",
           "builds": [
             {
+              "id": "dcd412d2aaff34498f5af3070a5de2a5e0bea520",
+              "label": "dsda-doom 0.30.1, the project's Linux download (AppImage)",
+              "verification": "attract_only"
+            },
+            {
+              "id": "7cfc07a44f9ad7a4c9f31425e9877c716078e6a7",
+              "label": "dsda-doom 0.30.2, the project's Linux download (AppImage)",
+              "verification": "attract_only"
+            },
+            {
               "id": "4c82b6ce72a4173179c49c6b13538376fe92e3e4",
-              "label": "dsda-doom 0.30.1 (Linux x64)",
+              "label": "dsda-doom 0.30.1, our own Linux x64 build",
               "verification": "live_played"
+            },
+            {
+              "id": "d7571049a9455d37f275caf452832f9fee9fc7d7802128c2beffe7d9011eb2ce",
+              "label": "Chocolate Doom (WebAssembly, the demo page's engine)",
+              "verification": "attract_only"
             }
           ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.hybrid",
+              "map.tilt3d",
+              "map.rotate",
+              "map.heightShading",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.rivals",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "items.details",
+              "items.showOnMap",
+              "missions.main",
+              "missions.requirements",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.onScreen",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.enemyPictures",
+              "ref.enemyWeaknesses",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "map.secretAreasHidden": "What the game's own map never draws is left out, but secret rooms are shown and marked from the start.",
+              "map.enemies": "Every monster is shown live except Lost Souls and the last boss of Doom II.",
+              "map.bosses": "The Cyberdemon, Spider Mastermind and Barons of Hell are marked, but not the last boss of Doom II.",
+              "map.bossTips": "The Cyberdemon, Spider Mastermind and Barons of Hell have a tip, but not the last boss of Doom II.",
+              "map.routes": "A route reaches any pin in the level, but takes every switch as already pressed and every door as opened.",
+              "items.whereToFind": "A weapon or key in this level can be shown on its map, but nothing says which other levels have one.",
+              "missions.walkthrough": "Each level lists its keys in order, its exit and its secrets, but not the steps between them.",
+              "ref.controls": "Only the keys that every version shares are given, not those for moving and turning.",
+              "ref.enemyFilters": "Monsters can be narrowed to bosses, but not to the level you are in.",
+              "ref.backstory": "It tells how the first Doom begins, but not how Doom II, Final Doom or the add-ons do."
+            },
+            "no": [
+              "map.fogOfWar",
+              "map.nextMarked",
+              "ref.storySoFar",
+              "ref.fillsInAsYouPlay",
+              "chat.hints"
+            ],
+            "na": [
+              "map.floors",
+              "map.floorNames",
+              "map.floorsBelow",
+              "map.wholeMap",
+              "map.people",
+              "map.stairLinks",
+              "items.level",
+              "missions.side",
+              "missions.optionalBosses",
+              "missions.collectibles",
+              "ref.controllerPicture",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.people"
+            ]
+          },
           "path": "src/README.md"
         }
       ]
@@ -61,11 +856,12 @@
     {
       "id": "n64",
       "repo": "mabelguide/mabelguide-n64",
-      "version": "0.159.8",
+      "version": "0.159.34",
       "games": [
         {
           "gameId": "banjo-kazooie",
           "title": "Banjo-Kazooie",
+          "source": "readme",
           "builds": [
             {
               "id": "NBKE.0",
@@ -73,11 +869,53 @@
               "verification": "live_route"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "items.carried",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.side",
+              "missions.collectibles",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.floors",
+              "map.clearsFound",
+              "map.routes",
+              "map.notes",
+              "items.equipment",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/banjo-kazooie/README.md"
         },
         {
           "gameId": "body-harvest",
           "title": "Body Harvest",
+          "source": "readme",
           "builds": [
             {
               "id": "NBHE.0",
@@ -85,11 +923,54 @@
               "verification": "tas_verified"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.people",
+              "map.pointsOfInterest",
+              "items.counts",
+              "items.vitals",
+              "missions.main",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "items.carried": ""
+            },
+            "no": [
+              "map.tilt3d",
+              "map.rotate",
+              "map.floors",
+              "map.items",
+              "map.exits",
+              "map.clearsFound",
+              "map.routes",
+              "map.notes",
+              "items.equipment",
+              "items.gamePictures",
+              "missions.side",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/body-harvest/README.md"
         },
         {
           "gameId": "bomberman-hero",
           "title": "Bomberman Hero",
+          "source": "readme",
           "builds": [
             {
               "id": "NBDE.0",
@@ -97,11 +978,53 @@
               "verification": "tas_verified"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.items",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "items.counts",
+              "items.vitals",
+              "missions.main",
+              "missions.collectibles",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.rotate",
+              "map.floors",
+              "map.people",
+              "map.exits",
+              "map.routes",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.gamePictures",
+              "missions.side",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/bomberman-hero/README.md"
         },
         {
           "gameId": "castlevania-legacy-of-darkness",
           "title": "Castlevania: Legacy of Darkness",
+          "source": "readme",
           "builds": [
             {
               "id": "ND4E.0",
@@ -109,11 +1032,54 @@
               "verification": "tas_verified"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.items",
+              "map.exits",
+              "map.clearsFound",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "ref.howToPlay",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "items.carried": ""
+            },
+            "no": [
+              "map.tilt3d",
+              "map.rotate",
+              "map.people",
+              "map.pointsOfInterest",
+              "map.routes",
+              "map.notes",
+              "items.gamePictures",
+              "missions.main",
+              "missions.side",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.enemies",
+              "ref.storySoFar",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/castlevania-legacy-of-darkness/README.md"
         },
         {
           "gameId": "conkers-bad-fur-day",
           "title": "Conker's Bad Fur Day",
+          "source": "readme",
           "builds": [
             {
               "id": "NFUE.0",
@@ -121,11 +1087,53 @@
               "verification": "live_route"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "items.counts",
+              "items.vitals",
+              "missions.main",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "ref.howToPlay",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.floors",
+              "map.clearsFound",
+              "map.routes",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.gamePictures",
+              "missions.side",
+              "missions.timeline",
+              "ref.controls",
+              "ref.enemies",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/conkers-bad-fur-day/README.md"
         },
         {
           "gameId": "diddy-kong-racing",
           "title": "Diddy Kong Racing",
+          "source": "readme",
           "builds": [
             {
               "id": "NDYE.1",
@@ -133,11 +1141,53 @@
               "verification": "live_route"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.items",
+              "map.clearsFound",
+              "items.carried",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.side",
+              "missions.collectibles",
+              "ref.howToPlay",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.floors",
+              "map.enemies",
+              "map.people",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.routes",
+              "map.notes",
+              "items.equipment",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.enemies",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/diddy-kong-racing/README.md"
         },
         {
           "gameId": "donkey-kong-64",
           "title": "Donkey Kong 64",
+          "source": "readme",
           "builds": [
             {
               "id": "NDOE.0",
@@ -145,11 +1195,54 @@
               "verification": "live_route"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.clearsFound",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.collectibles",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "items.carried": ""
+            },
+            "no": [
+              "map.tilt3d",
+              "map.floors",
+              "map.pointsOfInterest",
+              "map.routes",
+              "map.notes",
+              "items.equipment",
+              "missions.side",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/donkey-kong-64/README.md"
         },
         {
           "gameId": "doom-64",
           "title": "Doom 64",
+          "source": "readme",
           "builds": [
             {
               "id": "NDME.0",
@@ -157,11 +1250,53 @@
               "verification": "tas_verified"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.items",
+              "map.exits",
+              "map.clearsFound",
+              "map.notes",
+              "items.carried",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.collectibles",
+              "ref.howToPlay",
+              "ref.backstory",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.floors",
+              "map.people",
+              "map.pointsOfInterest",
+              "map.routes",
+              "items.equipment",
+              "missions.main",
+              "missions.side",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/doom-64/README.md"
         },
         {
           "gameId": "dr-mario-64",
           "title": "Dr. Mario 64",
+          "source": "readme",
           "builds": [
             {
               "id": "NN6E.0",
@@ -169,11 +1304,67 @@
               "verification": "live_route"
             }
           ],
+          "features": {
+            "yes": ["items.counts", "items.vitals", "chat.knowsYourGame", "chat.suggestions"],
+            "partial": {},
+            "no": [
+              "items.carried",
+              "items.equipment",
+              "items.gamePictures",
+              "missions.main",
+              "missions.side",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": [
+              "map.render",
+              "map.outline",
+              "map.hybrid",
+              "map.tilt3d",
+              "map.rotate",
+              "map.heightShading",
+              "map.floors",
+              "map.floorNames",
+              "map.floorsBelow",
+              "map.wholeMap",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.fogOfWar",
+              "map.secretAreasHidden",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.rivals",
+              "map.items",
+              "map.exits",
+              "map.stairLinks",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.nextMarked",
+              "map.routes",
+              "map.notes"
+            ]
+          },
           "path": "plugin/dr-mario-64/README.md"
         },
         {
           "gameId": "f-zero-x",
           "title": "F-Zero X",
+          "source": "readme",
           "builds": [
             {
               "id": "CFZE.0",
@@ -181,11 +1372,53 @@
               "verification": "live_played"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.items",
+              "map.pointsOfInterest",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.collectibles",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.floors",
+              "map.enemies",
+              "map.people",
+              "map.exits",
+              "map.clearsFound",
+              "map.routes",
+              "missions.side",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/f-zero-x/README.md"
         },
         {
           "gameId": "goldeneye-007",
           "title": "GoldenEye 007",
+          "source": "readme",
           "builds": [
             {
               "id": "NGEE.0",
@@ -193,11 +1426,53 @@
               "verification": "live_route"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.routes",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "missions.main",
+              "missions.showOnMap",
+              "ref.howToPlay",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "items.gamePictures",
+              "missions.side",
+              "missions.collectibles",
+              "missions.timeline",
+              "ref.controls",
+              "ref.enemies",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/goldeneye-007/README.md"
         },
         {
           "gameId": "harvest-moon-64",
           "title": "Harvest Moon 64",
+          "source": "readme",
           "builds": [
             {
               "id": "NYWE.0",
@@ -205,11 +1480,53 @@
               "verification": "live_route"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.people",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.notes",
+              "items.carried",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.side",
+              "ref.howToPlay",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.floors",
+              "map.enemies",
+              "map.items",
+              "map.clearsFound",
+              "map.routes",
+              "items.equipment",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.enemies",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/harvest-moon-64/README.md"
         },
         {
           "gameId": "kirby-64",
           "title": "Kirby 64: The Crystal Shards",
+          "source": "readme",
           "builds": [
             {
               "id": "NK4E.0",
@@ -217,11 +1534,53 @@
               "verification": "live_route"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "missions.main",
+              "missions.collectibles",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.clearsFound",
+              "map.routes",
+              "items.gamePictures",
+              "missions.side",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/kirby-64/README.md"
         },
         {
           "gameId": "mario-golf",
           "title": "Mario Golf",
+          "source": "readme",
           "builds": [
             {
               "id": "NMFE.0",
@@ -229,11 +1588,54 @@
               "verification": "tas_verified"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.pointsOfInterest",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "items.carried": ""
+            },
+            "no": [
+              "map.tilt3d",
+              "map.rotate",
+              "map.enemies",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.clearsFound",
+              "map.routes",
+              "map.notes",
+              "items.equipment",
+              "missions.main",
+              "missions.side",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/mario-golf/README.md"
         },
         {
           "gameId": "mario-kart-64",
           "title": "Mario Kart 64",
+          "source": "readme",
           "builds": [
             {
               "id": "NKTE.0",
@@ -241,11 +1643,53 @@
               "verification": "live_route"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.items",
+              "map.pointsOfInterest",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.collectibles",
+              "ref.howToPlay",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.floors",
+              "map.enemies",
+              "map.people",
+              "map.exits",
+              "map.clearsFound",
+              "map.routes",
+              "missions.side",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/mario-kart-64/README.md"
         },
         {
           "gameId": "mario-party",
           "title": "Mario Party",
+          "source": "readme",
           "builds": [
             {
               "id": "CLBE.0",
@@ -253,11 +1697,53 @@
               "verification": "live_route"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.exits",
+              "map.pointsOfInterest",
+              "items.counts",
+              "items.vitals",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.floors",
+              "map.enemies",
+              "map.people",
+              "map.items",
+              "map.clearsFound",
+              "map.routes",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.gamePictures",
+              "missions.main",
+              "missions.side",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/mario-party/README.md"
         },
         {
           "gameId": "mario-party-3",
           "title": "Mario Party 3",
+          "source": "readme",
           "builds": [
             {
               "id": "NMVE.0",
@@ -265,11 +1751,53 @@
               "verification": "live_route"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.notes",
+              "items.counts",
+              "items.vitals",
+              "missions.collectibles",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.floors",
+              "map.enemies",
+              "map.clearsFound",
+              "map.routes",
+              "items.carried",
+              "items.equipment",
+              "items.gamePictures",
+              "missions.main",
+              "missions.side",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/mario-party-3/README.md"
         },
         {
           "gameId": "mario-tennis",
           "title": "Mario Tennis",
+          "source": "readme",
           "builds": [
             {
               "id": "NM8E.0",
@@ -277,11 +1805,53 @@
               "verification": "tas_verified"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.people",
+              "map.pointsOfInterest",
+              "items.counts",
+              "items.vitals",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.rotate",
+              "map.floors",
+              "map.items",
+              "map.exits",
+              "map.clearsFound",
+              "map.routes",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.gamePictures",
+              "missions.main",
+              "missions.side",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/mario-tennis/README.md"
         },
         {
           "gameId": "paper-mario-64",
           "title": "Paper Mario",
+          "source": "readme",
           "builds": [
             {
               "id": "NMQE.0",
@@ -289,11 +1859,53 @@
               "verification": "live_route"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.side",
+              "missions.collectibles",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.routes",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/paper-mario-64/README.md"
         },
         {
           "gameId": "pokemon-puzzle-league",
           "title": "Pokémon Puzzle League",
+          "source": "readme",
           "builds": [
             {
               "id": "NPNE.0",
@@ -301,11 +1913,67 @@
               "verification": "live_route"
             }
           ],
+          "features": {
+            "yes": ["items.counts", "items.vitals", "chat.knowsYourGame", "chat.suggestions"],
+            "partial": {},
+            "no": [
+              "items.carried",
+              "items.equipment",
+              "items.gamePictures",
+              "missions.main",
+              "missions.side",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": [
+              "map.render",
+              "map.outline",
+              "map.hybrid",
+              "map.tilt3d",
+              "map.rotate",
+              "map.heightShading",
+              "map.floors",
+              "map.floorNames",
+              "map.floorsBelow",
+              "map.wholeMap",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.fogOfWar",
+              "map.secretAreasHidden",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.rivals",
+              "map.items",
+              "map.exits",
+              "map.stairLinks",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.nextMarked",
+              "map.routes",
+              "map.notes"
+            ]
+          },
           "path": "plugin/pokemon-puzzle-league/README.md"
         },
         {
           "gameId": "pokemon-stadium",
           "title": "Pokémon Stadium",
+          "source": "readme",
           "builds": [
             {
               "id": "NPOE.0",
@@ -313,11 +1981,68 @@
               "verification": "tas_verified"
             }
           ],
+          "features": {
+            "yes": ["items.counts", "chat.knowsYourGame", "chat.suggestions"],
+            "partial": {},
+            "no": [
+              "items.carried",
+              "items.equipment",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.side",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": [
+              "map.render",
+              "map.outline",
+              "map.hybrid",
+              "map.tilt3d",
+              "map.rotate",
+              "map.heightShading",
+              "map.floors",
+              "map.floorNames",
+              "map.floorsBelow",
+              "map.wholeMap",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.fogOfWar",
+              "map.secretAreasHidden",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.rivals",
+              "map.items",
+              "map.exits",
+              "map.stairLinks",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.nextMarked",
+              "map.routes",
+              "map.notes"
+            ]
+          },
           "path": "plugin/pokemon-stadium/README.md"
         },
         {
           "gameId": "quest-64",
           "title": "Quest 64",
+          "source": "readme",
           "builds": [
             {
               "id": "NETE.0",
@@ -325,11 +2050,53 @@
               "verification": "live_route"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.people",
+              "map.exits",
+              "map.notes",
+              "items.carried",
+              "items.counts",
+              "items.vitals",
+              "missions.main",
+              "ref.howToPlay",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.items",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.routes",
+              "items.equipment",
+              "items.gamePictures",
+              "missions.side",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.enemies",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/quest-64/README.md"
         },
         {
           "gameId": "space-station-silicon-valley",
           "title": "Space Station Silicon Valley",
+          "source": "readme",
           "builds": [
             {
               "id": "NSVE.0",
@@ -337,11 +2104,53 @@
               "verification": "tas_verified"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.clearsFound",
+              "items.carried",
+              "items.counts",
+              "items.vitals",
+              "missions.main",
+              "missions.side",
+              "missions.collectibles",
+              "ref.howToPlay",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.rotate",
+              "map.floors",
+              "map.enemies",
+              "map.pointsOfInterest",
+              "map.routes",
+              "map.notes",
+              "items.equipment",
+              "items.gamePictures",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.enemies",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/space-station-silicon-valley/README.md"
         },
         {
           "gameId": "star-fox-64",
           "title": "Star Fox 64",
+          "source": "readme",
           "builds": [
             {
               "id": "NFXE.0",
@@ -354,11 +2163,53 @@
               "verification": "attract_only"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.people",
+              "map.items",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.notes",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.side",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "ref.howToPlay",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.exits",
+              "map.routes",
+              "items.carried",
+              "items.equipment",
+              "missions.timeline",
+              "ref.controls",
+              "ref.enemies",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/star-fox-64/README.md"
         },
         {
           "gameId": "super-mario-64",
           "title": "Super Mario 64",
+          "source": "readme",
           "builds": [
             {
               "id": "NSME.0",
@@ -366,11 +2217,53 @@
               "verification": "live_route"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "items.carried",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.side",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.clearsFound",
+              "map.routes",
+              "map.notes",
+              "items.equipment",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/super-mario-64/README.md"
         },
         {
           "gameId": "smash-bros-64",
           "title": "Super Smash Bros.",
+          "source": "readme",
           "builds": [
             {
               "id": "NALE.0",
@@ -378,11 +2271,53 @@
               "verification": "live_route"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.people",
+              "map.pointsOfInterest",
+              "items.counts",
+              "items.vitals",
+              "missions.main",
+              "missions.side",
+              "ref.howToPlay",
+              "ref.backstory",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.rotate",
+              "map.items",
+              "map.exits",
+              "map.clearsFound",
+              "map.routes",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.gamePictures",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/smash-bros-64/README.md"
         },
         {
           "gameId": "wave-race-64",
           "title": "Wave Race 64",
+          "source": "readme",
           "builds": [
             {
               "id": "NWRE.1",
@@ -390,11 +2325,53 @@
               "verification": "live_played"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.items",
+              "map.pointsOfInterest",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "missions.main",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.floors",
+              "map.enemies",
+              "map.people",
+              "map.exits",
+              "map.clearsFound",
+              "map.routes",
+              "items.gamePictures",
+              "missions.side",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/wave-race-64/README.md"
         },
         {
           "gameId": "yoshis-story",
           "title": "Yoshi's Story",
+          "source": "readme",
           "builds": [
             {
               "id": "NYSE.0",
@@ -402,6 +2379,47 @@
               "verification": "tas_verified"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.clearsFound",
+              "map.routes",
+              "items.gamePictures",
+              "missions.main",
+              "missions.side",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/yoshis-story/README.md"
         }
       ]
@@ -409,11 +2427,12 @@
     {
       "id": "perfect-dark",
       "repo": "mabelguide/mabelguide-perfectdark",
-      "version": "0.5.4",
+      "version": "0.5.16",
       "games": [
         {
           "gameId": "perfect-dark",
           "title": "Perfect Dark",
+          "source": "readme",
           "builds": [
             {
               "id": "0925a5f6e0de10051c35266dac91f2e6771078bd",
@@ -426,6 +2445,47 @@
               "verification": "live_played"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.routes",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.showOnMap",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions",
+              "chat.hints"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "missions.side",
+              "missions.collectibles",
+              "missions.timeline",
+              "ref.controls"
+            ],
+            "na": []
+          },
           "path": "plugin/perfect-dark/README.md"
         }
       ]
@@ -433,11 +2493,12 @@
     {
       "id": "ps1",
       "repo": "mabelguide/mabelguide-ps1",
-      "version": "0.4.15",
+      "version": "0.19.0",
       "games": [
         {
           "gameId": "castlevania-sotn",
           "title": "Castlevania: Symphony of the Night",
+          "source": "record",
           "builds": [
             {
               "id": "SLUS-00067.f9c90ea5",
@@ -445,11 +2506,87 @@
               "verification": "tas_verified"
             }
           ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.hybrid",
+              "map.rotate",
+              "map.wholeMap",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.fogOfWar",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.nextMarked",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.level",
+              "items.gamePictures",
+              "items.details",
+              "missions.main",
+              "missions.walkthrough",
+              "missions.side",
+              "missions.optionalBosses",
+              "missions.requirements",
+              "missions.collectibles",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.onScreen",
+              "ref.howToPlay",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemies",
+              "ref.enemyPictures",
+              "ref.enemyWeaknesses",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "ref.fillsInAsYouPlay",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "map.secretAreasHidden": "Hidden ways and sealed rooms stay off the Map until you find them, still to be checked in play.",
+              "map.people": "The Librarian, the Ferryman and Maria are marked, still to be checked in play.",
+              "map.routes": "A straight line points to the place, but it does not show the way through the rooms.",
+              "items.whereToFind": "Everything carried says where it comes from. The enemies that drop it are named once you've met them.",
+              "items.showOnMap": "What lies in a room can be shown, but not what is only bought or dropped by enemies.",
+              "missions.showOnMap": "Every walkthrough step and optional boss can be shown, still to be checked in play.",
+              "chat.hints": "There are ten hints, each in three steps, still to be checked in play."
+            },
+            "no": [],
+            "na": [
+              "map.tilt3d",
+              "map.heightShading",
+              "map.floors",
+              "map.floorNames",
+              "map.floorsBelow",
+              "map.rivals",
+              "map.stairLinks",
+              "missions.timeline"
+            ]
+          },
           "path": "plugin/castlevania-sotn/README.md"
         },
         {
           "gameId": "chrono-cross",
           "title": "Chrono Cross",
+          "source": "readme",
           "builds": [
             {
               "id": "SLUS-01041.3d7086f2",
@@ -459,14 +2596,57 @@
             {
               "id": "SLUS-01080.3d7086f2",
               "label": "US Disc 2 (SLUS_010.80)",
-              "verification": "unit_only"
+              "verification": "attract_only"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.notes",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.side",
+              "ref.howToPlay",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "items.carried": ""
+            },
+            "no": [
+              "map.tilt3d",
+              "map.enemies",
+              "map.routes",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.enemies",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/chrono-cross/README.md"
         },
         {
           "gameId": "chrono-trigger",
           "title": "Chrono Trigger",
+          "source": "readme",
           "builds": [
             {
               "id": "SLUS-01363.12d8bb23",
@@ -474,11 +2654,153 @@
               "verification": "attract_only"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.routes",
+              "map.notes",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.side",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "items.carried": ""
+            },
+            "no": ["map.tilt3d", "missions.timeline", "ref.controls", "chat.hints"],
+            "na": []
+          },
           "path": "plugin/chrono-trigger/README.md"
+        },
+        {
+          "gameId": "final-fantasy-ix",
+          "title": "Final Fantasy IX",
+          "source": "record",
+          "builds": [
+            {
+              "id": "SLUS-01251.44df2df8",
+              "label": "US Disc 1 (SLUS_012.51)",
+              "verification": "shared_save"
+            },
+            {
+              "id": "SLUS-01295.44df2df8",
+              "label": "US Disc 2 (SLUS_012.95)",
+              "verification": "shared_save"
+            },
+            {
+              "id": "SLUS-01296.44df2df8",
+              "label": "US Disc 3 (SLUS_012.96)",
+              "verification": "unit_only"
+            },
+            {
+              "id": "SLUS-01297.44df2df8",
+              "label": "US Disc 4 (SLUS_012.97)",
+              "verification": "shared_save"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.rotate",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.clearsFound",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.level",
+              "missions.collectibles",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.enemyPictures",
+              "ref.enemyWeaknesses",
+              "ref.enemyFilters",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "map.floors": "A place painted from several sides has one floor for each side. The Map stays on the first; you choose the others.",
+              "map.floorNames": "The sides of a place are numbered, as the game has no name for them.",
+              "map.items": "What lies there to be picked up. What people give, shops and hidden things have no pin.",
+              "map.exits": "Ways out, and the places on the World Map. A few places that are entered in one scene only aren’t marked.",
+              "map.pointsOfInterest": "Where a chocograph’s treasure is buried, once you have the chocograph. Shops and moogles aren’t marked.",
+              "map.nextMarked": "On the World Map, the way in to the place the step leads to.",
+              "items.gamePictures": "Everyone’s face, and the menu’s sign for each kind of thing in the list of gear. The bag has names only.",
+              "items.details": "The list of gear says who can wear each piece and what it teaches, not its strength.",
+              "missions.main": "The story’s chapters stand in for a list of missions: the walkthrough ticks them as you go.",
+              "missions.walkthrough": "100 steps, each over at a count the story sets. No whole story was played beside it yet.",
+              "missions.side": "The coins, the friendly monsters, the chocographs, some errands and one fight. Not every side quest of the game.",
+              "missions.optionalBosses": "One of them.",
+              "missions.requirements": "A note says what a kind of side quest asks for first.",
+              "missions.showOnMap": "For the chocographs’ buried treasure.",
+              "ref.fillsInAsYouPlay": "The story’s fights and the enemies appear as you come past them. How to Play is open from the start."
+            },
+            "no": [
+              "map.hybrid",
+              "map.wholeMap",
+              "map.fogOfWar",
+              "map.secretAreasHidden",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.routes",
+              "items.whereToFind",
+              "items.showOnMap",
+              "ref.onScreen",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": [
+              "map.tilt3d",
+              "map.heightShading",
+              "map.floorsBelow",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.rivals",
+              "map.stairLinks",
+              "missions.timeline"
+            ]
+          },
+          "path": "plugin/final-fantasy-ix/README.md"
         },
         {
           "gameId": "final-fantasy-tactics",
           "title": "Final Fantasy Tactics",
+          "source": "readme",
           "builds": [
             {
               "id": "SCUS-94221.62bf6c0a",
@@ -486,11 +2808,251 @@
               "verification": "attract_only"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.routes",
+              "map.notes",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.side",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "ref.howToPlay",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "items.carried": ""
+            },
+            "no": ["map.tilt3d", "missions.timeline", "ref.controls", "ref.enemies", "chat.hints"],
+            "na": []
+          },
           "path": "plugin/final-fantasy-tactics/README.md"
+        },
+        {
+          "gameId": "final-fantasy-vii",
+          "title": "Final Fantasy VII",
+          "source": "record",
+          "builds": [
+            {
+              "id": "SCUS-94163.580ff3b7",
+              "label": "US Disc 1 (SCUS_941.63)",
+              "verification": "shared_save"
+            },
+            {
+              "id": "SCUS-94164.580ff3b7",
+              "label": "US Disc 2 (SCUS_941.64)",
+              "verification": "shared_save"
+            },
+            {
+              "id": "SCUS-94165.580ff3b7",
+              "label": "US Disc 3 (SCUS_941.65)",
+              "verification": "shared_save"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.hybrid",
+              "map.rotate",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.enemyHealthBars",
+              "map.items",
+              "map.exits",
+              "map.clearsFound",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.level",
+              "missions.walkthrough",
+              "missions.side",
+              "missions.requirements",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.howToPlay",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "map.enemyTips": "In a fight an enemy’s card says what it is weak to, resists or absorbs. No advice.",
+              "map.bosses": "A boss has its name, health and mark on the Map while you fight it. Where each waits isn’t marked.",
+              "map.bossTips": "Its card in a fight, as for every enemy. How to win is in the Manual.",
+              "map.pointsOfInterest": "Shops, from the fields’ own scripts. Save points and inns aren’t marked.",
+              "items.gamePictures": "Everyone’s face. The disc has one sign for each kind of thing and none for a single one, so things keep their names.",
+              "missions.main": "The story’s chapters stand in for a list of missions: the walkthrough ticks them as you go.",
+              "missions.optionalBosses": "Six of eight tick in Missions. Midgar Zolom and the sunken plane’s fight are in the Manual, unticked.",
+              "missions.showOnMap": "For the ten side quests whose reward lies in a place with a pin of its own.",
+              "ref.moves": "The 24 enemy skills, the 16 summons and everyone’s last limit break, with where to learn them. Not every spell.",
+              "ref.enemies": "The story’s bosses and the optional ones, with how to win. Not the ordinary enemies.",
+              "ref.enemyWeaknesses": "For some bosses, in how to win. In a fight, the enemy’s card on the Map says it.",
+              "ref.fillsInAsYouPlay": "The story’s fights and the side quests in Missions appear as you come to them. The other lists don’t wait."
+            },
+            "no": [
+              "map.wholeMap",
+              "map.fogOfWar",
+              "map.secretAreasHidden",
+              "map.people",
+              "map.nextMarked",
+              "map.routes",
+              "items.details",
+              "items.whereToFind",
+              "items.showOnMap",
+              "missions.collectibles",
+              "ref.onScreen",
+              "ref.moveButtons",
+              "ref.enemyPictures",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": [
+              "map.tilt3d",
+              "map.heightShading",
+              "map.floors",
+              "map.floorNames",
+              "map.floorsBelow",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.rivals",
+              "map.stairLinks",
+              "missions.timeline"
+            ]
+          },
+          "path": "plugin/final-fantasy-vii/README.md"
+        },
+        {
+          "gameId": "final-fantasy-viii",
+          "title": "Final Fantasy VIII",
+          "source": "record",
+          "builds": [
+            {
+              "id": "SLUS-00892.0c172592",
+              "label": "US Disc 1 (SLUS_008.92)",
+              "verification": "shared_save"
+            },
+            {
+              "id": "SLUS-00908.0c172592",
+              "label": "US Disc 2 (SLUS_009.08)",
+              "verification": "unit_only"
+            },
+            {
+              "id": "SLUS-00909.0c172592",
+              "label": "US Disc 3 (SLUS_009.09)",
+              "verification": "unit_only"
+            },
+            {
+              "id": "SLUS-00910.0c172592",
+              "label": "US Disc 4 (SLUS_009.10)",
+              "verification": "shared_save"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.rotate",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.clearsFound",
+              "map.notes",
+              "items.carried",
+              "items.counts",
+              "items.vitals",
+              "items.level",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.enemyWeaknesses",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "map.items": "What a script gives in one plain way. What people hand you, shops and card players have no pin.",
+              "map.exits": "Ways out, and the ways in on the World Map from when the story opens each. A few have only a name.",
+              "map.pointsOfInterest": "Save points and draw points. Shops and the World Map’s own draw points aren’t marked.",
+              "map.nextMarked": "On the World Map, the way in to the place the step leads to.",
+              "items.equipment": "Guardian Forces and magic, by who has them. Not what each weapon is.",
+              "items.gamePictures": "Everyone’s face, the Guardian Forces and the cards. Items have only a name, as in the game.",
+              "missions.main": "The story’s chapters stand in for a list of missions: the walkthrough ticks them as you go.",
+              "missions.walkthrough": "116 steps, each over at a count the story sets. No whole story was played beside it yet.",
+              "missions.side": "Guardian Forces, cards, magazines and errands. A rare card ticks while you hold it: one lost again reads as open.",
+              "missions.optionalBosses": "Two, ticked like the other side quests.",
+              "missions.requirements": "Side quests say what they need, where they need something.",
+              "missions.showOnMap": "For side quests with a way in on the World Map or a find in a place.",
+              "ref.enemyPictures": "Those with a card of their own, by its picture.",
+              "ref.fillsInAsYouPlay": "The story’s fights and the enemies appear as you come past them. How to Play is open from the start.",
+              "chat.knowsYourGame": "The place, a fight, who leads the party, their HP and the gil. Not everything you hold."
+            },
+            "no": [
+              "map.hybrid",
+              "map.floors",
+              "map.wholeMap",
+              "map.fogOfWar",
+              "map.secretAreasHidden",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.routes",
+              "items.details",
+              "items.whereToFind",
+              "items.showOnMap",
+              "missions.collectibles",
+              "ref.onScreen",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": [
+              "map.tilt3d",
+              "map.heightShading",
+              "map.floorNames",
+              "map.floorsBelow",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.rivals",
+              "map.stairLinks",
+              "missions.timeline"
+            ]
+          },
+          "path": "plugin/final-fantasy-viii/README.md"
         },
         {
           "gameId": "legend-of-mana",
           "title": "Legend of Mana",
+          "source": "readme",
           "builds": [
             {
               "id": "SLUS-01013.f8c50409",
@@ -498,11 +3060,594 @@
               "verification": "attract_only"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.notes",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.collectibles",
+              "ref.howToPlay",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "items.carried": ""
+            },
+            "no": [
+              "map.tilt3d",
+              "map.routes",
+              "missions.side",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.enemies",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/legend-of-mana/README.md"
+        },
+        {
+          "gameId": "metal-gear-solid",
+          "title": "Metal Gear Solid",
+          "source": "record",
+          "builds": [
+            {
+              "id": "SLUS-00594.b8fabd8e",
+              "label": "US disc 1 (SLUS_005.94)",
+              "verification": "shared_save"
+            },
+            {
+              "id": "SLUS-00776.b8fabd8e",
+              "label": "US disc 2 (SLUS_007.76)",
+              "verification": "shared_save"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.exits",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.howToPlay",
+              "ref.fillsInAsYouPlay",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "map.floorNames": "The Storage Building’s are named as in the game. The others have a number, or a name for what they are.",
+              "map.everyArea": "29 places. The fight on top of the machine near the end and the drive after it have no map.",
+              "map.enemies": "Only while the game’s own radar would show them: never on Hard or Extreme, nor in an alert. Seen on both discs.",
+              "map.items": "What the game puts out at that point of the story. What people give has no pin.",
+              "map.pointsOfInterest": "Card doors with the level they ask for, cameras, mines and the switchboard.",
+              "map.clearsFound": "By the mark the game leaves. Two things were seen taken in runs, one on each disc.",
+              "map.nextMarked": "For the steps that are about one spot, 25 of them.",
+              "items.whereToFind": "Reference says where one lies, for most weapons and items.",
+              "missions.main": "The story’s chapters stand in for a list of missions: the walkthrough ticks them as you go.",
+              "missions.walkthrough": "The whole story. When a step ends comes from the disc’s own scripts; no whole story was played beside it yet.",
+              "ref.enemies": "Each big fight, once you come to it. Ordinary guards have no page.",
+              "ref.enemyWeaknesses": "In how to win each fight.",
+              "chat.knowsYourGame": "The place, the difficulty, Life and the card’s level, as read on both discs."
+            },
+            "no": [
+              "map.hybrid",
+              "map.tilt3d",
+              "map.heightShading",
+              "map.floorsBelow",
+              "map.wholeMap",
+              "map.fogOfWar",
+              "map.secretAreasHidden",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.stairLinks",
+              "map.routes",
+              "items.details",
+              "items.showOnMap",
+              "missions.requirements",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "ref.onScreen",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemyPictures",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": [
+              "map.rivals",
+              "items.level",
+              "missions.side",
+              "missions.optionalBosses",
+              "missions.timeline"
+            ]
+          },
+          "path": "plugin/metal-gear-solid/README.md"
+        },
+        {
+          "gameId": "resident-evil-2",
+          "title": "Resident Evil 2",
+          "source": "record",
+          "builds": [
+            {
+              "id": "SLUS-00421.d2ff1b37",
+              "label": "US disc 1, Leon (SLUS_004.21)",
+              "verification": "unit_only"
+            },
+            {
+              "id": "SLUS-00592.666d3824",
+              "label": "US disc 2, Claire (SLUS_005.92)",
+              "verification": "unit_only"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.floorNames",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.fogOfWar",
+              "map.secretAreasHidden",
+              "map.clearsFound",
+              "map.nextMarked",
+              "map.notes",
+              "items.carried",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.fillsInAsYouPlay",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "map.items": "What lies in a room. What is handed over or turns up in a search has no pin.",
+              "map.exits": "Locked doors, with the key each needs. Other doors have no mark.",
+              "items.equipment": "Every weapon carried, but not which is in hand.",
+              "missions.main": "The story’s chapters stand in for a list of missions: the walkthrough ticks them as you go.",
+              "missions.walkthrough": "All four stories. Each step ends on a mark the game keeps; no whole story was played beside it yet.",
+              "ref.enemyWeaknesses": "In how to fight each, where a weapon is best for it."
+            },
+            "no": [
+              "map.tilt3d",
+              "map.heightShading",
+              "map.wholeMap",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.stairLinks",
+              "map.pointsOfInterest",
+              "map.routes",
+              "items.details",
+              "items.whereToFind",
+              "items.showOnMap",
+              "missions.side",
+              "missions.optionalBosses",
+              "missions.requirements",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "ref.onScreen",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemyPictures",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": [
+              "map.render",
+              "map.hybrid",
+              "map.floorsBelow",
+              "map.rivals",
+              "items.level",
+              "missions.timeline"
+            ]
+          },
+          "path": "plugin/resident-evil-2/README.md"
+        },
+        {
+          "gameId": "resident-evil-1",
+          "title": "Resident Evil: Director’s Cut",
+          "source": "record",
+          "builds": [
+            {
+              "id": "SLUS-00747.437c968a",
+              "label": "US, Dual Shock Ver. (SLUS_007.47)",
+              "verification": "unit_only"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.fogOfWar",
+              "map.secretAreasHidden",
+              "map.clearsFound",
+              "map.nextMarked",
+              "map.notes",
+              "items.carried",
+              "items.counts",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.fillsInAsYouPlay",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "map.floorNames": "From the game’s own map. Only the Mansion’s 1F and 2F and the Laboratory’s B2 and B3 were compared with its screen.",
+              "map.everyArea": "All five parts, every room but the two lifts, which nobody walks into.",
+              "map.items": "What lies in a room. What is handed over or searched for has no pin.",
+              "map.exits": "Locked doors, with the key each needs. Other doors have no mark.",
+              "items.equipment": "Every weapon carried, but not which is in hand.",
+              "items.vitals": "Fine, Caution, Danger and Poison, compared with the game’s own. Poison was seen by setting its mark, not from a bite.",
+              "items.gamePictures": "The game’s own pictures, made from the player’s disc. The Lockpick and the Com. Radio have none in the game.",
+              "missions.main": "The story’s chapters stand in for a list of missions: the walkthrough ticks them as you go.",
+              "missions.walkthrough": "The whole story, for Jill and Chris, ordinary and Arrange. Not played through yet.",
+              "ref.controls": "The buttons pressed in our own run of the game. There are more.",
+              "ref.controllerPicture": "The buttons pressed in our own run of the game. There are more.",
+              "ref.enemyWeaknesses": "In how to fight each, where a weapon is best for it."
+            },
+            "no": [
+              "map.tilt3d",
+              "map.heightShading",
+              "map.wholeMap",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.stairLinks",
+              "map.pointsOfInterest",
+              "map.routes",
+              "items.details",
+              "items.whereToFind",
+              "items.showOnMap",
+              "missions.side",
+              "missions.optionalBosses",
+              "missions.requirements",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "ref.onScreen",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemyPictures",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": [
+              "map.render",
+              "map.hybrid",
+              "map.floorsBelow",
+              "map.rivals",
+              "items.level",
+              "missions.timeline"
+            ]
+          },
+          "path": "plugin/resident-evil-1/README.md"
+        },
+        {
+          "gameId": "silent-hill",
+          "title": "Silent Hill",
+          "source": "record",
+          "builds": [
+            {
+              "id": "SLUS-00707.1c2b2258",
+              "label": "US 1.1 (SLUS_007.07)",
+              "verification": "shared_save"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.tilt3d",
+              "map.rotate",
+              "map.floors",
+              "map.floorNames",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.secretAreasHidden",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "missions.walkthrough",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.howToPlay",
+              "ref.fillsInAsYouPlay",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "map.pointsOfInterest": "What the paper map itself names. Its red marks are drawn as the game draws them. The save points aren’t shown yet.",
+              "map.nextMarked": "47 of 82 steps. The README says why for each of the rest; most have no paper map or no place on the disc.",
+              "items.vitals": "Health is a number here; the game shows only a colour, which agrees with it.",
+              "missions.main": "The story’s chapters stand in for a list of missions: the walkthrough ticks them as you go.",
+              "ref.enemies": "The fights that have to be won, with how. Not the ordinary creatures.",
+              "ref.enemyWeaknesses": "For those fights, in how to win."
+            },
+            "no": [
+              "map.hybrid",
+              "map.heightShading",
+              "map.floorsBelow",
+              "map.wholeMap",
+              "map.fogOfWar",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.stairLinks",
+              "map.clearsFound",
+              "map.routes",
+              "items.gamePictures",
+              "items.details",
+              "items.whereToFind",
+              "items.showOnMap",
+              "missions.side",
+              "missions.optionalBosses",
+              "missions.requirements",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "ref.onScreen",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemyPictures",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": ["map.rivals", "items.level", "missions.timeline"]
+          },
+          "path": "plugin/silent-hill/README.md"
+        },
+        {
+          "gameId": "spyro-the-dragon",
+          "title": "Spyro the Dragon",
+          "source": "record",
+          "builds": [
+            {
+              "id": "SCUS-94228.c56eb4ee",
+              "label": "US (SCUS_942.28)",
+              "verification": "shared_save"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.rotate",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.items",
+              "map.exits",
+              "map.notes",
+              "items.counts",
+              "missions.requirements",
+              "missions.timeline",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.enemyWeaknesses",
+              "ref.fillsInAsYouPlay",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "map.floors": "No floors to choose: a roof, a hill or a bridge opens while you are under it.",
+              "map.enemies": "Those that carry treasure and the egg thieves, where they start. They don’t move on the Map.",
+              "map.bosses": "A pin on each boss, where he starts.",
+              "map.people": "The balloonists.",
+              "map.pointsOfInterest": "Whirlwinds, balloonists with what they ask, and a flight’s targets, which don’t tick.",
+              "map.clearsFound": "By the game’s own mark for each thing. Seen in play for a dragon and three gems.",
+              "map.nextMarked": "The portal, boss or person of the step.",
+              "items.vitals": "Lives were compared with the game’s own screen. Sparx was seen only gold.",
+              "missions.main": "The worlds and levels in order, ticked by the game’s own marks. No whole game was played beside it.",
+              "missions.walkthrough": "One step for each level, flight, boss and balloonist, with where it starts, not the way through a level.",
+              "chat.knowsYourGame": "The level, what is found in it and in all, lives, Sparx and the key."
+            },
+            "no": [
+              "map.hybrid",
+              "map.tilt3d",
+              "map.heightShading",
+              "map.floorNames",
+              "map.floorsBelow",
+              "map.wholeMap",
+              "map.fogOfWar",
+              "map.secretAreasHidden",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bossTips",
+              "map.routes",
+              "items.carried",
+              "items.gamePictures",
+              "items.details",
+              "items.whereToFind",
+              "items.showOnMap",
+              "missions.side",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "ref.onScreen",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemyPictures",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.hints"
+            ],
+            "na": [
+              "map.rivals",
+              "map.stairLinks",
+              "items.equipment",
+              "items.level",
+              "missions.optionalBosses"
+            ]
+          },
+          "path": "plugin/spyro-the-dragon/README.md"
+        },
+        {
+          "gameId": "suikoden",
+          "title": "Suikoden",
+          "source": "record",
+          "builds": [
+            {
+              "id": "SLUS-00292.6050fac7",
+              "label": "US, first release (SLUS_002.92)",
+              "verification": "shared_save"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.exits",
+              "map.stairLinks",
+              "map.clearsFound",
+              "map.notes",
+              "items.carried",
+              "items.counts",
+              "items.vitals",
+              "items.level",
+              "missions.requirements",
+              "missions.collectibles",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.howToPlay",
+              "chat.knowsYourGame"
+            ],
+            "partial": {
+              "map.floorNames": "Rooms the game or the guides name have that name. The others are numbered.",
+              "map.items": "Chests and what lies about. What people give has no pin.",
+              "items.equipment": "What the hero wears was compared with the game. The other five are read the same way.",
+              "missions.main": "The story’s chapters, each ticked as you go. No whole story was played beside it yet.",
+              "missions.walkthrough": "The whole story, 113 steps. When a step ends comes from the disc’s own scripts; no whole story was played beside it yet.",
+              "missions.side": "Who can join you now, and what others wait for. Not the other errands.",
+              "chat.suggestions": "One question to start from."
+            },
+            "no": [
+              "map.hybrid",
+              "map.wholeMap",
+              "map.fogOfWar",
+              "map.secretAreasHidden",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.pointsOfInterest",
+              "map.nextMarked",
+              "map.routes",
+              "items.gamePictures",
+              "items.details",
+              "items.whereToFind",
+              "items.showOnMap",
+              "missions.showOnMap",
+              "ref.onScreen",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemies",
+              "ref.enemyPictures",
+              "ref.enemyWeaknesses",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "ref.fillsInAsYouPlay",
+              "chat.hints"
+            ],
+            "na": [
+              "map.tilt3d",
+              "map.heightShading",
+              "map.floorsBelow",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.rivals",
+              "missions.optionalBosses",
+              "missions.timeline"
+            ]
+          },
+          "path": "plugin/suikoden/README.md"
         },
         {
           "gameId": "vagrant-story",
           "title": "Vagrant Story",
+          "source": "readme",
           "builds": [
             {
               "id": "SLUS-01040.130240e8",
@@ -510,11 +3655,53 @@
               "verification": "tas_verified"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.clearsFound",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.collectibles",
+              "ref.howToPlay",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.pointsOfInterest",
+              "map.routes",
+              "missions.side",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.enemies",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/vagrant-story/README.md"
         },
         {
           "gameId": "xenogears",
           "title": "Xenogears",
+          "source": "readme",
           "builds": [
             {
               "id": "SLUS-00664.25adc86e",
@@ -524,9 +3711,51 @@
             {
               "id": "SLUS-00669.f566b6af",
               "label": "US Disc 2 (SLUS_006.69)",
-              "verification": "unit_only"
+              "verification": "attract_only"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.routes",
+              "map.notes",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.side",
+              "missions.collectibles",
+              "ref.howToPlay",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "items.carried": ""
+            },
+            "no": [
+              "map.tilt3d",
+              "map.enemies",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "ref.enemies",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/xenogears/README.md"
         }
       ]
@@ -534,11 +3763,12 @@
     {
       "id": "ps3",
       "repo": "mabelguide/mabelguide-ps3",
-      "version": "0.2.3",
+      "version": "0.3.6",
       "games": [
         {
           "gameId": "demons-souls",
           "title": "Demon's Souls",
+          "source": "record",
           "builds": [
             {
               "id": "BLES00932.01.00",
@@ -546,6 +3776,77 @@
               "verification": "shared_save"
             }
           ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.hybrid",
+              "map.rotate",
+              "map.heightShading",
+              "map.floors",
+              "map.floorsBelow",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.enemies",
+              "map.nextMarked",
+              "map.notes",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.level",
+              "missions.main",
+              "missions.walkthrough",
+              "missions.showOnMap",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.onScreen",
+              "ref.howToPlay",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "map.secretAreasHidden": "Walls that can be broken look like walls, but the ground behind them is drawn.",
+              "map.enemyHealthBars": "Every enemy near you has one, still to be checked in play. A demon that is copied has none.",
+              "map.bosses": "A demon is a dot like any enemy, named once its fight has begun. Not yet seen in play for most.",
+              "map.people": "Those you've met, while you are in their area, and those waiting for help. Five were seen on shared saves.",
+              "map.items": "Every treasure is marked, but not what it holds. Two were checked on shared saves.",
+              "map.exits": "Fog gates and archstones are marked, still to be checked in play.",
+              "map.pointsOfInterest": "Doors, levers, lifts and ladders are marked, still to be checked in play.",
+              "map.clearsFound": "Treasures, doors and levers clear while you are in their world. Two treasures were checked on shared saves.",
+              "items.carried": "What you carry is listed, but not spells or what is left in storage.",
+              "items.details": "What each ring does is on a page of its own in Ref, once you carry it.",
+              "missions.side": "The eight people to help whose state the game keeps. Not yet seen in play.",
+              "missions.requirements": "The keys each errand needs, ticked once held, and what opens the next part.",
+              "ref.enemies": "Every kind is listed with its health and souls once you've met it, still to be checked in play.",
+              "ref.enemyPictures": "Fifteen of the demons have one, the other enemies none.",
+              "ref.enemyWeaknesses": "What does nothing to each is listed from the disc, and how to beat fifteen demons.",
+              "ref.people": "Fourteen people are told of, six with a picture.",
+              "ref.fillsInAsYouPlay": "The story, people and enemies open as you go, still to be checked in play past the first demon."
+            },
+            "no": [
+              "map.fogOfWar",
+              "map.enemyPictures",
+              "map.enemyTips",
+              "map.bossTips",
+              "map.stairLinks",
+              "map.routes",
+              "items.gamePictures",
+              "items.whereToFind",
+              "items.showOnMap",
+              "missions.optionalBosses",
+              "missions.collectibles",
+              "missions.timeline",
+              "ref.moves",
+              "ref.moveButtons",
+              "chat.hints"
+            ],
+            "na": ["map.tilt3d", "map.floorNames", "map.wholeMap", "map.rivals"]
+          },
           "path": "plugin/demons-souls/README.md"
         }
       ]
@@ -553,11 +3854,12 @@
     {
       "id": "shipofharkinian",
       "repo": "mabelguide/mabelguide-shipofharkinian",
-      "version": "0.8.10",
+      "version": "0.8.54",
       "games": [
         {
           "gameId": "2ship2harkinian",
           "title": "The Legend of Zelda: Majora's Mask",
+          "source": "record",
           "builds": [
             {
               "id": "6d7eb1038a1eab8e024a0fa78c02b9ac4ccdff86",
@@ -565,16 +3867,103 @@
               "verification": "live_played"
             },
             {
+              "id": "8b97d00ae863054089485cd2c2691d6b",
+              "label": "2 Ship 2 Harkinian 4.0.2 (Windows x64)",
+              "verification": "live_route"
+            },
+            {
+              "id": "647eaa9b4de93af76a18450edb66256679dd949a",
+              "label": "2 Ship 2 Harkinian 5.0.1 (Linux x64)",
+              "verification": "live_route"
+            },
+            {
+              "id": "4900875e9b7c1d4089eb9fdb30518d03",
+              "label": "2 Ship 2 Harkinian 5.0.1 (Windows x64)",
+              "verification": "live_route"
+            },
+            {
               "id": "NZSE.0",
               "label": "N64 US ROM in emulator",
               "verification": "live_route"
             }
           ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.hybrid",
+              "map.rotate",
+              "map.heightShading",
+              "map.floors",
+              "map.floorNames",
+              "map.wholeMap",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.exits",
+              "map.stairLinks",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "items.details",
+              "items.whereToFind",
+              "missions.main",
+              "missions.side",
+              "missions.requirements",
+              "missions.collectibles",
+              "missions.timeline",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.howToPlay",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemies",
+              "ref.enemyPictures",
+              "ref.enemyWeaknesses",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "ref.fillsInAsYouPlay",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "map.tilt3d": "Temples that fill in as you explore stay flat unless Spoilers is set to Everything.",
+              "map.floorsBelow": "Not shown in the temples that fill in as you explore, where most floors are.",
+              "map.fogOfWar": "The five temples have it until you play the Song of Time, but the game keeps no record of other places.",
+              "map.secretAreasHidden": "Unentered temple rooms stay hidden. Holes in the ground are marked, but the game doesn't keep which were found.",
+              "map.enemyHealthBars": "Most enemies and bosses have one, but not those the game counts no hits for, like Beamos.",
+              "map.items": "Chests, keys, fairies, Skulltulas and Pieces of Heart are marked, but not the four Gossip Stones' heart.",
+              "map.nextMarked": "64 of the story's 69 steps are marked on the Map, still to be checked in play.",
+              "map.routes": "Routes go through the doors and floors of the place you are in, but not from one place to another.",
+              "items.showOnMap": "Every item but the Zora Eggs can be shown, still to be checked in play. Each egg has a mark of its own.",
+              "missions.walkthrough": "11 chapters and 69 steps cover the story from start to end, still to be checked in play.",
+              "missions.showOnMap": "Story steps, Notebook events, side quests and most lists can be shown, still to be checked in play.",
+              "ref.onScreen": "Every part of the display is explained on a picture, still to be checked beside the game.",
+              "chat.hints": "There are 24 hints, each in three steps, still to be checked in play."
+            },
+            "no": [],
+            "na": ["map.rivals", "items.level", "missions.optionalBosses"]
+          },
           "path": "plugin/2ship2harkinian/README.md"
         },
         {
           "gameId": "ship-of-harkinian",
           "title": "The Legend of Zelda: Ocarina of Time",
+          "source": "record",
           "builds": [
             {
               "id": "0cd3fd52dd8834afa2fee593e555cb3ea893fab2",
@@ -582,23 +3971,463 @@
               "verification": "live_played"
             },
             {
+              "id": "1bef0c52c153f99b32de4776051d3c9a59beb19b",
+              "label": "Ship of Harkinian 9.3.3 (Linux x64)",
+              "verification": "live_route"
+            },
+            {
+              "id": "2def128adc82aa4d87a1dd1c614915ee",
+              "label": "Ship of Harkinian 9.3.3 (Windows x64)",
+              "verification": "live_route"
+            },
+            {
               "id": "CZLE.2",
               "label": "N64 US 1.2 ROM in emulator",
               "verification": "live_route"
             }
           ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.hybrid",
+              "map.rotate",
+              "map.heightShading",
+              "map.floors",
+              "map.floorNames",
+              "map.wholeMap",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.exits",
+              "map.stairLinks",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "items.details",
+              "items.whereToFind",
+              "missions.main",
+              "missions.side",
+              "missions.requirements",
+              "missions.collectibles",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemies",
+              "ref.enemyPictures",
+              "ref.enemyWeaknesses",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {
+              "map.tilt3d": "Dungeons that fill in as you explore stay flat unless Spoilers is set to Everything.",
+              "map.floorsBelow": "Not shown in the dungeons that fill in as you explore, where most floors are.",
+              "map.fogOfWar": "Ten dungeons have it, but the other three and the outdoors do not, as the game keeps no record of them.",
+              "map.secretAreasHidden": "Unentered dungeon rooms stay hidden. Holes in the ground are marked, but the game doesn't keep which were found.",
+              "map.enemyHealthBars": "Most enemies and bosses have one, but not Barinade or enemies the game counts no hits for, like Blade Traps.",
+              "map.items": "Chests, keys, Gold Skulltulas and Pieces of Heart are marked, but not Mido's chests: his house has no map.",
+              "map.nextMarked": "63 of the story's 68 steps are marked on the Map, still to be checked in play.",
+              "map.routes": "Routes go through the doors and floors of the place you are in, but not from one place to another.",
+              "items.showOnMap": "Most items can be shown, but not those you buy, trade for or are given.",
+              "missions.walkthrough": "13 chapters and 68 steps cover the story from start to end, still to be checked in play.",
+              "missions.showOnMap": "Story steps, side quests and most lists can be shown, still to be checked in play.",
+              "ref.onScreen": "Every part of the display is explained on a picture, still to be checked beside the game.",
+              "ref.howToPlay": "It covers the two ages, dungeons and what blocks your way, but not saving or the time of day.",
+              "ref.fillsInAsYouPlay": "Songs, items, people and enemies appear as you reach them, but enemies are still to be checked in play.",
+              "chat.hints": "There are 40 hints, each in three steps, still to be checked in play."
+            },
+            "no": [],
+            "na": ["map.rivals", "items.level", "missions.optionalBosses", "missions.timeline"]
+          },
           "path": "plugin/ship-of-harkinian/README.md"
+        }
+      ]
+    },
+    {
+      "id": "snes",
+      "repo": "mabelguide/mabelguide-snes",
+      "version": "0.2.0",
+      "games": [
+        {
+          "gameId": "earthbound",
+          "title": "EarthBound",
+          "displayName": "EarthBound",
+          "source": "record",
+          "builds": [
+            {
+              "id": "SNES-EARTH-BOUND.4048.v0",
+              "label": "US cartridge",
+              "verification": "unit_only"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.nextMarked",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.level",
+              "missions.walkthrough",
+              "missions.side",
+              "missions.showOnMap",
+              "ref.howToPlay",
+              "chat.knowsYourGame"
+            ],
+            "partial": {},
+            "no": [
+              "map.hybrid",
+              "map.tilt3d",
+              "map.rotate",
+              "map.heightShading",
+              "map.floorNames",
+              "map.floorsBelow",
+              "map.wholeMap",
+              "map.everyArea",
+              "map.fogOfWar",
+              "map.secretAreasHidden",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.rivals",
+              "map.stairLinks",
+              "map.routes",
+              "items.gamePictures",
+              "items.details",
+              "items.whereToFind",
+              "items.showOnMap",
+              "missions.main",
+              "missions.optionalBosses",
+              "missions.requirements",
+              "missions.collectibles",
+              "missions.timeline",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.onScreen",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemies",
+              "ref.enemyPictures",
+              "ref.enemyWeaknesses",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "ref.fillsInAsYouPlay",
+              "chat.suggestions",
+              "chat.hints"
+            ],
+            "na": []
+          },
+          "path": "plugin/earthbound/README.md"
+        },
+        {
+          "gameId": "final-fantasy-vi",
+          "title": "Final Fantasy VI",
+          "displayName": "Final Fantasy VI",
+          "source": "record",
+          "builds": [
+            {
+              "id": "SNES-FINAL-FANTASY-3.8A60.v1",
+              "label": "US cartridge, version 1.1",
+              "verification": "unit_only"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.nextMarked",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.level",
+              "items.gamePictures",
+              "items.details",
+              "missions.walkthrough",
+              "missions.side",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "ref.howToPlay",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemies",
+              "ref.enemyPictures",
+              "ref.enemyWeaknesses",
+              "ref.fillsInAsYouPlay",
+              "chat.knowsYourGame"
+            ],
+            "partial": {},
+            "no": [
+              "map.hybrid",
+              "map.tilt3d",
+              "map.rotate",
+              "map.heightShading",
+              "map.floors",
+              "map.floorNames",
+              "map.floorsBelow",
+              "map.wholeMap",
+              "map.everyArea",
+              "map.fogOfWar",
+              "map.secretAreasHidden",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.rivals",
+              "map.stairLinks",
+              "map.routes",
+              "items.whereToFind",
+              "items.showOnMap",
+              "missions.main",
+              "missions.optionalBosses",
+              "missions.requirements",
+              "missions.timeline",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.onScreen",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.suggestions",
+              "chat.hints"
+            ],
+            "na": []
+          },
+          "path": "plugin/final-fantasy-vi/README.md"
+        },
+        {
+          "gameId": "super-metroid",
+          "title": "Super Metroid",
+          "displayName": "Super Metroid",
+          "source": "record",
+          "builds": [
+            {
+              "id": "SNES-Super-Metroid.F8DF.v0",
+              "label": "Japan and US cartridge",
+              "verification": "attract_only"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.fogOfWar",
+              "map.bosses",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.nextMarked",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "items.details",
+              "items.whereToFind",
+              "missions.walkthrough",
+              "missions.showOnMap",
+              "ref.howToPlay",
+              "ref.moves",
+              "ref.enemies",
+              "ref.enemyWeaknesses",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.fillsInAsYouPlay",
+              "chat.knowsYourGame"
+            ],
+            "partial": {},
+            "no": [
+              "map.hybrid",
+              "map.tilt3d",
+              "map.rotate",
+              "map.heightShading",
+              "map.floors",
+              "map.floorNames",
+              "map.floorsBelow",
+              "map.wholeMap",
+              "map.everyArea",
+              "map.secretAreasHidden",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bossTips",
+              "map.people",
+              "map.rivals",
+              "map.stairLinks",
+              "map.routes",
+              "items.level",
+              "items.showOnMap",
+              "missions.main",
+              "missions.side",
+              "missions.optionalBosses",
+              "missions.requirements",
+              "missions.collectibles",
+              "missions.timeline",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.onScreen",
+              "ref.moveButtons",
+              "ref.enemyPictures",
+              "ref.enemyFilters",
+              "ref.people",
+              "chat.suggestions",
+              "chat.hints"
+            ],
+            "na": []
+          },
+          "path": "plugin/super-metroid/README.md"
+        },
+        {
+          "gameId": "a-link-to-the-past",
+          "title": "The Legend of Zelda: A Link to the Past",
+          "displayName": "A Link to the Past",
+          "source": "record",
+          "builds": [
+            {
+              "id": "SNES-THE-LEGEND-OF-ZELDA.AF0D.v0",
+              "label": "US cartridge",
+              "verification": "unit_only"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.render",
+              "map.outline",
+              "map.floors",
+              "map.floorNames",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.fogOfWar",
+              "map.bosses",
+              "map.items",
+              "map.exits",
+              "map.clearsFound",
+              "map.nextMarked",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "items.details",
+              "items.whereToFind",
+              "missions.walkthrough",
+              "missions.showOnMap",
+              "ref.howToPlay",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "ref.fillsInAsYouPlay",
+              "chat.knowsYourGame"
+            ],
+            "partial": {},
+            "no": [
+              "map.hybrid",
+              "map.tilt3d",
+              "map.rotate",
+              "map.heightShading",
+              "map.floorsBelow",
+              "map.wholeMap",
+              "map.everyArea",
+              "map.secretAreasHidden",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bossTips",
+              "map.people",
+              "map.rivals",
+              "map.stairLinks",
+              "map.pointsOfInterest",
+              "map.routes",
+              "items.level",
+              "items.showOnMap",
+              "missions.main",
+              "missions.side",
+              "missions.optionalBosses",
+              "missions.requirements",
+              "missions.collectibles",
+              "missions.timeline",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.onScreen",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemies",
+              "ref.enemyPictures",
+              "ref.enemyWeaknesses",
+              "ref.enemyFilters",
+              "chat.suggestions",
+              "chat.hints"
+            ],
+            "na": []
+          },
+          "path": "plugin/a-link-to-the-past/README.md"
         }
       ]
     },
     {
       "id": "timesplitters-2",
       "repo": "mabelguide/mabelguide-timesplitters2",
-      "version": "0.4.5",
+      "version": "0.4.16",
       "games": [
         {
           "gameId": "timesplitters-2",
           "title": "TimeSplitters 2",
+          "source": "readme",
           "builds": [
             {
               "id": "8a9aa6d976cb69489e87c4330cf86369",
@@ -606,18 +4435,171 @@
               "verification": "live_played"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.enemies",
+              "map.people",
+              "map.items",
+              "map.exits",
+              "map.notes",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.showOnMap",
+              "ref.howToPlay",
+              "ref.backstory",
+              "ref.people",
+              "chat.suggestions",
+              "chat.hints"
+            ],
+            "partial": {
+              "items.carried": ""
+            },
+            "no": [
+              "map.tilt3d",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.routes",
+              "missions.side",
+              "missions.collectibles",
+              "missions.timeline",
+              "ref.controls",
+              "ref.enemies",
+              "ref.storySoFar",
+              "chat.knowsYourGame"
+            ],
+            "na": []
+          },
           "path": "plugin/timesplitters-2/README.md"
+        }
+      ]
+    },
+    {
+      "id": "twilight-princess",
+      "repo": "mabelguide/mabelguide-twilight-princess",
+      "version": "0.1.0",
+      "games": [
+        {
+          "gameId": "twilight-princess",
+          "title": "The Legend of Zelda: Twilight Princess",
+          "displayName": "Twilight Princess",
+          "source": "record",
+          "builds": [
+            {
+              "id": "aad0366a4f5b2e630730914b1a348b73fa589ea2",
+              "label": "Dusklight 2.0.4, Linux",
+              "verification": "live_route"
+            },
+            {
+              "id": "a1329429e1211ddf067924e2d98021e2b00546cd",
+              "label": "Dusklight 2.0.3, Linux",
+              "verification": "live_route"
+            },
+            {
+              "id": "89decd93e862844eb28a88d4f33c56a3",
+              "label": "Dusklight 2.0.4, Windows (not run)",
+              "verification": "unit_only"
+            },
+            {
+              "id": "GZ2E01.00",
+              "label": "GameCube, US disc, in RetroArch's Dolphin core (one built before 2026-10-23 can freeze by itself)",
+              "verification": "shared_save"
+            }
+          ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.heightShading",
+              "map.floors",
+              "map.floorNames",
+              "map.everyArea",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.follow",
+              "map.items",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.nextMarked",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "items.whereToFind",
+              "items.showOnMap",
+              "missions.main",
+              "missions.walkthrough",
+              "missions.side",
+              "missions.requirements",
+              "missions.collectibles",
+              "missions.showOnMap",
+              "ref.controls",
+              "ref.controllerPicture",
+              "ref.howToPlay",
+              "ref.moves",
+              "ref.moveButtons",
+              "ref.enemies",
+              "ref.enemyWeaknesses",
+              "ref.fillsInAsYouPlay"
+            ],
+            "partial": {},
+            "no": [
+              "map.render",
+              "map.hybrid",
+              "map.tilt3d",
+              "map.rotate",
+              "map.floorsBelow",
+              "map.wholeMap",
+              "map.fogOfWar",
+              "map.secretAreasHidden",
+              "map.enemies",
+              "map.enemyPictures",
+              "map.enemyHealthBars",
+              "map.enemyTips",
+              "map.bosses",
+              "map.bossTips",
+              "map.people",
+              "map.rivals",
+              "map.stairLinks",
+              "map.routes",
+              "items.level",
+              "items.details",
+              "missions.optionalBosses",
+              "missions.timeline",
+              "ref.onScreen",
+              "ref.enemyPictures",
+              "ref.enemyFilters",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions",
+              "chat.hints"
+            ],
+            "na": []
+          },
+          "path": "plugin/README.md"
         }
       ]
     },
     {
       "id": "xbox360",
       "repo": "mabelguide/mabelguide-xbox360",
-      "version": "0.2.3",
+      "version": "0.3.4",
       "games": [
         {
           "gameId": "sonic-unleashed",
           "title": "Sonic Unleashed",
+          "source": "readme",
           "builds": [
             {
               "id": "53450812.77A0CF1B",
@@ -625,6 +4607,47 @@
               "verification": "shared_save"
             }
           ],
+          "features": {
+            "yes": [
+              "map.outline",
+              "map.rotate",
+              "map.floors",
+              "map.playerPosition",
+              "map.playerHeading",
+              "map.items",
+              "items.counts",
+              "items.vitals",
+              "items.gamePictures",
+              "missions.main",
+              "missions.collectibles",
+              "ref.howToPlay",
+              "ref.enemies",
+              "ref.storySoFar",
+              "ref.backstory",
+              "ref.people",
+              "chat.knowsYourGame",
+              "chat.suggestions"
+            ],
+            "partial": {},
+            "no": [
+              "map.tilt3d",
+              "map.enemies",
+              "map.people",
+              "map.exits",
+              "map.pointsOfInterest",
+              "map.clearsFound",
+              "map.routes",
+              "map.notes",
+              "items.carried",
+              "items.equipment",
+              "missions.side",
+              "missions.showOnMap",
+              "missions.timeline",
+              "ref.controls",
+              "chat.hints"
+            ],
+            "na": []
+          },
           "path": "plugin/sonic-unleashed/README.md"
         }
       ]

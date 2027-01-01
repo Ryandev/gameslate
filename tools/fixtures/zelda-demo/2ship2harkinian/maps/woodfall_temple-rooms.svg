@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000">
+  <rect x="0" y="0" width="1000" height="1000" fill="#0b1220"/>
+  <g fill="#1d3354" stroke="#38bdf8" stroke-width="2">
+    <path data-cell="hall_nw" d="M100 100L220 100L220 220L100 220Z"/>
+    <path data-cell="hall_ne" d="M780 100L900 100L900 220L780 220Z"/>
+    <path data-cell="hall_sw" d="M100 780L220 780L220 900L100 900Z"/>
+    <path data-cell="hall_se" d="M780 780L900 780L900 900L780 900Z"/>
+    <path data-cell="hall_mid" d="M440 440L560 440L560 560L440 560Z"/>
+    <path data-cell="hall_held" d="M440 100L560 100L560 220L440 220Z"/>
+    <path data-cell="hall_unbuilt" d="M780 440L900 440L900 560L780 560Z"/>
+  </g>
+</svg>

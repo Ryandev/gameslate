@@ -7,6 +7,7 @@ import {
     type MapLayer,
     type PinRule,
 } from '@mabelguide/sdk';
+import { playerWorld } from '../map/room-units.js';
 import { getLandmarkDoneState, isDonePlace, isLandmarkHidden, makePinKey } from '../ai/llm.js';
 import { inShownCategory, leftOutOfList } from '../map/pinVisibility.js';
 import { noteLayer } from '../map/map-focus.js';
@@ -27,7 +28,8 @@ export interface PromptLandmark {
     label: string;
     kind: string;
     floor: string;
-    coords: [number, number, number];
+    /** none for a person whose room the floor does not place (MAP-625) */
+    coords?: [number, number, number];
     objectiveId?: string;
     note?: string;
     /** the player wrote more than a question carries */
@@ -152,12 +154,20 @@ function addNpcLandmarks(map: LocationMap, p: SystemPromptParams, into: PromptLa
             0,
         );
         const layerMeta = map.layers.find(l => l.id === sel.layerId) ?? map.layers[0];
+        /* MAP-625: a person's spot is in their room's units; the pins are in the world */
+        const at = playerWorld(map, {
+            x: np.x,
+            y: np.y,
+            z: np.z,
+            headingDeg: 0,
+            roomId: np.roomId,
+        });
         into.push({
             id: np.id,
             label: np.label,
             kind: 'npc',
             floor: floorNameFor(p, layerMeta),
-            coords: [np.x, np.y, np.z],
+            ...(at ? { coords: [at.x, at.y, at.z] } : {}),
         });
     }
     return leftOut;
@@ -213,15 +223,19 @@ const NAMED_MAX = 8;
  * question names before all of them. */
 function nearestFirst(p: SystemPromptParams, pins: readonly PromptLandmark[]): PromptLandmark[] {
     const { state, question = '', focusedLandmark, spoilers } = p;
-    const player = state.position;
     const map = p.manifest.locations[state.locationId]?.map;
+    const player = state.position;
+    /* MAP-624: nearness is in the world the pins are in; none where the room isn't placed */
+    const at = playerWorld(map, player);
     const floorId = map && player && selectMapLayer(map, player, null, 0).layerId;
     const floor = floorNameFor(
         p,
         map?.layers.find(l => l.id === floorId),
     );
-    const away = ({ coords: [x, y, z] }: PromptLandmark) =>
-        player ? Math.hypot(x - player.x, y - player.y, z - player.z) : 0;
+    const away = ({ coords }: PromptLandmark) => {
+        if (!coords) return Infinity;
+        return at ? Math.hypot(coords[0] - at.x, coords[1] - at.y, coords[2] - at.z) : 0;
+    };
     const byNearness = [...pins].sort(
         (a, b) => Number(b.floor === floor) - Number(a.floor === floor) || away(a) - away(b),
     );

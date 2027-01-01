@@ -57,7 +57,7 @@ Mabel is public, so data goes in three tiers:
   limit, a health maximum or a cap a code doubles (Banjo-Kazooie's eggs 100/200, feathers 50/100)
   is a rule the player reads off the screen, not a copied asset. Copied assets (graphics, models,
   audio, text dumps) and the gameplay tables above stay local.
-- **Pad drawings are ours, or traced from a source whose licence allows it and that is credited (the N64's outline: `THIRD_PARTY_NOTICES.md`): no logo, no maker's name or colours.** The four PlayStation
+- **Pad drawings are ours, or traced from a source whose licence allows it and that is credited (each pad's outline: `THIRD_PARTY_NOTICES.md`): no logo, no maker's name or colours.** The four PlayStation
   shapes only label buttons, never decorate. Why: a pad's look and marks are its maker's (#537,
   2026-12-25).
 - Registry data lives in the plugin repos, never in the engine, so a takedown of one game can't take
@@ -83,6 +83,25 @@ Why: on 2026-12-05 an agent saved about 40 walkthroughs into a worktree of the c
 committed, but nothing would have stopped it. `tests/tracked-documents.test.ts` (and the plugin
 template's copy, `plugin/tracked-documents.test.ts`) fails on any tracked PDF, HTML, Word, RTF,
 EPUB or TXT file outside a short allowlist.
+
+## Achievement lists: a clean room
+
+**Decided (the maintainer, 2026-12-31):** "so its a 'clean room' approach, just ensure the docs/rules state as such
+when doing this work". RetroAchievements' terms (https://retroachievements.org/terms, read by the maintainer that day):
+"Achievement titles, descriptions, and related metadata may be referenced or reused by third parties", and their trigger
+logic "may not be reused, redistributed, or reproduced without explicit permission".
+
+- **What may be used:** a title and a description, with a credit to RetroAchievements and the date they were taken.
+- **What nobody working on it opens:** the trigger logic, on their site, in an emulator's cache or in another tool's copy,
+  nor their code notes for that game. Their answers carry a fingerprint of the logic (`MemAddr`): drop the field.
+- **What a link is made from:** the description, and items and marks the pack already reads or that are found in the game
+  itself. A link names the pack's own ids, never an address. Someone who has seen a game's logic doesn't write its links.
+- **What can't be followed that way** (no damage, a time limit) is listed as one Mabel can't follow, never rebuilt.
+- **Never "earned" or "unlocked":** the page says what the save still needs. Mabel sends no achievement to anyone.
+- **Badge pictures stay out:** the terms don't name them. A list is one file per game, so it can be taken out whole.
+- The commit that adds a list says where each kind of link came from, and that the logic wasn't opened.
+
+Before this rule, Mario Kart 64 and Star Fox 64 took leads from the code notes, credited in mabelguide-n64's README.
 
 ## Code from decomps and ports
 

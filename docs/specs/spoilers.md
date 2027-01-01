@@ -132,7 +132,8 @@ the app would otherwise draw.
   and left out at level 1; every objective's status only when done, the rest counted at level 2;
   items not read are counted, not named; pins only those the map draws by name (level 2 counts
   the "?" ones); the pack's facts, curated notes and pin context left out when they name something
-  unseen, and curated notes left out at level 1. A revealed thing may be named. The prompt says
+  unseen, and curated notes left out at level 1. A curated note's parts (1, 2, 3) are kept in order up to the
+  first that names something unseen (#1422); the reply given with no AI set up and the hint on a pin's card follow the same rule. A revealed thing may be named. The prompt says
   the level in the core's words. A nudge never points at a pin the map keeps back.
 - **SPOILERS-16** At levels 1 and 2 no suggested question names something unseen: one whose label
   or question does (a pack's chip, a pin's, an objective's) isn't offered, and at level 1 none
@@ -490,8 +491,8 @@ device and never sent anywhere but as the filter above.
   never filled in. The pin's room is lifted only from what the level holds back: a room the floor
   keeps shut (`secretWhen`) or the game hasn't marked (`drawnWhen`) stays out, as on the Map. The
   picture is centred on the pin, with its ring, only where a drawn room is the pin's own; otherwise
-  (its room is held back, or it names no room the drawing holds) it is the drawn rooms whole with no
-  ring, since the Map withholds that pin (MAP-172). What counts as drawn is what the Map's own cut draws, so a floor whose
+  (its room is held back, or it names no room the drawing holds) it is the drawn rooms whole
+  (MISSIONS-75) with no ring, since the Map withholds that pin (MAP-172). What counts as drawn is what the Map's own cut draws, so a floor whose
   only drawn cells cut nothing out has no picture. A floor with a `drawnWhen` is cut at every
   level, "Everything" too, as the Map's is (MAP-581); at "Everything" a floor with neither
   `exploredWhen` nor `secretWhen`, or none of them held back, is drawn as before. If the drawing
@@ -529,3 +530,16 @@ device and never sent anywhere but as the filter above.
 - **SPOILERS-82** The first-open question and Settings say the level in one line: "Shows where to
   go next. How to do it is one tap away." The words are defined once, in `SPOILER_LEVEL_HELP`.
   _(#840)_
+- **SPOILERS-86** A name that several areas share is known once the player has been to one of them, or is in
+  one: a text that says it is no longer kept back for the others. Until then "Where do I go next?" was missing
+  from Chat in Squall's room in Final Fantasy VIII, where 816 of 851 places share a name with another.
+  _(the lead, 2026-12-31)_
+- **SPOILERS-87** A name kept back that stands inside a longer name that may be shown does not hold a text back:
+  with "Fry pan" kept back and "Thick fry pan" already told of, a shop that "Sells Thick fry pan" is shown. The
+  longest name at a spot decides, among the names kept back and the names that may be shown. The other way
+  round is as it was (a kept-back long name hides the text though the short name in it is known), and a kept-back
+  name standing on its own elsewhere in the same text still hides it. A name in both lists is kept back. A name
+  may be shown only when the player has been told of it: its item held, its place visited, its quest, chapter or
+  Ref entry found or its `revealWhen` holding, or Reveal pressed ("already told of"); a title drawn at the level
+  but not earned (a Ref entry nobody finds, a quest ahead) is not one, so the kept-back name inside it still hides it.
+  _(#1432; the pinned plugins' texts that change by it are listed before it merges)_

@@ -62,8 +62,12 @@
   feeds once for the page; the buttons come as soon as an AI is set up, and go when it is
   removed, with no reload. The room a hidden button leaves closes up: a row left with nothing in
   it takes no height, margin or rule (no empty row at a card's foot). Chat's own tab stays, with
-  its note (CHAT-05): that is where a player learns the chat exists. The Map's Nudge button stays
-  too: with no AI it still answers, with the registry's offline hint and the note (CHAT-05).
+  its note (CHAT-05): that is where a player learns the chat exists. The Map's Nudge button, and
+  the one a place with no map draws, wait for an AI too, and go with Chat's tab like every asking
+  button (SETTINGS-868). A nudge already open when the AI goes can still be closed, and nothing on it
+  asks. _(the maintainer, 2026-12-31, "like hide
+  it behind an AI api key being set", replacing the earlier choice to keep it with an offline
+  hint: 50 of 58 games had no such hint, and Next says what to do without an AI.)_
   A test lists every asking button (`chat/askButtons.test.tsx`), and a scan fails a file that
   draws one without reading the decision; `tools/ui-check-ask-hidden.mjs` measures it in the
   built CSS. _(#692: "do you think we should hide the ask in chat if its not setup?")_
@@ -130,7 +134,7 @@ Three new data sections, picked on the player's device: GUIDE, ROOM and REF.
   goes first, then the pack's own order, but ROOM's go in ROOM's order, nearest first. An item that Ref
   and the item guide both have an entry of goes once, Ref's, whatever the two are titled.
 - **CHAT-18** An entry goes only where Ref draws it by name at the level (SPOILERS-11, its
-  `when`, a row's `revealWhen`), and any line of it that names something unseen (SPOILERS-07) stays
+  `when`, a row's `revealWhen` as the pad reads it: PADREF-100), and any line of it that names something unseen (SPOILERS-07) stays
   behind, stricter than the page. A question that names an entry kept back gets nothing of it and
   isn't told there is one.
 - **CHAT-19** What an enemy's card says from the player's own game files (HP, weaknesses,
@@ -217,6 +221,34 @@ Three new data sections, picked on the player's device: GUIDE, ROOM and REF.
   saved that it won't be sent. There is no switch for notes. A question the player types goes as
   written, whatever it holds. (The security review of this section, 2026-12-30: a key pasted into a
   note went with every question.)
+- **CHAT-31** No ready-made question says a room number: "Where is a Small Key?" and "Next step here"
+  name the place alone. A game's room number means something in some games and nothing in others
+  (a spot code, an internal id), and no pack says which, so nothing is made up and nothing is guessed:
+  there is never a "Room 0". The prompt's state block still carries `roomId` as the game gave it.
+  _(#1198; the lead, 2026-12-30: "no ready-made question says a room number at all")_
+- **CHAT-38** A question about what is left to collect here is one plain sentence made with the list's noun, as the
+  pins on the Map are labelled: "Any Gold Skulltula left here?". The list's title is a heading and never part of it, and
+  two lists of the same thing ask once. _(found on Super Metroid, 2026-12-31: "Missiles. Hidden ones aren't counted
+  until found here")_
+- **CHAT-39** The questions a game's plugin wrote for the moment come before the ones made from its lists, so four lists
+  with something left here don't push them out.
+
+- **CHAT-32** A written hint (`hints.json`) may carry `requires.when`, a condition the rest of a pack
+  uses, read by the sdk's `evaluate` over the game's state: only `met` shows the hint, `unmet` and
+  `unknown` leave it out. A hint without one is chosen as before. _(#1310)_
+- **CHAT-33** A hint whose `locationIds` is empty shows anywhere, but only when it has a `when`: with
+  none, an empty list is refused when the file is read (which `mabel-plugin validate` reports),
+  saying that such a hint would never show. The chooser shows an empty-list hint with no `when` nowhere.
+  _(#1310; before it, an empty list silently showed nothing)_
+- **CHAT-34** `mabel-plugin validate` names a hint's `when` that reads an item, counter, mission,
+  flag set or variant the game's pack doesn't declare, as it does for the pack's own conditions. _(#1310)_
+- **CHAT-35** A plugin whose hints use `when` sets `minSdk` to `HINT_WHEN_SDK` or later, and
+  `mabel-plugin validate` says so when it doesn't: an older core drops the field, and a hint with
+  places listed would show at the wrong moment. _(#1310)_
+- **CHAT-36** What the chat sends names a flag only once the pack data reads it, and a flag a hint's
+  `when` reads counts as read, so its events are named in the prompt. _(#1310)_
+- **CHAT-37** Two hints that hold at once, one anywhere by its `when` and one for the place, are both
+  in the offline answer, joined in the file's order. _(#1310)_
 
 ### Everything a question sends, who writes it, who gets it
 

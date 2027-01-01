@@ -308,6 +308,15 @@
   not the player's. _(#565 item 4)_
 - **ITEMS-79** A checklist row's "Show on map" shuts the list over the Map whichever place its pin
   is in: the player's own (ITEMS-48) or another's (ITEMS-75), whose map is then in view. _(#614)_
+- **ITEMS-102** A walkthrough or NEXT step, Ref entry or checklist row whose pin has a stand-in on
+  another map (a pin there whose `goal` names the step's place and pin, MAP-420) is pointed at that
+  stand-in: where the stand-in is on the map being shown, "Show on map" routes to it; on another
+  place's map the player may open, the button opens it (ITEMS-75); on one they may not, the grey
+  text names that map ("On the map in <the map the stand-in is on>"), not the step's own place.
+  A step whose own pin is on the map shown, or on its own place's map, is unchanged. A stand-in
+  drawn only while Next is its goal (MAP-421) counts only then. _(#1032 item 2: "On the map in
+  Guardia Castle" for a ring on the world map)_ Held by: `widgets/PinRing.test.tsx`
+  (the Walkthrough step and the checklist row, through the real guide context).
 - **ITEMS-53** When the pack draws its own inventory (slot grids or counter cards on the page),
   a "Gear" list that is read and empty, or empty once what the grids show is left out
   (ITEMS-16), is left out of the page: no "Gear: 0 items" and "No gear recorded yet." under a
@@ -419,3 +428,13 @@
   divider, what it is for, notes), at least 10 px lie between the line and what follows it; a facts
   list that ends in Needs, or with nothing after it, gets no extra room. _(#780;
   tools/ui-check-dropped-by.mjs)_
+- **ITEMS-103** Every list of things to find (`collectibles`) can be opened: by a counter that an Inventory
+  layout draws (a `counters` layout or the counter row: the counter's `opens`, else the set naming it as its
+  `counter`), or by a row of a list that can be opened (`opens`, followed through as far as it goes). A
+  list nobody can open is named by `unreachableListProblems`, and `mabel-plugin validate` prints it as a
+  warning until `UNREACHABLE_LISTS_REFUSED` is switched on, which waits until no pinned plugin has one.
+  `validate` also says, for each game, how many lists it looked at and how many can be opened, and
+  "no lists" for a game with none. _(#1403: Pikmin 2's treasures were released twice with nothing that
+  opened them; seven more lists in other pinned plugins were reported)_
+- **ITEMS-104** A game's `missions.collectibles` mark counts only lists that can be opened (ITEMS-103): a
+  game whose every list is out of reach counts none. _(#1403)_

@@ -19,6 +19,7 @@ import {
     markerIsLive,
     parseArgs,
     parseMarker,
+    parentGuard,
     pidExists,
     procStartOf,
     readMarkers,
@@ -229,6 +230,65 @@ describe('waitForQuiet', () => {
     });
 });
 
+/* COMMIT-04 */
+describe('a waiter whose parent has gone', () => {
+    const gone = () => {
+        throw new Error('parent gone');
+    };
+
+    it('stops at its next poll instead of going on waiting, and starts nothing', async () => {
+        let parentUp = true;
+        const { world, deps } = machine({
+            load: 99,
+            onPoll: n => {
+                if (n === 2) parentUp = false;
+            },
+        });
+        deps.guardParent = () => {
+            if (!parentUp) gone();
+        };
+        await expect(waitForQuiet(SELF, quick, deps)).rejects.toThrow('parent gone');
+        expect(world.polls()).toBe(2);
+        expect(world.store.has(100)).toBe(false);
+    });
+
+    it('looks once more after claiming, right before the command would start', async () => {
+        const { world, deps } = machine({ load: 1 });
+        let looks = 0;
+        deps.guardParent = () => {
+            /* quiet at once: the first look is the loop's, the second is the last one */
+            if (++looks === 2) gone();
+        };
+        await expect(waitForQuiet(SELF, quick, deps)).rejects.toThrow('parent gone');
+        expect(looks).toBe(2);
+        expect(world.polls()).toBe(0);
+    });
+
+    it('is told by a changed parent id or a parent that no longer exists', () => {
+        expect(() =>
+            parentGuard(
+                10,
+                () => 10,
+                () => true,
+            )(),
+        ).not.toThrow();
+        expect(() =>
+            parentGuard(
+                10,
+                () => 1,
+                () => true,
+            )(),
+        ).toThrow('has gone');
+        expect(() =>
+            parentGuard(
+                10,
+                () => 10,
+                () => false,
+            )(),
+        ).toThrow('pid 10');
+    });
+});
+
 describe('markers on disk', () => {
     const dirs: string[] = [];
     afterEach(() => {
@@ -356,6 +416,13 @@ describe('a holder above', () => {
 });
 
 describe('parseArgs', () => {
+    it('--no-wait before the -- is kept too', () => {
+        expect(parseArgs(['--no-wait', '--', 'node', 'x.mjs'])).toMatchObject({
+            wait: false,
+            command: ['node', 'x.mjs'],
+        });
+    });
+
     it('takes the command after --, with --no-wait taken out of it', () => {
         expect(parseArgs(['--', 'node', 'x.mjs', '-m', 'msg', '--no-wait', 'a.ts'])).toEqual({
             maxLoad: 16,
@@ -494,6 +561,57 @@ describe('the command line', () => {
         expect(status).toBe(0);
         expect(out).not.toContain('waiting');
     }, 60_000);
+
+    it('a real waiter whose parent shell exits stops, says so, and leaves no marker', async () => {
+        const dir = tempDir();
+        /* this test's own process holds the machine, so the waiter has to wait */
+        fs.writeFileSync(
+            path.join(dir, `${process.pid}.json`),
+            JSON.stringify({
+                pid: process.pid,
+                procStart: procStartOf(process.pid),
+                startedAt: 0,
+                command: 'other check',
+                cwd: '/home/user/wt',
+            }),
+        );
+        const out = path.join(dir, 'waiter.out');
+        const pidFile = path.join(dir, 'waiter.pid');
+        const env = { ...process.env, [QUIET_DIR_ENV]: dir };
+        delete env[HOLDER_ENV];
+        /* the middle process starts the waiter in the background, then ends: the waiter's parent is gone */
+        const parent = spawn(
+            process.execPath,
+            [
+                '-e',
+                `const fd=require("fs").openSync(${JSON.stringify(out)},"w");` +
+                    `const c=require("child_process").spawn(process.execPath,[${JSON.stringify(TOOL)},"--max-load","100000","--timeout-min","1","--","false"],` +
+                    `{stdio:["ignore",fd,fd],detached:true});` +
+                    `require("fs").writeFileSync(${JSON.stringify(pidFile)},String(c.pid));c.unref();` +
+                    /* ends only once the waiter has said it waits, so it knew its parent first; a deadline so a waiter that never says it can't leave this process looping */
+                    `const t0=Date.now();while(Date.now()-t0<20000&&!require("fs").readFileSync(${JSON.stringify(out)},"utf8").includes("waiting"))Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,50)`,
+            ],
+            { env, stdio: 'ignore' },
+        );
+        await new Promise(r => parent.on('exit', r));
+        const waiterPid = Number(fs.readFileSync(pidFile, 'utf8'));
+        try {
+            const deadline = Date.now() + 40_000;
+            /* the waiter looks at its parent each poll (15 s) */
+            while (pidExists(waiterPid) && Date.now() < deadline)
+                await new Promise(r => setTimeout(r, 200));
+            expect(pidExists(waiterPid)).toBe(false);
+            expect(fs.readFileSync(out, 'utf8')).toContain('has gone');
+            expect(fs.readdirSync(dir).filter(n => /^\d+\.json$/.test(n))).toEqual([
+                `${process.pid}.json`,
+            ]);
+        } finally {
+            /* by the recorded pid, never by name */
+            if (pidExists(waiterPid)) process.kill(waiterPid, 'SIGTERM');
+            if (parent.pid !== undefined && pidExists(parent.pid))
+                process.kill(parent.pid, 'SIGTERM');
+        }
+    }, 90_000);
 
     it("waits on another check's marker, saying why, and gives up at its timeout", async () => {
         const dir = tempDir();

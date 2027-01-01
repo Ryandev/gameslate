@@ -201,7 +201,7 @@ describe('testerEntries', () => {
         expect(text('app/node.LICENSE')).toBe('node LICENSE');
     });
 
-    it("PLUGINS-85: the zip carries its own plugins-wanted.json beside app/, naming every id of the index, marked as the zip's", () => {
+    it("PLUGINS-05, PLUGINS-85: the zip carries its own plugins-wanted.json beside app/, naming every id of the index, marked as the zip's", () => {
         const entries = testerEntries(
             builtTree(),
             'Mabel-9.9.9',

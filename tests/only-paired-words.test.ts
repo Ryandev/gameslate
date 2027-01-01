@@ -9,7 +9,8 @@ const read = (file: string) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const PLACES = [
     'PRINCIPLES.md',
     'README.md',
-    'tools/site/sections.mjs',
+    'tools/site/faq.mjs',
+    'docs/safety.md',
     'packages/sdk/src/pairing.ts',
     'packages/daemon/src/cli/commands.test.ts',
     'packages/web/src/panels/ConnectCard.tsx',
@@ -58,7 +59,7 @@ describe('the words that said an unpaired device may view are gone (PAIRING-80)'
  * device exists, so they carry no exception. */
 const PROMISES = [
     'PRINCIPLES.md',
-    'README.md',
+    'docs/safety.md',
     'docs/install-linux-manual.md',
     'docs/architecture.md',
     'docs/specs/pairing.md',

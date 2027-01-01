@@ -142,6 +142,13 @@ export type FeatureId = (typeof FEATURE_LIST)[number]['id'];
 
 export const FEATURE_IDS: readonly string[] = FEATURE_LIST.map(f => f.id);
 
+/** The ids the app marks `yes` in every game, so a builder can't mark them otherwise: the ones the
+ * sdk fills in (`appGives`), and no others. `map.rotate` is not one: a game's file says whether its
+ * map turns (#1284; a file's `no` on an app id is a note until a later step refuses it). */
+export const APP_GIVES_IDS: readonly string[] = FEATURE_LIST.filter(f => 'appGives' in f).map(
+    f => f.id,
+);
+
 /** The features no pack can tell: a `yes` for any of these names what showed it. */
 export const IDS_NOT_READ_FROM_PACK: readonly string[] = FEATURE_LIST.filter(
     f => !f.readFromPack,

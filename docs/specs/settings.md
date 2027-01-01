@@ -151,7 +151,10 @@
   a network failure is shown with the key (and anything shaped like a key) taken out, before a long
   one is cut, so no part of a key is left at the cut.
   _(the maintainer, 2026-12-12)_
-- **SETTINGS-29** The page may reach https only at the four fixed-address providers; http stays
+- **SETTINGS-29** The web app refuses an https address for a server of the player's own, and the four
+  fixed-address providers are the https origins the page names; the browser's policy itself also lets
+  an https address through, because its `http:` source covers https too, and no policy can name the
+  local network's addresses (decided 2026-12-12, and kept). http stays
   open for a server of the player's own on the local network, which only the PC's own page
   (plain http on loopback) can reach: a phone or tablet's page is on https since 2026-12-18, and
   a browser lets an https page call no plain-http server (PAIRING-38). It runs only its own
@@ -478,8 +481,8 @@
 - **SETTINGS-854** A Super Nintendo game run in Snes9x is identified by its `.sfc` or `.smc`'s own
   header: the title, checksum and version (`SNES-<title>.<checksum>.v<version>`), the same with or
   without a copier's 512 bytes in front, and its sha1 too; a file whose checksum doesn't match its
-  complement is no game, and a cartridge with a second processor (Super FX, SA-1) is refused by its
-  name. _(#34, 2026-12-29)_
+  complement is no game, and a cartridge with a Super FX chip is refused by the chip's name. An SA-1
+  one is read (SETTINGS-880). _(#34, 2026-12-29, 2026-12-31)_
 - **SETTINGS-855** The core finds a running Super Nintendo game's work RAM (128 KB) through Snes9x's
   own table of the console's addresses, found by the cartridge's header, never by a copy of RAM no
   table names; a plugin reads it by `0x7E0000` address, little-endian, and nothing outside it. Two
@@ -489,6 +492,15 @@
   wherever the emulator put the cartridge this time. While the table names other RAM, or leads to
   another game or none, nothing is read; after five seconds of that in a row the game is said to
   have stopped, and is looked for afresh. _(#34, 2026-12-30)_
+- **SETTINGS-880** A Super Nintendo cartridge with an SA-1 chip has two areas more, read by the console's own
+  addresses as work RAM is: the chip's 2 KB at `0x003000`, and the cartridge's RAM at `0x400000`, as much
+  as its header says. Both are found through the table that names work RAM, and only where the table
+  names one place for the whole of each; nothing beside them is read. No other cartridge has them. When the table is there and an area isn't, the
+  message says that, and not that Snes9x is missing.
+  _(the lead, 2026-12-31)_
+- **SETTINGS-881** The emulator may move those two areas when a game is loaded again, so where they are is
+  asked of the table for every read. While it names no place for one, or a new one during the read,
+  nothing is given. _(the lead, 2026-12-31)_
 - **SETTINGS-63** "How to read Mabel", closed at first like every section, explains each mark
   the app uses in one short line beside the mark itself, drawn by the app's own code: the green
   tick (done), the to-do ring, the unknown mark (not tracked), a picture in colour, dimmed and
@@ -560,21 +572,21 @@
   rest a platform names): whatever build id it pins, no plugin reads them as a whole process, and
   an emulator is read only through its platform's view of the game it runs. A game's own program
   mapped beside them still matches. _(#35)_
-- **SETTINGS-80** Beside Look up, a camera button ("Scan a QR code") opens the device's camera for
+- **SETTINGS-80** Beside Add, a camera button ("Scan a QR code") opens the device's camera for
   one photo (a file input with `capture`; a laptop gets a file picker): no camera permission and no
   live stream. A live `getUserMedia` scanner, possible now the network side is https, is a follow-up.
   The QR in the photo is read in the page: the photo is never uploaded or stored, and a decoded
-  address fills the plugin field and moves focus to Look up. Nothing is fetched until the player
-  presses Look up, and nothing installs without Install. The button exists only where the field
+  address fills the plugin field and moves focus to Add. Nothing is fetched until the player
+  presses Add, and nothing installs without Install. The button exists only where the field
   does (a device that may change plugins, PAIRING-17). _(#33)_
 - **SETTINGS-81** Text from a QR is hostile and takes the path a typed address takes. Text that
   isn't an http(s) address of at most 2000 characters shows "That QR code isn't a plugin
   address." and leaves the field and any preview as they were; an http address fills the field
-  and Look up refuses it as it does a typed one. A photo with no QR shows "No QR code found in
+  and Add refuses it as it does a typed one. A photo with no QR shows "No QR code found in
   that photo. Try again, closer and in good light."; one the browser can't decode shows "Couldn't
   read that photo. Try taking it again." Neither echoes the decoder's own text. _(#33)_
-- **SETTINGS-82** The camera button is a 44 px touch area, on the same row as the field and Look
-  up at phone width. _(#33)_
+- **SETTINGS-82** The camera button is a 44 px touch area, on the same row as the field and Add at
+  phone width. _(#33)_
 - **SETTINGS-83** The decoder (jsQR, Apache-2.0, pinned, bundled, no CDN, no worker or eval, so
   the CSP is unchanged) reads a photo shrunk to 1600 px on its longest side. _(#33, security
   review)_
@@ -853,6 +865,12 @@ change what is read.
   warning. _(#868, the lead session, 2026-12-28)_
 - **SETTINGS-541** A question with no process id (a state with no attach before it) is a program
   the daemon has not seen, not one that has gone: it carries the sentence of SETTINGS-368.
+- **SETTINGS-545** The program a launch wrapper names is looked at only when its process id is proved
+  the host's: it descends from a launch wrapper the daemon knows (the proof that decides what may be
+  read). Otherwise the question is the one of SETTINGS-541 (the unseen-file sentence, no File line)
+  and the daemon looks at no process for it: no file, no folder. A pid never proved is not looked at, whether or not such a process is here; one proved stays proved while it is the same process, so a program that exits, or whose wrapper's connection closes, while its question is open keeps the File line shown (SETTINGS-540). A wrapper that is not in another
+  process namespace is asked about as before once it has introduced itself (`bridge:hello`); an older one that has not gets the
+  unseen-file sentence. The proof trusts a same-user wrapper's own pid, as the memory-read gate does.
 - **SETTINGS-542** The daemon's own look at a program's file, wired as the daemon wires it (no
   replacement given), is held by a test: where the OS refuses, the question carries the sentence of
   SETTINGS-368, never none.
@@ -1050,8 +1068,8 @@ change what is read.
   _(decision 12, 2026-12-22; built 2026-12-29, #1027)_
 - **SETTINGS-121** When the daemon stops reading a game that is running, because the player
   forgot its answer (SETTINGS-119), chose Never, or an update paused it (SETTINGS-113), the game's
-  live session ends at once, as when the game quits: every screen is told it stopped and shows "No
-  game streaming" (SHELL-25), not the last state as if live. The question about the game is kept:
+  live session ends at once, as when the game quits: every screen is told it stopped and shows the
+  page for no game (SHELL-57), not the last state as if live. The question about the game is kept:
   it is asked again, and Allow starts a new live session. _(#264, found in the review of #262)_
 - **SETTINGS-125** Removing a plugin forgets every Allow the player gave it, for every game, as it
   forgets its file permissions (FILES-22): Settings no longer lists them, and a game it was
@@ -1138,6 +1156,7 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-111 | one row per warning (build not listed, outside game folders, hidden home, another plugin claims, found running), with the fixed sentence; a plugin's own text in the manifest never reaches a warning; Allow on an unlisted build still reads nothing |
 | SETTINGS-540 | a program gone at a refresh keeps its File line and warnings; one first seen gone has none; the question ends with the game or run |
 | SETTINGS-541 | a state with no process id carries the unseen-file sentence, not none |
+| SETTINGS-545 | a wrapper's named process id that descends from no known wrapper is not looked at (unseen-file sentence, no folder); one that does is named as before |
 | SETTINGS-542 | `daemonConsent` given no `exePathOf`, on an OS that refuses, asks with the unseen-file sentence |
 | SETTINGS-543 | the page's warning kinds equal the daemon's |
 | SETTINGS-544 | an unknown kind draws the reload sentence and nothing else of what was sent |
@@ -1257,7 +1276,7 @@ core: an older core carries older pins, and moving a PC to an older core is the 
 - **SETTINGS-92** Install installs nothing when the bytes' sha256 isn't the index's, when the
   zip's own manifest isn't that id and version, or when the permissions it grants aren't exactly
   the ones shown. _(the maintainer, 2026-12-15, #36)_
-- **SETTINGS-93** An index install is recorded as `kind: 'index'` with the zip's URL and sha256
+- **SETTINGS-93** _(its "never checked for updates" goes when PLUGINS-97 is built: #1434)_ An index install is recorded as `kind: 'index'` with the zip's URL and sha256
   and no manifest URL. It is never checked for updates, never installs by itself, has no
   auto-update switch. No plugin keeps a version to go back to (PLUGINS-09). _(the maintainer,
   2026-12-15, #36; review finding 1; last sentence 2026-12-25, #547)_
@@ -1331,7 +1350,7 @@ no sub-pages" (`docs/game-skins.md`).
   leaving Settings takes the address off. The address is read against the closed list of pages:
   anything else (an unknown page, a path, markup) opens the list, and is never used to build a
   path or HTML; the exceptions are a plugin's own page under Plugins (SETTINGS-313) and
-  Share's two, `#settings/share/add` and `#settings/share/help` (PAIRING-141, SETTINGS-846), from a closed list too. A page that is not there (Updates outside the tester's build) opens the list and the
+  Share's two, `#settings/share/add` and `#settings/share/help` (PAIRING-141, SETTINGS-846), and Help's question `#settings/help/set-up` (SETTINGS-901), from closed lists too. A page that is not there (Updates outside the tester's build) opens the list and the
   address says so. Back and Forward follow the address: a Settings address opens Settings at
   that page, an empty one (a Settings address going to none: Back out of Settings) closes it, and any other
   (a pairing link's, which its own reader takes) leaves Settings, and the page it is on, as it is.
@@ -1359,8 +1378,8 @@ no sub-pages" (`docs/game-skins.md`).
 - **SETTINGS-165** A state is a mark and a word, never a colour alone: a row's state shows
   "●" and its word; a plugin that isn't installed shows "○" and its word.
 - **SETTINGS-167** The list opens with a header card: what is playing ("Playing" and the game's
-  title, or "No game playing"), how many devices are connected, and the page's one lead action,
-  "Add a phone or tablet", solid red, which opens Share with another device.
+  title, or why nothing is, SETTINGS-896 to 900), how many devices are connected, and the page's one
+  lead action, "Add a phone or tablet", solid red, which opens Share with another device.
 - **SETTINGS-168** Under the header card, "Needs you" lists only what the app knows waits on the
   player now: a plugin update that wants a new permission ("Review the <plugin> update", "It wants
   to read something new"), and the plugin updates that are ready to install ("Install <n>
@@ -1798,6 +1817,42 @@ missing is the number on the cog.
   opened from the list (Settings, then the page's title); the home has none.
 - **SETTINGS-301** The green dot in the header card ("Playing <game>") is a circle whatever the
   game's name does: with a name long enough for two lines it keeps its width equal to its height.
+- **SETTINGS-896** With no game running the header card says so and what to do: "No game running",
+  "Start a game and it’ll appear here.", an outlined button "How to set up a game" that opens Help
+  in the app, at that question (SETTINGS-901), then "Add a phone or tablet", and the devices line under the buttons. The two buttons
+  stand side by side where both fit and one under the other on a phone. The words are announced to a
+  screen reader when they change (`role="status"`). With a game playing the card is as SETTINGS-167
+  says. _(the maintainer, 2026-12-31: "What makes more sense is rolling it into the display where we
+  show what game is currently playing & if no game is playing, we say that along with a hint/message
+  to the help to set it up"; the drawing: "mock up looks good")_
+- **SETTINGS-897** The card never says "No game running" when that isn't known or isn't so. While the
+  page is still waiting for its first answer it says "Connecting…"; when the PC can't be reached,
+  "Can’t reach your PC" and "Trying again…"; when this page can't read the PC's Mabel (SHELL-20),
+  "Can’t read your PC"; when a game was allowed and its first data is on its way (FIRSTRUN-22),
+  "Waiting for <game>…"; and when a game runs that isn't being read (started without Mabel, blocked,
+  waiting for an answer, an unsupported version, its plugin stopped), "A game is running, but Mabel
+  isn’t reading it", with the reason in the strip above. That last one has "What to try", which opens Help at
+  "My game doesn’t show up" (SETTINGS-901), or, for a game started without Mabel, "How to set up a
+  game". A game that was allowed and has sent nothing for 30 seconds
+  (FIRSTRUN-22) is one that isn't being read. _(the maintainer, 2026-12-31, "mock up looks good"; the cases
+  agreed the same day)_
+- **SETTINGS-898** A dropped link changes nothing on the card for 5 seconds (SHELL-26), the number of
+  devices included; after that, and before the first answer, the number isn't known and isn't said.
+  The 5 seconds are the shell's: Settings opened while the link is down says what it would have said
+  open all along, and a game being played stays named.
+- **SETTINGS-899** While Settings is open the no-game strip above it doesn't say what the card does. On
+  the front page it is empty; on the pages under it, it says only that the PC can't be reached and
+  that no plugin is installed or could be (PLUGINS-94, 95). The strips about something else (a game that isn't read, a question, a
+  stopped plugin, a page to reload) stay on every page. _(the maintainer, 2026-12-31: "I also think we
+  need a rethink for this toast notification, its not that useful as we are stuck on the settings page
+  anyway")_
+- **SETTINGS-900** With no plugin installed the card says that instead of "No game running", since no
+  game would appear: "No game plugins", why ("Mabel needs one to read a game." or "They couldn’t be
+  installed.") and "Open Plugins", which opens Settings → Plugins; while the chosen ones are on their
+  way, "No game plugins yet" and "They’re on their way.", with no such button. Until the PC has said
+  which plugins it has the card says "Checking for a game…", and when it can't be read "Can’t tell if a
+  game is running", "Your PC didn’t say which plugins it has. Trying again…": neither says anything of
+  a plugin or that no game runs. What is known of a running game is said all the same.
 - **SETTINGS-302** "Needs you" follows the cog's number (SETTINGS-202, 204): where the page may
   not change things (a visitor's phone that is not paired, or a page the PC has not answered
   yet) the list shows no items, no amber dot on a row and no "Needs you" wording.
@@ -1854,6 +1909,18 @@ still reachable (the table in the commit that built this).
 - **SETTINGS-322** The plugin of the game being played comes first in the installed list (the rest
   by name) and its row carries a mark and the word "Playing" beside its state (SETTINGS-05 held
   on the list); its page says "Playing" too.
+- **SETTINGS-893** On a phone (600 px wide or less) a plugin's "Playing" mark and its state stand under
+  its name and version, never beside them, so the name has the row's width; and a plugin says
+  "Playing" only while its game runs, never for the last game played. _(the maintainer, 2026-12-31, on
+  their phone: "the playing badge is breaking the layout"; "Ryandev · 0.4.0" stood in a column two
+  letters wide, and the mark was on with no game running)_
+- **SETTINGS-894** "What you told Mabel to read" is a card of rows like the plugins above it: the game's
+  name, its plugin and the answer under it, and a Forget answer button at the end; a plugin named as
+  its game is said once. _(the maintainer, 2026-12-31: "look at the lack of indent on this card")_
+- **SETTINGS-895** The button that takes a plugin's address reads "Add". With nothing typed or scanned it
+  is off and drawn greyed. It fetches the plugin's details and shows what it may read; nothing is
+  installed before Install. _(the maintainer, 2026-12-31: "that button should be greyed out until the
+  text field is populated & rename the button"; it read "Look up")_
 - **SETTINGS-323** Opening Plugins from Settings' list, while a game is played or not, shows the list
   of plugins: the plugin of the game being played comes first and is marked (SETTINGS-322), and
   nothing opens by itself, so a tap from the front page never lands on one plugin's page (#895; it
@@ -1869,7 +1936,7 @@ still reachable (the table in the commit that built this).
   Remove the PC refuses leaves the page where it is, with the PC's reason shown at the top.
 - **SETTINGS-326** A plugin that isn't installed says so on its page as a mark and the word "Not
   installed", like an installed plugin's state (SETTINGS-312), never as the word alone.
-- **SETTINGS-327** The camera button beside Look up in "Add a plugin from a link" is the words
+- **SETTINGS-327** The camera button beside Add in "Add a plugin from a link" is the words
   "Scan a QR code" with no icon and no `title` (SETTINGS-320). It appears nowhere else: that
   field is its only caller, and it is on the Plugins list.
 - **SETTINGS-328** One change at a time on a plugin's page (the old card's rule): while an update,
@@ -1966,11 +2033,21 @@ Permissions page (a separate job).
   matches." and draws no group. Typing never changes the address.
 - **SETTINGS-374** A game's page has its own address, `#settings/games/<id>`; the id is matched
   against the games the PC lists and is never used to build a path or markup, so an id it doesn't
-  list opens the list. Breadcrumbs read Settings, Games, the game's title. Back from the game
+  list opens the list. Breadcrumbs read Settings, Supported games, the game's title. Back from the game
   returns to the same place in the list.
 - **SETTINGS-375** The game's page has a
   "Provided by" row, "<plugin name>" with its version, that opens that plugin's page
   (`#settings/plugins/<id>`).
+- **SETTINGS-871** When a build finds every part already built (nothing built, nothing failed), the game's
+  Maps block says "Your maps are already built. Nothing needed changing." and not "Up to date", which
+  read as a word about the app. _(#1119, 2026-12-31)_
+- **SETTINGS-872** The game's Maps block says what Rebuild does and what it found: the Rebuild button's
+  words are "Checks every map, and makes again any that need it." (a build skips each part whose
+  stamp is up to date and makes only the others: `assets/job.ts`), and once a Rebuild for this game
+  has found everything built (nothing built, none failed, some up to date) the "Now" row reads
+  "Checked. Nothing needed changing." and the job's own line is not drawn beside it, so the block
+  does not say three times that all is built. Another game's job, a build that made something and a
+  first build leave the block as it was. _(the lead, #1119, 2026-12-31)_
 - **SETTINGS-376** The page's "Maps" block says how maps are being made now, as the headline, and
   the one button that follows: "Maps are built as you play" with Build; "Building every map…" with
   Stop while a build of this game runs; "Every map is built" with Rebuild; "Maps are paused (the
@@ -2315,7 +2392,7 @@ no longer a page. _(Restart Mabel is in the ticket's table but is **not built**:
   by: a web test that the commands and Copy are there for `other` and the clipboard gets them on
   the tap, and are not for Windows or an unanswered PC.
 - **SETTINGS-771** The commands are the ones that undo the install: `docs/install-linux-manual.md`
-  step 7 holds the same four lines, and each path in them is one `deploy/linux/install-release.sh`
+  step 7 holds the same lines, and each path in them is one `deploy/linux/install-release.sh`
   makes (its service name, unit folder, command folder and data folder). Proved by:
   `tests/linux-uninstall-commands.test.ts`.
 - **SETTINGS-425** A start the PC refused or lost reopens the Uninstall popup with the reason in
@@ -2425,8 +2502,8 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
   folders a build could read), what its maps folder says is built and whether a plugin has notices are
   kept for 2 seconds: 50 requests in that time, one after another or at once, look at the disk
   once, not 50 times. What the list says of a build's progress (`job`) is never read from them. The
-  Permissions page's list and every decision whether a game may be read or built are not kept: they
-  look each time. The list may be up to 2 seconds behind the disk (SETTINGS-679); a build's start
+  Permissions page's list is made from that look too (SETTINGS-890); every decision whether a game may
+  be read or built is not kept: it looks each time. The list may be up to 2 seconds behind the disk (SETTINGS-679); a build's start
   always looks again. _(#919)_
 - **SETTINGS-643** What is kept never outlives a change to it. A folder the player agreed to or
   forgot, a game's remembered folders, and plugins installed, updated, rolled back or removed show
@@ -2461,7 +2538,9 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
   only some of them. _(#919)_
 - **SETTINGS-701** One answer of the Permissions page's list, or one question whether a game is
   blocked, finds the PC's own folders, and looks at each folder and file, once, however many games it covers; the next answer
-  finds them again (SETTINGS-642), so nothing a decision reads is older than the decision. _(2026-12-28:
+  finds them again (SETTINGS-642), so nothing a decision reads is older than the decision. The page's
+  list holds this from the look it is made from (SETTINGS-890), which asks each thing once and whose
+  making of the list asks the disk nothing. _(2026-12-28:
   with 45 games it found them 46 times, about 11,000 looks at the disk; a game's page in Settings asks
   every 5 seconds, and on a Windows PC building maps each held every page for about half a second)_
 - **SETTINGS-655** A look that takes longer than the 2 seconds serves every request made in its first
@@ -2488,6 +2567,22 @@ each answer waited for the last, and a Block took 23 seconds with nothing saying
 - **SETTINGS-860** A look under way is not given to a request made after the PC's word on where the
   player's own folders are changed (FILES-19), on Windows too: a folder Windows now names differently,
   not only whether it can say. That request waits for the next look. _(#1134)_
+- **SETTINGS-890** The Permissions page's list is made from the same look as the plugin list
+  (SETTINGS-851, 852): the folders it names are found on the look's thread, the daemon answers
+  every other request while that look is under way, and a look that fails is said to the page
+  (500) and in the log, the next request looking again. A change made on the page answers with the
+  list made the same way. The list may be as old as the look (SETTINGS-679, at most 2 seconds);
+  the player's own answers are read after the wait, and a decision (whether a game may be read or
+  built) still looks each time, on the daemon's own thread. _(#1134)_
+- **SETTINGS-891** The daemon stops even when a look at the disk is held by a drive that stopped
+  answering (a look under way, or given up on and its thread not ended): at the end of its
+  shutdown it waits up to 5 seconds for the look to end, and exits as it always did, with the exit
+  code asked for (75 to restart, 98), when it does. Only a look still held after that is ended by
+  force, without waiting for its thread, with a line in the log. Ended so, the process's exit code
+  is the system's: on Windows `Mabel.cmd` restarts only for exit code 75, so Restart or an update
+  during a really stuck look stops Mabel in place of restarting it, where before it never stopped
+  at all (the lead, #1305: that loss is accepted). _(#1134)_
+- _SETTINGS-892 (not built: Windows, where a look already running notices the player's own folders moved, needs the stamp to ask Windows for them, `listing-looks.ts` `stamp`, #1134 item 3) A look under way on Windows is not given to a request made after the player's own folders moved._
 
 ### One place changes a permission: a plugin's page is links (#895 item 7)
 
@@ -2710,6 +2805,8 @@ what the pairing request carries; it is not built here and waits for a decision.
   on a second tap, and the row it names is marked there as before.
 - **SETTINGS-823** About holds neither the Report a problem button nor the list of problems, and
   asks the PC for neither.
+- **SETTINGS-861** On the Report a problem page the **Report a problem** button is a 44 px touch box, as
+  every control of Settings is (measured at 34 px on a phone's page, #895).
 - **SETTINGS-824** About keeps Mabel's own text, its version and its own credits (the
   licence, the plugin exception, the fonts, the app's packages). It lists no plugin's author,
   credits or notices: it lists each plugin by name, a row a finger can hit, that opens the
@@ -2873,6 +2970,26 @@ only hex, from the plugin's list or from the player's own file, is ever shown.)_
   667 x 375) as on a phone upright or a Steam Deck; where the window is too short the page scrolls
   and the code does not shrink. _(the lead, 2026-12-29, #1096, on the pop-up it was in then: on a
   phone on its side the code was 0 px high, so there was nothing to scan)_
+- **SETTINGS-887** The PC says on which systems each game can be read, Windows and Linux, made from
+  three things and never typed: the plugin's manifest (a program build named `*.exe` is a Windows
+  program, any other a Linux one, SETTINGS-833; an image build is a console's, told by the form of its
+  build id, which each console in `PLATFORMS` names), the consoles that are read on Windows (a
+  console says which emulator programs Windows opens for it, and only a name `EMULATOR_EXECUTABLES`
+  opens counts), and the core's Windows list (`windows-programs.json`). A listed program reads on
+  Windows, an unlisted `*.exe` only on Linux, through Proton; every console is read on Linux, and on
+  Windows only one with an emulator Windows opens (today the PlayStation). A game's systems are
+  those of all its builds. The function is `gameSystems` (`packages/daemon/src/plugins/game-systems.ts`);
+  `readsOnWindows` (FIRSTRUN-32) is true for a plugin when any of its games reads on Windows, so an
+  N64 or GameCube plugin no longer says so. _(#1313)_
+- **SETTINGS-888** A game that says a system it cannot be read on fails a test: over every pinned
+  plugin, each image build's id has the form of exactly one console, no game is read on no system, a
+  game the Windows list names reads on Windows, and one reads on Windows only through a listed program or
+  a console with a Windows emulator; a console that names a Windows emulator Windows does not open
+  is refused. _(#1313)_
+- _SETTINGS-889 (not built: a picture of the list goes to the maintainer first, design-calls.md) On
+  Windows, Settings → Games lists the games that read on Windows first and the rest under "On Linux"
+  (the two groups, each game with its system line, the count of each beside the total); on Linux the
+  list is as it is. It reads `gameSystems`, which the plugin listing does not carry yet. (#1313)_
 
 ## Setting up Chat AI in steps
 
@@ -2974,13 +3091,20 @@ place your accordian & maybe we add an i button next to 'Turn this off on public
   puts it away. The focus then goes back to **Rename**. An answer to a Save that comes after Cancel
   touches no field opened since; a refusal is then said on the device's row until the next Rename. The field and the buttons are 44 px or
   more, and the field's text 16 px or more, so iOS doesn't zoom.
-- **SETTINGS-846** **Help** is a page of Settings, first in the Help group, `#settings/help`. Under
-  "Sharing with other devices" it has three questions, all closed, one answered at a time: "Is it
-  safe on public Wi-Fi?", "It won't connect", "What is the primary device?". The i of Share opens it
-  a step under Share, `#settings/share/help`, with the first question open and in view; the step
-  before returns to Share. Mabel's certificate to compare is in the first answer on the PC's own
+- **SETTINGS-846** **Help** is a page of Settings, first in the Help group, `#settings/help`: questions
+  under three titles, all closed, one answered at a time on the whole page. "Your games": "How do I set
+  up Mabel with my game?", "My game doesn’t show up", "Where are my maps?". "Sharing with other
+  devices": "It won’t connect", "The browser says it isn’t safe" (PAIRING-146),
+  "Android won’t open the certificate" (PAIRING-147), "Is it safe on public Wi-Fi?",
+  "What is the primary device?". "Anything
+  else": "What does Mabel read and send?", "Still stuck?". The i of Share opens it
+  a step under Share, `#settings/share/help`, with the public Wi-Fi question open and in view; the step
+  before returns to Share. Mabel's certificate to compare is in the browser's answer on the PC's own
   page only, while other devices may connect (PAIRING-20). The answers hold on every device that can
-  read them: a new code is made "on the PC or the primary device".
+  read them: a new code is made "on the PC or the primary device". Everything pressed is 44 px or more
+  each way and lies over nothing else pressed; underlined text opens the browser, a button changes the
+  page. _(the maintainer, 2026-12-31: "review what can go under help & expand it to match what should be
+  there"; the drawing: "mock up looks good")_
 - **SETTINGS-847** The i is a link of 44 x 44 px or more, named "Is it safe on public Wi-Fi?", that no
   part of the switch's own row covers: a press on it never turns sharing off, by touch, key or
   controller.
@@ -2988,3 +3112,75 @@ place your accordian & maybe we add an i button next to 'Turn this off on public
   not reset, its row keeps its place, icon and chevron, greyed, and a press says under it "Only the
   primary device or the PC can do this." and opens nothing; that line is there, empty, before the
   press, so a screen reader reads the words out. Replaces SETTINGS-422's sentence.
+- **SETTINGS-901** "How do I set up Mabel with my game?" and "Still stuck?" in Help are the no-game
+  page's own answers (SHELL-58, 59, 71, 76, 78), drawn from the same place, never a second copy. The
+  first has an address, `#settings/help/set-up`, which opens Help with it open and in view, after a
+  reload too; "How to set up a game", on the card at the top of Settings (SETTINGS-896), goes there.
+  "My game doesn’t show up" has one too, `#settings/help/no-show`, where "What to try" goes (SETTINGS-897).
+  _(the maintainer, 2026-12-31: "it goes to the readme & is pretty useless, we wrote out some text for a
+  page, why can we just not have that under Settings->Help and then the link stays in app to the
+  settings->help redirect")_
+- **SETTINGS-902** "My game doesn’t show up" says to look on the games list, whose page for the game
+  names the version that works; that compressed discs can't be read; that after a Not now it asks again
+  when the game is started again; how a Never is undone (Remove permissions, SETTINGS-119), with a button
+  that opens Permissions; and, on a PC that says it isn't
+  Windows, to start the game again if it was running when it was set up.
+- **SETTINGS-903** "Where are my maps?" says they are built once from the player's own copy, that each
+  shows as it is built, where to build after a Not now, and that a game's page says where Mabel looked
+  for its files, with a button that opens Supported games.
+- **SETTINGS-904** "What does Mabel read and send?" says in four lines what `PRINCIPLES.md` promises: it
+  reads the game and never changes it or its saves; no account, no tracking, and what Chat sends to the
+  AI the player chose; a problem report only when sent; and what it goes online for.
+- **SETTINGS-882** The models we have tried are one small table (`ai/tried-models.ts`): the type, the
+  model, the date, what was asked, one line on why, and whether it did well. The table holds only
+  what a test showed (Gemini 3.8 Flash worked out a Majora's Mask switch room; the smaller 3.5
+  Flash-Lite, given the same facts, still missed the block in the doorway), parses, and has a date
+  on every row, so an old name is easy to see and replace. No model is named that we have not tried.
+  _(the maintainer, 2026-12-30, #1173; logic only, no screen yet)_
+- **SETTINGS-883** In a type's model list the tried models that the provider still lists come first,
+  in the table's order, each with its line on why; every other model follows unchanged and is still
+  free to pick. A tried name the provider no longer lists is never shown.
+- **SETTINGS-884** A device with no model yet starts on a tried model that did well, when the provider
+  lists one; a model the player chose is never replaced.
+- **SETTINGS-885** A type we have not tried says so plainly: "We haven't tried these. Pick a bigger
+  one for puzzles." A type with a tried model has no such line.
+- **SETTINGS-886** The price beside a model is the price table's, as before; the tried table adds no
+  price and no claim about one.
+
+## Settings: which tabs show on this device (#316)
+
+**Decided (the maintainer, 2026-12-23):** choosing which tabs show comes back, one setting per
+device for every game, with Chat hidden until the player adds an AI key. **Decided (the maintainer,
+2026-12-31):** the page's look is approved ("tabs looks fine", and their yes to the six new reference
+pictures), as drawn in the real app.
+
+- **SETTINGS-862** Under This device, after Chat AI, Settings lists **Tabs**. Its address is
+  `#settings/tabs`, its page is titled "Tabs on this device" and its breadcrumbs are Settings,
+  then Tabs. The page is one column, one row for each tab the playing game offers (Map, Inventory,
+  Missions, Reference, Chat), each a switch with its state as a mark and a word ("Shown" or
+  "Hidden"). A tab the game doesn't offer has no row and stays out of the bar whatever was chosen.
+- **SETTINGS-863** A switch hides or shows its tab in the bar at once, on this device, for every
+  game, and the choice is still there after a reload. It is saved on the device beside the other
+  settings (not on the PC); what is read back is checked once, and a value that is missing,
+  unreadable or names no tab means the player hid nothing.
+- **SETTINGS-864** At least one tab stays on: the last tab shown has its switch off-limits and
+  the sentence "At least one tab stays on." under it. Settings is not a tab and is always
+  reachable from the cog. Where the saved choice would leave a game no tab at all (a game that
+  offers only tabs this device hid), the game's first tab shows.
+- **SETTINGS-865** Hiding the tab in front moves to the first tab left in the bar. Showing a tab
+  again puts it back in its usual place.
+- **SETTINGS-866** Chat is hidden until an AI is set up on this device (the same "set up" Chat
+  itself asks, CHAT-13), then shows by itself. A player who switched Chat off keeps it off after an
+  AI is set up. A device with an AI already set up, and nothing hidden, sees no change.
+- **SETTINGS-867** While no AI is set up, Chat's row reads "Hidden until you set up an AI." with a
+  link "Set up an AI" to the Chat AI page, and no switch; Chat is still there in Settings, and once
+  an AI is set up it is a row like the others.
+- **SETTINGS-868** While Chat is hidden, a button whose only job is to ask Chat (CHAT-13's asking
+  buttons, Ask Guide) is not drawn, and Chat AI's "Start chatting" is not drawn once the player has
+  hidden Chat; links that go to the Map, a page or a pin go where they went before. With no AI
+  this is CHAT-13's rule already. _(the lead's call for the first draft, 2026-12-31; not yet the maintainer's)_
+- **SETTINGS-869** Guide tabs the player added are their own: this list neither shows nor hides
+  them.
+- **SETTINGS-870** The Chat row of the Tabs page, while it waits for an AI, reads like the rows above
+  it: the name, then its state as a mark and a word ("○ Hidden until you set up an AI."), and its
+  **Set up an AI** link is a touch box 44 px high.

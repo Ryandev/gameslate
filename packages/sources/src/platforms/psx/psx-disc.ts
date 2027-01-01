@@ -26,6 +26,10 @@ const MAX_PSX_EXE_BYTES = 4 * 1024 * 1024;
 /* a folder of a few hundred entries is a few KB; more is not a folder. A folder's size is the
  * image's own word, so it is never the length of a read unchecked */
 const MAX_DIRECTORY_BYTES = 256 * 1024;
+/* a disc's tree is at most eight folders deep and holds a few hundred; more is a broken one */
+const MAX_DIRECTORIES = 4096;
+const XA_SOUND_TRACK = 0x40;
+const PVD_VOLUME_SECTORS_AT = 80;
 export const KSEG_MASK = 0x1fffffff;
 
 export interface PsxDisc {
@@ -46,6 +50,9 @@ export interface PsxDisc {
     /** code its plugin says stays in RAM (`romOffset` is an offset into the boot PS-X EXE file) */
     ramAnchor?: N64RamAnchor & { code: Uint8Array };
 }
+
+/** psxBuildId's form: the serial (letters, a dash, digits), then eight lower-case hex digits. */
+export const PSX_BUILD_ID = /^[A-Z0-9]+-[A-Z0-9]+\.[0-9a-f]{8}$/;
 
 /** A PSX build id: `<SERIAL>.<8-hex-exe-crc32>` (e.g. `SLUS-01041.a1b2c3d4`). */
 export const psxBuildId = (disc: Pick<PsxDisc, 'serial' | 'exeCrc32'>): string =>
@@ -122,6 +129,15 @@ interface IsoEntry {
     lba: number;
     size: number;
     isDirectory: boolean;
+    /** a name for a sound track, whose sectors lie outside the data track */
+    isSound: boolean;
+}
+
+/* the CD-ROM XA record after the name: owner (4 bytes), attributes (big-endian), then "XA" */
+function isSoundEntry(entry: Uint8Array, nameLength: number): boolean {
+    const at = 33 + nameLength + ((nameLength + 1) % 2);
+    const isXa = entry[at + 6] === 0x58 && entry[at + 7] === 0x41;
+    return isXa && ((entry[at + 4] ?? 0) & XA_SOUND_TRACK) !== 0;
 }
 
 function parseIsoDirectory(bytes: Uint8Array): IsoEntry[] {
@@ -144,6 +160,7 @@ function parseIsoDirectory(bytes: Uint8Array): IsoEntry[] {
                 lba: view.getUint32(off + 2, true),
                 size: view.getUint32(off + 10, true),
                 isDirectory: ((bytes[off + 25] ?? 0) & 0x02) !== 0,
+                isSound: isSoundEntry(bytes.subarray(off, off + len), nameLen),
             });
         }
         off += len;
@@ -200,6 +217,42 @@ function readBootPathFromIso(
     if (!sysEntry || sysEntry.size === 0 || sysEntry.size > 16384) return null;
     const sysBytes = readIso(sysEntry.lba, sysEntry.size);
     return sysBytes ? parseSystemCnfBoot(new Bytes(sysBytes).toString('ascii')) : null;
+}
+
+/** How far a disc says it reaches, in sectors. */
+export interface PsxDiscExtent {
+    /** the size its volume descriptor states: the whole disc's, sound tracks included */
+    volumeSectors: number;
+    /** where the last of its files in the data track ends */
+    filesEnd: number;
+}
+
+/** Reads how far a disc's volume and files reach; null when its folders can't all be read. */
+export function readPsxDiscExtent(readSlice: ReadDiscSlice): PsxDiscExtent | null {
+    const geom = detectDiscGeometry(readSlice);
+    if (!geom) return null;
+    const readIso = (lba: number, size: number) => readIsoSectors(readSlice, geom, lba, size);
+    const pvd = readIso(PVD_LBA, PSX_ISO_SECTOR_BYTES);
+    const root = readPvdRoot(readIso);
+    if (!pvd || !root) return null;
+    let filesEnd = 0;
+    const folders = new Map([[root.rootLba, root.rootSize]]);
+    /* a Map's walk takes in what is added on the way */
+    for (const [lba, size] of folders) {
+        if (size > MAX_DIRECTORY_BYTES || folders.size > MAX_DIRECTORIES) return null;
+        const bytes = readIso(lba, size);
+        if (!bytes) return null;
+        for (const entry of parseIsoDirectory(bytes)) {
+            if (entry.isDirectory) folders.set(entry.lba, entry.size);
+            else if (!entry.isSound)
+                filesEnd = Math.max(
+                    filesEnd,
+                    entry.lba + Math.ceil(entry.size / PSX_ISO_SECTOR_BYTES),
+                );
+        }
+    }
+    const view = new DataView(pvd.buffer, pvd.byteOffset, pvd.byteLength);
+    return { volumeSectors: view.getUint32(PVD_VOLUME_SECTORS_AT, true), filesEnd };
 }
 
 /** Reads the boot executable bytes of a PlayStation disc image; null when it isn't one. */

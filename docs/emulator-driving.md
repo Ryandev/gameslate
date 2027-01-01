@@ -1175,11 +1175,41 @@ the recipe is written before the run and followed blind, and its screenshots are
 ```sh
 ssh "$MABEL_PC" .local/bin/gs-game press "<name>" "Cross"              # now: buttons and waits, no shots
 ssh "$MABEL_PC" .local/bin/gs-game recipe "<name>" <file.steps>        # a timed recipe; prints its run folder
+ssh "$MABEL_PC" .local/bin/gs-game recipe "<name>" <file.steps> <log>  # the same, with the reader's log for `wait until in_stage 90s`
 ssh "$MABEL_PC" .local/bin/gs-game save-import <PS3 save folder>        # a save into the headless RPCS3 profile
 ssh "$MABEL_PC" .local/bin/gs-game save-import <save.gci>               # a GameCube save onto the headless card
 ssh "$MABEL_PC" .local/bin/gs-game save-import <save.VMS>               # a Dreamcast save (its .VMI beside it) onto the headless VMU
 ssh "$MABEL_PC" .local/bin/gs-game save-import <title id folder>       # an Xbox 360 title's saves into the headless Xenia's content
 ```
+
+**A game with no Steam shortcut** is named in a file of ours on the PC, so nothing has to restart
+Steam: `~/.local/share/mabel-dev/headless-games.json`, a list read beside Steam's own.
+
+```json
+[
+  {
+    "appId": 901,
+    "name": "Moon Cavern headless",
+    "exe": "/home/user/.local/bin/ps1-mabel",
+    "startDir": "/home/user",
+    "launchOptions": "\"/home/user/discs/Moon Cavern.cue\""
+  }
+]
+```
+
+- All five fields, and no other. `exe` and `startDir` are full paths (no `~`); a path in
+  `launchOptions` is in quotes, for the shell reads it.
+- `exe` is the launch wrapper a shortcut of that console has (`ps1-mabel`, `ngc-mabel`), or Mabel
+  can't read the emulator. A console with none, such as the Super Nintendo: `exe` is
+  `/home/user/.local/bin/mabel` and `launchOptions` is `run -- /usr/bin/snes "<cartridge file>"`.
+- `appId` is ours to pick, from 1 to 999: Steam gives its shortcuts numbers above two billion. `name`
+  is one no part of which finds a game of the player's: `gs-game` takes part of a name and refuses two
+  that fit ("Final Fantasy VI" is in "Final Fantasy VII").
+- `gs-game list` marks these `headless-only`, and `launch` refuses them. Every other command takes them
+  like a shortcut: the same headless profiles, never the player's, and the same record of the run, so the
+  check runner knows it for an agent's.
+- A broken file, or an app id or a name that Steam's list has too, stops every `gs-game` command that
+  takes a name, and says which entry.
 
 **A recipe** is a `.steps` file in the emulator recipes' format (`parseStepsFile`: a step a line or
 several split by commas, `#` comments), timed by the clock (`common/headless-recipe.ts`):
@@ -1204,6 +1234,15 @@ the run prints each press and shot with its time from the start. There's no RAM 
 recipe: under `ptrace_scope=1` only the launch wrapper may ptrace the emulator. For a GameCube or
 Dreamcast game, dump the RAM beside the run instead (below); for the others, read memory through
 the daemon while the recipe holds the game still.
+
+**`wait until in_stage 90s`** waits until the game's reader says it is in that phase (`title`,
+`menu`, `loading`, `cutscene`, `in_stage`, `paused`), 90 s at most, and then stops the run with
+nothing more pressed. A load takes longer on one run than on the next, and a press on the clock
+then lands in the wrong place (Spyro, 2026-12-31). It reads the log that the program the game was
+started under writes (`gs-game headless "<name>" --under <reader>`), a line of JSON a sample,
+`{"state": {"phase": "in_stage"}}`, or `"state": null` for none; give its path after the recipe's.
+Only what is said after the step began counts. Without a log the recipe is refused before its
+first press.
 
 **A program that draws only when something changes** (a browser, a menu) needs a nudge for its
 picture: gamescope writes a screenshot with the next frame it draws, so on a still screen the file
@@ -1236,10 +1275,12 @@ table, `common/headless-buttons.ts`:
 | `rpcs3` | Cross Circle Square Triangle Start Select, PS Button, Up Down Left Right (the D-pad), L1 R1 L2 R2 L3 R3, Stick and Right Stick Up Down Left Right (pushed all the way; on Xenia's keys, W A S D and I J K L) | X keys by XTEST into the headless display (gamescope gives the game the keyboard; nothing else is on that display) and RPCS3's Keyboard pad in the headless profile |
 | `retroarch:dolphin` (GameCube) | A B X Y Z L R Start, Up Down Left Right (the D-pad), Stick Up Down Left Right and the diagonals Stick Up Left, Up Right, Down Left, Down Right (pushed all the way), Right Stick Up Down Left Right (the C-stick) | RetroArch's network RetroPad (`pad:<BUTTON>`, UDP 55400), so no keyboard and no focus |
 | `retroarch:flycast` (Dreamcast) | A B X Y L R (the triggers) Start, Up Down Left Right (the D-pad), Stick Up Down Left Right | the network RetroPad, as the Dolphin core; Flycast's descriptors put the Dreamcast's A on the RetroPad's B and its X on the RetroPad's Y |
+| `retroarch:mednafen_psx_hw` (PlayStation) | Cross Circle Square Triangle Start Select, Up Down Left Right (the D-pad), L1 R1 L2 R2 | the network RetroPad, from `psx/psx-headless-pad.ts`; Cross is the RetroPad's bottom button, B |
+| `retroarch:snes9x` (Super Nintendo) | A B X Y L R Start Select, Up Down Left Right (the cross) | the network RetroPad, from `snes/snes-headless-pad.ts`; each button is its namesake there |
 | `xenia` (Xbox 360; Xenia's Windows build under Wine, known by the program its preloader runs) | A B X Y Start Back Guide, LB RB LT RT, LS RS (stick clicks), Up Down Left Right (the D-pad), Stick and Right Stick Up Down Left Right | X keys by XTEST into the headless display (Wine gives Xenia's window the keyboard) and Xenia's keyboard pad (`keyboard_mode = 1`, WinKey binds) in the headless profile |
 
-Another core (mupen64plus, a PS1 core) needs its row, from the core's input
-descriptors, before a recipe can press in it.
+Another core (mupen64plus, another PS1 core) needs its map, from the core's input descriptors, in its
+console's folder (`packages/drive/src/<console>/`), and its row here, before a recipe can press in it.
 
 RPCS3's pad config names the sticks' directions `Left Stick Up` and so on; the table's
 `setting` maps the shared names to them. The profile's pad is written again on every headless

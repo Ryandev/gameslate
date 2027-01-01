@@ -12,6 +12,8 @@ import {
 } from '@mabelguide/sdk';
 import { readMapsBuilt, type AssetCode } from './build-record.js';
 import { runAssetJob, type JobEvent } from './job.js';
+import { announcesAssets } from './job-format.js';
+import { AssetsAnnouncer } from '../plugins/assets-announcer.js';
 import { isListingFailed, LISTING_FAILED } from './job-listing.js';
 import { loadWebpEncoder, type WebpEncoder } from './webp.js';
 
@@ -59,6 +61,10 @@ async function run(
         partial?: boolean;
         assetCode?: AssetCode;
         firstLocation?: string | null;
+        /* the lists' clock (ASSETS-71) */
+        now?: () => number;
+        /* the trailing write's timer (ASSETS-73) */
+        later?: (fn: () => void, ms: number) => () => void;
         /* told each event as it happens, with the folder the run writes to */
         onEvent?: (e: JobEvent, out: string) => void;
     } = {},
@@ -84,6 +90,8 @@ async function run(
             partial: opts.partial,
             outDir: out,
             firstLocation: opts.firstLocation,
+            now: opts.now,
+            later: opts.later,
         },
         {
             onEvent: e => {
@@ -136,12 +144,14 @@ describe('runAssetJob', () => {
             'listed',
             'started',
             'built',
+            'listsWritten',
             'started',
             'failed',
             'started',
             'built',
+            'listsWritten',
         ]);
-        expect(events[4]).toMatchObject({ id: 'bad', error: expect.stringMatching(/malformed/) });
+        expect(events[5]).toMatchObject({ id: 'bad', error: expect.stringMatching(/malformed/) });
         expect(
             JSON.parse(fs.readFileSync(path.join(out, 'assets-manifest.json'), 'utf8')).navs,
         ).toEqual(['a', 'c']);
@@ -491,6 +501,7 @@ globalThis.__gsAssets = {
                 'built atlas.c',
                 'built c.map01',
                 'built c.map02',
+                'listsWritten ',
             ]);
             expect(fs.statSync(path.join(out, 'atlases', 'c.png')).nlink).toBe(3);
             const index = JSON.parse(
@@ -1619,9 +1630,13 @@ globalThis.__gsAssets = {
 
     it("MAP-52: a place is in the index as soon as its part is stored, while the others have not been built, and the run's end lists them all", async () => {
         const seen: Array<{ built: string; listed: string[]; places: string[] }> = [];
+        /* each part a second after the last: the lists are written once a second at most
+         * (ASSETS-71), so this reads them as a part lands only on a clock that allows it */
+        let ms = 0;
         const { out } = await run({
             code: PLACES,
             firstLocation: 'm2',
+            now: () => (ms += 1000),
             onEvent: (e, dir) => {
                 if (e.kind === 'built')
                     seen.push({ built: e.id, listed: listed(dir), places: e.locations });
@@ -1633,6 +1648,83 @@ globalThis.__gsAssets = {
             { built: 'm3', listed: ['m1', 'm2', 'm3'], places: ['m3'] },
         ]);
         expect(listed(out)).toEqual(['m1', 'm2', 'm3']);
+    });
+
+    it('ASSETS-73: a part held back by the once-a-second write is listed when the gap ends, with no later part, and the timer is cleared at the end', async () => {
+        let ms = 0;
+        const armed: Array<{ fn: () => void; ms: number; cancelled: boolean }> = [];
+        const later = (fn: () => void, wait: number) => {
+            const timer = { fn, ms: wait, cancelled: false };
+            armed.push(timer);
+            return () => {
+                timer.cancelled = true;
+            };
+        };
+        const seen: Array<{ built: string; listed: string[] }> = [];
+        let afterGap: string[] = [];
+        await run({
+            code: PLACES,
+            firstLocation: 'm2',
+            /* every part lands inside the gap of the one before */
+            now: () => (ms += 100),
+            later,
+            onEvent: (e, dir) => {
+                if (e.kind !== 'built') return;
+                seen.push({ built: e.id, listed: listed(dir) });
+                if (seen.length === 3) {
+                    /* the last part has landed and none follows: the gap ends */
+                    ms += 1000;
+                    armed[0]?.fn();
+                    afterGap = listed(dir);
+                }
+            },
+        });
+        expect(seen[1]?.listed).toEqual(['m2']);
+        expect(seen[2]?.listed).toEqual(['m2']);
+        expect(afterGap).toEqual(['m1', 'm2', 'm3']);
+        /* one timer while parts are held back, not one a part, and none left armed */
+        expect(armed[0]?.ms).toBeGreaterThan(0);
+        expect(armed[0]?.ms).toBeLessThanOrEqual(1000);
+        expect(armed.filter(t => !t.cancelled && t !== armed[0])).toEqual([]);
+    });
+
+    it('ASSETS-74: the page is told of a place only after the lists that name it are written, so its last word follows the list holding every part', async () => {
+        let ms = 0;
+        const armed: Array<() => void> = [];
+        const timers: Array<() => void> = [];
+        const said: string[][] = [];
+        let out = '';
+        const announcer = new AssetsAnnouncer(() => said.push(listed(out)), {
+            now: () => ms,
+            setTimer: fn => void timers.push(fn),
+        });
+        let built = 0;
+        await run({
+            code: PLACES,
+            firstLocation: 'm2',
+            now: () => ms,
+            later: fn => {
+                armed.push(fn);
+                return () => {};
+            },
+            onEvent: (e, dir) => {
+                out = dir;
+                if (announcesAssets(e)) announcer.announce('g');
+                if (e.kind !== 'built') return;
+                built++;
+                /* part A at 0 ms; B at 300 ms and C at 400 ms are held until the gap ends at 1000 */
+                if (built === 1) ms = 300;
+                if (built === 2) ms = 400;
+                if (built === 3) {
+                    ms = 500;
+                    timers.splice(0).forEach(fn => fn());
+                    ms = 1000;
+                    armed[0]?.();
+                }
+            },
+        });
+        expect(said[0]).toEqual(['m2']);
+        expect(said.at(-1)).toEqual(['m1', 'm2', 'm3']);
     });
 
     it('MAP-140: a part that lists walk data and no place says how many entries it listed, and a map part says none', async () => {

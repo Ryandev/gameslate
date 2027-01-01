@@ -19,6 +19,14 @@ Its east room is a cell explored only away from the Water Temple, so never in th
 spoiler check sees it left out at level 1, in the grey fog at level 2 and drawn at level 3
 (`tools/ui-check-fog.mjs`, MAP-19).
 
+Woodfall Temple's "Close Rooms" floor (`woodfall_temple-demo-closeup`, before the last) has seven made-up
+rooms on `maps/woodfall_temple-rooms.svg`, each with two close pictures (256 and 512 pixels) named by its
+`closeUp` (MAP-603), and a flat Render picture. These pictures are not committed: `tools/make-demo-closeups.mjs`
+draws them (colours, a border, a digit and bars, no game art) into the demo's local assets when
+`tools/demo-session.mjs` starts, at the sizes the manifest names. The room `hall_held` is held back
+by the spoiler level and `hall_unbuilt`'s pictures are left out of `assets-manifest.json`, so
+`tools/ui-check-map-closeup.mjs` (MAP-614 to MAP-620) sees that no request names either.
+
 Woodfall Temple's last floor (`woodfall_temple-demo-7`) has a Render picture,
 `maps/woodfall_temple-demo-7.png`, listed in `assets-manifest.json`: a 64 x 64 made-up pattern (a
 checkerboard with a stripe) written by `tools/make-demo-render.mjs` from nothing, with no game art

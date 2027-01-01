@@ -38,8 +38,9 @@ export function silenceOptions(a: { cwd: string; hangsFile: string }): {
     onSilence(reported: ReadonlySet<string>): string[];
 };
 export function endedOf(
-    result: { attempts?: ReadonlyArray<{ ended?: string }> },
+    result: { attempts?: ReadonlyArray<{ ended?: string }>; status?: number },
     leaseLapsed: boolean,
+    closed?: boolean,
 ): string | undefined;
 export function silenceMessage(a: {
     limitMs: number;

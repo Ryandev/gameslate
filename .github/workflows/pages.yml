@@ -15,7 +15,16 @@ on:
     # text no page is made from: the build and check jobs below remove these files first, so a page
     # that starts to read one fails here. Any other .md runs it (two are served with the page)
     paths-ignore: ['docs/**', '.claude/**', AGENTS.md, CLAUDE.md, PRINCIPLES.md, README.md]
+  # by hand, and on main when a plugin's release is out that the site hasn't got (SITE-54): started by
+  # site-follow.yml, which `yarn release-plugins` starts
   workflow_dispatch:
+  # a release that comes out changes what the site offers (SITE-52) with no push to main, so the page is
+  # made again when the Release workflow ends. That workflow's rehearsals end here too, and are skipped
+  # below: only a pushed v* tag's run that passed goes on. GitHub runs this from main, on main's code: the
+  # tag's is never checked out, and of the run nothing is read but the three facts of the `if`.
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
 
 # nothing is writable by default; the deploy job adds only what Pages needs
 permissions:
@@ -23,11 +32,15 @@ permissions:
 
 # one deploy at a time; a newer push replaces one still waiting, never one running. A run from
 # another branch has its own group: it must never cancel the deploy main is waiting on. A newer push
-# to a pull request stops the older push's run, which nobody waits for any more.
+# to a pull request stops the older push's run, which nobody waits for any more. A Release run that is
+# no release has a group of its own too: in main's, it would take the place of a waiting deploy and
+# then do nothing. A run started on main for a plugin is main's newest commit, so a waiting deploy it
+# replaces loses nothing.
 concurrency:
-  group: ${{ github.ref == 'refs/heads/main' && 'pages' || format('pages-{0}', github.ref) }}
+  group: ${{ !(github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v'))) && format('pages-none-{0}', github.run_id) || github.ref == 'refs/heads/main' && 'pages' || format('pages-{0}', github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# each job's timeout-minutes is some three to ten times what it takes, so one that hangs doesn't hold the next deploy for six hours
 jobs:
   # The engine is built in a job of its own, with nothing to publish and no permission but
   # reading: the toolchain it downloads (Emscripten, Node) runs here, not in the job that builds
@@ -40,7 +53,8 @@ jobs:
   # built instead, which would hide it: delete the `demo-engine-*` cache to go on. GitHub lets a run read only its own branch's caches and main's,
   # so what a pull request saves is never main's to read.
   engine:
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    if: (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v'))) && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request')
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - name: Checkout mabel
@@ -103,7 +117,8 @@ jobs:
   # Only four files and the source tarball cross, checked against tools/demo-plugin/PINNED, and the commit must be on the
   # plugin repository's main (build.sh).
   plugin:
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    if: (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v'))) && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request')
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - name: Checkout mabel
@@ -134,6 +149,7 @@ jobs:
     # a manual run from another branch, or a pull request, builds and checks the page (to try a
     # change before it is on main) but deploys nothing: the deploy job below is main only
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
       - name: Checkout mabel
@@ -153,6 +169,32 @@ jobs:
         run: |
           corepack enable
           yarn install --immutable
+
+      # the pictures of the front page's tabs and of the games' pages: files by name from the public
+      # mabelguide/site-pictures, at the commit and with the sha256 kept in this repository; nothing there
+      # is run (SITE-38)
+      - name: Take the tabs' and the games' pictures
+        run: node tools/site/fetch-tab-pictures.mjs "$RUNNER_TEMP/site-pictures"
+
+      # what main publishes offers the newest release GitHub has out, not the version main carries, and
+      # lists the games of each plugin's own newest release. With no answer nothing is published; a plugin
+      # whose release doesn't fit is listed as it was, and named here (SITE-52). The token only reads public releases, and is here because GitHub
+      # answers few questions without one
+      - name: Ask what is out
+        id: released
+        if: github.ref == 'refs/heads/main'
+        run: node tools/site/released.mjs "$RUNNER_TEMP/site-release"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      # the rest that must hold before main's page is built (docs/specs/site.md, SITE-28)
+      - name: Check the site may be published
+        if: github.ref == 'refs/heads/main'
+        run: node tools/site/ready.mjs
+        env:
+          MABEL_SITE_RELEASE: ${{ steps.released.outputs.version }}
+          MABEL_SITE_SUPPORT: ${{ steps.released.outputs.support }}
+          MABEL_SITE_PICTURES: ${{ runner.temp }}/site-pictures
 
       # the daemon bundle and the preset plugins (each release checked against its sha256): the
       # demo's recording is taken from them
@@ -187,6 +229,11 @@ jobs:
         env:
           MABEL_ENGINE_DIR: ${{ runner.temp }}/engine-out
           MABEL_DEMO_PLUGIN_DIR: ${{ runner.temp }}/plugin-out/idtech1
+          # a build for publishing fails without the release; a pull request's takes the kept one
+          MABEL_SITE_PUBLISH: ${{ github.ref == 'refs/heads/main' && '1' || '' }}
+          MABEL_SITE_RELEASE: ${{ steps.released.outputs.version }}
+          MABEL_SITE_SUPPORT: ${{ steps.released.outputs.support }}
+          MABEL_SITE_PICTURES: ${{ runner.temp }}/site-pictures
 
       # the built page crosses to the next jobs as a plain artifact: the page, the web app's own
       # index.html (the check compares the demo's to it) and the released plugin's asset code (the
@@ -205,10 +252,11 @@ jobs:
   # The browser runs here and nowhere else (DEMO-48, #75): the Playwright download is not pinned
   # by any hash, so it gets a read-only token, nothing else to read, and no way to put anything on the
   # site: its only output is the front page's pictures, and the deploy job takes those only if
-  # they are PNGs.
+  # they are JPEGs.
   check:
     needs: build
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    timeout-minutes: 40
     runs-on: ubuntu-latest
     steps:
       - name: Checkout mabel
@@ -265,24 +313,25 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      # the only thing that leaves this job for the site: the pictures, by the pattern *.png
+      # the only thing that leaves this job for the site: the pictures, by the pattern *.jpg
       - name: Hand the pictures on
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: demo-shots
-          path: packages/web/dist-demo/shots/*.png
+          path: packages/web/dist-demo/shots/*.jpg
           if-no-files-found: error
 
   # Puts the site together and uploads it as THE Pages artifact (#237), in a job before deploy, as
   # GitHub's own Pages template does. It has no write permission and runs nothing of the repo's
   # (no checkout, no install): it takes the page from the build job and, from the check job, only
-  # files that are plain PNGs. Why a job of its own: uploading in the deploy job made "Re-run
+  # files that are plain JPEGs. Why a job of its own: uploading in the deploy job made "Re-run
   # job" on deploy upload a second artifact called github-pages ("Multiple artifacts named
   # github-pages"), and deploy-pages could look for the artifact before it was listed ("No
   # artifacts named github-pages"). Here a re-run of deploy reuses this job's one artifact.
   package:
     needs: [build, check]
     if: github.ref == 'refs/heads/main'
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - name: Take the page from the build job
@@ -298,9 +347,9 @@ jobs:
           path: ${{ runner.temp }}/shots-in
 
       # a picture is a plain file (no link, no folder) named with letters, digits, dots, dashes
-      # and underscores and ending .png, and begins with the PNG signature; anything else stops
+      # and underscores and ending .jpg, and begins with the JPEG signature; anything else stops
       # the deploy. The page's own shots folder (the build job makes none) is replaced.
-      - name: Put the pictures in the page, if they are PNGs
+      - name: Put the pictures in the page, if they are JPEGs
         shell: bash
         run: |
           site="$RUNNER_TEMP/in/packages/web/dist-demo"
@@ -313,10 +362,10 @@ jobs:
           # rejects them, so a folder inside demo-shots fails this step. Do not "fix" it.
           while IFS= read -r -d '' f; do
             name="${f#"$src"/}"
-            [[ "$name" =~ ^[A-Za-z0-9._-]+\.png$ ]] || { echo "not a picture name: $name"; exit 1; }
+            [[ "$name" =~ ^[A-Za-z0-9._-]+\.jpg$ ]] || { echo "not a picture name: $name"; exit 1; }
             [ -f "$f" ] && [ ! -L "$f" ] || { echo "not a plain file: $name"; exit 1; }
-            magic="$(head -c 8 "$f" | od -An -tx1 | tr -d ' \n')"
-            [ "$magic" = "89504e470d0a1a0a" ] || { echo "not a PNG: $name"; exit 1; }
+            magic="$(head -c 3 "$f" | od -An -tx1 | tr -d ' \n')"
+            [ "$magic" = "ffd8ff" ] || { echo "not a JPEG: $name"; exit 1; }
             cp -- "$f" "$site/shots/$name"
             count=$((count + 1))
           done < <(find "$src" -mindepth 1 -print0)
@@ -333,6 +382,7 @@ jobs:
   # one artifact, never make a second).
   deploy:
     needs: package
+    timeout-minutes: 15
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

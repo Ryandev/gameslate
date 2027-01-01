@@ -211,6 +211,21 @@ describe('MISSIONS-33, MISSIONS-34: a timeline in its own tab', () => {
         expect(rows('main', all, { hideFinishedChapters: true })).toEqual(['MAP02']);
         expect(rows('side', all, { hideFinishedChapters: true })).toEqual(['MAP01', 'MAP02']);
     });
+
+    it('MISSIONS-77: neither option hides a list that is only values, its heading included', () => {
+        const values = (group: 'main' | 'side'): TimelineView => ({
+            id: `best-${group}`,
+            title: 'Best results',
+            group,
+            entries: [{ id: 'fire', title: 'Lost to fire', when: '0, 3' }],
+        });
+        const all = [values('main'), values('side')];
+        const hide = { hideCompletedSideQuests: true, hideFinishedChapters: true };
+        for (const tab of ['main', 'side'] as const) {
+            expect(rows(tab, all, hide)).toEqual(['Lost to fire']);
+            expect(heads(tab, all, hide)).toContain('Best results');
+        }
+    });
 });
 
 /* MISSIONS-20: the panel hands the pack's section notes to its lists, on both tabs */
@@ -308,6 +323,19 @@ describe('Missions while the pack loads (SHELL-30)', () => {
         const none = panel({ packLoading: false });
         expect(none.container.querySelector('.pack-pending')).toBeNull();
         expect(none.container.textContent).toContain('No objectives here yet');
+    });
+});
+
+describe('MISSIONS-74: no empty objectives box beside other sections', () => {
+    it('MISSIONS-74: an area without objectives draws no card when main missions stand beside it', () => {
+        const r = panel({ pack: mainOnly });
+        expect(r.text()).not.toContain('No objectives here yet');
+        expect(r.text()).not.toContain('Current Area Objectives');
+    });
+
+    it('MISSIONS-74: with nothing else on the page the line stays', () => {
+        const r = panel({ pack: packData({ missions: [] }) });
+        expect(r.text()).toContain('No objectives here yet');
     });
 });
 

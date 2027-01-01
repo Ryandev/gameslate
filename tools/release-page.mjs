@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * A release's page on GitHub, made from `release-notes/<version>.md` and git's log (RELPAGE-01 to
- * 12, `docs/specs/release-page.md` (in the core repo)). What the notes may hold and how they are
+ * 15, `docs/specs/release-page.md` (in the core repo)). What the notes may hold and how they are
  * written out is `release-notes.mjs`; this reads what changed, and is the command:
  *
  *   gather <version> --out <file> [--maps-changed <game id>]...
@@ -12,9 +12,11 @@
  *   page --tag <vX.Y.Z> --out <dir> the release workflow: checks, then writes the title and body
  *   page --rehearsal --out <dir>    the core's rehearsal: the same with no tag (UPDATES-28)
  *   tag-message <version>           the core's tag message (git tag -a <tag> -F <file>)
+ *   check-listed-tags               every tag never-released.json names is still on origin (the one
+ *                                   command that asks the network)
  *
  * Each takes --repo <dir> (this repo) and, but for a rehearsal, --at <ref> (HEAD: the release's
- * commit); check, page --tag and tag-message take --notes <file> (the repo's own). It calls no model and nothing on the network.
+ * commit); check, page --tag and tag-message take --notes <file> (the repo's own). It calls no model, and only `check-listed-tags` asks the network.
  *
  * The same file is the core's `tools/release-page.mjs` and the plugin template's; the template
  * test fails when they differ. Node built-ins only.
@@ -26,6 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
     EVERY_GAME,
+    installWays,
     notesProblems,
     pageBody,
     pageTitle,
@@ -33,28 +36,34 @@ import {
     plainText,
 } from './release-notes.mjs';
 import { draftPrompt, gatheredText } from './release-draft.mjs';
+import { requireGatedTests } from './gated-tests.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TAG = /^v(\d+)\.(\d+)\.(\d+)$/;
 /** The core's areas and its name on the page: a plugin has its manifest instead. */
 export const AREAS_FILE = 'release-notes/areas.json';
-const MANIFEST = 'plugin/manifest.json';
+export const MANIFEST = 'plugin/manifest.json';
 /** Tags whose release failed, so nobody got them, each with why: `{ "v1.2.3": "…" }` (RELPAGE-13). */
 export const NEVER_RELEASED = 'release-notes/never-released.json';
+/** The core's download button on its page, linked at the release's own tag (RELPAGE-15). */
+export const DOWNLOAD_PICTURE = 'docs/pictures/download-windows.png';
 const REHEARSAL = parseNotes("# Rehearsal, not a release\n\nNothing you'll notice: a rehearsal.\n");
 
 export const notesFile = version => `release-notes/${version}.md`;
 
-const git = (repo, ...args) =>
+export const git = (repo, ...args) =>
     execFileSync('git', ['-C', repo, '-c', 'core.quotePath=false', ...args], {
         encoding: 'utf8',
         maxBuffer: 1 << 28,
         stdio: ['ignore', 'pipe', 'pipe'],
     });
 
+export const holds = (repo, ref, file) =>
+    git(repo, 'ls-tree', '--name-only', ref, '--', file).trim() !== '';
+
 /* a file at a commit, or undefined where the commit has none (a first release, a new file) */
-function fileAt(repo, ref, file) {
-    if (!git(repo, 'ls-tree', '--name-only', ref, '--', file).trim()) return undefined;
+export function fileAt(repo, ref, file) {
+    if (!holds(repo, ref, file)) return undefined;
     return git(repo, 'show', `${ref}:${file}`);
 }
 
@@ -65,15 +74,49 @@ function byVersion(a, b) {
 }
 
 /* as committed at `at`, which is what the release's own run reads */
-function neverReleased(repo, at) {
+export function neverReleased(repo, at) {
     /* expected: a repo whose every tag was released has no list */
-    const tags = Object.keys(JSON.parse(fileAt(repo, at, NEVER_RELEASED) ?? '{}'));
+    const list = JSON.parse(fileAt(repo, at, NEVER_RELEASED) ?? '{}');
+    const tags = Object.keys(list);
     for (const tag of tags) {
         if (!TAG.test(tag)) throw new Error(`${NEVER_RELEASED}: "${tag}" is no vX.Y.Z tag`);
+        if (typeof list[tag] !== 'string' || !list[tag].trim())
+            throw new Error(
+                `${NEVER_RELEASED}: "${tag}" has no reason: say why its release failed`,
+            );
         if (!git(repo, 'tag', '--list', tag).trim())
             throw new Error(`${NEVER_RELEASED} names ${tag}, which this repo has no tag for`);
     }
     return tags;
+}
+
+/**
+ * Throws when a tag the list names is no longer on origin: the release's own run checks out what
+ * origin has and would refuse it then, after the tag was pushed (RELPAGE-13). Needs the network.
+ */
+export function checkListedTags(repo, at = 'HEAD', gitConfig = []) {
+    const list = JSON.parse(fileAt(repo, at, NEVER_RELEASED) ?? '{}');
+    /* a key is a ref name for ls-remote, which reads "v1.*" as a pattern: only a real tag goes */
+    for (const tag of Object.keys(list))
+        if (!TAG.test(tag)) throw new Error(`${NEVER_RELEASED}: "${tag}" is no vX.Y.Z tag`);
+    /* the caller's own login (`yarn release-plugins` gives the one its pull and push use), and
+     * never a prompt nobody sees */
+    const settings = gitConfig.flatMap(setting => ['-c', setting]);
+    for (const tag of Object.keys(list)) {
+        const found = execFileSync(
+            'git',
+            ['-C', repo, ...settings, 'ls-remote', '--tags', 'origin', `refs/tags/${tag}`],
+            {
+                encoding: 'utf8',
+                stdio: ['ignore', 'pipe', 'pipe'],
+                env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+            },
+        );
+        if (!found.trim())
+            throw new Error(
+                `${NEVER_RELEASED} names ${tag}, which is no longer on origin: a tag deleted there needs no entry, so remove it from the list (and commit) before releasing`,
+            );
+    }
 }
 
 /** The release before `version`: the highest vX.Y.Z tag below it that `at` holds and players
@@ -177,6 +220,7 @@ function coreChanges({ repo, files }) {
     const inArea = file => areas.some(a => a.paths.some(p => file.startsWith(p)));
     return {
         name,
+        installs: true,
         noun: 'area',
         every: counts.every(inArea) ? undefined : `Everywhere in ${name}`,
         maxTagChars: MAX_TAG_CHARS,
@@ -288,11 +332,24 @@ function slugOf(repo) {
     return named;
 }
 
-/** The page: `{ title, body }`. */
-export function releasePage(notes, release, slug) {
+/** The page: `{ title, body }`. `pictureAt` is the tag or commit its button's picture is linked at. */
+export function releasePage(notes, release, slug, pictureAt = `v${release.version}`) {
     const { previous, version } = release;
     const compareUrl = previous && `https://github.com/${slug}/compare/v${previous}...v${version}`;
-    return { title: pageTitle(notes, release), body: pageBody(notes, { ...release, compareUrl }) };
+    const install = release.installs && {
+        ...installWays({ slug, version }),
+        pictureUrl: `https://raw.githubusercontent.com/${slug}/${pictureAt}/${DOWNLOAD_PICTURE}`,
+    };
+    return {
+        title: pageTitle(notes, release),
+        body: pageBody(notes, { ...release, compareUrl, install }),
+    };
+}
+
+/* the page of a release being made: its own commit holds the picture, or the button would be broken */
+export function requirePicture(repo, release, at = 'HEAD') {
+    if (release.installs && !holds(repo, at, DOWNLOAD_PICTURE))
+        throw new Error(`${at} has no ${DOWNLOAD_PICTURE}, which the page's button is drawn from`);
 }
 
 function readNotes(repo, version, file = path.join(repo, notesFile(version))) {
@@ -334,9 +391,9 @@ function requireLicence(repo, at = 'HEAD') {
 }
 
 /** The notes of a release and what it changed; throws every reason they don't fit, at once. */
-export function checkedRelease({ repo, version, at, notes: file, mapsChanged }) {
+export function checkedRelease({ repo, version, at, notes: file, text, mapsChanged }) {
     requireLicence(repo, at);
-    const notes = readNotes(repo, version, file);
+    const notes = text === undefined ? readNotes(repo, version, file) : parseNotes(text);
     const release = readRelease({ repo, version, at, mapsChanged });
     const problems = notesProblems(notes, release);
     if (problems.length)
@@ -363,6 +420,7 @@ function writePage(repo, options) {
     const { notes, release } = tag
         ? checkedRelease({ ...options, repo, version: tag.slice(1) })
         : rehearsal(repo);
+    requirePicture(repo, release, options.at);
     const { title, body } = releasePage(notes, release, slugOf(repo));
     fs.mkdirSync(options.out, { recursive: true });
     fs.writeFileSync(path.join(options.out, 'title.txt'), `${title}\n`);
@@ -380,7 +438,7 @@ function gather(options) {
 
 const USAGE =
     'usage: release-page.mjs gather <version> --out <new file> [--maps-changed <game id>]... | check <version> [--maps-changed <game id>]... | ' +
-    'page (--tag <vX.Y.Z> | --rehearsal) --out <dir> | tag-message <version>  [--repo <dir>] [--at <ref>] [--notes <file>]';
+    'page (--tag <vX.Y.Z> | --rehearsal) --out <dir> | tag-message <version> | check-listed-tags [--git-config <key=value>]...  [--repo <dir>] [--at <ref>] [--notes <file>]';
 
 /* an option a command ignored would read as heard */
 const TAKES = {
@@ -388,6 +446,7 @@ const TAKES = {
     check: ['at', 'notes', 'maps-changed'],
     'page --tag': ['at', 'notes', 'tag', 'out'],
     'page --rehearsal': ['rehearsal', 'out'],
+    'check-listed-tags': ['at', 'git-config'],
     'tag-message': ['at', 'notes'],
 };
 function refuseUnused(command, values) {
@@ -411,17 +470,22 @@ function main(argv) {
             tag: value,
             rehearsal: { type: 'boolean' },
             'maps-changed': { type: 'string', multiple: true },
+            'git-config': { type: 'string', multiple: true },
         },
     });
     const repo = path.resolve(values.repo ?? path.join(HERE, '..'));
     const [command, version] = positionals;
     refuseUnused(command, values);
     if (command === 'page' && !version) return writePage(repo, values);
+    if (command === 'check-listed-tags' && positionals.length === 1)
+        return checkListedTags(repo, values.at, values['git-config']);
     if (!version || positionals.length !== 2) throw new Error(USAGE);
     const options = { ...values, repo, version, mapsChanged: values['maps-changed'] };
     if (command === 'gather') return gather(options);
     if (command === 'check') {
         const { notes, release } = checkedRelease(options);
+        requirePicture(repo, release, options.at);
+        requireGatedTests({ repo, at: options.at, notes, release });
         const since = release.previous ? `since v${release.previous}` : 'in a first release';
         console.log(`the notes for ${version} fit what changed ${since}`);
         for (const { names, why } of notes.leftOut)

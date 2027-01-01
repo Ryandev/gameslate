@@ -2,11 +2,19 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { guard } from '@mabelguide/sdk';
 import createDebug from 'debug';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { MemoryRegion, ProcessMemory } from './console-memory.js';
-import { MAX_SEARCH_HITS, memoryJob, MemorySearches, searchJob } from './ram-search.js';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BootCodeHit, MemoryRegion, ProcessMemory } from './console-memory.js';
+import {
+    FAILED_SEARCHES_SAID,
+    MAX_SEARCH_HITS,
+    memoryJob,
+    MemorySearches,
+    RETRY_MS,
+    searchJob,
+} from './ram-search.js';
 
 /* A search runs in a worker; under the full suite's load it can take longer than waitFor's 1 s default
  * (2026-12-04: ENOENT reported after 1371 ms). The answer is the same, just later. */
@@ -121,26 +129,71 @@ function pagedFile(contents?: Uint8Array): { memPath: string; cleanup: () => voi
     return { memPath, cleanup: () => fs.rmSync(dir, { recursive: true }) };
 }
 
+/* what the debug lines said, from the start of a test (the address of a failed search goes there,
+ * WINMEM-19) */
+const debugLines: string[] = [];
+const savedLog = createDebug.log;
+beforeEach(() => {
+    debugLines.length = 0;
+    createDebug.enable('mabel:sources:ram-search');
+    createDebug.log = (...args: unknown[]) => debugLines.push(args.join(' '));
+});
+afterEach(() => {
+    createDebug.log = savedLog;
+    createDebug.disable();
+});
+const failedSearches = () => debugLines.filter(l => l.includes(': failed in ')).length;
+
+/* A clock for MemorySearches that only the test moves: a failed search is asked for again after
+ * RETRY_MS, which here passes the moment a failure shows in the debug lines. */
+function retryClock() {
+    let now = 0;
+    return { now: () => now, passRetryTime: () => (now += RETRY_MS) };
+}
+
+/* What a caller that asks again at every poll ends up with: the hits, or the error said. */
+async function untilSettled(
+    searches: MemorySearches,
+    key: string,
+    job: () => ReturnType<typeof searchJob> | ReturnType<typeof memoryJob>,
+    clock: ReturnType<typeof retryClock>,
+): Promise<BootCodeHit[] | Error> {
+    let outcome: BootCodeHit[] | Error | undefined;
+    let seen = 0;
+    await vi.waitFor(() => {
+        try {
+            const hits = searches.hits(key, job);
+            if (hits !== 'pending') outcome = hits;
+        } catch (e) {
+            outcome = e instanceof Error ? e : new Error(String(e));
+        }
+        if (outcome === undefined && failedSearches() > seen) {
+            seen = failedSearches();
+            clock.passRetryTime();
+        }
+        expect(outcome).toBeDefined();
+    }, SEARCH_WAIT);
+    return outcome ?? new Error('no outcome');
+}
+
+/* an error as said, with the cause it keeps for the log: tests that name an address read both */
+const said = (out: bigint[] | Error): string =>
+    out instanceof Error
+        ? `${out.message} | ${out.cause instanceof Error ? out.cause.message : ''}`
+        : String(out);
+
 async function runSearch(
     memPath: string,
     regions: MemoryRegion[],
     unreadablePages: bigint[],
     mapsPath?: string,
 ): Promise<bigint[] | Error> {
-    const searches = new MemorySearches();
+    const clock = retryClock();
+    const searches = new MemorySearches(clock.now);
     const job = () => searchJob(memPath, regions, NEEDLE, { unreadablePages, mapsPath });
     searches.hits('k', job);
-    let outcome: bigint[] | Error | undefined;
-    await vi.waitFor(() => {
-        try {
-            const hits = searches.hits('k', job);
-            if (hits !== 'pending') outcome = hits.map(h => h.at);
-        } catch (e) {
-            outcome = e instanceof Error ? e : new Error(String(e));
-        }
-        expect(outcome).toBeDefined();
-    }, SEARCH_WAIT);
-    return outcome ?? new Error('no outcome');
+    const out = await untilSettled(searches, 'k', job, clock);
+    return out instanceof Error ? out : out.map(h => h.at);
 }
 
 async function runFileSearch(
@@ -184,6 +237,17 @@ describe('a region freed while the search runs', () => {
         expect(await search(maps)).toEqual([8n, BigInt(PAGE * 2 + 8)]);
     });
 
+    it("WINMEM-17: a list of mappings that can't be read leaves the search failing as it was, not with the list's own error", async () => {
+        const { memPath, cleanup } = pagedFile();
+        try {
+            const out = await runSearch(memPath, regions, [BigInt(PAGE)], `${memPath}.nothing`);
+            expect(said(out)).toMatch(/could not read the emulator memory at 0x1000/);
+            expect(said(out)).not.toMatch(/ENOENT/);
+        } finally {
+            cleanup();
+        }
+    });
+
     it.each([
         ['still mapped', mapped('0-4000 rw-p 0 00:00 0')],
         ['shorter than it was', mapped('0-1800 rw-p 0 00:00 0')],
@@ -194,7 +258,7 @@ describe('a region freed while the search runs', () => {
         ],
         ['with no list of mappings to ask', undefined],
     ])('WINMEM-17: fails the search otherwise: %s', async (_, maps) => {
-        expect(String(await search(maps))).toMatch(/could not read the emulator memory at 0x1000/);
+        expect(said(await search(maps))).toMatch(/could not read the emulator memory at 0x1000/);
     });
 });
 
@@ -231,19 +295,19 @@ describe('a search over a page the kernel will not read (WINMEM-14 to 16, #849)'
             BigInt(PAGE),
             BigInt(PAGE * 2),
         ]);
-        expect(String(out)).toMatch(/could not read the emulator memory at 0x2000/);
+        expect(said(out)).toMatch(/could not read the emulator memory at 0x2000/);
     });
 
     it('WINMEM-15: still fails on one unreadable page in a shared region', async () => {
         const out = await runFileSearch({ ...WHOLE, shared: { id: '00:01:77', fileOffset: 0n } }, [
             BigInt(PAGE),
         ]);
-        expect(String(out)).toMatch(/could not read the emulator memory at 0x1000/);
+        expect(said(out)).toMatch(/could not read the emulator memory at 0x1000/);
     });
 
     it('WINMEM-15: still fails on one unreadable page in a mapping that is not private anonymous', async () => {
         const out = await runFileSearch(WHOLE, [BigInt(PAGE)]);
-        expect(String(out)).toMatch(/could not read the emulator memory at 0x1000/);
+        expect(said(out)).toMatch(/could not read the emulator memory at 0x1000/);
     });
 
     it('WINMEM-14: a needle wholly inside the skipped page is not found, though the file holds it', async () => {
@@ -326,13 +390,13 @@ describe.skipIf(process.platform !== 'linux')('a search of a real process (WINME
     it('WINMEM-15: fails on two refused pages in a row', async () => {
         const end = await heapEnd();
         const out = await runSearch(memPath(), [region(end - 8192n, end + 8192n)], []);
-        expect(String(out)).toMatch(/could not read the emulator memory at 0x/);
+        expect(said(out)).toMatch(/could not read the emulator memory at 0x/);
     });
 
     it('WINMEM-15: fails on a refused page in a region that is not private anonymous', async () => {
         const end = await heapEnd();
         const out = await runSearch(memPath(), [{ start: end, end: end + 4096n }], []);
-        expect(String(out)).toMatch(/could not read the emulator memory at 0x/);
+        expect(said(out)).toMatch(/could not read the emulator memory at 0x/);
     });
 
     it('WINMEM-15: fails on any other error', async () => {
@@ -461,15 +525,13 @@ describe('a search through the process reader (WINMEM-04)', () => {
             mem.regions = () =>
                 left.map(([at, size]) => ({ start: start + at, end: start + at + BigInt(size) }));
             mem.read = () => null;
-            const searches = new MemorySearches();
+            const clock = retryClock();
+            const searches = new MemorySearches(clock.now);
             const job = () => memoryJob(mem, whole, NEEDLE);
             searches.hits('k', job);
-            await vi.waitFor(
-                () =>
-                    expect(() => searches.hits('k', job)).toThrow(
-                        "could not read the emulator's memory at 0x100000",
-                    ),
-                SEARCH_WAIT,
+            const out = await untilSettled(searches, 'k', job, clock);
+            expect(said(out instanceof Error ? out : [])).toMatch(
+                "could not read the emulator's memory at 0x100000",
             );
         },
     );
@@ -477,14 +539,129 @@ describe('a search through the process reader (WINMEM-04)', () => {
     it("fails on a region still there that can't be read: skipping it could make a copy look unique", async () => {
         const { mem } = fakeProcess([{ start: 0x100000n, bytes: new Uint8Array(4096) }]);
         mem.unreadable.add(0x100000n);
-        const searches = new MemorySearches();
+        const clock = retryClock();
+        const searches = new MemorySearches(clock.now);
         const job = () => memoryJob(mem, mem.regions(), NEEDLE);
         searches.hits('k', job);
+        const out = await untilSettled(searches, 'k', job, clock);
+        expect(said(out instanceof Error ? out : [])).toMatch(
+            "could not read the emulator's memory at 0x100000",
+        );
+    });
+});
+
+describe('a search that fails to read a region and is tried again (WINMEM-18, 19, #1146)', () => {
+    /* a shared region with a page the kernel refuses: the search fails, whatever its maps say */
+    const failing = (unreadable: bigint[]) => () =>
+        searchJob(pagedPath(), [{ ...WHOLE, shared: { id: '00:01:77', fileOffset: 0n } }], NEEDLE, {
+            unreadablePages: unreadable,
+        });
+    let cleanups: Array<() => void> = [];
+    let file: string | null = null;
+    function pagedPath(): string {
+        if (file === null) {
+            const made = pagedFile();
+            file = made.memPath;
+            cleanups.push(made.cleanup);
+        }
+        return file;
+    }
+    afterEach(() => {
+        for (const c of cleanups) c();
+        cleanups = [];
+        file = null;
+    });
+
+    /* waits for the n-th failed search to have finished */
+    const afterFailure = (n: number) =>
+        vi.waitFor(() => expect(failedSearches()).toBeGreaterThanOrEqual(n), SEARCH_WAIT);
+
+    it('WINMEM-18: says nothing for the failures before the last, asking again after RETRY_MS', async () => {
+        const clock = retryClock();
+        const searches = new MemorySearches(clock.now);
+        const job = failing([BigInt(PAGE)]);
+        expect(searches.hits('k', job)).toBe('pending');
+        for (let attempt = 1; attempt < FAILED_SEARCHES_SAID; attempt++) {
+            await afterFailure(attempt);
+            /* failed, and about to be tried again: pending, never an error, inside the window too */
+            expect(searches.hits('k', job)).toBe('pending');
+            clock.passRetryTime();
+            expect(searches.hits('k', job)).toBe('pending');
+        }
+        await afterFailure(FAILED_SEARCHES_SAID);
+        expect(() => searches.hits('k', job)).toThrow("the emulator's memory couldn't be read");
+    });
+
+    it('WINMEM-19: the failure that is said has no address in it; each failed search logged it', async () => {
+        const clock = retryClock();
+        const searches = new MemorySearches(clock.now);
+        const out = await untilSettled(searches, 'k', failing([BigInt(PAGE)]), clock);
+        expect(out).toBeInstanceOf(Error);
+        expect(out instanceof Error ? out.message : '').not.toMatch(/0x|[0-9a-f]{4}/);
+        expect(failedSearches()).toBe(FAILED_SEARCHES_SAID);
+        expect(
+            debugLines.filter(l => l.includes('failed in') && l.includes('0x1000')),
+        ).toHaveLength(FAILED_SEARCHES_SAID);
+    });
+
+    it('WINMEM-18: a search that then finds the game says nothing, and starts the count again', async () => {
+        const clock = retryClock();
+        const searches = new MemorySearches(clock.now);
+        let unreadable = [BigInt(PAGE)];
+        const job = () => failing(unreadable)();
+        searches.hits('k', job);
+        await afterFailure(1);
+        clock.passRetryTime();
+        unreadable = [];
+        expect(searches.hits('k', job)).toBe('pending');
+        await vi.waitFor(() => expect(searches.hits('k', job)).not.toBe('pending'), SEARCH_WAIT);
+        /* two more failures are still quiet: the one before the find no longer counts */
+        unreadable = [BigInt(PAGE)];
+        for (let n = 2; n <= FAILED_SEARCHES_SAID; n++) {
+            clock.passRetryTime();
+            searches.hits('k', job);
+            await afterFailure(n);
+            expect(searches.hits('k', job)).toBe('pending');
+        }
+    });
+
+    it('WINMEM-18: a worker that ends late says nothing of the search started after its own', async () => {
+        /* each worker's end is held until the test lets it be heard */
+        const ends: Array<(code: number) => void> = [];
+        const held = vi.spyOn(Worker.prototype, 'once').mockImplementation(function (
+            this: Worker,
+            event: string | symbol,
+            heard: (...args: unknown[]) => void,
+        ) {
+            if (event === 'exit') ends.push(heard);
+            else this.on(event, heard);
+            return this;
+        });
+        try {
+            const clock = retryClock();
+            const searches = new MemorySearches(clock.now);
+            const job = failing([BigInt(PAGE)]);
+            searches.hits('k', job);
+            await afterFailure(1);
+            clock.passRetryTime();
+            expect(searches.hits('k', job)).toBe('pending');
+            expect(ends).toHaveLength(2);
+            ends[0]?.(1);
+            expect(failedSearches()).toBe(1);
+            /* its own end, with no answer before it, is still a failure */
+            ends[1]?.(1);
+            expect(failedSearches()).toBe(2);
+        } finally {
+            held.mockRestore();
+        }
+    });
+
+    it('WINMEM-18: a failure that is not an unreadable region is said at once', async () => {
+        const searches = new MemorySearches();
+        const job = () => searchJob('/nonexistent/mem', [WHOLE], NEEDLE);
+        searches.hits('k', job);
         await vi.waitFor(
-            () =>
-                expect(() => searches.hits('k', job)).toThrow(
-                    "could not read the emulator's memory at 0x100000",
-                ),
+            () => expect(() => searches.hits('k', job)).toThrow(/ENOENT/),
             SEARCH_WAIT,
         );
     });

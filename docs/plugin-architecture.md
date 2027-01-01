@@ -156,7 +156,9 @@ compiled to WebAssembly (e.g. `quickjs-emscripten`), inside a worker thread.
   stopped if one asset runs past a wall-clock deadline (`BUILD_DEADLINE_MS`), which catches a hang
   the interpreter's budget can't see. Live calls run on the daemon's thread and rely on the budget.
 - **One instance per plugin per job** (live decoding, or one extraction run). State lives only as
-  long as the instance.
+  long as the instance. A plugin's live code is one file, run whole as Mabel starts, so its load grows
+  with every game. The change to a file for each game, opened when that game runs, is designed and not
+  built: `docs/specs/plugin-games.md` (GAMECODE-01 to 24).
 - **Heavy work** that is too slow in an interpreter (BSP or mesh building, pixel loops,
   decompression) can go in WebAssembly modules the plugin bundles (Rust, C, AssemblyScript),
   pinned by hash like its code. The host's V8 runs them, with no imports beyond the sandbox's
@@ -839,7 +841,7 @@ The boundary is made real inside this repo first, then repos are split:
    from (PLUGINS-09).
    The zip reader refuses symlinks, absolute and `..` names, encryption, zip64, and more than
    5,000 entries, 32 MiB per file or 128 MiB in all (`packages/daemon/src/install/`). Each manifest
-   URL is re-read a minute after start, hourly, and when the cog opens; a newer version asking for
+   URL is re-read a minute after start, then when a day has passed since the last check (looked at hourly), and when the cog opens under the same rule (PLUGINS-100); a newer version asking for
    the same or fewer permissions installs itself once none of its games is running (per-plugin
    switch, on by default), and one asking for more waits for consent to exactly that version (the
    confirmation carries its zip's sha256). A version whose zip passed its hash and then failed

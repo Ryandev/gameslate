@@ -7,6 +7,17 @@ Read with `ref-manuals.md`, before you gate any part of a manual on the player's
     said Sonic "holds" two emeralds that the next scene's sleeping gas takes, so it was wrong
     for nearly all the time it showed. And a part never tells another story's ending, even a
     scene its own character sees ("Big has Froggy back", in Sonic's story; SA-19).
+  - **Nothing hangs on a mark of the save that the game takes back.** List those from its scripts. Whoever was met, beaten or told of by
+    one is told by any later step of the story too; a mark that stays stands alone, for the fight may be one that can be passed by.
+    The test drops each such mark in turn from a save near the end, and every entry still shows.
+    Why: late in EarthBound two people and the first boss read as never met, and only a picture of a recorded run showed it
+    (2027-01-01); the walkthrough's steps had the rule already, the people and bosses didn't.
+  - **Read from the scripts when a step's mark is made,** not only that it is: a test whose saves are built from the steps can't see one
+    that comes an hour late. The testers' own menu, where a cartridge has one, lists the marks in the story's order (EarthBound's step
+    "Look around the dark town" stood for a whole chapter, 2027-01-01).
+  - **"Behind him once any later step is done" suits a list, never the question of where he is now.** Steps can be done out of order, so a later mark
+    may be made before he walks in. Ask the game's own pair of marks, going in and coming out, and test one order the walkthrough doesn't have: with
+    EarthBound's monkeys done first, 106 things opened the Map outside while he was shut in a town (2027-01-01).
   - **A new README Caveat changes the pack's README tests.** A pack whose test counts its
     Caveats (mabelguide-dreamcast SA-03) fails on the bullet a manual adds: run the whole pack's
     tests, not only the manual's, before the lenses.
@@ -442,3 +453,25 @@ Read with `ref-manuals.md`, before you gate any part of a manual on the player's
   playing the third opens the first two (2026-12-27).
 - **A key item's own words can name someone unmet.** An entry that names a gated thing needs that thing's
   `revealWhen`, even where its `when` hides it today (2026-12-27).
+- **What a tool adds to a tip goes in a row of its own, gated on holding it;** the tip itself says what works without it (Twilight Princess,
+  2026-12-30).
+- **A page that waits for the story keeps its title back everywhere,** so an Inventory group or quest whose title holds that name turns into
+  "Not seen yet": pages called "Edea" and "Irvine" hid the party's own lines. Give people their full name, and never get
+  `spoilerProblems` green through `allowedNames`: it had warned of this 521 times (Final Fantasy VIII, 2026-12-31).
+- **What can be missed is a side quest with `failed`, not a Reference card:** as cards, two stood on "Not seen yet" for good (2026-12-31).
+- **A line that says where a thing is has an end as well as a beginning:** try it at every story number, with the fights won and not. One that
+  names two places needs two gates (Breath of Fire IV, Final Fantasy VII, 2026-12-31).
+- **A place opens when its own map can be entered,** not when its mark shows or its part of the world opens. Ask it of each enemy on a page.
+- **What can be lost, and from when, is read from the scripts that shut its place,** every copy of the field and the World Map's included: a
+  guide's list of it holds only what its writer knew.
+- **In a list of things to hunt whose names give nothing away, hold back the place, not the name:** with "Titan" held back, the bag would not
+  name the Titan Bangle (Final Fantasy VII, 2026-12-31).
+- **A hint or a need names only what can still be had whenever it shows.** For each ask from which count to which the thing can be had, and say so while it can.
+  The end isn't where a door shuts but where the way to it does: a lift gave no ride long before its door was locked. Five of Final Fantasy VIII's
+  side quests sent the player for what was over, or didn't say that it would be (2027-01-01).
+- **A new rule is asked of the old lines too:** eight ways out were marked before their script lets anybody through (Final Fantasy VIII, 2027-01-01).
+- **When something may be told is tried on every text a pack can show,** the hints and the lists built on the player's PC too, and not on the page where it was
+  found. What a person's page says is read beside when it is shown: "comes along" stood there before they do (Breath of Fire IV, 2026-12-31).
+- **A question or hint for a scene is tied to the scene, not to the step.** Read the script from the first choice to the end: the mark that ended the
+  opera's step is set before its first line is asked, and a clock started long after its step began. Test with the marks as they stand inside the
+  scene, and name only the enemy who is there by then (Final Fantasy VI, 2027-01-01).

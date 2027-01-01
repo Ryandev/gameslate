@@ -45,6 +45,10 @@ export function collectShots(
     outDir: string,
     limits?: { each: number; total: number },
 ): { copied: number; skipped: number };
+export const PROGRESS_FILE: '.cache/demo-progress.json';
+export function readProgress(
+    runDir: string,
+): import('./remote-check-resume.mjs').Progress | undefined;
 export function readDemoStamp(runDir: string): string | undefined;
 type Step = (
     command: readonly string[],
@@ -71,6 +75,7 @@ export function runDemo(
     demo?: string;
     shots?: number;
     builds?: InstalledBuild[];
+    progress?: import('./remote-check-resume.mjs').Progress;
 }>;
 export function firstLine(stream: NodeJS.ReadableStream): Promise<string>;
 export function sendShots(

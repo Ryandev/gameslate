@@ -18,7 +18,7 @@ Check:
   only: an address with only a lead behind it isn't shipped as tracked. No source is high.
 - **Every `kind: "image"` build's `sha1`** in `plugin/manifest.json` came from the image itself:
   the game's README names the full 40-hex sha1 on a line that says where it came from
-  (`mabel drive sha1`, or a run's `run.json` `dataTrackSha1` for a PS1 disc), with the date.
+  (`mabel drive sha1`, `drive disc-check`'s "one to pin", or a run's `run.json` `dataTrackSha1` for a PS1 disc), with the date.
   `plugin/pin-provenance.test.ts` checks the line is there; you check it is believable: a sha1
   from a database or a web page, or one that no run in the README used, is high.
 - **Every verification label** (the README frontmatter's `verification`, a "verified" in prose,
@@ -28,7 +28,7 @@ Check:
     replay the console's row allows (on the PS1, a BizHawk replay on the movie's disc; on another
     BIOS than the movie's, its screens shown in sync at the frames named), `shared_save` the
     shared-save runs the GameCube's or the PS3's row describes (each save's source and sha1
-    named, three snapshots from two saves per address, one a change the game made), `live_route`
+    named, of which `plugin/verification-evidence.test.ts` sees only that one is there, three snapshots from two saves per address, one a change the game made), `live_route`
     a live run of the route (`verify/*.json`) after that.
   - without a usable decomp: three snapshots against the screen per address, one a change (a poke
     counts), two instances for a stride or field offset, and a live run before `live_route`. The

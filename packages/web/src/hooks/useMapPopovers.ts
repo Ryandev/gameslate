@@ -2,7 +2,7 @@ import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { isSharedFloor } from '../session/sharedLayers.js';
 import { useReloadHold } from '../session/reloadHold.js';
-import type { CustomMapPin, GameState, MapLandmark, PinRule } from '@mabelguide/sdk';
+import type { CustomMapPin, GameState, MapLandmark, MapLayer, PinRule } from '@mabelguide/sdk';
 import { pointInPolygon } from '../map/floorplan.js';
 import { getLandmarkDoneState } from '../ai/llm.js';
 import type { MapView3D } from '../map/map-projection.js';
@@ -60,6 +60,8 @@ export interface MapPopoverDeps extends Pick<
     | 'nudgeCard'
 > {
     view: MapView3D;
+    /** the floor the player's room is on, which may not be the one shown (MAP-626) */
+    playerLayer: MapLayer;
     tilted: boolean;
     viewBox: [number, number];
     viewportElRef: React.RefObject<HTMLDivElement | null>;
@@ -114,7 +116,7 @@ function useNoteDraft(d: MapPopoverDeps, closeOthers: () => void) {
         /* the player's coordinates mean nothing on a shared floor (MAP-509): the view's centre */
         const atPlayer = isSharedFloor(d.view.layer)
             ? null
-            : playerNotePoint(d.view, d.positionRef.current);
+            : playerNotePoint(d.view, d.positionRef.current, d.playerLayer);
         if (atPlayer) {
             openNoteDraftAtUv(atPlayer.u, atPlayer.v, atPlayer.world);
             return;

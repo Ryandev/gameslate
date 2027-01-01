@@ -122,7 +122,8 @@ first). Commit the spec and the generated table; the decomp and ROM stay local.
   pause or file-select counts (`flagCountRange(first, count)`, a table of flag ids, single flags)
   names every collectible set the player sees, with the maximum beside it, all in the decomp. DK64's
   `hudPauseMenuRefreshTotals` gave keys, crowns, medals, fairies, blueprints and both coins, so
-  ScriptHawk's list was only a cross-check and no third-party names were needed.
+  ScriptHawk's list was only a cross-check and no third-party names were needed. Then add your pins up against it, level by
+  level: a thing carried, hidden or in a chest that you missed shows as a gap (Spyro the Dragon, 2026-12-31).
 **A screen inside another mode** (a title the menus draw): when the game mode says only "the
 menus", the decomp's menu module keeps which screen is up (Sonic Adventure: `advertise_task`'s
 work, its `screen`, and `last_screen` while the menus close into a demo). Read it only in the
@@ -206,7 +207,8 @@ just the slot list (mabelguide-n64, 2026-12-07).
   set in LoD while the HUD said GOOD, so the status wasn't shipped.
 - **Search for a decomp before finding addresses from a TAS, and write the search down.** Search
   GitHub for the game's decompilation and a sister game's on the same engine, and read any
-  `*Recomp` project's README, which names the decomp it uses. A work-in-progress or unlicensed
+  `*Recomp` project's README, which names the decomp it uses. Search code for the disc's serial too (`gh api -X GET
+  search/code -f q='<SERIAL>'`): Final Fantasy IX's came up only there, after a round of addresses worked out by hand (2026-12-30). A work-in-progress or unlicensed
   one still gives facts (symbols, struct layouts, actor-type tables) to find and cross-check
   addresses with. The README records it as `Decomp search (YYYY-MM-DD): <result>`;
   `plugin/decomp-search.test.ts` fails a README that says "no decomp" without one. Bomberman Hero's README said none existed while Bomberhackers/bmhero decompiled its US
@@ -340,9 +342,6 @@ just the slot list (mabelguide-n64, 2026-12-07).
 - **The addresses tool rewrites the header's decomp name.** Run it on a checkout under another
   folder name and the generated header names that folder and its commit: restore the line, or run
   it from the checkout the header names (2026-12-05).
-- **Search for a decomp even when the backlog says there is none.** Space Station Silicon Valley
-  had a CC0 decomp that builds the player's ROM (mkst/sssv); the backlog said "no decomp"
-  (2026-12-05).
 - **Debug strings left in the ROM name the globals.** Search for printf formats ("STAGE=%d…",
   "PLAY.POS X=%5d…") and read the code that passes them arguments: Bomberman Hero's stage index
   came from there after byte-diff searches found nothing (2026-12-05).
@@ -354,11 +353,34 @@ just the slot list (mabelguide-n64, 2026-12-07).
   taken from a port were wrong for Xenogears, which hid nine chests and made up pins (2026-12-24).
 - **A decomp's maximum beats a cheat tool's.** ScriptHawk gave SSSV's energy maximum as 0x82; the
   decomp sets 0x7F for every species and clamps to it. Read the setter before committing a max
-  (mabelguide-n64, 2026-12-06).
+  (mabelguide-n64, 2026-12-06). The disc's own parameter file beats the decomp's defaults (Pikmin 2, 2026-12-31).
+- **An offset in a header's comment (`// _9B8`) may count from the outermost struct,** inside a nested one too: adding the nested struct's own offset
+  read Pikmin 2's health 0x27c too far, and 46 tests written through the same constants passed (2026-12-31).
 - **Read each mission's text overrides before naming items.** Generate the test's expected table
   from the decomp by script, so our own list can't vouch for itself (mabelguide-perfectdark,
   2026-12-23).
 - **Check a decomp's spawn function is registered** (in the game's own table of them) before counting
   what it spawns: one nothing calls places nothing (2026-12-25).
+- **Hold a sentence to the code line, not to the comment above it.** "Each charge spins it" stood over code that tests a flame (Spyro the Dragon,
+  2026-12-31).
 - **Write down who read which routine of an unlicensed source, by name, in the format note.** A review asked whether one rule had
   been written from the C, and only the agents' transcripts could answer (Resident Evil 2, 2026-12-29).
+- **A decomp's own size checks may do nothing under our compiler.** Force them on, and prove it with a size that is wrong (Metroid Prime 2,
+  2026-12-30).
+- **A decomp of a debug build can still serve the shop's version:** look first for a public table of addresses made for the disc's own program,
+  then list every load and store through each pointer, where a field that moved shows at once (Resident Evil 4, 2026-12-30).
+- **"Builds byte for byte" is written only of a build you ran,** never from the decomp's readme (2026-12-30).
+- **Search for a decompilation by the serial as code writes it,** whatever a backlog says, not only by the game's name: `gh api -X GET search/code -f q='BASLUS-01251'`
+  found one a search by name had missed after every address was worked out by hand (Final Fantasy IX, 2026-12-30). Compare all you find. A decomp's
+  table names its build: hash the disc's program against it, then count one of its lists on the disc, for a table can be one off (Soul Reaver,
+  Luigi's Mansion, Pikmin, 2026-12-31). A repository's licence file may be its page template's: read whose name is in it.
+- **Read the function that makes a thing before writing where to get it.** Near the top of a cave no purple or white flower grows once he has twenty,
+  and creatures of some days are in files of their own: a disc test goes over every file in the folder (Pikmin 2, 2026-12-31).
+- **A field's name is no proof of what it counts: follow what writes it,** then the screen that shows it. Pikmin's "total Pikmin" of a
+  finished game is how many are alive at its end, and was labelled as how many were grown (2027-01-01).
+- **A game can number the same thing twice: read the code that turns one number into the other.** EarthBound's shields are 1 to 4 in an enemy's record
+  and 2, 1, 4, 3 in the tricks that raise them, so every shield's text was swapped with its neighbour's and read well. Test each meaning by its own
+  words, not that a text is there (2027-01-01).
+- **A check that says "nothing found" reads the whole script, not a window round the spot,** or it vouches for what it never read. Twelve orders either
+  side of a gift, text counted, missed the mark of five givers in EarthBound, and the test agreed that they have none. Follow every way through the
+  script, and compare when the game gives with when the pack says so for each way the marks can stand (2027-01-01).

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * The front page's pictures of the app (docs/specs/site.md, SITE-05): taken from the built demo
- * in a phone-sized headless browser, so they are the real app with the demo's own data (Freedoom,
+ * Doom's pictures of the app, which the install section shows too (docs/specs/site.md, SITE-05): taken from the built demo
+ * at a phone's and a tablet's size in a headless browser, so they are the real app with the demo's own data (Freedoom,
  * BSD) and nothing else, and are never committed. The engine and the plugin's live code are left
  * out for the pictures (answered 404 here, as in a build without them), so the app shows the
  * demo's recording of Freedoom's first level and the pictures are the same each run. The map is
@@ -18,8 +18,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { DEMO_PLUGIN } from './demo-snapshot.mjs';
-import { SHOTS } from './site/page.mjs';
-import { shotButtons, shotProblems, textInPicture } from './site/shots.mjs';
+import { placeApp, sayingWhatShows } from './site/open-app.mjs';
+import { DEVICES, SHOTS, shotFile, shotProblems, textInPicture } from './site/shots.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'packages/web/dist-demo');
@@ -27,6 +27,10 @@ const OUT = path.join(DIST, 'shots');
 /* the map is built in the browser from the WAD: the demo's own limit, and a margin */
 const MAP_MS = 210_000;
 const SETTLE_MS = 1500;
+const FIRST_LEVEL = 'E1M1: OUTER PRISON';
+/* a tablet is drawn smaller on the page than a phone is, so its picture needs less */
+const SHARPNESS = { phone: 2, tablet: 1.5 };
+const SHOT_QUALITY = 82;
 const TYPES = {
     '.html': 'text/html',
     '.js': 'text/javascript',
@@ -59,16 +63,6 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' });
     res.end(fs.readFileSync(file));
 });
-/* the labels of the questions Chat suggests, from the pack's data the demo recorded, a line each */
-function chipLabels(dataFile) {
-    const data = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
-    /* a route's body is recorded as the text the daemon sent */
-    const body = data.routes?.[`/api/packs/${data.gameId}`]?.body;
-    const chips = typeof body === 'string' ? JSON.parse(body).catalogue?.chips : undefined;
-    if (!Array.isArray(chips)) throw new Error(`${dataFile} records no chips for ${data.gameId}`);
-    return chips.map(c => c.label).join('\n');
-}
-
 /* the app's shown text, piece by piece, with how far down the app each piece ends */
 function textPieces(app) {
     return app.evaluate(el => {
@@ -94,72 +88,65 @@ function textPieces(app) {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}/demo/`;
 const browser = await chromium.launch();
-try {
-    const page = await browser.newPage({
-        viewport: { width: 390, height: 844 },
-        deviceScaleFactor: 2,
-    });
-    await page.goto(base);
-    await page.getByText('E1M1: OUTER PRISON').first().waitFor({ timeout: MAP_MS });
-    /* the first level draws as soon as its part is built (MAP-52), well before the build, and the
-     * loading list with it, ends */
-    await page
-        .locator('[data-testid=demo-loading]')
-        .waitFor({ state: 'detached', timeout: MAP_MS });
-    fs.mkdirSync(OUT, { recursive: true });
-    const packText = chipLabels(path.join(DIST, 'demo/demo-data.json'));
+
+/* the app alone over the whole window, as the front page's own screens show it (SITE-25): at the
+ * top of its window the demo's stage takes its layout from itself */
+async function openApp(device, size) {
+    const page = await browser.newPage({ viewport: size, deviceScaleFactor: SHARPNESS[device] });
+    await page.goto(`${base}?stage`);
+    await sayingWhatShows(page, 'the page to take its layout', placeApp(page, size, MAP_MS));
+    const ready = page.locator('html[data-stage="placed"][data-app="ready"]');
+    await sayingWhatShows(page, 'the app to be ready', ready.waitFor({ timeout: MAP_MS }));
+    /* the first level draws as soon as its part is built (MAP-52), well before the build ends */
+    const loading = page.locator('[data-testid=demo-loading]');
+    const gone = loading.waitFor({ state: 'detached', timeout: MAP_MS });
+    await sayingWhatShows(page, 'the loading list to go', gone);
+    const level = page.getByText(FIRST_LEVEL).first();
+    await sayingWhatShows(page, `"${FIRST_LEVEL}"`, level.waitFor({ timeout: MAP_MS }));
+    return page;
+}
+
+async function take(page, shot) {
     const app = page.locator('#app');
-    for (const shot of SHOTS) {
-        await page.locator(`[data-panel-tab="${shot.panel}"]`).first().click();
-        const buttons = shotButtons(shot).map(t =>
-            page.locator(`.panel-tools button[title^="${t.title}"]`),
-        );
-        /* a button not there (or not one) is read as missing, and refused below */
-        const there = await Promise.all(buttons.map(async b => (await b.count()) === 1));
-        const toggles = shot.toggles ?? [];
-        const pressed = buttons.slice(0, toggles.length).filter((_, i) => there[i]);
-        for (const b of pressed) await b.click();
-        /* the panel's own drawing settles (the map fits itself, the tilt eases in) */
-        await page.waitForTimeout(SETTLE_MS);
-        const box = await app.boundingBox();
-        const seen = {
-            buttons: await Promise.all(
-                buttons.map((b, i) =>
-                    there[i]
-                        ? b.evaluate(el => ({
-                              text: el.textContent ?? '',
-                              active: el.classList.contains('active'),
-                          }))
-                        : undefined,
-                ),
+    const { width, height } = DEVICES[shot.device];
+    await page.locator(`[data-panel-tab="${shot.panel}"]`).first().click();
+    const buttons = (shot.checks ?? []).map(t =>
+        page.locator(`.panel-tools button[title^="${t.title}"]`),
+    );
+    /* a button not there (or not one) is read as missing, and refused below */
+    const there = await Promise.all(buttons.map(async b => (await b.count()) === 1));
+    /* the panel's own drawing settles (the map fits itself) */
+    await page.waitForTimeout(SETTLE_MS);
+    const seen = {
+        buttons: await Promise.all(
+            buttons.map((b, i) =>
+                there[i]
+                    ? b.evaluate(el => ({
+                          text: el.textContent ?? '',
+                          active: el.classList.contains('active'),
+                      }))
+                    : undefined,
             ),
-            panelText: textInPicture(await textPieces(app), shot.height),
-            packText,
-            aboveTop: shot.above
-                ? await app
-                      .locator(shot.above)
-                      .boundingBox()
-                      .then(b => (b ? b.y - box.y : undefined))
-                : undefined,
-        };
-        const problems = shotProblems(shot, seen);
-        if (problems.length > 0) throw new Error(`${shot.file}: ${problems.join('; ')}`);
-        if (shot.height === undefined) await app.screenshot({ path: path.join(OUT, shot.file) });
-        else {
-            /* the app's top on the whole page: the clip of a full-page picture counts from there */
-            const top = await app.evaluate(el => el.getBoundingClientRect().top + window.scrollY);
-            await page.screenshot({
-                path: path.join(OUT, shot.file),
-                fullPage: true,
-                clip: { x: box.x, y: top, width: box.width, height: shot.height },
-            });
-        }
-        /* pressed back for the next picture; Follow leaves the map zoomed in, so the pictures
-         * of the whole level (the hero, Outline) come before any with Follow */
-        for (const [i, b] of [...pressed.entries()].reverse()) {
-            for (let n = 0; n < (toggles[i]?.backPresses ?? 1); n++) await b.click();
-        }
-        console.log(`${shot.file}: ${shot.alt}`);
+        ),
+        panelText: textInPicture(await textPieces(app), height),
+    };
+    const problems = shotProblems(shot, seen);
+    if (problems.length > 0) throw new Error(`${shot.id}: ${problems.join('; ')}`);
+    await page.screenshot({
+        path: path.join(OUT, shotFile(shot)),
+        clip: { x: 0, y: 0, width, height },
+        type: 'jpeg',
+        quality: SHOT_QUALITY,
+    });
+    console.log(shotFile(shot));
+}
+
+try {
+    fs.mkdirSync(OUT, { recursive: true });
+    for (const [device, size] of Object.entries(DEVICES)) {
+        const page = await openApp(device, size);
+        for (const shot of SHOTS.filter(s => s.device === device)) await take(page, shot);
+        await page.close();
     }
 } finally {
     await browser.close();

@@ -9,8 +9,7 @@
  *     pack chat chips (a chip answers offline and the turn survives a reload)
  *   - Zelda: item and quest slots keep their shape at iPad landscape, in Chrome and WebKit
  *   - a game with no guide or map (Super Mario 64): Missions' empty card, its theme's pages
- *   - every game: no "No game streaming" banner while it runs; once it quits, the banner and the
- *     last game marked "Last played"
+ *   - every game: no no-game banner while it runs; once it quits, the "Ready when you are" page
  *   - every game: a plugin's credits in its card's Credits dropdown and in About (SETTINGS-53)
  *   - Ship of Harkinian: the spoiler levels' question, each level, a Reveal (ui-check-spoilers)
  *   - the shell's part: the .local offer on the unpaired page, and the browser bar in the app (ui-check-host-switch)
@@ -55,10 +54,14 @@ import { checkAiSetup } from './ui-check-ai-setup.mjs';
 import { checkAiUsageBars } from './ui-check-ai-usage.mjs';
 import { checkTheme } from './ui-check-theme.mjs';
 import { mapPinchUnreached } from './ui-check-map-pinch.mjs';
+import { mapNoMapUnreached } from './ui-check-map-no-map.mjs';
+import { mapCloseUpUnreached } from './ui-check-map-closeup.mjs';
 import { checkBusy } from './ui-check-busy.mjs';
 import { checkVitals } from './ui-check-vitals.mjs';
-import { openPanel, openSettingsPage, panelTabs } from './ui-check-nav.mjs';
+import { openPanel, openSettingsPage, panelTabs, tabsWhenSettled } from './ui-check-nav.mjs';
 import { checkZeldaReference, countQuestStones } from './ui-check-ref.mjs';
+import { withChat } from './demo-ai.mjs';
+import { checkDoomChat } from './ui-check-chat.mjs';
 import { checkWindWaker } from './ui-check-wind-waker.mjs';
 import { showingEverything } from './demo-spoilers.mjs';
 import { checkSpoilers } from './ui-check-spoilers.mjs';
@@ -66,49 +69,36 @@ import { checkHostSwitch } from './ui-check-host-switch.mjs';
 import { checkUnpairedPage } from './ui-check-unpaired.mjs';
 import { checkRing } from './ui-check-ring.mjs';
 import { checkAddDevice } from './ui-check-add-device.mjs';
+import { checkAddedGuide } from './ui-check-added-guide.mjs';
 import { checkSteamSound } from './ui-check-steam-sound.mjs';
 import { checkSteamSettings } from './ui-check-steam-settings.mjs';
-import { demoRun, partsAtOnce, verdict } from './demo-parts.mjs';
+import { demoRun, partsAtOnce, partsLine, verdict } from './demo-parts.mjs';
+import { progressHere, watchWebkit } from './demo-progress.mjs';
+import { reach, reachedBy } from './demo-reach.mjs';
 import { endDemo } from './demo-stamp.mjs';
 import { collectPageErrors } from './ui-check-csp.mjs';
 import { counterRowUnreached } from './ui-check-counters.mjs';
+import { checkNoGuide } from './ui-check-missions-no-guide.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT_DIR = path.join(ROOT, '.harness');
 fs.mkdirSync(OUT_DIR, { recursive: true });
 const failures = [];
-let checks = 0;
 /* what ui-check-marks and ui-check-facts reached: the run fails on any no game offered */
 const REACHED = ['checklists', 'rowFacts', 'blankSlots', ...FACTS_REACHED];
-const marksReached = Object.fromEntries(REACHED.map(what => [what, 0]));
 const expect = (game, cond, msg) => {
-    checks++;
-    if (!cond) failures.push(`[${game}] ${msg}`);
+    progress.checked();
+    if (cond) return;
+    failures.push(`[${game}] ${msg}`);
+    progress.failed(`[${game}] ${msg}`);
 };
 
 /* checklist marks and every entry's labelled facts, counted for the run's "reached" check */
 async function checkFacts(page, ctx, { game, url }) {
     const reached = await checkChecklistMarks(page, { game, expect });
     const facts = await checkEntryFacts(ctx, { game, url, expect, outDir: OUT_DIR });
-    for (const [what, n] of Object.entries({ ...reached, ...facts })) marksReached[what] += n;
-}
-
-/* The pack and the notes file arrive by requests of their own, after the state: Ref is late on a loaded machine,
- * so the tabs are read until they are the wanted ones (10 s); one that never comes still fails in the caller,
- * and a tab that came and went is caught by one more read after 300 ms (#1123). */
-async function tabsWhenSettled(page, want) {
-    const same = tabs => JSON.stringify(tabs) === JSON.stringify(want);
-    const deadline = globalThis.performance.now() + 10_000;
-    let tabs = await panelTabs(page);
-    while (!same(tabs) && globalThis.performance.now() < deadline) {
-        await page.waitForTimeout(250);
-        tabs = await panelTabs(page);
-    }
-    if (same(tabs)) {
-        await page.waitForTimeout(300);
-        tabs = await panelTabs(page);
-    }
-    return tabs;
+    for (const [what, n] of Object.entries({ ...reached, ...facts }))
+        if (n > 0) reach('marks', what);
 }
 
 async function checkGame(browser, demo, { game, url }) {
@@ -291,52 +281,26 @@ async function checkDoom(page, game) {
         fullPage: true,
     });
 
-    await openPanel(page, 'Chat');
-    await page.waitForTimeout(300);
-    const chat = await page.locator('body').innerText();
-    /* the level guide's own goal (idtech1 0.10.0) takes the exit chip's place: chips hold four */
-    for (const chip of ['Secrets left (4)', 'Reach the exit']) {
-        expect(game, chat.includes(chip), `chat chip "${chip}" missing`);
-    }
-
-    /* Asking via a chip answers (offline fallback; the demo has no LLM) and the turn survives a reload. */
-    await page.click("button:has-text('Reach the exit')");
-    const reply = page.locator('.msg-reply-text').last();
-    await reply.waitFor({ timeout: 5000 }).catch(() => undefined);
-    expect(game, (await page.locator('.msg-user').count()) >= 1, 'chip did not post a user turn');
-    expect(
-        game,
-        ((await reply.count()) ? (await reply.innerText()).trim() : '') !== '',
-        'chip got no reply',
-    );
-    await page.reload();
-    await openPanel(page, 'Chat');
-    await page.waitForTimeout(300);
-    expect(game, (await page.locator('.msg-reply-text').count()) >= 1, 'chat turns lost on reload');
+    await withChat(page, { game, expect }, () => checkDoomChat(page, game, expect));
 }
 
 const checkZelda = {
-    tabs: ['Map', 'Inventory', 'Missions', 'Ref', 'Chat'],
+    tabs: ['Map', 'Inventory', 'Missions', 'Ref'],
     run: checkZeldaPanels,
 };
 
 const GAME_CHECKS = {
-    doom: { tabs: ['Map', 'Inventory', 'Missions', 'Ref', 'Chat'], run: checkDoom },
+    doom: { tabs: ['Map', 'Inventory', 'Missions', 'Ref'], run: checkDoom },
     'wind-waker': {
-        tabs: ['Map', 'Inventory', 'Missions', 'Ref', 'Chat'],
+        tabs: ['Map', 'Inventory', 'Missions', 'Ref'],
         run: (page, game) => checkWindWaker(page, game, expect),
     },
     /* a game with no written guide: the N64 games' usual Missions, its empty card on the gold */
-    'super-mario-64': { tabs: ['Map', 'Inventory', 'Missions', 'Ref', 'Chat'], run: checkNoGuide },
+    'super-mario-64': {
+        tabs: ['Map', 'Inventory', 'Missions', 'Ref'],
+        run: (page, game) => checkNoGuide(page, game, expect),
+    },
 };
-
-/* MISSIONS-12: the empty card is there (its contrast is THEME-02's, checked on every game) */
-async function checkNoGuide(page, game) {
-    await openPanel(page, 'Missions');
-    await page.waitForTimeout(300);
-    const empty = page.locator('.goal-section .empty-note');
-    expect(game, (await empty.count()) > 0, "Missions' empty objectives line missing");
-}
 
 async function checkZeldaInventory(page, game) {
     // Inventory subscreen
@@ -419,6 +383,7 @@ const games = (
 const launch = async engine =>
     showingEverything(await (engine === webkit ? launchWebkit(engine) : engine.launch()), games);
 const safari = await launch(webkit);
+const webkitUse = watchWebkit(safari.raw);
 
 const nextPort = portPicker();
 /* A part of the run (demo-parts.mjs): `check` with a demo of `game` and a Chromium of its own. */
@@ -460,31 +425,45 @@ async function checkShellPart(browser, demo, at) {
     await checkSteamSettings({ chromium: browser.raw, webkit: safari.raw }, where);
     await checkSteamSound({ chromium: browser.raw, webkit: safari.raw }, where);
     await checkAiSetup({ chromium: browser, webkit: safari }, where);
+    await checkAddedGuide({ chromium: browser, webkit: safari }, where);
 }
 
-const parts = [
+const everyPart = [
     part(SHELL_PART, games[0], checkShellPart),
     ...games.map(game => part(game, game, checkGamePart)),
 ];
+/* on the PC, what a run that the connection cuts off leaves to the next (REMOTE-36); nothing here */
+const progress = progressHere(ROOT, everyPart, webkitUse);
+const parts = everyPart.filter(p => !progress.kept.includes(p.name)).map(progress.part);
 const atOnce = partsAtOnce();
 console.log(`ui:demo: ${parts.length} parts, ${atOnce} at once`);
 
-await demoRun({ parts, atOnce, failures, close: () => safari.close() });
+const close = () => progress.closeWebkit(() => safari.close());
+await demoRun({ parts, atOnce, failures, close, heard: progress.failed });
+await progress.settled();
 
 const only = process.env.MABEL_DEMO_GAMES;
+const ofParts = failures.length;
 failures.push(...unmeasured(), ...counterRowUnreached(only), ...placeNamesUnreached(only));
 failures.push(...pluginFilesUnreached(only), ...partnersUnreached(only), ...specsMissed(only));
 failures.push(...mapPinchUnreached(only), ...mapsBuildUnreached(only));
+failures.push(...mapCloseUpUnreached(only), ...mapNoMapUnreached(only));
 if (!process.env.MABEL_DEMO_GAMES)
-    for (const [what, n] of Object.entries(marksReached))
-        if (n === 0) failures.push(`ui-check-marks reached no ${what} in any demo game`);
+    for (const what of REACHED)
+        if (!reachedBy('marks').has(what))
+            failures.push(`ui-check-marks reached no ${what} in any demo game`);
+/* what a part would have met is not missing while a part has no whole pass: that part decides */
+if (progress.everyPartPassed()) failures.slice(ofParts).forEach(progress.failedAfter);
+const beforeAlone = failures.length;
 /* the scripts that measure the built stylesheet on markup of their own (DEMO-58); not with a game subset.
  * In turn: four at once lost a screenshot to a loaded PC, for about a minute gained (#914) */
 failures.push(...standaloneFailures());
+failures.slice(beforeAlone).forEach(progress.failedAfter);
+await progress.settled();
 
 await verdict(() => {
     console.log(
-        `ui:demo: ${checks} checks made in ${parts.length} parts, ${failures.length} failed`,
+        `ui:demo: ${progress.checksMade()} checks made in ${partsLine(everyPart, progress.kept)}, ${failures.length} failed`,
     );
     endDemo({ root: ROOT, outDir: OUT_DIR, failures, onlyGames: only });
 });

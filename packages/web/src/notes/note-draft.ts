@@ -8,6 +8,7 @@ import {
 } from '@mabelguide/sdk';
 import { noteLayer } from '../map/map-focus.js';
 import { findUnprojectMap3DToWorld, type MapView3D } from '../map/map-projection.js';
+import { playerWorldOn } from '../map/room-units.js';
 
 /*
  * A personal map note being written: where a new one goes (a tapped point, the player, or the
@@ -78,13 +79,19 @@ export function findNoteDraft(opts: {
 export function playerNotePoint(
     view: { layer: MapView3D['layer']; vbW: number; vbH: number },
     pos: Position3D | null,
+    playerLayer: MapLayer = view.layer,
 ): { u: number; v: number; world: [number, number, number] } | null {
-    if (!pos) return null;
-    const p = worldToMapPoint(view.layer, pos);
+    /* MAP-626: a spot in a room's units means nothing on another floor: not offered there */
+    const otherFloor = view.layer.id !== playerLayer.id;
+    if (otherFloor && (view.layer.roomShift || playerLayer.roomShift)) return null;
+    /* MAP-624: a note keeps a world point: the player's, where a floor shifts its rooms */
+    const at = playerWorldOn(view.layer, pos);
+    if (!at) return null;
+    const p = worldToMapPoint(view.layer, at);
     const inset = PLAYER_EDGE_INSET;
     if (p.behindCamera) return null;
     if (p.u < inset || p.u > view.vbW - inset || p.v < inset || p.v > view.vbH - inset) return null;
-    return { u: p.u, v: p.v, world: [tenth(pos.x), tenth(pos.y), tenth(pos.z)] };
+    return { u: p.u, v: p.v, world: [tenth(at.x), tenth(at.y), tenth(at.z)] };
 }
 
 /** `findNoteDraft` for a floor that always has a place for the point (one without a camera). */

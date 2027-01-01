@@ -1,309 +1,390 @@
 /*
- * The page that sells Mabel, at the Pages site's root (docs/specs/site.md). Plain HTML and one
- * sheet, no script; every claim on it is something that ships (each one's source is named beside
- * it here, so a reviewer can check it). The live demo is in its own folder, `demo/`.
+ * The site's front page (docs/specs/site.md), the page the maintainer approved (#428, 2026-12-28), a
+ * screen a section: the opening, the app's tabs, the games, read-only by design, the install, and
+ * Quick answers with the footer. It is plain HTML that reads whole with no script; site.js, systems.js
+ * and play.js add the snapping, the game windows, the list by system and the demo in place. Where its words differ from the
+ * approved ones, the spec's "Words changed" table says which and why.
  */
-
+import { getPopup } from './get.mjs';
+import { icon } from './icons.mjs';
+import { NEEDS_NEXT, gamePath, scene } from './game-page.mjs';
+import { TAB_PICTURES } from './tab-pictures.mjs';
+import { readOn, siteGames, windowsReads } from './games.mjs';
 import {
-    REPO_URL,
-    RELEASES_URL,
-    INSTALL_URL,
-    PLUGIN_DOCS_URL,
     DEMO_PATH,
-    SITE_CSP,
+    DISCORD_URL,
+    FAQ_PATH,
+    ISSUES_URL,
+    LINUX_BY_HAND_URL,
+    NAME,
+    PLUGIN_GUIDE_URL,
+    PRINCIPLES_URL,
+    RELEASES_URL,
+    REPORT_URL,
+    REPO_URL,
+    WARNING_PATH,
     esc,
     pageShell,
+    siteFooter,
+    siteHeader,
+    to,
 } from './shell.mjs';
-import { readSupport } from './support.mjs';
-import { aiSection, firstSection, getSection, safeSection, worksSection } from './sections.mjs';
 
-export { REPO_URL, RELEASES_URL, INSTALL_URL, PLUGIN_DOCS_URL, DEMO_PATH, SITE_CSP };
+/** What the demo downloads, in whole MB, as the loading line counts it (SITE-25): the page check
+ * holds it to the files' real sizes. */
+export const DEMO_MB = 31;
 
-/** A picture's size in CSS pixels: the app's in the demo at a phone's width. */
-const SHOT_WIDTH = 352;
-const SHOT_HEIGHT = 760;
-/* the Chat picture stops above the panel's foot, where the demo says its chat is off */
-const CHAT_HEIGHT = 490;
-/* Missions' rows end about two thirds down, Inventory's keys about nine tenths: the empty page
- * under the one and the ammunition cut by the frame under the other are left out */
-const MISSIONS_HEIGHT = 640;
-const INVENTORY_HEIGHT = 690;
-const FOLLOW = { title: 'Follow player position', reads: /^Follow$/, active: true };
-const NOT_FOLLOWING = { ...FOLLOW, active: false };
-const FLAT = { title: 'Tilt 3D geometry', reads: /^Tilt$/, active: false };
-/* the one button steps Render, Outline, Hybrid, round again (MAP-211): `backPresses` presses take it from Outline back to Render */
-const DRAWN = { title: 'Switch between Render, Outline and Hybrid', reads: /^Render$/ };
+const opening = () => `<div class="screen first">
+${siteHeader('')}
+<section class="w hero" aria-labelledby="top"><h1 id="top">Finally finish that game</h1>
+<p class="soft">Your missing game guide. See where to go and what you’ve missed, without spoilers, as you play along.</p>
+<div class="hold" data-name="${esc(NAME)}"><div class="zoom"><div class="stage">
+<div class="left"><div class="tv"><div class="scrn"><video src="assets/both.mp4" poster="assets/both.jpg" muted loop playsinline preload="none" aria-label="A game being played"></video><div class="ov" data-ov="game"><p role="status"></p><i aria-hidden="true"></i></div></div></div><div class="stand" aria-hidden="true"></div></div>
+<div class="right"><div class="tab"><div class="abar" aria-hidden="true">${['map', 'items', 'missions', 'manual', 'chat'].map(i => `<span>${icon(i)}</span>`).join('')}</div><div class="scrn"><canvas width="580" height="464" role="img" aria-label="The same moment on the ${esc(NAME)} map"></canvas><div class="ov" data-ov="app"><p role="status"></p><i aria-hidden="true"></i></div></div></div><p class="cap">${esc(NAME)} on your second screen</p></div>
+</div>
+<div class="pctl" data-on="game"><p class="k kg"><span><kbd>WASD</kbd>or arrows to move</span><span><kbd>Space</kbd>to fire</span><span><kbd>E</kbd>to open doors</span></p><p class="k km"><span><kbd>Drag</kbd>to move the map</span><span><kbd>Scroll</kbd>to zoom</span><span>Click the game to play on</span></p><button type="button" class="btn" data-exit>Exit the game</button></div>
+<div class="legal"><p>You’re playing <a ${to('https://freedoom.github.io/')} target="_blank">Freedoom</a>, a free Doom-style shooter. Contains violence. It runs in your browser, and nothing leaves this page.</p><p>Freedoom: <a href="${DEMO_PATH}licences/COPYING-freedoom.txt" target="_blank">licence</a>, <a href="${DEMO_PATH}licences/freedoom-CREDITS.txt" target="_blank">credits</a>. Engine: <a ${to('https://github.com/cloudflare/doom-wasm')} target="_blank">Chocolate Doom for the web</a>, <a href="${DEMO_PATH}licences/GPL-2.0.txt" target="_blank">GPL-2 licence</a>, <a href="${DEMO_PATH}licences/SOURCE-OFFER.txt" target="_blank">source code</a>. <a href="${DEMO_PATH}" target="_blank">Other notices</a>. Not made or endorsed by the makers of Doom.</p></div>
+</div></div>
+<div class="go"><button type="button" class="btn only-wide" data-play aria-describedby="demo-is" hidden>${icon('play')}Try it<span aria-hidden="true">*</span></button><a class="btn only-small" href="${DEMO_PATH}" data-testid="try-demo" aria-describedby="demo-is"><span class="mouse">Try it<span aria-hidden="true">*</span></span><span class="touch">Watch the demo</span></a><a class="btn line" href="#install">Install, free</a></div>
+<p class="touch soft">The demo uses about ${DEMO_MB} MB of data. To play it yourself, open this page on a computer.</p>
+<p class="easy mouse" id="demo-is"><span aria-hidden="true">*</span>A real game, live in your browser. No install, no sign-up, ~${DEMO_MB} MB.</p></section>
+</div>`;
 
-/**
- * The pictures of the app (tools/site-shots.mjs takes them from the built demo, in this order).
- * `toggles` are Map toolbar buttons the tool presses, in order, before the picture (each by its
- * title, as packages/web/src/map/MapChrome.tsx has it) and again after, in reverse; the picture is
- * taken only once each button `reads` so (and is `active`, where given). `checks` are buttons it
- * only reads, the same way, without pressing them. Tilt and Follow are
- * pictured with Follow on, close in; Outline as the whole level, to set beside the Render one. `quotes` are words the page says of the
- * tab, which the tool finds on it before the picture; `packQuotes` are words it finds in the
- * labels of the pack's chips the demo recorded (Chat's suggested questions, which the demo, with its chat off,
- * doesn't show). `above` crops the picture to above an element of the panel, which must start
- * below its `height`.
- */
-export const SHOTS = [
-    {
-        id: 'map',
-        panel: 'map',
-        file: 'map.png',
-        alt: 'The Mabel app on a phone, showing the drawn map of Freedoom’s first level with the player’s marker and the pins around it',
-        caption: 'The Map, Render: Freedoom’s first level as its own files draw it.',
-        checks: [DRAWN, NOT_FOLLOWING, FLAT],
-    },
-    {
-        id: 'outline',
-        panel: 'map',
-        file: 'outline.png',
-        alt: 'The Map of Freedoom’s first level as an outline: a clean plan of its rooms, with its pins',
-        toggles: [{ ...DRAWN, reads: /^Outline$/, backPresses: 2 }],
-        checks: [NOT_FOLLOWING, FLAT],
-    },
-    {
-        id: 'tilt',
-        panel: 'map',
-        file: 'tilt.png',
-        alt: 'The Map of Freedoom’s first level tilted into 3D, close in on the player, its walls, stairs and ledges standing up, the pins on them',
-        toggles: [FOLLOW, { title: 'Tilt 3D geometry', reads: /^\d+°$/, active: true }],
-        checks: [DRAWN],
-    },
-    {
-        id: 'follow',
-        panel: 'map',
-        file: 'follow.png',
-        alt: 'The Map of Freedoom’s first level with Follow on: close in on the player’s marker, the doors, switches and items around it named',
-        toggles: [FOLLOW],
-        checks: [DRAWN, FLAT],
-    },
-    {
-        id: 'inventory',
-        panel: 'inventory',
-        file: 'items.png',
-        alt: 'The Mabel app’s Inventory page for Freedoom: health, the level’s kills, items and secrets, and the weapons and keys',
-        caption: 'Weapons and keys, greyed until you pick them up.',
-        height: INVENTORY_HEIGHT,
-    },
-    {
-        id: 'missions',
-        panel: 'missions',
-        file: 'missions.png',
-        alt: 'The Mabel app’s Missions page for Freedoom’s first level: get the Blue Passcard, reach the exit, and find each of the four secrets',
-        caption: 'The keys, the exit and each secret, in one list.',
-        quotes: [
-            'Secret',
-            'About 8 m north-west of the Strength Symbiote',
-            'Reach the exit',
-            'On Map',
-        ],
-        height: MISSIONS_HEIGHT,
-    },
-    {
-        id: 'chat',
-        panel: 'chat',
-        file: 'chat.png',
-        alt: 'The Mabel app’s Chat page for Freedoom’s first level: the hint style, Subtle, Guided or Direct, and what you can ask about',
-        caption: 'How much the answers give away is yours to pick.',
-        quotes: ['Subtle', 'Guided', 'Direct'],
-        packQuotes: ['Where is the blue key?', 'How do I reach the exit?'],
-        above: '.chat-footer',
-        height: CHAT_HEIGHT,
-    },
-];
-
-const shotById = id => {
-    const s = SHOTS.find(x => x.id === id);
-    if (!s) throw new Error(`no picture "${id}" in SHOTS`);
-    return s;
+const tabPicture = (id, missing) => {
+    const { alt, credit, tablet, phone } = TAB_PICTURES[id];
+    if (missing.some(f => f === tablet || f === phone))
+        return `<figure><div class="scr"><p class="none">${esc(alt)}</p></div></figure>`;
+    const img = `<img src="pictures/${tablet}" alt="${esc(alt)}" loading="lazy">`;
+    const shown = phone
+        ? `<picture><source media="(max-width: 760px)" srcset="pictures/${phone}">${img}</picture>`
+        : img;
+    return `<figure><div class="scr">${shown}</div><figcaption>${esc(credit)}</figcaption></figure>`;
 };
 
-/**
- * The app's tabs, in its order and by its names (packages/web/src/panels/ShellChrome.tsx's
- * TAB_LABEL), each a section of the page. Sources: docs/specs/map.md (MAP-211: Render, Outline and Hybrid;
- * Tilt and Follow, MapChrome.tsx), items.md, missions.md, quest.md (Ref: sections, entries,
- * enemies met), chat.md and packages/web/src/ai/ai-settings.ts (the providers); the Doom plugin
- * (mabelguide-idtech1 0.10.0) for Missions' level rows and Chat's questions. Doom's plugin has no
- * Ref pages, so Ref is told as other games have it, with no picture and nothing said of Doom.
- */
+/** The app's tabs and two more things it does, in the page's words (SITE-07). `label` is the
+ * site's: the app calls Items "Inventory" and the Manual "Ref" (the maintainer, 2026-12-26). */
 export const TABS = [
     {
         id: 'map',
-        tab: 'Map',
-        title: 'A map that follows you',
-        text: 'Where you are, which way you face, and the pins around you: keys, doors, exits, secrets. Drawn on your PC from your own copy of the game, with your own notes on it.',
-        tools: [
-            {
-                id: 'tilt',
-                title: 'Tilt',
-                text: 'Lean the map back into 3D and see the level’s heights, stairs and ledges; the button then shows its angle. Drag two fingers up or down to lean it further, and twist them to turn it. In games whose plugin builds the level in 3D, as Doom’s does.',
-            },
-            {
-                id: 'outline',
-                title: 'Render, Outline or Hybrid',
-                text: 'Render shows the level as your own copy of the game draws it, as at the top of this page. Outline shows a clean plan of its rooms. Hybrid lays that plan’s lines over the picture. One tap steps to the next.',
-            },
-            {
-                id: 'follow',
-                title: 'Follow',
-                text: 'Keeps you in the middle as you move, close enough to read the names of the doors, switches and items around you.',
-            },
-        ],
+        label: 'Map',
+        title: 'Know where you are',
+        text: 'The map moves when you do. Tilt it into 3D, follow yourself close up, or stand back and see the whole level.',
     },
     {
-        id: 'inventory',
-        tab: 'Inventory',
-        title: 'What you carry, as the game has it',
-        text: 'Each game’s own things, counted live. In Doom: your health, your weapons, the keys you hold, your ammunition, and this level’s kills, items and secrets.',
-        shot: 'inventory',
+        id: 'items',
+        label: 'Items',
+        title: 'See what you’re carrying',
+        text: 'Weapons, keys, health and ammo, kept up to date without pausing the game.',
     },
     {
         id: 'missions',
-        tab: 'Missions',
-        title: 'What is left to do here',
-        text: 'Objectives and side quests, ticked off as the game records them. In Doom each level’s list is worked out on your PC from the level itself: the keys and the doors they open, the exit, and every secret with where to look, as in “About 8 m north-west of the Strength Symbiote”. On Map shows it on the Map; Ask Guide asks Chat.',
-        shot: 'missions',
+        label: 'Missions',
+        title: 'Find what’s left',
+        text: 'Goals and collectibles tick themselves off. Tap one to see it on the map.',
     },
     {
-        id: 'reference',
-        tab: 'Ref',
-        title: 'The game’s quick reference',
-        text: 'Where a game’s plugin has them, its reference pages: sections you open and close, each entry with where to get it, what it needs and what it gives, and in some games a list of the enemies you have met, with what hurts them and what they drop. They fill in as you play, as far as your spoiler level allows.',
+        id: 'manual',
+        label: 'Manual',
+        title: 'The manual, back in your hands',
+        text: 'Items, enemies, songs and the story so far. Pages fill in as you play, so they don’t give the game away.',
     },
     {
         id: 'chat',
-        tab: 'Chat',
-        title: 'A hint chat with your own key',
-        text: 'Ask about a room, a key or a puzzle. It knows your progress, is kept from what your spoiler level hides, and can mark a route on your Map. Pick how much it gives away: Subtle, Guided or Direct. For Doom its plugin suggests questions such as “Where is the blue key?” and “How do I reach the exit?”. It asks Claude, OpenAI, Gemini, OpenRouter or a model on your own machine, straight from your device, with a key kept on that device.',
-        shot: 'chat',
+        label: 'Chat',
+        title: 'Ask for a nudge',
+        text: 'Optional, and off until you add your own AI key. Choose how much each hint gives away.',
     },
-];
-
-/**
- * The rest of what Mabel does, each card a feature that ships. Sources: guides.md
- * (GUIDES-11..18, the tab), spoilers.md, network-access.md, pairing.md.
- */
-export const FEATURES = [
     {
         id: 'guide',
-        title: 'Your own guide in a tab',
-        text: 'Save the web guide you like for a game with the + in the bar, and it opens as a tab of its own on every screen.',
-    },
-    {
-        id: 'spoilers',
-        title: 'Spoilers only when you want them',
-        text: 'One setting per game: only what you have found, what is left without saying what, or everything. Tap Reveal on any one thing.',
-    },
-    {
-        id: 'screens',
-        title: 'Phones and tablets at home',
-        text: 'Open it on any phone or tablet on your home network, over https, once you allow it. A tablet for the map and a phone for the chat, kept in step.',
-    },
-];
-
-/** Sources: README.md (what the daemon fetches, plugins), guides.md (the check of a saved guide),
- * plugins.lock.json, updates.md (UPDATES-08: the updater is the Windows build's), windows.md,
- * windows-memory.md (PlayStation in RetroArch or DuckStation), windows-tray.md. macOS is not
- * supported and is not named. */
-export const TRUST = [
-    {
-        id: 'private',
-        title: 'Private unless you ask',
-        text: 'Mabel sends nothing about you or your games unless you use Chat, which sends your progress and your questions to the AI you chose, and a note only when you tap Ask AI on it. Otherwise it fetches only: the plugins you added, which on Linux it checks for updates about every hour (on Windows, when you open Settings); files a plugin pins by hash, when you build its maps; a guide site you save; and, on Windows with updates turned on, Mabel’s own releases.',
+        label: 'Your guide',
+        title: 'Your guide, one tap from the map',
+        text: `Give your favourite walkthrough its own tab inside ${NAME}. Flick between map and guide without leaving the app or picking up another device. Works with any site that allows it.`,
     },
     {
         id: 'plugins',
-        title: 'A plugin per game and console',
-        text: 'Nintendo 64, PlayStation, GameCube and Dreamcast games in RetroArch, PlayStation 3 in RPCS3, Xbox 360 in Xenia, and PC ports: Doom and its family, Ship of Harkinian, Perfect Dark, TimeSplitters 2. Each plugin runs in a sandbox, reads only the game it declares, and never reaches the network.',
-    },
-    {
-        id: 'updates',
-        title: 'Signed updates',
-        text: 'The Linux download comes with a checksum, not a signature. On Windows, Mabel can update itself once you turn it on in Settings: it installs only a build whose signature checks out (the Windows installer itself is not signed yet), and goes back if the new one does not start.',
-    },
-    {
-        id: 'platforms',
-        title: 'Windows and Linux',
-        text: 'Linux gaming PCs run every plugin (it is made on ChimeraOS). Windows is newer: Mabel sits in the tray and reads PlayStation games in RetroArch or DuckStation so far.',
+        label: 'Plugins',
+        title: 'Don’t wait for us',
+        text: `Any game can be added. Each one is a plugin, so there’s no waiting for a new version of ${NAME}. Use one somebody has shared, or build your own.`,
+        drawn: () =>
+            `<figure><div class="scr"><div class="ref code"><b>Bring a plugin</b><div class="add"><span>Paste a plugin’s link</span><em>Add plugin</em></div><b>Build a plugin</b><pre>${esc(PLUGIN_COMMAND)}</pre></div></div><figcaption class="about"><p>You teach it to read the game. ${esc(NAME)} brings the map, items and missions screens. <a ${to(PLUGIN_GUIDE_URL)}>Developer guide</a></p><p>Every plugin runs boxed in, and can only read.</p></figcaption></figure>`,
     },
 ];
+/** The one command that starts a plugin, as the sdk's README has it. */
+export const PLUGIN_COMMAND =
+    'yarn dlx -p @mabelguide/sdk mabel-plugin init mabelguide-mygame --id mygame --name "My Game"';
 
-const card = f =>
-    `<li class="card" data-feature="${esc(f.id)}"><h3>${esc(f.title)}</h3><p>${esc(f.text)}</p></li>`;
+const tabs = missing =>
+    `<section class="screen tour" id="tabs" aria-label="What each tab does"><div class="w"><nav class="tabbar" aria-label="Tabs">${TABS.map((t, i) => `<a href="#tab-${t.id}"${i === 0 ? ' aria-current="true"' : ''}>${icon(t.id)}${esc(t.label)}</a>`).join('')}</nav></div>
+<div class="track" tabindex="0" aria-label="Tabs, swipe to browse">${TABS.map(t => `<article id="tab-${t.id}" data-tab="${esc(t.label)}"><div class="txt"><h2>${esc(t.title)}</h2><p class="soft">${esc(t.text)}</p></div>${t.drawn ? t.drawn() : tabPicture(t.id, missing)}</article>`).join('')}</div></section>`;
 
-const img = s =>
-    `<div class="phone"><img src="shots/${esc(s.file)}" alt="${esc(s.alt)}" width="${SHOT_WIDTH}" height="${s.height ?? SHOT_HEIGHT}" loading="lazy"></div>`;
+const starsText = n => `${n} out of 5 stars`;
+const stars = n =>
+    `<span class="stars" role="img" aria-label="${starsText(n)}"><i class="s${n * 10}"></i></span>`;
 
-const shot = s =>
-    `<figure class="shot">${img(s)}<figcaption>${esc(s.caption)}</figcaption></figure>`;
+/* the systems by the names the list's script asks for, Windows first as on the buttons */
+const systemsOf = e => (e.windows === 'Missing' ? ['linux'] : ['windows', 'linux']);
 
-/* a Map tool: its picture, its name as the toolbar has it, and what it does */
-const tool = t =>
-    `<figure class="shot tool" data-tool="${esc(t.id)}">${img(shotById(t.id))}<figcaption><h3>${esc(t.title)}</h3>\n<p>${esc(t.text)}</p></figcaption></figure>`;
+/* the icons are one picture to a screen reader, which says the words they stand for (SITE-48) */
+const gameRow = e =>
+    `<li data-on="${systemsOf(e).join(' ')}"><a href="${gamePath(e)}" data-game="${esc(e.slug)}"><div><span>${esc(e.title)}</span><small role="img" aria-label="${esc(readOn(e))}">${systemsOf(
+        e,
+    )
+        .map(s => icon(s, 'os'))
+        .join(
+            '',
+        )}</small>${e.needsNext === 'all' ? `<em class="next">${esc(NEEDS_NEXT)}</em>` : ''}</div>${stars(e.stars)}</a></li>`;
 
-const tabHead = t =>
-    `<p class="kicker">${esc(t.tab)}</p>\n<h2 id="${esc(t.id)}-title">${esc(t.title)}</h2>\n<p class="intro">${esc(t.text)}</p>`;
+/* hidden until systems.js can act on a press (SITE-49) */
+const PICK = `<div class="pick" role="group" aria-label="Which games" hidden><button type="button" data-system="" aria-pressed="true">All</button><button type="button" data-system="windows" aria-pressed="false">${icon('windows', 'os')}Windows</button><button type="button" data-system="linux" aria-pressed="false">${icon('linux', 'os')}Linux</button></div>`;
 
-/* a tab's section: the Map with its tools; the others beside their picture, Ref with none */
-const tabSection = (t, i) => {
-    const attrs = `id="${esc(t.id)}" class="wrap tab" data-tab="${esc(t.tab)}" aria-labelledby="${esc(t.id)}-title"`;
-    if (t.tools) {
-        return `<section ${attrs}>${tabHead(t)}<div class="tools">${t.tools.map(tool).join('')}</div></section>`;
-    }
-    /* the pictures alternate sides, counting only the tabs that have one */
-    const side = TABS.slice(0, i).filter(x => x.shot).length % 2 === 0 ? '' : ' flip';
-    const picture = t.shot ? shot(shotById(t.shot)) : '';
-    return `<section ${attrs}><div class="split${side}${picture ? '' : ' no-shot'}">${picture}<div>${tabHead(t)}</div></div></section>`;
+const games = ({
+    systems,
+    count,
+}) => `<section class="screen w games" id="games" aria-labelledby="games-t"><div class="gl"><h2 id="games-t" aria-label="${count} games supported"><span id="count" aria-hidden="true">${count}</span><span aria-hidden="true"> games supported</span></h2><p class="soft how">Stars show how much of ${esc(NAME)} each game supports, not how good the game is. Tap a game to see what you get in every tab.</p>${PICK}</div>
+<div class="gr"><div class="sys" tabindex="-1">${systems
+    .map(
+        (s, i) =>
+            `<details${i === 0 ? ' open' : ''}><summary><span class="num">${s.entries.length}</span><span class="sn">${esc(s.system)}</span><span class="chev" aria-hidden="true"></span></summary><ul>${s.entries.map(gameRow).join('')}</ul></details>`,
+    )
+    .join('')}</div>
+<div class="vote"><div><h3>Don’t see your game?</h3><p class="soft">Vote for it, or add it to the list. Votes help us choose what comes next.</p></div><a class="btn" ${to(DISCORD_URL)}>Vote on Discord</a></div></div></section>`;
+
+/** Read-only by design: a principle of PRINCIPLES.md each (1 to 6), and no more than it says. */
+export const SAFE_POINTS = [
+    [
+        'looks',
+        'Only looks at your game',
+        'It reads while you play. It’s built not to change your game or your saves.',
+    ],
+    [
+        'asks',
+        'Asks before it reads',
+        'You see what it wants to read, and you decide. You can change your mind later.',
+    ],
+    [
+        'home',
+        'Stays in your home',
+        'No account, no tracking. Only Chat, if you turn it on, sends anything about your game.',
+    ],
+    [
+        'closed',
+        'Closed until you open it',
+        'Only your PC can see it until you connect a phone. A device you haven’t added sees nothing of your game.',
+    ],
+    [
+        'boxed',
+        'Plugins are boxed in',
+        'Each game’s plugin runs in a sandbox, with no network and no way to start programs.',
+    ],
+    [
+        'copy',
+        'Your own copy, your own maps',
+        'No game files come with it. The maps are drawn on your PC from the game you own.',
+    ],
+];
+
+const safe = () =>
+    `<section class="screen promise" id="safe" aria-labelledby="safe-t"><div class="w"><h2 id="safe-t">Read-only by design</h2><p class="lead">Made to look, not touch. And the code is open, so anyone can check how.</p><ul>${SAFE_POINTS.map(([i, t, d]) => `<li>${icon(i)}<strong>${esc(t)}</strong>${esc(d)}</li>`).join('')}</ul><p class="more"><a ${to(PRINCIPLES_URL)}>Read our principles</a><a ${to(REPO_URL)}>Read the code</a></p></div></section>`;
+
+const INSTALL_SCENE = {
+    game: { src: 'assets/game.jpg', alt: 'A game on the PC’s monitor' },
+    tablet: { src: 'shots/map-tablet.jpg', alt: `${NAME}’s Map on a tablet` },
+    phone: { src: 'shots/items.jpg', alt: `${NAME}’s Items on a phone` },
 };
 
-/** The first `:root` block of the app's stylesheet: its stock theme's variables. */
-export function stockThemeBlock(css) {
-    const block = /:root\s*\{[^}]*\}/.exec(css.replace(/\/\*[\s\S]*?\*\//g, ''))?.[0];
-    if (!block) throw new Error('the app stylesheet has no :root block');
-    return block;
-}
+/** The three steps, with the names the app gives its buttons (SITE-14). */
+const install =
+    () => `<section class="screen need" id="install" aria-labelledby="install-t"><div class="w"><h2 id="install-t">Three steps and you’re playing</h2><p class="soft">No second computer needed. ${esc(NAME)} is just a web page: your phone, tablet or spare monitor can show it, or all of them at once.</p>
+<div class="pic">${scene('', INSTALL_SCENE).replaceAll('<img ', '<img loading="lazy" ')}</div>
+<ol><li><strong>Install</strong>Free, on your gaming PC.<span class="dl"><a class="btn" id="get" ${to(RELEASES_URL)}>${icon('install')}Get ${esc(NAME)}</a></span><small>For Linux and Windows. Windows is in testing.</small></li><li><strong>Scan</strong>${esc(NAME)} opens on your PC when it’s installed. Press <b>Connect a phone or tablet</b> there, and scan the code with your phone. Then press <b>Add a device</b>, and type its eight digits on the phone.</li><li><strong>Play</strong>Start your game. ${esc(NAME)} asks to read it, then to build its maps. Allow both, and the map follows you.</li></ol></div></section>`;
+
+const table = (caption, small, rows, cls) =>
+    `<table${cls ? ` class="${cls}"` : ''}><caption>${caption}<small>${small}</small></caption><tbody>${rows.join('')}</tbody></table>`;
+const ask = (q, a) => `<tr><th scope="row">${q}</th><td>${a}</td></tr>`;
+const ANSWER = {
+    yes: 'Yes',
+    part: 'Testing',
+    not: 'Not tested',
+    soon: 'Coming soon',
+    no: 'No',
+};
+const works = (what, small, answer, more) =>
+    `<tr><th scope="row">${what}${small ? `<small>${small}</small>` : ''}</th><td><span class="ans ${answer === 'not' ? 'part' : answer}">${ANSWER[answer]}</span></td><td>${more}</td></tr>`;
 
 /** The browsers it is for (BROWSER-08); the app's own check turns away only one that can't work. */
-const BROWSERS =
-    "Chrome, Edge or Safari, in a version from the last two years. Firefox may work, but we haven't tested it.";
+export const BROWSERS =
+    'Chrome, Edge or Safari, updated in the past two years. Firefox may work, but we haven’t tested it.';
 
-/** The page. `support` is the plugins' support data (tools/site/support.json). */
-export function renderSitePage(support = readSupport()) {
-    const main = `<div class="wrap hero">
-<div>
-<p class="kicker">A second screen for PC games</p>
-<h1>Your game’s map, items and missions, live on your phone</h1>
-<p class="lede">Mabel runs on your gaming PC, reads the game you are playing, and shows it on your phone or tablet: where you are, what you carry, what is left to do. Nothing about your game leaves your home unless you use Chat; the few downloads Mabel makes tell the other end your PC’s internet address.</p>
-<p class="cta"><a class="btn" href="${DEMO_PATH}" data-testid="try-demo">Try the live demo</a><a class="btn btn-ghost" href="#works">Does it work for me?</a></p>
-<p class="note">The demo runs Freedoom in your browser with the real app beside it. Nothing to install.</p>
-<p class="note">${esc(BROWSERS)}</p></div>
-${shot(shotById('map'))}
-</div>
-${worksSection(support)}
-${getSection()}
-${firstSection()}
-${safeSection()}
-<div id="features">
-${TABS.map(tabSection).join('\n')}
-</div>
-<section id="more" class="wrap" aria-labelledby="more-title">
-<h2 id="more-title">Around the tabs</h2>
-<ul class="cards">${FEATURES.map(card).join('')}</ul>
-</section>
-<section id="trust" class="wrap" aria-labelledby="trust-title">
-<h2 id="trust-title">Yours, on your own network</h2>
-<p class="intro">Mabel is free and open source (GNU GPL). It is a service on your PC and a web page on your devices: no account, no cloud.</p>
-<ul class="cards two">${TRUST.map(card).join('')}</ul>
-</section>
-${aiSection()}`;
+const FIX = {
+    id: 'fix',
+    label: 'Fix a problem',
+    tables: [
+        table(
+            'The game',
+            'On the device you play on.',
+            [
+                ask(
+                    'My game doesn’t show up',
+                    `Look for it in the <a href="#games">games list</a>. If it’s there, close the game. Open ${esc(NAME)} first, then start the game again. On Linux there’s <a ${to(LINUX_BY_HAND_URL)}>one more step</a>.`,
+                ),
+                ask(
+                    'The map is empty',
+                    `Tap the cog at the top. Tap <b>Supported games</b>, then your game, then <b>Build</b> or <b>Review files</b>. ${esc(NAME)} then makes the map from your copy of the game.`,
+                ),
+                ask(
+                    'Building the map is slow',
+                    'It can take a few minutes, and longer while you’re playing. You can use everything else while you wait.',
+                ),
+            ],
+            'ask',
+        ),
+        table(
+            'The second screen',
+            'On your phone, tablet or other device.',
+            [
+                ask(
+                    'It won’t connect',
+                    'Both devices must be on the same Wi-Fi. A PC plugged into the same router is fine. Turn off any VPN, then scan the code again.',
+                ),
+                ask(
+                    'It says it isn’t safe',
+                    `This is normal the first time you open ${esc(NAME)}. <a href="${WARNING_PATH}">See why, and what to press</a>.`,
+                ),
+                ask(
+                    'The screen keeps turning off',
+                    'Tap the cog at the top, then turn on <b>Keep the screen awake</b>.',
+                ),
+            ],
+            'ask',
+        ),
+    ],
+};
+const KNOW = {
+    id: 'know',
+    label: 'Good to know',
+    tables: [
+        table(
+            'Before you start',
+            'What it costs and what you need.',
+            [
+                ask('Is it free?', 'Yes. It’s free, and anyone can read its code.'),
+                ask(
+                    'Does it come with games?',
+                    'No, and no game files are included. You need your own copy. The maps and pictures are made on your own device, from your own files.',
+                ),
+                ask(
+                    'Do I need to install an app?',
+                    `Only on the device you play on. Your second screen opens ${esc(NAME)} in its browser.`,
+                ),
+                ask('Which browser do I need?', BROWSERS),
+            ],
+            'ask',
+        ),
+        table(
+            'While you play',
+            'What it shows, and what it leaves alone.',
+            [
+                ask(
+                    'Will it spoil the story?',
+                    'No. People and places you haven’t reached stay hidden. If you want to see more, you can change it in Settings.',
+                ),
+                ask(
+                    'Will it change my game or my save?',
+                    `No. ${esc(NAME)} only looks. It never writes to your game, its files or your saves.`,
+                ),
+                ask(
+                    'How many screens can I use?',
+                    'As many as you have. Connect each one the same way, and they all follow the same game.',
+                ),
+            ],
+            'ask',
+        ),
+    ],
+};
+const worksTab = windows => ({
+    id: 'works',
+    label: 'Does it work with…?',
+    tables: [
+        table('The game', `The device you play on. ${esc(NAME)} is installed here.`, [
+            works(
+                'Linux',
+                'We play on ChimeraOS, built on Arch',
+                'yes',
+                'Every game on the list. Not on Ubuntu 24.04 yet, and Mint isn’t tried.',
+            ),
+            works('Windows', 'Windows 10 and Windows 11', 'part', `${esc(windows)} so far.`),
+            works('Steam Deck', '', 'not', 'It runs Linux, so it may work.'),
+            works(
+                'Android',
+                'including AYN Thor and Retroid Pocket',
+                'soon',
+                `The game on one screen, the map on the other. <a ${to(`${ISSUES_URL}/848`)}>See how it’s going</a>.`,
+            ),
+            works(
+                'macOS',
+                'including MacBook, iMac and Mac mini',
+                'no',
+                `Apple stops one app from reading another, and that’s how ${esc(NAME)} follows your game. A Mac can still be your second screen.`,
+            ),
+        ]),
+        table(
+            'The second screen',
+            'Any browser updated in the past two years. Nothing to install.',
+            [
+                works('Android', 'with Chrome', 'yes', 'Phones, tablets and handhelds.'),
+                works('iPhone and iPad', 'with Safari', 'yes', 'Four short steps the first time.'),
+                works(
+                    'Windows, Mac or Linux',
+                    'with Chrome or Edge',
+                    'yes',
+                    'Another computer, or a spare monitor on your gaming PC.',
+                ),
+                works('Any of these', 'with Firefox', 'not', 'It may work.'),
+                works(
+                    'TVs and consoles',
+                    'with their own browser',
+                    'not',
+                    'Many have an old browser, so it may not work.',
+                ),
+            ],
+        ),
+    ],
+});
+const helpTabs = windows => [FIX, KNOW, worksTab(windows)];
+
+const help = windows => {
+    const list = helpTabs(windows);
+    return `<section class="helps" id="help" aria-labelledby="help-t"><div class="w"><div class="top"><h2 id="help-t">Quick answers</h2><a class="btn line" href="${FAQ_PATH}">Read the FAQ</a></div>
+<div class="htabs" aria-label="Help" hidden>${list.map(t => `<button type="button" id="tab-${t.id}" aria-controls="${t.id}">${esc(t.label)}</button>`).join('')}</div>
+<div class="panels">${list.map(t => `<div id="${t.id}"><h3 class="ptitle">${esc(t.label)}</h3><div class="works">${t.tables.join('')}</div></div>`).join('')}</div>
+<div class="talk"><p><strong>Still stuck?</strong> Ask on our Discord, or come and talk about the game you’re playing.</p><span><a class="btn" ${to(DISCORD_URL)}>Join the Discord</a><a class="btn line" ${to(REPORT_URL)}>Report a problem</a></span></div></div></section>`;
+};
+
+const furniture = () =>
+    `<button type="button" class="ud up" aria-label="Previous section" hidden>${icon('up')}</button><button type="button" class="ud dn" aria-label="Next section" hidden>${icon('down')}</button>
+<dialog aria-labelledby="game-title"><div class="x"><button type="button" aria-label="Close">×</button></div><div class="into"></div></dialog>`;
+
+/** The page. `readsEmulators`: whether the app reads emulators' games on Windows (windows-reads.mjs). */
+/** The front page. `missingPictures` are the tab pictures the build hasn't got (tab-pictures.mjs). */
+export function renderSitePage(support, { readsEmulators }, missingPictures = []) {
+    const listed = siteGames(support, { readsEmulators });
     return pageShell({
         up: '',
-        title: 'Mabel: a second screen for the game you are playing',
+        title: `${NAME}: a second screen for the game you’re playing`,
         description:
-            'Mabel reads the game on your PC and shows its map, your items and what is left to do on your phone or tablet.',
-        nav: '<a class="optional" href="#works">Does it work?</a><a class="optional" href="#get">Install</a><a class="optional" href="#safe">Is it safe?</a>',
-        main,
+            'Know where to go and what you’ve missed, live on your phone, tablet or any second screen while you play on your PC.',
+        scripts: ['site.js', 'get.js', 'systems.js', 'play.js'],
+        bodyClass: 'front',
+        body: `<main id="main">
+${opening()}
+${tabs(missingPictures)}
+${games(listed)}
+${safe()}
+${install()}
+<div class="screen last">${help(windowsReads(support, { readsEmulators }))}
+${siteFooter('')}</div>
+</main>
+${furniture()}
+${getPopup(support.release)}`,
     });
 }

@@ -11,6 +11,7 @@ import { evaluate } from './condition.js';
 import type { GameState, ObjectiveStatus, Position3D } from './types.js';
 import { guard } from './guard.js';
 import { findWorldOnCamera, projectOnCamera } from './map/camera-floor.js';
+import { roomPlaceOn } from './map/room-shift.js';
 
 const DIFFICULTY_RANK: Record<string, number> = {
     easy: -1,
@@ -102,8 +103,15 @@ function meetsRequirements(req: HintNode['requires'], ctx: HintContext): boolean
         (req.objectivesIncomplete ?? []).every(id => isKnownIncomplete(ctx, id)) &&
         (req.objectivesComplete ?? []).every(id => isComplete(ctx, id)) &&
         (req.inventory ?? []).every(item => evaluate({ has: item }, state) === 'met') &&
-        (req.flags ?? []).every(flag => Boolean(state.flags[flag]))
+        (req.flags ?? []).every(flag => Boolean(state.flags[flag])) &&
+        (req.when === undefined || evaluate(req.when, state) === 'met')
     );
+}
+
+/** No places means anywhere, but only for a hint with a `when` (CHAT-33). */
+function appliesHere(node: HintNode, locationId: string): boolean {
+    if (node.locationIds.length === 0) return node.requires.when !== undefined;
+    return node.locationIds.includes(locationId);
 }
 
 /** Something the player already has or has done rules the hint out; with the inventory (or that
@@ -154,7 +162,7 @@ export function filterHintGraph(
     return graph.hints
         .filter(
             node =>
-                node.locationIds.includes(state.locationId) &&
+                appliesHere(node, state.locationId) &&
                 meetsRequirements(node.requires, ctx) &&
                 !isExcluded(node.excludes, ctx),
         )
@@ -239,7 +247,23 @@ export interface ProjectedPin {
 /**
  * Projects 3D world position + heading onto 2D SVG map space with handedness sign (H6, M5).
  */
-export function worldToMapPoint(layer: MapLayer, pos: Position3D): ProjectedPin {
+export function worldToMapPoint(
+    layer: MapLayer,
+    pos: Omit<Position3D, 'roomId'> & { roomId?: number | null },
+): ProjectedPin {
+    /* MAP-623, MAP-624: a thing in a room's own units is moved by its room's shift (in those
+     * units, before the floor's affine), and is not placed at all where the floor has a table
+     * without that room (`behindCamera` is reused for "not on this picture", which the callers already
+     * skip, though no camera is involved on this floor).
+     * mapPointToWorld below is the plain inverse: a tap cannot know the room, so it never undoes a shift. */
+    const place = roomPlaceOn(layer, pos);
+    if (place.kind === 'unplaced') {
+        return { u: Number.NaN, v: Number.NaN, screenHeadingDeg: Number.NaN, behindCamera: true };
+    }
+    return flatProjection(layer, place.spot);
+}
+
+function flatProjection(layer: MapLayer, pos: Omit<Position3D, 'roomId'>): ProjectedPin {
     if (layer.camera) return projectOnCamera(layer, layer.camera, pos);
     const [a, b, tx, c, d, ty] = layer.affine;
     const u = a * pos.x + b * pos.z + tx;

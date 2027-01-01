@@ -46,6 +46,20 @@ const chunk = (type, data) => {
     return out;
 };
 
+/** An RGB PNG: `rows` is one Buffer a pixel row, each a filter byte (0) then width x 3 bytes. */
+export function encodePng(width, height, rows) {
+    const header = Buffer.alloc(13);
+    header.writeUInt32BE(width, 0);
+    header.writeUInt32BE(height, 4);
+    header.set([8, 2, 0, 0, 0], 8);
+    return Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        chunk('IHDR', header),
+        chunk('IDAT', zlib.deflateSync(Buffer.concat(rows), { level: 9 })),
+        chunk('IEND', Buffer.alloc(0)),
+    ]);
+}
+
 /** The picture's PNG bytes, the same every time. */
 export function demoRenderPng() {
     const rows = [];
@@ -59,16 +73,7 @@ export function demoRenderPng() {
         }
         rows.push(row);
     }
-    const header = Buffer.alloc(13);
-    header.writeUInt32BE(SIZE, 0);
-    header.writeUInt32BE(SIZE, 4);
-    header.set([8, 2, 0, 0, 0], 8);
-    return Buffer.concat([
-        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-        chunk('IHDR', header),
-        chunk('IDAT', zlib.deflateSync(Buffer.concat(rows), { level: 9 })),
-        chunk('IEND', Buffer.alloc(0)),
-    ]);
+    return encodePng(SIZE, SIZE, rows);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url))

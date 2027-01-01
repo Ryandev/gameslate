@@ -2,7 +2,7 @@
  * The index of known plugins the core carries (SETTINGS-86 to 88): each pin of plugins.lock.json
  * with the manifest of the release it pins (tests/fixtures/plugin-manifests/), written to
  * packages/daemon/src/install/known-plugins.json. The core installs a known plugin from this and
- * nothing else; no plugin code is in it. `tools/pin-plugin.mjs` rewrites it after every pin, and
+ * nothing else; no plugin code is in it. `tools/pin-plugin.mjs` rewrites it with its pins, and
  * tests/known-plugins.test.ts fails when the file is not what this makes of the lock.
  *
  *   node tools/known-plugins-index.mjs        regenerate the index
@@ -31,6 +31,7 @@ export function indexText(lock, manifestOf) {
             url: pin.url,
             sha256: pin.sha256,
             manifest,
+            ...(pin.withdrawn ? { withdrawn: pin.withdrawn } : {}),
         };
     });
     return `${JSON.stringify({ plugins }, null, 4)}\n`;

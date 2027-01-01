@@ -1,26 +1,54 @@
 /*
- * What every page of the site shares (docs/specs/site.md): its addresses, its policy (DEMO-08's,
- * for these documents too: its own origin only, no script), its head, bar and footer. The front
- * page is at the root and the pages beside it in folders, so a page says how far up the root is.
+ * What every page of the site shares (docs/specs/site.md): the product's name, the site's addresses,
+ * its policy (its own origin only), its head, bar and footer. The front page is at the root and the
+ * pages beside it in folders, so a page says how far up the root is.
  */
 import { PRODUCT_NAME } from '../brand.mjs';
+import { icon } from './icons.mjs';
+
+/** The product's name on every page (SITE-23): the app's own (tools/brand.mjs), so the rename is one
+ * line. `MABEL_SITE_NAME` shows the site under another name, for a look before that day. */
+export const NAME = process.env.MABEL_SITE_NAME || PRODUCT_NAME;
 
 export const DEMO_PATH = 'demo/';
+/** The questions, each opened by its own link (`faq/#<id>`). */
+export const FAQ_PATH = 'faq/';
+export const WARNING_PATH = 'warning.html';
+/** The page for Ship of Harkinian. */
+export const SOH_PATH = 'shipofharkinian/';
 export const REPO_URL = 'https://github.com/mabelguide/mabelguide';
+/** Where the site is published, and its own word for what it was made from (SITE-54). */
+export const SITE_URL = 'https://mabelguide.github.io/mabelguide/';
+export const MADE_FROM = 'made-from.json';
 export const RELEASES_URL = `${REPO_URL}/releases/latest`;
-export const INSTALL_URL = `${REPO_URL}#install`;
-export const PLUGIN_DOCS_URL = `${REPO_URL}/blob/main/docs/plugin-architecture.md`;
+export const ISSUES_URL = `${REPO_URL}/issues`;
+export const REPORT_URL = `${ISSUES_URL}/new?template=bug_report.yml`;
+export const LINUX_BY_HAND_URL = `${REPO_URL}/blob/main/docs/install-linux-manual.md`;
+export const PRINCIPLES_URL = `${REPO_URL}/blob/main/PRINCIPLES.md`;
+/** Where the exact facts behind a short answer are, a heading each. */
+const SAFETY_DOC = `${REPO_URL}/blob/main/docs/safety.md`;
+export const SAFETY_URL = {
+    reads: `${SAFETY_DOC}#what-it-reads`,
+    fetches: `${SAFETY_DOC}#what-it-fetches`,
+    leaves: `${SAFETY_DOC}#what-else-leaves-your-pc`,
+    updates: `${SAFETY_DOC}#how-updates-are-checked`,
+};
+export const WINDOWS_URL =
+    'https://github.com/mabelguide/mabelguide/blob/main/docs/install-windows.md';
+export const PLUGIN_GUIDE_URL = `${REPO_URL}/tree/main/packages/sdk#readme`;
 export const SOH_REPO_URL = `${REPO_URL}-shipofharkinian`;
+export const DISCORD_URL = 'https://discord.gg/nb8NW72Skd';
 
+/* scripts and the demo's frame are the site's own files, and nothing is asked of anyone else */
 export const SITE_CSP = [
-    "default-src 'self'",
-    "script-src 'none'",
+    "default-src 'none'",
+    "script-src 'self'",
     "style-src 'self'",
     "img-src 'self'",
+    "media-src 'self'",
     "font-src 'self'",
-    "connect-src 'none'",
-    "frame-src 'none'",
-    "object-src 'none'",
+    "connect-src 'self'",
+    "frame-src 'self'",
     "base-uri 'none'",
     "form-action 'none'",
 ].join('; ');
@@ -32,11 +60,34 @@ export const esc = s =>
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
 
+/** A link's attributes: one that leaves the site sends no referrer. */
+export const to = href =>
+    /^https?:/.test(href) ? `href="${esc(href)}" rel="noopener noreferrer"` : `href="${esc(href)}"`;
+
+const iconLink = ([name, label, href]) =>
+    `<a ${to(href)} aria-label="${label}" title="${label}">${icon(name)}</a>`;
+
+/* the icons at the top and the foot: the front page's own sections by their place on it */
+const barLinks = up => [
+    ['discord', 'Discord', DISCORD_URL],
+    ['github', 'GitHub', REPO_URL],
+    ['install', `Get ${esc(NAME)}`, `${up}#get`],
+    ['help', 'Help', `${up}#help`],
+    ['report', 'Report a problem', ISSUES_URL],
+];
+const links = (list, label) => `<nav aria-label="${label}">${list.map(iconLink).join('')}</nav>`;
+
+export const siteHeader = up =>
+    `<header class="w"><a class="fb" href="${up || './'}"><img src="${up}icon.svg" alt="" width="28" height="28">${esc(NAME)}</a>${links(barLinks(up), 'Links')}</header>`;
+
+export const siteFooter = up =>
+    `<footer><div class="w"><span class="fb"><img src="${up}icon.svg" alt="" width="28" height="28">${esc(NAME)}</span><p>Not made or endorsed by any game’s publisher. Maps are built from your own copy of the game.</p>${links(barLinks(up), 'More links')}</div></footer>`;
+
 /**
- * A whole page. `up` is the way to the site's root ('' there, '../' in a folder); `nav` is the
- * bar's links (the first two hidden on a phone); `main` is the page's content.
+ * A whole page. `up` is the way to the site's root ('' there, '../' in a folder); `body` is all of
+ * it, header and footer included; `scripts` are the site's own files it runs.
  */
-export function pageShell({ up, title, description, nav, main }) {
+export function pageShell({ up, title, description, body, scripts = [], bodyClass = 'plain' }) {
     return `<!doctype html>
 <html lang="en">
 <head>
@@ -44,27 +95,26 @@ export function pageShell({ up, title, description, nav, main }) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#121311">
+<meta name="theme-color" content="#f6f7f5">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <link rel="icon" type="image/svg+xml" href="${up}icon.svg">
-<link rel="stylesheet" href="${up}fonts/fonts.css">
 <link rel="stylesheet" href="${up}site.css">
-</head>
-<body>
+${scripts.map(s => `<script src="${up}${s}" defer></script>\n`).join('')}</head>
+<body class="${bodyClass}">
 <a class="skip" href="#main">Skip to the page</a>
-<header class="wrap bar">
-<a class="brand" href="${up || './'}"><img src="${up}icon.svg" alt="" width="28" height="28">${PRODUCT_NAME}</a>
-<nav aria-label="On this page">${nav}<a href="${REPO_URL}" rel="noopener noreferrer">Source</a></nav>
-</header>
-<main id="main">
-${main}
-</main>
-<footer class="wrap">
-<p>${PRODUCT_NAME} is free software under the GNU GPL, version 3 or later; a plugin may carry any licence. <a href="${REPO_URL}" rel="noopener noreferrer">Source on GitHub</a> · <a href="${RELEASES_URL}" rel="noopener noreferrer">Latest release</a> · <a href="${PLUGIN_DOCS_URL}" rel="noopener noreferrer">Write a plugin</a></p>
-<p>The pictures show the app reading Freedoom (BSD): <a href="${up}${DEMO_PATH}licences/COPYING-freedoom.txt">notice</a>, <a href="${up}${DEMO_PATH}licences/freedoom-CREDITS.txt">credits</a>. This page loads nothing from anywhere else and keeps nothing about you.</p>
-</footer>
+${body}
 </body>
 </html>
 `;
 }
+
+/** A page beside the front page: the bar, one column of text, the footer. */
+export const textPage = ({ up, title, description, main, scripts }) =>
+    pageShell({
+        up,
+        title,
+        description,
+        scripts,
+        body: `${siteHeader(up)}\n<main id="main" class="w text">\n${main}\n</main>\n${siteFooter(up)}`,
+    });

@@ -342,3 +342,27 @@ Read before you write the decoder: phases, menus, stale values, saves and what t
   gives it back from a copy a moment after the field returns: read places from the copy until then. In
   Legend of Mana a slot holds the last monster's health while the next battle loads: wait for the
   game's own "set up" word (mabelguide-ps1 CT-12, LOM-12, 2026-12-25).
+- **A record's number is not a person.** Guests are lent a later person's record, or stand in a regular's slot, so the page named somebody
+  the player hadn't met. Before naming anyone by where their record is, look for the flag that says who holds it, and test each slot with a guest
+  in it: a late save has none (Final Fantasy VIII and IX, 2026-12-30).
+- **For each address, list who writes it, not only who reads it.** A save's or a menu's copy agrees with every save and test and stands still in play: health
+  written back only when the fight is won (Final Fantasy IX and VI, Paper Mario), the hero's spot only as he changes places (Suikoden II), who is
+  played only at a save (Resident Evil). A part's first spot is overwritten when its area loads again (Pikmin). Before a run, compare every health
+  and magic value with the screen in each part of the game that shows it, a fight included, and load one place twice. A list the game packs for a while (a fight's units) has no
+  entry for an empty place: match by the pointer or id inside it, never by its index, and test a gap in the middle and in the first place (2026-12-31).
+- **Tell the title by what is loaded** (the first word of the program's overlay), not by where the last journey was: the place, the party and the program's
+  number stay after a Game Over. A game may play real rooms by itself before its title, with a party and a spot (Super Mario RPG); what every begun game
+  has in its bag can tell the two apart (Final Fantasy IV). Test it with each old number still there. The list of saves may load each save in turn, and read as play
+  (Final Fantasy VIII, EarthBound, 2026-12-31).
+- **A save can hold the party twice,** in the order they joined and in the menu's, and a game may cut the list while one person's page is open. Being in the
+  party's bytes isn't having been met (Final Fantasy VIII, Breath of Fire IV, 2026-12-31). A party of one proves no order: Mario's HP vanished when a
+  fight put the second fighter first. See each list once with two or more in it, out of a fight and in one.
+- **As the place changes, the new number comes before the player's new spot,** for a second or two, and a fight keeps the last field's number wherever
+  it began. Look for the number the scripts or the ground were loaded for (Final Fantasy IX, 2026-12-30).
+- **A bit named "menu" may also be set as a fight begins.** Check a flag's meaning there too, not only with the menu open and shut.
+- **Give every number of what the game is doing a real picture, one from the middle of a load too.** One named "arrival" was a flight between two places, and put the player in the
+  Map's corner for some seconds (Spyro 2). A shared save has the same gap: parts named only as an area loads read 0 of 30 on the screen before it (Pikmin, 2026-12-31).
+- **Two ids alike prove nothing about their order, nor one save a list:** a weapon and an armour were both 32, and a list of names had grown in the next save. Compare records and
+  saves whose bytes differ (Breath of Fire IV, 2026-12-31).
+- **In the first run with control, compare HP in the middle of a fight, look at the place on the winnings page and open the menu:** a fight can keep
+  its own copy, and no source named the menu's mode (Breath of Fire IV, 2026-12-31).

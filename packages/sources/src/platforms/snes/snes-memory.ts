@@ -4,8 +4,20 @@ import { monotonicMs } from '../../clock.js';
 import { regionsAtLeast } from '../common/code-search.js';
 import type { ConsoleMemory, ProcessMemory } from '../common/console-memory.js';
 import { RAM_NOT_FOUND_MS, RamNotFoundError, type RamSearch } from '../common/ram-locator.js';
-import { memoryJob, MemorySearches, searchJob } from '../common/ram-search.js';
+import { mapsPathOf, memoryJob, MemorySearches, searchJob } from '../common/ram-search.js';
+import { cartridgeAreasOf, SA1, type CartridgeArea } from './sa1-areas.js';
 import { SNES_HEADER_ADDRESS, snesBuildId, type SnesRom } from './snes-rom.js';
+import {
+    allHold,
+    BANK_BYTES,
+    BLOCKS_PER_BANK,
+    entriesAt,
+    POINTER_BYTES,
+    ROM_BLOCK,
+    ROM_BLOCKS,
+    romPointers,
+    TABLE_BYTES,
+} from './snes-table.js';
 
 /*
  * A Super Nintendo's 128 KB of work RAM inside Snes9x (RetroArch's core, or standalone).
@@ -24,6 +36,7 @@ import { SNES_HEADER_ADDRESS, snesBuildId, type SnesRom } from './snes-rom.js';
  * still names the same RAM and leads to this cartridge's header, wherever that is now: the core
  * asks for new room for the cartridge each time. Once it hasn't for GONE_MS, the memory says it is
  * gone, and the reader ends the session and looks afresh.
+ * An SA-1 cartridge has two areas more, which the same table names (sa1-areas.ts).
  */
 
 const log = createDebug('mabel:snes');
@@ -33,14 +46,6 @@ export const SNES_WRAM_BYTES = 128 * 1024;
 /** Where the console has it: banks 7E and 7F. */
 export const SNES_WRAM_ADDRESS = 0x7e0000n;
 
-const POINTER_BYTES = 8;
-/* the table's entries, a block of 4 KB each */
-const MAP_BLOCKS = 0x1000;
-const BLOCKS_PER_BANK = 16;
-const BANK_BYTES = 0x10000n;
-/* 00:8000, the first block of the cartridge in bank 0 */
-const ROM_BLOCK = 8;
-const ROM_BLOCKS = 8;
 /* 00:0000 to 00:1FFF, where the console mirrors RAM's first 8 KB */
 const LOW_RAM_BLOCKS = 2;
 const WRAM_BANK = 0x7e;
@@ -56,39 +61,10 @@ const REMAP_MS = 1_000;
 
 const hex = (n: bigint) => `0x${n.toString(16)}`;
 
-/** Blocks 00:8000 to 00:FFFF of the table, when the cartridge's header is at `header`. */
-function romPointers(header: bigint): Uint8Array {
-    const bytes = new Uint8Array(ROM_BLOCKS * POINTER_BYTES);
-    const v = new DataView(bytes.buffer);
-    for (let i = 0; i < ROM_BLOCKS; i++)
-        v.setBigUint64(i * POINTER_BYTES, header - BigInt(SNES_HEADER_ADDRESS), true);
-    return bytes;
-}
-
 /** Snes9x's table in the emulator, and the RAM it named when it was found. */
 interface Found {
     readonly table: bigint;
     readonly wram: bigint;
-}
-
-/** A piece of the table: whether `count` of its entries from `first` all hold `pointer`. */
-const allHold = (
-    v: DataView,
-    { first, count }: { first: number; count: number },
-    pointer: bigint,
-): boolean =>
-    Array.from({ length: count }, (_, i) =>
-        v.getBigUint64((first + i) * POINTER_BYTES, true),
-    ).every(p => p === pointer);
-
-/** `count` entries of the table from block `first`, or null when they can't be read. */
-function entriesAt(
-    mem: ProcessMemory,
-    table: bigint,
-    { first, count }: { first: number; count: number },
-): DataView | null {
-    const bytes = mem.read(table + BigInt(first * POINTER_BYTES), count * POINTER_BYTES);
-    return bytes && new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 }
 
 const sameBytes = (a: Uint8Array | null, b: Uint8Array): boolean =>
@@ -127,14 +103,41 @@ function wramNamedBy(mem: ProcessMemory, table: bigint): bigint | null {
         : null;
 }
 
+/** Whether the table names one place for an area, all of which can be read. */
+function isReadable(mem: ProcessMemory, table: bigint, area: CartridgeArea): boolean {
+    const host = area.hostIn(mem, table);
+    return host !== null && mem.read(host, area.bytes) !== null;
+}
+
 interface LoadedGame {
     readonly buildId: string;
     readonly commandLine: readonly string[];
     /** whether the cartridge the RAM was found with is loaded, on that RAM */
     readonly isStillLoaded: () => boolean;
+    readonly areas: readonly LoadedArea[];
 }
 
-/** Work RAM as a plugin reads it: 7E0000 to 7FFFFF, little-endian values. */
+/** An area the cartridge adds, and where the emulator has it at this moment. */
+interface LoadedArea extends Pick<CartridgeArea, 'address' | 'bytes'> {
+    readonly host: () => bigint | null;
+}
+
+const loadedArea = (mem: ProcessMemory, table: bigint, area: CartridgeArea): LoadedArea => ({
+    address: area.address,
+    bytes: area.bytes,
+    host: () => area.hostIn(mem, table),
+});
+
+const isWithin = (
+    { address, bytes }: Pick<CartridgeArea, 'address' | 'bytes'>,
+    from: bigint,
+    byteLength: number,
+): boolean => from >= address && from + BigInt(byteLength) <= address + BigInt(bytes);
+
+const WORK_RAM = { address: SNES_WRAM_ADDRESS, bytes: SNES_WRAM_BYTES } as const;
+
+/** The game's memory by the console's own addresses, little-endian values: work RAM, 7E0000 to
+ * 7FFFFF, and what the cartridge adds to it. */
 export class SnesMemory implements ConsoleMemory {
     readonly byteOrder = 'little';
     readonly moduleBase = 0n;
@@ -159,14 +162,13 @@ export class SnesMemory implements ConsoleMemory {
 
     isValidRange(address: bigint, byteLength: number): boolean {
         return (
-            address >= SNES_WRAM_ADDRESS &&
             byteLength > 0 &&
             Number.isSafeInteger(byteLength) &&
-            address + BigInt(byteLength) <= SNES_WRAM_ADDRESS + BigInt(SNES_WRAM_BYTES)
+            [WORK_RAM, ...this.game.areas].some(area => isWithin(area, address, byteLength))
         );
     }
 
-    /** null outside work RAM, and while the cartridge isn't loaded on it */
+    /** null outside those areas, and while the cartridge isn't loaded on it */
     read(address: bigint, byteLength: number): Bytes | null {
         if (!this.isValidRange(address, byteLength)) return null;
         const bytes =
@@ -190,9 +192,16 @@ export class SnesMemory implements ConsoleMemory {
     }
 
     private readLoaded(address: bigint, byteLength: number): Bytes | null {
-        const bytes = this.mem.read(this.wramBase + (address - SNES_WRAM_ADDRESS), byteLength);
-        /* asked after the read, so what was read is this cartridge's */
-        return bytes && this.game.isStillLoaded() ? new Bytes(bytes) : null;
+        const area = this.game.areas.find(a => isWithin(a, address, byteLength));
+        const host = area ? area.host() : this.wramBase;
+        if (host === null) return null;
+        const start = area?.address ?? SNES_WRAM_ADDRESS;
+        /* a table being cleared can hold what is no pointer: the address stays 64 bits */
+        const from = BigInt.asUintN(64, host + (address - start));
+        const bytes = this.mem.read(from, byteLength);
+        /* asked after the read, so what was read is this cartridge's, and from where it still is */
+        const isIts = this.game.isStillLoaded() && (!area || area.host() === host);
+        return bytes && isIts ? new Bytes(bytes) : null;
     }
 
     resolveSymbol(): bigint | null {
@@ -224,10 +233,21 @@ function progressIn(searches: MemorySearches): Map<string, Progress> {
     return known;
 }
 
-const notFound = (buildId: string, emptyMs: number, missing: string): RamNotFoundError =>
-    new RamNotFoundError(
-        `${buildId} is running, but its code wasn't found in the emulator's memory after ${Math.round(emptyMs / 1000)} s: only Snes9x is read (${missing} there)`,
+function notFound(
+    buildId: string,
+    emptyMs: number,
+    { hasCartridge, hasTable }: { readonly hasCartridge: boolean; readonly hasTable: boolean },
+): RamNotFoundError {
+    const seconds = Math.round(emptyMs / 1000);
+    if (hasTable)
+        return new RamNotFoundError(
+            `${buildId} is running, and Snes9x's address table was found, but not the cartridge's own memory after ${seconds} s: this Snes9x keeps it in a way Mabel doesn't know`,
+        );
+    const missing = hasCartridge ? 'no Snes9x address table' : 'no copy of the cartridge';
+    return new RamNotFoundError(
+        `${buildId} is running, but its code wasn't found in the emulator's memory after ${seconds} s: only Snes9x is read (${missing} there)`,
     );
+}
 
 /**
  * Work RAM in a Snes9x running `rom`, or null while it's being searched for or the core hasn't
@@ -242,9 +262,10 @@ export function snesMemoryOf(
 ): SnesMemory | null {
     const buildId = snesBuildId(rom);
     guard(
-        rom.coprocessor === null,
+        rom.coprocessor === null || rom.coprocessor === SA1,
         `${buildId} runs on a ${rom.coprocessor} chip, which maps memory its own way: it isn't read`,
     );
+    const areas = cartridgeAreasOf(rom);
     const { memPath, searches = backgroundSearches } = search;
     const key = `${memPath}:${buildId}`;
     const progress = progressIn(searches);
@@ -255,9 +276,7 @@ export function snesMemoryOf(
         return search.readThroughMemory
             ? memoryJob(mem, regions, needle)
             : /* RetroArch frees memory of its own while it starts, so a region can go meanwhile */
-              searchJob(memPath, regions, needle, {
-                  mapsPath: memPath.replace(/\/mem$/, '/maps'),
-              });
+              searchJob(memPath, regions, needle, { mapsPath: mapsPathOf(memPath) });
     };
     let known = progress.get(key);
     if (!known) {
@@ -273,10 +292,7 @@ export function snesMemoryOf(
     const tableKey = (header: bigint) => `${key}:table:${hex(header)}`;
     /* one table's search at a time: each reads the whole of the emulator's memory */
     for (const header of known.headers.filter(h => !known.tables.has(h))) {
-        const hits = searches.hits(
-            tableKey(header),
-            jobFor(romPointers(header), MAP_BLOCKS * POINTER_BYTES),
-        );
+        const hits = searches.hits(tableKey(header), jobFor(romPointers(header), TABLE_BYTES));
         if (hits === 'pending') return null;
         known.tables.set(
             header,
@@ -286,10 +302,11 @@ export function snesMemoryOf(
     progress.delete(key);
     /* a cartridge smaller than its banks shows up again in later ones, so most hits aren't bank
      * 0's: wramNamedBy tells. A hit can be seconds old: isLoaded asks again. */
-    const live = [...known.tables.values()].flat().flatMap(table => {
+    const loaded = [...known.tables.values()].flat().flatMap(table => {
         const wram = wramNamedBy(mem, table);
         return wram !== null && isLoaded(mem, rom, { table, wram }) ? [{ table, wram }] : [];
     });
+    const live = loaded.filter(({ table }) => areas.every(a => isReadable(mem, table, a)));
     guard(
         new Set(live.map(l => l.wram)).size <= 1,
         `the game's RAM is in ${live.length} places in the emulator's memory: ${buildId} runs in more than one Super Nintendo there, as RetroArch's run-ahead with a second instance does`,
@@ -298,9 +315,10 @@ export function snesMemoryOf(
     if (!first) {
         const emptyMs = searches.emptyFor(key);
         if (emptyMs >= RAM_NOT_FOUND_MS) {
-            const missing =
-                known.headers.length === 0 ? 'no copy of the cartridge' : 'no Snes9x address table';
-            throw notFound(buildId, emptyMs, missing);
+            throw notFound(buildId, emptyMs, {
+                hasCartridge: known.headers.length > 0,
+                hasTable: loaded.length > 0,
+            });
         }
         return null;
     }
@@ -309,5 +327,10 @@ export function snesMemoryOf(
     searches.forget(key);
     log('%s: work RAM at %s, named by Snes9x', buildId, hex(first.wram));
     const isStillLoaded = () => isLoaded(mem, rom, first);
-    return new SnesMemory(mem, first.wram, { buildId, commandLine, isStillLoaded });
+    return new SnesMemory(mem, first.wram, {
+        buildId,
+        commandLine,
+        isStillLoaded,
+        areas: areas.map(area => loadedArea(mem, first.table, area)),
+    });
 }

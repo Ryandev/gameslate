@@ -3,8 +3,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MAX_LOG_CHARS, pageBody, pageTitle, parseNotes } from '../tools/release-notes.mjs';
-import { privateIn } from '../tools/release-private.mjs';
+import {
+    MAX_LOG_CHARS,
+    notesProblems,
+    pageBody,
+    pageTitle,
+    parseNotes,
+} from '../tools/release-notes.mjs';
+import { MAX_LINE_CHARS, privateIn } from '../tools/release-private.mjs';
 import {
     checkedRelease,
     isShipped,
@@ -13,6 +19,7 @@ import {
     releasePage,
     secretPatterns,
 } from '../tools/release-page.mjs';
+import { notesFit } from '../tools/release-fit.mjs';
 
 /*
  * A release's page, from its notes and what changed (`docs/specs/release-page.md` (in the core repo),
@@ -106,6 +113,70 @@ function refusal(text: string | undefined, mapsChanged: string[] = []): string {
 }
 const RED = '# Red doors\n\n## The red Game\n\n- Doors are red.\n';
 
+/* the notes of 1.0.1, held to its changes by every check */
+describe('the notes of a version not tagged yet', () => {
+    const at101 = () => JSON.stringify({ version: '1.0.1', ...JSON.parse(sdkAt('^0.52.0')) });
+    const unfit = (at?: string) => {
+        try {
+            return `fits: ${notesFit(repo, at)}`;
+        } catch (e) {
+            return e instanceof Error ? e.message : String(e);
+        }
+    };
+
+    it('RELPAGE-26: are compared with the files on disk, committed or not, until the tag', () => {
+        released();
+        commit('chore(release): 1.0.1', {
+            'plugin/red/pack.ts': 'red doors',
+            'package.json': at101(),
+        });
+        expect(notesFit(repo)).toBe('no notes for 1.0.1 yet, so none to compare');
+        commit('docs: the notes', { 'release-notes/1.0.1.md': RED });
+        expect(notesFit(repo)).toBe('the notes for 1.0.1 fit what changed since v1.0.0');
+        /* a fix after the notes: changed on disk, then new and uncommitted, then committed */
+        write('plugin/reader.ts', 'shared, and fixed');
+        expect(unfit()).toContain('plugin/reader.ts');
+        write('plugin/reader.ts', 'shared');
+        write('plugin/doors.ts', 'new');
+        expect(unfit()).toContain("the notes for 1.0.1 don't fit it");
+        expect(unfit()).toContain('plugin/doors.ts');
+        const before = git('rev-parse', 'HEAD');
+        commit('fix: doors');
+        expect(unfit()).toContain('plugin/doors.ts');
+        /* the commit asked about, whatever is on disk, and the repo is left as it was */
+        expect(unfit(before.trim())).toMatch(/^fits: /);
+        write('release-notes/1.0.1.md', `${RED}\nLeft out: plugin/doors.ts: only red uses it\n`);
+        expect(notesFit(repo)).toBe('the notes for 1.0.1 fit what changed since v1.0.0');
+        expect(git('status', '--porcelain')).toBe(' M release-notes/1.0.1.md\n');
+        git('tag', 'v1.0.1');
+        write('plugin/more.ts', 'new');
+        expect(notesFit(repo)).toBe('1.0.1 is tagged, so its notes stay as they are');
+    });
+
+    it('RELPAGE-26: are not compared where the last release is not in the history, which is said', () => {
+        released();
+        commit('chore(release): 1.0.1', {
+            'plugin/reader.ts': 'fixed',
+            'package.json': at101(),
+            'release-notes/1.0.1.md': RED,
+        });
+        expect(unfit()).toContain('plugin/reader.ts');
+        git('tag', '-d', 'v1.0.0');
+        expect(notesFit(repo)).toContain("this copy has no release's tag");
+        git('tag', 'v1.0.2');
+        expect(notesFit(repo)).toContain('no earlier release is in this history');
+    });
+
+    it('RELPAGE-26: a repo that is no plugin is asked nothing', () => {
+        git('init', '-q');
+        commit('feat: the core', {
+            'package.json': at101(),
+            'release-notes/1.0.1.md': 'not even notes',
+        });
+        expect(notesFit(repo)).toBeUndefined();
+    });
+});
+
 describe("a release's notes", () => {
     it('RELPAGE-01: a release with no notes is refused, saying where they go', () => {
         released();
@@ -124,6 +195,7 @@ describe("a release's notes", () => {
             doFirst: 'Build the maps again.',
             sections: [{ name: 'A: B', bullets: ['One line.', 'Two.'] }],
             leftOut: [{ names: ['plugin/x.ts', 'c-d'], why: "it's a rename: no more" }],
+            notRun: [],
             lessons: 'tests.md',
         });
         expect(() => parseNotes('Doors\n')).toThrow(/start with "# /);
@@ -396,6 +468,9 @@ describe('what a release changed', () => {
         expect(read().changed.sort()).toEqual(['blue', 'red']);
         expect(read().subjects).toContain('feat(red): doors');
         for (const [text, problem] of [
+            ['{ "v1.0.1": "" }', /"v1\.0\.1" has no reason/],
+            ['{ "v1.0.1": "  " }', /"v1\.0\.1" has no reason/],
+            ['{ "v1.0.1": 3 }', /"v1\.0\.1" has no reason/],
             ['{ "1.0.1": "x" }', /"1\.0\.1" is no vX\.Y\.Z tag/],
             ['{ "v1.0.7": "x" }', /v1\.0\.7, which this repo has no tag for/],
         ] as const) {
@@ -417,7 +492,7 @@ describe('what a release changed', () => {
 });
 
 describe("a release's page", () => {
-    it('RELPAGE-08: the title, what to do first, the games by name, and the log folded with its link', () => {
+    it('RELPAGE-08, 15: the title, what to do first, the games by name, and the log folded with its link; a plugin has no install part', () => {
         released();
         commit('feat(red): doors (RED-01)', { 'plugin/red/pack.ts': 'x' });
         commit('feat(blue): doors', { 'plugin/blue/pack.ts': 'x' });
@@ -519,6 +594,12 @@ feat(red): doors (RED-01)
         ['fe80::1c2d:3e4f', 'a network address'],
         ['[2a01:4b00::7]:9999', 'a network address'],
         ['2a01:4b00:1:2:3:4:5:6', 'a network address'],
+        /* straight after a colon, and with no digit in it */
+        ['host:fe80::1c2d:3e4f', 'a network address'],
+        ['ip:2001:db8::7', 'a network address'],
+        ['dead:beef::cafe', 'a network address'],
+        ['dead::beef', 'a network address'],
+        ['abcd:efab:cdef:abcd:efab:cdef:abcd:efab', 'a network address'],
         ['gamepc.lan', 'a machine’s name'],
         ['GamePC.local.', 'a machine’s name'],
         ['alice@gamepc', 'a person’s address'],
@@ -546,8 +627,134 @@ feat(red): doors (RED-01)
             'Missions/home and and/or',
             'https://example.com/media/x',
             'Chapter 2: the way out',
+            /* code that reads like a short address: RELPAGE-05 says these are let through */
+            'a::b and ab::cd and cafe::',
+            'Player #1, Version 1.0.0.12, v1.0.0.12 and build 2.0.0.5',
         ])
             expect(privateIn(text, []), text).toBeUndefined();
+    });
+
+    it('RELPAGE-05: only a small four-number version after its word is a version, whatever the case', () => {
+        for (const text of [
+            'Version 1.0.0.12',
+            'v2.0.0.5',
+            'build 9.99.99.99',
+            'Release 2.0.0.5',
+            'Version 3.1.4.1',
+        ])
+            expect(privateIn(text, []), text).toBeUndefined();
+        for (const text of [
+            'Version 10.0.0.1',
+            'release 192.168.1.20',
+            'build 172.16.0.5',
+            'v192.168.0.9',
+            'v 10.1.2.3',
+            'release 100.64.0.1',
+            'Version 1.0.0.100',
+            'Version 1.100.0.1',
+            'Version 169.254.1.1',
+        ])
+            expect(privateIn(text, []), text).toBe('a network address');
+    });
+
+    it('RELPAGE-05: an address is still one when a version number sits beside it', () => {
+        expect(privateIn('Version 1.0.0.12 and 10.1.2.3', [])).toBe('a network address');
+        expect(privateIn('at 10.1.2.3 in Version 1.0.0.12', [])).toBe('a network address');
+    });
+
+    it('RELPAGE-05: a line too long to read is left out, and no pattern runs on it', () => {
+        const seen: number[] = [];
+        const spy = { test: (t: string) => (seen.push(t.length), false) } as RegExp;
+        const hostile = `${'a-'.repeat(30_000)}.lan`;
+        expect(hostile.length).toBe(60_004);
+        expect(privateIn(hostile, [spy])).toBe('a line too long to check');
+        expect(seen).toEqual([]);
+        /* up to the limit it is read: the work is bounded by it */
+        const edge = `${'x'.repeat(MAX_LINE_CHARS - 12)} gamepc.lan`;
+        expect(edge.length).toBeLessThanOrEqual(MAX_LINE_CHARS);
+        expect(privateIn(edge, [spy])).toBe('a machine’s name');
+        expect(seen).toEqual([edge.length]);
+    });
+
+    it('RELPAGE-05: a notes line too long to check is refused as one, and no word pattern runs on it', () => {
+        const long = `https://example.com ${'x'.repeat(MAX_LINE_CHARS)}`;
+        const facts = {
+            noun: 'game',
+            previous: '1.0.0',
+            games: [{ id: 'a', title: 'Alpha' }],
+            changed: ['a'],
+            shared: [],
+            mapsMoved: [],
+            idPrefixes: [],
+            secretPatterns: [],
+        };
+        /* the word checks are handed the text directly: only the length may be said of it */
+        const problems = notesProblems(
+            { title: 'T', sections: [{ name: 'Alpha', bullets: [long] }], leftOut: [], notRun: [] },
+            facts,
+        );
+        expect(problems).toHaveLength(1);
+        expect(problems[0]).toContain('a line too long to check');
+        /* a bullet carried on by indented lines is one line, and the limit is on the whole */
+        const carried = `# T\n\n## Alpha\n\n- start\n${'  more words here\n'.repeat(200)}`;
+        expect(() => parseNotes(carried)).toThrow(/too long to check/);
+        /* one raw line over the limit is no different */
+        expect(() => parseNotes(`# T\n\n## Alpha\n\n- ${'a-'.repeat(30_000)}\n`)).toThrow(
+            /too long to check/,
+        );
+    });
+
+    describe('RELPAGE-05: what a bullet may say', () => {
+        const facts = {
+            noun: 'game',
+            previous: '1.0.0',
+            games: [{ id: 'a', title: 'Alpha' }],
+            changed: ['a'],
+            shared: [],
+            mapsMoved: [],
+            idPrefixes: [],
+            secretPatterns: [/ghp_\w+/],
+        };
+        const problemsOf = (bullet: string) =>
+            notesProblems(parseNotes(`# T\n\n## Alpha\n\n- ${bullet}\n`), facts);
+
+        it('lets ordinary phrases through', () => {
+            for (const bullet of [
+                'Player #1 and Slot #2 have their own pictures.',
+                'Version 1.0.0.12 is named in full.',
+                'Dr.Mario/Luigi is one row.',
+                'A snake_case_name and a_b are plain.',
+            ])
+                expect(problemsOf(bullet), bullet).toEqual([]);
+        });
+
+        it('lets a small place in a list through, and no more', () => {
+            expect(problemsOf('Player #1 and Slot #12 match.')).toEqual([]);
+            expect(problemsOf('Player #1155 is a ticket.').join()).toContain('a ticket number');
+        });
+
+        it('still refuses what the check is for', () => {
+            for (const [bullet, what] of [
+                ['Fixes #1155.', 'a ticket number'],
+                ['Player #1 and #1155.', 'a ticket number'],
+                ['Part #1155 is done.', 'a ticket number'],
+                ['Fix save #123.', 'a ticket number'],
+                ['No #123 here.', 'a ticket number'],
+                ['See example.com/x.', 'a link'],
+                ['See example.COM/x.', 'a link'],
+                ['See foo.bar/x.', 'a link'],
+                ['Dr.Mario/Luigi at foo.bar/x.', 'a link'],
+                ['It is _loud_ now.', 'Markdown'],
+                ['It is (_loud_) now.', 'Markdown'],
+                ['It is [_loud_] now.', 'Markdown'],
+                [`Kept in ${HOME}/ROMS.`, 'a home folder'],
+                ['Seen at 10.1.2.3.', 'a network address'],
+                ['Seen at 2a01:4b00::7.', 'a network address'],
+                ['Seen at gamepc.lan.', 'a machine’s name'],
+                ['Key ghp_abc123.', 'something shaped like a token'],
+            ] as const)
+                expect(problemsOf(bullet).join('\n'), bullet).toContain(what);
+        });
     });
 });
 
@@ -611,6 +818,67 @@ describe('the command', () => {
         expect(run('check', '1.0.1').stdout).toBe(
             'the notes for 1.0.1 fit what changed since v1.0.0\nnot on the page: red: a rename\n',
         );
+    });
+
+    it('RELPAGE-13: a listed tag deleted on origin stops the release early, saying what to do', () => {
+        released();
+        const origin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-release-origin-'));
+        try {
+            execFileSync('git', ['init', '-q', '--bare', origin], { env: outsideGit });
+            git('remote', 'set-url', 'origin', origin);
+            commit('feat(red): doors', { 'plugin/red/pack.ts': 'x' });
+            git('tag', 'v1.0.1');
+            git('push', '-q', 'origin', 'HEAD:refs/heads/main', 'v1.0.0', 'v1.0.1');
+            commit('docs: the list', {
+                'release-notes/never-released.json': '{ "v1.0.1": "its run failed" }',
+            });
+            expect(run('check-listed-tags').status).toBe(0);
+            git('push', '-q', 'origin', ':refs/tags/v1.0.1');
+            const gone = run('check-listed-tags');
+            expect(gone.status).toBe(1);
+            expect(gone.stderr).toMatch(
+                /never-released\.json names v1\.0\.1, which is no longer on origin/,
+            );
+            /* a repo with no list has nothing to be missing */
+            commit('docs: no list', {});
+            git('rm', '-q', 'release-notes/never-released.json');
+            git('commit', '-q', '-m', 'docs: drop the list');
+            expect(run('check-listed-tags').status).toBe(0);
+        } finally {
+            fs.rmSync(origin, { recursive: true, force: true });
+        }
+    });
+
+    it('RELPAGE-13: the listed-tags check asks origin with the git settings it is given', () => {
+        released();
+        const origin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-release-origin-'));
+        try {
+            execFileSync('git', ['init', '-q', '--bare', origin], { env: outsideGit });
+            git('push', '-q', origin, 'HEAD:refs/heads/main', 'v1.0.0');
+            commit('docs: the list', {
+                'release-notes/never-released.json': '{ "v1.0.0": "its run failed" }',
+            });
+            /* origin names nothing here: only the given setting leads to the tag */
+            const nowhere = path.join(origin, 'nowhere');
+            git('remote', 'set-url', 'origin', nowhere);
+            expect(run('check-listed-tags').status).toBe(1);
+            /* url is a list in git: a rewrite is the setting that wins over the repo's own */
+            const given = run(
+                ...['check-listed-tags', '--git-config', `url.${origin}.insteadOf=${nowhere}`],
+            );
+            expect(given.stderr).toBe('');
+            expect(given.status).toBe(0);
+        } finally {
+            fs.rmSync(origin, { recursive: true, force: true });
+        }
+    });
+
+    it('RELPAGE-13: a listed key that is no vX.Y.Z tag is refused, not handed to ls-remote as a pattern', () => {
+        released();
+        commit('docs: the list', { 'release-notes/never-released.json': '{ "v1.*": "a glob" }' });
+        const bad = run('check-listed-tags');
+        expect(bad.status).toBe(1);
+        expect(bad.stderr).toMatch(/"v1\.\*" is no vX\.Y\.Z tag/);
     });
 
     it('RELPAGE-09: gathers the log and changed games into a new file, and prints the prompt with its rules', () => {

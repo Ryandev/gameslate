@@ -269,6 +269,51 @@ globalThis.__gsAssets = {
         ]);
     });
 
+    it('ASSETS-71, DEMO-36: with the default options the web demo takes (no lists gap, no flush), every part landing in the same millisecond is listed as it lands', async () => {
+        const ids = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'];
+        const code = `
+globalThis.__gsAssets = {
+    games: () => ['g'],
+    listAssets: () => JSON.stringify({
+        assets: ${JSON.stringify(ids)}.map(id => ({ id, label: id, locations: [id] })), notes: [] }),
+    buildAsset: (gameId, id) => JSON.stringify([
+        { kind: 'location', id, location: { name: id, map: { viewBox: [1, 1], layers: [{
+            id: 'floor', name: 'Floor', priority: 0, rooms: [], svg: 'maps/' + id + '.svg',
+            affine: [1, 0, 0, 0, 1, 0], headingOffsetDeg: 0, headingSign: 1,
+            landmarks: ['x', 'y', 'z'].map(p => ({ id: p, label: p, world: [0, 0, 0] })) }] } } },
+        { kind: 'floorplan', id, drawing: { width: 1, height: 1, background: '#000000', layers: [] } },
+    ]),
+};`;
+        const store = new MemoryAssetStore();
+        const told: Array<{ files: string[]; listed: string[] }> = [];
+        const listedNow = () =>
+            Object.keys(
+                LocalManifestSchema.parse(JSON.parse(store.readText('manifest.json') ?? ''))
+                    .locations,
+            );
+        const session = openExtraction({
+            quickJs: await loadQuickJs(),
+            pluginId: 'p',
+            code,
+            gameId: 'g',
+            inputs: new BytesInputSet([{ name: 'in.bin', bytes: new Uint8Array([7]) }]),
+            pick: 'files',
+            store,
+            encoders: { png: encodePng, webp: null },
+            onStored: files => told.push({ files: [...files], listed: listedNow() }),
+        });
+        try {
+            session.build(session.assets);
+        } finally {
+            session.close();
+        }
+        /* never finished: what the page was told is all the Map has */
+        expect(told).toHaveLength(6);
+        expect(told.map(t => t.listed.length)).toEqual([1, 2, 3, 4, 5, 6]);
+        expect(told.every(t => t.files.includes('manifest.json'))).toBe(true);
+        expect(listedNow().sort()).toEqual(ids);
+    });
+
     it('DEMO-07: a map whose atlas is never built fails with why, as the job says it', async () => {
         const result = await run(atlasGuest(['m1']), new MemoryAssetStore());
         expect(result.built).toBe(0);

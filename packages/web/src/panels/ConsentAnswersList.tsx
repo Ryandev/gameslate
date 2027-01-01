@@ -49,23 +49,30 @@ function Rows({
     forget: ConsentAnswersApi['forget'];
     blocked: BlockedGames | null;
 }) {
-    return rows.map(r => (
-        <p key={blockedKey(r.plugin.id, r.game.id)} className="plugin-job-note">
-            <strong>{r.game.name}</strong>
-            {' with '}
-            {r.plugin.name}
-            {': '}
-            {wordsOf(r, blocked)}{' '}
-            <button
-                type="button"
-                className="text-link-btn"
-                aria-label={`Forget answer for ${r.game.name} with ${r.plugin.name}`}
-                onClick={() => void forget(r.plugin.id, r.game.id)}
-            >
-                Forget answer
-            </button>
-        </p>
-    ));
+    return (
+        <ul className="settings-list">
+            {rows.map(r => (
+                <li key={blockedKey(r.plugin.id, r.game.id)} className="settings-row consent-row">
+                    <span className="plugin-row-text">
+                        <span className="settings-row-title">{r.game.name}</span>
+                        <span className="plugin-row-line">
+                            {/* a plugin of one game carries the game's name: said once */}
+                            {r.plugin.name !== r.game.name && `${r.plugin.name} · `}
+                            {wordsOf(r, blocked)}
+                        </span>
+                    </span>
+                    <button
+                        type="button"
+                        className="settings-btn"
+                        aria-label={`Forget answer for ${r.game.name} with ${r.plugin.name}`}
+                        onClick={() => void forget(r.plugin.id, r.game.id)}
+                    >
+                        Forget answer
+                    </button>
+                </li>
+            ))}
+        </ul>
+    );
 }
 
 /* each list is a card (a dark plate), as Reading now and Never read are: bare on the page its text
@@ -97,23 +104,19 @@ export function ConsentAnswersList({
                 </p>
             )}
             {offered.length > 0 && (
-                <div className="plugin-block consent-answers">
-                    <div className="sec-kicker">
-                        <span>What you told Mabel to read</span>
-                    </div>
+                <section className="settings-group consent-answers">
+                    <h3 className="settings-group-title">What you told Mabel to read</h3>
                     <Rows rows={offered} forget={forget} blocked={blocked} />
-                    <p className="plugin-job-note">
+                    <p className="settings-row-note">
                         Forget an answer and Mabel asks you again the next time that game is read.
                     </p>
-                </div>
+                </section>
             )}
             {gone.length > 0 && (
-                <div className="plugin-block consent-answers">
-                    <div className="sec-kicker">
-                        <span>Answers, not offered now</span>
-                    </div>
+                <section className="settings-group consent-answers">
+                    <h3 className="settings-group-title">Answers, not offered now</h3>
                     <Rows rows={gone} forget={forget} blocked={NONE_BLOCKED} />
-                </div>
+                </section>
             )}
         </>
     );

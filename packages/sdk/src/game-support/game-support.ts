@@ -9,6 +9,8 @@ import { checkIconsAgainstCode } from './icons.js';
 import { pinRuleMatchesAt } from '../map/pins.js';
 import { effectiveLandmarkKind, type GameManifest, type MapLandmark } from '../registry.js';
 import { guard } from '../guard.js';
+import { countedMarks, type CountedMarks } from './support-counted.js';
+import { reachableListIds } from '../counter-opens.js';
 
 /*
  * Per-game README support specification: YAML frontmatter + required Markdown sections, validated
@@ -154,21 +156,35 @@ function checkMapAgainstCode(
     }
 }
 
+/** What the code counts for a game, from its pack and the facts of the sources that serve it. */
+export function countedMarksOf(ctx: SupportCodeContext): CountedMarks {
+    return countedMarks({
+        pack: ctx.pack,
+        capabilities: ctx.sources.flatMap(s => s.capabilities),
+        hasTimelines: ctx.hasTimelines,
+    });
+}
+
 function checkPanelsAgainstCode(
     support: GameSupport,
     ctx: SupportCodeContext,
     problems: string[],
+    fromRecord: boolean,
 ): void {
     const { catalogue } = ctx.pack;
-    const hasInvCap = ctx.sources.some(s => s.capabilities.includes('inventory'));
-    if (support.panels.inventory.items !== 'none' && catalogue.items.length === 0 && !hasInvCap) {
+    const counted = countedMarksOf(ctx);
+    if (support.panels.inventory.items !== 'none' && counted['items.carried'] === 'no') {
         problems.push(
             `panels.inventory.items is "${support.panels.inventory.items}" but catalogue.items is empty and no source declares inventory`,
         );
     }
-    const hasObjCap = ctx.sources.some(s => s.capabilities.includes('objectives'));
-    const hasMain = catalogue.missions.some(m => m.group !== 'side') || hasObjCap;
-    const hasSide = catalogue.missions.some(m => m.group === 'side');
+    const hasSide = counted['missions.side'] !== 'no';
+    /* a README's YAML flag is as strict as before the count. A record's `partial` is `main: true`
+     * (`flagsFromStates`), and the count already says `partial` for a walkthrough or objectives */
+    const hasMain = fromRecord
+        ? counted['missions.main'] !== 'no'
+        : catalogue.missions.some(m => m.group !== 'side') ||
+          ctx.sources.some(s => s.capabilities.includes('objectives'));
     if (support.panels.missions.main && !hasMain) {
         problems.push(
             'panels.missions.main is true but neither main missions nor objectives capability exist',
@@ -179,9 +195,9 @@ function checkPanelsAgainstCode(
             `panels.missions.side (${support.panels.missions.side}) disagrees with side missions in catalogue (${hasSide})`,
         );
     }
-    if (support.panels.missions.collectibles !== catalogue.collectibles.length > 0) {
+    if (support.panels.missions.collectibles !== (counted['missions.collectibles'] !== 'no')) {
         problems.push(
-            `panels.missions.collectibles (${support.panels.missions.collectibles}) disagrees with catalogue.collectibles (${catalogue.collectibles.length})`,
+            `panels.missions.collectibles (${support.panels.missions.collectibles}) disagrees with catalogue.collectibles (${catalogue.collectibles.length} lists, ${reachableListIds(catalogue).size} that a player can open)`,
         );
     }
     /* Ref draws the actor-notes section after the catalogue's own (QUEST-09) */
@@ -192,21 +208,28 @@ function checkPanelsAgainstCode(
             `panels.reference [${support.panels.reference.join(', ')}] != catalogue.reference [${actualRef.join(', ')}]`,
         );
     }
-    if (ctx.hasTimelines !== undefined && support.panels.timelines !== ctx.hasTimelines) {
+    const timelines = counted['missions.timeline'];
+    if (timelines !== undefined && support.panels.timelines !== (timelines !== 'no')) {
         problems.push(
-            `panels.timelines (${support.panels.timelines}) != Boolean(pack.ui?.timelines) (${ctx.hasTimelines})`,
+            `panels.timelines (${support.panels.timelines}) != Boolean(pack.ui?.timelines) (${timelines !== 'no'})`,
         );
     }
     checkIconsAgainstCode(support, ctx.pack, problems);
-    if (support.panels.ai.chips !== catalogue.chips.length > 0) {
+    const hasChips = counted['chat.suggestions'] !== 'no';
+    if (support.panels.ai.chips !== hasChips) {
         problems.push(
-            `panels.ai.chips (${support.panels.ai.chips}) != catalogue.chips (${catalogue.chips.length > 0})`,
+            `panels.ai.chips (${support.panels.ai.chips}) != catalogue.chips (${hasChips})`,
         );
     }
 }
 
 /** Verifies that a game's README support spec agrees with its actual pack, sources, and extractor. */
-export function checkSupportAgainstCode(support: GameSupport, ctx: SupportCodeContext): string[] {
+export function checkSupportAgainstCode(
+    support: GameSupport,
+    ctx: SupportCodeContext,
+    /** `record`: the flags come from a support.json record's states, not a README's YAML */
+    from: { record: boolean } = { record: false },
+): string[] {
     const problems: string[] = [];
     if (support.gameId !== ctx.pack.id) {
         problems.push(`gameId "${support.gameId}" != pack.id "${ctx.pack.id}"`);
@@ -224,7 +247,7 @@ export function checkSupportAgainstCode(support: GameSupport, ctx: SupportCodeCo
     }
     checkMapAgainstCode(support, ctx, problems);
     checkPinsAgainstRegistry(support, ctx, problems);
-    checkPanelsAgainstCode(support, ctx, problems);
+    checkPanelsAgainstCode(support, ctx, problems, from.record);
     return problems;
 }
 

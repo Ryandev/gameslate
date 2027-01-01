@@ -302,3 +302,43 @@ export async function checkSound(page) {
         `DEMO-33: the Sound button did not turn the sound off again (${off})`,
     );
 }
+
+/* a row of Settings as its sheet draws it: a line with no bullet, its parts beside each other, and
+ * tall enough for a finger */
+const settingsRowsBare = page =>
+    page.evaluate(() =>
+        [...document.querySelectorAll('.settings-list .settings-row')]
+            .filter(row => row.getClientRects().length > 0)
+            .filter(row => {
+                const list = row.closest('.settings-list');
+                return (
+                    window.getComputedStyle(row).display !== 'flex' ||
+                    window.getComputedStyle(list).listStyleType !== 'none' ||
+                    row.getBoundingClientRect().height < 44
+                );
+            })
+            .map(row => row.textContent),
+    );
+
+/* DEMO-80: Settings, and Chat AI inside it, are drawn with their own sheets */
+export async function checkSettings(page, width) {
+    await page.locator('#app .fm-topbar-cog').click();
+    const rows = page.locator('.settings-list .settings-row');
+    await rows
+        .first()
+        .waitFor({ timeout: 10000 })
+        .catch(() => {});
+    /* DEMO-80 */
+    expect((await rows.count()) > 3, `DEMO-80: at ${width}px Settings has no rows to look at`);
+    const bare = await settingsRowsBare(page);
+    /* DEMO-80 */
+    expect(
+        bare.length === 0,
+        `DEMO-80: at ${width}px Settings draws rows without its sheet: ${bare.join(', ')}`,
+    );
+    await page.locator('.settings-row[data-page="ai"]').click();
+    const title = page.locator('.settings-card .settings-page-title');
+    await title.waitFor({ timeout: 10000 }).catch(() => {});
+    /* DEMO-80 */
+    expect((await title.count()) === 1, `DEMO-80: at ${width}px Chat AI's page did not open`);
+}

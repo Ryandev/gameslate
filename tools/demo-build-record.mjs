@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEMO_OLDER_MAPS } from './demo-games.mjs';
+import { writeDemoCloseUps } from './make-demo-closeups.mjs';
 
 /* packages/daemon/src/assets/build-record.ts `assetCodeHash`, the same way */
 function assetCodeHash(manifest) {
@@ -31,4 +32,6 @@ export function writeBuildRecord(root, outDir, game) {
     };
     const record = { schemaVersion: 1, builtAt: new Date().toISOString(), builtWith };
     fs.writeFileSync(path.join(outDir, '.last-build.json'), JSON.stringify(record));
+    /* the pictures a build would have made that are not committed: the made-up close rooms (MAP-620) */
+    writeDemoCloseUps(game, path.join(outDir, 'maps'));
 }

@@ -44,7 +44,8 @@ export function RenderedCells({
     view,
     cellView,
     pictureOnly = false,
-    fit = 'none',
+    frame,
+    covered,
 }: {
     url: string;
     plan: ParsedVectorFloorplan;
@@ -52,20 +53,28 @@ export function RenderedCells({
     cellView: CellView;
     /** only the cut picture: the zoom's stand-in (MAP-564) draws no fog or shapes of its own */
     pictureOnly?: boolean;
-    /** how the drawing sits in its box: stretched to it (the Map's), or covering it and cropped
-     * (a square card's whole picture of a floor that isn't square) */
-    fit?: 'none' | 'xMidYMid slice';
+    /** the part of the drawing to fit in the box, whole; none: all of it, stretched to the box
+     * (the Map's) */
+    frame?: { x: number; y: number; w: number; h: number } | undefined;
+    /** cells whose close picture has faded in over this one: their flat drawing is cut away (MAP-614) */
+    covered?: ReadonlySet<string>;
 }) {
     const clipId = `map-cells-${useId().replace(/:/g, '')}`;
     const cut = cutShapes(plan, view.layer);
-    const shown = shownClipShapes(plan, view.layer, cellView);
+    const shown = shownClipShapes(plan, view.layer, cellView).filter(
+        s => !(covered && s.cell !== undefined && covered.has(s.cell)),
+    );
     const untagged = pictureOnly ? [] : plan.shapes.filter(s => s.cell === undefined);
     const fog = pictureOnly ? [] : cut.filter(s => cellView(s.cell) === 'masked');
     return (
         <svg
             className="map-vector-svg map-rendered-cells"
-            viewBox={`0 0 ${view.vbW} ${view.vbH}`}
-            preserveAspectRatio={fit}
+            viewBox={
+                frame
+                    ? `${frame.x} ${frame.y} ${frame.w} ${frame.h}`
+                    : `0 0 ${view.vbW} ${view.vbH}`
+            }
+            preserveAspectRatio={frame ? 'xMidYMid meet' : 'none'}
         >
             {untagged.map((s, idx) => (
                 <VectorShapeEl key={`u${idx}`} shape={s} unexplored={false} />

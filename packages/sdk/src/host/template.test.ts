@@ -205,6 +205,95 @@ describe('the plugin template', { timeout: 30_000 }, () => {
         expect(fs.existsSync(outDir)).toBe(false);
     });
 
+    /* a game is written before the plugin lists it, and a check on the listed ones alone passed two
+     * whose code the sandbox refuses (2026-12-30) */
+    describe('a game folder the plugin does not list yet', () => {
+        const buildWith = async (files: Record<string, string>, live?: string) => {
+            const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'p');
+            const opts = { name: 'P', sdkApi: SDK_API, sdkVersion: '1.0.0', coreVersion: '2.3.0' };
+            initPlugin({ ...opts, dir, id: 'p' });
+            const srcDir = path.join(dir, 'plugin');
+            for (const [file, text] of Object.entries(files)) {
+                fs.mkdirSync(path.dirname(path.join(srcDir, file)), { recursive: true });
+                fs.writeFileSync(path.join(srcDir, file), text);
+            }
+            if (live !== undefined) fs.appendFileSync(path.join(srcDir, 'live.ts'), live);
+            const outDir = path.join(dir, 'dist/p');
+            await buildPlugin({ srcDir, outDir, testedWith: [], alias });
+            return outDir;
+        };
+        const SPREAD = 'export const widest = (xs: number[]) => Math.max(...xs);\n';
+
+        it.each([
+            [
+                'a spread in what its pack exports',
+                { 'next-game/pack.ts': SPREAD },
+                'next-game/pack.ts:1: a spread argument',
+            ],
+            [
+                'a spread in a module its source imports',
+                {
+                    'next-game/source.ts':
+                        "import { widest } from './widest.js';\nexport const source = { poll: () => widest([1]) };\n",
+                    'next-game/widest.ts': SPREAD,
+                },
+                'next-game/widest.ts:1: a spread argument',
+            ],
+            [
+                'a type assertion in its asset code',
+                { 'next-game/assets.ts': 'export const size = (x: unknown) => x as number;\n' },
+                'next-game/assets.ts:1: ',
+            ],
+            [
+                'a Node API in its extractor',
+                {
+                    'next-game/extractor.ts':
+                        "import fs from 'node:fs';\nexport const read = fs.readFileSync;\n",
+                },
+                'node:fs',
+            ],
+        ])(
+            'TEMPLATE-19: refuses to build with %s, and names the game',
+            async (_, files, problem) => {
+                const built = buildWith(files);
+                await expect(built).rejects.toThrow(
+                    "the sandbox would refuse a game the plugin doesn't list yet:\nnext-game: ",
+                );
+                await expect(built).rejects.toThrow(problem);
+            },
+        );
+
+        it('TEMPLATE-19: tells every such game in one go', async () => {
+            const built = buildWith({ 'one-game/pack.ts': SPREAD, 'other-game/pack.ts': SPREAD });
+            await expect(built).rejects.toThrow(
+                /one-game\/pack\.ts:1: [^]*other-game\/pack\.ts:1: /,
+            );
+        });
+
+        it('TEMPLATE-19: puts nothing of a good one in the build, and leaves its tests alone', async () => {
+            const good = await buildWith({
+                'next-game/pack.ts': "export const pack = 'only the next game says this';\n",
+                'next-game/pack.test.ts': SPREAD,
+                'next-game/made.fixtures.ts':
+                    "import fs from 'node:fs';\nexport const made = fs;\n",
+            });
+            const bare = await buildWith({});
+            expect(fs.readdirSync(good)).toEqual(fs.readdirSync(bare));
+            for (const file of ['live.js', 'assets.js', 'THIRD_PARTY_LICENSES.txt'])
+                expect(fs.readFileSync(path.join(good, file), 'utf8')).toBe(
+                    fs.readFileSync(path.join(bare, file), 'utf8'),
+                );
+        });
+
+        it('TEMPLATE-19: is told once, as a listed one, when live.ts imports it', async () => {
+            const live =
+                "\nimport { widest } from './next-game/pack.js';\nexport const most = widest;\nObject.assign(globalThis, { widest });\n";
+            await expect(buildWith({ 'next-game/pack.ts': SPREAD }, live)).rejects.toThrow(
+                /^plugin code calls with an unbounded argument count:\n {2}plugin\/next-game\/pack\.ts:1: [^\n]*$/,
+            );
+        });
+    });
+
     it.each(['build-mabel-plugin', 'verify-mabel-plugin'])(
         'gives every new plugin repo the agent skill %s',
         name => {

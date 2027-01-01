@@ -255,8 +255,9 @@ slow, move the loop into a WebAssembly module the plugin bundles:
   ...numbers)`, `write(ptr, bytes)`, `read(ptr, length)` (at most 64 MB, 16 MB in live code) and
   `memoryBytes()`. Only numbers cross
   (i32/f32/f64 arguments; an i64 result comes back as a number). Each call costs about 0.5 ms (a
-  watchdog guards it), so call once per buffer or per asset, never per pixel. Big inputs: let
-  the module read them with `input_read` instead of `write`-ing them through the interpreter.
+  watchdog guards it), so call once per buffer or per asset, never per pixel: thousands of small calls were 2.5 times slower than
+  no module at all. Big inputs: let the module read them with `input_read` instead of `write`-ing them through the interpreter, and keep in
+  it what several rooms share: copying textures out and in again cost more than the work on them (Metroid Prime 2, 70 s to 21, 2026-12-30).
 - **Budget:** a call shares the guest call's time budget; a module still running at the deadline
   is stopped mid-loop and the sandbox switches off (the asset fails, the next gets a fresh one).
 - **Licence:** the module's source is code like any other: port only MIT/BSD/CC0 code into it
@@ -409,11 +410,21 @@ bundles; a package without a licence file fails the build) and copies the repo's
   unoffered for a release, blamed on underscores in its ids, which were valid (2026-12-05).
 - **Each part of a build gets its own list of files,** so a cache keyed on that list reads everything again
   and runs into the read limit. Key it on names and sizes (Hollow Knight, 2026-12-29).
-- **Time one stage in the sandbox early:** native timings hid a tenfold slowdown. Map keys above
-  31 bits, and unpacking arrays in inner loops, are slow there (mabelguide-perfectdark,
-  2026-12-23). A timed log piped through `sed` needs `sed -u`, or its lines come late with wrong times.
-- **Check which ROM or region the player's PC has against what the asset step accepts.** Perfect
-  Dark 0.5.9 took only the US ROM, and the PC has the European one (2026-12-23).
+- **Time one stage in the sandbox in the first hour,** then build the whole game once as the daemon does, before the rest is written: what took 2 to 5 s in
+  Node took about 130 s there (Resident Evil 4), and one middling place timed well while the two largest ran past the ten minutes a part may
+  take (Super Mario Sunshine). A build ends 0 with places failed, so read its "failed" count (2026-12-30).
+  - **After that, compare whole games' builds in Node, file by file with the last one** (a hash of every output), and a few parts in the sandbox: a
+    room took under a second in Node and 27 s there (Paper Mario, 2026-12-31). Time the whole build with four builders, as the daemon runs it:
+    one builder's time divided by four is not it.
+  - Judge a cure in the sandbox only, old code and new side by side and by processor time: on a loaded laptop one room took from 6 to 30 s, and a
+    cure that helped in Node did nothing there. Profile first: the part blamed was a sixth of it.
+  - Slow there: map keys above 31 bits, unpacking arrays in inner loops, a function call or a queue entry per byte or pixel. A timed log piped
+    through `sed` needs `sed -u`, or its lines come late with wrong times.
+  - Before a long build waits for its turn, start it once on a disc that isn't there: a core too old for the plugin, or no `node` on the path, cost 44 minutes in
+    the queue (Final Fantasy VIII, 2026-12-31).
+- **A game's disc must be copied where the player keeps their discs before its maps can build,** every disc of a set, as a file and not a symbolic link,
+  which `extract-assets` doesn't follow. Do it before anyone is asked to look, and check that it is the region and dump the asset step accepts: Perfect
+  Dark 0.5.9 took only the US ROM, and the PC has the European one (2026-12-31).
 - **Count the reads of each file before the first real sandbox run,** where every read costs far more than in Node. Log the
   byte ranges read from a big disc once, and replay them locally (72 MB of
   7.8 GB, 2026-12-23). `extract-assets` saying "No plugin builds assets" can be the sandbox's time
@@ -425,7 +436,9 @@ bundles; a package without a licence file fails the build) and copies the repo's
   Settle it by proof: build the maps with the released plugin and with yours and compare every file by hash
   (2026-12-26).
 - **A number at the top of its field (32767) is the game's own mark, not an amount.** List every value at the
-  limit and say in words what it means: an enemy's card read "HP 32767" for "can't be killed" (2026-12-27).
+  limit and say in words what it means: an enemy's card read "HP 32767" for "can't be killed" (2026-12-27). The program may also swap a
+  number as it reads it: Pikmin 2's heaviest treasure is 128 in the list and 1,000 in play, and tests that ask the disc agree with the disc. Search the
+  code for each use of a field before showing it, and look twice at a list's largest and smallest (2026-12-31).
 - **A picture cut to "all that isn't background" is as large as its farthest stray dot.** One pixel drew an enemy
   2.7 times too small, and 23 of Castlevania's 146 had such a dot, a thrown thing or a glow. Measure each picture's
   parts (size, gap to the body), then look at all of them: each finds what the other misses (2026-12-27).
@@ -434,5 +447,8 @@ bundles; a package without a licence file fails the build) and copies the repo's
 - **Look at every icon the build makes, on one sheet, beside its name.** Chrono Trigger's "star", "katana" and "item"
   icons were a "#", a ")" and a "x" of the menu's font: the cells were guessed, and the tests checked only that
   each had pixels (mabelguide-ps1, 2026-12-29).
+- **Before saying a game has no picture of its things, look at its figures in the world too,** not only at its menus. EarthBound's record of a thing
+  has no picture field and its menus are words, yet four things are drawn as figures that stand about, and "no picture of any" was nearly written
+  down as a fact (2027-01-01).
 - **Cut a thing's picture out of the game's screen:** its frame and plain background make a frame in a frame in the Inventory. Test that nearly all
   of the edge is clear for every picture: one of 96 had its frame a dot further in (Resident Evil 2, 2026-12-29).

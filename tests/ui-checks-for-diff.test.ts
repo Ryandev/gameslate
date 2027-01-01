@@ -154,13 +154,16 @@ describe('the CI step (DEMO-66, DEMO-67, DEMO-68)', () => {
         };
         expect(opensWebkit('ui-check-a.mjs', fake(web))).toBe(true);
         expect(opensWebkit('ui-check-b.mjs', fake(web))).toBe(false);
-        /* and of the repo's own, every one that launches it by the shared launcher, no other */
+        /* and of the repo's own, every one that launches it by the shared launcher, itself or
+         * through ui-check-scene.mjs's inEachEngine, no other */
         const disk = {
             exists: (p: string) =>
                 fs.existsSync(path.join(root, p)) && fs.statSync(path.join(root, p)).isFile(),
             read: (p: string) => fs.readFileSync(path.join(root, p), 'utf8'),
         };
-        const launching = STANDALONE_CHECKS.filter(c => /\bwebkit\b/.test(disk.read(`tools/${c}`)));
+        const launching = STANDALONE_CHECKS.filter(c =>
+            /\b(?:webkit|inEachEngine)\b/.test(disk.read(`tools/${c}`)),
+        );
         expect(launching.length).toBeGreaterThan(0);
         expect(STANDALONE_CHECKS.filter(c => opensWebkit(c, disk))).toEqual(launching);
     });

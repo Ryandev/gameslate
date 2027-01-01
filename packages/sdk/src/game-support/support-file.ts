@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { type GameSupport } from './game-support.js';
 import { FEATURE_LIST, featureEntries, type FeatureValue } from './support-features.js';
 import {
+    FeatureListSchema,
     featureProblems,
     FeaturesSchema,
     withAppGiven,
@@ -9,7 +10,13 @@ import {
 } from './support-features-schema.js';
 import { flagsFromStates, statesFromFlags } from './support-legacy.js';
 import { supportFacts, SupportVerificationSchema } from './support-shape.js';
-import { NAME_MAX_CHARS, playerText, REASON_MAX_CHARS, textField } from './support-text.js';
+import {
+    isRealDay,
+    NAME_MAX_CHARS,
+    playerText,
+    REASON_MAX_CHARS,
+    textField,
+} from './support-text.js';
 
 export { FeatureSchema, MIN_REASON_WORDS, type Feature } from './support-features-schema.js';
 
@@ -21,15 +28,7 @@ export { FeatureSchema, MIN_REASON_WORDS, type Feature } from './support-feature
  * `checkSupportAgainstCode` reads (support-legacy.ts).
  */
 
-/* a day that exists: 2026-02-30 is refused, not rolled over to March */
-const realDay = (text: string): boolean => {
-    const day = new Date(`${text}T00:00:00Z`);
-    return (
-        /^\d{4}-\d{2}-\d{2}$/.test(text) &&
-        !Number.isNaN(day.getTime()) &&
-        day.toISOString().startsWith(text)
-    );
-};
+const realDay = isRealDay;
 
 /** Mabel had no player before this day, so no playthrough is dated earlier. */
 export const FIRST_PLAYTHROUGH_DAY = '2020-01-01';
@@ -193,7 +192,9 @@ const record = () => {
             /** what to call the game on a page (Ship of Harkinian, not Ocarina of Time) */
             displayName: textField(NAME_MAX_CHARS).optional(),
             links: z.array(SupportLinkSchema).default([]),
-            /** every feature of the list, by id (support-features.ts) */
+            /** 2: `features` answers every id of the full list (SUPPORT-45) */
+            featureList: FeatureListSchema.optional(),
+            /** every feature of the list, by id (support-features.ts, full-list/) */
             features: FeaturesSchema,
             tested: TestedSchema.optional(),
             pictures: PicturesSchema.default([]),
@@ -207,7 +208,8 @@ const record = () => {
 
 export const SupportFileSchema = record()
     .superRefine((file, ctx) => {
-        for (const [path, message] of featureProblems(file.features, file.notInGameReasons)) {
+        const { features, notInGameReasons, featureList } = file;
+        for (const [path, message] of featureProblems(features, notInGameReasons, featureList)) {
             ctx.addIssue({ code: z.ZodIssueCode.custom, path, message });
         }
     })

@@ -18,11 +18,15 @@ import {
     startTesterUpdates,
     ZIP_FETCH_TIMEOUT_MS,
 } from './tester-updater.js';
+import { BUILT_IN_STATEMENT_FLOOR } from './statement-floor.js';
+import { updateStatementRecord } from './statement-record.js';
 import { UpdateRoutes } from './update-routes.js';
 import { FIRST_STATE, writeUpdateState } from './update-state.js';
 import { FIRST_CHECK_AFTER_MS } from './updater.js';
 
 let tmp = '';
+/* the record the list and the updater share, in the install folder beside update/ */
+const recordOf = () => updateStatementRecord(tmp, path.join(tmp, 'update'));
 beforeEach(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-tester-updater-'));
     fs.mkdirSync(path.join(tmp, 'app'), { recursive: true });
@@ -48,20 +52,23 @@ describe('startTesterUpdates', () => {
         const daemon = fakeDaemon();
         expect(
             startTesterUpdates(
-                { appDir: undefined, installed: '2.3.0' },
+                { appDir: undefined, installed: '2.3.0', record: recordOf() },
                 daemon,
                 fetchFor,
                 shutdown,
             ),
         ).toEqual([]);
-        expect(daemon.updates.view()).toEqual({ updater: false });
+        expect(daemon.updates.view()).toEqual({
+            updater: false,
+            plugins: { on: true, lastCheckAt: null, lastSuccessAt: null, failure: null },
+        });
         expect(timeouts).toEqual([]);
     });
 
     it('UPDATES-08: the tester build’s updater gets the routes, a short timeout for the signed files and a long one for the zip', () => {
         const daemon = fakeDaemon();
         const timers = startTesterUpdates(
-            { appDir: tmp, installed: '2.3.0' },
+            { appDir: tmp, installed: '2.3.0', record: recordOf() },
             daemon,
             fetchFor,
             shutdown,
@@ -76,14 +83,19 @@ describe('startTesterUpdates', () => {
     it('UPDATES-08: a folder that isn’t absolute, or a build with no release version, fails loud', () => {
         expect(() =>
             startTesterUpdates(
-                { appDir: '', installed: '2.3.0' },
+                { appDir: '', installed: '2.3.0', record: recordOf() },
                 fakeDaemon(),
                 fetchFor,
                 shutdown,
             ),
         ).toThrow(/MABEL_APP_DIR must be/);
         expect(() =>
-            startTesterUpdates({ appDir: tmp, installed: 'dev' }, fakeDaemon(), fetchFor, shutdown),
+            startTesterUpdates(
+                { appDir: tmp, installed: 'dev', record: recordOf() },
+                fakeDaemon(),
+                fetchFor,
+                shutdown,
+            ),
         ).toThrow(/needs a release version, not "dev"/);
     });
 });
@@ -98,7 +110,7 @@ describe('startTesterUpdates, wired to the daemon and the launcher', () => {
         const key = newKey();
         const routes = new Map<string, FakeRoute>();
         const release = testerRelease('2.4.0');
-        const statement = statementFile(1, key.publicKey);
+        const statement = statementFile(BUILT_IN_STATEMENT_FLOOR.serial + 1, key.publicKey);
         publishRelease(routes, release, {
             statement,
             statementSig: signed('statement', statement, root),
@@ -108,7 +120,7 @@ describe('startTesterUpdates, wired to the daemon and the launcher', () => {
         const daemon = fakeDaemon(game);
         const codes: number[] = [];
         const timers = startTesterUpdates(
-            { appDir: tmp, installed: '2.3.0', rootKey: root.publicKey },
+            { appDir: tmp, installed: '2.3.0', rootKey: root.publicKey, record: recordOf() },
             daemon,
             () => fakeFetch(routes).fetch,
             code => {
@@ -117,13 +129,46 @@ describe('startTesterUpdates, wired to the daemon and the launcher', () => {
             },
         );
         try {
-            expect(daemon.updates.view()).toMatchObject({ updater: true, installed: '2.3.0' });
+            expect(daemon.updates.view()).toMatchObject({
+                updater: true,
+                installed: '2.3.0',
+            });
             await vi.advanceTimersByTimeAsync(FIRST_CHECK_AFTER_MS + 60 * 1000);
             expect(daemon.updates.view()).toMatchObject({ status: { kind: 'ready' } });
             expect(codes).toEqual([]);
             game.id = null;
             await vi.advanceTimersByTimeAsync(2 * 60 * 1000);
             expect(codes).toEqual([RESTART_TO_UPDATE]);
+        } finally {
+            for (const t of timers) clearInterval(t);
+        }
+    });
+
+    it('UPDATES-35: the tester build’s updater refuses a statement below the floor built into it, on an install that has seen none', async () => {
+        vi.useFakeTimers({ now: Date.parse('2026-12-17T12:00:00Z') });
+        writeUpdateState(path.join(tmp, 'update'), { ...FIRST_STATE, on: true });
+        const root = newKey();
+        const key = newKey();
+        const routes = new Map<string, FakeRoute>();
+        const release = testerRelease('2.4.0');
+        const statement = statementFile(BUILT_IN_STATEMENT_FLOOR.serial - 1, key.publicKey);
+        publishRelease(routes, release, {
+            statement,
+            statementSig: signed('statement', statement, root),
+            manifestSig: signed('manifest', release.manifest, key),
+        });
+        const daemon = fakeDaemon();
+        const timers = startTesterUpdates(
+            { appDir: tmp, installed: '2.3.0', rootKey: root.publicKey, record: recordOf() },
+            daemon,
+            () => fakeFetch(routes).fetch,
+            () => Promise.resolve(),
+        );
+        try {
+            await vi.advanceTimersByTimeAsync(FIRST_CHECK_AFTER_MS + 60 * 1000);
+            expect(daemon.updates.view()).toMatchObject({
+                status: { kind: 'refused', reason: 'statement-older' },
+            });
         } finally {
             for (const t of timers) clearInterval(t);
         }
@@ -148,7 +193,7 @@ describe('startTesterUpdates, wired to the daemon and the launcher', () => {
             fs.writeFileSync(trial, '');
             const log = vi.spyOn(console, 'error').mockImplementation(() => {});
             const timers = startTesterUpdates(
-                { appDir: tmp, installed: '2.3.0' },
+                { appDir: tmp, installed: '2.3.0', record: recordOf() },
                 fakeDaemon({ id: null }, port),
                 () => fakeFetch(new Map()).fetch,
                 () => Promise.resolve(),

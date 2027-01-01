@@ -18,10 +18,10 @@ import type {
 import {
     evaluate,
     findMissionWhere,
-    getMissionReach,
     getMissionStatus,
     isMissionAvailable,
     isMissionSectionWithheld,
+    missionFacts,
     spoilerKey,
     type ConditionResult,
     type SpoilerView,
@@ -175,18 +175,9 @@ function missionView(
     scope: SpoilerScope,
 ): { view: SpoilerView; found: ConditionResult } {
     const { state, ctx } = props;
-    const reach = getMissionReach(m, state, ctx);
-    const found = reach === 'reached' ? 'met' : reach === 'ahead' ? 'unmet' : 'unknown';
-    const view = scope.view(
-        spoilerKey.mission(m.id),
-        {
-            found,
-            safe: m.revealWhen ? evaluate(m.revealWhen, state, ctx) : undefined,
-            kind: 'title',
-        },
-        [m.title],
-    );
-    return { view, found };
+    const facts = missionFacts(m, state, ctx);
+    const view = scope.view(spoilerKey.mission(m.id), facts, [m.title]);
+    return { view, found: facts.found };
 }
 
 /** Whether a mission's `when` reads unmet: it is not on the page at all, so nothing hints at it
@@ -321,7 +312,9 @@ export function MissionList(props: MissionListProps) {
     );
 }
 
-const TIMELINE_PILL: Record<TimelineView['entries'][number]['status'], string> = {
+type TimelineStatus = NonNullable<TimelineView['entries'][number]['status']>;
+
+const TIMELINE_PILL: Record<TimelineStatus, string> = {
     done: 'is-done-pill',
     /* can be replayed any time, so the open style, not missed's muted one (MISSIONS-31) */
     partial: 'is-soon-pill',
@@ -334,13 +327,29 @@ const TIMELINE_PILL: Record<TimelineView['entries'][number]['status'], string> =
 type TimelineEntry = TimelineView['entries'][number];
 
 /* the words the pill shows where the status isn't one itself */
-const TIMELINE_PILL_TEXT: Partial<Record<TimelineEntry['status'], string>> = {
+const TIMELINE_PILL_TEXT: Partial<Record<TimelineStatus, string>> = {
     partial: 'More to get',
 };
 
 /* MISSIONS-56: nothing is left to go to once an entry is done, nor until next time once missed */
 const openPins = (e: TimelineEntry) =>
     e.status === 'done' || e.status === 'missed' ? undefined : e.pins;
+
+/* MISSIONS-77: no status, no pill; with no question either there is nothing to draw, so no empty box */
+function TimelineEntryRight({ e, onAsk }: { e: TimelineEntry; onAsk: AskGuide }) {
+    const ask = e.status === 'done' ? undefined : e.ask;
+    if (!e.status && !ask) return null;
+    return (
+        <div className="goal-item-right">
+            {e.status && (
+                <span className={`bomber-badge ${TIMELINE_PILL[e.status]}`}>
+                    {TIMELINE_PILL_TEXT[e.status] ?? e.status}
+                </span>
+            )}
+            {ask && <AskGuideButton onAsk={() => onAsk(ask)} />}
+        </div>
+    );
+}
 
 /* MISSIONS-22: facts, then detail, across the row's width (MISSIONS-18); an entry without facts
  * keeps its detail under its time. MISSIONS-51: only an entry with a time has a picture. */
@@ -366,14 +375,7 @@ function TimelineEntryRow(
                 <span className="sq-fairy-reward">{e.when}</span>
                 {!hasFacts && detail}
             </div>
-            <div className="goal-item-right">
-                <span className={`bomber-badge ${TIMELINE_PILL[e.status]}`}>
-                    {TIMELINE_PILL_TEXT[e.status] ?? e.status}
-                </span>
-                {e.ask && e.status !== 'done' && (
-                    <AskGuideButton onAsk={() => onAsk(e.ask ?? e.title)} />
-                )}
-            </div>
+            <TimelineEntryRight e={e} onAsk={onAsk} />
             {hasFacts && (
                 <div className="goal-item-detail goal-facts">
                     <FactLines where={e.where} needsText={e.needsText} reward={e.reward} />
@@ -420,7 +422,7 @@ export function TimelineList({
     const aligned = rows.some(r => hasArt(r.art));
     return (
         <div className="goal-section">
-            <div className="sec-kicker">
+            <div className="sec-kicker timeline-kicker">
                 <span>{timeline.title}</span>
                 {timeline.subtitle && <span>{timeline.subtitle}</span>}
             </div>

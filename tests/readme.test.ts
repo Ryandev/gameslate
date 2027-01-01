@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/* The README for players (docs/specs/readme-players.md): its games paragraph, its picture, its credits. */
+/* The README (docs/specs/readme-players.md): short, with the rest on the site and in docs/. */
 const ROOT = path.resolve(import.meta.dirname, '..');
-const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+const read = (file: string) => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const readme = read('README.md');
 const lock: { plugins: Array<{ id: string }> } = JSON.parse(
     fs.readFileSync(path.join(ROOT, 'plugins.lock.json'), 'utf8'),
 );
@@ -19,43 +20,42 @@ const manifest = (id: string): Manifest => {
     return parsed;
 };
 
-const section = (heading: string): string => {
-    const from = readme.indexOf(`\n## ${heading}`);
+const section = (heading: string, text = readme): string => {
+    const from = text.indexOf(`\n## ${heading}`);
     expect(from).toBeGreaterThan(-1);
-    const next = readme.indexOf('\n## ', from + 1);
-    return readme.slice(from, next < 0 ? undefined : next);
+    const next = text.indexOf('\n## ', from + 1);
+    return text.slice(from, next < 0 ? undefined : next);
 };
 
 describe('the README', () => {
-    it('README-01: has its sections in the ticket order', () => {
+    it('README-01: has its sections in order, and stays short', () => {
         const at = [
             '# Mabel',
             '![',
-            '## Supported games and systems',
             '## Install',
-            '## Is it safe?',
-            '## Something wrong? Report a problem',
-            '## How AI is used here',
-            '## Credits',
-            '## Disclaimer',
+            '## Security',
+            '## Help, or join in',
+            "## How it's made",
+            '## Licence',
         ].map(h => readme.indexOf(h));
         expect(at.every(i => i >= 0)).toBe(true);
         expect([...at].sort((a, b) => a - b)).toEqual(at);
+        /* what grows here goes on the site or in docs/, and is linked */
+        expect(readme.split(/\s+/).length).toBeLessThan(550);
     });
 
-    it('README-02: has no games table and no plugin version, and links every pinned plugin repository by name', () => {
-        expect(readme).not.toContain('mabel:games-table');
+    it('README-02: has no games table and no plugin version, and sends a player to the site for the games', () => {
         expect(readme).not.toMatch(/^\| Game \|/m);
-        const lockFull: { plugins: Array<{ id: string; repo: string; version: string }> } =
-            JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins.lock.json'), 'utf8'));
-        const games = section('Supported games and systems');
-        for (const { id, repo, version } of lockFull.plugins) {
-            expect(games, `${repo} is linked`).toContain(
-                `[${repo.split('/')[1]}](https://github.com/${repo})`,
-            );
+        const pins: { plugins: Array<{ id: string; version: string }> } = JSON.parse(
+            read('plugins.lock.json'),
+        );
+        for (const { id, version } of pins.plugins) {
             expect(readme, `${id} ${version} is a churning number`).not.toContain(version);
         }
-        expect(readme).not.toMatch(/mabelguide-[a-z0-9]+\]\([^)]*\)\s+v?\d+\.\d+\.\d+/);
+        expect(readme).toContain(
+            '[Supported games](https://mabelguide.github.io/mabelguide/#games)',
+        );
+        expect(readme).toContain('[its own repository](https://github.com/mabelguide)');
     });
 
     it('README-02: every pinned plugin lists the games it supports in its manifest copy, so the plugin repository is where a player finds them', () => {
@@ -71,28 +71,38 @@ describe('the README', () => {
         expect(fs.existsSync(path.join(ROOT, 'tools/readme-games.mjs'))).toBe(false);
     });
 
-    it('README-03: the picture is an approved Freedoom screen', () => {
-        const picture = /!\[[^\]]*\]\((tests\/ui-baselines\/[^)]+)\)/.exec(readme)?.[1];
-        expect(picture).toBe('tests/ui-baselines/doom-map.png');
-        expect(fs.existsSync(path.join(ROOT, picture ?? ''))).toBe(true);
-        expect(readme).toContain('Freedoom');
+    it('README-03: its one picture is the site’s own, of Freedoom, and says so', () => {
+        const pictures = [...readme.matchAll(/!\[[^\]]*\]\((?!https:)([^)]+)\)/g)].map(m => m[1]);
+        expect(pictures).toEqual(['docs/pictures/devices.png']);
+        expect(fs.existsSync(path.join(ROOT, 'docs/pictures/devices.png'))).toBe(true);
+        expect(readme).toContain('_Pictures: Freedoom, a free game._');
     });
 
-    it('README-04: names Windows and Linux, and claims no one-step Linux install', () => {
+    it('README-04: names Windows and Linux, and gives the one-line Linux install with no word that it is unfinished', () => {
         const install = section('Install');
+        expect(readme).toContain('start each game through Mabel: [set `mabel run`');
+        expect(readme).toContain('Both must be on the same network');
+        expect(readme).toMatch(/Two things can leave your PC.*Chat.*problem report/);
         expect(install).toContain('Mabel-<version>-Setup.exe');
-        expect(install).toContain('**Linux.**');
-        expect(install).toMatch(/one-step installer is being\s+built \(#23\) and is not finished/);
-        expect(install).not.toMatch(/curl[^\n]*\| *sh/);
+        expect(install).toContain('**Linux:** one line installs it');
+        expect(install).toContain('docs/install-windows.md');
+        expect(install).toContain('docs/install-linux-manual.md');
+        expect(install).not.toMatch(/is not\s+finished|being\s+built/);
+        /* the line itself, naming a release's tag (the lead, #1120: a pointer to a site that denies it is no install) */
+        expect(install).toMatch(
+            /curl -fsSL [^\n]*\/v\d+\.\d+\.\d+\/deploy\/linux\/install\.sh \| sh/,
+        );
+        const manual = fs.readFileSync(path.join(ROOT, 'docs/install-linux-manual.md'), 'utf8');
+        expect(manual).not.toMatch(/is not\s+finished/);
     });
 
     it('README-05: every credited link is credited by a pinned plugin', () => {
         const credited = new Set(
             lock.plugins.flatMap(p => (manifest(p.id).credits ?? []).map(c => c.url ?? '')),
         );
-        const links = [...section('Credits').matchAll(/\]\((https?:[^)]+)\)/g)].map(
-            m => m[1] ?? '',
-        );
+        const links = [
+            ...section('Credits', read('docs/credits.md')).matchAll(/\]\((https?:[^)]+)\)/g),
+        ].map(m => m[1] ?? '');
         const own = new Set(['https://tasvideos.org/', 'https://retroachievements.org/']);
         expect(links.length).toBeGreaterThan(20);
         expect(
@@ -107,14 +117,19 @@ describe('the README', () => {
     });
 
     it('README-06: holds the AI statement and the disclaimer, and a link, not an address, for rights holders', () => {
-        const ai = section('How AI is used here');
+        const ai = section('How AI is used here', read('docs/how-ai-is-used.md'));
         expect(ai).toMatch(/responsible for what ships/);
         expect(ai).toMatch(/Co-Authored-By: Claude/);
-        const disclaimer = section('Disclaimer');
+        const disclaimer = section('Disclaimer', read('docs/credits.md'));
         expect(disclaimer).toContain('not made, endorsed or sponsored by, or');
         expect(disclaimer).toContain('contains no games, ROMs, or artwork or audio');
         expect(disclaimer).toContain('https://github.com/mabelguide/mabelguide/issues/new');
-        expect(readme).not.toMatch(/[\w.+-]+@[\w-]+\.[a-z]{2,}/i);
+        for (const text of [readme, ai, disclaimer]) {
+            expect(text).not.toMatch(/[\w.+-]+@[\w-]+\.[a-z]{2,}/i);
+        }
+        expect(readme).toMatch(/Most of Mabel is written with AI/);
+        expect(readme).toContain('docs/how-ai-is-used.md');
+        expect(readme).toContain('docs/credits.md#disclaimer');
     });
 
     it('README-07: links a bug report form that asks the four things', () => {
@@ -129,17 +144,28 @@ describe('the README', () => {
     });
 
     it('README-08: links where the developer detail moved', () => {
-        for (const doc of ['development.md', 'install-linux-manual.md', 'safety.md']) {
+        for (const doc of [
+            'development.md',
+            'install-linux-manual.md',
+            'install-windows.md',
+            'safety.md',
+            'how-ai-is-used.md',
+            'credits.md',
+        ]) {
             expect(fs.existsSync(path.join(ROOT, 'docs', doc))).toBe(true);
             expect(readme).toContain(`docs/${doc}`);
         }
     });
 
-    it('README-08: every relative link in the README and docs/safety.md names a file that exists', () => {
-        for (const [file, text] of [
-            ['README.md', readme],
-            ['docs/safety.md', fs.readFileSync(path.join(ROOT, 'docs/safety.md'), 'utf8')],
+    it('README-08: every relative link in the README and the pages it sends to names a file that exists', () => {
+        for (const file of [
+            'README.md',
+            'docs/safety.md',
+            'docs/install-windows.md',
+            'docs/how-ai-is-used.md',
+            'docs/credits.md',
         ]) {
+            const text = read(file);
             const base = path.dirname(path.join(ROOT, file));
             const targets = [...text.matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)/g)]
                 .map(m => m[1])

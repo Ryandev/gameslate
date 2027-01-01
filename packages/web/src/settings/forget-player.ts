@@ -1,3 +1,5 @@
+import { CHAT_DRAFT_KEY } from '../chat/draftKept.js';
+import { GUIDE_TO_SHOW_KEY } from '../guides/guideToShow.js';
 import { forgetKeptPacks } from '../hooks/usePackData.js';
 import { AI_USAGE_KEY } from '../ai/llm-usage.js';
 import { VIEWED_AREA_KEY } from '../hooks/viewedAreaSaved.js';
@@ -42,6 +44,7 @@ export const DEVICE_KEYS: readonly string[] = [
     STORAGE_KEYS.missionsOptions,
     STORAGE_KEYS.chatOptions,
     STORAGE_KEYS.stayAwake,
+    STORAGE_KEYS.hiddenTabs,
     AI_USAGE_KEY,
     'mabel.hostnameAsked',
     'mabel.refOpen',
@@ -70,6 +73,8 @@ export function forgetPlayer(
     }
     for (const key of keys) local.removeItem(key);
     session.removeItem(VIEWED_AREA_KEY);
+    session.removeItem(GUIDE_TO_SHOW_KEY);
+    session.removeItem(CHAT_DRAFT_KEY);
     forgetKeptPacks();
     forgetKeptMeshes();
 }

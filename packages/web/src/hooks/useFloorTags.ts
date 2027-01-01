@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { cellViewFor, guardNotNull, layerHoldsCellsBack, type MapLayer } from '@mabelguide/sdk';
-import { directionByHeights, floorExitsToMark, type ToScreen } from '../nav/floorExits.js';
+import { pinnedWays } from '../map/pinnedWays.js';
+import {
+    directionByHeights,
+    floorExitsToMark,
+    type PinnedWay,
+    type ToScreen,
+} from '../nav/floorExits.js';
 import { pairedEnd, type Way } from '../nav/floorPair.js';
 import type { RoutePoint } from '../nav/navMap.js';
 import { floorTransitionIn } from '../map/floorTransition.js';
@@ -31,6 +37,19 @@ function useLitEnd(shown: string) {
     return [lit, setLit] as const;
 }
 
+/** Where a way is on the screen at this zoom: tags that would overlap there are one (MAP-313); a
+ * viewport not yet measured counts a viewBox unit as a pixel. */
+function useToScreen(v: ReturnType<typeof useMapView>): ToScreen {
+    const zoom = v.hudState.zoomPct / 100;
+    const [vbW, vpW] = [v.view3d.vbW, v.camera.geomRef.current.vpW];
+    const pxPerUnit = ((vpW > 0 ? vpW : vbW) * zoom) / vbW;
+    return ([x, y, z]) => {
+        const uv = findProjectWorldToMap3D(v.view3d, { x, y, z, headingDeg: 0 });
+        /* behind the camera a way isn't drawn (MAP-549), so it is nowhere near another: far off */
+        return uv ? [uv.u * pxPerUnit, uv.v * pxPerUnit] : [Infinity, Infinity];
+    };
+}
+
 /**
  * The tags that lead to another floor: the ways off the shown floor, as the level lets the player
  * see them and the switch allows (MAP-312 to MAP-314, MAP-316), and what tapping any tag does:
@@ -38,12 +57,18 @@ function useLitEnd(shown: string) {
  * comes out (MAP-315).
  */
 export function useFloorTags(
-    p: Pick<MapPanelProps, 'gameState' | 'mapConfig' | 'mapOptions' | 'placeViewBox' | 'viewing'>,
+    p: Pick<
+        MapPanelProps,
+        'gameState' | 'mapConfig' | 'mapOptions' | 'placeViewBox' | 'viewing' | 'locationId'
+    >,
     {
         layer,
         routing,
         v,
+        pins,
     }: {
+        /** the pins drawn on the shown floor: one that marks a way has no tag of its own (MAP-643) */
+        pins: Parameters<typeof pinnedWays>[0];
         layer: ReturnType<typeof useMapLayer>;
         routing: ReturnType<typeof useMapRouting>;
         v: ReturnType<typeof useMapView>;
@@ -54,18 +79,9 @@ export function useFloorTags(
     /* MAP-350, MAP-370: a link that names no map cell is held back where the shown floor holds
      * rooms back at "Only what I've found"; one that names its cell follows that cell alone */
     const cellsHeld = scope.level === 'found' && layerHoldsCellsBack(activeLayer, scope.level);
-    /* where a way is on the screen at this zoom: tags that would overlap there are one (MAP-313);
-     * a viewport not yet measured counts a viewBox unit as a pixel */
-    const zoom = v.hudState.zoomPct / 100;
-    const [vbW, vpW] = [v.view3d.vbW, v.camera.geomRef.current.vpW];
-    const pxPerUnit = ((vpW > 0 ? vpW : vbW) * zoom) / vbW;
-    const toScreen: ToScreen = ([x, y, z]) => {
-        const uv = findProjectWorldToMap3D(v.view3d, { x, y, z, headingDeg: 0 });
-        /* behind the camera a way isn't drawn (MAP-549), so it is nowhere near another: far off */
-        return uv ? [uv.u * pxPerUnit, uv.v * pxPerUnit] : [Infinity, Infinity];
-    };
+    const toScreen = useToScreen(v);
     /* the ways off a floor the level lets the player see (the shown floor's, or the one tapped) */
-    const exitsOn = (on: MapLayer, held: boolean) =>
+    const exitsOn = (on: MapLayer, held: boolean, marked: readonly PinnedWay[] = []) =>
         p.mapOptions.showFloorExits === false
             ? []
             : floorExitsToMark({
@@ -78,8 +94,9 @@ export function useFloorTags(
                   routeChanges: routing.floorChanges,
                   cellView: cellViewFor(on, p.gameState, scope.level),
                   cellsHeld: held,
+                  pinned: marked,
               });
-    const exits = exitsOn(activeLayer, cellsHeld);
+    const exits = exitsOn(activeLayer, cellsHeld, pinnedWays(pins, p.locationId));
     /* MAP-450: the way you came through lights up on the floor it leads to, for a moment */
     const [lit, setLit] = useLitEnd(activeLayer.id);
     const waysBackOn = (target: MapLayer): Way[] => [

@@ -1,5 +1,6 @@
 import { useId, useMemo, useRef } from 'react';
 import { layerViewBox } from '@mabelguide/sdk';
+import { useArrivalFloor } from './arrivalFloor.js';
 import { useOwnFloor } from '../hooks/useSharedFloorFollow.js';
 import { withOwnPlaceOpening } from './openPlace.js';
 import { useFloorTags } from '../hooks/useFloorTags.js';
@@ -149,21 +150,18 @@ export function MapPanel(props: MapPanelProps) {
         activeLayer,
         setManualLayerId: layer.setManualLayerId,
         localAssetsRev,
-        localImageExt: p.localImageExt,
         stageElRef: el.stage,
         viewportElRef: el.viewport,
     });
     const { camera } = v;
+    const arrive = useArrivalFloor(props);
     const clearFloor = useOwnFloor({ layer, camera, follow: v.hudState.follow, showOwn });
-    const trail = p.activeTrail?.trail ?? null;
-    /* A new place resets the view. Keyed on the place, not the map config object: that object is
-     * also replaced when map data loads or refreshes in the same place, which must not close a
-     * note being written or reset the zoom. It must come before useFocusOnArrival: effects run in
-     * order, and a reset after the focus would undo a spotlight the panel opened with. (The
-     * reset only runs after render, when `pop` below exists.) */
+    /* A new place resets the view. Keyed on the place, not the map config object, which is also replaced
+     * when map data loads in the same place (that must not close a note being written or reset the
+     * zoom). It comes before useFocusOnArrival: effects run in order, and a reset after the focus would
+     * undo a spotlight the panel opened with. (It only runs after render, when `pop` below exists.) */
     useOnPlaceChange(`${p.gameId ?? ''}:${p.locationId}`, () => {
-        /* ITEMS-76: another place's map opens on the floor that holds the pin */
-        layer.setManualLayerId(p.viewing?.layerId ?? takeReturnLayer(p.followMemo));
+        layer.setManualLayerId(arrive(p.viewing?.layerId) ?? takeReturnLayer(p.followMemo));
         pop.closeAll();
         v.resetForNewPlace(p.viewing !== undefined);
         restoreFollow(p.followMemo, camera);
@@ -177,6 +175,7 @@ export function MapPanel(props: MapPanelProps) {
     const pop = useMapPopovers({
         ...p,
         view: v.view3d,
+        playerLayer,
         tilted: v.isTiltedOrRotated,
         viewBox: p.mapConfig.viewBox,
         viewportElRef: el.viewport,
@@ -186,20 +185,20 @@ export function MapPanel(props: MapPanelProps) {
     });
     useStageGestures(v, pop, el);
 
-    const routeDest = routeDestination(trail);
+    const routeDest = routeDestination(p.activeTrail?.trail ?? null);
     /* Tapping the banner centres the map on the destination; for a nudge, reopens its hint card. */
     const centerOnRouteDestination = () => {
         if (routeDest) {
             const at = waypointFocus(routeDest, p.mapConfig.layers, activeLayer, routing.nav);
             v.centerCameraOnWorld(at, BANNER_FOCUS_ZOOM);
-        } else if (trail?.nudgeOnly) {
+        } else if (p.activeTrail?.trail?.nudgeOnly) {
             pop.showSpotHint(p.getSpotHint(pins.destination()));
         }
     };
     const baseMap = useBaseMap(p, v, activeLayer, playerLayer);
     const parts = { p, activeLayer, playerLayer, v, pins, pop, el, baseMap };
     const zoomKeys = useZoomKeysA11y();
-    const floorTags = useFloorTags(p, { layer, routing, v });
+    const floorTags = useFloorTags(p, { layer, routing, v, pins });
 
     return (
         <div className="fm-map-panel">

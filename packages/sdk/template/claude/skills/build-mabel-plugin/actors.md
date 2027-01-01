@@ -17,9 +17,17 @@ Read before you read the game's actor list, or put enemies or people on a map or
   every row of the name agrees on, and never pick a row. Leave out a drop the game names nowhere
   (a heart, gold) and a `chance` the game works out at each kill from the player's luck: an
   invented one is worse than none (mabelguide-ps1 `enemies.ts`, SOTN-16).
+- **Search the cartridge for every write to the byte that says what a thing is**, and name what each write makes of it, before
+  the first list of kinds is written. Why: A Link to the Past's first list had four wrong names, found one review at a time.
+  A fight's own copy of that byte too: a number is a double nobody uses only once no fight, no call for help and no trick of an
+  enemy's leads to it. Why: most of EarthBound's bosses go over to a second number for more tricks, and left the Map mid-fight (2027-01-01).
+- **Say what an enemy's trick does from the routine it runs**, never from its neighbours in the list, and test that all which run one
+  routine are told alike. Why: a blow at everybody read "Auto Fight will do" (EarthBound, 2027-01-01).
 - **A built picture shows on a card only if the actor's note names it** (`picture`): the map finds the
-  token by itself, the card doesn't. Test the notes file the build makes: all 15 Zelda bosses had a
-  picture and no card showed one (mabelguide-shipofharkinian, 2026-12-26).
+  token by itself, the card doesn't. The note's key must be `actorLabelToSlug(<the pin's label>)`, underscores
+  and all: keyed with hyphens, 9 of Super Metroid's 11 boss pins found no note, and only the one-word names worked.
+  So test every boss pin the build makes: its label's slug is in the notes, and that note's `picture` was built.
+  Count pictures that way, never by files: all 15 Zelda bosses had one and no card showed it (2026-12-26, 2026-12-31).
 - **An actor's picture is its map token too:** the map draws a live dot or an actor pin as
   `actors/<actorLabelToSlug(label)>` when that `purpose: 'actor'` image is built, no contract
   needed. A bestiary that keys its pictures by entry (`enemy-list-001`) draws none on the map:
@@ -334,3 +342,42 @@ Read before you read the game's actor list, or put enemies or people on a map or
   (Blasphemous, 2026-12-27).
 - **"Drawn" doesn't mean "a person":** compare the marks with the screen in a room that has statues and doors, and on a
   black one while a room loads, not only in a town (mabelguide-ps1 CC-32, LOM-29, 2026-12-29).
+- **A thing in the game's list may not be drawn yet.** Look for how far off it is drawn: 0 is nobody the player sees. It hid 26 enemies that
+  rise only later, and the second half of a boss who hands the fight over at a hit. A boss's own state block in the decomp says who that is: one mark, one
+  pin where he is met, and beaten by the last one's mark (Spyro the Dragon, 2026-12-31).
+- **A live enemy and the pin of what he carries don't share a name:** side by side they read as two enemies, one of them beaten. Name the pin
+  for the treasure. Look at a new kind of pin at the zoom that shows names (Spyro the Dragon, 2026-12-31).
+- **"Hidden" has more than one form.** For each kind read the state it starts in and where the program clears the mark, not only where it sets it:
+  some wait in the ground with their gauge on, and one mark stays on after they come up (Pikmin 2, 2026-12-31).
+- **A kind's number doesn't say it is the enemy.** What it throws, a boss's images and one still under the sand can share it: a Medusa's
+  fire was marked "Zora 8/8". List every place the game's code makes a new one, by number, find the byte that tells them apart, and run each
+  thrower's own routine alone to see what comes out (A Link to the Past, 2027-01-01).
+- **Draw each kind, and wake it, in every place it lives.** A soldier's number is a pig's in the other world: one odd name in a picture was seven
+  enemies, and the health test had woken all those under a roof as in the first world (A Link to the Past, 2027-01-01).
+- **One that passes for a statue, a skull or a bush has no mark until it moves,** isn't met by being near, and isn't named in Ref by its room: a mark
+  tells which statue is the live one. Decided by the lead, 2027-01-01 (A Link to the Past).
+- **A list of enemies made from who stands there as a battle begins leaves out whoever comes later.** Read every place of each battle, filled or not,
+  each enemy's own orders for who it calls in, and who is fought for a bet: seven had no card and no mark, bosses among them. A test lists
+  everybody who can come and the few left out, each with why (Final Fantasy VI, 2027-01-01).
+- **An enemy in front of the player is a met one, and its card must agree.** A card without `seenWhen`, or whose mark the game sets later, says
+  "Where: ? Reveal" under the very enemy tapped. Where the game keeps a record of what opens its places, build `seenWhen` from that, and add
+  `{ at: <place> }` for each place it stands in; a test stands a new player in every scene of the disc and asks it of each enemy there
+  (Super Mario Sunshine, 2027-01-01).
+- **Trace a class to the list its parent registers in before claiming the game lists it.** A boss built as scenery was in none of the lists read, and
+  the made-up memory put him in one all the same. A sleeping double has a class of its own too: leave it out, or the boss is named an
+  episode early; and hide a sleeper by his place, not by his course's number, which his arena shares (Super Mario Sunshine, 2027-01-01).
+- **Who may be named, and when, holds for the live marks too.** A live mark's label is drawn at every spoiler level; only Ref's names wait. So the one
+  table or test that says who may be named when (steps, side quests, Ref) is also run over the labels of everybody the game places as a room loads,
+  those who wait for a scene included, and over whoever fights as he is talked to or as the player walks in: those are called by what they are.
+  The Map named the chainsaw man in Resident Evil 4 and a dojo's master in Super Mario RPG before the player met them (2027-01-01).
+- **One waiting enemy found means a test over all of them.** Where the disc lists who a room loads with and how each begins, a gated test asks that
+  each waits or has a name that being there tells, and names the rooms it can't judge. The chainsaw man was fixed alone, and the one in chains and
+  the sewer's insects had the same fault (Resident Evil 4, 2027-01-01).
+- **An enemy's picture is measured:** how much of its frame it fills, across, up and in all. A long beast was a speck: show a share of its length,
+  with the head in it (Resident Evil 4, 2027-01-01).
+- **An enemy with no picture stops the build, by name,** and is never passed over: fifteen pages of Metroid Prime and its sequel had none, and it was the
+  maintainer who found one, the Hive Mecha. What is scanned there has no shape of its own: draw the parts that stand for it (2027-01-01).
+- **A number that many unlike things share is a default, not a fact,** until something live has it: a health of 5 was only the editor's own
+  (Metroid Prime, 2027-01-01).
+- **A list of who fights at a touch is collected from the other side too:** everybody on the disc whose script starts a fight and isn't on it must
+  equal a short written list, each with why. The marks that were there all passed while twelve enemies were missing (Super Mario RPG, 2027-01-01).

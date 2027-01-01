@@ -6,6 +6,7 @@ import {
     floorExitLabel,
     directionByHeights,
     floorExitsToMark,
+    unpinned,
     mergeExits,
     unmarkedByRoute,
     type FloorExit,
@@ -420,5 +421,28 @@ describe("the tolerance is the Zelda games' own, 25 units (MAP-383)", () => {
         ['the same stair coming down keeps it too', 29, 0, 'up'],
     ])('%s', (_name, at, arrive, expected) => {
         expect(via2(at, arrive)).toBe(expected);
+    });
+});
+
+describe('MAP-643: a way a drawn pin marks has no tag of its own', () => {
+    const way = (to: string, cell?: string, x = 0): FloorExit =>
+        exit(x, { to, ...(cell && { cell }) });
+    it('leaves out a link naming the same floor and the same cell as the pin', () => {
+        expect(unpinned([way('f1', 'a1')], [{ floor: 'f1', cell: 'a1' }])).toEqual([]);
+    });
+    it('keeps it where the floor, or the cell, differs', () => {
+        expect(unpinned([way('f1', 'a1')], [{ floor: 'f3', cell: 'a1' }])).toHaveLength(1);
+        expect(unpinned([way('f1', 'a1')], [{ floor: 'f1', cell: 'b2' }])).toHaveLength(1);
+    });
+    it('keeps both where either names no cell: no guess by distance', () => {
+        expect(unpinned([way('f1')], [{ floor: 'f1', cell: 'a1' }])).toHaveLength(1);
+        expect(unpinned([way('f1', 'a1')], [{ floor: 'f1' }])).toHaveLength(1);
+        expect(unpinned([way('f1')], [{ floor: 'f1' }])).toHaveLength(1);
+    });
+    it('keeps the door beside a portal to the same floor: it leaves before the merge', () => {
+        const [door, portal] = [way('f1', 'a1', 0), way('f1', 'b2', 1)];
+        const left = unpinned([door, portal], [{ floor: 'f1', cell: 'b2' }]);
+        expect(left).toEqual([door]);
+        expect(mergeExits([door, portal], flat)).toHaveLength(1);
     });
 });

@@ -1,0 +1,862 @@
+{
+  "ship-of-harkinian": {
+    "credit": "The Legend of Zelda: Ocarina of Time © Nintendo, running in Ship of Harkinian",
+    "game": {
+      "file": "ship-of-harkinian-game.webp",
+      "sha256": "c4b0dbb7ecc989562d29e333a2f8914db447ae220bcfee13c4abf1bbdd1fc876",
+      "alt": "Link swings his sword at a Deku Baba inside the Deku Tree."
+    },
+    "map": {
+      "tablet": {
+        "file": "ship-of-harkinian-map-tablet.webp",
+        "sha256": "1d943ad9e025c16a19c9349c8039b34d336b618472a25843fa0085ca0aa91888",
+        "alt": "The Map of the Deku Tree’s ground floor: Link’s arrow, the enemies round him by name with their health, and the ways on."
+      },
+      "phone": {
+        "file": "ship-of-harkinian-map-phone.webp",
+        "sha256": "cc2762de7d228754dac0c6431363dbce350b081fa1304602c2d722eea9c0a4d0",
+        "alt": "The Map of the Deku Tree’s ground floor: Link’s arrow, the enemies round him by name with their health, and the ways on."
+      }
+    },
+    "items": {
+      "tablet": {
+        "file": "ship-of-harkinian-items-tablet.webp",
+        "sha256": "226a7fd664625921ba97731d6d8bfcb1d4c3a0390055a37dac8ed065c54bc8b0",
+        "alt": "Items: the Kokiri Sword and Deku Shield lit, and what is still to find in the dark."
+      },
+      "phone": {
+        "file": "ship-of-harkinian-items-phone.webp",
+        "sha256": "d51fa8c9782f36682572c3832a15b8248c384e5c1b5fdb0556e19bec6c71a387",
+        "alt": "Items: the Kokiri Sword and Deku Shield lit, and what is still to find in the dark."
+      }
+    },
+    "missions": {
+      "tablet": {
+        "file": "ship-of-harkinian-missions-tablet.webp",
+        "sha256": "3a6ab6b0e413ac7ef5e959fd1f3f7ea2bd42737b9643e9b883b1f5eb856d5411",
+        "alt": "Missions: next is to climb to the Fairy Slingshot, with how to get there."
+      },
+      "phone": {
+        "file": "ship-of-harkinian-missions-phone.webp",
+        "sha256": "640e29300b897b6886b646291495742b7707d643aa333235817f70b0e57c1e16",
+        "alt": "Missions: next is to climb to the Fairy Slingshot, with how to get there."
+      }
+    },
+    "manual": {
+      "tablet": {
+        "file": "ship-of-harkinian-manual-tablet.webp",
+        "sha256": "b77d0b5c45d8629ab696da6f6ad5907f5db5f85dd24ec625a66ab64a34981daa",
+        "alt": "The Manual, open on the Deku Baba: its picture, where it is found and how to beat it."
+      },
+      "phone": {
+        "file": "ship-of-harkinian-manual-phone.webp",
+        "sha256": "ca803e3008242fd6e59732366a6df593c7c5857839dd6bfa0c13faebc3920dcd",
+        "alt": "The Manual, open on the Deku Baba: its picture, where it is found and how to beat it."
+      }
+    }
+  },
+  "a-link-to-the-past": {
+    "credit": "The Legend of Zelda: A Link to the Past © Nintendo",
+    "game": {
+      "file": "a-link-to-the-past-game.webp",
+      "sha256": "00c283c946fd21cf6fcf8756083f21676957ac7838e903a68f01457d5675c12e",
+      "alt": "Link outside his house in the rain, on the night the story begins."
+    },
+    "map": {
+      "tablet": {
+        "file": "a-link-to-the-past-map-tablet.webp",
+        "sha256": "409f4602da0cda367384094fef2d879e121fb8110a760b3ad4cdf480b363d00e",
+        "alt": "The Map of the Light World: Link’s arrow outside his house, and heart pieces by name."
+      },
+      "phone": {
+        "file": "a-link-to-the-past-map-phone.webp",
+        "sha256": "e6aede71562f24b83560b3b4c0e9339dfda2db1b0ca4b2275762f077a99b86e9",
+        "alt": "The Map of the Light World: Link’s arrow outside his house, and heart pieces by name."
+      }
+    },
+    "items": {
+      "tablet": {
+        "file": "a-link-to-the-past-items-tablet.webp",
+        "sha256": "1f0fd01ee1911eea28469a01f6cf056275696de0bdad2657682d859900bdd9cf",
+        "alt": "Items: three hearts, the green clothes and the Lamp, with what is still to find in the dark."
+      },
+      "phone": {
+        "file": "a-link-to-the-past-items-phone.webp",
+        "sha256": "7400f5149f990d18e045b3b0ded290144c1071754a751cdceb53f97833b3f1d9",
+        "alt": "Items: three hearts, the green clothes and the Lamp, with what is still to find in the dark."
+      }
+    },
+    "missions": {
+      "tablet": {
+        "file": "a-link-to-the-past-missions-tablet.webp",
+        "sha256": "54312dce18475458c08e071ca946ed5955afa9a91a6c7f7448c99b6b96667bb6",
+        "alt": "Missions: next is to get into the castle unseen, with the way in."
+      },
+      "phone": {
+        "file": "a-link-to-the-past-missions-phone.webp",
+        "sha256": "fa0fbec5fe005bb52138e1bd77ca8e9c0aa2e72b6805215f0e19ebe9082b02ed",
+        "alt": "Missions: next is to get into the castle unseen, with the way in."
+      }
+    },
+    "manual": {
+      "tablet": {
+        "file": "a-link-to-the-past-manual-tablet.webp",
+        "sha256": "18757b0948b4bcb8891a2e2014cc7ca330308841527b9a01c44222907d820d01",
+        "alt": "The Manual, open on the Lamp: what it does and where it is."
+      },
+      "phone": {
+        "file": "a-link-to-the-past-manual-phone.webp",
+        "sha256": "2d46a17e51e7522bb56d1e32c5295d8c6a2e0bb035b3175d9805aaef25bf3c47",
+        "alt": "The Manual, open on the Lamp: what it does and where it is."
+      }
+    }
+  },
+  "final-fantasy-vii": {
+    "credit": "Final Fantasy VII © Square Enix",
+    "game": {
+      "file": "final-fantasy-vii-game.webp",
+      "sha256": "9ef77e34ef2aef96f943814478979876078ce63f6ceab34ab5ab4d1d8894f66d",
+      "alt": "Cloud in Wall Market, among the lit stalls."
+    },
+    "map": {
+      "tablet": {
+        "file": "final-fantasy-vii-map-tablet.webp",
+        "sha256": "c54c026eaecfbea9e0ede255203a4ed128024ab1efdc66e0c80e1528243c0470",
+        "alt": "The Map of Wall Market: Cloud’s arrow among the stalls, with each shop and way out by name."
+      },
+      "phone": {
+        "file": "final-fantasy-vii-map-phone.webp",
+        "sha256": "3c708d085d57783aca1a9e241b377d28c80b06d536b9702b19a7233cf492ee5a",
+        "alt": "The Map of Wall Market: Cloud’s arrow among the stalls, with each shop and way out by name."
+      }
+    },
+    "items": {
+      "tablet": {
+        "file": "final-fantasy-vii-items-tablet.webp",
+        "sha256": "f23721601d5eb9d1519c1c89ed493c869ee96f3bfcbcb742cc9a52d7c0cda224",
+        "alt": "Items: Cloud at level 10 with his health, limit and 2703 gil, Aeris beside him, and what they carry."
+      },
+      "phone": {
+        "file": "final-fantasy-vii-items-phone.webp",
+        "sha256": "fb91d38929ece2804cf2c5748004fde7406ec689dd60bda03d4670211e52b626",
+        "alt": "Items: Cloud at level 10 with his health, limit and 2703 gil, Aeris beside him, and what they carry."
+      }
+    },
+    "missions": {
+      "tablet": {
+        "file": "final-fantasy-vii-missions-tablet.webp",
+        "sha256": "7d40890e14191d5186f6433e337e5ecbc13a67eb1b9189eee6bfc9d2cadd4dae",
+        "alt": "Missions: next is to collect the finishing touches in Wall Market, with the chapter’s steps ticked off."
+      },
+      "phone": {
+        "file": "final-fantasy-vii-missions-phone.webp",
+        "sha256": "f209eba3179c6ad164a7daa360286c0f1058cdc641fc2993c233c5c446dd9ac3",
+        "alt": "Missions: next is to collect the finishing touches in Wall Market, with the chapter’s steps ticked off."
+      }
+    },
+    "manual": {
+      "tablet": {
+        "file": "final-fantasy-vii-manual-tablet.webp",
+        "sha256": "64fd7d51725f0939e56f215ca153d84c9c21ba5b2daf98ce5950b57abc288165",
+        "alt": "The Manual: how to play, the friends you can miss, and side quests."
+      },
+      "phone": {
+        "file": "final-fantasy-vii-manual-phone.webp",
+        "sha256": "6d126e8d78bef37b097a495250de8510a7274208ec02f7dc70d21751ef457604",
+        "alt": "The Manual: how to play, the friends you can miss, and side quests."
+      }
+    }
+  },
+  "super-mario-sunshine": {
+    "credit": "Super Mario Sunshine © Nintendo",
+    "game": {
+      "file": "super-mario-sunshine-game.webp",
+      "sha256": "d33e885bb79407f2c93b5f7a8c53796fc02b349cbee8fe6642ef90bac0885138",
+      "alt": "Mario arrives in Bianco Hills."
+    },
+    "map": {
+      "tablet": {
+        "file": "super-mario-sunshine-map-tablet.webp",
+        "sha256": "e17d8dcdc0e35aa750983024e87cb9a0d2f4e2ebdd3ce04d770f3ae9b50c0dc1",
+        "alt": "The Map of Bianco Hills in the game’s own colours: Mario’s arrow at the start of the path, and the village and its blue coins up the hill."
+      },
+      "phone": {
+        "file": "super-mario-sunshine-map-phone.webp",
+        "sha256": "69fc73db29795c02ee40a893778476e64f33d0b2bccb57493b29ef323f4116fa",
+        "alt": "The Map of Bianco Hills in the game’s own colours: Mario’s arrow at the start of the path, and the village and its blue coins up the hill."
+      }
+    },
+    "items": {
+      "tablet": {
+        "file": "super-mario-sunshine-items-tablet.webp",
+        "sha256": "5473f2120537a2d6d1bcc9d8f706d4a4ceb297d15cd7fe085107c6a3e817c859",
+        "alt": "Inventory: lives and coins, the Squirt and Hover Nozzles, the water left, and the Shine Sprites and Blue Coins found."
+      },
+      "phone": {
+        "file": "super-mario-sunshine-items-phone.webp",
+        "sha256": "b91626000d9293832499fb6ef21879c4aefcc2101ae2cf44fbaee6eee0bb73a1",
+        "alt": "Inventory: lives and coins, the Squirt and Hover Nozzles, the water left, and the Shine Sprites and Blue Coins found."
+      }
+    },
+    "missions": {
+      "tablet": {
+        "file": "super-mario-sunshine-missions-tablet.webp",
+        "sha256": "d21dadeeeb9bde4d6b5015d8990b9257072e2858fd6af3f75e22ed433d0ac3b1",
+        "alt": "Missions: the third episode of Bianco Hills is next, the way to it, and the episodes already done."
+      },
+      "phone": {
+        "file": "super-mario-sunshine-missions-phone.webp",
+        "sha256": "d39b2f0ce9e595ccdd059816cc38d5ebcd4a0830bcf8eeff407f505a7b835f81",
+        "alt": "Missions: the third episode of Bianco Hills is next, the way to it, and the episodes already done."
+      }
+    },
+    "manual": {
+      "tablet": {
+        "file": "super-mario-sunshine-manual-tablet.webp",
+        "sha256": "dcbc1dac094a9a671fc875b6f3aa86ed4f10acfb1d0327ea2a77669544cfc1cc",
+        "alt": "Ref, open at the Hover Nozzle: what it does, and where to get it. The nozzles not met yet are question marks."
+      },
+      "phone": {
+        "file": "super-mario-sunshine-manual-phone.webp",
+        "sha256": "b1885b30608b6afede11c579bff2ee9d9bd67c56f1f5bd6f1778fa6ef4f66f4c",
+        "alt": "Ref, open at the Hover Nozzle: what it does, and where to get it. The nozzles not met yet are question marks."
+      }
+    }
+  },
+  "final-fantasy-vi": {
+    "credit": "Final Fantasy VI © Square Enix",
+    "game": {
+      "file": "final-fantasy-vi-game.webp",
+      "sha256": "0d59d5bf02d6cc468d2f91bc02398923b11c9a6d19893588cb25f19136ff0f8c",
+      "alt": "A rider in a suit of Magitek armor among the steaming pipes of Narshe, at the start of the game."
+    },
+    "map": {
+      "tablet": {
+        "file": "final-fantasy-vi-map-tablet.webp",
+        "sha256": "054efac705daa6346cd45dfc404024c56893af2fcc509a796623311af621fa90",
+        "alt": "The Map of Narshe in the game’s own art, with an arrow where the party stands."
+      },
+      "phone": {
+        "file": "final-fantasy-vi-map-phone.webp",
+        "sha256": "156029812bcbb384420f81c40068ea9d7b17bcd398b1271acfb97c32111e3d23",
+        "alt": "The Map of Narshe in the game’s own art, with an arrow where the party stands."
+      }
+    },
+    "items": {
+      "tablet": {
+        "file": "final-fantasy-vi-items-tablet.webp",
+        "sha256": "9dd85e778e134e1d62b8e2f5eeaf6a34ee936b9f4cb771cc27fec23ea8cda2c2",
+        "alt": "Items: 3096 gil, the three in the party, and what each of them wears."
+      },
+      "phone": {
+        "file": "final-fantasy-vi-items-phone.webp",
+        "sha256": "595a8809742725e40d27538b23981460d2d33556032ad88aa38ec8998fc7c92c",
+        "alt": "Items: 3096 gil, the three in the party, and what each of them wears."
+      }
+    },
+    "missions": {
+      "tablet": {
+        "file": "final-fantasy-vi-missions-tablet.webp",
+        "sha256": "a4d86c208e156b7f5134dbf44d3df0b761675a6e12de7129d83f7848402e56a2",
+        "alt": "Missions: next is to walk through the town to the mine, with how to get there."
+      },
+      "phone": {
+        "file": "final-fantasy-vi-missions-phone.webp",
+        "sha256": "3a8c7b6192f63b43e0335fa40921aeaea99f49b6b309f4bdb2e62b8d29017b8f",
+        "alt": "Missions: next is to walk through the town to the mine, with how to get there."
+      }
+    },
+    "manual": {
+      "tablet": {
+        "file": "final-fantasy-vi-manual-tablet.webp",
+        "sha256": "eef2da0863c671f07c5e1533fd3287ece1aa4fcb6fdc6243136a25910c034b0e",
+        "alt": "The Manual: how to play, in short notes."
+      },
+      "phone": {
+        "file": "final-fantasy-vi-manual-phone.webp",
+        "sha256": "fcc8edced53f4666ca8c35bdadcbeb1989038b5a9f2fefde9eaa0b90c376a3c5",
+        "alt": "The Manual: how to play, in short notes."
+      }
+    }
+  },
+  "super-metroid": {
+    "credit": "Super Metroid © Nintendo",
+    "game": {
+      "file": "super-metroid-game.webp",
+      "sha256": "51700efe1885ed23d7f0f716732863a7d64ffaaeaf40d0a270f4c464772eae1c",
+      "alt": "Samus, rolled into a ball, under the vines of Brinstar."
+    },
+    "map": {
+      "tablet": {
+        "file": "super-metroid-map-tablet.webp",
+        "sha256": "afc8723a0bdb6be28d158e15a370af051b33331d844f9c14fbf0ee33bb8945e3",
+        "alt": "The Map of Brinstar: Samus’s arrow in the great tunnel, with the doors, missiles and save station round her by name."
+      },
+      "phone": {
+        "file": "super-metroid-map-phone.webp",
+        "sha256": "242b1bc912e29a090d9d3a3901a209334a574a684fade068a65ae3063966a943",
+        "alt": "The Map of Brinstar: Samus’s arrow in the great tunnel, with the doors, missiles and save station round her by name."
+      }
+    },
+    "items": {
+      "tablet": {
+        "file": "super-metroid-items-tablet.webp",
+        "sha256": "2f4946485c764e872d3ad2c7ec270cc6b912722d962f93e06dfb49043e1c7e88",
+        "alt": "Items: full energy, 15 missiles, the Morph Ball and the Charge Beam."
+      },
+      "phone": {
+        "file": "super-metroid-items-phone.webp",
+        "sha256": "64a6411658c6aca305be4a0611570dc8c50b30a2e5f84d03b6a6c3cf314d231a",
+        "alt": "Items: full energy, 15 missiles, the Morph Ball and the Charge Beam."
+      }
+    },
+    "missions": {
+      "tablet": {
+        "file": "super-metroid-missions-tablet.webp",
+        "sha256": "efbb3c79a8e5ad3976379db251069898a6ccee935a308c65a981c92fdddbe1d7",
+        "alt": "Missions: next is the Hi-Jump Boots, with how to reach them."
+      },
+      "phone": {
+        "file": "super-metroid-missions-phone.webp",
+        "sha256": "30593cb37f5f939ad887c8b928c7b51f0e4c135fb4cdf1fd62b9ebd720b3d052",
+        "alt": "Missions: next is the Hi-Jump Boots, with how to reach them."
+      }
+    },
+    "manual": {
+      "tablet": {
+        "file": "super-metroid-manual-tablet.webp",
+        "sha256": "91e97465c530fc7910f9dd6ebb1c511fbe98a2701e01c4eb83bc431bc01815d8",
+        "alt": "The Manual, open on the Morph Ball: what it does and where it is."
+      },
+      "phone": {
+        "file": "super-metroid-manual-phone.webp",
+        "sha256": "41eb50aa81ef91457e3659b169b66404a34b8317af0dd79012947350bf923858",
+        "alt": "The Manual, open on the Morph Ball: what it does and where it is."
+      }
+    }
+  },
+  "metal-gear-solid": {
+    "credit": "Metal Gear Solid © Konami",
+    "game": {
+      "file": "metal-gear-solid-game.webp",
+      "sha256": "cc3e437b968830300bc97d87e7fc60917cb7bd7dd8e5834a2e31f9397b4f86c4",
+      "alt": "Snake at the edge of the water in the loading dock, seen from above."
+    },
+    "map": {
+      "tablet": {
+        "file": "metal-gear-solid-map-tablet.webp",
+        "sha256": "da569a0986739091f55c7d735117b27738bdf216e247a8e7db020a0bbdc2bb8d",
+        "alt": "The Map of the Loading Dock: Snake’s arrow at the water’s edge, with a ration near by."
+      },
+      "phone": {
+        "file": "metal-gear-solid-map-phone.webp",
+        "sha256": "099a98bfb6bffbd63961cbdbadbd4db3a67ee37e3289dc9568bdfefddbe3b812",
+        "alt": "The Map of the Loading Dock: Snake’s arrow at the water’s edge, with a ration near by."
+      }
+    },
+    "items": {
+      "tablet": {
+        "file": "metal-gear-solid-items-tablet.webp",
+        "sha256": "39e516fbf5b1290a6ef8ecde2e7369a7ee200377303ebeaa00ffb10ffe5f4591",
+        "alt": "Items: full life, 1 minute 24 seconds played, cigarettes and a scope."
+      },
+      "phone": {
+        "file": "metal-gear-solid-items-phone.webp",
+        "sha256": "1a76ed472a529fd743d56894c3e9511e325227f9420bfaeac5ada9ecb2fd5f9a",
+        "alt": "Items: full life, 1 minute 24 seconds played, cigarettes and a scope."
+      }
+    },
+    "missions": {
+      "tablet": {
+        "file": "metal-gear-solid-missions-tablet.webp",
+        "sha256": "61a0fb2ab4957a7e9ae1959f4ce0fd3ca287f67c2a6937eeec510e29df30c2dd",
+        "alt": "Missions: next is to ride the lift up from the water, with how to do it."
+      },
+      "phone": {
+        "file": "metal-gear-solid-missions-phone.webp",
+        "sha256": "431afbe6d077c1ae0a5a504b7ace5e862150a0328140f80194eeb61b35e01f1a",
+        "alt": "Missions: next is to ride the lift up from the water, with how to do it."
+      }
+    },
+    "manual": {
+      "tablet": {
+        "file": "metal-gear-solid-manual-tablet.webp",
+        "sha256": "42836459bc0e96295e394190e0fa7387a8912528af9452a9f0a2dfaf88b8771a",
+        "alt": "The Manual, open at how to play: what each button does, on a drawn pad."
+      },
+      "phone": {
+        "file": "metal-gear-solid-manual-phone.webp",
+        "sha256": "759f53c7b83d16b8deeb9a7b9e218d89ad70471dd1d67d18da7e07d3a2ab6d8e",
+        "alt": "The Manual, open at how to play: what each button does, on a drawn pad."
+      }
+    }
+  },
+  "silent-hill": {
+    "credit": "Silent Hill © Konami",
+    "game": {
+      "file": "silent-hill-game.webp",
+      "sha256": "52270a0396b9e2b56987b25f4356e190fcc3dafe8ca3515233891d4a2f423d70",
+      "alt": "Harry reads a notepad by lamplight in the infirmary of Midwich Elementary School."
+    },
+    "map": {
+      "tablet": {
+        "file": "silent-hill-map-tablet.webp",
+        "sha256": "5a653c03055a6d48062af82af44d9104cb6c7c66fcbb8cd1af57e18a1b8e390a",
+        "alt": "The Map of Midwich Elementary School: its real rooms seen from above, with Harry’s arrow in the infirmary."
+      },
+      "phone": {
+        "file": "silent-hill-map-phone.webp",
+        "sha256": "58310a591389ff967052cefa6bc1b393ba436764faaf35c78a124bd3566bf0c8",
+        "alt": "The Map of Midwich Elementary School: its real rooms seen from above, with Harry’s arrow in the infirmary."
+      }
+    },
+    "items": {
+      "tablet": {
+        "file": "silent-hill-items-tablet.webp",
+        "sha256": "7886a4794385b113e4d2ea17a4459317797ed6dfd25a2fa4396cfe446ee0716c",
+        "alt": "Items: 70% health, the Kitchen Knife in hand, and his weapons, supplies and maps."
+      },
+      "phone": {
+        "file": "silent-hill-items-phone.webp",
+        "sha256": "043cf286408a1f20466971bf7a0a89299bcf9c22378b45b15c7d59b7a4591a12",
+        "alt": "Items: 70% health, the Kitchen Knife in hand, and his weapons, supplies and maps."
+      }
+    },
+    "missions": {
+      "tablet": {
+        "file": "silent-hill-missions-tablet.webp",
+        "sha256": "ba56ae8eaa4ca8ccb80b0db0f7948640dc8ff42793a1bf0ada9a845fcca8b9e1",
+        "alt": "Missions: next is to find a bottle and take it to the chemistry lab, with how."
+      },
+      "phone": {
+        "file": "silent-hill-missions-phone.webp",
+        "sha256": "de7c359fa972b8a8e277992ad76661e7f4a1cc276f82f3bae5e894a04fc25520",
+        "alt": "Missions: next is to find a bottle and take it to the chemistry lab, with how."
+      }
+    },
+    "manual": {
+      "tablet": {
+        "file": "silent-hill-manual-tablet.webp",
+        "sha256": "bb6408967ebd26558ffcf891622282f15035a1a5aadcae6bdd7d07594408785a",
+        "alt": "The Manual, open at how to play: what each button does, on a drawn pad."
+      },
+      "phone": {
+        "file": "silent-hill-manual-phone.webp",
+        "sha256": "e84ce959f146a81239e783622510e824994849ea60088be618b5331694102292",
+        "alt": "The Manual, open at how to play: what each button does, on a drawn pad."
+      }
+    }
+  },
+  "chrono-trigger": {
+    "credit": "Chrono Trigger © Square Enix",
+    "game": {
+      "file": "chrono-trigger-game.webp",
+      "sha256": "417f439e3bc7debaac13f82f0a27dc7a554510d5bb8125f83080dbcfe1733dc3",
+      "alt": "Crono, Lucca and Marle climb a path in Truce Canyon, with green imps beside it."
+    },
+    "map": {
+      "tablet": {
+        "file": "chrono-trigger-map-tablet.webp",
+        "sha256": "6ff9110d040ed62d3f4589504780eb066b4b61e0d93d22701e1b4620c8f6f060",
+        "alt": "The Map of Truce Canyon: Crono’s arrow with Lucca and Marle behind him, and the foes on the path."
+      },
+      "phone": {
+        "file": "chrono-trigger-map-phone.webp",
+        "sha256": "35e8f678e4a9b834eae90497fae1ae1b8652812aeb00adefcc2dd45436a1458e",
+        "alt": "The Map of Truce Canyon: Crono’s arrow with Lucca and Marle behind him, and the foes on the path."
+      }
+    },
+    "items": {
+      "tablet": {
+        "file": "chrono-trigger-items-tablet.webp",
+        "sha256": "c98cf10a3b138e29ada8a1046fc8326de9cbf7712421bb2a5eb41dd6ede53d87",
+        "alt": "Items: Crono’s health and magic, gold, chests, techs and each attribute."
+      },
+      "phone": {
+        "file": "chrono-trigger-items-phone.webp",
+        "sha256": "479b0264b097b4d63d00a92345321548caa93c1726b6538d754f2695f4981052",
+        "alt": "Items: Crono’s health and magic, gold, chests, techs and each attribute."
+      }
+    },
+    "missions": {
+      "tablet": {
+        "file": "chrono-trigger-missions-tablet.webp",
+        "sha256": "d93dc570aec69672e0813de5d551364198ae4a2a833071cc6d298a2b03176451",
+        "alt": "Missions: next is to go back to Guardia Castle, with how, above the chapter’s steps in pictures."
+      },
+      "phone": {
+        "file": "chrono-trigger-missions-phone.webp",
+        "sha256": "5f651494ba4d4e45c552a2799e0970170247434c750ead34ac0d6a2b9523ca49",
+        "alt": "Missions: next is to go back to Guardia Castle, with how, above the chapter’s steps in pictures."
+      }
+    },
+    "manual": {
+      "tablet": {
+        "file": "chrono-trigger-manual-tablet.webp",
+        "sha256": "70dd2c00f478b5dff7577b2ea98846bcce6629134230f00d8f1745df079bcac6",
+        "alt": "The Manual: how each guide entry folds away, from time gates to enemies."
+      },
+      "phone": {
+        "file": "chrono-trigger-manual-phone.webp",
+        "sha256": "2df9d0a544982310f5d06840e24178a6c483f07a791d5da2b91ebbcb0b2d8520",
+        "alt": "The Manual: how each guide entry folds away, from time gates to enemies."
+      }
+    }
+  },
+  "castlevania-sotn": {
+    "credit": "Castlevania: Symphony of the Night © Konami",
+    "game": {
+      "file": "castlevania-sotn-game.webp",
+      "sha256": "d75e297999972ea56a8f14f1756fa72560cd798fe1805534d153cfc4d4f1196e",
+      "alt": "Alucard on a ledge beside a Bone Scimitar in the Castle Entrance."
+    },
+    "map": {
+      "tablet": {
+        "file": "castlevania-sotn-map-tablet.webp",
+        "sha256": "791b7fbd96a239fee313a87ba2b8ca26192cbfa8a118879e6b4a7746bc191124",
+        "alt": "The Map of the Castle Entrance: an arrow for Alucard, a Bone Scimitar beside him with its health, and items, switches and ways on by name."
+      },
+      "phone": {
+        "file": "castlevania-sotn-map-phone.webp",
+        "sha256": "dfb83dc54749ab06169580b43bb878e0fce9d41be7ed03166fef6ac954036015",
+        "alt": "The Map of the Castle Entrance: an arrow for Alucard, a Bone Scimitar beside him with its health, and items, switches and ways on by name."
+      }
+    },
+    "items": {
+      "tablet": {
+        "file": "castlevania-sotn-items-tablet.webp",
+        "sha256": "ce2d36a0d6732358bb09e53a7318f29a3f30cf5acde5c1eb70eaa90e77812302",
+        "alt": "Items: level 2, full HP and MP, 16 hearts, 1 of 21 relics and each attribute."
+      },
+      "phone": {
+        "file": "castlevania-sotn-items-phone.webp",
+        "sha256": "1f9480dea404e7112adbdb8f4ab11e8a2244ceab1af6c884c9b4f671956d67c1",
+        "alt": "Items: level 2, full HP and MP, 16 hearts, 1 of 21 relics and each attribute."
+      }
+    },
+    "missions": {
+      "tablet": {
+        "file": "castlevania-sotn-missions-tablet.webp",
+        "sha256": "c604be620ad31864205555f5937d184261ebe3e89cd2e3310d837af8d2b5414c",
+        "alt": "Missions: next is Slogra and Gaibon, with how to reach them."
+      },
+      "phone": {
+        "file": "castlevania-sotn-missions-phone.webp",
+        "sha256": "de3cda6a9f93f89f207e905dc667942ce12a97d7c924e44a9e7a1d5008fd06c5",
+        "alt": "Missions: next is Slogra and Gaibon, with how to reach them."
+      }
+    },
+    "manual": {
+      "tablet": {
+        "file": "castlevania-sotn-manual-tablet.webp",
+        "sha256": "552f46349f6254d7cebc471fce033acfd2c9a6aa18b1f61168904b86b55ff62b",
+        "alt": "The Manual, open on the Bone Scimitar: its picture, HP, level, attack and what it drops."
+      },
+      "phone": {
+        "file": "castlevania-sotn-manual-phone.webp",
+        "sha256": "d92d0def90dfcbb841df6b6f00395c3a41cf333bdbd89ae67488a7f21763f791",
+        "alt": "The Manual, open on the Bone Scimitar: its picture, HP, level, attack and what it drops."
+      }
+    }
+  },
+  "earthbound": {
+    "credit": "EarthBound © Nintendo",
+    "game": {
+      "file": "earthbound-game.webp",
+      "sha256": "9ce83f8a76b2a60d8679d230d7f9360306e267339cbb429c306fe790dc5c709d",
+      "alt": "Ness outside his house in Onett at night."
+    },
+    "map": {
+      "tablet": {
+        "file": "earthbound-map-tablet.webp",
+        "sha256": "fd2ce1286c292a5db5d2122a0c7894e9d42609798d16d2a5ed452a82220dd425",
+        "alt": "The Map of Onett: Ness’s arrow at his house, with the way into each house by name."
+      },
+      "phone": {
+        "file": "earthbound-map-phone.webp",
+        "sha256": "8251782e82001116182520df52f8eb13cd6001ae53b436b41420a6b0f6a05eff",
+        "alt": "The Map of Onett: Ness’s arrow at his house, with the way into each house by name."
+      }
+    },
+    "items": {
+      "tablet": {
+        "file": "earthbound-items-tablet.webp",
+        "sha256": "1327d8879a8cf4a2904420b5d7f0ab15a3d15cf1992f6f722d722353551f20f0",
+        "alt": "Items: 20 dollars, Ness at level 1, and the ATM card he carries."
+      },
+      "phone": {
+        "file": "earthbound-items-phone.webp",
+        "sha256": "19f848ce677114ba1d6112a9d1868f2b83a3045e2c00d82eb9fc2454f001057f",
+        "alt": "Items: 20 dollars, Ness at level 1, and the ATM card he carries."
+      }
+    },
+    "missions": {
+      "tablet": {
+        "file": "earthbound-missions-tablet.webp",
+        "sha256": "482bbdfbcc52521f4d68ff10ffbbcad509b8a850c198885e3ab059812bccc912",
+        "alt": "Missions: next is to see what fell on the hill, with the way there."
+      },
+      "phone": {
+        "file": "earthbound-missions-phone.webp",
+        "sha256": "898128ecf7621a09bd0fce3f69026609d460ccdb0a9770b310b660978c555a05",
+        "alt": "Missions: next is to see what fell on the hill, with the way there."
+      }
+    },
+    "manual": {
+      "tablet": {
+        "file": "earthbound-manual-tablet.webp",
+        "sha256": "18f79a2fa2163fc9244d4e34faa293a4e84c9819dad96ff7f1c338a188f18a4f",
+        "alt": "The Manual: how to play, in short notes."
+      },
+      "phone": {
+        "file": "earthbound-manual-phone.webp",
+        "sha256": "b4d55cc82d822e3e196bc6148b0e49ba849c9bd560959aeb5e654e8db50b6b4e",
+        "alt": "The Manual: how to play, in short notes."
+      }
+    }
+  },
+  "blasphemous": {
+    "credit": "Blasphemous © The Game Kitchen / Team17",
+    "game": {
+      "file": "blasphemous-game.webp",
+      "sha256": "f0ecced021887f7fe4e8038b909b24f81e260edccff3a80fea2147166442eebe",
+      "alt": "The Penitent One faces the Warden of the Silent Sorrow, the first boss, in a ruined church."
+    },
+    "map": {
+      "tablet": {
+        "file": "blasphemous-map-tablet.webp",
+        "sha256": "64faeb0cf33d4ca19f8f6f9c2eb80b52c45008a1dd8d06cf20fb315f411df477",
+        "alt": "The Map of the Brotherhood of the Silent Sorrow: an arrow in the first boss’s room, his health, the Prie Dieu before it and the ways on."
+      },
+      "phone": {
+        "file": "blasphemous-map-phone.webp",
+        "sha256": "5ba141ea10a96a135ffe6ca5483182f1254889099c8fedd8c698a2fdfad48ae1",
+        "alt": "The Map of the Brotherhood of the Silent Sorrow: an arrow in the first boss’s room, his health, the Prie Dieu before it and the ways on."
+      }
+    },
+    "items": {
+      "tablet": {
+        "file": "blasphemous-items-tablet.webp",
+        "sha256": "fbac48c9319fbb5fc55be85c718916b0b4ccd83e3ea52cc195f4ddb70846fe35",
+        "alt": "Items: 89% health, two Bile Flasks, and everything still to collect."
+      },
+      "phone": {
+        "file": "blasphemous-items-phone.webp",
+        "sha256": "2ec5f31fba035add1b2a8657213a93afd51a2537e27e798205b3c4ce57a04fac",
+        "alt": "Items: 89% health, two Bile Flasks, and everything still to collect."
+      }
+    },
+    "missions": {
+      "tablet": {
+        "file": "blasphemous-missions-tablet.webp",
+        "sha256": "1de64a2990bf1b4c9f5a6bc7e40ba6b53e14b619b7bb20a599ab2babb63e0c7d",
+        "alt": "Missions: next is to leave the Brotherhood, with how."
+      },
+      "phone": {
+        "file": "blasphemous-missions-phone.webp",
+        "sha256": "6cc727193275211dafde506425d6f0c7fec9be9567882d65bc99bdf9d2d2e4a3",
+        "alt": "Missions: next is to leave the Brotherhood, with how."
+      }
+    },
+    "manual": {
+      "tablet": {
+        "file": "blasphemous-manual-tablet.webp",
+        "sha256": "43d078b9c5a3e5bab22f340552b951788824c5a8c32addc9e5e2cd9dbf0e5ab1",
+        "alt": "The Manual, open at the bosses."
+      },
+      "phone": {
+        "file": "blasphemous-manual-phone.webp",
+        "sha256": "105338ff198b37bc31a885e73296d0223b4e7ceac183a41ded8f4e61f6032157",
+        "alt": "The Manual, open at the bosses."
+      }
+    }
+  },
+  "2ship2harkinian": {
+    "credit": "The Legend of Zelda: Majora’s Mask © Nintendo, running in 2 Ship 2 Harkinian",
+    "game": {
+      "file": "2ship2harkinian-game.webp",
+      "sha256": "ca8db11e4344979ab8788517afad48cd8932be2202b2e94ee05197f4c2582583",
+      "alt": "Link beside a green Chuchu on the Road to Southern Swamp."
+    },
+    "map": {
+      "tablet": {
+        "file": "2ship2harkinian-map-tablet.webp",
+        "sha256": "78f803cb6bc562cba629cbeebb7a76d614510855aadaee83144a38cd73f14db5",
+        "alt": "The Map of the Road to Southern Swamp: Link’s arrow with a Chuchu beside him, named and with its health."
+      },
+      "phone": {
+        "file": "2ship2harkinian-map-phone.webp",
+        "sha256": "6ec9bcef3fc6c0d4f5f322eb21b4f5392a53e3bf1e39c33145e80b32c0fdf103",
+        "alt": "The Map of the Road to Southern Swamp: Link’s arrow with a Chuchu beside him, named and with its health."
+      }
+    },
+    "items": {
+      "tablet": {
+        "file": "2ship2harkinian-items-tablet.webp",
+        "sha256": "7ae00efa5c52fe36a397bd5cbec7244b74e1891705f982f19261d1e538449868",
+        "alt": "Items: three hearts, with the Ocarina, sword and shield lit and what is still to find in the dark."
+      },
+      "phone": {
+        "file": "2ship2harkinian-items-phone.webp",
+        "sha256": "b9af0caff1bc14c8ea29b57bdbe71363e73da06e7ef469c95afbb15415ab2d2e",
+        "alt": "Items: three hearts, with the Ocarina, sword and shield lit and what is still to find in the dark."
+      }
+    },
+    "missions": {
+      "tablet": {
+        "file": "2ship2harkinian-missions-tablet.webp",
+        "sha256": "d57e0179844265e19d92f036743488c419e5d92b60b550f26a9c28177e8e430f",
+        "alt": "Missions: next is the way south to the swamp, with what to do there."
+      },
+      "phone": {
+        "file": "2ship2harkinian-missions-phone.webp",
+        "sha256": "d26d8a10d6976a5e259348ee8f4b76324e069b97c1380bfe6848f70c203ccd77",
+        "alt": "Missions: next is the way south to the swamp, with what to do there."
+      }
+    },
+    "manual": {
+      "tablet": {
+        "file": "2ship2harkinian-manual-tablet.webp",
+        "sha256": "fb24fd97fe9cef6657f20e071a912a83579071582ca980eca13893af2f8abb3d",
+        "alt": "The Manual, open on the Chuchu: its picture, where it is found and how to beat it."
+      },
+      "phone": {
+        "file": "2ship2harkinian-manual-phone.webp",
+        "sha256": "34fa977e9478278684875695712b83c26db4b8da67c0ba87bdb0352a9738cced",
+        "alt": "The Manual, open on the Chuchu: its picture, where it is found and how to beat it."
+      }
+    }
+  },
+  "demons-souls": {
+    "credit": "Demon’s Souls © Sony Interactive Entertainment",
+    "game": {
+      "file": "demons-souls-game.webp",
+      "sha256": "488869429796e31b5f4d893362a79607b2ab0e323062d597bcb77d1efa6e59c1",
+      "alt": "A knight faces two soldiers on the bridge of the Boletarian Palace."
+    },
+    "map": {
+      "tablet": {
+        "file": "demons-souls-map-tablet.webp",
+        "sha256": "29d2bf728a67b3fafd502e0feee740490beb392c05a23c616cd71c8e6b8f0976",
+        "alt": "The Map of the Boletarian Palace: the player’s arrow on the bridge, the enemies round it with their health, treasures and the Archstone."
+      },
+      "phone": {
+        "file": "demons-souls-map-phone.webp",
+        "sha256": "494a1bf7b7c94eeca4840d480e038e926466ea91a0a4578e8d7e65f75e0b80ed",
+        "alt": "The Map of the Boletarian Palace: the player’s arrow on the bridge, the enemies round it with their health, treasures and the Archstone."
+      }
+    },
+    "items": {
+      "tablet": {
+        "file": "demons-souls-items-tablet.webp",
+        "sha256": "7ad1b0bfbb7fc51d6847b2030185231fc1a3310ed28eef0ddbe97b269a4b63e5",
+        "alt": "Items: Soul Level 33, 2140 souls, full HP, and each stat."
+      },
+      "phone": {
+        "file": "demons-souls-items-phone.webp",
+        "sha256": "44dc564befdf0ae4d522e26646d4d9640d35a705166f27abaf5db48eb83aad6b",
+        "alt": "Items: Soul Level 33, 2140 souls, full HP, and each stat."
+      }
+    },
+    "missions": {
+      "tablet": {
+        "file": "demons-souls-missions-tablet.webp",
+        "sha256": "585ba2dd368832d7c1421f7d42013e66a1bccd57198748be8f962c2c7afd2a2c",
+        "alt": "Missions: next is Stonefang Tunnel, with how to get there from the Nexus."
+      },
+      "phone": {
+        "file": "demons-souls-missions-phone.webp",
+        "sha256": "3b4fb86fe84bfe66413b5a642aa5302644ea6eb469c8f91c9e4a6dc6cc73d59c",
+        "alt": "Missions: next is Stonefang Tunnel, with how to get there from the Nexus."
+      }
+    },
+    "manual": {
+      "tablet": {
+        "file": "demons-souls-manual-tablet.webp",
+        "sha256": "174240c2895b50ea8b71612a6ba6a373611ad5e0b8cfb6b6c39bda80ad20a376",
+        "alt": "The Manual, open at the backstory."
+      },
+      "phone": {
+        "file": "demons-souls-manual-phone.webp",
+        "sha256": "d9c4e54a07ee2828354565751d66abff640500344f880d5053cd02de1b0dd312",
+        "alt": "The Manual, open at the backstory."
+      }
+    }
+  },
+  "sonic-adventure": {
+    "credit": "Sonic Adventure © SEGA",
+    "game": {
+      "file": "sonic-adventure-game.webp",
+      "sha256": "41ed7a95916933cc2c0a3614ea3c4c2841b1601c8fce30d53d3dbaf62428ddde",
+      "alt": "Sonic and Tails run along the beach of Emerald Coast towards a row of rings."
+    },
+    "map": {
+      "tablet": {
+        "file": "sonic-adventure-map-tablet.webp",
+        "sha256": "db0c1fe49cf822addf37919b8df0fda0675e6945640bdea6ba0f284e2c4cbb82",
+        "alt": "The Map of Emerald Coast: Sonic’s arrow at the start of the beach, and each robot ahead by name."
+      },
+      "phone": {
+        "file": "sonic-adventure-map-phone.webp",
+        "sha256": "7701c5f5fbd6001c3820b1b772ff040a3136f83d18da879307f07b8cad84869b",
+        "alt": "The Map of Emerald Coast: Sonic’s arrow at the start of the beach, and each robot ahead by name."
+      }
+    },
+    "items": {
+      "tablet": {
+        "file": "sonic-adventure-items-tablet.webp",
+        "sha256": "eb7e2eaa641bf16f8151b79498089694fc3a7ce19d0bce76dd5ca2671c205b83",
+        "alt": "Items: rings, lives, time, 37 of 130 emblems, and each character’s upgrades."
+      },
+      "phone": {
+        "file": "sonic-adventure-items-phone.webp",
+        "sha256": "97e88069669498a607c9a9fa374484e3f1dbf62111b077ffd9bea29216b1f60d",
+        "alt": "Items: rings, lives, time, 37 of 130 emblems, and each character’s upgrades."
+      }
+    }
+  },
+  "paper-mario-ttyd": {
+    "credit": "Paper Mario: The Thousand-Year Door © Nintendo",
+    "game": {
+      "file": "paper-mario-ttyd-game.webp",
+      "sha256": "a5a4d05149f66032dbf0e1fe88a28652c1fb6f63982be9d57efdb50fee19bd46",
+      "alt": "Mario and Goombella on a ledge outside a castle."
+    },
+    "map": {
+      "tablet": {
+        "file": "paper-mario-ttyd-map-tablet.webp",
+        "sha256": "36245a7f33984659176d92c7e68aacbbc857b73871b5e4f2c309ac11f068fcec",
+        "alt": "The Map of Hooktail Castle’s tower bridge: Mario’s arrow on the ledge, with the save block, the heart block and the way up the tower."
+      },
+      "phone": {
+        "file": "paper-mario-ttyd-map-phone.webp",
+        "sha256": "c19619d42aaa17da26fca2614018e24f00dda279590d5501f4919356a2443207",
+        "alt": "The Map of Hooktail Castle’s tower bridge: Mario’s arrow on the ledge, with the save block, the heart block and the way up the tower."
+      }
+    },
+    "items": {
+      "tablet": {
+        "file": "paper-mario-ttyd-items-tablet.webp",
+        "sha256": "a75c333d9dbd6ef4cc2b683dca0083213f1f631a78b0fd18bd695b10770c275d",
+        "alt": "Items: level 5, 184 coins, 10 of 100 Star Pieces, and two of seven partners."
+      },
+      "phone": {
+        "file": "paper-mario-ttyd-items-phone.webp",
+        "sha256": "ed46f88141c5a862386226a0ae468193c4913b1172c7f9be15894b956e6e7cd9",
+        "alt": "Items: level 5, 184 coins, 10 of 100 Star Pieces, and two of seven partners."
+      }
+    },
+    "missions": {
+      "tablet": {
+        "file": "paper-mario-ttyd-missions-tablet.webp",
+        "sha256": "9bfa772a7c703168c9e6bc8eb5478ac89808480fb26287349a58cdc75858972d",
+        "alt": "Missions: next is the climb up the tower, with the steps of the first chapter ticked behind it."
+      },
+      "phone": {
+        "file": "paper-mario-ttyd-missions-phone.webp",
+        "sha256": "3479bb003b55606fc2e5d5dad4528f1848820d7217e186f2236fc1f056c51fee",
+        "alt": "Missions: next is the climb up the tower, with the steps of the first chapter ticked behind it."
+      }
+    }
+  }
+}

@@ -1,0 +1,320 @@
+{
+    "id": "snes",
+    "name": "Super Nintendo",
+    "author": "Ryandev",
+    "version": "0.10.0",
+    "sdkApi": 5,
+    "minSdk": "0.65.0",
+    "credits": [
+        {
+            "name": "snesrev/zelda3 (MIT licence)",
+            "for": "A Link to the Past: where the game keeps things and what the numbers mean. Facts only, no code. It credits spannerism’s disassembly",
+            "url": "https://github.com/snesrev/zelda3"
+        },
+        {
+            "name": "snesrev/sm (MIT licence)",
+            "for": "Super Metroid: where the game keeps things, what the numbers mean and how a room is packed. Facts only, no code",
+            "url": "https://github.com/snesrev/sm"
+        },
+        {
+            "name": "InsaneFirebat/sm_disassembly (0BSD licence), after P.JBoy’s bank logs",
+            "for": "Super Metroid: the same facts, read a second time against it. No code",
+            "url": "https://github.com/InsaneFirebat/sm_disassembly"
+        },
+        {
+            "name": "everything8215/ff6 and everything8215/ff6tools (GPL-3.0)",
+            "for": "Final Fantasy VI: where the game keeps things, what the numbers mean and how a map is packed. Facts only, no code or text",
+            "url": "https://github.com/everything8215/ff6"
+        },
+        {
+            "name": "ff6wc/WorldsCollide (MIT licence)",
+            "for": "Final Fantasy VI: doors, chests and shops, read a second time against it. No code",
+            "url": "https://github.com/ff6wc/WorldsCollide"
+        },
+        {
+            "name": "monofuel/decompbound (MIT licence)",
+            "for": "EarthBound: how the drawings are packed and a block is put together, rewritten from its code; and where the running game keeps things",
+            "url": "https://github.com/monofuel/decompbound"
+        },
+        {
+            "name": "clickysteve/Oh-Mother-Earthbound-Save-File-Editor (MIT licence)",
+            "for": "EarthBound: how a save is laid out, read a second time against it. No code",
+            "url": "https://github.com/clickysteve/Oh-Mother-Earthbound-Save-File-Editor"
+        },
+        {
+            "name": "Herringway/ebsrc (no licence)",
+            "for": "EarthBound: where the game keeps things and what the numbers mean. Facts only, no code or text",
+            "url": "https://github.com/Herringway/ebsrc"
+        },
+        {
+            "name": "pk-hack/CoilSnake (GPL-3.0)",
+            "for": "EarthBound: how the world is laid out. Facts only, no code or text",
+            "url": "https://github.com/pk-hack/CoilSnake"
+        },
+        {
+            "name": "iSynic/earthbound-decomp-codex (MPL-2.0)",
+            "for": "EarthBound: the same facts, read a second time. Facts only, no code or text",
+            "url": "https://github.com/iSynic/earthbound-decomp-codex"
+        },
+        {
+            "name": "verdite-project/super-mario-rpg-disasm (MIT licence)",
+            "for": "Super Mario RPG: how drawings are packed, a room is drawn and scripts are written, from its documents; and where the running game keeps things",
+            "url": "https://github.com/verdite-project/super-mario-rpg-disasm"
+        },
+        {
+            "name": "Stef Kischak's smrpgpatchbuilder (MIT licence)",
+            "for": "Super Mario RPG: names of rooms and marks, each tried on the cartridge. No code",
+            "url": "https://github.com/pidgezero-one/smrpgpatchbuilder"
+        },
+        {
+            "name": "DorkmasterFlek/smrpg_web_randomizer (MIT licence)",
+            "for": "Super Mario RPG: which chests there are, read a second time against it. No code",
+            "url": "https://github.com/DorkmasterFlek/smrpg_web_randomizer"
+        },
+        {
+            "name": "Seto10987/SMRPG-AP-Tracker (MIT licence)",
+            "for": "Super Mario RPG: the same, a third time. No code",
+            "url": "https://github.com/Seto10987/SMRPG-AP-Tracker"
+        },
+        {
+            "name": "LazyShell (AGPL-3.0)",
+            "for": "Super Mario RPG: the same facts, read a second time. Facts only, no code or text",
+            "url": "https://github.com/jpmac26/LazyShell"
+        },
+        {
+            "name": "Data Crystal",
+            "for": "Super Mario RPG: where the running game keeps things, read a second time. Facts only, no text",
+            "url": "https://datacrystal.tcrf.net/wiki/Super_Mario_RPG:RAM_map"
+        },
+        {
+            "name": "jeff-strutb/secretofmana (CC0 for its author’s own work)",
+            "for": "Secret of Mana: where the game keeps things, what the numbers mean and how maps are packed. Facts only, no code or text",
+            "url": "https://github.com/jeff-strutb/secretofmana"
+        },
+        {
+            "name": "travismills82/decompiled_secret_of_mana (MIT and AGPL-3.0)",
+            "for": "Secret of Mana: the same facts, read a second time against it. No code",
+            "url": "https://github.com/travismills82/decompiled_secret_of_mana"
+        },
+        {
+            "name": "Moppu/SecretOfManaRandomizer (LGPL-2.1)",
+            "for": "Secret of Mana: which map is which, checked against its list. No code",
+            "url": "https://github.com/Moppu/SecretOfManaRandomizer"
+        },
+        {
+            "name": "RetroArch and its Snes9x core",
+            "for": "The emulator the reads were confirmed in",
+            "url": "https://github.com/libretro/snes9x"
+        }
+    ],
+    "games": [
+        {
+            "id": "a-link-to-the-past",
+            "mapsSince": "0.10.0",
+            "title": "The Legend of Zelda: A Link to the Past",
+            "aliases": [
+                "alttp",
+                "lttp"
+            ],
+            "inputs": [
+                {
+                    "label": "A Link to the Past (US) cartridge file: .sfc or .smc",
+                    "folders": [
+                        "~/ROMs/snes",
+                        "~/roms/snes",
+                        "~/Emulation/roms/snes",
+                        "~/retrodeck/roms/snes",
+                        "~/.local/share/chimera/content/snes"
+                    ],
+                    "extensions": [
+                        ".sfc",
+                        ".smc"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SNES-THE-LEGEND-OF-ZELDA.AF0D.v0",
+                    "name": "THE LEGEND OF ZELDA",
+                    "kind": "image",
+                    "sha1": "6d4f10a8b10e10dbe624cb23cf03b88bb8252973"
+                }
+            ]
+        },
+        {
+            "id": "super-metroid",
+            "mapsSince": "0.10.0",
+            "title": "Super Metroid",
+            "aliases": [
+                "sm"
+            ],
+            "inputs": [
+                {
+                    "label": "Super Metroid (Japan and US) cartridge file: .sfc or .smc",
+                    "folders": [
+                        "~/ROMs/snes",
+                        "~/roms/snes",
+                        "~/Emulation/roms/snes",
+                        "~/retrodeck/roms/snes",
+                        "~/.local/share/chimera/content/snes"
+                    ],
+                    "extensions": [
+                        ".sfc",
+                        ".smc"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SNES-Super-Metroid.F8DF.v0",
+                    "name": "Super Metroid",
+                    "kind": "image",
+                    "sha1": "da957f0d63d14cb441d215462904c4fa8519c613"
+                }
+            ]
+        },
+        {
+            "id": "final-fantasy-vi",
+            "mapsSince": "0.10.0",
+            "title": "Final Fantasy VI",
+            "aliases": [
+                "ff6",
+                "ffvi",
+                "ff3us"
+            ],
+            "inputs": [
+                {
+                    "label": "Final Fantasy III (US, version 1.1) cartridge file: .sfc or .smc",
+                    "folders": [
+                        "~/ROMs/snes",
+                        "~/roms/snes",
+                        "~/Emulation/roms/snes",
+                        "~/retrodeck/roms/snes",
+                        "~/.local/share/chimera/content/snes"
+                    ],
+                    "extensions": [
+                        ".sfc",
+                        ".smc"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SNES-FINAL-FANTASY-3.8A60.v1",
+                    "name": "FINAL FANTASY 3",
+                    "kind": "image",
+                    "sha1": "057ada1c641e3e0b3ca34e6e4f4eb1b05a87143a"
+                }
+            ]
+        },
+        {
+            "id": "earthbound",
+            "mapsSince": "0.10.0",
+            "title": "EarthBound",
+            "aliases": [
+                "eb",
+                "mother2"
+            ],
+            "inputs": [
+                {
+                    "label": "EarthBound (US) cartridge file: .sfc or .smc",
+                    "folders": [
+                        "~/ROMs/snes",
+                        "~/roms/snes",
+                        "~/Emulation/roms/snes",
+                        "~/retrodeck/roms/snes",
+                        "~/.local/share/chimera/content/snes"
+                    ],
+                    "extensions": [
+                        ".sfc",
+                        ".smc"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SNES-EARTH-BOUND.4048.v0",
+                    "name": "EARTH BOUND",
+                    "kind": "image",
+                    "sha1": "d67a8ef36ef616bc39306aa1b486e1bd3047815a"
+                }
+            ]
+        },
+        {
+            "id": "super-mario-rpg",
+            "mapsSince": "0.10.0",
+            "title": "Super Mario RPG",
+            "aliases": [
+                "smrpg"
+            ],
+            "inputs": [
+                {
+                    "label": "Super Mario RPG (US) cartridge file: .sfc or .smc",
+                    "folders": [
+                        "~/ROMs/snes",
+                        "~/roms/snes",
+                        "~/Emulation/roms/snes",
+                        "~/retrodeck/roms/snes",
+                        "~/.local/share/chimera/content/snes"
+                    ],
+                    "extensions": [
+                        ".sfc",
+                        ".smc"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SNES-SUPER-MARIO-RPG.3BB4.v0",
+                    "name": "SUPER MARIO RPG",
+                    "kind": "image",
+                    "sha1": "a4f7539054c359fe3f360b0e6b72e394439fe9df"
+                }
+            ]
+        },
+        {
+            "id": "secret-of-mana",
+            "mapsSince": "0.10.0",
+            "title": "Secret of Mana",
+            "aliases": [
+                "som",
+                "seiken-densetsu-2"
+            ],
+            "inputs": [
+                {
+                    "label": "Secret of Mana (US) cartridge file: .sfc or .smc",
+                    "folders": [
+                        "~/ROMs/snes",
+                        "~/roms/snes",
+                        "~/Emulation/roms/snes",
+                        "~/retrodeck/roms/snes",
+                        "~/.local/share/chimera/content/snes"
+                    ],
+                    "extensions": [
+                        ".sfc",
+                        ".smc"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SNES-Secret-of-MANA.51FC.v0",
+                    "name": "Secret of MANA",
+                    "kind": "image",
+                    "sha1": "8133041a363e3cc68cedef40b49b6d20d03c505d"
+                }
+            ]
+        }
+    ],
+    "testedWith": [
+        "2.3.0"
+    ],
+    "code": {
+        "file": "live.js",
+        "sha256": "0ffa764aa6dd41e99fdfae3504b4057ad4397b15a8f694b53afa0ffb5df46a3d"
+    },
+    "assets": {
+        "file": "assets.js",
+        "sha256": "8cd7b31a065f69619e85874ba001176e0f23061535d63cb971181ba33295bee1"
+    }
+}

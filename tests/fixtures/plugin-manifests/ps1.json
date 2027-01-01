@@ -2,9 +2,9 @@
     "id": "ps1",
     "name": "PlayStation",
     "author": "Ryandev",
-    "version": "0.13.1",
+    "version": "0.25.0",
     "sdkApi": 5,
-    "minSdk": "0.56.0",
+    "minSdk": "0.59.0",
     "games": [
         {
             "id": "chrono-cross",
@@ -117,7 +117,7 @@
             "aliases": [
                 "sotn"
             ],
-            "mapsSince": "0.4.67",
+            "mapsSince": "0.24.0",
             "inputs": [
                 {
                     "label": "Castlevania: Symphony of the Night (US Disc, SLUS-00067)",
@@ -255,7 +255,7 @@
             "aliases": [
                 "ff7"
             ],
-            "mapsSince": "0.10.0",
+            "mapsSince": "0.24.0",
             "inputs": [
                 {
                     "label": "Final Fantasy VII (US Discs 1 to 3, SCUS-94163 / 94164 / 94165)",
@@ -373,7 +373,429 @@
                     ]
                 }
             ],
-            "mapsSince": "0.13.0"
+            "mapsSince": "0.13.2"
+        },
+        {
+            "id": "final-fantasy-ix",
+            "title": "Final Fantasy IX",
+            "aliases": [
+                "ff9"
+            ],
+            "mapsSince": "0.13.2",
+            "inputs": [
+                {
+                    "label": "Final Fantasy IX (US Discs 1 to 4, SLUS-01251 / 01295 / 01296 / 01297)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-01251.44df2df8",
+                    "name": "SLUS-01251 (Final Fantasy IX US Disc 1)",
+                    "kind": "image",
+                    "sha1": "4bbd0132b25ee1cc436b45f2a665a21db0d6e9b4"
+                },
+                {
+                    "id": "SLUS-01295.44df2df8",
+                    "name": "SLUS-01295 (Final Fantasy IX US Disc 2)",
+                    "kind": "image",
+                    "sha1": "afdfe5f846909d7dfbee03cd09175ba76d31b070"
+                },
+                {
+                    "id": "SLUS-01296.44df2df8",
+                    "name": "SLUS-01296 (Final Fantasy IX US Disc 3)",
+                    "kind": "image",
+                    "sha1": "eb85348d88fce2c76bf6f3b616f54242878f5a46"
+                },
+                {
+                    "id": "SLUS-01297.44df2df8",
+                    "name": "SLUS-01297 (Final Fantasy IX US Disc 4)",
+                    "kind": "image",
+                    "sha1": "3392de8f304bc05ed7c845c1eb6d91b4021ecd2b"
+                }
+            ]
+        },
+        {
+            "id": "metal-gear-solid",
+            "title": "Metal Gear Solid",
+            "aliases": [
+                "mgs"
+            ],
+            "inputs": [
+                {
+                    "label": "Metal Gear Solid (US, SLUS-00594 or SLUS-00776)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-00594.b8fabd8e",
+                    "name": "SLUS-00594 (Metal Gear Solid US, disc 1)",
+                    "kind": "image",
+                    "sha1s": [
+                        "848fcd22794526bfd093030c6d6ae6b632d87e4b"
+                    ]
+                },
+                {
+                    "id": "SLUS-00776.b8fabd8e",
+                    "name": "SLUS-00776 (Metal Gear Solid US, disc 2)",
+                    "kind": "image",
+                    "sha1s": [
+                        "48be04a1310cb53fb46e2d2865f39ed9be95be9b"
+                    ]
+                }
+            ],
+            "mapsSince": "0.13.2"
+        },
+        {
+            "id": "resident-evil-1",
+            "title": "Resident Evil: Director’s Cut",
+            "inputs": [
+                {
+                    "label": "Resident Evil: Director’s Cut, Dual Shock Ver. (US, SLUS-00747)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-00747.437c968a",
+                    "name": "SLUS-00747 (Resident Evil: Director’s Cut, Dual Shock Ver., US)",
+                    "kind": "image",
+                    "sha1s": [
+                        "b25935416666d276cb6d539d0e1c53f7e1596798",
+                        "08fbc01ae9c3d47aa93d2a99d69fa67a54e4982b"
+                    ]
+                }
+            ],
+            "mapsSince": "0.16.0"
+        },
+        {
+            "id": "suikoden",
+            "title": "Suikoden",
+            "aliases": [
+                "suikoden1"
+            ],
+            "inputs": [
+                {
+                    "label": "Suikoden (US, first release, SLUS-00292)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-00292.6050fac7",
+                    "name": "SLUS-00292 (Suikoden US, first release)",
+                    "kind": "image",
+                    "sha1s": [
+                        "266be2ffcabffb83431cc8b68694e43adada48d8",
+                        "150bd9ab729aba465ce18e3a7044d62b5be3c028"
+                    ]
+                }
+            ],
+            "mapsSince": "0.17.0"
+        },
+        {
+            "id": "final-fantasy-viii",
+            "title": "Final Fantasy VIII",
+            "aliases": [
+                "ff8"
+            ],
+            "mapsSince": "0.25.0",
+            "inputs": [
+                {
+                    "label": "Final Fantasy VIII (US Discs 1 to 4, SLUS-00892 / 00908 / 00909 / 00910)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-00892.0c172592",
+                    "name": "SLUS-00892 (Final Fantasy VIII US Disc 1)",
+                    "kind": "image",
+                    "sha1": "5028a4f815a50d6ffe16f9c3e44ec6235a81f3f5"
+                },
+                {
+                    "id": "SLUS-00908.0c172592",
+                    "name": "SLUS-00908 (Final Fantasy VIII US Disc 2)",
+                    "kind": "image",
+                    "sha1": "2af26ce916c1b5bbb74fbacb0a8ca1a5171dc510"
+                },
+                {
+                    "id": "SLUS-00909.0c172592",
+                    "name": "SLUS-00909 (Final Fantasy VIII US Disc 3)",
+                    "kind": "image",
+                    "sha1": "9417003499803d9a9c3d26783570a967b0e4fba2"
+                },
+                {
+                    "id": "SLUS-00910.0c172592",
+                    "name": "SLUS-00910 (Final Fantasy VIII US Disc 4)",
+                    "kind": "image",
+                    "sha1": "68a3e8e96eb63018f728014a8044959bcb1b2272"
+                }
+            ]
+        },
+        {
+            "id": "spyro-the-dragon",
+            "title": "Spyro the Dragon",
+            "aliases": [
+                "spyro1"
+            ],
+            "inputs": [
+                {
+                    "label": "Spyro the Dragon (US, SCUS-94228)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SCUS-94228.c56eb4ee",
+                    "name": "SCUS-94228 (Spyro the Dragon US)",
+                    "kind": "image",
+                    "sha1s": [
+                        "cf3ce6bedeb89dfbc40990336180f3b9b0f40d9f",
+                        "1e08ae8df01acf7ee5d9cb6931b5f8c1bc905fcb"
+                    ]
+                }
+            ],
+            "mapsSince": "0.22.0"
+        },
+        {
+            "id": "suikoden-ii",
+            "title": "Suikoden II",
+            "aliases": [
+                "suikoden2"
+            ],
+            "inputs": [
+                {
+                    "label": "Suikoden II (US, SLUS-00958)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-00958.9eaa9ae8",
+                    "name": "SLUS-00958 (Suikoden II US)",
+                    "kind": "image",
+                    "sha1s": [
+                        "123ad3a15b3f634afd2ba0144405f9d156417907",
+                        "5a1c6314fb79c2cdab90ccae72f1e7e6fcb89cc4"
+                    ]
+                }
+            ],
+            "mapsSince": "0.21.0"
+        },
+        {
+            "id": "final-fantasy-iv",
+            "title": "Final Fantasy IV",
+            "aliases": [
+                "ffiv",
+                "ff4",
+                "final-fantasy-chronicles"
+            ],
+            "inputs": [
+                {
+                    "label": "Final Fantasy Chronicles, first disc (US, first release, SLUS-01360)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-01360.29b021c5",
+                    "name": "SLUS-01360 (Final Fantasy Chronicles US, first release: Final Fantasy IV)",
+                    "kind": "image",
+                    "sha1s": [
+                        "a84f64d3281b8b5122536a8954629629d0efd9a5"
+                    ]
+                }
+            ],
+            "mapsSince": "0.20.0"
+        },
+        {
+            "id": "spyro-2",
+            "title": "Spyro 2: Ripto’s Rage!",
+            "aliases": [
+                "spyro2"
+            ],
+            "inputs": [
+                {
+                    "label": "Spyro 2: Ripto’s Rage! (US, SCUS-94425)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SCUS-94425.cdc0917c",
+                    "name": "SCUS-94425 (Spyro 2: Ripto’s Rage! US)",
+                    "kind": "image",
+                    "sha1": "b3a28f8c5ec02dfbd1f9bd47adbe1d75186a5d3f"
+                }
+            ],
+            "mapsSince": "0.21.0"
+        },
+        {
+            "id": "soul-reaver",
+            "title": "Legacy of Kain: Soul Reaver",
+            "mapsSince": "0.21.0",
+            "inputs": [
+                {
+                    "label": "Legacy of Kain: Soul Reaver (US, SLUS-00708)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-00708.3773b4d3",
+                    "name": "SLUS-00708 (Legacy of Kain: Soul Reaver US)",
+                    "kind": "image",
+                    "sha1": "a7b4a52966db2576995c7b8236ca6d472dc33bcb"
+                }
+            ]
+        },
+        {
+            "id": "breath-of-fire-iv",
+            "title": "Breath of Fire IV",
+            "aliases": [
+                "bof4"
+            ],
+            "inputs": [
+                {
+                    "label": "Breath of Fire IV (US, SLUS-01324)",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps1",
+                        "~/Emulation/roms/psx",
+                        "~/ROMs/psx",
+                        "~/Games/PSX"
+                    ],
+                    "extensions": [
+                        ".bin",
+                        ".cue",
+                        ".iso",
+                        ".img"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "SLUS-01324.33c88cff",
+                    "name": "SLUS-01324 (Breath of Fire IV US)",
+                    "kind": "image",
+                    "sha1s": [
+                        "ccf902616e6275adec54392302d6cbde9b3b1380",
+                        "24be71b32aeb52a930bc08dccda5db61e904de8a"
+                    ]
+                }
+            ],
+            "mapsSince": "0.25.0"
         }
     ],
     "credits": [
@@ -433,6 +855,71 @@
             "url": "https://github.com/biorand/biohazard-utils"
         },
         {
+            "name": "ff9-decomp (maurizi)",
+            "for": "Final Fantasy IX decompilation: addresses, struct layouts and file formats (facts only)",
+            "url": "https://github.com/maurizi/ff9-decomp"
+        },
+        {
+            "name": "Hades Workshop (Tirlititi)",
+            "for": "Final Fantasy IX: file layouts and the orders of its scripts (facts only)",
+            "url": "https://github.com/Tirlititi/Hades-Workshop"
+        },
+        {
+            "name": "Memoria (Albeoris)",
+            "for": "Final Fantasy IX: how its cameras see a place and what its scripts’ orders do (facts only)",
+            "url": "https://github.com/Albeoris/Memoria"
+        },
+        {
+            "name": "trivia.ff9 (arcanis)",
+            "for": "Final Fantasy IX: how the disc’s big file is laid out (facts only)",
+            "url": "https://github.com/arcanis/trivia.ff9"
+        },
+        {
+            "name": "XtraT",
+            "for": "a save of Final Fantasy IX shared on GameFAQs, loaded to check the addresses",
+            "url": "https://github.com/Pezz82/MemCard-Pro-Packs"
+        },
+        {
+            "name": "mgs_reversing (FoxdieTeam)",
+            "for": "Metal Gear Solid decompilation: what the fields of its memory and files mean (facts only)",
+            "url": "https://github.com/FoxdieTeam/mgs_reversing"
+        },
+        {
+            "name": "bio1-ds (MeganGrass)",
+            "for": "Resident Evil: Director’s Cut decompilation: how its files, scripts and saves are laid out, and its addresses (facts only)",
+            "url": "https://github.com/MeganGrass/bio1-ds"
+        },
+        {
+            "name": "opensuiko (juhuanan)",
+            "for": "Suikoden and Suikoden II: how their places, pictures and World Maps are laid out on the disc",
+            "url": "https://github.com/juhuanan/opensuiko"
+        },
+        {
+            "name": "retro-save-docs (Rodrigo F. Nascimento)",
+            "for": "Suikoden and Suikoden II: the layout of their saves, the orders of their scripts and the names in them",
+            "url": "https://github.com/RodrigoFNascimento/retro-save-docs"
+        },
+        {
+            "name": "open-spyro (theMagicalKarp)",
+            "for": "Spyro the Dragon: the decompilation its addresses, its levels' layout and its rules were read from",
+            "url": "https://github.com/theMagicalKarp/open-spyro"
+        },
+        {
+            "name": "spyro-2 (TheMobyCollective)",
+            "for": "Spyro 2: the decompilation its addresses, its levels' layout and its rules were read from",
+            "url": "https://github.com/TheMobyCollective/spyro-2"
+        },
+        {
+            "name": "S2AP (Uroogla)",
+            "for": "Spyro 2: what opens each way, which level each skill point is in, and what a life bottle is",
+            "url": "https://github.com/Uroogla/S2AP"
+        },
+        {
+            "name": "soul-re (fmil95)",
+            "for": "Legacy of Kain: Soul Reaver: the decompilation its addresses, its levels' layout and its save were read from",
+            "url": "https://github.com/fmil95/soul-re"
+        },
+        {
             "name": "RetroArch",
             "for": "the emulator the plugin reads live on the PC, with its PS1 cores",
             "url": "https://github.com/libretro/RetroArch"
@@ -468,6 +955,36 @@
             "url": "https://tasvideos.org/6684M"
         },
         {
+            "name": "ff4 (everything8215)",
+            "for": "Final Fantasy IV disassembly of the Super Nintendo game: where values are and how its data is laid out (facts only)",
+            "url": "https://github.com/everything8215/ff4"
+        },
+        {
+            "name": "AetherKnight and Caves of Narshe",
+            "for": "a shared save used to verify addresses: Final Fantasy IV",
+            "url": "https://www.cavesofnarshe.com/ff4/downloads/"
+        },
+        {
+            "name": "plaught-armor, and nadiv",
+            "for": "Breath of Fire IV: where its values are kept in memory, and how its lists of who is there and its enemies are laid out (facts only)",
+            "url": "https://github.com/plaught-armor/bof4-recomp"
+        },
+        {
+            "name": "Red Herring",
+            "for": "Breath of Fire IV: a character’s record, who fights, the masters, and how much each kind of harm does (facts only)",
+            "url": "https://github.com/glitch-in-the-herring/bof4-notes"
+        },
+        {
+            "name": "ChimeraGaming",
+            "for": "Breath of Fire IV: the masters, fishing and what is held (facts only)",
+            "url": "https://github.com/ChimeraGaming/BreathOfFireKnowledgeBase"
+        },
+        {
+            "name": "rages4calm",
+            "for": "Breath of Fire IV: the order of the story’s marks, and where the dragons’ crystals lie (facts only)",
+            "url": "https://github.com/rages4calm/BreathOfFire4PSXRecomp"
+        },
+        {
             "name": "Zod",
             "for": "data validation, bundled in the plugin's code",
             "url": "https://github.com/colinhacks/zod"
@@ -478,10 +995,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "a2ed0dcc236a71a298b139a5fe541c68f1ea383d1642b348fb4365a8784945e6"
+        "sha256": "79b48b82fc651f5ec286765f372314f0f3a40649177f926cbde5b0a0034f3182"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "a0ecf4a0d0fa7f39d80d2a277e99bf2b34127669be70c35b948956587b8c768e"
+        "sha256": "7c885426e7a7c1e7c02eb93add4c05f88b395e986a5efa0f9e730bcc6346388a"
     }
 }

@@ -6,6 +6,7 @@ import { routeStops, routeThrough } from '../nav/routeThrough.js';
 import { useMapAnimation } from './useMapAnimation.js';
 import { useNavMap } from './useNavMap.js';
 import { floorsNamedAsButtons } from '../map/floor-names.js';
+import { playerWorldOn } from '../map/room-units.js';
 import type { useMapView } from './useMapView.js';
 
 /** The DOM nodes the camera and the per-frame animation write to directly. */
@@ -98,7 +99,7 @@ export function useMapRouting(
     });
     /* whether the route from where the player is now really goes up or down a floor */
     const routeChangesFloor = (trail: MapTrail): boolean => {
-        const pos = p.positionRef.current;
+        const pos = playerWorldOn(playerLayer, p.positionRef.current);
         if (!nav || !pos) return false;
         const at = [pos.x, pos.y, pos.z] as const;
         const stops = routeStops(trail, at, { nav, layers: floors, player: playerLayer });

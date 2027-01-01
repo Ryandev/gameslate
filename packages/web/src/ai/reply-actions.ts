@@ -9,6 +9,7 @@ import {
     type GameState,
     type MapLandmark,
     type MapTrail,
+    type Position3D,
     type PinRule,
 } from '@mabelguide/sdk';
 import {
@@ -22,6 +23,7 @@ import {
     WAYPOINT_TAG_GLOBAL_RE,
     type ReplyAction,
 } from './llm.js';
+import { playerWorld } from '../map/room-units.js';
 import { chipFor, sentLabel, sentStops, waypointWords } from '../map/route-words.js';
 import { inShownCategory, type CategoryShown } from '../map/pinVisibility.js';
 import { isSpent, namedItemsLacking, pinShownForReply, replyNamesKept } from './reply-filters.js';
@@ -310,16 +312,16 @@ function addExitWaypoints({ state, manifest, targets, cleanText, buttons }: Wayp
  * checkpoint they've already passed: ahead of their heading first, then uncollected
  * objectives/notes/POIs/exits, nearer and on the same floor preferred.
  */
-function addNudgeWaypoints(scope: WaypointScope, map: LocationMap): void {
+function addNudgeWaypoints(scope: WaypointScope, map: LocationMap, pos: Position3D | null): void {
     const { state, targets, buttons, isGenericGuard, isTooClose } = scope;
     const unitsPerMeter = scope.ctx.pack?.world.unitsPerMeter;
-    const position = state.position;
+    const where = state.position;
     const activeLayer =
-        (position
-            ? map.layers.find(l => l.id === selectMapLayer(map, position, null, 0).layerId)
+        (where
+            ? map.layers.find(l => l.id === selectMapLayer(map, where, null, 0).layerId)
             : undefined) ?? map.layers[0];
     if (!activeLayer) return;
-    const playerUv = position ? worldToMapPoint(activeLayer, position) : null;
+    const playerUv = pos ? worldToMapPoint(activeLayer, pos) : null;
     const headRad = playerUv ? (playerUv.screenHeadingDeg * Math.PI) / 180 : 0;
     const fwdU = Math.sin(headRad);
     const fwdV = -Math.cos(headRad);
@@ -327,8 +329,8 @@ function addNudgeWaypoints(scope: WaypointScope, map: LocationMap): void {
         const layer = map.layers.find(l => l.id === c.layerId) ?? activeLayer;
         let forwardDot = 0;
         let distM = 50;
-        if (position && playerUv && unitsPerMeter !== undefined) {
-            distM = Math.hypot(c.world[0] - position.x, c.world[2] - position.z) / unitsPerMeter;
+        if (pos && playerUv && unitsPerMeter !== undefined) {
+            distM = Math.hypot(c.world[0] - pos.x, c.world[2] - pos.z) / unitsPerMeter;
             const uv = worldToMapPoint(layer, {
                 x: c.world[0],
                 y: c.world[1],
@@ -357,10 +359,11 @@ function addNudgeWaypoints(scope: WaypointScope, map: LocationMap): void {
 
 function waypointActions(scope: Omit<WaypointScope, 'buttons' | 'isGenericGuard' | 'isTooClose'>) {
     const { ctx, state, targets, trail, map } = scope;
+    const player = playerWorld(map, state.position);
     const unitsPerMeter = ctx.pack?.world.unitsPerMeter;
     /* No pack → no world scale: no distance filtering. */
     const isTooClose = (world: [number, number, number]) => {
-        const p = state.position;
+        const p = player;
         if (!p || unitsPerMeter === undefined) return false;
         return Math.hypot(world[0] - p.x, world[2] - p.z) / unitsPerMeter < TOO_CLOSE_M;
     };
@@ -382,7 +385,7 @@ function waypointActions(scope: Omit<WaypointScope, 'buttons' | 'isGenericGuard'
         addNamedWaypoints(full);
         addExitWaypoints(full);
     }
-    if (ctx.multiWayfind && !full.buttons.full && map) addNudgeWaypoints(full, map);
+    if (ctx.multiWayfind && !full.buttons.full && map) addNudgeWaypoints(full, map, player);
     return full.buttons.actions;
 }
 
@@ -444,7 +447,11 @@ export function resolveTrailFromReplyOrQuery(ctx: ReplyContext): ReplyResult {
     if (!manifest || !state) return { cleanText, trail: null, actions: [] };
     const map = manifest.locations[state.locationId]?.map;
     const targets = collectTargets(ctx, state, map);
-    const trail = map ? resolveTrail(ctx, state, targets) : null;
+    /* MAP-624: the route's start, the distances and the bearing are from the player as a world
+     * point; where their room isn't placed there is none */
+    const player = playerWorld(map, state.position);
+    const routeState = state.position ? { ...state, position: player } : state;
+    const trail = map ? resolveTrail(ctx, routeState, targets) : null;
     const waypoints = waypointActions({ ctx, state, manifest, map, targets, cleanText, trail });
     const followups = followupActions(ctx, state, manifest, cleanText);
     const actions = [...waypoints, ...followups].slice(0, MAX_ACTIONS);

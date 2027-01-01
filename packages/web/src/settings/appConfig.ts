@@ -63,8 +63,12 @@ export type WaypointAction = Extract<ReplyAction, { kind: 'waypoint' }>;
 /** Where the daemon serves each game's registry data, from the plugin that carries it. */
 export const REGISTRY_URL = '/registry';
 
-/** The README's install steps, which end with launching a game through Mabel. */
-export const SETUP_URL = 'https://github.com/mabelguide/mabelguide#install';
+/** The site's list of games, opened in the browser from the no-game page (SHELL-77). The site is
+ * the one place the list is kept; tests/no-game-urls.test.ts holds this to the site's own files. */
+export const GAMES_LIST_URL = 'https://mabelguide.github.io/mabelguide/#games';
+
+/** The Discord invite the no-game page's "Ask on Discord" opens (SHELL-78): the site's own. */
+export const DISCORD_URL = 'https://discord.gg/nb8NW72Skd';
 
 export const PANEL_ORDER: PanelId[] = ['map', 'inventory', 'missions', 'reference', 'chat'];
 
@@ -82,6 +86,8 @@ export const STORAGE_KEYS = {
     customPins: 'mabel.customPins',
     /* the player's yes or no to "Keep the screen awake"; absent until they choose (SETTINGS-361) */
     stayAwake: 'mabel.stayAwake',
+    /* the tabs the player switched off, the same for every game (SETTINGS-863) */
+    hiddenTabs: 'mabel.hiddenTabs',
 };
 
 /** The plugin version whose rebuild toast the player dismissed for this game (SHELL-55). */

@@ -3,14 +3,15 @@ import os from 'node:os';
 import path from 'node:path';
 import {
     Bytes,
-    catalogueFlagRefs,
     checkCatalogue,
+    GameManifestSchema,
     progressCountProblems,
     spoilerProblems,
 } from '@mabelguide/sdk';
 import { buildPlugin } from '@mabelguide/sdk/build';
 import { inspectPlugin, loadQuickJs, readPluginManifest } from '@mabelguide/sdk/host';
 import type { GameMemory } from '@mabelguide/sdk/plugin';
+import { unreadConditions } from '@mabelguide/sdk/testing';
 import { expect, it } from 'vitest';
 
 /*
@@ -56,13 +57,20 @@ it(
         };
         const state = plugin.live.sources[0]?.createSession(memory)?.poll();
         expect(state?.counters).toEqual({ health: 73 });
-        /* a condition on a flag the decoder never sends reads "not tracked" for good, and nothing
-         * else reports it: in play, with every read working, the state carries every one. Name here
-         * the flags sent only elsewhere (one map's own), each with its test */
+        /* a condition on what the decoder never sends is `unknown`, not "no": a row reads "not
+         * tracked" for good, a pin meant to go stays, and nothing else reports it. Name in
+         * `sentElsewhere` what only another moment sends (one map's own), each with its test there;
+         * give a game whose maps come from the player's files the places its map build writes too */
         const played = plugin.live.packs.find(p => p.id === plugin.live.sources[0]?.gameId);
         if (!state || !played) throw new Error('no state, or no pack for the source');
-        const { flags, flagSets = {} } = state;
-        expect([...catalogueFlagRefs(played.catalogue)].filter(f => !(f in flags))).toEqual([]);
+        const registry = path.join(__dirname, 'registry/games', played.id, 'manifest.json');
+        /* a game with no places of its own has no such file */
+        const { locations: places, sharedLayers = [] } = fs.existsSync(registry)
+            ? GameManifestSchema.parse(JSON.parse(fs.readFileSync(registry, 'utf8')))
+            : { locations: {}, sharedLayers: [] };
+        expect(unreadConditions(played.catalogue, state, { places, sharedLayers })).toEqual([]);
+        /* maps built on the player's PC ask the pack's sets too, and aren't here to be asked */
+        const { flagSets = {} } = state;
         expect(played.catalogue.flagSets.filter(s => !(s in flagSets))).toEqual([]);
         /* the pack contract: every condition, slot and counter names something the catalogue has */
         for (const pack of plugin.live.packs) expect(checkCatalogue(pack.catalogue)).toEqual([]);

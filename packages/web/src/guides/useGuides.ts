@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
+import { isStrictPage } from '../hooks/useReloadOnStrictPage.js';
 import { framedByServedPage, GuideSchema, GuidesReplySchema, type Guide } from './guides.js';
 
 export interface GuidesApi {
@@ -13,13 +14,19 @@ export interface GuidesApi {
      * that guide's page, so a failure never follows the player to another guide */
     removeError: RemoveError | null;
     clearErrors: () => void;
-    /** saves a guide; resolves to the saved guide, or null with `addError` set */
-    add: (url: string, name: string) => Promise<Guide | null>;
+    /** saves a guide; resolves to the saved guide and whether its site needs the page loaded
+     * again (GUIDES-20), or null with `addError` set, unless the box that asked is gone by then */
+    add: (url: string, name: string, stillUp?: () => boolean) => Promise<AddedGuide | null>;
     /** removes a guide; true once the PC has removed it */
     remove: (id: string) => Promise<boolean>;
     /** whether this guide's site is not yet allowed by the policy the page was served with, so its
      * frame would stay blank until the page is loaded again (GUIDES-16) */
     needsReload: (guide: Guide) => boolean;
+}
+
+export interface AddedGuide {
+    guide: Guide;
+    needsReload: boolean;
 }
 
 export interface RemoveError {
@@ -90,14 +97,17 @@ export function useGuides(gameId: string | null, readAgain = 0): GuidesApi {
         setRemoveError(null);
     }, []);
 
+    const needsReload = (guide: Guide): boolean =>
+        isStrictPage() || (served.current !== null && !framedByServedPage(guide, served.current));
+
     return {
         guides: gameId === null ? [] : (all[gameId] ?? []),
         listError,
         addError,
         removeError,
         clearErrors,
-        needsReload: guide => served.current !== null && !framedByServedPage(guide, served.current),
-        add: async (url, name) => {
+        needsReload,
+        add: async (url, name, stillUp = () => true) => {
             if (gameId === null) {
                 setAddError('Open a game first: a guide belongs to a game.');
                 return null;
@@ -108,10 +118,14 @@ export function useGuides(gameId: string | null, readAgain = 0): GuidesApi {
                 );
                 setAll(done.guides);
                 setAddError(null);
-                return done.guide;
+                /* the first read was lost: this answer's list has the new site, so the page can't
+                 * have been served a policy known to allow it */
+                served.current ??= [];
+                return { guide: done.guide, needsReload: needsReload(done.guide) };
             } catch (e) {
-                /* Recovered: a failed add is shown beside the form (addError); the list is not updated. */
-                setAddError(messageOf(e));
+                /* Recovered: a failed add is shown beside its own form (addError), never in one opened
+                 * since; the list is not updated. */
+                if (stillUp()) setAddError(messageOf(e));
                 return null;
             }
         },

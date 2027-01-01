@@ -30,13 +30,13 @@ function routine(header: string): string {
 }
 
 describe('PLUGINS-82: the welcome page and the Plugins page', () => {
-    it('PLUGINS-82: the welcome page says what Install adds and what Advanced install lets you leave out', () => {
+    it('PLUGINS-03, PLUGINS-82: the welcome page says what Install adds and what Advanced install lets you leave out', () => {
         expect(ISS).toContain(
             "Install also adds Mabel's game plugins; Advanced install lets you leave some out, and you can see what each may do in Settings > Plugins.",
         );
     });
 
-    it('PLUGINS-82: a Plugins page after the desktop-icon page, only on Advanced install, and not when the offer is empty', () => {
+    it('PLUGINS-04, PLUGINS-82: a Plugins page after the desktop-icon page, only on Advanced install, and not when the offer is empty', () => {
         expect(routine('procedure MakePluginsPage')).toMatch(
             /CreateCustomPage\(wpSelectTasks, 'Game plugins'/,
         );
@@ -47,7 +47,7 @@ describe('PLUGINS-82: the welcome page and the Plugins page', () => {
         expect(skip).toMatch(/GetArrayLength\(OfferedIds\) = 0/);
     });
 
-    it('PLUGINS-82: one tickbox per plugin, ticked, with its games and each permission line, and Select none and Select all', () => {
+    it('PLUGINS-04, PLUGINS-82: one tickbox per plugin, ticked, with its games and each permission line, and Select none and Select all', () => {
         const wizard = routine('procedure MakePluginsPage');
         expect(wizard).toMatch(
             /AddCheckBox\(OfferedNames\[I\], '', 0, True, True, False, True, nil\)/,
@@ -70,7 +70,7 @@ describe('PLUGINS-82: the welcome page and the Plugins page', () => {
 });
 
 describe('PLUGINS-83: the installer writes plugins-wanted.json', () => {
-    it('PLUGINS-83: beside the install, outside app\\, with a new installId and the ticked ids', () => {
+    it('PLUGINS-05, PLUGINS-83: beside the install, outside app\\, with a new installId and the ticked ids', () => {
         const write = routine('procedure WritePluginsChoice');
         expect(write).toMatch(/\{app\}\\' \+ PLUGINS_FILE|\{app\}\\plugins-wanted\.json/);
         expect(write).toMatch(/"installId": "/);
@@ -81,7 +81,7 @@ describe('PLUGINS-83: the installer writes plugins-wanted.json', () => {
         );
     });
 
-    it("PLUGINS-83: written on a first install, on the page's choice, or with /PLUGINS=; a plain update writes nothing", () => {
+    it("PLUGINS-03, PLUGINS-05, PLUGINS-83: written on a first install, on the page's choice, or with /PLUGINS=; a plain update writes nothing", () => {
         const choice = routine('function PluginsChoiceToWrite');
         expect(choice).toMatch(/if PluginsParam\(Value\) then/);
         expect(choice).toMatch(/else if AdvancedInstall then/);

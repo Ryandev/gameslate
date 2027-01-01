@@ -22,6 +22,10 @@ import { initPlugin } from '../build/init-plugin.mjs';
  * mabel-plugin addresses <spec.json> [--out <file.ts>]
  *     A game's address table from its decompilation: symbols from its maps, struct offsets,
  *     sizes and constants from a clang probe against its headers (src/host/addresses.ts).
+ * mabel-plugin open-list <gamesDir> --built <builtDir> [--maps <dir>] [--game <id>] [--all]
+ *     What a game doesn't have yet, feature by feature and by name: start here to flesh one out.
+ *     --maps is a folder of built maps, one folder a game; --all names every missing thing. Exits 1
+ *     when a record marks something higher than the code finds.
  * mabel-plugin names <map or symbol file> …
  *     Triage before writing a reader: how many symbols name the game, and its named globals.
  * mabel-plugin overlap <sourcesDir> <file> … [--words 6]
@@ -48,6 +52,9 @@ const { values, positionals } = parseArgs({
         words: { type: 'string' },
         paraphrase: { type: 'boolean' },
         order: { type: 'boolean' },
+        maps: { type: 'string' },
+        game: { type: 'string' },
+        all: { type: 'boolean' },
     },
     allowPositionals: true,
 });
@@ -58,8 +65,9 @@ const USAGE = [
     '       mabel-plugin validate <builtDir> [--core-version <version>]',
     '       mabel-plugin verify <verify.json>',
     '       mabel-plugin addresses <spec.json> [--out <file.ts>]',
-    '       mabel-plugin support <gamesDir> [--readme README.md] [--built <builtDir>] [--write]',
+    '       mabel-plugin support <gamesDir> [--readme README.md] [--built <builtDir> [--maps <dir>]] [--write]',
     "       mabel-plugin move-support <gamesDir>   moves each README's support YAML into its support.json",
+    '       mabel-plugin open-list <gamesDir> --built <builtDir> [--maps <dir>] [--game <id>] [--all]',
     '       mabel-plugin names <map or symbol file> …   does the decomp name the game? (triage)',
     '       mabel-plugin overlap <sourcesDir> <file> … [--words 6]   shared runs to reword (sources from 3+ sites)',
     '       mabel-plugin overlap <sourcesDir> <file> … --paraphrase   sentences that follow a source sentence, to read',
@@ -270,15 +278,16 @@ if (command === 'overlap' && dir && positionals.length > 2) {
 } else if (command === 'support' && dir) {
     const { checkPluginSupport } = await import('../lib/host/index.js');
     const topReadmePath = path.resolve(values.readme ?? 'README.md');
-    const { entries, problems, reads } = await checkPluginSupport({
+    const { entries, problems, reads, unchecked } = await checkPluginSupport({
         gamesDir: path.resolve(dir),
         topReadmePath,
         builtDir: values.built ? path.resolve(values.built) : undefined,
+        mapsDir: values.maps ? path.resolve(values.maps) : undefined,
         coreVersion: values['core-version'],
         write: Boolean(values.write),
         log: line => console.error(line),
     });
-    for (const line of reads) console.error(line);
+    for (const line of [...reads, ...unchecked]) console.error(line);
     for (const p of problems) console.error(`refused: ${p}`);
     if (problems.length === 0) {
         console.log(
@@ -301,6 +310,24 @@ if (command === 'overlap' && dir && positionals.length > 2) {
         console.log(`to be filled in: ${id} is partial, with an empty note for players`);
     for (const p of problems) console.error(`refused: ${p}`);
     process.exit(problems.length ? 1 : 0);
+} else if (command === 'open-list' && dir && values.built) {
+    const { openLists } = await import('../lib/host/index.js');
+    const result = await openLists({
+        gamesDir: path.resolve(dir),
+        builtDir: path.resolve(values.built),
+        mapsDir: values.maps ? path.resolve(values.maps) : undefined,
+        game: values.game,
+        isWhole: Boolean(values.all),
+        coreVersion: values['core-version'],
+        log: line => console.error(line),
+    });
+    if ('problem' in result) {
+        console.error(`refused: ${result.problem}`);
+        process.exit(1);
+    }
+    console.log(result.lines.join('\n'));
+    /* set, not exited with: a long list still reaches a pipe whole */
+    if (result.isTooHigh) process.exitCode = 1;
 } else if (command === 'names' && dir) {
     const { parseSymbolFile, triageNames } = await import('../lib/host/index.js');
     const symbols = new Map(

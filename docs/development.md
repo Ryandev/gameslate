@@ -11,6 +11,11 @@ the real app, with nothing to install. Both are built by
 specified in [specs/site.md](specs/site.md) and [specs/demo-page.md](specs/demo-page.md). Build them
 yourself with `yarn build && yarn build:demo && yarn site:shots`.
 
+A site built here lists the games of `tools/site/support.json`. The published one lists each plugin's newest
+release, and is made again when `yarn release-plugins` has released one (SITE-52 to SITE-54); one released by hand needs
+`gh workflow run site-follow.yml --ref main`, or waits hours for GitHub's timer. To see that list here, `GITHUB_TOKEN="$(gh auth token)" node tools/site/released.mjs <new folder>`,
+then build with `MABEL_SITE_SUPPORT=<new folder>/support.json`.
+
 ## Plugins
 
 Games come in plugins. Each is its own repository, released separately and installed by the core

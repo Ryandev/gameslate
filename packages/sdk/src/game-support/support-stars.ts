@@ -73,23 +73,30 @@ export function starsForPercent(percent: number, hasPlaythrough: boolean): numbe
     return hasPlaythrough || earned < FULL_STARS ? earned : STARS_WITHOUT_PLAYTHROUGH;
 }
 
-/** The groups' mean shares, weighted; a group with nothing counted drops out and the rest fill its weight. */
-function scorePercent(entries: readonly FeatureEntry[]): number {
-    let points = 0;
-    let weight = 0;
-    for (const group of FEATURE_GROUPS) {
-        const counted = entries.filter(e => e.group === group && e.state !== 'na');
-        if (counted.length === 0) continue;
-        let share = 0;
-        for (const e of counted) {
-            if (e.state === 'na') continue;
-            share += FEATURE_SHARE[e.state];
-        }
-        points += (GROUP_WEIGHT_PERCENT[group] * share) / counted.length;
-        weight += GROUP_WEIGHT_PERCENT[group];
+/** One feature's mark, and the group whose points it shares. */
+export interface ScoredMark {
+    group: FeatureGroup;
+    state: FeatureValue;
+}
+
+/** The points earned over the points of the features the game has: `na` leaves the total and
+ * nothing is scaled up to fill its group (SUPPORT-11). `marks` is a whole list, `na` included: a
+ * group's weight is shared among all of its features there. */
+export function scorePercent(marks: readonly ScoredMark[]): number {
+    const inGroup = (group: FeatureGroup) => marks.filter(m => m.group === group).length;
+    const worthOf = new Map(
+        FEATURE_GROUPS.map(g => [g, GROUP_WEIGHT_PERCENT[g] / Math.max(1, inGroup(g))]),
+    );
+    let earned = 0;
+    let possible = 0;
+    for (const { group, state } of marks) {
+        if (state === 'na') continue;
+        const worth = worthOf.get(group) ?? 0;
+        earned += worth * FEATURE_SHARE[state];
+        possible += worth;
     }
-    if (weight === 0) return 0;
-    const percent = (points / weight) * 100;
+    if (possible === 0) return 0;
+    const percent = (earned / possible) * 100;
     const scale = 10 ** PERCENT_DECIMALS;
     return Math.round(percent * scale) / scale;
 }

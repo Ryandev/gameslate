@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { minSdkProblem } from '@mabelguide/sdk';
 import type { PluginLock } from '../tools/pin-plugin.mjs';
 import { INDEX_FILE, indexText } from '../tools/known-plugins-index.mjs';
-import { KNOWN_PLUGINS } from '../packages/daemon/src/install/known-plugins.js';
+import { KNOWN_PLUGINS, KnownEntrySchema } from '../packages/daemon/src/install/known-plugins.js';
 
 /*
  * The core's index of known plugins (SETTINGS-86 to 88) against plugins.lock.json and the
@@ -49,5 +49,39 @@ describe('the index of known plugins', () => {
 
     it('SETTINGS-88: no pinned plugin needs a newer sdk than the core carries', () => {
         expect(KNOWN_PLUGINS.flatMap(k => minSdkProblem(k.manifest) ?? [])).toEqual([]);
+    });
+});
+
+describe('PLUGINS-99: the index may list what is taken back', () => {
+    const WITHDRAWN = { versions: ['0.0.9'], sha256: ['a'.repeat(64)] };
+    const first = lock.plugins[0];
+    const withLock = {
+        ...lock,
+        plugins: lock.plugins.map(p => (p === first ? { ...p, withdrawn: WITHDRAWN } : p)),
+    };
+
+    it('writes a pin\u2019s withdrawn lists into its index entry, and only that entry', () => {
+        const made = JSON.parse(indexText(withLock, copy)) as {
+            plugins: Array<{ id: string; withdrawn?: unknown }>;
+        };
+        expect(made.plugins[0]?.withdrawn).toEqual(WITHDRAWN);
+        expect(made.plugins.slice(1).some(p => p.withdrawn !== undefined)).toBe(false);
+    });
+
+    it('lists none in the committed index while nothing is withdrawn', () => {
+        expect(KNOWN_PLUGINS.some(k => k.withdrawn !== undefined)).toBe(false);
+    });
+
+    it('reads the lists strictly: another key, a bad hash or a withdrawn pin is refused', () => {
+        const entry = KNOWN_PLUGINS[0];
+        if (!entry) throw new Error('no index entry');
+        const parse = (withdrawn: unknown) =>
+            KnownEntrySchema.safeParse({ ...entry, withdrawn }).success;
+        expect(parse(WITHDRAWN)).toBe(true);
+        expect(parse({ ...WITHDRAWN, url: 'https://evil.example/' })).toBe(false);
+        expect(parse({ versions: [], sha256: ['nope'] })).toBe(false);
+        expect(parse({ versions: ['x'], sha256: [] })).toBe(false);
+        expect(parse({ versions: [entry.version], sha256: [] })).toBe(false);
+        expect(parse({ versions: [], sha256: [entry.sha256] })).toBe(false);
     });
 });

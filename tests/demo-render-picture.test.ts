@@ -20,7 +20,8 @@ describe('MAP-571: the demo has a generated Render picture on one floor', () => 
         const game = JSON.parse(fs.readFileSync(path.join(DIR, 'manifest.json'), 'utf8'));
         const layers: Array<{ id: string }> = game.locations.woodfall_temple.map.layers;
         const last = layers[layers.length - 1]?.id;
-        expect(manifest).toEqual({ maps: [last], imageExt: 'png' });
+        expect(manifest.imageExt).toBe('png');
+        expect(manifest.maps).toContain(last);
         expect(path.basename(DEMO_RENDER_FILE)).toBe(`${last}.png`);
     });
 

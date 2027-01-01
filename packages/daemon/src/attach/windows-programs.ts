@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { isEmulatorExecutable, PLATFORMS } from '@mabelguide/sources';
-import { isNeverRead, PluginIdSchema, Sha256Schema } from '@mabelguide/sdk';
+import { isNeverRead, liveFileFor, PluginIdSchema, Sha256Schema } from '@mabelguide/sdk';
 import { KNOWN_PLUGINS, type KnownEntry } from '../install/known-plugins.js';
 import { isWindowsProgram } from './consent-decision.js';
 import listFile from './windows-programs.json' with { type: 'json' };
@@ -109,7 +109,7 @@ function ownProblems(p: WindowsProgram, known: readonly KnownEntry[]): string[] 
             game.builds?.find(b => b.id === p.buildId && b.kind === 'program'),
         ),
     );
-    if (p.liveCodeSha256 !== entry.manifest.code.sha256)
+    if (p.liveCodeSha256 !== liveFileFor(entry.manifest, p.gameId).sha256)
         problems.push(`${name}: the live code differs from the one that was reviewed`);
     if (sorted(p.wasmSha256) !== sorted((entry.manifest.wasm ?? []).map(w => w.sha256)))
         problems.push(`${name}: the WebAssembly modules differ from the ones reviewed`);

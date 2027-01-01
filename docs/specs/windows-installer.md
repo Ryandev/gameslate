@@ -110,7 +110,10 @@ used the zip to run the undo there before deleting the zip.
   holds kept logs.
 - **INSTALLER-09** Installing over an installed Mabel stops it as INSTALLER-07 does first,
   keeps its data and settings, and replaces its files; an update's build in `app\` is replaced by
-  the installer's.
+  the installer's. What an update keeps in `update\` that is not a build (`state.json`: the Updates
+  switch, the last check and the key statements seen) stays, so a second Setup never turns updates back
+  on for someone who turned them off; the staged build, the one before it and the launcher's marks go
+  (the lead, 2027-01-01, #1316).
 - **INSTALLER-10** The installer asks nothing about the game and changes nothing outside its
   folder, the shortcuts and its Apps list entry: no firewall rule, no environment variable, no
   administrator prompt. It doesn't carry `Setup-Mabel.ps1`. Started elevated ("Run as
@@ -211,8 +214,7 @@ commands (`netcmd.md`) still take a named disc.
 - **DISC-20** The screens' "Mabel didn't find a game disc…" notice (and "Mabel has no game
   folder to look for a disc in…") shows only while an emulator Mabel reads (the programs
   `Os.processes.emulators()` lists, WINMEM-02) is running and no usable disc was found: that is
-  when the player needs it. Until then the page keeps its other lines (FIRSTRUN-31's steps and the
-  "How to set up Mabel" link). It goes again when the emulator closes. Settings goes on saying
+  when the player needs it. Until then the page keeps its other lines (FIRSTRUN-31's steps). It goes again when the emulator closes. Settings goes on saying
   it all the time (DISC-03): this changes the screens' notice only. _(the lead, 2026-12-28, #870;
   replaces "from the first start")_
 - **DISC-21** What DISC-03 says about a disc Mabel did find but can't use shows at once, with no
@@ -223,6 +225,39 @@ commands (`netcmd.md`) still take a named disc.
 - **DISC-22** Two discs that both belong to blocked games are not "more than one game disc, keep
   one": neither would be read, so one of them is given and the reader says why it isn't read
   (SETTINGS-75). "More than one" is said only of discs of games that may be read. _(#1039)_
+- **DISC-23** A disc file in a form Mabel can't read, in a folder the search looks in, is named for
+  what it is, not taken for no disc: "<file>: this is a .chd. Mabel reads .cue and .bin files."
+  The file types in the second sentence are those of the games that look in that file's folder (a
+  GameCube game's: "Mabel reads .iso files."), sent with each file, merged when a second game looks in the same folder, and never another folder's games' types or one fixed pair. The forms are the core's own list (`.chd`, `.pbp`, `.ecm`, `.mdf`, `.nrg`, `.cso`, `.gcz`,
+  `.rvz`, `.wia`), matched on the file's last extension alone; only the file's name and that
+  extension go to the screen, nothing is opened, and nothing a plugin wrote is in the sentence.
+  Said beside the "didn't find" sentence, as the other things found but not used are (DISC-03),
+  and only when no readable disc was found. It waits for an emulator like no disc at all
+  (DISC-20): the file is never opened, so it may be of a game Mabel has nothing to do with
+  (DISC-03), and Settings says it at once. Reading a `.chd` is not built. _(#1314, 2026-12-31)_
+- **DISC-24** A disc of a known game from another region says so: "<file>: this is the European
+  disc. Mabel reads the US one." Only when the plugin lists the disc's serial for that game
+  (`games[].otherRegions`, each a region from the core's fixed list and its serials, with the
+  region the plugin reads in `games[].region`, both needing `minSdk` 0.62.0), and the platform
+  gave the serial from the disc itself: never guessed from a file name or a prefix. The region
+  words are the core's own table, never a word of the plugin's. Built for PlayStation discs
+  (the serial is in the disc's `SYSTEM.CNF`); a console whose platform gives no serial says
+  nothing. _(#1314, 2026-12-31)_
+- **DISC-27** A file found but not read is named once, whatever the number of games that look
+  in its folder: a `.chd` in a folder twenty games share is one entry, and a cue and its data
+  track are one disc (as DISC-02 says), named once. Only the first three are named, and the
+  rest counted: "And 4 more it didn't use." _(the lead, 2026-12-31, #1314)_
+- **DISC-28** A form Mabel can't read never keeps a readable disc from being found: the readable
+  files are listed and judged as before (FILES-16), and the other forms are looked for apart,
+  by name alone (no file opened or measured, no limit on how many or how big), and only when no
+  readable disc was found. _(the lead, 2026-12-31, #1314)_
+- _DISC-25 (not built: N64) A ROM's header region ("this is the European cartridge") is not said:
+  SHELL-37 leaves an N64 ROM out of the unsupported-version screen because the platform names no
+  other revision of a game, and a cartridge is not a disc the search looks for (`hasDiscToFind`).
+  Saying it needs the maintainer to reopen that decision, and a place to say it. _(#1314)_
+- _DISC-26 (not built: a check on a phone and on Windows) A UI check draws DISC-23's and DISC-24's
+  sentences in the screens' notice at 360 px and in Settings. Their words are held at the unit
+  level (`DiscLine.test.tsx`, `disc-search.test.ts`) until it is._ _(#1314)_
 
 ## Security design (`.claude/rules/security-design.md`)
 

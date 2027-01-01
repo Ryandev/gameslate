@@ -2,11 +2,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { PluginManifest } from '../plugin-package/manifest.js';
+import { HINT_WHEN_SDK, type PluginManifest } from '../plugin-package/manifest.js';
+import { SDK_VERSION } from '../plugin-package/min-sdk.js';
 import type { Catalogue } from '../catalogue/catalogue.js';
 import {
     inspectPluginRegistry,
     readRegistryManifest,
+    registryHintWhenProblems,
     registryPinCategoryProblems,
     registryPinCellProblems,
     svgProblem,
@@ -189,6 +191,47 @@ describe('inspectPluginRegistry', () => {
     });
 });
 
+describe("MAP-644: a shared floor names a file of the game's own maps folder", () => {
+    const sharedFloor = (svg: string) => {
+        const base = gameManifest('g');
+        const layer = base.locations.room.map.layers[0];
+        return {
+            ...base,
+            sharedLayers: [{ ...layer, id: 'world', svg }],
+        };
+    };
+    const run = (svg: string) =>
+        inspectPluginRegistry(
+            pluginDir({ ...GOOD, 'games/g/manifest.json': sharedFloor(svg) }),
+            MANIFEST,
+        );
+
+    it('accepts one that is in its maps/', () => {
+        expect(run('games/g/maps/a.svg')).toMatchObject({ games: ['g'] });
+    });
+
+    it.each([
+        ['a file it does not have', 'games/g/maps/b.svg'],
+        ["another game's file", 'games/h/maps/a.svg'],
+        ['https:', 'https://host/x.svg'],
+        ['http:', 'http://host/x.svg'],
+        ['data:', 'data:image/svg+xml,<svg/>'],
+        ['javascript:', 'javascript:alert(1)'],
+        ['file:', 'file:///etc/hosts'],
+        ['two slashes', '//host/x.svg'],
+        ['a slash and a backslash', '/\\host/x.svg'],
+        ['two backslashes', '\\\\host\\x.svg'],
+        ['a leading slash', '/games/g/maps/a.svg'],
+        ['dot segments', 'games/g/maps/../maps/a.svg'],
+        ['dot segments, encoded', 'games/g/maps/%2e%2e/maps/a.svg'],
+        ['a backslash, encoded', 'games/g%5cmaps/a.svg'],
+    ])("refuses %s, in the words of a place's floor", (_what, svg) => {
+        expect(run(svg)).toMatch(
+            /^registry\/games\/g: shared layer world names .*, which isn't in its maps\//,
+        );
+    });
+});
+
 describe('registryPinCategoryProblems', () => {
     const pack = (id: string, pinCategories?: Catalogue['pinCategories']) => ({
         id,
@@ -225,6 +268,87 @@ describe('registryPinCategoryProblems', () => {
             });
         },
     );
+});
+
+describe('CHAT-34, CHAT-35: registryHintWhenProblems', () => {
+    const whenHint = (id: string, when: object) => ({
+        ...hint(id, { when }, {}),
+        locationIds: [],
+    });
+    const dirWith = (...hints: object[]) =>
+        pluginDir({
+            ...GOOD,
+            'games/g/hints.json': { schemaVersion: 1, gameId: 'g', hints },
+        });
+    const pack = (id: string) => ({
+        id,
+        catalogue: {
+            items: [{ id: 'lamp' }],
+            counters: [{ id: 'chapter' }],
+            missions: [{ id: 'm1' }],
+            flagSets: ['story'],
+        } as unknown as Catalogue,
+    });
+    const SDK = HINT_WHEN_SDK;
+
+    it('CHAT-34: passes a when reading what the pack declares, and flags (which a pack does not declare)', () => {
+        const dir = dirWith(
+            whenHint('a', { all: [{ counter: 'chapter', gte: 3 }, { has: 'lamp' }] }),
+            whenHint('b', { flag: 'anything' }),
+        );
+        expect(registryHintWhenProblems(dir, ['g'], [pack('g')], SDK)).toEqual([]);
+    });
+
+    it('CHAT-34: names each id the pack lacks, with the hint', () => {
+        const dir = dirWith(
+            whenHint('late', { all: [{ counter: 'chaptr', gte: 3 }, { has: 'lampp' }] }),
+            whenHint('bits', { bit: { set: 'nope', index: 1, mask: 1 } }),
+        );
+        expect(registryHintWhenProblems(dir, ['g'], [pack('g')], SDK)).toEqual([
+            'g hint "late" when: unknown item "lampp"',
+            'g hint "late" when: unknown counter "chaptr"',
+            'g hint "bits" when: undeclared flag set "nope"',
+        ]);
+    });
+
+    it('CHAT-34: a game with a when and no pack cannot be checked, and says so', () => {
+        const dir = dirWith(whenHint('a', { flag: 'f' }));
+        expect(registryHintWhenProblems(dir, ['g'], [pack('h')], SDK)).toEqual([
+            expect.stringMatching(/^g: .*no loaded pack/),
+        ]);
+    });
+
+    it('CHAT-35: a plugin using when needs minSdk, once per game', () => {
+        const dir = dirWith(whenHint('a', { flag: 'f' }), whenHint('b', { flag: 'g' }));
+        for (const minSdk of [undefined, '0.1.0']) {
+            expect(registryHintWhenProblems(dir, ['g'], [pack('g')], minSdk)).toEqual([
+                expect.stringContaining(`set "minSdk": "${HINT_WHEN_SDK}" or later`),
+            ]);
+        }
+        expect(registryHintWhenProblems(dir, ['g'], [pack('g')], '99.0.0')).toEqual([]);
+    });
+
+    it('CHAT-35: a game whose hints have no when asks nothing', () => {
+        expect(registryHintWhenProblems(pluginDir(GOOD), ['g'], [], undefined)).toEqual([]);
+        expect(
+            registryHintWhenProblems(
+                pluginDir({ ...GOOD, 'games/g/hints.json': null }),
+                ['g'],
+                [],
+                undefined,
+            ),
+        ).toEqual([]);
+    });
+
+    it('CHAT-35: HINT_WHEN_SDK is the version the change ships in', () => {
+        const sdk = path.resolve(import.meta.dirname, '../..');
+        const [major, minor] = SDK_VERSION.split('.').map(Number);
+        const readme = fs.readFileSync(path.join(sdk, 'README.md'), 'utf8');
+        const shipsIn = fs.existsSync(path.join(sdk, 'changes/1310-hint-when.md'))
+            ? `${major}.${(minor ?? 0) + 1}.0`
+            : /^- \*\*([\d.]+)\*\* \([^)]*CHAT-35/m.exec(readme)?.[1];
+        expect(HINT_WHEN_SDK).toBe(shipsIn);
+    });
 });
 
 describe('readRegistryManifest', () => {

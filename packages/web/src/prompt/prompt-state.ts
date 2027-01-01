@@ -9,12 +9,14 @@ import {
     type GameManifest,
     type GameState,
     type HintGraph,
+    type HintNode,
     type ObjectiveMeta,
     type ObjectiveView,
     type PackData,
     type SessionEvent,
 } from '@mabelguide/sdk';
 import { boundedActorText, findAreaName, UNLISTED_AREA } from './prompt-names.js';
+import { playerWorld } from '../map/room-units.js';
 import { promptJson } from './prompt-data.js';
 import { omittedLine, type Counts } from './prompt-omissions.js';
 import { promptFactsFor } from './prompt-spoilers.js';
@@ -135,13 +137,17 @@ export function knownFlagIds(
     for (const loc of Object.values(manifest.locations)) {
         for (const obj of loc.objectives ?? []) for (const f of objectiveFlags(obj)) known.add(f);
     }
-    for (const hint of hintGraph?.hints ?? []) {
-        for (const f of [...(hint.requires.flags ?? []), ...(hint.excludes.flags ?? [])])
-            known.add(f);
-        if (hint.requires.age) for (const f of hintAgeFlags(hint.requires.age)) known.add(f);
-    }
+    for (const hint of hintGraph?.hints ?? []) for (const f of hintFlags(hint)) known.add(f);
     return known;
 }
+
+/* the flags a hint reads: its lists, its age and its `when` (CHAT-36) */
+const hintFlags = ({ requires, excludes }: HintNode): string[] => [
+    ...(requires.flags ?? []),
+    ...(excludes.flags ?? []),
+    ...(requires.age ? hintAgeFlags(requires.age) : []),
+    ...(requires.when ? collectReferences(requires.when).flags : []),
+];
 
 /** Item names from the registry, then the catalogue. */
 export function itemNames(manifest: GameManifest, catalogue: Catalogue | undefined) {
@@ -271,6 +277,10 @@ function equippedName(state: GameState, names: ReadonlyMap<string, string>): str
 }
 
 /* The block's fields that aren't lists: registry names or core words, and numbers. */
+/* MAP-624: the player as a world point beside the pins' coordinates; none where no room is placed */
+const coordsOf = (at: { x: number; y: number; z: number } | null) =>
+    at ? [at.x, at.y, at.z] : null;
+
 function fixedFields(p: PromptStateInput, known: Known) {
     const { manifest, state } = p;
     const area = findAreaName(manifest, state.locationId, state.position);
@@ -278,9 +288,9 @@ function fixedFields(p: PromptStateInput, known: Known) {
     return {
         location: area ?? UNLISTED_AREA,
         difficulty: p.diffLabel,
-        playerCoords: state.position
-            ? [state.position.x, state.position.y, state.position.z]
-            : null,
+        playerCoords: coordsOf(
+            playerWorld(manifest.locations[state.locationId]?.map, state.position),
+        ),
         roomId: state.position?.roomId,
         equipped,
         unnamed: {

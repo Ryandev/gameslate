@@ -4,6 +4,7 @@ import type { GameState } from '@mabelguide/sdk';
 import type { PinnedSource } from '../config/build-pins.js';
 import { IMAGE_SHA1, KnownImageHashes } from '../testing/known-image-hashes.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FakeOpener, settle } from '../testing/fake-opener.js';
 import { DirectAttach } from './direct-attach.js';
 import type * as Sources from '@mabelguide/sources';
 import type * as neverRead from './never-read.js';
@@ -25,6 +26,7 @@ vi.mock('./never-read.js', async importOriginal => ({
 
 const plugin: PinnedSource = {
     gameId: 'g',
+    pluginId: 'p',
     stateSchemaVersion: 2,
     capabilities: [],
     supportedBuildIds: new Map(),
@@ -33,6 +35,7 @@ const plugin: PinnedSource = {
     pins: new Map(),
 };
 const host = {
+    opener: new FakeOpener(),
     titleOf: () => 'G',
     log: () => {},
     hashes: new KnownImageHashes(),
@@ -59,7 +62,7 @@ describe('DirectAttach.enrich', () => {
 
     /* Regression: on the PC, a wrapper-launched Doom (which the daemon may not read) made it
      * rescan /proc and re-parse dsda-doom's symbols every 1.5 s, ~7% of a core. */
-    it('backs off while attaching keeps failing, instead of rescanning every 1.5 s', () => {
+    it('backs off while attaching keeps failing, instead of rescanning every 1.5 s', async () => {
         vi.useFakeTimers({ now: 1_000_000 });
         /* an empty /proc: each scan is counted and costs nothing */
         const scans = vi.spyOn(fs, 'readdirSync').mockReturnValue([]);
@@ -75,6 +78,7 @@ describe('DirectAttach.enrich', () => {
         /* ten minutes of wrapper messages, five a second */
         for (let i = 0; i < 10 * 60 * 5; i++) {
             direct.enrich('g', state);
+            await settle();
             vi.advanceTimersByTime(200);
         }
         /* 1.5 s doubling to 60 s: 1.5+3+6+12+24+48 s, then once a minute */

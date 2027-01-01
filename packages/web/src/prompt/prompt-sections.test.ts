@@ -460,6 +460,21 @@ describe('REF', () => {
         expect(refOf(lamp, { game: { flags } })[0]?.says).toContain('Shine: Hold it up.');
     });
 
+    it('CHAT-18: a row that waits only for its item goes at "everything", as the pad draws it', () => {
+        const row = {
+            label: 'Shine',
+            detail: 'Hold it up.',
+            needs: ['horn'],
+            revealWhen: { has: 'horn' },
+        };
+        const lamp = [{ summary: 'Lights the way.', rows: [row] }];
+        const game = { inventory: [] };
+        expect(refOf(lamp, { game })[0]?.says).toEqual(['Lights the way.']);
+        expect(refOf(lamp, { game, level: 'all' })[0]?.says).toContain(
+            'Shine: Hold it up. Needs: Horn.',
+        );
+    });
+
     it('CHAT-18: a row that needs an item kept back stays behind whole', () => {
         const row = { label: 'Shine', detail: 'Hold it up.', needs: ['horn'] };
         const lamp = [{ summary: 'Lights the way.', rows: [row] }];
@@ -951,6 +966,29 @@ describe('limits', () => {
         expect(sent.length).toBeGreaterThan(0);
         expect(JSON.stringify(sent).length).toBeLessThanOrEqual(PROMPT_LIMITS.notesElsewhere);
         expect(text).toContain(`${10 - sent.length} more left out: over the size limit`);
+    });
+
+    it('SPOILERS-15: a curated note keeps its parts before one naming a place not visited', () => {
+        const manifest = manifestWith(THINGS);
+        manifest.locations.cave = { name: 'Deep Cave' };
+        const graph: HintGraph = {
+            schemaVersion: 1,
+            gameId: 'game',
+            hints: [
+                {
+                    id: 'h1',
+                    locationIds: ['mill'],
+                    requires: {},
+                    excludes: {},
+                    reveals: [],
+                    isPlotSpoiler: false,
+                    tiers: { '1': 'Look behind the fall.', '2': 'Try the Deep Cave.' },
+                },
+            ],
+        };
+        const text = prompt({ hintGraph: graph, manifest });
+        expect(text).toContain('Look behind the fall.');
+        expect(text).not.toContain('Deep Cave');
     });
 
     it('CHAT-24: curated notes hold 2,000 characters, the rest counted', () => {

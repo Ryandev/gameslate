@@ -44,9 +44,9 @@ what waits is in italics, with why.
 ## Adding an entry (the steps)
 
 - **WINGAME-22** While the list has an entry, no page that tells a player what Windows reads says
-  that the PC ports are "read on Linux only": the site's front page, the README and the Windows
-  tester's README. "The other PC ports are read on Linux only" is true and stays. `tests/windows-first-entry.test.ts` fails on those words, so the words and the first entry go in one change.
-  Those pages also say that enemies have health bars there, and that mods aren't checked, so a modded
+  that the PC ports are "read on Linux only": the site's front page, the README, its page on
+  Windows (`docs/install-windows.md`) and the Windows tester's README. "The other PC ports are read on Linux only" is true and stays. `tests/windows-first-entry.test.ts` fails on those words, so the words and the first entry go in one change.
+  The last two also say that enemies have health bars there, and that mods aren't checked, so a modded
   game may show wrong things.
 - **WINGAME-23** The steps for adding an entry are these, in this order, and a reviewer records
   each answer in the entry (`antiCheat`, `loadsSteamClient`, and a short `checked.source`):
@@ -68,7 +68,7 @@ what waits is in italics, with why.
      only what a saved record backs: how the game was started, which code read it (the plugin's
      commit, and what differs in the release), which build of Mabel, what was seen, and the
      anti-cheat and online findings.
-  5. Change the site's front page, the README and the tester's README so none says a listed game is
+  5. Change the site's front page, `docs/install-windows.md` and the tester's README so none says a listed game is
      "read on Linux only" (WINGAME-22), and add the game to the site's `WINDOWS_SEEN` (SITE-11).
   The entry's hashes are those of the plugin's release zip, never of a build made here: the bundle
   names the folders its packages were built from, so the same source gives another hash on another

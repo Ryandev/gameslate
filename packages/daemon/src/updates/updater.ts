@@ -1,4 +1,5 @@
 import createDebug from 'debug';
+import { isDiskError } from './disk-error.js';
 import { compareVersions, guard, type UpdateStatus, type UpdaterView } from '@mabelguide/sdk';
 import type { FetchFn } from '../install/fetch-plugin.js';
 import {
@@ -11,8 +12,10 @@ import {
 import {
     checkManifest,
     checkStatement,
+    keyIdOf,
     sha256Hex,
     UpdateRefused,
+    type SeenStatement,
     type UpdateManifest,
 } from './signed-files.js';
 import { clearPutBack, wasPutBack } from './put-back.js';
@@ -30,6 +33,7 @@ import {
     writeUpdateState,
     type UpdateState,
 } from './update-state.js';
+import { higherStatement, type StatementRecord } from './statement-record.js';
 
 /*
  * The tester build's updater (docs/specs/updates.md, UPDATES-08..16). It checks the core's signed
@@ -49,10 +53,17 @@ const MANIFEST_MAX_BYTES = 4 * 1024 * 1024;
 export interface UpdaterOptions {
     /** `<MABEL_APP_DIR>/update` */
     updateDir: string;
+    /** the record of the newest statement, shared with the plugin list (PLUGINS-14): the one the
+     * list is given. Left out, the updater keeps only its own state.json (older behaviour). The
+     * record is never inside `update/`: the launcher removes what it does not know there. */
+    record?: StatementRecord;
     /** the version this build is */
     installed: string;
     /** the built-in root public key, or null (UPDATES-07) */
     rootKey: string | null;
+    /** the lowest statement this build accepts (UPDATES-35): what a fresh install holds before it
+     * has seen any. `null` is said on purpose, never left out */
+    floor: SeenStatement | null;
     /** for the signed files: a short timeout */
     fetch: FetchFn;
     /** for the zip, tens of megabytes: a timeout a slow link can meet */
@@ -332,18 +343,25 @@ export class Updater {
     private async signedManifest(
         rootKey: string,
     ): Promise<{ manifest: UpdateManifest; sha256: string }> {
+        const { record } = this.opts;
         const statementBytes = await this.get('release-key.json', SMALL_FILE_BYTES);
         const statementSig = await this.get('release-key.json.sig', SMALL_FILE_BYTES);
         const statement = checkStatement(
             { bytes: statementBytes, signature: statementSig },
             rootKey,
-            this.state.statement,
+            higherStatement(
+                this.opts.floor,
+                higherStatement(this.state.statement, record?.seen() ?? null),
+            ),
             this.opts.now(),
         );
-        this.save({
-            ...this.state,
-            statement: { serial: statement.serial, sha256: sha256Hex(statementBytes) },
+        const verified = { serial: statement.serial, sha256: sha256Hex(statementBytes) };
+        /* the record both roads share first: state.json is written back whole at every save */
+        record?.raise({
+            ...verified,
+            keyId: statement.releaseKey === null ? null : keyIdOf(statement.releaseKey),
         });
+        this.save({ ...this.state, statement: verified });
         const releaseKey = statement.releaseKey;
         if (releaseKey === null) throw new UpdateRefused('no-release-key');
         const fetchManifest = async () => {
@@ -418,9 +436,6 @@ export class Updater {
     }
 }
 
-/* the errors that mean the disk refused a write: full, read-only, locked, not allowed */
-const DISK_CODES = new Set(['ENOSPC', 'EROFS', 'EACCES', 'EPERM', 'EBUSY', 'EDQUOT', 'EIO']);
-
 /** A failed check's outcome: a refusal, the network, the disk, or anything else (in the window). */
 function outcomeOf(e: unknown): UpdateStatus {
     if (e instanceof UpdateRefused) return { kind: 'refused', reason: e.reason };
@@ -429,9 +444,7 @@ function outcomeOf(e: unknown): UpdateStatus {
         return { kind: 'failed', reason: 'unreachable' };
     }
     console.error('[updates] the check failed:', e);
-    const code = e instanceof Error && 'code' in e ? e.code : undefined;
-    const disk = typeof code === 'string' && DISK_CODES.has(code);
-    return { kind: 'failed', reason: disk ? 'disk' : 'internal' };
+    return { kind: 'failed', reason: isDiskError(e) ? 'disk' : 'internal' };
 }
 
 /* the version that didn't start (UPDATES-25): the build the record staged, or else the newest

@@ -9,6 +9,7 @@ import {
     type Platform,
 } from '@mabelguide/sources';
 import { describe, expect, it, vi } from 'vitest';
+import { FakeOpener } from './testing/fake-opener.js';
 import { IpcMessageSchema, type IpcMessage } from './config/boundaries.js';
 import type { PinnedSource } from './config/build-pins.js';
 import { ImageHashes } from './pack/image-hashes.js';
@@ -54,6 +55,7 @@ function platformWith(opts: {
 
 const plugin: PinnedSource = {
     gameId: 'g',
+    pluginId: 'p',
     stateSchemaVersion: 2,
     capabilities: ['location'],
     supportedBuildIds: new Map([[BUILD, { region: 'US' }]]),
@@ -81,6 +83,7 @@ async function readerProblems(
         plugins,
         {
             settings: { disc: DISC, port: 55355 },
+            opener: new FakeOpener(),
             hashes,
             problem: () => null,
             log: () => {},

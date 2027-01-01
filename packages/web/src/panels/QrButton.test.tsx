@@ -86,8 +86,8 @@ function setup(pixels: (f: Blob) => Promise<Pixels>) {
     return { a, r };
 }
 
-describe('the camera button beside Look up', () => {
-    it('SETTINGS-80: a QR with an address fills the field, focuses Look up and fetches nothing', async () => {
+describe('the camera button beside Add', () => {
+    it('SETTINGS-80: a QR with an address fills the field, focuses Add and fetches nothing', async () => {
         const p = () => Promise.resolve(qrPixels(URL_TEXT));
         const { a, r } = setup(p);
         const input = r.container.querySelector('input[type="file"]');
@@ -96,7 +96,7 @@ describe('the camera button beside Look up', () => {
         document.body.append(r.container); /* focus needs a document */
         await choose(r.container);
         expect(field(r.container)?.value).toBe(URL_TEXT);
-        expect(document.activeElement).toBe(r.button('Look up'));
+        expect(document.activeElement).toBe(r.button('Add'));
         expect(a.preview).not.toHaveBeenCalled();
         expect(r.container.querySelector('.plugin-preview')).toBeNull();
         r.container.remove();
@@ -115,7 +115,7 @@ describe('the camera button beside Look up', () => {
         const { a, r } = setup(p);
         typeInto(field(r.container), 'https://typed.example/m.json');
         await act(async () => {
-            r.button('Look up')?.click();
+            r.button('Add')?.click();
             await Promise.resolve();
         });
         expect(r.container.querySelector('.plugin-preview')).not.toBeNull();
@@ -164,7 +164,7 @@ describe('the camera button beside Look up', () => {
         }
     });
 
-    it('SETTINGS-81: the field, the camera and Look up are locked while a photo is read', async () => {
+    it('SETTINGS-81: the field, the camera and Add are locked while a photo is read', async () => {
         let release: (p: Pixels) => void = () => undefined;
         const slow = () => new Promise<Pixels>(resolve => (release = resolve));
         const { r } = setup(slow);
@@ -173,7 +173,7 @@ describe('the camera button beside Look up', () => {
         await choose(r.container);
         expect(field(r.container)?.disabled).toBe(true);
         expect(camera()?.disabled).toBe(true);
-        expect(r.button('Look up')?.disabled).toBe(true);
+        expect(r.button('Add')?.disabled).toBe(true);
         expect(r.text()).toContain('Working…');
         await act(async () => {
             release(qrPixels(URL_TEXT));
@@ -181,11 +181,11 @@ describe('the camera button beside Look up', () => {
         });
         expect(field(r.container)?.disabled).toBe(false);
         expect(camera()?.disabled).toBe(false);
-        expect(document.activeElement).toBe(r.button('Look up'));
+        expect(document.activeElement).toBe(r.button('Add'));
         r.container.remove();
     });
 
-    it('SETTINGS-81: a photo chosen while a Look up runs is dropped, not decoded over it', async () => {
+    it('SETTINGS-81: a photo chosen while a Add runs is dropped, not decoded over it', async () => {
         let finish: (p: PluginPreview) => void = () => undefined;
         const a = api();
         a.preview = vi.fn(() => new Promise<PluginPreview>(resolve => (finish = resolve)));
@@ -193,7 +193,7 @@ describe('the camera button beside Look up', () => {
         const r = render(<AddPlugin api={a} pixels={read} />);
         typeInto(field(r.container), URL_TEXT);
         await act(async () => {
-            r.button('Look up')?.click();
+            r.button('Add')?.click();
             await Promise.resolve();
         });
         await choose(r.container);
@@ -205,12 +205,12 @@ describe('the camera button beside Look up', () => {
         expect(field(r.container)?.value).toBe(URL_TEXT);
     });
 
-    it('SETTINGS-80: the player still presses Look up, which takes the scanned address', async () => {
+    it('SETTINGS-80: the player still presses Add, which takes the scanned address', async () => {
         const p = () => Promise.resolve(qrPixels(URL_TEXT));
         const { a, r } = setup(p);
         await choose(r.container);
         await act(async () => {
-            r.button('Look up')?.click();
+            r.button('Add')?.click();
             await Promise.resolve();
         });
         expect(a.preview).toHaveBeenCalledWith(URL_TEXT);
@@ -247,7 +247,7 @@ describe('the camera button beside Look up', () => {
         const { r } = setup(next);
         await choose(r.container);
         await act(async () => {
-            r.button('Look up')?.click();
+            r.button('Add')?.click();
             await Promise.resolve();
         });
         expect(r.container.querySelector('.plugin-preview')).not.toBeNull();

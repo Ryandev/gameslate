@@ -35,7 +35,15 @@ async function shown(body: DiscResponse | null, show: Show, live = true) {
 }
 
 const NONE: DiscResponse = {
-    disc: { kind: 'none', folders: ['~/Games/PSX'], unreadable: [], otherVersions: [] },
+    disc: {
+        kind: 'none',
+        folders: ['~/Games/PSX'],
+        unreadable: [],
+        otherVersions: [],
+        otherForms: [],
+        otherRegions: [],
+        notNamed: 0,
+    },
 };
 const FOUND: DiscResponse = {
     disc: { kind: 'found', game: 'A Game', file: 'Game.cue', folder: '~/Games/PSX' },
@@ -73,11 +81,49 @@ describe('the game disc line', () => {
                 folders: [],
                 unreadable: ['Game.bin'],
                 otherVersions: ['Other.cue'],
+                otherForms: [],
+                otherRegions: [],
+                notNamed: 0,
             },
         };
         expect((await shown(notRead, 'problems')).text).toBe(
             "Mabel has no game folder to look for a disc in: no loaded plugin names one it may read. It found Other.cue: a version of the game its plugin doesn't read yet. It couldn't read Game.bin: Mabel.log says why.",
         );
+    });
+
+    it('DISC-23, DISC-24: a disc in a form Mabel cannot read, and one of another region, are named for what they are (the phone’s notice and Settings say the same words)', async () => {
+        const body: DiscResponse = {
+            disc: {
+                kind: 'none',
+                folders: ['~/Games/PSX'],
+                unreadable: [],
+                otherVersions: [],
+                otherForms: [{ file: 'Game.chd', form: '.chd', reads: ['.cue', '.bin'] }],
+                otherRegions: [{ file: 'Euro.bin', region: 'Europe', reads: 'US' }],
+                notNamed: 0,
+            },
+        };
+        expect((await shown(body, 'problems')).text).toBe(
+            `${NO_DISC} Game.chd: this is a .chd. Mabel reads .cue and .bin files. Euro.bin: this is the European disc. Mabel reads the US one.`,
+        );
+    });
+
+    it('DISC-23, DISC-27: the forms said are the game’s own, and the files not named are counted', async () => {
+        const body: DiscResponse = {
+            disc: {
+                kind: 'none',
+                folders: [],
+                unreadable: [],
+                otherVersions: [],
+                otherForms: [{ file: 'Game.rvz', form: '.rvz', reads: ['.iso'] }],
+                otherRegions: [],
+                notNamed: 4,
+            },
+        };
+        const { text } = await shown(body, 'problems');
+        expect(text).toContain('Game.rvz: this is a .rvz. Mabel reads .iso files.');
+        expect(text).not.toContain('.cue');
+        expect(text).toContain("And 4 more it didn't use.");
     });
 
     it("DISC-04: a disc the setting names says so; one that isn't there is a problem", async () => {

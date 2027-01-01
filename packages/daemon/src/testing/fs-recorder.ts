@@ -46,7 +46,9 @@ export function recordFs(
     vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
         const target = rel(to);
         if (target === 'installed.json') step(recordLine(String(from)));
-        else step(`rename ${rel(from)} -> ${target}`);
+        /* the update records beside installed.json are no step of an install's order */
+        else if (target !== 'plugin-player-installs.json' && target !== 'plugin-update-state.json')
+            step(`rename ${rel(from)} -> ${target}`);
         realRename(from, to);
     });
     vi.spyOn(fs, 'rmSync').mockImplementation((target, options) => {

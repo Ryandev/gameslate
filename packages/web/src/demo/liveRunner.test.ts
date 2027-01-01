@@ -1,4 +1,4 @@
-import { loadQuickJs } from '@mabelguide/sdk/host';
+import { loadQuickJs, SANDBOX_LIMITS } from '@mabelguide/sdk/host';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { EngineMemory } from './engineMemory.js';
@@ -111,9 +111,27 @@ describe('the plugin reading the engine', () => {
     });
 });
 
+it('DEMO-79: a reading slower than the PC would allow is a reading like any other', () => {
+    /* the sandbox asks the clock now and again while a loop runs: each time costs 100 ms here */
+    const clock = { ms: 0, step: 0 };
+    const run = startLiveRun({
+        quickJs,
+        code: guest({ poll: `for (let i = 0; i < 60000; i++) {} return ${STATE};` }),
+        memory: heap(),
+        log: () => undefined,
+        now: () => (clock.ms += clock.step),
+    });
+    clock.step = 100;
+    const before = clock.ms;
+    expect(run.poll()?.state.locationId).toBe('map7');
+    expect(clock.ms - before).toBeGreaterThan(SANDBOX_LIMITS.callMs * 2);
+    expect(run.takeProblem()).toBeNull();
+    run.dispose();
+});
+
 /*
  * A limit broken (DEMO-76), on a clock that ticks 1 ms each time it is asked: a loop runs out of its
- * 250 ms budget at once, and the waits of the sandbox's own restart budget pass when the test says.
+ * budget at once, and the waits of the sandbox's own restart budget pass when the test says.
  * The heap's byte at 5 is the busy computer: while it is set, the `busy` call loops.
  */
 describe('DEMO-76: the plugin starts afresh after breaking a limit', () => {

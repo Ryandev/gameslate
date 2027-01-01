@@ -148,9 +148,10 @@ window.onerror = function (message) {
 /*
  * The keyboard (DEMO-31). Keys reach this page only while it has the focus: a click on the game
  * takes it, a click outside (or anything else that moves the focus) gives it back. The engine
- * already reads the arrows, Ctrl (fire), Space (use), Shift (run), 1-7 (weapons), Enter and Esc
- * (the menu); W A S D and E are translated here to the keys it is bound to, so the engine itself
- * is not patched. Keys this script sends itself are marked and not translated again.
+ * already reads the arrows, Shift (run), 1-7 (weapons), Enter and Esc (the menu); W A S D, Space
+ * (fire) and E (use) are translated here to the keys it is bound to, so the engine itself is not
+ * patched. Ctrl, its own fire key, does nothing: Ctrl held with W closes the tab, and no page can
+ * stop that. Keys this script sends itself are marked and not translated again.
  */
 /* global KeyboardEvent */
 var KEYS = {
@@ -159,11 +160,18 @@ var KEYS = {
     Comma: { key: ',', keyCode: 188 },
     Period: { key: '.', keyCode: 190 },
     Space: { key: ' ', keyCode: 32 },
+    ControlLeft: { key: 'Control', keyCode: 17 },
     Enter: { key: 'Enter', keyCode: 13 },
 };
-var REMAP = { KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyA: 'Comma', KeyD: 'Period', KeyE: 'Space' };
-var GAME_KEYS =
-    /^(Arrow(Up|Down|Left|Right)|Space|Enter|Escape|Control(Left|Right)|Shift(Left|Right)|Digit[1-7])$/;
+var REMAP = {
+    KeyW: 'ArrowUp',
+    KeyS: 'ArrowDown',
+    KeyA: 'Comma',
+    KeyD: 'Period',
+    KeyE: 'Space',
+    Space: 'ControlLeft',
+};
+var GAME_KEYS = /^(Arrow(Up|Down|Left|Right)|Enter|Escape|Shift(Left|Right)|Digit[1-7])$/;
 var held = {}; /* source key code -> the engine key it stands for */
 var holds = {}; /* engine key -> how many keys the visitor holds on it */
 
@@ -186,6 +194,10 @@ function send(type, code) {
 function onKey(type) {
     return function (e) {
         if (e.mabelSent) return;
+        if (/^Control/.test(e.code)) {
+            e.stopImmediatePropagation();
+            return;
+        }
         var to = REMAP[e.code];
         if (to) {
             e.preventDefault();

@@ -479,14 +479,13 @@ describe('every change route', () => {
             loaded: () => [],
             isRunning: () => false,
             reload: async () => {},
-            selfUpdates: true,
             fileGrants: new FileGrants(tmp, () => {}),
         });
         const withInstall: HttpContext = {
             ...ctx,
             pluginControl: emptyPluginControl(tmp, {
                 installer,
-                routes: new InstallRoutes(installer, () => 0),
+                routes: new InstallRoutes(installer),
             }),
         };
         const posts = routesFor(withInstall).filter(r => r.method === 'POST');

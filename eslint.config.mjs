@@ -745,6 +745,31 @@ export default tseslint.config(
         },
     },
     {
+        /* the site's own scripts, which run in the visitor's browser (docs/specs/site.md) */
+        files: ['tools/site/browser/**'],
+        languageOptions: {
+            globals: Object.fromEntries(
+                [
+                    'DOMParser',
+                    'IntersectionObserver',
+                    'ResizeObserver',
+                    'addEventListener',
+                    'clearInterval',
+                    'getComputedStyle',
+                    'history',
+                    'innerHeight',
+                    'location',
+                    'matchMedia',
+                    'performance',
+                    'requestAnimationFrame',
+                    'scrollTo',
+                    'scrollY',
+                    'setInterval',
+                ].map(name => [name, 'readonly']),
+            ),
+        },
+    },
+    {
         files: ['**/*.mjs', '**/*.js', '**/*.cjs'],
         ...tseslint.configs.disableTypeChecked,
         languageOptions: {

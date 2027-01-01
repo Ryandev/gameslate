@@ -409,6 +409,20 @@ interface KnownIds {
     variants: Set<string> | null;
 }
 
+function knownIdsOf(cat: Catalogue): KnownIds {
+    return {
+        items: new Set(cat.items.map(i => i.id)),
+        counters: new Set(cat.counters.map(c => c.id)),
+        missions: new Set(cat.missions.map(m => m.id)),
+        flagSets: new Set(cat.flagSets),
+        variants: cat.variants ? new Set(cat.variants.map(v => v.id)) : null,
+    };
+}
+
+/** What a condition outside the catalogue (a hint's `when`, CHAT-34) reads that `cat` lacks. */
+export const conditionReferenceProblems = (cat: Catalogue, where: string, cond: Condition) =>
+    checkConditionReferences(where, cond, knownIdsOf(cat));
+
 function checkConditionReferences(where: string, cond: Condition, known: KnownIds): string[] {
     const refs = collectReferences(cond);
     return [
@@ -553,13 +567,7 @@ export function checkCatalogue(input: unknown): string[] {
     const resolution = resolveNamedConditionsOf(parsed.data);
     if (!resolution.ok) return resolution.problems;
     const cat = resolution.catalogue;
-    const known: KnownIds = {
-        items: new Set(cat.items.map(i => i.id)),
-        counters: new Set(cat.counters.map(c => c.id)),
-        missions: new Set(cat.missions.map(m => m.id)),
-        flagSets: new Set(cat.flagSets),
-        variants: cat.variants ? new Set(cat.variants.map(v => v.id)) : null,
-    };
+    const known = knownIdsOf(cat);
     return [
         ...checkDuplicateIds(cat),
         ...actorFilterDeclarationProblems(cat.actorNotes?.reference?.filters),

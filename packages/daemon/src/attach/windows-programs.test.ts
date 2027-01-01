@@ -19,11 +19,13 @@ const base = KNOWN_PLUGINS[0];
 if (base === undefined) throw new Error('the core pins no plugin');
 const game = base.manifest.games[0];
 if (game === undefined) throw new Error(`${base.id} lists no game`);
+const baseCode = base.manifest.code;
+if (baseCode === undefined) throw new Error(`${base.id} has no code`);
 const known: KnownEntry = {
     ...base,
     manifest: {
         ...base.manifest,
-        code: { ...base.manifest.code, sha256: HASH('a') },
+        code: { ...baseCode, sha256: HASH('a') },
         wasm: [{ file: 'x.wasm', sha256: HASH('b') }],
         games: [
             {
@@ -213,6 +215,23 @@ describe('WINGAME-03: tests refuse a list that could get a player banned or read
 
     it.each(['present', 'unknown'] as const)('WINGAME-03: antiCheat %s is refused', antiCheat => {
         expect(problems([entry({ antiCheat })]).join()).toMatch(/antiCheat: none/);
+    });
+
+    it('GAMECODE-02: a game whose file differs from the reviewed one is reported, the other files unchanged', () => {
+        /* the manifest's file for the game has another hash than the one reviewed; the
+         * WebAssembly modules are the reviewed ones */
+        const changed: KnownEntry = {
+            ...known,
+            manifest: { ...known.manifest, code: { ...baseCode, sha256: HASH('d') } },
+        };
+        expect(windowsProgramProblems([entry()], [changed])).toEqual([
+            'fake.exe (' +
+                base.id +
+                ', fake-game): the live code differs from the one that was reviewed',
+        ]);
+        expect(windowsProgramProblems([entry({ liveCodeSha256: HASH('d') })], [changed])).toEqual(
+            [],
+        );
     });
 
     it('WINGAME-23: an entry that doesn’t say whether the program loads Steam’s client library is not valid', () => {

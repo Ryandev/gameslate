@@ -43,7 +43,12 @@ function ctx(over: Partial<CompletionContext> = {}): CompletionContext {
     };
 }
 
-const NO_PACK = { diffRanks: undefined, catalogue: undefined, objectives: new Map() };
+const NO_PACK = {
+    diffRanks: undefined,
+    catalogue: undefined,
+    objectives: new Map(),
+    spoilers: EVERYTHING_SCOPE,
+};
 
 describe('offlineHintText', () => {
     it('joins the matching hints at the asked tier', () => {
@@ -52,6 +57,35 @@ describe('offlineHintText', () => {
         expect(offlineHintText(graph, state(), 2, NO_PACK)).toBe(
             'One. (clearer)\n\nTwo. (clearer)',
         );
+    });
+
+    it('SPOILERS-15: with no AI a hint keeps its parts before one naming something unseen, and none at "found"', () => {
+        const node = hint('a', 'Look behind the fall.', 'Try the Deep Cave.');
+        const graph = hintGraph(node);
+        const scope = (level: 'found' | 'left') => ({
+            ...EVERYTHING_SCOPE,
+            level,
+            namesUnseen: (text: string) => text.includes('Deep Cave'),
+        });
+        const ask = (level: 'found' | 'left') =>
+            offlineHintText(graph, state(), 2, { ...NO_PACK, spoilers: scope(level) });
+        expect(ask('left')).toBe('Look behind the fall.');
+        expect(ask('found')).toBeNull();
+    });
+
+    it('CHAT-37: joins a hint that holds anywhere by its when with the place hint, in the file order', () => {
+        const anywhere = {
+            ...hint('story', 'Story.'),
+            locationIds: [],
+            requires: { when: { counter: 'chapter', gte: 3 } },
+        };
+        const graph = hintGraph(anywhere, hint('place', 'Place.'));
+        const at = (chapter: number, locationId: string) =>
+            offlineHintText(graph, state({ locationId, counters: { chapter } }), 1, NO_PACK);
+        expect(at(3, 'temple')).toBe('Story.\n\nPlace.');
+        expect(at(3, 'elsewhere')).toBe('Story.');
+        expect(at(2, 'temple')).toBe('Place.');
+        expect(at(2, 'elsewhere')).toBeNull();
     });
 
     it('is null with no graph, no state or no match', () => {

@@ -8,6 +8,7 @@ import {
     minSdkProblem,
     PluginIdSchema,
     PluginManifestSchema,
+    PluginVersionSchema,
     pluginFileGrants,
     pluginPermissions,
     Sha256Schema,
@@ -27,25 +28,93 @@ import indexFile from './known-plugins.json' with { type: 'json' };
  * plugins.lock.json; tests/known-plugins.test.ts fails when they differ.
  */
 
-const KnownEntrySchema = z
-    .object({
-        id: PluginIdSchema,
-        repo: z.string(),
-        version: z.string(),
-        url: z.string(),
-        sha256: Sha256Schema,
-        manifest: PluginManifestSchema,
-    })
-    /* the shape SETTINGS-86, 87 name, held at runtime as well as by the build's test */
+/* owner/name as GitHub writes them: nothing that could add a query, a fragment or a path */
+export const RepoSchema = z
+    .string()
+    .regex(/^[\w.-]+\/[\w.-]+$/, 'owner/name')
+    .refine(r => r.split('/').every(part => !/^\.+$/.test(part)), 'owner/name, not . or ..');
+
+/* the fields of an index entry, which a signed list's entry shares (PLUGINS-15) */
+export const KnownEntryFieldsSchema = z.object({
+    id: PluginIdSchema,
+    repo: RepoSchema,
+    version: z.string(),
+    url: z.string(),
+    sha256: Sha256Schema,
+    manifest: PluginManifestSchema,
+});
+
+/** The zip of a release in its repository (SETTINGS-87's shape), made by the core. */
+export const releaseZipUrl = (repo: string, id: string, version: string): string =>
+    `https://github.com/${repo}/releases/download/v${version}/${id}-${version}.zip`;
+
+/** The link of an index plugin's newest manifest, made by the core from the index (PLUGINS-97). */
+export const latestManifestUrl = (repo: string): string =>
+    `https://github.com/${repo}/releases/latest/download/manifest.json`;
+
+/** The index entry whose manifest link is `url` (repositories compare without case, as GitHub's do). */
+export const knownEntryForLink = (
+    url: string,
+    list: readonly KnownEntry[] = KNOWN_PLUGINS,
+): KnownEntry | undefined =>
+    list.find(k => latestManifestUrl(k.repo).toLowerCase() === url.toLowerCase());
+
+/* the shape SETTINGS-86, 87 name, held at runtime as well as by the build's test */
+export const namesItsOwnRelease = (k: z.infer<typeof KnownEntryFieldsSchema>): boolean =>
+    k.manifest.id === k.id &&
+    k.manifest.version === k.version &&
+    k.url === releaseZipUrl(k.repo, k.id, k.version);
+export const OWN_RELEASE_MESSAGE = 'a known plugin names its own id, version and release zip';
+
+/* What the core takes back (PLUGINS-99): versions and zip hashes of this plugin that are not
+ * loaded and never offered. Read strictly: one more key is refused. */
+export const WithdrawnSchema = z
+    .object({ versions: z.array(PluginVersionSchema), sha256: z.array(Sha256Schema) })
+    .strict();
+
+export const KnownEntrySchema = KnownEntryFieldsSchema.extend({
+    withdrawn: WithdrawnSchema.optional(),
+})
+    .refine(namesItsOwnRelease, OWN_RELEASE_MESSAGE)
     .refine(
-        k =>
-            k.manifest.id === k.id &&
-            k.manifest.version === k.version &&
-            k.url ===
-                `https://github.com/${k.repo}/releases/download/v${k.version}/${k.id}-${k.version}.zip`,
-        'a known plugin names its own id, version and release zip',
+        k => !isWithdrawn(k, { version: k.version, sha256: k.sha256 }),
+        'a known plugin does not withdraw its own pin',
     );
 export type KnownEntry = z.infer<typeof KnownEntrySchema>;
+
+/* 1.0.0, 01.0.0 and 1.0.00 are one version to the sdk's comparison, so to this one too */
+const DIGITS = /^\d+\.\d+\.\d+$/;
+const numbers = (v: string) => v.split('.').map(Number).join('.');
+const sameVersion = (a: string, b: string): boolean =>
+    a === b || (DIGITS.test(a) && DIGITS.test(b) && numbers(a) === numbers(b));
+
+/** Whether the index takes this version or this zip back (PLUGINS-99). A hash is judged only when
+ * one is given: a manifest read from a link has the zip's hash, an install record too. */
+export function isWithdrawn(
+    entry: { withdrawn?: z.infer<typeof WithdrawnSchema> | undefined } | undefined,
+    what: { version: string; sha256?: string },
+): boolean {
+    const lists = entry?.withdrawn;
+    if (!lists) return false;
+    return (
+        lists.versions.some(v => sameVersion(v, what.version)) ||
+        (what.sha256 !== undefined && lists.sha256.includes(what.sha256))
+    );
+}
+
+/** Whether the index takes this back from a plugin of this kind, the one rule for every place that
+ * asks (PLUGINS-99): an index plugin is the index's, so its versions and zip hashes both count; a
+ * plugin added by another link under an id of the index is another author's, whose 0.9.1 is not
+ * ours, so only a zip hash we took back counts for it. */
+export function takenBackFor(
+    kind: 'manifest' | 'index' | 'zip',
+    pin: KnownEntry | undefined,
+    what: { version: string; sha256?: string },
+): boolean {
+    if (kind === 'index') return isWithdrawn(pin, what);
+    const sha256 = pin?.withdrawn?.sha256 ?? [];
+    return isWithdrawn({ withdrawn: { versions: [], sha256 } }, what);
+}
 
 export const KNOWN_PLUGINS: readonly KnownEntry[] = z
     .object({ plugins: z.array(KnownEntrySchema) })

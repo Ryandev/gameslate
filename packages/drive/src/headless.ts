@@ -19,7 +19,9 @@ import { PC_ROOT } from './common/pc-host.js';
 import { importVms } from './dreamcast/headless-vmu.js';
 import { importGci } from './gamecube/headless-card.js';
 import { PSX_PRESS_MAPS } from './psx/psx-headless-pad.js';
+import { SNES_PRESS_MAPS } from './snes/snes-headless-pad.js';
 import { padInput, pressPad } from './common/retroarch-pad.js';
+import { followPhases } from './common/reader-log.js';
 import { parseStepsFile, parseStepsFlag } from './common/steps.js';
 import { X11Keyboard } from './common/x11-input.js';
 import { ensureRpcs3Profile, importRpcs3Save } from './ps3/rpcs3-profile.js';
@@ -105,13 +107,14 @@ function actions(shot: RecipeActions['shot']): RecipeActions {
 }
 
 /** The consoles' own button maps, beside the emulators' in headless-buttons.ts. */
-const CONSOLE_PRESS_MAPS = { ...PSX_PRESS_MAPS };
+const CONSOLE_PRESS_MAPS = { ...PSX_PRESS_MAPS, ...SNES_PRESS_MAPS };
 
 /** `headless press <emulator> "Cross, wait 2s, Circle 0.5s"`: steps without shots. */
 async function press(emulator: string | undefined, steps: string | undefined): Promise<number> {
     guard(emulator && steps, 'usage: mabel drive headless press <emulator> <steps>');
     const parsed = parseHeadlessRecipe(parseStepsFlag(steps), emulator, CONSOLE_PRESS_MAPS);
     guard(!parsed.some(s => s.kind === 'shot'), 'press takes no shot: use a recipe');
+    guard(!parsed.some(s => s.kind === 'until'), 'press has no reader to wait on: use a recipe');
     await runHeadlessRecipe(
         parsed,
         '',
@@ -120,12 +123,13 @@ async function press(emulator: string | undefined, steps: string | undefined): P
     return 0;
 }
 
-/** `headless recipe <emulator> <file> <out dir> <gs-game> <name>`: shots through gs-game shot. */
+/** `headless recipe <emulator> <file> <out dir> <gs-game> <name> [<reader's log>]`: shots through
+ * gs-game shot; the log is what a `wait until <phase>` step waits on. */
 async function recipe(args: readonly string[]): Promise<number> {
-    const [emulator, file, outDir, gsGame, name] = args;
+    const [emulator, file, outDir, gsGame, name, readerLog] = args;
     guard(
         emulator && file && outDir && gsGame && name,
-        'usage: mabel drive headless recipe <emulator> <file> <out dir> <gs-game> <name>',
+        'usage: mabel drive headless recipe <emulator> <file> <out dir> <gs-game> <name> [<reader log>]',
     );
     const steps = parseHeadlessRecipe(
         parseStepsFile(fs.readFileSync(file, 'utf8'), file),
@@ -138,7 +142,10 @@ async function recipe(args: readonly string[]): Promise<number> {
         execFileSync(gsGame, ['shot', name, out], { stdio: ['ignore', 'ignore', 'inherit'] });
         return Promise.resolve();
     };
-    await runHeadlessRecipe(steps, outDir, actions(shot));
+    await runHeadlessRecipe(steps, outDir, {
+        ...actions(shot),
+        ...(readerLog ? { phases: () => followPhases(readerLog) } : {}),
+    });
     return 0;
 }
 

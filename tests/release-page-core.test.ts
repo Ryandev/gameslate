@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { z } from 'zod';
 import { manifestNotes } from '../tools/release-manifest.mjs';
-import { AREAS_FILE } from '../tools/release-page.mjs';
+import { installWays } from '../tools/release-notes.mjs';
+import { AREAS_FILE, DOWNLOAD_PICTURE } from '../tools/release-page.mjs';
 
 /* the core's own half of the release's page (docs/specs/release-page.md): its areas, its tag's
  * message, and the two release workflows */
@@ -47,11 +48,13 @@ const commit = (subject: string, files: Record<string, string>) => {
     git('add', '-A');
     git('commit', '-q', '-m', subject);
 };
-const run = (...args: string[]) =>
-    spawnSync(process.execPath, [TOOL, ...args, '--repo', repo], {
+const runTool = (tool: string, args: string[]) =>
+    spawnSync(process.execPath, [tool, ...args, '--repo', repo], {
         env: outsideGit,
         encoding: 'utf8',
     });
+const run = (...args: string[]) => runTool(TOOL, args);
+const print = (version: string) => runTool(path.join(ROOT, 'tools/release-print.mjs'), [version]);
 
 const NOTES = `# The Map opens faster
 
@@ -79,12 +82,13 @@ The Map:
 `;
 
 /* a core at 2.4.2, then a change to the Map and to Chat */
-function core() {
+function core(picture: Record<string, string> = { [DOWNLOAD_PICTURE]: 'a picture' }) {
     git('init', '-q');
     git('remote', 'add', 'origin', 'https://github.com/o/r');
     commit('first', {
         'package.json': '{"version":"2.4.2"}',
         [AREAS_FILE]: fs.readFileSync(path.join(ROOT, AREAS_FILE), 'utf8'),
+        ...picture,
     });
     git('tag', '-a', 'v2.4.2', '-m', 'Old notes.');
     commit('feat(web): the Map', {
@@ -166,7 +170,9 @@ describe("the core's notes", () => {
 
     it('RELPAGE-11: a tag message over what Settings takes is refused before the tag', () => {
         core();
-        const long = NOTES.replace('It opens at once.', `It opens. ${'Yes. '.repeat(900)}`);
+        /* five bullets each under the line limit (RELPAGE-05), together over the tag's */
+        const bullets = Array.from({ length: 5 }, () => `- It opens. ${'Yes. '.repeat(180)}`);
+        const long = NOTES.replace('- It opens at once.', bullets.join('\n'));
         fs.writeFileSync(path.join(repo, 'release-notes/2.5.0.md'), long);
         const r = run('tag-message', '2.5.0');
         expect(r.status).toBe(1);
@@ -194,6 +200,127 @@ describe("the core's notes", () => {
         /* once it is out, later changes are not its notes' to name */
         git('tag', 'v2.5.0');
         expect(title()).toBe('Mabel 2.5.1: Rehearsal, not a release');
+    });
+});
+
+describe("the core's page says how to install it", () => {
+    const release = () =>
+        commit('chore(release): 2.5.0', {
+            'package.json': '{"version":"2.5.0"}',
+            'release-notes/2.5.0.md': NOTES,
+        });
+    const PAGE = (at: string, slug = 'o/r') =>
+        `## Install
+
+**Windows**
+
+<a href="https://github.com/${slug}/releases/download/v2.5.0/Mabel-2.5.0-Setup.exe"><img src="https://raw.githubusercontent.com/${slug}/${at}/docs/pictures/download-windows.png" alt="Download Mabel for Windows" width="290" height="52"></a>
+
+Windows says "unknown publisher": click **More info**, then **Run anyway**.
+
+**Linux:** paste this line into a terminal.
+
+\`\`\`
+curl -fsSL https://raw.githubusercontent.com/${slug}/v2.5.0/deploy/linux/install.sh | sh
+\`\`\`
+
+## What's new
+
+**Do this first:** Unpack the new zip by hand.
+
+### Chat
+
+- Answers name the room.
+
+### The Map
+
+- It opens at once.
+
+<details>
+<summary>Every change since 2.4.2</summary>
+
+<pre>
+chore(release): 2.5.0
+feat(web): the Map
+</pre>
+
+[Compare 2.4.2 with 2.5.0](https://github.com/${slug}/compare/v2.4.2...v2.5.0)
+
+</details>
+`;
+
+    it('RELPAGE-15: Install first, with that release’s own files, then the notes, and none of it in the tag', () => {
+        core();
+        release();
+        git('tag', 'v2.5.0');
+        const out = path.join(repo, 'page');
+        expect(run('page', '--tag', 'v2.5.0', '--out', out).stderr).toBe('');
+        expect(fs.readFileSync(path.join(out, 'body.md'), 'utf8')).toBe(PAGE('v2.5.0'));
+        expect(run('tag-message', '2.5.0').stdout).toBe(MESSAGE);
+        expect(MESSAGE).not.toMatch(/Install|What's new|curl|Setup\.exe/);
+    });
+
+    it('RELPAGE-15: a release without the button’s picture is refused, a rehearsal’s too', () => {
+        core({});
+        release();
+        const out = path.join(repo, 'page');
+        for (const which of [['--tag', 'v2.5.0'], ['--rehearsal']]) {
+            const r = run('page', ...which, '--out', out);
+            expect(r.status).toBe(1);
+            expect(r.stderr).toContain(`no ${DOWNLOAD_PICTURE}`);
+        }
+        expect(fs.existsSync(out)).toBe(false);
+        /* and said before the tag, when it is checked */
+        const checked = run('check', '2.5.0');
+        expect([checked.status, checked.stdout]).toEqual([1, '']);
+        expect(checked.stderr).toContain(`no ${DOWNLOAD_PICTURE}`);
+    });
+
+    it('RELPAGE-15: the picture is here, and the Linux line is the README’s', () => {
+        expect(fs.existsSync(path.join(ROOT, DOWNLOAD_PICTURE))).toBe(true);
+        const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+        const version = /\/v(\d+\.\d+\.\d+)\/deploy\//.exec(readme)?.[1] ?? '';
+        const { linuxLine } = installWays({ slug: 'mabelguide/mabelguide', version });
+        expect(readme.split('\n')).toContain(linuxLine);
+    });
+
+    it('RELPAGE-16: prints the page of a release already out, as it was at its tag', () => {
+        core();
+        release();
+        git('tag', 'v2.5.0');
+        commit('fix(web): later', {
+            'packages/web/src/map/a.ts': 'z',
+            'release-notes/2.5.0.md': '# Other words\n',
+        });
+        const r = print('2.5.0');
+        expect(r.stderr).toBe('');
+        /* under the project's own name, whatever the clone's origin still says */
+        expect(r.stdout).toBe(PAGE('v2.5.0', 'mabelguide/mabelguide'));
+    });
+
+    it('RELPAGE-16: a release from before the picture links it at the commit that brought it in', () => {
+        core({});
+        release();
+        git('tag', 'v2.5.0');
+        expect(print('2.5.0').stderr).toContain(`no ${DOWNLOAD_PICTURE}`);
+        commit('feat(tools): the button', { [DOWNLOAD_PICTURE]: 'a picture' });
+        const brought = git('rev-parse', 'HEAD').trim();
+        commit('docs: later', { 'docs/x.md': 'x' });
+        expect(print('2.5.0').stdout).toBe(PAGE(brought, 'mabelguide/mabelguide'));
+    });
+
+    it('RELPAGE-16: refuses a version that is no release, and one that never reached anybody', () => {
+        core();
+        release();
+        expect(print('2.5.0').stderr).toContain('there is no tag v2.5.0');
+        git('tag', 'v2.5.0');
+        commit('docs: the failed one', {
+            'release-notes/never-released.json': '{ "v2.5.0": "the audit stopped it" }',
+        });
+        const r = print('2.5.0');
+        expect([r.status, r.stdout]).toEqual([1, '']);
+        expect(r.stderr).toContain('v2.5.0 was never released');
+        expect(print('2.4').stderr).toContain('"2.4" is no release here');
     });
 });
 

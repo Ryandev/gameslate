@@ -22,7 +22,7 @@
   so the page shows through around them, as on the Zelda and Doom maps. A plugin's `background`
   colour is ignored. _(the maintainer, 2026-12-10: black backgrounds on Super Mario 64's and
   F-Zero X's maps "where it should be clear")_
-- **MAP-10** The map's Note and Nudge buttons show their icon and their word. Only on a phone
+- **MAP-10** The map's Note and Nudge (with an AI set up, CHAT-13) buttons show their icon and their word. Only on a phone
   held upright (under 520 px wide), where the row is short of room, do they drop to their icons
   alone, wherever the place name sits; their names stay for screen readers. _(the maintainer,
   2026-12-12, design call (l): "use both words and icons, drop to icons only where space is
@@ -37,6 +37,10 @@
   2026-12-12, design call: "OK"; until then the whole reading was dropped and the arrow froze)_
 - **MAP-07** A pin takes taps across 44 px however small it's drawn, and where two pins' tap areas
   overlap, a tap opens the pin nearest it (the maintainer, 2026-12-10).
+- **MAP-629** A live enemy or person takes the tap from a done pin beneath it: where its marker covers the
+  middle of the pin, or on its own drawn marker where the two only overlap. A done pin that is still a place
+  (MAP-180) or opens a map (MAP-559), and one that isn't done, takes its taps as before. _(a live enemy on a
+  taken treasure opened the treasure's card, "Collected", 2026-12-31)_
 - **MAP-12** A route goes up and down floors: where a place's floors are joined by stairs or a
   door between them, the route from the player to a spot on another floor takes them, as many
   floor changes as it needs, instead of stopping at the floor's edge or crossing it in a straight
@@ -529,9 +533,9 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   cells, too. _(#329)_
 - **MAP-99** A pin can name the map cell it is in (`cell`, the same ids as MAP-19's `exploredWhen`).
   Where its layer hides that cell at "Only what I've found" (not explored), the pin is not drawn,
-  nor counted in a group of pins, whatever its kind, unless the player has it done, routed to it
+  nor counted in a group of pins, whatever its kind, unless the player ticked it by hand, routed to it
   or spotlit it (the spotlight on the pin or its objective, or a route that goes through it; a
-  nudge-only trail spotlights no pin, so it brings none back); their own notes are drawn by the notes' own
+  nudge-only trail spotlights no pin, so it brings none back); a pin the game ticked goes with its room like any other the level keeps back, and is drawn, ticked, the moment the room is (a routed or spotlit one is the "?" of SPOILERS-60, as an unfound one is); what a list counts as found does not change _(#1197)_; their own notes are drawn by the notes' own
   settings (Show notes, Hide completed), not by their cell. The pin's name goes nowhere
   either: a spot card's link ("Opens: ..."), the chat's map list and chips, and the buttons and
   follow-ups under a reply leave it out, as they leave out any pin the level keeps back
@@ -562,7 +566,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   as for any done pin) and its own text (its needs or context) instead of "already collected". A pin the player marked done by hand is "Done" and no longer offers
   the route. A category without it is unchanged: a done pin is gone from the route. Such a pin is no
   find even once ticked, so where the level leaves its map cell out (MAP-99) it stays out with it
-  until the cell is entered (a pin the player ticked by hand is found, and stays). _(#271: Doom's
+  until the cell is entered (a pin the player ticked by hand stays; since #1197 every pin the game ticked goes with its room, not doors alone). _(#271: Doom's
   doors, lifts and shortcuts; the name and this reading are the builder's picks, for the maintainer to overrule)_
 - **MAP-190** One rule for a pin both the player and the game have ticked: the player's tick wins
   everywhere. Its card and its title on the map say "Done" (not the category's word, "Opened"),
@@ -699,7 +703,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-230** A boss (`boss`) may be sent without a position (sdk 0.36.0): many bosses float or
   stand fixed, so the game's own code holds none. `x`, `y` and `z` come together or not at all,
   and only a boss may have none: any other enemy, and every NPC, still needs all three, and a
-  state that breaks this is refused where it is read. A boss that gains or loses its position
+  state that breaks this is refused where it is read. A game started through Mabel's launch wrapper follows the same rule. A boss that gains or loses its position
   counts as a change. _(#501)_
 - _MAP-231 (replaced by MAP-300: no named bar for any boss, no longer built)_ A boss with no position that is in its fight (MAP-121) gets its named bar as any
   boss does, with the name the pack gives (MAP-122); it follows MAP-151 and MAP-153 by its `cell`
@@ -1012,8 +1016,9 @@ one opened) are its state, not a spoiler: a mark is drawn when its flag is on, a
 - **MAP-378** The line is the whole of MAP-377's change: it names nothing on the floor, and the
   player's arrow on a floor they are not on is not touched by it (left to the maintainer's call,
   #568 item 10). _(#568 item 10)_
-- **MAP-582** A place **every floor of which is held back** says "No map of this place yet." in the
-  middle of the Map, and nothing more: no hint where the map is found, which would be a spoiler. Tilt,
+- **MAP-582** A place **every floor of which is held back** says "Nothing of this place is drawn yet. It shows here as you find it in the game." as one strip under the place's name, in the top bar's own row as MAP-387's line is
+  (so no pin, name or door lies under it), and nothing
+  more: it names no place and no hint where the map is found, which would be a spoiler. Tilt,
   Render and Follow are not drawn there (they have nothing to act on), and the line of MAP-377 is not
   said under it. A floor is held back when it names cells (`exploredWhen`, `secretWhen` and
   `drawnWhen` together: Silent Hill's sheets are one `secretWhen` cell each, with no `exploredWhen`)
@@ -1024,7 +1029,10 @@ one opened) are its state, not a spoiler: a mark is drawn when its flag is on, a
   alone). **A map still loading, a state not read, a condition that can't be read (unknown), a
   floor naming no cells and Everything are not held back:** the Map is as it was, with no words. Where the player stands is
   no matter. A place whose maps were not built keeps its own words (MAP-45, MAP-578). _(the lead,
-  #1070, 2026-12-29; item 2 of #1070, "the game has no map of this place", is not built)_
+  #1070, 2026-12-29; words changed 2026-12-31, #1119: the first words read as a fault to a player who
+  had no paper map yet, and Rebuild looked like the cure; the new ones hold for every way into the state
+  (a room not visited, a map not picked up, a secret not found, a part not drawn yet), one wording for
+  every pack, no pack field (the lead); item 2 of #1070, "the game has no map of this place", is not built)_
 - **MAP-371** Which cells are held back changes no route: the route line, its banner and its own
   floor tags (MAP-13) are the same whether or not a link's cell is explored. _(#604, #608)_
 - **MAP-315** Tapping such a tag shows the floor it names and follows the player's floor again once
@@ -1650,6 +1658,13 @@ Nothing is read from a game or a plugin.
   pin's card only when the pin itself is shown (a hidden or unseen pin draws none: a plugin that
   names another entry on its own pin reaches no more than its label does). The note it names is
   never sent to the chat. _(#626 item 4)_
+- **MAP-632** An enemy or person the game itself calls "?" (MAP-302) is drawn with no picture and no
+  icon of the pack's, and its card has no facts, even when it names its entry in the actor notes.
+  _(#1346, review)_
+- **MAP-635** A mark whose picture didn't come from the PC has its glyph in the picture's place (a
+  boss's skull, an enemy's, or a plain dot), never an empty ring. The picture is asked for again as
+  a floor's is (MAP-585's waits) while the mark is shown, and drawn when it comes; a mark drawn anew
+  asks for it at once. A mark off the screen asks for nothing. _(#1346, review)_
 
 
 ### A plan with heights has no stroke Hybrid draws at every height (#584)
@@ -1884,7 +1899,8 @@ outline would lose its lines, and in places it lies apart from where the player 
   with ordinary images, at any tilt or turn, and never by the device's 3D graphics: a tilt only moves a
   flat picture's corners. It shows with 3D graphics refused, and its marks come and go by the cells they
   name as before, and pieces that meet show no gap. No 3D canvas is made until the mesh has been read:
-  while the PC doesn't give it, the Map says MAP-586's words, never that the device can't draw. _(the maintainer, 2026-12-30,
+  while the PC doesn't give it, the Map says MAP-586's words, never that the device can't draw, and
+  nothing about the device while the sheet is still being read, even when another floor's 3D was refused (#1165). _(the maintainer, 2026-12-30,
   Silent Hill on an iPad: "nothing rendered other than waypoint")_
 - **MAP-599** A mesh drawn in 3D is drawn again on the frame after it loads, when the page is seen again
   and once its size on the screen has settled: a browser may drop a drawn frame without a word, and nothing else
@@ -1903,3 +1919,162 @@ outline would lose its lines, and in places it lies apart from where the player 
   banner's tap goes to it. The screen that asked moves as before (MAP-13), and the PC telling it of its
   own route changes nothing on it. _(2026-12-30: "Show on map" on a phone moved the iPad beside it to a
   floor the player wasn't on; ITEMS-51 already said it keeps the player's floor)_
+
+### Close pictures of a floor's rooms (Hollow Knight's real rooms, zoomed in; #1152)
+
+A layer may give each of its cells a close picture, drawn in the place of the cell's flat drawing once
+the Map is zoomed in. One picture of a floor would be hundreds of megabytes decoded, so there is one
+for each room, loaded as it comes into view and held to a budget. Part 1 is the sdk's field and the
+one pure choice of what to draw, load and drop; the drawing of it on the Map is not built yet.
+
+- **MAP-603** A map layer may carry `closeUp`: `from` (the Map's zoom from which the pictures are drawn) and
+  `cells`, a record by cell id of a `box` (x, y, width, height in the floor's viewBox units) and 1 to 3
+  `images` (`id`, own `width` and `height` in pixels). A layer without it reads and is drawn as before,
+  and a shared floor may carry it. _(sdk NEXT: an older core drops the field)_
+- **MAP-604** The registry refuses a `closeUp` whose `from` is not over 1 or is over 6, a cell id that is not
+  one, a cell with no image or more than 3, images not in rising size, a box with no width or height, and
+  a box outside its floor's viewBox (the floor's own, else its place's).
+- **MAP-605** `builtAssetProblems` names a close picture's id that no asset of the game builds as an image
+  for the map, and one built at another size than the layer says; a picture not built yet is never a
+  fault of the writer.
+- **MAP-606** The choice of what to draw is one pure function (`closeUpPlan`). A picture is drawn when the
+  zoom is `from` or more, and stays drawn until it is under 0.9 x `from`. In Outline, and on a map
+  tilted or turned, nothing is drawn, loaded or held. Between 0.9 x `from` and `from` what is held stays drawn and nothing new is asked for.
+- **MAP-607** Only a cell the cell view says is `shown` is in any list of the plan, the load list too:
+  a cell in fog, held back, secret or not drawn is never asked for.
+- **MAP-608** Only the pictures whose box touches the part on the screen, or half a screen round it, are
+  loaded, the nearest to the middle first, at most 4 at a time.
+- **MAP-609** The size is the smallest image with at least 0.75 of the device pixels the box covers, else
+  the biggest. A zoom that settles on another size loads that one and keeps what is drawn until it is
+  decoded.
+- **MAP-610** What is held, on the screen or not, never passes 64 MB (width x height x 4). Before loading
+  past it, the pictures out of view, the ring round the screen too, go first, the furthest first, and a
+  load in the ring never takes the place of one in view or of a nearer one; when those in view do not fit alone, the biggest take
+  their smaller image, and a room that still does not fit keeps its flat drawing.
+- **MAP-611** A zoom back out under the line, a change of floor, or a mode that draws none drops all.
+- **MAP-612** While zooming the plan loads nothing and changes no size: what is held stays.
+- **MAP-628** The loader never plans from a frame older than the camera: a decode, a retry that falls due
+  or a flush asks the camera for the Map as it is that instant (zoom, and whether a zoom is under way)
+  before it plans, so a retry due between a camera change and the next frame asks for nothing while the
+  zoom moves (MAP-612). _(#1287: the close-pictures check failed now and then in WebKit at iPad size)_
+- **MAP-613** An id the build has not listed is not asked for. One that is listed and failed is asked for
+  again at MAP-585's pace (`retryDelayMs`), never sooner. A chosen size that is not built leaves its room
+  flat, however small a size is built, and takes no part of the budget.
+- **MAP-614** The Map draws what the plan says to draw: a close picture is drawn over its cell only once it
+  is decoded, fading in over about 150 ms (none with reduced motion). The flat drawing of that cell stays
+  until the picture has faded in and is then cut away, so no moment has a room with neither drawing. A
+  size that replaces a picture already covering its room takes over at once: the flat drawing stays cut and
+  there is no second fade.
+- **MAP-615** A close picture is asked for only because the plan's load list names it: no request names
+  the picture of a cell that is held back, in fog, not drawn, or whose id the build has not listed. A
+  picture of a cell that opens while the Map is up is asked for then, and a build that adds one needs no reload.
+- **MAP-616** A dropped picture is out of the page and its `src` cleared. A change of floor, game or mode,
+  or a zoom back out under the line, drops all within a second, and nothing runs on a timer after the Map is left.
+- **MAP-617** A close picture that does not come is asked for again at MAP-585's pace, the flat drawing
+  staying, with no message. A retry timer that fires a little before the clock says the ask is due is set
+  again for the rest, so the room is not left flat.
+- **MAP-618** In Hybrid the close pictures lie under the lines; in Outline none is drawn; a tilted or turned
+  map keeps its flat drawing.
+- **MAP-619** A layer without `closeUp` makes the same page as before, and pins, dots, names, the arrow,
+  taps and the pieces of a map on Next and step cards are as they were.
+- **MAP-620** The offline demo has a floor of made-up rooms with close pictures, and a check in Chromium and
+  WebKit, at a phone's and an iPad's size, zooms in, pans to the far side and back and zooms out: pictures
+  are asked for only for the shown rooms, all go within a second of the zoom out, what is held stays under
+  the budget, no frame has a room with neither drawing, and Outline draws none. Each ask is judged where
+  the page makes it (not under the layer's `from`, not while zooming); after the zoom out and after a
+  change of floor no picture the page made still holds its `src`, one still decoding included; and when the
+  first request for one picture is lost, a retry under its own address follows and the room is drawn.
+
+### Where each room lies on a floor (#1169)
+
+A game may report where the player is as a room's number and a spot in that room's own units, and keep
+where the room lies on the page in a map file it loads only on its own map screen. The player's disc
+holds that table, so the plugin's build fills it in on the player's PC and it is never committed.
+
+- **MAP-621** A map layer may carry `roomShift`: a record by room number (a key of `rooms`, as a whole
+  number written out) of `[x, z]`, how far that room is moved, in the room's own units (as the position's `x` and `z`:
+  the first is added to a spot's x, the second to its z), before the floor's own affine is applied. A layer
+  without it reads as before, and a shared floor may carry it. _(sdk NEXT: an older core drops the field,
+  and would then draw the arrow in the wrong place, so a plugin that uses it asks for that sdk by `minSdk`)_
+- **MAP-622** The registry refuses a `roomShift` key that is not a whole number, a shift that is not two
+  finite numbers, and, where the floor's rooms are known (a manifest), a key that is not one of its `rooms`.
+- **MAP-623** On a floor with `roomShift`, a position that names its room has its spot moved by that room's
+  `[x, z]` first and is then placed by the floor's one scale and shift as any spot is: two rooms with
+  different shifts and the same spot lie apart by the difference of the shifts, times the floor's scale. Both
+  projections do it, flat and tilted. A tap on the map cannot know the room, so the inverse (a tap to a
+  world point) never undoes a shift.
+- **MAP-624** On a floor with `roomShift`, what the game gives in a room's own units (the player's arrow
+  and trail, the route's arrow, live enemies and people, partners) is not drawn when its room is not in
+  the table or it names none: never one in the wrong place. Pins, notes, place names and route points are
+  placed by the world as they were and are never shifted (a pin names a cell, not a room). The floor and the
+  player's room are still chosen by the room number, whether or not that room has a shift. The player's
+  spot moved by their room's shift is a point in the world the pins are in, and it is the one every
+  route start, distance, bearing, note and AI prompt takes: the Map's readout and arrow, a route from the
+  player (the Map's, a chip's, the AI's), the nudge card's metres, a spot card's "metres from you", a note
+  on the player, the prompt's player coordinates, and which pin or thing is nearest. Where the player's
+  room is not in the table (or none is named) they have no such point: a route has no Start, no
+  distance or bearing is given, and the prompt gives no player coordinates. A floor without `roomShift`
+  is drawn and measured exactly as before.
+- **MAP-625** On a floor with `roomShift`, a person the game lists (the AI's MAP_LANDMARKS) is placed by their
+  own room like the player: their spot moved by that room's shift, given as a world point and ordered by how
+  near it is to the player's world point. A person whose room is not in the table (or none) has no coordinates
+  and comes after all the others. A floor without `roomShift` gives and orders them as before. (#1213)
+- **MAP-626** "Add note on me" is offered only on the floor the player's room is on when either that floor or
+  the one shown has `roomShift`; with another floor shown there the note opens at the view's centre. (Decided
+  in the code: a spot in a room's units has no meaning on another floor, and a note belongs where the player
+  is, so it is not projected through the player's floor onto the shown one.) Floors without `roomShift` act
+  as before. (#1213)
+- **MAP-627** Where a place has more than one floor and the Map lists only one (the others wait to be
+  found), the corner says the place and the floor shown, as text and not a button: "Laboratory, B4",
+  the floor named as its button would be. It says nothing of how many floors wait. A floor with no
+  name leaves the corner as the place's name. A place with one floor reads as before (MAP-06, MAP-09),
+  and with several listed floors the buttons are there as before. No name is said twice: a floor named
+  as its place, or beginning with it, is said once, and a place whose name begins with the floor's (as a
+  whole word) says the place alone. _(#1144, Resident Evil 2's
+  laboratory on an iPad: the corner said "LABORATORY" while Next said "B4")_
+- **MAP-630** A flat sheet (MAP-598) that is turned or tilted is drawn whole: what leaves the box it filled when
+  flat is cut by the Map's own edge and by nothing before it. Beyond the paper's edge is the bare Map: no
+  other piece of its picture and no mark the game hasn't drawn yet. _(found on Super Metroid, 2026-12-31:
+  turned with two fingers, its outer rooms were missing and their pins stood on nothing)_
+- **MAP-631** A floor drawn in 3D that is turned is drawn whole, as a flat sheet is (MAP-630): what leaves the
+  box it filled when it lay straight is cut by the Map's own edge and by nothing before it, at a phone's and
+  an iPad's size. A map that isn't turned draws on the canvas it had, so the old iPad pays for the larger one
+  only while a map is turned. The larger canvas is sized in percentages of the box, so a box that changes (the iPad
+  turned on its side, a panel opened beside the Map) takes the canvas with it with no new turn; at the 2048 px cap a
+  turned map on an iPad is drawn a little softer than a straight one. _(found on Silent Hill's school floor, 2026-12-31, #1331)_
+- **MAP-637** (#1409) A way out may name the floor it leads to, `opensFloor` (a floor id, optional): a floor of the place in
+  `opensPlace`, or with none of the place the way out is on. A way out without it reads and draws as before.
+- **MAP-638** A floor that `opensFloor` names is looked up when the map is read, like `opensPlace` (MAP-491): one the
+  place does not have (its own floors and the shared floors offered there) fails, and the words name the pin, the floor
+  and the place. On a shared floor with no `opensPlace` every place that offers it must have the floor.
+- **MAP-639** Tapping a way out that names a floor of the place the Map shows shows that floor, with no card, under the
+  rules of MAP-518 (the level draws it by name, and the floor is not held back); a long press or a right click opens its
+  card. A way out that names the floor already shown keeps its card. With `opensPlace` naming another place, the tap opens
+  that place on that floor, in place of the floor MAP-574 would choose. A floor the level holds back is not opened this way either, in another place or here: the place opens on the floor it would choose itself (as long as another floor can be opened).
+- **MAP-640** On the floor a tap on such a way out shows, every way out there that names the floor just left lights for
+  1.5 s, as MAP-519 does for a place: only a pin the level draws counts, and it lights once.
+- **MAP-641** A way out's `opensFloor` makes no route and no floor tag: the routes Next and a route's steps draw are
+  those of a pack without it.
+- **MAP-642** The support feature "Tap a stair to change floor" (`map.stairLinks`) counts `landmark.opensFloor` among the
+  fields that make it, so a game whose ways between floors are ways out with `opensFloor` has it.
+
+- **MAP-643** A way to another floor that the walk data links and a pin drawn by name on the same floor also marks (an exit
+  whose `opensFloor` names the floor the link leads to, and whose `cell` is the link's `cell`) has no floor tag of its own.
+  Where either names no cell, both stay: no guess by distance. The link leaves before ways close together are made one, so
+  a plain door to the same floor keeps its tag. With the pin held back ("?") or filtered out, the tag is there; the route's
+  own tag stays and the route goes on using the link. _(#1421)_
+
+- **MAP-644** A game's registry data is accepted only when each of its shared floors (`sharedLayers`) names a file of
+  the game's own `maps/` folder, as `games/<gameId>/maps/<file>.svg`, the rule a place's floor already has. A name that is
+  anything else (a file it lacks, another game's file, an address with a scheme, `//host/…`, a backslash form, a leading
+  slash, dot segments, plain or encoded) is refused in the same words: "shared layer <id> names <name>, which isn't in
+  its maps/".
+
+- **MAP-645** The page asks for a floor's drawing only from its own address. A drawing address (a place's floor or a shared
+  one, in the Map and in a step's picture) that resolves, against where the page is, to another origin (`//host/…`,
+  `/\host/…`, `http:`, `https:`, `data:`, `javascript:`, `file:`) is treated as a drawing the PC does not have: nothing is
+  asked of the other origin, the floor draws no picture and nothing crashes.
+
+- **MAP-646** A shared floor that a plugin's asset code outputs names only a drawing built by an asset of the same run
+  (`maps/<id>.svg`); an address with a scheme, `//host/…`, a backslash form, a leading slash or dot segments, plain or
+  encoded, names none and fails that asset with nothing of it written.

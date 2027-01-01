@@ -45,6 +45,19 @@ export function clearTimes() {
     );
 }
 
+/** MISSIONS-77: a list that is only values under a heading beside a sentence, a list with statuses, one with a long heading */
+export function values() {
+    const line = { when: 'To pay the debt: 16, 45', ask: undefined };
+    const best = { id: 'best', title: 'Best results', subtitle: 'Every save on this memory card, the fewest first', entries: [
+        { id: 'a', title: 'Days spent', ...line }, { id: 'b', title: 'Lost to fire', ...line },
+    ] };
+    const levels = { id: 'levels', title: 'Levels', subtitle: 'Kills', entries: [
+        { id: 'c', title: 'The Gate', when: '20/20', status: 'done' }, { id: 'd', title: 'The Yard', when: '12/20', status: 'partial' },
+    ] };
+    const long = { id: 'long', title: 'Everything that is still to be found in the valley on the far side', entries: [{ id: 'e', title: 'A chest', when: '1 left' }] };
+    return renderToStaticMarkup(<>{[best, levels, long].map(t => <TimelineList key={t.id} timeline={t} onAsk={() => undefined} />)}</>);
+}
+
 /** MISSIONS-60: a quest with a picture, one without, one with a piece of map and a "?" */
 export function sideQuests() {
     const quest = (id, over) => ({ id, title: 'The trade of ' + id + ' on the long road round the lake', group: 'side', done: { flag: 'k3' }, detail: 'By the mill.', ...over });

@@ -165,15 +165,21 @@ describe('the installer script', () => {
         expect(ISS).toMatch(/CloseApplications=no/);
     });
 
-    it("INSTALLER-07, INSTALLER-09: an update's build is removed on uninstall and replaced on upgrade", () => {
-        const build = [
+    it("INSTALLER-07, INSTALLER-09: an update's build is removed on uninstall and replaced on upgrade, and the Updates switch survives a second Setup", () => {
+        /* a second Setup keeps update\\state.json (the Updates switch), and removes only what is a
+         * build or the launcher's marks */
+        expect(section('InstallDelete')).toEqual([
+            'Type: filesandordirs; Name: "{app}\\app"',
+            'Type: filesandordirs; Name: "{app}\\update\\next"',
+            'Type: filesandordirs; Name: "{app}\\update\\previous"',
+            'Type: filesandordirs; Name: "{app}\\update\\trial"',
+            'Type: filesandordirs; Name: "{app}\\update\\put-back"',
+            'Type: filesandordirs; Name: "{app}\\update\\incoming-*"',
+        ]);
+        /* an uninstall removes the whole update folder, and the plugin choice the installer wrote (PLUGINS-83) */
+        expect(section('UninstallDelete')).toEqual([
             'Type: filesandordirs; Name: "{app}\\app"',
             'Type: filesandordirs; Name: "{app}\\update"',
-        ];
-        expect(section('InstallDelete')).toEqual(build);
-        /* and the plugin choice the installer wrote (PLUGINS-83) */
-        expect(section('UninstallDelete')).toEqual([
-            ...build,
             'Type: files; Name: "{app}\\plugins-wanted.json"',
         ]);
     });
@@ -1059,8 +1065,17 @@ describe.runIf(LIVE)('the installer on Windows (MABEL_WINDOWS_LIVE=1, MABEL_INST
                     staged: null,
                     holdThrough: '99.0.0',
                 });
+                /* the daemon removes the note first and the failed build's folder after it
+                 * (put-back.ts clearPutBack), and a folder takes longer to remove on Windows: wait
+                 * for the folders too, never read them the moment the note is gone */
                 for (const left of ['trial', 'failed', 'next', 'previous'])
-                    expect(fs.existsSync(path.join(update, left)), left).toBe(false);
+                    expect(
+                        await waitFor(
+                            () => !fs.existsSync(path.join(update, left)),
+                            START_BUDGET_MS,
+                        ),
+                        left,
+                    ).toBe(true);
                 expect(said()).toMatch(/The update didn't start \(exit code 3,/);
                 expect(said()).toMatch(/The build before it was put back\./);
 

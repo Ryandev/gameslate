@@ -1,6 +1,7 @@
+import { actorNotesKey } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import { pin } from '../testing/fixtures.js';
-import { actorNotesKey, findActorFacts } from './actorNotes.js';
+import { findActorFacts } from './actorNotes.js';
 
 /* MAP-457: an actor's entry in the actor notes: the one it names, else its label's. */
 
@@ -22,6 +23,11 @@ describe('findActorFacts and actorNotesKey', () => {
                 'axe_knight',
             );
         expect(actorNotesKey(notes, { label: 'Nobody', notes: 'toString' })).toBeUndefined();
+    });
+
+    it('MAP-632: one the game calls "?" has no facts, though it names its entry', () => {
+        const unknown = actor({ kind: 'enemy', label: '?', notes: 'axe_knight_2' });
+        expect(findActorFacts(notes, unknown)).toBeUndefined();
     });
 
     it('MAP-457: a notes on a kind that is not an enemy or NPC is ignored', () => {

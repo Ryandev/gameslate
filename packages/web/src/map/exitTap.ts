@@ -31,6 +31,8 @@ export function exitToOpen(
         cameFrom?: CameFrom | undefined;
     },
 ): string | undefined {
+    /* a way out that names a floor and no place leads to a floor of this place (MAP-639): its area is no place to open */
+    if (lm.opensFloor !== undefined && lm.opensPlace === undefined) return undefined;
     const place = exitPlaceOf(lm, gate.cameFrom);
     return place !== undefined &&
         place !== gate.here &&
@@ -40,6 +42,40 @@ export function exitToOpen(
         ? place
         : undefined;
 }
+
+/** The floor of this place a tap on this exit goes straight to, or undefined where it opens its card
+ * (MAP-639): it names a floor of the place shown, the level draws it by name, and the floor is not
+ * the one shown and not held back. */
+export function exitFloorToShow(
+    lm: MapLandmark,
+    gate: {
+        /** the place the Map is showing */
+        here: string;
+        shown: boolean;
+        shownFloor: string;
+        floorOpenable: (floorId: string) => boolean;
+    },
+): string | undefined {
+    const floor = lm.opensFloor;
+    if (floor === undefined || effectiveLandmarkKind(lm) !== 'exit') return undefined;
+    const ofThisPlace = lm.opensPlace === undefined || lm.opensPlace === gate.here;
+    return ofThisPlace && gate.shown && floor !== gate.shownFloor && gate.floorOpenable(floor)
+        ? floor
+        : undefined;
+}
+
+/** The exits among these pins (the ones drawn on a floor of `here`) that name the floor just left
+ * (MAP-640): a floor id means another floor where the exit opens another place. */
+export const backFloorExitsOf = (
+    pins: readonly MapLandmark[],
+    left: { floorId: string; placeId: string },
+): MapLandmark[] =>
+    pins.filter(
+        lm =>
+            effectiveLandmarkKind(lm) === 'exit' &&
+            lm.opensFloor === left.floorId &&
+            (lm.opensPlace === undefined || lm.opensPlace === left.placeId),
+    );
 
 /** The place a tap on this exit pin goes straight to on this panel, or undefined (the card opens). */
 export function exitTapped(

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ID_PREFIX } from '../tools/spec-trace.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const read = (file: string) => fs.readFileSync(path.join(ROOT, file), 'utf8');
@@ -43,7 +44,9 @@ describe('PRINCIPLES.md', () => {
             .filter(f => f.endsWith('.md'))
             .map(f => read(`docs/specs/${f}`))
             .join('\n');
-        const named = new Set([...page.matchAll(/\b([A-Z]+-\d+)\b/g)].map(m => m[1] ?? ''));
+        const named = new Set(
+            [...page.matchAll(new RegExp(`\\b(${ID_PREFIX}-\\d+)\\b`, 'g'))].map(m => m[1] ?? ''),
+        );
         const unknown = [...named].filter(id => !new RegExp(`[*_]${id}\\b`).test(specs));
         expect(unknown).toEqual([]);
     });
@@ -109,7 +112,8 @@ describe('WINGAME-18: the words that enforced "only emulators" say the new rule'
         'docs/os.md',
         'docs/plugin-architecture.md',
         'deploy/windows/README-tester.md',
-        'tools/site/sections.mjs',
+        'tools/site/faq.mjs',
+        'docs/safety.md',
         'packages/sources/src/os/windows/windows-memory.ts',
         'packages/sources/src/os/windows/windows-processes.ts',
         'packages/daemon/src/attach/process-attach.ts',

@@ -59,6 +59,29 @@ window.mountWalkthrough = (level) => {
     flushSync(() => host.render(page()));
 };
 
+/* MISSIONS-75, 76: a step before Show how in a place whose picture is mostly margin. The floor's
+ * drawing is answered here; one of its two rooms isn't found on the "cut" floor. */
+const ROOMS = { near: [80, 80], far: [780, 640] };
+const FLOOR_SVG = (rooms) => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 950">' + rooms
+    .map((id) => '<path data-cell="' + id + '" d="M' + ROOMS[id] + ' h180 v180 h-180 Z" fill="#aaa"/>').join('') + '</svg>';
+const GREEN = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="950">' +
+    Object.values(ROOMS).map(([x, y]) => '<rect x="' + x + '" y="' + y + '" width="180" height="180" fill="#0f0"/>').join('') + '</svg>');
+window.mountWholePlace = (floor) => {
+    const cut = floor === 'cut';
+    window.fetch = () => Promise.resolve(new Response(FLOOR_SVG(cut ? ['near', 'far'] : ['near'])));
+    const now = state({ flags: { ...s.flags, near: true, far: false } });
+    const drawing = { planUrl: '/floor-' + floor + '.svg', viewBox: [1000, 950] };
+    const exploredWhen = { near: { flag: 'near' }, far: { flag: 'far' } };
+    const place = { url: GREEN, at: null, outline: drawing, ...(cut ? { cells: { ...drawing, layer: { exploredWhen }, state: now } } : {}) };
+    const guide = stubGuide({ stepArt: () => ({ place, subjects: [] }), hasStepArt: () => true, locationName: () => 'the Keep of the Broken Bridge' });
+    flushSync(() => root().render(
+        <div style={{ maxWidth: 746, margin: '0 auto', padding: 16 }}>
+            {underSpoilers(<Walkthrough walkthrough={walkthrough} state={now} ctx={{}} guide={guide} shuffling="plain" />,
+                scopeAt('left', { state: now, visited: ['keep'], here: 'keep' }))}
+        </div>,
+    ));
+};
+
 window.mountRoute = (label, readout) => {
     const distance = { current: null };
     flushSync(() => root().render(

@@ -15,10 +15,17 @@ import {
     SAMPLE_README,
     SAMPLE_YAML,
 } from '../game-support/testing/sample-game.js';
+import { NOT_IN_GAME } from '../game-support/full-list/not-in-game.js';
 import { parseSupportYaml } from '../game-support/yaml.js';
 import type { GamePack } from '../pack/pack.js';
 import type { GameManifest } from '../registry.js';
-import { supportContextsFromPlugin, verifyOrWriteSupportDocs } from './game-support.js';
+import {
+    checkPluginSupport,
+    supportContextsFromPlugin,
+    verifyOrWriteSupportDocs,
+} from './game-support.js';
+import { compareWithCode } from './compare-with-code.js';
+import { markAnEnemy, sampleMaps, samplePlugin } from './testing/sample-plugin.js';
 import type { InspectedPlugin } from './inspect.js';
 
 const pack = (id: string) => ({ id, catalogue: { pinRules: [] } }) as unknown as GamePack;
@@ -98,6 +105,222 @@ describe('a game read from its support.json', () => {
             'README.md': TOP,
         });
 
+    it("SUPPORT-51: a record's count is held to what the pack shows", () => {
+        const file = sampleFile();
+        /* the sample pack has no side quest, so none says what it gives */
+        const count = { have: 3, of: 3 };
+        const entry = { state: 'yes' as const, seen: 'a run', count };
+        const claims = { ...file, features: { ...file.features, 'missions.rewards': entry } };
+        const { problems } = verify(fileFolder(claims), true);
+        expect(problems.join()).toContain('missions.rewards says it has 3, but the code finds 0');
+    });
+
+    const withMarks = (marks: SupportFile['features']): SupportFile => {
+        const file = sampleFile();
+        return { ...file, features: { ...file.features, ...marks } };
+    };
+    const packWithFoes = {
+        ...SAMPLE_CONTEXT.pack,
+        catalogue: { ...SAMPLE_CONTEXT.pack.catalogue, actorNotes: { file: 'notes/foes.json' } },
+    };
+    const verifyWith = (file: SupportFile, mapsDir?: string) => {
+        const folder = fileFolder(file);
+        return verifyOrWriteSupportDocs({
+            gamesDir: folder.games,
+            topReadmePath: folder.top,
+            codeByGame: new Map([['sample-game', { ...SAMPLE_CONTEXT, pack: packWithFoes }]]),
+            write: true,
+            mapsDir,
+        });
+    };
+    const maps = (icons: string[]) => {
+        const dir = sampleMaps(icons);
+        dirs.push(dir);
+        return dir;
+    };
+    const five = { have: 5, of: 5 };
+    const madeUp = withMarks({ 'look.tabIcons': { state: 'yes', seen: 'a run', count: five } });
+
+    it('SUPPORT-51: a made-up count falls once the built maps are given', () => {
+        expect(verifyWith(madeUp, maps(['logo'])).problems.join()).toContain(
+            'look.tabIcons says it has 5, but the code finds 0',
+        );
+    });
+
+    it('SUPPORT-51: with maps, a mark of an older record that is too high fails too', () => {
+        const older = withMarks({ 'ref.enemyPictures': { state: 'yes', seen: 'a run' } });
+        expect(verifyWith(older).problems).toEqual([]);
+        /* the sample build's one enemy has no picture */
+        expect(verifyWith(older, maps([])).problems.join()).toContain('ref.enemyPictures is "yes"');
+    });
+
+    it('SUPPORT-51: without maps it says by name which marks were not checked', () => {
+        const { problems, unchecked } = verifyWith(madeUp);
+        expect(problems).toEqual([]);
+        const notChecked = [
+            expect.stringMatching(/support\.json: not checked.*maps.*: look\.tabIcons$/),
+        ];
+        expect(unchecked).toEqual(notChecked);
+        /* a folder without this game's build checks nothing either */
+        const empty = path.join(maps([]), 'sample-game');
+        expect(verifyWith(madeUp, empty).unchecked).toEqual(notChecked);
+        expect(verifyWith(sampleFile()).unchecked).toEqual([]);
+        const seenOnly = withMarks({
+            'map.overworld': {
+                state: 'yes',
+                seen: 'a run',
+                count: { have: 2, of: 2, from: 'the credits' },
+            },
+        });
+        expect(verifyWith(seenOnly, maps([])).unchecked).toEqual([
+            expect.stringMatching(/no code counts these.*: map\.overworld$/),
+        ]);
+    });
+
+    it('SUPPORT-51: maps that cannot be read are a problem of the record', () => {
+        const dir = maps([]);
+        fs.writeFileSync(path.join(dir, 'sample-game', 'manifest.json'), '{}');
+        expect(verifyWith(madeUp, dir).problems.join()).toContain('support.json: the count failed');
+    });
+
+    it('SUPPORT-51: a folder of maps that is not there is refused, never read as no maps', async () => {
+        const plugin = samplePlugin();
+        dirs.push(plugin);
+        const { games, top } = fileFolder(madeUp);
+        const gone = path.join(maps([]), 'mistyped');
+        const { problems } = await checkPluginSupport({
+            gamesDir: games,
+            topReadmePath: top,
+            builtDir: plugin,
+            mapsDir: gone,
+            log: () => undefined,
+            now: () => 0,
+        });
+        expect(problems).toEqual([`--maps: no folder at ${gone}`]);
+    });
+
+    it('SUPPORT-51: on the full list, a mark the pack shows is too high is a problem, not a note', () => {
+        /* the sample pack says nothing of its items */
+        const older = withMarks({
+            'items.details': { state: 'yes', seen: 'a run' },
+            'map.overworld': {
+                state: 'yes',
+                seen: 'a run',
+                count: { have: 2, of: 2, from: 'the credits' },
+            },
+        });
+        const said = 'items.details is "yes" but the pack shows "no"';
+        expect(verifyWith(older).notes.join()).toContain(said);
+        expect(verifyWith(older).problems).toEqual([]);
+        const whole = compareWithCode(
+            { ...older, featureList: 2 },
+            { ...SAMPLE_CONTEXT, pack: packWithFoes },
+            undefined,
+        );
+        expect(whole.problems).toContain(said);
+        expect(whole.notes.join()).not.toContain(said);
+        /* the code does count it, so it isn't among those that stand on what was seen */
+        const uncounted = whole.unchecked.find(line => line.startsWith('no code counts'));
+        expect(uncounted).toContain('map.overworld');
+        expect(uncounted).not.toContain('items.details');
+    });
+
+    it('SUPPORT-51: fights said to start by chance fall where the given maps mark an enemy', () => {
+        const id = 'map.enemies';
+        const file = {
+            ...withMarks({ [id]: { state: 'na' } }),
+            notInGameReasons: { [id]: NOT_IN_GAME.fightsByChance.says },
+        };
+        const problems = (dir: string) => compareWithCode(file, SAMPLE_CONTEXT, dir).problems;
+        expect(problems(maps([]))).toEqual([]);
+        const dir = maps([]);
+        markAnEnemy(dir);
+        expect(problems(dir).join()).toContain('but the built maps mark an enemy: Imp');
+    });
+
+    describe('SUPPORT-54: where the links of the given maps lead', () => {
+        const yamlOnly = () =>
+            gamesFolder({
+                'plugin/sample-game/README.md': `---\n${SAMPLE_YAML}---\n${SAMPLE_BODY}`,
+                'README.md': TOP,
+            });
+        const check = (folder: Folder, mapsDir: string) =>
+            verifyOrWriteSupportDocs({
+                gamesDir: folder.games,
+                topReadmePath: folder.top,
+                codeByGame: new Map([['sample-game', SAMPLE_CONTEXT]]),
+                write: true,
+                mapsDir,
+            });
+        const manifestOf = (dir: string) => path.join(dir, 'sample-game', 'manifest.json');
+
+        it.each([
+            ['with a support.json', () => fileFolder()],
+            ['with only a README', yamlOnly],
+        ])('a dead link is refused and a way out to no map is said, of a game %s', (_, folder) => {
+            const dir = maps([]);
+            markAnEnemy(dir);
+            expect(check(folder(), dir).problems.join()).not.toContain('links in the built maps');
+            const gate = '"opensPlace":"gone","links":[{"label":"Enter","to":"keep"}]';
+            const text = fs.readFileSync(manifestOf(dir), 'utf8');
+            fs.writeFileSync(manifestOf(dir), text.replace('"id":"d2"', `"id":"d2",${gate}`));
+            const { problems, unchecked } = check(folder(), dir);
+            expect(problems.join()).toContain(
+                'sample-game: 1 links in the built maps lead to no pin of their floor: "d2" in keep to "keep"',
+            );
+            expect(unchecked.join()).toContain('"d2" in keep to "gone"');
+        });
+
+        it('maps that cannot be read are a problem, not passed over', () => {
+            const dir = maps([]);
+            fs.writeFileSync(manifestOf(dir), '{');
+            expect(check(yamlOnly(), dir).problems.join()).toContain(
+                "sample-game: its built maps can't be read",
+            );
+        });
+    });
+
+    it('SUPPORT-51: says how many a count leaves out, of a "yes" too', () => {
+        const entries = [
+            { id: 'a', name: 'First', mapCell: 'keep' },
+            { id: 'b', name: 'Second' },
+        ];
+        const coins = { id: 'coins', title: 'Coins', noun: 'coin', entries };
+        const catalogue = { ...SAMPLE_CONTEXT.pack.catalogue, collectibles: [coins] };
+        const id = 'missions.collectiblesOnMap';
+        const done = withMarks({ [id]: { state: 'yes', seen: 'a run' } });
+        const ctx = { ...SAMPLE_CONTEXT, pack: { ...SAMPLE_CONTEXT.pack, catalogue } };
+        expect(compareWithCode(done, ctx, undefined).unchecked).toContain(
+            `${id} (yes) leaves out 1 rows that say no place`,
+        );
+    });
+
+    it('SUPPORT-51: maps with no built plugin are refused', async () => {
+        const { games, top } = fileFolder();
+        const { problems } = await checkPluginSupport({
+            gamesDir: games,
+            topReadmePath: top,
+            mapsDir: maps([]),
+            log: () => undefined,
+        });
+        expect(problems).toEqual(['--maps needs --built: the built plugin']);
+    });
+
+    it('SUPPORT-51: the maps reach the check through the built plugin', async () => {
+        const plugin = samplePlugin();
+        dirs.push(plugin);
+        const { games, top } = fileFolder(madeUp);
+        const { problems } = await checkPluginSupport({
+            gamesDir: games,
+            topReadmePath: top,
+            builtDir: plugin,
+            mapsDir: maps(['logo']),
+            log: () => undefined,
+            now: () => 0,
+        });
+        expect(problems.join()).toContain('look.tabIcons says it has 5');
+    });
+
     it('SUPPORT-01: needs no YAML on the README, and agrees with the code it is checked against', () => {
         const folder = fileFolder();
         const { problems, entries } = verify(folder, true);
@@ -135,6 +358,58 @@ describe('a game read from its support.json', () => {
         expect(verify(fileFolder(partial('chat.suggestions', 'no'))).problems).toEqual([
             expect.stringMatching(/panels\.ai\.chips \(false\) != catalogue\.chips \(true\)/),
         ]);
+    });
+
+    it('SUPPORT-39: fails a yes the pack shows only as partial, naming the id', () => {
+        const oneChip = {
+            ...SAMPLE_CONTEXT,
+            pack: {
+                ...SAMPLE_CONTEXT.pack,
+                catalogue: {
+                    ...SAMPLE_CONTEXT.pack.catalogue,
+                    chips: SAMPLE_CONTEXT.pack.catalogue.chips.slice(0, 1),
+                },
+            },
+        };
+        const folder = fileFolder();
+        const { problems } = verifyOrWriteSupportDocs({
+            gamesDir: folder.games,
+            topReadmePath: folder.top,
+            codeByGame: new Map([['sample-game', oneChip]]),
+        });
+        expect(problems).toEqual([
+            expect.stringMatching(
+                /support\.json: chat\.suggestions is "yes" but the pack shows only "partial"/,
+            ),
+        ]);
+    });
+
+    it('SUPPORT-40: reports a mismatch on any other counted id as a note, and fails nothing', () => {
+        const file = sampleFile();
+        /* the sample's pack has no picture of any item: a record saying yes is a note only */
+        const claiming = {
+            ...file,
+            features: {
+                ...file.features,
+                'items.gamePictures': { state: 'yes' as const, seen: 'looked at' },
+            },
+        };
+        const { problems, notes } = verify(fileFolder(claiming, readmeWithBlock(claiming)), true);
+        expect(problems).toEqual([]);
+        expect(notes).toContain(
+            'plugin/sample-game/support.json: items.gamePictures is "yes" but the pack shows "no"',
+        );
+    });
+
+    it("SUPPORT-41: a record that marks rotate no is left alone: a game's file says whether its map turns", () => {
+        const file = sampleFile();
+        const rotateNo = {
+            ...file,
+            features: { ...file.features, 'map.rotate': { state: 'no' as const } },
+        };
+        const { problems, notes } = verify(fileFolder(rotateNo, readmeWithBlock(rotateNo)), true);
+        expect(problems).toEqual([]);
+        expect(notes.filter(n => n.includes('map.rotate'))).toEqual([]);
     });
 
     it('SUPPORT-01: still holds the README to its five sections and its Limitations', () => {

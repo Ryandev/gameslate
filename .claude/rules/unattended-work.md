@@ -78,9 +78,12 @@ spent its run finding the bug was CLI-only and in the core.
 - **Before a ticket says what a player sees, follow the code from the screen to the fault.** A function
   run alone isn't proof: read its callers. Why: #627 said another temple's fairies read as found; the
   Map already passes the viewed place, and the MacBook built a fix nobody needed (2026-12-25).
+- **Try a ticket's own example with the tool first:** the enemy that #1435 said the list left out was in it, once the list was given the maps (2027-01-01).
 - **Before saying a game isn't supported, search every plugin repo** (README and `support.json`), not one
   repo's folder names: the N64 Zeldas live in mabelguide-shipofharkinian, and the maintainer was quoted days
   of work for games already done (2026-12-26).
+- **A brief that wants a downloaded build run says so:** auto mode refuses an agent the scripts of a download, so
+  the check is otherwise lost (2026-12-30).
 - **Look at a picture before a brief says what a screen shows.** One said the Zelda enemies' cards had
   pictures; none did (2026-12-26). When a spec gives a real place as its example, try the rule there.
 - **Never tell the maintainer a feature works while its README row says untested in play:** say it is
@@ -101,7 +104,8 @@ maintainer had to stop them.
 
 Search the pack's and the core's specs too, for `the maintainer,`: many decisions are recorded only beside the
 criterion they made. Why: a brief asked for new floor names that OOT-58 had ruled out two days before; the agent
-found it (2026-12-28).
+found it (2026-12-28). Before a rule changes for every game, every plugin repo's specs and READMEs are searched for the
+thing it changes: one undid The Wind Waker's choice of plain marks for six creatures (TWW-32, 2026-12-31).
 
 ## Draw a line
 
@@ -279,10 +283,18 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   have been lost.
 - **After a scripted edit, read `git diff --stat` before anything else**, and match both ends of a cut
   by text that occurs once. Why: a cut in a stylesheet whose end mark was found too late took out
-  3,100 lines, and only the numbers showed it (2026-12-29).
+  3,100 lines, and only the numbers showed it (2026-12-29). Then see the new test's name in the run: an edit stopped on an error, the command
+  went on, and two sets of tests were missing with everything green (2027-01-01).
+- **A worktree is one agent's:** before using one that is there, check that no job runs in it (its owner's note, `git worktree list`, a
+  build log being written), or make your own. Why: on 2026-12-31 a lessons branch was checked out in a folder where a page test
+  was waiting to build, which would have passed on code without the change.
+- **`! grep …` never stops a script under `set -e`:** write `if grep …; then exit 1; fi`, or read the test's own exit code. One went on to
+  commit with a test failing (2026-12-31).
 - **`set -e` typed into an agent's shell tool does nothing**: the tool runs the command inside a list, where
   the shell ignores it, so the lines after a failure still run. Put steps that depend on each other in a
-  script file and run it with `bash`, or join them with `&&`. Why: on 2026-12-29 an edit failed and the same
+  script file and run it with `bash`, or join them with `&&`. Start the file with `set -eo pipefail`: a pipe to `tail`
+  hides a failed step (2026-12-30). In zsh an `rm` whose glob matches nothing stops the rest of its line.
+  Why: on 2026-12-29 an edit failed and the same
   command went on to commit, push and open a pull request that described it.
 - **No command prints the shell's environment** (a bare `export`, `env`, `set` or `printenv`): what
   it holds is not for a log. Test one variable with `[ -n "${NAME:-}" ]`. Every agent's brief says

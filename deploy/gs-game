@@ -2,7 +2,9 @@
 # Start or stop a game on the PC for testing: through its Steam shortcut the way the user would
 # (so N64 games run under the Mabel wrapper), or headless, with the screen off. The maintainer
 # allowed agents to do this (2026-12-01, headless 2026-12-14; .claude/rules/gaming-pc.md).
-#   gs-game list              the non-Steam shortcuts: app id, name, game id
+#   gs-game list              the non-Steam shortcuts: app id, name, game id; then the games of ours that
+#                             Steam doesn't know (~/.local/share/mabel-dev/headless-games.json), marked
+#                             headless-only: every command but `launch` takes them
 #   gs-game launch <name>     start the shortcut whose name contains <name> (case-insensitive)
 #   gs-game quit              close RetroArch started from a shortcut, only one an agent launched
 #                             (never the player's); a headless one is left to `stop`
@@ -20,6 +22,8 @@
 #   gs-game press <name> <steps>   press buttons in a headless game now: "Cross", "Start, wait 2s, A 0.5s"
 #   gs-game recipe <name> <file>   run a boot recipe (waits, presses, `shot <label>`) in a headless game;
 #                             its screenshots go to a new run folder, printed at the start
+#   gs-game recipe <name> <file> <reader's log>   the same, and `wait until in_stage 90s` waits for the
+#                             log the game's reader (--under) writes, a line of JSON a sample, to say so
 #   gs-game save-import <dir|.gci|.VMS>  put a PS3 save folder into the headless RPCS3 profile, a
 #                             GameCube .gci or Dreamcast .VMS (its .VMI beside it) on the headless RetroArch's own card, an Xbox 360
 #                             title's saves (a folder named by its title id) in the headless Xenia's
@@ -253,6 +257,7 @@ case "${1:-}" in
   list) shortcuts list ;;
   launch)
     match=$(match_one "${2:?usage: gs-game launch <name>}")
+    [ "$(cut -f3 <<<"$match")" != headless-only ] || { echo "$(cut -f2 <<<"$match") isn't in Steam's list, so Steam can't start it: use gs-game headless" >&2; exit 1; }
     echo "launching $(cut -f2 <<<"$match") ($(cut -f1 <<<"$match"))"
     DISPLAY="${DISPLAY:-:0}" steam -ifrunning "steam://rungameid/$(cut -f3 <<<"$match")" >/dev/null 2>&1 &
     ;;
@@ -381,13 +386,15 @@ case "${1:-}" in
     DISPLAY="$display" "$MABEL" drive headless press "$emulator" "$steps"
     ;;
   recipe)
-    file="${3:?usage: gs-game recipe <name> <recipe file>}"
+    file="${3:?usage: gs-game recipe <name> <recipe file> [<reader log>]}"
+    reader=("${@:4:1}")
     [ -f "$file" ] || { echo "no recipe file $file" >&2; exit 1; }
+    [ "${#reader[@]}" = 0 ] || [ -f "${reader[0]}" ] || { echo "no reader's log ${reader[0]}" >&2; exit 1; }
     running_headless "${2:?usage: gs-game recipe <name> <recipe file>}"
     press_target "$pid"
     run="$RUNS/$(date +%Y%m%d-%H%M%S)-$appid"
     echo "run folder $run"
-    DISPLAY="$display" "$MABEL" drive headless recipe "$emulator" "$file" "$run" "$SELF" "$2"
+    DISPLAY="$display" "$MABEL" drive headless recipe "$emulator" "$file" "$run" "$SELF" "$2" "${reader[@]}"
     ;;
   save-import)
     src="${2:?usage: gs-game save-import <PS3 save folder | GameCube .gci | Dreamcast .VMS | Xbox 360 title folder>}"
@@ -422,5 +429,5 @@ case "${1:-}" in
     rm -f "$HEADLESS/$appid".{pid,start,display}
     echo "stopped $(cut -f2 <<<"$match")"
     ;;
-  *) sed -n '2,22p' "$0"; exit 1 ;;
+  *) sed -n '2,/^set -/{/^#/p}' "$0"; exit 1 ;;
 esac

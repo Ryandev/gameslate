@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { buttonToPressKey, type PressMaps } from './headless-buttons.js';
 import type { StepText } from './steps.js';
-import { guard } from '@mabelguide/sdk';
+import { GamePhaseSchema, guard, guardNotNull, type GamePhase } from '@mabelguide/sdk';
 
 /*
  * A boot recipe for a headless run on the gaming PC (`gs-game recipe <name> <file>`): the same
@@ -11,6 +11,7 @@ import { guard } from '@mabelguide/sdk';
  * (docs/emulator-driving.md, "Headless runs on the gaming PC").
  *
  *   wait 30s | wait 500ms      wait, counted from the end of the step before
+ *   wait until in_stage 90s   wait until the reader says the game is in that phase, 90 s at most
  *   Cross | Cross 0.5s         press a console button (headless-buttons.ts), held 150 ms unless given
  *   shot title                 a screenshot, saved as <nn>-title.png in the run folder
  *
@@ -24,6 +25,7 @@ export const DEFAULT_HOLD_MS = 150;
 
 export type HeadlessStep =
     | { kind: 'wait'; ms: number; where: string }
+    | { kind: 'until'; phase: GamePhase; ms: number; where: string }
     | { kind: 'press'; button: string; key: string; holdMs: number; where: string }
     | { kind: 'shot'; label: string; where: string };
 
@@ -47,10 +49,21 @@ function label(text: string, step: StepText): string {
     return text;
 }
 
+function parseUntil({ text, where }: StepText, words: readonly string[]): HeadlessStep {
+    const phase = GamePhaseSchema.safeParse(words[2]);
+    const ms = durationMs(words[3] ?? '');
+    guard(
+        phase.success && ms !== null && words.length === 4,
+        `${where}: "${text}" isn't a wait for the reader (wait until <phase> <n>s, the longest it may take; a phase is ${GamePhaseSchema.options.join(', ')})`,
+    );
+    return { kind: 'until', phase: phase.data, ms, where };
+}
+
 function parseStep(step: StepText, emulator: string, more: PressMaps): HeadlessStep {
     const words = step.text.split(/\s+/);
     const [first = '', second] = words;
     const where = step.where;
+    if (first === 'wait' && second === 'until') return parseUntil(step, words);
     if (first === 'wait') {
         const ms = durationMs(second ?? '');
         guard(
@@ -101,6 +114,31 @@ export interface RecipeActions {
     /** milliseconds on the monotonic clock (`monotonicMs`) */
     now(): number;
     log(line: string): void;
+    /** Follows the game's reader from now on: each call of what it returns gives the phases said
+     * since the call before. Not there when the run has no reader's log. */
+    phases?: () => () => readonly string[];
+}
+
+/** How often a wait for the reader looks at what it said: it says it about twice a second. */
+const LOOK_EVERY_MS = 250;
+
+/** Waits until the last thing the reader said since the step began is `phase`. The game may load
+ * longer on one run than on another; a press on the clock then lands in the wrong place. */
+async function waitForPhase(
+    { phase, ms, where }: Extract<HeadlessStep, { kind: 'until' }>,
+    actions: RecipeActions,
+): Promise<void> {
+    guardNotNull(
+        actions.phases,
+        `${where}: this waits for the reader, and the run was given no reader's log`,
+    );
+    const said = actions.phases();
+    const until = actions.now() + ms;
+    while (actions.now() < until) {
+        await actions.sleep(Math.min(LOOK_EVERY_MS, until - actions.now()));
+        if (said().at(-1) === phase) return;
+    }
+    throw new Error(`${where}: the reader didn't say ${phase} within ${ms / 1000} s`);
 }
 
 /** Runs the steps in order into `outDir`, logging each with the time since the start. */
@@ -109,6 +147,12 @@ export async function runHeadlessRecipe(
     outDir: string,
     actions: RecipeActions,
 ): Promise<void> {
+    const needsReader = steps.find(s => s.kind === 'until');
+    guard(
+        !needsReader || actions.phases,
+        () =>
+            `${needsReader?.where}: this waits for the reader, and the run was given no reader's log`,
+    );
     const start = actions.now();
     const at = () => `+${((actions.now() - start) / 1000).toFixed(1)}s`;
     const file = (i: number, name: string) =>
@@ -117,6 +161,10 @@ export async function runHeadlessRecipe(
         switch (step.kind) {
             case 'wait':
                 await actions.sleep(step.ms);
+                break;
+            case 'until':
+                actions.log(`${at()} wait until ${step.phase}`);
+                await waitForPhase(step, actions);
                 break;
             case 'press':
                 actions.log(`${at()} press ${step.button} (${step.holdMs} ms)`);

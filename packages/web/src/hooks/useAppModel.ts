@@ -116,7 +116,7 @@ function useCore() {
         [gameId, mapOptions, pack],
     );
     const actorLoad = useActorNotes(gameId, pack?.catalogue.actorNotes?.file, registrySyncTick);
-    const nav = usePanelNav(pack, actorLoad.notes !== null, gameState);
+    const nav = usePanelNav(pack, actorLoad.notes !== null, gameState, prefs.tabRules);
     const { setActivePanel } = nav;
     const enemies = useEnemyFocus(
         setActivePanel,
@@ -316,7 +316,9 @@ export function useMapAssistants({
             activeObjectives: loc.activeObjectives,
             /* hints only: withheld unless the variant is known to be plain */
             shuffled: gameState ? variantShuffling(gameState, pack?.catalogue) !== 'plain' : false,
+            spoilers: spoilers.scope,
         },
+        locMap,
         customPinsForLocation: pins.customPinsForLocation,
         checkNotes,
         locationTitle: loc.locationTitle,

@@ -39,6 +39,8 @@ function props(running: JobStatus | null, mayChange = true): SettingsPageProps {
         aiUsage: emptyUsage(new Date()),
         onReplyUsage: () => undefined,
         onStartChat: () => undefined,
+        chatTabHidden: false,
+        tabs: { offered: ['map'], rules: { hidden: [], aiSetUp: true }, onToggle: () => undefined },
         chatOptions: { hintTier: 1, drawMapTrails: false },
         onChangeChatOptions: () => undefined,
         plugins: pluginsApi({ plugins: [pluginView()], job: running }),

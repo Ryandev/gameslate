@@ -57,7 +57,8 @@ A commit waits for `yarn check` to **exit 0**. Never decide from grepped output:
 commit went in on `grep -E "Tests |error"`, which matched the lint-caps lines and hid a failing
 test. Run it as `yarn check > log 2>&1; echo "exit $?"`, then read the log. In one command line, chain the commit
 with `&&`, never `;`: on 2026-12-01 `yarn check > log; echo "exit $?"; git commit … && git push`
-pushed a failing typecheck. In plugin repos run `yarn run check`: under Yarn 1 (a CI runner
+pushed a failing typecheck. Read it before telling anyone it passed, too: another agent was told "go" on a
+failed check (2026-12-30). In plugin repos run `yarn run check`: under Yarn 1 (a CI runner
 without the `packageManager` pin) plain `yarn check` is a built-in lockfile check that runs no
 tests, which kept mabelguide-n64's CI green on nothing until 2026-12-01.
 
@@ -78,9 +79,9 @@ pick this up from the template by hand, like the tool itself.
 It refuses to commit when the named files changed while the check ran: the core's hook doesn't
 check again, so on 2026-12-15 an edit made during a check went into `9165325` unchecked. To go on
 meanwhile, work on files it doesn't name, or commit from a second worktree.
-It refuses too when only HEAD moved (another agent committed during the check), and says so: the
-named files are as checked, but on the new HEAD they make a tree no check saw. Run it again. Why
-(2026-12-17): it used to blame "the named files" for that, which sent agents looking for edits.
+It refuses too, and says so, when only HEAD moved (another agent committed during the check): run it again.
+A commit stacked on another names it, `--on <sha>`: it refuses on any other HEAD. Why: one went on the wrong
+parent, passed its check and was handed on (2027-01-01).
 
 `yarn check-and-commit --remote …` (or `MABEL_CHECK_REMOTE=1`) runs the check on the gaming
 PC instead (`docs/remote-check.md`): it sends exactly the tree it would commit, commits here only

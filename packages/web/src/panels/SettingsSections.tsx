@@ -10,6 +10,8 @@ import type { PluginFocus } from '../hooks/useShellState.js';
 import type { ConsentAnswer, ConsentState } from '../session/consent-messages.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import type { SpoilerSettings } from './SpoilerSection.js';
+import type { TabsSettings } from './TabsPage.js';
+import type { NowLink } from '../settings/now-card.js';
 
 export type ConnStatus = 'connecting' | 'live' | 'offline';
 
@@ -34,6 +36,10 @@ export interface SettingsPageProps {
     onChangeChatOptions: (next: ChatOptions) => void;
     /** opens Chat, from Chat AI's Start chatting (SETTINGS-841) */
     onStartChat: () => void;
+    /** the player hid Chat: "Start chatting" is not drawn (SETTINGS-868) */
+    chatTabHidden: boolean;
+    /** the Tabs page's tabs and switches (SETTINGS-862) */
+    tabs: TabsSettings;
     plugins: PluginsApi;
     /** who this page is to the PC (docs/specs/pairing.md) */
     pairing: PairingApi;
@@ -46,6 +52,10 @@ export interface SettingsPageProps {
     onAnswerConsent?: (promptId: string, answer: ConsentAnswer) => Promise<void>;
     /** the plugin whose card a pause's link opened Settings at (SETTINGS-115), if any */
     pluginFocus?: PluginFocus | null;
+    /** what the shell knows of the game beyond the link, for the card at the top (SETTINGS-897) */
+    now?: NowLink;
+    /** told whether the front page, with its card, is on screen (SETTINGS-899) */
+    onFront?: (front: boolean) => void;
 }
 
 function statusLabel(p: SettingsPageProps): string {

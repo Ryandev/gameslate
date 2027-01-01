@@ -15,6 +15,7 @@ import {
     type RamSearch,
 } from '@mabelguide/sources';
 import { describe, expect, it, vi } from 'vitest';
+import { FakeOpener } from '../testing/fake-opener.js';
 import { allowingDesk } from '../testing/consent.js';
 import { switchedOffSource } from '../testing/switched-off-source.js';
 import type { PinnedSource } from '../config/build-pins.js';
@@ -111,6 +112,7 @@ function emulatorsOf(entries: ProcessEntry[], refused = new Map<number, number>(
 function pluginPolling(states: Array<GameState | null | Error>): PinnedSource {
     return {
         gameId: 'g',
+        pluginId: 'p',
         stateSchemaVersion: 2,
         capabilities: ['location'],
         supportedBuildIds: new Map([[BUILD, { region: 'US' }]]),
@@ -147,11 +149,23 @@ function attachWith(
     plugin = pluginPolling([state('a'), state('b')]),
     disc: () => DiscAnswer = () => ({ path: DISC }),
 ) {
+    return attachWithOpener({ platform, emulators, plugin, disc, opener: new FakeOpener() });
+}
+
+function attachWithOpener(options: {
+    platform: Platform;
+    emulators: EmulatorAccess;
+    plugin: ReturnType<typeof pluginPolling>;
+    disc: () => DiscAnswer;
+    opener: FakeOpener;
+}) {
+    const { platform, emulators, plugin, disc, opener } = options;
     const daemon = fakeDaemon();
     let clock = 0;
     const log = vi.fn();
     const onProblem = vi.fn();
     const attach = new ProcessAttach(daemon, allowingDesk(), [plugin], {
+        opener,
         disc,
         hashes: new KnownImageHashes(),
         problem: () => null,
@@ -161,11 +175,11 @@ function attachWith(
         platforms: [platform],
         onProblem,
     });
-    const tick = () => {
+    const tick = async () => {
         clock += PROCESS_LOOK_MS;
-        attach.tick();
+        await attach.tick();
     };
-    return { daemon, attach, tick, log, onProblem, plugin };
+    return { daemon, attach, tick, log, onProblem, plugin, opener };
 }
 
 const RETROARCH: ProcessEntry = { pid: 40, parentPid: 1, exeName: 'retroarch.exe' };
@@ -176,51 +190,51 @@ const DUCKSTATION: ProcessEntry = {
 };
 
 describe('the process reader', () => {
-    it("DISC-02, 03: reads the disc found when there is one; with none, says the search's notice and opens nothing", () => {
+    it("DISC-02, 03: reads the disc found when there is one; with none, says the search's notice and opens nothing", async () => {
         const { platform, calls } = platformFor(new Map([[40, [consoleMemory]]]));
         const { access, opened } = emulatorsOf([RETROARCH]);
         let found: { path: string } | { notice: string } = {
             notice: "Mabel didn't find a game disc.",
         };
         const { daemon, tick } = attachWith(platform, access, undefined, () => found);
-        tick();
+        await tick();
         expect(daemon.reportUnsupported).toHaveBeenLastCalledWith("Mabel didn't find a game disc.");
         expect(opened).toEqual([]);
         expect(calls).toEqual([]);
         found = { path: DISC };
-        tick();
+        await tick();
         expect(calls.map(c => c.pid)).toEqual([40]);
-        tick();
+        await tick();
         expect(daemon.ingestGameState).toHaveBeenCalled();
         /* a disc taken away, or a second one copied in, while the game runs doesn't cut it off:
          * the emulator still holds the game; the search's answer counts at the next look */
         const streamed = vi.mocked(daemon.ingestGameState).mock.calls.length;
         found = { notice: 'Mabel found more than one game disc: a.cue, b.cue.' };
-        tick();
+        await tick();
         expect(opened.map(e => [e.pid, e.closed])).toEqual([[40, false]]);
         expect(vi.mocked(daemon.ingestGameState).mock.calls.length).toBeGreaterThan(streamed);
     });
 
-    it("DISC-20, DISC-21: a 'no disc' notice reaches the screens only while an emulator runs; one about a disc that was found does at once", () => {
+    it("DISC-20, DISC-21: a 'no disc' notice reaches the screens only while an emulator runs; one about a disc that was found does at once", async () => {
         const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
         const entries: ProcessEntry[] = [];
         const { access } = emulatorsOf(entries);
         let answer: DiscAnswer = { notice: 'No disc here.', whenEmulatorRuns: true };
         const { daemon, tick } = attachWith(platform, access, undefined, () => answer);
-        tick();
+        await tick();
         expect(daemon.reportUnsupported).not.toHaveBeenCalled();
         entries.push(RETROARCH);
-        tick();
+        await tick();
         expect(daemon.reportUnsupported).toHaveBeenLastCalledWith('No disc here.');
         entries.length = 0;
-        tick();
+        await tick();
         expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(null, 'No disc here.');
         answer = { notice: 'Found a.cue: another version.' };
-        tick();
+        await tick();
         expect(daemon.reportUnsupported).toHaveBeenLastCalledWith('Found a.cue: another version.');
     });
 
-    it("WINMEM-05, 06: streams the named disc's game from the emulator that holds it", () => {
+    it("WINMEM-05, 06: streams the named disc's game from the emulator that holds it", async () => {
         const { platform, calls } = platformFor(
             new Map([
                 [40, [null, null]],
@@ -229,10 +243,10 @@ describe('the process reader', () => {
         );
         const { access, opened } = emulatorsOf([RETROARCH, DUCKSTATION]);
         const { daemon, tick, log } = attachWith(platform, access);
-        tick();
-        tick();
-        tick();
-        tick();
+        await tick();
+        await tick();
+        await tick();
+        await tick();
         expect(calls.map(c => c.pid)).toEqual([40, 41, 40, 41]);
         /* the named disc stands for the command line; the search reads through the handle */
         expect(calls[0]?.commandLine).toEqual([DISC]);
@@ -252,7 +266,7 @@ describe('the process reader', () => {
         ]);
     });
 
-    it('REPORTS-54: a plugin that may not restart yet has no emulator opened or searched for it', () => {
+    it('REPORTS-54: a plugin that may not restart yet has no emulator opened or searched for it', async () => {
         const { platform, calls } = platformFor(new Map([[40, [consoleMemory, consoleMemory]]]));
         const { access, opened } = emulatorsOf([RETROARCH]);
         let retryInMs = 1;
@@ -261,27 +275,27 @@ describe('the process reader', () => {
             switchedOff: () => (retryInMs > 0 ? { retryInMs } : null),
         };
         const { attach, tick } = attachWith(platform, access, plugin);
-        for (let i = 0; i < 5; i++) tick();
+        for (let i = 0; i < 5; i++) await tick();
         expect([opened.length, calls.length]).toEqual([0, 0]);
         retryInMs = 0;
-        tick();
+        await tick();
         expect(attach.streaming).toBe(true);
     });
 
-    it('REPORTS-53, 54: a plugin switched off is read again once it may restart, on the open emulator, the game never said to have stopped', () => {
+    it('REPORTS-53, 54: a plugin switched off is read again once it may restart, on the open emulator, the game never said to have stopped', async () => {
         const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
         const { access, opened } = emulatorsOf([RETROARCH]);
         const off = switchedOffSource(pluginPolling([]), state('a'));
         const { daemon, tick, log } = attachWith(platform, access, off.plugin);
-        tick();
-        tick();
+        await tick();
+        await tick();
         off.switchOff(60_000);
         const said = log.mock.calls.length;
-        for (let i = 0; i < 5; i++) tick();
+        for (let i = 0; i < 5; i++) await tick();
         expect(daemon.ingestGameState).toHaveBeenCalledTimes(1);
         expect(off.counts).toEqual({ opened: 1, closed: 0, polled: 1 });
         off.allow();
-        tick();
+        await tick();
         expect(daemon.ingestGameState).toHaveBeenCalledTimes(2);
         expect(off.counts).toEqual({ opened: 2, closed: 1, polled: 2 });
         expect(daemon.ingestGameStopped).not.toHaveBeenCalled();
@@ -289,7 +303,7 @@ describe('the process reader', () => {
         expect(log).toHaveBeenCalledTimes(said);
     });
 
-    it('WINMEM-05: an emulator not running the named disc is quiet, even past the 60 s search', () => {
+    it('WINMEM-05: an emulator not running the named disc is quiet, even past the 60 s search', async () => {
         const { platform } = platformFor(
             new Map([
                 [40, [new RamNotFoundError('SLUS-00001 is running, but its code was not found')]],
@@ -297,17 +311,17 @@ describe('the process reader', () => {
         );
         const { access } = emulatorsOf([RETROARCH]);
         const { daemon, tick, onProblem } = attachWith(platform, access);
-        tick();
+        await tick();
         expect(daemon.reportUnsupported).not.toHaveBeenCalled();
         expect(onProblem).not.toHaveBeenCalled();
         expect(daemon.ingestGameState).not.toHaveBeenCalled();
     });
 
-    it('WINMEM-07: another failure is said, naming the game and the emulator, and recorded by its branch', () => {
+    it('WINMEM-07: another failure is said, naming the game and the emulator, and recorded by its branch', async () => {
         const { platform } = platformFor(new Map([[40, [new Error('found in two places'), null]]]));
         const { access } = emulatorsOf([RETROARCH]);
         const { daemon, tick, onProblem } = attachWith(platform, access);
-        tick();
+        await tick();
         expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(
             'g in retroarch.exe: found in two places',
         );
@@ -318,14 +332,14 @@ describe('the process reader', () => {
             console: 'test',
         });
         /* cleared once the search no longer fails */
-        tick();
+        await tick();
         expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(
             null,
             'g in retroarch.exe: found in two places',
         );
     });
 
-    it('WINMEM-07: an emulator run as administrator is said; one that exited before the open is not', () => {
+    it('WINMEM-07: an emulator run as administrator is said; one that exited before the open is not', async () => {
         const { platform, calls } = platformFor(new Map());
         const { access } = emulatorsOf(
             [RETROARCH, DUCKSTATION],
@@ -335,7 +349,7 @@ describe('the process reader', () => {
             ]),
         );
         const { daemon, tick, onProblem } = attachWith(platform, access);
-        tick();
+        await tick();
         expect(calls).toEqual([]);
         /* a refusal the player can fix is no reader failure to report */
         expect(onProblem).not.toHaveBeenCalled();
@@ -345,11 +359,11 @@ describe('the process reader', () => {
         );
     });
 
-    it("WINMEM-07: any other refusal is said with Windows' code, and recorded", () => {
+    it("WINMEM-07: any other refusal is said with Windows' code, and recorded", async () => {
         const { platform } = platformFor(new Map());
         const { access } = emulatorsOf([RETROARCH], new Map([[40, 31]]));
         const { daemon, tick, onProblem } = attachWith(platform, access);
-        tick();
+        await tick();
         expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(
             "g: Windows wouldn't open retroarch.exe for reading (error 31)",
         );
@@ -360,38 +374,38 @@ describe('the process reader', () => {
         });
     });
 
-    it('WINMEM-07: an emulator that exited before the open, alone, is not said', () => {
+    it('WINMEM-07: an emulator that exited before the open, alone, is not said', async () => {
         const { platform, calls } = platformFor(new Map());
         const { access } = emulatorsOf([DUCKSTATION], new Map([[41, 87]]));
         const { daemon, tick } = attachWith(platform, access);
-        tick();
+        await tick();
         expect(calls).toEqual([]);
         expect(daemon.reportUnsupported).not.toHaveBeenCalled();
     });
 
-    it('WINMEM-06: stops the game when the emulator exits, and closes its handle', () => {
+    it('WINMEM-06: stops the game when the emulator exits, and closes its handle', async () => {
         const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
         const { access, opened } = emulatorsOf([RETROARCH]);
         const { daemon, attach, tick, log } = attachWith(platform, access);
-        tick();
-        tick();
+        await tick();
+        await tick();
         expect(attach.streaming).toBe(true);
         const emulator = opened[0];
         if (!emulator) throw new Error('not opened');
         emulator.alive = false;
-        tick();
+        await tick();
         expect(daemon.ingestGameStopped).toHaveBeenCalledWith('g');
         expect(emulator.closed).toBe(true);
         expect(attach.streaming).toBe(false);
         expect(log).toHaveBeenCalledWith('g: retroarch.exe exited');
     });
 
-    it("SETTINGS-71: records the emulator's process while it reads, and drops the record when it stops", () => {
+    it("SETTINGS-71: records the emulator's process while it reads, and drops the record when it stops", async () => {
         const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
         const { access, opened } = emulatorsOf([RETROARCH]);
         const { daemon, tick } = attachWith(platform, access);
-        tick();
-        tick();
+        await tick();
+        await tick();
         expect(daemon.readingNow.begin).toHaveBeenCalledWith('g', {
             program: 'retroarch.exe',
             pid: 40,
@@ -402,17 +416,17 @@ describe('the process reader', () => {
         const emulator = opened[0];
         if (!emulator) throw new Error('not opened');
         emulator.alive = false;
-        tick();
+        await tick();
         expect(daemon.readingNow.end).toHaveBeenCalledWith('g');
     });
 
-    it('SETTINGS-104, 105: a never-readable program among the running ones is not opened or recorded; the emulator beside it is read', () => {
+    it('SETTINGS-104, 105: a never-readable program among the running ones is not opened or recorded; the emulator beside it is read', async () => {
         const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
         const NEVER = { ...DUCKSTATION, pid: 77, exeName: 'Discord.exe' };
         const { access, opened } = emulatorsOf([NEVER, RETROARCH]);
         const { daemon, tick } = attachWith(platform, access);
-        tick();
-        tick();
+        await tick();
+        await tick();
         expect(opened.map(e => e.pid)).toEqual([40]);
         expect(daemon.readingNow.begin).toHaveBeenCalledTimes(1);
         expect(daemon.readingNow.begin).toHaveBeenCalledWith(
@@ -421,7 +435,7 @@ describe('the process reader', () => {
         );
     });
 
-    it('WINMEM-06: three failed samples in a row stop the game; one alone does not', () => {
+    it('WINMEM-06: three failed samples in a row stop the game; one alone does not', async () => {
         const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
         const { access } = emulatorsOf([RETROARCH]);
         const failing = pluginPolling([
@@ -432,14 +446,14 @@ describe('the process reader', () => {
             new Error('torn'),
         ]);
         const { daemon, tick, log } = attachWith(platform, access, failing);
-        for (let i = 0; i < 5; i++) tick();
+        for (let i = 0; i < 5; i++) await tick();
         expect(daemon.ingestGameStopped).not.toHaveBeenCalled();
-        tick();
+        await tick();
         expect(daemon.ingestGameStopped).toHaveBeenCalledWith('g');
         expect(log).toHaveBeenCalledWith('Reading g in retroarch.exe failed: torn');
     });
 
-    it('SETTINGS-856: a console whose RAM is gone stops the game, and is looked for again', () => {
+    it('SETTINGS-856: a console whose RAM is gone stops the game, and is looked for again', async () => {
         let gone = false;
         const lost: ConsoleMemory = { ...consoleMemory, isGone: () => gone };
         const { platform, calls } = platformFor(new Map([[40, [lost, consoleMemory]]]));
@@ -449,47 +463,48 @@ describe('the process reader', () => {
             access,
             pluginPolling([state('a'), state('b'), state('c')]),
         );
-        tick();
-        tick();
+        await tick();
+        await tick();
         expect(daemon.ingestGameState).toHaveBeenCalledTimes(1);
         gone = true;
-        tick();
+        await tick();
         /* what was read as it went is not sent */
         expect(daemon.ingestGameState).toHaveBeenCalledTimes(1);
         expect(daemon.ingestGameStopped).toHaveBeenCalledWith('g');
         expect(opened.map(e => e.closed)).toEqual([true]);
-        tick();
-        tick();
+        await tick();
+        await tick();
         expect(calls).toHaveLength(2);
         expect(daemon.ingestGameState).toHaveBeenCalledTimes(2);
     });
 
-    it('WINMEM-06: hands the game over to a launch wrapper, telling no screen it stopped', () => {
+    it('WINMEM-06: hands the game over to a launch wrapper, telling no screen it stopped', async () => {
         const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
         const { access, opened } = emulatorsOf([RETROARCH]);
         const { daemon, attach, tick } = attachWith(platform, access);
-        tick();
+        await tick();
         daemon.bridge = true;
-        tick();
+        await tick();
         expect(attach.streaming).toBe(false);
         expect(daemon.ingestGameStopped).not.toHaveBeenCalled();
         expect(opened[0]?.closed).toBe(true);
     });
 
-    it('WINMEM-06: a source switched off in the cog stops its game', () => {
+    it('WINMEM-06: a source switched off in the cog stops its game', async () => {
         const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
         const { access } = emulatorsOf([RETROARCH]);
         const { daemon, attach, tick } = attachWith(platform, access);
-        tick();
+        await tick();
         attach.setPlugins([]);
         expect(daemon.ingestGameStopped).toHaveBeenCalledWith('g');
     });
 
-    it('WINMEM-05: a disc no plugin reads opens no emulator', () => {
+    it('WINMEM-05: a disc no plugin reads opens no emulator', async () => {
         const { platform } = platformFor(new Map());
         const { access, opened } = emulatorsOf([RETROARCH]);
         const daemon = fakeDaemon();
         const attach = new ProcessAttach(daemon, allowingDesk(), [], {
+            opener: new FakeOpener(),
             disc: () => ({ path: DISC }),
             hashes: new KnownImageHashes(),
             problem: () => null,
@@ -498,7 +513,7 @@ describe('the process reader', () => {
             now: () => PROCESS_LOOK_MS,
             platforms: [platform],
         });
-        attach.tick();
+        await attach.tick();
         expect(opened).toEqual([]);
     });
 });
@@ -696,7 +711,7 @@ describe("the Windows reader's emulators come from the OS's process view", () =>
         expect(() => osEmulators(osFor('win32'))).toThrow(/koffi\.node wasn't given/);
     });
 
-    it('SHELL-37: a disc in a revision no plugin verified is said with its game and build id, beside the line', () => {
+    it('SHELL-37: a disc in a revision no plugin verified is said with its game and build id, beside the line', async () => {
         const other = 'SLUS-00001.deadbeef';
         const platform: Platform = {
             id: 'test',
@@ -713,7 +728,7 @@ describe("the Windows reader's emulators come from the OS's process view", () =>
             attach: () => null,
         };
         const { daemon, tick } = attachWith(platform, emulatorsOf([RETROARCH]).access);
-        tick();
+        await tick();
         expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(
             `SLUS-00001 (buildId ${other} not in verified offset table)`,
             undefined,
@@ -721,7 +736,7 @@ describe("the Windows reader's emulators come from the OS's process view", () =>
         );
     });
 
-    it('SHELL-33: with no emulator running only the line is said, never "we found"; the words come when one runs', () => {
+    it('SHELL-33: with no emulator running only the line is said, never "we found"; the words come when one runs', async () => {
         const other = 'SLUS-00001.deadbeef';
         const platform: Platform = {
             id: 'test',
@@ -740,16 +755,216 @@ describe("the Windows reader's emulators come from the OS's process view", () =>
         const entries: ProcessEntry[] = [];
         const { daemon, tick } = attachWith(platform, emulatorsOf(entries).access);
         const line = `SLUS-00001 (buildId ${other} not in verified offset table)`;
-        tick();
+        await tick();
         expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(line);
         entries.push(RETROARCH);
-        tick();
+        await tick();
         expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(line, undefined, {
             gameId: 'g',
             buildId: other,
         });
         entries.length = 0;
-        tick();
+        await tick();
         expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(line);
+    });
+});
+
+describe('PLUGINLOAD-04: the emulator reader opens the plugin once the emulator holds the game, before the session', () => {
+    /* the calls that matter to the order, in order; the plugin's own switch is the gate it asks */
+    function ordered(opener: FakeOpener, off: () => boolean = () => false) {
+        const calls: string[] = [];
+        /* the game is found at each look: a second look finds it again */
+        const { platform } = platformFor(new Map([[40, [consoleMemory, consoleMemory]]]));
+        const entries = [RETROARCH];
+        const emulators = emulatorsOf(entries);
+        let startTime = '1';
+        const access: EmulatorAccess = {
+            ...emulators.access,
+            identify: entry => ({ startTime, path: `C:\\Emulators\\${entry.exeName}` }),
+            open: entry => {
+                calls.push('openMemory');
+                return emulators.access.open(entry);
+            },
+        };
+        const base = pluginPolling([state('a'), state('b')]);
+        const plugin: PinnedSource = {
+            ...base,
+            /* a plugin by game's own file open (GAMECODE-12) */
+            open: () => {
+                calls.push('file');
+                return null;
+            },
+            switchedOff: () => {
+                calls.push('gate');
+                return off() ? { retryInMs: 60_000 } : null;
+            },
+            createSession: memory => {
+                calls.push('createSession');
+                return base.createSession(memory);
+            },
+        };
+        const rig = attachWithOpener({
+            platform,
+            emulators: access,
+            plugin,
+            disc: () => ({ path: DISC }),
+            opener,
+        });
+        return {
+            ...rig,
+            calls,
+            opened: emulators.opened,
+            entries,
+            restart: () => (startTime = '2'),
+        };
+    }
+
+    it('PLUGINLOAD-04: the calls come in the order gate, openMemory (the game found), gate, open, gate, createSession', async () => {
+        const opener = new FakeOpener();
+        const rig = ordered(opener);
+        const during = vi.spyOn(opener, 'open');
+        during.mockImplementation(id => {
+            rig.calls.push('open');
+            return Promise.resolve({
+                success: true,
+                kind: 'opened',
+                value: { pluginId: id, hold: () => () => undefined },
+            });
+        });
+        await rig.tick();
+        /* a plugin by game's file opens after the open step, into the reading (GAMECODE-12) */
+        expect(rig.calls.filter(c => c !== 'gate').slice(0, 4)).toEqual([
+            'openMemory',
+            'open',
+            'file',
+            'createSession',
+        ]);
+        expect(during).toHaveBeenCalledTimes(1);
+        expect(during).toHaveBeenCalledWith('p', 'g');
+    });
+
+    it("GAMECODE-12: an emulator that holds another game, or a menu, never opens a plugin by game's file", async () => {
+        const opener = new FakeOpener();
+        const { platform } = platformFor(new Map());
+        const { access } = emulatorsOf([RETROARCH]);
+        const opens: string[] = [];
+        const rig = attachWithOpener({
+            platform,
+            emulators: access,
+            plugin: {
+                ...pluginPolling([state('a'), state('b')]),
+                open: () => {
+                    opens.push('file');
+                    return null;
+                },
+            },
+            disc: () => ({ path: DISC }),
+            opener,
+        });
+        await rig.tick();
+        await rig.tick();
+        expect(opens).toEqual([]);
+    });
+
+    it('REPORTS-28: what follows the open, the memory and the session, runs under the same name as the look', async () => {
+        const rig = ordered(new FakeOpener());
+        const run = vi.spyOn(daemonLoop, 'run').mockImplementation((name, task) => {
+            rig.calls.push(`in:${name}`);
+            try {
+                return task();
+            } finally {
+                rig.calls.push(`out:${name}`);
+            }
+        });
+        try {
+            await rig.tick();
+        } finally {
+            run.mockRestore();
+        }
+        expect(rig.calls.slice(0, 8)).toEqual([
+            'gate',
+            'openMemory',
+            'gate',
+            'gate',
+            'in:emulator memory read',
+            'file',
+            'createSession',
+            'out:emulator memory read',
+        ]);
+    });
+
+    it('PLUGINLOAD-04: a plugin switched off during the open gets no session on the emulator’s memory', async () => {
+        let off = false;
+        const opener = new FakeOpener(() => (off = true));
+        const rig = ordered(opener, () => off);
+        await rig.tick();
+        expect(opener.asked).toEqual(['p']);
+        expect(rig.calls).not.toContain('createSession');
+        expect(rig.opened.map(e => e.closed)).toEqual([true]);
+    });
+
+    it('PLUGINLOAD-04: an emulator started again during the open (another start time) gets no session', async () => {
+        let restart = () => {};
+        const opener = new FakeOpener(() => restart());
+        const rig = ordered(opener);
+        restart = rig.restart;
+        await rig.tick();
+        expect(opener.asked).toEqual(['p']);
+        expect(rig.calls).not.toContain('createSession');
+        expect(rig.opened.map(e => e.closed)).toEqual([true]);
+    });
+
+    it('PLUGINLOAD-04: a launch wrapper that connects during the open gets no session on the emulator', async () => {
+        let connect = () => {};
+        const opener = new FakeOpener(() => connect());
+        const rig = ordered(opener);
+        connect = () => (rig.daemon.bridge = true);
+        await rig.tick();
+        expect(rig.calls).not.toContain('createSession');
+        expect(rig.opened.map(e => e.closed)).toEqual([true]);
+    });
+
+    it('PLUGINLOAD-01, 05: an emulator that holds another game, or only a menu, opens no plugin', async () => {
+        const opener = new FakeOpener();
+        const { platform } = platformFor(new Map());
+        const { access } = emulatorsOf([RETROARCH]);
+        const rig = attachWithOpener({
+            platform,
+            emulators: access,
+            plugin: pluginPolling([state('a'), state('b')]),
+            disc: () => ({ path: DISC }),
+            opener,
+        });
+        await rig.tick();
+        await rig.tick();
+        expect(opener.asked).toEqual([]);
+        expect(opener.held).toBe(0);
+    });
+
+    it('PLUGINLOAD-04, PLUGINLOAD-05: finding no emulator, or no disc, opens no plugin', async () => {
+        const opener = new FakeOpener();
+        const none = ordered(opener);
+        none.entries.length = 0;
+        await none.tick();
+        const { platform } = platformFor(new Map());
+        const { access } = emulatorsOf([RETROARCH]);
+        const noDisc = attachWithOpener({
+            platform,
+            emulators: access,
+            plugin: pluginPolling([state('a'), state('b')]),
+            disc: () => ({ notice: 'No disc here.' }),
+            opener,
+        });
+        await noDisc.tick();
+        expect(opener.asked).toEqual([]);
+    });
+
+    it('PLUGINLOAD-04: a plugin that cannot be opened gets no session, and the next look asks again', async () => {
+        const opener = new FakeOpener(undefined, true);
+        const rig = ordered(opener);
+        await rig.tick();
+        await rig.tick();
+        expect(opener.asked).toEqual(['p', 'p']);
+        expect(rig.calls).not.toContain('createSession');
     });
 });

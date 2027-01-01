@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { GameState } from '@mabelguide/sdk';
 import type { GamePlugin } from '@mabelguide/sources';
 import { describe, expect, it, vi } from 'vitest';
+import { FakeOpener } from '../testing/fake-opener.js';
 import { IpcMessageSchema } from '../config/boundaries.js';
 import { LaunchWrapperIpc } from '../ipc-server.js';
 import { ImageHashes } from '../pack/image-hashes.js';
@@ -124,6 +125,7 @@ describe('runLaunchWrapper', () => {
                 providers: new Map(),
                 hashes: new ImageHashes({ file: null, log: () => {} }),
                 problems,
+                opener: new FakeOpener(),
                 gate: { refused: () => false, titleOf: id => id },
             },
         );
@@ -227,6 +229,7 @@ describe('a game that cannot be started (FIRSTRUN-24)', () => {
                     providers: new Map(),
                     hashes: new ImageHashes({ file: null, log: () => {} }),
                     problems: new WrapperProblems(),
+                    opener: new FakeOpener(),
                     gate: { refused: () => false, titleOf: id => id },
                 },
             );

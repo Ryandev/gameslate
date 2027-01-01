@@ -71,10 +71,27 @@ export const CORE_COPIES = [
     ['tools/release-private.mjs', 'tools/release-private.mjs'],
     ['tools/release-private.d.mts', 'tools/release-private.d.mts'],
     ['tools/release-draft.mjs', 'tools/release-draft.mjs'],
+    ['tools/release-fit.mjs', 'tools/release-fit.mjs'],
+    ['tools/release-fit.d.mts', 'tools/release-fit.d.mts'],
     ['tools/release-draft.d.mts', 'tools/release-draft.d.mts'],
     ['tools/release-page.mjs', 'tools/release-page.mjs'],
     ['tools/release-page.d.mts', 'tools/release-page.d.mts'],
     ['plugin/release-page.test.ts', 'tests/release-page.test.ts'],
+    /* and what it asks of the disc and cartridge tests: a record that they ran (RELPAGE-17, 18) */
+    ['tools/gated-tests.mjs', 'tools/gated-tests.mjs'],
+    ['tools/gated-tests.d.mts', 'tools/gated-tests.d.mts'],
+    ['plugin/gated-tests.test.ts', 'tests/gated-tests.test.ts'],
+    /* a shared_save label names its save (TEMPLATE-23); the template's own file, for the core has no such game */
+    [
+        'plugin/verification-evidence.test.ts',
+        'packages/sdk/template/plugin/verification-evidence.test.ts',
+    ],
+    /* a game not listed yet gets the pack checks too (TEMPLATE-25); the core has no such game either */
+    ['plugin/unlisted-games.test.ts', 'packages/sdk/template/plugin/unlisted-games.test.ts'],
+    /* a listed game says what ships unseen (TEMPLATE-27) and holds its marks against its scripts (TEMPLATE-28) */
+    ['plugin/caveats.test.ts', 'packages/sdk/template/plugin/caveats.test.ts'],
+    ['plugin/marks-held.ts', 'packages/sdk/template/plugin/marks-held.ts'],
+    ['plugin/marks-held.test.ts', 'packages/sdk/template/plugin/marks-held.test.ts'],
     /* actions pinned to commits, read-only tokens, Dependabot (security audit 2026-12-12, L8) */
     ['plugin/workflow-pins.test.ts', 'tests/workflow-pins.test.ts'],
     ['.github/dependabot.yml', '.github/dependabot.yml'],
@@ -98,4 +115,5 @@ export const COMPANION_FILES = [
     ['eslint.config.mjs', 'eslint.config.mjs'],
     ['plugin/env-example.test.ts', 'plugin/env-example.test.ts'],
     ['plugin/sandbox-globals.test.ts', 'plugin/sandbox-globals.test.ts'],
+    ['plugin/held-marks.ts', 'plugin/held-marks.ts'],
 ];

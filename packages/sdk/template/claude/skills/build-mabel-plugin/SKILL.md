@@ -10,6 +10,11 @@ network, no Node APIs) and gets only what the core hands it: a game's memory (`G
 state (plus `memory.log?.(...)` for session-deduplicated diagnostic lines), and the player's own files (`InputFile`s) for assets. Work through the steps in order. Don't
 skip verification: a wrong address that looks plausible is worse than no address.
 
+**Fleshing out a game? Start from what it lacks,** by name:
+`yarn mabel-plugin open-list plugin --built dist/<id> --game <game-id> --maps <built maps>` (the folder
+`extract-assets --out-dir` wrote; without it, no pictures). Do what a player would miss first, and find
+unknown totals in the game's data.
+
 **Before anything else, is it a game we support?** Single player, no anti-cheat, and nothing for playing
 against other people (PvP, ranked or competitive network play). Co-op is fine. Check whether it has
 anti-cheat, in any mode, and whether other people can turn up as opponents, and write down what you
@@ -17,12 +22,12 @@ checked. A plugin never shows a human opponent's position, health or items.
 
 ## Read the file that applies
 
-The pitfalls, and the sections that only some games need, are in the files beside this one.
-Read each when its line says, not before. They cite sections by the numbers here (§1 to §8):
+Pitfalls, and what only some games need, are in the files beside this one. Read each
+when its line says, not before. They cite sections by the numbers here (§1 to §8):
 §3 is in this file, `collectibles.md`, `collected-state.md` and `spoilers.md`; §4 in
 `addresses.md` and `decomp.md`; §5 in `assets.md`, `maps.md`,
 `drawn-maps.md`, `height-shading.md`, `actors.md` and `rom-maps.md`
-(§5, item 20, the theme, is in `assets.md`); §6 in `tests.md`. A new lesson goes in the file it
+(§5, item 20, the theme, is in `assets.md`); §6 in `tests.md` and `next-tests.md`. A new lesson goes in the file it
 belongs to, and here only when every plugin needs it.
 
 **By step:**
@@ -38,6 +43,7 @@ belongs to, and here only when every plugin needs it.
 - `actors.md`: Read before you read the game's actor list, or put enemies or people on a map or in the Ref.
 - `assets.md`: Read when the plugin has `assets.ts` or committed map data: extractors, pictures, game text, the sandbox's limits, the theme.
 - `tests.md`: Read before you write the plugin's tests.
+- `next-tests.md`: Read when the plugin has a walkthrough or side quests: testing steps, marks and Next.
 - `ref-manuals.md`: Read when you write a walkthrough, a Ref manual or hint text.
 - `ref-gating.md`: Read with `ref-manuals.md`, before you gate any part of a manual on the player's progress.
 
@@ -62,12 +68,13 @@ belongs to, and here only when every plugin needs it.
    finding: committed game text, traced positions or table values, unknown shown as 0, an
    untraced address.
 2. **`yarn audit:deps`**, and accept nothing without a reason and an expiry (§8).
-3. **Pins traced**: every `image` build's `sha1` is from `mabel drive sha1` (or a run's
+3. **Pins traced**: every `image` build's `sha1` is from `mabel drive sha1` or `disc-check` (or a run's
    `run.json` `dataTrackSha1`), named in full in the game's README on a line saying so (§4, "Pin
    the build"; `plugin/pin-provenance.test.ts` checks the line).
 4. **Labels match the evidence**: each build's `verification` is the run the README's
    `## Verification` names, as the console's row in `memory-offsets.md` requires (§7); nothing
-   above `attract_only` for a console without a row.
+   above `attract_only` for a console without a row. A `shared_save` game names
+   each save there, with where it was found and its sha1 (`plugin/verification-evidence.test.ts` asks for one).
 5. **States within the bounds** (sdk ≥0.5.3): every fixture or golden state the tests decode
    passes `GameStateSchema`, and its JSON is at most a quarter of `STATE_LIMITS.stateJsonChars`
    (the core refuses a poll over the limit, it never cuts one down). A state near a bound is a
@@ -77,8 +84,7 @@ belongs to, and here only when every plugin needs it.
    its offsets and structs come from, the TAS movies its runs replay, the emulators it was checked
    in, the map, cheat-code and RAM-map sources its leads came from, and any asset or texture pack
    it reads. `url` is the project's own https page as a browser writes it (no `?`, `#` or port);
-   `for` says what was used in a few words. Keep `THIRD_PARTY_NOTICES.md` for the licence texts:
-   the card links it from the same dropdown.
+   `for` says what was used in a few words. Keep `THIRD_PARTY_NOTICES.md` for the licence texts.
 7. **`minSdk` only when needed** (sdk ≥0.14.0, SETTINGS-69): set `minSdk` in
    `plugin/manifest.json` only for a feature the sdk README marks "requires `@mabelguide/sdk`
    ^0.14.0" or later, to that version. Never set it to the sdk you build with: an older core
@@ -86,7 +92,7 @@ belongs to, and here only when every plugin needs it.
    the key, so the schema refuses a `minSdk` below 0.14.0: older features need no `minSdk`.
 8. **Notes for players**: `release-notes/<version>.md`, written before the tag, says per game what a player
    notices (`.claude/rules/commits-and-releases.md`); `node tools/release-page.mjs check <version>` passes.
-   The release stops without them.
+   A game the manifest doesn't list has no heading there; `mapsSince` moves with the version.
 
 ## 1. Pick the state source
 
@@ -129,7 +135,8 @@ went in anyway (mabelguide-n64, 2026-12-06). Two traps: when a parent folder has
   plugin supports multiple games (like `mabelguide-n64`), give each game its own folder
   `plugin/<game-id>/` (`source.ts`, `pack.ts`, `addresses.ts`, `map.ts`, `assets.ts`, etc.) and
   keep only `manifest.json`, `live.ts`, `assets.ts` and shared helpers at `plugin/` root. The
-  bundler follows the imports.
+  bundler follows the imports. Before a new game's first commit, list the functions it and the last game both declare: the same
+  body goes once in a shared file, not in three `source.ts` (Super Mario Sunshine, 2026-12-31).
 - optionally `plugin/assets.ts`: asset extractors (add `assets` to the manifest);
 - `plugin/live.test.ts`: builds the plugin, loads it in the core's own sandbox, reads a fake
   memory, and runs the pack contract check (`checkCatalogue`). Keep it, with its 30 s timeout:
@@ -144,7 +151,8 @@ went in anyway (mabelguide-n64, 2026-12-06). Two traps: when a parent folder has
   (no `any`, no `as` outside tests, no `!`, exhaustive switches) and its ratchet. `check` runs
   `yarn lint:caps`, which lints the tracked files and fails when a top folder's errors or warnings
   rise above its cap. With new files, run `yarn eslint <folder>` and `yarn build` before the first
-  `check-and-commit`: the caps skip them, and only the build finds an unbounded spread.
+  `check-and-commit`: the caps skip them, and only the build finds an unbounded spread,
+  in a game no list names yet too.
   A new scaffold is at 0/0, so keep it there. After fixing warnings, `yarn
   lint:caps --update` lowers the caps; commit `lint-caps.json` with the fix. Caps never rise. A
   cast goes away through a zod parse or a type guard, never through a different cast. Why: until
@@ -167,7 +175,7 @@ went in anyway (mabelguide-n64, 2026-12-06). Two traps: when a parent folder has
   `notices.test.ts` (every `/*! Derived from` file is named in `THIRD_PARTY_NOTICES.md`),
   `env-example.test.ts` (every variable the code reads is in `.env.local.example`),
   `machine-paths.test.ts`, `pin-categories.test.ts`, `next-step.test.ts` (Next names nothing held back),
-  `list-counts.test.ts` (a count is of as many as its list), `sandbox-globals.test.ts` (no
+  `list-counts.test.ts` (a count is of as many as its list), `verification-evidence.test.ts` (a `shared_save` game's README names its save), `caveats.test.ts` (a README has `## Caveats`, or the line saying every value read was seen, and "(untested)" stands nowhere else), `marks-held.test.ts` (every step, quest, boss and chest list that ticks is named in `plugin/held-marks.ts`, the list your disc or cartridge test loops over), `sandbox-globals.test.ts` (no
   `TextDecoder` in what `live.ts` and `assets.ts` reach), `decomp-search.test.ts`,
   `tracked-documents.test.ts`, `spec-trace.test.ts` with `docs/specs/README.md`, and
   `tools/verify-specs.test.ts` with `verify/README.md`;
@@ -313,7 +321,8 @@ Mario Party 3 filed them under `collectiblesOrItems` and Body Harvest under `obj
 
 `## Limitations` is written for the player: what they'll see that is incomplete or can be wrong,
 with the developer detail (the reason, the address, the decomp symbol) after the player sentence
-in the same bullet. Every top-level bullet starts with one of `**Not tracked:**` (shown, but its
+in the same bullet. After each feature, search it for the feature's words: "pictures not shown" stood in the
+commit that showed them (Pikmin 2, 2026-12-31). Every top-level bullet starts with one of `**Not tracked:**` (shown, but its
 done or collected state isn't read; give counts and say which), `**Not shown:**` (in the game,
 nowhere in the app), `**Can be wrong:**` (when it misreads, and what the player sees) or
 `**Not supported:**` (builds, regions, modes, menus), in that order; leave out a label with
@@ -426,25 +435,16 @@ the plugin repos) in the same change as the fix. The next game should not have t
   must be named in `THIRD_PARTY_NOTICES.md`, and a README's Limitations run in the order Not
   tracked, Not shown, Can be wrong, Not supported. Run `yarn support` and the notices test before
   the full check (mabelguide-n64#3, 2026-12-23).
-- **Raise the sdk past several minors in one change, then read the build's warnings too.** A
-  raise brings checks the pack never met: The Wind Waker's move from 0.7 to 0.12 failed
-  `spoilerProblems` on a Missions heading and a chip naming a held-back chapter, and `validate`
-  printed design rule 12 warnings (`progressCountProblems`) on rupees, arrows and bombs while
-  the check still exited 0. Fix both in the same raise (a section `revealWhen`, `amount: true`)
-  and hold each with a pack test asserting the list empty. Copy the new template's `.claude/`
-  files in too: they carry the rules the new checks enforce.
+- **Raise the sdk past several minors in one change, then read the build's warnings too:** a raise brings checks the pack never met, and `validate` prints
+  design rule 12's (`progressCountProblems`) while the check still exits 0. Fix them in the same raise, hold each with a pack test asserting the list
+  empty, and copy the new template's `.claude/` files in (The Wind Waker, 0.7 to 0.12).
 - **Run `yarn validate` on a build before copying it anywhere.** `build` passed a Wind Waker
   registry `manifest.json` with no `items` (it is required, even `{}`); `validate` refuses it, but
   it was skipped for an evidence build, and the PC's daemon refused the plugin (2026-12-14).
-- **`check-and-commit` takes only `-m`.** It has no `-F`: put a long message in `-m "$(cat file)"`.
-- **A README's frontmatter feeds the support table.** Changing a build status (`unit_only` →
-  `tas_verified`) or a feature flag (`npcs`, `enemies`) fails the check until `mabel-plugin support plugin --built dist/n64
-  --write` regenerates the root README; stage that README in the same commit.
-- **Run the support check in `check` once the repo has a support table.** Add `"support":
-  "mabel-plugin support plugin --built dist/<id>"` and `&& yarn support` to `check`. Without
-  it, mabelguide-n64's README frontmatter said Harvest Moon 64 had no missions for a release after
-  it gained 16, and three hand-edited table rows drifted from what the generator writes (2026-12-04).
-  Change a pack's missions, items or map, then rerun it with `--write`.
+- **`check-and-commit` takes only `-m`:** a long message is `-m "$(cat file)"`. In a cherry-pick, solve the conflicts and run
+  `git cherry-pick --quit` first (it keeps the files). Read `git log` after it: a wrapper ending in `tail` said 0 with nothing committed.
+- **A README's frontmatter feeds the support table.** `check` runs `mabel-plugin support plugin --built dist/<id>`, or the two drift for a release; after a
+  change of build status, missions, items or map, run it with `--write` (without the folder it only prints its usage) and commit the root README too.
 - **Code that follows a decomp's routines step by step is derived from it**, even with no lines
   copied: give each such file the `/*! Derived from … */` header so the notice ships in the
   bundle. A notices test that checks wording must slice out that decomp's own section, or

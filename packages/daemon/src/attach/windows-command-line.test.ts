@@ -6,6 +6,7 @@ import path from 'node:path';
 import { PLATFORMS } from '@mabelguide/sources';
 import type * as Sources from '@mabelguide/sources';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeOpener } from '../testing/fake-opener.js';
 import { fakePe } from '../../../sources/src/testing/fake-pe.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
@@ -59,6 +60,7 @@ const sha1 = (bytes: Buffer) => createHash('sha1').update(bytes).digest('hex');
 
 const source = (gameId: string, buildId: string): PinnedSource => ({
     gameId,
+    pluginId: 'p',
     stateSchemaVersion: 1,
     capabilities: [],
     supportedBuildIds: new Map([[buildId, { region: 'x' }]]),
@@ -118,6 +120,7 @@ function scan(plugins: readonly PinnedSource[], blocked: readonly PinnedSource[]
         daemon,
         plugins,
         {
+            opener: new FakeOpener(),
             titleOf: id => TITLES[id] ?? id,
             log: () => {},
             hashes,

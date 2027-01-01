@@ -17,6 +17,7 @@ import {
     renameProblems,
 } from './ui-check-add-device-judge.mjs';
 import { openSettingsPage } from './ui-check-nav.mjs';
+import { plugInPad } from './made-up-pad.mjs';
 
 const STEP_MS = 10_000;
 const SETTLED_MS = 700;
@@ -91,29 +92,6 @@ export async function answerAsPc(page) {
         return json(route, view);
     });
     return pc;
-}
-
-/* A controller the page can read: `__pad.press(button)` holds a button of the standard mapping
- * for a few frames, then lets it go. Runs before the page's own scripts. */
-function plugInPad() {
-    const buttons = Array.from({ length: 17 }, () => ({
-        pressed: false,
-        touched: false,
-        value: 0,
-    }));
-    const pad = { index: 0, id: 'check', connected: true, mapping: 'standard', axes: [0, 0, 0, 0] };
-    navigator.getGamepads = () => [{ ...pad, buttons }, null, null, null];
-    const frames = async n => {
-        for (let i = 0; i < n; i++) await new Promise(done => requestAnimationFrame(done));
-    };
-    window.__pad = {
-        press: async button => {
-            buttons[button].pressed = true;
-            await frames(3);
-            buttons[button].pressed = false;
-            await frames(3);
-        },
-    };
 }
 
 const PAD = { press: 0, back: 1, up: 12, down: 13, left: 14, right: 15 };
@@ -298,7 +276,9 @@ async function byHand(page, pc, size, hand) {
     const opens = async (what, selector) => {
         await page.waitForTimeout(QUIET_MS);
         await act('press');
-        await reach(what, () => see(page, selector));
+        /* what went wrong on the way is said too: it is often why the press opened nothing */
+        const before = problems.length > 0 ? `${what}, after ${problems.join('; ')},` : what;
+        await reach(before, () => see(page, selector));
         await page.waitForTimeout(200);
     };
     await page.getByRole('switch', { name: SWITCH }).focus();

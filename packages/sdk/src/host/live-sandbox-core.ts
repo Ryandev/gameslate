@@ -1,11 +1,8 @@
 import type { QuickJSHandle, QuickJSWASMModule } from 'quickjs-emscripten-core';
 import {
-    GameStateSchema,
-    findInventoryContradiction,
     MONO_LIMITS,
     SandboxDescriptionSchema,
     STATE_LIMITS,
-    schemaPathShape,
     type PluginFaultKind,
     type GamePack,
     type GameState,
@@ -15,7 +12,8 @@ import {
     type PackViews,
     type SandboxDescription,
     type SandboxMemoryInfo,
-    type SandboxSource,
+    PluginFactsSchema,
+    type SourceFacts,
 } from '../index.js';
 import {
     UNREAD_POSITION_LOG,
@@ -25,6 +23,7 @@ import {
     type PluginSession,
     type SwitchedOff,
 } from '../plugin/index.js';
+import { checkedState } from './checked-state.js';
 import { commandLineForGuest } from './guest-command-line.js';
 import { logLine } from './log-line.js';
 import { nullPositionToNone } from './null-position.js';
@@ -34,10 +33,9 @@ import {
     PluginFault,
     QuickJsGuest,
     type HostFunction,
-    type SwitchOff,
 } from './quickjs-guest-core.js';
-import { ReadBudget } from './read-budget.js';
-import { failedLoadOff, RestartBudget } from './restart-budget.js';
+import { PluginLimits, READ_WINDOW_MS } from './plugin-limits.js';
+import { failedLoadOff } from './restart-budget.js';
 import { SANDBOX_LIMITS } from './sandbox-limits.js';
 import { memoryCapabilities } from './sandbox-memory.js';
 import { parseOutput, problemOf, type ProblemContext, type OnProblem } from './sandbox-problems.js';
@@ -60,9 +58,6 @@ import { guard } from '../guard.js';
  * still stalls the daemon only a few times an hour.
  */
 
-/* the window the read budget is counted in */
-const READ_WINDOW_MS = 1000;
-
 /* the daemon always passes a context; a caller without one (a test) means no labels */
 const labelsOf = (context: PackViewContext | undefined): MissionLabels =>
     context?.missionLabels ?? {};
@@ -72,11 +67,7 @@ const locationNamesOf = (context: PackViewContext | undefined): LocationNames =>
 /** One plugin's live code in its own runtime. */
 export class PluginSandbox {
     private guest: QuickJsGuest;
-    private readonly restarts = new RestartBudget();
-    /* why the last restart's load failed; the guest is then still the one switched off before */
-    private failedLoad: SwitchOff | null = null;
-    /* each game's last failed start as logged: a reader asks again at every poll */
-    private readonly startFailures = new Map<string, string>();
+    private readonly limits: PluginLimits;
     private readonly log: (line: string) => void;
     private readonly now: () => number;
     private readonly wasm: readonly WasmFile[];
@@ -92,8 +83,10 @@ export class PluginSandbox {
         }
     >();
     private readonly onProblem: OnProblem;
+    private readonly callMs: number;
+    private readonly game: string | undefined;
+    private readonly memoryBytes: number;
     private nextHandle = 1;
-    private readBudget = PluginSandbox.newReadBudget();
     /* each state's views, so a pack's three view accessors cost one call */
     /* a names object is serialized once: the daemon hands the same object until the manifest
      * changes, and the views call runs on every poll */
@@ -113,12 +106,28 @@ export class PluginSandbox {
              * (REPORTS-26): never put in the record; and the call it failed in, since a failed
              * `poll` stops the game's reading (REPORTS-25) */
             onProblem?: OnProblem;
+            /** how long one call may take, where the PC's own limit isn't the right one: the demo
+             * page's (DEMO-79) */
+            callMs?: number;
+            /** what the plugin may spend, shared by every sandbox opened for it (GAMECODE-18);
+             * one of its own when none is given */
+            limits?: PluginLimits;
+            /** the one game of a plugin by game this sandbox serves: its manifest id is on every
+             * record of a fault that no session or pack named (GAMECODE-21) */
+            game?: string;
+            /** the most memory its runtime may have: a plugin's open games get 16 MB each
+             * (GAMECODE-19) */
+            memoryBytes?: number;
         },
     ) {
         this.log = opts.log;
         this.onProblem = opts.onProblem ?? (() => undefined);
         this.now = opts.now ?? monotonicMs;
+        this.limits = opts.limits ?? new PluginLimits();
         this.wasm = opts.wasm ?? [];
+        this.callMs = opts.callMs ?? SANDBOX_LIMITS.callMs;
+        this.game = opts.game;
+        this.memoryBytes = opts.memoryBytes ?? SANDBOX_LIMITS.memoryBytes;
         this.guest = this.newGuest();
     }
 
@@ -128,13 +137,13 @@ export class PluginSandbox {
             name,
             code,
             file: 'live.js',
-            limits: SANDBOX_LIMITS,
+            limits: { ...SANDBOX_LIMITS, memoryBytes: this.memoryBytes },
             apiGlobal: '__gs',
             host: { __gsHost: this.memoryCapabilities() },
             wasm: {
                 modules: this.wasm,
                 functions: () => ({}),
-                maxMemoryBytes: SANDBOX_LIMITS.wasmMemoryBytes,
+                maxMemoryBytes: this.limits.wasmMemoryBytes,
                 maxReadBytes: SANDBOX_LIMITS.maxReadBytes,
             },
             log,
@@ -145,51 +154,71 @@ export class PluginSandbox {
     /* A fresh runtime for a plugin that broke a limit, when one is allowed. Its old sessions die
      * with the old runtime (they already failed every call). */
     private restartIfSwitchedOff(): void {
-        const off = this.switchedOffFor;
-        if (off === null) return;
+        const off = this.limits.switchedOffFor;
         const now = this.now();
-        if (this.restarts.waitMs(off, now) > 0) return;
+        if (off === null) {
+            /* another sandbox's restart already served this guest's breach: only the runtime is
+             * renewed, and no restart is spent for it twice */
+            if (this.guest.switchedOff) void this.replaceGuest(now);
+            return;
+        }
+        if (this.limits.restarts.waitMs(off, now) > 0) return;
         /* spent before the load, which may itself run over on a busy PC */
-        this.restarts.spend(off, now);
+        this.limits.restarts.spend(off, now);
+        if (!this.replaceGuest(now)) return;
+        this.limits.clearSwitchOff();
+        this.limits.renewReads();
+        this.log(`[plugins] ${this.name}: restarted after breaking a sandbox limit`);
+    }
+
+    /* A fresh runtime in place of the old; false when its load failed, which switches the plugin
+     * off for that. */
+    private replaceGuest(startedAt: number): boolean {
         let fresh: QuickJsGuest;
         try {
             fresh = this.newGuest();
         } catch (e) {
             /* Recovered: logged; the plugin stays switched off, now for what broke the load. */
-            this.failedLoad = failedLoadOff(e, now, this.now());
+            this.limits.switchOff(failedLoadOff(e, startedAt, this.now()), true);
             this.log(`[plugins] ${this.name}: restart failed: ${logLine(errorText(e))}`);
-            return;
+            return false;
         }
-        this.failedLoad = null;
         this.guest.dispose();
         this.guest = fresh;
         this.memories.clear();
         this.sessionGames.clear();
-        this.readBudget = PluginSandbox.newReadBudget();
-        this.log(`[plugins] ${this.name}: restarted after breaking a sandbox limit`);
+        return true;
     }
 
-    private get switchedOffFor(): SwitchOff | null {
-        return this.failedLoad ?? this.guest.switchedOffFor;
-    }
-
-    /* why no session of this plugin can read now, or null when it isn't switched off */
+    /* why no session of this plugin can read now, or null when it isn't switched off. Read only: a
+     * breach is told to the limits where it happens (`call`, a failed restart), so asking writes
+     * nothing and an old guest's breach can't return after a restart ended it. */
     private switchedOff(): SwitchedOff | null {
-        const off = this.switchedOffFor;
-        return off === null ? null : { retryInMs: this.restarts.waitMs(off, this.now()) };
+        const off = this.limits.switchedOffFor;
+        return off === null ? null : { retryInMs: this.limits.restarts.waitMs(off, this.now()) };
     }
 
     describe(): SandboxDescription {
-        const raw = this.call('describe', []);
+        return this.parseDescription(this.describeText());
+    }
+
+    /** What `describe` said, as text: a reopen compares its hash with the load's (PLUGINLOAD-23). */
+    describeText(): string {
+        /* once, as the plugin loads, and it grows with the games in it: the load's budget (REPORTS-57) */
+        const raw = this.call('describe', [], {}, SANDBOX_LIMITS.loadMs);
         guard(typeof raw === 'string', `${this.name}: describe() returned no text`);
-        return SandboxDescriptionSchema.parse(JSON.parse(raw));
+        return raw;
+    }
+
+    parseDescription(text: string): SandboxDescription {
+        return SandboxDescriptionSchema.parse(JSON.parse(text));
     }
 
     /** The plugin as the core uses it: sources and packs whose code runs in here. */
     module(description: SandboxDescription): PluginModule {
         return {
             id: description.id,
-            sources: description.sources.map(s => this.source(s)),
+            sources: PluginFactsSchema.parse(description.sources).map(f => this.source(f)),
             packs: description.packs.map(data => this.pack(data)),
         };
     }
@@ -204,17 +233,20 @@ export class PluginSandbox {
         fn: ProblemContext['call'],
         args: ReadonlyArray<string | number>,
         served: Omit<ProblemContext, 'call'> = {},
+        budgetMs: number = this.callMs,
     ): unknown {
         const at: ProblemContext = { ...served, call: fn };
         let result: unknown;
         try {
-            result = this.guest.call(fn, args);
+            result = this.guest.call(fn, args, budgetMs);
         } catch (e) {
             if (e instanceof PluginFault) this.record(e, at);
             throw e;
         } finally {
             const late = this.guest.takeLateFault();
             if (late) this.record(late, at);
+            /* told to the plugin's limits at once: its other sandboxes see the breach */
+            if (this.guest.switchedOffFor) this.limits.switchOff(this.guest.switchedOffFor);
         }
         /* a host-enforced limit broken during the call voids its result, though the guest caught
          * the error (a call that merely ran slow keeps its result: QuickJsGuest.call) */
@@ -236,27 +268,21 @@ export class PluginSandbox {
 
     /* a session's reading ended by a fault outside its own polls, told as a failed poll is */
     private tellReadingStopped(guest: QuickJsGuest, gameId: string, buildId: string | null): void {
-        const kind = guest.switchedOffFor?.kind;
+        const kind = (guest.switchedOffFor ?? this.limits.switchedOffFor)?.kind;
         guard(kind, `${this.name}: its reading of ${gameId} stopped, but it isn't switched off`);
         this.record(new PluginFault('switched off', kind), { call: 'poll', gameId, buildId });
     }
 
     private record(fault: PluginFault, at: ProblemContext, path?: string): void {
-        this.onProblem(problemOf(fault, at, path), fault.said, at.call);
+        const named = at.gameId === undefined && this.game !== undefined;
+        const where = named ? { ...at, gameId: this.game } : at;
+        this.onProblem(problemOf(fault, where, path), fault.said, at.call);
     }
 
-    private source(s: SandboxSource): GamePlugin {
+    private source(facts: SourceFacts): GamePlugin {
         return {
-            gameId: s.gameId,
-            stateSchemaVersion: s.stateSchemaVersion,
-            capabilities: s.capabilities,
-            supportedBuildIds: new Map(s.supportedBuildIds),
-            executableHints: s.executableHints,
-            ...(s.wrapperMayOmit ? { wrapperMayOmit: s.wrapperMayOmit } : {}),
-            ...(s.unsupportedExecutables
-                ? { unsupportedExecutables: s.unsupportedExecutables }
-                : {}),
-            createSession: memory => this.createSession(s.gameId, memory),
+            ...facts,
+            createSession: memory => this.createSession(facts.gameId, memory),
             switchedOff: () => this.switchedOff(),
         };
     }
@@ -278,7 +304,7 @@ export class PluginSandbox {
         this.restartIfSwitchedOff();
         const { guest } = this;
         /* no restart allowed yet: said when it was switched off */
-        if (guest.switchedOff) return null;
+        if (this.limits.switchedOffFor !== null) return null;
         const handle = this.nextHandle++;
         this.memories.set(handle, memory);
         this.sessionGames.set(handle, {
@@ -302,18 +328,22 @@ export class PluginSandbox {
         } catch (e) {
             /* Recovered: logged once, and `started` stays false, so the session is dropped just below. */
             const failure = logLine(errorText(e));
-            if (this.startFailures.get(gameId) !== failure)
+            if (this.limits.startFailures.get(gameId) !== failure)
                 this.log(`[plugins] ${this.name}: ${gameId} session failed to start: ${failure}`);
-            this.startFailures.set(gameId, failure);
+            this.limits.startFailures.set(gameId, failure);
         }
         if (!started) {
             this.memories.delete(handle);
             this.sessionGames.delete(handle);
             return null;
         }
-        this.startFailures.delete(gameId);
+        this.limits.startFailures.delete(gameId);
         /* dead with its own runtime, which stays switched off once a fresh one replaced it */
-        const dead = () => guest.switchedOff;
+        const replaced = () => guest !== this.guest;
+        const dead = () => guest.switchedOff || this.limits.switchedOffFor !== null || replaced();
+        /* a healthy runtime a restart replaced (another sandbox's breach served): no fault of this
+         * session's to tell, only that it is over, so a new session opens at once */
+        const replacedHealthy = () => replaced() && !guest.switchedOff;
         /* its stopped reading was told: a poll that breaks a limit tells its own fault */
         let stopTold = false;
         let lastProblem: string | null = null;
@@ -326,7 +356,8 @@ export class PluginSandbox {
             poll: () => {
                 if (dead()) {
                     /* another call (the pack's views, another game) switched the plugin off */
-                    if (!stopTold) this.tellReadingStopped(guest, gameId, memory.buildId);
+                    if (!stopTold && !replacedHealthy())
+                        this.tellReadingStopped(guest, gameId, memory.buildId);
                     stopTold = true;
                     return null;
                 }
@@ -346,8 +377,9 @@ export class PluginSandbox {
             },
             close: () => {
                 try {
-                    /* a dead runtime has nothing left to close */
-                    if (!dead())
+                    /* a dead runtime, or one a restart replaced, has nothing left to close; the
+                     * plugin's switch-off for another sandbox's breach leaves this guest healthy */
+                    if (guest === this.guest && !guest.switchedOff)
                         this.call('closeSession', [handle], { gameId, buildId: memory.buildId });
                 } catch (e) {
                     /* Recovered: reported; the session's handles are released in the finally either way. */
@@ -381,20 +413,9 @@ export class PluginSandbox {
         const { state, unread } = nullPositionToNone(json.value);
         /* through the plugin's log and its dedupe, as the guest says it */
         if (unread) this.sessionLog(handle, UNREAD_POSITION_LOG);
-        const parsed = GameStateSchema.safeParse(state);
-        if (!parsed.success) {
-            const issue = parsed.error.issues[0];
-            throw this.fault(
-                'invalid-state',
-                `invalid state (${issue?.path.join('.')}: ${issue?.message})`,
-                at,
-                issue ? schemaPathShape(GameStateSchema, issue.path) : undefined,
-            );
-        }
-        const contradiction = findInventoryContradiction(parsed.data);
-        if (contradiction)
-            throw this.fault('invalid-state', `invalid state (${contradiction})`, at);
-        return parsed.data;
+        return checkedState(state, (message, path) =>
+            this.fault('invalid-state', message, at, path),
+        );
     }
 
     /* a session's log line, dropped when it's the same as the session's last */
@@ -450,17 +471,13 @@ export class PluginSandbox {
         return memory;
     }
 
-    private static newReadBudget(): ReadBudget {
-        return new ReadBudget(SANDBOX_LIMITS.readBytesPerSecond, READ_WINDOW_MS);
-    }
-
     /* A plugin that reads past its budget is switched off, even if it catches the error: a
      * runaway or a memory-copying plugin, not a slow game, reads 64 MB a second. */
     private spendReadBudget(byteLength: number): void {
-        const over = this.readBudget.spend(this.now(), byteLength);
+        const over = this.limits.readBudget.spend(this.now(), byteLength);
         if (over !== null) {
             throw this.guest.breakLimit(
-                `read ${over} bytes of game memory within ${READ_WINDOW_MS} ms (budget ${this.readBudget.limitBytes})`,
+                `read ${over} bytes of game memory within ${READ_WINDOW_MS} ms (budget ${this.limits.readBudget.limitBytes})`,
             );
         }
     }

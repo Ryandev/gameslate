@@ -19,8 +19,12 @@ import { windowsManifestProblem } from '../game-folders/windows-rule.js';
 const SIGNED_KINDS = {
     statement: 'mabel-release-key-v1',
     manifest: 'mabel-update-manifest-v1',
+    /* the Linux tarball's entry (linux-entry.ts) */
+    linuxManifest: 'mabel-linux-manifest-v1',
+    /* the signed plugin list (PLUGINS-14): its own label, so it never verifies as another kind */
+    pluginList: 'mabel-plugin-list-v1',
 } as const;
-type SignedKind = keyof typeof SIGNED_KINDS;
+export type SignedKind = keyof typeof SIGNED_KINDS;
 
 export const PRODUCT = 'mabel-windows-tester';
 export const MAX_ZIP_BYTES = 512 * 1024 * 1024;
@@ -117,7 +121,8 @@ export const sha256Hex = (bytes: Buffer): string =>
 export const keyIdOf = (publicKey: string): string =>
     sha256Hex(Buffer.from(publicKey, 'base64')).slice(0, 16);
 
-function parseJson(bytes: Buffer): unknown {
+/** The bytes as JSON, or undefined, which a schema refuses. */
+export function parseJson(bytes: Buffer): unknown {
     try {
         return JSON.parse(bytes.toString('utf8'));
     } catch {
@@ -127,7 +132,12 @@ function parseJson(bytes: Buffer): unknown {
 }
 
 /** Whether `signatureFile` is `publicKey`'s signature of `bytes` as `kind`. */
-function signedBy(kind: SignedKind, bytes: Buffer, signatureFile: Buffer, publicKey: string) {
+export function signedBy(
+    kind: SignedKind,
+    bytes: Buffer,
+    signatureFile: Buffer,
+    publicKey: string,
+) {
     const sig = SignatureFileSchema.safeParse(parseJson(signatureFile));
     if (!sig.success || sig.data.keyId !== keyIdOf(publicKey)) return false;
     const key = createPublicKey({

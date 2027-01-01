@@ -5,6 +5,8 @@ import { IMAGE_SHA1, KnownImageHashes } from './testing/known-image-hashes.js';
 import type * as Consoles from '@mabelguide/sources/consoles';
 import type * as Sources from '@mabelguide/sources';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeOpener, settle } from './testing/fake-opener.js';
+import { daemonLoop } from './loop-watch.js';
 import type { KnownWrapper, ProcStat } from './attach/launch-descent.js';
 
 /*
@@ -15,6 +17,7 @@ import type { KnownWrapper, ProcStat } from './attach/launch-descent.js';
 
 const plugin: PinnedSource = {
     gameId: 'oot',
+    pluginId: 'p',
     stateSchemaVersion: 2,
     capabilities: [],
     supportedBuildIds: new Map([['CZLE.2', { region: 'us' }]]),
@@ -33,6 +36,8 @@ let match: {
 } = {};
 const opened: number[] = [];
 const closed: number[] = [];
+/* the calls that matter to the order of the open, in order (PLUGINLOAD-04) */
+const calls: string[] = [];
 let failsToOpen = new Set<number>();
 
 /* a match per pid, where a test needs processes to differ */
@@ -75,12 +80,14 @@ vi.mock('@mabelguide/sources', () => ({
                     : ['emu', 'game.z64'],
             openMemory: (pid: number) => {
                 opened.push(pid);
+                calls.push('openMemory');
                 return { pid } as never;
             },
         } satisfies Partial<Sources.OsProcesses>,
     }),
     processesOf: (os: { processes: unknown }) => os.processes,
     openPluginSession: (_p: unknown, reader: { pid: number }) => {
+        calls.push('createSession');
         if (failsToOpen.has(reader.pid)) throw new Error("the game's RAM is in 2 places");
         return { poll: () => fresh, close: () => void closed.push(reader.pid) };
     },
@@ -120,6 +127,9 @@ function setup(opts: {
     blocked?: boolean;
     /** why the block file can't be used (SETTINGS-78) */
     blocksProblem?: string;
+    /** the source the wrapper's game matches, and what is asked to open it (PLUGINLOAD-04) */
+    plugin?: PinnedSource;
+    opener?: FakeOpener;
 }) {
     vi.spyOn(fs, 'readdirSync').mockImplementation(((p: string) =>
         p === '/proc' ? opts.pids : []) as unknown as typeof fs.readdirSync);
@@ -142,8 +152,9 @@ function setup(opts: {
     };
     const direct = new DirectAttach(
         daemon,
-        opts.blocked ? [] : [plugin],
+        opts.blocked ? [] : [opts.plugin ?? plugin],
         {
+            opener: opts.opener ?? new FakeOpener(),
             titleOf: id => (id === 'oot' ? 'Ocarina of Time' : 'unknown'),
             blocksProblem: () => opts.blocksProblem ?? null,
             log: line => lines.push(line),
@@ -165,6 +176,7 @@ beforeEach(() => {
     commandLineGame = null;
     opened.length = 0;
     closed.length = 0;
+    calls.length = 0;
     failsToOpen = new Set();
     tree = { 1: [0, 1], 10: [1, 100], 20: [10, 200], 40: [20, 400], 50: [1, 500], 103: [20, 1030] };
 });
@@ -448,39 +460,44 @@ describe('a process whose read fails with another system code (SETTINGS-530, 531
         expect(notices).toEqual([expect.stringMatching(/^Launch Ocarina of Time through/)]);
     });
 
-    it("SETTINGS-531: is never attached to, though it would match the wrapper's game, and the next descendant is", () => {
+    it("SETTINGS-531: is never attached to, though it would match the wrapper's game, and the next descendant is", async () => {
         unreadable.add(40);
         const alone = setup({ bridge: true, wrappers: [wrapper], pids: ['40'] });
-        expect(alone.direct.enrich('oot', wrapperState)).toBe(wrapperState);
+        expect(await enriched(alone.direct)).toBe(wrapperState);
         expect(opened).toEqual([]);
         tree[41] = [20, 410];
         const both = setup({ bridge: true, wrappers: [wrapper], pids: ['40', '41'] });
-        expect(both.direct.enrich('oot', wrapperState)).toEqual(fresh);
+        expect(await enriched(both.direct)).toEqual(fresh);
         expect(opened).toEqual([41]);
     });
 });
 
+/* The plugin is opened before the game's memory (PLUGINLOAD-04), so a session is made at the
+ * first state after the open settles: `enriched` is that first state, then the one that is filled. */
+async function enriched(direct: ReturnType<typeof setup>['direct']) {
+    direct.enrich('oot', wrapperState);
+    await settle();
+    return direct.enrich('oot', wrapperState);
+}
+
 describe("filling a wrapper's state from its own game", () => {
-    it('reads the game descended from the connected wrapper', () => {
+    it('reads the game descended from the connected wrapper', async () => {
         const { direct, lines } = setup({ bridge: true, wrappers: [wrapper], pids: ['50', '40'] });
-        expect(direct.enrich('oot', wrapperState)).toEqual(fresh);
+        expect(await enriched(direct)).toEqual(fresh);
         expect(opened).toEqual([40]);
         expect(lines).toEqual(["Attached directly to oot (PID 40) to fill its wrapper's stats"]);
     });
 
-    it("never opens Mabel's own launch wrapper, which carries the ROM and RAM copies", () => {
-        setup({ bridge: true, wrappers: [wrapper], pids: ['103', '40'] }).direct.enrich(
-            'oot',
-            wrapperState,
-        );
+    it("never opens Mabel's own launch wrapper, which carries the ROM and RAM copies", async () => {
+        await enriched(setup({ bridge: true, wrappers: [wrapper], pids: ['103', '40'] }).direct);
         expect(opened).toEqual([40]);
     });
 
-    it('tries the next descendant when one fails to open', () => {
+    it('tries the next descendant when one fails to open', async () => {
         failsToOpen = new Set([40]);
         tree[41] = [20, 410];
         const { direct } = setup({ bridge: true, wrappers: [wrapper], pids: ['40', '41'] });
-        expect(direct.enrich('oot', wrapperState)).toEqual(fresh);
+        expect(await enriched(direct)).toEqual(fresh);
         expect(opened).toEqual([40, 41]);
     });
 
@@ -488,32 +505,32 @@ describe("filling a wrapper's state from its own game", () => {
         ['its wrapper disconnects', s => (s.daemon.wrappers = [])],
         ['its wrapper exits and the game is reparented', () => (tree[40] = [10, 400])],
         ['its pid is reused by another process', () => (tree[40] = [20, 401])],
-    ])('stops reading when %s', (_, change) => {
+    ])('stops reading when %s', async (_, change) => {
         const s = setup({ bridge: true, wrappers: [wrapper], pids: ['40'] });
-        expect(s.direct.enrich('oot', wrapperState)).toEqual(fresh);
+        expect(await enriched(s.direct)).toEqual(fresh);
         change(s);
         expect(s.direct.enrich('oot', wrapperState)).toBe(wrapperState);
     });
 
-    it("keeps the wrapper's state, reading nothing, when descent can't be proved", () => {
+    it("keeps the wrapper's state, reading nothing, when descent can't be proved", async () => {
         tree = { 1: [0, 1], 40: [41, 400], 41: [40, 410] };
         const s = setup({ bridge: true, wrappers: [wrapper], pids: ['40'] });
-        expect(s.direct.enrich('oot', wrapperState)).toBe(wrapperState);
+        expect(await enriched(s.direct)).toBe(wrapperState);
         expect(opened).toEqual([]);
     });
 
-    it('drops its session when descent stops being provable, and keeps the state', () => {
+    it('drops its session when descent stops being provable, and keeps the state', async () => {
         const s = setup({ bridge: true, wrappers: [wrapper], pids: ['40'] });
-        expect(s.direct.enrich('oot', wrapperState)).toEqual(fresh);
+        expect(await enriched(s.direct)).toEqual(fresh);
         tree[40] = [41, 400];
         tree[41] = [40, 410];
         expect(s.direct.enrich('oot', wrapperState)).toBe(wrapperState);
         expect(closed).toEqual([40]);
     });
 
-    it('drops a session once no wrapper is connected', () => {
+    it('drops a session once no wrapper is connected', async () => {
         const s = setup({ bridge: true, wrappers: [wrapper], pids: ['40'] });
-        s.direct.enrich('oot', wrapperState);
+        await enriched(s.direct);
         s.daemon.bridge = false;
         s.daemon.wrappers = [];
         s.direct.pollTick();
@@ -521,6 +538,102 @@ describe("filling a wrapper's state from its own game", () => {
         expect(closed).toEqual([40]);
         s.daemon.bridge = true;
         expect(s.direct.enrich('oot', wrapperState)).toBe(wrapperState);
+    });
+});
+
+describe('PLUGINLOAD-04: the direct attach opens the plugin before the game’s memory', () => {
+    /* the gate it asks twice is the plugin's own switch (`waitsToRestart`) */
+    const gated = (off: () => boolean = () => false): PinnedSource => ({
+        ...plugin,
+        switchedOff: () => {
+            calls.push('gate');
+            return off() ? { retryInMs: 60_000 } : null;
+        },
+    });
+    const wrapped = { bridge: true, wrappers: [wrapper], pids: ['40'] };
+
+    it('PLUGINLOAD-04: the calls come in the order gate, open, gate, openMemory, createSession', async () => {
+        const opener = new FakeOpener(() => calls.push('open'));
+        const source = gated();
+        match = { plugin: source };
+        const { direct } = setup({ ...wrapped, plugin: source, opener });
+        await enriched(direct);
+        expect(opener.asked).toEqual(['p']);
+        expect(calls).toEqual(['gate', 'open', 'gate', 'openMemory', 'createSession']);
+    });
+
+    it('PLUGINLOAD-04: a plugin switched off during the open is never opened for reading', async () => {
+        let off = false;
+        const source = gated(() => off);
+        const opener = new FakeOpener(() => (off = true));
+        match = { plugin: source };
+        const { direct } = setup({ ...wrapped, plugin: source, opener });
+        expect(await enriched(direct)).toBe(wrapperState);
+        expect(opener.asked).toEqual(['p']);
+        expect(opened).toEqual([]);
+    });
+
+    it('PLUGINLOAD-04: a plugin the cog switches off during the open is never opened for reading', async () => {
+        const source = gated();
+        match = { plugin: source };
+        const opener = new FakeOpener();
+        const { direct } = setup({ ...wrapped, plugin: source, opener });
+        direct.enrich('oot', wrapperState);
+        direct.setPlugins([]);
+        await settle();
+        expect(opener.asked).toEqual(['p']);
+        expect(opened).toEqual([]);
+    });
+
+    it('PLUGINLOAD-04: a pid that is another process by the time the open ends is never opened for reading', async () => {
+        const opener = new FakeOpener(() => (tree[40] = [20, 401]));
+        match = { plugin };
+        const { direct } = setup({ ...wrapped, opener });
+        expect(await enriched(direct)).toBe(wrapperState);
+        expect(opener.asked).toEqual(['p']);
+        expect(opened).toEqual([]);
+    });
+
+    it('REPORTS-28: what follows the open, the memory and the session, runs under the name of the scan', async () => {
+        const { direct } = setup({ ...wrapped });
+        const run = vi.spyOn(daemonLoop, 'run').mockImplementation((name, task) => {
+            calls.push(`in:${name}`);
+            try {
+                return task();
+            } finally {
+                calls.push(`out:${name}`);
+            }
+        });
+        try {
+            await enriched(direct);
+        } finally {
+            run.mockRestore();
+        }
+        expect(calls).toEqual([
+            'in:process scan',
+            'openMemory',
+            'createSession',
+            'out:process scan',
+        ]);
+    });
+
+    it('PLUGINLOAD-04: a wrapper that disconnects during the open leaves its game unopened', async () => {
+        const wrappers = [wrapper];
+        const opener = new FakeOpener(() => wrappers.splice(0));
+        match = { plugin };
+        const { direct } = setup({ bridge: true, wrappers, pids: ['40'], opener });
+        expect(await enriched(direct)).toBe(wrapperState);
+        expect(opener.asked).toEqual(['p']);
+        expect(opened).toEqual([]);
+    });
+
+    it('PLUGINLOAD-04, PLUGINLOAD-05: a program that matches no game, or another game, opens no plugin', async () => {
+        const opener = new FakeOpener();
+        match = {};
+        await enriched(setup({ ...wrapped, opener }).direct);
+        match = { plugin: { ...plugin, gameId: 'other' } };
+        await enriched(setup({ ...wrapped, opener }).direct);
+        expect(opener.asked).toEqual([]);
     });
 });
 

@@ -24,6 +24,10 @@ Look for:
   (`docs/specs/licence.md`; only facts such as addresses and layouts may be taken). For
   MIT/BSD/CC0 code, check for the `THIRD_PARTY_NOTICES.md` entry and a `/*! */` header on each
   derived file.
+- An achievements list ("Achievement lists: a clean room" in the rule): a link holding an address or a condition copied from
+  RetroAchievements, a `MemAddr` field, a badge picture, no credit, or a commit that doesn't say the logic wasn't opened. High.
+- A review finding never quotes a source we use for facts only: name the place by its id or coordinates and the file to check. Five
+  of a guide's sentences reached a plugin through a finding that quoted them (2026-12-31).
 
 ## Input
 

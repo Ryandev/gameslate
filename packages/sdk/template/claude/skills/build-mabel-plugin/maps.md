@@ -352,7 +352,8 @@ Anything with a place to move through, a track or a board still gets one.
 - **The three landmarks a layer must have are `kind: 'calibration'`** when the map marks nothing: they
   are never drawn. Final Fantasy Tactics' battlefields showed a meaningless "Centre" pin (2026-12-24).
 - **Filler in a placement table makes false pins:** find how the game pads it (one entry four times
-  over in Final Fantasy Tactics), and test that the extractor puts the pins on the maps it builds.
+  over in Final Fantasy Tactics), and test that the extractor puts the pins on the maps it builds. Things at 0,0,0, or
+  three kinds at one spot, are parked there by scripts (Resident Evil 4, 2026-12-30).
 - **A pin's text must still be true once the thing is found** (Final Fantasy Tactics, 2026-12-24).
 - **A map file can hold several rooms, and a door can leave the map number as it was.** Follow the doors, and test the place list against every map they set or carry over: Legend of Mana drew 191 scenes with another room's plan, Silent Hill lost Harry in two buildings (2026-12-29).
 - **A door's name is checked by its way back:** build every map and list each named place with no door leading
@@ -401,10 +402,18 @@ Anything with a place to move through, a track or a board still gets one.
   exit `area`, not `opensPlace`, and mark who the player came in for (Majora's Moon trials, 2026-12-28). Every map also needs a way out: list those with none and say why.
 - **Every step has a pin, or a written reason it can't,** held by a test for each game. Look for a pin already there before writing the
   reason; somebody who moves by the day needs one a day (2026-12-28).
+- **A step's pin names a `cell` the outline draws,** or the step's picture on the Next card shows the floor's middle: every pinned step of Metroid Prime did. After "Show how",
+  look at that card for one step of each kind, not only at the Map (2026-12-31).
+- **A boss's pin needs a line of its own ("A boss."),** or its hint falls back to "Enemy in" and the place, which its card already says (Final Fantasy VIII, 2026-12-31).
+- **A copy of a map loaded for a scene is the same place.** Compare the cells and ways out of two alike maps first: a second place of one name, whose doors lead into the first,
+  is the sign (Breath of Fire IV, 2026-12-31).
 - **A way out to wherever the player came from carries `backTo: 'came-from'`** (MAP-553, sdk 0.52), or a tap only opens its card. A test over
   every built map holds that each exit worded so has it (2026-12-28).
 - **A door says the name of the map it opens.** Take its label from the maps' own list of names, never a second table: two drifted until "Haunted
   House" opened "Ghost Hut". Use the name on the game's title card, and list each door that says otherwise with why (2026-12-28).
+- **A way out names its place in `opensPlace`, never in `links`:** a link leads to a pin of the same floor and a tap on it opened nothing in two
+  games (2027-01-01). `mabel-plugin support --built --maps` refuses it. Then compare each way in with the floor it opens, not only the place: the
+  app opens the nth way in on the floor of the nth way back, and 26 of Chrono Trigger's 121 opened the house next door.
 - **A hub needs a pin for each way out,** on the level the player stands on there, and Next rings the one that
   leads to its step's world (Demon's Souls, 2026-12-27).
 - **On a phone, a numbered callout goes beside a thin thing, not on it,** or it hides what it numbers
@@ -452,7 +461,9 @@ Anything with a place to move through, a track or a board still gets one.
   switch and block of every room would say and read the whole list, not the room that was asked about. Say what opens a door only when it is
   in that room (Majora's Mask's doors beneath the well open for the Gibdos, not a switch); leave out a door with a lock of its own; mark what
   rises with `moves`; give another layout of the same place (Master Quest) a `when`.
-- **Check a route tip against the doors on the disc,** as well as two walkthroughs: a tip began in a room that doesn't lead there.
+- **Check a route tip against the doors on the disc and two walkthroughs, before the first commit:** of Metroid Prime 2's 45 or so directions
+  written from the doors alone, 7 were wrong, and so were seven of Resident Evil's "north of" and "middle door", taken from guides and memory. Walk each through the rooms'
+  own doorways, every door against what is held by then: a text can name real rooms and real doors and still be no way there (2026-12-31).
 - **Next's mark carries the place's name, as Missions says it, never the prize's:** "Go to the Burn Dome" beside "Next: Morph
   Ball Bomb" is two places to a player, and tells what is there (Metroid Prime, 2026-12-29).
 - **Put a thing's pin on its room's floor, not on the raw spot** (Resident Evil 2, 2026-12-29): on a small map the spot to stand on is often on
@@ -462,5 +473,36 @@ Anything with a place to move through, a track or a board still gets one.
 - **A side (left, west) and a thing's name come from the game's own map and program, never from a guide.** Resident Evil 2's laboratory had its
   passages the wrong way round for the Map, and Next said "Lab Card Key" for what the bag calls "Umbrella Key Card". Two disc tests hold it: each
   side in the text against the map's own places, each label against the disc's list of names (2026-12-30).
-- **Look at the pins on the map's own colours.** The app's ring for things is blue, and so were the game's rooms: give each pin a `tint`, and a
-  category for each thing a player looks for by itself (herbs apart from bullets, with their own glyphs) (Resident Evil 2, 2026-12-29).
+- **A spot read off the disc is never in the code, however it was found.** Name a pin by the place it leads to, or commit the event's or door's number,
+  and let the build find the square. A disc test looks for every such spot in the game's folder: 27 doors stood there as pin ids (Final Fantasy IV, 2026-12-31).
+- **Look at the pins on the map's own colours, in the app.** Most kinds are drawn in one blue, and so were one game's rooms: give each a `tint`,
+  and an `icon`, for a category without one draws as a chest (Final Fantasy VIII's save points did). Look at the glyph before you choose its name (Pikmin's bomb rocks were a pistol), and give a category to each thing a player looks for by itself (2026-12-31).
+- **A place named by a common word hides every sign with that word** until it is visited: one called "House" turned "To House 3" into "?". Give it a
+  `reachedWhen` that always holds and gate its floors one by one. So does a name inside another ("Baron" in "Castle Baron") and one shared by several
+  places: give each a `reachedWhen` (next line), and let no mission's title name a place (Final Fantasy IV, 2026-12-31). A way out within the same town carries no `area`, or its name waits too (EarthBound, 2026-12-31).
+- **A place counts as visited only by a mark the game sets inside it,** never because the way to the next step seems to lead through: the map of the
+  world let the player walk past one. Ask which rooms can run the event that sets the mark. A test compares the whole list of visited places,
+  at every step of the story, with a table written by hand (Super Mario RPG, 2027-01-01).
+- **Ask first what the app remembers of where the player was: places, nothing finer.** To hold back rooms not visited in a game that keeps no
+  record of them, each room has to be a place. Settle that before drawing, or every id and pin is done twice (Final Fantasy VI, 2026-12-30).
+- **The reader finds a room by the same code the map's builder does,** then a test sweeps every place: each one's own tiles laid in made-up
+  memory gave the same room, 544 of 544 (Final Fantasy VI, 2026-12-30).
+- **A way out that runs round the map's edge has no middle:** its pin landed in the centre of the castle. Put it on the edge itself.
+- **When a unit changes (dots to metres), look for every bare number in the old one:** a mark's height of 1 was left behind (2026-12-30).
+- **Prove a unit over every spot of the game before drawing with it:** one table of each spot's height beside the ground's own. Heights read at half
+  their size passed 52 tests (each test's spots stood at 0) and two rounds of "put the mark on the ground". A correction that needs exceptions
+  says the reading under it is wrong (Super Mario RPG, 2026-12-31).
+- **A boss's mark goes under the pin category `bosses`,** where its skull comes from: Twilight Princess's looked like a chest with every test
+  green. A mark made for one step gets a `context` of its own (2026-12-30).
+- **`hiddenWhen` says a thing isn't there,** so "Show on map" finds no pin while it holds (MAP-381). To keep a pin off the drawing and still lead
+  there, name the undrawn room as its `cell`: Resident Evil 2's first step had lost its button (2026-12-30).
+- **A fixed-camera game's rooms can be drawn from what stops the player** (Resident Evil 2 and 3, 2026-12-30):
+  - each door says where the player stands behind it. Those hundreds of spots are the oracle: for each reading of a flag or a figure, count
+    how many lie inside a shape, and take the one that leaves next to none. When every reading leaves many, read the program's own test of a
+    shape: in Resident Evil 3 one bit turns a box 45 degrees;
+  - flood the floor from those spots with the player's width, and from the spots where things are looked at or taken, for the parts no door
+    leads to. Start at the spot, never from the door's own area: that lies across the sill and leaked out behind the wall in 6 of Resident
+    Evil 4's 104 rooms. Where the floor runs on under the scenery, stay on drawn ground. A spot at 0,0 is a placeholder.
+    When a flood gets out of the room, find which start did it before leaving the room out;
+  - a shape a door puts the player well inside of has gone by then (rubble): leave it out;
+  - the game's own map gives only where each room lies. Check it by the doors: both sides of one meet within a few pixels.

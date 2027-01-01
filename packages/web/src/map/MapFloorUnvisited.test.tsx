@@ -88,7 +88,7 @@ describe('MAP-377: the Map says it', () => {
 
     /* two floors: f1 at heights 0 to 5, f2 at 10 to 15, each holding cells a and b back */
     /* `shows` is the floor whose cells the flag `seen` opens: a place with every floor held back says
-     * "No map of this place yet." instead (MAP-582), so the line needs a floor that shows something */
+     * the no-map words instead (MAP-582), so the line needs a floor that shows something */
     const twoFloors = (shows: 'f1' | 'f2' = 'f2'): LocationMapConfig => {
         const map = cellMap([], ['a', 'b']);
         const [layer] = map.layers;
@@ -213,7 +213,7 @@ describe('MAP-377: the Map says it', () => {
     });
 });
 
-const WORDS = 'No map of this place yet.';
+const WORDS = 'Nothing of this place is drawn yet. It shows here as you find it in the game.';
 
 describe('MAP-582: no map of the place yet, when every floor is held back', () => {
     const floors = (...cells: string[][]) =>

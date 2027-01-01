@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { hashOfGamePlace } from '../settings/game-hash.js';
 import { hashOfPlace, type SettingsPageId } from '../settings/settings-route.js';
 import type { NeedItem } from '../settings/settings-needs.js';
@@ -8,6 +7,9 @@ import { SettingsIcon } from './SettingsIcons.js';
 import { OptionToggle } from './PanelChrome.js';
 import { STAY_AWAKE_REFUSED } from './SettingsSections.js';
 import { BusyRow } from './BusyRow.js';
+import { NowCard } from './NowCard.js';
+import { useLasting } from '../hooks/useLasting.js';
+import type { NowView } from './now-view.js';
 import type { Busy } from '../settings/busy.js';
 
 /** A page's row in the home list: a word beside the title, with a mark when it is a state
@@ -20,38 +22,10 @@ export interface HomeRow {
 
 /** The home list's groups, in order (SETTINGS-157): the page ids each holds. */
 export const GROUPS: readonly { name: string; ids: readonly SettingsPageId[] }[] = [
-    { name: 'This device', ids: ['spoilers', 'ai'] },
+    { name: 'This device', ids: ['spoilers', 'ai', 'tabs'] },
     { name: 'Your PC', ids: ['connection', 'games', 'plugins', 'permissions', 'share', 'updates'] },
     { name: 'Help', ids: ['help', 'reading', 'storage', 'report', 'about'] },
 ];
-
-function HeaderCard(props: { playing: string | null; devices: number; onAdd: () => void }) {
-    return (
-        <section className="settings-head" aria-label="Now">
-            <p className="settings-head-line">
-                {props.playing === null ? (
-                    'No game playing'
-                ) : (
-                    <>
-                        <span className="settings-head-dot" aria-hidden="true" />
-                        Playing {props.playing}
-                    </>
-                )}
-            </p>
-            <p className="settings-head-sub">
-                {props.devices === 1 ? '1 device connected' : `${props.devices} devices connected`}
-            </p>
-            <button
-                type="button"
-                className="settings-btn settings-btn-next settings-lead"
-                onClick={props.onAdd}
-            >
-                <SettingsIcon name="phone" size={20} />
-                Add a phone or tablet
-            </button>
-        </section>
-    );
-}
 
 function NeedsYou(props: {
     items: readonly NeedItem[];
@@ -154,20 +128,6 @@ function Row(props: {
 /* longer than a browser takes to answer: until then nothing is held, and nothing is refused */
 const AWAKE_ANSWER_MS = 1000;
 
-/** True once `now` has been true for `ms` without a break; false as soon as it isn't. */
-function useLasting(now: boolean, ms: number): boolean {
-    const [lasted, setLasted] = useState(false);
-    useEffect(() => {
-        if (!now) return undefined;
-        const timer = window.setTimeout(() => setLasted(true), ms);
-        return () => {
-            window.clearTimeout(timer);
-            setLasted(false);
-        };
-    }, [now, ms]);
-    return now && lasted;
-}
-
 /* "Keep the screen awake" as its own row, the shared switch row with its icon (SETTINGS-553); where
  * the browser lets no lock be held, the row says so (SETTINGS-363) */
 function AwakeRow(props: { on: boolean; held: boolean; onToggle: () => void }) {
@@ -188,8 +148,8 @@ function AwakeRow(props: { on: boolean; held: boolean; onToggle: () => void }) {
 /** Settings' home: the header card, "Needs you" and the grouped rows (SETTINGS-167 to 170). */
 export function SettingsHome(props: {
     rows: ReadonlyMap<SettingsPageId, HomeRow>;
-    playing: string | null;
-    devices: number;
+    /** what the card at the top says is happening */
+    now: NowView;
     needs: { rows: readonly NeedItem[]; dismiss: (key: string) => void };
     pairing: Pick<PairingApi, 'view' | 'reset'>;
     /** what Mabel is busy with: the first row (NOTICE-07) */
@@ -204,11 +164,7 @@ export function SettingsHome(props: {
     return (
         <>
             {props.busy && <BusyRow busy={props.busy} onOpen={b => props.onOpenBusy?.(b)} />}
-            <HeaderCard
-                playing={props.playing}
-                devices={props.devices}
-                onAdd={() => props.onGo('share')}
-            />
+            <NowCard now={props.now} onGo={props.onGo} />
             <NeedsYou items={items} onOpen={props.onGo} onDismiss={dismiss} />
             {GROUPS.map(g => {
                 const rows = g.ids.flatMap(id => {

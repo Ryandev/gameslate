@@ -546,3 +546,62 @@ body {
         transition: none;
     }
 }
+
+/*
+ * The site's front page, played in place (docs/specs/site.md, SITE-25): this page is a frame over a
+ * drawn television and tablet, so all of it is clear but the game's screen and the app, each where the
+ * page around it says and there only once it has something to show.
+ */
+html[data-stage] {
+    /* a frame of another colour scheme than the page around it is drawn solid */
+    color-scheme: normal;
+    background: none;
+    overflow: hidden;
+}
+html[data-stage] body {
+    background: none;
+}
+html[data-stage] #app {
+    color-scheme: dark;
+}
+html[data-stage]
+    :is(#demo-top, #demo-foot, .demo-col-head, .demo-play, .demo-readout, .demo-loading) {
+    display: none;
+}
+html[data-stage] .demo-stage,
+html[data-stage] .demo-screen {
+    position: fixed;
+    height: auto;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    visibility: hidden;
+}
+html[data-stage] .demo-stage {
+    left: var(--game-left);
+    top: var(--game-top);
+    width: var(--game-width);
+    height: var(--game-height);
+    aspect-ratio: auto;
+}
+html[data-stage] .demo-screen {
+    left: var(--app-left);
+    top: var(--app-top);
+    width: var(--app-width);
+    height: var(--app-height);
+}
+html[data-stage] .demo-device {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+}
+/* the demo has no settings to change, so its app shows no cog (SITE-25) */
+html[data-stage] .fm-topbar-cog {
+    display: none;
+}
+html[data-stage='placed'][data-game='running'] .demo-stage,
+html[data-stage='placed'][data-app='ready'] .demo-screen {
+    visibility: visible;
+}

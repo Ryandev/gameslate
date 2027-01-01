@@ -35,6 +35,23 @@ const wait = (ms: number) =>
         await new Promise(resolve => setTimeout(resolve, ms));
     });
 
+/** Stepped time in place of the real clock, for a test of the half second: a loaded machine can't stretch a wait past it
+ * (#1128). Fakes what the pad reads: the timers, the animation frame and `performance.now`. */
+async function steppedTime(body: (advance: (ms: number) => Promise<void>) => Promise<void>) {
+    vi.useFakeTimers({
+        toFake: ['setTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'],
+    });
+    try {
+        await body(ms =>
+            act(async () => {
+                await vi.advanceTimersByTimeAsync(ms);
+            }),
+        );
+    } finally {
+        vi.useRealTimers();
+    }
+}
+
 /** What the fake pad holds now; `a`, `b`, and a D-pad direction. */
 const held = { a: false, b: false, down: false, right: false };
 const reads = vi.fn();
@@ -243,14 +260,9 @@ describe('Settings by controller, on the real clock (STEAMENTRY-03, 04)', () => 
         expect(document.documentElement.dataset.input).toBe('pad');
     });
 
-    it('STEAMENTRY-04: the A that opened Settings, still held, and a press in the first half second do nothing', async () => {
-        /* stepped time, not the real clock: a loaded machine can't stretch the waits past the half second */
-        vi.useFakeTimers({
-            toFake: ['setTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'],
-        });
-        try {
+    it('STEAMENTRY-04: the A that opened Settings, still held, and a press in the first half second do nothing', () =>
+        steppedTime(async advance => {
             const r = shown();
-            const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
             held.a = true;
             document.body.focus();
             controls(r)[0]?.focus();
@@ -263,46 +275,45 @@ describe('Settings by controller, on the real clock (STEAMENTRY-03, 04)', () => 
             held.a = false;
             await advance(50);
             expect(r.container.querySelector('.settings-page-title')).toBeNull();
-            /* past the half second the same press answers, so the test can see a press */
-            await advance(300);
+            /* 450 ms in; a press at 600 answers, so the test can see a press */
+            await advance(150);
             held.a = true;
             await advance(100);
             held.a = false;
             await advance(50);
             expect(r.container.querySelector('.settings-page-title')).not.toBeNull();
-        } finally {
-            vi.useRealTimers();
-        }
-    });
+        }));
 
-    it('STEAMENTRY-04: a question that opens starts on Cancel, and the A that opened it and one in its first half second answer nothing', async () => {
-        const reset = vi.fn(() => Promise.resolve(null));
-        const r = shown({ pairing: pairingApi({ reset }) });
-        await wait(650);
-        const row = r.button('Factory reset');
-        row?.focus();
-        held.a = true;
-        r.click(row);
-        await wait(150);
-        expect(document.activeElement).toBe(r.button('Cancel'));
-        held.a = false;
-        await wait(50);
-        held.right = true;
-        await wait(50);
-        held.right = false;
-        held.a = true;
-        await wait(60);
-        held.a = false;
-        expect(reset).not.toHaveBeenCalled();
-        expect(r.container.querySelector('[role="dialog"]')).not.toBeNull();
-        await wait(600);
-        held.a = true;
-        await wait(60);
-        held.a = false;
-        await wait(60);
-        expect(reset).not.toHaveBeenCalled();
-        expect(r.container.querySelector('[role="dialog"]')).toBeNull();
-    });
+    it('STEAMENTRY-04: a question that opens starts on Cancel, and the A that opened it and one in its first half second answer nothing', () =>
+        steppedTime(async advance => {
+            const reset = vi.fn(() => Promise.resolve(null));
+            const r = shown({ pairing: pairingApi({ reset }) });
+            await advance(650);
+            const row = r.button('Factory reset');
+            row?.focus();
+            held.a = true;
+            r.click(row);
+            await advance(150);
+            expect(document.activeElement).toBe(r.button('Cancel'));
+            held.a = false;
+            await advance(50);
+            held.right = true;
+            await advance(50);
+            held.right = false;
+            held.a = true;
+            await advance(60);
+            held.a = false;
+            expect(reset).not.toHaveBeenCalled();
+            expect(r.container.querySelector('[role="dialog"]')).not.toBeNull();
+            /* that press was 250 to 310 ms after the question opened; the next is at 600 */
+            await advance(290);
+            held.a = true;
+            await advance(100);
+            held.a = false;
+            await advance(60);
+            expect(reset).not.toHaveBeenCalled();
+            expect(r.container.querySelector('[role="dialog"]')).toBeNull();
+        }));
 
     it('STEAMENTRY-04: nothing is read while the tab is hidden (visibilityState), and a press held while it was away does nothing on return', async () => {
         const r = shown();
@@ -348,23 +359,26 @@ describe('Settings by controller, on the real clock (STEAMENTRY-03, 04)', () => 
         expect(r.container.querySelector('.settings-page-title')).not.toBeNull();
     });
 
-    it('STEAMENTRY-04: the window getting the focus back settles for half a second: a press in it does nothing, one after it does', async () => {
-        const r = shown();
-        await wait(650);
-        controls(r)[0]?.focus();
-        window.dispatchEvent(new Event('focus'));
-        held.a = true;
-        await wait(60);
-        held.a = false;
-        await wait(60);
-        expect(r.container.querySelector('.settings-page-title')).toBeNull();
-        await wait(600);
-        held.a = true;
-        await wait(60);
-        held.a = false;
-        await wait(60);
-        expect(r.container.querySelector('.settings-page-title')).not.toBeNull();
-    });
+    it('STEAMENTRY-04: the window getting the focus back settles for half a second: a press in it does nothing, one after it does', () =>
+        steppedTime(async advance => {
+            const r = shown();
+            await advance(650);
+            controls(r)[0]?.focus();
+            window.dispatchEvent(new Event('focus'));
+            await advance(300);
+            held.a = true;
+            await advance(60);
+            held.a = false;
+            await advance(60);
+            expect(r.container.querySelector('.settings-page-title')).toBeNull();
+            /* the first press was at 300 ms; the next starts at 600 */
+            await advance(180);
+            held.a = true;
+            await advance(100);
+            held.a = false;
+            await advance(60);
+            expect(r.container.querySelector('.settings-page-title')).not.toBeNull();
+        }));
 
     it('STEAMENTRY-04: A and B in the same frame go back and press nothing', async () => {
         const r = shown();

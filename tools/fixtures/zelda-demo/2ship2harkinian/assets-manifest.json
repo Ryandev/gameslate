@@ -1,4 +1,19 @@
 {
-  "maps": ["woodfall_temple-demo-7"],
+  "maps": [
+    "woodfall_temple-demo-7",
+    "woodfall_temple-demo-closeup",
+    "close-hall-nw-s",
+    "close-hall-nw-l",
+    "close-hall-ne-s",
+    "close-hall-ne-l",
+    "close-hall-sw-s",
+    "close-hall-sw-l",
+    "close-hall-se-s",
+    "close-hall-se-l",
+    "close-hall-mid-s",
+    "close-hall-mid-l",
+    "close-hall-held-s",
+    "close-hall-held-l"
+  ],
   "imageExt": "png"
 }

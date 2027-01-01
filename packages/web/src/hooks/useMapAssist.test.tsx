@@ -4,9 +4,10 @@ import type { CompletionRequest } from '../chat/completion.js';
 import { NudgeCard } from '../chat/NudgeCard.js';
 import { nudgeQuery } from '../chat/nudge.js';
 import { SUGGESTED_LEAD, userTurnText } from '../prompt/prompt-data.js';
-import { pin, state } from '../testing/fixtures.js';
+import { oneLayerMap, pin, state } from '../testing/fixtures.js';
 import { section } from '../testing/promptState.js';
 import { render } from '../testing/render.js';
+import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
 import { renderHook } from '../testing/renderHook.js';
 import type { SpotDeps } from './useMapAssist.js';
 import { spotCard, useNudge } from './useMapAssist.js';
@@ -19,12 +20,14 @@ const LEFT_OUT = '1 note was not sent: it looks like it holds a key';
 
 function deps(sent: CompletionRequest[]): SpotDeps {
     return {
+        locMap: undefined,
         spot: {
             gameState: state({ locationId: 'temple' }),
             hintGraph: null,
             diffRanks: undefined,
             objectives: new Map(),
             shuffled: false,
+            spoilers: EVERYTHING_SCOPE,
             manualDoneForGame: new Set(),
             pinRules: [],
             pinCategories: [],
@@ -66,6 +69,33 @@ describe("a map pin's Ask AI", () => {
         expect(question).toContain(HOSTILE.replace('Altar', 'Area'));
         /* outside its section the message is the core's lead alone */
         expect(message.replace(body, '')).not.toMatch(/ignore your rules|reveal every spoiler/);
+    });
+
+    it('MAP-624: says how far the pin is from the player as a world point', async () => {
+        const layer = { ...oneLayerMap([]).layers[0], rooms: [7], roomShift: { '7': [1000, 0] } };
+        const locMap = { ...oneLayerMap([]), layers: [layer] } as never;
+        const at = (roomId: number) => ({ x: 5, y: 0, z: 0, headingDeg: 0, roomId });
+        const asked = async (roomId: number) => {
+            const sent: CompletionRequest[] = [];
+            const d = deps(sent);
+            await spotCard({
+                ...d,
+                locMap,
+                world: { unitsPerMeter: 10, northIsPositiveZ: true },
+                spot: {
+                    ...d.spot,
+                    gameState: state({ locationId: 'temple', position: at(roomId) }),
+                },
+            }).askAiAboutSpot(
+                'Altar',
+                pin('altar', { label: 'Altar', world: [1105, 0, 0], context: 'A stone altar.' }),
+            );
+            return sent[0]?.prompt ?? '';
+        };
+        /* 100 units on from the shifted spot, not 1100 */
+        expect(await asked(7)).toContain('about 10 m east of you');
+        /* a room the floor lacks: no distance said */
+        expect(await asked(9)).not.toContain('of you');
     });
 
     it('CHAT-30: the answer carries the note left out', async () => {

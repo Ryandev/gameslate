@@ -176,15 +176,23 @@ export function PinAction({
     if (!locationId || guide.isHere(locationId)) return null;
     /* ITEMS-75: another area the player may open, with the pin on its map: the button opens it */
     const open = guide.otherArea?.(pinId, locationId);
-    if (open) {
-        return (
-            <button type="button" className="guide-act" onClick={() => (onOtherArea?.(), open())}>
-                <IconRoute size={13} /> Show on map
-            </button>
-        );
-    }
-    const where = guide.locationName(locationId);
+    if (open) return <ShowOnMap onClick={() => (onOtherArea?.(), open())} />;
+    /* ITEMS-102: the pin has a stand-in on another map: route to it where it is shown, open its map
+     * where that may be, else the words name that map, not the step's place */
+    const ring = guide.ringPin?.(pinId, locationId);
+    if (ring?.here) return <ShowOnMap onClick={() => guide.routeTo(ring.lm)} />;
+    const openRing = ring?.open;
+    if (openRing) return <ShowOnMap onClick={() => (onOtherArea?.(), openRing())} />;
+    const where = guide.locationName(ring ? ring.placeId : locationId);
     return where ? <span className="guide-where">On the map in {where}</span> : null;
+}
+
+function ShowOnMap({ onClick }: { onClick: () => void }) {
+    return (
+        <button type="button" className="guide-act" onClick={onClick}>
+            <IconRoute size={13} /> Show on map
+        </button>
+    );
 }
 
 /** "Ask about this": drawn only while the chat can be asked (CHAT-13), here and for every page that uses it. */

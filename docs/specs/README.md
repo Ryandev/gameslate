@@ -41,6 +41,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [coop.md](coop.md) | `COOP-`: co-op partners on the map |
 | [items.md](items.md) | `ITEMS-`: the items page and its checklists |
 | [missions.md](missions.md) | `MISSIONS-`: missions and the walkthrough |
+| [achievements.md](achievements.md) | `ACHIEVE-`: a game's achievements list in the pack, its Missions tab, the warning above Next, and nothing leaving the PC (#1172; spec only, not built) |
 | [quest.md](quest.md) | `QUEST-`: the reference page (Quest in a skinned game) |
 | [chat.md](chat.md) | `CHAT-`: the chat page and its suggested questions |
 | [guides.md](guides.md) | `GUIDES-`: the player's own guide tab |
@@ -62,10 +63,10 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [game-folder.md](game-folder.md) | `GAMEDIR-`: the running game's own folder, offered for map building once the player agrees (#310) |
 | [windows-tray.md](windows-tray.md) | `TRAY-`: Mabel in the Windows tray, with no window |
 | [windows-installer.md](windows-installer.md) | `INSTALLER-`, `DISC-`: the Windows installer, and the game disc found by itself |
-| [linux-install.md](linux-install.md) | `LINUXINSTALL-`: the one-step Linux install (#23; the stub, its checks and the installer in the tarball built; automatic updates, uninstall, the Steam wrappers and a signed tarball not) |
+| [linux-install.md](linux-install.md) | `LINUXINSTALL-`: the one-step Linux install (#23; the stub, its checks and the installer in the tarball built; updating itself (#1436), uninstall and the Steam wrappers not) |
 | [steam-entry.md](steam-entry.md) | `STEAMENTRY-`: one Steam entry that opens the app at Settings with no browser bars, and Settings by keyboard and gamepad, in two sizes (#1025; spec only, not built) |
 | [uninstall.md](uninstall.md) | `UNINSTALL-`: uninstalling Mabel from its own page in Settings |
-| [spec-trace.md](spec-trace.md) | `TRACE-`: the trace of criteria to tests reads ids of three or more digits |
+| [spec-trace.md](spec-trace.md) | `TRACE-`: the trace of criteria to tests reads ids of three or more digits and prefixes with digits, and fails on one it can't read |
 | [updates.md](updates.md) | `UPDATES-`: signed tester builds, and the updater that checks them |
 | [first-run.md](first-run.md) | `FIRSTRUN-`: the first run: one button to connect a phone, two questions to play (#727; spec only, not built) |
 | [theme.md](theme.md) | `THEME-`: game skins, colours and contrast |
@@ -81,6 +82,8 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [plugin-claude-sync.md](plugin-claude-sync.md) | `PCSYNC-`: `yarn plugins:claude --write --commit`, the synced agent files committed and pushed per plugin repo (#176); the core's own copies and the files that move with them (#658) |
 | [identity-check.md](identity-check.md) | `IDENT-`: `tools/identity-check.mjs`, the commit identities `.mailmap` declares (#224) |
 | [plugins-separate.md](plugins-separate.md) | `PLUGINS-`: our plugins leave the core and come with the installer as separate downloads (#547, #36; design only, not built) |
+| [plugin-games.md](plugin-games.md) | `GAMECODE-`: each game of a plugin in a file of its own, opened when it runs (#1249; design only, not built) |
+| [plugin-loading.md](plugin-loading.md) | `PLUGINLOAD-`: when a plugin's code is opened and closed, and the reader's open step (#339; step 1 built, the rest not) |
 | [release-plugins.md](release-plugins.md) | `RELPLUG-`: what `yarn release-plugins` refuses before it waits for a quiet machine (#241, #245) |
 | [release-page.md](release-page.md) | `RELPAGE-`: a release's page on GitHub, from notes written before the tag, and what stops a release whose notes don't fit it |
 | [remote-check.md](remote-check.md) | `REMOTE-`: `check-and-commit --remote`, the full check on the gaming PC |
@@ -102,3 +105,4 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [review-gate.md](review-gate.md) | `GATE-`: the `review-gate` commit status: a PR's head has the owner's `ready` review (#182) |
 | [display-name.md](display-name.md) | `BRAND-`: the product's display name, written once per package and held by a test (#904) |
 | [spec-next-id.md](spec-next-id.md) | `SPECID-`: `yarn spec:next-id`, the next free criterion id across open branches, and its `--check` for ids two branches took |
+| [memory.md](memory.md) | `MEMORY-`: the cap on V8's new-object space, one value for every way of starting Mabel (#339) |

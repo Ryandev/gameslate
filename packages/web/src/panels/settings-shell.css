@@ -319,6 +319,8 @@ html.settings-popup-open .settings-page {
     gap: 8px;
     margin: 0;
     font-size: 21px;
+    /* a long name, a single long word included, stays on the card */
+    overflow-wrap: anywhere;
     font-weight: 700;
 }
 .settings-head-dot {
@@ -330,8 +332,26 @@ html.settings-popup-open .settings-page {
     background: #1f8a4c;
 }
 .settings-head-sub {
-    margin: 4px 0 14px;
+    margin: 4px 0 0;
     font-size: 17px;
+    color: #3a3a3a;
+}
+/* side by side where both fit, one under the other on a phone (SETTINGS-896) */
+.settings-head-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+}
+/* the card is pale in every theme: the outlined button is dark on it */
+.settings-head .settings-btn-plain {
+    border-color: #141414;
+    background: #ffffff;
+    color: #141414;
+}
+.settings-head-devices {
+    margin: 14px 0 0;
+    font-size: 16px;
     color: #3a3a3a;
 }
 .settings-lead {
@@ -446,6 +466,10 @@ html.settings-popup-open .settings-page {
 .settings-own .ai-section :is(.fm-input, .tool-btn) {
     min-height: 44px;
 }
+/* SETTINGS-861: the Report a problem button is a 44 px box too */
+.settings-own .about-text .tool-btn {
+    min-height: 44px;
+}
 
 /* STEAMENTRY-03: the ring on the control in focus is 3 px and high contrast, drawn from a couch, on
  * every control of Settings and of a question over it; after a controller's move it shows whatever
@@ -467,8 +491,10 @@ html.settings-popup-open .settings-page {
 html .settings-own :focus-visible,
 html .settings-popup :focus-visible,
 html [data-banners] :focus-visible,
+html .no-game-page :focus-visible,
 html[data-input='pad'] .settings-own :focus,
 html[data-input='pad'] [data-banners] :focus,
+html[data-input='pad'] .no-game-page :focus,
 html[data-input='pad'] .settings-popup :focus {
     outline: 3px solid var(--ring-dark);
     outline-offset: 3px;
@@ -507,4 +533,12 @@ html[data-input='pad'] [data-banners] :is(a, .text-link-btn):focus {
     outline: 3px solid var(--ring-dark);
     outline-offset: -3px;
     box-shadow: none;
+}
+
+/* SETTINGS-870: the Chat row of the Tabs page waiting for an AI reads like the rows above it (name,
+ * then the state as a mark and a word), and its link is a 44 px touch box */
+.settings-own .tabs-waiting a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
 }

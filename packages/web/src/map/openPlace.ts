@@ -36,8 +36,10 @@ export function openPlaceOf(
                 placeId,
                 cameFrom && {
                     cameFrom,
+                    /* a floor the exit names is where it opens (MAP-639), not the floor of the way back */
                     layerId:
-                        exit && floorOfWayBack(m.manifest, { to: placeId, from: cameFrom, exit }),
+                        exit?.opensFloor ??
+                        (exit && floorOfWayBack(m.manifest, { to: placeId, from: cameFrom, exit })),
                 },
             );
         },

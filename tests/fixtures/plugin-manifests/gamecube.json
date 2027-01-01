@@ -2,8 +2,8 @@
     "id": "gamecube",
     "name": "GameCube",
     "author": "Ryandev",
-    "version": "0.9.2",
-    "minSdk": "0.46.0",
+    "version": "0.18.0",
+    "minSdk": "0.65.0",
     "sdkApi": 5,
     "credits": [
         {
@@ -25,6 +25,46 @@
             "name": "PrimeDecomp/prime, in the fork rzkowskii/prime",
             "for": "The Metroid Prime decompilation (CC0-1.0): RAM addresses, struct layouts, file formats and item ids, read at commit 65e6a7b",
             "url": "https://github.com/rzkowskii/prime/tree/65e6a7b669ba86e1c62ab8a36e37738f6945cd3e"
+        },
+        {
+            "name": "PrimeDecomp/echoes, in the fork FrozenCactus/echoes",
+            "for": "The Metroid Prime 2 decompilation (CC0-1.0): RAM addresses, struct layouts, file formats and item ids, read at commit d385ffc",
+            "url": "https://github.com/FrozenCactus/echoes/tree/d385ffc3b75768fb09d787281bd14677e544e4a5"
+        },
+        {
+            "name": "adonis-singh/re4",
+            "for": "The Resident Evil 4 decompilation of a debug build: how its archives are packed (CC0-1.0 tools), and what the fields mean, read at commit 9b76ff0",
+            "url": "https://github.com/adonis-singh/re4"
+        },
+        {
+            "name": "st4rwhx/Resident-Evil-4-Native-Port",
+            "for": "Resident Evil 4's RAM addresses in the US discs' program (CC0-1.0), read at commit 5b9e40f",
+            "url": "https://github.com/st4rwhx/Resident-Evil-4-Native-Port"
+        },
+        {
+            "name": "maxutka3006/Godot-RE4GC-Importer",
+            "for": "How Resident Evil 4's rooms and messages are laid out (CC0-1.0), read at commit b2324c7",
+            "url": "https://github.com/maxutka3006/Godot-RE4GC-Importer"
+        },
+        {
+            "name": "doldecomp/sms",
+            "for": "The Super Mario Sunshine decompilation (CC0-1.0): RAM addresses, struct layouts, save flags and file formats, read at commit 15ffa7e",
+            "url": "https://github.com/doldecomp/sms"
+        },
+        {
+            "name": "LLCOOLT/ttyd",
+            "for": "The Thousand-Year Door decompilation (MIT): RAM addresses, struct layouts, the story's steps, flags and file formats, read at commit 555085a",
+            "url": "https://github.com/LLCOOLT/ttyd"
+        },
+        {
+            "name": "projectPiki/pikmin",
+            "for": "The Pikmin decompilation (CC0-1.0): RAM addresses, struct layouts, ids and file formats, read at commit bf264c8",
+            "url": "https://github.com/projectPiki/pikmin"
+        },
+        {
+            "name": "projectPiki/pikmin2",
+            "for": "The Pikmin 2 decompilation (CC0-1.0): RAM addresses, struct layouts, ids and file formats, read at commit 33278d4",
+            "url": "https://github.com/projectPiki/pikmin2"
         },
         {
             "name": "RetroArch and its Dolphin core",
@@ -68,7 +108,7 @@
         },
         {
             "id": "metroid-prime",
-            "mapsSince": "0.9.1",
+            "mapsSince": "0.18.0",
             "title": "Metroid Prime",
             "aliases": [
                 "mp1"
@@ -97,6 +137,200 @@
                     "sha1": "ac20c744db18fdf0339f37945e880708fd317231"
                 }
             ]
+        },
+        {
+            "id": "metroid-prime-2",
+            "mapsSince": "0.18.0",
+            "title": "Metroid Prime 2: Echoes",
+            "aliases": [
+                "mp2"
+            ],
+            "inputs": [
+                {
+                    "label": "Metroid Prime 2: Echoes (US disc, G2ME01) as a plain disc image: .iso or .gcm",
+                    "folders": [
+                        "~/.local/share/chimera/content/ngc",
+                        "~/Emulation/roms/gc",
+                        "~/ROMs/gc",
+                        "~/roms/gc",
+                        "~/Games/GameCube"
+                    ],
+                    "extensions": [
+                        ".iso",
+                        ".gcm"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "G2ME01.00",
+                    "name": "G2ME01 rev 0 (Metroid Prime 2: Echoes US)",
+                    "kind": "image",
+                    "sha1": "6af3496391bfe4ae97769f2fe85f0f575f2e3d5a"
+                }
+            ]
+        },
+        {
+            "id": "resident-evil-4",
+            "mapsSince": "0.18.0",
+            "title": "Resident Evil 4",
+            "aliases": [
+                "re4"
+            ],
+            "inputs": [
+                {
+                    "label": "Resident Evil 4 (US, G4BE08), both discs, as plain disc images: .iso or .gcm",
+                    "folders": [
+                        "~/.local/share/chimera/content/ngc",
+                        "~/Emulation/roms/gc",
+                        "~/ROMs/gc",
+                        "~/roms/gc",
+                        "~/Games/GameCube"
+                    ],
+                    "extensions": [
+                        ".iso",
+                        ".gcm"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "G4BE08.00",
+                    "name": "G4BE08 rev 0, disc 1 (Resident Evil 4 US)",
+                    "kind": "image",
+                    "sha1": "9de89c7f6d8ffb2e27423900a39d4aec1439f4e3"
+                },
+                {
+                    "id": "G4BE08.00.d2",
+                    "name": "G4BE08 rev 0, disc 2 (Resident Evil 4 US)",
+                    "kind": "image",
+                    "sha1": "c75f7936814636ffe03277f363fc3427c98602ee"
+                }
+            ]
+        },
+        {
+            "id": "super-mario-sunshine",
+            "mapsSince": "0.18.0",
+            "title": "Super Mario Sunshine",
+            "aliases": [
+                "sms"
+            ],
+            "inputs": [
+                {
+                    "label": "Super Mario Sunshine (US, GMSE01), as a plain disc image: .iso or .gcm",
+                    "folders": [
+                        "~/.local/share/chimera/content/ngc",
+                        "~/Emulation/roms/gc",
+                        "~/ROMs/gc",
+                        "~/roms/gc",
+                        "~/Games/GameCube"
+                    ],
+                    "extensions": [
+                        ".iso",
+                        ".gcm"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "GMSE01.00",
+                    "name": "GMSE01 rev 0 (Super Mario Sunshine US)",
+                    "kind": "image",
+                    "sha1": "8d094f2c5c112aba9660f0478b16c7f2caf63cbf"
+                }
+            ]
+        },
+        {
+            "id": "paper-mario-ttyd",
+            "mapsSince": "0.9.1",
+            "title": "Paper Mario: The Thousand-Year Door",
+            "aliases": [
+                "ttyd"
+            ],
+            "inputs": [
+                {
+                    "label": "Paper Mario: The Thousand-Year Door (US, G8ME01), as a plain disc image: .iso or .gcm",
+                    "folders": [
+                        "~/.local/share/chimera/content/ngc",
+                        "~/Emulation/roms/gc",
+                        "~/ROMs/gc",
+                        "~/roms/gc",
+                        "~/Games/GameCube"
+                    ],
+                    "extensions": [
+                        ".iso",
+                        ".gcm"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "G8ME01.00",
+                    "name": "G8ME01 rev 0 (Paper Mario: The Thousand-Year Door US)",
+                    "kind": "image",
+                    "sha1": "53fbbb64f1965389f76072f46afdfd4dcd5b0bc2"
+                }
+            ]
+        },
+        {
+            "id": "pikmin",
+            "mapsSince": "0.18.0",
+            "title": "Pikmin",
+            "aliases": [],
+            "inputs": [
+                {
+                    "label": "Pikmin (US, GPIE01, revision 1), as a plain disc image: .iso or .gcm",
+                    "folders": [
+                        "~/.local/share/chimera/content/ngc",
+                        "~/Emulation/roms/gc",
+                        "~/ROMs/gc",
+                        "~/roms/gc",
+                        "~/Games/GameCube"
+                    ],
+                    "extensions": [
+                        ".iso",
+                        ".gcm"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "GPIE01.01",
+                    "name": "GPIE01 rev 1 (Pikmin US)",
+                    "kind": "image",
+                    "sha1": "ddad408847f76dcbdd542b54329fca0c02fc4fd8"
+                }
+            ]
+        },
+        {
+            "id": "pikmin-2",
+            "mapsSince": "0.15.0",
+            "title": "Pikmin 2",
+            "aliases": [],
+            "inputs": [
+                {
+                    "label": "Pikmin 2 (US, GPVE01), as a plain disc image: .iso or .gcm",
+                    "folders": [
+                        "~/.local/share/chimera/content/ngc",
+                        "~/Emulation/roms/gc",
+                        "~/ROMs/gc",
+                        "~/roms/gc",
+                        "~/Games/GameCube"
+                    ],
+                    "extensions": [
+                        ".iso",
+                        ".gcm"
+                    ]
+                }
+            ],
+            "builds": [
+                {
+                    "id": "GPVE01.00",
+                    "name": "GPVE01 rev 0 (Pikmin 2 US)",
+                    "kind": "image",
+                    "sha1": "63a68c656d654388e096d27a768e85823dcf3327"
+                }
+            ]
         }
     ],
     "testedWith": [
@@ -104,10 +338,20 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "5179aff1853e44c3a40e166ab2917f3169ec87d2fe68b4395fd4d582823ec637"
+        "sha256": "e26aa424cb07a9b6e9a2dffd83a5c2fd0cd83c45c50c4f62c319c9f42f974a25"
     },
+    "wasm": [
+        {
+            "file": "metroid-rooms.wasm",
+            "sha256": "4e589ec313d1cb4049fbfb6087195671e8f815f801178f626671813dacaf3b10"
+        },
+        {
+            "file": "room-pictures.wasm",
+            "sha256": "1dd00bbc1ad1b72d214b0348204025a93c65e6dcb46168cc7bfea50bda6686a9"
+        }
+    ],
     "assets": {
         "file": "assets.js",
-        "sha256": "b88933eda33a0bb581edc4aa1a2d22a83665c6b5cbde433d037e5791b56ee913"
+        "sha256": "78bf3f3eda21ab5de56c9d3d1b0343d30f84c846645038de4eb07c9e53f13932"
     }
 }

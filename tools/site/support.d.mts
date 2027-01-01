@@ -1,9 +1,5 @@
 export const SUPPORT_JSON: string;
 export const SEEN_HOW: Record<string, string>;
-export const WINDOWS_SEEN: Record<string, { how: string; versions?: string[]; source: string }>;
-export const WINDOWS_PC_GAMES: string;
-export const LINUX_LATER: Record<string, readonly string[]>;
-export const NOT_SEEN: string;
 export interface SupportBuild {
     id: string;
     label: string;
@@ -12,22 +8,36 @@ export interface SupportBuild {
 export interface SupportGame {
     gameId: string;
     title: string;
+    displayName?: string;
+    source: 'record' | 'readme';
     path: string;
     builds: SupportBuild[];
+    features: {
+        yes: string[];
+        partial: Record<string, string>;
+        no: string[];
+        na: string[];
+    };
+    playthrough?: string;
+    links?: { label: string; url: string }[];
+}
+export interface SupportPlugin {
+    id: string;
+    repo: string;
+    version: string;
+    games: SupportGame[];
+    /** Its manifest's, where it is a plugin's own newest release. */
+    minSdk?: string;
+    programs?: { id: string; name: string; kind?: string }[];
 }
 export interface SupportData {
     release: string;
-    plugins: { id: string; repo: string; version: string; games: SupportGame[] }[];
+    plugins: SupportPlugin[];
+    /** The sdk of the release, and the plugins it was built with, where `plugins` are newer (SITE-53). */
+    sdk?: string;
+    brings?: SupportPlugin[];
+    /** The plugins' newest releases the site couldn't list, and when it tried (SITE-52). */
+    refused?: Record<string, { version: string; at: number }>;
 }
-export interface SupportRow {
-    gameId: string;
-    title: string;
-    builds: { label: string; how: string }[];
-    windows: string;
-}
-export function readSupport(): SupportData;
-export function supportRows(support: SupportData): {
-    rows: SupportRow[];
-    unseen: number;
-    release: string;
-};
+export function isVersion(text: string): boolean;
+export function readSupport(env?: Record<string, string | undefined>): SupportData;

@@ -8,6 +8,8 @@ import {
 } from '../packages/daemon/src/attach/windows-programs.js';
 import { readSupport } from '../tools/site/support.mjs';
 import { renderSitePage } from '../tools/site/page.mjs';
+import { WINDOWS_URL } from '../tools/site/shell.mjs';
+import { renderFaqPage } from '../tools/site/faq.mjs';
 
 /* The first Windows game on the core's list (docs/specs/windows-games.md, WINGAME-22, 23): the
  * pages that tell a player what Windows reads must change in the same change. */
@@ -15,10 +17,17 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const read = (file: string) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 
 const PAGES = {
-    'the site front page': () => renderSitePage(readSupport()),
+    'the site front page': () => renderSitePage(readSupport(), { readsEmulators: true }),
+    "the site's questions": () => renderFaqPage(readSupport(), { readsEmulators: true }),
     'the README': () => read('README.md'),
+    "the README's page on Windows": () => read('docs/install-windows.md'),
     "the Windows tester's README": () => read('deploy/windows/README-tester.md'),
 };
+
+/* the site says what Windows reads in a few lines, and the README in none: both link the page */
+const FULL = Object.entries(PAGES).filter(
+    ([name]) => !name.startsWith('the site') && name !== 'the README',
+);
 
 /* One sentence at a time. Stale once a game is listed: a sentence that says PC ports are read on
  * Linux only without being about "the other PC ports" (a game on the list is read on Windows too),
@@ -80,7 +89,7 @@ describe('WINGAME-22: the first list entry comes with the words that say Windows
 
     it('WINGAME-22: the real pages are ready for an entry, and still say which ports Linux alone reads', () => {
         expect(stalePages([madeUp])).toEqual([]);
-        for (const page of Object.values(PAGES))
+        for (const [, page] of FULL)
             expect(page().replace(/\s+/g, ' ')).toMatch(
                 /the other PC ports are read on Linux only/,
             );
@@ -88,7 +97,7 @@ describe('WINGAME-22: the first list entry comes with the words that say Windows
 });
 
 describe('WINGAME-22: what the pages say of the PC games on Windows is true', () => {
-    it.each(Object.entries(PAGES))(
+    it.each(FULL)(
         'WINGAME-22: %s says enemies have health bars there, and that mods are not checked',
         (_, page) => {
             const text = page().replace(/\s+/g, ' ');
@@ -97,6 +106,19 @@ describe('WINGAME-22: what the pages say of the PC games on Windows is true', ()
             expect(text).toMatch(/a modded game may show wrong things/);
         },
     );
+});
+
+describe('WINGAME-22: the site’s short answer', () => {
+    const page = PAGES["the site's questions"]().replace(/\s+/g, ' ');
+
+    it('WINGAME-22: names each listed PC game with its versions, says the rest need Linux, and links the page on Windows', () => {
+        expect(page).toMatch(/2 Ship 2 Harkinian 4\.0\.2 and 5\.0\.1, the official download/);
+        expect(page).toMatch(/Ship of Harkinian 9\.3\.3, the official download/);
+        expect(page).toMatch(/The other PC games and consoles need Linux for now/);
+        expect(page).toMatch(/A modded game may show wrong things/);
+        expect(page).toContain(`href="${WINDOWS_URL}"`);
+        expect(WINDOWS_URL).toMatch(/docs\/install-windows\.md$/);
+    });
 });
 
 describe('WINGAME-23: the steps for adding an entry', () => {

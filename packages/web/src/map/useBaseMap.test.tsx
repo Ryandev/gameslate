@@ -347,6 +347,78 @@ describe('MAP-600: a refused picture is that floor\u2019s alone, a device withou
     );
 });
 
+describe('MAP-598: after another floor was refused, a paper map being read says nothing of the device (#1165)', () => {
+    const v = {
+        ...view,
+        base: { hasMeshLayer: true, showRendered3d: true, renderedMapUrl: null },
+        isTiltedOrRotated: false,
+        angles3d: { pitchDeg: 90 },
+    } as unknown as typeof view;
+    const paperRead = (): ParsedMeshData => ({
+        ...meshBuffers(sheetMesh(PAPER)),
+        atlasBitmap: { src: 's.webp', naturalWidth: 200, naturalHeight: 170 } as HTMLImageElement,
+    });
+    const paperFloor = { ...layer, id: 'paper' };
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+    async function refusedThenPaper(paperLoads: () => Promise<ParsedMeshData | null>) {
+        const out: { base?: ReturnType<typeof useBaseMap> } = {};
+        const go: { to?: (l: typeof layer) => void } = {};
+        function Floor() {
+            const [at, setAt] = useState(layer);
+            go.to = setAt;
+            out.base = useBaseMap(mapPanelProps(), v, at, at);
+            return null;
+        }
+        h.load.mockImplementation(() => Promise.resolve(cellMesh()));
+        const r = render(
+            <SpoilersProvider value={{ scope: EVERYTHING_SCOPE, reveal: () => {} }}>
+                <Floor />
+            </SpoilersProvider>,
+        );
+        await pass(0);
+        act(() => out.base?.onNoGraphics('no-context'));
+        expect(out.base?.pictureProblem?.text).toMatch(/This device can’t draw/);
+        h.load.mockImplementation(paperLoads);
+        act(() => go.to?.(paperFloor));
+        return { out, unmount: r.unmount };
+    }
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('says nothing of the device while the sheet is being read, then draws it', async () => {
+        let give: (d: ParsedMeshData) => void = () => {};
+        const { out, unmount } = await refusedThenPaper(
+            () => new Promise<ParsedMeshData>(done => (give = done)),
+        );
+        await pass(0);
+        expect(out.base?.pictureProblem).toBeNull();
+        give(paperRead());
+        await pass(0);
+        expect(out.base).toMatchObject({ kind: 'sheet', pictureProblem: null });
+        unmount();
+    });
+
+    it('a sheet whose request fails once says the PC’s words, asks again and draws', async () => {
+        let asked = 0;
+        const { out, unmount } = await refusedThenPaper(() =>
+            Promise.resolve(++asked === 1 ? null : paperRead()),
+        );
+        await pass(0);
+        expect(out.base?.pictureProblem?.text).toMatch(/couldn’t be loaded from the PC/);
+        await pass(1000);
+        expect(out.base).toMatchObject({ kind: 'sheet', pictureProblem: null });
+        unmount();
+    });
+
+    it('a map that is read and is no sheet still says the device can’t draw it', async () => {
+        const { out, unmount } = await refusedThenPaper(() => Promise.resolve(cellMesh()));
+        await pass(0);
+        expect(out.base?.pictureProblem?.text).toMatch(/This device can’t draw/);
+        unmount();
+    });
+});
+
 describe('MAP-586: a drawing that did not come leaves no blank Map unsaid', () => {
     const hiding = (settled: boolean) =>
         ({

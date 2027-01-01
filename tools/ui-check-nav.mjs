@@ -19,12 +19,51 @@ export const idOf = label => {
     return id;
 };
 
-/** The panels on offer, by the app's names, in order (Settings, a page of the loop, isn't one). */
-export async function panelTabs(page) {
-    const ids = await page.$$eval('[data-panel-tab]', els =>
-        els.map(e => e.getAttribute('data-panel-tab')),
-    );
-    return ids.filter(id => id !== 'settings').map(id => PANEL_LABEL[id]);
+/* The bar's tabs but Settings, and whether one is live: until the game is, after every load, the bar
+ * holds all five greyed, whatever the game offers and with no AI set up (SHELL-24). Runs in the page. */
+const readBar = () => {
+    const tabs = [
+        ...document.querySelectorAll('[data-panel-tab]:not([data-panel-tab="settings"])'),
+    ];
+    return {
+        ids: tabs.map(t => t.getAttribute('data-panel-tab')),
+        live: tabs.some(t => t.getAttribute('aria-disabled') !== 'true'),
+    };
+};
+
+/** The panels on offer, by the app's names, in order (Settings, a page of the loop, isn't one), read
+ * once the bar is live: a greyed one lists tabs this game or device doesn't have (DEMO-81). */
+export async function panelTabs(page, options = {}) {
+    const { timeoutMs, pollMs, now, sleep } = { ...WAITING, ...options };
+    const deadline = now() + timeoutMs;
+    for (;;) {
+        const { ids, live } = await page.evaluate(readBar);
+        if (live) return ids.map(id => PANEL_LABEL[id]);
+        if (now() >= deadline)
+            throw new Error(`no tab became live (tabs shown: ${ids.join(', ') || 'none'})`);
+        await sleep(pollMs);
+    }
+}
+
+/* how long the tabs have to become the wanted ones, once the bar is live */
+const TABS_SETTLE_MS = 10_000;
+const TABS_LAST_LOOK_MS = 300;
+
+/** The tabs once they are `want`. The pack and the notes file arrive by requests of their own, after the
+ * state: Ref is late on a loaded machine, so the tabs are read until they are the wanted ones. Ones that
+ * never come still fail in the caller, and a tab that came and went is caught by one more read (#1123). */
+export async function tabsWhenSettled(page, want, options = {}) {
+    const { now, sleep, pollMs } = { ...WAITING, ...options };
+    const same = tabs => JSON.stringify(tabs) === JSON.stringify(want);
+    let tabs = await panelTabs(page, options);
+    const deadline = now() + TABS_SETTLE_MS;
+    while (!same(tabs) && now() < deadline) {
+        await sleep(pollMs);
+        tabs = await panelTabs(page, options);
+    }
+    if (!same(tabs)) return tabs;
+    await sleep(TABS_LAST_LOOK_MS);
+    return panelTabs(page, options);
 }
 
 /** Settings' pages, as the app's closed list names them (SETTINGS_PAGES in
@@ -39,6 +78,7 @@ export const SETTINGS_PAGE_IDS = [
     'share',
     'spoilers',
     'ai',
+    'tabs',
     'help',
     'reading',
     'storage',
@@ -198,6 +238,14 @@ const NEEDS_PACK = new Set(['inventory', 'missions', 'reference']);
 /* How often the page is read while waiting. */
 const TAB_POLL_MS = 200;
 
+/* What a wait here runs on unless told otherwise; a test gives its own clock. */
+const WAITING = {
+    timeoutMs: TAB_OPEN_TIMEOUT_MS,
+    pollMs: TAB_POLL_MS,
+    now: () => performance.now(),
+    sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
+};
+
 /* How long one click has to take before it's judged lost and made again, when the tab is live
  * and not current. Only a pacing between tries: the deadline, shared by all of them, ends it. */
 const CLICK_RETRY_MS = 4_000;
@@ -215,11 +263,11 @@ const CLICK_RETRY_MS = 4_000;
  * `pollMs` pace the reads. The app has no path of its own that leaves a chosen tab for the Map
  * (#562). */
 export async function openPanel(page, label, options = {}) {
-    const timeoutMs = options.timeoutMs ?? TAB_OPEN_TIMEOUT_MS;
-    const retryMs = options.retryMs ?? CLICK_RETRY_MS;
-    const pollMs = options.pollMs ?? TAB_POLL_MS;
-    const now = options.now ?? (() => performance.now());
-    const sleep = options.sleep ?? (ms => new Promise(resolve => setTimeout(resolve, ms)));
+    const { timeoutMs, retryMs, pollMs, now, sleep } = {
+        ...WAITING,
+        retryMs: CLICK_RETRY_MS,
+        ...options,
+    };
     const id = idOf(label);
     const deadline = now() + timeoutMs;
     const remaining = () => Math.max(1, deadline - now());

@@ -28,6 +28,7 @@ export function block(prompt: string): string {
 export interface LiveState {
     location: string;
     timeOrDifficulty?: string;
+    playerCoords: [number, number, number] | null;
     inventory: unknown;
     inventoryNotRead?: string[];
     equipped: string;

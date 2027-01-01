@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { posixHost } from '../game-folders/folder-host.js';
-import { manifestOf } from '../testing/consent.js';
+import { manifestOf, UNDER_A_WRAPPER } from '../testing/consent.js';
 import createDebug from 'debug';
 import { OsUnsupportedError } from '@mabelguide/sources';
 import type { ConsentDesk, ExeRead } from './consent-desk.js';
@@ -66,6 +66,7 @@ function withDesk(
             unread: () => {},
             changed: () => {},
             exePathOf: read,
+            ...UNDER_A_WRAPPER,
         });
         check({ desk });
     } finally {
@@ -211,6 +212,7 @@ describe('WINGAME-13: reading now lists a PC game only when its reader has the m
                 unread: () => {},
                 changed: () => {},
                 exePathOf: () => ({ kind: 'gone' }),
+                ...UNDER_A_WRAPPER,
             });
             const base = { gameId: 'g', program: 'soh.exe', pid: 1, buildId: 'b1' };
             desk.fromProgram({ ...base, run: { startTime: '1', path: '/home/user/soh.exe' } });

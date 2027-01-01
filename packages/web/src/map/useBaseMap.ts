@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { cellViewFor, layerHidesCells, type MapLayer, type MapNotDrawn } from '@mabelguide/sdk';
+import {
+    cellViewFor,
+    layerHidesCells,
+    type CellView,
+    type MapLayer,
+    type MapNotDrawn,
+} from '@mabelguide/sdk';
+import type { CloseUpFeed } from './useCloseUp.js';
 import { useHeights } from '../hooks/useHeights.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import { baseMapKind } from './base-map-kind.js';
@@ -97,8 +104,10 @@ function useFloorMesh(p: MapPartProps['p'], v: MapPartProps['v'], layer: MapLaye
     const readProblem = read && 'problem' in read ? read.problem : null;
     const problem = ((): PictureProblem | null => {
         if (!isPicture) return null;
-        if (noGraphics && !sheet) return { text: NO_GRAPHICS_TEXT, retry };
-        return readProblem ? { text: PICTURE_TEXT[readProblem], retry: null } : null;
+        /* nothing is said of the device until the sheet is read: it may be one, which needs no 3D (#1165) */
+        if (read === null) return null;
+        if (readProblem) return { text: PICTURE_TEXT[readProblem], retry: null };
+        return noGraphics && !sheet ? { text: NO_GRAPHICS_TEXT, retry } : null;
     })();
     return {
         /* a flat sheet needs no 3D graphics, so a device that has none draws it all the same */
@@ -147,6 +156,7 @@ export function useBaseMap(
         hasRenderedUrl: Boolean(v.base.renderedMapUrl),
         hasVector: v.vectorFloorplan !== null,
         hidesCells,
+        hasCloseUp: activeLayer.closeUp !== undefined,
         meshCells: mesh.cells,
     });
     const kind = kindRead === 'mesh' && mesh.sheet ? 'sheet' : kindRead;
@@ -208,5 +218,38 @@ export function baseMapProps(
         plan: v.vectorFloorplan,
         planPending: !v.floorplanSettled,
         onCenterYLoaded: v.setMeshCenterY,
+        closeUp: closeUpFeed(p, v, shown.cellView),
+    };
+}
+
+const NO_BUILT: ReadonlySet<string> = new Set();
+
+/* the plan drops by this key, and two games' floors can share an id (lead's note on #1199) */
+export function closeUpFloorKey(gameId: string | null | undefined, layerId: string): string {
+    return `${gameId ?? ''}:${layerId}`;
+}
+
+/** MAP-614: what the floor's close pictures need from the Map (none for a layer without them). */
+function closeUpFeed(
+    p: MapPartProps['p'],
+    v: MapPartProps['v'],
+    cellView: CellView,
+): CloseUpFeed | undefined {
+    const { layer } = v.view3d;
+    if (!layer.closeUp) return undefined;
+    const rev = p.localAssetsRev ? `?r=${p.localAssetsRev}` : '';
+    return {
+        camera: v.camera,
+        floorKey: closeUpFloorKey(p.gameId, layer.id),
+        closeUp: layer.closeUp,
+        cellView,
+        mode: v.base.mode,
+        tilted: v.isTiltedOrRotated,
+        built: p.localMapLayers ?? NO_BUILT,
+        /* a try that failed has an address of its own: an `<img>` that failed stays failed under its own */
+        urlOf: (imageId, tries) =>
+            `/local-assets/${p.gameId ?? ''}/maps/${imageId}.${p.localImageExt}${rev}${
+                tries > 0 ? `${rev ? '&' : '?'}again=${tries}` : ''
+            }`,
     };
 }

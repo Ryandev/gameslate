@@ -6,10 +6,9 @@ import type {
     SpoilerLevel,
 } from '@mabelguide/sdk';
 import {
-    evaluate,
     getReferenceEntryStatus,
     getReferenceVisibility,
-    referenceFound,
+    referenceFacts,
     spoilerKey,
     type SpoilerView,
 } from '@mabelguide/sdk';
@@ -31,7 +30,7 @@ import {
 } from './useReferenceFilters.js';
 import { ReferenceSlotGrid } from './ReferenceSlots.js';
 import { PadPanel } from '../pad/PadPanel.js';
-import { padNeedName, padRowView } from '../pad/padSpoilers.js';
+import { padNeedMissing, padNeedName, padRowView } from '../pad/padSpoilers.js';
 
 export interface ReferenceSectionsProps {
     sections: ReferenceSection[];
@@ -122,14 +121,9 @@ function entryView(
     entry: ReferenceEntry,
     { state, ctx }: { state: GameState | null; ctx: EvaluationContext },
 ): SpoilerView {
-    const safe = entry.revealWhen
-        ? state
-            ? evaluate(entry.revealWhen, state, ctx)
-            : 'unknown'
-        : undefined;
     return scope.view(
         spoilerKey.reference(section.id, entry.id),
-        { found: state ? referenceFound(entry, state, ctx) : 'unknown', safe, kind: 'title' },
+        referenceFacts(entry, state, ctx),
         [entry.title],
     );
 }
@@ -193,8 +187,9 @@ function SectionBody({
                 pad={section.pad}
                 entries={section.entries}
                 view={e => views.find(v => v.entry.id === e.id)?.view ?? 'withheld'}
-                rowView={padRowView(state, ctx)}
+                rowView={padRowView(scope.level, state, ctx)}
                 needName={padNeedName(scope, guide.itemLabel, state, ctx)}
+                needMissing={padNeedMissing(state, ctx)}
             />
             {f.filters.length > 0 && (
                 <ActorFilterChips filters={f.filters} held={f.held} state={state} onPick={f.pick} />

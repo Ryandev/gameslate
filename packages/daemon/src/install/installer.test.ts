@@ -26,7 +26,7 @@ import { inspectForInstall } from '../plugins/loader.js';
 import { settleAtStart } from './install-recovery.js';
 import { readInstallState, STATE_FILE } from './install-state.js';
 import { PluginInstaller } from './installer.js';
-import type { KnownEntry } from './known-plugins.js';
+import { latestManifestUrl, type KnownEntry } from './known-plugins.js';
 
 describe('PluginInstaller: adding a plugin by URL', () => {
     it('previews the plugin, its games and permissions without installing anything', async () => {
@@ -235,19 +235,6 @@ describe('PluginInstaller: adding a plugin by URL', () => {
 });
 
 describe('PluginInstaller: updates', () => {
-    it("UPDATES-17: in the tester's build an update waits for the player's Update tap", async () => {
-        const s = setup({ selfUpdates: false });
-        const installer = await installLatest(s);
-        s.latest({ version: '1.1.0' });
-        await installer.checkForUpdates();
-        await installer.applyWaitingUpdates();
-        expect(versionOn()).toBe('1.0.0');
-        const update = installer.info('demo', path.join(root, 'plugins/demo'))?.update;
-        expect(update).toMatchObject({ version: '1.1.0', automatic: false });
-        await installer.update('demo', update?.sha256 ?? '');
-        expect(versionOn()).toBe('1.1.0');
-    });
-
     it('installs a newer version with the same permissions by itself', async () => {
         const s = setup();
         const installer = await installLatest(s);
@@ -615,8 +602,10 @@ describe('PluginInstaller: updates', () => {
 
     /* Review fix: a broken automatic update was downloaded again every minute */
     it('does not retry a failed automatic update until another is published', async () => {
+        const clock = { at: 1000 };
         const s = setup({
             inspect: dir => (dir.includes('demo') && versionIn(dir) === '1.1.0' ? 'broken' : null),
+            now: () => clock.at,
         });
         const installer = await installLatest(s);
         s.latest({ version: '1.1.0' });
@@ -630,6 +619,9 @@ describe('PluginInstaller: updates', () => {
         expect(s.net.requests).toEqual([LATEST]);
         expect(installer.info('demo', path.join(root, 'plugins/demo'))?.checkError).toBe(said);
         s.latest({ version: '1.1.1' });
+        await installer.checkForUpdates();
+        /* another version waits its day first (PLUGINS-101) */
+        clock.at += 25 * 60 * 60 * 1000;
         await installer.checkForUpdates();
         expect(versionOn()).toBe('1.1.1');
     });
@@ -1018,14 +1010,26 @@ describe('PluginInstaller: known plugins (#36)', () => {
             url: entry.url,
             autoUpdate: false,
         });
-        /* never looked at again by itself */
+        /* looked at again only at the link the core makes from the index (PLUGINS-97) */
         await installer.checkForUpdates();
-        expect(s.net.requests).toEqual([entry.url]);
+        expect(s.net.requests).toEqual([entry.url, latestManifestUrl(entry.repo)]);
         expect(installer.info('demo', path.join(root, 'plugins', 'demo'))).toMatchObject({
             updates: false,
             autoUpdate: false,
             index: null,
         });
+    });
+
+    it('PLUGINS-21: an index plugin installed lets the list be asked for; none, or one added by address, does not', async () => {
+        const { entry, release } = pinOf();
+        const s = setup({ known: [entry] });
+        s.routes.set(entry.url, release.zip);
+        const installer = s.make();
+        expect(installer.indexInstalled()).toBe(false);
+        await installer.installKnown('demo', entry.sha256);
+        expect(installer.indexInstalled()).toBe(true);
+        await installer.remove('demo');
+        expect(installer.indexInstalled()).toBe(false);
     });
 
     it("SETTINGS-91: follows a redirect to GitHub's CDN, and refuses one to any other host", async () => {
@@ -1219,7 +1223,9 @@ describe('PluginInstaller: known plugins (#36)', () => {
     });
 
     it('SETTINGS-94: a plugin added by URL under a known id says so, and takes the id over', async () => {
-        const { entry, release } = pinOf();
+        const { entry: own, release } = pinOf();
+        /* the index's plugin lives in another repository: LATEST is a stranger's link */
+        const entry = { ...own, repo: 'z/other' };
         const s = setup({ known: [entry] });
         s.routes.set(entry.url, release.zip);
         const installer = s.make();
@@ -1322,7 +1328,8 @@ describe("PluginInstaller: the player's Allow to read a game goes with the plugi
     });
 
     it('SETTINGS-127: a plugin whose source changes, a known one now from a URL, counts as added', async () => {
-        const { entry, release } = pinOf();
+        const { entry: own, release } = pinOf();
+        const entry = { ...own, repo: 'z/other' };
         const s = setup({ known: [entry] });
         s.routes.set(entry.url, release.zip);
         s.latest();

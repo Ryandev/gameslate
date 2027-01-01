@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { PROGRESS_COUNTS_REFUSED } from '../counter-opens.js';
+import { PROGRESS_COUNTS_REFUSED, UNREACHABLE_LISTS_REFUSED } from '../counter-opens.js';
 import { MABEL_IMPORT_SDK, SDK_API, SHA1S_SDK } from '../plugin-package/manifest.js';
 import { SDK_VERSION } from '../plugin-package/min-sdk.js';
 import { importingModule } from './testing/wasm-modules.js';
@@ -139,6 +139,45 @@ describe('validatePlugin', () => {
         expect(v.report.filter(l => l.includes('opens nothing'))).toEqual([]);
     });
 
+    const listPack = () =>
+        builtPlugin(['keys', 'secrets'], undefined, {
+            counters: [{ id: 'n', label: 'N' }],
+            inventoryLayouts: [{ kind: 'counters', id: 'p', title: 'P', counters: ['n'] }],
+            collectibles: [
+                { id: 'shards', title: 'Shards', noun: 'shard', entries: [{ id: 'a', name: 'A' }] },
+                {
+                    id: 'rooms',
+                    title: 'Rooms',
+                    noun: 'room',
+                    counter: 'n',
+                    entries: [{ id: 'a', name: 'A' }],
+                },
+            ],
+        });
+
+    it('ITEMS-103: warns, by name, of a list nobody can open, and says how many it looked at', async () => {
+        const v = await validatePlugin(listPack(), { log: () => {} });
+        expect(v.problems).toEqual([]);
+        expect(v.report).toContainEqual(
+            expect.stringMatching(/^ {2}warning: g: list "shards" .*\(ITEMS-103\)$/),
+        );
+        expect(v.report).toContainEqual('  lists:   g: 2 lists, 1 can be opened');
+    });
+
+    it('ITEMS-103: refuses it once the refusal is on, and says no lists for a game with none', async () => {
+        const refused = await validatePlugin(listPack(), {
+            log: () => {},
+            refuseUnreachableLists: true,
+        });
+        expect(refused.problems).toEqual([expect.stringMatching(/^lists: g: list "shards" /)]);
+        const none = await validatePlugin(builtPlugin(['keys', 'secrets']), { log: () => {} });
+        expect(none.report).toContainEqual('  lists:   g: no lists');
+    });
+
+    it('ITEMS-103: the refusal is off until the pinned plugins pass', () => {
+        expect(UNREACHABLE_LISTS_REFUSED).toBe(false);
+    });
+
     it('ITEMS-80: the refusal is off until the pinned plugins pass', () => {
         expect(PROGRESS_COUNTS_REFUSED).toBe(false);
     });
@@ -163,6 +202,28 @@ describe('validatePlugin', () => {
         expect(v.report).toContainEqual(
             expect.stringMatching(/^ {2}warning: .*wasn't tested with core 1\.0\.0/),
         );
+    });
+
+    it('CHAT-34, CHAT-35: reports a hint when reading what the pack lacks, and the minSdk it needs', async () => {
+        const dir = builtPlugin(['keys', 'secrets']);
+        const hint = {
+            id: 'late',
+            locationIds: [],
+            requires: { when: { counter: 'chapter', gte: 3 } },
+            excludes: {},
+            reveals: [],
+            isPlotSpoiler: false,
+            tiers: { '1': 'a', '2': 'b' },
+        };
+        fs.writeFileSync(
+            path.join(dir, 'registry', 'games', 'g', 'hints.json'),
+            JSON.stringify({ schemaVersion: 1, gameId: 'g', hints: [hint] }),
+        );
+        const v = await validatePlugin(dir, { log: () => {} });
+        expect(v.problems).toEqual([
+            expect.stringMatching(/^hint: g: its hints use `when`.*"minSdk": "0\.\d+\.0"/),
+            'hint: g hint "late" when: unknown counter "chapter"',
+        ]);
     });
 
     /* the core refuses code reading a build the manifest lacks; this is the other way */

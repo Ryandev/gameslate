@@ -1,3 +1,4 @@
+import type { z } from 'zod';
 import type { PluginManifest } from './manifest.js';
 
 /*
@@ -68,6 +69,47 @@ export function filePatternProblem(pattern: string): string | null {
         if (problem) return problem;
     }
     return null;
+}
+
+/** Why `pattern` asks for every file of a folder (its file name holds no letter and no digit, as in
+ * `*`, `*.*`, `*_*`, `Bin64/*` and the any-folder form), or null (FILES-45). `level*` and `*.pak` name a start or an end. */
+export function everyFilePatternProblem(pattern: string): string | null {
+    const name = pattern.slice(pattern.lastIndexOf('/') + 1);
+    return !/[\p{L}\p{N}]/u.test(name)
+        ? 'names no kind of file: name the files or their kinds (`*.pak`, `level*`)'
+        : null;
+}
+
+/** Whether a location names neither `files` nor `extensions`, which FILES-12 reads as `*` (FILES-46). */
+export const namesNoFiles = (location: Pick<DeclaresFiles, 'files' | 'extensions'>): boolean =>
+    location.files === undefined && location.extensions === undefined;
+
+/** Adds an issue for each pattern and location of `games` that asks for every file, when
+ * `applies` (the manifest's `minSdk` is the one that refuses it: FILES-45, FILES-46, FILES-47). */
+export function everyFileProblems(
+    games: readonly { inputs: readonly DeclaresFiles[] }[],
+    ctx: z.RefinementCtx,
+    applies: boolean,
+): void {
+    if (!applies) return;
+    for (const [g, game] of games.entries())
+        for (const [i, input] of game.inputs.entries()) {
+            if (namesNoFiles(input))
+                ctx.addIssue({
+                    code: 'custom',
+                    message: 'a location names neither files nor extensions: list its `files`',
+                    path: ['games', g, 'inputs', i],
+                });
+            for (const [f, pattern] of (input.files ?? []).entries()) {
+                const problem = everyFilePatternProblem(pattern);
+                if (problem)
+                    ctx.addIssue({
+                        code: 'custom',
+                        message: `${pattern}: ${problem}`,
+                        path: ['games', g, 'inputs', i, 'files', f],
+                    });
+            }
+        }
 }
 
 /** A location's file declarations in either form: `files` (FILES-01), or the older

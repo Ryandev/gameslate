@@ -1,10 +1,12 @@
-import { createEvaluationContext } from '@mabelguide/sdk';
+import { createEvaluationContext, goalPinMarked } from '@mabelguide/sdk';
 import type {
     Catalogue,
     GameState,
     MapLandmark,
+    NextGoal,
     ReferenceEntry,
     RowPin,
+    SpoilerLevel,
     WalkthroughStep,
 } from '@mabelguide/sdk';
 import type { LocationMap } from '../chat/nudge.js';
@@ -16,6 +18,17 @@ import type { ActorNotes } from '../notes/actorNotes.js';
 import { makeIconUrl, type ImageExt } from '../widgets/common.js';
 import type { PlacePicture, StepArt } from '../widgets/step-art.js';
 import { pinPlaceOf, stepArtFor, subjectsOf, type Shows, type StepArtDeps } from './step-art.js';
+
+/** ITEMS-102: the stand-in of a step's pin on a map: a pin there whose `goal` names the step's pin */
+export interface RingPin {
+    /** the place whose map the stand-in is on */
+    placeId: string;
+    lm: MapLandmark;
+    /** it is on the map being shown: route to it */
+    here: boolean;
+    /** opens that place's map on it (ITEMS-76), when the player may; null: only its name can be said */
+    open: (() => void) | null;
+}
 
 /** What the Reference and Walkthrough widgets need from the app, so they stay generic. */
 export interface GuideContext {
@@ -33,6 +46,8 @@ export interface GuideContext {
     /** ITEMS-75: how to open the pin on another area's map, wherever the grey text would name the
      * area, when its map has the pin; null (grey text only) otherwise */
     otherArea?: (pinId: string, locationId: string) => (() => void) | null;
+    /** ITEMS-102: where a step's pin has a stand-in on a map (the shown map first); null when none */
+    ringPin?: (pinId: string, locationId: string) => RingPin | null;
     ask: (prompt: string) => void;
     /** MISSIONS-42 to 44: the picture of a step, the place it is in (the chapter's, when the step
      * names none) and who or what it is about; null when there is none to draw */
@@ -57,11 +72,15 @@ export interface GuideContextDeps {
     localIcons: ReadonlySet<string>;
     imageExt: ImageExt;
     gameState: GameState | null;
+    /** the player's spoiler level, for the floors a step's picture may take (MISSIONS-73) */
+    level: SpoilerLevel;
     locMap: LocationMap | undefined;
     locationNames:
         Readonly<Record<string, { name?: string; map?: LocationMap } | undefined>> | undefined;
     /** opens the Map on that area's pin (ITEMS-76); absent: no area is opened */
     showInArea?: (locationId: string, lm: MapLandmark, layerId: string) => void;
+    /** what Next names, for stand-ins drawn only while it is their goal (MAP-421); null: nothing */
+    nextGoal?: NextGoal | null;
     routeTo: (lm: MapLandmark) => void;
     ask: (prompt: string) => void;
     /** what the player's build has made, for a step's picture (MISSIONS-44) */
@@ -76,6 +95,10 @@ export interface GuideContextDeps {
 export function guideContext(deps: GuideContextDeps): GuideContext {
     const items = new Map((deps.catalogue?.items ?? []).map(i => [i.id, i]));
     const iconSrc = makeIconUrl(deps.gameId, deps.localIcons, deps.imageExt);
+    const evalCtx =
+        deps.catalogue && deps.gameState
+            ? createEvaluationContext(deps.catalogue, deps.gameState)
+            : {};
     const artDeps = (here: string | undefined): StepArtDeps => ({
         gameId: deps.gameId,
         imageExt: deps.imageExt,
@@ -87,6 +110,8 @@ export function guideContext(deps: GuideContextDeps): GuideContext {
         iconSrc,
         mapOf: id => (id === here ? deps.locMap : deps.locationNames?.[id ?? '']?.map),
         state: deps.gameState ?? null,
+        level: deps.level,
+        ctx: evalCtx,
     });
     const stepArt = (step: WalkthroughStep, chapterLocationId: string | undefined) => {
         const here = deps.gameState?.locationId;
@@ -114,6 +139,7 @@ export function guideContext(deps: GuideContextDeps): GuideContext {
             if (!found || isHidden(found.lm)) return null;
             return () => showInArea(locationId, found.lm, found.layerId);
         },
+        ringPin: (pinId, locationId) => ringPinOf(deps, isHidden, { pinId, locationId }),
         routeTo: deps.routeTo,
         locationName: id => deps.locationNames?.[id]?.name,
         isHere: id => deps.gameState?.locationId === id,
@@ -144,6 +170,37 @@ export function guideContext(deps: GuideContextDeps): GuideContext {
         itemsWithIcon: icon => [...items.values()].filter(i => i.icon === icon).map(i => i.id),
         keyNames: (deps.catalogue?.items ?? []).map(i => i.label),
     };
+}
+
+/**
+ * ITEMS-102: the pin whose `goal` names the step's pin, drawn now: on the map shown first, else on
+ * the first other place's map that has it.
+ */
+function ringPinOf(
+    deps: GuideContextDeps,
+    isHidden: (lm: MapLandmark) => boolean,
+    step: { pinId: string; locationId: string },
+): RingPin | null {
+    const standsIn = (lm: MapLandmark) =>
+        lm.goal?.locationId === step.locationId &&
+        lm.goal.pinId === step.pinId &&
+        goalPinMarked(lm, deps.nextGoal) &&
+        !isHidden(lm);
+    const here = deps.gameState?.locationId;
+    const onShown = deps.locMap && findPinOnMap(deps.locMap, standsIn);
+    if (here !== undefined && onShown) {
+        return { placeId: here, lm: onShown.lm, here: true, open: null };
+    }
+    for (const [placeId, area] of Object.entries(deps.locationNames ?? {})) {
+        /* a map with no name can neither be opened from here nor named: the next one may be */
+        if (placeId === here || !area?.name || !area.map) continue;
+        const found = findPinOnMap(area.map, standsIn);
+        if (!found) continue;
+        const { showInArea } = deps;
+        const open = showInArea ? () => showInArea(placeId, found.lm, found.layerId) : null;
+        return { placeId, lm: found.lm, here: false, open };
+    }
+    return null;
 }
 
 /** A Ref entry's picture: its item's, else its own `icon`; an item's wins even when the player's

@@ -21,6 +21,7 @@ import { NetcmdAttach } from './netcmd-attach.js';
 import type { EmulatorAccess } from './emulator-access.js';
 import { PROCESS_LOOK_MS, ProcessAttach } from './process-attach.js';
 import { ReadingBlocks } from './reading-blocks.js';
+import { FakeOpener } from '../testing/fake-opener.js';
 import { windowsHost } from '../game-folders/windows-rule.js';
 
 /* SETTINGS-120: the Windows emulator reader and RetroArch's network commands ask the first-time
@@ -50,6 +51,7 @@ afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const source = (): PinnedSource => ({
     gameId: 'g',
+    pluginId: 'p',
     stateSchemaVersion: 2,
     capabilities: ['location'],
     supportedBuildIds: new Map([[BUILD.id, { region: 'US' }]]),
@@ -157,6 +159,7 @@ function processRig(): Rig {
         },
     };
     const attach = new ProcessAttach(daemon, daemon.consent, [source()], {
+        opener: new FakeOpener(),
         disc: () => (lost ? { notice: 'No disc found.' } : { path: DISC }),
         hashes: new KnownImageHashes(),
         problem: gate.problem,
@@ -174,9 +177,9 @@ function processRig(): Rig {
     });
     daemon.onUnread(gameId => attach.unread(gameId));
     daemon.onAnswersChanged(() => attach.answersChanged());
-    const tick = () => {
+    const tick = async () => {
         clock += PROCESS_LOOK_MS;
-        attach.tick();
+        await attach.tick();
         return Promise.resolve();
     };
     return {
@@ -218,6 +221,7 @@ function netcmdRig(): Rig {
         close: () => void held--,
     });
     const attach = new NetcmdAttach(daemon, daemon.consent, [source()], {
+        opener: new FakeOpener(),
         settings: { disc: DISC, port: 55355 },
         problem: gate.problem,
         hashes: new KnownImageHashes(),
@@ -608,7 +612,9 @@ describe("SETTINGS-120: RetroArch's network commands, while RetroArch is asked",
         const plugin = source();
         const close = vi.fn();
         let give: (m: NetcmdMemory) => void = () => {};
+        let attaching = false;
         const attach = new NetcmdAttach(daemon, daemon.consent, [plugin], {
+            opener: new FakeOpener(),
             settings: { disc: DISC, port: 55355 },
             hashes: new KnownImageHashes(),
             problem: () => null,
@@ -618,12 +624,18 @@ describe("SETTINGS-120: RetroArch's network commands, while RetroArch is asked",
             platforms: [
                 platformWith({
                     attach: () => null,
-                    attachOverNetcmd: () => new Promise(resolve => (give = resolve)),
+                    attachOverNetcmd: () =>
+                        new Promise(resolve => {
+                            attaching = true;
+                            give = resolve;
+                        }),
                 }),
             ],
             exposure: () => Promise.resolve('loopback'),
         });
         const looking = attach.tick();
+        /* the plugin is opened first: RetroArch is asked for its memory after */
+        await vi.waitFor(() => expect(attaching).toBe(true));
         change(attach, plugin, daemon);
         give({ ...memoryOf(), sample: poll => Promise.resolve(poll()), close });
         await looking;
@@ -647,6 +659,7 @@ describe("SETTINGS-120: RetroArch's network commands, while RetroArch is asked",
         let clock = 0;
         writeAllow(dir, 'g', [BUILD.id]);
         const attach = new NetcmdAttach(daemon, daemon.consent, [source()], {
+            opener: new FakeOpener(),
             settings: { disc: DISC, port: 55355 },
             hashes: new KnownImageHashes(),
             problem: () => control.gate().problem(),
@@ -709,6 +722,7 @@ describe("SETTINGS-120: RetroArch's network commands, while RetroArch is asked",
             () => Promise.resolve({ ...memoryOf(), sample: missed, close: () => {} }),
         ] as Array<() => Promise<NetcmdMemory | null>>;
         const attach = new NetcmdAttach(daemon, daemon.consent, [source()], {
+            opener: new FakeOpener(),
             settings: { disc: DISC, port: 55355 },
             hashes: new KnownImageHashes(),
             problem: () => null,
@@ -742,6 +756,7 @@ describe("SETTINGS-120: RetroArch's network commands, while RetroArch is asked",
             let give: (version: string) => void = () => {};
             const version = () => new Promise<string>(resolve => (give = resolve));
             const attach = new NetcmdAttach(daemon, daemon.consent, [source()], {
+                opener: new FakeOpener(),
                 settings: { disc: DISC, port: 55355 },
                 hashes: new KnownImageHashes(),
                 problem: () => null,
@@ -780,6 +795,7 @@ describe("SETTINGS-120: RetroArch's network commands, while RetroArch is asked",
             setBlocked(daemon, true);
             const said = vi.spyOn(daemon, 'reportUnsupported');
             const attach = new NetcmdAttach(daemon, daemon.consent, [], {
+                opener: new FakeOpener(),
                 settings: { disc: DISC, port: 55355 },
                 hashes: new KnownImageHashes(),
                 problem: () => control.gate().problem(),
@@ -824,6 +840,7 @@ describe("SETTINGS-120: the emulator's memory, which run is asked about", () => 
         const elsewhere = new Set<number>();
         let clock = 0;
         const attach = new ProcessAttach(daemon, daemon.consent, [source()], {
+            opener: new FakeOpener(),
             disc: () => ({ path: DISC }),
             hashes: new KnownImageHashes(),
             problem: () => control.gate().problem(),
@@ -859,9 +876,9 @@ describe("SETTINGS-120: the emulator's memory, which run is asked about", () => 
                 }),
             ],
         });
-        const tick = () => {
+        const tick = async () => {
             clock += PROCESS_LOOK_MS;
-            attach.tick();
+            await attach.tick();
         };
         return {
             daemon,
@@ -877,25 +894,25 @@ describe("SETTINGS-120: the emulator's memory, which run is asked about", () => 
         };
     }
 
-    it('SETTINGS-120: two emulators are one question, about the first; when it closes the other is asked about', () => {
+    it('SETTINGS-120: two emulators are one question, about the first; when it closes the other is asked about', async () => {
         const r = rig([RETRO, DUCK]);
-        r.tick();
+        await r.tick();
         const [first] = shown(r.daemon).prompts;
         expect(first?.program).toEqual({ name: 'retroarch.exe', pid: 40 });
         /* listed the other way round, the question stays the one the player is reading */
         r.entries.reverse();
-        r.tick();
+        await r.tick();
         expect(shown(r.daemon).prompts.map(p => p.promptId)).toEqual([first?.promptId]);
         r.entries.splice(r.entries.indexOf(RETRO), 1);
-        r.tick();
+        await r.tick();
         expect(shown(r.daemon).prompts.map(p => p.program.pid)).toEqual([41]);
         expect(r.opened).toEqual([]);
     });
 
-    it('SETTINGS-120: another emulator started under the same process id between the look and the open is let go unread', () => {
+    it('SETTINGS-120: another emulator started under the same process id between the look and the open is let go unread', async () => {
         writeAllow(dir, 'g', [BUILD.id]);
-        const r = rig([DUCK], new Map([[41, [at('1'), at('2')]]]));
-        r.tick();
+        const r = rig([DUCK], new Map([[41, [at('1'), at('1'), at('2')]]]));
+        await r.tick();
         expect(r.opened).toEqual([41]);
         expect(r.closed).toEqual([41]);
         expect(r.daemon.readingNow.list()).toEqual([]);
@@ -915,52 +932,52 @@ describe("SETTINGS-120: the emulator's memory, which run is asked about", () => 
                 buildFoldersProblem: null,
             });
 
-        it('SETTINGS-120, SETTINGS-368: is asked about as a file Mabel can’t see', () => {
+        it('SETTINGS-120, SETTINGS-368: is asked about as a file Mabel can’t see', async () => {
             const r = rig([RETRO, DUCK], new Map([[40, [SHARED]]]));
             onWindows(r);
-            r.tick();
+            await r.tick();
             const [prompt] = shown(r.daemon).prompts;
             expect(prompt?.program.pid).toBe(40);
             expect(prompt?.file).toBeNull();
             expect(prompt?.warnings).toEqual([{ kind: 'path-unseen' }]);
         });
 
-        it('SETTINGS-120: with the Allow kept, a local emulator after it is still looked in', () => {
+        it('SETTINGS-120: with the Allow kept, a local emulator after it is still looked in', async () => {
             writeAllow(dir, 'g', [BUILD.id]);
             const r = rig([RETRO, DUCK], new Map([[40, [SHARED, SHARED]]]));
             onWindows(r);
             r.elsewhere.add(40);
-            r.tick();
+            await r.tick();
             expect(r.opened).toEqual([40, 41]);
             expect(r.daemon.readingNow.list()).toMatchObject([{ pid: 41 }]);
             expect(r.closed).toEqual([40]);
         });
 
-        it('SETTINGS-120: with the Allow kept, the game found in it is read', () => {
+        it('SETTINGS-120: with the Allow kept, the game found in it is read', async () => {
             writeAllow(dir, 'g', [BUILD.id]);
             const r = rig([RETRO], new Map([[40, [SHARED, SHARED]]]));
             onWindows(r);
-            r.tick();
+            await r.tick();
             expect(r.daemon.readingNow.list()).toMatchObject([{ pid: 40 }]);
         });
     });
 
-    it('SETTINGS-120, WINMEM-07: Windows refusing the second look at an opened emulator is said and recorded, and it is let go', () => {
+    it('SETTINGS-120, WINMEM-07: Windows refusing the second look at an opened emulator is said and recorded, and it is let go', async () => {
         writeAllow(dir, 'g', [BUILD.id]);
-        const r = rig([DUCK], new Map([[41, [at('1'), FAILED]]]));
-        r.tick();
+        const r = rig([DUCK], new Map([[41, [at('1'), at('1'), FAILED]]]));
+        await r.tick();
         expect(r.closed).toEqual([41]);
         expect(onScreen(r.said.mock.calls)).toBe('g: refused');
         expect(r.onProblem).toHaveBeenCalledWith(RECORDED);
     });
 
-    it('SETTINGS-120, WINMEM-07: Windows refusing the first look is said and recorded; an emulator that has gone is neither', () => {
+    it('SETTINGS-120, WINMEM-07: Windows refusing the first look is said and recorded; an emulator that has gone is neither', async () => {
         const r = rig([DUCK], new Map([[41, [FAILED, { refused: 'gone', code: 87 }]]]));
-        r.tick();
+        await r.tick();
         expect(onScreen(r.said.mock.calls)).toBe('g: refused');
         expect(r.onProblem).toHaveBeenCalledWith(RECORDED);
         r.onProblem.mockClear();
-        r.tick();
+        await r.tick();
         expect(onScreen(r.said.mock.calls)).toBeNull();
         expect(r.onProblem).not.toHaveBeenCalled();
     });
@@ -970,19 +987,19 @@ describe("SETTINGS-120: the emulator's memory, which run is asked about", () => 
         ['the Allow kept', true],
     ])(
         'SETTINGS-120, SETTINGS-75: a blocked game says it is blocked though Windows refuses the emulator, with %s',
-        (_what, allowed) => {
+        async (_what, allowed) => {
             if (allowed) writeAllow(dir, 'g', [BUILD.id]);
             const r = rig([DUCK], new Map([[41, [FAILED]]]));
             setBlocked(r.daemon, true);
             r.attach.setPlugins([], [source()]);
-            r.tick();
+            await r.tick();
             expect(onScreen(r.said.mock.calls)).toBe('Not read: Game is blocked in Settings.');
         },
     );
 
-    it('SETTINGS-120, SETTINGS-108: a kept Never keeps its line when the reader takes its own notice down', () => {
+    it('SETTINGS-120, SETTINGS-108: a kept Never keeps its line when the reader takes its own notice down', async () => {
         const r = rig([DUCK], new Map([[41, [FAILED]]]));
-        r.tick();
+        await r.tick();
         expect(onScreen(r.said.mock.calls)).toBe('g: refused');
         fs.writeFileSync(
             path.join(dir, 'reading-consents.json'),
@@ -998,8 +1015,8 @@ describe("SETTINGS-120: the emulator's memory, which run is asked about", () => 
                 ],
             }),
         );
-        r.tick();
-        r.tick();
+        await r.tick();
+        await r.tick();
         expect(onScreen(r.said.mock.calls)).toBe(NEVER);
     });
 });

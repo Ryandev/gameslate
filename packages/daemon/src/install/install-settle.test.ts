@@ -116,6 +116,20 @@ describe('PLUGINS-32: a step that fails half-way', () => {
         expectRestartKeepsWorking(s);
     });
 
+    it('a check that answers later (game by game) is waited for, and its refusal is a failed check', async () => {
+        const s = setup({
+            inspect: async (_dir, manifest) => {
+                await new Promise(resolve => setImmediate(resolve));
+                return manifest.version === '1.0.0' ? null : 'b: its code is broken';
+            },
+        });
+        const installer = await installLatest(s);
+        const bad = s.latest({ version: '1.1.0', live: 'x' });
+        await installer.checkForUpdates();
+        expect(saved().plugins.demo?.failedSha256).toBe(bad.published.bundle?.sha256);
+        expect(versionOn()).toBe('1.0.0');
+    });
+
     it('PLUGINS-32, PLUGINS-35: a plugin whose live.js throws while it is checked is a failed check, in fixed words, and its zip is recorded', async () => {
         const quickJs = await loadQuickJs();
         const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-settle-home-'));

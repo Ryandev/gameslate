@@ -1,43 +1,20 @@
+import type { AppReads } from './games.mjs';
 import type { SupportData } from './support.mjs';
-export const DEMO_PATH: string;
-export const REPO_URL: string;
-export const RELEASES_URL: string;
-export const INSTALL_URL: string;
-export const PLUGIN_DOCS_URL: string;
-export const SITE_CSP: string;
-export interface SiteButton {
-    title: string;
-    reads: RegExp;
-    active?: boolean;
-    /** clicks that take the button back to where it started (default 1) */
-    backPresses?: number;
-}
-export interface SiteShot {
+export const DEMO_MB: number;
+export const BROWSERS: string;
+export const PLUGIN_COMMAND: string;
+export interface SiteTab {
     id: string;
-    panel: string;
-    file: string;
-    alt: string;
-    caption?: string;
-    toggles?: readonly SiteButton[];
-    checks?: readonly SiteButton[];
-    quotes?: readonly string[];
-    packQuotes?: readonly string[];
-    above?: string;
-    height?: number;
-}
-export const SHOTS: readonly SiteShot[];
-export interface SiteCard {
-    id: string;
+    label: string;
     title: string;
     text: string;
-}
-export interface SiteTab extends SiteCard {
-    tab: string;
-    shot?: string;
-    tools?: readonly SiteCard[];
+    /** What the tab shows when it has no picture of the app. */
+    drawn?: () => string;
 }
 export const TABS: readonly SiteTab[];
-export const FEATURES: readonly SiteCard[];
-export const TRUST: readonly SiteCard[];
-export function stockThemeBlock(css: string): string;
-export function renderSitePage(support?: SupportData): string;
+export const SAFE_POINTS: readonly (readonly [icon: string, title: string, text: string])[];
+export function renderSitePage(
+    support: SupportData,
+    app: AppReads,
+    missingPictures?: readonly string[],
+): string;

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeOpener } from '../testing/fake-opener.js';
 import type { IpcMessage } from '../config/boundaries.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
@@ -21,6 +22,10 @@ const table = vi.hoisted(() => ({
     /* processes whose read failed with another system code (EIO, EMFILE) */
     unreadable: new Set<number>(),
     opened: [] as number[],
+    /* every call that matters to the order of the open, in order (PLUGINLOAD-04) */
+    calls: [] as string[],
+    /* a process's start time, by id: another one is another process */
+    startTimes: new Map<number, string>(),
 }));
 
 vi.mock('@mabelguide/sources', async importOriginal => {
@@ -31,16 +36,21 @@ vi.mock('@mabelguide/sources', async importOriginal => {
             [...table.children].find(([, kids]) => kids.includes(pid))?.[0] ?? null,
         openMemory: (pid: number) => {
             table.opened.push(pid);
+            table.calls.push('openMemory');
             return { read: () => null, close: () => {} };
         },
         exePath: (pid: number) => `/games/p${pid}`,
         isRunning: () => true,
+        stat: (pid: number) => ({ ppid: 1, startTime: table.startTimes.get(pid) ?? '1' }),
     };
     return {
         ...actual,
         currentOs: () => actual.osFor('linux'),
         processesOf: () => processes,
-        openPluginSession: () => ({ poll: () => null, gone: () => false, close: () => {} }),
+        openPluginSession: () => {
+            table.calls.push('createSession');
+            return { poll: () => null, gone: () => false, close: () => {} };
+        },
     };
 });
 
@@ -57,10 +67,14 @@ vi.mock('./process-match.js', async importOriginal => ({
 
 const LINE = 'soh.elf (buildId abc not in verified offset table)';
 const FOUND = { gameId: 'g', buildId: 'abc' };
-const PLUGIN = { gameId: 'g' } as PinnedSource;
+const PLUGIN = { gameId: 'g', pluginId: 'p' } as PinnedSource;
 const UNSUPPORTED: PluginMatch = { unsupportedDetail: LINE, unsupportedVersion: FOUND };
 
-function wrapped(daemonAway: () => boolean = () => false) {
+function wrapped(
+    daemonAway: () => boolean = () => false,
+    opener: FakeOpener = new FakeOpener(),
+    blocked: () => boolean = () => false,
+) {
     const sent: IpcMessage[] = [];
     const link = { send: (m: IpcMessage) => !daemonAway() && (sent.push(m), true) };
     const game = new WrappedGame(
@@ -69,7 +83,14 @@ function wrapped(daemonAway: () => boolean = () => false) {
             providers: new Map(),
             hashes: new ImageHashes({ file: null, log: () => {} }),
             problems: new WrapperProblems(),
-            gate: { refused: () => false, titleOf: id => id },
+            opener,
+            gate: {
+                refused: () => {
+                    table.calls.push('gate');
+                    return blocked();
+                },
+                titleOf: id => id,
+            },
         },
         link as never,
     );
@@ -83,26 +104,28 @@ describe('WrappedGame.scan', () => {
         table.refused = new Set();
         table.unreadable = new Set();
         table.opened = [];
+        table.calls = [];
+        table.startTimes = new Map();
     });
 
-    it('SETTINGS-530, 531: a process unreadable for another system code is skipped like a refused one: not looked at by the unclaimed-console check, never opened, and the walk goes on', () => {
+    it('SETTINGS-530, 531: a process unreadable for another system code is skipped like a refused one: not looked at by the unclaimed-console check, never opened, and the walk goes on', async () => {
         const check = vi.spyOn(UnclaimedConsoles.prototype, 'check').mockImplementation(() => {});
         table.unreadable.add(11);
         table.matches.set(12, { plugin: PLUGIN });
         const { game, types } = wrapped();
-        game.tick(1);
+        await game.tick(1);
         expect(check.mock.calls.map(([pid]) => pid)).not.toContain(11);
         expect(table.opened).toEqual([12]);
         expect(types()).toEqual(['bridge:reading']);
         check.mockRestore();
     });
 
-    it('SETTINGS-531: a process whose path is refused is not looked at by the unclaimed-console check, which opens memory; an unmatched one is', () => {
+    it('SETTINGS-531: a process whose path is refused is not looked at by the unclaimed-console check, which opens memory; an unmatched one is', async () => {
         const check = vi.spyOn(UnclaimedConsoles.prototype, 'check').mockImplementation(() => {});
         table.matches.set(11, {});
         table.refused.add(12);
         const { game } = wrapped();
-        game.tick(1);
+        await game.tick(1);
         const looked = check.mock.calls.map(([pid]) => pid);
         expect(looked).toContain(11);
         expect(looked).not.toContain(12);
@@ -110,51 +133,51 @@ describe('WrappedGame.scan', () => {
         check.mockRestore();
     });
 
-    it("SETTINGS-531: a refused process is never opened, though the walk goes on to the rest of the wrapper's tree", () => {
+    it("SETTINGS-531: a refused process is never opened, though the walk goes on to the rest of the wrapper's tree", async () => {
         table.refused.add(11);
         table.matches.set(12, { plugin: PLUGIN });
         const { game, types } = wrapped();
-        game.tick(1);
+        await game.tick(1);
         expect(table.opened).toEqual([12]);
         expect(types()).toEqual(['bridge:reading']);
     });
 
-    it('SHELL-37: a game found but not read is said with its game and build id', () => {
+    it('SHELL-37: a game found but not read is said with its game and build id', async () => {
         table.matches.set(11, UNSUPPORTED);
         const { game, sent } = wrapped();
-        game.tick(1);
+        await game.tick(1);
         expect(sent).toEqual([{ type: 'bridge:unsupported', detail: LINE, version: FOUND }]);
     });
 
-    it('SHELL-33: an unsupported process found before the supported one is never said', () => {
+    it('SHELL-33: an unsupported process found before the supported one is never said', async () => {
         table.matches.set(11, UNSUPPORTED);
         table.matches.set(12, { plugin: PLUGIN });
         const { game, types } = wrapped();
-        game.tick(1);
+        await game.tick(1);
         expect(types()).toEqual(['bridge:reading']);
     });
 
-    it('SHELL-33: when the game is gone and its launcher lives, the line is taken back once, and again only if said again', () => {
+    it('SHELL-33: when the game is gone and its launcher lives, the line is taken back once, and again only if said again', async () => {
         table.matches.set(11, UNSUPPORTED);
         const { game, sent, types } = wrapped();
-        game.tick(1);
-        game.tick(1);
+        await game.tick(1);
+        await game.tick(1);
         expect(types()).toEqual(['bridge:unsupported', 'bridge:unsupported']);
         table.matches.delete(11);
-        game.tick(1);
-        game.tick(1);
+        await game.tick(1);
+        await game.tick(1);
         expect(sent.slice(2)).toEqual([{ type: 'bridge:unsupported-gone', detail: LINE }]);
         table.matches.set(11, UNSUPPORTED);
-        game.tick(1);
+        await game.tick(1);
         expect(types().at(-1)).toBe('bridge:unsupported');
     });
 
-    it('SHELL-33: a game read after one found but not read takes the earlier notice back', () => {
+    it('SHELL-33: a game read after one found but not read takes the earlier notice back', async () => {
         table.matches.set(11, UNSUPPORTED);
         const { game, types } = wrapped();
-        game.tick(1);
+        await game.tick(1);
         table.matches.set(12, { plugin: PLUGIN });
-        game.tick(1);
+        await game.tick(1);
         expect(types()).toEqual([
             'bridge:unsupported',
             'bridge:reading',
@@ -162,16 +185,94 @@ describe('WrappedGame.scan', () => {
         ]);
     });
 
-    it('SHELL-33: a notice taken back while the daemon is away is taken back again once it is there', () => {
+    it('SHELL-33: a notice taken back while the daemon is away is taken back again once it is there', async () => {
         let away = false;
         table.matches.set(11, UNSUPPORTED);
         const { game, types } = wrapped(() => away);
-        game.tick(1);
+        await game.tick(1);
         table.matches.delete(11);
         away = true;
-        game.tick(1);
+        await game.tick(1);
         away = false;
-        game.tick(1);
+        await game.tick(1);
         expect(types()).toEqual(['bridge:unsupported', 'bridge:unsupported-gone']);
+    });
+});
+
+describe('PLUGINLOAD-04: the launch wrapper opens the plugin before the game’s memory', () => {
+    beforeEach(() => {
+        table.children = new Map([[1, [11]]]);
+        table.matches = new Map([[11, { plugin: PLUGIN }]]);
+        table.refused = new Set();
+        table.unreadable = new Set();
+        table.opened = [];
+        table.calls = [];
+        table.startTimes = new Map();
+    });
+
+    it('PLUGINLOAD-04: the calls come in the order gate, open, gate, openMemory, createSession, and the plugin asked for is the matched one’s', async () => {
+        const opener = new FakeOpener(() => table.calls.push('open'));
+        const { game, types } = wrapped(undefined, opener);
+        await game.tick(1);
+        expect(table.calls).toEqual(['gate', 'open', 'gate', 'openMemory', 'createSession']);
+        expect(opener.asked).toEqual(['p']);
+        expect(types()).toEqual(['bridge:reading']);
+    });
+
+    it('PLUGINLOAD-04: a game the player blocks during the open is never opened for reading', async () => {
+        let blocked = false;
+        const opener = new FakeOpener(() => (blocked = true));
+        const { game, types } = wrapped(undefined, opener, () => blocked);
+        await game.tick(1);
+        expect(opener.asked).toEqual(['p']);
+        expect(table.opened).toEqual([]);
+        expect(table.calls).not.toContain('createSession');
+        expect(types()).not.toContain('bridge:reading');
+    });
+
+    it('PLUGINLOAD-04: a process that is another one by the time the open ends (its start time moved) is never opened for reading', async () => {
+        const opener = new FakeOpener(() => table.startTimes.set(11, '2'));
+        const { game } = wrapped(undefined, opener);
+        await game.tick(1);
+        expect(opener.asked).toEqual(['p']);
+        expect(table.opened).toEqual([]);
+    });
+
+    it('PLUGINLOAD-04, PLUGINLOAD-05: a program that only matches the facts, or none, opens no plugin; a blocked game opens none', async () => {
+        const opener = new FakeOpener();
+        table.matches = new Map([[11, UNSUPPORTED]]);
+        await wrapped(undefined, opener).game.tick(1);
+        table.matches = new Map();
+        await wrapped(undefined, opener).game.tick(1);
+        table.matches = new Map([[11, { plugin: PLUGIN }]]);
+        await wrapped(undefined, opener, () => true).game.tick(1);
+        expect(opener.asked).toEqual([]);
+        expect(table.opened).toEqual([]);
+    });
+
+    it('PLUGINLOAD-04: a plugin that cannot be opened is not read, and the next tick asks again', async () => {
+        const opener = new FakeOpener(undefined, true);
+        const { game } = wrapped(undefined, opener);
+        await game.tick(1);
+        await game.tick(1);
+        expect(opener.asked).toEqual(['p', 'p']);
+        expect(table.opened).toEqual([]);
+    });
+
+    it('PLUGINLOAD-04: a tick that comes while the open is awaited does not ask again', async () => {
+        let finish: () => void = () => {};
+        const slow = new FakeOpener();
+        const open = slow.open.bind(slow);
+        slow.open = async id => {
+            await new Promise<void>(resolve => (finish = resolve));
+            return open(id);
+        };
+        const { game } = wrapped(undefined, slow);
+        const first = game.tick(1);
+        await game.tick(1);
+        finish();
+        await first;
+        expect(slow.asked).toEqual(['p']);
+        expect(table.opened).toEqual([11]);
     });
 });

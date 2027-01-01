@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
-import { usePcOs, startsByItself } from '../hooks/usePcOs.js';
-import { SETUP_URL } from '../settings/appConfig.js';
 import type { ConnStatus } from '../session/liveMessages.js';
 
-/** What the front page says of plugins in place of "No game streaming" (PLUGINS-94, 95): to add them,
+/** What the front page says of plugins while no game streams (PLUGINS-94, 95): to add them,
  * that the chosen ones are on their way, or that none could be installed; null for nothing to say.
  * Declared here, not in the hook, so the AI prompt's import walk (SETTINGS-53) never reaches the plugin list. */
 export type NoPluginsLine = 'add' | 'coming' | 'failed' | null;
@@ -54,6 +52,10 @@ export function useStreamStatus(connStatus: ConnStatus, gameRunning: boolean): S
     return next === 'unknown' ? known : next;
 }
 
+/** The PC can't be reached, and nothing else on the screen says so or stands for it. */
+const cantReach = (s: { connStatus: ConnStatus; pageStale: boolean; noGame: boolean }): boolean =>
+    s.connStatus !== 'live' && !s.pageStale && !s.noGame;
+
 /**
  * Whether the no-game line was the last thing said with the link up, held while the link is down
  * for LINK_GRACE_MS (SHELL-26): a blip must not swap the line for "can't reach" and back, which a
@@ -75,18 +77,6 @@ function useNoGameHeld(connStatus: ConnStatus, noGameNow: boolean): boolean {
     return away && !lapsed;
 }
 
-/** The title of the last game played while none streams (SHELL-25); null otherwise. */
-export function lastPlayedTitle(s: {
-    stream: StreamStatus;
-    /** the last game's id, remembered across visits */
-    gameId: string | null;
-    manifestTitle: string | undefined;
-    packTitle: string | undefined;
-}): string | null {
-    if (!s.gameId || s.stream !== 'not-streaming') return null;
-    return s.manifestTitle ?? s.packTitle ?? s.gameId;
-}
-
 /** "Waiting for <game>…" once the PC has allowed and is reading it, until its data comes
  * (FIRSTRUN-22): in place of "No game streaming", which the caller holds by `asked`. */
 function WaitingLine(props: { reading: string | null; live: boolean }) {
@@ -94,58 +84,68 @@ function WaitingLine(props: { reading: string | null; live: boolean }) {
     return <p>Waiting for {props.reading}…</p>;
 }
 
-/** The line when no game streams: what the plugins are doing (PLUGINS-94, 95), or the next steps (SHELL-25). */
-function NoGameLine(props: {
-    found: boolean;
-    noPlugins: NoPluginsLine;
-    onOpenPlugins: (() => void) | undefined;
-}) {
+/** What the plugins are doing while no game streams (PLUGINS-94, 95); nothing when they are as
+ * they should be: how to start a game is the page's body (SHELL-25, 57). */
+function PluginsLine(props: { noPlugins: NoPluginsLine; onOpenPlugins: (() => void) | undefined }) {
+    if (props.noPlugins === null) return null;
     if (props.noPlugins === 'coming') return <p>Mabel's game plugins are on their way.</p>;
-    if (props.noPlugins !== null) {
-        const add = props.noPlugins === 'add';
-        return (
-            <p>
-                {add
-                    ? 'No game plugins are installed. Add them in'
-                    : 'No game plugins could be installed. See'}{' '}
-                {/* the last words and the full stop stay together on a phone */}
-                <span className="no-game-run">
-                    <button type="button" className="text-link-btn" onClick={props.onOpenPlugins}>
-                        Settings → Plugins
-                    </button>
-                    .
-                </span>
-            </p>
-        );
-    }
+    const add = props.noPlugins === 'add';
     return (
         <p>
-            No game streaming.{' '}
-            {props.found
-                ? 'Start a game Mabel supports. The first time, it asks to read it.'
-                : 'Launch a game through Mabel to start.'}{' '}
-            <a href={SETUP_URL} target="_blank" rel="noreferrer">
-                How to set up Mabel
-            </a>
+            {add
+                ? 'No game plugins are installed. Add them in'
+                : 'No game plugins could be installed. See'}{' '}
+            {/* the last words and the full stop stay together on a phone */}
+            <span className="no-game-run">
+                <button type="button" className="text-link-btn" onClick={props.onOpenPlugins}>
+                    Settings → Plugins
+                </button>
+                .
+            </span>
         </p>
     );
 }
 
+/** Where Settings is while it is open: its front page, whose card says what is happening, or one of
+ * the pages under it. */
+export type SettingsWhere = 'front' | 'page';
+
+interface BarLines {
+    reading: string | null;
+    noPlugins: NoPluginsLine;
+    unreachable: boolean;
+}
+
+/** What of it the bar says in Settings (SETTINGS-899): nothing on the front page, where the card says
+ * it all, and on the pages under it only that the PC can't be reached or that no plugin is there. */
+function saidFrom(settings: SettingsWhere | undefined, lines: BarLines): BarLines {
+    switch (settings) {
+        case undefined:
+            return lines;
+        case 'front':
+            return { reading: null, noPlugins: null, unreachable: false };
+        case 'page': {
+            const noPlugins = lines.noPlugins === 'coming' ? null : lines.noPlugins;
+            return { ...lines, reading: null, noPlugins };
+        }
+    }
+}
+
 /**
- * What the screen says when no game streams to it (SHELL-25): that none does (the daemon may still
- * miss a game launched outside Mabel, so it doesn't claim none runs), or that the PC can't be
- * reached, and the last game played.
+ * What the bar says when no game streams to it (SHELL-25): what the plugins are doing, or that the
+ * PC can't be reached (the daemon may still miss a game launched outside Mabel, so it doesn't claim
+ * none runs). How to start a game is the page's body, and the last game played is not said here.
  */
 export function NoGameBanner({
     stream,
     connStatus,
     gameUnread,
     pageStale,
-    lastPlayed,
     asked = false,
     reading = null,
     noPlugins = null,
     onOpenPlugins,
+    settings,
 }: {
     stream: StreamStatus;
     connStatus: ConnStatus;
@@ -153,8 +153,6 @@ export function NoGameBanner({
     gameUnread: boolean;
     /* the page can't read the PC: StalePageBanner says so, not that the PC is out of reach */
     pageStale: boolean;
-    /** the title of the last game played, or null when there is none */
-    lastPlayed: string | null;
     /** a game is running and waits for an answer: its own line says so (SHELL-60) */
     asked?: boolean;
     /** the game the PC allowed and is reading, whose first data has not come (FIRSTRUN-22) */
@@ -163,22 +161,21 @@ export function NoGameBanner({
     noPlugins?: NoPluginsLine;
     /** opens Settings at Plugins */
     onOpenPlugins?: () => void;
+    /** Settings is open: its card says most of this (SETTINGS-899) */
+    settings?: SettingsWhere | undefined;
 }) {
     const noGameNow = stream === 'not-streaming' && connStatus === 'live' && !gameUnread;
     const held = useNoGameHeld(connStatus, noGameNow);
-    const found = startsByItself(usePcOs(connStatus === 'live'));
     if (stream !== 'not-streaming') return null;
     const noGame = (noGameNow || (held && !pageStale)) && !asked;
-    const unreachable = connStatus !== 'live' && !pageStale && !noGame;
+    const unreachable = cantReach({ connStatus, pageStale, noGame });
+    const said = saidFrom(settings, { reading, noPlugins: noGame ? noPlugins : null, unreachable });
     /* SHELL-31: the live region is there, empty, before its first line */
     return (
         <div className="no-game" role="status">
-            <WaitingLine reading={reading} live={connStatus === 'live'} />
-            {noGame && (
-                <NoGameLine found={found} noPlugins={noPlugins} onOpenPlugins={onOpenPlugins} />
-            )}
-            {unreachable && <p>Can't reach Mabel on your PC. Trying again…</p>}
-            {lastPlayed && <p>Last played: {lastPlayed}</p>}
+            <WaitingLine reading={said.reading} live={connStatus === 'live'} />
+            <PluginsLine noPlugins={said.noPlugins} onOpenPlugins={onOpenPlugins} />
+            {said.unreachable && <p>Can't reach Mabel on your PC. Trying again…</p>}
         </div>
     );
 }

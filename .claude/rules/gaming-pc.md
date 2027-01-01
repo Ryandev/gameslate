@@ -67,7 +67,8 @@ a headless gamescope, with no Steam and no display, and prints its X display;
 game already running, from Steam or headless. A memory reader that must start the game goes in
 `gs-game headless <name> --under <program> [args]`; never a start script of your own, whose run
 the check runner takes for the player's and pauses every check for (2026-12-23: a batch's demo
-stopped for 205 s and failed).
+stopped for 205 s and failed). A game with no Steam shortcut goes in the PC's `headless-games.json`
+(`docs/emulator-driving.md`), never into Steam's list.
 
 **Pressing buttons headless** (the maintainer, 2026-12-14): `gs-game press <name> "<steps>"` and
 `gs-game recipe <name> <file.steps>` press the console's buttons (`Cross`, `Start`, `A`) in a
@@ -102,6 +103,9 @@ The maintainer allowed it (2026-12-01): release a plugin version when it has new
 the release asset's sha256, then pin it in `plugins.lock.json` and commit the pin once
 `yarn build && yarn ui:demo` pass on it (`testing.md`). `yarn release-plugins` does that
 chain for several repos in one command (`tools/release-plugins.mjs`); verify and deploy stay separate.
+
+A plugin's first release goes by hand: `yarn release-plugins` and `tools/pin-plugin.mjs` take only an id that
+`plugins.lock.json` already holds (#1191, 2026-12-30).
 
 A release from a repo this session doesn't review (another agent's or tool's) gets the lenses before `tools/pin-plugin.mjs`: clone it read-only into
 the scratchpad and run `/review v<last pinned>..v<new>` there. Pin it only with no high
@@ -145,6 +149,12 @@ redirect on GitHub). No plugin repo is another agent's today.
   A deploy changes the built files, so an open page picks it up on its own; only a page that
   stays hidden keeps the old app until it wakes. When a deployed fix looks missing, check that the
   page woke and is on the served app before suspecting the fix.
+- **A new game's Steam entry goes in `~/.local/share/chimera/shortcuts/chimera.<console>.yaml`**, and Steam lists it after
+  the PC's next restart. ChimeraOS reads every file in that folder, a backup copy too, so backups go in
+  `~/.local/share/mabel-dev/shortcut-backups/`. It numbers a new entry by how many there are, so once one has been taken out
+  each new game overwrites the last one: never remove an entry or set `hidden`, and after a restart read the names in
+  Steam's own list, not the file you wrote. Why: on 2026-12-31 five new games were missing from Steam with every file right.
+- **An `ssh` to the PC has a `timeout`**, and nothing run there searches the home folder (2026-12-31).
 - "Homefront launched by itself" means a home-automation "launch last game" action (TS2 runs inside
   Homefront's install). It isn't Mabel. Check `journalctl | grep "Accepted publickey"`.
 - **Dolphin GPU hangs on the PC's AMD card.** RetroArch's Dolphin core under OpenGL (`glcore`:

@@ -20,6 +20,7 @@ function deps(): MapPopoverDeps {
         getSpotHint: () => null,
         positionRef: { current: null },
         view: { layer, vbW: 200, vbH: 100, angles: { yawDeg: 0, pitchDeg: 90 }, pivotY: 0 },
+        playerLayer: layer,
         tilted: false,
         viewBox: [200, 100],
         viewportElRef: { current: null },

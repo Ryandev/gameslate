@@ -135,4 +135,10 @@ describe('useMapLayer', () => {
         expect(layer().activeLayer.id).toBe('f1');
         expect(layer().floors.map(f => f.id)).toEqual(['f1']);
     });
+
+    it('SPOILERS-36: a floor a route tag picks is shown though held back, while another floor is open', () => {
+        const layer = mount(floorsOf(undefined, UNLOCKED), {});
+        act(() => layer().setManualLayerId('f1'));
+        expect(layer().activeLayer.id).toBe('f1');
+    });
 });

@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { CELL_ID_PATTERN } from './cell-id.js';
 import { ConditionSchema } from './condition.js';
+import { CloseUpSchema, closeUpBoxProblems } from './map/close-up.js';
+import { RoomShiftSchema, roomShiftProblems } from './map/room-shift.js';
 import { CameraSchema } from './map/camera-schema.js';
 import { levelProblems } from './map/levels.js';
 import { RoomThingSchema } from './map/room-things.js';
@@ -87,6 +89,10 @@ export const LandmarkSchema = z.object({
     /** the place (a location id of the game) the pin's card opens as a visited place, with no route:
      * checked against the game's places when the manifest is read (MAP-490, MAP-491, #794) */
     opensPlace: z.string().min(1).optional(),
+    /** the floor (a floor id) a way out leads to, in the place of `opensPlace` or with none in its own
+     * place; checked when the manifest is read. A tap shows that floor and the route is unchanged
+     * (MAP-637, MAP-638, #1409) */
+    opensFloor: z.string().min(1).optional(),
     /** an exit that leads back the way the player came, for a place shared by several doors (a shop,
      * a fairy fountain, a grotto) whose way out the game only knows from where they came in: it
      * names no place, and a tap on it opens the place the player tapped in from; reached any other
@@ -189,6 +195,13 @@ export const MapLayerSchema = z.object({
     /** the things to use in its rooms, by the catalogue's `roomThings` kinds: never drawn, told to
      * the player's AI when they ask from that room (CHAT-20, sdk 0.58.0) */
     things: z.array(RoomThingSchema).max(2000).optional(),
+    /** a close picture of each cell, drawn in the place of its flat drawing once the Map is zoomed
+     * in (MAP-603, MAP-604, sdk NEXT); an older core drops it and draws as before */
+    closeUp: CloseUpSchema.optional(),
+    /** how far each room (a key of `rooms`) lies from where the floor's one scale and shift put it,
+     * for a game that reports a room's number and a spot in its own units (MAP-621, sdk NEXT); an
+     * older core drops it and draws as before */
+    roomShift: RoomShiftSchema.optional(),
 });
 export type MapLayer = z.infer<typeof MapLayerSchema>;
 
@@ -296,34 +309,85 @@ export const GameManifestSchema = GameManifestObjectSchema.superRefine((m, ctx) 
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['locations'], message });
     for (const message of placeLinkProblems(m))
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['locations'], message });
+    for (const message of manifestCloseUpProblems(m))
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['locations'], message });
 });
+
+/* MAP-604: a close picture's box lies inside its floor's canvas (a floor's own, else its place's);
+ * a shared floor with no canvas of its own has no place's to hold it to here */
+function manifestCloseUpProblems(
+    m: Pick<z.infer<typeof GameManifestObjectSchema>, 'locations' | 'sharedLayers'>,
+): string[] {
+    const own = Object.entries(m.locations).flatMap(([placeId, loc]) =>
+        (loc.map?.layers ?? []).flatMap(layer => {
+            const viewBox = layer.viewBox ?? loc.map?.viewBox;
+            return layer.closeUp && viewBox
+                ? closeUpBoxProblems(layer.closeUp, viewBox, `${placeId} ${layer.id}`)
+                : [];
+        }),
+    );
+    const shared = (m.sharedLayers ?? []).flatMap(layer =>
+        layer.closeUp && layer.viewBox
+            ? closeUpBoxProblems(layer.closeUp, layer.viewBox, `shared ${layer.id}`)
+            : [],
+    );
+    return [...own, ...shared, ...manifestRoomShiftProblems(m)];
+}
+
+/* MAP-622: a shifted room is one of its floor's rooms */
+function manifestRoomShiftProblems(
+    m: Pick<z.infer<typeof GameManifestObjectSchema>, 'locations' | 'sharedLayers'>,
+): string[] {
+    const own = Object.entries(m.locations).flatMap(([placeId, loc]) =>
+        (loc.map?.layers ?? []).flatMap(layer =>
+            layer.roomShift
+                ? roomShiftProblems(layer.roomShift, layer.rooms, `${placeId} ${layer.id}`)
+                : [],
+        ),
+    );
+    const shared = (m.sharedLayers ?? []).flatMap(layer =>
+        layer.roomShift
+            ? roomShiftProblems(layer.roomShift, layer.rooms, `shared ${layer.id}`)
+            : [],
+    );
+    return [...own, ...shared];
+}
 export type GameManifest = z.infer<typeof GameManifestSchema>;
 
-export const HintNodeSchema = z.object({
-    id: z.string(),
-    locationIds: z.array(z.string()),
-    requires: z.object({
-        minDifficulty: z.string().optional(),
-        difficulties: z.array(z.string()).optional(),
-        age: z.string().optional(),
-        objectivesIncomplete: z.array(z.string()).optional(),
-        objectivesComplete: z.array(z.string()).optional(),
-        inventory: z.array(z.string()).optional(),
-        flags: z.array(z.string()).optional(),
-    }),
-    excludes: z.object({
-        inventory: z.array(z.string()).optional(),
-        flags: z.array(z.string()).optional(),
-        objectivesComplete: z.array(z.string()).optional(),
-    }),
-    reveals: z.array(z.string()),
-    isPlotSpoiler: z.boolean(),
-    tiers: z.object({
-        '1': z.string(),
-        '2': z.string(),
-        '3': z.string().optional(),
-    }),
-});
+export const HintNodeSchema = z
+    .object({
+        id: z.string(),
+        /** the places it shows in; empty means anywhere, and only with `requires.when` (CHAT-33) */
+        locationIds: z.array(z.string()),
+        requires: z.object({
+            /** only `met` shows the hint (CHAT-32, sdk 0.63.0; an older core drops it) */
+            when: ConditionSchema.optional(),
+            minDifficulty: z.string().optional(),
+            difficulties: z.array(z.string()).optional(),
+            age: z.string().optional(),
+            objectivesIncomplete: z.array(z.string()).optional(),
+            objectivesComplete: z.array(z.string()).optional(),
+            inventory: z.array(z.string()).optional(),
+            flags: z.array(z.string()).optional(),
+        }),
+        excludes: z.object({
+            inventory: z.array(z.string()).optional(),
+            flags: z.array(z.string()).optional(),
+            objectivesComplete: z.array(z.string()).optional(),
+        }),
+        reveals: z.array(z.string()),
+        isPlotSpoiler: z.boolean(),
+        tiers: z.object({
+            '1': z.string(),
+            '2': z.string(),
+            '3': z.string().optional(),
+        }),
+    })
+    .refine(h => h.locationIds.length > 0 || h.requires.when !== undefined, {
+        message:
+            'a hint with no locationIds would never show: name its places, or give it a requires.when to show anywhere',
+        path: ['locationIds'],
+    });
 export type HintNode = z.infer<typeof HintNodeSchema>;
 
 export const HintGraphSchema = z.object({

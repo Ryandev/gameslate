@@ -18,6 +18,8 @@
 # The stub fetches no plugin: it only writes the choice down, after checking every id against the
 # release's own list.
 #
+# --no-updates: automatic updates of Mabel and its plugins start off (LINUXINSTALL-73). They are on without it.
+#
 # MABEL_VERSION=X.Y.Z installs that release rather than the latest (and may go back to an
 # older one than is installed: without it, an older release is refused).
 set -eu
@@ -79,13 +81,15 @@ main() {
   # --- 0. the plugin choice, checked before anything else: a list that isn't ids stops here ------------
   plugins_arg=''
   plugins_set=''
+  no_updates=''
   while [ $# -gt 0 ]; do
     case "$1" in
       --plugins)
         [ $# -ge 2 ] || die "--plugins needs a list of plugin ids separated by commas, or the one word none."
         plugins_arg="$2"; plugins_set=yes; shift 2 ;;
       --plugins=*) plugins_arg="${1#--plugins=}"; plugins_set=yes; shift ;;
-      *) die "this installer doesn't know the option '$1'. The one it takes is --plugins <plugin ids separated by commas, or none>." ;;
+      --no-updates) no_updates=yes; shift ;;
+      *) die "this installer doesn't know the option '$1'. The ones it takes are --plugins <plugin ids separated by commas, or none> and --no-updates." ;;
     esac
   done
   if [ -z "$plugins_set" ] && [ -n "${MABEL_PLUGINS+set}" ]; then plugins_arg="$MABEL_PLUGINS"; plugins_set=yes; fi
@@ -159,6 +163,8 @@ main() {
   for path in deploy/linux/verify-release.mjs deploy/linux/install-release.sh deploy/linux/print-address.mjs \
     deploy/linux/node-pin deploy/update-keys/root.json deploy/update-keys/release-key.json \
     deploy/mabel.service deploy/mabel LICENSE THIRD_PARTY_NOTICES.md \
+    deploy/n64-mabel deploy/ps1-mabel deploy/ngc-mabel deploy/dreamcast-mabel \
+    deploy/ps3-mabel deploy/xbox360-mabel \
     deploy/gs-steam-entry deploy/gs-steam-entry.mjs packages/daemon/src/install/known-plugins.json; do
     # refs/tags/: a branch that shares the tag's name can't stand in for it
     fetch "$RAW/refs/tags/$TAG/$path" "$WORK/raw/${path##*/}"
@@ -253,7 +259,7 @@ main() {
   # a version the player named may be older than the installed one; the latest may not
   if [ -n "$plugins_set" ]; then set -- --plugins "$WANT_IDS"; else set -- --plugins-default "${INDEX_IDS:-none}"; fi
   sh "$WORK/stage/mabel-$VERSION/install-release.sh" --node "$WORK/node" --node-sha256 "$NODE_SHA" \
-    ${MABEL_VERSION:+--allow-downgrade} "$@" < /dev/null
+    ${MABEL_VERSION:+--allow-downgrade} ${no_updates:+--no-updates} "$@" < /dev/null
   status=$?
   set -e
   exit "$status"

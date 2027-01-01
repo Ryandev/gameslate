@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { builtAssetProblems, floorplanFile, floorplansFromOtherAssets } from './asset-refs.js';
+import {
+    builtAssetProblems,
+    floorplanFile,
+    floorplansFromOtherAssets,
+    type AssetBuild,
+} from './asset-refs.js';
 import type { AssetOutput } from './assets.js';
 
 const floorplan = (id: string): AssetOutput => ({
@@ -96,5 +101,62 @@ describe('builtAssetProblems', () => {
                 { id: 'zone.a', outputs: [floorplan('a'), location('a', 'maps/a.svg')] },
             ]),
         ).toEqual([]);
+    });
+});
+
+describe('MAP-605: close pictures a layer names', () => {
+    const picture = (
+        id: string,
+        width: number,
+        height: number,
+        purpose: 'map' | 'icon' = 'map',
+    ): AssetOutput => ({
+        kind: 'image',
+        id,
+        width,
+        height,
+        pixels: new Uint8Array(width * height * 4),
+        purpose,
+    });
+    const withClose = (id: string, w: number, h: number): AssetOutput => {
+        const base = location('a', 'maps/a.svg');
+        if (base.kind !== 'location' || !base.location.map) throw new Error('a location');
+        const [layer] = base.location.map.layers;
+        if (!layer) throw new Error('a layer');
+        layer.closeUp = {
+            from: 2,
+            cells: { r1: { box: [0, 0, 5, 5], images: [{ id, width: w, height: h }] } },
+        };
+        return base;
+    };
+    const rooms = (output: AssetOutput): AssetBuild[] => [
+        { id: 'zone.a', outputs: [floorplan('a'), output] },
+    ];
+
+    it('passes a picture another asset builds at the size the layer says', () => {
+        const all = [
+            ...rooms(withClose('room-a', 4, 2)),
+            { id: 'rooms', outputs: [picture('room-a', 4, 2)] },
+        ];
+        expect(builtAssetProblems(all)).toEqual([]);
+    });
+
+    it('names a picture no asset builds', () => {
+        expect(builtAssetProblems(rooms(withClose('room-a', 4, 2)))).toEqual([
+            'zone.a: a close picture is room-a, which no asset builds',
+        ]);
+    });
+
+    it('names a picture built at another size, and one built for another purpose', () => {
+        const other = [
+            ...rooms(withClose('room-a', 4, 2)),
+            { id: 'rooms', outputs: [picture('room-a', 2, 2)] },
+        ];
+        expect(builtAssetProblems(other)).toEqual([
+            'zone.a: a close picture says room-a is 4x2, built 2x2',
+        ]);
+        const icon = picture('room-a', 4, 2, 'icon');
+        const wrong = [...rooms(withClose('room-a', 4, 2)), { id: 'rooms', outputs: [icon] }];
+        expect(builtAssetProblems(wrong)).toHaveLength(1);
     });
 });

@@ -43,7 +43,8 @@ Read when the game has checklists, pins, collectibles, item grids or mission ste
   its list read the same fact: a card that reads what is held, over rows that read a chest's flag, is
   tested on a save after the reset that clears one and not the other (its Compass card said Yes, its row
   missing). A list of hundreds (a castle's rooms) sets
-  `rows: 'left'` (only what's left is listed, and below level 3 what's kept back is one count);
+  `rows: 'left'` (only what's left is listed, and below level 3 what's kept back is one count), with rows named by
+  floor and `namesSafe`: chests named by what is inside gave it away, or were one bare number;
   a row that joins the list later (a second castle's rooms) takes `when` (ITEMS-41 to ITEMS-44).
   **Building the list checks the maximum.** Take the whole from the code that computes the
   game's own percentage, or fills its menu, never from a table's length: Vagrant Story's 409
@@ -492,6 +493,7 @@ leave the placeholders out of the names, and prove each one with an unequip in a
   near it, using only what every spoiler level may show (mabelguide-ps1, 2026-12-26).
 - **Print a list's words before building the maps that carry them,** at their longest and beside the row's
   buttons on a phone: a build cost six minutes to show an overflow (2026-12-26).
+  Text is never cut to fit: the build stops, and a test runs the longest real one (Final Fantasy VIII, 2026-12-31).
 - **An item's card names its pin's place wherever the player stands** ("On the map in ..."): put the
   condition that the place is reached on each of the entry's `pins`, beside what else that pin waits for.
   With none reached there is no button, so the list needs no last entry (2026-12-26).
@@ -542,7 +544,6 @@ and a common word that is also an item's name ("Cucco") holds back whoever has i
 - **A category that ticks needs a `doneWord`,** or its ticked rows say "Opened", the default, of a bone that was found (2026-12-27).
 - **A boss's pin has a plain label ("Boss"), and the name goes in `holds` with `holdsRevealWhen`.** A goal's copy of a
   pin carries no `collectedBy`, `context` or `holds`, or one beating ticks two (2026-12-27).
-- **A step held by a key goes back when the game takes the key:** pair the key with the mark its use sets, and have the test's walk drop each key as it is used (Silent Hill, 2026-12-29).
 - **Several stories in one walkthrough** (Resident Evil 2, 2026-12-29): a shared step is one step, and each step that isn't takes
   `when: { variant }` (as does a chapter; `minSdk` the version with MISSIONS-67), never a `done` that another story meets: that ticks what the
   player never did. Unread, nobody's steps show, so the decoder gives the variant as soon as a game is loaded. Test each story apart,
@@ -557,3 +558,18 @@ and a common word that is also an item's name ("Cucco") holds back whoever has i
 - **The app heads a list by `locationId`'s own name, over `locationName`,** and a row with neither by its own name.
   A thing in a nameless hole goes under the place above it, without the hole's pin; a list with no places needs one heading.
 - **The first actor of a name in a room may stand there for a film:** name its layer, and look at the spot.
+- **A mark of "ever held" is set by the routine that hands a thing over.** What somebody comes with, or puts on in the shop, has none, so count
+  what is worn and what the other party has laid by too, but not what somebody not met yet will bring (Breath of Fire IV, 2026-12-31).
+- **The game's own list can miss a fight it scripts.** Symphony of the Night's Enemy List has no mark of the Dracula who opens the game, so he stood
+  unticked after he was beaten. Check each boss's row after his fight; where the list has no mark, take the win Missions
+  reads too, by the enemy's number and not his name, for the last Dracula is another entry (2026-12-31).
+- **Before a thing goes to another list, read the panel that draws that list, then look at the page.** The app draws no main
+  missions when there is a walkthrough, so 25 ship parts moved there were gone from the screen with every test green; and a
+  collectible set opens only from its `counter`, shown in an Inventory layout: one without was released and never seen, and
+  Super Mario RPG's hidden chests passed every test and a review with none. A test asks that a layout draws the counter of every set. A
+  thing not got yet is "Not seen yet" there, `where` and all, unless its `revealWhen` holds (Pikmin and Pikmin 2, 2027-01-01).
+- **A list that "can be opened", and a note about one, are tried at the middle level with nothing found yet,** drawn in the app.
+  A row not found can't be tapped, so a list opened only from such rows is shut when it's needed. One total for several
+  places tells at the first of the later ones, and a count above nought is drawn whatever its `revealWhen` says: leave it out
+  of the state until all are told of, in a counters row with `hideMissing` and no `revealWhen`, which would draw a "?" that
+  reveals nothing (The Wind Waker's charts, Metroid Prime 2's temple keys, 2027-01-01).

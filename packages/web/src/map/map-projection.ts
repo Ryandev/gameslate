@@ -1,4 +1,4 @@
-import { findMapPointToWorld, guard, type MapLayer } from '@mabelguide/sdk';
+import { findMapPointToWorld, guard, roomPlaceOn, type MapLayer } from '@mabelguide/sdk';
 import { projectOnCameraFloor, type CameraProjection } from './camera-view.js';
 
 /*
@@ -23,18 +23,49 @@ export interface MapView3D {
 }
 
 /**
+ * A point in the game's world. `roomId` is set only for what the game gives in a room's own units
+ * (`inRoomUnits`); a pin, a note or a route point leaves it out and is placed by the world.
+ */
+export interface WorldSpot {
+    x: number;
+    y: number;
+    z: number;
+    headingDeg?: number;
+    roomId?: number | null;
+}
+
+/** A live thing in a room's own units: on a floor with `roomShift` it needs its room (MAP-624). */
+export const inRoomUnits = <T extends object>(
+    spot: T & { roomId?: number | undefined },
+): T & { roomId: number | null } => ({ ...spot, roomId: spot.roomId ?? null });
+
+/**
  * Projects a 3D world point `(x, y, z)` into `[0..vbW] x [0..vbH]` viewport coordinates
  * under `(yawDeg, pitchDeg)`. At `yawDeg = 0, pitchDeg = 90`, this is identical to `worldToMapPoint`.
  */
-export function projectWorldToMap3D(
-    view: MapView3D,
-    world: { x: number; y: number; z: number; headingDeg?: number },
-): CameraProjection {
+export function projectWorldToMap3D(view: MapView3D, world: WorldSpot): CameraProjection {
     const { layer, vbW, vbH, angles, pivotY = 0 } = view;
     if (layer.camera) return projectOnCameraFloor(layer, view, world);
+    /* MAP-623, MAP-624: the room's own shift, and nothing drawn for a room the floor's table lacks */
+    const place = roomPlaceOn(layer, world);
+    if (place.kind === 'unplaced') {
+        /* `behindCamera` is reused here: it means "not on this picture", which every caller already
+         * skips, though no camera is involved on this floor */
+        const nan = Number.NaN;
+        return {
+            u: nan,
+            v: nan,
+            floorU: nan,
+            floorV: nan,
+            screenHeadingDeg: nan,
+            behindCamera: true,
+        };
+    }
     const [a, b, tx, c, d, ty] = layer.affine;
-    const uBase = a * world.x + b * world.z + tx;
-    const vBase = c * world.x + d * world.z + ty;
+    /* the room's shift is in its own units, so it is on the spot before the affine */
+    const { x, z } = place.spot;
+    const uBase = a * x + b * z + tx;
+    const vBase = c * x + d * z + ty;
     const scaleUv = Math.hypot(a, c) || Math.hypot(b, d) || 0.25;
 
     const pivotU = vbW * 0.5;
@@ -74,7 +105,7 @@ export function projectWorldToMap3D(
  */
 export function findProjectWorldToMap3D(
     view: MapView3D,
-    world: { x: number; y: number; z: number; headingDeg?: number },
+    world: WorldSpot,
 ): CameraProjection | undefined {
     const p = projectWorldToMap3D(view, world);
     return p.behindCamera ? undefined : p;
@@ -83,6 +114,8 @@ export function findProjectWorldToMap3D(
 /**
  * Inverse of `projectWorldToMap3D` onto horizontal plane `y = fallbackY` so tapping or
  * long-pressing to drop a note works accurately even while rotated or tilted in 3D.
+ * It never undoes a room's `roomShift`: a tap cannot know the room, so it gives the world point
+ * the floor's own affine puts there, which is where a pin or note (placed by the world) stands.
  */
 export function unprojectMap3DToWorld(
     view: MapView3D,

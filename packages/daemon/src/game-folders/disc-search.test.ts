@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { discMessage, type PluginManifest } from '@mabelguide/sdk';
 import type { ConsoleImage, Platform } from '@mabelguide/sources';
 import type { PinnedSource } from '../config/build-pins.js';
-import { cueProblem, DiscSearch, discPatterns, discStatusOf } from './disc-search.js';
+import { cueProblem } from './cue-sheet.js';
+import { DiscSearch, discPatterns, discStatusOf } from './disc-search.js';
 import { gameFolderRoots, type PcGameFolders } from './game-folders.js';
 
 /*
@@ -302,6 +303,15 @@ describe("a found cue's tracks (DISC-06)", () => {
         expect(lines.filter(l => /couldn't be read/.test(l))).toHaveLength(1);
         write('Games/PSX/Game.bin', `DISC:${BUILD}`);
         expect(s.look(games, [reader('g')]).kind).toBe('found');
+    });
+
+    it('DISC-27: a cue and its bin that both fail to read are one disc, named once', () => {
+        write('Games/PSX/Game.bin', 'BAD');
+        write('Games/PSX/Game.cue', 'FILE "Game.bin" BINARY\n');
+        const { s } = search();
+        const look = s.look([game('g', ['~/Games/PSX'])], [reader('g')]);
+        if (look.kind !== 'none') throw new Error('expected none');
+        expect(look.notRead).toEqual([{ name: 'Game.cue', why: 'unreadable' }]);
     });
 
     it('DISC-03: another version of a game a plugin reads is named; another game stays quiet', () => {

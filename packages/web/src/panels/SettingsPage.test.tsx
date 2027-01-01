@@ -52,6 +52,12 @@ function props(over: Partial<SettingsPageProps> = {}): SettingsPageProps {
         aiUsage: emptyUsage(new Date()),
         onReplyUsage: () => undefined,
         onStartChat: () => undefined,
+        chatTabHidden: false,
+        tabs: {
+            offered: ['map', 'inventory', 'missions', 'reference', 'chat'],
+            rules: { hidden: [], aiSetUp: true },
+            onToggle: () => undefined,
+        },
         chatOptions: { hintTier: 1, drawMapTrails: false },
         onChangeChatOptions: () => undefined,
         plugins,
@@ -164,6 +170,7 @@ const heads = (r: ReturnType<typeof render>) =>
     ]);
 
 /** One row's [title, word] by its title. */
+const NO_PLUGINS = { on: true, lastCheckAt: null, lastSuccessAt: null, failure: null };
 const headOf = (r: ReturnType<typeof render>, title: string) => heads(r).find(h => h[0] === title);
 
 /** The home list's row for a page, found by the start of its title. */
@@ -236,9 +243,13 @@ describe('SettingsPage', () => {
         });
 
         it('SETTINGS-167: no game running says so', () => {
-            const r = settings({ isGameRunning: false, connectedClients: 1 });
+            const r = settings({
+                plugins: pluginsApi(),
+                isGameRunning: false,
+                connectedClients: 1,
+            });
             expect(r.container.querySelector('.settings-head')?.textContent).toContain(
-                'No game playing',
+                'No game running',
             );
             expect(r.container.querySelector('.settings-head')?.textContent).toContain(
                 '1 device connected',
@@ -412,24 +423,25 @@ describe('SettingsPage', () => {
 
     it('SETTINGS-158: an address for Updates when the PC has no updater shows the list, and the address says so', async () => {
         window.location.hash = '#settings/updates';
-        const r = await withUpdates({ updater: false });
+        const r = await withUpdates({ updater: false, plugins: NO_PLUGINS });
         expect(r.container.querySelector('.settings-row')).not.toBeNull();
         expect(window.location.hash).toBe('#settings');
     });
 
     it('SETTINGS-158: an address for a page that is not in the list shows the list, and the address says so', async () => {
         window.location.hash = '#settings/nope';
-        const r = await withUpdates({ updater: false });
+        const r = await withUpdates({ updater: false, plugins: NO_PLUGINS });
         expect(r.container.querySelector('.settings-row')).not.toBeNull();
         expect(window.location.hash).toBe('#settings');
     });
 
     it('UPDATES-08: an Updates card, before About, only when the PC has an updater', async () => {
-        const none = await withUpdates({ updater: false });
+        const none = await withUpdates({ updater: false, plugins: NO_PLUGINS });
         expect(heads(none).map(h => h[0])).not.toContain('Updates');
         leave(none);
         const tester = await withUpdates({
             updater: true,
+            plugins: NO_PLUGINS,
             installed: '2.4.0',
             on: false,
             lastCheckAt: null,
@@ -439,6 +451,7 @@ describe('SettingsPage', () => {
         expect(heads(tester).map(h => h[0])).toEqual([
             'Spoilers',
             'Chat AI',
+            'Tabs',
             'Connection',
             'Supported games',
             'Plugins',
@@ -470,6 +483,7 @@ describe('SettingsPage', () => {
         expect(heads(settings())).toEqual([
             ['Spoilers', 'What’s left'],
             ['Chat AI', null],
+            ['Tabs', null],
             ['Connection', '● Connected'],
             ['Supported games', null],
             ['Plugins', null],
@@ -567,6 +581,38 @@ describe('SettingsPage', () => {
         ]);
         expect(r.text()).toContain('Mabel uses 5.0 MB on your PC.');
         expect(fetcher).toHaveBeenCalledWith('/api/storage', expect.anything());
+    });
+
+    it('SETTINGS-862: Tabs is under This device after Chat AI, with its own address, title and breadcrumbs', () => {
+        const r = settings();
+        const device = [...r.container.querySelectorAll('.settings-group')].find(
+            g => g.querySelector('.settings-group-title')?.textContent === 'This device',
+        );
+        expect(
+            [...(device?.querySelectorAll('.settings-row-title') ?? [])].map(t => t.textContent),
+        ).toEqual(['Spoilers', 'Chat AI', 'Tabs', 'Keep the screen awake']);
+        open(r, 'Tabs');
+        expect(window.location.hash).toBe('#settings/tabs');
+        expect(shown(r)).toBe('Tabs on this device');
+        const crumbs = r.container.querySelector('nav[aria-label="Breadcrumbs"]');
+        expect([...(crumbs?.querySelectorAll('li') ?? [])].map(li => li.textContent)).toEqual([
+            'Settings',
+            'Tabs',
+        ]);
+        expect(r.container.querySelectorAll('[data-tab-row]')).toHaveLength(5);
+    });
+
+    it('SETTINGS-867: through Settings, "Set up an AI" opens the Chat AI page', () => {
+        const r = settings({
+            tabs: {
+                offered: ['map', 'chat'],
+                rules: { hidden: [], aiSetUp: false },
+                onToggle: () => undefined,
+            },
+        });
+        open(r, 'Tabs');
+        r.click([...r.container.querySelectorAll('a')].find(a => a.textContent === 'Set up an AI'));
+        expect(window.location.hash).toBe('#settings/ai');
     });
 
     it('SETTINGS-412: through Settings, a game shows its plugin’s title; before the plugin list arrives nothing is claimed about its plugin', async () => {
@@ -1014,7 +1060,7 @@ describe('SettingsPage', () => {
             const r = settings();
             expect(shown(r)).toBeNull();
             expect(r.container.querySelector('img')).toBeNull();
-            expect(heads(r)).toHaveLength(12);
+            expect(heads(r)).toHaveLength(13);
         },
     );
 
@@ -1352,11 +1398,27 @@ describe('SettingsPage', () => {
         expect(closeCode).toHaveBeenCalled();
     });
 
+    it('SETTINGS-901: a reload at the set-up question opens Help there, and Back to Help has all closed', async () => {
+        window.location.hash = '#settings/help';
+        window.location.hash = '#settings/help/set-up';
+        const r = await sharing();
+        const open = () => r.container.querySelector('[aria-expanded="true"]')?.textContent;
+        expect(window.location.hash).toBe('#settings/help/set-up');
+        expect(open()).toBe('How do I set up Mabel with my game?');
+        expect(
+            [...r.container.querySelectorAll('.settings-crumbs li')].map(c => c.textContent),
+        ).toEqual(['Settings', 'Help']);
+        act(() => window.history.back());
+        await vi.waitFor(() => expect(window.location.hash).toBe('#settings/help'));
+        await vi.waitFor(() => expect(open()).toBeUndefined());
+        expect(r.container.querySelectorAll('.unpaired-question')).toHaveLength(10);
+    });
+
     it('SETTINGS-158, SETTINGS-846: Help is a page of its own, all closed, and a step under Share that a reload opens at its question', async () => {
         const r = await sharing();
         open(r, 'Help');
         expect(window.location.hash).toBe('#settings/help');
-        expect(r.container.querySelectorAll('.unpaired-question')).toHaveLength(3);
+        expect(r.container.querySelectorAll('.unpaired-question')).toHaveLength(10);
         expect(r.container.querySelector('.unpaired-answer')).toBeNull();
         r.unmount();
         window.location.hash = '#settings/share/help';
@@ -1399,7 +1461,7 @@ describe('SettingsPage', () => {
         const rows = [...(group?.querySelectorAll('.settings-list > li') ?? [])];
         expect(
             rows.map(li => li.querySelector('.settings-row-title, .opt-row-label')?.textContent),
-        ).toEqual(['Spoilers', 'Chat AI', 'Keep the screen awake']);
+        ).toEqual(['Spoilers', 'Chat AI', 'Tabs', 'Keep the screen awake']);
         expect(rows.at(-1)?.querySelector('.settings-row-icon svg')).not.toBeNull();
         expect(heads(r).map(h => h[0])).not.toContain('This screen');
     });
@@ -1576,7 +1638,7 @@ describe('SettingsPage', () => {
             const r = settings({ pairing: asker });
             open(r, 'Plugins');
             await act(async () => {});
-            expect(r.text().includes('Majora with Plugin A: Allowed to read')).toBe(lists);
+            expect(r.text().includes('MajoraPlugin A · Allowed to read')).toBe(lists);
             expect(r.text().includes('Forget answer')).toBe(lists);
             expect(fetched.mock.calls.some(c => c[0] === '/api/plugins/answers')).toBe(lists);
         },
@@ -1821,5 +1883,24 @@ describe('Settings → Permissions, through the page (SETTINGS-390, 392, 394, 39
         await settle();
         act(() => r.click(r.button('Agree to these files')));
         expect(acceptFiles).toHaveBeenCalledWith('soh', grants, 'oot');
+    });
+
+    it.each([
+        ['while its game runs', true],
+        ['never for the last game played', false],
+    ])('SETTINGS-893: a plugin says Playing %s', (_when, running) => {
+        const listed = pluginView();
+        const gameId = listed.games[0]?.id ?? '';
+        expect(gameId).not.toBe('');
+        const r = settings({
+            isGameRunning: running,
+            gameId,
+            plugins: pluginsApi({ plugins: [listed] }),
+        });
+        open(r, 'Plugins');
+        expect(r.container.querySelectorAll('.plugin-row')).toHaveLength(1);
+        expect(r.container.querySelectorAll('.plugin-row .plugin-playing')).toHaveLength(
+            running ? 1 : 0,
+        );
     });
 });

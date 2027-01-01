@@ -1,0 +1,92 @@
+import type { PluginManifest } from '@mabelguide/sdk';
+import { keyOf } from './opener-keys.js';
+
+/* What the engine opener remembers of opens that failed (PLUGINLOAD-08, 21). */
+
+/** Failures of one plugin's open in a row before the player is told (PLUGINLOAD-08). */
+export const FAILURES_BEFORE_NOTICE = 3;
+
+interface Failure {
+    pluginId: string;
+    gameId: string | undefined;
+    at: number;
+    count: number;
+    reason: string;
+    notice: string | null;
+}
+
+export interface FailureSpeech {
+    log: (line: string) => void;
+    /** tells the player, or takes back `onlyIf` the notice given */
+    say?: (notice: string | null, onlyIf?: string) => void;
+}
+
+/* by plugin id and file, as the limits are: a good update does not wait out an old file's failure */
+export class OpenFailures {
+    private readonly failures = new Map<string, Failure>();
+
+    constructor(private readonly speech: FailureSpeech) {}
+
+    /** When this plugin (and game) file last failed to open, or null. */
+    lastAt(manifest: PluginManifest, gameId: string | undefined): number | null {
+        return this.failures.get(keyOf(manifest, gameId))?.at ?? null;
+    }
+
+    /* The log says each reason once (the retry is every 30 s); the player is told, in the core's words,
+     * from the third failure in a row, and again at each failure after, so a line that replaced the
+     * notice brings it back (PLUGINLOAD-08). The reason can hold the plugin's own words, so it goes no
+     * further than the PC's log. */
+    failed(
+        manifest: PluginManifest,
+        gameId: string | undefined,
+        reason: string,
+        now: number,
+    ): void {
+        const key = keyOf(manifest, gameId);
+        const name = gameId === undefined ? manifest.id : `${manifest.id} ${gameId}`;
+        const before = this.failures.get(key);
+        const count = (before?.count ?? 0) + 1;
+        if (before?.reason !== reason)
+            this.speech.log(`[plugins] ${name} could not be opened: ${reason}`);
+        let notice = before?.notice ?? null;
+        if (count >= FAILURES_BEFORE_NOTICE) {
+            notice =
+                gameId === undefined
+                    ? `The plugin ${manifest.id} could not be started, so its games can't be read now. The reason is in Mabel's log on this PC.`
+                    : `The plugin ${manifest.id} could not be started for ${gameId}, so that game can't be read now. The reason is in Mabel's log on this PC.`;
+            this.speech.say?.(notice);
+        }
+        this.failures.set(key, { pluginId: manifest.id, gameId, at: now, count, reason, notice });
+    }
+
+    /* an open that worked ends the run of failures of every file of the plugin for that game, and takes
+     * back the notices they caused. A failure of the other shape (the plugin failed as one file and is
+     * now a file for each game, or the reverse) is about a file that is gone, so it goes too: a game
+     * that still fails says itself again at its next failure. */
+    opened(manifest: PluginManifest, gameId: string | undefined): void {
+        for (const [key, failed] of [...this.failures]) {
+            if (failed.pluginId !== manifest.id) continue;
+            const otherShape = (failed.gameId === undefined) !== (gameId === undefined);
+            if (failed.gameId === gameId || otherShape) {
+                this.failures.delete(key);
+                this.takeBack(failed);
+            }
+        }
+    }
+
+    /* a reload removed plugins: a notice kept for one is about code that is gone, and so is what is
+     * remembered of its failures */
+    kept(pluginIds: { has(id: string): boolean }): void {
+        for (const [key, failed] of [...this.failures])
+            if (!pluginIds.has(failed.pluginId)) {
+                this.failures.delete(key);
+                this.takeBack(failed);
+            }
+    }
+
+    private takeBack(failed: Failure): void {
+        if (failed.notice === null) return;
+        this.speech.say?.(null, failed.notice);
+        failed.notice = null;
+    }
+}

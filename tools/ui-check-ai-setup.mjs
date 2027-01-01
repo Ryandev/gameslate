@@ -95,6 +95,20 @@ function measure(minPx) {
 const STEPS = '.ai-section .ai-step';
 const openSteps = page => page.locator(`${STEPS}.is-open h3`).allInnerTexts();
 const finishedSteps = page => page.locator(`${STEPS}.is-done .ai-step-value`).allInnerTexts();
+
+/** What `read` gives once it says `want`, or what it last gave when the page never got there in
+ * STEP_MS. The page settles its steps a render after the models arrive (useSteps closes the key's step
+ * in an effect), so a read taken the moment a button shows can be one render early: wait for what the
+ * page shows, never for a time. */
+async function showing(page, read, want) {
+    const end = Date.now() + STEP_MS;
+    let got = await read();
+    while (JSON.stringify(got) !== JSON.stringify(want) && Date.now() < end) {
+        await page.waitForTimeout(100);
+        got = await read();
+    }
+    return got;
+}
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 
 /**
@@ -168,8 +182,10 @@ async function walk(page, gemini, { say, stage }) {
     /* the key typed: checked by itself (SETTINGS-842, 835, 836) */
     await halfTyped(page, gemini, { say, stage });
     await page.getByText('Show all models').waitFor({ timeout: STEP_MS });
-    same('finished with a key', await finishedSteps(page), ['Google Gemini', 'Key works']);
-    same('open with a key', await openSteps(page), ['Model', 'Most it may use in a day']);
+    const withKey = ['Google Gemini', 'Key works'];
+    same('finished with a key', await showing(page, () => finishedSteps(page), withKey), withKey);
+    const openWithKey = ['Model', 'Most it may use in a day'];
+    same('open with a key', await showing(page, () => openSteps(page), openWithKey), openWithKey);
     say(await button(page, 'Start chatting').isDisabled(), 'Start chatting is lit with no limit');
     same('spent on checking the key', asked, []);
     say(!(await page.content()).includes(KEY), 'the key is in the page');
@@ -184,12 +200,8 @@ async function walk(page, gemini, { say, stage }) {
     await rows.first().click();
 
     await page.locator('.choice-row', { hasText: 'About 50 questions' }).click();
-    same('finished', await finishedSteps(page), [
-        'Google Gemini',
-        'Key works',
-        'Gemini 3.8 Flash',
-        'About 50 questions',
-    ]);
+    const allDone = ['Google Gemini', 'Key works', 'Gemini 3.8 Flash', 'About 50 questions'];
+    same('finished', await showing(page, () => finishedSteps(page), allDone), allDone);
     say(await button(page, 'Start chatting').isEnabled(), 'Start chatting stays dim when finished');
     await stage('4-all-done');
     await enterStays(page, say);

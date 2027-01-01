@@ -104,7 +104,7 @@ Playing
    disc, and play. Your phone follows the game.
    For Ship of Harkinian or 2 Ship 2 Harkinian, start the game as you always do. The first time,
    Mabel asks whether it may read it: press Allow. Its maps are drawn from your own files: open
-   Settings (the cog), Games, the game, then "Review files" and "Allow and build". All of them took
+   Settings (the cog), Supported games, the game, then "Review files" and "Allow and build". All of them took
    11 to 18 minutes on a Windows 11 laptop with the game closed, and much longer with it running.
    Enemies have health bars there too, but one going down hasn't been watched on Windows yet. Mods
    aren't checked: a modded game may show wrong things.
@@ -116,7 +116,7 @@ Playing
 
 Updates
 -------
-- Updates are off until you turn them on: Settings, Updates. With them on, Mabel checks
+- Updates are on unless you turn them off: Settings, Updates. While they are on, Mabel checks
   Mabel's own releases on GitHub once a day and installs a new build only when its
   signature checks out, never while a game is being read (or at once, when you tap Install
   now). Each check tells GitHub this laptop's internet address. A plugin update that asks to

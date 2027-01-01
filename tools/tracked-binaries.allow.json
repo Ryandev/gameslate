@@ -28,6 +28,18 @@
     {
       "path": "^tools/fixtures/zelda-demo/2ship2harkinian/maps/woodfall_temple-demo-7\\.png$",
       "why": "the demo's made-up Render picture for Woodfall Temple's last floor: a 64 x 64 checkerboard with a stripe, drawn from numbers by tools/make-demo-render.mjs, holding no game material; tests/demo-render-picture.test.ts holds its exact bytes (MAP-571)"
+    },
+    {
+      "path": "^tools/site/assets/(both\\.(jpg|mp4)|game\\.jpg|map\\.jpg)$",
+      "why": "the front page's opening: our own recording of our demo playing Freedoom (BSD), whose licence and credits the site serves (DEMO-10)"
+    },
+    {
+      "path": "^docs/pictures/devices\\.png$",
+      "why": "the README's picture: the site's own drawn screens showing Freedoom (BSD), a free game, and Mabel's own pages of it (README-03)"
+    },
+    {
+      "path": "^docs/pictures/download-windows\\.png$",
+      "why": "the red button on a release's page, drawn by us: the words 'Download for Windows' and Windows' logo, used to say what it is for (RELPAGE-15)"
     }
   ]
 }

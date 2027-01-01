@@ -305,11 +305,40 @@ describe('a device connecting', () => {
 });
 
 describe('where the page shows it', () => {
-    it('FIRSTRUN-01: the empty page the install opens holds the card, beside its steps', async () => {
+    it('FIRSTRUN-01: the empty page the install opens holds the small button, even before a device is paired, and it opens the whole card with what the press does said first', async () => {
         stubPc({ network: OFF, calls: [] });
-        const r = render(<NoGameSteps lastPlayed={null} pairing={PC} away={1} />);
+        const r = render(<NoGameSteps pairing={PC} away={1} />);
         await settle();
+        const small = r.container.querySelector('.no-game-steps .connect-small');
+        expect(small?.textContent).toBe(CONNECT_LABEL);
+        expect(r.container.querySelector('.connect-card')).toBeNull();
+        expect(said(r)).not.toContain(CONNECT_BEFORE);
+        r.click(r.button(CONNECT_LABEL));
         expect(r.container.querySelector('.no-game-steps .connect-card')).not.toBeNull();
+        expect(said(r)).toContain(CONNECT_BEFORE);
+        /* the press is still the yes: nothing was turned on by opening the card */
+        expect(r.container.querySelector('.share-qr')).toBeNull();
+    });
+
+    it('FIRSTRUN-01: the card the small button opens has the focus on its title, so a keyboard or a screen reader goes on from there', async () => {
+        const pc: Pc = { network: OFF, calls: [], unreadable: true };
+        stubPc(pc);
+        const r = render(<NoGameSteps pairing={PC} away={1} />, { attached: true });
+        await settle();
+        r.button(CONNECT_LABEL)?.focus();
+        r.click(r.button(CONNECT_LABEL));
+        await settle();
+        const title = r.container.querySelector('.connect-card h2');
+        expect(title?.textContent).toBe(CONNECT_LABEL);
+        expect(document.activeElement).toBe(title);
+        /* once: the card drawn anew when the PC answers later leaves the player where they went */
+        pc.unreadable = false;
+        r.click(r.button('Try again'));
+        const elsewhere = r.button('Is my game supported?');
+        elsewhere?.focus();
+        await settle();
+        expect(r.container.querySelector('.connect-actions')).not.toBeNull();
+        expect(document.activeElement).toBe(elsewhere);
     });
 
     const shellOf = (
@@ -337,7 +366,6 @@ describe('where the page shows it', () => {
             <ShellWithAsk
                 m={m}
                 stream={stream}
-                lastPlayed={null}
                 mayChange
                 pairing={pairing}
                 hold={false}
@@ -582,7 +610,7 @@ describe('the card’s other looks', () => {
             devices: [{ id: 'd', main: true, name: 'Phone', lastSeen: 1, connected: false }],
         };
         stubPc({ network: OFF, calls: [] });
-        const quiet = render(<NoGameSteps lastPlayed={null} pairing={paired} away={0} />);
+        const quiet = render(<NoGameSteps pairing={paired} away={0} />);
         await settle();
         expect(quiet.container.querySelector('.connect-small')).not.toBeNull();
         quiet.unmount();
@@ -594,7 +622,7 @@ describe('the card’s other looks', () => {
         });
         const told = render(
             <CardAskProvider>
-                <NoGameSteps lastPlayed={null} pairing={paired} away={0} />
+                <NoGameSteps pairing={paired} away={0} />
             </CardAskProvider>,
         );
         await settle();
@@ -671,7 +699,6 @@ describe('the ask is spent (FIRSTRUN-04)', () => {
                 } as unknown as AppModel
             }
             stream={stream}
-            lastPlayed={null}
             mayChange
             pairing={PC}
             hold={false}

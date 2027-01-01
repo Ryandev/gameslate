@@ -23,6 +23,8 @@ export interface QuietDeps {
     markers: Markers;
     isLive(marker: Marker): boolean;
     log(line: string): void;
+    /** throws when the process that started us has gone */
+    guardParent?(): void;
 }
 export interface QuietOptions {
     maxLoad: number;
@@ -61,6 +63,11 @@ export function waitForQuiet(
     options: { maxLoad: number; timeoutMs: number },
     deps: QuietDeps,
 ): Promise<void>;
+export function parentGuard(
+    parentPid: number,
+    currentPpid?: () => number,
+    exists?: (pid: number) => boolean,
+): () => void;
 export function heldAbove(
     env: Record<string, string | undefined>,
     markers: Markers,

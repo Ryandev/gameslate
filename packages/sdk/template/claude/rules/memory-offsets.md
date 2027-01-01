@@ -18,7 +18,8 @@ attach** (fail loud). Never "try the nearest offsets".
 
 - A native PC game is pinned by its **ELF/PE build id**.
 - An emulated game is pinned by its image's **header id and its sha1**, both taken from
-  `mabel drive sha1 <image>`, which prints them as the core reads them. The game's README
+  `mabel drive sha1 <image>` or `mabel drive disc-check <disc>` (its "one to pin", not the sums
+  to look up), which print them as the core reads them. The game's README
   names the full sha1 on a line saying where it came from, with the date
   (`plugin/pin-provenance.test.ts` checks the line). What the id is and what the sha1 covers
   differ per console (the table).
@@ -167,7 +168,7 @@ stands in for each step above on that console.
 |---|---|---|---|---|---|---|---|
 | N64 | the ROM header's code and version (`CZLE.2`) | the whole ROM, big-endian (`.z64`) bytes; must match the movie's | the decomp's ROM md5 with the player's; MIPS o32 | BizHawk or RetroArch, on the movie's ROM | `drive attract` (BizHawk or RetroArch) | N64 GameShark, Action Replay | the TASVideos id and frame numbers |
 | PS1 | `<SERIAL>.<boot EXE crc32>` (`SLUS-01040.130240e8`) | the disc image's data track | the build's boot EXE with the disc's; MIPS little-endian (`mipsel`) | BizHawk, on a BIOS dumped from the maintainer's own console, where TASVideos has a movie for the build | `drive attract` (RetroArch, pcsx_rearmed's HLE BIOS), where there's no movie | PS1 GameShark | a replay: the TASVideos id and frame numbers; an attract run: its snapshot folders |
-| Super Nintendo (draft) | `SNES-<title>.<checksum>.v<version>`, from the cartridge's own header (`SNES-THE-LEGEND-OF-ZELDA.AF0D.v0`) | the whole cartridge, a copier's 512 bytes left out | a disassembly's addresses, for the same cartridge's sha1; there is nothing to compile a probe from | none run yet | not used yet | SNES Game Genie, Action Replay | the recipe file and its snapshot folders |
+| Super Nintendo | `SNES-<title>.<checksum>.v<version>`, from the cartridge's own header (`SNES-THE-LEGEND-OF-ZELDA.AF0D.v0`) | the whole cartridge, a copier's 512 bytes left out | a disassembly's addresses, for the same cartridge's sha1; there is nothing to compile a probe from | none run yet | not used yet | SNES Game Genie, Action Replay | the recipe file and its snapshot folders |
 
 ### N64
 
@@ -330,10 +331,13 @@ PE image (`packages/sources/src/platforms/xbox360/`), read in Xenia Canary under
 
 ### Super Nintendo
 
-*Draft (2026-12-29), waiting on the maintainer.*
+**Decided (the maintainer, 2026-12-31):** "rule sounds fine", to: a value counts as proven once Mabel's
+reading matches the game's own screen at three moments, at least one of them a change the game made
+itself, and a save edited by hand never counts as proof.
 
 Guest addresses are work RAM's, `0x7E0000` to `0x7FFFFF`, little-endian
-(`packages/sources/src/platforms/snes/`), read in Snes9x.
+(`packages/sources/src/platforms/snes/`), read in Snes9x. A cartridge with an SA-1 chip (Super
+Mario RPG) has two areas more: the chip's 2 KB from `0x003000`, and the cartridge's RAM from `0x400000`.
 
 - **The id** is the cartridge header's title, checksum and version byte. The checksum is only 16 bits,
   so the sha1 of the whole cartridge is pinned beside it, a copier's header left out.

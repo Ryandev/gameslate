@@ -7,7 +7,8 @@
  * matched two zips in a folder, compared two empty strings, "passed", and wrote an empty sha256.
  *
  * Several pins go in one call as `<id>@<version>` words, so a shell loop over "id version"
- * pairs isn't needed: on 2026-12-16 such a loop under zsh passed a pair as one word.
+ * pairs isn't needed: on 2026-12-16 such a loop under zsh passed a pair as one word. They go in any
+ * order, a plugin's first pin included, and one bad release stops them all (RELPLUG-11).
  *
  *   node tools/pin-plugin.mjs <id> <version>          e.g. node tools/pin-plugin.mjs n64 0.158.1
  *   node tools/pin-plugin.mjs <id>@<version>...       e.g. node tools/pin-plugin.mjs n64@0.158.1 ps1@0.4.2
@@ -18,7 +19,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { writeIndex } from './known-plugins-index.mjs';
+import { INDEX_FILE, indexText } from './known-plugins-index.mjs';
 import { pluginNameOf } from './plugin-repo-names.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -120,77 +121,83 @@ export function requireLicence(entryNames, { id, version }) {
         );
 }
 
-function pinOne({ id, version }) {
-    const lock = JSON.parse(fs.readFileSync(LOCK, 'utf8'));
-    const entry = lockEntry(lock, id);
-    const names = execFileSync(
-        'gh',
-        [
-            'release',
-            'view',
-            `v${version}`,
-            '--repo',
-            entry.repo,
-            '--json',
-            'assets',
-            '-q',
-            '.assets[].name',
-        ],
-        {
+/**
+ * What pinning these releases writes: the lock, each one's manifest copy by id, and the index of
+ * known plugins (RELPLUG-11). The index is made once, from every new copy at once, so the order of
+ * the pins doesn't matter: a plugin pinned for the first time has no copy until it is pinned.
+ * `copyOf(id)` is the text of the copy a plugin has today, or undefined.
+ */
+export function pinnedFiles(lock, releases, copyOf) {
+    let next = lock;
+    const copies = {};
+    for (const release of releases) {
+        next = pinnedLock(next, release);
+        requireLicence(release.entryNames, release);
+        copies[release.id] = manifestCopy(release.manifestText, release);
+    }
+    const index = indexText(next, id => {
+        const text = copies[id] ?? copyOf(id);
+        if (text === undefined)
+            throw new Error(`"${id}" was never pinned, so it has no manifest copy: name it too`);
+        return JSON.parse(text);
+    });
+    return { lock: next, copies, index };
+}
+
+/* The release's zip and .sha256 as GitHub has them, and what the zip holds. */
+function downloadRelease(repo, { id, version }) {
+    const release = args =>
+        execFileSync('gh', ['release', ...args], {
             encoding: 'utf8',
-        },
-    )
+            stdio: ['ignore', 'pipe', 'inherit'],
+        });
+    const assets = ['view', `v${version}`, '--repo', repo, '--json', 'assets'];
+    const names = release([...assets, '-q', '.assets[].name'])
         .split('\n')
         .filter(Boolean);
     const zip = releaseZip(names, id, version);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pin-plugin-'));
     try {
-        for (const pattern of [zip, `${zip}.sha256`]) {
-            execFileSync(
-                'gh',
-                [
-                    'release',
-                    'download',
-                    `v${version}`,
-                    '--repo',
-                    entry.repo,
-                    '--pattern',
-                    pattern,
-                    '--dir',
-                    dir,
-                ],
-                {
-                    stdio: 'ignore',
-                },
-            );
-        }
-        const next = pinnedLock(lock, {
+        for (const pattern of [zip, `${zip}.sha256`])
+            release([
+                ...['download', `v${version}`, '--repo', repo],
+                ...['--pattern', pattern, '--dir', dir],
+            ]);
+        const file = path.join(dir, zip);
+        const unzip = args => execFileSync('unzip', args, { encoding: 'utf8' });
+        return {
             id,
             version,
-            zipBytes: fs.readFileSync(path.join(dir, zip)),
-            shaFileText: fs.readFileSync(path.join(dir, `${zip}.sha256`), 'utf8'),
-        });
-        const entries = execFileSync('unzip', ['-Z1', path.join(dir, zip)], { encoding: 'utf8' });
-        requireLicence(entries.split('\n'), { id, version });
-        const copy = manifestCopy(
-            execFileSync('unzip', ['-p', path.join(dir, zip), `${id}/manifest.json`], {
-                encoding: 'utf8',
-            }),
-            { id, version },
-        );
-        fs.writeFileSync(LOCK, `${JSON.stringify(next, null, 2)}\n`);
-        fs.writeFileSync(path.join(MANIFEST_COPIES, `${id}.json`), copy);
-        writeIndex();
-        const pinned = next.plugins.find(p => p.id === id);
-        console.log(`pinned ${id} ${version} ${pinned?.sha256}`);
+            zipBytes: fs.readFileSync(file),
+            shaFileText: fs.readFileSync(`${file}.sha256`, 'utf8'),
+            entryNames: unzip(['-Z1', file]).split('\n'),
+            manifestText: unzip(['-p', file, `${id}/manifest.json`]),
+        };
     } finally {
         fs.rmSync(dir, { recursive: true, force: true });
     }
 }
 
-function main(argv) {
-    /* every pin is parsed before any is written, so a typo in the last stops them all */
-    for (const pin of parsePins(argv)) pinOne(pin);
+const ON_DISK = {
+    download: downloadRelease,
+    read: file => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : undefined),
+    write: (file, text) => fs.writeFileSync(file, text),
+};
+
+/** Pins what `argv` names. Every release is downloaded and checked before the first file is written. */
+export function pinAll(argv, { download, read, write } = ON_DISK) {
+    const pins = parsePins(argv);
+    const lock = JSON.parse(read(LOCK));
+    const copyFile = id => path.join(MANIFEST_COPIES, `${id}.json`);
+    const releases = pins.map(pin => download(lockEntry(lock, pin.id).repo, pin));
+    const files = pinnedFiles(lock, releases, id => read(copyFile(id)));
+    write(LOCK, `${JSON.stringify(files.lock, null, 2)}\n`);
+    for (const [id, copy] of Object.entries(files.copies)) write(copyFile(id), copy);
+    write(INDEX_FILE, files.index);
+    return pins.map(
+        ({ id, version }) => `pinned ${id} ${version} ${lockEntry(files.lock, id).sha256}`,
+    );
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv.slice(2));
+if (process.argv[1] === fileURLToPath(import.meta.url))
+    console.log(pinAll(process.argv.slice(2)).join('\n'));

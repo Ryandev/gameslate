@@ -2,6 +2,7 @@ import { Bytes, type GameState, type ProblemRecord } from '@mabelguide/sdk';
 import { loadQuickJs, PluginSandbox, SANDBOX_LIMITS } from '@mabelguide/sdk/host';
 import type { GameMemory } from '@mabelguide/sdk/plugin';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { FakeOpener, settle } from '../testing/fake-opener.js';
 import type * as Sources from '@mabelguide/sources';
 import type { IpcMessage } from '../config/boundaries.js';
 import type { PinnedSource } from '../config/build-pins.js';
@@ -32,6 +33,7 @@ vi.mock('@mabelguide/sources', async importOriginal => {
         listPids: () => [40],
         parentPid: () => null,
         isRunning: () => table.running,
+        stat: () => ({ ppid: 1, startTime: '1' }),
         exePath: () => '/games/game',
         ownerUid: () => process.getuid?.() ?? 0,
         commandLine: () => ['game'],
@@ -70,6 +72,7 @@ vi.mock('./process-match.js', async importOriginal => ({
 
 const SOURCE: PinnedSource = {
     gameId: 'g',
+    pluginId: 'p',
     stateSchemaVersion: 2,
     capabilities: [],
     supportedBuildIds: new Map([['abc', { region: 'any' }]]),
@@ -104,12 +107,13 @@ function wrapped(plugin: PinnedSource, problems = new WrapperProblems()) {
             providers: new Map(),
             hashes: new ImageHashes({ file: null, log: () => {} }),
             problems,
+            opener: new FakeOpener(),
             gate: { refused: () => false, titleOf: id => id },
         },
         link as never,
     );
-    const ticks = (n: number) => {
-        for (let i = 0; i < n; i++) game.tick(40);
+    const ticks = async (n: number) => {
+        for (let i = 0; i < n; i++) await game.tick(40);
     };
     /* the messages since the last call */
     const said = () => sent.splice(0).map(m => m.type);
@@ -174,75 +178,76 @@ async function realSandbox() {
     const { ticks, said } = wrapped(
         {
             ...source,
+            pluginId: 'p',
             createSession: memory => source.createSession(stalls(memory)),
             pins: new Map(),
         },
         problems,
     );
-    const pollOnce = (how: 'stall' | 'late') => {
+    const pollOnce = async (how: 'stall' | 'late') => {
         control.now = how;
-        ticks(1);
+        await ticks(1);
         control.now = 'ok';
     };
     return { control, lines, ticks, said, pollOnce, sandbox };
 }
 
 describe('the launch wrapper, its plugin switched off', () => {
-    it('REPORTS-53: opens a new session at once when a restart is allowed, on the program it holds', () => {
+    it('REPORTS-53: opens a new session at once when a restart is allowed, on the program it holds', async () => {
         const off = switchedOffSource(SOURCE, STATE);
         const { ticks, said } = wrapped(off.plugin);
-        ticks(2);
+        await ticks(2);
         expect(said()).toEqual(['bridge:reading', 'bridge:state']);
         off.switchOff(0);
-        ticks(1);
+        await ticks(1);
         expect(said()).toEqual(['bridge:state']);
         expect(off.counts).toEqual({ opened: 2, closed: 1, polled: 2 });
         expect(table).toMatchObject({ opened: 1, closed: 0 });
     });
 
-    it('REPORTS-54: with its restarts used up it sends, opens and polls nothing until one is allowed, then reads again', () => {
+    it('REPORTS-54: with its restarts used up it sends, opens and polls nothing until one is allowed, then reads again', async () => {
         const off = switchedOffSource(SOURCE, STATE);
         const { ticks, said } = wrapped(off.plugin);
-        ticks(2);
+        await ticks(2);
         said();
         off.switchOff(60_000);
-        ticks(50);
+        await ticks(50);
         expect(said()).toEqual([]);
         expect(off.counts).toEqual({ opened: 1, closed: 0, polled: 1 });
         off.allow();
-        ticks(1);
+        await ticks(1);
         expect(said()).toEqual(['bridge:state']);
     });
 
-    it('REPORTS-54: a game that exits while its plugin waits is said to have stopped, and its memory closed', () => {
+    it('REPORTS-54: a game that exits while its plugin waits is said to have stopped, and its memory closed', async () => {
         const off = switchedOffSource(SOURCE, STATE);
         const { ticks, said } = wrapped(off.plugin);
-        ticks(2);
+        await ticks(2);
         said();
         off.switchOff(60_000);
         table.running = false;
-        ticks(1);
+        await ticks(1);
         expect(said()).toEqual(['bridge:stopped']);
         expect(table.closed).toBe(1);
     });
 
-    it('REPORTS-54: a plugin switched off as it started is not opened again at every tick', () => {
+    it('REPORTS-54: a plugin switched off as it started is not opened again at every tick', async () => {
         const waiting = { ...SOURCE, switchedOff: () => ({ retryInMs: 1 }) };
         const { ticks, said } = wrapped(waiting);
-        ticks(10);
+        await ticks(10);
         expect(table.opened).toBe(0);
         expect(said()).toEqual([]);
     });
 
-    it('REPORTS-53: an ordinary failed read keeps its session', () => {
+    it('REPORTS-53: an ordinary failed read keeps its session', async () => {
         const off = switchedOffSource(SOURCE, STATE);
         const { ticks, said } = wrapped(off.plugin);
-        ticks(2);
+        await ticks(2);
         said();
         off.failReads(true);
-        ticks(5);
+        await ticks(5);
         off.failReads(false);
-        ticks(1);
+        await ticks(1);
         expect(said()).toEqual(['bridge:state']);
         expect(off.counts).toMatchObject({ opened: 1, closed: 0 });
     });
@@ -253,21 +258,21 @@ describe('the launch wrapper, its plugin switched off', () => {
         'REPORTS-53, 54: with the real sandbox, a poll that ends in %s puts the line up and the reading comes back, at once and then after the wait',
         async how => {
             const { control, lines, ticks, said, pollOnce, sandbox } = await realSandbox();
-            ticks(2);
+            await ticks(2);
             expect(said()).toEqual(['bridge:reading', 'bridge:state']);
-            pollOnce(how);
+            await pollOnce(how);
             expect(said()).toEqual(['bridge:problem', 'bridge:reading-stopped']);
-            ticks(1);
+            await ticks(1);
             expect(said()).toEqual(['bridge:state']);
-            pollOnce(how);
+            await pollOnce(how);
             /* the same problem is not sent twice; the line is */
             expect(said()).toEqual(['bridge:reading-stopped']);
             const logged = lines.length;
-            ticks(50);
+            await ticks(50);
             expect(said()).toEqual([]);
             expect(lines).toHaveLength(logged);
             control.ms += 30_000;
-            ticks(1);
+            await ticks(1);
             expect(said()).toEqual(['bridge:state']);
             sandbox.dispose();
         },
@@ -286,6 +291,7 @@ function directOn(plugin: PinnedSource): DirectAttach {
         },
         [plugin],
         {
+            opener: new FakeOpener(),
             titleOf: id => id,
             log: () => {},
             hashes: new ImageHashes({ file: null, log: () => {} }),
@@ -308,17 +314,22 @@ describe('the direct attach, its plugin switched off', () => {
         expect(table.opened).toBe(0);
     });
 
-    it("REPORTS-53, 54: fills the wrapper's state again once a restart is allowed", () => {
+    it("REPORTS-53, 54: fills the wrapper's state again once a restart is allowed", async () => {
         const off = switchedOffSource({ ...SOURCE, wrapperMayOmit: {} }, STATE);
         const direct = directOn(off.plugin);
         const { npcs: _npcs, ...omitted } = STATE;
-        const filled = () => direct.enrich('g', omitted).npcs !== undefined;
-        expect(filled()).toBe(true);
+        /* the first state starts the attach (the plugin is opened first), the next is filled */
+        const filled = async () => {
+            direct.enrich('g', omitted);
+            await settle();
+            return direct.enrich('g', omitted).npcs !== undefined;
+        };
+        expect(await filled()).toBe(true);
         off.switchOff(60_000);
-        expect([filled(), filled()]).toEqual([false, false]);
+        expect([await filled(), await filled()]).toEqual([false, false]);
         expect(off.counts).toMatchObject({ opened: 1, polled: 1 });
         off.allow();
-        expect(filled()).toBe(true);
+        expect(await filled()).toBe(true);
         expect(table).toMatchObject({ opened: 1, closed: 0 });
     });
 });

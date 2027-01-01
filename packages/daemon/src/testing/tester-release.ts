@@ -21,7 +21,12 @@ export function newKey(): TestKey {
     return { publicKey: Buffer.from(x, 'base64url').toString('base64'), privateKey };
 }
 
-const LABELS = { statement: 'mabel-release-key-v1', manifest: 'mabel-update-manifest-v1' };
+const LABELS = {
+    statement: 'mabel-release-key-v1',
+    manifest: 'mabel-update-manifest-v1',
+    linuxManifest: 'mabel-linux-manifest-v1',
+    pluginList: 'mabel-plugin-list-v1',
+};
 
 /** `key`'s signature file for `bytes` as `kind`. */
 export function signed(kind: keyof typeof LABELS, bytes: Buffer, key: TestKey): Buffer {

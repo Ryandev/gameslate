@@ -20,6 +20,7 @@ describe('parseHeadlessRecipe', () => {
         ['Cross', { kind: 'press', button: 'Cross', key: 'x', holdMs: DEFAULT_HOLD_MS }],
         ['Cross 0.5s', { kind: 'press', button: 'Cross', key: 'x', holdMs: 500 }],
         ['PS Button 80ms', { kind: 'press', button: 'PS Button', key: 'BackSpace', holdMs: 80 }],
+        ['wait until in_stage 90s', { kind: 'until', phase: 'in_stage', ms: 90_000 }],
         ['shot title-screen', { kind: 'shot', label: 'title-screen' }],
     ])('reads "%s"', (text, step) => {
         expect(parse(text)).toEqual([{ ...step, where: 'r.steps:1' }]);
@@ -43,6 +44,9 @@ describe('parseHeadlessRecipe', () => {
         ['wait 0.0001s', /isn't a wait/],
         ['wait 1.5ms', /isn't a wait/],
         ['wait 1s 2s', /isn't a wait/],
+        ['wait until in_stage', /isn't a wait/],
+        ['wait until playing 9s', /isn't a wait.*in_stage/],
+        ['wait until in_stage 0s', /isn't a wait/],
         ['Start', null],
         ['A', /r.steps:1: "A" isn't a step .*isn't a button of rpcs3/],
         ['Cross 10', /isn't a step/],
@@ -97,7 +101,17 @@ function fakeRun() {
         now: () => clock,
         log: line => calls.push(`log ${line}`),
     };
-    return { actions, calls };
+    /* the reader says each of these once the clock is past its time; `said` counts from when it is asked */
+    const readerSays = (told: ReadonlyArray<readonly [number, string]>) => {
+        actions.phases = () => {
+            const from = clock - 1_000_000;
+            return () =>
+                told
+                    .filter(([ms]) => ms > from && ms <= clock - 1_000_000)
+                    .map(([, phase]) => phase);
+        };
+    };
+    return { actions, calls, readerSays };
 }
 
 describe('runHeadlessRecipe', () => {
@@ -116,6 +130,57 @@ describe('runHeadlessRecipe', () => {
             '50700 shot /run/06-next.png',
             'log +50.7s done',
         ]);
+    });
+
+    it('waits until the reader says the phase, then goes straight on', async () => {
+        const { actions, calls, readerSays } = fakeRun();
+        readerSays([
+            [500, 'in_stage'],
+            [3000, 'title'],
+            [20_000, 'in_stage'],
+        ]);
+        await runHeadlessRecipe(
+            parse('wait 1s\nwait until in_stage 90s\nCross 200ms'),
+            '/run',
+            actions,
+        );
+        /* the one from before the step began doesn't count */
+        expect(calls).toEqual([
+            'log +1.0s wait until in_stage',
+            'log +20.0s press Cross (200 ms)',
+            '20000 press x 200',
+            'log +20.2s done',
+        ]);
+    });
+
+    it('waits on while the phase is over again by the time it looks', async () => {
+        const { actions, calls, readerSays } = fakeRun();
+        readerSays([
+            [10, 'in_stage'],
+            [20, 'loading'],
+            [2000, 'in_stage'],
+        ]);
+        await runHeadlessRecipe(parse('wait until in_stage 5s'), '/run', actions);
+        expect(calls.at(-1)).toBe('log +2.0s done');
+    });
+
+    it('stops the run when the reader never says it in time, pressing nothing more', async () => {
+        const { actions, calls, readerSays } = fakeRun();
+        readerSays([[6000, 'in_stage']]);
+        const steps = parse('wait until in_stage 5s\nCross');
+        await expect(runHeadlessRecipe(steps, '/run', actions)).rejects.toThrow(
+            /r.steps:1: the reader didn't say in_stage within 5 s/,
+        );
+        expect(calls.some(c => c.includes('press'))).toBe(false);
+    });
+
+    it('presses nothing at all when a later step needs a reader and there is none', async () => {
+        const { actions, calls } = fakeRun();
+        const steps = parse('Cross\nwait until in_stage 5s');
+        await expect(runHeadlessRecipe(steps, '/run', actions)).rejects.toThrow(
+            /r.steps:2: .*no reader's log/,
+        );
+        expect(calls).toEqual([]);
     });
 
     it('stops at the first step that fails', async () => {

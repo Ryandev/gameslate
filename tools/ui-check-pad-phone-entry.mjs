@@ -2,7 +2,7 @@
  * The pad check's page: the real PadPanel (docs/specs/pad-ref.md, PADREF-48) bundled for a browser
  * with a Castlevania-LIKE fixture (made-up names): jump, a second jump with a relic, a super jump
  * (a motion, a press, MP), swimming (three relics), a shield, changing back (pressed again), and
- * two forms as sets. One relic is hidden, so one chip is "?". Split from ui-check-pad-phone.mjs so
+ * two forms as sets. One relic is hidden, so one chip is "?", and one is "not found yet". Split from ui-check-pad-phone.mjs so
  * a test can build it without a browser.
  */
 import path from 'node:path';
@@ -69,11 +69,18 @@ const entries = [
 
 window.mountPad = (node) =>
     createRoot(node).render(
-        <PadPanel pad="ps" entries={entries} view={() => 'shown'} needName={id => (id === 'wolf' ? null : NAMES[id] ?? null)} />,
+        <PadPanel pad="ps" entries={entries} view={() => 'shown'} needName={id => (id === 'wolf' ? null : NAMES[id] ?? null)} needMissing={id => id === 'symbol'} />,
     );
 
 /* each pad with one button used, so all its others are the ones nothing uses (PADREF-98) */
 window.PAD_IDS = Object.keys(PADS);
+/* a pad with every button in use, so every line it has is drawn (PADREF-04) */
+window.mountAll = (node, pad) => {
+    const rows = PADS[pad].buttons.map(b => row(b.name, [b.id]));
+    createRoot(node).render(
+        <PadPanel pad={pad} entries={[ReferenceEntrySchema.parse({ id: 'all', title: 'All', pad, rows })]} view={() => 'shown'} needName={() => null} />,
+    );
+};
 window.mountUnused = (node, pad) => {
     const rows = [row('Go', [PADS[pad].buttons[0].id])];
     createRoot(node).render(

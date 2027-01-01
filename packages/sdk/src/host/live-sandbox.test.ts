@@ -745,3 +745,85 @@ function guestScan(sigJson: string): string {
         ),
     );
 }
+
+/* REPORTS-57: a call's budget by what it did, on a clock the test holds. `take(ms)` arms it: the
+ * budget starts at the next reading, and every reading after that is `ms` later, so the call
+ * "took" `ms` however many times the sandbox looks at the clock. */
+function heldClock() {
+    let taken: number | null = null;
+    let first = true;
+    return {
+        now: (): number => {
+            if (taken === null) return 0;
+            if (first) {
+                first = false;
+                return 0;
+            }
+            return taken;
+        },
+        take: (ms: number): void => {
+            taken = ms;
+            first = true;
+        },
+    };
+}
+
+describe("the time budget of a plugin's describe (REPORTS-57)", () => {
+    const load = (code: string, now: () => number) => {
+        const lines: string[] = [];
+        const problems: string[] = [];
+        const sandbox = new PluginSandbox(quickJs, code, 'demo', {
+            log: l => lines.push(l),
+            now,
+            onProblem: p => problems.push(p.kind),
+        });
+        return { sandbox, lines, problems };
+    };
+
+    it('REPORTS-57: loads a plugin whose describe takes 1 s, which stays on', () => {
+        const clock = heldClock();
+        const { sandbox, lines, problems } = load(guest(stateWith('"ok"')), clock.now);
+        clock.take(1000);
+        const [source] = sandbox.module(sandbox.describe()).sources;
+        expect(source).toBeDefined();
+        expect(problems).toEqual([]);
+        expect(lines.join('\n')).not.toMatch(/off until restart/);
+        expect(source?.switchedOff?.()).toBeNull();
+    });
+
+    it('REPORTS-57: stops a describe at the load budget, with the reason it always had', () => {
+        let clock = 0;
+        const { sandbox, lines } = load(
+            `globalThis.__gs = { describe: () => { for (;;) {} } };`,
+            () => ++clock,
+        );
+        const started = clock;
+        expect(() => sandbox.describe()).toThrow(/^demo: describe: interrupted$/);
+        /* stopped once its clock passed the load's budget: not before, and not by the overrun check */
+        expect(clock - started).toBeGreaterThan(SANDBOX_LIMITS.loadMs);
+        expect(clock - started).toBeLessThan(SANDBOX_LIMITS.loadMs + 10);
+        expect(lines.join('\n')).toMatch(/off until restart: .*interrupted/i);
+    });
+
+    it('REPORTS-57: a describe that returns after twice the load budget switches the plugin off', () => {
+        const clock = heldClock();
+        const { sandbox, lines } = load(guest(stateWith('"ok"')), clock.now);
+        clock.take(2 * SANDBOX_LIMITS.loadMs + 1);
+        sandbox.describe();
+        expect(lines.join('\n')).toMatch(
+            /off until restart: describe took \d+ ms \(budget 3000 ms\)/,
+        );
+    });
+
+    it('REPORTS-57: a live poll of 600 ms still switches the plugin off', () => {
+        const clock = heldClock();
+        const { sandbox, lines, problems } = load(guest(stateWith('"ok"')), clock.now);
+        const [source] = sandbox.module(sandbox.describe()).sources;
+        const session = source?.createSession(memory());
+        clock.take(600);
+        session?.poll();
+        expect(problems).toContain('over-time');
+        expect(lines.join('\n')).toMatch(/off until restart/);
+        expect(session?.poll()).toBeNull();
+    });
+});

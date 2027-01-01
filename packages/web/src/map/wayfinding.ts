@@ -10,6 +10,7 @@ import type { PanelId, WaypointAction } from '../settings/appConfig.js';
 import type { LocationMap } from '../chat/nudge.js';
 import { routeWaypoints } from '../chat/nudge.js';
 import { noteLayer } from './map-focus.js';
+import { playerWorld } from './room-units.js';
 import { HELD_PIN_NAME } from '../spoilers/pinSpoilers.js';
 import { routeToast, WAYFIND_WORD, type NextNaming, type PinAt } from './route-words.js';
 import type { ClientWsMessage, CustomMapPin } from '@mabelguide/sdk';
@@ -125,7 +126,7 @@ export function wayfinding(deps: WayfindingDeps) {
             ...inPlace(placeId),
             ...(carried ? { label: lm.label } : {}),
         };
-        const waypoints = routeWaypoints(deps.gameState?.position, target);
+        const waypoints = routeWaypoints(playerWorld(map, deps.gameState?.position), target);
         deps.broadcastTrail(
             wayfindTrail(custom ? lm.label : false, lm.requiresObjective, waypoints),
         );
@@ -138,7 +139,7 @@ export function wayfinding(deps: WayfindingDeps) {
         fromMapCard = false,
         placeId = deps.gameState?.locationId,
     ) => {
-        const from = deps.positionRef.current ?? deps.gameState?.position ?? null;
+        const from = playerWorld(deps.locMap, deps.positionRef.current ?? deps.gameState?.position);
         const mapName =
             action.landmarkId === undefined ? undefined : deps.pinName(action.landmarkId);
         const name = mapName ?? action.targetName;
@@ -168,7 +169,7 @@ export function wayfinding(deps: WayfindingDeps) {
 
     /** One route through several pins, in the order given (the map orders them by walking distance). */
     const plotRouteThrough = (pins: readonly MapLandmark[], label: string) => {
-        const from = deps.positionRef.current ?? deps.gameState?.position ?? null;
+        const from = playerWorld(deps.locMap, deps.positionRef.current ?? deps.gameState?.position);
         deps.broadcastTrail(trailThrough(pins, label, from, deps.locMap));
         if (deps.activePanel !== 'map') revealOnMap(label);
     };

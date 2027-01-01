@@ -199,7 +199,7 @@ describe('the engine pane', () => {
         expect(button()?.disabled).toBe(true);
         /* started, but the frame has not said it has the keyboard */
         expect(host.querySelector('[data-testid=keyboard-hint]')?.textContent).toBe(
-            'Click the game to play with the keyboard: arrows or W A S D to move, Ctrl to fire, Space to open doors, Shift to run.',
+            'Click the game to play with the keyboard: arrows or W A S D to move, Space to fire, E to open doors, Shift to run.',
         );
         unmount();
     });
@@ -321,7 +321,7 @@ describe('the engine pane', () => {
         expect(hint()?.textContent).toMatch(/esc for the game menu/i);
         /* DEMO-31: the keys named plainly */
         expect(hint()?.textContent).toContain(
-            'arrows or W A S D to move, Ctrl to fire, Space to open doors, Shift to run',
+            'arrows or W A S D to move, Space to fire, E to open doors, Shift to run',
         );
         post({
             data: { type: 'mabel-demo:focus', focused: false },

@@ -18,6 +18,51 @@
     font-size: 15px;
     overflow-wrap: anywhere;
 }
+/* Add is off until there is an address, and looks it (SETTINGS-895) */
+.plugin-add .spot-action-btn:disabled {
+    background: none;
+    color: var(--muted);
+    cursor: default;
+    opacity: 0.6;
+}
+.plugin-row-marks {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 12px;
+    max-width: 60%;
+}
+.consent-row .settings-btn {
+    flex: none;
+}
+/* on a phone the tag and the state go under the name: beside it they left the name and its version a
+ * column two letters wide (SETTINGS-893) */
+@media (max-width: 600px) {
+    .plugin-row:has(.plugin-row-marks) {
+        flex-wrap: wrap;
+        row-gap: 4px;
+        position: relative;
+        padding-right: 44px;
+    }
+    .plugin-row:has(.plugin-row-marks) .plugin-row-text {
+        flex: 1 0 100%;
+    }
+    .plugin-row:has(.plugin-row-marks) .settings-chevron {
+        position: absolute;
+        top: 50%;
+        right: 16px;
+        transform: translateY(-50%);
+    }
+    .plugin-row-marks {
+        flex: 0 1 auto;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+        max-width: 100%;
+    }
+    .plugin-row-marks .settings-state {
+        text-align: left;
+    }
+}
 /* amber means "waiting on you" and nothing else (the mark and the word stay) */
 .settings-state.is-waiting,
 .plugin-page-state.is-waiting {

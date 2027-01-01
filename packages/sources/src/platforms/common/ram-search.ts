@@ -61,6 +61,11 @@ const MEMORY_SLICE_BYTES = 4 * 1024 * 1024;
  * a 4 GB heap (Vagrant Story, 2026-12-12). */
 export const MAX_SEARCH_HITS = 256;
 
+/* How a search says a region could not be read (the worker's, and a memory job's through
+ * codeHits): the one failure a game's first seconds cause and a retry cures (WINMEM-18). */
+const CANNOT_READ_PREFIX = 'could not read the emulator memory at 0x';
+const CANNOT_READ = /^could not read the emulator(?:'s)? memory at 0x[0-9a-f]+$/;
+
 /* Runs in the worker (plain JS: an eval'd worker can't load the bundle's modules). Reports every
  * word-aligned address where the needle starts. One unreadable page of a private anonymous region
  * is skipped (unreadableOffsets); any larger unreadable stretch fails the search, as skipping it
@@ -77,7 +82,7 @@ const fd = fs.openSync(memPath, 'r');
 const hits = [];
 const simulated = new Set((unreadablePages || []).map(Number));
 const skipped = new Set();
-const cannotRead = at => new Error('could not read the emulator memory at 0x' + at.toString(16));
+const cannotRead = at => new Error(${JSON.stringify(CANNOT_READ_PREFIX)} + at.toString(16));
 /* the kernel's refusal of a page (EIO), or a short read; any other error is not "unreadable" */
 function readPage(at, off, len) {
     if (simulated.has(at)) return false;
@@ -107,7 +112,14 @@ function unreadableOffsets(r, at, want) {
  * there: what is left of it could hold a second copy, so it isn't skipped. */
 function regionGone(r) {
     if (mapsPath === undefined) return false;
-    return !fs.readFileSync(mapsPath, 'utf8').split('\\n').some(line => {
+    let maps;
+    try {
+        maps = fs.readFileSync(mapsPath, 'utf8');
+    } catch (e) {
+        /* Recovered: no list to ask (the process is gone): nothing says the region was freed, so the search keeps its own failure */
+        return false;
+    }
+    return !maps.split('\\n').some(line => {
         const m = /^([0-9a-f]+)-([0-9a-f]+) r/.exec(line);
         return m && BigInt('0x' + m[1]) < BigInt(r.end) && BigInt('0x' + m[2]) > BigInt(r.start);
     });
@@ -193,11 +205,26 @@ type Search =
     | { state: 'failed'; error: string; finishedAt: number };
 
 /* A search that found nothing (the game hadn't booted) is reused this long before searching again. */
-const RETRY_MS = 5000;
+export const RETRY_MS = 5000;
+
+/* Failed searches in a row, of a region that could not be read, before one is said to the player
+ * (WINMEM-18): each is retried after RETRY_MS, so a game's first seconds (a region freed as it
+ * starts) pass unseen, and one that keeps failing shows after about two retries. */
+export const FAILED_SEARCHES_SAID = 3;
+
+const CANNOT_READ_SAID = "the emulator's memory couldn't be read";
+
+/** The list of mappings beside a process's memory file (`/proc/<pid>/mem`), or none for a memory
+ * that isn't one: a region it no longer lists was freed while the search ran (WINMEM-17). */
+export function mapsPathOf(memPath: string): string | undefined {
+    return memPath.endsWith('/mem') ? `${memPath.slice(0, -'mem'.length)}maps` : undefined;
+}
 
 /** Background searches by key (one per emulator process and game). */
 export class MemorySearches {
     private readonly searches = new Map<string, Search>();
+    /* failed searches in a row, per key, of the kind that is retried quietly (WINMEM-18) */
+    private readonly unreadableRuns = new Map<string, number>();
     /* when each key's searches were first found empty; cleared once its RAM is found */
     private readonly emptySince = new Map<string, number>();
 
@@ -212,16 +239,26 @@ export class MemorySearches {
         const known = this.searches.get(key);
         if (known?.state === 'running') return 'pending';
         if (known && this.now() - known.finishedAt < RETRY_MS) {
-            /* eslint-disable-next-line mabel/no-manual-guard -- the message is the narrowed job's own error; a guard() closure can't narrow it */
-            if (known.state === 'failed') throw new Error(known.error);
+            if (known.state === 'failed') return this.failureOf(key, known.error);
             return known.hits;
         }
         this.start(key, job());
         return 'pending';
     }
 
+    /* A failed search is retried: the first ones of an unreadable region are 'pending' (nothing to
+     * say yet), the last is thrown without its address, which the log holds (WINMEM-18, 19). Any
+     * other failure is thrown as it is. */
+    private failureOf(key: string, error: string): 'pending' {
+        /* eslint-disable-next-line mabel/no-manual-guard -- the message is the search's own error, said as it is */
+        if (!CANNOT_READ.test(error)) throw new Error(error);
+        if ((this.unreadableRuns.get(key) ?? 0) < FAILED_SEARCHES_SAID) return 'pending';
+        throw new Error(CANNOT_READ_SAID, { cause: new Error(error) });
+    }
+
     /** Forgets a key's search (its process exited, or its result was used). */
     forget(key: string): void {
+        this.unreadableRuns.delete(key);
         if (this.searches.get(key)?.state !== 'running') this.searches.delete(key);
         this.emptySince.delete(key);
     }
@@ -256,6 +293,9 @@ export class MemorySearches {
             const took = this.now() - startedAt;
             if (search.state === 'done') log('%s: %d hits in %d ms', key, search.hits.length, took);
             if (search.state === 'failed') log('%s: failed in %d ms: %s', key, took, search.error);
+            if (search.state === 'done') this.unreadableRuns.delete(key);
+            else if (search.state === 'failed' && CANNOT_READ.test(search.error))
+                this.unreadableRuns.set(key, (this.unreadableRuns.get(key) ?? 0) + 1);
             this.searches.set(key, search);
         };
         const fail = (error: string) => finish({ state: 'failed', error, finishedAt: this.now() });
@@ -277,7 +317,15 @@ export class MemorySearches {
     ): void {
         const worker = new Worker(WORKER_SOURCE, { eval: true, workerData: job });
         worker.unref();
-        worker.once('message', (raw: unknown) => {
+        /* a worker answers once, and its end comes after its answer, when the key may already hold the next
+         * search: only the first thing it says counts, and only for its own search */
+        let answered = false;
+        const first = (answer: () => void) => {
+            if (answered) return;
+            answered = true;
+            answer();
+        };
+        const read = (raw: unknown) => {
             const reply = ReplySchema.safeParse(raw);
             if (!reply.success) {
                 fail('the memory search sent a malformed reply');
@@ -298,12 +346,10 @@ export class MemorySearches {
                     region: { start, end, ...(shared ? { shared } : {}) },
                 })),
             });
-        });
-        worker.once('error', e => fail(e.message));
-        worker.once('exit', () => {
-            if (this.searches.get(key)?.state === 'running')
-                fail('the memory search stopped early');
-        });
+        };
+        worker.once('message', (raw: unknown) => first(() => read(raw)));
+        worker.once('error', e => first(() => fail(e.message)));
+        worker.once('exit', () => first(() => fail('the memory search stopped early')));
     }
 }
 

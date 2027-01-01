@@ -75,6 +75,38 @@ export class MapCamera {
         cancel: handle => window.clearTimeout(Number(handle)),
     });
 
+    private readonly frameListeners = new Set<() => void>();
+
+    /** Told after every change of the camera's zoom or pan; answers how to stop being told. */
+    onFrame = (listener: () => void): (() => void) => {
+        this.frameListeners.add(listener);
+        return () => {
+            this.frameListeners.delete(listener);
+        };
+    };
+
+    /** The zoom, and the part of the floor on the screen in the floor's viewBox units (MAP-608). */
+    screenView = (): {
+        zoom: number;
+        cssPixelsPerUnit: number;
+        view: { x: number; y: number; width: number; height: number };
+    } => {
+        const { stW, stH, vpW, vpH } = this.geomRef.current;
+        const c = this.camRef.current;
+        const perUnitX = (vpW * c.zoom) / this.vbW;
+        const perUnitY = (vpH * c.zoom) / this.vbH;
+        return {
+            zoom: c.zoom,
+            cssPixelsPerUnit: perUnitX,
+            view: {
+                x: -c.panX / perUnitX,
+                y: -c.panY / perUnitY,
+                width: stW / perUnitX,
+                height: stH / perUnitY,
+            },
+        };
+    };
+
     syncHudState = (): void => {
         const c = this.camRef.current;
         const zoomPct = Math.round(c.zoom * 100);
@@ -106,6 +138,7 @@ export class MapCamera {
         vp.style.left = `${c.panX.toFixed(1)}px`;
         vp.style.top = `${c.panY.toFixed(1)}px`;
         this.standIn.note(vp, c.zoom);
+        for (const listener of this.frameListeners) listener();
     };
 
     private showWhole(): void {

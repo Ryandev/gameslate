@@ -80,12 +80,15 @@ lived in the chat and fixes were checked by screenshot; listing them found two p
 behaviours never built and the map ignoring beaten enemies' "hide" rule.
 
 - A report becomes a criterion (or a corrected one), then a failing test, then the fix.
+- Before a criterion is retired, read the reason its test gives: the next design may need the same promise. HK-48 went with an old
+  drawing, and the Map then uncovered parts not found yet (Hollow Knight, 2026-12-31).
 - A visual fix gets an offline check (`tools/ui-check-specs.mjs`, `ui-check-slots.mjs`) or an
   approved screenshot (`tools/ui-baselines.mjs`), proved to fail without it, as a logic fix gets
   a unit test. Prove a CSS check by appending the breakage to the built CSS for one run,
   in the file that check's page really loads (2026-12-27). Look at its picture at every size the
-  CSS names, a TV's included, and have the check measure that nothing leaves its box: at 1920 x 1080
-  a code's digits stood outside theirs with every check green (2026-12-29).
+  CSS names, a TV's included, and have the check measure that nothing leaves its box, and the gap
+  between things: a code's digits stood outside theirs (2026-12-29) and a line lay against the list over it
+  (2026-12-31), every check green.
 - **A check that presses a controller waits 700 ms after the page loads** and after a question opens:
   a press in the first half second is ignored on purpose (STEAMENTRY-04), which reads as a control
   that can't be reached (2026-12-29).
@@ -134,7 +137,8 @@ A commit waits for `yarn check` to **exit 0**. Never decide from grepped output:
 commit went in on `grep -E "Tests |error"`, which matched the lint-caps lines and hid a failing
 test. Run it as `yarn check > log 2>&1; echo "exit $?"`, then read the log. In one command line, chain the commit
 with `&&`, never `;`: on 2026-12-01 `yarn check > log; echo "exit $?"; git commit … && git push`
-pushed a failing typecheck. In plugin repos run `yarn run check`: under Yarn 1 (a CI runner
+pushed a failing typecheck. Read it before telling anyone it passed, too: another agent was told "go" on a
+failed check (2026-12-30). In plugin repos run `yarn run check`: under Yarn 1 (a CI runner
 without the `packageManager` pin) plain `yarn check` is a built-in lockfile check that runs no
 tests, which kept mabelguide-n64's CI green on nothing until 2026-12-01.
 
@@ -155,9 +159,9 @@ pick this up from the template by hand, like the tool itself.
 It refuses to commit when the named files changed while the check ran: the core's hook doesn't
 check again, so on 2026-12-15 an edit made during a check went into `9165325` unchecked. To go on
 meanwhile, work on files it doesn't name, or commit from a second worktree.
-It refuses too when only HEAD moved (another agent committed during the check), and says so: the
-named files are as checked, but on the new HEAD they make a tree no check saw. Run it again. Why
-(2026-12-17): it used to blame "the named files" for that, which sent agents looking for edits.
+It refuses too, and says so, when only HEAD moved (another agent committed during the check): run it again.
+A commit stacked on another names it, `--on <sha>`: it refuses on any other HEAD. Why: one went on the wrong
+parent, passed its check and was handed on (2027-01-01).
 
 `yarn check-and-commit --remote …` (or `MABEL_CHECK_REMOTE=1`) runs the check on the gaming
 PC instead (`docs/remote-check.md`): it sends exactly the tree it would commit, commits here only
@@ -178,6 +182,7 @@ and in a plugin repo: CI runs with `CI` and `FORCE_COLOR` set, which the local c
 test can pass here and fail there. Why: from 2026-12-12 08:20 to 12-13 15:35 the core's CI failed
 on 53 pushes in a row (a child vitest's colour codes broke an assertion) and nobody looked.
 
+`vitest` checks no types: run `yarn typecheck` before a check on the PC, or a missing import costs a whole round (2026-12-31).
 A targeted run for a web change takes `tests/no-outbound-requests.test.ts` and
 `tests/spec-trace.test.ts` too: a new request or a criterion fails only there (#871, 2026-12-28).
 
@@ -188,6 +193,9 @@ Linux, CI's `vitest`. Why: on 2026-12-29 #1090 passed on a Mac and failed four t
 
 - Never delete, skip or loosen a test to get green. Fix the code.
 - Never change an assertion to match broken behaviour.
+- When a new check replaces an old one, list what the old one covered first. Why: `unreadConditions` took the place of
+  a check of flags, and the line beside it, that a state sends every flag set its pack declares, was dropped with it;
+  nothing else asked that for the maps built on the player's PC (#1238, put back in #1246, 2026-12-31).
 - Golden fixtures are never reformatted. Prettier ignores `tests/fixtures`.
 
 ## Tests that can fail
@@ -208,10 +216,15 @@ see if the code were wrong.
   2026-12-25). So does a rule for which label or name is drawn, over every map: #649's tests passed
   and one floor of 73 changed (2026-12-26). And one that holds a picture back, over the real packs' pages: a
   row lost its picture of Bombchus, for the item is called "Bombchu" (2026-12-27).
+- **A shared check for the plugins runs over every pinned plugin and the branches in progress before it is kept,**
+  and says when it found nothing to look at. One that passed all 13 pins failed two games being built, and
+  passed a repo that keeps its pack elsewhere without reading it (#1238, 2026-12-31).
 - **An injected clock leaves the real default untested:** one more test steps `Date.now` and passes no
   clock (#637, 2026-12-26).
 - **Test the wiring, not only the function:** one test goes through the caller that should use it, or it
-  passes with nothing calling it (floor signs, 2026-12-27).
+  passes with nothing calling it (floor signs, 2026-12-27). Before a signal is ignored as an echo, start the
+  action from every page that has it in the real app: "Show on map" relied on the echo to change floor, and
+  every unit test passed (#1183, 2026-12-30).
 - **A check that a page quotes the app leaves out words only a screen reader gets** (`.visually-hidden`): nobody
   sees them on the screen being quoted (2026-12-27).
 - **A new kind of file in the web build has its content type and caching tested in the daemon**
@@ -232,6 +245,9 @@ see if the code were wrong.
 - **A process is matched by a name recorded from the real program.** The notice for a console game
   started without Mabel passed its tests and never showed for RPCS3, whose process is `rpcs3.AppImage`
   (#888, 2026-12-28).
+- **A tool that reads another program's report is tested against that program,** and its first real use includes a run that fails and one with no
+  settings. A stand-in for vitest couldn't show an error its report loses, and those two runs found most of what was wrong (#1433, 2027-01-01).
+- **A new printed list is tried on a real game before its form is settled:** every test passed on a first form nobody could read (#1435, 2027-01-01).
 - **What a browser does is read in that browser's source, or seen on the device,** never taken from a fake
   that agrees with the code. Keep the screen awake passed its tests and failed twice on the maintainer's iPad:
   the fake let a silent video hold the screen on, and Safari doesn't (2026-12-28).
@@ -243,6 +259,14 @@ see if the code were wrong.
 - **A wait is tested with an event longer than the wait,** or one counted from the wrong moment passes (2026-12-28).
 - **Something shared is broken by another caller too,** not only by the one under test: a pack's views switched
   off the sandbox its session read through, and nothing said so (2026-12-28).
+- **A field the sdk makes optional is sent once through the launch wrapper's road too:** a boss may have no position, and the daemon's own check of what
+  the wrapper sends refused the whole state for it (Super Metroid, 2027-01-01).
+- **What is held back leaves no trace in a size or a scale.** Next's picture was enlarged up to a limit counted from the
+  whole floor, so a small room looked different on a big one. Add a room not found yet, change the floor's size, and
+  assert that nothing on the page changes (2026-12-31).
+- **A verdict claims only what was looked at,** and what couldn't be looked at fails it. `disc-check` said
+  "nothing wrong found" of a disc with its end missing: its made-up discs had four sectors and no stated size, so no
+  test could show one. Give the made-up one what the rule depends on, and measure real ones before writing it (2026-12-31).
 - **A judge that sorts by a value fails on one it doesn't know,** and settles before it reads on every
   branch: the no-game page's check passed an unknown system, and on Windows read too soon (#994, 2026-12-29).
 - **A check on a ring, a colour or a size measures what the player needs, not only the width.** The
@@ -261,9 +285,15 @@ see if the code were wrong.
   nothing. Prove it: break the code and see it fail. Why: #1148's first test for a redraw inside the quiet
   time passed vacuously on the old code (2026-12-30).
 - **A changed criterion is looked for by id in `tools/` and `tests/`** (`git grep MAP-578 tools tests`): the
-  demo check that holds the old wording is changed with it, not found by the demo.
+  demo check that holds the old wording is changed with it, not found by the demo. For a component's new prop or
+  layout, or a function's new argument (`git grep` its name in `tools/` too), commit, `yarn build:web`, then
+  `node tools/ui-checks-for-diff.mjs origin/main`: it runs every standalone check that draws a changed file, which
+  the typecheck doesn't see (#1183; two crashed on a prop, 2026-12-31).
 - **Words built from another part's string are tested with that part's real string,** never one made up for
   the test: a reason that already ended in a full stop got a second one (#942, #1023, 2026-12-29).
+- **After a reload a check waits for the bar to be live, never only for a tab to exist:** until the game streams
+  all five tabs stand there greyed (SHELL-24), so "Chat is there" passes with no AI, and a list read then names
+  tabs the device hasn't got. `panelTabs` waits by itself (DEMO-81, 2027-01-01).
 - **A page that polls and changes things is tested with its answers late, lost and out of order**
   (`packages/web/src/testing/heldPc.ts` holds each until the test lets it in): a lost read, an older
   read answered after a change, a second press before the first is answered, an answer after the page
@@ -305,6 +335,7 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
 - A shell tool's wait that must run out is held by counting its sleeps (a `sleep` of the test's own first on
   the PATH), not by sitting through it: faster, and it fails when the wait is cut short, which "gave up after
   30 s" in the output doesn't (`tests/gs-shortcuts.test.ts`, 2026-12-29).
+- A run over a disc is ended and started again, never paused to save load: its tests' time limits count on while it stands still (2027-01-01).
 - A test about something else gets a budget with room for a loaded machine (seconds, not the
   production 250 ms); the budget is proved by its own test, on an injected clock.
 - A test that runs a plugin's code in the core's sandbox and isn't about its budgets

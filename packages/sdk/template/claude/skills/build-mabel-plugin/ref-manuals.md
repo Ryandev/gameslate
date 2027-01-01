@@ -39,6 +39,8 @@ Read when you write a walkthrough, a Ref manual or hint text.
     releases share (the story, a boss's name and country) counts where a source on the pack's own
     release agrees; a tip, a button, a stage list or a first appearance doesn't (mabelguide-xbox360
     SU-22, 2026-12-21).
+  - **A story page from general knowledge is held against the game's own text on the disc before it counts.** Of Pikmin's, two
+    statements were wrong and two belonged to Pikmin 2 (2027-01-01).
   - **Fetch sources that serve plain pages, and never work around a bot wall.** GameFAQs,
     StrategyWiki, the Fandom and wiki.gg wikis, IGN, Neoseeker and SuperCheats answer a script
     with a challenge page (403); fetching their archived copies instead was refused as getting
@@ -198,7 +200,8 @@ Read when you write a walkthrough, a Ref manual or hint text.
     layout (Symphony of the Night's relic orbs, entity 0x0B) gave the zone of 20 relics, where
     the pack's old Where lines, written from memory, had never been checked against anything,
     and the guides then gave the room. A test that every Where line starts with its zone's name
-    keeps the line honest when the room detail changes.
+    keeps the line honest when the room detail changes. A line about the game's own screen names the run's picture or the
+    drawing function it is from, or is left out: two games had the numbers over a load the wrong way round (Pikmin, 2026-12-31).
   - **Where guides disagree on a number the game computes, read the comparison in the code,
     not its comment.** One guide gave 185% for Symphony of the Night's best ending, others
     "about 196%"; `boss/rbo6/e_conclude_fight.c` compares `g_RoomCount > 1846`, which the map
@@ -229,6 +232,10 @@ Read when you write a walkthrough, a Ref manual or hint text.
     label holds a name not yet revealed is hidden until there is nothing left to ask. Test both halves
     over story saves, in every place: nothing given away, and each chip offered before its task is
     done. The Zeldas' first fix tested only the hiding, and hid all 14 dungeon chips (2026-12-26).
+  - **A question about "here" or "near" has the place in its `when`,** not only the story's step, and its test
+    stands the player in the place and out of it (Super Mario RPG, 2027-01-01).
+  - **"Save here" needs a save point there.** A test takes every line that says to save, and looks for a save
+    point's pin in the place it names, or in the step's own: several had none (Super Mario RPG, 2027-01-01).
   - **The sdk counts a chapter behind once its last tracked step is done.** A chapter the player
     takes in any order (five guardians, a castle's optional finds) ends on a closing step whose
     `done` is the `all` of the steps above it, or the next-step card moves on when the last
@@ -237,7 +244,9 @@ Read when you write a walkthrough, a Ref manual or hint text.
     these" states.
   - **A time-attack or event flag's place comes from the code that sets it**, not the step it
     sounds like: SotN's "final save point" record is set on one cell of the Black Marble
-    Gallery, not in the last chamber, so a step on it would tick during the relic hunt.
+    Gallery, not in the last chamber, so a step on it would tick during the relic hunt. Nor does its name say
+    when: a ride's mark is set as the player gets in. Read the events on until they are free to walk, and take
+    the last mark (Super Mario RPG, 2027-01-01).
   - Draft the text with the `guide-writer` agent (`.claude/agents/guide-writer.md`, on
     Sonnet): it writes the master and the catalogue's titles, texts and summaries, passes the
     overlap check, and hands back the steps that need wiring and the facts to check. Then wire
@@ -394,6 +403,11 @@ Read when you write a walkthrough, a Ref manual or hint text.
   - From 0.37.0 a row says what a move takes: `needs` (items, all of them; another way is another
     row), `also` (what isn't an item: "a shield in that hand"), `revealWhen` (not shown until
     learnt) and `sequence` (the motion before the press, written for facing right).
+  - **Write no "?" row for a button that waits for an item:** Mabel draws it (PADREF-100 to 103), from a
+    row whose `revealWhen` holds a `has` of every item in its `needs`. Whatever else holds the move
+    back goes in the same `revealWhen` (a story flag, a cast, or that another
+    hero is played): that part stays back at every spoiler level, with no "?". Why: a pack's own
+    "?" rows also hid the moves of a player who had asked for everything (2026-12-31).
   - A `sequence` step (a row's or an entry's, a song's included) may be `c-up`, `c-down`, `c-left`
     or `c-right` for the N64's C buttons: drawn as the arrow, named "C-Up" and so on. `up` and the
     rest are the D-pad, so an ocarina song written `up` reads as the D-pad. The sdk that adds
@@ -450,3 +464,31 @@ Read when you write a walkthrough, a Ref manual or hint text.
   that lists what follows (A Link to the Past, 2026-12-30).
 - **Correct a fact with the source closed.** Note the bare fact, shut the guide, then write: text written before any guide was
   opened took over two of its sentences while its facts were being checked (A Link to the Past, 2026-12-30).
+- **Write each source into the README's table as you fetch it,** with its owner, licence and version. Written from memory at the end, one had the
+  wrong owner and hid that it is for another version of the game (Final Fantasy VI, 2026-12-30).
+- **Where a puzzle's answer is random, give the way to find it,** not a list of answers (Resident Evil 3, 2026-12-30).
+- **Before writing the steps, list what can be lost for good and what shuts each way.** Then, for every step (2026-12-31):
+  - a warning stands in the last step where the player can still act on it, and doesn't say why: "Fill your bags first" came past the point of no return (EarthBound);
+  - ask what shuts the way there on a first visit. Lists, tests and finished saves all had it open, and four of Spyro the Dragon's 28 portals stood behind a
+    wall: flood the ground from the start, with each moving piece where it first stands;
+  - search for what shuts, don't guess: a script that follows every way on foot, once for each moment of the story, found a castle nobody had listed
+    (Secret of Mana). Ask of each side quest whether one can get there at the moment it is offered (Final Fantasy IV);
+  - what it leaves the player with is what the next one needs: a flower used up the Pikmin the next part takes;
+  - a thing that may be done early proves nothing about the steps before it, and a mark that opens or ends a step may be cleared again: search
+    for what clears it, and see that the next step's is set first (EarthBound).
+- **With a walkthrough, Missions draws no `main` mission,** only the chapters: 25 of Pikmin's ship parts were in the pack and on no page, with every test green.
+  What is left to find in each place goes in `ui.timelines`, which costs the plugin's description nothing (2026-12-31).
+  A line there that is only a value (a best result) leaves out its `status`, and its `minSdk` is 0.63.0 or later, for an older core refuses the whole view: sixteen results all said "done" (2027-01-01).
+- **An id in `inventory` that no layout shows is listed under Gear by its inner name** ("Person 1"): send it as a flag instead (EarthBound, 2026-12-31).
+- **An enemy's "Where" can't be held back line by line:** name only places the story has reached by the time the enemy is named. Hold each word on elements to the
+  game's own table: a guide was wrong four times (Final Fantasy VIII, 2026-12-31).
+- **Next reads a step's `done`, never its `revealWhen`:** it lands on the first step not done, held back or not. Say what shuts the way in the step's own words
+  (Spyro 2, 2026-12-31).
+- **A step that ends on being somewhere ends at that place's first room,** which may lie before the door the step is about: end it on a room behind the thing it
+  tells the player to do. One that ends on a thing held needs a mark that stays once a script takes the thing, and "has the copy" isn't "has read it": ask which
+  mark the next scene looks for. Go over every such step, not the one reported: Resident Evil 3 had one reported and five found, Soul Reaver two of
+  twelve (2026-12-31).
+- **What can be missed goes in Side Quests with `failed`,** not on Ref cards: hidden before its time, open, then ticked or missed. Two "While you can" cards read
+  "Not seen yet" for good (Breath of Fire IV, 2026-12-31).
+- **A review or a brief never repeats a facts-only source's words.** It names the place by its id or coordinates and the file to check. Five sentences came in through a
+  finding that quoted them. Run `overlap` on each text commit before its review (Breath of Fire IV, 2026-12-31).

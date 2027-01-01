@@ -14,6 +14,7 @@ import { errorText } from '../chat/completion.js';
 import { AiBusyError, type BusyModel } from '../ai/ai-busy.js';
 import { cleanPersistedTurns } from '../ai/llm.js';
 import { useChatOff } from '../chat/chatOff.js';
+import { forgetDraft, keptDraft } from '../chat/draftKept.js';
 import { useReloadHold } from '../session/reloadHold.js';
 
 export interface ChatDeps {
@@ -53,7 +54,9 @@ function useChatLog(gameId: string | null, activePanel: PanelId) {
     const [chatTurns, setChatTurns] = useState<DisplayTurn[]>(() =>
         gameId ? cleanPersistedTurns(savedTurns(readSaved(chatKeyForGame(gameId)))) : [],
     );
-    const [inputDraft, setInputDraft] = useState('');
+    const [inputDraft, setInputDraft] = useState(keptDraft);
+    /* for this one load: cleared here, not as it is read, for StrictMode reads it twice */
+    useEffect(forgetDraft, []);
     const [streaming, setStreaming] = useState(false);
     /* a reload for a new web app waits for an answer arriving or a question not yet sent (SHELL-65) */
     useReloadHold(streaming || inputDraft.trim() !== '');
