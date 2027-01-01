@@ -80,7 +80,8 @@ show the game". Until then each page was a "Full Changelog" link. Pages already 
   calls a model, and nothing goes out that nobody read.
 - `node tools/release-page.mjs check <version>` says all that would stop it. A release tagged by hand runs it
   first; `yarn release-plugins` runs it itself. It says which release it counts from and what the page leaves out:
-  read both.
+  read both. Run it before the release commit too, on the tree as it will be (committed in a throwaway clone): GameCube 0.16.0's
+  notes failed only after its full check had passed and the commit was made (2027-01-01).
 - **A release that failed after its tag** reached nobody: put that tag in `release-notes/never-released.json`,
   with why (`{ "v2.4.0": "…" }`), in the change that follows it, so the next page tells its changes and its maps too. Why: core
   v2.4.0 and v2.4.1 and three PlayStation tags were never published (found 2026-12-30).

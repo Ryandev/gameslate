@@ -261,7 +261,9 @@ Read before you write the plugin's tests.
 - **vitest's JSON reporter writes a `.vitest/` folder in the repo:** delete it before you commit (2026-12-27).
 - **Run `yarn support` with the tests, and `yarn support --write` after moving to a new sdk or editing a
   README:** 2,300 tests passed while the README named a page that had been removed, and a new sdk's
-  wording stopped a release at its last step (2026-12-26).
+  wording stopped a release at its last step (2026-12-26). `yarn build` comes first, and never `mabel-plugin support plugin --write`:
+  the check reads the built plugin, whose rows come in another order (2027-01-01).
+- **A support line that holds for all but one is half,** in every game: "every enemy has a picture" with one missing (2027-01-01).
 - **Try a mark or a name at the normal spoiler level, on an early save,** not only at "everything": the
   ring round Next passed every test there and was missing on three of six real saves (2026-12-26).
 - **A test that skips something lists what it skipped.** One left out every place ending in `_lair`, and with them a throne room whose label still named its
