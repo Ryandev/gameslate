@@ -67,3 +67,34 @@ describe('SETTINGS-860: a look is not kept past a change of where the player’s
         expect(asked).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('STEAMENTRY-31: no look starts once Mabel has agreed to restart', () => {
+    it('STEAMENTRY-31: a new request and one waiting for its turn are refused, and nothing is held', async () => {
+        let known = knownAt('C:\\Users\\p\\Documents');
+        const host = windowsHost({}, undefined, () => known);
+        const found = lookForListing(
+            gameFolderRoots('/home/user', () => {}, posixHost),
+            NOTHING,
+            () => {},
+        );
+        const waiting: Array<(f: LookFound) => void> = [];
+        const looks = new ListingLooks(
+            {
+                live: () => ({ host }),
+                look: () => new Promise<LookFound>(resolve => waiting.push(resolve)),
+            },
+            () => 0,
+        );
+        const first = looks.current(() => NOTHING);
+        /* this one needs a look of its own, once the first has ended */
+        known = knownAt('D:\\Moved\\Documents');
+        const second = looks.current(() => NOTHING);
+        looks.stopLooking();
+        waiting[0]?.(found);
+        await expect(second).rejects.toThrow(/restarting/);
+        await expect(first).rejects.toThrow(/restarting/);
+        await expect(looks.current(() => NOTHING)).rejects.toThrow(/restarting/);
+        expect(waiting).toHaveLength(1);
+        expect(looks.held()).toBe(false);
+    });
+});

@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PairingView } from '@mabelguide/sdk';
-import { RESTART_WAIT_MS } from '../hooks/useRestart.js';
+import { OFFER_AGAIN_MS, RESTART_WAIT_MS } from '../hooks/useRestart.js';
 import type { ConnStatus } from '../session/liveMessages.js';
 import { heldPc } from '../testing/heldPc.js';
 import { pairingApi } from '../testing/pairing.js';
@@ -78,6 +78,25 @@ describe('STEAMENTRY-10: the row', () => {
         expect(s.popup()).toBeNull();
         expect(s.text()).toContain(RESET_ELSEWHERE);
         expect(posts()).toBe(0);
+    });
+
+    it('SETTINGS-421: is there though the first answer was lost, and is asked for once more only', async () => {
+        const page = <DangerZone connStatus="live" pairing={pairingApi({ view: PC })} />;
+        const s = render(page, { attached: true });
+        await pc.last('GET /api/restart').drop();
+        expect(s.button(ROW)).toBeUndefined();
+        pass(OFFER_AGAIN_MS);
+        expect(pc.count('GET /api/restart')).toBe(2);
+        await pc.last('GET /api/restart').answer({ offered: true });
+        expect(s.button(ROW)).toBeDefined();
+
+        const t = render(page, { attached: true });
+        await pc.last('GET /api/restart').drop();
+        pass(OFFER_AGAIN_MS);
+        await pc.last('GET /api/restart').drop();
+        pass(RESTART_WAIT_MS);
+        expect(pc.count('GET /api/restart')).toBe(4);
+        expect(t.button(ROW)).toBeUndefined();
     });
 
     it('SETTINGS-421: isn’t there where nothing starts Mabel again', async () => {

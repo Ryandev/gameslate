@@ -331,14 +331,19 @@ by keyboard and pad, (2) the two sizes, (3) the entry, (4) Restart.
   and puts the one before back, UPDATES-21), and while a look at the disk is still held after 2
   seconds (ending then, Mabel has to be killed, and the launcher starts only a Mabel that ended
   with its status). Each is one fixed sentence of ours, in the popup or, for the tray, in a message
-  box that carries only the sentence's number. An update's own restart isn't refused: it waits
-  until none of these holds. The log gets one line for a restart, with no name, address or path.
+  box that carries only the sentence's number. Once a restart is agreed, no new
+  look at the disk starts. An update's own restart isn't refused: it waits until none of these holds,
+  one wait at a time and one line in the log, and at each try asks again whether it is still to be
+  done: a build discarded since, or replaced by a newer one, ends the wait, and a game being read
+  holds up the one Mabel does by itself, not Install now. A press meanwhile is told what holds
+  Mabel, and may restart it. The log gets one line for a restart, with no name, address or path.
 - **STEAMENTRY-32** **The page waits for Mabel to come back.** It says "Restarting…" until its live
   connection has closed **and** opened again after the press; the old connection still standing is
   no return. After a minute it says so: that Mabel isn't back yet, or, when the connection never
   closed, that Mabel didn't restart. It carries on by itself whenever Mabel does come back. An
   answer that is lost counts as a yes, since Mabel may be on its way down. Closed while it waits,
-  nothing opens by itself afterwards; the row shows how it stands.
+  nothing opens by itself afterwards; the row shows how it stands. Whether the row is there at all
+  is asked once more when that answer is lost.
 - **What a game started through `mabel run` loses in a restart:** the live data of the seconds
   Mabel is away, and nothing of its own: the wrapper that started the game isn't Mabel's service
   and runs on, asks for the new Mabel at each tick and says again what it reads. A "Not now" to the

@@ -37,6 +37,10 @@ export const RESTART_REFUSALS: Readonly<Record<RestartRefusal, string>> = {
     'disk-look': `${PRODUCT_NAME} is waiting for a drive to answer. Try again in a minute.`,
 };
 
+/** What an update that is ready says when it is asked: restart now, wait (a game is being read), or
+ * no longer (Updates were turned off, or another build took its place). */
+export type UpdateWish = 'go' | 'wait' | 'drop';
+
 export interface StopDeps {
     /** whether something starts this Mabel again on RESTART_STATUS (`OsDesktop.startsAgain`) */
     offered: boolean;
@@ -46,7 +50,7 @@ export interface StopDeps {
     /** whether an update's first start isn't confirmed yet: the launcher takes any end for a build
      * that didn't start, and puts the one before it back (UPDATES-21) */
     onTrial: () => boolean;
-    looks: { held(): boolean };
+    looks: { held(): boolean; stopLooking(): void };
     /** closes everything: the tray, the timers, the readers, the server */
     close: () => Promise<void>;
     /** ends the process, its status asked at the last moment (end-process.ts) */
@@ -70,10 +74,12 @@ export class MabelStop {
     private readonly now: () => number;
     private readonly sleep: (ms: number) => Promise<void>;
     private readonly startedAt: number;
-    /* the first restart asked for holds it, from the press on */
+    /* a restart was agreed: never taken back */
     private restarting = false;
     private quitting = false;
     private closing = false;
+    /* the update that waits to restart Mabel */
+    private update: (() => UpdateWish) | null = null;
 
     constructor(private readonly deps: StopDeps) {
         this.now = deps.now ?? monotonicMs;
@@ -91,13 +97,24 @@ export class MabelStop {
         return this.offered ? this.begin() : 'not-offered';
     }
 
-    /** The updater's: the launcher is there by then, and its restart waits for what refuses it. */
-    async restartForUpdate(): Promise<void> {
-        for (;;) {
-            const why = await this.begin();
-            if (why === null || why === 'stopping') return;
+    /** The updater's: the launcher is there by then, and its restart waits for what refuses it.
+     * `wish` is asked at each try; a later ask takes the place of the one that waits. */
+    async restartForUpdate(wish: () => UpdateWish): Promise<void> {
+        const waits = this.update !== null;
+        this.update = wish;
+        if (waits) return;
+        let said = false;
+        /* an agreed restart is never taken back, and starts the staged build too */
+        while (!this.quitting && !this.restarting) {
+            const now = this.update();
+            if (now === 'drop') break;
+            if (now === 'go' && (await this.begin()) === null) break;
+            if (!said)
+                this.deps.log(`[stop] an update waits for a moment to restart ${PRODUCT_NAME}`);
+            said = true;
             await this.sleep(UPDATE_RETRY_MS);
         }
+        this.update = null;
     }
 
     /** Stops for good, also when a restart is under way. */
@@ -110,13 +127,16 @@ export class MabelStop {
         if (this.restarting || this.quitting) return 'stopping';
         const why = this.refusal();
         if (why !== null) return why;
+        const held = await this.waitForLook();
+        /* asked again: the wait let other things happen, another restart's yes among them. Claimed
+         * only after it, or a press meanwhile would be told Mabel is stopping when it isn't */
+        if (this.restarting || this.quitting) return 'stopping';
+        const late = held ?? this.refusal();
+        if (late !== null) return late;
         this.restarting = true;
-        const late = (await this.waitForLook()) ?? this.refusal();
-        if (this.quitting) return 'stopping';
-        if (late !== null) {
-            this.restarting = false;
-            return late;
-        }
+        /* one begun now could hold Mabel past its end, and where a killed one isn't started again
+         * it would stay down */
+        this.deps.looks.stopLooking();
         this.deps.log(`[stop] ${PRODUCT_NAME} restarts`);
         /* nothing to await: `closeOnce` handles its own failures */
         void this.sleep(ANSWER_FIRST_MS).then(() => this.closeOnce());

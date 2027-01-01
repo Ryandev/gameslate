@@ -9,6 +9,9 @@ import { askPc, messageOf, NoAnswerError } from './pairingRequests.js';
 /** How long the page waits for Mabel before it says so. */
 export const RESTART_WAIT_MS = 60_000;
 
+/** A lost answer to whether Restart is offered is asked for once more after this. */
+export const OFFER_AGAIN_MS = 2_000;
+
 export type RestartState =
     | { kind: 'idle' }
     | { kind: 'asking' }
@@ -27,17 +30,23 @@ function useOffered(live: boolean): boolean {
     useEffect(() => {
         if (!live) return undefined;
         let here = true;
-        askPc('/api/restart')
-            .then(json => {
-                if (here) setOffered(RestartResponseSchema.parse(json).offered);
-            })
-            .catch((e: unknown) => {
-                /* Recovered: a PC that can't say whether it starts again gets no row; `messageOf`
-                 * logs what can't be read, and its words are for a page that shows them */
-                void messageOf(e);
-            });
+        let again: number | undefined;
+        const ask = (retry: boolean) => {
+            askPc('/api/restart')
+                .then(json => {
+                    if (here) setOffered(RestartResponseSchema.parse(json).offered);
+                })
+                .catch((e: unknown) => {
+                    /* Recovered: asked once more; a PC that can't say twice gets no row. `messageOf`
+                     * logs what can't be read, and its words are for a page that shows them */
+                    void messageOf(e);
+                    if (here && retry) again = window.setTimeout(() => ask(false), OFFER_AGAIN_MS);
+                });
+        };
+        ask(true);
         return () => {
             here = false;
+            window.clearTimeout(again);
         };
     }, [live]);
     return offered;

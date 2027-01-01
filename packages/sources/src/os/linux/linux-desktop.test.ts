@@ -120,4 +120,8 @@ describe('STEAMENTRY-29: what starts Mabel again on Linux', () => {
     ])('STEAMENTRY-29: %s', (_what, env, again) => {
         expect(linuxDesktop.startsAgain(env, 812)).toBe(again);
     });
+
+    it('STEAMENTRY-29: systemd starts a killed one again too', () => {
+        expect(linuxDesktop.startsAgainWhenKilled).toBe(true);
+    });
 });

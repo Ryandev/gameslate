@@ -8,7 +8,7 @@ import { rootKeyOf, type SeenStatement } from './signed-files.js';
 import { BUILT_IN_STATEMENT_FLOOR } from './statement-floor.js';
 import { UpdateRoutes } from './update-routes.js';
 import type { StatementRecord } from './statement-record.js';
-import { Updater } from './updater.js';
+import { type UpdaterOptions, Updater } from './updater.js';
 
 declare const __MABEL_UPDATE_ROOT_KEY__: string | null | undefined;
 /* the root public key the bundle was built with (docs/specs/updates.md, UPDATES-07); none in an
@@ -17,20 +17,19 @@ export const UPDATE_ROOT_KEY = rootKeyOf(
     typeof __MABEL_UPDATE_ROOT_KEY__ === 'string' ? __MABEL_UPDATE_ROOT_KEY__ : null,
 );
 const UPDATE_TICK_MS = 60 * 1000;
-/* the route that asked for the restart answers first */
-const RESTART_DELAY_MS = 500;
 /** the signed files are kilobytes; the zip tens of megabytes, which a slow link takes minutes for */
 export const SMALL_FETCH_TIMEOUT_MS = 60 * 1000;
 export const ZIP_FETCH_TIMEOUT_MS = 30 * 60 * 1000;
 
 /** The tester build's updater over `<appDir>/update`, its tick every minute, and its routes
- * (docs/specs/updates.md). `restart` stops the daemon for the launcher, a moment after it's asked. */
+ * (docs/specs/updates.md). `restart` stops the daemon for the launcher, after the route that asked
+ * has answered (stop.ts). */
 export function testerUpdater(opts: {
     appDir: string;
     installed: string;
     daemon: MabelDaemon;
     fetch: (timeoutMs: number) => FetchFn;
-    restart: () => void;
+    restart: UpdaterOptions['restart'];
     rootKey: string | null;
     floor: SeenStatement | null;
     /** the statement record the signed plugin list shares (PLUGINS-21): never left out */
@@ -47,7 +46,7 @@ export function testerUpdater(opts: {
         fetchZip: opts.fetch(ZIP_FETCH_TIMEOUT_MS),
         now: wallClockMs,
         isGameRead: () => daemon.activeGame() !== null,
-        restart: () => void setTimeout(opts.restart, RESTART_DELAY_MS),
+        restart: opts.restart,
     });
     daemon.updates = new UpdateRoutes(updater);
     const report = (e: unknown) =>
@@ -70,7 +69,7 @@ export function startTesterUpdates(
     daemon: MabelDaemon,
     fetch: (timeoutMs: number) => FetchFn,
     /** the stop's own (`MabelStop.restartForUpdate`): it waits for what refuses a restart */
-    restart: () => void,
+    restart: UpdaterOptions['restart'],
 ): NodeJS.Timeout[] {
     const { appDir, record, rootKey = UPDATE_ROOT_KEY, floor = BUILT_IN_STATEMENT_FLOOR } = build;
     if (appDir === undefined) return [];

@@ -385,7 +385,9 @@ From then on, only builds that the root key's chain signs are installed.
 - **UPDATES-15** With the switch on, a staged build installs once no game is being read: the
   daemon stops with exit code 75, and the launcher swaps the builds and starts it. **Install
   now** installs at once, even while a game is being read, because the tester chose it. If
-  nothing is staged, it checks and stages first, and installs only what that staged. The
+  nothing is staged, it checks and stages first, and installs only what that staged. A moment
+  that can't be (an uninstall, the first seconds, a drive that doesn't answer) is waited out, and
+  both are asked again at each try (STEAMENTRY-31). The
   daemon hands a staged build to the launcher by itself once only: when it starts again on the
   old version, Settings says the install failed, and only Install now tries again. A version
   the tester went back from by hand (running below one installed before, or below one the

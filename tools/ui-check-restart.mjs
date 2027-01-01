@@ -8,6 +8,7 @@
  *   - the popup has Cancel first, focused; a press in the first 30 seconds is refused in its words;
  *   - a press after that says "Restarting…", and the daemon ends with 75 and lets its port go;
  *   - after a minute without it the page says so, and when it is back the popup goes by itself.
+ *   - a SIGTERM ends the last one with 0, which starts nothing again.
  * The daemon has a home folder of its own, a port the system gives, no plugin and no game to read.
  * Pictures go to `.harness/restart-<phone|ipad>-<what>.png`. Run `yarn build` first.
  */
@@ -192,7 +193,12 @@ async function main() {
             await checkAt(browser, size, daemon, problems);
             await browser.close();
         }
+        /* a signal stops it for good (STEAMENTRY-30): the unit starts only a failure again */
+        daemon.now.child.kill('SIGTERM');
+        const ended = await Promise.race([daemon.now.ended, sleep(20_000).then(() => 'nothing')]);
+        if (ended !== 0) problems.push(`SIGTERM: the daemon ended with ${ended}, not 0`);
     } finally {
+        /* nothing to do for one that has ended */
         daemon.now.child.kill('SIGKILL');
         await daemon.now.ended;
         fs.rmSync(home, { recursive: true, force: true });

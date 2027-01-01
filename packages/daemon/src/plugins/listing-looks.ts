@@ -1,3 +1,4 @@
+import { guard } from '@mabelguide/sdk';
 import { monotonicMs } from '@mabelguide/sources';
 import type { FolderHost } from '../game-folders/folder-host.js';
 import type { PcGameFolders, RunningFolderSource } from '../game-folders/game-folders.js';
@@ -56,6 +57,7 @@ interface Taken {
 export class ListingLooks {
     private generation = 0;
     private last: Taken | null = null;
+    private stopped = false;
 
     constructor(
         private readonly disk: ListingDisk,
@@ -65,6 +67,12 @@ export class ListingLooks {
     /** Whether a look is under way, or its thread is still held by a drive (SETTINGS-891). */
     held(): boolean {
         return (this.last !== null && !this.last.done) || (this.disk.held?.() ?? false);
+    }
+
+    /** Mabel has agreed to restart: no look starts from here, as one that a drive holds would hold
+     * Mabel past its end (STEAMENTRY-31). One under way ends by itself. */
+    stopLooking(): void {
+        this.stopped = true;
     }
 
     /** Something the disk says has changed (a plugin set, a finished build, deleted maps): no
@@ -81,6 +89,7 @@ export class ListingLooks {
     }
 
     private begin(ask: LookAsk): Taken {
+        guard(!this.stopped, 'Mabel is restarting: it looks at no folder now');
         /* both before the look begins: whatever changes from here on, it may have missed */
         const startedAt = this.now();
         const stamp = this.stamp();

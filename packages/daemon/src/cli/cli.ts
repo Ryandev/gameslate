@@ -28,6 +28,7 @@ import { assetJobFor, PluginControl } from '../plugins/control.js';
 import { listingThread } from '../plugins/listing-thread.js';
 import { endProcess } from './end-process.js';
 import { MabelStop, restartControl } from './stop.js';
+import type { UpdaterOptions } from '../updates/updater.js';
 import { isOnTrial } from '../updates/put-back.js';
 import { coalescedAssetsUpdated } from '../plugins/assets-announcer.js';
 import { FileGrants } from '../plugins/file-grants.js';
@@ -435,7 +436,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     stop = stopping;
     const tester = { ...TESTER, record: install.record };
     /* nothing to await: it ends the process, once it may */
-    const restart = () => void stopping.restartForUpdate();
+    const restart: UpdaterOptions['restart'] = wish => void stopping.restartForUpdate(wish);
     updateTimers.push(...startTesterUpdates(tester, daemon, publicFetchFor, restart));
     tray = startWindowsTray(TESTER.appDir, paths.port, {
         daemon,

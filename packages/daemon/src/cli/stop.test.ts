@@ -7,6 +7,7 @@ import {
     RESTART_STATUS,
     STOP_LIMIT_MS,
     restartControl,
+    UPDATE_RETRY_MS,
     type StopDeps,
 } from './stop.js';
 
@@ -40,7 +41,7 @@ function rig(over: Partial<StopDeps> = {}) {
             stoppingWith: code => (on.uninstall ? 0 : code),
         },
         onTrial: () => on.trial,
-        looks: { held: () => on.look },
+        looks: { held: () => on.look, stopLooking: () => void did.push('no more looks') },
         close: () => Promise.resolve(void did.push('close')),
         end: status => Promise.resolve(void did.push(`end ${status()}`)),
         log: line => did.push(line),
@@ -51,7 +52,8 @@ function rig(over: Partial<StopDeps> = {}) {
     return { stop, did, on, advance };
 }
 
-const RESTARTED = ['[stop] Mabel restarts', 'close', `end ${RESTART_STATUS}`];
+const AGREED = ['no more looks', '[stop] Mabel restarts'];
+const RESTARTED = [...AGREED, 'close', `end ${RESTART_STATUS}`];
 
 describe('STEAMENTRY-29: a restart', () => {
     it('STEAMENTRY-29: says yes first, then closes, then ends with the status it is started again on', async () => {
@@ -59,7 +61,7 @@ describe('STEAMENTRY-29: a restart', () => {
         await r.advance(RESTART_AFTER_MS);
         expect(await r.stop.restart()).toBeNull();
         await r.advance(ANSWER_FIRST_MS - 1);
-        expect(r.did).toEqual(['[stop] Mabel restarts']);
+        expect(r.did).toEqual(AGREED);
         await r.advance(1);
         expect(r.did).toEqual(RESTARTED);
     });
@@ -77,11 +79,7 @@ describe('STEAMENTRY-29: a restart', () => {
         await failing.advance(RESTART_AFTER_MS);
         await failing.stop.restart();
         await failing.advance(ANSWER_FIRST_MS);
-        expect(failing.did).toEqual([
-            '[stop] Mabel restarts',
-            '[stop] EBUSY',
-            `end ${RESTART_STATUS}`,
-        ]);
+        expect(failing.did).toEqual([...AGREED, '[stop] EBUSY', `end ${RESTART_STATUS}`]);
         const stuck = rig({ close: () => new Promise(() => {}) });
         stuck.stop.quit();
         await stuck.advance(STOP_LIMIT_MS - 1);
@@ -111,7 +109,7 @@ describe('STEAMENTRY-30: one stop at a time', () => {
         await r.advance(RESTART_AFTER_MS);
         const [first, second] = await Promise.all([r.stop.restart(), r.stop.restart()]);
         expect([first, second]).toEqual([null, 'stopping']);
-        await r.stop.restartForUpdate();
+        await r.stop.restartForUpdate(() => 'go');
         await r.advance(STOP_LIMIT_MS);
         expect(r.did).toEqual(RESTARTED);
     });
@@ -122,7 +120,7 @@ describe('STEAMENTRY-30: one stop at a time', () => {
         await answered.stop.restart();
         answered.stop.quit();
         await answered.advance(STOP_LIMIT_MS);
-        expect(answered.did).toEqual(['[stop] Mabel restarts', 'close', 'end 0']);
+        expect(answered.did).toEqual([...AGREED, 'close', 'end 0']);
 
         let closed: () => void = () => {};
         const closing = rig({ close: () => new Promise(resolve => (closed = resolve)) });
@@ -201,7 +199,7 @@ describe('STEAMENTRY-31: when a restart is refused', () => {
         await r.advance(LOOK_WAIT_MS);
         expect(await ordinary).toBeNull();
         /* systemd starts a killed Mabel again */
-        const unit = rig({ evenKilled: true, looks: { held: () => true } });
+        const unit = rig({ evenKilled: true, looks: { held: () => true, stopLooking: () => {} } });
         await unit.advance(RESTART_AFTER_MS);
         expect(await unit.stop.restart()).toBeNull();
     });
@@ -217,15 +215,106 @@ describe('STEAMENTRY-31: when a restart is refused', () => {
         expect(await asked).toBe('uninstalling');
     });
 
-    it('STEAMENTRY-31: an update’s restart waits for what refuses it, and then goes', async () => {
+    it('STEAMENTRY-31: no look at the disk starts once a restart is agreed, and one refused stops none', async () => {
+        const r = rig();
+        expect(await r.stop.restart()).toBe('too-soon');
+        expect(r.did).toEqual([]);
+        await r.advance(RESTART_AFTER_MS);
+        expect(await r.stop.restart()).toBeNull();
+        expect(r.did[0]).toBe('no more looks');
+    });
+});
+
+describe('STEAMENTRY-31: an update’s restart', () => {
+    const WAITS = '[stop] an update waits for a moment to restart Mabel';
+
+    it('STEAMENTRY-31: waits for what refuses it, says so once, and then goes', async () => {
         const r = rig({ offered: false });
         r.on.trial = true;
         /* the updater doesn't wait for it either */
-        void r.stop.restartForUpdate();
+        void r.stop.restartForUpdate(() => 'go');
         await r.advance(RESTART_AFTER_MS * 2);
-        expect(r.did).toEqual([]);
+        expect(r.did).toEqual([WAITS]);
         r.on.trial = false;
         await r.advance(STOP_LIMIT_MS);
-        expect(r.did).toEqual(RESTARTED);
+        expect(r.did).toEqual([WAITS, ...RESTARTED]);
+    });
+
+    it('STEAMENTRY-31: goes on waiting when the player’s own restart is asked and refused', async () => {
+        const r = rig();
+        await r.advance(RESTART_AFTER_MS);
+        r.on.look = true;
+        const pressed = r.stop.restart();
+        void r.stop.restartForUpdate(() => 'go');
+        await r.advance(LOOK_WAIT_MS);
+        expect(await pressed).toBe('disk-look');
+        r.on.look = false;
+        await r.advance(STOP_LIMIT_MS * 2);
+        expect(r.did.filter(d => d !== WAITS)).toEqual(RESTARTED);
+    });
+
+    it('STEAMENTRY-31: while it waits, a press is told what holds Mabel, never that it is stopping', async () => {
+        const r = rig();
+        await r.advance(RESTART_AFTER_MS);
+        r.on.look = true;
+        void r.stop.restartForUpdate(() => 'go');
+        await r.advance(LOOK_WAIT_MS / 2);
+        const held = r.stop.restart();
+        await r.advance(LOOK_WAIT_MS);
+        expect(await held).toBe('disk-look');
+    });
+
+    it('STEAMENTRY-31: is asked again at each try: it waits for a game, and ends when no longer wanted', async () => {
+        const r = rig();
+        await r.advance(RESTART_AFTER_MS);
+        let wish: 'go' | 'wait' | 'drop' = 'wait';
+        const done = r.stop.restartForUpdate(() => wish);
+        await r.advance(RESTART_AFTER_MS);
+        expect(r.did).toEqual([WAITS]);
+        wish = 'drop';
+        await r.advance(STOP_LIMIT_MS);
+        await done;
+        wish = 'go';
+        await r.advance(STOP_LIMIT_MS);
+        expect(r.did).toEqual([WAITS]);
+        /* and the next one starts a wait of its own */
+        void r.stop.restartForUpdate(() => 'go');
+        await r.advance(STOP_LIMIT_MS);
+        expect(r.did).toEqual([WAITS, ...RESTARTED]);
+    });
+
+    it('STEAMENTRY-31: a second ask takes the first one’s place, with one wait and one line', async () => {
+        const r = rig();
+        await r.advance(RESTART_AFTER_MS);
+        let asked = 0;
+        void r.stop.restartForUpdate(() => {
+            asked++;
+            return 'wait';
+        });
+        await r.advance(RESTART_AFTER_MS);
+        const before = asked;
+        let second = 0;
+        let wish: 'go' | 'wait' = 'wait';
+        void r.stop.restartForUpdate(() => {
+            second++;
+            return wish;
+        });
+        await r.advance(UPDATE_RETRY_MS * 5);
+        expect(asked).toBe(before);
+        expect(second).toBe(5);
+        expect(r.did).toEqual([WAITS]);
+        wish = 'go';
+        await r.advance(STOP_LIMIT_MS);
+        expect(r.did).toEqual([WAITS, ...RESTARTED]);
+    });
+
+    it('STEAMENTRY-31: a Quit ends the wait', async () => {
+        const r = rig();
+        const done = r.stop.restartForUpdate(() => 'go');
+        await r.advance(1);
+        r.stop.quit();
+        await r.advance(RESTART_AFTER_MS * 2);
+        await done;
+        expect(r.did).toEqual([WAITS, 'close', 'end 0']);
     });
 });
