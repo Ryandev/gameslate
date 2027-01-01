@@ -217,18 +217,22 @@ export function serveFolder(root, below = BELOW) {
 export const siteUrl = (server, below = BELOW) =>
     `http://127.0.0.1:${server.address().port}${below}/`;
 
-/* over a folder: every game page that has pictures */
+/** Every game page of a built site that has pictures. Beside their folders is a file, `/games` itself (SITE-59). */
+export const gamesWithPictures = folder =>
+    fs
+        .readdirSync(path.join(folder, 'games'), { withFileTypes: true })
+        .filter(entry => entry.isDirectory())
+        .map(entry => `games/${entry.name}/`)
+        .filter(at =>
+            /class="gal"/.test(fs.readFileSync(path.join(folder, at, 'index.html'), 'utf8')),
+        );
+
 async function main(folder) {
     const failures = [];
     const expect = (ok, said) => {
         if (!ok) failures.push(said);
     };
-    const games = fs
-        .readdirSync(path.join(folder, 'games'))
-        .map(g => `games/${g}/`)
-        .filter(g =>
-            /class="gal"/.test(fs.readFileSync(path.join(folder, g, 'index.html'), 'utf8')),
-        );
+    const games = gamesWithPictures(folder);
     const server = await serveFolder(folder);
     const base = siteUrl(server);
     try {
