@@ -247,6 +247,20 @@ describe('a remote demo whose connection drops', () => {
         expect(pc.stamps).toHaveLength(1);
     });
 
+    it.each([
+        ['every part had passed and was kept', cut(...PARTS), PARTS],
+        ['none had begun', { ssh: SSH_FAILED, status: 1, by: 'closed' as const }, []],
+    ])(
+        'REMOTE-42: cut off when %s, its last words say no part was under way',
+        async (_, script, kept) => {
+            const pc = twoSides([script, passes]);
+            expect(await remoteDemo(pc.deps)).toEqual({ passed: true });
+            expect(pc.given[1]).toEqual({ from: runName(1), kept: [...kept] });
+            expect(pc.said()).toContain('(the connection closed); no part was under way');
+            expect(pc.said()).not.toContain('started again');
+        },
+    );
+
     it('REMOTE-36: a run that had passed when only its last word was lost has passed, and is not run again', async () => {
         const pc = twoSides([{ ...passes, ssh: SSH_FAILED }]);
         expect(await remoteDemo(pc.deps)).toEqual({ passed: true });
