@@ -20,6 +20,7 @@ import {
 import { isOlder } from './windows-path-judge.mjs';
 import * as mabel from './windows-path-mabel.mjs';
 import { githubHere } from './windows-path-network.mjs';
+import { wordsOfPlugins } from './windows-path-page.mjs';
 import * as steps from './windows-path-steps.mjs';
 import * as throwaway from './windows-path-throwaway.mjs';
 
@@ -39,7 +40,7 @@ const BUILT = {
     /* a plugin goes to the newer version on its own Mabel's list at the first check */
     listAtOnce: false,
     /* a new game read inside an emulator is no question of its own */
-    newGamesDontAsk: false,
+    newGamesDontAsk: true,
 };
 
 const warn = line => console.log(`::warning title=Windows path::${line}`);
@@ -138,6 +139,22 @@ async function pluginsFollow(places, checkout, updatedAt) {
     });
     if (ahead.length === 0)
         warn("no plugin has a release newer than today's list: that it waits was not seen");
+}
+
+/** What the page and the log say of each plugin with a newer version on the new Mabel's list. */
+async function whatIsSaid(places, checkout, browser) {
+    const before = listedIn(checkout);
+    const moved = listedIn(process.cwd()).filter(
+        ({ id, version }) => before.find(old => old.id === id)?.version !== version,
+    );
+    const words = await wordsOfPlugins(
+        browser,
+        moved.map(({ name }) => name),
+    );
+    for (const line of words) say(`its page in Settings says: ${line}`);
+    const log = fs.readFileSync(path.join(places.app, 'Mabel.log'), 'utf8');
+    for (const line of log.split(/\r?\n/).filter(text => text.includes('[plugins]')))
+        say(`Mabel.log says: ${line}`);
 }
 
 /** WINDOWS-31: a runner can't wait a day, so Mabel's saved times are moved back while it is quit. */
@@ -258,6 +275,7 @@ async function thePath(places, report, { github, setup, checkout }) {
     const updatedAt = Date.now();
     await steps.updateKeepsAll(places, used, { from: BEFORE, expected: TODAY });
     await pluginsFollow(places, checkout, updatedAt);
+    await whatIsSaid(places, checkout, used.open.browser);
     await aDayLater(places);
     await theYes(places);
     await offMeansOff(places, github);

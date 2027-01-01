@@ -166,6 +166,47 @@ ${PRESSES[press]}`,
         { WINPATH_PROGRAM: program, WINPATH_WORDS: words },
     );
 
+/** The boxes of a program's list, each with its words and whether it is ticked. Setup draws the list
+ * itself and tells of its lines only through Windows' older accessibility interface. */
+export const boxesOf = program =>
+    listFrom(
+        powershell(
+            `${AUTOMATION}
+Add-Type -ReferencedAssemblies Accessibility -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using Accessibility;
+public class WinpathBox { public string words; public bool ticked; }
+public static class WinpathBoxes {
+    [DllImport("oleacc.dll", PreserveSig = false)]
+    static extern void AccessibleObjectFromWindow(IntPtr window, uint part, ref Guid kind, [MarshalAs(UnmanagedType.Interface)] out object found);
+    const uint CLIENT = 0xFFFFFFFC;
+    const int CHECK_BOX = 0x2C, CHECKED = 0x10;
+    public static List<WinpathBox> Of(IntPtr window) {
+        Guid kind = typeof(IAccessible).GUID;
+        object found;
+        AccessibleObjectFromWindow(window, CLIENT, ref kind, out found);
+        IAccessible list = (IAccessible)found;
+        List<WinpathBox> boxes = new List<WinpathBox>();
+        for (int line = 1; line <= list.accChildCount; line++) {
+            if (Convert.ToInt32(list.get_accRole(line)) != CHECK_BOX) continue;
+            bool ticked = (Convert.ToInt32(list.get_accState(line)) & CHECKED) != 0;
+            boxes.Add(new WinpathBox { words = list.get_accName(line), ticked = ticked });
+        }
+        return boxes;
+    }
+}
+'@
+$boxes = WindowsOf $env:WINPATH_PROGRAM | ForEach-Object { PartsOf $_ } |
+    Where-Object { $_.Current.ClassName -eq 'TNewCheckListBox' -and -not $_.Current.IsOffscreen } |
+    ForEach-Object { [WinpathBoxes]::Of([IntPtr]$_.Current.NativeWindowHandle) }
+ConvertTo-Json -Compress -InputObject @($boxes)
+`,
+            { WINPATH_PROGRAM: program },
+        ),
+    );
+
 /** The names of the programs that account runs. */
 export const programsOfPlayer = () =>
     listFrom(
@@ -174,6 +215,17 @@ $programs = Get-Process -IncludeUserName | Where-Object { $_.UserName -like "*\\
     ForEach-Object { $_.ProcessName }
 ConvertTo-Json -Compress -InputObject @($programs)
 `),
+    );
+
+/** Ends that account's Mabel, where the player would quit it from a tray this desktop doesn't show. */
+export const endMabel = () => powershell("Stop-Process -Name 'Mabel' -Force");
+
+/** Whether Windows answers which programs run: the service Setup asks is switched off and on again. */
+export const answerQuestions = answers =>
+    powershell(
+        answers
+            ? 'Set-Service Winmgmt -StartupType Automatic; Start-Service Winmgmt'
+            : 'Set-Service Winmgmt -StartupType Disabled; Stop-Service Winmgmt -Force',
     );
 
 /** A picture of the whole screen. */

@@ -17,8 +17,10 @@ const { MINUTE_MS, say } = steps;
 const VERSION = '999.0.1';
 const SETUP = 'Mabel-*-Setup*';
 const BOX = 'Keep Mabel up to date';
+const FOLDER_PAGE = 'Select Destination Location';
+const BOXES_PAGE = 'Select Additional Tasks';
+const SEEMS_RUNNING = "Mabel seems to be running and couldn't be closed.";
 const ICON_BOX = 'Create a desktop icon';
-const MOST_PAGES = 6;
 
 const has = (parts, words) => parts.find(part => part.words === words);
 const shownIn = parts => [...new Set(parts.map(part => part.words).filter(words => words !== ''))];
@@ -42,27 +44,23 @@ async function pageThatSays(words, { report, name }) {
     return parts;
 }
 
-/** From the first page through Advanced install to the page of boxes, by Next alone. */
+/** From the first page through Advanced install to the page of boxes, by Next alone: its boxes. */
 async function toTheBoxes(setup, { report, name }) {
     player.startAsPlayer(setup);
     await pageThatSays('Install Mabel', { report, name: `${name}-first` });
     player.pressIn(SETUP, 'Advanced install...');
-    for (let pages = 0; pages < MOST_PAGES; pages += 1) {
-        const parts = await mabel.waitFor(
-            'a page with a button to go on',
-            () => {
-                const now = player.partsOf(SETUP);
-                return (has(now, 'Next') || has(now, ICON_BOX)) && now;
-            },
-            MINUTE_MS,
-        );
-        if (has(parts, ICON_BOX)) {
-            await pageThatSays(ICON_BOX, { report, name: `${name}-boxes` });
-            return parts;
-        }
-        player.pressIn(SETUP, 'Next');
-    }
-    throw new Error(`no page offers "${ICON_BOX}"`);
+    /* Setup asks for the folder only where no Mabel is installed yet */
+    const next = await mabel.waitFor(
+        "Advanced install's first page",
+        () => player.partsOf(SETUP).find(({ words }) => [FOLDER_PAGE, BOXES_PAGE].includes(words)),
+        MINUTE_MS,
+    );
+    if (next.words === FOLDER_PAGE) player.pressIn(SETUP, 'Next');
+    await pageThatSays(BOXES_PAGE, { report, name: `${name}-boxes` });
+    const boxes = player.boxesOf(SETUP);
+    say(`${name}: the boxes are ${JSON.stringify(boxes)}`);
+    if (!has(boxes, ICON_BOX)) throw new Error(`the boxes were not read: no "${ICON_BOX}"`);
+    return boxes;
 }
 
 async function leaveSetup() {
@@ -101,6 +99,29 @@ async function plainInstall(setup, { places, report, name, press }) {
     return before.length > 0;
 }
 
+/** INSTALLER-16: Setup over a running Mabel where Windows can't be asked which programs run. */
+async function cannotBeAsked(setup, report) {
+    player.answerQuestions(false);
+    try {
+        player.startAsPlayer(setup);
+        await pageThatSays('Install Mabel', { report, name: 'unasked-first' });
+        player.pressIn(SETUP, 'Install');
+        await pageThatSays(SEEMS_RUNNING, { report, name: 'unasked-told' });
+        if (!player.programsOfPlayer().includes('Mabel'))
+            throw new Error('Mabel was not running any more, so Setup said so wrongly');
+        player.endMabel();
+        player.pressIn(SETUP, 'Back');
+        await pageThatSays('Install Mabel', { report, name: 'unasked-back' });
+        player.pressIn(SETUP, 'Install');
+        await pageThatSays('Mabel is installed', { report, name: 'unasked-last' });
+        player.pressIn(SETUP, 'Finish');
+        await steps.comesUp();
+    } finally {
+        player.answerQuestions(true);
+    }
+    say("with Windows' answer refused: Setup said so, and installed once Mabel was closed");
+}
+
 async function removeMabel(places) {
     player.startAsPlayer(path.join(places.app, 'unins000.exe'), '/VERYSILENT /SUPPRESSMSGBOXES');
     await mabel.waitFor(
@@ -117,6 +138,8 @@ async function thePages(setup, report) {
         if (!(await plainInstall(setup, { places, report, name: `${press}-over`, press })))
             throw new Error('no Mabel was running to install over');
 
+    await cannotBeAsked(setup, report);
+
     const second = await toTheBoxes(setup, { report, name: 'second' });
     if (has(second, BOX)) throw new Error(`a second Setup offers "${BOX}"`);
     say(`a second Setup, Advanced: "${BOX}" is not offered`);
@@ -126,8 +149,8 @@ async function thePages(setup, report) {
     const fresh = await toTheBoxes(setup, { report, name: 'fresh' });
     const box = has(fresh, BOX);
     if (!box) throw new Error(`a first Setup, Advanced, does not offer "${BOX}"`);
-    if (box.ticked === false) throw new Error(`"${BOX}" is offered unticked`);
-    say(`a first Setup, Advanced: "${BOX}" is offered, ticked: ${box.ticked ?? 'see the picture'}`);
+    if (!box.ticked) throw new Error(`"${BOX}" is offered unticked`);
+    say(`a first Setup, Advanced: "${BOX}" is offered, ticked`);
     await leaveSetup();
 }
 

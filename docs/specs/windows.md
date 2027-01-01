@@ -248,9 +248,9 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   nothing, 999.0.1 lists Dreamcast at 0.3.5. A check a day later installs a newer version that waited; a
   runner can't wait a day, so Mabel is quit and the times it saved are moved back 25 hours. A plugin
   that waits for a yes stays until it is given, as the page sends it, and is then at the version it was
-  given for. The run warns of a part it couldn't see because nothing newer was out. Two changes of
-  #1434 aren't in Mabel yet: its own list at once, and no ask for a game in an emulator. Until each
-  is, what it puts right is a warning; then it fails the run.
+  given for. The run warns of a part it couldn't see because nothing newer was out. One change of #1434
+  isn't in Mabel yet, its own list at once: until it is, a plugin that would have come by it is a
+  warning; then it fails the run.
 
 - **WINDOWS-32** What Setup does about updates, with the same kind of build. A plain first install has
   "Keep Mabel up to date" ticked and leaves no `updates-start-off`; started with nothing pressed,
@@ -267,7 +267,9 @@ never-readable list named only Linux places (the spike, 2026-12-16).
 - **WINDOWS-33** Setup's own pages, pressed by an account in "Users" alone, made on the machine for the
   run. Plainly: Install, then Finish with "Run Mabel now" on the page, and Mabel answers and runs as
   that account. It is pressed as a screen reader presses (INSTALLER-16) on a first install, and both so
-  and with the mouse over a running Mabel, which Setup closes first. Advanced install on a second Setup
+  and with the mouse over a running Mabel, which Setup closes first. With Windows' own service for it
+  switched off, Setup can't ask which programs run: it says Mabel seems to be running, and installs
+  once Mabel is closed. Advanced install on a second Setup
   doesn't offer "Keep Mabel up to date"; on a first one it does, ticked. Each page is kept as a picture.
 
   Not seen by it: the browser opening by itself and the tray's icon, for the desktop there is another

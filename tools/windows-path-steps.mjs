@@ -26,12 +26,26 @@ export const say = line =>
 export const comesUp = () =>
     mabel.waitFor('Mabel to answer', () => mabel.askIfThere('/healthz'), 3 * MINUTE_MS);
 
+/* why each plugin the installer chose hasn't come yet, as Mabel keeps it */
+function whyNotYet() {
+    const file = path.join(mabel.placesOfMabel().data, 'installed', 'installed.json');
+    const { wanted } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return Object.entries(wanted).map(([id, { reason }]) => `${id}: ${reason}`);
+}
+
+/** Every plugin the installer chose, here and loaded. Mabel tries one the network failed again by
+ * itself (PLUGINS-63), so a failure is said once and waited out. */
 export async function pluginsArrive() {
+    const said = new Set();
     const list = await mabel.waitFor(
         "the installer's plugins to arrive",
         async () => {
             const now = await mabel.askIfThere('/api/plugins');
-            if (now?.chosen === 'failed') throw new Error(`a plugin failed: ${now.installError}`);
+            if (now?.chosen === 'failed')
+                for (const why of whyNotYet().filter(each => !said.has(each))) {
+                    said.add(why);
+                    say(`not here yet: ${why}`);
+                }
             return now && now.chosen === null && now.plugins.length > 0 ? now : null;
         },
         10 * MINUTE_MS,

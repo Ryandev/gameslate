@@ -3,6 +3,7 @@
  * it became the new one by itself after an update.
  */
 import { chromium } from 'playwright';
+import { openPluginPage } from './ui-check-nav.mjs';
 import { askMabel, PAGE, waitFor } from './windows-path-mabel.mjs';
 
 const OPEN_MS = 60_000;
@@ -35,6 +36,20 @@ export async function openPage(shotOf) {
         words: () => page.locator('body').innerText(),
         shot: name => page.screenshot({ path: shotOf(name) }),
     };
+}
+
+/** What Settings → Plugins says on the page of each plugin named, read in a tab of its own, so the one
+ * left open stays untouched. */
+export async function wordsOfPlugins(browser, names) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.goto(PAGE, { waitUntil: 'load', timeout: OPEN_MS });
+    const words = [];
+    for (const name of names) {
+        const shown = await openPluginPage(page, name);
+        words.push((await shown.innerText()).replace(/\s*\n\s*/g, ' | '));
+    }
+    await page.close();
+    return words;
 }
 
 /** Waits until the open page runs the app Mabel now serves, with nobody touching it. */
