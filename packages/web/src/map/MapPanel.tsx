@@ -198,7 +198,7 @@ export function MapPanel(props: MapPanelProps) {
     const baseMap = useBaseMap(p, v, activeLayer, playerLayer);
     const parts = { p, activeLayer, playerLayer, v, pins, pop, el, baseMap };
     const zoomKeys = useZoomKeysA11y();
-    const floorTags = useFloorTags(p, { layer, routing, v });
+    const floorTags = useFloorTags(p, { layer, routing, v, pins });
 
     return (
         <div className="fm-map-panel">

@@ -2057,3 +2057,9 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
   those of a pack without it.
 - **MAP-642** The support feature "Tap a stair to change floor" (`map.stairLinks`) counts `landmark.opensFloor` among the
   fields that make it, so a game whose ways between floors are ways out with `opensFloor` has it.
+
+- **MAP-643** A way to another floor that the walk data links and a pin drawn by name on the same floor also marks (an exit
+  whose `opensFloor` names the floor the link leads to, and whose `cell` is the link's `cell`) has no floor tag of its own.
+  Where either names no cell, both stay: no guess by distance. The link leaves before ways close together are made one, so
+  a plain door to the same floor keeps its tag. With the pin held back ("?") or filtered out, the tag is there; the route's
+  own tag stays and the route goes on using the link. _(#1421)_
