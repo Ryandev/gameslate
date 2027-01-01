@@ -1,12 +1,13 @@
 /* Offline checks of the Missions page that need a probe row (ui-check-specs.mjs runs them). */
 
+import { reach, reachedBy } from './demo-reach.mjs';
+
 /*
  * MISSIONS-18: a mission's detail runs under its status, the row's whole width. Few demo games
  * have a mission with a detail, so the check adds one to a real row and measures it.
  */
-let measured = 0;
 /** How many Missions pages MISSIONS-18 measured a row on: the demo fails when none did. */
-export const detailsMeasured = () => measured;
+export const detailsMeasured = () => reachedBy('missions').size;
 
 export async function detailSqueezed(page) {
     const found = await page.evaluate(() => {
@@ -29,6 +30,6 @@ export async function detailSqueezed(page) {
             : null;
     });
     if (found === 'none') return null;
-    measured += 1;
+    reach('missions');
     return found;
 }

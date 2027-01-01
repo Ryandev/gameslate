@@ -7,6 +7,7 @@
  *   gs-check ping                       the runner starts and its sandbox holds (a probe): "ready"
  *   gs-check prepare <repo>                                  the repo's mirror exists: "ready"
  *   gs-check run <repo> <run> <base> <commit> <tree> <paths> check <commit>'s tree on <base>
+ *   … <paths> demo [<earlier run>]    the demo, going on from a run the connection cut off
  *   gs-check result <run>                                    the run's result, as JSON
  *
  * Every argument is checked against a pattern before use (they come through ssh's shell).
@@ -41,6 +42,7 @@ import {
     sendShots,
 } from './remote-check-demo.mjs';
 import { pluginsEnv } from './remote-check-plugins.mjs';
+import { keptEnv, resultRecord, takeUp, writeRecord } from './remote-check-resume.mjs';
 import {
     mtimeOf,
     makeRunnerFolders,
@@ -69,7 +71,7 @@ const RUN_ID = /^[0-9a-f]{16}$/;
 const REPO = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 const USAGE =
-    'usage: gs-check ping | prepare <repo> | run <repo> <run> <base> <commit> <tree> <paths> [demo|demo-local] | result <run> | cancel <run> | beat <run> | shots <run> | socket <run>';
+    'usage: gs-check ping | prepare <repo> | run <repo> <run> <base> <commit> <tree> <paths> [demo|demo-local [<run it takes up>]] | result <run> | cancel <run> | beat <run> | shots <run> | socket <run>';
 
 /** The command, its arguments checked; the problem as a string. */
 export function parseRunnerArgs(argv) {
@@ -80,11 +82,11 @@ export function parseRunnerArgs(argv) {
         return REPO.test(rest[0]) ? { kind, repo: rest[0] } : bad('repo', rest[0]);
     if (['result', 'shots', 'socket', 'cancel', 'beat'].includes(kind) && rest.length === 1)
         return RUN_ID.test(rest[0]) ? { kind, runId: rest[0] } : bad('run', rest[0]);
-    if (kind !== 'run' || (rest.length !== 6 && rest.length !== 7)) return USAGE;
+    if (kind !== 'run' || rest.length < 6 || rest.length > 8) return USAGE;
     return parseRun(rest, bad);
 }
 
-function parseRun([repo, runId, base, commit, tree, paths, job], bad) {
+function parseRun([repo, runId, base, commit, tree, paths, job, from], bad) {
     if (!REPO.test(repo)) return bad('repo', repo);
     if (!RUN_ID.test(runId)) return bad('run', runId);
     for (const [what, id] of [
@@ -97,7 +99,10 @@ function parseRun([repo, runId, base, commit, tree, paths, job], bad) {
     const commitPaths = Buffer.from(paths, 'base64').toString('utf8');
     const run = { kind: 'run', repo, runId, base, commit, tree, commitPaths, job: 'check' };
     if (job === undefined) return run;
-    return DEMO_JOBS.includes(job) ? { ...run, job } : bad('job', job);
+    if (!DEMO_JOBS.includes(job)) return bad('job', job);
+    if (from === undefined) return { ...run, job };
+    /* never said back: a token given in its place would show in the log */
+    return RUN_ID.test(from) && from !== runId ? { ...run, job, from } : USAGE;
 }
 
 /** Where everything lives under the runner's folder (`~/mabel-runner`). */
@@ -307,7 +312,12 @@ async function runCheck(layout, args, io) {
     const demoStep = command =>
         runGroup(sandboxed(layout, args, command, { demo: true }), {
             ...opts,
-            env: { ...env, ...demoEnv(layout, args), ...pluginsEnv(layout, args) },
+            env: {
+                ...env,
+                ...demoEnv(layout, args),
+                ...pluginsEnv(layout, args),
+                ...keptEnv(args),
+            },
         });
     try {
         makeHome(env);
@@ -331,7 +341,10 @@ async function runCheck(layout, args, io) {
             } catch (e) {
                 /* Reported: said in the run's log, and the run's record says it failed */
                 io.say(`remote demo: ${e.message ?? e}`);
-                return { status: 1, tree: prepared.tree, attempts: [] };
+                return {
+                    ...{ status: 1, tree: prepared.tree, attempts: [] },
+                    broke: String(e.message ?? e),
+                };
             }
         }
         const attempts = await checkOnceMoreAfterPause(step, { ...io, reset });
@@ -340,29 +353,6 @@ async function runCheck(layout, args, io) {
     } finally {
         cleanUp(layout, args, env, io.say);
     }
-}
-
-/**
- * What `result <run>` answers: the run, its job, the tree it checked, how it ended, and for a demo
- * the lock its stamp holds, the screenshots kept and the unreleased builds it ran over. The laptop stamps only a demo of its tree.
- */
-export function resultRecord(args, { status, tree, attempts, demo, shots, ended, builds }) {
-    return JSON.stringify({
-        run: args.runId,
-        job: args.job,
-        tree,
-        status,
-        ended,
-        attempts: attempts.map(({ status, signal, ended, pausedMs }) => ({
-            status,
-            signal,
-            ended,
-            pausedMs,
-        })),
-        demo,
-        shots,
-        builds,
-    });
 }
 
 /**
@@ -459,23 +449,33 @@ async function main(argv) {
         if (!abandoned()) process.stdout.write(chunk);
     };
     const io = { out, say: line => out(`${line}\n`), abandoned };
+    const keep = result => {
+        writeRecord(layout.result(args.runId), resultRecord(args, result));
+        forgetRun(layout, args.runId);
+    };
+    const end = result => {
+        keep(result);
+        process.exit(result.status);
+    };
     if (isDemo(args)) {
         const read = await readDemoInput(args.job, process.stdin);
         if (typeof read === 'string') {
             io.say(`remote demo: ${read}`);
-            process.exit(1);
+            /* the laptop's tool sends it whole: cut short, the connection was lost */
+            return end({ status: 1, attempts: [], ended: 'closed' });
         }
         args.wsPath = read.wsPath;
         args.plugins = read.plugins;
+        const taken = takeUp(layout, args, readResult(layout, args.from));
+        if (taken !== undefined) {
+            io.say(`remote demo: can't go on from run ${args.from}: ${taken}`);
+            return end({ status: 1, attempts: [] });
+        }
     }
     const started = performance.now();
     const result = await runCheck(layout, args, io);
     const { status } = result;
-    const ended = endedOf(result, abandoned.lapsed());
-    fs.writeFileSync(layout.result(args.runId), resultRecord(args, { ...result, ended }), {
-        mode: 0o600,
-    });
-    forgetRun(layout, args.runId);
+    keep({ ...result, ended: endedOf(result, abandoned.lapsed(), gone()) });
     io.say(
         `remote check: exited ${status} after ${Math.round((performance.now() - started) / 1000)} s`,
     );

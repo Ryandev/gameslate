@@ -19,6 +19,10 @@ export interface RunArgs {
     wsPath?: string;
     /* a demo-local's: the unreleased builds, read the same way */
     plugins?: SentPlugin[];
+    /* the run a demo goes on from, and what it takes over (remote-check-resume.mjs) */
+    from?: string;
+    kept?: import('./remote-check-resume.mjs').KeptParts;
+    restarts?: import('./remote-check-resume.mjs').Restart[];
 }
 export type RunnerArgs =
     | RunArgs
@@ -85,23 +89,6 @@ export function watchForAbandon(
     log: (line: string) => void,
 ): () => boolean;
 export function exitStatusFor(status: number): number;
-export function resultRecord(
-    args: Pick<RunArgs, 'runId' | 'job'>,
-    result: {
-        status: number;
-        tree?: string;
-        attempts: readonly {
-            status: number;
-            signal: string | null;
-            ended?: string;
-            pausedMs: number;
-        }[];
-        demo?: string;
-        shots?: number;
-        builds?: { id: string; version: string }[];
-        ended?: string;
-    },
-): string;
 export function demoOnce(
     step: (command: readonly string[]) => Promise<import('./remote-check-group.mjs').GroupRun>,
     io: { say(line: string): void },

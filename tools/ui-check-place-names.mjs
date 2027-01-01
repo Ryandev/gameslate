@@ -5,16 +5,15 @@
  * bubble, pin label or other name, and takes no tap: the point under its text is the map's or a pin's.
  */
 
+import { reach, reachedBy } from './demo-reach.mjs';
 import { openPanel } from './ui-check-nav.mjs';
 import { zoomByKeys } from './ui-check-map-zoom.mjs';
 
 const MIN_NAME_PX = 12;
-/* names checked over the run's games: a full run that checked none fails */
-let namesReached = 0;
 
 /** The run's failure when no game drew a place name (a run over some games is excused). */
 export function placeNamesUnreached(onlyGames) {
-    return onlyGames || namesReached > 0
+    return onlyGames || reachedBy('place-names').size > 0
         ? []
         : ['ui-check-place-names reached no place name in any demo game'];
 }
@@ -114,7 +113,7 @@ export async function checkPlaceNames(page, game, expect) {
     const heading = await titleFont(page);
     const overview = await readNames(page);
     judge(overview, { game, at: 'overview:', expect, heading });
-    namesReached += overview.length;
+    if (overview.length > 0) reach('place-names');
     if (overview.length === 0) return;
     await zoomByKeys(page, '+', 2);
     await page.waitForTimeout(400);

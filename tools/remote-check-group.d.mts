@@ -3,6 +3,7 @@ import type { GameWatch } from './remote-check-games.mjs';
 
 export const GAME_POLL_MS: number;
 export const KILL_GRACE_MS: number;
+export const LAPTOP_CLOSED: 'the laptop closed the connection';
 export interface GroupRun {
     status: number;
     signal: NodeJS.Signals | null;

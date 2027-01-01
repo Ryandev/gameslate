@@ -7,6 +7,7 @@
  */
 
 import { contrast } from './css-colour.mjs';
+import { reach, reachedBy } from './demo-reach.mjs';
 import { IPAD_LANDSCAPE } from './ui-check-slots.mjs';
 import { forEachSubtab, openFolds, openPanel } from './ui-check-nav.mjs';
 
@@ -261,9 +262,6 @@ export async function measureWholePad(page, index) {
     return shapes && { ...shapes, ...(await page.evaluate(measurePadInks, index)) };
 }
 
-/* the games whose pages drew a pad at least once this run */
-const seenIn = new Set();
-
 /**
  * The run's failures for a game whose pack names a pad and never drew one (a run over some games
  * is excused): checkPad does nothing where no pad is drawn, so this is what makes it count.
@@ -294,9 +292,9 @@ export function padSeenNote(onlyGames, seen, wanted) {
 
 /** The run's failures for the games in PAD_DEMO_GAMES that never showed a pad. */
 export function padMissed(onlyGames) {
-    const missed = padUnseen(onlyGames, seenIn, PAD_DEMO_GAMES);
+    const missed = padUnseen(onlyGames, reachedBy('pad'), PAD_DEMO_GAMES);
     if (onlyGames || missed.length === 0)
-        console.log(padSeenNote(onlyGames, seenIn, PAD_DEMO_GAMES));
+        console.log(padSeenNote(onlyGames, reachedBy('pad'), PAD_DEMO_GAMES));
     return missed;
 }
 
@@ -342,7 +340,7 @@ export async function checkPad({ browser, engine, game, url, ready, expect }) {
             await forEachSubtab(page, async () => {
                 await openFolds(page);
                 const boards = await page.locator('.pad-board').count();
-                if (boards > 0) seenIn.add(game);
+                if (boards > 0) reach('pad', game);
                 for (let i = 0; i < boards; i++)
                     await checkSets(page, i, { game, engine, size, expect });
             });
