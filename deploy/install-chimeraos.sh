@@ -122,9 +122,9 @@ systemctl --user restart mabel.service
 sleep 1
 systemctl --user status mabel.service --no-pager | head -n 15
 # `mabel status` asks the running copy (PAIRING-20): a first start makes its certificates
-# and loads its plugins before it answers, so it is asked for up to a minute
+# and loads its plugins before it answers, so it is asked 180 times, a second apart
 answered=0
-for _ in $(seq 1 60); do
+for _ in $(seq 1 180); do
   if "$HOME/.local/bin/mabel" status > /tmp/mabel-status.$$ 2>&1; then answered=1; break; fi
   sleep 1
 done

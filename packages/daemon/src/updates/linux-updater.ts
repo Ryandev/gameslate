@@ -30,6 +30,8 @@ const INSTALLER_ENDS = {
     half: 12,
     busy: 13,
     silent: 14,
+    putBackCrashed: 15,
+    putBackNoAnswer: 16,
 } as const;
 
 /** What the running Mabel says of games: null when it didn't answer. */
@@ -281,8 +283,11 @@ export class LinuxUpdater {
             case INSTALLER_ENDS.unchanged:
                 return wentWrong('internal');
             case INSTALLER_ENDS.putBack:
-                this.hold(version);
-                return { kind: 'put-back', version, why: 'failed' };
+                return this.putBack(version, 'failed');
+            case INSTALLER_ENDS.putBackCrashed:
+                return this.putBack(version, 'crashed');
+            case INSTALLER_ENDS.putBackNoAnswer:
+                return this.putBack(version, 'no-answer');
             case INSTALLER_ENDS.half:
                 this.hold(version);
                 return { kind: 'half-installed', version };
@@ -294,6 +299,11 @@ export class LinuxUpdater {
             default:
                 return this.afterUnknownEnd(attempt);
         }
+    }
+
+    private putBack(version: string, why: 'failed' | 'crashed' | 'no-answer'): LinuxOutcome {
+        this.hold(version);
+        return { kind: 'put-back', version, why };
     }
 
     /* the old install is back whole and doesn't answer: the switch doesn't try `version` again */

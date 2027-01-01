@@ -407,7 +407,6 @@ const REAL_TOOLS = [
     'tar',
     'sha256sum',
     'shasum',
-    'sleep',
     'touch',
     'cp',
     'mv',
@@ -511,6 +510,18 @@ export function pcTools(without: string[]): string {
             );
         else fs.symlinkSync(found, path.join(bin, tool));
     }
+    /* with a clock of the test's own, a sleep moves that clock and takes no time */
+    fake(
+        'sleep',
+        [
+            'if [ -f "$FAKE_STATE/uptime" ]; then',
+            '  read -r up < "$FAKE_STATE/uptime"; echo "$((up + ${FAKE_SLEEP_IS:-$1}))" > "$FAKE_STATE/uptime"',
+            '  [ ! -f "$FAKE_STATE/on-sleep" ] || . "$FAKE_STATE/on-sleep"',
+            '  exit 0',
+            'fi',
+            'exec /bin/sleep "$@"',
+        ].join('\n'),
+    );
     if (!without.includes('uname'))
         fake(
             'uname',
@@ -524,6 +535,15 @@ export function pcTools(without: string[]): string {
                 'if [ "$*" = "--user is-active mabel.service" ]; then',
                 '  if [ -f "$FAKE_STATE/active" ]; then echo active; exit 0; else echo inactive; exit 3; fi',
                 'fi',
+                /* and so is how the service is doing: `service-state` holds the test's ActiveState, SubState
+                 * and NRestarts, each on a line; without it, it runs or doesn't, and was never restarted */
+                'case "$*" in "--user show -p "*State" --value"*|"--user show -p NRestarts"*)',
+                '  if [ -f "$FAKE_STATE/service-state" ]; then sed -n "s/^$4=//p" "$FAKE_STATE/service-state"',
+                '  elif [ "$4" = NRestarts ]; then echo 0',
+                '  elif [ ! -f "$FAKE_STATE/active" ]; then echo inactive',
+                '  elif [ "$4" = ActiveState ]; then echo active; else echo running; fi',
+                '  exit 0 ;;',
+                'esac',
                 /* and so is the port the service is set to, when the test sets one */
                 'case "$*" in "--user show -p Environment"*) [ ! -f "$FAKE_STATE/service-environment" ] || cat "$FAKE_STATE/service-environment"; exit 0 ;; esac',
                 KILL_AT,
