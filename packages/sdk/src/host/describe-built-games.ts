@@ -50,12 +50,20 @@ export async function describeBuiltGames(
         try {
             const description = sandbox.describe();
             const [only] = description.packs;
+            /* what a plugin wrote never reaches the build's output: a fixed sentence led by the game */
+            const sources = description.sources.map(s => SourceFactsShape.safeParse(s));
+            const pack = only === undefined ? undefined : PackDataSchema.safeParse(only);
+            guard(
+                sources.every(s => s.success),
+                `${game.id}: a source it describes is not one the core accepts`,
+            );
+            guard(
+                pack === undefined || pack.success,
+                `${game.id}: the pack it describes is not one the core accepts`,
+            );
             const facts: LiveFacts = {
-                sources: description.sources.map(s => SourceFactsShape.parse(s)),
-                pinCategories:
-                    only === undefined
-                        ? []
-                        : (PackDataSchema.parse(only).catalogue.pinCategories ?? []),
+                sources: sources.flatMap(s => (s.success ? [s.data] : [])),
+                pinCategories: pack?.success ? (pack.data.catalogue.pinCategories ?? []) : [],
             };
             /* the core's own check of an opened game, against a manifest holding these facts */
             const held = PluginManifestSchema.safeParse({
@@ -64,6 +72,7 @@ export async function describeBuiltGames(
                     g.id === game.id && g.live ? { ...g, live: { ...g.live, ...facts } } : g,
                 ),
             });
+            /* the messages are the core's own refinements' words, with no plugin text in them (ids are restricted) */
             guard(
                 held.success,
                 () => `${game.id}: ${held.error?.issues.map(i => i.message).join('; ')}`,

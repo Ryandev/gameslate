@@ -260,5 +260,28 @@ describe(
             });
             expect(JSON.stringify(built.games)).not.toContain('"live"');
         });
+
+        it('GAMECODE-33: a plain file called live is not a folder of games', async () => {
+            const p = plugin();
+            fs.rmSync(path.join(p.src, 'live'), { recursive: true });
+            fs.writeFileSync(path.join(p.src, 'live'), 'notes');
+            fs.writeFileSync(
+                path.join(p.src, 'live.ts'),
+                gameCode('a', 'only-in-game-a').replace("'../shared'", "'./shared'"),
+            );
+            const built = await buildPlugin({
+                srcDir: p.src,
+                outDir: p.out,
+                testedWith: ['2.3.0'],
+                alias,
+                describeGames: () => {
+                    throw new Error('a one-file plugin asks for no facts');
+                },
+            });
+            expect(built.code).toEqual({
+                file: 'live.js',
+                sha256: sha(fs.readFileSync(path.join(p.out, 'live.js'))),
+            });
+        });
     },
 );

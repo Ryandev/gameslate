@@ -241,7 +241,9 @@ export async function buildPlugin({
     const manifest = JSON.parse(fs.readFileSync(path.join(srcDir, 'manifest.json'), 'utf8'));
     fs.rmSync(outDir, { recursive: true, force: true });
     fs.mkdirSync(outDir, { recursive: true });
-    const byGame = fs.existsSync(path.join(srcDir, LIVE_GAMES_DIR));
+    /* a folder only: a plain file called live is not a plugin of games */
+    const gamesDir = path.join(srcDir, LIVE_GAMES_DIR);
+    const byGame = fs.existsSync(gamesDir) && fs.statSync(gamesDir).isDirectory();
     if (byGame && fs.existsSync(path.join(srcDir, 'live.ts')))
         throw new Error(
             `a plugin has live.ts or a ${LIVE_GAMES_DIR}/ folder of games, not both (GAMECODE-01)`,
