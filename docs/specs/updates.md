@@ -550,6 +550,23 @@ its absence is a failure: a build too broken to clear the mark is put back.
   start runs the version installed; then it stages a copy of the installed build, and checks
   the real daemon ends its trial and the copy stays.
 
+### The Apps list's version (#1477)
+
+Setup writes the Apps list entry's `DisplayVersion` once; an update swaps the build in without
+Setup, so the entry kept the version first installed (2.5.0 after the run updated to 2.6.0).
+
+- **UPDATES-37** Once an update's first start is confirmed (UPDATES-24), the running Mabel writes
+  its own version as `DisplayVersion` of the installer's Apps list entry
+  (`HKCU\...\Uninstall\{AppId}_is1`, the AppId of `Mabel.iss`), through `reg.exe`. It writes only when the entry's
+  `Inno Setup: App Path` is this Mabel's own folder (a zip's Mabel, or a copy in another folder,
+  leaves it alone), and not when it already says the version. A write that fails is logged and
+  changes nothing else. The tests never touch the registry: the entry is passed in.
+- **UPDATES-38** A build that doesn't start is put back (UPDATES-21, 25) and never confirms, so
+  the Apps list keeps the older number, which is the version that runs. A start with no update
+  writes nothing. The `windows` job's live installer test (UPDATES-27) holds both: after the
+  staged build that fails, the entry still says the installed version; after the staged copy
+  that starts, it says the version that runs, even when the entry was set to another.
+
 ### A moved repository
 
 When the repositories move to a GitHub organisation, GitHub redirects the old release address to

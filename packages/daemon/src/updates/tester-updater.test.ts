@@ -15,9 +15,11 @@ import {
 import {
     RESTART_TO_UPDATE,
     SMALL_FETCH_TIMEOUT_MS,
+    confirmFirstStart,
     startTesterUpdates,
     ZIP_FETCH_TIMEOUT_MS,
 } from './tester-updater.js';
+import { APP_PATH_VALUE, DISPLAY_VERSION_VALUE, type AppsListEntry } from './apps-list.js';
 import { BUILT_IN_STATEMENT_FLOOR } from './statement-floor.js';
 import { updateStatementRecord } from './statement-record.js';
 import { UpdateRoutes } from './update-routes.js';
@@ -208,4 +210,66 @@ describe('startTesterUpdates, wired to the daemon and the launcher', () => {
             }
         },
     );
+});
+
+describe('confirmFirstStart (UPDATES-37, 38)', () => {
+    const FOLDER = 'C:\\Users\\Ada\\AppData\\Local\\Programs\\Mabel';
+    /* an Apps list entry of this folder, kept in memory: the registry is never touched */
+    function entryWorld(version: string) {
+        const values: Record<string, string> = {
+            [APP_PATH_VALUE]: FOLDER,
+            [DISPLAY_VERSION_VALUE]: version,
+        };
+        const entry: AppsListEntry = {
+            read: name => Promise.resolve(values[name] ?? null),
+            write: (name, data) => {
+                values[name] = data;
+                return Promise.resolve();
+            },
+        };
+        return { entry, values };
+    }
+    const confirm = (appsList: AppsListEntry | null, log: (line: string) => void = () => {}) =>
+        confirmFirstStart({
+            appsList,
+            installFolder: FOLDER,
+            version: '2.6.0',
+            updateDir: path.join(tmp, 'update'),
+            ask: () => Promise.resolve({ ok: true }),
+            wait: () => Promise.resolve(),
+            log,
+        });
+    const markTrial = () => {
+        fs.mkdirSync(path.join(tmp, 'update'), { recursive: true });
+        fs.writeFileSync(path.join(tmp, 'update', 'trial'), '');
+    };
+
+    it('UPDATES-37: a confirmed first start puts the running version in the Apps list', async () => {
+        const world = entryWorld('2.5.0');
+        markTrial();
+        const lines: string[] = [];
+        await confirm(world.entry, line => lines.push(line));
+        expect(world.values[DISPLAY_VERSION_VALUE]).toBe('2.6.0');
+        expect(lines.join('\n')).toContain('the Apps list now says Mabel 2.6.0');
+    });
+
+    it('UPDATES-38: a start with no update writes nothing', async () => {
+        const world = entryWorld('2.5.0');
+        await confirm(world.entry);
+        expect(world.values[DISPLAY_VERSION_VALUE]).toBe('2.5.0');
+    });
+
+    it('UPDATES-37: no Apps list (not Windows) is fine, and a write that fails is logged, never thrown', async () => {
+        markTrial();
+        await confirm(null);
+        markTrial();
+        const lines: string[] = [];
+        const broken: AppsListEntry = {
+            read: name => Promise.resolve(name === APP_PATH_VALUE ? FOLDER : '2.5.0'),
+            write: () => Promise.reject(new Error('access denied')),
+        };
+        await confirm(broken, line => lines.push(line));
+        expect(lines.join('\n')).toContain("Apps list's version couldn't be written");
+        expect(lines.join('\n')).toContain('access denied');
+    });
 });
