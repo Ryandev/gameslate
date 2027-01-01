@@ -9,7 +9,7 @@ import { useMapGestures } from './useMapGestures.js';
 import { updateMarker, type AnimationEnv, type LoopState } from './useMapAnimation.js';
 import { useMapView, useTiltOf } from './useMapView.js';
 
-/* MAP-648: what is between the fingers stays there while the map is turned or tilted. Everything here goes
+/* MAP-650: what is between the fingers stays there while the map is turned or tilted. Everything here goes
  * through the real gestures, camera and projection; a spot is where the pins' own projection draws it. */
 
 const PAGE = { width: 1180, height: 700, left: 20, top: 100 };
@@ -185,7 +185,7 @@ afterEach(() => {
     document.body.replaceChildren();
 });
 
-describe('MAP-648: the spot between the fingers stays where it is as the map turns', () => {
+describe('MAP-650: the spot between the fingers stays where it is as the map turns', () => {
     it.each([2, 3, 5, 8])('turned 45 degrees at %i times, off the centre', zoom => {
         const m = mount();
         m.lookAt([50, 110], zoom);
@@ -267,7 +267,7 @@ describe('MAP-648: the spot between the fingers stays where it is as the map tur
     });
 });
 
-describe('MAP-648: turned another way, what is in the middle of the page stays there', () => {
+describe('MAP-650: turned another way, what is in the middle of the page stays there', () => {
     it('by the North and Tilt buttons', () => {
         const m = mount(true);
         m.lookAt([50, 110], 8);
@@ -296,7 +296,7 @@ describe('MAP-648: turned another way, what is in the middle of the page stays t
     });
 });
 
-describe('MAP-648: what the turn leaves alone', () => {
+describe('MAP-650: what the turn leaves alone', () => {
     it('the whole map stays in the middle', () => {
         const m = mount();
         const { panX, panY } = m.view().camera.camRef.current;
@@ -335,7 +335,7 @@ const CORNERS = [
     [194, 140],
 ] satisfies At[];
 
-describe('MAP-648: the player’s arrow turns with the map', () => {
+describe('MAP-650: the player’s arrow turns with the map', () => {
     it.each(CORNERS)(
         'in the corner at %i, %i it is on its spot in every frame of the turn',
         (x, z) => {
@@ -380,7 +380,7 @@ describe('MAP-648: the player’s arrow turns with the map', () => {
     });
 });
 
-describe('MAP-648: a turn is drawn once a frame', () => {
+describe('MAP-650: a turn is drawn once a frame', () => {
     it('by the fingers: the moves of one frame together, the last of them', () => {
         const m = mount();
         m.lookAt([50, 110], 8);
@@ -408,7 +408,7 @@ describe('MAP-648: a turn is drawn once a frame', () => {
     });
 });
 
-describe('MAP-648: a tilted view that comes onto a flat map', () => {
+describe('MAP-650: a tilted view that comes onto a flat map', () => {
     it('is laid flat about the middle of the page, turned as it was', () => {
         const m = mount(true);
         m.lookAt([50, 110], 8);

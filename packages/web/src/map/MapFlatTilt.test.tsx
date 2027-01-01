@@ -38,7 +38,7 @@ const placeOf = (floor: string): Partial<MapPanelProps> => ({
 
 const settle = () => act(async () => new Promise(resolve => setTimeout(resolve, 20)));
 
-/* a turn by hand is drawn in the page's next frame (MAP-648) */
+/* a turn by hand is drawn in the page's next frame (MAP-650) */
 const nextFrame = () => act(() => new Promise<void>(done => requestAnimationFrame(() => done())));
 
 /** A shift-drag on the Map, which turns it by `right` and tilts it by `up`. */

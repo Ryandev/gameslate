@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * Offline check of the Map turned while it is zoomed in (docs/specs/map.md, MAP-648): the real MapPanel
+ * Offline check of the Map turned while it is zoomed in (docs/specs/map.md, MAP-650): the real MapPanel
  * over a made-up floor, flat and in 3D, in the real built CSS, at a phone's and an iPad's size, in
  * Chromium and WebKit. At 8 times and dragged off its middle, two fingers turn it 45 degrees: the pin
  * between them stays where it is, at every step of the turn and not only at its end. North (flat) then
@@ -297,7 +297,7 @@ async function main() {
         process.exit(1);
     }
     console.log(
-        `ui-check-map-turn-spot: ${engines.map(([e]) => e).join(' and ')}, a map turned at 8 times keeps the pin between the fingers in its place and the player's arrow on its spot, flat and in 3D, on a phone and an iPad (MAP-648)`,
+        `ui-check-map-turn-spot: ${engines.map(([e]) => e).join(' and ')}, a map turned at 8 times keeps the pin between the fingers in its place and the player's arrow on its spot, flat and in 3D, on a phone and an iPad (MAP-650)`,
     );
 }
 

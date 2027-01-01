@@ -146,7 +146,7 @@ function followPlayer(env: AnimationEnv, pctX: number, pctY: number): void {
 }
 
 /* The marker eased toward `to`, but for a turn of the map, which it makes with the map: followed, it stays
- * where it is on the page and the map turns about it (MAP-648). */
+ * where it is on the page and the map turns about it (MAP-650). */
 function easedMarker(env: AnimationEnv, st: LoopState, to: MapPoint): MapPoint {
     const { yawDeg, pitchDeg } = env.angles3dRef.current;
     const isTurned = st.angles?.yawDeg !== yawDeg || st.angles.pitchDeg !== pitchDeg;

@@ -38,7 +38,7 @@ export function useMapAngles(): MapAngles {
 }
 
 /**
- * MAP-648: every turn of a map that keeps the place looked at. The angles and the pan that goes with them
+ * MAP-650: every turn of a map that keeps the place looked at. The angles and the pan that goes with them
  * are always drawn together: a frame of the one without the other is the map jumping.
  */
 function turnsOf(camera: MapCamera, { angles3dRef, setAngles3d, waiting }: MapAngles) {

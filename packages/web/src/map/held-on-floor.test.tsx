@@ -22,7 +22,7 @@ const apart = (at: { u: number; v: number }, to: { u: number; v: number }) =>
     Math.hypot(at.u - to.u, at.v - to.v);
 const NOTHING = 1e-6;
 
-describe('MAP-648: a mark is held to the floor as it is turned', () => {
+describe('MAP-650: a mark is held to the floor as it is turned', () => {
     it('on a map that isn’t turned, at the edge of its box', () => {
         expect(heldOnFloor(turned(0), { u: -30, v: 75 })).toEqual({ u: 0, v: 75 });
         expect(heldOnFloor(turned(0), { u: 50, v: 400 })).toEqual({ u: 50, v: 150 });

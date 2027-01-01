@@ -349,7 +349,7 @@ export class MapCamera {
     };
 
     /**
-     * MAP-648: the map is turned or tilted to `to`, and what is drawn at `at` (the middle of the page where
+     * MAP-650: the map is turned or tilted to `to`, and what is drawn at `at` (the middle of the page where
      * none is given) stays there. Followed, the player is kept in the middle by Follow itself; the whole map
      * turns about its own middle. The page is drawn by the caller, with the angles.
      */

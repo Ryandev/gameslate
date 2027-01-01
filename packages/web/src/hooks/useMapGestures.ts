@@ -46,7 +46,7 @@ export interface GestureEnv {
     stageElRef: MutableRefObject<HTMLDivElement | null>;
     camRef: MutableRefObject<Camera>;
     angles3dRef: MutableRefObject<Camera3DAngles>;
-    /** turns or tilts the map, the spot at `at` (or in the middle of the page) staying there (MAP-648) */
+    /** turns or tilts the map, the spot at `at` (or in the middle of the page) staying there (MAP-650) */
     turnTo: (angles: Camera3DAngles, at?: { clientX: number; clientY: number }) => void;
     applyCameraDom: () => void;
     syncHudState: () => void;
@@ -178,7 +178,7 @@ interface PinchSample {
 
 /* Twisting two fingers rotates the map once past a small dead zone; dragging them up or down
  * together tilts a 3D mesh (up: steeper cutaway, down to 30°; down: flat at 90°). What is between them
- * stays there (MAP-648). */
+ * stays there (MAP-650). */
 function twistAndTilt(ctx: GestureCtx, { newAngleRad, midY, scaleFactor }: PinchSample): void {
     const { g } = ctx;
     const env = ctx.env();

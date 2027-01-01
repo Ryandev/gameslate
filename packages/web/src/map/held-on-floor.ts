@@ -3,7 +3,7 @@ import { turnedPoint } from './mesh-turn.js';
 import type { MapPoint } from './zoomPresets.js';
 
 /*
- * A mark of something past the edge of its floor's picture is drawn at that edge (MAP-648): the edge of the
+ * A mark of something past the edge of its floor's picture is drawn at that edge (MAP-650): the edge of the
  * floor as it is turned. Turned, a floor's corners leave the straight box it filled, and a mark held to
  * that box stood far from its place on it.
  */
