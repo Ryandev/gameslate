@@ -6,7 +6,7 @@ A [Mabel](https://www.npmjs.com/package/@mabelguide/sdk) plugin for {{name}}.
 ## Add it to Mabel
 
 Scan this code with Mabel (Settings → Plugins → Scan a QR code), or type its address there. The code is
-only this repository's address, `https://github.com/mabelguide/mabelguide-{{id}}`: Mabel finds the latest release
+only this repository's address, `{{repository}}`: Mabel finds the latest release
 from it and keeps the plugin up to date. A phone's own camera opens this page.
 
 ![QR code of this repository's address](docs/qr.svg)

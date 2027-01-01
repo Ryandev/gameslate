@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "repository": "https://github.com/mabelguide/mabelguide-{{id}}",
+  "repository": "{{repository}}",
   "packageManager": "yarn@4.14.1",
   "scripts": {
     "typecheck": "tsc --noEmit",

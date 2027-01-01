@@ -36,6 +36,12 @@ jobs:
           REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
+          # the code holds package.json's repository: it must be the repository this is released from
+          ADDRESS=$(node -e "const r = JSON.parse(require('fs').readFileSync('package.json', 'utf8')).repository; process.stdout.write(typeof r === 'string' ? r : (r && r.url) || '')")
+          if [ "$ADDRESS" != "https://github.com/$REPO" ]; then
+            echo "package.json says the repository is '$ADDRESS' but this release is of https://github.com/$REPO: the QR code would open the other one. Set repository to https://github.com/$REPO." >&2
+            exit 1
+          fi
           printf '\n![Scan to add this plugin in Mabel](https://github.com/%s/raw/%s/docs/qr.svg)\n' "$REPO" "$TAG" >> page/body.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

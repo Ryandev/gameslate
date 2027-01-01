@@ -9,6 +9,8 @@ export interface InitPluginOptions {
     sdkVersion: string;
     /** the Mabel version it's built and tested for */
     coreVersion: string;
+    /** the plugin's own https://github.com/<owner>/<repo>: what its QR code holds (PLUGINS-105) */
+    repository?: string;
     /** dates the audit allowlist's entries the template carries; default now */
     today?: Date;
 }

@@ -292,4 +292,111 @@ describe('PLUGINS-105: the plugin toolkit draws the code of the repository addre
         const release = fs.readFileSync(path.join(dir, '.github/workflows/release.yml'), 'utf8');
         expect(release).toMatch(/raw\/%s\/docs\/qr\.svg\)\\n' "\$REPO" "\$TAG" >> page\/body\.md/);
     });
+
+    it("PLUGINS-105: a plugin made for another owner's repository holds that address, not ours", () => {
+        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-qr-own-')), 'theirs');
+        initPlugin({
+            dir,
+            id: 'demo',
+            name: 'Demo',
+            sdkApi: SDK_API,
+            sdkVersion: '9.9.9',
+            coreVersion: '2.3.0',
+            repository: 'https://github.com/someone/their-plugin',
+        });
+        const pkg: { repository: string } = JSON.parse(
+            fs.readFileSync(path.join(dir, 'package.json'), 'utf8'),
+        );
+        expect(pkg.repository).toBe('https://github.com/someone/their-plugin');
+        expect(decode(matrixOfSvg(fs.readFileSync(path.join(dir, 'docs/qr.svg'), 'utf8')))).toBe(
+            'https://github.com/someone/their-plugin',
+        );
+        expect(fs.readFileSync(path.join(dir, 'README.md'), 'utf8')).toContain(
+            '`https://github.com/someone/their-plugin`',
+        );
+        const refused = () =>
+            initPlugin({
+                dir: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-qr-bad-')), 'x'),
+                id: 'demo',
+                name: 'Demo',
+                sdkApi: SDK_API,
+                sdkVersion: '9.9.9',
+                coreVersion: '2.3.0',
+                repository: 'https://example.com/x/y',
+            });
+        expect(refused).toThrow(REPOSITORY_REFUSED);
+    });
+
+    it('PLUGINS-105: init without --repository says the address is ours and has to be theirs', () => {
+        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-qr-say-')), 'p');
+        const run = spawnSync(process.execPath, [BIN, 'init', dir, '--id', 'demo'], {
+            encoding: 'utf8',
+        });
+        expect(run.status).toBe(0);
+        expect(run.stdout).toMatch(
+            /is ours: it has to be your own https:\/\/github\.com\/<owner>\/<repo>/,
+        );
+        const given = spawnSync(
+            process.execPath,
+            [
+                BIN,
+                'init',
+                path.join(path.dirname(dir), 'q'),
+                '--id',
+                'demo',
+                '--repository',
+                'https://github.com/a/b',
+            ],
+            { encoding: 'utf8' },
+        );
+        expect(given.status).toBe(0);
+        expect(given.stdout).not.toMatch(/is ours/);
+    });
+
+    describe('the release page step', () => {
+        const template = fs.readFileSync(
+            path.join(ROOT, 'packages/sdk/template/github/workflows/release.yml'),
+            'utf8',
+        );
+        const step =
+            /- name: Add the QR code to the release's page\n[^]*?run: \|\n((?: {10}.*\n)+)/.exec(
+                template,
+            );
+        const script = (step?.[1] ?? '').replace(/^ {10}/gm, '');
+        const runWith = (repository: string, repo: string) => {
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-qr-step-'));
+            fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ repository }));
+            fs.mkdirSync(path.join(dir, 'page'));
+            const run = spawnSync('bash', ['-c', script], {
+                cwd: dir,
+                encoding: 'utf8',
+                env: { PATH: process.env['PATH'] ?? '', REPO: repo, TAG: 'v1.0.0' },
+            });
+            const body = path.join(dir, 'page/body.md');
+            return { run, body: fs.existsSync(body) ? fs.readFileSync(body, 'utf8') : '' };
+        };
+
+        it("PLUGINS-105: the release's page gets its code when package.json names the repository it is released from", () => {
+            expect(script).not.toBe('');
+            const { run, body } = runWith(
+                'https://github.com/someone/their-plugin',
+                'someone/their-plugin',
+            );
+            expect(run.status).toBe(0);
+            expect(body).toContain(
+                'https://github.com/someone/their-plugin/raw/v1.0.0/docs/qr.svg',
+            );
+        });
+
+        it('PLUGINS-105: a release of another repository than package.json names stops, naming both', () => {
+            const { run, body } = runWith(
+                'https://github.com/mabelguide/mabelguide-demo',
+                'someone/their-plugin',
+            );
+            expect(run.status).not.toBe(0);
+            expect(run.stderr).toContain('https://github.com/mabelguide/mabelguide-demo');
+            expect(run.stderr).toContain('https://github.com/someone/their-plugin');
+            expect(body).toBe('');
+        });
+    });
 });
