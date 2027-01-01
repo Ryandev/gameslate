@@ -1,3 +1,4 @@
+import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import type { PluginManifest } from '@mabelguide/sdk';
 import type { PluginModule } from '@mabelguide/sdk/plugin';
 import type { PluginSandbox } from '@mabelguide/sdk/host';
@@ -7,6 +8,8 @@ import type { PluginSandbox } from '@mabelguide/sdk/host';
 export interface Live {
     readonly sandbox: Pick<PluginSandbox, 'dispose'>;
     readonly module: PluginModule;
+    /** what its code runs in: once stopped halfway, nothing runs in it again */
+    readonly engine: QuickJSWASMModule;
 }
 
 export interface EntryInit {

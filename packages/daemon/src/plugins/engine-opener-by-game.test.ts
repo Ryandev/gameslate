@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LIVE_FILES_SDK, SDK_API } from '@mabelguide/sdk';
 import { loadQuickJs } from '@mabelguide/sdk/host';
 import { posixHost } from '../game-folders/folder-host.js';
@@ -11,7 +11,7 @@ import { CLOSE_AFTER_MS } from './engine-opener.js';
 import { RETRY_FAILED_OPEN_AFTER_MS } from './open-failures.js';
 import { loadedWith, loadPlugins } from './loader.js';
 import { reloadPlugin } from './reload-plugin.js';
-import { SessionDoor } from './plugin-opener.js';
+import { PluginNotOpen, SessionDoor } from './plugin-opener.js';
 
 /* A plugin by game opened through the daemon's opener, a game at a time (GAMECODE-19, PLUGINLOAD-04,
  * 11, 14): each game has an engine of its own that closes after its last session, and one broken
@@ -299,4 +299,59 @@ describe('a plugin by game through the daemon opener (GAMECODE-19, PLUGINLOAD-04
         expect(h.rig.lines.some(l => l.includes('p c') && l.includes('two games'))).toBe(true);
         for (const release of holds) release();
     });
+});
+
+describe('PLUGINLOAD-40: an update that changes whether each game has a file of its own', () => {
+    it.each([
+        ['one file to a file for each game', false],
+        ['a file for each game to one file', true],
+    ])(
+        'PLUGINLOAD-40: a wrapped game keeps its views from %s, and is let go as it ends',
+        async (_change, startsByGame) => {
+            const { root, dir, door } = await started({}, false);
+            const file = path.join(dir, 'manifest.json');
+            const byGame: Record<string, unknown> = JSON.parse(fs.readFileSync(file, 'utf8'));
+            const oneFile = {
+                ...byGame,
+                code: { file: 'a.js', sha256: sha(working('a')) },
+                games: [
+                    {
+                        id: 'a',
+                        title: 'a',
+                        builds: [{ id: 'abc', name: 'abc.exe', kind: 'program' }],
+                    },
+                ],
+            };
+            const load = (version: string, isByGame: boolean) => {
+                const manifest = { ...(isByGame ? byGame : oneFile), version };
+                fs.writeFileSync(file, JSON.stringify(manifest));
+                return loadPlugins([root], {
+                    coreVersion: '9.9.9',
+                    log: () => undefined,
+                    gameFolders: GAME_FOLDERS,
+                    sdkVersion: LIVE_FILES_SDK,
+                    route: door,
+                });
+            };
+            let loaded = await load('1.0.0', startsByGame);
+            expect(loaded.refused).toEqual([]);
+            const { opener, clock } = openRigOver(() => loaded, { sdkVersion: LIVE_FILES_SDK });
+            const packId = () => opener.withPack({ pluginId: 'p', gameId: 'a' }, ({ id }) => id);
+            const release = opener.holdForGame('p', 'a');
+            await opener.open('p', 'a');
+            expect(packId()).toBe('a');
+            loaded = await load('2.0.0', !startsByGame);
+            expect(loaded.refused).toEqual([]);
+            opener.reloaded(loaded);
+            /* a state asks for views, which opens it, and a later one has them */
+            expect(packId).toThrow(PluginNotOpen);
+            await vi.waitFor(() => expect(packId()).toBe('a'));
+            clock.advance(10 * CLOSE_AFTER_MS);
+            expect(packId()).toBe('a');
+            release();
+            clock.advance(CLOSE_AFTER_MS);
+            expect(opener.stateOf('p', 'a')).toBe('described');
+            expect(opener.stateOf('p')).toBe('described');
+        },
+    );
 });

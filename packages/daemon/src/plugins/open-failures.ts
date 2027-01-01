@@ -1,5 +1,6 @@
 import { PluginFault } from '@mabelguide/sdk/host';
 import type { PluginManifest } from '@mabelguide/sdk';
+import type { InspectOptions } from '@mabelguide/sdk/host';
 import { keyOf } from './opener-keys.js';
 import { reasonOf } from './loader.js';
 
@@ -66,7 +67,8 @@ export class OpenFailures {
     }
 
     /* The log says each reason once (the retry is every 30 s, or slower); the player is told, in the core's words,
-     * from the third failure in a row, and again at each failure after, so a line that replaced the
+     * from the third failure in a row (the second once one ran out of time, for the third is then
+     * minutes away: PLUGINLOAD-37), and again at each failure after, so a line that replaced the
      * notice brings it back (PLUGINLOAD-08). The reason can hold the plugin's own words, so it goes no
      * further than the PC's log. */
     failed(
@@ -81,8 +83,9 @@ export class OpenFailures {
         const count = (before?.count ?? 0) + 1;
         if (before?.reason !== reason)
             this.speech.log(`[plugins] ${name} could not be opened: ${reason}`);
+        const timesOut = (before?.ranOut ?? 0) + (ranOut ? 1 : 0);
         let notice = before?.notice ?? null;
-        if (count >= FAILURES_BEFORE_NOTICE) {
+        if (count >= (timesOut > 0 ? FAILURES_BEFORE_NOTICE - 1 : FAILURES_BEFORE_NOTICE)) {
             notice =
                 gameId === undefined
                     ? `The plugin ${manifest.id} could not be started, so its games can't be read now. The reason is in Mabel's log on this PC.`
@@ -94,7 +97,7 @@ export class OpenFailures {
             gameId,
             at: now,
             count,
-            ranOut: (before?.ranOut ?? 0) + (ranOut ? 1 : 0),
+            ranOut: timesOut,
             reason,
             notice,
         });
@@ -130,4 +133,19 @@ export class OpenFailures {
         this.speech.say?.(null, failed.notice);
         failed.notice = null;
     }
+}
+
+/** A plugin's close that failed: in the PC's log, and as a problem of the plugin. */
+export function closeFailed(
+    { id, version, sdkApi }: PluginManifest,
+    { log, onProblem }: { log: (line: string) => void; onProblem?: InspectOptions['onProblem'] },
+    e: unknown,
+): void {
+    log(`[plugins] ${id}: closing failed: ${e instanceof Error ? e.message : String(e)}`);
+    /* a record has no field for the plugin's own words: only that it threw */
+    onProblem?.(
+        { source: 'plugin', plugin: { id, version, sdkApi }, problem: { kind: 'threw' } },
+        undefined,
+        'closeSession',
+    );
 }
