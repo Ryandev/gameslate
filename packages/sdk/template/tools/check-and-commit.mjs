@@ -25,13 +25,16 @@
  * With `--on <sha>` it refuses at once unless HEAD is that commit: for a commit stacked on another, whose
  * check says nothing of what it stands on (COMMIT-05).
  *
+ * Before the check, the notes of a plugin's coming release are held to the tree about to be committed
+ * (`release-fit.mjs`, RELPAGE-26): here, for the PC has no release's tag to compare with.
+ *
  *   yarn check-and-commit [--remote] [--on <sha>] -m "type(scope): description" <path>...
  *   node tools/check-and-commit.mjs --tree-checked   # in a pre-commit hook: exit 0 = skip
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
     checkMessageTrailers,
@@ -312,6 +315,19 @@ export function identityProblem(message, spawn) {
     ].join('\n');
 }
 
+const RELEASE_FIT = join(dirname(fileURLToPath(import.meta.url)), 'release-fit.mjs');
+
+/** Whether the coming release's notes, once written, fit the commit of `paths`; it says what it found. */
+export function notesFit(paths, spawn) {
+    const tree = readCommitTree(paths, spawn);
+    /* expected: with no tree to read, the check itself compares the working tree */
+    if (tree === undefined) return true;
+    const args = [RELEASE_FIT, '--repo', process.cwd(), '--at', tree];
+    return (
+        exitStatus(spawn(process.execPath, args, { stdio: ['ignore', 'inherit', 'inherit'] })) === 0
+    );
+}
+
 function main(argv) {
     if (argv[0] === '--tree-checked') {
         const skip = hookMaySkip(process.env[CHECKED_TREE_ENV], readHookTree);
@@ -340,6 +356,12 @@ function main(argv) {
     if (identity !== undefined) {
         console.error(identity);
         process.exit(2);
+    }
+    if (!notesFit(parsed.paths, spawnSync)) {
+        console.error(
+            "the release's notes don't fit the commit: nothing checked, nothing committed",
+        );
+        process.exit(1);
     }
     const readTree = (paths, base) => readCommitTree(paths, spawnSync, base);
     const git = { readTree, readHead: () => readHead(spawnSync) };
