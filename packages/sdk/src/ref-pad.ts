@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { PackConditionSchema, type Condition } from './condition.js';
+import type { Condition } from './condition.js';
+import { PackConditionSchema } from './condition-schema.js';
 import { CatalogueIdSchema as Id } from './catalogue/id.js';
 import type { ReferenceEntry, ReferenceSection } from './guide.js';
 import { PADS, type PadId } from './pads/index.js';

@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { CatalogueIdSchema as Id } from './catalogue/id.js';
-import { PackConditionSchema, type Condition, type ConditionResult } from './condition.js';
+import type { Condition, ConditionResult } from './condition.js';
+import { PackConditionSchema } from './condition-schema.js';
 import type { ReferenceEntry, ReferenceSection } from './guide.js';
 import { entryPad } from './ref-pad.js';
-import { PadIdSchema } from './pads/index.js';
+import { PadIdSchema } from './pads/pad-id-schema.js';
 
 /*
  * Ref as a living game manual (docs/specs/ref-manual.md, #540): the pack lists its sections and

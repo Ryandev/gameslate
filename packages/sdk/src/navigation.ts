@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CELL_ID_PATTERN } from './cell-id.js';
-import { ConditionSchema } from './condition.js';
+import { ConditionSchema } from './condition-schema.js';
 
 /*
  * Where the player can walk on one map floor, for routing in the browser: areas (with their

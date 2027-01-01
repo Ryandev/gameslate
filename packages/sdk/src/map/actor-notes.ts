@@ -1,11 +1,7 @@
 import { z } from 'zod';
 import { AssetIdSchema } from '../assets.js';
-import {
-    ConditionSchema,
-    evaluate,
-    type ConditionResult,
-    type EvaluationContext,
-} from '../condition.js';
+import { evaluate, type ConditionResult, type EvaluationContext } from '../condition.js';
+import { ConditionSchema } from '../condition-schema.js';
 import type { GameState } from '../types.js';
 import { saveReadIn } from '../spoilers.js';
 import { CatalogueIdSchema } from '../catalogue/id.js';

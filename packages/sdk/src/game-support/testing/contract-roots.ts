@@ -19,7 +19,7 @@ import {
     MissionStepSchema,
 } from '../../catalogue/missions.js';
 import { PinCategorySchema, PinRuleSchema } from '../../catalogue/pin-categories.js';
-import { ConditionSchema, PackConditionSchema } from '../../condition.js';
+import { ConditionSchema, PackConditionSchema } from '../../condition-schema.js';
 import { RewardSchema } from '../../facts.js';
 import {
     ReferenceEntrySchema,
@@ -36,7 +36,7 @@ import { RoomThingKindSchema, RoomThingSchema } from '../../map/room-things.js';
 import { MissionLabelsFileSchema } from '../../mission-labels.js';
 import { NavGraphSchema } from '../../navigation.js';
 import { PackDataSchema } from '../../pack/pack.js';
-import { PadIdSchema } from '../../pads/index.js';
+import { PadIdSchema } from '../../pads/pad-id-schema.js';
 import { ManualSchema, ManualSectionSchema } from '../../ref-manual.js';
 import { ReferenceRowSchema } from '../../ref-pad.js';
 import {
@@ -51,7 +51,7 @@ import {
     PlaceNameSchema,
     SharedLayerSchema,
 } from '../../registry.js';
-import { RowPinsSchema } from '../../row-pins.js';
+import { RowPinsSchema } from '../../row-pins-schema.js';
 import { PackThemeSchema } from '../../theme/theme.js';
 import { EnemyActorSchema, GameStateSchema, NpcActorSchema, PartnerSchema } from '../../types.js';
 import {

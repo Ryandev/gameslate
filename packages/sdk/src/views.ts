@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { entryFactProblems } from './facts.js';
-import { rowPinOrderProblems, ViewRowPinsSchema } from './row-pins.js';
+import { rowPinOrderProblems } from './row-pins.js';
+import { ViewRowPinsSchema } from './row-pins-schema.js';
 import { boundedId, boundedText, STATE_LIMITS } from './state/state-limits.js';
 
 /*

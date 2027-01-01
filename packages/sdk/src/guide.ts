@@ -6,11 +6,13 @@ import {
 } from './catalogue/actor-filters.js';
 import { CatalogueIdSchema as Id } from './catalogue/id.js';
 import type { Condition, EvaluationContext } from './condition.js';
-import { PackConditionSchema, evaluate } from './condition.js';
+import { evaluate } from './condition.js';
+import { PackConditionSchema } from './condition-schema.js';
 import { entryFactProblems, RewardSchema } from './facts.js';
-import { PadIdSchema } from './pads/index.js';
+import { PadIdSchema } from './pads/pad-id-schema.js';
 import { padProblems, ReferenceRowSchema, rowNeedRefs, rowRevealSites } from './ref-pad.js';
-import { rowPinOrderProblems, rowPinSites, RowPinsSchema } from './row-pins.js';
+import { rowPinOrderProblems, rowPinSites } from './row-pins.js';
+import { RowPinsSchema } from './row-pins-schema.js';
 import type { GameState } from './types.js';
 
 /*

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { catalogueFlagRefs, CatalogueSchema, checkCatalogue } from './catalogue/catalogue.js';
 import { catalogueRowPins, findEntryPin } from './guide-pins.js';
-import { findRowPin, rowPinProblems, RowPinsSchema, type RowPin } from './row-pins.js';
+import { findRowPin, rowPinProblems, type RowPin } from './row-pins.js';
+import { RowPinsSchema } from './row-pins-schema.js';
 import type { GameState } from './types.js';
 import { TimelineEntrySchema } from './views.js';
 

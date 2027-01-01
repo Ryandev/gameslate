@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import type { Condition, ConditionResult } from './condition.js';
-import { collectReferences, ConditionSchema, evaluate } from './condition.js';
+import { collectReferences, evaluate } from './condition.js';
+import { ConditionSchema } from './condition-schema.js';
 import { GameStateSchema, type GameState } from './types.js';
 
 const state: GameState = {

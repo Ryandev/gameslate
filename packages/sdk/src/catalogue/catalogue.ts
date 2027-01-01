@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { Condition } from '../condition.js';
-import { collectReferences, PackConditionSchema } from '../condition.js';
+import { collectReferences, type Condition } from '../condition.js';
+import { PackConditionSchema } from '../condition-schema.js';
 import { duplicates } from '../arrays.js';
 import { CatalogueIdSchema } from './id.js';
 import {

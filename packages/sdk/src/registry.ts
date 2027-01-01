@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CELL_ID_PATTERN } from './cell-id.js';
-import { ConditionSchema } from './condition.js';
+import { ConditionSchema } from './condition-schema.js';
 import { CloseUpSchema, closeUpBoxProblems } from './map/close-up.js';
 import { RoomShiftSchema, roomShiftProblems } from './map/room-shift.js';
 import { CameraSchema } from './map/camera-schema.js';

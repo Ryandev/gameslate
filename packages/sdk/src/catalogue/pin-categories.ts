@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PackConditionSchema } from '../condition.js';
+import { PackConditionSchema } from '../condition-schema.js';
 import { CatalogueIdSchema } from './id.js';
 
 const Id = CatalogueIdSchema;

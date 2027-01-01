@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { duplicates } from '../arrays.js';
 import { CatalogueIdSchema } from '../catalogue/id.js';
-import { ConditionSchema } from '../condition.js';
+import { ConditionSchema } from '../condition-schema.js';
 
 /*
  * The things to use in a room (a switch, the block it raises), for the chat's ROOM section

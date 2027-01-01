@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PackConditionSchema } from '../condition.js';
+import { PackConditionSchema } from '../condition-schema.js';
 import type { Condition } from '../condition.js';
 import { duplicates } from '../arrays.js';
 import { CatalogueIdSchema } from './id.js';

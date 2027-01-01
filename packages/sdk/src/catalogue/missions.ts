@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { duplicates } from '../arrays.js';
 import { CatalogueIdSchema } from './id.js';
-import { PackConditionSchema } from '../condition.js';
+import { PackConditionSchema } from '../condition-schema.js';
 import { entryFactProblems, RewardSchema } from '../facts.js';
 import { StepShowSchema } from '../guide.js';
-import { rowPinOrderProblems, RowPinsSchema } from '../row-pins.js';
+import { rowPinOrderProblems } from '../row-pins.js';
+import { RowPinsSchema } from '../row-pins-schema.js';
 
 /* A catalogue's missions (catalogue.ts re-exports them): split out to keep that file readable. */
 
