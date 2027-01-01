@@ -80,6 +80,8 @@ export function CodeField(props: {
     /** why the PC didn't take the last code, in the words to show */
     refused: string | null;
     onSpend: (digits: string) => void;
+    /** the real field, for the page to put the focus on */
+    field: RefObject<HTMLInputElement | null>;
 }) {
     const code = useCodeText();
     const fieldId = useId();
@@ -113,6 +115,7 @@ export function CodeField(props: {
             <div className="code-entry">
                 <input
                     id={fieldId}
+                    ref={props.field}
                     type="text"
                     inputMode="numeric"
                     autoComplete="one-time-code"

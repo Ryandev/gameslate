@@ -192,7 +192,7 @@ export function routesFor(ctx: HttpContext): Route[] {
         ...ctx.pairing.routes(),
         ...(ctx.connect ? connectRoutes(ctx.connect, ONLY_PC) : []),
         ...(ctx.buildQuestion?.routes() ?? []),
-        ...hostRoutes(hostNamesFor(hostname, mdnsFqdn)),
+        ...hostRoutes(hostNamesFor(hostname, mdnsFqdn), ctx.https.httpsName),
         ...appBuildRoutes(ctx.webDistDir),
         { path: '/healthz', who: 'pc', handle: (_req, res) => serveHealth(ctx, res) },
         {

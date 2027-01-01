@@ -13,6 +13,7 @@ import { DeviceList } from './DeviceList.js';
 import { DeviceRow } from './DeviceRow.js';
 import { DiscLine, type DiscRead } from './DiscLine.js';
 import { HelpPage, WIFI_QUESTION } from './HelpPage.js';
+import { NameRow } from './NameRow.js';
 import { NETWORK_SWITCH_LABEL, problemsOf, type NetworkRead } from './NetworkSwitch.js';
 import { OptionToggle } from './PanelChrome.js';
 import { UNPAIRED_NOTE } from './pairing-notes.js';
@@ -224,6 +225,7 @@ function Problems(props: { lines: readonly string[] }) {
 function ShareHome(props: ShareProps & { from: ShareStep | null }) {
     const { network, pairing, from } = props;
     const view = network.view;
+    const asker = pairing.view?.asker;
     const page = useRef<HTMLDivElement>(null);
     /* back from a step by key or controller: what opened it is in focus again (SETTINGS-159) */
     useEffect(() => {
@@ -246,6 +248,9 @@ function ShareHome(props: ShareProps & { from: ShareStep | null }) {
             )}
             {view?.lan === true && pairing.view !== undefined && (
                 <Devices view={pairing.view} api={pairing} />
+            )}
+            {(asker === 'paired' || asker === 'primary') && (
+                <NameRow primary={asker === 'primary'} />
             )}
         </div>
     );

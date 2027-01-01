@@ -46,12 +46,13 @@ export const DEVICE_KEYS: readonly string[] = [
     STORAGE_KEYS.stayAwake,
     STORAGE_KEYS.hiddenTabs,
     AI_USAGE_KEY,
-    'mabel.hostnameAsked',
+    'mabel.stayedAtAddress',
     'mabel.refOpen',
     'mabel.reloadedForBuild',
     'mabel.settings.dismissed',
     'mabel.spoilers',
-    /* keys older pages wrote, which the page only removes */
+    /* keys older pages wrote, which the page no longer reads */
+    'mabel.hostnameAsked',
     'mabel.chat',
     'mabel.events',
     'mabel.panels',

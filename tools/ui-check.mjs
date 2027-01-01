@@ -73,13 +73,6 @@ page.on('response', r => {
         errors.push(`${r.status()} ${r.url()}`);
 });
 
-/* Opened by IP, the app offers the .local name at the top, over the bar's tabs (SHELL-21); a
- * player dismisses it, and so does the check (HostSwitchToast.tsx). */
-async function dismissHostSwitch() {
-    const close = page.locator('.host-switch-toast .host-switch-close');
-    if (await close.count()) await close.first().click();
-}
-
 // 1. Open all-panels view, as the PC's own page (the tunnel's far end is its loopback).
 await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(800);
@@ -114,7 +107,6 @@ await page.evaluate(
 );
 await page.reload({ waitUntil: 'networkidle' });
 await page.waitForTimeout(600);
-await dismissHostSwitch();
 
 // 2. Capture live 3D rendered map + 3D Actor Tokens + WebGL2 Tilt (when local-assets exist) + Test Custom User Map Note
 const renderedMapLoaded = await page.evaluate(() => {

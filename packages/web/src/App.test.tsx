@@ -53,13 +53,6 @@ vi.mock('./guides/useGuideTabs.js', () => ({
         };
     },
 }));
-vi.mock('./hooks/useHostSwitch.js', () => ({
-    useHostSwitch: () => ({
-        state: { kind: 'hidden' },
-        check: () => undefined,
-        dismiss: () => undefined,
-    }),
-}));
 vi.mock('./map/MapSlot.js', () => ({
     MapHost: ({ shown }: { shown: boolean }) =>
         shown ? <div data-testid="map-page">the map</div> : null,
@@ -1247,7 +1240,7 @@ describe('SHELL-70: no offer to move to the .local name inside the app', () => {
                     new Response(
                         JSON.stringify(
                             url === '/api/hostnames'
-                                ? { names: ['n64mini.local'] }
+                                ? { httpsName: 'n64mini.local' }
                                 : { asker: 'paired', name: 'iPad', hasMain: true },
                         ),
                     ),
@@ -1262,7 +1255,7 @@ describe('SHELL-70: no offer to move to the .local name inside the app', () => {
                 await vi.advanceTimersByTimeAsync(5000);
             });
             expect(r.container.querySelector('.fm-panel-tabs')).not.toBeNull();
-            expect(r.container.querySelector('.host-switch-toast')).toBeNull();
+            expect(r.container.querySelector('.name-offer')).toBeNull();
             expect(r.text()).not.toContain('.local');
             expect(calls).not.toContain('/api/hostnames');
             r.unmount();

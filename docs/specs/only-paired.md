@@ -62,7 +62,9 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   6. **`GET /api/app-build`**, the build's id (a string the core made), so an icon that holds an
      old build reloads after an update (PAIRING-78) instead of staying on the old page.
   7. **`GET /api/hostnames`, `GET` and `OPTIONS /api/ping`**: the PC's own names (the ones the
-     browser already used to reach it; the landing page already shows them) and `{ ok: true }`.
+     browser already used to reach it; the landing page already shows them), its one https name
+     (`httpsName`, PAIRING-100: the certificate that any device is shown already holds it) and
+     `{ ok: true }`.
   **`GET /healthz` is not on the list: its level is `pc`** (the lead's answer, 2026-12-28). It
   answers `activeGameId` and `seq` today to anyone (`serveHealth`); every caller (`install-open.ts`,
   `loop-watch.ts`, the `tools/*` scripts, `mabel status`) asks through loopback, which is the
@@ -140,30 +142,66 @@ connect, over http or https. A route's **level** is its `who` in `packages/daemo
   `panels/PairingGate.tsx` over `hooks/usePairingGate.ts`, tested in `panels/UnpairedPage.test.tsx`
   and, through the real `App`, in `App.test.tsx`; the app is not mounted for an unpaired device, so
   it has no socket.)
-- **PAIRING-100** The unpaired page, opened at the PC's IP address over https, offers to open
-  Mabel at the PC's `.local` name **before a code is typed** (and only when the page's link holds none, PAIRING-101), so the device is paired at the
-  name that keeps working when the PC's address changes: "Open Mabel at <name>? It keeps working
-  if the IP address changes." with Check and ×, directly under the page's head (its icon, name and heading, PAIRING-130) and above the code field, in the
-  theme's colours, Check and × at least 44 px. It keeps the offer's rules: made once per address
-  (answering it either way ends it), a Check that says "<name> isn't reachable from this device.
-  Staying on the IP address." when the name can't be reached, and a × that dismisses it. It is
-  made only where a code can be typed (https) and not on the page that says Mabel was reset.
-  The reason is that the device's cookie belongs to the address it was given on (PAIRING-10), so a
-  move after pairing loses the pairing and shows this page again. (the lead's decision, #978,
-  2026-12-28) Proved by: a web test that renders the page at an IP address with a PC that gives its
-  names and finds the offer above the field, one that finds none at a `.local` name, none once
-  answered, none on plain http, none on the reset page, the unreachable line, and the ×.
+- **PAIRING-100** The unpaired page, opened at the PC's IP address over https, looks by itself for
+  the PC's `.local` name: it asks the PC for its one https name (PAIRING-05) and tries it from this
+  device, with no press. **A name this device can open is recommended above the code**, directly under the page's
+  head (PAIRING-130): "Pair at your PC’s name instead. It keeps working if the PC’s address
+  changes.", then **Open <name>**, the main button, and **Stay here and pair**, the plain one. **A
+  name that can't be opened, or doesn't answer in 3 seconds, is not mentioned.** Finding it opens
+  nothing: only the press does.
+  - **Nothing moves under a finger.** While it looks, the page keeps the line it opened with,
+    "Connecting to your PC…", and is then drawn once, with the offer or without. So nobody is
+    typing a code when an offer comes, and an answer after the limit changes nothing. (Drawing the
+    code first would push it down the screen as the name is found, mostly well within a second.)
+  - **Stay here and pair** takes the offer away, keeps what was typed, puts the focus on the code and
+    is remembered for this address: the name is not looked for here again. A page left or
+    reloaded with no answer asks again. So does one whose Open was pressed: that player wanted
+    the name.
+  - It is not looked for at a `.local` name, on plain http, with a code in the page's link
+    (PAIRING-101), or on the page that says Mabel was reset, which is shown at once.
+  - Only the https name the PC gives is tried, never one made from its host name: where another PC on
+    the network had that first, this PC is `<pc>-2.local`, and `<pc>.local` is the other one, where the
+    code would then be typed. A PC with no https name, or that gives none, is no offer. An IPv6
+    address is an IP address here too.
+  - Open is a step in the browser's history, so Back returns when the name, tried as the page opened,
+    can't be reached any more.
+  - What an older page kept when its Check or × was pressed doesn't count as staying: Check was for
+    the name.
+  - **A device that went past the browser's warning at the IP address, and doesn't trust Mabel's
+    certificate, is offered nothing:** that yes was for the address alone, so the try at the name
+    fails. That is as it should be: at the name it would meet the warning again. The page can't tell
+    this from a name that isn't found, so it says neither. With the certificate installed the offer
+    comes.
+
+  The device's cookie belongs to the address it was given on (PAIRING-10), so a move after pairing
+  loses the pairing: that is why it is asked first (#978). (**Decided, the maintainer, 2026-12-31,
+  #1349:** "change the pairing page to recommend the redirect if it works over pairing first & dont
+  ask for the check just do it in the background & then ask about the redirect or not"; it replaces
+  the offer with a Check button and a ×, and its line for a name out of reach.) Proved by: web tests of
+  each of these through the real door, but the certificate; `tools/ui-check-host-switch.mjs`, in
+  Chromium and WebKit under the page's own policy, at two phones' sizes and an iPad's.
 - **PAIRING-101** A link's code (a scanned QR code) is spent where the link was opened, at once
-  (PAIRING-42), and the offer of PAIRING-100 is made only when there is no code in the link. **No
+  (PAIRING-42), and the name of PAIRING-100 is looked for only when there is no code in the link. **No
   code is ever put into another address:** the move to the `.local` name carries nothing after the
-  path and query, so no code, no settings, and no cookie or key, which belong to the address they
-  were given on (carrying one would be a new way to hand out a key). The move stops, with no
-  navigation, when the page it was made on has gone (a reset) or a code is being sent while it
-  looks, and the PC is given a few seconds to say its names, after which there is no offer. (the
-  lead's decision, #978, 2026-12-28) Proved by: web tests that a link's code is spent at once and no
-  offer is made, that the address the move opens holds the name, the path and the query and nothing
-  else, that a code sent while it looks ends the move, and that a PC slower than the limit gives
-  no offer.
+  path and query, so no code (half typed or whole), no settings, and no cookie or key, which belong
+  to the address they were given on (carrying one would be a new way to hand out a key). The try of
+  a name carries no cookie either. A code sent while it looks (a link opened in the same tab) ends
+  the look, with no offer after it; while a typed code is on its way the name can't be opened, the
+  offer stays where it is, and a refusal leaves both open again. (the
+  lead's decision, #978, 2026-12-28; #1349) Proved by: web tests that a link's code is spent at once
+  and no name looked for, that the address the move opens holds the name, the path and the query and
+  nothing else, that a code sent while it looks ends the look, that Open does nothing while a code is
+  being sent, and that the try is sent without credentials.
+- **PAIRING-146** On a device paired at the PC's IP address, primary or not, Settings → Share looks for
+  the `.local` name as PAIRING-100 does, each time it is opened and whether or not the player stayed
+  there before. When this device can open it, the page's last row is **Open <name>**: "It keeps
+  working if the PC’s address changes. You pair this device once more there."; on the primary device
+  the second sentence is "You pair once more there, and make this the primary device again on the
+  PC." It is a link to the name with nothing in it but the path, so Back returns, and this address
+  stays paired. It comes last because it comes late: nothing is under it to move. Nothing is said when
+  the name can't be opened, and nothing asked at a `.local` name or on the PC's own page. (#1349; the
+  way back to an offer that pairing first took away) Proved by: web tests of the row, its words on
+  both kinds of device, its address, and each place it isn't.
 - **PAIRING-130** The page an unpaired device is shown starts with the app: its icon, its name
   ("Mabel") and a short heading ("Pair this device"), one under the other in the middle, above
   the offer and the code field, and not on the page that says Mabel was reset. It is not in the middle of a sentence. (the
@@ -530,7 +568,10 @@ its own route and criteria.
 | The app's own files (HTML, scripts, styles, fonts, icons) | the core (the build) | any device that can connect, as today; they hold nothing of the player |
 | `{ asker: 'unpaired', hasMain }` from `GET /api/pairing` | the core | the device that asked: one bit that says whether Mabel has a primary device (which tells it it may claim) |
 | The refusal "Only a paired device can do this" / the 404 of an unknown `/api/` path | the core's own words | the device that asked |
-| `{ ok: true }` from `/api/ping`, the build id of `/api/app-build`, the PC's names of `/api/hostnames` | the core; the names hold the PC's hostname, which the player chose | any device that can connect |
+| `{ ok: true }` from `/api/ping`, the build id of `/api/app-build`, the PC's names of `/api/hostnames`, and beside them `httpsName`, the one it serves https at or null (PAIRING-100) | the core; the names hold the PC's hostname, which the player chose, and `httpsName` a number after it where another PC had the name first | any device that can connect. `httpsName` tells it nothing new: it is in the certificate every https answer starts with |
+| The question "who is `<pc>.local`?", for the PC's https name (PAIRING-100), asked with no press each time an unpaired page opens at an IP address, until the player stays there, and each time a paired device opens Settings → Share at one (PAIRING-146) | the name: the core, as the PC publishes it; the asking: the core | everyone on the local network, as every `.local` question is (multicast DNS). They learn that this device looks for that name, which the PC itself already announces there. A device with no multicast DNS of its own may ask its ordinary DNS server instead, which so sees the PC's name: the browser's and the system's doing, not Mabel's to choose |
+| The try at that name: `GET /api/ping` over TLS, with the page's own address (scheme, IP address, port) as its `Origin`, and what the browser puts in every request (`User-Agent`, languages); no cookie, body, path or referrer of the page's | the browser; Mabel adds nothing | whatever answers at that name. The name itself is readable in the TLS greeting; the request is sent only once the answerer has shown a certificate this device trusts, so a machine that takes the name without one gets none of it, and no offer is made. One that has a certificate this device trusts for that name (another Mabel PC of the player's that took the name) would get it |
+| The move: the `.local` name, the page's path and query | the core; the player, who pressed Open | the PC at that name, over TLS |
 | `/healthz` (`activeGameId`, `seq`) | the core, from the live session | the PC only (level `pc`): never a device on the network |
 | Mabel's certificate and the probe image | the core | any device, as today (PAIRING-30, 33) |
 | The short code (eight digits) | the core, random, 15 minutes, once; stored hashed like the link's code, which adds nothing for eight digits: what protects them is the cap (PAIRING-77) | whoever reads the screen that pressed Add a device, or the PC's terminal (as the QR code's link, PAIRING-12); the device types it back over https |

@@ -98,4 +98,5 @@ where it is.** Opened by IP, the app offers its `.local` name in a toast at the 
 app by IP dismiss it first, as a player would (`dismissHostSwitch`, `tools/ui-check.mjs`).
 Confirmed (the maintainer, 2026-12-19): "i was happy it hid every tab/row."
 **Moved 2026-12-28 (the lead, #978): the offer is no longer made inside the app, only on the
-unpaired page (PAIRING-100), so nothing covers the tabs.**
+unpaired page (PAIRING-100), so nothing covers the tabs.** Since 2026-12-31 (the maintainer, #1349) it
+is no toast: the page looks for the name by itself and recommends it above the code.

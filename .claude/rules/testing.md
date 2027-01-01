@@ -257,6 +257,8 @@ see if the code were wrong.
   source. Keep awake was fixed three times for the newest Safari; the iPad was on 16.7, where a Home Screen page is
   granted the lock and sleeps all the same (#838, 2026-12-28).
 - **A wait is tested with an event longer than the wait,** or one counted from the wrong moment passes (2026-12-28).
+- **A stub of the hook under test makes a "never offered" test pass on nothing:** when a hook changes, look
+  for its `vi.mock` first. App.test.tsx's stub of `useHostSwitch` hid the offer from SHELL-70 (2026-12-31).
 - **Something shared is broken by another caller too,** not only by the one under test: a pack's views switched
   off the sandbox its session read through, and nothing said so (2026-12-28).
 - **A field the sdk makes optional is sent once through the launch wrapper's road too:** a boss may have no position, and the daemon's own check of what

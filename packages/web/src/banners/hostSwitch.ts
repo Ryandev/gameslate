@@ -10,14 +10,17 @@ import { guard } from '@mabelguide/sdk';
 
 /*
  * A page opened by IP address (a QR code, a typed address) stops working when the router hands
- * the machine a new one. The app offers, once per origin, to move to the machine's .local name.
- * Origins don't share localStorage, so the device's settings travel in the new URL's fragment
- * (never sent to the server) and are stored, then stripped, on arrival. The AI settings travel
+ * the machine a new one. The unpaired page recommends the machine's .local name when this device can
+ * open it (PAIRING-100), and moves there with nothing in the address.
+ * Settings carried from an http address (the landing page's) arrive in the URL's fragment (never
+ * sent to the server) and are stored, then stripped, here. The AI settings travel
  * without the key, which is typed again on the new address (SETTINGS-27).
  */
 
-/** Set once the player has answered the offer, either way: it is never shown again here. */
-export const ASKED_KEY = 'mabel.hostnameAsked';
+/** Set once the player has chosen to stay at this address: the name is never recommended again here.
+ * Not `mabel.hostnameAsked`, which pages before 2026-12-31 set on their Check too, so on a device
+ * whose player wanted the name. */
+export const STAYED_KEY = 'mabel.stayedAtAddress';
 
 /* Settings that move with the player. Not the caches (last state) or the pins: the daemon keeps
  * those and sends them on connect. The landing page (the daemon's `tls/landing-page.ts`) carries
@@ -32,9 +35,6 @@ export const CARRIED_KEYS = [
 /* the AI settings, without the key: the AI settings' module writes and reads them */
 const AI_PARAM = 'ai';
 
-/* A name that doesn't resolve can hang until the browser gives up; this is the player's wait. */
-export const PING_TIMEOUT_MS = 4000;
-
 const CARRY_PARAM = 'carry';
 /* A tab opened before 2026-12-12 carried the pairing token (dropped: there is none now) and the
  * AI settings under their storage key, with the key; links from such a tab arrive for as long as
@@ -44,7 +44,7 @@ const CarriedSchema = z.record(
     z.enum([...CARRIED_KEYS, AI_PARAM, LEGACY_CARRIED_LLM_KEY, LEGACY_TOKEN_KEY]),
     z.string(),
 );
-const HostNamesSchema = z.object({ names: z.array(z.string().min(1)).min(1) });
+const HttpsNameSchema = z.object({ httpsName: z.string().min(1).nullable() });
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -57,60 +57,58 @@ export function isLanIpHost(hostname: string): boolean {
 }
 
 export function shouldOfferHostname(hostname: string, storage: Pick<Storage, 'getItem'>): boolean {
-    return isLanIpHost(hostname) && storage.getItem(ASKED_KEY) === null;
+    return isLanIpHost(hostname) && storage.getItem(STAYED_KEY) === null;
 }
 
-/** How long the PC has to give its names before the offer is given up on (a PC slow to answer
- * is no offer, not one that waits behind the page). */
-export const NAMES_LIMIT_MS = 5000;
+/** How long the whole look may take, asking the PC its name and trying it: the unpaired page waits
+ * for it, so that nothing moves once it is drawn (PAIRING-100). Over the first resend of a lost
+ * `.local` question (1 s, RFC 6762); a name this device can't open mostly fails at once. */
+export const LOOK_LIMIT_MS = 3000;
 
-/** The daemon's names for this machine, best first; rejects when they take longer than `limitMs`
- * (the timer is the browser's, which doesn't run backwards: a test stands in for it). */
-export async function fetchHostNames(
-    fetchFn: typeof fetch,
-    limitMs: number = NAMES_LIMIT_MS,
-): Promise<string[]> {
-    const stop = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-            stop.abort();
-            reject(new Error(`/api/hostnames gave no answer in ${limitMs} ms`));
-        }, limitMs);
-    });
-    const answer = (async () => {
-        const res = await fetchFn('/api/hostnames', { signal: stop.signal });
-        guard(res.ok, `/api/hostnames answered ${res.status}`);
-        return HostNamesSchema.parse(await res.json()).names;
-    })();
-    try {
-        return await Promise.race([answer, late]);
-    } finally {
-        clearTimeout(timer);
-        /* Recovered: a late answer, or the abort, after the limit passed: nothing waits for it. */
-        answer.catch(() => undefined);
-    }
+/** The PC's one https name, or null while it has none. */
+async function fetchHttpsName(fetchFn: typeof fetch, stop: AbortSignal): Promise<string | null> {
+    const res = await fetchFn('/api/hostnames', { signal: stop });
+    guard(res.ok, `/api/hostnames answered ${res.status}`);
+    return HttpsNameSchema.parse(await res.json()).httpsName;
 }
 
-/** The first name whose daemon answers from this device, or null when none does. */
-export async function findReachableName(
-    names: readonly string[],
+/** The PC's https name when this device can open Mabel there, or null: it has none, it can't be opened,
+ * or there was no answer in `limitMs` (the timer is the browser's, which doesn't run backwards).
+ * `stop` ends the look early. Nothing of this device's goes along (PAIRING-101). */
+export async function lookForName(
     origin: (name: string) => string,
     fetchFn: typeof fetch,
+    stop: AbortController,
+    limitMs: number = LOOK_LIMIT_MS,
 ): Promise<string | null> {
-    for (const name of names) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>(resolve => {
+        timer = setTimeout(() => {
+            stop.abort();
+            resolve(null);
+        }, limitMs);
+    });
+    const look = async () => {
         try {
+            const name = await fetchHttpsName(fetchFn, stop.signal);
+            if (name === null) return null;
             const res = await fetchFn(`${origin(name)}/api/ping`, {
                 cache: 'no-store',
-                signal: AbortSignal.timeout(PING_TIMEOUT_MS),
+                credentials: 'omit',
+                signal: stop.signal,
             });
-            if (res.ok) return name;
+            return res.ok ? name : null;
         } catch {
-            /* Reported: not reachable by this name (no mDNS on this device or network, the network
-             * permission refused, or timed out): the answer is "no", so try the next. */
+            /* Reported: the PC can't say its name, or it can't be opened from here (not found on this
+             * network, its certificate not trusted, or stopped): the answer is "no". */
+            return null;
         }
+    };
+    try {
+        return await Promise.race([look(), late]);
+    } finally {
+        clearTimeout(timer);
     }
-    return null;
 }
 
 /** Takes a `#carry=…` off the address bar without storing it (PAIRING-72): the unpaired page
@@ -177,8 +175,7 @@ export function importCarried(
 /**
  * At startup: stores settings a `#carry=…` brought and takes them out of the address bar at once,
  * read or not, so a reload can't trip on it again. They hold the AI settings (SETTINGS-17), so
- * the address is replaced, not pushed: the history keeps no entry with the fragment, on either
- * side (`openReplacing` sends it).
+ * the address is replaced, not pushed: the history keeps no entry with the fragment.
  */
 export function applyCarriedSettings(
     loc: Pick<Location, 'hash' | 'pathname' | 'search' | 'hostname'> = window.location,
@@ -203,9 +200,3 @@ export const CARRY_UNREADABLE =
 
 /** What the page says when a `#carry=…` arrives at an address with settings of its own. */
 export const CARRY_KEPT = 'This address already has its own settings, so it keeps them.';
-
-/** Moves to a `#carry=…` address in place of this one, so the page left keeps no history entry
- * pointing at the fragment's settings. */
-export function openReplacing(url: string, loc: Pick<Location, 'replace'> = window.location): void {
-    loc.replace(url);
-}
