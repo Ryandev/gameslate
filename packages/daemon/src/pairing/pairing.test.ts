@@ -95,7 +95,7 @@ beforeAll(async () => {
     daemon.setPluginControl(
         emptyPluginControl(
             tmp,
-            { installer, routes: new InstallRoutes(installer, () => 0) },
+            { installer, routes: new InstallRoutes(installer) },
             daemon.consent,
         ),
     );

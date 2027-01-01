@@ -221,7 +221,7 @@ describe('PLUGINS-66: the route', () => {
         const rig = firstStartRig([pinFor('alpha')]);
         rig.net.offline = true;
         writeChoice(['alpha']);
-        const routes = new InstallRoutes(rig.make(), () => 0, wantedFile(), new ManualClock());
+        const routes = new InstallRoutes(rig.make(), wantedFile(), new ManualClock());
         await routes.firstStart?.start();
         rig.net.offline = !backOnline;
         const before = rig.requests.length;
@@ -287,7 +287,7 @@ describe('PLUGINS-66: the route', () => {
 
     it('PLUGINS-66: the plugin routes keep no try-again route when there is no choice file to read', () => {
         const { make } = firstStartRig([pinFor('alpha')]);
-        const paths = new InstallRoutes(make(), () => 0).routes().map(r => path.basename(r.path));
+        const paths = new InstallRoutes(make()).routes().map(r => path.basename(r.path));
         expect(paths).not.toContain('try-again');
     });
 });
