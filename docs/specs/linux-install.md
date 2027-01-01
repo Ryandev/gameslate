@@ -578,7 +578,8 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   install asks nothing about them. `--no-updates` on the install line makes them start off: it leaves an empty
   file, `updates-start-off`, beside `plugins-wanted.json`, before Mabel is started. While the file is there, an
   updates switch that nobody has saved is off. A saved switch, on or off, always wins, so a later run with or
-  without the option changes none, and no run takes the file away. Mabel reads only whether it is there. It is part of the swap like the
+  without the option changes none, and no run takes the file away. (A yes saved for the plugins alone is an older
+  install's: UPDATES-08 says when the file goes before it.) Mabel reads only whether it is there. It is part of the swap like the
   plugin choice (an install that is put back leaves none). Only the manual install page tells of it.
   (the maintainer, 2027-01-01: "have on by default, users can turn off"; #1316)
   - Built for the plugins' switch and, on Linux, Mabel's own (LINUXINSTALL-74).

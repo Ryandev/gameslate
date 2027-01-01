@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { packReproducibleTarGz } from '../../../../tools/reproducible-tar.mjs';
 import type { MabelDaemon } from '../server.js';
+import { pluginUpdatesPart } from '../install/update-switch.js';
 import { linuxRelease, publishLinuxRelease } from '../testing/linux-release.js';
 import { fakeFetch, type FakeRoute } from '../testing/plugin-release.js';
 import { routeServer } from '../testing/route-server.js';
@@ -47,11 +48,11 @@ function setup(without: 'versionFile' | 'unitFile' | 'requestDir' | null = null)
         activeGame: () => game.id,
     } as unknown as MabelDaemon;
     const root = newKey();
-    const start = (installed = '2.6.0') =>
+    const start = (installed = '2.6.0', appDir?: string) =>
         startUpdates(
             {
                 build: {
-                    appDir: undefined,
+                    appDir,
                     installed,
                     rootKey: root.publicKey,
                     floor: null,
@@ -129,6 +130,84 @@ describe('startUpdates', () => {
             }),
         );
         for (const timer of timers) clearInterval(timer);
+    });
+
+    it('UPDATES-08: on Windows too it starts on, or off when Setup was told so; a saved answer wins over both', () => {
+        const s = setup();
+        const isOn = () => {
+            for (const timer of s.start('2.6.0', dir)) clearInterval(timer);
+            const view = s.daemon.updates.view();
+            return view.updater && view.on;
+        };
+        const forget = () => fs.rmSync(path.join(dir, 'update'), { recursive: true });
+        expect(isOn()).toBe(true);
+        fs.writeFileSync(s.paths.updatesStartOffFile, '');
+        expect(isOn()).toBe(true);
+        forget();
+        expect(isOn()).toBe(false);
+        fs.rmSync(s.paths.updatesStartOffFile);
+        expect(isOn()).toBe(false);
+    });
+
+    describe.each(['Windows', 'Linux'])('on %s, with updates-start-off there', system => {
+        /* Mabel as the daemon wires it: the plugins' switch first, then its own updater */
+        const startBoth = (s: ReturnType<typeof setup>) => {
+            const from = { ...s.paths };
+            const updaterOn = () => s.daemon.updates.updaterOn();
+            s.daemon.updates.plugins = pluginUpdatesPart({
+                from,
+                updaterOn,
+                checkNow: () => Promise.resolve(),
+                record: {
+                    read: () => ({ lastCheckAt: null, lastSuccessAt: null, lastFailure: null }),
+                },
+            });
+            const appDir = system === 'Windows' ? dir : undefined;
+            for (const timer of s.start('2.6.0', appDir)) clearInterval(timer);
+            const view = s.daemon.updates.view();
+            return { mabel: view.updater && view.on, plugins: view.plugins.on };
+        };
+        const savedYes = (s: ReturnType<typeof setup>) => {
+            fs.mkdirSync(s.paths.configDir, { recursive: true });
+            const file = path.join(s.paths.configDir, 'config.json');
+            fs.writeFileSync(file, '{"checkForPluginUpdates":true}');
+        };
+
+        it('UPDATES-08: both halves start off', () => {
+            const s = setup();
+            fs.writeFileSync(s.paths.updatesStartOffFile, '');
+            expect(startBoth(s)).toEqual({ mabel: false, plugins: false });
+        });
+
+        it('UPDATES-08: without the file both start on', () => {
+            expect(startBoth(setup())).toEqual({ mabel: true, plugins: true });
+        });
+
+        it("UPDATES-08: an earlier install's yes for the plugins does not win, at later starts neither, until Settings is changed", async () => {
+            const s = setup();
+            fs.writeFileSync(s.paths.updatesStartOffFile, '');
+            savedYes(s);
+            expect(startBoth(s)).toEqual({ mabel: false, plugins: false });
+            expect(startBoth(s)).toEqual({ mabel: false, plugins: false });
+            await press(s.daemon, '/api/updates/switch', '{"on":true}');
+            expect(startBoth(s)).toEqual({ mabel: true, plugins: true });
+            await press(s.daemon, '/api/updates/switch', '{"on":false}');
+            expect(startBoth(s)).toEqual({ mabel: false, plugins: false });
+        });
+
+        it('UPDATES-08, UPDATES-36: a record of its own that can’t be read answers for nobody', () => {
+            const s = setup();
+            fs.writeFileSync(s.paths.updatesStartOffFile, '');
+            const [folder, name] =
+                system === 'Windows'
+                    ? [path.join(dir, 'update'), 'state.json']
+                    : [s.paths.configDir, 'updates.json'];
+            fs.mkdirSync(folder, { recursive: true });
+            fs.writeFileSync(path.join(folder, name), '{');
+            expect(startBoth(s).plugins).toBe(false);
+            savedYes(s);
+            expect(startBoth(s).plugins).toBe(true);
+        });
     });
 
     it('LINUXINSTALL-73, 74: its switch starts off when the install was told so', () => {

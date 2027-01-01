@@ -59,6 +59,8 @@ export interface UpdaterOptions {
      * list is given. Left out, the updater keeps only its own state.json (older behaviour). The
      * record is never inside `update/`: the launcher removes what it does not know there. */
     record?: StatementRecord;
+    /** what the switch is before anything is saved (UPDATES-08): on when left out */
+    startsOn?: boolean;
     /** the notes of the last release found, for the page to show once it runs (UPDATES-37) */
     notes?: KeptNotes;
     /** the version this build is */
@@ -95,7 +97,7 @@ export class Updater implements SettingsUpdater {
     constructor(private readonly opts: UpdaterOptions) {
         this.startedAt = opts.now();
         try {
-            this.state = readUpdateState(opts.updateDir);
+            this.state = readUpdateState(opts.updateDir, opts.startsOn);
         } catch (e) {
             /* Reported: an unreadable record refuses every update and Settings says so
              * ('state-unreadable'); the build waiting in update/next goes with it */

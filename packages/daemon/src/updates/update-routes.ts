@@ -55,9 +55,11 @@ export class UpdateRoutes {
 
     constructor(private readonly updater: SettingsUpdater | null) {}
 
-    /** The updater's saved answer, for the plugins' switch to fall back on when it has none. */
+    /** Mabel's own switch, for the plugins' to go by (install/update-switch.ts); null where the one switch
+     * can't save it: no updater, no key, or a record that can't be read and so says nothing. */
     updaterOn(): boolean | null {
-        return this.updater ? this.updater.view().on : null;
+        if (!this.updater || this.updater.refusedWhy() !== null) return null;
+        return this.updater.view().on;
     }
 
     /** What GET /api/updates answers. */

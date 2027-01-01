@@ -39,6 +39,7 @@ export function testerUpdater(opts: {
     /** the statement record the signed plugin list shares (PLUGINS-21): never left out */
     record: StatementRecord;
     notes?: KeptNotes;
+    startsOn?: boolean;
 }): { updater: Updater; timer: NodeJS.Timeout } {
     const { appDir, daemon } = opts;
     const updater = new Updater({
@@ -48,6 +49,7 @@ export function testerUpdater(opts: {
         floor: opts.floor,
         record: opts.record,
         notes: opts.notes,
+        startsOn: opts.startsOn,
         fetch: opts.fetch(SMALL_FETCH_TIMEOUT_MS),
         fetchZip: opts.fetch(ZIP_FETCH_TIMEOUT_MS),
         now: wallClockMs,
@@ -75,6 +77,7 @@ export function startTesterUpdates(
         floor?: SeenStatement | null;
         record: StatementRecord;
         notes?: KeptNotes;
+        startsOn?: boolean;
     },
     daemon: MabelDaemon,
     fetch: (timeoutMs: number) => FetchFn,
@@ -84,6 +87,7 @@ export function startTesterUpdates(
         appDir,
         record,
         notes,
+        startsOn,
         rootKey = UPDATE_ROOT_KEY,
         floor = BUILT_IN_STATEMENT_FLOOR,
     } = build;
@@ -105,6 +109,7 @@ export function startTesterUpdates(
         floor,
         record,
         notes,
+        startsOn,
     };
     const { timer } = testerUpdater(opts);
     /* the daemon listens by now: its answer confirms an update's first start (UPDATES-24) */

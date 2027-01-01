@@ -283,8 +283,14 @@ From then on, only builds that the root key's chain signs are installed.
   - Settings → Updates has a switch, "Check for updates and install them", **on by default**
     (the maintainer, 2027-01-01: "We should assume automatic updates, have on by default, users can
     turn off"; this replaces the off default of 2026-12-17). A saved off stays off, since it may be
-    the tester's choice; with nothing saved it is on. While it is off, nothing is fetched and nothing
+    the tester's choice; with nothing saved it is on, or off while the installer's `updates-start-off` is there
+    (the same file as LINUXINSTALL-73). While it is off, nothing is fetched and nothing
     is staged unless the tester taps a button.
+  - The install's no goes before an older yes: while nothing is saved for Mabel itself and `updates-start-off`
+    is there, the plugins' switch is off too, even when `config.json` still holds a yes (an uninstall leaves
+    that file, and the install after it has just been told no). The first change in Settings saves both,
+    and from then on that counts. Where Mabel has no switch of its own to save, a saved plugins' answer
+    wins as before. (the lead, 2027-01-01)
   - The section shows:
     - the version the PC runs, and the version the page runs;
     - when the last check was, and what it found;

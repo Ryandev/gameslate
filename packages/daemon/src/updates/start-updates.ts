@@ -44,7 +44,10 @@ export function startUpdates(
     fetchFor: (timeoutMs: number) => FetchFn,
     shutdown: (code: number) => Promise<void>,
 ): NodeJS.Timeout[] {
-    if (build.appDir !== undefined) return startTesterUpdates(build, daemon, fetchFor, shutdown);
+    if (build.appDir !== undefined) {
+        const startsOn = updatesStartOn(paths.updatesStartOffFile);
+        return startTesterUpdates({ ...build, startsOn }, daemon, fetchFor, shutdown);
+    }
     return startLinuxUpdates(build, paths, { daemon, fetchFor });
 }
 
