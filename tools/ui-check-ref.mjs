@@ -7,6 +7,7 @@
 
 import path from 'node:path';
 import { forEachSubtab, openFolds, openPanel } from './ui-check-nav.mjs';
+import { untilSo } from './ui-check-still.mjs';
 
 /* A list and where it is: the manual's page, or the folding sections, that hold it. */
 const SONGS = { what: 'songs', page: 'Songs', sections: /Songs|Melodies|Awakening/ };
@@ -80,13 +81,13 @@ async function checkSections(page, game, expect) {
     const sections = await page.locator('.quickref-panel .ref-acc').count();
     expect(game, sections >= 4, `expected >=4 Ref sections, got ${sections}`);
     await openFolds(page);
-    await page.waitForTimeout(150);
     const bodies = page.locator('.quickref-panel .ref-acc-body');
+    await untilSo(async () => (await bodies.count()) === sections);
     const open = await bodies.count();
     expect(game, open === sections, `expanded ${open}/${sections} Ref sections`);
     const opened = page.locator('.quickref-panel .ref-acc-head[aria-expanded="true"]');
     for (let i = 0; i < sections && (await opened.count()) > 0; i++) await opened.first().click();
-    await page.waitForTimeout(100);
+    await untilSo(async () => (await bodies.count()) === 0);
     expect(game, (await bodies.count()) === 0, 'a Ref section stays open after closing them all');
 }
 
@@ -209,7 +210,7 @@ async function checkOneReveal(page, list, { game, expect, at, missing }) {
     expect(game, (await reveal.count()) > 0, `${at}: a "?" offers no Reveal`);
     if ((await reveal.count()) === 0) return;
     await reveal.first().click();
-    await page.waitForTimeout(200);
+    await untilSo(async () => (await heldNow()) < before);
     const after = await heldNow();
     expect(game, after === before - 1, `${at}: one Reveal named ${before - after}`);
 }

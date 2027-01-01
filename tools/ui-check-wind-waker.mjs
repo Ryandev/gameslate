@@ -1,5 +1,6 @@
 import { withChat } from './demo-ai.mjs';
 import { openPanel } from './ui-check-nav.mjs';
+import { untilSo } from './ui-check-still.mjs';
 
 /* The Wind Waker's guide from the gamecube plugin (its TWW-16 to TWW-20), on the demo's save past
  * Fire Mountain in Dragon Roost Cavern: the next step, the manual's pages (its TWW-74 to
@@ -53,8 +54,8 @@ export async function checkWindWaker(page, game, expect) {
     await openPanel(page, 'Inventory');
     await page.waitForTimeout(300);
     await page.locator("div:has(> .sec-kicker:has-text('Items')) .mm-mask-slot").first().click();
-    await page.waitForTimeout(200);
     const where = page.locator('.mm-mask-detail .fact.is-where');
+    await untilSo(async () => (await where.count()) > 0);
     const whereText = (await where.count()) ? await where.first().innerText() : '';
     expect(
         game,

@@ -8,6 +8,7 @@
 import { reach, reachedBy } from './demo-reach.mjs';
 import { openPanel } from './ui-check-nav.mjs';
 import { zoomByKeys } from './ui-check-map-zoom.mjs';
+import { untilSo } from './ui-check-still.mjs';
 
 const MIN_NAME_PX = 12;
 
@@ -182,10 +183,10 @@ async function checkAreaNamesSwitch(page, game, expect) {
     expect(game, groups[''].length === 0, `${at} switches above "Map view": ${groups['']}`);
     const row = page.locator('.panel-config-pop .opt-row-btn', { hasText: 'Area names' });
     await row.click();
-    await page.waitForTimeout(200);
+    await untilSo(async () => (await shownNames(page)) === 0);
     expect(game, (await shownNames(page)) === 0, `${at} names are drawn with "Area names" off`);
     await row.click();
-    await page.waitForTimeout(200);
+    await untilSo(async () => (await shownNames(page)) > 0);
     expect(game, (await shownNames(page)) > 0, `${at} no name came back with "Area names" on`);
     await page.click('.panel-config-pop button[aria-label="Close"]');
 }

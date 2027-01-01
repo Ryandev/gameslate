@@ -2,6 +2,7 @@
  * Settings) carries data-panel-tab with its id. */
 
 import { performance } from 'node:perf_hooks';
+import { untilSo } from './ui-check-still.mjs';
 
 /** The app's own tab names, which the checks speak in. */
 export const PANEL_LABEL = {
@@ -332,6 +333,20 @@ export async function openFolds(page) {
         await closed.first().click();
 }
 
+/** Presses a sub-tab (or a manual's page in its bar) and waits until the app says it is the one shown:
+ * what a check reads next is that page's, not the one before it. */
+export async function pickSubtab(tab) {
+    await tab.click();
+    const shown = await untilSo(() =>
+        tab.evaluate(
+            el =>
+                el.getAttribute('aria-selected') === 'true' ||
+                el.getAttribute('aria-current') === 'page',
+        ),
+    );
+    if (!shown) throw new Error(`"${await tab.textContent()}" was pressed and its page never came`);
+}
+
 /*
  * Runs `visit` on each of the open page's sub-tabs (Missions' Main and Side Quests, the pages of a
  * Ref that is a manual), with the tab's name, or once with null when it has none. Whichever an earlier check left picked hides
@@ -345,7 +360,7 @@ export async function forEachSubtab(page, visit) {
     const names = await tabs.allTextContents();
     if (names.length === 0) return visit(null);
     for (const [i, name] of names.entries()) {
-        await tabs.nth(i).click();
+        await pickSubtab(tabs.nth(i));
         await page.waitForTimeout(250);
         await visit(name.trim());
     }

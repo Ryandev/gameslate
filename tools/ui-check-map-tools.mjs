@@ -11,6 +11,7 @@ import { zoomByKeys } from './ui-check-map-zoom.mjs';
 import { openPanel } from './ui-check-nav.mjs';
 import { placeholderPng } from './ui-check-slots.mjs';
 import { emptyMesh, mapLayerIds } from './ui-check-tilt.mjs';
+import { untilSo } from './ui-check-still.mjs';
 
 export const PHONE_WIDTHS = [340, 390];
 
@@ -184,6 +185,7 @@ export async function checkMapTools(browser, { url, game, expect, outDir }) {
             /* the flat row has already said "no Tilt button" */
             if (!offered) continue;
             await tilt.click();
+            await untilSo(async () => (await readTools(page)).buttons.some(b => /°$/.test(b.name)));
             await page.waitForTimeout(300);
             const busy = await readTools(page);
             /* MAP-44: zoomed and tilted, the readout and the angle in the row too */

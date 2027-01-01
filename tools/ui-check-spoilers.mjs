@@ -20,6 +20,7 @@ import { checkRefHeldBack } from './ui-check-ref.mjs';
 import { servePlaceholderIcons } from './ui-check-slots.mjs';
 import { checkFog } from './ui-check-fog.mjs';
 import { contrast } from './css-colour.mjs';
+import { untilSo } from './ui-check-still.mjs';
 
 /* the demo games whose Items page draws slot grids with something not found */
 export const SPOILER_GAMES = new Set(['ship-of-harkinian']);
@@ -218,7 +219,7 @@ async function checkFirstOpenOn(browser, opts, screen) {
             { timeout: 20_000 },
         );
         await cont.click();
-        await page.waitForTimeout(200);
+        await untilSo(async () => (await dialog.count()) === 0);
         expect(
             game,
             (await dialog.count()) === 0,
@@ -292,7 +293,7 @@ async function checkReveal(browser, opts) {
         expect(game, (await reveal.count()) === 1, 'SPOILERS-13: a "?" slot offers no Reveal');
         if ((await reveal.count()) === 0) return;
         await reveal.click();
-        await page.waitForTimeout(200);
+        await untilSo(async () => (await slotCounts(page)).unseen < before.unseen);
         const after = await slotCounts(page);
         expect(
             game,
