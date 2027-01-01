@@ -134,6 +134,7 @@ export class OpenGames {
                         this.opts.onProblem?.(record, said, call);
                         this.noticeStop(gameId);
                     },
+                    onRestartStopped: () => this.noticeStop(gameId),
                 },
             );
             return typeof opened === 'string' ? { reason: opened, passing: false } : opened;
@@ -151,7 +152,7 @@ export class OpenGames {
         }
     }
 
-    /* Whether the engine was stopped halfway through a plugin's code, seen as the fault is recorded, or when the
+    /* Whether the engine was stopped halfway through a plugin's code, seen as the fault is recorded, as a restart fails, or when the
      * plugin is next asked for. It counts against `gameId` only when that was open, for an open's next tries
      * are spaced out instead (PLUGINLOAD-37), and when its code had really run on, not the PC stood still.
      * Nothing may run in such an engine, nor be freed in it: its games are let go as they are, and its memory
