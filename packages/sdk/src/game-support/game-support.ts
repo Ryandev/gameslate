@@ -10,6 +10,7 @@ import { pinRuleMatchesAt } from '../map/pins.js';
 import { effectiveLandmarkKind, type GameManifest, type MapLandmark } from '../registry.js';
 import { guard } from '../guard.js';
 import { countedMarks, type CountedMarks } from './support-counted.js';
+import { reachableListIds } from '../counter-opens.js';
 
 /*
  * Per-game README support specification: YAML frontmatter + required Markdown sections, validated
@@ -196,7 +197,7 @@ function checkPanelsAgainstCode(
     }
     if (support.panels.missions.collectibles !== (counted['missions.collectibles'] !== 'no')) {
         problems.push(
-            `panels.missions.collectibles (${support.panels.missions.collectibles}) disagrees with catalogue.collectibles (${catalogue.collectibles.length})`,
+            `panels.missions.collectibles (${support.panels.missions.collectibles}) disagrees with catalogue.collectibles (${catalogue.collectibles.length} lists, ${reachableListIds(catalogue).size} that a player can open)`,
         );
     }
     /* Ref draws the actor-notes section after the catalogue's own (QUEST-09) */
