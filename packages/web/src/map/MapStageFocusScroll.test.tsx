@@ -18,7 +18,11 @@ const declarations = (selector: string): string =>
 describe('the Map stage and focus', () => {
     it('MAP-648: the stage clips, so focus has no box to scroll', () => {
         const stage = declarations('.map-stage');
-        expect(stage).toMatch(/overflow:\s*clip\s*;/);
-        expect(stage).not.toMatch(/overflow(-x|-y)?:\s*(hidden|auto|scroll)/);
+        const overflows = [...stage.matchAll(/(?:^|[\s;])overflow(-x|-y)?:\s*([a-z-]+)\s*;/g)].map(
+            m => `${m[1] ?? ''}:${m[2]}`,
+        );
+        /* an older Safari drops the clip line and keeps the hidden one before it (BROWSER-09: 15.4 and up) */
+        expect(overflows[overflows.length - 1]).toBe(':clip');
+        expect(overflows.slice(0, -1).every(value => value === ':hidden')).toBe(true);
     });
 });

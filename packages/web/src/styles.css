@@ -714,6 +714,8 @@ select {
     height: 100%;
     flex: 1;
     background: var(--map-bg);
+    /* clip where it is known (Safari 16 and up); older Safari ignores it and keeps hidden (BROWSER-09 lets in 15.4) */
+    overflow: hidden;
     overflow: clip;
     -webkit-touch-callout: none;
     -webkit-user-select: none;
