@@ -7,6 +7,7 @@ import { daemonConsent } from '../attach/consent-wiring.js';
 import { ReadingNow } from '../attach/reading-now.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { RunningFolders } from '../game-folders/running-folders.js';
+import { UNDER_A_WRAPPER } from '../testing/consent.js';
 import { grantsFor, loaded } from '../testing/plugin-control.js';
 import type { ReadPlace } from '@mabelguide/sdk';
 import { PluginControl } from './control.js';
@@ -59,6 +60,7 @@ function rig(inputs: unknown[] = [main, rom]) {
         unread: () => {},
         changed: () => {},
         exePathOf: () => ({ kind: 'gone' }),
+        ...UNDER_A_WRAPPER,
     });
     const blocks = new ReadingBlocks(cfg, () => {});
     const job = {

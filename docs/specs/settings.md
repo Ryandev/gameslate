@@ -865,6 +865,11 @@ change what is read.
   warning. _(#868, the lead session, 2026-12-28)_
 - **SETTINGS-541** A question with no process id (a state with no attach before it) is a program
   the daemon has not seen, not one that has gone: it carries the sentence of SETTINGS-368.
+- **SETTINGS-545** The program a launch wrapper names is looked at only when its process id is proved
+  the host's: it descends from a launch wrapper the daemon knows (the proof that decides what may be
+  read). Otherwise the question is the one of SETTINGS-541 (the unseen-file sentence, no File line)
+  and the daemon looks at no process for it: no file, no folder. A wrapper that is not in another
+  process namespace is asked about exactly as before.
 - **SETTINGS-542** The daemon's own look at a program's file, wired as the daemon wires it (no
   replacement given), is held by a test: where the OS refuses, the question carries the sentence of
   SETTINGS-368, never none.
@@ -1150,6 +1155,7 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-111 | one row per warning (build not listed, outside game folders, hidden home, another plugin claims, found running), with the fixed sentence; a plugin's own text in the manifest never reaches a warning; Allow on an unlisted build still reads nothing |
 | SETTINGS-540 | a program gone at a refresh keeps its File line and warnings; one first seen gone has none; the question ends with the game or run |
 | SETTINGS-541 | a state with no process id carries the unseen-file sentence, not none |
+| SETTINGS-545 | a wrapper's named process id that descends from no known wrapper is not looked at (unseen-file sentence, no folder); one that does is named as before |
 | SETTINGS-542 | `daemonConsent` given no `exePathOf`, on an OS that refuses, asks with the unseen-file sentence |
 | SETTINGS-543 | the page's warning kinds equal the daemon's |
 | SETTINGS-544 | an unknown kind draws the reload sentence and nothing else of what was sent |

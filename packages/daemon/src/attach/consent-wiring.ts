@@ -7,6 +7,7 @@ import { ConsentDesk, type ConsentDeskDeps, type ExeRead } from './consent-desk.
 import type { ReadingNow } from './reading-now.js';
 import { ReadingBlocks } from './reading-blocks.js';
 import { ReadingConsents } from './reading-consents.js';
+import { readProcStat, wrapperOf, type KnownWrapper, type ReadProcStat } from './launch-descent.js';
 
 const log = createDebug('mabel:consent');
 const REFUSED = new Set(['EACCES', 'EPERM']);
@@ -102,18 +103,35 @@ export function daemonConsent(
         changed: () => void;
         /** the look at a process's file; the OS's own unless a test gives one */
         exePathOf?: (pid: number) => ExeRead;
+        /** the launch wrappers connected now: a pid a wrapper names is the host's only if it
+         * descends from one (SETTINGS-545) */
+        wrappers: () => readonly KnownWrapper[];
+        /** the OS's process table, unless a test gives one */
+        readStat?: ReadProcStat;
     },
 ): ConsentDesk {
-    const { control, say, reading, unread, changed, exePathOf = exePathOrNull } = hooks;
+    const {
+        control,
+        say,
+        reading,
+        unread,
+        changed,
+        exePathOf = exePathOrNull,
+        wrappers,
+        readStat = readProcStat,
+    } = hooks;
+    /* a wrapper in another process namespace sends that namespace's pid, which on the host is some
+     * other process: only a pid that descends from a known wrapper is looked at (SETTINGS-545) */
+    const hostPid = (pid: number) => wrapperOf(pid, wrappers(), readStat) !== null;
     return new ConsentDesk({
         consents: new ReadingConsents(configDir, line => console.error(line)),
         blocks: new ReadingBlocks(configDir, line => console.error(line)),
         plugins: () => control()?.manifests() ?? null,
         pc: () => control()?.pcFolders() ?? null,
-        exePathOf,
+        exePathOf: pid => (hostPid(pid) ? exePathOf(pid) : { kind: 'refused' }),
         programSeen: (gameId, pid) => {
             const c = control();
-            if (c) seenProgram(c, { gameId, pid }, line => console.error(line));
+            if (c && hostPid(pid)) seenProgram(c, { gameId, pid }, line => console.error(line));
         },
         runFolder: (gameId, exePath) => {
             const c = control();
