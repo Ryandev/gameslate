@@ -615,8 +615,10 @@ describe('PluginInstaller: updates', () => {
 
     /* Review fix: a broken automatic update was downloaded again every minute */
     it('does not retry a failed automatic update until another is published', async () => {
+        const clock = { at: 1000 };
         const s = setup({
             inspect: dir => (dir.includes('demo') && versionIn(dir) === '1.1.0' ? 'broken' : null),
+            now: () => clock.at,
         });
         const installer = await installLatest(s);
         s.latest({ version: '1.1.0' });
@@ -630,6 +632,9 @@ describe('PluginInstaller: updates', () => {
         expect(s.net.requests).toEqual([LATEST]);
         expect(installer.info('demo', path.join(root, 'plugins/demo'))?.checkError).toBe(said);
         s.latest({ version: '1.1.1' });
+        await installer.checkForUpdates();
+        /* another version waits its day first (PLUGINS-101) */
+        clock.at += 25 * 60 * 60 * 1000;
         await installer.checkForUpdates();
         expect(versionOn()).toBe('1.1.1');
     });

@@ -37,6 +37,11 @@ import { PLUGINS_SUBDIR, removeFolders, unpackToStaging } from './install-files.
 import * as known from './known-plugins.js';
 import { previewOf } from './preview.js';
 import { checkedEntry, type CheckFailureKind } from './update-check.js';
+import {
+    clearInstalledByPlayer,
+    markInstalledByPlayer,
+    wasInstalledByPlayer,
+} from './player-installs.js';
 import { recordYes } from './record-yes.js';
 import { withHidden, withoutWanted, withRemoved } from './wanted-choice.js';
 import { wantedHostFor } from './wanted-host.js';
@@ -317,6 +322,7 @@ export class PluginInstaller {
             if (!this.kept(id)) guard(this.find(id), `${id} wasn't added by URL`);
             this.opts.fileGrants.forget(id);
             removeFolders(this.opts.root, id);
+            clearInstalledByPlayer(this.opts.root, id);
             const { [id]: _removed, ...rest } = this.state.plugins;
             const removed = withRemoved(withoutWanted(this.state, id), id, true);
             /* a copy kept in the data folder would load again once the installs folder's is gone */
@@ -369,8 +375,15 @@ export class PluginInstaller {
                     (entry.kind === 'index' && !(index && which.indexPlugins))
                 )
                     continue;
-                const result = await checkedEntry(this.opts, id, entry, index);
+                const firstLook = wasInstalledByPlayer(this.opts.root, id);
+                const result = await checkedEntry(this.opts, id, entry, {
+                    index,
+                    takeAtOnce: firstLook,
+                });
                 this.save(id, result.entry);
+                /* a check that read the manifest is the first look; one that failed leaves it for the next */
+                if (firstLook && result.failure === null)
+                    clearInstalledByPlayer(this.opts.root, id);
                 checked++;
                 failure ??= result.failure;
             }
@@ -386,7 +399,8 @@ export class PluginInstaller {
 
     private async applyWaiting(): Promise<void> {
         for (const [id, entry] of Object.entries(this.state.plugins)) {
-            if (!entry.pending || !this.installsItself(entry)) continue;
+            /* only a check that named the same zip a day on (or the player's own first look) lets it go */
+            if (!entry.pending?.waitedOut || !this.installsItself(entry)) continue;
             if (this.retryAfterCheck.has(id)) continue;
             if (this.opts.isRunning(this.gamesOf(id, entry))) continue;
             await this.applyPending(id, 'by-itself').catch((e: unknown) => {
@@ -538,7 +552,10 @@ export class PluginInstaller {
         /* the player confirmed this zip, its file lines shown (FILES-10); one installing itself
          * asked for nothing new */
         log('installed %s %s from %s', id, version, source.url);
-        if (how === 'added' || how === 'confirmed') recordYes(this.opts.fileGrants, manifest);
+        if (how === 'added' || how === 'confirmed') {
+            recordYes(this.opts.fileGrants, manifest);
+            markInstalledByPlayer(this.opts.root, id, this.opts.now());
+        }
     }
 
     /* own keys only: an id like `constructor` must not find Object.prototype's */

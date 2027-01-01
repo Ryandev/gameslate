@@ -37,7 +37,7 @@ export const writeChoice = (ids: string[], installId = 'one') =>
 export const savedState = () => readInstallState(root);
 
 /** An index of the given plugins, served by one fake network the test can switch off. */
-export function firstStartRig(pins: ReturnType<typeof pinFor>[]) {
+export function firstStartRig(pins: ReturnType<typeof pinFor>[], now?: () => number) {
     const s = setup({ known: pins.map(p => p.entry) });
     for (const p of pins) s.routes.set(p.entry.url, p.release.zip);
     const net = { offline: false };
@@ -45,6 +45,7 @@ export function firstStartRig(pins: ReturnType<typeof pinFor>[]) {
     const make = () =>
         new PluginInstaller({
             ...s.options(),
+            ...(now ? { now } : {}),
             fetch: url => {
                 requests.push(url);
                 return net.offline
