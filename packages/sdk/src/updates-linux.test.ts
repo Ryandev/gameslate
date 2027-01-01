@@ -21,9 +21,12 @@ describe("how an update on Linux went, as the updater's file says it", () => {
             { kind: 'switched-off', version: '2.7.0' },
             { kind: 'held', version: '2.7.0' },
             { kind: 'put-back', version: '2.7.0', why: 'interrupted' },
+            { kind: 'put-back', version: '2.7.0', why: 'crashed' },
+            { kind: 'put-back', version: '2.7.0', why: 'no-answer' },
             { kind: 'half-installed', version: '2.7.0' },
             { kind: 'refused', reason: 'manifest-signature' },
             { kind: 'failed', reason: 'no-answer' },
+            { kind: 'failed', reason: 'silent' },
             { kind: 'off', reason: 'not-a-release' },
         ];
         for (const outcome of outcomes) {

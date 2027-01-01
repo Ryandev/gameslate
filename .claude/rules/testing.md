@@ -85,9 +85,9 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
   drawing, and the Map then uncovered parts not found yet (Hollow Knight, 2026-12-31).
 - A visual fix gets an offline check (`tools/ui-check-specs.mjs`, `ui-check-slots.mjs`) or an
   approved screenshot (`tools/ui-baselines.mjs`), proved to fail without it, as a logic fix gets
-  a unit test. Prove a CSS check by appending the breakage to the built CSS for one run,
-  in the file that check's page really loads (2026-12-27). Look at its picture at every size the
-  CSS names, a TV's included, and have the check measure that nothing leaves its box, and the gap
+  a unit test. Prove a CSS check by adding the breakage for one run to the file its page really loads: the built
+  CSS, or the source where the check builds its own (`ui-check-manual.mjs`); a break that passes proved nothing.
+  Look at its picture at every size the CSS names, a TV's included, and have the check measure that nothing leaves its box, and the gap
   between things: a code's digits stood outside theirs (2026-12-29) and a line lay against the list over it
   (2026-12-31), every check green.
 - **A check that presses a controller waits 700 ms after the page loads** and after a question opens:
@@ -97,9 +97,10 @@ behaviours never built and the map ignoring beaten enemies' "hide" rule.
   The same holds for a press right after the page places the focus on a row or switch: it ignores a press
   for 300 ms then too (STEAMENTRY-28), so a check waits 450 ms after focus lands before the press that opens
   or changes it. A new guard that ignores input is searched for in `tools/ui-check-*` and `tests/` by the
-  key it ignores before the demo is run. Why: #1148 (2026-12-30) took three demo rounds, each failing only
-  "the check never met its subject", because `ui-check-steam-settings`, `ui-check-steam-sound` and
-  `ui-check-add-device` pressed 27 to 200 ms after the page placed focus; the page console showed it at once.
+  key it ignores before the demo is run (#1148 took three demo rounds, 2026-12-30).
+- **What ends on a timer is never waited for by counting frames:** start watching before you make the change
+  (a MutationObserver, as in `tools/ui-check-map-crossfade.mjs`). With late frames, the second came after a 200 ms fade
+  was over, and the check crashed (MAP-335, 2027-01-01).
 - `yarn ui:demo` also runs in WebKit (Safari's engine) at iPad size: install it once with
   `yarn playwright install webkit` (its system libraries need root:
   `sudo <node> node_modules/playwright-core/cli.js install-deps webkit`, node by its full path).
@@ -187,6 +188,8 @@ on 53 pushes in a row (a child vitest's colour codes broke an assertion) and nob
 
 `vitest` checks no types: run `yarn typecheck` before a check on the PC, or a missing import costs a whole round (2026-12-31).
 A new file in `packages/sdk/src/host` takes `tests/sdk-reach-lint.test.ts` here first (2027-01-01).
+For a new sdk field, run the tests in `packages/sdk/src/game-support` here first: the full list must name it, a literal as
+`field=true`, or `exempt-fields.ts` exempt it with a reason (2027-01-01).
 A targeted run for a web change takes `tests/no-outbound-requests.test.ts` and
 `tests/spec-trace.test.ts` too: a new request or a criterion fails only there (#871, 2026-12-28).
 
@@ -274,15 +277,16 @@ see if the code were wrong.
   the wrapper sends refused the whole state for it (Super Metroid, 2027-01-01).
 - **What is held back leaves no trace in a size or a scale.** Next's picture was enlarged up to a limit counted from the
   whole floor, so a small room looked different on a big one. Add a room not found yet, change the floor's size, and
-  assert that nothing on the page changes (2026-12-31).
+  assert that nothing on the page changes (2026-12-31). An entry left out of a list is looked for in all that is made
+  from it: its chips, counts and filters. A chip still gave an absent boss away; the tests' one-choice filters hid it, for
+  a filter is drawn only when another entry uses it too (#1499, 2027-01-01).
 - **A verdict claims only what was looked at,** and what couldn't be looked at fails it. `disc-check` said
   "nothing wrong found" of a disc with its end missing: its made-up discs had four sectors and no stated size, so no
   test could show one. Give the made-up one what the rule depends on, and measure real ones before writing it (2026-12-31).
 - **A judge that sorts by a value fails on one it doesn't know,** and settles before it reads on every
   branch: the no-game page's check passed an unknown system, and on Windows read too soon (#994, 2026-12-29).
 - **A check on a ring, a colour or a size measures what the player needs, not only the width.** The
-  Settings focus ring was 3 px wide on every control and white on a pale card (1.1:1, a ring needs 3:1):
-  the check that held the width let it through, and it took the lead's look at one picture to find it.
+  Settings focus ring was 3 px wide on every control and white on a pale card (1.1:1, a ring needs 3:1).
   Measure the contrast against what is behind each control (`tools/ui-check-ring-judge.mjs`), and a
   check of a page the demo can't show says so (#1029, 2026-12-29).
 - **A flag that answers a later question carries what it was said for, and when it ends.** A "Not now"
@@ -294,10 +298,12 @@ see if the code were wrong.
   (the pad's) went on pressing Escape into later tests (#1029, 2026-12-29).
 - **A test of a page that places focus mounts it attached to the document** (`render(..., { attached: true })`,
   `packages/web/src/testing/render.tsx`): in a detached tree focus lands nowhere, and the test passes on
-  nothing. Prove it: break the code and see it fail. Why: #1148's first test for a redraw inside the quiet
-  time passed vacuously on the old code (2026-12-30).
+  nothing, as #1148's first did (2026-12-30). Prove it: break the code and see it fail.
 - **A changed criterion is looked for by id in `tools/` and `tests/`** (`git grep MAP-578 tools tests`): the
-  demo check that holds the old wording is changed with it, not found by the demo. For a component's new prop or
+  demo check that holds the old wording is changed with it, not found by the demo. Before a criterion's words or a value
+  in a closed list change, `git grep` the quoted sentence or the value in `tests/`, `tools/` and `packages/`; before how
+  something is drawn changes, its class in `tools/`, and run each check found (a name drawn in several elements read as
+  broken, 21 minutes into a demo, 2027-01-01). For a component's new prop or
   layout, or a function's new argument (`git grep` its name in `tools/` too), commit, `yarn build:web`, then
   `node tools/ui-checks-for-diff.mjs origin/main`: it runs every standalone check that draws a changed file, which
   the typecheck doesn't see (#1183; two crashed on a prop, 2026-12-31).

@@ -174,6 +174,7 @@ export function extractInputs(
 function describe(e: JobEvent): string | null {
     switch (e.kind) {
         case 'started':
+        case 'putOff':
         case 'resting':
         case 'listsWritten':
             return null;

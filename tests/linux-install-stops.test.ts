@@ -402,7 +402,7 @@ describe('which Mabel answers in the end', () => {
             [],
             updateLine(hangs, unpackedNode(hangs)),
         );
-        expect(run.code, run.err).toBe(11);
+        expect(run.code, run.err).toBe(16);
         expect(liveFiles(pc)).toEqual(old);
     });
 
@@ -412,7 +412,7 @@ describe('which Mabel answers in the end', () => {
             daemon: "if (process.argv[2] === 'status') process.exit(process.env.MABEL_PORT === '4444' ? 0 : 1);\n",
         });
         const line = updateLine(onlyThere, unpackedNode(onlyThere));
-        expect((await pc.run({ MABEL_WAIT_SECONDS: '1' }, [], line)).code).toBe(11);
+        expect((await pc.run({ MABEL_WAIT_SECONDS: '1' }, [], line)).code).toBe(16);
         write(
             path.join(pc.state, 'service-environment'),
             'MABEL_PORT=4310 OTHER=x MABEL_PORT=4444\n',
@@ -431,7 +431,7 @@ describe('which Mabel answers in the end', () => {
         const silent = build('1.4.0', { daemon: 'process.exit(1)\n' });
         const line = updateLine(silent, unpackedNode(silent), '--no-updates');
         const run = await pc.run({ MABEL_WAIT_SECONDS: '1' }, [], line);
-        expect(run.code, run.err).toBe(11);
+        expect(run.code, run.err).toBe(16);
         expect(fs.lstatSync(file).mtimeMs).toBe(old.getTime());
     });
 
@@ -569,6 +569,198 @@ describe('a mark whose old install cannot be read', () => {
     });
 });
 
+/* whole installs, each asking Mabel many times: room for a loaded machine, not a budget */
+describe('a slow start is not a failed one', { timeout: 120_000 }, () => {
+    /* a clock that only the installer's own sleeps move, five seconds each: nothing is sat through */
+    const START = 1000;
+    const clockOf = (pc: Pc) => {
+        const file = path.join(pc.state, 'uptime');
+        write(file, `${START}\n`);
+        return {
+            env: {
+                MABEL_WAIT_SECONDS: undefined,
+                MABEL_UPTIME_FILE: file,
+                FAKE_SLEEP_IS: '5',
+            },
+            waited: () => Number(read(file).toString()) - START,
+            /* answers once `seconds` have been slept */
+            answersAfter: (seconds: number) =>
+                `import fs from 'node:fs';\nif (process.argv[2] === 'status') process.exit(Number(fs.readFileSync(${JSON.stringify(file)}, 'utf8')) >= ${START + seconds} ? 0 : 1);\n`,
+        };
+    };
+    const NEVER = 1_000_000;
+    /* what systemd says of the service after each sleep; it stays at the last */
+    const serviceAfterSleeps = (pc: Pc, states: readonly string[]) => {
+        states.forEach((state, at) => write(path.join(pc.state, `service-${at + 1}`), state));
+        write(
+            path.join(pc.state, 'on-sleep'),
+            `slept=$(cat "$FAKE_STATE/slept" 2> /dev/null || echo 0); slept=$((slept + 1)); echo "$slept" > "$FAKE_STATE/slept"\n[ ! -f "$FAKE_STATE/service-$slept" ] || cp "$FAKE_STATE/service-$slept" "$FAKE_STATE/service-state"\n`,
+        );
+    };
+    const runs = (restarts: number) =>
+        `ActiveState=active\nSubState=running\nNRestarts=${restarts}\n`;
+    const ended = (restarts: number) =>
+        `ActiveState=activating\nSubState=auto-restart\nNRestarts=${restarts}\n`;
+
+    it('LINUXINSTALL-11, 57: one that needs 90 s to answer is installed', async () => {
+        const { pc } = await readyToUpdate();
+        const clock = clockOf(pc);
+        const slow = build('1.4.0', { daemon: clock.answersAfter(90) });
+        const run = await pc.run(clock.env, [], updateLine(slow, unpackedNode(slow)));
+        expect(run.code, run.err).toBe(0);
+        expect(installed(pc)).toBe('1.4.0');
+        expect(clock.waited()).toBe(90);
+    });
+
+    it('LINUXINSTALL-57: one that runs and never answers is put back after 180 s, with code 16', async () => {
+        const { pc } = await readyToUpdate();
+        const old = liveFiles(pc);
+        const clock = clockOf(pc);
+        const hangs = build('1.4.0', { daemon: clock.answersAfter(NEVER) });
+        const run = await pc.run(clock.env, [], updateLine(hangs, unpackedNode(hangs)));
+        expect(run.code, run.err).toBe(16);
+        expect(run.err).toContain("didn't answer within 180 seconds");
+        expect(clock.waited()).toBe(180);
+        expect(liveFiles(pc)).toEqual(old);
+    });
+
+    it('LINUXINSTALL-57: one that ends each time it is started is put back long before, with code 15', async () => {
+        const { pc } = await readyToUpdate();
+        const old = liveFiles(pc);
+        const clock = clockOf(pc);
+        serviceAfterSleeps(pc, [ended(0), runs(1), ended(1)]);
+        const crashes = build('1.4.0', { daemon: clock.answersAfter(NEVER) });
+        const run = await pc.run(clock.env, [], updateLine(crashes, unpackedNode(crashes)));
+        expect(run.code, run.err).toBe(15);
+        expect(run.err).toContain('ended by itself each time it was started');
+        /* the third sleep is the second end, and the look after a fourth says so again */
+        expect(clock.waited()).toBe(20);
+        expect(liveFiles(pc)).toEqual(old);
+    });
+
+    it('LINUXINSTALL-57: one that systemd leaves down is put back at the second look, and it says so', async () => {
+        const { pc } = await readyToUpdate();
+        const clock = clockOf(pc);
+        write(
+            path.join(pc.state, 'on-restart'),
+            `printf 'ActiveState=failed\\nSubState=failed\\nNRestarts=0\\n' > "$FAKE_STATE/service-state"\n`,
+        );
+        const down = build('1.4.0', { daemon: clock.answersAfter(NEVER) });
+        const run = await pc.run(clock.env, [], updateLine(down, unpackedNode(down)));
+        expect(run.code, run.err).toBe(15);
+        expect(run.err).toContain('ended, and systemd left it down');
+        expect(run.err).not.toContain('each time it was started');
+        expect(clock.waited()).toBe(5);
+    });
+
+    const state = (active: string, sub: string, restarts: number) =>
+        `ActiveState=${active}\nSubState=${sub}\nNRestarts=${restarts}\n`;
+    it.each([
+        ['', [ended(0), runs(1)]],
+        [', as its restart is queued', [ended(0), state('activating', 'auto-restart-queued', 1)]],
+        [
+            ', read as ended twice for a moment (systemd before 254)',
+            [ended(0), ended(1), state('activating', 'start', 1), runs(1)],
+        ],
+        [
+            ', read as down for a moment (systemd before 254)',
+            [ended(0), state('inactive', 'dead', 1), runs(1)],
+        ],
+    ])(
+        'LINUXINSTALL-57: one that ended once and answers on its second start is installed%s',
+        async (_when, states) => {
+            const { pc } = await readyToUpdate();
+            const clock = clockOf(pc);
+            serviceAfterSleeps(pc, states);
+            const second = build('1.4.0', { daemon: clock.answersAfter(30) });
+            const run = await pc.run(clock.env, [], updateLine(second, unpackedNode(second)));
+            expect(run.code, run.err).toBe(0);
+            expect(installed(pc)).toBe('1.4.0');
+        },
+    );
+
+    it('LINUXINSTALL-57: the restarts counted before this start are not ends of the new one', async () => {
+        const { pc } = await readyToUpdate();
+        const clock = clockOf(pc);
+        write(path.join(pc.state, 'service-state'), runs(6));
+        serviceAfterSleeps(pc, [ended(6), runs(7)]);
+        const second = build('1.4.0', { daemon: clock.answersAfter(30) });
+        const run = await pc.run(clock.env, [], updateLine(second, unpackedNode(second)));
+        expect(run.code, run.err).toBe(0);
+        expect(installed(pc)).toBe('1.4.0');
+    });
+
+    it('LINUXINSTALL-57: rounds that are only slow, 40 s each, still come to an end', async () => {
+        const { pc } = await readyToUpdate();
+        const clock = clockOf(pc);
+        /* 10 s of each round are given back: were it all 40, the wait would go on until this answers */
+        const late = build('1.4.0', { daemon: clock.answersAfter(600) });
+        const env = { ...clock.env, FAKE_SLEEP_IS: '40' };
+        const run = await pc.run(env, [], updateLine(late, unpackedNode(late)));
+        expect(run.code, run.err).toBe(16);
+        expect(clock.waited()).toBe(240);
+    });
+
+    /* the last question is asked after the 36th sleep of 5 s */
+    it.each([
+        ['and still there at a second look is an end', [state('failed', 'failed', 0)], 15],
+        ['and gone at a second look is none', [state('inactive', 'dead', 1), runs(1)], 16],
+    ])(
+        'LINUXINSTALL-57: an end first seen at the last question, %s',
+        async (_what, states, code) => {
+            const { pc } = await readyToUpdate();
+            const clock = clockOf(pc);
+            serviceAfterSleeps(pc, [...Array.from({ length: 35 }, () => runs(0)), ...states]);
+            const silent = build('1.4.0', { daemon: clock.answersAfter(NEVER) });
+            const run = await pc.run(clock.env, [], updateLine(silent, unpackedNode(silent)));
+            expect(run.code, run.err).toBe(code);
+            expect(clock.waited()).toBe(185);
+        },
+    );
+
+    describe('on a PC that is put to sleep 30 s into the wait', () => {
+        const HOUR_S = 3600;
+        const sleepsAnHour = (pc: Pc) =>
+            write(
+                path.join(pc.state, 'on-sleep'),
+                `if [ "$up" -eq ${START + 25} ]; then echo "$((up + 5 + ${HOUR_S}))" > "$FAKE_STATE/uptime"; fi\n`,
+            );
+
+        it('LINUXINSTALL-11, 57: one that needs 30 s more once awake is installed', async () => {
+            const { pc } = await readyToUpdate();
+            const clock = clockOf(pc);
+            sleepsAnHour(pc);
+            const slow = build('1.4.0', { daemon: clock.answersAfter(HOUR_S + 60) });
+            const run = await pc.run(clock.env, [], updateLine(slow, unpackedNode(slow)));
+            expect(run.code, run.err).toBe(0);
+            expect(installed(pc)).toBe('1.4.0');
+        });
+
+        it('LINUXINSTALL-57: one that never answers is still put back', async () => {
+            const { pc } = await readyToUpdate();
+            const clock = clockOf(pc);
+            sleepsAnHour(pc);
+            const hangs = build('1.4.0', { daemon: clock.answersAfter(NEVER) });
+            const run = await pc.run(clock.env, [], updateLine(hangs, unpackedNode(hangs)));
+            expect(run.code, run.err).toBe(16);
+            /* awake for its 180 s, less at most the one round the sleep fell in */
+            expect(clock.waited()).toBeLessThanOrEqual(HOUR_S + 180);
+            expect(clock.waited()).toBeGreaterThanOrEqual(HOUR_S + 150);
+        });
+    });
+
+    it('LINUXINSTALL-11: by hand, a first install that keeps ending says so, and where the log is', async () => {
+        const pc = newPc(server);
+        const clock = clockOf(pc);
+        server.publish(build('1.4.0', { daemon: clock.answersAfter(NEVER) }));
+        serviceAfterSleeps(pc, [ended(0), runs(1), ended(1)]);
+        const run = await pc.run(clock.env);
+        expect(run.code).toBe(1);
+        expect(run.err).toContain('ended by itself each time it was started');
+        expect(run.err).toContain('journalctl --user -u mabel');
+    });
+});
+
 describe('a second failure after one that could not be put back', () => {
     const STUCK = { FAKE_FAIL_MV: 'web /*mabel/web' };
     const note = (pc: Pc): string => path.join(dataOf(pc), 'HOW-TO-REPAIR-MABEL.txt');
@@ -690,7 +882,7 @@ describe('what is copied from the old install', () => {
                 [],
                 updateLine(next, unpackedNode(next), '--plugins beta-game'),
             );
-            expect(run.code, run.err).toBe(11);
+            expect(run.code, run.err).toBe(16);
             expect(fs.lstatSync(recordOf(pc)).isFile()).toBe(true);
             expect(read(recordOf(pc)).toString()).toBe('{"old":"record"}');
             expect(fs.readdirSync(folder)).toEqual(['elsewhere.json']);
@@ -801,7 +993,7 @@ describe('the updater’s call', () => {
         expect(byHand.out).toContain('http:');
     });
 
-    it('LINUXINSTALL-57: a release that does not answer is put back with code 11, even when Mabel was not up just then', async () => {
+    it('LINUXINSTALL-57: a release that does not answer is put back with code 16, even when Mabel was not up just then', async () => {
         const { pc } = await readyToUpdate();
         const old = liveFiles(pc);
         fs.rmSync(path.join(pc.state, 'active'));
@@ -811,7 +1003,7 @@ describe('the updater’s call', () => {
             [],
             updateLine(broken, unpackedNode(broken)),
         );
-        expect(run.code, run.err).toBe(11);
+        expect(run.code, run.err).toBe(16);
         expect(run.err).toContain('Mabel is running again');
         expect(liveFiles(pc)).toEqual(old);
     });

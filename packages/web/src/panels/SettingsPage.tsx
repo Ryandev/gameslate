@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
-import type { SpoilerLevel, UpdatesResponse } from '@mabelguide/sdk';
+import type { PluginView, SpoilerLevel, UpdatesResponse } from '@mabelguide/sdk';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { postConsentAnswer } from '../session/consent-answer.js';
 import { limitNeeded } from '../ai/ai-settings.js';
@@ -54,7 +54,7 @@ import { DiscLine, useDisc } from './DiscLine.js';
 import { UpdatesSection, UpdatesUnread, useUpdates } from './UpdatesSection.js';
 import { PRODUCT_NAME } from '../brand.js';
 import { mayChangeOf } from '../hooks/usePairing.js';
-import { updateBadge } from '../connection/updates.js';
+import { mabelPart } from '../connection/updates-mabel.js';
 import {
     AiSection,
     StatusSummary,
@@ -217,7 +217,7 @@ export function SettingsPage(props: SettingsPageProps) {
             />
         ),
     });
-    /* an address for a page that isn't there (Updates outside the tester's build) shows the list,
+    /* an address for a page that isn't there (Updates before the PC answers) shows the list,
      * and the address says so, once the list is known */
     useEffect(() => {
         /* an address that names no page of the list at all is corrected at once */
@@ -278,7 +278,7 @@ export function SettingsPage(props: SettingsPageProps) {
 }
 
 /** Every page's row, in the home list's order: the closed list's pages that exist now (Updates
- * only in the tester's build, UPDATES-08), and whether the list is settled (the Updates row is
+ * once the PC has answered, UPDATES-40), and whether the list is settled (the Updates row is
  * not still waiting for the PC's answer). */
 function useSettingsRows(
     props: SettingsPageProps,
@@ -294,7 +294,7 @@ function useSettingsRows(
         ...firstRows(props, share, disc, { mayChange, gamesKept: bodies.gamesKept }),
         ...lastRows(props),
     };
-    const updatesRow = updatesRowOf(updates, mayChange);
+    const updatesRow = updatesRowOf(updates, mayChange, props.plugins.data?.plugins);
     const rows = new Map(
         SETTINGS_PAGES.flatMap((id): [SettingsPageId, Row][] => {
             if (id !== 'updates') return [[id, made[id]]];
@@ -419,17 +419,28 @@ function lastRows(
     };
 }
 
-/* Updates, in the tester's build only (UPDATES-08); a PC that didn't answer shows why, since a
+/* Updates, whenever the PC answers (UPDATES-40); a PC that didn't answer shows why, since a
  * hidden page would read as "no updater" */
-function updatesRowOf(updates: ReturnType<typeof useUpdates>, mayChange: boolean | undefined) {
+function updatesRowOf(
+    updates: ReturnType<typeof useUpdates>,
+    mayChange: boolean | undefined,
+    plugins: readonly PluginView[] | undefined,
+) {
     const { data, error } = updates;
     if (data === null)
         return error === null ? null : { title: 'Updates', body: <UpdatesUnread error={error} /> };
-    if (!data.updater) return null;
     return {
         title: 'Updates',
-        badge: updateBadge(data.status),
+        badge: data.updater ? mabelPart(data).badge : undefined,
         isState: true,
-        body: <UpdatesSection view={data} error={error} act={updates.act} mayChange={mayChange} />,
+        body: (
+            <UpdatesSection
+                data={data}
+                error={error}
+                act={updates.act}
+                mayChange={mayChange}
+                plugins={plugins}
+            />
+        ),
     };
 }

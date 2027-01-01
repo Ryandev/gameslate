@@ -54,6 +54,13 @@ describe('QUEST-09, QUEST-10: an actor named for the Ref list, with the record o
         ).toBe(false);
     });
 
+    it('QUEST-103: takes a namedWhen condition, and refuses a malformed one', () => {
+        const withNamed = (namedWhen: unknown) =>
+            ActorNotesFileSchema.safeParse({ actors: { bat: { name: 'Bat', namedWhen } } }).success;
+        expect(withNamed({ counter: 'story', gte: 4 })).toBe(true);
+        expect(withNamed({ bogus: 1 })).toBe(false);
+    });
+
     it("counts the list's section id among the Ref sections' ids", () => {
         const problems = checkCatalogue({
             items: [],
@@ -123,5 +130,23 @@ describe('QUEST-100: a drop names the catalogue item it is', () => {
         expect(ActorNotesFileSchema.safeParse({ actors: { x: { drops: [drop] } } }).success).toBe(
             false,
         );
+    });
+});
+
+describe('QUEST-108: absent until it may be named', () => {
+    const read = (ogre: object) =>
+        ActorNotesFileSchema.safeParse({ actors: { ogre: { name: 'Ogre', ...ogre } } });
+
+    it('is taken with either condition that can name it', () => {
+        const when = { flag: 'woods' };
+        expect(read({ absentUntilNamed: true, seenWhen: when }).success).toBe(true);
+        expect(read({ absentUntilNamed: true, namedWhen: when }).success).toBe(true);
+        expect(read({}).success).toBe(true);
+    });
+
+    it('is refused with neither, and the message says why', () => {
+        expect(read({ absentUntilNamed: true }).error?.issues.map(i => i.message)).toEqual([
+            'absentUntilNamed needs seenWhen or namedWhen: nothing would ever name it',
+        ]);
     });
 });

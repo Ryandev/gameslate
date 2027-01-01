@@ -2,7 +2,7 @@
     "id": "gamecube",
     "name": "GameCube",
     "author": "Ryandev",
-    "version": "0.18.0",
+    "version": "0.19.0",
     "minSdk": "0.65.0",
     "sdkApi": 5,
     "credits": [
@@ -242,7 +242,7 @@
         },
         {
             "id": "paper-mario-ttyd",
-            "mapsSince": "0.9.1",
+            "mapsSince": "0.19.0",
             "title": "Paper Mario: The Thousand-Year Door",
             "aliases": [
                 "ttyd"
@@ -338,7 +338,7 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "e26aa424cb07a9b6e9a2dffd83a5c2fd0cd83c45c50c4f62c319c9f42f974a25"
+        "sha256": "9f5d9359985030639240f5b03288ee54d673f4644cd535bbe89e732b2202b46c"
     },
     "wasm": [
         {
@@ -352,6 +352,6 @@
     ],
     "assets": {
         "file": "assets.js",
-        "sha256": "78bf3f3eda21ab5de56c9d3d1b0343d30f84c846645038de4eb07c9e53f13932"
+        "sha256": "6d331382214580353b4537190208dba3a590618bbef082ec15d740794b06d55f"
     }
 }

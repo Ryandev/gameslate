@@ -177,6 +177,25 @@ export class ReadingConsents {
         return 'forgot';
     }
 
+    /** Throws while the file can't be read, or it or its folder can't be written, changing nothing:
+     * what an install asks before its version goes in, so a later keep or forget has a file to work
+     * on (SETTINGS-906). A look only: the write itself can still fail later. */
+    checkWritable(): void {
+        const loaded = load(this.file);
+        /* eslint-disable-next-line mabel/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
+        if (loaded.kind === 'problem') throw new Error(loaded.reason);
+        /* a look, not a write: an install's own record of its steps has no stray file rename in it */
+        try {
+            for (const target of [this.configDir, this.file]) {
+                if (fs.existsSync(target)) fs.accessSync(target, fs.constants.W_OK);
+            }
+        } catch (cause) {
+            /* Reported: the install is refused with these words, the plugin stays as it was */
+            this.log(`${CONSENTS_UNWRITABLE} (${this.file}: ${errorText(cause)})`);
+            throw new Error(CONSENTS_UNWRITABLE, { cause });
+        }
+    }
+
     /**
      * Keeps the plugin's Allows only for these builds (SETTINGS-906): the build ids come out of each
      * Allow's `builds` and `listed` unless `kept` names them for that game, and an Allow left

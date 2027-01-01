@@ -1,5 +1,7 @@
 import {
+    actorNamed,
     evaluate,
+    saveReadIn,
     type ConditionResult,
     spoilerKey,
     type ActorDrop,
@@ -18,14 +20,26 @@ import { RevealButton, UnseenMark, useSpoilers } from './Spoilers.js';
 
 const PERCENT = 100;
 
-/** whether the game records the player has met it; unknown with no record or no state read */
+/** whether the game records the player has met it; unknown with no record, or while no save is read
+ * (the title screen keeps the last one's values, QUEST-105) */
 export function actorMet(facts: ActorFacts, state: GameState | null): ConditionResult {
-    if (!facts.seenWhen || !state) return 'unknown';
+    if (!facts.seenWhen || !state || !saveReadIn(state)) return 'unknown';
     return evaluate(facts.seenWhen, state);
 }
 
-/** a row's mark, which its picture is dimmed by too (the ticked and the met are in colour) */
-export type ActorMark = 'done' | 'not_done' | 'untracked';
+/** a row's mark, which its picture is dimmed by too (the ticked and the named are in colour); `named`
+ * draws none: the story opened it, and nobody can say it was met (QUEST-103) */
+export type ActorMark = 'done' | 'not_done' | 'untracked' | 'named';
+
+/* met is the tick, not met the ring, and no record read the unknown mark, never the ring */
+const MARK = { met: 'done', unmet: 'not_done', unknown: 'untracked' } as const;
+
+export function actorMark(facts: ActorFacts, state: GameState | null): ActorMark {
+    const met = actorMet(facts, state);
+    if (met === 'met' || !facts.namedWhen) return MARK[met];
+    const canBeMet = facts.seenWhen !== undefined;
+    return canBeMet && actorNamed(facts, state) !== 'met' ? MARK[met] : 'named';
+}
 
 /* 1/32 → "3.1%", 1/4 → "25%": the fewest digits that still tell rates apart */
 export function chanceText(chance: number): string {
@@ -43,9 +57,11 @@ function Line({ label, children }: { label: string; children: ReactNode }) {
     );
 }
 
-/* QUEST-12: a tick once the game records the drop had; unmet or unread, nothing (never "not had") */
+/* QUEST-12: a tick once the game records the drop had; unmet or unread, and while no save is read, nothing
+ * (never "not had") */
 function HadMark({ drop, state }: { drop: ActorDrop; state: GameState | null }) {
-    if (!drop.hadWhen || !state || evaluate(drop.hadWhen, state) !== 'met') return null;
+    if (!drop.hadWhen || !state || !saveReadIn(state)) return null;
+    if (evaluate(drop.hadWhen, state) !== 'met') return null;
     return <DoneMark label="Had" />;
 }
 
@@ -154,8 +170,8 @@ function ActorFactLines({
     );
 }
 
-/* QUEST-13: where it is met is what spoils: below level 3 it waits for the game's record of
-   meeting it or the player's Reveal, a "?" until then */
+/* QUEST-13: where it is met is what spoils: below level 3 it waits for what lets the
+   actor be named (QUEST-106) or the player's Reveal, a "?" until then */
 function Where({
     actor,
     facts,
@@ -169,7 +185,7 @@ function Where({
 }) {
     const { scope } = useSpoilers();
     const key = spoilerKey.actorWhere(actor);
-    if (scope.level !== 'all' && !scope.isRevealed(key) && actorMet(facts, state) !== 'met')
+    if (scope.level !== 'all' && !scope.isRevealed(key) && actorNamed(facts, state) !== 'met')
         return (
             <Line label="Where">
                 <span className="actor-where is-unseen" data-unseen={key}>

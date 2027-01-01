@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { LinuxOutcome, LinuxRequest } from '@mabelguide/sdk';
+import { UpdatesResponseSchema, type LinuxOutcome, type LinuxRequest } from '@mabelguide/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { packReproducibleTarGz } from '../../../../tools/reproducible-tar.mjs';
 import { linuxRelease, nodePin, publishLinuxRelease } from '../testing/linux-release.js';
@@ -111,6 +111,34 @@ describe('when Mabel looks for a newer release, and what it asks for', () => {
         expect(s.net.requests.filter(url => url.includes('.tar.gz'))).toEqual([]);
     });
 
+    it('LINUXINSTALL-74: an answer in words of a later updater is no answer, and the rest of the page’s answer stands', async () => {
+        const s = setup();
+        s.publish('2.7.0');
+        s.say({ kind: 'put-back', version: '2.7.0', why: 'crashed' });
+        const updates = s.make();
+        await s.tickAfter(updates, MINUTE);
+        expect(updates.view().linux?.result?.outcome).toMatchObject({ why: 'crashed' });
+        const file = path.join(s.updateDir, 'result.json');
+        const known = fs.readFileSync(file, 'utf8');
+        for (const later of [
+            known.replace('"crashed"', '"too-slow"'),
+            known.replace('"put-back"', '"set-aside"'),
+            known.replace('"format":1', '"format":2'),
+        ]) {
+            expect(later).not.toBe(known);
+            fs.writeFileSync(file, later);
+            const answer = UpdatesResponseSchema.parse({
+                ...updates.view(),
+                plugins: { on: true, lastCheckAt: null, lastSuccessAt: null, failure: null },
+            });
+            expect(answer).toMatchObject({
+                installed: '2.6.0',
+                status: { kind: 'available', version: '2.7.0' },
+                linux: { result: null },
+            });
+        }
+    });
+
     it('LINUXINSTALL-74: then once a day, and an hour after a look that failed', async () => {
         const s = setup();
         const updates = s.make();
@@ -182,6 +210,8 @@ describe('when Mabel looks for a newer release, and what it asks for', () => {
     it.each<LinuxOutcome>([
         { kind: 'held', version: '2.7.0' },
         { kind: 'put-back', version: '2.7.0', why: 'failed' },
+        { kind: 'put-back', version: '2.7.0', why: 'crashed' },
+        { kind: 'put-back', version: '2.7.0', why: 'no-answer' },
         { kind: 'half-installed', version: '2.7.0' },
     ])(
         'LINUXINSTALL-74: one the updater leaves ($kind) waits for a tap, and a newer one does not',
@@ -200,6 +230,21 @@ describe('when Mabel looks for a newer release, and what it asks for', () => {
             expect(s.requests()).toEqual(['update-when-idle']);
         },
     );
+
+    it('LINUXINSTALL-74: a version the updater put back silently waits for a tap with a game running, and a newer one does not', async () => {
+        const s = setup();
+        s.publish('2.7.0');
+        const updates = s.make();
+        await s.tickAfter(updates, MINUTE);
+        s.takeRequests();
+        s.say({ kind: 'failed', reason: 'silent' });
+        s.pc.isGameRead = true;
+        await s.tickAfter(updates, DAY);
+        expect(requestOf(updates)).toEqual({ kind: 'none' });
+        s.publish('2.8.0');
+        await s.tickAfter(updates, DAY);
+        expect(requestOf(updates)).toMatchObject({ kind: 'after-game', version: '2.8.0' });
+    });
 
     it('LINUXINSTALL-74: one the PC stopped half-way is asked for again', async () => {
         const s = setup();
@@ -360,6 +405,33 @@ describe('a request made during a run of the updater', () => {
         s.say({ kind: 'up-to-date' });
         s.pc.now = made + MINUTE;
         expect(requestOf(updates)?.kind).toBe('not-picked-up');
+    });
+});
+
+describe('a result left at working', () => {
+    it('LINUXINSTALL-74: is in the answer for 70 minutes, and after that the updater cut it off and it is not', () => {
+        const s = setup();
+        const updates = s.make();
+        s.pc.now = 1_000_000;
+        s.say({ kind: 'working', step: 'installing', version: '2.7.0' });
+        const at = s.pc.now;
+        s.pc.now = at + 70 * MINUTE - 1;
+        expect(updates.view().linux?.result?.outcome.kind).toBe('working');
+        s.pc.now = at + 70 * MINUTE;
+        expect(updates.view().linux?.result).toBeNull();
+        /* a word that is not at work stays as long as it is there */
+        s.say({ kind: 'failed', reason: 'unreachable' });
+        s.pc.now += DAY;
+        expect(updates.view().linux?.result?.outcome.kind).toBe('failed');
+    });
+
+    it('LINUXINSTALL-74: one dated in the future, the clock having been set back, is cut off too', () => {
+        const s = setup();
+        const updates = s.make();
+        s.pc.now = 1_000_000;
+        s.say({ kind: 'working', step: 'installing', version: '2.7.0' });
+        s.pc.now -= 2 * DAY;
+        expect(updates.view().linux?.result).toBeNull();
     });
 });
 

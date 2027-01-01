@@ -1,14 +1,15 @@
-import type {
-    ActorFacts,
-    ActorNotesReference,
-    ConditionResult,
-    GameState,
-    SpoilerView,
+import {
+    actorNamed,
+    type ActorFacts,
+    type ActorNotesReference,
+    type ConditionResult,
+    type GameState,
+    type SpoilerView,
 } from '@mabelguide/sdk';
 import type { ActorNotes, ActorPictureSrc } from '../notes/actorNotes.js';
 import { useActorListState, type EnemyFocus } from '../hooks/useEnemyFocus.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
-import { actorMet, ActorFactsCard } from './ActorFactsCard.js';
+import { actorMark, actorMet, ActorFactsCard, type ActorMark } from './ActorFactsCard.js';
 import { actorNameView } from './actorNameView.js';
 import { ActorFilterChips } from './ActorFilterChips.js';
 import {
@@ -18,6 +19,7 @@ import {
     heldChoices,
     passesFilters,
     pickChoice,
+    withoutAbsentChoices,
 } from './actorFilters.js';
 import { ActorGrid, type GridTile } from './ActorGrid.js';
 import { StatusMark, UnknownMark } from './GuideBits.js';
@@ -26,7 +28,8 @@ import { useSpoilers } from './Spoilers.js';
 /*
  * QUEST-09, QUEST-10: a Ref section listing every enemy or actor the pack's actor notes name, in
  * the file's order (the game's own list), each opening its facts. Below spoiler level 3 one is
- * named once the game records the player has met it (`seenWhen`); one the game keeps no record
+ * named once the game records the player has met it (`seenWhen`) or the story has come to it
+ * (`namedWhen`, which ticks and counts nothing, QUEST-103); one the game keeps no record
  * of, or any before the game's state arrives, waits for level 3. What's kept back is a count, as
  * a list of hundreds is (ITEMS-44): the unmet as "not met", the unread as "not tracked", never
  * one as the other.
@@ -53,21 +56,34 @@ interface ActorRow {
     name: string;
     facts: ActorFacts;
     met: ConditionResult;
+    mark: ActorMark;
+    /** what it is counted under while it is kept back */
+    waits: 'not met' | 'to come' | 'unread';
     view: SpoilerView;
+}
+
+/* one that only the story opens can't be met, whether or not the story is read now (QUEST-105) */
+const canBeMet = (facts: ActorFacts): boolean =>
+    facts.seenWhen !== undefined || facts.namedWhen === undefined;
+
+/* "not met yet" only of one that can be met; one only the story opens is still to come (QUEST-105) */
+function waitsFor(facts: ActorFacts, state: GameState | null): ActorRow['waits'] {
+    if (actorMet(facts, state) === 'unmet') return 'not met';
+    return actorNamed(facts, state) === 'unmet' ? 'to come' : 'unread';
 }
 
 function useActorRows(notes: ActorNotes, state: GameState | null, namesSafe: boolean): ActorRow[] {
     const { scope } = useSpoilers();
     return Object.entries(notes).flatMap(([key, facts]) => {
         if (facts.name === undefined) return [];
-        const met = actorMet(facts, state);
         const view = actorNameView({ scope, key, facts, state, namesSafe });
-        return [{ key, name: facts.name, facts, met, view }];
+        /* left out here, before anything counts or draws it (QUEST-108) */
+        if (facts.absentUntilNamed && view !== 'shown') return [];
+        const met = actorMet(facts, state);
+        const mark = actorMark(facts, state);
+        return [{ key, name: facts.name, facts, met, mark, waits: waitsFor(facts, state), view }];
     });
 }
-
-/* met is the tick, not met the ring, and no record read the unknown mark, never the ring */
-const MARK = { met: 'done', unmet: 'not_done', unknown: 'untracked' } as const;
 
 function ActorEntry({
     row,
@@ -91,7 +107,7 @@ function ActorEntry({
     return (
         <div
             ref={ref}
-            className={`guide-entry actor-entry is-${MARK[row.met]} ${open ? 'is-open' : ''}`}
+            className={`guide-entry actor-entry is-${row.mark} ${open ? 'is-open' : ''}`}
         >
             <button
                 type="button"
@@ -112,7 +128,7 @@ function ActorEntry({
                 <span className="guide-entry-text">
                     <span className="guide-entry-title">{row.name}</span>
                 </span>
-                {showMark && <StatusMark status={MARK[row.met]} kind="actor" />}
+                {showMark && row.mark !== 'named' && <StatusMark status={row.mark} kind="actor" />}
             </button>
             {open && (
                 <div className="guide-entry-body">
@@ -120,7 +136,7 @@ function ActorEntry({
                         actor={row.key}
                         facts={row.facts}
                         picture={picture}
-                        mark={MARK[row.met]}
+                        mark={row.mark}
                         state={state}
                     />
                 </div>
@@ -137,7 +153,7 @@ function gridTiles(rows: readonly ActorRow[], pictureSrc: ActorPictureSrc): Grid
             key: r.key,
             name: unseen ? '' : r.name,
             facts: r.facts,
-            mark: MARK[r.met],
+            mark: r.mark,
             /* a held-back one draws no picture, as it draws no name (QUEST-11) */
             picture: unseen ? null : pictureSrc(r.facts.picture),
             unseen,
@@ -155,9 +171,13 @@ function badgeText(rows: readonly ActorRow[], foundOnly: boolean): string | null
     return foundOnly ? `${met}` : `${met}/${read.length}`;
 }
 
-/* the head's badge, and whether any entry has a record of being met (none: one mark by the title) */
+/* the head's badge, and whether any entry has a record of being met or a story that opens it (none:
+ * one mark by the title) */
 function headFacts(rows: readonly ActorRow[], foundOnly: boolean) {
-    return { badge: badgeText(rows, foundOnly), noRecords: rows.every(r => !r.facts.seenWhen) };
+    return {
+        badge: badgeText(rows, foundOnly),
+        noRecords: rows.length > 0 && rows.every(r => !r.facts.seenWhen && !r.facts.namedWhen),
+    };
 }
 
 /* the manual's page has its intro large and in italics, as the other pages do (REFMAN-44) */
@@ -192,12 +212,15 @@ function KeptCount({
  * while none is held, since the whole list's number under a filtered one
  * reads as a mistake (QUEST-23). */
 function KeptCounts({ rows, unmet }: { rows: readonly ActorRow[]; unmet: boolean }) {
+    /* everybody in the file is absent until named (QUEST-108) */
+    if (rows.length === 0) return <p className="empty-note">No enemies yet.</p>;
     const masked = rows.filter(r => r.view === 'masked');
-    const notMet = masked.filter(r => r.met === 'unmet').length;
+    const count = (waits: ActorRow['waits']) => masked.filter(r => r.waits === waits).length;
     return (
         <>
-            {unmet && <KeptCount label="Not met yet" count={notMet} />}
-            <KeptCount label="Not tracked" count={masked.length - notMet} unknown />
+            {unmet && <KeptCount label="Not met yet" count={count('not met')} />}
+            {unmet && <KeptCount label="Still to come" count={count('to come')} />}
+            <KeptCount label="Not tracked" count={count('unread')} unknown />
         </>
     );
 }
@@ -263,15 +286,18 @@ export function ActorSection(props: ActorSectionProps) {
     const { scope } = useSpoilers();
     const { openKey, setOpenKey, picks, setPicks } = useActorListState(props);
     const rows = useActorRows(notes, state, section.namesSafe === true);
-    if (rows.length === 0) return null;
-    const filters = drawnFilters(
-        section.filters ?? [],
-        rows.map(r => r.facts),
-    );
+    const inFile = Object.values(notes).filter(facts => facts.name !== undefined);
+    if (inFile.length === 0) return null;
+    const present = rows.map(r => r.facts);
+    const filters = withoutAbsentChoices(drawnFilters(section.filters ?? [], present), {
+        inFile,
+        present,
+    });
     const held = heldChoices(filters, picks, scope, state);
     const inFilters = rows.filter(r => passesFilters(r.facts, held));
     const shown = inFilters.filter(r => r.view === 'shown');
-    const withheld = inFilters.some(r => r.view === 'withheld' && r.met === 'unmet');
+    const withheld = (waits: ActorRow['waits']) =>
+        inFilters.some(r => r.view === 'withheld' && r.waits === waits);
     /* something is on and nothing is shown: say what is on, not a bare empty list (QUEST-23) */
     const activeWords = activeFilterWords(filters, held);
     const filtered = activeWords.length > 0;
@@ -294,7 +320,11 @@ export function ActorSection(props: ActorSectionProps) {
             {nothingLeft && (
                 <p className="empty-note actor-none">
                     {inFilters.length > 0
-                        ? heldBackWords(filters, held)
+                        ? heldBackWords(
+                              filters,
+                              held,
+                              inFilters.some(r => canBeMet(r.facts)),
+                          )
                         : `No enemies match ${activeWords.join(', ')}.`}
                 </p>
             )}
@@ -308,7 +338,8 @@ export function ActorSection(props: ActorSectionProps) {
                 kept={filtered ? null : rows}
             />
 
-            {withheld && <p className="empty-note">More not met yet</p>}
+            {withheld('not met') && <p className="empty-note">More not met yet</p>}
+            {withheld('to come') && <p className="empty-note">More still to come</p>}
         </>
     );
     if (bare) return body;

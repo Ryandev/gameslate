@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { AssetIdSchema } from '../assets.js';
-import { ConditionSchema } from '../condition.js';
+import {
+    ConditionSchema,
+    evaluate,
+    type ConditionResult,
+    type EvaluationContext,
+} from '../condition.js';
+import type { GameState } from '../types.js';
+import { saveReadIn } from '../spoilers.js';
 import { CatalogueIdSchema } from '../catalogue/id.js';
 
 /*
@@ -40,6 +47,13 @@ export const ActorFactsSchema = z
         /** the game's own record that the player has met it (a bestiary or enemy-list
          * bit): below spoiler level 3 the Ref list names it once this holds (QUEST-10, sdk 0.8.0) */
         seenWhen: ConditionSchema.optional(),
+        /** the story has come to where it lives, which is no record of a meeting: while it holds the
+         * name, picture, places and drops may show, with no tick and no count (QUEST-103) */
+        namedWhen: ConditionSchema.optional(),
+        /** until it may be named, Ref's list has no "?" in its place and counts it nowhere: that it is
+         * still to come is itself a secret, as a boss's may be (QUEST-108). Needs one of the two
+         * above; does nothing in a list whose `namesSafe` names everybody */
+        absentUntilNamed: z.literal(true).optional(),
         /** its picture: the id of an `image` output of `purpose: 'actor'` the game's asset code
          * builds, drawn on its Ref row and its card once built (QUEST-11, sdk 0.9.0). Several
          * actors may name one picture: a list entry and the live dot of its name */
@@ -66,8 +80,26 @@ export const ActorFactsSchema = z
          * 0.22.0) */
         tip: Long.optional(),
     })
-    .strict();
+    .strict()
+    .refine(a => !a.absentUntilNamed || a.seenWhen !== undefined || a.namedWhen !== undefined, {
+        message: 'absentUntilNamed needs seenWhen or namedWhen: nothing would ever name it',
+    });
 export type ActorFacts = z.infer<typeof ActorFactsSchema>;
+
+/**
+ * Whether the game's record or the story lets an actor be named below the Everything level
+ * (QUEST-106): `met` while `seenWhen` or `namedWhen` holds, `unknown` with neither, or where none
+ * holds and one can't be read, and always while no save is read.
+ */
+export function actorNamed(
+    facts: Pick<ActorFacts, 'seenWhen' | 'namedWhen'>,
+    state: GameState | null,
+    ctx: EvaluationContext = {},
+): ConditionResult {
+    const opens = [facts.seenWhen, facts.namedWhen].filter(c => c !== undefined);
+    if (state === null || !saveReadIn(state) || opens.length === 0) return 'unknown';
+    return evaluate({ any: opens }, state, ctx);
+}
 
 export const ActorNotesFileSchema = z.object({
     /** by actor key (`actorLabelToSlug`) */

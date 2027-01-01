@@ -5,7 +5,7 @@ import type { UpdateFailure, UpdateRefusal, UpdateStatus } from '@mabelguide/sdk
 export const REFUSAL_WORDS: Record<UpdateRefusal, string> = {
     'statement-signature': "the release key statement isn't signed by Mabel's root key",
     'statement-invalid': "the release key statement isn't valid",
-    'statement-older': 'the release key statement is older than one this PC has seen',
+    'statement-older': 'the release key statement is older than one Mabel has seen',
     'statement-expired': 'the release key statement has expired',
     'no-release-key': 'the release key was withdrawn',
     'manifest-signature': "the release isn't signed by the current release key",
@@ -18,57 +18,15 @@ export const REFUSAL_WORDS: Record<UpdateRefusal, string> = {
     'too-large': 'a download was larger than allowed',
 };
 
-const FAILURE_WORDS: Record<UpdateFailure, string> = {
+/* no "PC" (UPDATES-47); `internal` is said in Mabel's window on Windows only, which Linux has none of */
+export const FAILURE_WORDS: Record<UpdateFailure, string> = {
     unreachable: "The check couldn't reach GitHub. It tries again later.",
-    disk: "The update couldn't be written to this PC's disk.",
-    internal: 'The check failed inside Mabel: its window says why. It tries again later.',
+    disk: "The update couldn't be written to the disk.",
+    internal: 'The check failed inside Mabel.',
 };
 
-/** The status line under the switch. */
-export function statusWords(status: UpdateStatus): string {
-    switch (status.kind) {
-        case 'no-key':
-            return 'Updates are off: this build has no update key.';
-        case 'state-unreadable':
-            return "Updates are off: the update record can't be read (update\\state.json in Mabel's folder).";
-        case 'not-checked':
-            return 'Not checked yet.';
-        case 'checking':
-            return 'Checking…';
-        case 'up-to-date':
-            return 'Up to date.';
-        case 'available':
-            return `Mabel ${status.version} is available.`;
-        case 'ready':
-            return `Mabel ${status.version} is ready. It installs when no game is being read, or now with Install now.`;
-        case 'needs-yes':
-            return `Mabel ${status.version} needs your yes: these plugins ask for more.`;
-        case 'discarded':
-            return `Updates are off, so the downloaded Mabel ${status.version} was discarded. Nothing will install.`;
-        case 'install-failed':
-            return `Mabel ${status.version} didn't install, so this PC still runs the version before it. Close any window open in Mabel's folder, then tap Install now.`;
-        case 'put-back':
-            return status.version === null
-                ? "An update didn't start, so the version before it was put back. Updates were turned off so it doesn't install again."
-                : `Mabel ${status.version} didn't start, so the version before it was put back. It won't install by itself again: Install now tries it again.`;
-        case 'refused':
-            return `Update refused: ${REFUSAL_WORDS[status.reason]}. Nothing was installed.`;
-        case 'failed':
-            return FAILURE_WORDS[status.reason];
-    }
-}
-
-/** Whether the updater can be used at all (a key, a readable record). */
-export const updatesUsable = (status: UpdateStatus): boolean =>
-    status.kind !== 'no-key' && status.kind !== 'state-unreadable';
-
-/** A status that says something went wrong: drawn as a warning. */
-export const isWarning = (status: UpdateStatus): boolean =>
-    status.kind === 'refused' ||
-    status.kind === 'failed' ||
-    status.kind === 'install-failed' ||
-    status.kind === 'put-back' ||
-    status.kind === 'state-unreadable';
+/** Windows says where to look; Linux has no such window. */
+export const INTERNAL_FAILURE_WINDOWS = `${FAILURE_WORDS.internal} Its window says why. It tries again later.`;
 
 /** The closed card's badge: only a state that wants the tester, else none. */
 export function updateBadge(status: UpdateStatus): string | undefined {

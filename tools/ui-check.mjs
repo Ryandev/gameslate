@@ -149,11 +149,11 @@ const noteBtn = page.locator('button', { hasText: 'Note' }).first();
 if (await noteBtn.count()) {
     await noteBtn.click();
     await page.waitForTimeout(200);
-    await page.locator('input[placeholder*="Need Hookshot"]').fill('Need Hookshot here');
+    await page.locator('input[placeholder^="Label"]').fill('Come back here');
     await page.locator('input[placeholder*="Optional details"]').fill('High ledge test');
     await page.locator('button', { hasText: 'Save note' }).click();
     await page.waitForTimeout(300);
-    const droppedPin = page.locator('.map-landmark.kind-note', { hasText: 'Need Hookshot here' });
+    const droppedPin = page.locator('.map-landmark.kind-note', { hasText: 'Come back here' });
     if ((await droppedPin.count()) > 0) {
         await page.screenshot({ path: path.join(OUT_DIR, 'verify_custom_map_note.png') });
         await droppedPin.click({ force: true });

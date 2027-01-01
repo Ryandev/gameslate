@@ -714,7 +714,9 @@ select {
     height: 100%;
     flex: 1;
     background: var(--map-bg);
+    /* clip where it is known (Safari 16 and up); older Safari ignores it and keeps hidden (BROWSER-09 lets in 15.4) */
     overflow: hidden;
+    overflow: clip;
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
@@ -6372,6 +6374,7 @@ button.guide-need {
 /* a reference slot and its name under it */
 .slot-cell {
     min-width: 0;
+    container-type: inline-size;
     display: grid;
     align-content: start;
     gap: 4px;
@@ -7124,6 +7127,7 @@ button.guide-need {
 .actor-tile {
     display: flex;
     min-width: 0;
+    container-type: inline-size;
 }
 .actor-tile-btn {
     position: relative;
@@ -7166,11 +7170,11 @@ button.guide-need {
 }
 .actor-tile-name {
     max-width: 100%;
-    font-size: 11.5px;
+    font-size: var(--tile-name-size);
     line-height: 1.2;
     text-align: center;
-    /* up to three lines with an ellipsis after that; a word wider than the tile breaks at the
-     * edge, as .slot-name's does, rather than being clipped with no sign */
+    /* up to three lines with an ellipsis after that; a word still wider than the tile in its smallest
+     * letters breaks at the edge, as .slot-name's does, rather than being clipped with no sign */
     overflow-wrap: anywhere;
     word-break: normal;
     hyphens: manual;
@@ -7178,6 +7182,25 @@ button.guide-need {
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
+}
+/* QUEST-107: a word with a capital inside takes a line of its own before it breaks there; one too wide
+ * for its tile is drawn smaller: the tile, less its button's padding and border and 2 px to spare, over
+ * the width of its widest part in ems (TileName) */
+.tile-word {
+    display: inline-block;
+    max-width: 100%;
+}
+.actor-tile {
+    --tile-name-size: 11.5px;
+}
+@supports (width: 1cqi) {
+    .actor-tile-name {
+        font-size: clamp(8px, calc((100cqi - 12px) / var(--word-em, 1)), var(--tile-name-size));
+    }
+    /* its letters are bolder, so some 12% wider */
+    .slot-name {
+        font-size: clamp(8px, calc((100cqi - 2px) / (var(--word-em, 1) * 1.12)), 10px);
+    }
 }
 /* QUEST-93: at every width the tick (or ring, or the unknown mark) is on the picture's top right
  * corner, full size and 8px in, and the name is centred on its own line */
@@ -7381,6 +7404,39 @@ button.guide-need {
 .updates-section .tool-btn:disabled {
     color: var(--muted);
     cursor: default;
+}
+.update-heading {
+    margin: 10px 0 4px;
+    font-size: 13px;
+    font-weight: 600;
+}
+.update-notes ul {
+    margin: 2px 0 6px;
+    padding-left: 18px;
+}
+.update-primary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 6px 0 8px;
+}
+.update-beside {
+    font-size: 12px;
+    color: var(--muted);
+}
+/* Install and Try again: the one solid button, as a plugin's Install is (SETTINGS-311) */
+.updates-section .tool-btn.update-install {
+    min-height: 44px;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--ink-on-accent);
+}
+.updates-section .tool-btn.update-install:disabled {
+    opacity: 0.55;
+    color: var(--ink-on-accent);
+}
+.updates-section .update-plugin-rows {
+    margin: 6px 0;
 }
 /* Settings → Uninstall Mabel (docs/specs/uninstall.md): its lines on dark plates, and the
  * screens after the start over the whole page, drawn from what the page holds (UNINSTALL-08) */

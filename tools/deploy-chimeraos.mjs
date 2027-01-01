@@ -19,6 +19,9 @@ if (unverified) {
     process.exit(1);
 }
 
+/* first: a bundle that needs a newer Node is never copied beside the old one */
+execFileSync(path.join(repoRoot, 'deploy/put-node-on-pc.sh'), [host], { stdio: 'inherit' });
+
 console.log(`Syncing Mabel daemon, web UI & plugins to ${host}...`);
 execFileSync(
     'rsync',

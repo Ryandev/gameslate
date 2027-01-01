@@ -36,8 +36,10 @@ export const LinuxOutcomeSchema = z.discriminatedUnion('kind', [
         .object({
             kind: z.literal('put-back'),
             version,
-            /** it didn't go in or didn't answer, or the PC stopped half-way */
-            why: z.enum(['failed', 'interrupted']),
+            /** `failed`: it didn't go in or couldn't be started; `crashed`: it ended each time it was
+             * started, or systemd left it down; `no-answer`: it ran and didn't answer in 3 minutes;
+             * `interrupted`: the PC stopped half-way */
+            why: z.enum(['failed', 'crashed', 'no-answer', 'interrupted']),
         })
         .strict(),
     z.object({ kind: z.literal('half-installed'), version }).strict(),
@@ -45,9 +47,9 @@ export const LinuxOutcomeSchema = z.discriminatedUnion('kind', [
     z
         .object({
             kind: z.literal('failed'),
-            /** `busy`: another install runs; `no-answer`: Mabel didn't say whether a game is read, or
-             * the version before is back and doesn't answer */
-            reason: z.enum(['unreachable', 'disk', 'busy', 'no-answer', 'internal']),
+            /** `busy`: another install runs; `no-answer`: Mabel didn't say whether a game is read;
+             * `silent`: the version before is back and doesn't answer, and the switch holds that release */
+            reason: z.enum(['unreachable', 'disk', 'busy', 'no-answer', 'silent', 'internal']),
         })
         .strict(),
     z

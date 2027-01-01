@@ -360,7 +360,8 @@ Read before you read the game's actor list, or put enemies or people on a map or
   each enemy's own orders for who it calls in, and who is fought for a bet: seven had no card and no mark, bosses among them. A test lists
   everybody who can come and the few left out, each with why (Final Fantasy VI, 2027-01-01).
 - **An enemy in front of the player is a met one, and its card must agree.** A card without `seenWhen`, or whose mark the game sets later, says
-  "Where: ? Reveal" under the very enemy tapped. Where the game keeps a record of what opens its places, build `seenWhen` from that, and add
+  "Where: ? Reveal" under the very enemy tapped. Where the game keeps a record of what opens its places, build `seenWhen` from that (`namedWhen` when it is the story and no
+  meeting: a tick says "met"), and add
   `{ at: <place> }` for each place it stands in; a test stands a new player in every scene of the disc and asks it of each enemy there
   (Super Mario Sunshine, 2027-01-01).
 - **Trace a class to the list its parent registers in before claiming the game lists it.** A boss built as scenery was in none of the lists read, and

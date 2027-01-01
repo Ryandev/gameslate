@@ -407,6 +407,20 @@ describe('a version that was put back', () => {
         expect(await s.run('update-when-idle')).toMatchObject({ kind: 'installed' });
     });
 
+    it.each([
+        [15, 'crashed'],
+        [16, 'no-answer'],
+    ])(
+        'LINUXINSTALL-57, 63: put back with code %i, the result says "%s", and the switch leaves it alone',
+        async (code, why) => {
+            const s = setup();
+            s.pc.install = () => code;
+            s.publish(s.release('2.7.0'));
+            expect(await s.run('update-when-idle')).toEqual(putBack(why));
+            expect(await s.run('update-when-idle')).toEqual({ kind: 'held', version: '2.7.0' });
+        },
+    );
+
     it('LINUXINSTALL-63: which one it was can’t be read: the switch installs nothing, and the record stays', async () => {
         const s = setup();
         s.publish(s.release('2.7.0'));
@@ -495,7 +509,7 @@ describe('how the installer ended', () => {
 
     it.each([
         [13, { kind: 'failed', reason: 'busy' }],
-        [14, { kind: 'failed', reason: 'no-answer' }],
+        [14, { kind: 'failed', reason: 'silent' }],
         [10, { kind: 'failed', reason: 'internal' }],
         [11, putBack('failed')],
         [99, putBack('failed')],

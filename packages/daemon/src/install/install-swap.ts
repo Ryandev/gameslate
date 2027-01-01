@@ -96,7 +96,7 @@ async function settleAfterFailure(deps: SwapDeps): Promise<void> {
 /**
  * Makes the staged folder the version in use and loads it (PLUGINS-09, 30 to 32, 40). In order: what
  * this PC can take; the stale working copy goes (no mark yet, so it is stale); the mark; the
- * plugin's checks; the swap; the reload; `commit`, which writes the record and the end of the mark in one write; and only then
+ * plugin's checks; the swap; the reload; `commit`, which may refuse the install first and writes the record and the end of the mark in one write; and only then
  * the working copy is deleted. A failure from the mark on is settled before it is thrown.
  */
 export async function swapAndLoad(

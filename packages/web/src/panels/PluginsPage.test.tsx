@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installedInfo, knownPlugin, pluginsApi, pluginView, SHA } from '../testing/plugins.js';
@@ -297,6 +299,23 @@ describe('SETTINGS-314: an installed plugin page', () => {
         expect(r.container.querySelector('a[href="#settings/permissions/game-a"]')).not.toBeNull();
     });
 
+    it('SETTINGS-314: a long address breaks after its slashes, never in a word, and reads as the address', () => {
+        window.location.hash = '#settings/plugins/idtech1';
+        const url = 'https://example.test/idtech1/manifest.json';
+        const r = page(
+            pluginsApi({
+                plugins: [pluginView({ id: 'idtech1', installed: installedInfo({ url }) })],
+            }),
+        );
+        const address = r.container.querySelector('.plugin-address');
+        expect(address?.textContent).toBe(url);
+        /* a break is offered after each slash, and nowhere else */
+        expect(address?.querySelectorAll('wbr')).toHaveLength(url.split('/').length - 1);
+        const css = readFileSync(path.resolve(__dirname, 'settings-plugins.css'), 'utf8');
+        expect(css).toMatch(/\.plugin-fact dd \{[^}]*overflow-wrap:\s*break-word/);
+        expect(css).toMatch(/\.plugin-fact dd \{[^}]*min-width:\s*0/);
+    });
+
     it('says "Author not given" for an installed plugin that names none, on its row and its page', () => {
         const unnamed = pluginView({ id: 'blas', name: 'Blasphemous', author: null });
         const list = page(pluginsApi({ plugins: [unnamed] }));
@@ -366,7 +385,7 @@ describe('SETTINGS-316: the old card is still all there, on the plugin page', ()
 
     it('has the update review, with what it wants, and sends only that version', () => {
         const r = open();
-        expect(r.text()).toContain('Update available: 0.2.0');
+        expect(r.text()).toContain('Version 0.2.0 is available, wants:');
         expect(r.text()).toContain('Read more files');
         r.click(r.button('Allow and update'));
         expect(r.api.update).toHaveBeenCalledWith('idtech1', SHA, []);

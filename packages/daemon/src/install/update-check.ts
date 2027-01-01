@@ -1,5 +1,11 @@
 import createDebug from 'debug';
-import { compareVersions, fileGrantPermissions, guard, type PluginManifest } from '@mabelguide/sdk';
+import {
+    compareVersions,
+    fileGrantPermissions,
+    guard,
+    PLUGIN_CHECK_FAILURE_WORDS,
+    type PluginManifest,
+} from '@mabelguide/sdk';
 import { addedHere } from '../config/permissions-here.js';
 import type { FileGrants } from '../plugins/file-grants.js';
 import { fetchPluginSource, githubHost, NetworkFailure, type FetchFn } from './fetch-plugin.js';
@@ -20,11 +26,8 @@ export type CheckFailureKind = 'unreachable' | 'wrong-plugin' | 'unreadable';
 
 export const CHECK_FAILURE_KINDS = ['unreachable', 'wrong-plugin', 'unreadable'] as const;
 
-export const CHECK_FAILURE_SENTENCES: Readonly<Record<CheckFailureKind, string>> = {
-    unreachable: "Mabel couldn't reach the plugin's page.",
-    'wrong-plugin': 'The page no longer holds this plugin.',
-    unreadable: "Mabel couldn't read what the plugin's page holds.",
-};
+export const CHECK_FAILURE_SENTENCES: Readonly<Record<CheckFailureKind, string>> =
+    PLUGIN_CHECK_FAILURE_WORDS;
 
 /** A manifest that names another plugin than the one checked (PLUGINS-97). */
 class WrongPlugin extends Error {}

@@ -246,4 +246,12 @@ describe('ReadingConsents', () => {
         );
         expect(fs.readFileSync(file(), 'utf8')).toBe('{ not json');
     });
+
+    it('SETTINGS-906: checkWritable passes on a sound or absent file and throws on a damaged one, writing nothing', () => {
+        expect(() => consents().checkWritable()).not.toThrow();
+        expect(fs.existsSync(file())).toBe(false);
+        fs.writeFileSync(file(), '{ not json');
+        expect(() => consents().checkWritable()).toThrow(CONSENTS_DAMAGED);
+        expect(fs.readFileSync(file(), 'utf8')).toBe('{ not json');
+    });
 });

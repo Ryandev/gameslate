@@ -189,7 +189,7 @@ jobs:
       - name: Check the site in Chromium and WebKit
         if: steps.site.outputs.touched == 'yes'
         working-directory: mabel
-        run: node tools/ui-check-frames.mjs && node tools/ui-check-site-phone.mjs
+        run: node tools/ui-check-frames.mjs && node tools/ui-check-site-phone.mjs && node tools/ui-check-site-short.mjs
 
   # the unit tests, each file in exactly one shard (vitest deals them out by a hash of the path).
   # Some tests skip themselves when what they read is missing, so every shard has what a whole run

@@ -7,13 +7,13 @@ import {
     type SpoilerLevel,
 } from '../spoilers.js';
 import { evaluate } from '../condition.js';
-import type { ActorNotesFile } from '../map/actor-notes.js';
+import { actorNamed, type ActorNotesFile } from '../map/actor-notes.js';
 import { createEvaluationContext } from '../status.js';
 import type { GameState } from '../types.js';
 
 /*
  * For a plugin's own tests, never its `live.ts` (TEMPLATE-33, #1411): a live enemy's or person's label
- * is drawn on the Map as the plugin sends it, and Ref holds a name back with `seenWhen` or a reveal.
+ * is drawn on the Map as the plugin sends it, and Ref holds a name back with `seenWhen`, `namedWhen` or a reveal.
  * A label that names something Ref, Missions or the walkthrough still hides in that same state gives
  * it away: on 2027-01-01 a strong enemy stood waiting as the room loaded, and the Map named him from the
  * first step in while Ref still hid the name (three times, in two games, in unreleased work).
@@ -45,7 +45,7 @@ export interface LiveLabelOptions {
     level?: SpoilerLevel;
     /**
      * The pack's actor notes (`actors` of its local file): an enemy's entry in Ref is held back by
-     * its `seenWhen`, which the catalogue does not hold (QUEST-09, QUEST-10). Left out, those names
+     * its `seenWhen` and `namedWhen`, which the catalogue does not hold (QUEST-09, QUEST-10). Left out, those names
      * are not looked at, and `said` says so.
      */
     actors?: ActorNotesFile['actors'];
@@ -81,17 +81,14 @@ function heldBack(
                       )
                       .map(s => s.title),
               );
-    /* QUEST-10, QUEST-14: an enemy is named once the game says it was met; with no record, not at all,
+    /* QUEST-10, QUEST-14: an enemy is named once the game says it was met or its `namedWhen` holds; with neither, not at all,
      * unless the pack says its names are no spoiler */
     const namesSafe = cat.actorNotes?.reference?.namesSafe === true;
     const enemies =
         level === 'all' || namesSafe
             ? []
             : Object.values(actors ?? {}).flatMap(a =>
-                  a.name !== undefined &&
-                  (a.seenWhen === undefined || evaluate(a.seenWhen, state, ctx) !== 'met')
-                      ? [a.name]
-                      : [],
+                  a.name !== undefined && actorNamed(a, state, ctx) !== 'met' ? [a.name] : [],
               );
     return [...names, ...steps, ...enemies];
 }

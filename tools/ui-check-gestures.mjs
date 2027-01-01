@@ -187,7 +187,7 @@ async function checkNoteGestures(page, report) {
     const spot = await findEmptySpot(page);
     report(spot !== null, 'no empty map spot for the note gestures');
     if (!spot) return;
-    const noteInput = page.locator('input[placeholder*="Need Hookshot"]');
+    const noteInput = page.locator('input[placeholder^="Label"]');
     const closeNote = async () => {
         if (await noteInput.count()) await page.click('button[aria-label="Cancel note"]');
     };
