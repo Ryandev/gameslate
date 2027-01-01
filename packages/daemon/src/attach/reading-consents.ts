@@ -178,30 +178,31 @@ export class ReadingConsents {
     }
 
     /**
-     * Forgets the plugin's Allows for these builds (SETTINGS-906): the build ids come out of each
-     * Allow's `builds` and `listed`, and an Allow left covering none goes. Nevers stay. Throws while
-     * the file can't be read or written, so the caller changes nothing.
+     * Keeps the plugin's Allows only for these builds (SETTINGS-906): the build ids come out of each
+     * Allow's `builds` and `listed` unless `kept` names them for that game, and an Allow left
+     * covering none goes. Nevers stay. An empty `kept` forgets every Allow of the plugin. Throws
+     * while the file can't be read or written, so the caller changes nothing.
      */
-    forgetBuildAllows(
+    keepBuildAllows(
         pluginId: string,
-        gone: ReadonlyArray<{ gameId: string; buildId: string }>,
+        kept: ReadonlyArray<{ gameId: string; buildId: string }>,
     ): 'forgot' | 'had-none' {
         const loaded = load(this.file);
         /* eslint-disable-next-line mabel/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
         if (loaded.kind === 'problem') throw new Error(loaded.reason);
-        const isGone = (e: ConsentEntry, id: string) =>
-            gone.some(g => g.gameId === e.gameId && g.buildId === id);
+        const isKept = (e: ConsentEntry, id: string) =>
+            kept.some(k => k.gameId === e.gameId && k.buildId === id);
         let changed = false;
-        const kept = loaded.entries.flatMap(e => {
+        const entries = loaded.entries.flatMap(e => {
             if (e.pluginId !== pluginId || e.answer !== 'allow') return [e];
-            const builds = e.builds.filter(id => !isGone(e, id));
-            const listed = e.listed.filter(id => !isGone(e, id));
+            const builds = e.builds.filter(id => isKept(e, id));
+            const listed = e.listed.filter(id => isKept(e, id));
             if (builds.length === e.builds.length && listed.length === e.listed.length) return [e];
             changed = true;
             return builds.length === 0 ? [] : [{ ...e, builds, listed }];
         });
         if (!changed) return 'had-none';
-        const why = this.write(kept);
+        const why = this.write(entries);
         guard(why === null, () => `${why}`);
         return 'forgot';
     }
