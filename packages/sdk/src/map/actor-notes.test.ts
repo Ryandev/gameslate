@@ -132,3 +132,21 @@ describe('QUEST-100: a drop names the catalogue item it is', () => {
         );
     });
 });
+
+describe('QUEST-108: absent until it may be named', () => {
+    const read = (ogre: object) =>
+        ActorNotesFileSchema.safeParse({ actors: { ogre: { name: 'Ogre', ...ogre } } });
+
+    it('is taken with either condition that can name it', () => {
+        const when = { flag: 'woods' };
+        expect(read({ absentUntilNamed: true, seenWhen: when }).success).toBe(true);
+        expect(read({ absentUntilNamed: true, namedWhen: when }).success).toBe(true);
+        expect(read({}).success).toBe(true);
+    });
+
+    it('is refused with neither, and the message says why', () => {
+        expect(read({ absentUntilNamed: true }).error?.issues.map(i => i.message)).toEqual([
+            'absentUntilNamed needs seenWhen or namedWhen: nothing would ever name it',
+        ]);
+    });
+});

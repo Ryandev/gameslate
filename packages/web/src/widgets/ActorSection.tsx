@@ -19,6 +19,7 @@ import {
     heldChoices,
     passesFilters,
     pickChoice,
+    withoutAbsentChoices,
 } from './actorFilters.js';
 import { ActorGrid, type GridTile } from './ActorGrid.js';
 import { StatusMark, UnknownMark } from './GuideBits.js';
@@ -75,8 +76,10 @@ function useActorRows(notes: ActorNotes, state: GameState | null, namesSafe: boo
     const { scope } = useSpoilers();
     return Object.entries(notes).flatMap(([key, facts]) => {
         if (facts.name === undefined) return [];
-        const met = actorMet(facts, state);
         const view = actorNameView({ scope, key, facts, state, namesSafe });
+        /* left out here, before anything counts or draws it (QUEST-108) */
+        if (facts.absentUntilNamed && view !== 'shown') return [];
+        const met = actorMet(facts, state);
         const mark = actorMark(facts, state);
         return [{ key, name: facts.name, facts, met, mark, waits: waitsFor(facts, state), view }];
     });
@@ -173,7 +176,7 @@ function badgeText(rows: readonly ActorRow[], foundOnly: boolean): string | null
 function headFacts(rows: readonly ActorRow[], foundOnly: boolean) {
     return {
         badge: badgeText(rows, foundOnly),
-        noRecords: rows.every(r => !r.facts.seenWhen && !r.facts.namedWhen),
+        noRecords: rows.length > 0 && rows.every(r => !r.facts.seenWhen && !r.facts.namedWhen),
     };
 }
 
@@ -209,6 +212,8 @@ function KeptCount({
  * while none is held, since the whole list's number under a filtered one
  * reads as a mistake (QUEST-23). */
 function KeptCounts({ rows, unmet }: { rows: readonly ActorRow[]; unmet: boolean }) {
+    /* everybody in the file is absent until named (QUEST-108) */
+    if (rows.length === 0) return <p className="empty-note">No enemies yet.</p>;
     const masked = rows.filter(r => r.view === 'masked');
     const count = (waits: ActorRow['waits']) => masked.filter(r => r.waits === waits).length;
     return (
@@ -281,11 +286,13 @@ export function ActorSection(props: ActorSectionProps) {
     const { scope } = useSpoilers();
     const { openKey, setOpenKey, picks, setPicks } = useActorListState(props);
     const rows = useActorRows(notes, state, section.namesSafe === true);
-    if (rows.length === 0) return null;
-    const filters = drawnFilters(
-        section.filters ?? [],
-        rows.map(r => r.facts),
-    );
+    const inFile = Object.values(notes).filter(facts => facts.name !== undefined);
+    if (inFile.length === 0) return null;
+    const present = rows.map(r => r.facts);
+    const filters = withoutAbsentChoices(drawnFilters(section.filters ?? [], present), {
+        inFile,
+        present,
+    });
     const held = heldChoices(filters, picks, scope, state);
     const inFilters = rows.filter(r => passesFilters(r.facts, held));
     const shown = inFilters.filter(r => r.view === 'shown');

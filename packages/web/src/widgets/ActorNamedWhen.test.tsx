@@ -1,4 +1,4 @@
-import type { GameState, SpoilerLevel } from '@mabelguide/sdk';
+import type { ActorFilter, GameState, SpoilerLevel } from '@mabelguide/sdk';
 import { describe, expect, it } from 'vitest';
 import type { ActorNotes } from '../notes/actorNotes.js';
 import { state } from '../testing/fixtures.js';
@@ -27,19 +27,23 @@ const AT_BEACH = { beach: true, forest: false, slime: false, moth: false };
 function list(p: {
     notes: ActorNotes;
     flags?: Record<string, boolean> | null;
+    filters?: ActorFilter[];
+    at?: string;
+    namesSafe?: boolean;
     level?: SpoilerLevel;
     phase?: GameState['phase'];
     pictures?: boolean;
 }) {
     const { notes, flags = AT_BEACH, level = 'left', phase = 'in_stage', pictures = true } = p;
-    const now = flags && { ...state({ flags }), phase };
+    const { filters = FILTERS, at = 'somewhere', namesSafe } = p;
+    const now = flags && { ...state({ flags }), phase, locationId: at };
     const drawn = pictures
         ? Object.fromEntries(Object.entries(notes).map(([k, n]) => [k, { ...n, picture: k }]))
         : notes;
     const r = render(
         underSpoilers(
             <ActorSection
-                section={{ id: 'enemies', title: 'Enemies', filters: FILTERS }}
+                section={{ id: 'enemies', title: 'Enemies', filters, namesSafe }}
                 notes={drawn}
                 state={now}
                 open
@@ -189,5 +193,149 @@ describe('QUEST-105: held back until the story comes to it', () => {
         expect(at('in_stage', 'left')).toEqual(['1/2', ['Not met yet: 1'], ['Slime: Met']]);
         expect(at('title', 'left')).toEqual([null, ['Not tracked: 2'], []]);
         expect(at('title', 'all')).toEqual([null, [], ['Slime: Not tracked', 'Moth: Not tracked']]);
+    });
+});
+
+describe('QUEST-108: one that is absent until it may be named', () => {
+    const filters = { kind: ['boss'] };
+    const OGRE = {
+        name: 'Ogre',
+        namedWhen: { flag: 'forest' },
+        filters,
+        absentUntilNamed: true as const,
+    };
+    const KING = {
+        name: 'King',
+        seenWhen: { flag: 'king' },
+        filters,
+        absentUntilNamed: true as const,
+    };
+    const notes = { ogre: OGRE, crab: CRAB, king: KING, slime: SLIME } as const;
+    const flags = { beach: true, forest: false, king: false, slime: false };
+    const seen = (p: Omit<Parameters<typeof list>[0], 'notes'>) => {
+        const shown = list({ notes, flags, ...p });
+        const names = shown.rows().map(([name]) => name);
+        const chips = /Bosses/.test(shown.text());
+        return [names, shown.heldBack(), shown.badge(), shown.kept(), chips];
+    };
+
+    it('has no tile, no count and no chip of its own', () => {
+        expect(seen({})).toEqual([['Crab'], 1, '0/1', [], false]);
+        expect(seen({ pictures: false })).toEqual([['Crab'], 0, '0/1', ['Not met yet: 1'], false]);
+        expect(seen({ level: 'found' })).toEqual([['Crab'], 0, '0', ['More not met yet'], false]);
+    });
+
+    it('is in its own place once the story or a meeting names it, and is counted once met', () => {
+        expect(seen({ flags: { ...flags, forest: true } })).toEqual([
+            ['Ogre', 'Crab'],
+            1,
+            '0/1',
+            [],
+            true,
+        ]);
+        expect(seen({ flags: { ...flags, king: true } })).toEqual([
+            ['Crab', 'King'],
+            1,
+            '1/2',
+            [],
+            true,
+        ]);
+    });
+
+    it('a chip that others are in says nothing of it', () => {
+        const others = { ...notes, ogre: { ...OGRE, absentUntilNamed: undefined } };
+        const { r, kept } = list({ notes: others, flags });
+        r.click(r.button(/Bosses/));
+        expect(kept()).toEqual(['Bosses: still to come.']);
+    });
+
+    describe('its chips', () => {
+        const place = (id: string, label: string) => ({ id, label, locationId: id });
+        const chipsOf = [
+            {
+                id: 'place',
+                label: 'Place',
+                startsOnHere: true as const,
+                choices: [place('beach', 'The Beach'), place('woods', 'The Woods')],
+            },
+            {
+                id: 'kind',
+                label: 'Kind',
+                choices: [
+                    { id: 'boss', label: 'Bosses' },
+                    { id: 'beast', label: 'Beasts' },
+                    { id: 'ghost', label: 'Ghosts' },
+                ],
+            },
+        ];
+        const held = {
+            crab: { ...CRAB, filters: { place: ['beach'], kind: ['beast'] } },
+            ogre: { ...OGRE, filters: { place: ['woods'], kind: ['boss'] } },
+        };
+        const inWoods = (p: Omit<Parameters<typeof list>[0], 'notes'>) => {
+            const { r, rows, kept } = list({
+                notes: held,
+                flags,
+                filters: chipsOf,
+                at: 'woods',
+                ...p,
+            });
+            const chips = [...r.container.querySelectorAll('.actor-chip')];
+            const on = chips.filter(c => c.getAttribute('aria-pressed') === 'true');
+            const texts = (of: Element[]) => of.map(c => c.textContent);
+            return [texts(chips), texts(on), rows().map(([name]) => name), kept()];
+        };
+        const ALL = ['All', 'The Beach', 'The Woods', 'Bosses', 'Beasts', 'Ghosts'];
+
+        it('only it has are not offered, nor held where the player stands', () => {
+            const without = ['All', 'The Beach', 'Beasts', 'Ghosts'];
+            expect(inWoods({})).toEqual([without, ['All'], ['Crab'], []]);
+        });
+
+        it.each([
+            ['once it is named', { flags: { ...flags, forest: true } }],
+            ['at Everything', { level: 'all' }],
+        ] as const)('are there %s', (_when, p) => {
+            expect(inWoods(p)).toEqual([ALL, ['The Woods'], ['Ogre'], []]);
+        });
+    });
+
+    it('does nothing where the names are safe: everybody is named', () => {
+        expect(list({ notes, flags, namesSafe: true }).rows().length).toBe(4);
+    });
+
+    it('shows at Everything, met or not', () => {
+        const all = ['Ogre', 'Crab', 'King', 'Slime'];
+        expect(seen({ level: 'all' })).toEqual([all, 0, '0/2', [], true]);
+    });
+
+    it.each([
+        ['the title screen', { ...flags, forest: true, king: true }, 'title'],
+        ['a story that is not read', { beach: true }, 'in_stage'],
+        ['no state', null, 'in_stage'],
+    ] as const)('stays absent on %s', (_what, now, phase) => {
+        const only = { ogre: OGRE, king: KING } as const;
+        const shown = list({ notes: only, flags: now, phase });
+        expect([shown.rows(), shown.heldBack(), shown.badge(), shown.head()]).toEqual([
+            [],
+            0,
+            null,
+            0,
+        ]);
+        expect(shown.kept()).toEqual(['No enemies yet.']);
+    });
+});
+
+describe('QUEST-12: the tick of a drop had', () => {
+    it.each([
+        ['in_stage', 1],
+        ['title', 0],
+    ] as const)('in phase %s: %i', (phase, ticks) => {
+        const drops = [{ item: 'Shell', hadWhen: { flag: 'shell' } }];
+        const flags = { beach: true, shell: true };
+        const notes = { crab: { ...CRAB, drops } };
+        const { r } = list({ notes, flags, phase, level: 'all' });
+        r.click(r.button(/^Crab/));
+        expect(r.container.querySelectorAll('.actor-drop [aria-label="Had"]').length).toBe(ticks);
     });
 });
