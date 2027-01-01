@@ -445,7 +445,8 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   | 13 | another install is running | the same |
   | 14 | the files are right, the old install's or the same release's, and no Mabel answers | the same; a first install that was stopped is taken away, so none does |
 
-  Each question to Mabel has a limit of 10 s, and the wait for an answer is 60 s on a clock that
+  Mabel is asked on the port its service is set to (`MABEL_PORT`, a player's own change of it included). Each
+  question has a limit of 10 s, and the wait for an answer is 60 s on a clock that
   setting the time doesn't move. Without `--update` or `--recover`, a failed run ends with 1, as before.
 - **LINUXINSTALL-72** When the old install can't be fully put back, Mabel may not be there to say so. The
   mark and what is left of the old install stay, so the next login tries again by itself; and
@@ -476,16 +477,18 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
   installed one are each refused; the installed version is "up to date". Nothing of the release runs before
   all of them passed.
 - **LINUXINSTALL-61** It works in one fixed folder, `~/.local/share/mabel/update/`, which
-  the boxed-in Mabel can't write, and empties its downloads (`work/`) there at each start and end, so a loop of requests
+  the boxed-in Mabel can't write, and empties its downloads (`work/`) there at each start and end, before the result is written, so a loop of requests
   can't fill the disk. It writes nowhere Mabel can write, and reads nothing Mabel wrote.
 - **LINUXINSTALL-62** It keeps its own record of the newest key statement (UPDATES-13) in
   that folder, never Mabel's. A record there that can't be read stops every update and is said,
   never reset.
 - **LINUXINSTALL-63** A version that was put back is remembered there. The switch doesn't
-  try it, or an older one, again; a tap does, and a newer version installs as usual.
+  try it, or an older one, again; a tap does, and a newer version installs as usual. A record that can't be
+  read stops both before anything is installed.
 - **LINUXINSTALL-64** The switch never updates under a game: after the download and the
   checks, just before the installer runs, the updater asks the running Mabel whether a game is being
-  read. If one is, or Mabel doesn't answer, nothing is installed. A tap installs at once (UPDATES-15).
+  read, on the port its service is set to; an answer that redirects, or is over 4 KiB, is none. If one is, or
+  Mabel doesn't answer, nothing is installed. A tap installs at once (UPDATES-15).
 - **LINUXINSTALL-65** How it went is one file, `result.json` in that folder, replaced whole.
   Its words are a closed list, and nothing a download said is in it:
 
@@ -516,8 +519,8 @@ file the player owns; and a network that blocks GitHub stops updates, but instal
 
 - **LINUXINSTALL-66** A request is an empty file in Mabel's runtime folder (`%t/mabel/`,
   which goes when Mabel stops): `update-now` or `update-when-idle`, and no other. The updater removes
-  both before anything else, without opening or following one, and with both there it is a tap. A folder
-  there with something in it is left alone, and nothing is installed.
+  both before anything else, without opening or following one, and with both there it is a tap. A folder there with something in it is left alone: nothing is installed, and
+  the result says `failed`, `internal`.
 - _LINUXINSTALL-67 (not built: #1436) `mabel-update.service` runs only what is installed, as the player, with
   `NoNewPrivileges=yes`, `UMask=0077` and the variables that could change what runs, or where it
   downloads from, unset. It claims no file box. Downloads have time limits, the swap has none. It names no

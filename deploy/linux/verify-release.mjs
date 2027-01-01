@@ -27,7 +27,14 @@ export const PRODUCT = 'mabel-windows-tester';
 export const LINUX_PRODUCT = 'mabel-linux';
 const RELEASE_DOWNLOADS = 'https://github.com/mabelguide/mabelguide/releases/download';
 export const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
-const MAX_SMALL_BYTES = 64 * 1024;
+/* the updater's own limits (UPDATES-10): the statement and each signature, and the Linux entry */
+const MAX_SMALL_BYTES = 4 * 1024;
+const MAX_ENTRY_BYTES = 64 * 1024;
+const MAX_BYTES = {
+    statement: MAX_SMALL_BYTES,
+    manifest: MAX_MANIFEST_BYTES,
+    linuxManifest: MAX_ENTRY_BYTES,
+};
 const KEY_TEXT = /^[A-Za-z0-9+/]{43}=$/;
 const DAY_END = 'T23:59:59.999Z';
 const VERSION = /^\d+\.\d+\.\d+$/;
@@ -123,7 +130,7 @@ function rootKey(text) {
 
 /* a signed file of the release, checked as `kind` against `key`, or the reason it isn't */
 function readSigned({ kind, name, releaseDir, key, who }) {
-    const max = kind === 'manifest' ? MAX_MANIFEST_BYTES : MAX_SMALL_BYTES;
+    const max = MAX_BYTES[kind];
     const bytes = readCapped(path.join(releaseDir, name), max);
     const signature = readCapped(path.join(releaseDir, `${name}.sig`), MAX_SMALL_BYTES);
     try {

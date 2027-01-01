@@ -419,6 +419,8 @@ const REAL_TOOLS = [
     'gzip',
     'find',
     'sort',
+    'sed',
+    'tail',
 ];
 
 /* FAKE_KILL_AT=<n>: the installer is killed at the n-th moment just before or just after a call to one of
@@ -519,6 +521,8 @@ export function pcTools(without: string[]): string {
                 'if [ "$*" = "--user is-active mabel.service" ]; then',
                 '  if [ -f "$FAKE_STATE/active" ]; then echo active; exit 0; else echo inactive; exit 3; fi',
                 'fi',
+                /* and so is the port the service is set to, when the test sets one */
+                'case "$*" in "--user show -p Environment"*) [ ! -f "$FAKE_STATE/service-environment" ] || cat "$FAKE_STATE/service-environment"; exit 0 ;; esac',
                 KILL_AT,
                 'echo "$*" >> "$FAKE_STATE/calls"',
                 /* on-stop, on-restart: the test's own lines, run as the service does either */

@@ -211,7 +211,14 @@ stop_mabel() {
 }
 # one question to Mabel, which a Mabel that takes it and never answers can't hold up
 TRY_SECONDS=10
+# the port Mabel's service is set to: a player's own change of it (a drop-in) is no other Mabel
+service_port() {
+  set_port="$(user_systemctl show -p Environment --value "$SERVICE" 2> /dev/null | tr ' ' '\n' | sed -n 's/^MABEL_PORT=\([0-9][0-9]*\)$/\1/p' | tail -n 1)" || set_port=''
+  echo "${set_port:-${MABEL_PORT:-4310}}"
+}
 mabel_answers() {
+  MABEL_PORT="$(service_port)"
+  export MABEL_PORT
   if command -v timeout > /dev/null 2>&1; then timeout -k 2 "$TRY_SECONDS" "$BIN/mabel" status 9>&-
   else "$BIN/mabel" status 9>&-; fi > "${STATUS:-/dev/null}" 2>&1
 }
@@ -906,7 +913,7 @@ user_systemctl enable "$SERVICE" > /dev/null 2>&1 || post_fail "couldn't enable 
 # With the service not running, whatever answers on its port isn't it (LINUXINSTALL-38): another program,
 # or another Mabel whose "answer" would otherwise be taken for this install's. Only a message: nothing
 # is read or sent on the strength of what answers.
-PORT="${MABEL_PORT:-4310}"
+PORT="$(service_port)"
 port_accepts() {
   9>&- "$DATA/node/bin/node" -e 'const s = require("node:net").connect({ host: "127.0.0.1", port: Number(process.argv[1]) }); s.setTimeout(2000); s.on("connect", () => process.exit(0)); s.on("error", () => process.exit(1)); s.on("timeout", () => process.exit(1));' "$PORT"
 }

@@ -859,6 +859,20 @@ describe('verify-release.mjs', () => {
         expect(() => check(built)).toThrow('not just mabel-1.2.3/');
     });
 
+    it.each([
+        ['release-key.json', 4],
+        ['release-key.json.sig', 4],
+        ['update-manifest.json.sig', 4],
+        ['linux-manifest.json.sig', 4],
+        ['linux-manifest.json', 64],
+    ])('UPDATES-10: %s may hold %i KiB, as for the updater', (name, kib) => {
+        const built = build('2.0.0');
+        fs.writeFileSync(path.join(built.dirs.releaseDir, name), Buffer.alloc(kib * 1024 + 1, 'x'));
+        expect(() =>
+            verifyRelease({ ...built.dirs, rootText: built.rootText, tag: 'v2.0.0', nowMs: NOW }),
+        ).toThrow(`${name} is over ${kib * 1024} bytes`);
+    });
+
     it('LINUXINSTALL-58: the install line of the last release takes a release holding files it never heard of', async () => {
         const withNews = build('2.0.0', {
             tree: folder => {

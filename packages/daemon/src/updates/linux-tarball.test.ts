@@ -44,6 +44,21 @@ const filesIn = (folder: string): string[] =>
         .sort();
 
 describe('unpackRelease', () => {
+    it('LINUXINSTALL-58: one that unpacks to more than a release does, in size or in files, is refused', () => {
+        fs.mkdirSync(path.join(dir, 'made', TOP), { recursive: true });
+        for (const name of ['one', 'two'])
+            fs.writeFileSync(path.join(dir, 'made', TOP, name), 'x'.repeat(3000));
+        const tarball = packReproducibleTarGz(path.join(dir, 'made'), TOP);
+        const roomy = { bytes: 64 * 1024, entries: 10 };
+        expect(() => unpackRelease(tarball, TOP, into(), { ...roomy, bytes: 4096 })).toThrow(
+            'files-mismatch',
+        );
+        expect(() => unpackRelease(tarball, TOP, into(), { ...roomy, entries: 1 })).toThrow(
+            'files-mismatch',
+        );
+        unpackRelease(tarball, TOP, into(), roomy);
+    });
+
     it('LINUXINSTALL-58: writes what the release tools pack, files it never heard of among them, and keeps what may run', () => {
         const long = `web/${'folder-with-a-long-name/'.repeat(5)}a-file-whose-name-is-long-too.js`;
         const made = path.join(dir, 'made', TOP);

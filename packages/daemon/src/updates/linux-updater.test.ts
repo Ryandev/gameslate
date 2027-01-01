@@ -555,3 +555,126 @@ describe('how the installer ended', () => {
         expect(s.ran).toEqual([]);
     });
 });
+
+describe('a disk or a record that fails', () => {
+    /* the disk is full as long as something is in the work folder */
+    const fullWhileDownloadsStay = (s: ReturnType<typeof setup>) => {
+        const real = fs.writeFileSync;
+        vi.spyOn(fs, 'writeFileSync').mockImplementation((file, data, options) => {
+            const work = inUpdate(s.dataDir, 'work');
+            const toResult = String(file).endsWith('result.json.new');
+            if (toResult && fs.existsSync(work) && fs.readdirSync(work).length > 0)
+                throw Object.assign(new Error('no space left on device'), { code: 'ENOSPC' });
+            real(file, data, options);
+        });
+    };
+
+    it('LINUXINSTALL-61, 65: on a full disk the downloads go first, so that the result has room', async () => {
+        const s = setup();
+        s.publish(s.release('2.7.0'));
+        fullWhileDownloadsStay(s);
+        expect(await s.run('update-now')).toEqual({ kind: 'failed', reason: 'disk' });
+        expect(fs.existsSync(inUpdate(s.dataDir, 'work'))).toBe(false);
+    });
+
+    it('LINUXINSTALL-61, 65: what a stopped run downloaded goes before how it ended is written', async () => {
+        const s = setup();
+        fs.mkdirSync(inUpdate(s.dataDir, 'work'), { recursive: true });
+        fs.writeFileSync(inUpdate(s.dataDir, 'work/download'), 'x');
+        fs.writeFileSync(
+            inUpdate(s.dataDir, 'attempt.json'),
+            JSON.stringify({ format: 1, asked: 'now', version: '2.7.0', from: '2.6.0' }),
+        );
+        fullWhileDownloadsStay(s);
+        expect(await s.run()).toEqual({ kind: 'put-back', version: '2.7.0', why: 'interrupted' });
+    });
+
+    it('LINUXINSTALL-65: a Node that doesn’t unpack is a full disk', async () => {
+        const s = setup();
+        s.publish(s.release('2.7.0', { 'node-pin': nodePin(OTHER_NODE) }));
+        s.routes.set(NODE_URL, OTHER_NODE);
+        const run = s.options.run;
+        s.options.run = (program, args) =>
+            program === 'tar' ? Promise.resolve(2) : run(program, args);
+        expect(await s.run('update-now')).toEqual({ kind: 'failed', reason: 'disk' });
+        expect(installers(s.ran)).toEqual([]);
+    });
+
+    it('LINUXINSTALL-63: an unreadable record of what was put back stops a tap too, before anything is installed', async () => {
+        const s = setup();
+        s.publish(s.release('2.7.0'));
+        fs.mkdirSync(inUpdate(s.dataDir, ''), { recursive: true });
+        fs.writeFileSync(inUpdate(s.dataDir, 'held.json'), 'x');
+        expect(await s.run('update-now')).toEqual({ kind: 'off', reason: 'record-unreadable' });
+        expect(installers(s.ran)).toEqual([]);
+    });
+
+    it('LINUXINSTALL-63, 65: one that becomes unreadable meanwhile changes nothing in how the update ended', async () => {
+        const s = setup();
+        s.publish(s.release('2.7.0'));
+        s.pc.install = () => {
+            fs.writeFileSync(inUpdate(s.dataDir, 'held.json'), 'x');
+            return 11;
+        };
+        expect(await s.run('update-now')).toEqual({
+            kind: 'put-back',
+            version: '2.7.0',
+            why: 'failed',
+        });
+        /* and after a stop: said once, and the next run goes on */
+        fs.writeFileSync(
+            inUpdate(s.dataDir, 'attempt.json'),
+            JSON.stringify({ format: 1, asked: 'idle', version: '2.7.0', from: '2.6.0' }),
+        );
+        expect(await s.run()).toEqual({ kind: 'put-back', version: '2.7.0', why: 'interrupted' });
+        expect(fs.existsSync(inUpdate(s.dataDir, 'attempt.json'))).toBe(false);
+    });
+
+    it('LINUXINSTALL-65: an unreadable record of the last try is dropped, and a result left at “working” is closed', async () => {
+        const s = setup();
+        s.publish(s.release('2.7.0'));
+        await s.run('update-now');
+        const working = {
+            ...s.result(),
+            outcome: { kind: 'working', step: 'checking', version: null },
+        };
+        fs.writeFileSync(inUpdate(s.dataDir, 'result.json'), JSON.stringify(working));
+        fs.writeFileSync(inUpdate(s.dataDir, 'attempt.json'), 'x');
+        expect(await s.run()).toEqual({ kind: 'failed', reason: 'internal' });
+        expect(fs.existsSync(inUpdate(s.dataDir, 'attempt.json'))).toBe(false);
+    });
+
+    it('LINUXINSTALL-61: only its own user can open the folder, or the downloads in it', async () => {
+        const s = setup();
+        s.publish(s.release('2.7.0'));
+        const modes: number[] = [];
+        s.pc.install = () => {
+            for (const name of ['', 'work'])
+                modes.push(fs.statSync(inUpdate(s.dataDir, name)).mode & 0o777);
+            return 10;
+        };
+        await s.run('update-now');
+        expect(modes).toEqual([0o700, 0o700]);
+    });
+
+    it('LINUXINSTALL-66: a request that can’t be taken away installs nothing and is said, after how the last one ended', async () => {
+        const s = setup();
+        s.publish(s.release('2.7.0'));
+        fs.mkdirSync(path.join(s.options.requestDir, 'update-now/inside'), { recursive: true });
+        fs.mkdirSync(inUpdate(s.dataDir, ''), { recursive: true });
+        fs.writeFileSync(
+            inUpdate(s.dataDir, 'attempt.json'),
+            JSON.stringify({ format: 1, asked: 'now', version: '2.7.0', from: '2.6.0' }),
+        );
+        expect(await s.run()).toEqual({ kind: 'failed', reason: 'internal' });
+        expect(s.net.requests).toEqual([]);
+        expect(fs.existsSync(inUpdate(s.dataDir, 'attempt.json'))).toBe(false);
+        expect(fs.existsSync(inUpdate(s.dataDir, 'held.json'))).toBe(true);
+    });
+
+    it('UPDATES-10: a statement over 4 KiB is refused', async () => {
+        const s = setup();
+        s.publish(s.release('2.7.0'), { statement: Buffer.alloc(4097, 'x') });
+        expect(await s.run('update-now')).toEqual({ kind: 'refused', reason: 'too-large' });
+    });
+});

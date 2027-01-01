@@ -11,8 +11,7 @@ import { UpdateRefused } from './signed-files.js';
 
 const BLOCK = 512;
 /* a release unpacks to some 60 MB */
-const MAX_UNPACKED_BYTES = 1024 * 1024 * 1024;
-const MAX_ENTRIES = 20_000;
+const LIMITS = { bytes: 1024 * 1024 * 1024, entries: 20_000 };
 const FILE_TYPES = new Set(['0', '\0']);
 const FOLDER_TYPE = '5';
 
@@ -85,9 +84,9 @@ function* entriesOf(tar: Buffer, top: string): Generator<TarEntry> {
     refuse();
 }
 
-function gunzip(bytes: Buffer): Buffer {
+function gunzip(bytes: Buffer, maxOutputLength: number): Buffer {
     try {
-        return zlib.gunzipSync(bytes, { maxOutputLength: MAX_UNPACKED_BYTES });
+        return zlib.gunzipSync(bytes, { maxOutputLength });
     } catch {
         /* Reported: refused, as not a gzip file, or one that unpacks to more than a release does */
         return refuse();
@@ -96,10 +95,10 @@ function gunzip(bytes: Buffer): Buffer {
 
 /** Writes the release's files into `into`, a folder this run made: `top` is the one folder the tarball
  * may hold. A name that comes twice is refused, so nothing it wrote is ever written again. */
-export function unpackRelease(tarball: Buffer, top: string, into: string): void {
+export function unpackRelease(tarball: Buffer, top: string, into: string, limits = LIMITS): void {
     const seen = new Set<string>();
-    for (const entry of entriesOf(gunzip(tarball), top)) {
-        if (seen.has(entry.name) || seen.size >= MAX_ENTRIES) refuse();
+    for (const entry of entriesOf(gunzip(tarball, limits.bytes), top)) {
+        if (seen.has(entry.name) || seen.size >= limits.entries) refuse();
         seen.add(entry.name);
         const target = path.join(into, entry.name);
         if (entry.folder) {

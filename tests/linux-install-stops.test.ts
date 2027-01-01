@@ -333,6 +333,21 @@ describe('which Mabel answers in the end', () => {
         expect(liveFiles(pc)).toEqual(old);
     });
 
+    it('LINUXINSTALL-57: Mabel is asked on the port its service is set to', async () => {
+        const { pc } = await readyToUpdate();
+        const onlyThere = build('1.4.0', {
+            daemon: "if (process.argv[2] === 'status') process.exit(process.env.MABEL_PORT === '4444' ? 0 : 1);\n",
+        });
+        const line = updateLine(onlyThere, unpackedNode(onlyThere));
+        expect((await pc.run({ MABEL_WAIT_SECONDS: '1' }, [], line)).code).toBe(11);
+        write(
+            path.join(pc.state, 'service-environment'),
+            'MABEL_PORT=4310 OTHER=x MABEL_PORT=4444\n',
+        );
+        const run = await pc.run({ MABEL_WAIT_SECONDS: '1' }, [], line);
+        expect(run.code, run.err).toBe(0);
+    });
+
     it('LINUXINSTALL-57: the same version, in and not answering, ends with code 14', async () => {
         server.publish(build('1.2.3'));
         const pc = newPc(server);

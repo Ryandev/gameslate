@@ -73,9 +73,19 @@ export class LinuxUpdater {
 
     /** One run of the unit: what a stop left is said, then what was asked for is done. */
     async run(): Promise<void> {
-        const asked = takeRequest(this.opts.requestDir);
+        /* the room a stopped run's downloads take, before anything is written */
+        this.folder.emptyWork();
         const stillHalf = this.closeInterrupted();
         this.folder.clearWork();
+        let asked: Asked | null;
+        try {
+            asked = takeRequest(this.opts.requestDir);
+        } catch (e) {
+            /* Recovered: what was asked can't be told, and nothing is installed */
+            console.error("[updates] the request can't be taken away:", e);
+            if (!stillHalf) this.say('now', wentWrong('internal'));
+            return;
+        }
         /* only the repair note's line helps now (LINUXINSTALL-72): this Mabel may be half of each */
         if (stillHalf || asked === null) return;
         let outcome: LinuxOutcome;
@@ -85,6 +95,9 @@ export class LinuxUpdater {
             /* Recovered: the reason is the outcome Settings shows */
             outcome = outcomeOf(e);
         }
+        /* emptied first: on a full disk the result has no room until then. The folder itself goes last, for
+         * a login that finds it knows that a run was stopped (LINUXINSTALL-68) */
+        this.folder.emptyWork();
         this.say(asked, outcome);
         /* kept while half of it is in: the next login puts the old one back, then says so */
         if (outcome.kind !== 'half-installed') this.folder.endAttempt();
@@ -116,6 +129,16 @@ export class LinuxUpdater {
     /* A run that was stopped (the PC went off) left its last word: by now the unit has put an open swap
      * right, or couldn't, and then this is true. */
     private closeInterrupted(): boolean {
+        try {
+            return this.sayInterrupted();
+        } catch (e) {
+            /* Recovered: it couldn't be written (a full disk), and the next run says it */
+            console.error("[updates] how the last try ended can't be written:", e);
+            return this.swapIsOpen();
+        }
+    }
+
+    private sayInterrupted(): boolean {
         let attempt: Attempt | null;
         try {
             attempt = this.folder.attempt();
@@ -137,6 +160,16 @@ export class LinuxUpdater {
         return false;
     }
 
+    /* a put-back is a put-back whether or not it can be remembered */
+    private hold(version: string): void {
+        try {
+            this.folder.hold(version);
+        } catch (e) {
+            /* Recovered: the switch may try this version once more, and it is put back again */
+            console.error(`[updates] ${version} can't be remembered as put back:`, e);
+        }
+    }
+
     /* read from the disk, for a run whose installer didn't say how it ended */
     private whatIsIn(attempt: Attempt, why: 'failed' | 'interrupted'): LinuxOutcome {
         const { version, from } = attempt;
@@ -144,7 +177,7 @@ export class LinuxUpdater {
         const installed = this.installedVersion();
         if (installed !== null && compareVersions(installed, version) >= 0)
             return { kind: 'installed', version: installed, from };
-        this.folder.hold(version);
+        this.hold(version);
         return { kind: 'put-back', version, why };
     }
 
@@ -163,7 +196,9 @@ export class LinuxUpdater {
         const newer = compareVersions(version, installed);
         if (newer === 0) return { kind: 'up-to-date' };
         if (newer < 0) throw new UpdateRefused('older-version');
-        if (asked === 'idle' && this.folder.isHeld(version)) return { kind: 'held', version };
+        /* read for a tap too: a record that can't be read stops here, with nothing installed */
+        const held = this.folder.isHeld(version);
+        if (asked === 'idle' && held) return { kind: 'held', version };
         this.say(asked, { kind: 'working', step: 'downloading', version });
         const ready = await this.download(entry, work);
         if (asked === 'idle') {
@@ -204,7 +239,7 @@ export class LinuxUpdater {
             case INSTALLER_ENDS.unchanged:
                 return wentWrong('internal');
             case INSTALLER_ENDS.putBack:
-                this.folder.hold(version);
+                this.hold(version);
                 return { kind: 'put-back', version, why: 'failed' };
             case INSTALLER_ENDS.half:
                 return { kind: 'half-installed', version };
@@ -220,7 +255,7 @@ export class LinuxUpdater {
 
     /* the old install is back whole and doesn't answer: the switch doesn't try `version` again */
     private oldIsSilent(version: string): LinuxOutcome {
-        this.folder.hold(version);
+        this.hold(version);
         return wentWrong('no-answer');
     }
 

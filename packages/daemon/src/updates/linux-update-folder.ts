@@ -70,6 +70,14 @@ export class LinuxUpdateFolder {
         return work;
     }
 
+    /** Gives back the room the downloads took, and leaves the folder. */
+    emptyWork(): void {
+        const work = this.file(WORK_FOLDER);
+        if (!fs.existsSync(work)) return;
+        for (const name of fs.readdirSync(work))
+            fs.rmSync(path.join(work, name), { recursive: true, force: true });
+    }
+
     clearWork(): void {
         fs.rmSync(this.file(WORK_FOLDER), { recursive: true, force: true });
     }

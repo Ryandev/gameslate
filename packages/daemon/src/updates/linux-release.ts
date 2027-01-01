@@ -25,7 +25,9 @@ import { higherStatement, type StatementRecord } from './statement-record.js';
  * LINUXINSTALL-58 to 60). Nothing of it runs here.
  */
 
-const SMALL_FILE_BYTES = 64 * 1024;
+/* the statement and the signatures (UPDATES-10), and the signed entry, which carries the notes */
+const SMALL_FILE_BYTES = 4 * 1024;
+const ENTRY_MAX_BYTES = 64 * 1024;
 
 export interface ReleaseChecks {
     rootKey: string;
@@ -47,8 +49,8 @@ function seenBefore(checks: ReleaseChecks): SeenStatement | null {
 
 /** The signed entry of the newest release: the key statement first, then the entry (UPDATES-11, 13). */
 export async function newestRelease(checks: ReleaseChecks): Promise<LinuxEntry> {
-    const get = (name: LatestAsset) =>
-        fetchReleaseFile(checks.fetch, latestAssetUrl(name), SMALL_FILE_BYTES);
+    const get = (name: LatestAsset, maxBytes = SMALL_FILE_BYTES) =>
+        fetchReleaseFile(checks.fetch, latestAssetUrl(name), maxBytes);
     const seen = seenBefore(checks);
     const bytes = await get('release-key.json');
     const signature = await get('release-key.json.sig');
@@ -63,7 +65,7 @@ export async function newestRelease(checks: ReleaseChecks): Promise<LinuxEntry> 
     const entry = async () =>
         checkLinuxEntry(
             {
-                bytes: await get('linux-manifest.json'),
+                bytes: await get('linux-manifest.json', ENTRY_MAX_BYTES),
                 signature: await get('linux-manifest.json.sig'),
             },
             { releaseKey, serial },
