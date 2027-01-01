@@ -247,6 +247,20 @@ describe('disc tests by what they do, and a partial run', () => {
     });
 });
 
+describe('in a commit hook', () => {
+    afterEach(() => {
+        vi.unstubAllEnvs();
+    });
+
+    it("RELPAGE-19: reads the repo it is asked about, not the index git names for the hook's own", () => {
+        releasedWithPlainNamedDiscTests();
+        const tree = workingTree(repo);
+        vi.stubEnv('GIT_INDEX_FILE', path.join(repo, 'another-index'));
+        vi.stubEnv('GIT_DIR', path.join(repo, 'another-repo'));
+        expect(workingTree(repo)).toBe(tree);
+    });
+});
+
 describe('the gated files alone', () => {
     it('RELPAGE-19: run --only-gated runs just the gated files and records the tree it ran on', () => {
         releasedWithPlainNamedDiscTests();
