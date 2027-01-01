@@ -11,6 +11,7 @@ import {
     type HostHook,
     type PluginFaultKind,
 } from '../problems.js';
+import { GuestGrowth } from './guest-growth.js';
 import { WasmInstances, type WasmSetup } from './wasm-core.js';
 import { guard } from '../guard.js';
 
@@ -134,6 +135,7 @@ export class QuickJsGuest {
      * runs, so a thrown error is told to be the engine's by identity, not by its name */
     private readonly engineError: { proto: QuickJSHandle; getPrototypeOf: QuickJSHandle };
     private readonly codeLines: number;
+    private readonly growth: GuestGrowth;
     /* runaway guest recursion exhausts the host's stack mid-call and leaves the runtime holding
      * objects it can't account for: freeing it then aborts the whole QuickJS module */
     private corrupted = false;
@@ -157,6 +159,7 @@ export class QuickJsGuest {
         },
     ) {
         this.now = opts.now ?? monotonicMs;
+        this.growth = new GuestGrowth(quickJs.getWasmMemory(), opts.limits.memoryBytes);
         this.runtime = quickJs.newRuntime();
         this.runtime.setMemoryLimit(opts.limits.memoryBytes);
         this.runtime.setMaxStackSize(opts.limits.stackBytes);
@@ -372,7 +375,7 @@ export class QuickJsGuest {
             return true;
         });
         try {
-            return run();
+            return this.growth.during(run);
         } finally {
             this.runtime.removeInterruptHandler();
         }
@@ -382,7 +385,9 @@ export class QuickJsGuest {
         const engineMessage = this.engineErrorMessage(error);
         const dumped: unknown = this.vm.dump(error);
         error.dispose();
-        const { message, stack, words } = thrownParts(dumped);
+        /* with no room left the engine can't make its own error, and throws null */
+        const isFull = dumped === null && this.growth.wasRefused;
+        const { message, stack, words } = thrownParts(isFull ? 'out of memory' : dumped);
         const line = this.topFrameLine(stack);
         const text = `${this.opts.name}: ${what}: ${message}`;
         /* a limit the host enforced first, then its interrupt (REPORTS-10) */
@@ -390,6 +395,7 @@ export class QuickJsGuest {
             this.disabledKind ??
             (this.interruptFired ? 'over-time' : undefined) ??
             engineLimit(engineMessage) ??
+            (isFull ? 'over-memory' : undefined) ??
             (this.refusedHook === null ? 'threw' : 'refused-hook-call');
         return new PluginFault(
             text,

@@ -29,6 +29,7 @@ export const HOST_FILES_REACHED = [
     'assets-core',
     'extract-to-store',
     'guest-command-line',
+    'guest-growth',
     'live-sandbox-core',
     'checked-state',
     'log-line',

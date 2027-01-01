@@ -287,6 +287,11 @@ much". Only one game is played at a time.
   (the runtime's heap is capped at 32 MB beside it); an asset job's engine is made with none. Held by:
   `engine-reopen.test.ts`, two calls give two memories, the file is read once, an engine with a
   maximum cannot grow past it and a guest filling its heap fails (`over-memory`) inside it.
+- **PLUGINLOAD-25** A plugin's code that fills its memory is ended for it, whatever it fills it with: one guest may add at most twice its
+  limit to its engine's memory (64 MB for a plugin, 32 MB for an open game), counted for each guest, since a shared engine holds others too.
+  The engine's own limit refuses only a single piece that is too large, and too many pieces. So a load's time limit holds as well while it fills its memory,
+  which it did for many seconds before. The fault is `over-memory`, also where no room is left for the engine to make its error.
+  Held by: `guest-growth.test.ts` (long strings, byte arrays, small objects; the next guest of the same engine; an open game's smaller share). _(the lead, 2027-01-01)_
 - _PLUGINLOAD-16 (not built) The second engine the installer loads is made only when an install check
   runs, and freed after it. Read: the install path loads its own (`cli/cli.ts:258`, passed to
   `inspectGamesForInstall`, `plugins/install-check.ts:22`) beside the loader's. Each check opens its
