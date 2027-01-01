@@ -29,7 +29,9 @@ export function useExitFloor(
     },
 ): ExitFloor {
     const { scope } = useSpoilers();
-    const [left, setLeft] = useState<FloorLeft | undefined>(undefined);
+    const [tapped, setTapped] = useState<{ left: FloorLeft; onFloor: string } | undefined>(
+        undefined,
+    );
     const ctx = p.catalogue && p.gameState ? createEvaluationContext(p.catalogue, p.gameState) : {};
     const floorOf = (lm: MapLandmark) =>
         exitFloorToShow(lm, {
@@ -47,8 +49,10 @@ export function useExitFloor(
         const back = target?.landmarks.find(
             b => b.opensFloor === activeLayer.id && (b.opensPlace ?? p.locationId) === p.locationId,
         );
-        setLeft({ floorId: activeLayer.id, placeId: p.locationId });
+        setTapped({ left: { floorId: activeLayer.id, placeId: p.locationId }, onFloor: floorId });
         floorTags.onShowFloor({ floor: floorId, focus: (back ?? lm).world });
     };
+    /* only on the floor the tap showed: a floor picked by hand later lights nothing (MAP-640) */
+    const left = tapped?.onFloor === activeLayer.id ? tapped.left : undefined;
     return { floorOf, go, left };
 }

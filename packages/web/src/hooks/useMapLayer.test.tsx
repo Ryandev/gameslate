@@ -129,6 +129,15 @@ describe('useMapLayer', () => {
         expect(mount(floorsOf(RESCUED, undefined), {})().activeLayer.id).toBe('f1');
     });
 
+    it('MAP-639: a floor named on arrival that the level holds back is not opened while another floor is', () => {
+        const layer = mount(floorsOf(undefined, UNLOCKED), {});
+        act(() => layer().setManualLayerId('f1'));
+        expect(layer().activeLayer.id).toBe('f0');
+        const open = mount(floorsOf(undefined, UNLOCKED), { unlocked: true });
+        act(() => open().setManualLayerId('f1'));
+        expect(open().activeLayer.id).toBe('f1');
+    });
+
     it('SPOILERS-36: a floor picked while none is listed is listed, and no other is named', () => {
         const layer = mount(floorsOf(UNLOCKED, UNLOCKED), {});
         act(() => layer().setManualLayerId('f1'));

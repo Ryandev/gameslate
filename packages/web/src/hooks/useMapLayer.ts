@@ -14,6 +14,20 @@ import {
     type Position3D,
 } from '@mabelguide/sdk';
 
+/* The floor the player picked, or one named on arrival (a way out's `opensFloor`, MAP-639), unless the
+ * level holds it back while another floor can be opened: a floor picked when none is listed is the
+ * SPOILERS-36 case. */
+function pickedFloor(
+    floors: readonly MapLayer[],
+    id: string | null,
+    withheld: (floor: MapLayer) => boolean,
+): MapLayer | undefined {
+    const picked = id ? floors.find(l => l.id === id) : undefined;
+    const held =
+        picked !== undefined && withheld(picked) && floors.some(l => l !== picked && !withheld(l));
+    return held ? undefined : picked;
+}
+
 /**
  * The floor the map shows: the one the player picked, else the one `selectMapLayer` puts them on
  * (re-evaluated as their room or height changes), else the first not withheld; and the floor they're on.
@@ -75,8 +89,7 @@ export function useMapLayer(p: {
     const unnamed = guessed && notWithheld === undefined;
     const playerLayer: MapLayer = unnamed ? { ...selected, name: '' } : (notWithheld ?? selected);
     const activeLayer: MapLayer =
-        (manualLayerId ? mapConfig.layers.find(l => l.id === manualLayerId) : undefined) ??
-        playerLayer;
+        pickedFloor(mapConfig.layers, manualLayerId, withheld) ?? playerLayer;
     /* once the player reaches the floor they picked (a route's "Up to" tag), follow them again */
     useEffect(() => {
         if (manualLayerId !== null && manualLayerId === playerLayer.id) setManualLayerId(null);

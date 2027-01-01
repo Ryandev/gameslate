@@ -32,7 +32,6 @@ export function exitToOpen(
     },
 ): string | undefined {
     /* a way out that names a floor and no place leads to a floor of this place (MAP-639): its area is no place to open */
-    /* a way out that names a floor and no place leads to a floor of this place (MAP-639): its area is no place to open */
     if (lm.opensFloor !== undefined && lm.opensPlace === undefined) return undefined;
     const place = exitPlaceOf(lm, gate.cameFrom);
     return place !== undefined &&

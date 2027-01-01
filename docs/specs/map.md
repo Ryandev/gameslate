@@ -2050,7 +2050,7 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
 - **MAP-639** Tapping a way out that names a floor of the place the Map shows shows that floor, with no card, under the
   rules of MAP-518 (the level draws it by name, and the floor is not held back); a long press or a right click opens its
   card. A way out that names the floor already shown keeps its card. With `opensPlace` naming another place, the tap opens
-  that place on that floor, in place of the floor MAP-574 would choose.
+  that place on that floor, in place of the floor MAP-574 would choose. A floor the level holds back is not opened this way either, in another place or here: the place opens on the floor it would choose itself (as long as another floor can be opened).
 - **MAP-640** On the floor a tap on such a way out shows, every way out there that names the floor just left lights for
   1.5 s, as MAP-519 does for a place: only a pin the level draws counts, and it lights once.
 - **MAP-641** A way out's `opensFloor` makes no route and no floor tag: the routes Next and a route's steps draw are
