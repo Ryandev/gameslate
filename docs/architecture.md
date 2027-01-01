@@ -170,12 +170,12 @@ it can't easily be sent anywhere but its provider:
 5. **Never shown or logged** (SETTINGS-28): a password field in Settings; nothing passes it to
    `debug` or `console` (only the door reads it); every error shown has the key, and anything
    shaped like a key or a Bearer token, replaced by "[key hidden]".
-6. **CSP** (SETTINGS-29): `connect-src` allows https only to the four providers' origins
+6. **CSP** (SETTINGS-29): `connect-src` names the four providers' origins
    (`AI_PROVIDER_ORIGINS` in `http/file-routes.ts`, a copy of the web app's addresses held equal by
-   `tests/csp-providers.test.ts`); `http:` (and `ws:`/`wss:`) stay open for a server of the
-   player's own on the LAN. An https server of the player's own (Other OpenAI-compatible at an
-   internet address) is therefore refused, by the web app first in plain words, then by the
-   browser. `script-src 'self'`, no
+   `tests/csp-providers.test.ts`), and keeps `http:` (and `ws:`/`wss:`) open for a server of the
+   player's own on the LAN and `.local` names. A CSP `http:` source also matches https, and a policy
+   cannot name an address range, so the browser does not stop an https address: the web app does,
+   in plain words, before a request. What stops data leaving is `script-src 'self'`. `script-src 'self'`, no
    `'unsafe-inline'` or `'unsafe-eval'`. Text is never rendered as HTML: ESLint refuses
    `dangerouslySetInnerHTML`, `innerHTML`/`outerHTML` and `insertAdjacentHTML` in the web app
    (SETTINGS-30), with no file allowed one today.
@@ -199,7 +199,7 @@ Because `mabelguide-registry` accepts community PRs for maps, item labels, and h
    ```http
    Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss: http: https://api.anthropic.com https://api.openai.com https://generativelanguage.googleapis.com https://openrouter.ai; object-src 'none'; base-uri 'none'; frame-ancestors 'none';
    ```
-   (Narrowed again the same day: https only to the four fixed-address providers, see "Honest
+   (Narrowed again the same day: the four fixed-address providers are named, see "Honest
    Trust Model", rule 6.)
    **Trade-off (decided 2026-12-12, with browser-only chat):** `connect-src` allowed only a fixed
    list (`http://*.local:*`, api.anthropic.com, generativelanguage.googleapis.com, openrouter.ai,
