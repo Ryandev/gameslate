@@ -55,7 +55,7 @@ export class PackCatalog {
         let answer = this.answers.get(gameId);
         if (!answer) {
             answer = this.source.ask(gameId);
-            this.answers.set(gameId, answer);
+            if (answer.kind !== 'passing') this.answers.set(gameId, answer);
             if (answer.kind === 'unreadable') {
                 console.error(`[plugins] ${gameId}: pack couldn't be read: ${answer.reason}`);
             }
@@ -71,7 +71,9 @@ export class PackCatalog {
     /** Why the game's pack couldn't be read, or undefined: the page says so, never waits (GAMECODE-16). */
     unreadableReason(gameId: string): string | undefined {
         const answer = this.answerOf(gameId);
-        return answer?.kind === 'unreadable' ? answer.reason : undefined;
+        return answer?.kind === 'unreadable' || answer?.kind === 'passing'
+            ? answer.reason
+            : undefined;
     }
 
     /** Where the names of each game's locations, as built on this PC, come from: handed to the

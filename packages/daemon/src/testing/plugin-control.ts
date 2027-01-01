@@ -78,6 +78,7 @@ export function loaded(
         hidden: [],
         refused: [{ name: 'other', version: '1.0.0', reason: 'demo already provides g' }],
         sandboxes: new Map(),
+        byGame: new Map(),
     };
 }
 
@@ -118,6 +119,7 @@ export function emptyPluginControl(
             hidden: [],
             refused: [],
             sandboxes: new Map(),
+            byGame: new Map(),
         },
         buildQuestion: new BuildQuestion(dir, () => {}),
         blocks: new ReadingBlocks(dir, () => {}),

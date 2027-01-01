@@ -64,21 +64,27 @@ export const withClipboard = oneAtATime();
 /**
  * Every part, then the shared browser closed. A promise a check left behind (a wait whose page has
  * closed) is one of `failures` too: the closing browser rejects those last, and `verdict` waits to
- * hear them. One that comes later still sets the exit code.
+ * hear them. One that comes later still sets the exit code. `heard(line)` is told of each too. The
+ * failures `close` resolves to are the run's as well.
  */
-export async function demoRun({ parts, atOnce, failures, close }) {
+export async function demoRun({ parts, atOnce, failures, close, heard = () => undefined }) {
     process.on('unhandledRejection', err => {
         const line = `[a check's own promise] ${err instanceof Error ? err.stack : String(err)}`;
         failures.push(line);
+        heard(line);
         process.exitCode = 1;
         console.error(line);
     });
     try {
         failures.push(...(await runParts(parts, atOnce)));
     } finally {
-        await close();
+        failures.push(...((await close()) ?? []));
     }
 }
+
+/** How many parts the verdict stands on: every one, those kept from a run cut off included. */
+export const partsLine = (parts, kept) =>
+    `${parts.length} parts${kept.length === 0 ? '' : ` (${kept.length} kept)`}`;
 
 /** The run's `end`, once a promise already rejected has been heard. */
 export async function verdict(end) {

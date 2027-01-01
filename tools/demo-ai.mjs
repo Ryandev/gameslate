@@ -3,7 +3,7 @@
  * needed and take it away after, so the screenshots of the other pages stay as a player with no
  * AI sees them. */
 
-import { openPanel } from './ui-check-nav.mjs';
+import { openPanel, panelTabs, tabsWhenSettled } from './ui-check-nav.mjs';
 
 const SETTINGS_KEY = 'mabel.llmSettings';
 
@@ -30,32 +30,32 @@ export async function answerForSeededAi(page) {
     );
 }
 
-const chatTabs = page => page.locator('[data-panel-tab="chat"]').count();
-
 /** The device with the AI set up and Chat open, for what `inChat` does; then the AI taken away again and the
- * page reloaded as a player with none would see it. Chat is on the bar only in between. */
-export async function withChat(page, game, expect, inChat) {
+ * page reloaded as a player with none would see it. Chat is on the bar only in between, and the tabs are
+ * the game's own again before the next check lists them: a page just loaded still shows all five (DEMO-81). */
+export async function withChat(page, { game, expect, waiting = {} }, inChat) {
+    const before = await panelTabs(page, waiting);
     expect(
         game,
-        (await chatTabs(page)) === 0,
+        !before.includes('Chat'),
         'the bar has a Chat tab with no AI set up (SETTINGS-867)',
     );
     await answerForSeededAi(page);
     await page.evaluate(([k, v]) => localStorage.setItem(k, v), [SETTINGS_KEY, SEEDED_AI]);
-    await page.reload();
-    await page.waitForSelector('[data-panel-tab]');
-    expect(
-        game,
-        (await chatTabs(page)) === 1,
-        'the bar has no Chat tab with an AI set up (SETTINGS-867)',
-    );
-    await openPanel(page, 'Chat');
+    await expectTabs([...before, 'Chat'], 'with an AI set up');
+    await openPanel(page, 'Chat', waiting);
     await page.waitForTimeout(300);
     try {
         await inChat();
     } finally {
         await page.evaluate(k => localStorage.removeItem(k), SETTINGS_KEY);
+        await expectTabs(before, 'with the AI taken away');
+    }
+
+    async function expectTabs(want, when) {
         await page.reload();
-        await page.waitForSelector('[data-panel-tab]');
+        const tabs = await tabsWhenSettled(page, want, waiting);
+        const same = JSON.stringify(tabs) === JSON.stringify(want);
+        expect(game, same, `${when} the bar's tabs were ${tabs}, not ${want} (SETTINGS-867)`);
     }
 }

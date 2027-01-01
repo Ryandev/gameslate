@@ -19,13 +19,15 @@
  * on the tree sent, and the demo there stamped the lock this tree holds: a full demo, every game,
  * on plugins built from exactly those pins. A demo over unreleased builds never writes it.
  */
-import { spawn as spawnChild, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { packLocalPlugins } from './local-plugins.mjs';
 import { SHOT_NAME, lockedVersion } from './remote-check-demo.mjs';
+import { linkTo, sayRestarts, throughDrops } from './remote-demo-resume.mjs';
+import { serveWebkit } from './remote-demo-webkit.mjs';
 import {
     runnerCommand,
     LEASE_ENDED_REASON,
@@ -47,7 +49,6 @@ const SOCKET_PATH = /^\/[A-Za-z0-9._/-]+\.sock$/;
 /* a demo commits nothing, so it names no paths: one newline, base64, as ssh drops an empty word */
 const NO_PATHS = Buffer.from('\n').toString('base64');
 
-const MAX_SOCKET_PATH_BYTES = 107;
 const fail = reason => ({ passed: false, reason });
 const sha256 = text => createHash('sha256').update(text).digest('hex');
 
@@ -119,7 +120,8 @@ export function keepShots(fromDir, outDir) {
  * - `serveWebkit(token)`: starts this laptop's WebKit server; resolves to `{ socket, close }`,
  *   the unix socket it answers on;
  * - `sshConfig()`: `ssh -G <pc>`'s output; `playwright`: this checkout's playwright-core version;
- * - `token`: the server's path, `/` and 32 hex digits;
+ * - `token`: the server's path, `/` and 32 hex digits; `nextRun()`: a run id and a token for a run that
+ *   goes on from one the connection cut off; `sleep(ms)`, and `now()`, a monotonic clock, for the wait;
  * - `fetchShots(runId, outDir)`: the run's screenshots into `outDir`; how many (throws on a
  *   failed fetch, which is said and doesn't decide the run);
  * - `writeStamp(lockHash)`: the demo stamp, for the lock whose text hashes to `lockHash`;
@@ -163,19 +165,7 @@ export async function remoteDemo(deps) {
     const commit = made.stdout.trim();
     const secret = secretFound(deps, `${sent.head}..${commit}`, local);
     if (secret !== undefined) return fail(`${secret}: nothing sent`);
-    const push = deps.git([
-        'push',
-        '--no-verify',
-        '--quiet',
-        deps.pushUrl,
-        `${commit}:${runRef(deps.runId)}`,
-    ]);
-    if (push.status !== 0) return fail(`git push to the PC failed (${push.why})`);
-    const where = deps.ssh(['socket', deps.runId], { stream: false });
-    const socketPath = where.stdout.trim();
-    if (where.status !== 0 || !SOCKET_PATH.test(socketPath))
-        return fail(`the PC named no socket for the run's WebKit (${where.why})`);
-    return runAndRead(deps, { ...sent, commit, socketPath, local });
+    return runAndRead(deps, { ...sent, commit, local });
 }
 
 /* why the secret check stops the tree's change or the plugin builds from going, if it does */
@@ -193,49 +183,123 @@ function secretFound(deps, range, local) {
 const buildName = ({ id, version }) => `${id} ${version}`;
 const namesOf = local => local.builds.map(buildName).join(', ');
 
-async function runAndRead(deps, { head, tree, commit, socketPath, local }) {
-    const server = await deps.serveWebkit(deps.token);
-    deps.log(`ui:demo: running the demo on the gaming PC (run ${deps.runId}), WebKit from here`);
+/* the demo in one run on the PC, or more when the connection drops (remote-demo-resume.mjs) */
+async function runAndRead(deps, sent) {
+    const { local } = sent;
+    const link = linkTo(deps);
+    const goods = {
+        ...{ ...sent, link },
+        job: local === undefined ? 'demo' : 'demo-local',
+        /* two demos over different builds may run at once from one checkout: each its own pictures */
+        outDir:
+            local === undefined
+                ? deps.outDir
+                : path.join(deps.outDir, `local-${local.builds.map(b => b.id).join('+')}`),
+    };
+    let resumed = false;
+    return throughDrops({
+        first: { runId: deps.runId, token: deps.token },
+        nextRun: deps.nextRun,
+        attempt: (run, from) => {
+            resumed ||= from !== undefined;
+            return oneRun(deps, goods, { ...run, from });
+        },
+        finish: async (run, ended) => {
+            await bringShots(deps, goods, run.runId);
+            const result = await judgeRun(deps, goods, { runId: run.runId, ended });
+            if (resumed) await sayRestarts(link, run.runId, deps.log);
+            return result;
+        },
+        link,
+        log: deps.log,
+    });
+}
+
+/* why a run whose ssh failed was cut off, or undefined when it ended by itself */
+function whyLost(deps, runId, ended) {
+    if (ended.status === 0) return undefined;
+    if (endedByLease({ ...deps, runId })) return LEASE_ENDED_REASON;
+    return ended.status === SSH_FAILED
+        ? 'the connection to the PC failed during the demo (ssh exited 255)'
+        : undefined;
+}
+
+/* one run, on one connection: the tree pushed for it, a socket, a WebKit and a token of its own */
+async function oneRun(deps, { head, tree, commit, local, job }, { runId, token, from }) {
+    const lost = (why, started) => ({ kind: 'lost', why, started });
+    const isUp = () => deps.ssh(['prepare', deps.repo], { stream: false }).status !== SSH_FAILED;
+    const push = deps.git([
+        'push',
+        '--no-verify',
+        '--quiet',
+        deps.pushUrl,
+        `${commit}:${runRef(runId)}`,
+    ]);
+    /* git has one exit status for a refused push and a lost connection: the PC says which */
+    if (push.status !== 0)
+        return isUp()
+            ? { kind: 'failed', reason: `git push to the PC failed (${push.why})` }
+            : lost('the connection to the PC failed before the demo', false);
+    const where = deps.ssh(['socket', runId], { stream: false });
+    if (where.status === SSH_FAILED)
+        return lost('the connection to the PC failed before the demo', false);
+    const socketPath = where.stdout.trim();
+    if (where.status !== 0 || !SOCKET_PATH.test(socketPath))
+        return {
+            kind: 'failed',
+            reason: `the PC named no socket for the run's WebKit (${where.why})`,
+        };
+    const server = await deps.serveWebkit(token);
+    deps.log(`ui:demo: running the demo on the gaming PC (run ${runId}), WebKit from here`);
     if (local !== undefined) deps.log(`ui:demo: over the unreleased builds of ${namesOf(local)}`);
-    const job = local === undefined ? 'demo' : 'demo-local';
-    /* two demos over different builds may run at once from one checkout: each its own pictures */
-    const outDir =
-        local === undefined
-            ? deps.outDir
-            : path.join(deps.outDir, `local-${local.builds.map(b => b.id).join('+')}`);
     /* started before the run, like a check's: it beats the PC's lease and cancels the run (REMOTE-24) */
-    const guard = deps.guard(deps.runId);
-    let ran;
+    const guard = deps.guard(runId);
+    let ended;
     try {
-        ran = deps.ssh(['run', deps.repo, deps.runId, head, commit, tree, NO_PATHS, job], {
+        const args = ['run', deps.repo, runId, head, commit, tree, NO_PATHS, job];
+        ended = deps.ssh(from === undefined ? args : [...args, from], {
             stream: true,
-            input: `${deps.token}\n${local === undefined ? '' : local.text}`,
+            input: `${token}\n${local === undefined ? '' : local.text}`,
             options: forwardOptions(socketPath, server.socket),
         });
     } finally {
         guard.done();
         server.close();
     }
-    if (ran.status !== 0 && endedByLease(deps)) return fail(LEASE_ENDED_REASON);
-    if (ran.status === SSH_FAILED)
-        return fail('the connection to the PC failed during the demo (ssh exited 255)');
-    try {
-        const shots = deps.fetchShots(deps.runId, outDir);
+    const why = whyLost(deps, runId, ended);
+    return why === undefined ? { kind: 'ended', ran: ended } : lost(why, true);
+}
+
+/* the run's screenshots, fetched again once when the connection was what failed */
+async function bringShots(deps, { outDir, link }, runId) {
+    const fetch = () => {
+        const shots = deps.fetchShots(runId, outDir);
         if (shots > 0) deps.log(`ui:demo: ${shots} screenshot(s) from the PC in ${outDir}`);
+    };
+    try {
+        try {
+            fetch();
+        } catch (e) {
+            const up = deps.ssh(['prepare', deps.repo], { stream: false }).status !== SSH_FAILED;
+            /* Recovered: a lost connection is waited for and the fetch tried once more; else thrown */
+            if (up || !(await link.wait())) throw e;
+            fetch();
+        }
     } catch (e) {
         /* Reported: the screenshots are for reading a run, not its result, which the record decides */
         deps.log(
             `ui:demo: the run's screenshots didn't come back: ${e instanceof Error ? e.message : String(e)}`,
         );
     }
-    if (ran.status !== 0)
-        return fail(jobRefused(deps, local) ?? `the demo on the gaming PC failed (${ran.why})`);
-    return judgePass(deps, { tree, job, local });
 }
 
-/* what an exit 0 proves, by the PC's own record of the run */
-function judgePass(deps, { tree, job, local }) {
-    const record = passedRecord(deps, tree, job);
+/* the verdict on a run that ended: an exit 0 counts only by the PC's own record of the run */
+async function judgeRun(deps, { tree, job, local, link }, { runId, ended }) {
+    if (ended.status !== 0)
+        return fail(
+            jobRefused(deps, local, runId) ?? `the demo on the gaming PC failed (${ended.why})`,
+        );
+    const record = await passedRecord(link, { runId, tree, job });
     if (typeof record === 'string') return fail(record);
     if (local === undefined) return stampIfPassed(deps, tree, record);
     const missing = notRunOver(local, record);
@@ -259,16 +323,16 @@ function notRunOver(local, record) {
 
 /* a runner from before local builds refuses the job by name, often before it has read the builds
  * (so ssh's own failure, EPIPE, says nothing useful), and leaves no record of the run */
-function jobRefused(deps, local) {
+function jobRefused(deps, local, runId) {
     if (local === undefined) return undefined;
-    const { status } = deps.ssh(['result', deps.runId], { stream: false });
+    const { status } = deps.ssh(['result', runId], { stream: false });
     if (status === 0) return undefined;
     return 'run yarn runner:setup if the PC said above that the job "demo-local" is malformed: its runner is from before local builds. It ran nothing and kept no record of this run';
 }
 
 /* the PC's own record that this tree passed as `job`, or why it can't be said to have */
-function passedRecord(deps, tree, job) {
-    const result = deps.ssh(['result', deps.runId], { stream: false });
+async function passedRecord(link, { runId, tree, job }) {
+    const result = await link.ask(['result', runId]);
     let record;
     try {
         record = JSON.parse(result.stdout);
@@ -277,7 +341,7 @@ function passedRecord(deps, tree, job) {
         record = undefined;
     }
     if (result.status !== 0 || record?.status !== 0 || record?.tree !== tree || record?.job !== job)
-        return `the PC's record of run ${deps.runId} doesn't say the demo passed on tree ${tree.slice(0, 8)}`;
+        return `the PC's record of run ${runId} doesn't say the demo passed on tree ${tree.slice(0, 8)}`;
     return record;
 }
 
@@ -293,100 +357,6 @@ function stampIfPassed(deps, tree, record) {
             "ui:demo: passed, but the PC's demo didn't stamp this tree's pins: nothing recorded for a pin commit",
         );
     return { passed: true };
-}
-
-/* emptied in WebKit's namespace beside /home, /tmp and /mnt */
-export const HIDDEN_TOO = ['/var/tmp', '/dev/shm', '/run', '/opt', '/srv', '/media', '/snap'];
-export const DROP_CAPS = [
-    'setpriv',
-    '--bounding-set=-all',
-    '--inh-caps=-all',
-    '--ambient-caps=-all',
-    '--no-new-privs',
-];
-
-/**
- * How webkit-server.mjs runs here: in new user, mount, network and process namespaces, with
- * empty folders over /home, /tmp and /mnt (WSL's Windows drives) and only `binds` put back,
- * read-only but for the socket's folder; its network is its own loopback. The argv.
- */
-export function webkitNamespace({ node, binds, socketDir, script, args, browsers }) {
-    const all = [...binds.map(dir => ({ dir, rw: false })), { dir: socketDir, rw: true }];
-    const q = word => `'${String(word).replaceAll("'", `'\\''`)}'`;
-    const lines = [
-        'set -e',
-        'ip link set lo up',
-        'mount -t tmpfs gs /mnt',
-        ...all.flatMap(({ dir }, i) => [`mkdir -p /mnt/${i}`, `mount --rbind ${q(dir)} /mnt/${i}`]),
-        'mount -t tmpfs gs /home',
-        'mount -t tmpfs gs /tmp',
-        ...all.flatMap(({ dir, rw }, i) => [
-            `mkdir -p ${q(dir)}`,
-            `mount --rbind /mnt/${i} ${q(dir)}`,
-            ...(rw ? [] : [`mount -o remount,bind,ro ${q(dir)}`]),
-        ]),
-        'mount -t tmpfs gs /mnt',
-        /* the other places a user's files can sit, emptied too (fresh /dev/shm for WebKit) */
-        `for d in ${HIDDEN_TOO.join(' ')}; do if [ -d "$d" ]; then mount -t tmpfs gs "$d"; fi; done`,
-        'mkdir -p /tmp/home',
-        /* no capabilities from here: root in this namespace could otherwise unmount the tmpfs
-         * over /home, or remount a read-only bind read-write */
-        `exec ${DROP_CAPS.join(' ')} env -i HOME=/tmp/home PATH=/usr/bin:/bin PLAYWRIGHT_BROWSERS_PATH=${q(browsers)} ${q(node)} ${q(script)} ${args.map(q).join(' ')}`,
-    ];
-    return [
-        'unshare',
-        ...['--user', '--map-root-user', '--net', '--mount', '--pid', '--fork', '--mount-proc'],
-        '--kill-child',
-        'sh',
-        '-c',
-        lines.join('\n'),
-    ];
-}
-
-/** This laptop's WebKit, gated (webkit-server.mjs), in its namespace; `{ socket, close }`. */
-export function serveWebkit(root, tmpDir, spawn = spawnChild) {
-    return token =>
-        new Promise((resolve, reject) => {
-            const socketDir = fs.mkdtempSync(path.join(tmpDir, 'webkit-'));
-            fs.chmodSync(socketDir, 0o700);
-            const socket = path.join(socketDir, 'webkit.sock');
-            /* a unix socket's path holds at most 107 bytes (sun_path): a long TMPDIR can't */
-            if (Buffer.byteLength(socket) > MAX_SOCKET_PATH_BYTES)
-                return reject(
-                    new Error(`the WebKit socket's path ${socket} is too long: set TMPDIR shorter`),
-                );
-            const browsers =
-                process.env.PLAYWRIGHT_BROWSERS_PATH ??
-                path.join(os.homedir(), '.cache', 'ms-playwright');
-            const argv = webkitNamespace({
-                node: process.execPath,
-                binds: [
-                    path.dirname(path.dirname(process.execPath)),
-                    path.join(root, 'node_modules'),
-                    path.join(root, 'tools'),
-                    browsers,
-                ],
-                socketDir,
-                browsers,
-                script: path.join(root, 'tools/webkit-server.mjs'),
-                args: [socket, token, path.join(root, 'node_modules/playwright/cli.js')],
-            });
-            const child = spawn(argv[0], argv.slice(1), {
-                stdio: ['ignore', 'pipe', 'inherit'],
-            });
-            let out = '';
-            child.stdout.on('data', chunk => {
-                out += chunk;
-                /* SIGKILL: unshare holds SIGTERM while it waits, so the namespace outlived a
-                 * finished demo by 41 minutes (2026-12-23); its --kill-child then ends all inside */
-                if (out.includes('ready\n'))
-                    resolve({ socket, close: () => child.kill('SIGKILL') });
-            });
-            child.once('error', reject);
-            child.once('exit', code =>
-                reject(new Error(`the WebKit server exited ${code} before it listened`)),
-            );
-        });
 }
 
 /**
@@ -419,6 +389,12 @@ export function scanPlugins(patterns) {
 /* the PC's own budget is 2 h a step; past this the laptop stops waiting, and the runner, seeing
  * its ssh gone, stops the run and frees its slot (watchForAbandon) */
 export const DEMO_WAIT_MS = 3 * 3_600_000;
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const newRun = () => ({
+    runId: randomBytes(8).toString('hex'),
+    token: `/${randomBytes(16).toString('hex')}`,
+});
 
 /** The demo on the PC from this checkout: the PC from MABEL_PC, real ssh, git and tar. */
 export function remoteDemoFromEnv({ root, outDir, fallback, writeStamp, localPlugins }) {
@@ -471,7 +447,7 @@ export function remoteDemoFromEnv({ root, outDir, fallback, writeStamp, localPlu
             console.error(`ui:demo: ${kept.skipped} file(s) from the PC not kept`);
         return kept.copied;
     };
-    const run = remoteDemo({
+    return remoteDemo({
         git: (args, env = {}) =>
             git(args, { GIT_SSH_COMMAND: ['ssh', ...SSH_OPTIONS].join(' '), ...env }),
         ssh,
@@ -484,8 +460,9 @@ export function remoteDemoFromEnv({ root, outDir, fallback, writeStamp, localPlu
             ),
         pushUrl: `${pc}:${mirrorPath(repo)}`,
         repo,
-        runId: randomBytes(8).toString('hex'),
-        token: `/${randomBytes(16).toString('hex')}`,
+        ...newRun(),
+        nextRun: newRun,
+        sleep,
         serveWebkit: serveWebkit(root, tmpDir),
         sshConfig: () => String(spawnSync('ssh', ['-G', pc], { encoding: 'utf8' }).stdout ?? ''),
         playwright: JSON.parse(
@@ -499,6 +476,5 @@ export function remoteDemoFromEnv({ root, outDir, fallback, writeStamp, localPlu
         outDir,
         log: line => console.error(line),
         fallback,
-    });
-    return run.finally(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
+    }).finally(() => fs.rmSync(tmpDir, { recursive: true, force: true }));
 }

@@ -1,12 +1,7 @@
-import type { MapLandmark, PlacedActor } from '@mabelguide/sdk';
+import { BOSS_CATEGORY, type MapLandmark, type PlacedActor } from '@mabelguide/sdk';
 import { findProjectWorldToMap3D, type MapView3D } from './map-projection.js';
 
-/*
- * A boss's pin (MAP-364 to MAP-366). The plugins file a boss's pin under the category `bosses`, so
- * the core reads it from that and no pack needs to say anything more.
- */
-
-export const BOSS_CATEGORY = 'bosses';
+/* A boss's pin (MAP-364 to MAP-366), known by its category (sdk, `BOSS_CATEGORY`). */
 
 export const isBossPin = (lm: Pick<MapLandmark, 'category'>): boolean =>
     lm.category === BOSS_CATEGORY;

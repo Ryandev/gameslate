@@ -55,7 +55,9 @@ async function checkTabsFit(page, game, expect) {
     expect(game, hasLogo === 0, 'the demo game has a logo of its own: SHELL-74 needs one without');
     if (hasLogo) return;
     /* Chat is on the bar only with an AI set up (SETTINGS-867): the five tabs these criteria are about need one */
-    await withChat(page, game, expect, () => checkFiveTabs({ page, game, expect, size, setLogo }));
+    await withChat(page, { game, expect }, () =>
+        checkFiveTabs({ page, game, expect, size, setLogo }),
+    );
 }
 
 async function checkFiveTabs({ page, game, expect, size, setLogo }) {

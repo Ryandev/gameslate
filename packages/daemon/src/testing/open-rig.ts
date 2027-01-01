@@ -7,7 +7,11 @@ import { Bytes, SDK_API, type GameState } from '@mabelguide/sdk';
 import type { GameMemory } from '@mabelguide/sdk/plugin';
 import { LIVE_ENGINE_MAX_BYTES, loadQuickJs } from '@mabelguide/sdk/host';
 import { posixHost } from '../game-folders/folder-host.js';
-import { EnginePluginOpener, type OpenClock } from '../plugins/engine-opener.js';
+import {
+    EnginePluginOpener,
+    type EngineOpenerDeps,
+    type OpenClock,
+} from '../plugins/engine-opener.js';
 import { loadPlugins, type LoadedPlugins } from '../plugins/loader.js';
 import type { SessionRoute } from '../plugins/plugin-opener.js';
 
@@ -198,7 +202,10 @@ export interface OpenRig {
 }
 
 /** An opener over `loaded`, with real engines it counts. */
-export function openRigOver(loaded: () => LoadedPlugins): OpenRig {
+export function openRigOver(
+    loaded: () => LoadedPlugins,
+    extra: Pick<EngineOpenerDeps, 'sdkVersion'> = {},
+): OpenRig {
     const clock = new StepClock();
     const engines: QuickJSWASMModule[] = [];
     const collected = { count: 0 };
@@ -211,6 +218,7 @@ export function openRigOver(loaded: () => LoadedPlugins): OpenRig {
         say: notice => notices.push(notice),
         onProblem: (record, _said, call) => problems.push(`${record.source}:${call}`),
         clock,
+        ...extra,
         collect: () => {
             collected.count++;
         },

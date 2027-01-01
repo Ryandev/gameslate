@@ -26,7 +26,8 @@ export type OpenResult =
     | Failure<'failed'>;
 
 export interface PluginOpener {
-    open(pluginId: string): Promise<OpenResult>;
+    /** a plugin by game is opened for one game, each in an engine of its own (GAMECODE-19) */
+    open(pluginId: string, gameId?: string): Promise<OpenResult>;
 }
 
 /** The sessions of an opened plugin, which a loaded source's `createSession` is routed through
@@ -36,10 +37,10 @@ export interface SessionRoute {
         which: { pluginId: string; gameId: string },
         memory: GameMemory,
     ): PluginSession | null;
-    switchedOff(pluginId: string): SwitchedOff | null;
+    switchedOff(pluginId: string, gameId?: string): SwitchedOff | null;
     /** keeps the plugin's engine open for as long as a reader's session on it lives, whether or not
      * the plugin has a session at that moment (PLUGINLOAD-12); the returned call lets go, once */
-    holdWhileRead(pluginId: string): () => void;
+    holdWhileRead(pluginId: string, gameId?: string): () => void;
 }
 
 /** A route made before the opener it ends in: the loader runs before the daemon's readers exist. */
@@ -57,12 +58,12 @@ export class SessionDoor implements SessionRoute {
         return this.bound(which.pluginId).createSession(which, memory);
     }
 
-    switchedOff(pluginId: string): SwitchedOff | null {
-        return this.bound(pluginId).switchedOff(pluginId);
+    switchedOff(pluginId: string, gameId?: string): SwitchedOff | null {
+        return this.bound(pluginId).switchedOff(pluginId, gameId);
     }
 
-    holdWhileRead(pluginId: string): () => void {
-        return this.bound(pluginId).holdWhileRead(pluginId);
+    holdWhileRead(pluginId: string, gameId?: string): () => void {
+        return this.bound(pluginId).holdWhileRead(pluginId, gameId);
     }
 
     private bound(pluginId: string): SessionRoute {

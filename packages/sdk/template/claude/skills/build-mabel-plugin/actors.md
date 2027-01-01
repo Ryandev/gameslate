@@ -17,6 +17,8 @@ Read before you read the game's actor list, or put enemies or people on a map or
   every row of the name agrees on, and never pick a row. Leave out a drop the game names nowhere
   (a heart, gold) and a `chance` the game works out at each kill from the player's luck: an
   invented one is worse than none (mabelguide-ps1 `enemies.ts`, SOTN-16).
+- **Search the cartridge for every write to the byte that says what a thing is**, and name what each write makes of it, before
+  the first list of kinds is written. Why: A Link to the Past's first list had four wrong names, found one review at a time.
 - **A built picture shows on a card only if the actor's note names it** (`picture`): the map finds the
   token by itself, the card doesn't. The note's key must be `actorLabelToSlug(<the pin's label>)`, underscores
   and all: keyed with hyphens, 9 of Super Metroid's 11 boss pins found no note, and only the one-word names worked.
@@ -343,3 +345,10 @@ Read before you read the game's actor list, or put enemies or people on a map or
   for the treasure. Look at a new kind of pin at the zoom that shows names (Spyro the Dragon, 2026-12-31).
 - **"Hidden" has more than one form.** For each kind read the state it starts in and where the program clears the mark, not only where it sets it:
   some wait in the ground with their gauge on, and one mark stays on after they come up (Pikmin 2, 2026-12-31).
+- **A kind's number doesn't say it is the enemy.** What it throws, a boss's images and one still under the sand can share it: a Medusa's
+  fire was marked "Zora 8/8". List every place the game's code makes a new one, by number, find the byte that tells them apart, and run each
+  thrower's own routine alone to see what comes out (A Link to the Past, 2027-01-01).
+- **Draw each kind, and wake it, in every place it lives.** A soldier's number is a pig's in the other world: one odd name in a picture was seven
+  enemies, and the health test had woken all those under a roof as in the first world (A Link to the Past, 2027-01-01).
+- **One that passes for a statue, a skull or a bush has no mark until it moves,** isn't met by being near, and isn't named in Ref by its room: a mark
+  tells which statue is the live one. Decided by the lead, 2027-01-01 (A Link to the Past).

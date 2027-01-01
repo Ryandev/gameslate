@@ -967,12 +967,12 @@ describe('a route for the sessions', () => {
                 calls.push(`session ${which.pluginId} ${which.gameId}`);
                 return null;
             },
-            switchedOff: (pluginId: string) => {
-                calls.push(`off ${pluginId}`);
+            switchedOff: (pluginId: string, gameId?: string) => {
+                calls.push(`off ${pluginId} ${gameId}`);
                 return { retryInMs: 7 };
             },
-            holdWhileRead: (pluginId: string) => {
-                calls.push(`hold ${pluginId}`);
+            holdWhileRead: (pluginId: string, gameId?: string) => {
+                calls.push(`hold ${pluginId} ${gameId}`);
                 return () => undefined;
             },
         };
@@ -986,7 +986,13 @@ describe('a route for the sessions', () => {
         const [source] = loaded.sources;
         expect(source?.createSession(rigMemory())).toBeNull();
         expect(source?.switchedOff?.()).toEqual({ retryInMs: 7 });
-        expect(calls).toEqual(['session demo demo-game', 'off demo']);
+        (source as { holdWhileRead?: () => () => void } | undefined)?.holdWhileRead?.();
+        /* the game goes to the route with both: a plugin by game is held and switched off by game */
+        expect(calls).toEqual([
+            'session demo demo-game',
+            'off demo demo-game',
+            'hold demo demo-game',
+        ]);
         expect(lines).toEqual([]);
     });
 });

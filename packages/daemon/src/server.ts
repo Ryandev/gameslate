@@ -249,7 +249,7 @@ export class MabelDaemon {
         if (!owner || !this.pluginOpener) return;
         const pluginId = owner.manifest.id;
         /* a failed open is logged in the handler; no state waits on it */
-        void this.pluginOpener.open(pluginId).then(opened => {
+        void this.pluginOpener.open(pluginId, gameId).then(opened => {
             if (!opened.success) {
                 console.error(
                     `[plugins] ${pluginId} could not be opened for ${gameId}: ${opened.kind}`,

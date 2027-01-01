@@ -17,8 +17,10 @@ export function demoRun(run: {
     parts: readonly { name: string; run: () => Promise<void> }[];
     atOnce: number;
     failures: string[];
-    close: () => Promise<void>;
+    close: () => Promise<readonly string[] | void>;
+    heard?: (line: string) => void;
 }): Promise<void>;
+export function partsLine(parts: readonly unknown[], kept: readonly string[]): string;
 export function verdict(end: () => void): Promise<void>;
 export function runParts(
     parts: readonly { name: string; run: () => Promise<void> }[],

@@ -29,14 +29,11 @@ import {
     runDemo,
     stagePresets,
 } from '../tools/remote-check-demo.mjs';
-import {
-    parseRunnerArgs,
-    demoOnce,
-    resultRecord,
-    runnerLayout,
-} from '../tools/remote-check-runner.mjs';
+import { parseRunnerArgs, demoOnce, runnerLayout } from '../tools/remote-check-runner.mjs';
+import { resultRecord } from '../tools/remote-check-resume.mjs';
 import { checkEnv, demoEnv, sandboxed } from '../tools/remote-check-sandbox.mjs';
 import { parsePlugins, pluginsEnv, readAll } from '../tools/remote-check-plugins.mjs';
+import { writeProgress } from '../tools/demo-progress.mjs';
 import { recordInstalled } from '../tools/demo-stamp.mjs';
 import { installLocalPlugins } from '../tools/local-plugins.mjs';
 import {
@@ -401,6 +398,33 @@ describe('unreleased plugin builds on the PC', () => {
 });
 
 describe('the demo job on the PC', () => {
+    it('REMOTE-42: an exit 0 is a pass only with a whole pass of every part, and the record keeps what the demo wrote', async () => {
+        const { layout, args, run } = demoRunner({
+            'plugins.lock.json': '{"plugins":[]}',
+            'yarn.lock': YARN_LOCK,
+        });
+        const said: string[] = [];
+        const demoOf = async (passed: string[]) => {
+            const progress = {
+                ...{ build: 'd'.repeat(64), rebuilt: false, parts: ['a', 'b'], started: ['a'] },
+                passed: passed.map(name => ({ name, reach: [], checks: 3 })),
+                ...{ failed: [], setAside: [] },
+            };
+            const step: Step = () => {
+                writeProgress(run, JSON.stringify(progress));
+                return ended(0);
+            };
+            const io = { ...demoIo(step), say: (line: string) => void said.push(line) };
+            const ran = await runDemo(layout, args, io);
+            expect(JSON.parse(resultRecord(args, ran)).progress).toEqual(progress);
+            return ran.status;
+        };
+        expect(await demoOf(['a', 'b'])).toBe(0);
+        expect(said).toEqual([]);
+        expect(await demoOf(['a'])).toBe(1);
+        expect(said.join()).toContain('it exited 0 but has not passed: no whole pass of b');
+    });
+
     it('REMOTE-09: reads the lock from the mirror, not from the run the sandbox wrote', async () => {
         const pin = release('n64', 'zip bytes');
         const { layout, args, run } = demoRunner({

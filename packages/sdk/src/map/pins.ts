@@ -26,8 +26,12 @@ export interface PinRef {
 }
 
 /** Whether `rule` matches `pin` while the player is at `locationId` (a pin's own location, for
- * a check that has no live state). */
-export function pinRuleMatchesAt(rule: PinRule, pin: PinRef, locationId: string): boolean {
+ * a check that has no live state); nowhere known, no rule that names a place does. */
+export function pinRuleMatchesAt(
+    rule: PinRule,
+    pin: PinRef,
+    locationId: string | undefined,
+): boolean {
     const { at, kind, ids, label, labelContains, storyLayer } = rule.match;
     if (storyLayer !== undefined && pin.storyLayer !== storyLayer) return false;
     if (at !== undefined && locationId !== at) return false;
@@ -64,14 +68,21 @@ export function isPinHidden(pin: PinRef, rules: readonly PinRule[], state: GameS
     );
 }
 
-/** The first matching rule's icon, in rule order (put specific rules before general ones). */
-export function findPinIcon(
+/** The first matching rule's icon, in rule order (put specific rules before general ones), while the
+ * player is at `locationId`. */
+export function findPinIconAt(
+    pin: PinRef,
+    rules: readonly PinRule[],
+    locationId: string | undefined,
+): string | undefined {
+    return rules.find(r => r.icon !== undefined && pinRuleMatchesAt(r, pin, locationId))?.icon;
+}
+
+export const findPinIcon = (
     pin: PinRef,
     rules: readonly PinRule[],
     state: GameState,
-): string | undefined {
-    return rules.find(r => r.icon !== undefined && ruleMatches(r, pin, state))?.icon;
-}
+): string | undefined => findPinIconAt(pin, rules, state.locationId);
 
 /** When a pin is safe to name before it's collected (SPOILERS-06): its own `revealWhen`, else the
  * first matching rule's; undefined when neither sets one. */

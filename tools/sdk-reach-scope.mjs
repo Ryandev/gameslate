@@ -30,6 +30,7 @@ export const HOST_FILES_REACHED = [
     'extract-to-store',
     'guest-command-line',
     'live-sandbox-core',
+    'checked-state',
     'log-line',
     'null-position',
     'plugin-limits',

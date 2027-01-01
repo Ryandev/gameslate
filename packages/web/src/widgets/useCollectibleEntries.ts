@@ -1,5 +1,5 @@
 import type { CollectibleEntry, PackData } from '@mabelguide/sdk';
-import { CollectibleEntrySchema } from '@mabelguide/sdk';
+import { CollectibleEntrySchema, readPath } from '@mabelguide/sdk';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 
@@ -14,16 +14,6 @@ const EntriesSchema = z.array(CollectibleEntrySchema);
 /** The sets whose entries are loaded: only their checklists can open (another may be unbuilt). */
 export function loadedChecklistSets(load: CollectibleLoad): ReadonlySet<string> {
     return new Set(load.status === 'ready' ? Object.keys(load.bySet) : []);
-}
-
-function readPath(root: unknown, dotted: string): unknown {
-    let cur: unknown = root;
-    for (const part of dotted.split('.')) {
-        if (typeof cur !== 'object' || cur === null || !(part in cur)) return undefined;
-        const next: unknown = Reflect.get(cur, part);
-        cur = next;
-    }
-    return cur;
 }
 
 /**

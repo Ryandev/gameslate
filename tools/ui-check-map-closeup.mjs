@@ -14,6 +14,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { reach, reachedBy } from './demo-reach.mjs';
 import { seedSpoilers, spoilerPrefs } from './demo-spoilers.mjs';
 import { demoCloseUp } from './make-demo-closeups.mjs';
 import { MODE_BUTTON } from './ui-check-map-tools.mjs';
@@ -45,10 +46,9 @@ const SHOWN_CELLS = ['hall_nw', 'hall_ne', 'hall_sw', 'hall_se', 'hall_mid', 'ha
 const NEVER_ASKED = ['hall_held', 'hall_unbuilt'];
 const ENGINES = ['chrome', 'webkit'];
 const where = (engine, size) => `${engine}, ${size}`;
-const reachedAt = new Set();
 
 /** The run's failures when, in a full run, an engine at a size met no close picture (MAP-620). */
-export function mapCloseUpUnreached(onlyGames, reached = reachedAt) {
+export function mapCloseUpUnreached(onlyGames, reached = reachedBy('map-closeup')) {
     if (onlyGames) return [];
     return ENGINES.flatMap(engine => SIZES.map(([size]) => where(engine, size)))
         .filter(at => !reached.has(at))
@@ -401,7 +401,7 @@ export async function checkMapCloseUp({ browser, engine, game, url, expect }) {
             console.log(
                 `[${game}] the Map's close pictures, ${engine}, ${size}: ${result.drawnAtZoom.length} drawn`,
             );
-            if (result.drawnAtZoom.length > 0) reachedAt.add(where(engine, size));
+            if (result.drawnAtZoom.length > 0) reach('map-closeup', where(engine, size));
             const at = `[${game}] the Map's close pictures, ${engine}, ${size}`;
             const report = (ok, msg) => expect(game, ok, msg);
             judgeCloseUp(at, result, report);
