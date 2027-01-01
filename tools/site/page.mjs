@@ -310,7 +310,7 @@ const worksTab = windows => ({
                 'Linux',
                 'such as Arch Linux',
                 'yes',
-                'Every game on the list. We play on Arch. Ubuntu 24.04 doesn’t work yet: we’re on it.',
+                'Every game on the list. We play on ChimeraOS, which is built on Arch. Ubuntu 24.04 doesn’t work yet: we’re on it. We haven’t tried Linux Mint.',
             ),
             works('Windows', 'Windows 10 and Windows 11', 'part', `${esc(windows)} so far.`),
             works('Steam Deck', '', 'not', 'It runs Linux, so it may work.'),
