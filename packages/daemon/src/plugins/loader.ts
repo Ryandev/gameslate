@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import type { GameMemory } from '@mabelguide/sdk/plugin';
+import type { GameMemory, GamePlugin } from '@mabelguide/sdk/plugin';
 import {
     declaredPinCategories,
     minSdkProblem,
@@ -14,7 +14,6 @@ import {
 import {
     type WasmFile,
     inspectPlugin,
-    loadQuickJs,
     readPluginManifest,
     REGISTRY_DIR,
     type InspectedPlugin,
@@ -29,6 +28,8 @@ import { packsSource, type PackSource } from '../pack/pack-source.js';
 import { byGamePacks } from '../pack/by-game-packs.js';
 import type { KnownEntry } from '../install/known-plugins.js';
 import { WITHDRAWN_REFUSAL } from '../install/withdrawn.js';
+import { monotonicMs } from '@mabelguide/sources';
+import { loadEngines } from './load-engine.js';
 import type { SessionRoute } from './plugin-opener.js';
 import { releasePinned } from './release-pin.js';
 
@@ -105,6 +106,9 @@ export interface LoadOptions {
     /** where a loaded source's sessions are made: the daemon's opener, which runs each open in an
      * engine of its own (PLUGINLOAD-14). With none, the load's own sandbox makes them. */
     route?: SessionRoute;
+    /** with a route, a plugin by game still opens its games here: a launch wrapper's, which reads an
+     * update when a game's file is refused (GAMECODE-13) */
+    gamesOpenHere?: boolean;
 }
 
 export type Candidate = { manifest: PluginManifest; dir: string };
@@ -208,6 +212,9 @@ export function loadSafely(
     }
 }
 
+/* a load this long is told in the log, so a slow start can be explained (PLUGINLOAD-34) */
+const SLOW_LOAD_MS = 3000;
+
 /* An engine for each plugin: one stopped halfway is no use to the next (PLUGINLOAD-26), and its memory
  * goes when its plugin does (PLUGINLOAD-14). The asset code is only asked its games here, in an engine
  * that goes at once: an engine never shrinks, and it fills far more than the live code. */
@@ -215,8 +222,15 @@ async function loadInOwnEngine(
     candidate: Candidate,
     opts: LoadOptions,
 ): Promise<InspectedPlugin | string> {
-    const assetEngine = candidate.manifest.assets ? { assetEngine: await loadQuickJs() } : {};
-    return loadSafely(await loadQuickJs(), candidate, { ...opts, ...assetEngine });
+    const { engine, ...assetEngine } = await loadEngines(candidate.manifest);
+    const started = monotonicMs();
+    const loaded = loadSafely(engine, candidate, { ...opts, ...assetEngine });
+    const tookMs = monotonicMs() - started;
+    if (tookMs > SLOW_LOAD_MS)
+        opts.log(
+            `[plugins] ${candidate.manifest.id}: loading took ${(tookMs / 1000).toFixed(1)} s`,
+        );
+    return loaded;
 }
 
 /** `candidate`'s part of an earlier load, if its folder and manifest are unchanged. */
@@ -271,31 +285,81 @@ export function assetCodeOf(
     };
 }
 
+/* The game's pack with its views asked of the plugin where the route has it open. */
+const routedPack = (pack: GamePack, pluginId: string, route: SessionRoute): GamePack => {
+    const which = { pluginId, gameId: pack.id };
+    return {
+        ...pack,
+        describeState: (state, context) =>
+            route.withPack(which, open => open.describeState?.(state, context) ?? []),
+        ui: {
+            statusStrip: (state, context) =>
+                route.withPack(which, open => open.ui?.statusStrip?.(state, context) ?? null),
+            timelines: (state, context) =>
+                route.withPack(which, open => open.ui?.timelines?.(state, context) ?? []),
+        },
+    };
+};
+
+/* The game's source with its sessions made in the sandbox the opener opened, never the load's; a plugin
+ * by game has no `open` of its own then: the opener opens each game's file, in an engine that closes
+ * after its last session, so no copy is left in the load's (GAMECODE-19). Its functions hold the game's
+ * id and not `source`, which holds the load's engine. */
+function routedSource(source: GamePlugin, pluginId: string, route: SessionRoute) {
+    const { gameId } = source;
+    return {
+        ...source,
+        open: undefined,
+        createSession: (memory: GameMemory) => route.createSession({ pluginId, gameId }, memory),
+        switchedOff: () => route.switchedOff(pluginId, gameId),
+        holdWhileRead: () => route.holdWhileRead(pluginId, gameId),
+    };
+}
+
+/* What the opener knows a load by, when the load's own sandbox has nothing left to answer: its engine
+ * goes now, not with the plugin (PLUGINLOAD-02). */
+function letGo(inspected: InspectedPlugin): {
+    dispose: () => void;
+    describedSha256: string | null;
+} {
+    inspected.dispose();
+    return { dispose: () => undefined, describedSha256: inspected.describedSha256 };
+}
+
+/* What the plugin answers with: through the route, where the opener has it open, or from the load's own
+ * sandbox. A plugin by game keeps its engine either way: a page asks it for a game's pack (GAMECODE-09). */
+function answersOf(
+    pluginId: string,
+    inspected: InspectedPlugin,
+    { route, gamesOpenHere }: Pick<LoadOptions, 'route' | 'gamesOpenHere'>,
+): {
+    packs: GamePack[];
+    sources: readonly GamePlugin[];
+    sandbox: ReturnType<typeof letGo>;
+} {
+    const { live, byGame } = inspected;
+    if (!route || (byGame && gamesOpenHere))
+        return { packs: [...live.packs], sources: live.sources, sandbox: inspected };
+    return {
+        packs: live.packs.map(pack => routedPack(pack, pluginId, route)),
+        sources: live.sources.map(source => routedSource(source, pluginId, route)),
+        sandbox: byGame ? inspected : letGo(inspected),
+    };
+}
+
 /** The loaded parts of one plugin that passed `loadOne`. */
 export function partOf(
     candidate: Candidate,
     inspected: InspectedPlugin,
-    opts: Pick<LoadOptions, 'known' | 'route'>,
+    opts: Pick<LoadOptions, 'known' | 'route' | 'gamesOpenHere'>,
 ): LoadedPlugins {
-    const { known, route } = opts;
-    const pinned = releasePinned(candidate.manifest, known);
+    const { byGame } = inspected;
+    const pinned = releasePinned(candidate.manifest, opts.known);
     const pluginId = candidate.manifest.id;
-    /* with a route, a session is made in the sandbox the opener opened, never the load's; a plugin
-     * by game has no `open` of its own then: the opener opens each game's file, in an engine that
-     * closes after its last session, so no copy is left in the load's (GAMECODE-19) */
-    const sources = route
-        ? inspected.live.sources.map(source => ({
-              ...source,
-              open: undefined,
-              createSession: (memory: GameMemory) =>
-                  route.createSession({ pluginId, gameId: source.gameId }, memory),
-              switchedOff: () => route.switchedOff(pluginId, source.gameId),
-              holdWhileRead: () => route.holdWhileRead(pluginId, source.gameId),
-          }))
-        : inspected.live.sources;
+    const { packs, sources, sandbox } = answersOf(pluginId, inspected, opts);
     const part: LoadedPlugins = {
         plugins: [candidate],
-        packs: [...inspected.live.packs],
+        packs,
         sources: pinnedSources(candidate.manifest, sources).map(source => ({
             ...source,
             releasePinned: pinned,
@@ -305,10 +369,9 @@ export function partOf(
         registryManifests: new Map(),
         hidden: [],
         refused: [],
-        sandboxes: new Map([[candidate.manifest.id, inspected]]),
+        sandboxes: new Map([[pluginId, sandbox]]),
         byGame: new Map(),
     };
-    const { byGame } = inspected;
     if (byGame) for (const game of candidate.manifest.games) part.byGame.set(game.id, byGame.games);
     for (const game of inspected.assets?.games ?? []) {
         if (inspected.assets)

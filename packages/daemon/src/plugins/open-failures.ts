@@ -21,6 +21,10 @@ export interface FailureSpeech {
     say?: (notice: string | null, onlyIf?: string) => void;
 }
 
+/** How long a plugin that failed to open is left alone: the 30 seconds of PLUGINLOAD-08, until that
+ * is built, so a plugin that fails costs one engine in the time, not one at every look (PLUGINLOAD-21). */
+export const RETRY_FAILED_OPEN_AFTER_MS = 30_000;
+
 /* by plugin id and file, as the limits are: a good update does not wait out an old file's failure */
 export class OpenFailures {
     private readonly failures = new Map<string, Failure>();
@@ -30,6 +34,12 @@ export class OpenFailures {
     /** When this plugin (and game) file last failed to open, or null. */
     lastAt(manifest: PluginManifest, gameId: string | undefined): number | null {
         return this.failures.get(keyOf(manifest, gameId))?.at ?? null;
+    }
+
+    /** Whether it failed so lately that it is left alone. */
+    justNow(manifest: PluginManifest, gameId: string | undefined, now: number): boolean {
+        const failedAt = this.lastAt(manifest, gameId);
+        return failedAt !== null && now - failedAt < RETRY_FAILED_OPEN_AFTER_MS;
     }
 
     /* The log says each reason once (the retry is every 30 s); the player is told, in the core's words,

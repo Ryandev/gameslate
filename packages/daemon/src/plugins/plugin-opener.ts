@@ -1,4 +1,4 @@
-import { guardNotNull, type Failure, type Success } from '@mabelguide/sdk';
+import { guardNotNull, type Failure, type GamePack, type Success } from '@mabelguide/sdk';
 import type { GameMemory, PluginSession, SwitchedOff } from '@mabelguide/sdk/plugin';
 import type { LoadedPlugins } from './loader.js';
 
@@ -30,6 +30,10 @@ export interface PluginOpener {
     open(pluginId: string, gameId?: string): Promise<OpenResult>;
 }
 
+/** A game's views were asked of a plugin that isn't open: no game of it is being read, or an open is
+ * under way. Nothing is wrong, and there are no views until it is (PLUGINLOAD-06). */
+export class PluginNotOpen extends Error {}
+
 /** The sessions of an opened plugin, which a loaded source's `createSession` is routed through
  * once a daemon opens plugins itself (the loader's `route`). */
 export interface SessionRoute {
@@ -37,6 +41,9 @@ export interface SessionRoute {
         which: { pluginId: string; gameId: string },
         memory: GameMemory,
     ): PluginSession | null;
+    /** runs `run` on the game's pack in the plugin's open sandbox, or throws `PluginNotOpen`: a page
+     * that asks for views opens nothing (PLUGINLOAD-05) */
+    withPack<T>(which: { pluginId: string; gameId: string }, run: (pack: GamePack) => T): T;
     switchedOff(pluginId: string, gameId?: string): SwitchedOff | null;
     /** keeps the plugin's engine open for as long as a reader's session on it lives, whether or not
      * the plugin has a session at that moment (PLUGINLOAD-12); the returned call lets go, once */
@@ -56,6 +63,10 @@ export class SessionDoor implements SessionRoute {
         memory: GameMemory,
     ): PluginSession | null {
         return this.bound(which.pluginId).createSession(which, memory);
+    }
+
+    withPack<T>(which: { pluginId: string; gameId: string }, run: (pack: GamePack) => T): T {
+        return this.bound(which.pluginId).withPack(which, run);
     }
 
     switchedOff(pluginId: string, gameId?: string): SwitchedOff | null {

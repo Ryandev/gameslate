@@ -29,7 +29,6 @@ export const usedLongestAgo = (open: Entry[]): Entry | undefined =>
 export class Entry {
     state: 'open' | 'closing' = 'open';
     sessions = 0;
-    holds = 0;
     /* calls running in it now: a close waits for them (PLUGINLOAD-12) */
     busy = 0;
     closeWanted = false;
@@ -60,6 +59,6 @@ export class Entry {
     }
 
     get needed(): boolean {
-        return this.sessions > 0 || this.holds > 0 || this.readers() > 0;
+        return this.sessions > 0 || this.readers() > 0;
     }
 }

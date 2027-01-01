@@ -8,7 +8,8 @@ import { EnginePluginOpener } from './engine-opener.js';
 import { inspectGamesForInstall } from './install-check.js';
 
 /* A plugin whose code never ends, through the loader, the opener and the install check the daemon
- * uses, on the real clock (PLUGINLOAD-26): each takes the load's 3 s and a little. */
+ * uses, on the real clock (PLUGINLOAD-26): one the engine can't interrupt takes the 15 s of the wall's
+ * clock (PLUGINLOAD-34), so there are few of them. */
 
 /* two more ways for a file never to end */
 const LONG_SEARCH = `const long = 'ab'.repeat(2_000_000); let found = 0;
@@ -16,7 +17,7 @@ const LONG_SEARCH = `const long = 'ab'.repeat(2_000_000); let found = 0;
 const LONG_MATCH = `/^(a+)+$/.test('a'.repeat(40) + 'b');`;
 const SLOW_LOOP = 'while (true) {}';
 /* room for the plugins it stops one after another on a loaded machine; not a budget */
-const ROOM_MS = 120_000;
+const ROOM_MS = 300_000;
 
 const roots: string[] = [];
 afterEach(() => {
@@ -40,21 +41,27 @@ describe('PLUGINLOAD-26: a plugin whose code never ends', () => {
             write(root, 'a-good');
             write(root, 'b-search', LONG_SEARCH);
             write(root, 'c-good');
-            write(root, 'd-match', LONG_MATCH);
-            write(root, 'e-loop', SLOW_LOOP);
-            write(root, 'f-good');
+            write(root, 'd-loop', SLOW_LOOP);
+            write(root, 'e-good');
             for (const start of ['this start', 'the next']) {
-                const loaded = await loadRigPlugins(root);
+                const lines: string[] = [];
+                const loaded = await loadRigPlugins(root, undefined, undefined, {
+                    log: line => lines.push(line),
+                });
                 const ids = loaded.plugins.map(p => p.manifest.id);
-                expect(ids, start).toEqual(['a-good', 'c-good', 'f-good']);
+                expect(ids, start).toEqual(['a-good', 'c-good', 'e-good']);
                 /* what Settings lists, with the reason */
                 expect(loaded.refused, start).toEqual(
-                    ['b-search', 'd-match', 'e-loop'].map(id => ({
+                    ['b-search', 'd-loop'].map(id => ({
                         name: id,
                         version: '1.0.0',
                         reason: reasonFor(id),
                     })),
                 );
+                /* the log says which took long, so a slow start can be explained */
+                const slow = lines.filter(line => line.includes('loading took')).join();
+                expect(slow, start).toMatch(/b-search: loading took 1\d\.\d s/);
+                expect(slow, start).not.toContain('good');
                 /* the ones loaded before and after a stopped one both run */
                 for (const source of loaded.sources)
                     expect(source.createSession(rigMemory())?.poll()?.locationId).toBe('here');

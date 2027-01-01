@@ -31,7 +31,13 @@ function fillingModule(times: number, pages = 256): Uint8Array<ArrayBuffer> {
 }
 
 type Engine = Awaited<ReturnType<typeof loadQuickJs>>;
-const LIMITS = { memoryBytes: 32 * 1024 * 1024, stackBytes: 512 * 1024, loadMs: 200, callMs: 200 };
+const LIMITS = {
+    memoryBytes: 32 * 1024 * 1024,
+    stackBytes: 512 * 1024,
+    loadMs: 200,
+    loadWallMs: 1_000,
+    callMs: 200,
+};
 
 const guest = (engine: Engine, code: string, lines: string[] = []) =>
     new QuickJsGuest(engine, {
@@ -120,6 +126,49 @@ describe('PLUGINLOAD-26: a load ends at its time whatever its code does', () => 
             expect(faultOf(() => guest(engine, code))).toEqual({ message, kind });
         },
     );
+
+    /* the host's own function holds the thread `ms` and does no work in it, as a PC does that gives its
+     * time to others; the loop after it is long enough for the engine to look at its limits */
+    const held = async (ms: number) => {
+        const code = `__gsHost.hold(); for (let i = 0; i < 300_000; i++); ${fine}`;
+        const hold = () => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+        return new QuickJsGuest(await loadQuickJs(), {
+            name: 'demo',
+            code,
+            file: 'live.js',
+            limits: LIMITS,
+            apiGlobal: '__gs',
+            host: { __gsHost: { hold } },
+            log: () => undefined,
+        });
+    };
+
+    it('PLUGINLOAD-34: a load that had to wait for the PC is not stopped for it, nor switched off', async () => {
+        const sandbox = await held(3 * LIMITS.loadMs);
+        expect(sandbox.switchedOff).toBe(false);
+        expect(sandbox.call('describe', [], 'load')).toBe('said');
+        sandbox.dispose();
+    });
+
+    it('PLUGINLOAD-34: nor is a call of the load, however long it waited', async () => {
+        const hold = () => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 600);
+        const sandbox = new QuickJsGuest(await loadQuickJs(), {
+            name: 'demo',
+            code: `globalThis.__gs = { describe: () => { __gsHost.hold(); return 'said'; } };`,
+            file: 'live.js',
+            limits: LIMITS,
+            apiGlobal: '__gs',
+            host: { __gsHost: { hold } },
+            log: () => undefined,
+        });
+        expect(sandbox.call('describe', [], 'load')).toBe('said');
+        expect(sandbox.switchedOff).toBe(false);
+        sandbox.dispose();
+    });
+
+    it('PLUGINLOAD-34: it has an end all the same, on the clock on the wall', async () => {
+        await expect(held(LIMITS.loadWallMs + 100)).rejects.toThrow('demo: loading: interrupted');
+    });
 
     it('PLUGINLOAD-27: nothing of the guest is reached outside a call of it', async () => {
         const sandbox = guest(await loadQuickJs(), fine);

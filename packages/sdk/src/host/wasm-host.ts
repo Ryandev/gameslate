@@ -31,6 +31,10 @@ const global: { __gsRun?: () => void } = {};
 const context = vm.createContext(global);
 
 const nodeWatchdog: WasmWatchdog = {
+    workedMs() {
+        const { user, system } = process.threadCpuUsage();
+        return (user + system) / 1000;
+    },
     run<T>(ms: number, fn: () => T, what: string): T {
         const results: Array<{ value: T }> = [];
         global.__gsRun = () => {

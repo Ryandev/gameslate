@@ -95,6 +95,6 @@ describe('builder thread deadline', () => {
     );
 
     it("gives the sandbox's own budget the first say", () => {
-        expect(BUILD_DEADLINE_MS).toBeGreaterThan(ASSET_LIMITS.loadMs + ASSET_LIMITS.callMs);
+        expect(BUILD_DEADLINE_MS).toBeGreaterThan(ASSET_LIMITS.loadWallMs + ASSET_LIMITS.callMs);
     });
 });

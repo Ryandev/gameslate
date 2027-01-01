@@ -7,6 +7,7 @@ import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { collectGarbage } from './collect-garbage.js';
 import { inspectInOwnEngine } from './install-check.js';
 import { disposeReplaced } from './loader.js';
+import { SessionDoor } from './plugin-opener.js';
 
 /* The engines a load makes (PLUGINLOAD-14): counted, and held here only weakly, so a test sees which
  * of them something still keeps. */
@@ -75,6 +76,23 @@ describe('PLUGINLOAD-14: the engines of a load', () => {
         first.sandboxes.clear();
         expect(next.plugins.map(p => p.manifest.version)).toEqual(['1.0.0', '2.0.0']);
         expect(await keptOnceCollected([true, false, true])).toEqual([true, false, true]);
+    });
+});
+
+describe('PLUGINLOAD-02: the daemon keeps no engine of a load', () => {
+    it('PLUGINLOAD-02: every plugin is described and its engine goes at once; a reload makes one only for what changed', async () => {
+        write('a-one');
+        write('b-two');
+        const first = await loadRigPlugins(root, undefined, new SessionDoor());
+        expect(first.plugins.map(p => p.manifest.id)).toEqual(['a-one', 'b-two']);
+        expect(memories).toHaveLength(2);
+        expect(await keptOnceCollected([false, false])).toEqual([false, false]);
+        write('b-two', '', '2.0.0');
+        const next = await loadRigPlugins(root, first, new SessionDoor());
+        expect(next.sandboxes.get('a-one')).toBe(first.sandboxes.get('a-one'));
+        expect(next.sandboxes.get('b-two')).not.toBe(first.sandboxes.get('b-two'));
+        expect(memories).toHaveLength(3);
+        expect(await keptOnceCollected([false, false, false])).toEqual([false, false, false]);
     });
 });
 

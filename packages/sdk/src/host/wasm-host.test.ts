@@ -47,6 +47,7 @@ const LIMITS: GuestLimits = {
     memoryBytes: 64 << 20,
     stackBytes: 1 << 20,
     loadMs: 10_000,
+    loadWallMs: 10_000,
     callMs: 10_000,
 };
 const ASSET_ALLOWED = new Set(['input_read']);

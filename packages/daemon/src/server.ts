@@ -255,8 +255,19 @@ export class MabelDaemon {
             }
             /* held while the game streams, so its plugin isn't closed under it (PLUGINLOAD-11) */
             const release = opened.value.hold();
-            if (this.firstStateAsks.get(gameId) === ask) this.openedForGames.set(gameId, release);
-            else release();
+            if (this.firstStateAsks.get(gameId) !== ask) {
+                release();
+                return;
+            }
+            this.openedForGames.set(gameId, release);
+            /* the state that asked had no views yet, and a game standing still sends no other */
+            const state = this.viewsTarget.stateOf(gameId);
+            if (state)
+                broadcastChangedViews(this.viewsSchedule, this.viewsTarget, {
+                    gameId,
+                    state,
+                    discrete: true,
+                });
         });
     }
 

@@ -12,7 +12,7 @@ import {
     type EngineOpenerDeps,
     type OpenClock,
 } from '../plugins/engine-opener.js';
-import { loadPlugins, type LoadedPlugins } from '../plugins/loader.js';
+import { loadPlugins, type LoadedPlugins, type LoadOptions } from '../plugins/loader.js';
 import type { SessionRoute } from '../plugins/plugin-opener.js';
 
 /* A real plugin folder with a small script, loaded as the daemon loads it, and an opener over it on
@@ -20,7 +20,7 @@ import type { SessionRoute } from '../plugins/plugin-opener.js';
 
 const sha = (data: string) => createHash('sha256').update(data).digest('hex');
 
-const STATE: GameState = {
+export const RIG_STATE: GameState = {
     phase: 'in_stage',
     provenance: { source: 'ram', asOf: 0 },
     locationId: 'here',
@@ -37,15 +37,38 @@ export interface RigCode {
     createSession?: string;
     /** the body of `poll(handle)`; it returns the state's JSON text */
     poll?: string;
+    /** the body of `views(gameId, state)`; it returns the views' JSON text. Given, the game has a pack */
+    views?: string;
     /** extra text in `describe`'s executable hints, so the description differs */
     hint?: string;
 }
+
+/** The body of `views` that says `fact`. */
+export const rigViews = (fact: string): string =>
+    `return '{"facts":["${fact}"],"statusStrip":null,"timelines":[]}';`;
+
+const rigPack = (id: string) => ({
+    id,
+    title: id,
+    world: { unitsPerMeter: 1 },
+    catalogue: {
+        items: [],
+        counters: [],
+        flagSets: [],
+        inventoryLayouts: [],
+        missions: [],
+        collectibles: [],
+        reference: [],
+        chips: [],
+        pinRules: [],
+    },
+});
 
 /** The live code of a plugin of one game, which reads one byte of memory in `createSession`. */
 export function rigLiveCode(id: string, game: string, code: RigCode = {}): string {
     const description = {
         id,
-        packs: [],
+        packs: code.views === undefined ? [] : [rigPack(game)],
         sources: [
             {
                 gameId: game,
@@ -56,14 +79,14 @@ export function rigLiveCode(id: string, game: string, code: RigCode = {}): strin
             },
         ],
     };
-    const pollBody = code.poll ?? `return JSON.stringify(${JSON.stringify(STATE)});`;
+    const pollBody = code.poll ?? `return JSON.stringify(${JSON.stringify(RIG_STATE)});`;
     return `${code.top ?? ''}
 globalThis.__gs = {
     describe: () => ${JSON.stringify(JSON.stringify(description))},
     createSession: (gameId, h, info) => { ${code.createSession ?? 'return true;'} },
     poll: h => { ${pollBody} },
     closeSession: () => undefined,
-    views: () => '{"facts":[],"statusStrip":null,"timelines":[]}',
+    views: (gameId, state) => { ${code.views ?? rigViews('')} },
 };
 `;
 }
@@ -128,13 +151,19 @@ const GAME_FOLDERS = {
     buildFoldersProblem: null,
 };
 
-export const loadRigPlugins = (root: string, previous?: LoadedPlugins, route?: SessionRoute) =>
+export const loadRigPlugins = (
+    root: string,
+    previous?: LoadedPlugins,
+    route?: SessionRoute,
+    more: Partial<Pick<LoadOptions, 'gamesOpenHere' | 'log'>> = {},
+) =>
     loadPlugins([root], {
         coreVersion: '9.9.9',
         log: () => undefined,
         gameFolders: GAME_FOLDERS,
         ...(previous ? { previous } : {}),
         ...(route ? { route } : {}),
+        ...more,
     });
 
 /** A memory that reads one byte at any address. */

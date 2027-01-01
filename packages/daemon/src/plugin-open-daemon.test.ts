@@ -10,6 +10,7 @@ import { PackCatalog } from './pack/pack-views.js';
 import { ReadingBlocks } from './attach/reading-blocks.js';
 import { MabelDaemon } from './server.js';
 import { BUILD_ID, pluginListing, writeAllow } from './testing/consent.js';
+import { PluginNotOpen } from './plugins/plugin-opener.js';
 import { FakeOpener } from './testing/fake-opener.js';
 import { emptyPluginControl } from './testing/plugin-control.js';
 
@@ -203,6 +204,29 @@ describe('a wrapped game opens its plugin once, at its first accepted state', ()
         expect(opener.held).toBe(1);
         send({ type: 'bridge:stopped', gameId: 'g' });
         await vi.waitFor(() => expect(opener.held).toBe(0));
+    });
+
+    it('PLUGINLOAD-06: a wrapped game that sends one state and stands still has its views once its plugin is open', async () => {
+        const views = vi.fn((): string[] => {
+            if (opener.held === 0) throw new PluginNotOpen('not yet');
+            return ['three hearts'];
+        });
+        daemon.setPacks(
+            new PackCatalog([{ ...pack, describeState: views }], [], NO_MISSION_LABELS, new Map()),
+        );
+        writeAllow(tmp, 'g', [BUILD_ID]);
+        daemon.consent.refresh();
+        const ws = await page();
+        const facts: unknown[] = [];
+        ws.on('message', (data: Buffer) => {
+            const msg = JSON.parse(data.toString()) as { type: string; views?: { facts: unknown } };
+            if (msg.type === 'pack:views') facts.push(msg.views?.facts);
+        });
+        send(reading);
+        stream();
+        await vi.waitFor(() => expect(facts).toEqual([['three hearts']]));
+        expect(opener.asked).toEqual(['demo']);
+        ws.terminate();
     });
 
     it('GAMECODE-19: the first state of a wrapped game asks for its plugin with the game named', async () => {

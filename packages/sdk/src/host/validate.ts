@@ -12,6 +12,7 @@ import {
     unreachableListProblems,
 } from '../counter-opens.js';
 import { inspectPlugin, readPluginManifest, type InspectedPlugin } from './inspect.js';
+import { loadRoomProblems } from './load-room.js';
 import { loadCostLine, loadCostProblem, loadCosts } from './load-cost.js';
 import { loadQuickJs } from './quickjs-guest.js';
 import { errorText, PluginFault } from './quickjs-guest-core.js';
@@ -26,7 +27,7 @@ import {
  * `mabel-plugin validate`: the core's own checks (inspect.ts), then the author's, which the
  * core doesn't refuse a plugin over (registry pins in a category their pack doesn't declare, a
  * manifest build no source reads, a WebAssembly import whose `minSdk` is missing, a load that comes
- * near the app's time limit).
+ * near the app's time limit or the memory it gives).
  * The bin prints `report` and `problems` and exits 1 when there are problems.
  */
 
@@ -57,7 +58,11 @@ export async function validatePlugin(
     const quickJs = await loadQuickJs();
     const { costs, unrunnable } = loadCosts(quickJs, builtDir, manifest);
     /* first: a load this heavy can fail the core's own checks with no more said than "interrupted" */
-    const loadProblems = [...costs.flatMap(cost => loadCostProblem(cost) ?? []), ...unrunnable];
+    const loadProblems = [
+        ...costs.flatMap(cost => loadCostProblem(cost) ?? []),
+        ...unrunnable,
+        ...(await loadRoomProblems(builtDir, manifest)).map(p => `memory: ${p}`),
+    ];
     /* a game's own file isn't run by the core's checks: a limit broken in them is something else's */
     const isOneFileHeavy = costs.some(
         cost => cost.game === undefined && loadCostProblem(cost) !== undefined,

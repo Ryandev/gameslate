@@ -213,6 +213,8 @@ export const isWasmTimeout = (e: unknown): boolean =>
 export interface WasmWatchdog {
     /** `what` names the call in an error ("add.wasm add") */
     run<T>(ms: number, fn: () => T, what: string): T;
+    /** how long this thread has worked, in milliseconds: what other programs take of the PC isn't in it */
+    workedMs(): number;
 }
 
 let watchdog: WasmWatchdog | null = null;
@@ -242,6 +244,9 @@ export function runWatched<T>(ms: number, fn: () => T, what: string): T {
         isWatching = false;
     }
 }
+
+/** How long this thread has worked; a page can't know, and counts the time that passes. */
+export const workedMs = (): number => watchdog?.workedMs() ?? performance.now();
 
 interface Instance {
     exports: WebAssembly.Exports;

@@ -16,9 +16,10 @@ import { PluginInstaller } from '../install/installer.js';
 import { publicOnlyFetch } from '../install/public-host.js';
 import { runWithoutPlugins } from './without-plugins.js';
 import { packCatalogOf, resolveGame } from './loaded-packs.js';
+import { pluginLogFor } from './plugin-log.js';
 import { loadAtStart } from './start-load.js';
 import { startingConfig, startOrStop, stopForSocketPath } from './start-notes.js';
-import { runLaunchWrapper, type WrapperProblems } from '../attach/launch-wrapper.js';
+import { runLaunchWrapper } from '../attach/launch-wrapper.js';
 import { attachProblems, problemsFor } from '../problems/daemon-problems.js';
 import { ImageHashes } from '../pack/image-hashes.js';
 import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folders.js';
@@ -68,7 +69,8 @@ import {
 } from '../install/update-timers.js';
 import { readUpdateState, writeUpdateState } from '../install/update-state.js';
 import { pluginUpdateChecksOnAt } from '../config/daemon-config.js';
-import { LoadedPluginOpener, SessionDoor } from '../plugins/plugin-opener.js';
+import { SessionDoor } from '../plugins/plugin-opener.js';
+import { WrapperOpener } from '../plugins/wrapper-opener.js';
 import { gameTitle, newDirectAttach } from './direct-attach-wiring.js';
 
 declare const __MABEL_VERSION__: string | undefined;
@@ -273,23 +275,31 @@ async function runWrapped(
     args: string[],
     paths: Paths,
     plugins: LoadedPlugins,
-    problems: WrapperProblems,
+    { problems, door }: { problems: ReturnType<typeof problemsFor>; door: SessionDoor },
 ): Promise<number> {
     const sep = args.indexOf('--');
     const cmdArgs = sep !== -1 ? args.slice(sep + 1) : args.slice(1);
     /* no desk: the daemon asks, the wrapper answers nothing */
     const control = pluginControl(paths, plugins, undefined, QUIET_HOOKS);
     const providers = packProvidersOf(plugins.plugins);
+    const opener = new WrapperOpener({
+        loaded: () => plugins,
+        log: pluginLogFor('run', line => console.error(line)),
+        onProblem: problems.add,
+    });
+    door.bind(opener.engines);
+    /* the engines the load looked at the plugins in */
+    opener.engines.engineDropped();
     return runLaunchWrapper(cmdArgs, paths.ipcEndpoint, {
         /* every source whose plugin reads live: the gate judges each against the blocks as the
          * wrapper goes (SETTINGS-74) */
         plugins: control.gate().switchedOn(),
         reload: wrapperReload(await loadQuickJs(), plugins, control),
         gate: wrapperGate(control),
-        opener: new LoadedPluginOpener(() => plugins),
+        opener,
         providers,
         hashes: imageHashes(paths),
-        problems,
+        problems: problems.wrapper,
     });
 }
 
@@ -353,7 +363,7 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     const plugins = await loadAtStart({ sub, paths, problems, door, dev, version: CORE_VERSION });
 
     stopForSocketPath(paths);
-    if (sub === 'run') process.exit(await runWrapped(args, paths, plugins, problems.wrapper));
+    if (sub === 'run') process.exit(await runWrapped(args, paths, plugins, { problems, door }));
 
     if (sub === 'extract-assets') process.exit(await runExtractAssets(args, paths, plugins));
 

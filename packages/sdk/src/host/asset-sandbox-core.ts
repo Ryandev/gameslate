@@ -24,6 +24,7 @@ export const ASSET_LIMITS = {
     memoryBytes: 1024 * 1024 * 1024,
     stackBytes: 1024 * 1024,
     loadMs: 10_000,
+    loadWallMs: 15_000,
     /**
      * One asset. Extraction runs in a worker thread, away from the daemon, so this is a guard
      * against a plugin that never returns, not a speed target: a Zelda map layer with an HD

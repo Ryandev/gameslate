@@ -2,11 +2,11 @@ import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import type { PluginManifest } from '@mabelguide/sdk';
 import {
     checkGamesOneByOne,
-    loadQuickJs,
     type InspectedPlugin,
     type InspectOptions,
 } from '@mabelguide/sdk/host';
 import { monotonicMs } from '@mabelguide/sources';
+import { loadEngines } from './load-engine.js';
 import { startForInstall, type LoadOptions } from './loader.js';
 
 export type InstallCheckOptions = InspectOptions &
@@ -23,7 +23,8 @@ export async function inspectInOwnEngine(
     opts: InstallCheckOptions & { engineDropped: () => void },
 ): Promise<string | null> {
     try {
-        return await inspectGamesForInstall(await loadQuickJs(), dir, manifest, opts);
+        const { engine, ...assetEngine } = await loadEngines(manifest);
+        return await inspectGamesForInstall(engine, dir, manifest, { ...opts, ...assetEngine });
     } finally {
         opts.engineDropped();
     }

@@ -104,17 +104,22 @@ much". Only one game is played at a time.
   reloaded or removed (at once when nothing needs it, else when its last session ends: a reload keeps
   the sandbox of a plugin it keeps, and a running game's session goes on); closing to described when the
   sandbox is freed; open to described never skips closing. With no game running, no plugin is open. A
-  plugin the player hid or one refused has no state: it is not loaded. Until step 3 the load's own
-  sandbox still serves the packs and views; the state here is the open one a reader's session runs in.
+  plugin the player hid or one refused has no state: it is not loaded. The state is the
+  open one a reader's session runs in; the load's own sandbox is gone once the plugin is described (PLUGINLOAD-02).
   Held by: `engine-opener.test.ts`, a table over the state machine with an injected clock, one row per
   move and one per move that must be refused (opening a closing one asks it to finish first, closing an
   attached one is refused), and the reload rows (kept, replaced, removed).
-- _PLUGINLOAD-02 (not built) At the start, and on a reload, each plugin is described once, one after
+- **PLUGINLOAD-02** At the start, and on a reload, each plugin is described once, one after
   another, and its sandbox is closed at once; a plugin whose folder and manifest are unchanged keeps
   its description and, if it is open for an attached game, its sandbox (the rule `reusable` has today,
-  `loader.ts:179`, and GAMECODE-09's test "a reload keeps the plugin a game runs on"). Held by:
-  `loader.test.ts`: after a load of three plugins no sandbox is open (counted through the opener of
-  PLUGINLOAD-04), a reload after one plugin's install leaves another's open sandbox the same object._
+  `loader.ts:179`, and GAMECODE-09's test "a reload keeps the plugin a game runs on"). A launch wrapper's too, which opens the
+  plugin of the game it found as the daemon does; when it can't, it reads an updated plugin again (GAMECODE-13)
+  or says so on the screens until it can. *Not built: a plugin by game keeps the engine its games' packs are
+  asked in (GAMECODE-09), since a page may ask for one; none of the released plugins is one yet.* Measured
+  (2027-01-01, the 14 released plugins, after a collection): 318 MB resident, where each plugin's engine kept was
+  635 MB and one shared engine 552 MB; with GameCube open 355 MB; a launch wrapper 316 MB, with PlayStation open 408 MB. Held by: `load-engines.test.ts`, which holds
+  each engine's memory only weakly: none is left after a load, and a reload makes one for the changed plugin
+  alone; `wrapper-opener.test.ts`, no engine until the game is found, an update read again, and the line said once.
 - _PLUGINLOAD-03 (not built) A description holds a game's pack as bytes (compressed JSON), not as
   objects, and the daemon decompresses it for a request (GAMECODE-14's "kept compressed", which this
   builds for plugins of one file too). A request for a pack of a described plugin never opens it. What
@@ -166,13 +171,15 @@ much". Only one game is played at a time.
   read, the disc search, the built-maps list and a map build's start, each asked 100 times, and the
   welcome and resyncs (PLUGINLOAD-22), and the readers' tests above, in which a program
   that only matched the facts opens nothing._
-- _PLUGINLOAD-06 (not built) What a page gets, by the kind of ask: (a) a fact, the list, a pack, the
+- **PLUGINLOAD-06** What a page gets, by the kind of ask: (a) a fact, the list, a pack, the
   catalogue: the answer at once from the description, no wait; (b) a game the manifest does not list:
   refused as today, opening nothing. Views (`describeState`, `statusStrip`, `timelines`) are computed
   only while a game is attached, from its state; **no views are kept after a game ends**: the saved state
   has co-op partners taken out (COOP-03) and the last live views may name them, and SHELL-23 shows none
-  of it anyway. Held by: a table over (a) and (b) with every plugin described: each answers at once
-  with the opener's count 0; and a game that ends: the views the daemon holds for it are none._
+  of it anyway. They come from the plugin where the opener has it open for that game; a view asked before it
+  is open is no fault and answers nothing, and a wrapped game's are sent when its plugin opens, without waiting
+  for its next state. Held by: `plugin-open-daemon.test.ts`, (a) and (b) with the opener's count 0, and a wrapped
+  game that sends one state; `open-views.test.ts`, none before the game is read, its own while it is, none after.
 - _PLUGINLOAD-07 (not built) An open is one at a time, on the daemon's thread (calls run there:
   `live-sandbox-core.ts` header). It happens before a game's memory is opened (PLUGINLOAD-04), so it
   stalls no poll of that game, and one in flight for a plugin is shared by whoever asks (measured 5 to
@@ -269,12 +276,12 @@ much". Only one game is played at a time.
   WebAssembly memory of its own, and a close drops every reference to it so the memory can be freed:
   the module, its runtime, the memory object and anything that points at them (the views cache, the
   plugin's source objects handed to readers). The opener (`engine-opener.ts`) makes the engine; the
-  loader's sources route their sessions to it (`LoadOptions.route`), so a session never runs in the
-  load's own sandbox, which still serves the packs and views until step 3. **The loader makes one for each
-  plugin too**, and lets go of it when the plugin is replaced or removed; the asset code is asked its games in
+  loader's sources and packs route their sessions and views to it (`LoadOptions.route`), so neither runs in the
+  load's own sandbox. **The loader makes one for each
+  plugin too**, and lets go of it once the plugin is described (PLUGINLOAD-02); the asset code is asked its games in
   another, which goes at once, since an engine never shrinks. Measured (2027-01-01, the 14 released plugins, all
-  loaded, after a collection): 552 MB resident with one shared engine, 637 MB with one each, and 774 MB had the asset
-  code stayed in the same one. A launch wrapper gives each update it takes an engine of its own.
+  kept loaded, after a collection): 552 MB resident with one shared engine, 637 MB with one each, and 774 MB had the asset
+  code stayed in the same one; let go, PLUGINLOAD-02's figure. A launch wrapper gives each update it takes an engine of its own.
   Held by: `load-engines.test.ts`, which holds each engine's memory only weakly;
   `by-game-load.test.ts`, a wrapper's second update waits for its engine; `engine-opener.test.ts`, two open sandboxes whose `getWasmMemory()` are different
   objects, and an open after a close a third; `loader.test.ts`, with a route a loaded source makes its
@@ -288,7 +295,7 @@ much". Only one game is played at a time.
   memory each; it reads the `.wasm` file once and keeps the bytes. **Not kept: a compiled
   `WebAssembly.Module`**, since the variant takes bytes and an engine made in 5 ms in the first
   measurement. With `maxBytes` the memory is made here, 256 pages to start and a `maximum` of its own:
-  `LIVE_ENGINE_MAX_BYTES`, 64 MB, **a proposal the maintainer chooses with PLUGINLOAD-17's figure**
+  `LIVE_ENGINE_MAX_BYTES`, 80 MB for now (PLUGINLOAD-35)
   (the runtime's heap is capped at 32 MB beside it); an asset job's engine is made with none. Held by:
   `engine-reopen.test.ts`, two calls give two memories, the file is read once, an engine with a
   maximum cannot grow past it and a guest filling its heap fails (`over-memory`) inside it.
@@ -301,8 +308,8 @@ much". Only one game is played at a time.
   whatever the check found, so none is held between installs; a collection is asked for then
   (PLUGINLOAD-13). Held by: `load-engines.test.ts`, a plugin that can run and one that throws.
 - **PLUGINLOAD-26** **The time limit of a load holds whatever the code does.** A plugin that hasn't ended
-  half a second past its 3 seconds as it is loaded, described, opened for a game or checked by the installer (10
-  seconds for its asset code) is stopped from outside its engine, and nothing runs in that engine again.
+  half a second past the longest a load may take (PLUGINLOAD-34) as it is loaded, described, opened for a game or checked
+  by the installer is stopped from outside its engine, and nothing runs in that engine again.
   - **Mabel starts**, now and at the next start: the plugin is refused with the reason a slow one has always
     had, which Settings shows, and every other plugin loads, before it and after.
   - **Asset code** is asked its games within its load's 10 seconds, not a build's 10 minutes.
@@ -326,6 +333,29 @@ much". Only one game is played at a time.
   2 MB (36 KB). The reason names the first thing wrong and is cut at 500 characters. Held by: `described-too-much.test.ts`.
 - **PLUGINLOAD-31** A plugin that ran out of stack keeps no engine once it is let go: its runtime can't be freed, and
   its memory goes with the engine. Held by: `load-engines.test.ts`. _(27 to 31: the lead, 2027-01-01)_
+- **PLUGINLOAD-33** **A plugin that couldn't be opened never replaces one that can.** The load and the installer's
+  check run a plugin's live code in an engine with the memory an opening gives it, so one too large is refused
+  there, with its memory as the reason, and an update's old version stays. Asset code is looked at in an engine of
+  its own. A plugin by game is held by each game's own share. Held by: `live-limit.test.ts`. _(the lead, 2027-01-01)_
+- **PLUGINLOAD-34** **A busy PC fails no good plugin.** The 3 seconds of a load (10 for asset code) are counted in the
+  work of Mabel's own thread, so what other programs take of the PC isn't in them; 15 seconds of the wall's clock
+  stand behind them. A poll keeps its time on the wall's clock: a game goes on beside it.
+  - Code the engine can interrupt is stopped after 3 seconds of work. Code it can't is stopped by the 15 seconds,
+    at 15.5, for only they can stop it: each such plugin adds that to a start, once, since the rest of it isn't run.
+  - **Mabel answers no page until every plugin is loaded** as it starts; while plugins are loaded again, it answers
+    between two of them.
+  - **The log names a plugin whose loading took over 3 seconds**, and how long it took, so a slow start can be explained.
+  - A browser can't tell a thread's work, and the demo counts the time that passes, as before.
+  - Held by: `load-watch.test.ts`, a load and a call of it that wait longer than they may work, and one that waits
+    past the end; `hanging-plugin.test.ts`. _(the lead, 2027-01-01)_
+- **PLUGINLOAD-35** **A plugin has 80 MB while its game is read, for now**, in place of 64. Decided (the maintainer,
+  2027-01-01): "sure raise the limit to 80mb for now." **It comes down again once PlayStation has a file for each game**
+  (#1249, #1428): with 21 games in one file it needs 64 MB to open; each of the other 13 released plugins needs 35 or less.
+  - `mabel-plugin validate` refuses a plugin that takes more than 85% of it to open (68 MB), or of the heap in it
+    (27 of 32 MB; 13 of 16 for a game's own file): reading the game takes memory too, and a plugin grows with each
+    game. It says how much the plugin needs, the limit, and that a file for each game is the way out. The app itself
+    takes such a plugin.
+  - Counted, not timed: the same on every machine. Held by: `load-room.test.ts`.
 
 ## Limits (7)
 

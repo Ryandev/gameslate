@@ -101,7 +101,7 @@ function builtReply(id: string, outputs: unknown, binaries: unknown): Reply | nu
  * the margin leaves room for a thread's first asset, which also loads QuickJS and the plugin.
  */
 const DEADLINE_MARGIN_MS = 30_000;
-export const BUILD_DEADLINE_MS = ASSET_LIMITS.loadMs + ASSET_LIMITS.callMs + DEADLINE_MARGIN_MS;
+export const BUILD_DEADLINE_MS = ASSET_LIMITS.loadWallMs + ASSET_LIMITS.callMs + DEADLINE_MARGIN_MS;
 
 /* `exited` settles with the exit code once the thread has really ended (it lets a test see a
  * stopped thread let go of its memory and CPU) */
