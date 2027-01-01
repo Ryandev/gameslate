@@ -1,9 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { compareVersions, PluginVersionSchema } from '@mabelguide/sdk';
+import {
+    compareVersions,
+    LinuxAskedSchema,
+    LinuxResultSchema,
+    PluginVersionSchema,
+    type LinuxResult,
+} from '@mabelguide/sdk';
 import { replaceFile } from '../config/replace-file.js';
-import { AskedSchema, LinuxResultSchema, RESULT_FILE, type LinuxResult } from './linux-result.js';
+import { RESULT_FILE } from './linux-result.js';
 
 /*
  * `~/.local/share/mabel/update/`: what the updater on Linux keeps between its runs, and where it works
@@ -21,7 +27,7 @@ const InterruptedSchema = HeldSchema;
 const AttemptSchema = z
     .object({
         format: z.literal(1),
-        asked: AskedSchema,
+        asked: LinuxAskedSchema,
         version: PluginVersionSchema,
         from: PluginVersionSchema,
     })

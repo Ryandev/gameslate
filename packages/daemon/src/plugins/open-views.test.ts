@@ -62,9 +62,8 @@ describe('PLUGINLOAD-06: the views of a pack', () => {
 
     it('PLUGINLOAD-06, PLUGINLOAD-12: come from the plugin opened in place of one a wrapped game held', async () => {
         const h = await started();
-        const opened = await h.opener.open('demo');
-        if (!opened.success) throw new Error('the plugin did not open');
-        const release = opened.value.hold();
+        const release = h.opener.holdForGame('demo', 'demo-game');
+        await h.opener.open('demo');
         h.clock.advance(10 * CLOSE_AFTER_MS);
         expect(h.facts()).toEqual(['three hearts']);
         release();

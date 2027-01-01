@@ -1,7 +1,6 @@
-import type { ActorFacts, GameState } from '@mabelguide/sdk';
+import { actorNamed, type ActorFacts, type GameState } from '@mabelguide/sdk';
 import type { ActorNotes } from '../notes/actorNotes.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
-import { actorMet } from './ActorFactsCard.js';
 import { actorNameView } from './actorNameView.js';
 
 /** How many enemies the line names before "+N more" (ITEMS-93). */
@@ -14,7 +13,7 @@ export type DroppedBy =
 /**
  * What an item's "Dropped by" line says (ITEMS-93, ITEMS-95): the enemies of the notes file whose
  * drops hold `itemId`, in the file's order, each name once, that the spoiler level lets be named
- * (the rule of the Ref list: met, or level 3); else the entry's own sentence; else nothing. A file
+ * (the rule of the Ref list: met or named, or level 3); else the entry's own sentence; else nothing. A file
  * that isn't built or can't be read is the sentence, never "nothing drops it".
  */
 export function droppedByLine(p: {
@@ -48,7 +47,7 @@ export function droppedByLine(p: {
 const dropsItem = (facts: ActorFacts, itemId: string) =>
     facts.drops?.some(d => d.itemId === itemId) === true;
 
-/* named at Everything; below it only an actor the game says was met (never an unknown record):
+/* named at Everything; below it only an actor that was met or that the story has opened (never an unknown record):
  * the Ref list's own rule (QUEST-10) asked, and made no looser by what it lets an unread one be */
 function mayName(
     scope: SpoilerScope,
@@ -57,5 +56,5 @@ function mayName(
     state: GameState | null,
 ): boolean {
     if (actorNameView({ scope, key, facts, state, namesSafe: false }) !== 'shown') return false;
-    return scope.level === 'all' || actorMet(facts, state) === 'met';
+    return scope.level === 'all' || actorNamed(facts, state) === 'met';
 }

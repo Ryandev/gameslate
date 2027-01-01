@@ -178,12 +178,12 @@ describe('the choice of plugins (PLUGINS-27)', () => {
         const run = await pc.run({}, [], STUB, ['--no-updates', '--plugins', 'beta-game']);
         expect(run.code, run.err).toBe(0);
         expect(fs.readFileSync(path.join(pc.state, 'seen'), 'utf8')).toBe('');
-        expect(run.out).toContain('set automatic updates to start off, for Mabel and its plugins');
+        expect(run.out).toContain('set automatic updates to off, for Mabel and its plugins');
         /* the option changes nothing else */
         expect(choiceOf(pc).ids).toEqual(['beta-game']);
     });
 
-    it('LINUXINSTALL-73: a later run, with the option or without, leaves the file and the saved settings as they are', async () => {
+    it('LINUXINSTALL-73: each run with --no-updates leaves a new file for Mabel to obey; one without it, and an update, leave it as it is', async () => {
         withRelease();
         const pc = newPc(server);
         expect((await pc.run()).code).toBe(0);
@@ -194,12 +194,25 @@ describe('the choice of plugins (PLUGINS-27)', () => {
         expect(fs.existsSync(startOff(pc))).toBe(true);
         /* Mabel reads it as it starts */
         expect(restarts(pc)).toBe(before + 1);
-        for (const args of [['--no-updates'], []]) {
-            const again = await pc.run({}, [], STUB, args);
-            expect(again.code, again.err).toBe(0);
-            expect(fs.existsSync(startOff(pc))).toBe(true);
-            expect(restarts(pc)).toBe(before + 1);
-        }
+        const OLD = new Date('2026-06-01T12:00:00Z');
+        fs.utimesSync(startOff(pc), OLD, OLD);
+        const madeAt = (): number => fs.lstatSync(startOff(pc)).mtimeMs;
+        const plain = await pc.run();
+        expect(plain.code, plain.err).toBe(0);
+        expect(restarts(pc)).toBe(before + 1);
+        expect(madeAt()).toBe(OLD.getTime());
+        /* a newer release over it, as the updater installs one */
+        server.publish(build('1.3.0'));
+        const newer = await pc.run();
+        expect(newer.code, newer.err).toBe(0);
+        expect(restarts(pc)).toBe(before + 2);
+        expect(madeAt()).toBe(OLD.getTime());
+
+        const again = await pc.run({}, [], STUB, ['--no-updates']);
+        expect(again.code, again.err).toBe(0);
+        expect(madeAt()).not.toBe(OLD.getTime());
+        expect(fs.readFileSync(startOff(pc), 'utf8')).toBe('');
+        expect(restarts(pc)).toBe(before + 3);
         expect(fs.readFileSync(settings, 'utf8')).toBe('{"checkForPluginUpdates": true}');
     });
 
@@ -960,11 +973,8 @@ describe('verify-release.mjs', () => {
             manifest: 'mabel-update-manifest-v1',
             linuxManifest: 'mabel-linux-manifest-v1',
         });
-        /* both copies hold the same kinds an installer reads: the installer never verifies the plugin
-         * list, so its copy leaves that one label out and the tools' copy has it */
-        const { pluginList, ...readByAnInstaller } = TOOL_KINDS;
-        expect(pluginList).toBe('mabel-plugin-list-v1');
-        expect(SIGNED_KINDS).toEqual(readByAnInstaller);
+        /* both copies hold the same kinds */
+        expect(SIGNED_KINDS).toEqual(TOOL_KINDS);
         const entry = Buffer.from('{}');
         const linuxSig = signFile('linuxManifest', entry, releaseKey);
         expect(() =>

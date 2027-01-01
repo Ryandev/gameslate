@@ -1,0 +1,195 @@
+name: Windows path
+
+# The next release before it is one, on a real Windows (docs/specs/windows.md, WINDOWS-30 to 33):
+# 2.6.0's source updated to today's code, what Setup does about updates, and Setup's own pages. By hand,
+# and when a change touches what it runs: never on every push, for it builds Mabel and a game's maps. It
+# publishes nothing and holds no secret; its signing keys are made in the run, trusted by its own test
+# builds alone, and never written down. The published release's path is windows-path-published.yml.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/windows-path.yml'
+      - 'tools/windows-path-*.mjs'
+      - 'deploy/windows/**'
+      - 'tools/package-windows-*.mjs'
+      - 'packages/daemon/src/updates/**'
+      - 'packages/daemon/src/install/**'
+      - 'packages/daemon/src/config/updates-start.ts'
+      - 'packages/daemon/src/cli/apply-update.ts'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-path-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # WINDOWS-30, 31: test builds numbered 999, their keys made in the script and kept in its memory
+  next:
+    name: 2.6.0 becomes today's code (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+
+      - name: Checkout mabel
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Enable Corepack & install dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Checkout 2.6.0, the release before
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: bfc432d93565c46e6658fb786ccb54f59adbed70 # v2.6.0
+          path: mabel-before
+          persist-credentials: false
+
+      - name: Install 2.6.0's dependencies
+        working-directory: mabel-before
+        run: yarn install --immutable
+
+      - name: Update to today, follow with plugins, stay off, put a broken one back
+        run: node tools/windows-path-next.mjs "$RUNNER_TEMP/windows-path" mabel-before
+
+      # a failed run says why in Mabel's own log; the machine is thrown away with the rest
+      - name: Show Mabel's log
+        if: always()
+        run: |
+          for log in Mabel.previous.log Mabel.log; do
+            echo "== $log"
+            cat "$LOCALAPPDATA/Programs/Mabel/$log" 2>/dev/null || echo 'not there'
+          done
+
+      - name: Keep the pictures of the page
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-path-next-${{ matrix.os }}
+          path: ${{ runner.temp }}/windows-path/*.png
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # WINDOWS-32: the same kind of test build, installed plainly, twice, and with the box unticked
+  choices:
+    name: What Setup does about updates (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+
+      - name: Checkout mabel
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Enable Corepack & install dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Install, install again, and install unticked
+        run: node tools/windows-path-choices.mjs "$RUNNER_TEMP/windows-path"
+
+      # a failed run says why in Mabel's own log; the machine is thrown away with the rest
+      - name: Show Mabel's log
+        if: always()
+        run: |
+          for log in Mabel.previous.log Mabel.log; do
+            echo "== $log"
+            cat "$LOCALAPPDATA/Programs/Mabel/$log" 2>/dev/null || echo 'not there'
+          done
+
+      - name: Keep the pictures of the page
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-path-choices-${{ matrix.os }}
+          path: ${{ runner.temp }}/windows-path/*.png
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # WINDOWS-33: the same kind of test build; its Setup is pressed page by page by a new account that is
+  # no administrator, made on the machine and thrown away with it
+  pages:
+    name: Setup's pages as an ordinary account (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+
+      - name: Checkout mabel
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Enable Corepack & install dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      - name: Press Setup's pages, by mouse and as a screen reader does
+        run: node tools/windows-path-pages.mjs "$RUNNER_TEMP/windows-path"
+
+      # a failed run says why in Mabel's own log; the machine is thrown away with the rest
+      - name: Show Mabel's log
+        if: always()
+        run: |
+          for log in Mabel.previous.log Mabel.log; do
+            echo "== $log"
+            cat "$USERPROFILE/../mabelplayer/AppData/Local/Programs/Mabel/$log" 2>/dev/null || echo 'not there'
+          done
+
+      - name: Keep the pictures of the page
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-path-pages-${{ matrix.os }}
+          path: ${{ runner.temp }}/windows-path/*.png
+          if-no-files-found: ignore
+          retention-days: 14

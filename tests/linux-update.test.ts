@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { LinuxUpdater, type GameAnswer } from '../packages/daemon/src/updates/linux-updater.js';
-import { LinuxResultSchema } from '../packages/daemon/src/updates/linux-result.js';
+import { LinuxResultSchema } from '@mabelguide/sdk';
 import { publicKeyText } from '../tools/update-signing.mjs';
 import {
     build,
@@ -60,6 +60,7 @@ async function installed() {
             fetch,
             fetchLarge: fetch,
             askGame: () => Promise.resolve(game),
+            isSwitchOn: () => true,
             run: async (program, args) => {
                 const line = [program, ...args].map(word => `'${word}'`).join(' ');
                 const ended = await pc.run(
@@ -110,7 +111,7 @@ it('LINUXINSTALL-57, 63: a release that doesn’t answer is put back, and the sw
     expect(await ask(broken, 'update-now'), said.text).toEqual({
         kind: 'put-back',
         version: '1.3.0',
-        why: 'failed',
+        why: 'no-answer',
     });
     expect(read(dataDir, 'mabel.mjs').toString()).toContain('fake daemon 1.2.3');
     expect(fs.existsSync(path.join(pc.state, 'active'))).toBe(true);

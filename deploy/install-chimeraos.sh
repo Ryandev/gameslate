@@ -9,10 +9,10 @@ if [ -z "${1:-}" ] && [ -z "${MABEL_PC:-}" ] && [ -f "$ROOT_DIR/.env.local" ]; t
   MABEL_PC="$(sed -n 's/^MABEL_PC=//p' "$ROOT_DIR/.env.local")"
 fi
 HOST="${1:-${MABEL_PC:?pass the gaming PC as user@host, or set MABEL_PC (see .env.local.example)}}"
-NODE_VER="v22.14.0"
-# node-v22.14.0-linux-x64.tar.xz's line in nodejs.org's SHASUMS256.txt (its signature checked
-# against nodejs/release-keys); change it with NODE_VER (security audit 2026-12-12, L8)
-NODE_SHA256="69b09dba5c8dcb05c4e4273a4340db1005abeafe3927efda2bc5b249e80437ec"
+
+# Node goes first: a bundle that needs a newer one is never copied beside the old
+echo "==> Checking the Node runtime on $HOST..."
+"$ROOT_DIR/deploy/put-node-on-pc.sh" "$HOST"
 
 echo "==> Syncing Mabel bundle and web SPA to $HOST..."
 # the unit's sandbox needs the folders it may write to exist before it starts (226/NAMESPACE)
@@ -31,26 +31,11 @@ scp "$ROOT_DIR/deploy/mabel" "$HOST:~/.local/bin/mabel"
 # the entry in Steam (STEAMENTRY-01), and the command of the one it replaced (PAIRING-19)
 scp "$ROOT_DIR/deploy/gs-steam-entry" "$ROOT_DIR/deploy/gs-steam-entry.mjs" "$ROOT_DIR/deploy/gs-reset-pairing" "$HOST:~/.local/bin/"
 
-echo "==> Configuring Node runtime, Mabel CLI, Steam wrappers (PD + SoH + 2S2H + TS2), and systemd service on $HOST..."
-ssh "$HOST" "NODE_VER='$NODE_VER' NODE_SHA256='$NODE_SHA256' bash -s" <<'REMOTE'
+echo "==> Configuring Mabel CLI, Steam wrappers (PD + SoH + 2S2H + TS2), and systemd service on $HOST..."
+ssh "$HOST" bash -s <<'REMOTE'
 set -euo pipefail
 
 rm -rf /tmp/inspect_soh /tmp/inspect_2ship
-
-if [ ! -x "$HOME/.local/share/mabel/node/bin/node" ]; then
-  cd /tmp
-  curl -fsSLO "https://nodejs.org/dist/${NODE_VER}/node-${NODE_VER}-linux-x64.tar.xz"
-  # a mismatch stops the install (set -e) before anything is unpacked
-  echo "${NODE_SHA256}  node-${NODE_VER}-linux-x64.tar.xz" | sha256sum -c - || {
-    rm -f "node-${NODE_VER}-linux-x64.tar.xz"
-    echo "node-${NODE_VER}-linux-x64.tar.xz doesn't match its pinned sha256" >&2
-    exit 1
-  }
-  rm -rf "$HOME/.local/share/mabel/node"
-  mkdir -p "$HOME/.local/share/mabel/node"
-  tar -xJf "node-${NODE_VER}-linux-x64.tar.xz" --strip-components=1 -C "$HOME/.local/share/mabel/node"
-  rm -f "node-${NODE_VER}-linux-x64.tar.xz"
-fi
 
 chmod +x "$HOME/.local/bin/mabel"
 chmod +x "$HOME/.local/bin/gs-steam-entry" "$HOME/.local/bin/gs-reset-pairing"
@@ -122,9 +107,9 @@ systemctl --user restart mabel.service
 sleep 1
 systemctl --user status mabel.service --no-pager | head -n 15
 # `mabel status` asks the running copy (PAIRING-20): a first start makes its certificates
-# and loads its plugins before it answers, so it is asked for up to a minute
+# and loads its plugins before it answers, so it is asked 180 times, a second apart
 answered=0
-for _ in $(seq 1 60); do
+for _ in $(seq 1 180); do
   if "$HOME/.local/bin/mabel" status > /tmp/mabel-status.$$ 2>&1; then answered=1; break; fi
   sleep 1
 done

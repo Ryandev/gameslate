@@ -19,12 +19,6 @@ export class PluginLimits {
     private reads = PluginLimits.newReadBudget();
     private off: SwitchOff | null = null;
 
-    constructor(
-        /** the most memory one WebAssembly module of the plugin may have: still each module's own,
-         * not yet a sum over the plugin's sandboxes (GAMECODE-20 is only partly built) */
-        readonly wasmMemoryBytes: number = SANDBOX_LIMITS.wasmMemoryBytes,
-    ) {}
-
     get readBudget(): ReadBudget {
         return this.reads;
     }

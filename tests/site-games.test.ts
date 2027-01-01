@@ -151,6 +151,15 @@ describe("the front page's games", () => {
             expect(g.stars).toMatch(/^(0|[1-5]|[0-4]\.5) out of 5 stars$/);
     });
 
+    it('SITE-10: the stars drawn are the stars said, none of them for a game with none', () => {
+        const css = fs.readFileSync(path.join(ROOT, 'tools/site/browser/site.css'), 'utf8');
+        const widthOf = (halves: number) =>
+            new RegExp(`^\\.s${halves * 5} \\{\\s*width: (\\d+)%?;`, 'm').exec(css)?.[1];
+        /* five stars have no rule of their own: the whole row */
+        for (let halves = 0; halves < 10; halves++)
+            expect(widthOf(halves), `${halves / 2} stars`).toBe(String(halves * 10));
+    });
+
     it('SITE-10: a game bought on Steam is a PC game, with its own shop page to get it from', () => {
         for (const [gameId, app] of [
             ['hollow-knight', '367520'],

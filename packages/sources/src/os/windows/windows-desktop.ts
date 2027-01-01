@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { guard } from '@mabelguide/sdk';
 import type { OsDesktop, UninstallRecord } from '../os.js';
+import { recordVersionInAppsList, type RunReg } from './windows-apps-list.js';
 import { installIn, readUninstallRecords } from './windows-install.js';
 
 /** Windows' own explorer.exe, by its full path: a bare name would be looked for in the app's
@@ -35,11 +36,13 @@ function ranElevated(program: string): boolean {
     }
 }
 
-/** Windows' desktop, reading Inno's records with `recordsIn` and asking whether it is elevated
- * with `probe` (a test's, or the real folder read and fltmc.exe). */
+/** Windows' desktop, reading Inno's records with `recordsIn`, asking whether it is elevated
+ * with `probe` and starting reg.exe with `run` (a test's, or the real folder read, fltmc.exe
+ * and reg.exe). */
 export function windowsDesktopReading(
     recordsIn: (folder: string) => UninstallRecord[],
     probe: (program: string) => boolean = ranElevated,
+    run?: RunReg,
 ): OsDesktop {
     return {
         platformName: 'win32',
@@ -55,6 +58,8 @@ export function windowsDesktopReading(
                 ? { install: { kind: 'unsupported' }, uninstaller: null }
                 : installIn(folder, recordsIn);
         },
+        recordInstalledVersion: ({ installFolder, version, env }) =>
+            recordVersionInAppsList({ installFolder, version, env, recordsIn, run }),
         pathSeparator: '\\',
         /* the session is the player's own: only an SSH session (OpenSSH on Windows sets these)
          * has none to show a page on */

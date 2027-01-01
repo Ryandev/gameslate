@@ -1,12 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { compareVersions, PluginVersionSchema } from '@mabelguide/sdk';
+import {
+    compareVersions,
+    PluginVersionSchema,
+    type LinuxAsked,
+    type LinuxOutcome,
+} from '@mabelguide/sdk';
 import type { FetchFn } from '../install/fetch-plugin.js';
 import { isDiskError } from './disk-error.js';
 import type { LinuxEntry } from './linux-entry.js';
 import { fetchRelease, newestRelease, type ReadyRelease } from './linux-release.js';
 import { takeRequest } from './linux-requests.js';
-import type { Asked, LinuxOutcome } from './linux-result.js';
 import { LinuxUpdateFolder, UpdateRecordUnreadable, type Attempt } from './linux-update-folder.js';
 import { UpdateUnreachable } from './release-fetch.js';
 import { UpdateRefused, type SeenStatement } from './signed-files.js';
@@ -26,6 +30,8 @@ const INSTALLER_ENDS = {
     half: 12,
     busy: 13,
     silent: 14,
+    putBackCrashed: 15,
+    putBackNoAnswer: 16,
 } as const;
 
 /** What the running Mabel says of games: null when it didn't answer. */
@@ -45,6 +51,8 @@ export interface LinuxUpdaterOptions {
     /** the same, with the time a large download needs */
     fetchLarge: FetchFn;
     askGame: () => Promise<GameAnswer>;
+    /** the Updates switch as saved now; throws when it can't be read */
+    isSwitchOn: () => boolean;
     /** runs a program to its end, its words in the journal: its exit code, null when it was killed */
     run: (program: string, args: readonly string[]) => Promise<number | null>;
 }
@@ -77,7 +85,7 @@ export class LinuxUpdater {
         this.folder.emptyWork();
         const stillHalf = this.closeInterrupted();
         this.folder.clearWork();
-        let asked: Asked | null;
+        let asked: LinuxAsked | null;
         try {
             asked = takeRequest(this.opts.requestDir);
         } catch (e) {
@@ -116,7 +124,11 @@ export class LinuxUpdater {
         return fs.existsSync(path.join(this.opts.dataDir, '.swap/mark'));
     }
 
-    private say(asked: Asked, outcome: LinuxOutcome, installed = this.installedVersion()): void {
+    private say(
+        asked: LinuxAsked,
+        outcome: LinuxOutcome,
+        installed = this.installedVersion(),
+    ): void {
         console.error(`[updates] ${JSON.stringify(outcome)}`);
         this.folder.say({
             format: 1,
@@ -165,7 +177,7 @@ export class LinuxUpdater {
     }
 
     /* an update that went in with its mark left behind (a disk that failed) is put back at the next login */
-    private sayIfPutBack(asked: Asked, { version }: { version: string }): void {
+    private sayIfPutBack(asked: LinuxAsked, { version }: { version: string }): void {
         const installed = this.installedVersion();
         if (installed === null || compareVersions(installed, version) >= 0) return;
         this.say(asked, { kind: 'put-back', version, why: 'interrupted' });
@@ -202,7 +214,7 @@ export class LinuxUpdater {
         return { kind: 'put-back', version, why };
     }
 
-    private async update(asked: Asked): Promise<LinuxOutcome> {
+    private async update(asked: LinuxAsked): Promise<LinuxOutcome> {
         const installed = this.installedVersion();
         if (installed === null) return { kind: 'off', reason: 'not-a-release' };
         const { rootKey } = this.opts;
@@ -224,10 +236,22 @@ export class LinuxUpdater {
         if (asked === 'idle') {
             /* the last thing before the swap: a download can take longer than starting a game */
             const game = await this.opts.askGame();
+            if (!this.switchIsStillOn()) return { kind: 'switched-off', version };
             if (game === null) return wentWrong('no-answer');
             if (game.reading) return { kind: 'game-running', version };
         }
         return this.install(ready, { asked, version, from: installed });
+    }
+
+    /* Mabel's word is only ever taken to stop: on installs nothing that wasn't asked for and checked */
+    private switchIsStillOn(): boolean {
+        try {
+            return this.opts.isSwitchOn();
+        } catch (e) {
+            /* Recovered: a switch that can't be read stops the update, as off does */
+            console.error("[updates] the Updates switch can't be read:", e);
+            return false;
+        }
     }
 
     private download(entry: LinuxEntry, work: string): Promise<ReadyRelease> {
@@ -259,8 +283,11 @@ export class LinuxUpdater {
             case INSTALLER_ENDS.unchanged:
                 return wentWrong('internal');
             case INSTALLER_ENDS.putBack:
-                this.hold(version);
-                return { kind: 'put-back', version, why: 'failed' };
+                return this.putBack(version, 'failed');
+            case INSTALLER_ENDS.putBackCrashed:
+                return this.putBack(version, 'crashed');
+            case INSTALLER_ENDS.putBackNoAnswer:
+                return this.putBack(version, 'no-answer');
             case INSTALLER_ENDS.half:
                 this.hold(version);
                 return { kind: 'half-installed', version };
@@ -272,6 +299,11 @@ export class LinuxUpdater {
             default:
                 return this.afterUnknownEnd(attempt);
         }
+    }
+
+    private putBack(version: string, why: 'failed' | 'crashed' | 'no-answer'): LinuxOutcome {
+        this.hold(version);
+        return { kind: 'put-back', version, why };
     }
 
     /* the old install is back whole and doesn't answer: the switch doesn't try `version` again */

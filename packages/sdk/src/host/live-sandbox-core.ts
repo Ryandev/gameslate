@@ -34,13 +34,14 @@ import {
     type CallBudget,
     type HostFunction,
 } from './quickjs-guest-core.js';
+import { NO_MODULES } from './no-modules.js';
+import { engineStopped } from './load-watch.js';
 import { PluginLimits, READ_WINDOW_MS } from './plugin-limits.js';
 import { failedLoadOff } from './restart-budget.js';
 import { SANDBOX_LIMITS } from './sandbox-limits.js';
 import { memoryCapabilities } from './sandbox-memory.js';
 import { parseOutput, problemOf, type ProblemContext, type OnProblem } from './sandbox-problems.js';
 import { viewsFrom } from './views-output.js';
-import type { WasmFile } from './wasm-core.js';
 import { guard } from '../guard.js';
 
 /*
@@ -72,7 +73,6 @@ export class PluginSandbox {
     private readonly now: () => number;
     /* given to each guest only when this sandbox was given one: on real time a load is watched */
     private readonly ownClock: { now?: () => number };
-    private readonly wasm: readonly WasmFile[];
     private readonly memories = new Map<number, GameMemory>();
     private readonly sessionGames = new Map<
         number,
@@ -85,10 +85,12 @@ export class PluginSandbox {
         }
     >();
     private readonly onProblem: OnProblem;
+    private readonly onRestartStopped: () => void;
     private readonly callMs: number;
     private readonly game: string | undefined;
     private readonly memoryBytes: number;
     private nextHandle = 1;
+    private readonly madeAt: number;
     /* each state's views, so a pack's three view accessors cost one call */
     /* a names object is serialized once: the daemon hands the same object until the manifest
      * changes, and the views call runs on every poll */
@@ -102,7 +104,6 @@ export class PluginSandbox {
         opts: {
             log: (line: string) => void;
             now?: () => number;
-            wasm?: readonly WasmFile[];
             /** each failure of the plugin's code, as a problem record (docs/specs/reports.md),
              * and what the plugin's own error said when it threw, for the PC's page alone
              * (REPORTS-26): never put in the record; and the call it failed in, since a failed
@@ -117,6 +118,8 @@ export class PluginSandbox {
             /** the one game of a plugin by game this sandbox serves: its manifest id is on every
              * record of a fault that no session or pack named (GAMECODE-21) */
             game?: string;
+            /** its engine was stopped as it restarted, which is no call's failure and so in no record */
+            onRestartStopped?: () => void;
             /** the most memory its runtime may have: a plugin's open games get 16 MB each
              * (GAMECODE-19) */
             memoryBytes?: number;
@@ -124,13 +127,14 @@ export class PluginSandbox {
     ) {
         this.log = opts.log;
         this.onProblem = opts.onProblem ?? (() => undefined);
+        this.onRestartStopped = opts.onRestartStopped ?? (() => undefined);
         this.now = opts.now ?? monotonicMs;
         this.ownClock = opts.now ? { now: opts.now } : {};
         this.limits = opts.limits ?? new PluginLimits();
-        this.wasm = opts.wasm ?? [];
         this.callMs = opts.callMs ?? SANDBOX_LIMITS.callMs;
         this.game = opts.game;
         this.memoryBytes = opts.memoryBytes ?? SANDBOX_LIMITS.memoryBytes;
+        this.madeAt = this.now();
         this.guest = this.newGuest();
     }
 
@@ -142,14 +146,9 @@ export class PluginSandbox {
             file: 'live.js',
             limits: { ...SANDBOX_LIMITS, memoryBytes: this.memoryBytes },
             apiGlobal: '__gs',
-            host: { __gsHost: this.memoryCapabilities() },
-            wasm: {
-                modules: this.wasm,
-                functions: () => ({}),
-                maxMemoryBytes: this.limits.wasmMemoryBytes,
-                maxReadBytes: SANDBOX_LIMITS.maxReadBytes,
-            },
+            host: { __gsHost: this.memoryCapabilities(), __gsWasm: NO_MODULES },
             log,
+            watchCalls: true,
             ...this.ownClock,
         });
     }
@@ -157,6 +156,8 @@ export class PluginSandbox {
     /* A fresh runtime for a plugin that broke a limit, when one is allowed. Its old sessions die
      * with the old runtime (they already failed every call). */
     private restartIfSwitchedOff(): void {
+        /* nothing runs in a stopped engine: whoever opened this sandbox opens another (PLUGINLOAD-32) */
+        if (engineStopped(this.quickJs)) return;
         const off = this.limits.switchedOffFor;
         const now = this.now();
         if (off === null) {
@@ -168,7 +169,9 @@ export class PluginSandbox {
         if (this.limits.restarts.waitMs(off, now) > 0) return;
         /* spent before the load, which may itself run over on a busy PC */
         this.limits.restarts.spend(off, now);
-        if (!this.replaceGuest(now)) return;
+        /* opened since the breach: its runtime is the fresh one */
+        const isFresh = this.madeAt > off.at && !this.guest.switchedOff;
+        if (!isFresh && !this.replaceGuest(now)) return;
         this.limits.clearSwitchOff();
         this.limits.renewReads();
         this.log(`[plugins] ${this.name}: restarted after breaking a sandbox limit`);
@@ -184,6 +187,7 @@ export class PluginSandbox {
             /* Recovered: logged; the plugin stays switched off, now for what broke the load. */
             this.limits.switchOff(failedLoadOff(e, startedAt, this.now()), true);
             this.log(`[plugins] ${this.name}: restart failed: ${logLine(errorText(e))}`);
+            if (engineStopped(this.quickJs)) this.onRestartStopped();
             return false;
         }
         this.guest.dispose();

@@ -13,6 +13,7 @@ import {
     type TestKey,
     type TesterRelease,
 } from '../testing/tester-release.js';
+import { KeptNotes } from './kept-notes.js';
 import { sha256Hex } from './signed-files.js';
 import { FIRST_STATE, writeUpdateState } from './update-state.js';
 import { CHECK_EVERY_MS, FIRST_CHECK_AFTER_MS, RETRY_FAILED_AFTER_MS, Updater } from './updater.js';
@@ -47,10 +48,14 @@ function setup(
     const zipFetches: string[] = [];
     /* runs as the zip's download starts */
     const onZip = { run: () => {} };
-    const make = (floor: { serial: number; sha256: string } | null = opts.floor ?? null) =>
+    const make = (
+        floor: { serial: number; sha256: string } | null = opts.floor ?? null,
+        installed = opts.installed ?? '2.3.0',
+    ) =>
         new Updater({
             updateDir,
-            installed: opts.installed ?? '2.3.0',
+            installed,
+            notes: new KeptNotes(appDir),
             rootKey: opts.rootKey === 'none' ? null : root.publicKey,
             floor,
             fetch: net.fetch,
@@ -252,6 +257,21 @@ describe('Updater: the switch and when it checks', () => {
         s.clock.now += 1;
         await updater.tick();
         expect(updater.view().status).toMatchObject({ kind: 'ready', version: '2.4.0' });
+    });
+
+    it('UPDATES-09: after the clock is set back, the next tick checks, not the day the record names', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        await checkAfterStart(s, updater);
+        s.clock.now += CHECK_EVERY_MS;
+        await updater.tick();
+        s.net.requests.length = 0;
+        await updater.tick();
+        expect(s.net.requests).toEqual([]);
+        s.clock.now -= 60 * 60 * 1000;
+        await updater.tick();
+        expect(s.net.requests).toContain(MANIFEST);
     });
 
     it('UPDATES-09: two checks at once fetch once', async () => {
@@ -989,13 +1009,40 @@ describe('Updater: going back, and checks that overlap', () => {
     });
 });
 
+describe('Updater: what is new in the version that runs', () => {
+    it('UPDATES-39: the update it installed has its notes after the restart, in a file of their own', async () => {
+        const s = setup();
+        s.publish(testerRelease('2.4.0'));
+        const before = s.make();
+        await before.checkNow();
+        expect(before.view()).not.toHaveProperty('installedNotes');
+        expect(s.make(null, '2.4.0').view().installedNotes).toBe('What changed in 2.4.0.');
+        const state = fs.readFileSync(path.join(s.updateDir, 'state.json'), 'utf8');
+        expect(Object.keys(JSON.parse(state) as object).sort()).toEqual(
+            Object.keys(FIRST_STATE).sort(),
+        );
+    });
+
+    it('UPDATES-39: an install by Setup.exe has them once it has looked, and an older release leaves them', async () => {
+        const s = setup();
+        s.publish(testerRelease('2.3.0'));
+        const updater = s.make();
+        expect(updater.view()).not.toHaveProperty('installedNotes');
+        await updater.checkNow();
+        expect(updater.view().installedNotes).toBe('What changed in 2.3.0.');
+        s.publish(testerRelease('2.2.0'));
+        await updater.checkNow();
+        expect(s.make().view().installedNotes).toBe('What changed in 2.3.0.');
+    });
+});
+
 describe('Updater: its saved state', () => {
     it('UPDATES-20: a state file that can’t be read refuses everything and says so; none is the first start', async () => {
         const s = setup();
         expect(s.make().view().on).toBe(true);
         fs.writeFileSync(path.join(s.updateDir, 'state.json'), '{"format":1,');
         const updater = s.make();
-        expect(updater.view().status).toEqual({ kind: 'state-unreadable' });
+        expect(updater.view()).toMatchObject({ on: false, status: { kind: 'state-unreadable' } });
         expect(() => updater.setOn(true)).toThrow(/can't be read/);
         await expect(updater.checkNow()).rejects.toThrow(/can't be read/);
         expect(fs.readFileSync(path.join(s.updateDir, 'state.json'), 'utf8')).toBe('{"format":1,');

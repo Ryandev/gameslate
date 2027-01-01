@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import createDebug from 'debug';
 import {
+    compareVersions,
     FILE_GRANT_KEY_PREFIX,
     fileGrantPermissions,
     fileLineKey,
@@ -15,7 +16,9 @@ import {
     type PluginPermission,
     type PluginPreview,
 } from '@mabelguide/sdk';
+import { readPluginManifest } from '@mabelguide/sdk/host';
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
+import { keptBuilds } from './kept-builds.js';
 import { currentWants } from './pending-wants.js';
 import {
     downloadBundle,
@@ -207,12 +210,6 @@ export class PluginInstaller {
                 m => this.fileWantsOf(m, manifest),
             ),
         };
-    }
-
-    /** A plugin of the core's index is installed: what lets the signed list be asked for
-     * (PLUGINS-21). A plugin added by address doesn't count. */
-    indexInstalled(): boolean {
-        return !this.damaged && Object.values(this.state.plugins).some(p => p.kind === 'index');
     }
 
     /** The index's plugins with no loaded copy and no install record (SETTINGS-89). */
@@ -434,7 +431,7 @@ export class PluginInstaller {
                     withdrawnBy: known.knownEntry(id, this.index),
                     installed: this.installedManifest(id),
                 });
-                this.save(id, result.entry);
+                this.save(id, this.withOwnPin(id, result.entry, index));
                 /* a check that read the manifest is the first look; one that failed leaves it for the next */
                 if (firstLook && result.failure === null)
                     clearInstalledByPlayer(this.opts.root, id);
@@ -499,6 +496,25 @@ export class PluginInstaller {
         return entry.kind === 'index' && (this.opts.heldWithMabel?.(id) ?? false);
     }
 
+    /* this Mabel's own pin, when it is newer than what is installed, is the update at once, and
+     * whatever the link names waits its day from the next check (PLUGINS-111). A pin that can't
+     * install by itself (it asks for something new, or its zip is recorded as failed) takes the
+     * place only while the link names nothing newer: else it would shut the link's newer version
+     * out for as long as this Mabel runs. The card's own offer of the pin stays. */
+    private withOwnPin(id: string, entry: InstalledPlugin, pin: known.KnownEntry | undefined) {
+        if (!pin || !known.pinIsNewer(pin, entry.version)) return entry;
+        const pinned = pinnedEntry(
+            { fileGrants: this.opts.fileGrants },
+            entry,
+            pin,
+            this.installedManifest(id),
+        );
+        const linkVersion = entry.pending?.manifest.version;
+        const linkIsNewer =
+            linkVersion !== undefined && compareVersions(linkVersion, pin.version) > 0;
+        return linkIsNewer && !this.installsItself(pinned) ? entry : pinned;
+    }
+
     /* a held plugin's waiting update is this Mabel's pin when it is newer: no request */
     private holdPins(): void {
         for (const [id, entry] of Object.entries(this.state.plugins)) {
@@ -515,26 +531,44 @@ export class PluginInstaller {
     }
 
     private async applyWaiting(): Promise<void> {
+        /* the one Updates switch off means nothing installs by itself, whatever has waited out its
+         * day (PLUGINS-100); "Update now" and "Allow and update" don't pass here. Read before each
+         * plugin, and again just before its swap (PLUGINS-110): a switch turned off while an earlier
+         * plugin downloaded holds the rest */
+        if (!this.updatesAllowed()) return;
         this.holdPins();
         for (const [id, entry] of Object.entries(this.state.plugins)) {
+            if (!this.updatesAllowed()) return;
             /* only a check that named the same zip a day on (or the player's own first look) lets it go */
             if (!entry.pending?.waitedOut || !this.installsItself(entry)) continue;
             if (this.retryAfterCheck.has(id)) continue;
             if (this.opts.isRunning(this.gamesOf(id, entry))) continue;
-            await this.applyPending(id, 'by-itself').catch((e: unknown) => {
-                /* a failure waits for the next hourly check, whatever it was: a zip of up to 64 MB
-                 * isn't fetched every minute (PLUGINS-37). A version that failed its checks or
-                 * its load is said at the plugin (`activate`); any other failure (a dropped
-                 * connection, a full disk) records no zip, so that check tries it again
-                 * (PLUGINS-09). Shown in the cog */
-                this.retryAfterCheck.add(id);
-                if (e instanceof RejectedVersion) return;
-                this.save(id, {
-                    ...this.entry(id),
-                    checkError: `the update failed: ${errorText(e)}`,
-                });
-            });
+            await this.applyPending(id, 'by-itself', undefined, () => this.updatesAllowed()).catch(
+                (e: unknown) => {
+                    /* a failure waits for the next hourly check, whatever it was: a zip of up to 64 MB
+                     * isn't fetched every minute (PLUGINS-37). A version that failed its checks or
+                     * its load is said at the plugin (`activate`); any other failure (a dropped
+                     * connection, a full disk) records no zip, so that check tries it again
+                     * (PLUGINS-09). Shown in the cog */
+                    this.retryAfterCheck.add(id);
+                    if (e instanceof RejectedVersion) return;
+                    this.save(id, {
+                        ...this.entry(id),
+                        checkError: `the update failed: ${errorText(e)}`,
+                    });
+                },
+            );
         }
+    }
+
+    /* the manifest of the copy installed under `id`, even one the loader leaves out (a version the
+     * index took back, PLUGINS-99), else the loaded one */
+    private manifestInUse(id: string): PluginManifest | undefined {
+        if (this.find(id)) {
+            const read = readPluginManifest(path.join(this.pluginsDir, id));
+            if ('manifest' in read) return read.manifest;
+        }
+        return this.installedManifest(id);
     }
 
     /* the manifest of the version in use, the one whose file lines an update never asks again */
@@ -597,10 +631,17 @@ export class PluginInstaller {
         return lines.length === listed.size ? lines : null;
     }
 
+    private updatesAllowed(): boolean {
+        return this.opts.updatesOn?.() !== false;
+    }
+
+    /* `stillAllowed` is asked just before the swap, after the zip is fetched: false leaves the
+     * update waiting (PLUGINS-110) */
     private async applyPending(
         id: string,
         how: HowInstalled,
         fileKeys?: readonly string[],
+        stillAllowed: () => boolean = () => true,
     ): Promise<void> {
         const entry = this.entry(id);
         const pending = entry.pending;
@@ -635,6 +676,7 @@ export class PluginInstaller {
             onIndex ? githubHost : undefined,
         );
         const source = onIndex ? { ...entry, url: pending.bundle.url } : entry;
+        if (!stillAllowed()) return;
         await this.activate(zip, pending.manifest, source, { how, lines });
     }
 
@@ -680,6 +722,13 @@ export class PluginInstaller {
          * yes fails to save after the swap below: its builds then wait for a Review (FILES-22) */
         if (how === 'added' || how === 'first-start') this.opts.fileGrants.forget(manifest.id);
         const { id, version } = manifest;
+        /* another version of a plugin in use: an Allow holds no kind, so only those for builds both
+         * versions list as the same kind are kept, none while the version in use can't be read, and
+         * the same is asked again once the new one has loaded, for an Allow pressed meanwhile
+         * (SETTINGS-906). A plugin not installed yet has none to keep or forget here (SETTINGS-125) */
+        const inUse = this.find(id) !== undefined || this.installedManifest(id) !== undefined;
+        const kept = keptBuilds(this.manifestInUse(id), manifest);
+        if (inUse) this.opts.keepBuildAllows?.(id, kept);
         const staged = unpackToStaging(this.opts.root, files, id);
         const installed: InstalledPlugin = {
             ...source,
@@ -712,6 +761,7 @@ export class PluginInstaller {
         } finally {
             staged.cleanup();
         }
+        if (inUse) this.opts.keepBuildAllows?.(id, kept);
         this.retryAfterCheck.delete(id);
         /* the player confirmed this zip, its file lines shown (FILES-10); one installing itself
          * asked for nothing new */

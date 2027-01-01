@@ -131,7 +131,7 @@ beforeAll(async () => {
 }, 60_000);
 
 /** A copy of the built plugin with `change` applied, and the core's verdict on it. It loads in
- * the sandbox with room: its 3 s load budget ran out in a loaded full check (2026-12-16,
+ * the sandbox with room: its load budget, 3 s then, ran out in a loaded full check (2026-12-16,
  * "loading: interrupted"). */
 function inspectChanged(change: (dir: string) => void): string | null {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-wasm-changed-'));
@@ -217,6 +217,34 @@ describe('a plugin with WebAssembly', { timeout: 30_000 }, () => {
             fs.writeFileSync(manifestFile, JSON.stringify(manifest));
         });
         expect(problem).toMatch(/^palette\.wasm: it imports gameslate\.input_read/);
+    });
+
+    it('PLUGINLOAD-36: validate says it of live code that names a module, and not of asset code that does', async () => {
+        const validated = (dir: string) => validatePlugin(dir, { log: () => {}, now: roomyClock });
+        expect((await validated(built)).problems).toEqual([]);
+        const withLive = (text: string) => {
+            let changed = '';
+            inspectChanged(dir => {
+                changed = dir;
+                const live = path.join(dir, 'live.js');
+                fs.appendFileSync(live, text);
+                const manifestFile = path.join(dir, 'manifest.json');
+                const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+                manifest.code.sha256 = createHash('sha256')
+                    .update(fs.readFileSync(live))
+                    .digest('hex');
+                fs.writeFileSync(manifestFile, JSON.stringify(manifest));
+            });
+            return changed;
+        };
+        const named = withLive(
+            "globalThis.words = 'palette.wasm is not read; my-palette.wasm is';",
+        );
+        expect((await validated(named)).problems).toEqual([]);
+        const calls = withLive("globalThis.later = () => __gsWasm.call('palette.wasm', 'run');");
+        expect((await validated(calls)).problems).toEqual([
+            'wasm: live.js names palette.wasm, and live code runs no WebAssembly module: call it in the asset code and keep what it makes as an asset, or do this work in the live code itself',
+        ]);
     });
 
     it('BRAND-09: validate asks a module importing from the new name for its minSdk, and the app loads it', async () => {

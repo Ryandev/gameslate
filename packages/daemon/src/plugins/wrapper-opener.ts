@@ -24,7 +24,7 @@ export class WrapperOpener implements PluginOpener {
             : this.engines.open(pluginId, gameId);
     }
 
-    holdWhileRead(pluginId: string, gameId?: string): () => void {
-        return this.engines.holdWhileRead(pluginId, gameId);
+    holdForGame(pluginId: string, gameId: string): () => void {
+        return this.engines.holdForGame(pluginId, gameId);
     }
 }

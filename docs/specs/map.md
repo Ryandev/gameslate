@@ -2136,7 +2136,11 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
     with a painted picture has Tilt without its mesh being read, which happens only once it is tilted.
   - The button never comes only to go: on a game's first floor it waits until the mesh is read, and on the next
     ones it stays as it was on the floor before until theirs is. A view tilted meanwhile is laid flat.
-- **MAP-648** Turning or tilting the Map with two fingers keeps what is between them where it is, as a pinch does, at
+- **MAP-648** (#1379) Focus never scrolls the Map's own box. Tab to a pin that is off the screen leaves the Map, its pins
+  and its buttons where they are: the box clips what lies outside it (`overflow: clip`, which no focus or
+  `scrollIntoView` can scroll) and is not a scroll container, so nothing sideways is left to put back. Moving the view
+  to a pin stays with "Show on map" and the Map's own pan. Safari before 16 does not know `clip` and keeps `hidden` (the browser check lets in 15.4, BROWSER-09): the fault stays there, and nothing is clipped wrongly.
+- **MAP-650** Turning or tilting the Map with two fingers keeps what is between them where it is, as a pinch does, at
   every level past the whole map and anywhere on the floor, its corners too, flat or in 3D. Turned with the North or
   Tilt button or with the mouse, what is in the middle of the page stays there. _(Found in an iPad's engine, 2027-01-01:
   at 8 times the map turned about its drawing's middle, far off the page, and the place looked at was gone.)_

@@ -1,10 +1,11 @@
-import { Fragment, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { Fragment, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useGridColumns } from '../hooks/useGridColumns.js';
 import type { ActorMark } from './ActorFactsCard.js';
 import { arrowTarget, detailsAfter, tipPercent } from './actorGridLayout.js';
 import { StatusMark } from './GuideBits.js';
 import { UnseenMark } from './Spoilers.js';
 import { useKeepInPlace } from './RowDetails.js';
+import { TileName, tileNameStyle } from './TileName.js';
 
 /*
  * QUEST-80 to QUEST-86: pictures in a grid with the name beneath, as many columns as fit. The
@@ -39,25 +40,6 @@ export interface PictureTile {
      * (the walkthrough's next step, MISSIONS-53) */
     goTo?: () => void;
 }
-
-/* a letter's width in ems in the app's body font, by kind and a little over */
-const NARROW_LETTER_EM = 0.38;
-const WIDE_LETTER_EM = 0.9;
-const LETTER_EM = 0.64;
-
-const letterEm = (letter: string): number => {
-    if (/[fijlrtI1'’]/.test(letter)) return NARROW_LETTER_EM;
-    return /[mwMWOQ]/.test(letter) ? WIDE_LETTER_EM : LETTER_EM;
-};
-
-/** About how wide the name's widest word is, in ems. */
-export const widestWordEm = (name: string): number =>
-    Math.max(...name.split(/[\s-]+/).map(word => [...word].reduce((em, l) => em + letterEm(l), 0)));
-
-/** For the stylesheet: the manual's phone tiles draw a name small enough for its widest word (REFMAN-43). */
-const nameStyle = (name: string): CSSProperties & Record<'--word-em', string> => ({
-    '--word-em': widestWordEm(name).toFixed(2),
-});
 
 function Tile({
     tile: t,
@@ -105,10 +87,16 @@ function Tile({
                 {t.badge && <span className="actor-tile-badge">{t.badge}</span>}
                 {!t.unseen && (
                     <span className="actor-tile-label">
-                        <span className="actor-tile-name" title={t.name} style={nameStyle(t.name)}>
-                            {t.name}
+                        <span
+                            className="actor-tile-name"
+                            title={t.name}
+                            style={tileNameStyle(t.name)}
+                        >
+                            <TileName name={t.name} />
                         </span>
-                        {showMark && <StatusMark status={t.mark} kind={markKind} />}
+                        {showMark && t.mark !== 'named' && (
+                            <StatusMark status={t.mark} kind={markKind} />
+                        )}
                     </span>
                 )}
             </button>

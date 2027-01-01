@@ -78,7 +78,7 @@ describe('what a load costs', () => {
             expect((await costOf(built)).steps).toBe(cost.steps);
             const { problems } = await validated(built.dir);
             expect(problems[0]).toMatch(
-                /^load: [\d,]+ of 250 steps, .*stops a plugin that takes 3 s/,
+                /^load: [\d,]+ of 250 steps, .*stops a plugin that takes 8 s/,
             );
         },
         ROOM_MS,
