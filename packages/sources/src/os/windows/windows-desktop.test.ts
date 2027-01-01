@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { osFor } from '../current.js';
 import type { UninstallRecord } from '../os.js';
 import { windowsDesktop, windowsDesktopReading } from './windows-desktop.js';
 import { INNO_APP_ID, readUninstallRecords } from './windows-install.js';
@@ -153,5 +154,41 @@ describe('Windows behind Os.desktop', () => {
                 ).elevated({}),
             ).toThrow('SystemRoot is not set');
         });
+    });
+
+    it('UPDATES-37: the Apps list is written through Os: the installer’s folder only, by reg.exe under SystemRoot, and Linux has none', async () => {
+        const calls: { program: string; args: string[] }[] = [];
+        const values: Record<string, string> = {
+            'Inno Setup: App Path': FOLDER,
+            DisplayVersion: '2.5.0',
+        };
+        const run = (program: string, args: string[]) => {
+            calls.push({ program, args });
+            const [verb, , , name = ''] = args;
+            if (verb === 'add') return Promise.resolve({ code: 0, out: '' });
+            return Promise.resolve({
+                code: 0,
+                out: `    ${name}    REG_SZ    ${values[name] ?? ''}\r\n`,
+            });
+        };
+        const ask = { installFolder: FOLDER, version: '2.6.0', env: { SystemRoot: 'C:\\WINDOWS' } };
+        const installer = windowsDesktopReading(
+            () => [OURS],
+            () => false,
+            run,
+        );
+        expect(await installer.recordInstalledVersion(ask)).toBe('written');
+        expect(calls.map(call => call.program)).toEqual(
+            calls.map(() => 'C:\\WINDOWS\\System32\\reg.exe'),
+        );
+        const zip = windowsDesktopReading(
+            () => [],
+            () => false,
+            run,
+        );
+        calls.length = 0;
+        expect(await zip.recordInstalledVersion(ask)).toBe('not-installed');
+        expect(calls).toEqual([]);
+        expect(await osFor('linux').desktop.recordInstalledVersion(ask)).toBe('unsupported');
     });
 });

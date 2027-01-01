@@ -1,7 +1,9 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     RECORD_FILE,
@@ -429,18 +431,19 @@ describe('a record for each game', () => {
 
     it('RELPAGE-20: an error outside every test records nothing, another file failing or not (the real vitest)', () => {
         releasedWithTwoGames();
-        fs.symlinkSync(
-            path.resolve(import.meta.dirname, '../node_modules'),
-            `${repo}/node_modules`,
-        );
+        /* vitest keeps its own cache there */
         write('.gitignore', `node_modules\n${RECORD_FILE}\n.gated-tests.report.json\n`);
+        /* by its own place, for a plugin's repo on the gaming PC and in CI has no node_modules (Yarn's PnP) */
+        const { resolve } = createRequire(import.meta.url);
+        const installed = path.dirname(resolve('vitest/package.json'));
+        const api = pathToFileURL(path.join(installed, 'dist/index.js')).href;
         const file = (body: string) =>
-            `import { expect, it } from 'vitest';\nit.skipIf(false)('a', async () => {${body}});\n`;
+            `import { expect, it } from '${api}';\nit.skipIf(false)('a', async () => {${body}});\n`;
         const late = file(
             "setTimeout(() => { throw new Error('late'); }, 5); await new Promise(r => setTimeout(r, 50));",
         );
         const [passes, fails] = [file('expect(1).toBe(1);'), file('expect(1).toBe(2);')];
-        const vitest = path.join(repo, 'node_modules/vitest/vitest.mjs');
+        const vitest = path.join(installed, 'vitest.mjs');
         const env = Object.fromEntries(
             Object.entries(outsideGit).filter(([k]) => !k.startsWith('VITEST')),
         );

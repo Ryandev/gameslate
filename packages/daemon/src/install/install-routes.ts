@@ -1,6 +1,6 @@
 import type http from 'node:http';
 import { z } from 'zod';
-import { PluginIdSchema, Sha256Schema } from '@mabelguide/sdk';
+import { FileLineKeysSchema, MAX_FILE_GRANTS, PluginIdSchema, Sha256Schema } from '@mabelguide/sdk';
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import { readRequestBody } from '../config/boundaries.js';
 import type { Route } from '../http/routes.js';
@@ -13,8 +13,8 @@ import { tryAgainRoute } from './try-again-route.js';
  * The cog's routes for plugins added by URL, all POST from Mabel's own page (access.ts):
  *   /api/plugins/preview      { url }           → { preview }: what the URL holds, nothing installed
  *   /api/plugins/install      { url, sha256 }   install it, if its zip is still the one previewed
- *   /api/plugins/install-known { pluginId, sha256 }  a known plugin, or its newer pin (the index)
- *   /api/plugins/update       { pluginId, sha256 }  install the pending update the player saw
+ *   /api/plugins/install-known { pluginId, sha256, fileKeys? }  a known plugin, or its newer pin (the index)
+ *   /api/plugins/update       { pluginId, sha256, fileKeys? }  install the pending update the player saw
  *   /api/plugins/remove       { pluginId }      delete an installed plugin
  *   /api/plugins/hide         { pluginId, hidden }  hide or show a preset
  *   /api/plugins/auto-update  { pluginId, on }
@@ -24,6 +24,9 @@ import { tryAgainRoute } from './try-again-route.js';
  */
 
 const MAX_BODY_CHARS = 4000;
+/* the two yes routes carry the keys of the file lines listed, up to MAX_FILE_GRANTS of them */
+const MAX_YES_BODY_CHARS = 400 * MAX_FILE_GRANTS + MAX_BODY_CHARS;
+const YES_ROUTES = new Set(['/api/plugins/install-known', '/api/plugins/update']);
 
 const Url = z.string().min(1).max(2000);
 const Id = z.object({ pluginId: PluginIdSchema });
@@ -31,22 +34,21 @@ const Id = z.object({ pluginId: PluginIdSchema });
 type Action = (installer: PluginInstaller, body: unknown) => Promise<unknown>;
 
 const ACTIONS: Record<string, Action> = {
-    '/api/plugins/preview': async (i, body) => ({
-        preview: await i.preview(z.object({ url: Url }).parse(body).url),
-    }),
+    '/api/plugins/preview': async (i, body) =>
+        i.previewAddress(z.object({ url: Url }).parse(body).url),
     '/api/plugins/install': async (i, body) => {
         const r = z.object({ url: Url, sha256: Sha256Schema }).parse(body);
         await i.install(r.url, r.sha256);
         return { ok: true };
     },
     '/api/plugins/install-known': async (i, body) => {
-        const r = Id.extend({ sha256: Sha256Schema }).parse(body);
-        await i.installKnown(r.pluginId, r.sha256);
+        const r = Id.extend({ sha256: Sha256Schema, fileKeys: FileLineKeysSchema }).parse(body);
+        await i.installKnown(r.pluginId, r.sha256, r.fileKeys);
         return { ok: true };
     },
     '/api/plugins/update': async (i, body) => {
-        const r = Id.extend({ sha256: Sha256Schema }).parse(body);
-        await i.update(r.pluginId, r.sha256);
+        const r = Id.extend({ sha256: Sha256Schema, fileKeys: FileLineKeysSchema }).parse(body);
+        await i.update(r.pluginId, r.sha256, r.fileKeys);
         return { ok: true };
     },
     '/api/plugins/remove': async (i, body) => {
@@ -129,12 +131,23 @@ export class InstallRoutes {
             method: 'POST',
             path: pathname,
             who: 'paired',
-            handle: (req, res) => this.answer(req, res, action),
+            handle: (req, res) =>
+                this.answer(
+                    req,
+                    res,
+                    action,
+                    YES_ROUTES.has(pathname) ? MAX_YES_BODY_CHARS : MAX_BODY_CHARS,
+                ),
         }));
         return this.firstStart === null ? own : [...own, tryAgainRoute(this.firstStart)];
     }
 
-    private answer(req: http.IncomingMessage, res: http.ServerResponse, action: Action): void {
+    private answer(
+        req: http.IncomingMessage,
+        res: http.ServerResponse,
+        action: Action,
+        maxChars: number,
+    ): void {
         const reply = (status: number, body: unknown) => {
             res.writeHead(status, {
                 'Content-Type': 'application/json',
@@ -146,7 +159,7 @@ export class InstallRoutes {
             reply(403, { error: CROSS_ORIGIN });
             return;
         }
-        void readRequestBody(req, MAX_BODY_CHARS)
+        void readRequestBody(req, maxChars)
             .then(async body => {
                 if (body.kind === 'too-large') return reply(413, { error: 'too large' });
                 let parsed: unknown;

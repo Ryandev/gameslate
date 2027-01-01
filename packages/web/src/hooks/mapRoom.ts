@@ -27,6 +27,19 @@ export interface StageGeometry {
     roomFoot: number;
 }
 
+/* a page this much wider or narrower is another page to open a floor on; less is a side panel's edge */
+const WIDTH_CHANGED = 0.1;
+
+/** Whether the page was turned, or is another width: a browser's bar or a keyboard takes only height,
+ * and is neither, though it can leave an upright page wider than high. */
+export function isAnotherPage(
+    was: Pick<StageGeometry, 'stW' | 'stH'>,
+    now: Pick<StageGeometry, 'stW' | 'stH'>,
+): boolean {
+    const turned = was.stW > was.stH !== now.stW > now.stH && was.stW !== now.stW;
+    return turned || Math.abs(now.stW / was.stW - 1) > WIDTH_CHANGED;
+}
+
 /** What is measured, before the map is fitted to it. */
 export type MeasuredStage = Omit<StageGeometry, 'vpW' | 'vpH' | 'roomTop' | 'roomFoot'>;
 
@@ -149,7 +162,7 @@ export function settleOut(geom: StageGeometry, zooms: { from: number; to: number
 /* the buttons and the place name; not those of the rows that come and go under them */
 const HEAD_CONTROLS =
     '.map-floors-and-place button, .map-floors-and-place select, .panel-tools button, .map-place-caption';
-const FOOT_CONTROLS = '.panel-tools button';
+const FOOT_CONTROLS = '.panel-tools button, .map-zoom';
 /* measuring copies nobody sees, and the tools a zoomed or turned map brings: a map that changed size
  * as one of those came would jump under the finger */
 const NOT_COUNTED = '.floor-measure, .is-ghost, .map-tool-passing';

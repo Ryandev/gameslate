@@ -18,6 +18,7 @@ import { KNOWN_PLUGINS } from '../packages/daemon/src/install/known-plugins.js';
 import { osFor } from '../packages/sources/src/os/current.js';
 import { MENU_IDS } from '../packages/daemon/src/tray/menu.js';
 import { DATA_FOLDERS, uninstallArgs } from '../packages/daemon/src/cli/uninstall.js';
+import { APPS_LIST_KEY } from '../packages/sources/src/os/windows/windows-apps-list.js';
 import { INNO_APP_ID as APP_ID } from '../packages/sources/src/os/windows/windows-install.js';
 import { TRAY_CLASS } from '../packages/daemon/src/tray/worker.js';
 import { pinnedDownload, sha256Of, zipEntries } from '../tools/package-windows-tester.mjs';
@@ -250,6 +251,13 @@ describe('the installer script', () => {
             expect(stays, call).toContain(call);
             expect(gone, call).not.toContain(call);
         }
+    });
+
+    it('UPDATES-37: the updater writes the entry Setup makes: its key is made from the installer’s AppId', () => {
+        expect(ISS).toContain(`AppId={${APP_ID}`);
+        expect(APPS_LIST_KEY).toBe(
+            `HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\${APP_ID}_is1`,
+        );
     });
 
     it('UNINSTALL-03: the AppId the daemon finds its uninstaller by is the installer’s', () => {
@@ -489,6 +497,20 @@ function run(file: string, args: string[], env: NodeJS.ProcessEnv = process.env)
 }
 
 const keyThere = () => run('reg.exe', ['query', UNINSTALL_KEY]) === 0;
+
+/* the Apps list entry's DisplayVersion, as reg.exe prints it; null when it isn't there */
+function displayVersion(): string | null {
+    try {
+        const out = execFileSync('reg.exe', ['query', UNINSTALL_KEY, '/v', 'DisplayVersion']);
+        const line = out
+            .toString()
+            .split(/\r?\n/)
+            .find(l => l.includes('REG_SZ'));
+        return line === undefined ? null : (line.split('REG_SZ')[1] ?? '').trim();
+    } catch {
+        return null;
+    }
+}
 
 /* stops the folder's own Mabel.exe, by its exact path, as the uninstaller does */
 function stopIn(dir: string): void {
@@ -1007,7 +1029,7 @@ describe.runIf(LIVE)('the installer on Windows (MABEL_WINDOWS_LIVE=1, MABEL_INST
         },
     );
     it(
-        'UPDATES-27, UPDATES-21, UPDATES-24, UPDATES-25: a staged build that exits at once is put back by the real launcher and recorded by the real daemon, the next start runs the version installed, and a staged build that starts ends its trial and stays',
+        'UPDATES-27, UPDATES-21, UPDATES-24, UPDATES-25, UPDATES-37, UPDATES-38: a staged build that exits at once is put back by the real launcher and recorded by the real daemon, the next start runs the version installed, and a staged build that starts ends its trial and stays',
         { timeout: 600_000 },
         async () => {
             const work = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-put-back-'));
@@ -1052,6 +1074,9 @@ describe.runIf(LIVE)('the installer on Windows (MABEL_WINDOWS_LIVE=1, MABEL_INST
                     ),
                 ).toBe(0);
                 const installed = fs.readFileSync(path.join(dir, 'app', 'mabel.mjs'));
+                /* the version Setup wrote: the one that runs (UPDATES-37, 38) */
+                const running = displayVersion();
+                expect(running).toMatch(/^\d+\.\d+\.\d+/);
                 /* a build the updater handed over (UPDATES-15) that exits at once */
                 const sha = 'a'.repeat(64);
                 const staged = { version: '99.0.0', manifestSha256: sha, notes: 'Broken.' };
@@ -1104,6 +1129,9 @@ describe.runIf(LIVE)('the installer on Windows (MABEL_WINDOWS_LIVE=1, MABEL_INST
                     ).toBe(true);
                 expect(said()).toMatch(/The update didn't start \(exit code 3,/);
                 expect(said()).toMatch(/The build before it was put back\./);
+                /* UPDATES-38: the build that didn't start wrote nothing; the entry keeps the
+                 * version that runs */
+                expect(displayVersion()).toBe(running);
 
                 /* stopped, and started again: the version installed, no trial, nothing put back */
                 await stopped();
@@ -1124,6 +1152,20 @@ describe.runIf(LIVE)('the installer on Windows (MABEL_WINDOWS_LIVE=1, MABEL_INST
                     recursive: true,
                 });
                 fs.writeFileSync(path.join(update, 'next', 'staged-copy.txt'), 'staged');
+                /* UPDATES-37: an entry left at an older number (as an update left it) */
+                expect(
+                    run('reg.exe', [
+                        'add',
+                        UNINSTALL_KEY,
+                        '/v',
+                        'DisplayVersion',
+                        '/t',
+                        'REG_SZ',
+                        '/d',
+                        '0.0.1',
+                        '/f',
+                    ]),
+                ).toBe(0);
                 start();
                 expect(await answers(port, START_BUDGET_MS)).toBe(true);
                 expect(fs.existsSync(path.join(dir, 'app', 'staged-copy.txt'))).toBe(true);
@@ -1133,6 +1175,10 @@ describe.runIf(LIVE)('the installer on Windows (MABEL_WINDOWS_LIVE=1, MABEL_INST
                         START_BUDGET_MS,
                     ),
                 ).toBe(true);
+                /* the confirmed start puts the version that runs in the Apps list */
+                expect(await waitFor(() => displayVersion() === running, START_BUDGET_MS)).toBe(
+                    true,
+                );
                 await stopped();
                 expect(fs.existsSync(path.join(dir, 'app', 'staged-copy.txt'))).toBe(true);
                 for (const left of ['trial', 'failed', 'put-back'])

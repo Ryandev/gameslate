@@ -1,9 +1,12 @@
 name: Site follows the plugins
 
 # A plugin comes out without a new Mabel, and nothing in its repository may start a run here. So this looks
-# once an hour (docs/specs/site.md, SITE-54): each plugin's newest release against what the published site says
+# (docs/specs/site.md, SITE-54): each plugin's newest release against what the published site says
 # it was made from. Only when they differ is the Demo page workflow started, on main, which builds and
 # deploys as after a push. The look itself takes no install and about 15 requests.
+# `yarn release-plugins` starts it once a release is out (RELPLUG-12), and that is what the site relies on. The timer is the net
+# under it, for a release made by hand. It is set for every hour and doesn't come so: GitHub starts this repository's
+# daily timed jobs 7 to 9 hours late, and by 13:52 on 2027-01-01 had not started this one once since 10:13 (#1469).
 # Three jobs, so that no job both runs the repo's code and may write: "look" runs it with a read-only token;
 # "start" may start a workflow and "tell" may write an issue, and neither checks anything out.
 on:
@@ -45,7 +48,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
 
   # A run of main that waits or is going may have asked already, or is about to: it is left alone, so its
-  # place is never taken, and the next hour looks again. --branch goes by the branch's name alone, so a fork's
+  # place is never taken, and the next look sees to it. --branch goes by the branch's name alone, so a fork's
   # pull request from its own main is in the list too: no pull request is a build of the site. `last` is how main's last build of the site ended.
   start:
     needs: look
@@ -120,7 +123,7 @@ jobs:
             '' \
             "The failed step says why: the run above, or the newest one of $PAGES_URL (\"Ask what is out\" says why a plugin's release is refused, in a green run too)." \
             '' \
-            'A refused release is tried again after a day, or when the plugin has a newer one; anything else every hour. This issue closes itself once the site has caught up.')"
+            'A refused release is tried again after a day, or when the plugin has a newer one; anything else at each look. This issue closes itself once the site has caught up.')"
           if [ -n "$number" ]; then
             gh issue edit "$number" --body "$body"
           else

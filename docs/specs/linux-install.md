@@ -118,7 +118,8 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   missing; the installer, the QR printer, the command, the unit, the entry in
   Steam (`gs-steam-entry`, `gs-steam-entry.mjs`), `LICENSE`, `THIRD_PARTY_NOTICES.md` and every
   console launcher in `bin/` (`bin/<name>-mabel`: LINUXINSTALL-42) (all of which are installed or run) equal the tag's copies; any other
-  file the installer never reads is `README.md` or `PLUGIN-EXCEPTION.md`; any other is refused.
+  file the installer never reads is `README.md` or `PLUGIN-EXCEPTION.md`; any other has only the
+  tarball's signed entry to vouch for it (LINUXINSTALL-58).
 - **LINUXINSTALL-08** Only when every check has passed does the installer inside the tarball run,
   with the checked Node folder; its exit code is the install's.
 - **LINUXINSTALL-09** The installer needs no administrator rights and writes only under the home
@@ -151,8 +152,8 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   beyond reading and downloading are `systemctl --user`'s; it never calls `sysctl`, `sudo` or writes
   `/proc` or `/etc`.
 - **LINUXINSTALL-16** The release's tarball carries `install-release.sh` and `print-address.mjs`
-  (`tools/package-release.mjs`), and the verifier knows every file the tarball can hold: a file added
-  to the release list without the verifier fails a test.
+  (`tools/package-release.mjs`), and the verifier knows every file this release's tarball can hold: a file
+  added to the release list without the verifier fails a test.
 - **LINUXINSTALL-17** `deploy/linux/node-pin` is the Linux Node of `deploy/windows/node.json`:
   one pin, two files, held equal by a test.
 - **LINUXINSTALL-18** `deploy/linux/print-address.mjs` is exactly what
@@ -252,7 +253,7 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   `tarball` (`name` `mabel-X.Y.Z.tar.gz`, `url` the release's download address for it, `size`,
   `sha256`) and `notes` (the tag's). Its signature is the release key's under a kind of its own
   (`mabel-linux-manifest-v1`), so it never verifies as the Windows manifest or the statement,
-  nor they as it, and the updater never takes it. The release job builds it beside the manifest,
+  nor they as it, and the Windows updater never takes it. The release job builds it beside the manifest,
   the vouch job compares its name, size and sha256 with the tarball (as it does the zip), the one
   signing step signs both (no new key, secret or permission), and publish needs both files.
   `verify-release.mjs` refuses a release with no entry, one signed by another key or kind, one for
@@ -303,7 +304,8 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   never a list in the installer: a launcher added to the release is installed with no change to
   the script. Each is a tag copy (LINUXINSTALL-07), fetched by the stub like `deploy/mabel`:
   a test fails when a launcher `tools/package-release.mjs` puts in `bin/` is missing from the
-  verifier's copies or the stub's fetch list. (the lead, #1120)
+  verifier's copies or the stub's fetch list. An install line older than a launcher fetched no copy of it:
+  then the tarball's signed entry vouches for it alone (LINUXINSTALL-58). (the lead, #1120)
 - **LINUXINSTALL-43** A launcher is handled with the command's care (LINUXINSTALL-09, 33): made
   ready beside its place and renamed over it, the old kept until the restart works and put back
   with the command when the new version doesn't answer or the swap fails (a launcher that wasn't
@@ -358,9 +360,11 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   (the lead, #1120)
 - **LINUXINSTALL-53** The README and the manual give the install line itself, naming a release's
   tag, and point at nothing that says the line isn't finished. (the lead, #1120)
-- _LINUXINSTALL-21 (not built: needs the updater, `updates.md` UPDATES-08 builds it in the Windows
-  tester's build only) Automatic updates on Linux, with Settings' switch, from the same signed
-  manifest. Until then re-running the install line updates._
+- _LINUXINSTALL-21 (not built: Settings' side, #1316) Mabel updates itself on Linux, with
+  Settings' switch and **Install now**, as on Windows: "Updating itself" below says how, and all of it but
+  LINUXINSTALL-71 is built. The switch is on until the player turns it off: nothing saved is on
+  (or off where LINUXINSTALL-73 says so), and a saved off stays off. An install of 2.6.0 or older has no updater: running the install line once more
+  brings it. The line goes on updating any install._
 - _LINUXINSTALL-22 (not built: `uninstall.md` owes it) Uninstall from Settings on Linux, which
   clears what the install made: the app folder, the command, the unit (disabled first), and the
   data when the player says so. The install records its version in `~/.local/share/mabel/.mabel-version`
@@ -373,9 +377,192 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   player isn't logged in (`loginctl enable-linger`, which needs administrator rights). Until then
   Mabel runs from login to logout._
 
+## Updating itself (#1436)
+
+**The maintainer, 2027-01-01:** "you cannot expect users to re-run the install process, we need to be a few
+taps in the UI or fully automated". The design is #1436; the criteria below are its security
+review's answers (2027-01-01).
+
+`mabel.service` is boxed in: it can't write its own program, and it can't reach systemd. That stays, so
+a second user unit does the work, outside the box:
+
+1. Mabel leaves an empty file in its runtime folder: a tap on **Install** leaves `update-now`, the switch
+   leaves `update-when-idle`.
+2. `mabel-update.path` sees it and starts `mabel-update.service`, which runs `mabel.mjs apply-update`
+   under the Node already installed.
+3. That takes the request away, fetches the release's signed files, checks them with the root key already
+   installed, and unpacks the tarball in a folder Mabel can't write.
+4. The checked release's own `install-release.sh --update` does the swap, and puts the old install
+   back when the new one doesn't answer.
+5. How it went is in `~/.local/share/mabel/update/result.json`, which Mabel can read and can't write.
+
+### What goes out, who controls it, who receives it
+
+| What | Who controls it | Who receives it |
+|---|---|---|
+| GETs of `release-key.json`, `linux-manifest.json` and their signatures, from `releases/latest/download/` | the core: fixed addresses | GitHub |
+| A GET of the tarball, its address made from the signed version | the signed entry | GitHub |
+| A GET of Node, only when the release's pin differs from the installed one | the tarball's `node-pin`, covered by the signed entry | nodejs.org |
+| This PC's address, the time, default headers | the network, the core | the same |
+| The request files: nothing in them, two fixed names | Mabel (a tap, or the switch) | the unit, on the same PC |
+| `result.json`: versions, times, words of a closed list | the unit | Mabel, which checks its form |
+
+**Assumed hostile:** the boxed-in Mabel (a plugin that broke out of its sandbox), GitHub and the network.
+The most a broken-into Mabel can do is have the newest release we signed installed, or try to.
+**Residual:** a program running as the player outside the box can change any of this, as it can every
+file the player owns; and a network that blocks GitHub stops updates, but installs nothing.
+
+### The installer's own safety (`install-release.sh`)
+
+- **LINUXINSTALL-54** A stop at any moment of the swap (a power cut, `kill -9`) leaves no PC without
+  Mabel. Before Mabel is stopped a mark is written to
+  `~/.local/share/mabel/.swap/mark`, beside a copy of this installer; before the first file is moved it also
+  says what will change and whether each was there before. Both are flushed to the disk, with the old and
+  new files. While the mark is there, `install-release.sh --recover` (that copy) puts the old install
+  back and starts it, and can itself be stopped and run again; of a first install it leaves nothing. The next
+  run of any installer does this before anything else. The mark goes once the new install has answered, the
+  old one is back and was started, or a run has ended by itself saying what it left (LINUXINSTALL-34). The
+  old install's files go after it, never before, and a signal interrupts neither. No file is put back under
+  a Mabel that still runs. With the old install gone, a whole new one that answers stays and isn't stopped.
+  A mark that was cut short is taken for none of ours, and nothing is changed on its word. Tested by stopping the
+  installer at every moment around each step that changes something, and the putting back the same way.
+- **LINUXINSTALL-55** The install copies only plain files from the install it replaces. A record of the
+  plugin choice (`installed/installed.json`) that isn't a plain file is named, and the run ends before
+  anything is changed. It is copied with Mabel stopped, and a plain file is what is put back.
+- **LINUXINSTALL-56** One run of the installer at a time, by hand or by the updater: a second one says
+  another is running, changes nothing and ends. The lock is the kernel's (`flock`, of util-linux), so a
+  run that was killed holds nothing. What the run opens at its end (Steam, the page) doesn't hold it.
+- **LINUXINSTALL-57** `--update` is how the updater runs the installer, and every later release keeps it:
+  `install-release.sh --update --node <folder> --node-sha256 <sha256>`. It asks nothing, offers nothing to
+  Steam and opens no page: it ends once the new Mabel answers. A release that doesn't answer is always
+  put back, whether or not the service was up just before. Its exit code says how it went, whatever ended it, a
+  signal and a full disk included:
+
+  | Code | `--update` | `--recover` |
+  |---|---|---|
+  | 0 | the release is installed and answers, even if its mark couldn't be removed | what was stopped half-way is put right, and a Mabel answers |
+  | 10 | nothing was changed | there was nothing to put right |
+  | 11 | the old install is put back, and answers | never |
+  | 12 | the old install couldn't be fully put back, now or by an earlier run (LINUXINSTALL-72) | the same |
+  | 13 | another install is running | the same |
+  | 14 | the files are right, the old install's or the same release's, and no Mabel answers | the same; a first install that was stopped is taken away, so none does |
+
+  Mabel is asked on the port its service is set to (`MABEL_PORT` in an
+  `Environment=` line, a drop-in's too; one from an `EnvironmentFile=` isn't seen, and then 4310 is asked). Each
+  question has a limit of 10 s, and the wait for an answer is 60 s on a clock that
+  setting the time doesn't move. Without `--update` or `--recover`, a failed run ends with 1, as before.
+- **LINUXINSTALL-72** When the old install can't be fully put back, Mabel may not be there to say so. The
+  mark and what is left of the old install stay, so the next login tries again by itself; when its program,
+  Node and service are all back it is started, and only a smaller file is missing; not when
+  its record of the plugins is still to be put back, since a plugin added meanwhile would be lost. A file that is in its
+  place already isn't written again. And
+  `~/.local/share/mabel/HOW-TO-REPAIR-MABEL.txt` says so in plain words, with the install line to run if that
+  doesn't help. The install line goes in over such a half, and the mark goes on naming the
+  first old install: when that release fails too, the first one is still what is put back, or what the next
+  login tries again. A tap on Install doesn't: it has the unit try once more to put
+  the old install back, which stops Mabel and so takes the request away. Once the old one is back, the next tap
+  installs. The file goes once Mabel is whole. _(the lead,
+  2027-01-01)_
+
+### What a release's tarball may hold
+
+- **LINUXINSTALL-58** A release may hold files an older updater, or an older install line,
+  doesn't know. Once the tarball's size and sha256 are the signed entry's (LINUXINSTALL-20), any plain file
+  and folder in it is accepted. Refused are a link, a special file, a name that leaves the folder,
+  and a second top folder. A file the tag or the Windows manifest also vouches for must still equal it
+  (LINUXINSTALL-07). Tested with the install line of the last release, kept as a fixture, and a release
+  holding files it never heard of.
+- **LINUXINSTALL-59** The tarball holds `node-pin`, so the signature covers which Node
+  is installed. The updater downloads Node only when that sha256 differs from the installed one's, and
+  unpacks it only when the download matches. A tarball with no readable `node-pin` is refused.
+
+### The updater (`mabel.mjs apply-update`, `packages/daemon/src/updates/`)
+
+- **LINUXINSTALL-60** The checks are the installed Mabel's, never the new release's: its
+  built-in root key, its statement floor (UPDATES-35), its redirect rules and size limits (UPDATES-10,
+  29 to 34). In order: the statement, the signed Linux entry, the version, the tarball's size and sha256,
+  then what it holds. A wrong signature, a changed file, an older statement and a version below the
+  installed one are each refused; the installed version is "up to date". Nothing of the release runs before
+  all of them passed.
+- **LINUXINSTALL-61** It works in one fixed folder, `~/.local/share/mabel/update/`, which
+  the boxed-in Mabel can't write, and empties its downloads (`work/`) there at each start and end, before the result is written, so a loop of requests
+  can't fill the disk. It writes nowhere Mabel can write, and reads nothing Mabel wrote.
+- **LINUXINSTALL-62** It keeps its own record of the newest key statement (UPDATES-13) in
+  that folder, never Mabel's. A record there that can't be read stops every update and is said,
+  never reset.
+- **LINUXINSTALL-63** A version that was put back because it failed is remembered there. The switch doesn't
+  try it, or an older one, again; a tap does, and a newer version installs as usual. One that was stopped (a
+  logout, a shutdown, a hang) is tried again, and remembered the same way when it is stopped a second time. A record that can't be
+  read stops the switch alone: a tap goes on and takes it away, and the next put-back writes a new one.
+- **LINUXINSTALL-64** The switch never updates under a game: after the download and the
+  checks, just before the installer runs, the updater asks the running Mabel whether a game is being
+  read, on the port its service is set to; an answer that redirects, or is over 4 KiB, is none. If one is, or
+  Mabel doesn't answer, nothing is installed. A tap installs at once (UPDATES-15).
+- **LINUXINSTALL-65** How it went is one file, `result.json` in that folder, replaced whole.
+  Its words are a closed list, and nothing a download said is in it:
+
+  | Field | What |
+  |---|---|
+  | `format` | 1 |
+  | `at` | when it was written, ms since the epoch |
+  | `asked` | `now` (a tap) or `idle` (the switch) |
+  | `installed` | the version installed when it was written |
+  | `outcome` | one of the kinds below |
+
+  | `outcome.kind` | With | Means |
+  |---|---|---|
+  | `working` | `step`: `checking`, `downloading` or `installing`; `version`, null while checking | the unit has the request and is at it |
+  | `up-to-date` | | the newest release is the installed one |
+  | `installed` | `version`, `from` | the update is in and answered |
+  | `game-running` | `version` | the switch's update waits: a game is being read |
+  | `held` | `version` | it failed before, or was stopped twice, so the switch leaves it; a tap tries it |
+  | `put-back` | `version`, `why`: `failed` or `interrupted` | it didn't go in or didn't answer, or the PC stopped half-way; the old install is back |
+  | `half-installed` | `version` | the old install couldn't be fully put back: the next login tries again, and LINUXINSTALL-72's file says what to run |
+  | `refused` | `reason`: UPDATES-19's list | a check failed; nothing was installed |
+  | `failed` | `reason`: `unreachable`, `disk`, `busy` (another install runs), `no-answer` (Mabel doesn't answer: the switch asked whether a game is read, or the old install is back and silent, and then the switch doesn't try that version again), `internal` | it couldn't finish; nothing was installed |
+  | `off` | `reason`: `no-key`, `record-unreadable`, `not-a-release` (LINUXINSTALL-69) | this install can't update itself |
+
+  A `working` left by a stop is closed by the unit at the next login or the next request, and so is an
+  `installed` whose version a login has put back since.
+
+### The units (`deploy/linux/mabel-update.service`, `mabel-update.path`)
+
+- **LINUXINSTALL-66** A request is an empty file in Mabel's runtime folder (`%t/mabel/`,
+  which goes when Mabel stops): `update-now` or `update-when-idle`, and no other. The updater first
+  gives back the room of a stopped run's downloads and says how that run ended, then removes both, without opening or
+  following one, and only then does what was asked; with both there it is a tap. A folder there with something in it is left alone: nothing is installed, and
+  the result says `failed`, `internal`.
+- **LINUXINSTALL-67** `mabel-update.service` runs only what is installed, as the player, with
+  `NoNewPrivileges=yes`, `UMask=0077` and the variables that could change what runs, whose files it
+  touches or where it downloads from set there or cleared. It claims no file box. Downloads have time limits, the swap has none. It names no
+  order with `mabel.service`. It waits 10 s after each run, and after 20 runs in 10 minutes
+  systemd stops waiting for requests until the next login or install, so a request that can't be taken away
+  doesn't ask for ever.
+- **LINUXINSTALL-68** At login the service runs when a swap was left open or a result was left
+  at `working`, and only then: it finishes LINUXINSTALL-54's recovery with the shell alone, since Node may be
+  among the files that were moved, then says how it ended. It installs nothing that wasn't asked for.
+- **LINUXINSTALL-69** Only an install made by `install-release.sh` updates itself. The
+  developers' deploys (`tools/deploy-chimeraos.mjs`, `deploy/install-chimeraos.sh`) install no update
+  unit and take the version record away, and the updater refuses an install without one.
+- **LINUXINSTALL-70** The installer puts the two units in place with the same care as
+  `mabel.service` (LINUXINSTALL-33), and enables them once the new Mabel has answered. If that fails the
+  install stands, and it says that this PC won't update itself. The uninstall commands take them away.
+- _LINUXINSTALL-71 (not built: Settings' side, #1316) Settings → Updates on Linux shows the result above in the
+  core's words, and says "The updater on this PC didn't start" when a request hasn't been picked up 30 s
+  after it was made. Always 30 s. (the lead, 2027-01-01)_
+- **LINUXINSTALL-73** Automatic updates are on from the first start, for Mabel and its plugins, and the
+  install asks nothing about them. `--no-updates` on the install line makes them start off: it leaves an empty
+  file, `updates-start-off`, beside `plugins-wanted.json`, before Mabel is started. While the file is there, an
+  updates switch that nobody has saved is off. A saved switch, on or off, always wins, so a later run with or
+  without the option changes none, and no run takes the file away. Mabel reads only whether it is there. It is part of the swap like the
+  plugin choice (an install that is put back leaves none). Only the manual install page tells of it.
+  (the maintainer, 2027-01-01: "have on by default, users can turn off"; #1316)
+  - Built for the plugins' switch. Mabel's own reads the same file once Settings has it on Linux (#1316).
+
 ## Testing
 
 `tests/linux-install*.test.ts` run the real scripts in a temporary home folder against a fake
 release served from a local HTTP server on port 0, with `uname`, `systemctl` and `sysctl` faked on
 `PATH`, keys made for the test, and no network. It can't run a real systemd or the real daemon:
-what remains for a real PC is the runsheet in #23's PR.
+what remains for a real PC is the runsheet in #23's PR. `tests/linux-update*.test.ts` hold the updater the same
+way; that systemd starts it, and starts it again at login after a power cut, is seen on a real PC.

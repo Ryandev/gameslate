@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { repositoryAddress, writePluginQr } from './plugin-qr.mjs';
 
 /*
  * Scaffolds a new plugin repository from template/: a working example plugin, a test that runs
@@ -96,15 +97,32 @@ function auditDates(today) {
     return { auditAdded: day(today), auditExpires: day(until) };
 }
 
+/** the address a plugin of ours gets when none is given: the release step refuses it for anyone else's repository */
+export const OUR_ADDRESS = 'https://github.com/mabelguide/mabelguide-';
+
+/** What `mabel-plugin init` says when it used our address for the plugin's repository (PLUGINS-105). */
+export const ourAddressNotice = id =>
+    `package.json's "repository" is ${OUR_ADDRESS}${id}, which is ours: it has to be your own https://github.com/<owner>/<repo> (or run init again with --repository), because the QR code holds it and your release page stops until it is the repository it is released from.`;
+
 /**
  * Writes a new plugin into `dir` (which must not exist, be empty, or hold only a `.git`), makes
  * it a git repository with the hook installed and the files staged. `sdkApi` and `sdkVersion`
  * are this sdk's; `coreVersion` the Mabel version it's built and tested for. `today` dates
  * the audit allowlist's entries the template carries (default: now). Returns the identity
  * declared in the new `.mailmap` (the git config's `user.name <user.email>`), or undefined when
- * git has none, in which case the `.mailmap` declares only Claude and says so.
+ * git has none, in which case the `.mailmap` declares only Claude and says so. `repository` is the
+ * plugin's own `https://github.com/<owner>/<repo>`.
  */
-export function initPlugin({ dir, id, name, sdkApi, sdkVersion, coreVersion, today = new Date() }) {
+export function initPlugin({
+    dir,
+    id,
+    name,
+    sdkApi,
+    sdkVersion,
+    coreVersion,
+    repository,
+    today = new Date(),
+}) {
     if (!ID.test(id)) throw new Error(`plugin ids are lower-case words and dashes, not "${id}"`);
     const held = fs.existsSync(dir) ? fs.readdirSync(dir).filter(name => name !== '.git') : [];
     if (held.length > 0) throw new Error(`${dir} isn't empty (it holds ${held.join(', ')})`);
@@ -114,12 +132,25 @@ export function initPlugin({ dir, id, name, sdkApi, sdkVersion, coreVersion, tod
     const declaredIdentity = identity
         ? `${identity.name} <${identity.email}>`
         : '# no git identity was set when this was made: add yours here as "Name <email>"';
-    const values = { id, name, sdkVersion, coreVersion, declaredIdentity, ...auditDates(today) };
+    /* the plugin's own repository (PLUGINS-105): what its QR code holds. Without one the address is ours,
+     * for our own plugins; anyone else's must give theirs, and their release refuses to publish until it is */
+    const address = repositoryAddress({ repository: repository ?? `${OUR_ADDRESS}${id}` });
+    const values = {
+        id,
+        name,
+        sdkVersion,
+        coreVersion,
+        declaredIdentity,
+        repository: address,
+        ...auditDates(today),
+    };
     copy(TEMPLATE, dir, text => text.replace(/\{\{(\w+)\}\}/g, (m, key) => values[key] ?? m));
     /* the manifest stays valid JSON in the template; the contract version is a number */
     const manifestFile = path.join(dir, 'plugin/manifest.json');
     const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
     fs.writeFileSync(manifestFile, `${JSON.stringify({ ...manifest, sdkApi }, null, 2)}\n`);
+    /* the README's QR code (PLUGINS-105), so its picture is there from the first commit */
+    writePluginQr({ dir });
     initRepo(dir);
     return identity;
 }

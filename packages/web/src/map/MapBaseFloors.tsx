@@ -18,6 +18,8 @@ export interface FloorCamera {
     centerOnMapPointAtZoom: (u: number, v: number, zoom: number) => void;
     centerOnMapPoint: (u: number, v: number, minZoom: number) => void;
     isMapPointOnScreen: (u: number, v: number, margin: number) => boolean;
+    /** where the player is on the floor shown, or null */
+    playerPoint: () => { u: number; v: number } | null;
     /** the far end of a tapped way, to show once its floor is (MAP-315) */
     arrival: { layerId: string; x: number; z: number } | null;
 }
@@ -137,6 +139,9 @@ export function MapBaseFloors(props: {
             return;
         }
         if (showsWhole()) return;
+        /* the player's own spot is no empty stretch, however far it is from the floor's pins (MAP-633) */
+        const player = camera.playerPoint();
+        if (player && camera.isMapPointOnScreen(player.u, player.v, 0)) return;
         const middle = recentreIfOffFloor(to, props.viewBox, camera.stageCenterPoint());
         if (middle) camera.centerOnMapPoint(middle.u, middle.v, 0);
     };

@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
+  "repository": "{{repository}}",
   "packageManager": "yarn@4.14.1",
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -12,8 +13,9 @@
     "build": "mabel-plugin build plugin --out dist/{{id}} --tested-with {{coreVersion}}",
     "validate": "mabel-plugin validate dist/{{id}}",
     "support": "mabel-plugin support plugin --built dist/{{id}}",
+    "qr": "mabel-plugin qr .",
     "check": "node tools/wait-for-quiet.mjs -- yarn run check:run",
-    "check:run": "yarn typecheck && yarn lint:caps && node tools/gated-tests.mjs run && yarn build && yarn validate && yarn support && node tools/gated-tests.mjs report",
+    "check:run": "node tools/release-fit.mjs && yarn typecheck && yarn lint:caps && mabel-plugin qr . --check && node tools/gated-tests.mjs run && yarn build && yarn validate && yarn support && node tools/gated-tests.mjs report",
     "check-and-commit": "node tools/check-and-commit.mjs",
     "wait-for-quiet": "node tools/wait-for-quiet.mjs",
     "audit:deps": "node tools/audit-deps.mjs",

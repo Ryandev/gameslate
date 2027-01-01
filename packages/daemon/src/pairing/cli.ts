@@ -57,6 +57,9 @@ export async function runPairing(
     return 2;
 }
 
+/* a Mabel that takes the question and never answers it is no answer (LINUXINSTALL-57) */
+const ANSWER_TIMEOUT_MS = 30 * 1000;
+
 /** Nothing answered on this computer's port: no Mabel is running here. */
 export class NoAnswerError extends Error {}
 
@@ -70,7 +73,10 @@ export async function askRunningCopy(
 ): Promise<unknown> {
     let res: Response;
     try {
-        res = await send(new URL(route, localPage(port)), init);
+        res = await send(new URL(route, localPage(port)), {
+            signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS),
+            ...init,
+        });
     } catch (e) {
         const why = e instanceof Error ? e.message : String(e);
         throw new NoAnswerError(`Mabel didn't answer on this computer's port ${port}: ${why}`);

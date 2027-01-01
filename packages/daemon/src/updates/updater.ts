@@ -1,4 +1,5 @@
 import createDebug from 'debug';
+import { isDiskError } from './disk-error.js';
 import { compareVersions, guard, type UpdateStatus, type UpdaterView } from '@mabelguide/sdk';
 import type { FetchFn } from '../install/fetch-plugin.js';
 import {
@@ -435,9 +436,6 @@ export class Updater {
     }
 }
 
-/* the errors that mean the disk refused a write: full, read-only, locked, not allowed */
-const DISK_CODES = new Set(['ENOSPC', 'EROFS', 'EACCES', 'EPERM', 'EBUSY', 'EDQUOT', 'EIO']);
-
 /** A failed check's outcome: a refusal, the network, the disk, or anything else (in the window). */
 function outcomeOf(e: unknown): UpdateStatus {
     if (e instanceof UpdateRefused) return { kind: 'refused', reason: e.reason };
@@ -446,9 +444,7 @@ function outcomeOf(e: unknown): UpdateStatus {
         return { kind: 'failed', reason: 'unreachable' };
     }
     console.error('[updates] the check failed:', e);
-    const code = e instanceof Error && 'code' in e ? e.code : undefined;
-    const disk = typeof code === 'string' && DISK_CODES.has(code);
-    return { kind: 'failed', reason: disk ? 'disk' : 'internal' };
+    return { kind: 'failed', reason: isDiskError(e) ? 'disk' : 'internal' };
 }
 
 /* the version that didn't start (UPDATES-25): the build the record staged, or else the newest

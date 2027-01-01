@@ -95,6 +95,7 @@ export async function runLoopbackCommand(
         case 'run':
         case 'extract-assets':
         case 'drive':
+        case 'apply-update':
             return null;
     }
 }

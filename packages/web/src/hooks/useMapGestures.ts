@@ -11,9 +11,8 @@ import {
 } from './stageTargets.js';
 import { onMouseDown, onMouseMove, onMouseUp } from './mapMouseGestures.js';
 import {
-    MAX_ZOOM,
-    MIN_ZOOM,
     isWholeMap,
+    zoomWithin,
     onDoubleClick,
     onWheel,
     onZoomKey,
@@ -51,8 +50,12 @@ export interface GestureEnv {
     applyCameraDom: () => void;
     syncHudState: () => void;
     clampPan: (zoom: number, panX: number, panY: number) => { panX: number; panY: number };
+    /** told that a pinch changed the zoom: it is the player's from here (MAP-633) */
+    tookZoom: () => void;
+    /** the player has dragged the map, a little further each time */
+    tookDrag: () => void;
     gesturesEnabledRef: MutableRefObject<boolean>;
-    hasMeshRef: MutableRefObject<boolean>;
+    canTiltRef: MutableRefObject<boolean>;
     recomputeStageGeometryRef: MutableRefObject<() => void>;
     zoomAroundPointRef: MutableRefObject<
         (zoom: number, clientX?: number, clientY?: number) => void
@@ -191,7 +194,7 @@ function twistAndTilt(ctx: GestureCtx, { newAngleRad, midY, scaleFactor }: Pinch
         : env.angles3dRef.current.yawDeg;
     // Dragging 2 fingers UP/DOWN tilts 3D pitch (up -> steeper 3D cutaway down to 30°, down -> flat 90°)
     const nextPitch =
-        env.hasMeshRef.current && isSteadySpread && Math.abs(dyMid) > 0.6 && Math.abs(dAng) < 3.5
+        env.canTiltRef.current && isSteadySpread && Math.abs(dyMid) > 0.6 && Math.abs(dAng) < 3.5
             ? Math.max(30, Math.min(90, env.angles3dRef.current.pitchDeg + dyMid * 0.35))
             : env.angles3dRef.current.pitchDeg;
 
@@ -210,19 +213,20 @@ function pinchZoom(ctx: GestureCtx, { midX, midY, scaleFactor }: PinchSample): v
     const env = ctx.env();
     const c = env.camRef.current;
     env.recomputeStageGeometryRef.current();
-    const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, c.zoom * scaleFactor));
+    const nextZoom = zoomWithin(c.zoom * scaleFactor);
     const rect = ctx.stage.getBoundingClientRect();
     const fx = midX - rect.left;
     const fy = midY - rect.top;
     const mapX = (fx - c.panX) / c.zoom;
     const mapY = (fy - c.panY) / c.zoom;
     /* pinched out to the whole map, the fingers no longer carry it: it stays in the middle */
-    const held = isWholeMap(nextZoom) || (env.gesturesEnabledRef.current && env.hasMeshRef.current);
+    const held = isWholeMap(nextZoom) || (env.gesturesEnabledRef.current && env.canTiltRef.current);
     const panDx = held ? 0 : midX - g.lastMidX;
     const panDy = held ? 0 : midY - g.lastMidY;
     const rawPanX = fx - mapX * nextZoom + panDx;
     const rawPanY = fy - mapY * nextZoom + panDy;
     const clamped = env.clampPan(nextZoom, rawPanX, rawPanY);
+    if (nextZoom !== c.zoom) env.tookZoom();
     c.zoom = nextZoom;
     if (isWholeMap(nextZoom)) c.follow = false;
     c.panX = clamped.panX;
@@ -271,6 +275,7 @@ function onDragMove(ctx: GestureCtx, e: TouchEvent, finger: Touch): void {
     );
     c.panX = clamped.panX;
     c.panY = clamped.panY;
+    env.tookDrag();
     g.lastX = finger.clientX;
     g.lastY = finger.clientY;
     env.applyCameraDom();

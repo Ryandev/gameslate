@@ -167,6 +167,12 @@ export interface MapPanelProps {
     /** MAP-311: `now` is kept as whether Follow is on (while the player's own place shows); `resume`, when set on arrival, turns it on once */
     followMemo?: {
         now: { current: boolean };
+        /** the player's own last press of Follow, while nothing of the Map's has replaced it (MAP-633) */
+        press: { current: 'on' | 'off' | null };
+        /** the zoom button's level the player chose, which every floor opens at (MAP-43); null: none yet */
+        level: { current: number | null };
+        /** the game `press` and `level` were made in */
+        game: { current: string | null };
         resume: { current: boolean };
         layer: { current: string | null };
     };

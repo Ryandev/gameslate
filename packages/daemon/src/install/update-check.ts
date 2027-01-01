@@ -1,11 +1,11 @@
 import createDebug from 'debug';
-import { compareVersions, fileGrantPermissions, guard } from '@mabelguide/sdk';
+import { compareVersions, fileGrantPermissions, guard, type PluginManifest } from '@mabelguide/sdk';
 import { addedHere } from '../config/permissions-here.js';
 import type { FileGrants } from '../plugins/file-grants.js';
 import { fetchPluginSource, githubHost, NetworkFailure, type FetchFn } from './fetch-plugin.js';
 import type { InstalledPlugin } from './install-state.js';
 import {
-    isWithdrawn,
+    takenBackFor,
     latestManifestUrl,
     pinIsNewer,
     releaseZipUrl,
@@ -68,24 +68,18 @@ function waitOf(
  * the error that said so (PLUGINS-09). For an index plugin (`index` given) the manifest's link
  * and the zip's address are made from the index, on GitHub's hosts only, whatever the record or
  * the manifest holds (PLUGINS-97). */
-/* What the index takes back, as it applies to this plugin: an index plugin is the index's, so its
- * versions and zip hashes both count; a plugin added by another link is another author's, whose
- * 0.9.1 is not ours, so only a zip hash we took back counts. */
-function withdrawnFor(index: KnownEntry | undefined, by: KnownEntry | undefined) {
-    if (index) return index;
-    const lists = by?.withdrawn;
-    return lists && { withdrawn: { versions: [], sha256: lists.sha256 } };
-}
-
 export async function checkedEntry(
-    deps: { fetch: FetchFn; fileGrants: Pick<FileGrants, 'getUnaccepted'>; now: () => number },
+    deps: { fetch: FetchFn; fileGrants: Pick<FileGrants, 'getAsked'>; now: () => number },
     id: string,
     entry: InstalledPlugin,
     {
         index,
         takeAtOnce = false,
         withdrawnBy,
+        installed,
     }: {
+        /** the manifest of the installed version: the file lines it pairs are not asked again (FILES-10) */
+        installed?: PluginManifest;
         /** the index's entry of an index plugin */
         index?: KnownEntry;
         /** the player installed this plugin themselves and it has not been checked yet (PLUGINS-98) */
@@ -107,14 +101,14 @@ export async function checkedEntry(
               }
             : fetched.bundle;
         /* a version or zip the index takes back is never offered (PLUGINS-99) */
-        const taken = isWithdrawn(withdrawnFor(index, withdrawnBy), {
+        const taken = takenBackFor(entry.kind, withdrawnBy ?? index, {
             version: manifest.version,
             sha256: bundle.sha256,
         });
         const newer = !taken && compareVersions(manifest.version, entry.version) > 0;
         const wants = [
             ...addedHere(entry.permissions, manifest),
-            ...fileGrantPermissions(deps.fileGrants.getUnaccepted(manifest)),
+            ...fileGrantPermissions(deps.fileGrants.getAsked(manifest, installed)),
         ];
         const failed = entry.failedSha256 === bundle.sha256;
         return {
@@ -147,14 +141,15 @@ export async function checkedEntry(
 /** A plugin kept at this Mabel's pin (PLUGINS-102): the pin waits as its update when it is newer
  * than what is installed, with what it adds; nothing is asked on the network. */
 export function pinnedEntry(
-    deps: { fileGrants: Pick<FileGrants, 'getUnaccepted'> },
+    deps: { fileGrants: Pick<FileGrants, 'getAsked'> },
     entry: InstalledPlugin,
     pin: KnownEntry,
+    installed: PluginManifest | undefined,
 ): InstalledPlugin {
     if (!pinIsNewer(pin, entry.version)) return { ...entry, pending: null };
     const wants = [
         ...addedHere(entry.permissions, pin.manifest),
-        ...fileGrantPermissions(deps.fileGrants.getUnaccepted(pin.manifest)),
+        ...fileGrantPermissions(deps.fileGrants.getAsked(pin.manifest, installed)),
     ];
     const bundle = { url: pin.url, sha256: pin.sha256 };
     /* Mabel's own pin has waited as long as a release needs: it carries no first-seen day */

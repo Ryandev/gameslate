@@ -34,5 +34,7 @@ export function checkedRelease(options: {
     version: string;
     at?: string;
     notes?: string;
+    /* the notes themselves, in place of a file */
+    text?: string;
     mapsChanged?: string[];
 }): { notes: ReleaseNotes; release: Release };

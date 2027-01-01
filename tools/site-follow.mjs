@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * Whether one of our plugins has a newest release the published site was not made from (docs/specs/site.md,
- * SITE-54), asked every hour by .github/workflows/site-follow.yml, which then has the site made again. The
+ * SITE-54), asked by .github/workflows/site-follow.yml, which then has the site made again. The
  * site says what it was made from in `made-from.json`.
  *
  *   node tools/site-follow.mjs

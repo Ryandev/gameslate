@@ -150,6 +150,16 @@ export class FileGrants {
         return found.grants;
     }
 
+    /** What an update asks for in files (FILES-10): the grants of `next` not accepted yet that the
+     * installed copy's manifest didn't pair, word for word. Nothing is accepted by it. When the
+     * installed manifest isn't known, every grant not accepted yet, as before. Throws while the
+     * record can't be read. The one answer the installer, the list and Settings all use. */
+    getAsked(next: PluginManifest, installed: PluginManifest | undefined): FileGrant[] {
+        const unaccepted = this.getUnaccepted(next);
+        if (!installed) return unaccepted;
+        return unacceptedGrants(unaccepted, pluginFileGrants(installed));
+    }
+
     /** What the cog shows of a plugin's files (FILES-06, 11); while the record can't be read,
      * not accepted and why, so a screen says so rather than asking again (FILES-07). */
     view(manifest: PluginManifest): PluginFiles {

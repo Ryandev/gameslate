@@ -49,7 +49,8 @@ export type UpdateState = z.infer<typeof UpdateStateSchema>;
 
 export const FIRST_STATE: UpdateState = {
     format: 1,
-    on: false,
+    /* on unless the tester turned it off (UPDATES-08, decided 2027-01-01); a saved off stays off */
+    on: true,
     statement: null,
     lastCheckAt: null,
     outcome: { kind: 'not-checked' },

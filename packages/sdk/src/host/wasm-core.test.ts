@@ -28,6 +28,7 @@ describe('the watchdog a host installs', () => {
         run() {
             throw Object.assign(new Error('stopped'), { code: 'MABEL_WASM_TIMEOUT' });
         },
+        workedMs: () => 0,
     };
 
     it('DEMO-20: a timeout raised by another copy of the sdk still switches the module off', () => {
@@ -51,6 +52,8 @@ describe('the watchdog a host installs', () => {
 
     it('DEMO-20: a second, different watchdog is refused, the same one is not', () => {
         setWasmWatchdog(otherCopy);
-        expect(() => setWasmWatchdog({ run: (_ms, fn) => fn() })).toThrow(/already installed/);
+        expect(() => setWasmWatchdog({ run: (_ms, fn) => fn(), workedMs: () => 0 })).toThrow(
+            /already installed/,
+        );
     });
 });

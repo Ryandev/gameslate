@@ -16,6 +16,7 @@ import { BUILT_IN_STATEMENT_FLOOR } from '../updates/statement-floor.js';
 import { UpdateRoutes } from '../updates/update-routes.js';
 import { testerUpdater } from '../updates/tester-updater.js';
 import type { InstallRoutes } from '../install/install-routes.js';
+import { pluginSwitchOn } from '../install/update-switch.js';
 import { pluginListWiring, wireListChecks } from './list-wiring.js';
 
 /*
@@ -107,9 +108,17 @@ describe('the checker and the updater share one record', () => {
         const record = wireListChecks({
             installer: { indexInstalled: () => true, wanted: () => ({}) },
             routes,
-            paths: { installedRoot: dir, configDir },
+            paths: {
+                installedRoot: dir,
+                configDir,
+                updatesStartOffFile: path.join(configDir, 'start-off'),
+            },
             tester: { appDir: undefined },
             fetch: () => net.fetch,
+            switchOn: pluginSwitchOn(
+                { configDir, updatesStartOffFile: path.join(configDir, 'start-off') },
+                () => null,
+            ),
         });
         expect(record.current()).toBeNull();
         const checker = routes.listChecker;

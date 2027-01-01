@@ -12,7 +12,8 @@ specified in [specs/site.md](specs/site.md) and [specs/demo-page.md](specs/demo-
 yourself with `yarn build && yarn build:demo && yarn site:shots`.
 
 A site built here lists the games of `tools/site/support.json`. The published one lists each plugin's newest
-release, and is made again within the hour when a plugin comes out (SITE-52 to SITE-54). To see that list here, `GITHUB_TOKEN="$(gh auth token)" node tools/site/released.mjs <new folder>`,
+release, and is made again when `yarn release-plugins` has released one (SITE-52 to SITE-54); one released by hand needs
+`gh workflow run site-follow.yml --ref main`, or waits hours for GitHub's timer. To see that list here, `GITHUB_TOKEN="$(gh auth token)" node tools/site/released.mjs <new folder>`,
 then build with `MABEL_SITE_SUPPORT=<new folder>/support.json`.
 
 ## Plugins

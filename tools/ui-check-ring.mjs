@@ -153,6 +153,28 @@ async function showNoGame(page) {
     });
 }
 
+/** In the page: the button that starts with `name` says it is on (`state` is its attribute), and the
+ * answer it stands for is drawn, with a control in it to measure. */
+function answerDrawn([name, state]) {
+    const button = [...document.querySelectorAll('.no-game-q button')].find(b =>
+        (b.textContent ?? '').trim().startsWith(name),
+    );
+    if (button?.getAttribute(state) !== 'true') return false;
+    const controls = button
+        .closest('.no-game-q')
+        .querySelectorAll('.no-game-q-body a[href], .no-game-q-body button');
+    return [...controls].some(c => c.getBoundingClientRect().height > 0);
+}
+
+/** Presses a button of the no-game page and waits until what it shows is there: on a loaded
+ * machine a fixed wait ended first, and the measure met a question that wasn't open. */
+async function show(page, what, name, state) {
+    await reach(page, what, async () => {
+        await page.getByRole('button', { name }).click();
+        await page.waitForFunction(answerDrawn, [name, state]);
+    });
+}
+
 /* what the no-game page's run must have measured: the bar's button that stands in a sentence, and
  * the controls of each question (the step buttons, Copy, and the two under "Still stuck?") */
 export const NO_GAME_SUBJECTS = [
@@ -206,6 +228,10 @@ async function measureEngine(browser, { port, game }) {
         await reach(bare, 'the no-game page', () =>
             bare.waitForSelector('.no-game-steps .no-game-q'),
         );
+        /* the bar comes after the questions and moves them down: a press it lands in misses its button */
+        await reach(bare, "the bar's Settings → Plugins button", () =>
+            bare.waitForSelector('[data-banners] button.text-link-btn'),
+        );
         /* each question open in turn, one at a time, so every control it holds is measured; the bar's
          * button is measured with the first */
         const body = [];
@@ -214,18 +240,13 @@ async function measureEngine(browser, { port, game }) {
             'How do I set up Mabel with my game?',
             'Still stuck?',
         ]) {
-            await reach(bare, `the question "${question}"`, () =>
-                bare.getByRole('button', { name: question }).click(),
-            );
+            await show(bare, `the question "${question}"`, question, 'aria-expanded');
             body.push(...(await measurePage(bare, 'the no-game page', null)));
         }
         /* the other system's steps, so both step buttons and the Linux steps' Copy have been met */
-        await reach(bare, 'the setup question', () =>
-            bare.getByRole('button', { name: 'How do I set up Mabel with my game?' }).click(),
-        );
-        await reach(bare, 'the Linux steps', () =>
-            bare.getByRole('button', { name: 'Show Linux Steps' }).click(),
-        );
+        const setup = 'How do I set up Mabel with my game?';
+        await show(bare, 'the setup question', setup, 'aria-expanded');
+        await show(bare, 'the Linux steps', 'Show Linux Steps', 'aria-pressed');
         body.push(...(await measurePage(bare, 'the no-game page', null)));
         const unmet = unmetSubjects(body, NO_GAME_SUBJECTS);
         if (unmet.length > 0) throw new Error(unmet.join('; '));

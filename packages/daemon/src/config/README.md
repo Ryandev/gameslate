@@ -1,1 +1,1 @@
-Start here: `daemon-config.ts` (the daemon's settings file); `daemon-paths.ts` says where files live, `boundaries.ts` validates what is read from them.
+Start here: `daemon-config.ts` (the daemon's settings file); `daemon-paths.ts` says where files live, `updates-start.ts` what an updates switch is until it is saved, `boundaries.ts` validates what is read from them.

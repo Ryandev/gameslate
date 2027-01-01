@@ -1,0 +1,1 @@
+- **NEXT** (PLUGINLOAD-27 to 31): what a plugin describes has a limit: 8 million characters, 500,000 values, 100 levels, 50 program names and 500 builds for a source, and a 2 MB manifest. While a plugin loads, its asset code has 64 MB and none of its WebAssembly modules is called: call them in the build. A refusal names the first thing wrong
