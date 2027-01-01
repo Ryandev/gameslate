@@ -224,8 +224,8 @@ commands (`netcmd.md`) still take a named disc.
   (SETTINGS-75). "More than one" is said only of discs of games that may be read. _(#1039)_
 - **DISC-23** A disc file in a form Mabel can't read, in a folder the search looks in, is named for
   what it is, not taken for no disc: "<file>: this is a .chd. Mabel reads .cue and .bin files."
-  The file types in the second sentence are those the searched games' own inputs declare (a
-  GameCube game's: "Mabel reads .iso files."), sent with the status, never one fixed pair. The forms are the core's own list (`.chd`, `.pbp`, `.ecm`, `.mdf`, `.nrg`, `.cso`, `.gcz`,
+  The file types in the second sentence are those of the games that look in that file's folder (a
+  GameCube game's: "Mabel reads .iso files."), sent with each file, merged when a second game looks in the same folder, and never another folder's games' types or one fixed pair. The forms are the core's own list (`.chd`, `.pbp`, `.ecm`, `.mdf`, `.nrg`, `.cso`, `.gcz`,
   `.rvz`, `.wia`), matched on the file's last extension alone; only the file's name and that
   extension go to the screen, nothing is opened, and nothing a plugin wrote is in the sentence.
   Said beside the "didn't find" sentence, as the other things found but not used are (DISC-03),

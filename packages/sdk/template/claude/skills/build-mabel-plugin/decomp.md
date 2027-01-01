@@ -376,3 +376,5 @@ just the slot list (mabelguide-n64, 2026-12-07).
   Luigi's Mansion, Pikmin, 2026-12-31). A repository's licence file may be its page template's: read whose name is in it.
 - **Read the function that makes a thing before writing where to get it.** Near the top of a cave no purple or white flower grows once he has twenty,
   and creatures of some days are in files of their own: a disc test goes over every file in the folder (Pikmin 2, 2026-12-31).
+- **A field's name is no proof of what it counts: follow what writes it,** then the screen that shows it. Pikmin's "total Pikmin" of a
+  finished game is how many are alive at its end, and was labelled as how many were grown (2027-01-01).

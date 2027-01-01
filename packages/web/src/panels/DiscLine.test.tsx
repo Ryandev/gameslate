@@ -42,7 +42,6 @@ const NONE: DiscResponse = {
         otherVersions: [],
         otherForms: [],
         otherRegions: [],
-        reads: ['.cue', '.bin'],
         notNamed: 0,
     },
 };
@@ -84,7 +83,6 @@ describe('the game disc line', () => {
                 otherVersions: ['Other.cue'],
                 otherForms: [],
                 otherRegions: [],
-                reads: ['.cue', '.bin'],
                 notNamed: 0,
             },
         };
@@ -100,9 +98,8 @@ describe('the game disc line', () => {
                 folders: ['~/Games/PSX'],
                 unreadable: [],
                 otherVersions: [],
-                otherForms: [{ file: 'Game.chd', form: '.chd' }],
+                otherForms: [{ file: 'Game.chd', form: '.chd', reads: ['.cue', '.bin'] }],
                 otherRegions: [{ file: 'Euro.bin', region: 'Europe', reads: 'US' }],
-                reads: ['.cue', '.bin'],
                 notNamed: 0,
             },
         };
@@ -118,9 +115,8 @@ describe('the game disc line', () => {
                 folders: [],
                 unreadable: [],
                 otherVersions: [],
-                otherForms: [{ file: 'Game.rvz', form: '.rvz' }],
+                otherForms: [{ file: 'Game.rvz', form: '.rvz', reads: ['.iso'] }],
                 otherRegions: [],
-                reads: ['.iso'],
                 notNamed: 4,
             },
         };

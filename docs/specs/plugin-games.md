@@ -1,6 +1,6 @@
 # A plugin's games, each in a file of its own (#1249, #1083)
 
-Design only: nothing here is built. Each criterion is in italics with "(not built)" after its id, as
+Built in part: a criterion in italics with "(not built)" after its id is design only, as
 [README.md](README.md) asks; building it makes it bold, with its test, in the same pull request. Ids
 are `GAMECODE-01` onward (take the next with `yarn spec:next-id GAMECODE`). The first bold one also
 puts `GAMECODE` into `SPEC_PREFIXES`.
@@ -59,7 +59,7 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   strict, and written by `mabel-plugin build`, never by hand. Held by: a table over the manifest's
   schema, one row for each mix, each refused with a reason that names the game
   (`manifest-live.test.ts`), and `live-file-games.test.ts` (a game with a `live` runs it). The key is
-  accepted from sdk NEXT, and the loader opens such a plugin's games on demand (`by-game-load.test.ts`).
+  accepted from sdk 0.63.0, and the loader opens such a plugin's games on demand (`by-game-load.test.ts`).
 - **GAMECODE-02** Wherever reviewed or pinned code is checked for a game, what is checked is
   the file that runs for that game, found by one function that takes the manifest and the game
   (`liveFileFor`: a game's own `live` file, else the plugin's `code`). The
@@ -217,10 +217,13 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   starts no session, and one opened past the wait starts one and spends a restart; a breach in one
   of two open sandboxes switches the other off; the old session of a healthy sandbox whose runtime
   another's breach had it replace answers `switchedOff`, and polls and closes with no problem record.
+  The daemon's opener holds it too, through the games' files (`engine-opener-by-game.test.ts`: "a breach in one game switches the whole plugin off, the other game too").
 - **GAMECODE-19** A plugin's open games together get what one plugin gets today: at most two
   open, 16 MB of memory each (32 MB in all). The one used longest ago is closed for a third, never one
   being read; with two being read, a third isn't opened, and the log says why. Held by: the third open in
-  each case, and a guest that fills its memory at 16 MB (`by-game.test.ts`, `OpenGames`).
+  each case, and a guest that fills its memory at 16 MB (`by-game.test.ts`, `OpenGames`), and through the daemon's opener
+  (`engine-opener-by-game.test.ts`: two working games read at once, a third closing the one used longest ago, a third
+  refused while two are read, with the log line).
 - _GAMECODE-20 (not built: only the cap's place is built, in `PluginLimits`, held by the test
   "the WebAssembly cap: a sandbox caps its WebAssembly memory at what the plugin limits say" in
   `packages/sdk/src/host/plugin-limits.test.ts`; the cap is still each module's own, and a sum over

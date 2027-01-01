@@ -64,23 +64,27 @@ const source = (gameId: string) => ({
     supportedBuildIds: [['abc', { region: 'us' }]],
     executableHints: ['abc.exe'],
 });
-const working = (gameId: string) =>
+const working = (gameId: string, poll = JSON.stringify(JSON.stringify(STATE))) =>
     `globalThis.__gs = {
     describe: () => ${JSON.stringify(JSON.stringify({ id: 'p', packs: [pack(gameId)], sources: [source(gameId)] }))},
     createSession: () => true,
-    poll: () => ${JSON.stringify(JSON.stringify(STATE))},
+    poll: () => ${poll},
     closeSession: () => undefined,
     views: () => '{"facts":[],"statusStrip":null,"timelines":[]}',
 };\n`;
 const BROKEN = 'throw new Error("this file fails as it runs");\n';
 
 /* plugin `p` with a working game `a` and a broken game `b`, loaded with the opener as its route */
-async function started() {
+async function started(extra: Record<string, string> = {}, withBroken = true) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-opener-by-game-'));
     roots.push(root);
     const dir = path.join(root, 'p');
     fs.mkdirSync(dir);
-    const files = { a: working('a'), b: BROKEN };
+    const files: Record<string, string> = {
+        a: working('a'),
+        ...(withBroken ? { b: BROKEN } : {}),
+        ...extra,
+    };
     const manifest = {
         id: 'p',
         name: 'P',
@@ -223,5 +227,75 @@ describe('a plugin by game through the daemon opener (GAMECODE-19, PLUGINLOAD-04
             previous: h.loaded,
         });
         expect(loadedWith.get(second)?.previous).toBeUndefined();
+    });
+
+    const BREACH = '(() => { const a = []; for (;;) a.push(new Array(100000).fill(1)); })()';
+    const WHICH = (gameId: string) => ({ pluginId: 'p', gameId });
+
+    it('GAMECODE-18: a breach in one game switches the whole plugin off, the other game too', async () => {
+        const h = await started({ b: working('b', BREACH) }, false);
+        await h.opener.open('p', 'a');
+        /* b breaches each time it is read: four in a row leave the plugin waiting */
+        for (let i = 0; i < 4; i++) {
+            expect((await h.opener.open('p', 'b')).success).toBe(true);
+            const session = h.opener.createSession(WHICH('b'), rigMemory());
+            session?.poll();
+            session?.close();
+            h.clock.advance(CLOSE_AFTER_MS);
+            await h.opener.open('p', 'a');
+        }
+        expect(h.opener.switchedOff('p', 'b')?.retryInMs).toBeGreaterThan(0);
+        expect(h.opener.switchedOff('p', 'a')?.retryInMs).toBeGreaterThan(0);
+        h.clock.advance(CLOSE_AFTER_MS);
+        expect(await h.opener.open('p', 'a')).toMatchObject({
+            success: false,
+            kind: 'switched-off',
+        });
+    });
+
+    it('GAMECODE-19: two working games are opened and read at once', async () => {
+        const h = await started({ b: working('b') }, false);
+        await h.opener.open('p', 'a');
+        await h.opener.open('p', 'b');
+        const a = h.opener.createSession(WHICH('a'), rigMemory());
+        const b = h.opener.createSession(WHICH('b'), rigMemory());
+        expect(a?.poll()).not.toBeNull();
+        expect(b?.poll()).not.toBeNull();
+        expect(h.opener.stateOf('p', 'a')).toBe('open');
+        expect(h.opener.stateOf('p', 'b')).toBe('open');
+    });
+
+    it('GAMECODE-19: a third open closes the game used longest ago, and never one being read', async () => {
+        const h = await started({ b: working('b'), c: working('c') }, false);
+        await h.opener.open('p', 'a');
+        h.clock.advance(1000);
+        await h.opener.open('p', 'b');
+        h.clock.advance(1000);
+        expect(await h.opener.open('p', 'c')).toMatchObject({ success: true });
+        expect(h.opener.stateOf('p', 'a')).toBe('described');
+        expect(h.opener.stateOf('p', 'b')).toBe('open');
+        expect(h.opener.stateOf('p', 'c')).toBe('open');
+        /* b is being read, so c (used later than b) is the one closed for the next open */
+        const release = h.opener.holdWhileRead('p', 'b');
+        h.clock.advance(1000);
+        await h.opener.open('p', 'a');
+        expect(h.opener.stateOf('p', 'b')).toBe('open');
+        expect(h.opener.stateOf('p', 'c')).toBe('described');
+        release();
+    });
+
+    it('GAMECODE-19: with two games being read a third is not opened, and the log says why', async () => {
+        const h = await started({ b: working('b'), c: working('c') }, false);
+        await h.opener.open('p', 'a');
+        await h.opener.open('p', 'b');
+        const holds = [h.opener.holdWhileRead('p', 'a'), h.opener.holdWhileRead('p', 'b')];
+        const made = h.rig.engines.length;
+        expect(await h.opener.open('p', 'c')).toMatchObject({ success: false });
+        expect(h.opener.stateOf('p', 'c')).toBe('described');
+        expect(h.opener.stateOf('p', 'a')).toBe('open');
+        expect(h.opener.stateOf('p', 'b')).toBe('open');
+        expect(h.rig.engines.length).toBe(made);
+        expect(h.rig.lines.some(l => l.includes('p c') && l.includes('two games'))).toBe(true);
+        for (const release of holds) release();
     });
 });

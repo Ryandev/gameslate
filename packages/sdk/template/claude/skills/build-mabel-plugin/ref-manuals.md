@@ -470,7 +470,7 @@ Read when you write a walkthrough, a Ref manual or hint text.
     for what clears it, and see that the next step's is set first (EarthBound).
 - **With a walkthrough, Missions draws no `main` mission,** only the chapters: 25 of Pikmin's ship parts were in the pack and on no page, with every test green.
   What is left to find in each place goes in `ui.timelines`, which costs the plugin's description nothing (2026-12-31).
-  A line there that is only a value (a best result) leaves out its `status`, and its `minSdk` is the sdk after 0.61, for an older core refuses the whole view: sixteen results all said "done" (2027-01-01).
+  A line there that is only a value (a best result) leaves out its `status`, and its `minSdk` is 0.63.0 or later, for an older core refuses the whole view: sixteen results all said "done" (2027-01-01).
 - **An id in `inventory` that no layout shows is listed under Gear by its inner name** ("Person 1"): send it as a flag instead (EarthBound, 2026-12-31).
 - **An enemy's "Where" can't be held back line by line:** name only places the story has reached by the time the enemy is named. Hold each word on elements to the
   game's own table: a guide was wrong four times (Final Fantasy VIII, 2026-12-31).
