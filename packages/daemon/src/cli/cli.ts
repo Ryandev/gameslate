@@ -10,6 +10,8 @@ import { daemonLoop, LOOP_TASK } from '../loop-watch.js';
 import { InstallRoutes } from '../install/install-routes.js';
 import { pcProblemHere } from '../install/install-start.js';
 import { hiddenPresets } from '../install/install-files.js';
+import { WINDOWS_PROGRAMS } from '../attach/windows-programs.js';
+import { heldWithMabel } from '../install/held-with-mabel.js';
 import { PluginInstaller } from '../install/installer.js';
 import { publicOnlyFetch } from '../install/public-host.js';
 import { runDriveCommand } from './drive-command.js';
@@ -249,8 +251,7 @@ async function pluginInstaller(
             const active = daemon.activeGame();
             return active !== null && games.includes(active);
         },
-        /* the tester's build updates only through the core's signed channel (UPDATES-17) */
-        selfUpdates: TESTER.appDir === undefined,
+        heldWithMabel: heldWithMabel(currentOs(), WINDOWS_PROGRAMS),
         fileGrants: fileGrantsForgettingFolders(paths.configDir, log, control, daemon.consent),
         reload: async () => {
             const previous = control().loadedPlugins();
@@ -411,7 +412,6 @@ export async function main(given: Os | undefined, dev?: DevWindows) {
     });
     const timerDeps: UpdateTimerDeps = {
         installer: install.installer,
-        testerBuild: TESTER.appDir !== undefined,
         checksOn: () => pluginUpdateChecksOnAt(paths.configDir),
         record: {
             read: () => readUpdateState(paths.installerFolders.root),

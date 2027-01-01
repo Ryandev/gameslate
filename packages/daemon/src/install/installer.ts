@@ -37,7 +37,13 @@ import { PLUGINS_SUBDIR, removeFolders, unpackToStaging } from './install-files.
 import * as known from './known-plugins.js';
 import { previewOf } from './preview.js';
 import { oursAsFetched, resolveAddress, type AddressPreview } from './address.js';
-import { checkedEntry, type CheckFailureKind } from './update-check.js';
+import { UPDATES_WITH_MABEL } from './held-with-mabel.js';
+import { checkedEntry, pinnedEntry, type CheckFailureKind } from './update-check.js';
+import {
+    clearInstalledByPlayer,
+    markInstalledByPlayer,
+    wasInstalledByPlayer,
+} from './player-installs.js';
 import { recordYes } from './record-yes.js';
 import { withHidden, withoutWanted, withRemoved } from './wanted-choice.js';
 import { wantedHostFor } from './wanted-host.js';
@@ -140,6 +146,7 @@ export class PluginInstaller {
                   }
                 : null,
             checkError: entry.checkError,
+            ...(this.heldAtPin(id, entry) ? { updatesWithMabel: UPDATES_WITH_MABEL } : {}),
             index: known.pinAhead(
                 entry.kind === 'index' ? known.knownEntry(id, this.index) : undefined,
                 entry,
@@ -347,6 +354,7 @@ export class PluginInstaller {
             if (!this.kept(id)) guard(this.find(id), `${id} wasn't added by URL`);
             this.opts.fileGrants.forget(id);
             removeFolders(this.opts.root, id);
+            clearInstalledByPlayer(this.opts.root, id);
             const { [id]: _removed, ...rest } = this.state.plugins;
             const removed = withRemoved(withoutWanted(this.state, id), id, true);
             /* a copy kept in the data folder would load again once the installs folder's is gone */
@@ -383,9 +391,7 @@ export class PluginInstaller {
     /** Re-reads every manifest: a plugin added by link at its link, an index plugin at the link
      * the core makes from the index (PLUGINS-97); then installs the updates that may install
      * themselves. Says how many plugins it asked about and how the first failure failed. */
-    checkForUpdates(
-        which: { indexPlugins: boolean } = { indexPlugins: true },
-    ): Promise<{ checked: number; failure: CheckFailureKind | null }> {
+    checkForUpdates(): Promise<{ checked: number; failure: CheckFailureKind | null }> {
         return this.serial(async () => {
             this.retryAfterCheck.clear();
             let checked = 0;
@@ -394,13 +400,18 @@ export class PluginInstaller {
                 const index = entry.kind === 'index' ? known.knownEntry(id, this.index) : undefined;
                 /* a zip added by its address has no manifest; an index plugin the index has
                  * dropped has no link to make */
-                if (
-                    entry.kind === 'zip' ||
-                    (entry.kind === 'index' && !(index && which.indexPlugins))
-                )
-                    continue;
-                const result = await checkedEntry(this.opts, id, entry, index);
+                if (entry.kind === 'zip' || (entry.kind === 'index' && !index)) continue;
+                /* kept at this Mabel's pin: nothing is asked at its link (PLUGINS-102) */
+                if (this.heldAtPin(id, entry)) continue;
+                const firstLook = wasInstalledByPlayer(this.opts.root, id);
+                const result = await checkedEntry(this.opts, id, entry, {
+                    index,
+                    takeAtOnce: firstLook,
+                });
                 this.save(id, result.entry);
+                /* a check that read the manifest is the first look; one that failed leaves it for the next */
+                if (firstLook && result.failure === null)
+                    clearInstalledByPlayer(this.opts.root, id);
                 checked++;
                 failure ??= result.failure;
             }
@@ -414,9 +425,26 @@ export class PluginInstaller {
         return this.serial(() => this.applyWaiting());
     }
 
-    private async applyWaiting(): Promise<void> {
+    /* an index plugin that stays at this Mabel's pin (PLUGINS-102) */
+    private heldAtPin(id: string, entry: InstalledPlugin): boolean {
+        return entry.kind === 'index' && (this.opts.heldWithMabel?.(id) ?? false);
+    }
+
+    /* a held plugin's waiting update is this Mabel's pin when it is newer: no request */
+    private holdPins(): void {
         for (const [id, entry] of Object.entries(this.state.plugins)) {
-            if (!entry.pending || !this.installsItself(entry)) continue;
+            const pin = known.knownEntry(id, this.index);
+            if (!pin || !this.heldAtPin(id, entry)) continue;
+            const next = pinnedEntry({ fileGrants: this.opts.fileGrants }, entry, pin);
+            if (next.pending?.bundle.sha256 !== entry.pending?.bundle.sha256) this.save(id, next);
+        }
+    }
+
+    private async applyWaiting(): Promise<void> {
+        this.holdPins();
+        for (const [id, entry] of Object.entries(this.state.plugins)) {
+            /* only a check that named the same zip a day on (or the player's own first look) lets it go */
+            if (!entry.pending?.waitedOut || !this.installsItself(entry)) continue;
             if (this.retryAfterCheck.has(id)) continue;
             if (this.opts.isRunning(this.gamesOf(id, entry))) continue;
             await this.applyPending(id, 'by-itself').catch((e: unknown) => {
@@ -449,7 +477,6 @@ export class PluginInstaller {
     private installsItself(entry: InstalledPlugin): boolean {
         const pending = entry.pending;
         return (
-            this.opts.selfUpdates &&
             /* the `false` saved with an index install was nobody's choice (PLUGINS-97) */
             (entry.kind === 'index' || entry.autoUpdate) &&
             pending !== null &&
@@ -568,7 +595,10 @@ export class PluginInstaller {
         /* the player confirmed this zip, its file lines shown (FILES-10); one installing itself
          * asked for nothing new */
         log('installed %s %s from %s', id, version, source.url);
-        if (how === 'added' || how === 'confirmed') recordYes(this.opts.fileGrants, manifest);
+        if (how === 'added' || how === 'confirmed') {
+            recordYes(this.opts.fileGrants, manifest);
+            markInstalledByPlayer(this.opts.root, id, this.opts.now());
+        }
     }
 
     /* own keys only: an id like `constructor` must not find Object.prototype's */

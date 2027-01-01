@@ -7,7 +7,7 @@ import { compareVersions } from './sdk.mjs';
 
 /** The first Mabel that brings our plugins' newer releases by itself (#1434), as "2.7.0"; null while none
  * does. Set it in the change that builds that: tests/site-reach.test.ts fails once the app does and this is null. */
-export const UPDATES_PLUGINS_SINCE = null;
+export const UPDATES_PLUGINS_SINCE = '2.7.0';
 
 const atLeast = (version, least) => compareVersions(version, least) >= 0;
 

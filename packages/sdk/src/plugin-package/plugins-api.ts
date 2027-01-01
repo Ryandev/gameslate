@@ -45,6 +45,9 @@ export const InstalledInfoSchema = z.object({
      * <the working version> is still in use" for a version that failed its checks or didn't load
      * (PLUGINS-09): the core's words, never the plugin's */
     checkError: z.string().nullable(),
+    /** a plugin kept at this Mabel's pin (PLUGINS-102): the core's sentence saying its updates
+     * come with Mabel; absent for any other. The card does not draw it yet */
+    updatesWithMabel: z.string().optional(),
     /** an index install (SETTINGS-93): the core's newer pin, not installed until the player
      * confirms it (SETTINGS-95); null for any other, or when the pin isn't newer */
     index: z

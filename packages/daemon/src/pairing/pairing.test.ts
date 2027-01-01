@@ -89,7 +89,6 @@ beforeAll(async () => {
         loaded: () => [],
         isRunning: () => false,
         reload: async () => {},
-        selfUpdates: true,
         fileGrants: new FileGrants(tmp, () => {}),
     });
     daemon.setPluginControl(
