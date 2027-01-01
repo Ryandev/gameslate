@@ -51,6 +51,8 @@ ClickNext=Click Install, or Advanced install... to choose the folder, or Cancel 
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop icon"; Flags: unchecked
+; offered only where no Mabel is installed yet (INSTALLER-15): on a second Setup the answer lives in Settings
+Name: "keepupdated"; Description: "Keep Mabel up to date"; GroupDescription: "Updates:"; Check: OfferKeepUpdated
 
 [InstallDelete]
 ; an update's build and the one before it (docs/specs/updates.md, UPDATES-16) give way to this
@@ -84,6 +86,7 @@ Type: filesandordirs; Name: "{app}\app"
 Type: filesandordirs; Name: "{app}\update"
 ; the plugin choice this installer wrote beside them (PLUGINS-05)
 Type: files; Name: "{app}\plugins-wanted.json"
+Type: files; Name: "{app}\updates-start-off"
 
 [Code]
 const
@@ -110,6 +113,8 @@ var
   PluginList: TNewCheckListBox;
   { whether this run is a first install (PLUGINS-05), set before any file is copied }
   FirstInstall: Boolean;
+  { whether the "Keep Mabel up to date" task was offered this run: only where no Mabel is installed yet (INSTALLER-15) }
+  UpdatesOffered: Boolean;
 
 function FindWindowExW(Parent, ChildAfter: HWND; ClassName: String; WindowName: Longint): HWND;
   external 'FindWindowExW@user32.dll stdcall';
@@ -547,9 +552,36 @@ begin
     SuppressibleMsgBox('Mabel could not save which game plugins you chose (' + FileName + '). It will not add any by itself: add them in Settings > Plugins.', mbError, MB_OK, IDOK);
 end;
 
+{ ---- keep Mabel up to date: the choice of a first install (INSTALLER-15) ---- }
+
+{ The task is listed only where the folder holds no Mabel yet. A second Setup never shows it: the
+  answer is in Settings, and Setup never writes what Mabel saved there. }
+function OfferKeepUpdated(): Boolean;
+begin
+  Result := not DirExists(AddBackslash(WizardDirValue) + 'app');
+  if Result then UpdatesOffered := True;
+end;
+
+{ Unticked: an empty file, updates-start-off, beside plugins-wanted.json. Mabel reads that it is
+  there, and never writes or removes it. Ticked, or a plain Install, leaves nothing: updates are on. }
+procedure WriteUpdatesChoice();
+var
+  FileName: String;
+begin
+  if not (UpdatesOffered and FirstInstall) then Exit;
+  if WizardIsTaskSelected('keepupdated') then Exit;
+  FileName := ExpandConstant('{app}\updates-start-off');
+  if not SaveStringToFile(FileName, '', False) then
+    SuppressibleMsgBox('Mabel could not save that you turned updates off (' + FileName + '). They are on: turn them off in Settings > Updates.', mbError, MB_OK, IDOK);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssPostInstall then WritePluginsChoice();
+  if CurStep = ssPostInstall then
+  begin
+    WritePluginsChoice();
+    WriteUpdatesChoice();
+  end;
 end;
 
 { ---- uninstall: stop it, then ask about the data (INSTALLER-07, 08) ---- }

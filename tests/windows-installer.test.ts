@@ -88,10 +88,11 @@ describe('the installer script', () => {
         expect(routine('function ShouldSkipPage')).toMatch(
             /Result := \(not AdvancedInstall\) and \(\(PageID = wpSelectDir\) or \(PageID = wpSelectTasks\) or \(PageID = PluginsPage\.ID\)\)/,
         );
-        /* the tickbox starts unticked, and only it makes the desktop icon */
-        expect(section('Tasks')).toEqual([
+        /* the icon's tickbox starts unticked, and only it makes the desktop icon (and INSTALLER-15's) */
+        expect(section('Tasks')[0]).toBe(
             'Name: "desktopicon"; Description: "Create a desktop icon"; Flags: unchecked',
-        ]);
+        );
+        expect(section('Tasks')).toHaveLength(2);
         expect(section('Icons')[1]).toMatch(
             /^Name: "\{autodesktop\}\\Mabel".*; Tasks: desktopicon$/,
         );
@@ -181,7 +182,32 @@ describe('the installer script', () => {
             'Type: filesandordirs; Name: "{app}\\app"',
             'Type: filesandordirs; Name: "{app}\\update"',
             'Type: files; Name: "{app}\\plugins-wanted.json"',
+            'Type: files; Name: "{app}\\updates-start-off"',
         ]);
+    });
+
+    it('INSTALLER-15: an unticked "Keep Mabel up to date" on a first Advanced install leaves updates-start-off; nothing else is ever written about updates', () => {
+        expect(section('Tasks')).toContain(
+            'Name: "keepupdated"; Description: "Keep Mabel up to date"; GroupDescription: "Updates:"; Check: OfferKeepUpdated',
+        );
+        /* ticked by default: no `unchecked` flag on it */
+        expect(section('Tasks').find(l => l.includes('keepupdated'))).not.toMatch(/unchecked/);
+        /* listed only where no Mabel is there yet, and remembered as offered */
+        const offer = routine('function OfferKeepUpdated');
+        expect(offer).toContain("not DirExists(AddBackslash(WizardDirValue) + 'app')");
+        expect(offer).toContain('UpdatesOffered := True');
+        /* written only on a first install that offered it and the player unticked, empty, beside plugins-wanted.json */
+        const write = routine('procedure WriteUpdatesChoice');
+        expect(write).toContain('if not (UpdatesOffered and FirstInstall) then Exit;');
+        expect(write).toContain("if WizardIsTaskSelected('keepupdated') then Exit;");
+        expect(write).toContain("ExpandConstant('{app}\\updates-start-off')");
+        expect(write).toContain("SaveStringToFile(FileName, '', False)");
+        expect(routine('procedure CurStepChanged')).toContain('WriteUpdatesChoice();');
+        /* never Mabel's own record, and removed with the install */
+        expect(ISS.slice(ISS.indexOf('\n[Code]'))).not.toMatch(/state\.json/);
+        expect(section('UninstallDelete')).toContain(
+            'Type: files; Name: "{app}\\updates-start-off"',
+        );
     });
 
     it('INSTALLER-08: asks whether to keep the data, keeps it when silent, and deletes it only on a No or /REMOVEDATA', () => {
