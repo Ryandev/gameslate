@@ -370,5 +370,10 @@ Read before you read the game's actor list, or put enemies or people on a map or
   table or test that says who may be named when (steps, side quests, Ref) is also run over the labels of everybody the game places as a room loads,
   those who wait for a scene included, and over whoever fights as he is talked to or as the player walks in: those are called by what they are.
   The Map named the chainsaw man in Resident Evil 4 and a dojo's master in Super Mario RPG before the player met them (2027-01-01).
+- **One waiting enemy found means a test over all of them.** Where the disc lists who a room loads with and how each begins, a gated test asks that
+  each waits or has a name that being there tells, and names the rooms it can't judge. The chainsaw man was fixed alone, and the one in chains and
+  the sewer's insects had the same fault (Resident Evil 4, 2027-01-01).
+- **An enemy's picture is measured:** how much of its frame it fills, across, up and in all. A long beast was a speck: show a share of its length,
+  with the head in it (Resident Evil 4, 2027-01-01).
 - **A list of who fights at a touch is collected from the other side too:** everybody on the disc whose script starts a fight and isn't on it must
   equal a short written list, each with why. The marks that were there all passed while twelve enemies were missing (Super Mario RPG, 2027-01-01).
