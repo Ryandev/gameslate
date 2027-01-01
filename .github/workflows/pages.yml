@@ -16,7 +16,7 @@ on:
     # that starts to read one fails here. Any other .md runs it (two are served with the page)
     paths-ignore: ['docs/**', '.claude/**', AGENTS.md, CLAUDE.md, PRINCIPLES.md, README.md]
   # by hand, and on main when a plugin's release is out that the site hasn't got (SITE-54): started by
-  # site-follow.yml, which looks every hour, and by `yarn release-plugins`
+  # site-follow.yml, which `yarn release-plugins` starts
   workflow_dispatch:
   # a release that comes out changes what the site offers (SITE-52) with no push to main, so the page is
   # made again when the Release workflow ends. That workflow's rehearsals end here too, and are skipped

@@ -180,6 +180,10 @@ describe('MAP-572: a way out to a reached place is named, whatever its name hold
             ),
         ).toBe('masked'));
 
+    /* SPOILERS-87: "Death Mountain" is a reached place's name, so it no longer holds "Mountain" back;
+     * the pin's own label holds it where no longer known name covers it */
     it('and a pin that is no way out keeps its rule', () =>
-        expect(viewAt(door(), ['mountain'])).toBe('masked'));
+        expect(viewAt(door({ label: 'Mountain pass' }), ['mountain'])).toBe('masked'));
+    it("SPOILERS-87: a label that is only a reached place's longer name holds nothing back", () =>
+        expect(viewAt(door(), ['mountain'])).toBe('shown'));
 });

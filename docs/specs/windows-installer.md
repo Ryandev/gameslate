@@ -110,7 +110,10 @@ used the zip to run the undo there before deleting the zip.
   holds kept logs.
 - **INSTALLER-09** Installing over an installed Mabel stops it as INSTALLER-07 does first,
   keeps its data and settings, and replaces its files; an update's build in `app\` is replaced by
-  the installer's.
+  the installer's. What an update keeps in `update\` that is not a build (`state.json`: the Updates
+  switch, the last check and the key statements seen) stays, so a second Setup never turns updates back
+  on for someone who turned them off; the staged build, the one before it and the launcher's marks go
+  (the lead, 2027-01-01, #1316).
 - **INSTALLER-10** The installer asks nothing about the game and changes nothing outside its
   folder, the shortcuts and its Apps list entry: no firewall rule, no environment variable, no
   administrator prompt. It doesn't carry `Setup-Mabel.ps1`. Started elevated ("Run as

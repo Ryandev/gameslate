@@ -86,7 +86,7 @@ fs.appendFileSync('calls', JSON.stringify(args) + '\\n');
 }
 
 describe('the hourly look for a plugin’s release', () => {
-    it('SITE-54: runs hourly, from main only, and holds no secret', () => {
+    it('SITE-54: can be started, and has an hourly timer under that; from main only, and holds no secret', () => {
         expect(wf.on).toEqual({ schedule: [{ cron: '23 * * * *' }], workflow_dispatch: null });
         expect(look.if).toBe("github.ref == 'refs/heads/main'");
         expect(start).toMatchObject({

@@ -165,15 +165,21 @@ describe('the installer script', () => {
         expect(ISS).toMatch(/CloseApplications=no/);
     });
 
-    it("INSTALLER-07, INSTALLER-09: an update's build is removed on uninstall and replaced on upgrade", () => {
-        const build = [
+    it("INSTALLER-07, INSTALLER-09: an update's build is removed on uninstall and replaced on upgrade, and the Updates switch survives a second Setup", () => {
+        /* a second Setup keeps update\\state.json (the Updates switch), and removes only what is a
+         * build or the launcher's marks */
+        expect(section('InstallDelete')).toEqual([
+            'Type: filesandordirs; Name: "{app}\\app"',
+            'Type: filesandordirs; Name: "{app}\\update\\next"',
+            'Type: filesandordirs; Name: "{app}\\update\\previous"',
+            'Type: filesandordirs; Name: "{app}\\update\\trial"',
+            'Type: filesandordirs; Name: "{app}\\update\\put-back"',
+            'Type: filesandordirs; Name: "{app}\\update\\incoming-*"',
+        ]);
+        /* an uninstall removes the whole update folder, and the plugin choice the installer wrote (PLUGINS-83) */
+        expect(section('UninstallDelete')).toEqual([
             'Type: filesandordirs; Name: "{app}\\app"',
             'Type: filesandordirs; Name: "{app}\\update"',
-        ];
-        expect(section('InstallDelete')).toEqual(build);
-        /* and the plugin choice the installer wrote (PLUGINS-83) */
-        expect(section('UninstallDelete')).toEqual([
-            ...build,
             'Type: files; Name: "{app}\\plugins-wanted.json"',
         ]);
     });

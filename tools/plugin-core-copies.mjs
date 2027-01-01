@@ -71,6 +71,8 @@ export const CORE_COPIES = [
     ['tools/release-private.mjs', 'tools/release-private.mjs'],
     ['tools/release-private.d.mts', 'tools/release-private.d.mts'],
     ['tools/release-draft.mjs', 'tools/release-draft.mjs'],
+    ['tools/release-fit.mjs', 'tools/release-fit.mjs'],
+    ['tools/release-fit.d.mts', 'tools/release-fit.d.mts'],
     ['tools/release-draft.d.mts', 'tools/release-draft.d.mts'],
     ['tools/release-page.mjs', 'tools/release-page.mjs'],
     ['tools/release-page.d.mts', 'tools/release-page.d.mts'],

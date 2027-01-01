@@ -172,3 +172,11 @@ the signed manifests are held to the repo's by the job that signs (RELPAGE-11, 1
   alone, and none of them reads the folder: a gated file that names `release-notes` is refused, by the run and by the check of a
   release. The limit: a gated file that reads the folder through a helper it imports isn't seen. Two checks of the whole repo do read it (the old name, the gaming PC's address); no record holds them, and the full
   check runs both on the exact tree before every commit (#1433; decided by the lead, 2027-01-01).
+- **RELPAGE-26** Once `release-notes/<version>.md` is there for the version a plugin's `package.json` names, and that version
+  has no tag, `yarn run check` holds the notes to what changed since the last release, as `check` does, but for the record of the
+  disc tests: it is the first step (`release-fit.mjs`), and reads the files on disk, committed or not. `check-and-commit`
+  asks the same of the very commit it is about to make, before its check, with `--remote` too: the gaming PC is sent no
+  tag, so a check there says it can't compare. Nothing is asked with no notes yet, once the version is tagged, in a history
+  that doesn't hold an earlier release, or of a repo that is no plugin (the core's rehearsal reads its own notes, UPDATES-28). Why: on
+  2027-01-01 two door fixes went in after GameCube 0.18.0's notes and touched two shared files the notes didn't name. It
+  was found only after the 53 minutes of disc tests, and the release's commit had to be made again.

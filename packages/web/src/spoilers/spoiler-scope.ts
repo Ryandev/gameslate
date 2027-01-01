@@ -4,7 +4,7 @@ import {
     reachedAreas,
     spoilerView,
     saveReadIn,
-    unseenNames,
+    nameLists,
     type Catalogue,
     type GameManifest,
     type GameState,
@@ -12,6 +12,7 @@ import {
     type SpoilerFacts,
     type SpoilerLevel,
     type SpoilerView,
+    type UnseenInput,
 } from '@mabelguide/sdk';
 
 /*
@@ -81,35 +82,48 @@ function withReachedAreas(p: SpoilerScopeInput): SpoilerScopeInput {
 
 /* The areas not visited, by the names the page would draw for them; the player's own place is
  * always visited. A name a visited area has too is known, whatever else is called that (SPOILERS-86). */
-function unvisitedAreaNames(p: SpoilerScopeInput): string[] {
-    if (!p.manifest) return [];
+function areaNames(p: SpoilerScopeInput): { unvisited: string[]; visited: string[] } {
+    if (!p.manifest) return { unvisited: [], visited: [] };
     const visited = new Set<string>();
     const unvisited: string[] = [];
     for (const [id, { name }] of Object.entries(p.manifest.locations)) {
         if (p.visited.has(id) || id === p.here) visited.add(name);
         else unvisited.push(name);
     }
-    return unvisited.filter(name => !visited.has(name));
+    return { unvisited: unvisited.filter(name => !visited.has(name)), visited: [...visited] };
+}
+
+/* The held-back names, with the names that may be shown beside them: a held-back name inside a
+ * longer shown one hides nothing (SPOILERS-87). */
+function namesMatcherOf(input: UnseenInput) {
+    const { held, shown } = nameLists(input);
+    return namesMatcher(held, shown);
+}
+
+function namesUnseenOf(
+    p: SpoilerScopeInput,
+    areas: ReturnType<typeof areaNames>,
+    isRevealed: (key: string) => boolean,
+) {
+    if (p.level === 'all') return namesMatcher([]);
+    if (!p.catalogue || !p.state) return namesMatcher(areas.unvisited, areas.visited);
+    return namesMatcherOf({
+        catalogue: p.catalogue,
+        state: p.state,
+        ctx: createEvaluationContext(p.catalogue, p.state),
+        level: p.level,
+        isRevealed,
+        unvisitedAreas: areas.unvisited,
+        visitedAreas: areas.visited,
+    });
 }
 
 export function buildSpoilerScope(input: SpoilerScopeInput): SpoilerScope {
     const p = withReachedAreas(input);
     const revealed = new Set(p.reveals);
     const isRevealed = (key: string) => revealed.has(key);
-    const names =
-        p.level === 'all'
-            ? []
-            : !p.catalogue || !p.state
-              ? unvisitedAreaNames(p)
-              : unseenNames({
-                    catalogue: p.catalogue,
-                    state: p.state,
-                    ctx: createEvaluationContext(p.catalogue, p.state),
-                    level: p.level,
-                    isRevealed,
-                    unvisitedAreas: unvisitedAreaNames(p),
-                });
-    const namesUnseen = namesMatcher(names);
+    const areas = areaNames(p);
+    const namesUnseen = namesUnseenOf(p, areas, isRevealed);
     return {
         level: p.level,
         visited: p.visited,

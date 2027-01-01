@@ -83,12 +83,27 @@ export const UpdateStatusSchema = z.discriminatedUnion('kind', [
 ]);
 export type UpdateStatus = z.infer<typeof UpdateStatusSchema>;
 
-/** `GET /api/updates`: no updater outside the tester's build (UPDATES-08). */
+/** The plugins' part of the one Updates page (PLUGINS-100): the switch they follow, when their
+ * last check ended and succeeded (ms since the epoch), and how the last one failed, as one of the
+ * closed list the page words itself; null when it did not. */
+export const PluginUpdatesPartSchema = z
+    .object({
+        /** null when the PC's settings file can't be read: not known, never "on" */
+        on: z.boolean().nullable(),
+        lastCheckAt: z.number().int().nonnegative().nullable(),
+        lastSuccessAt: z.number().int().nonnegative().nullable(),
+        failure: z.enum(['unreachable', 'wrong-plugin', 'unreadable']).nullable(),
+    })
+    .strict();
+export type PluginUpdatesPart = z.infer<typeof PluginUpdatesPartSchema>;
+
+/** `GET /api/updates`: no updater outside the tester's build (UPDATES-08), the plugins' part everywhere. */
 export const UpdatesResponseSchema = z.discriminatedUnion('updater', [
-    z.object({ updater: z.literal(false) }).strict(),
+    z.object({ updater: z.literal(false), plugins: PluginUpdatesPartSchema }).strict(),
     z
         .object({
             updater: z.literal(true),
+            plugins: PluginUpdatesPartSchema,
             /** the version the PC runs */
             installed: PluginVersionSchema,
             /** the Updates switch */
@@ -110,7 +125,7 @@ export const UpdatesResponseSchema = z.discriminatedUnion('updater', [
 ]);
 export type UpdatesResponse = z.infer<typeof UpdatesResponseSchema>;
 /** The PC's updater, as Settings → Updates shows it. */
-export type UpdaterView = Extract<UpdatesResponse, { updater: true }>;
+export type UpdaterView = Omit<Extract<UpdatesResponse, { updater: true }>, 'plugins'>;
 
 export const UpdateSwitchBodySchema = z.object({ on: z.boolean() }).strict();
 export const UpdateAcceptBodySchema = z.object({ manifestSha256: Sha256Schema }).strict();
