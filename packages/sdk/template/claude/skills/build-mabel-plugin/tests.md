@@ -539,3 +539,7 @@ Read before you write the plugin's tests.
   spent inside one built-in call (2026-12-31).
 - **A count is run over every pinned pack, and its odd results read, before it is trusted.** One passed its tests while it took "may be told
   early" for "hidden", and stopped on 22 of 74 packs, whose conditions have names no made-up pack used (2027-01-01).
+- **Ask the game's own routine, not a table the test wrote.** Calling the cartridge's routine for a hit, for every enemy and class of harm, found two
+  wrong cards; its set-up routine in each room found two enemies under each other's names, pictures and all (A Link to the Past, 2027-01-01).
+- **Test every marked door against the game's file:** does it lead to the part of the room where its person stands? A room is often two houses. It
+  found an inn marked at the house beside it after every other test and two looks at pictures had passed (A Link to the Past, 2026-12-31).
