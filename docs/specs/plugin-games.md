@@ -248,10 +248,40 @@ game 53 to 128 ms on the gaming PC and up to 352 on the laptop. One game needs 2
   each game, and Mabel answers its pages between two games. Held by: on an injected clock, 100 games that
   each take the whole load budget: refused at the limit, with a page's request answered meanwhile; and
   a second game that is broken, after which no third is opened.
-- _GAMECODE-23 (not built) `mabel-plugin build` makes the files and facts from the plugin's games, by
+- _GAMECODE-23 (not built: the build makes the files and facts, GAMECODE-30 to 36, in
+  `packages/sdk/src/host/by-game-build.test.ts`; what is left is that `mabel-plugin validate`, the support table and
+  `yarn ui:demo` read every game as they do now, the comparison of one plugin built both ways, and the template's own tests)
+  `mabel-plugin build` makes the files and facts from the plugin's games, by
   running them, and `mabel-plugin validate`, the support table and `yarn ui:demo` read every game as they
   do now. A built plugin by game describes, game for game, the same packs as the same games in one file. Held by: one
   plugin built both ways and compared, and the template's own tests._
+- **GAMECODE-30** A plugin says it is by game with a `live/` folder beside its manifest, holding
+  `<gameId>.ts` for each game the manifest lists (each a default export like `live.ts`'s, with that one
+  game's pack and sources), and no `live.ts`. The build writes `live-<gameId>.js` for each and leaves
+  `code` out of the built manifest. A folder with both `live.ts` and `live/`, or a `live/` that lacks a listed
+  game's file or holds one for a game the manifest doesn't list, fails the build, naming the games, and so
+  does a plugin manifest with no `minSdk`, or one older than the sdk that opens the files (GAMECODE-04). (Chosen by
+  the build, since this spec named no entry: a folder of files is the smallest thing the template holds, and
+  the game's id is its file's name, so the two can't disagree.) Held by: `by-game-build.test.ts`.
+- **GAMECODE-31** A game's file bundles only what that game imports, and is complete by itself: code two
+  games share is in each of their files, and no file loads another (every game runs in a sandbox of its
+  own). Held by: a string in one game's own code appears in its file alone, and a module both import is in
+  both (`by-game-build.test.ts`).
+- **GAMECODE-32** A game's file holds the small guest, not zod. Held by: a made-up game's file is under
+  40,000 bytes and names no zod (`by-game-build.test.ts`).
+- **GAMECODE-33** A plugin with no `live/` folder builds as it did: the same `live.js` and a manifest with
+  `code`, no `live` on a game, and nothing else written for the games. Held by: `by-game-build.test.ts`
+  (the files, the manifest, and the `live.js` of the old build code, checked once by hand in the pull request).
+- **GAMECODE-34** Each game's `live` is written from its file run in a sandbox as the core opens it: the file
+  name, its sha256, and the sources and pin categories it describes. A file that describes another plugin,
+  another game or more than one pack fails the build, naming the game. Held by: each hash is that of the file's
+  bytes, the facts are those the file describes (two sources and two pin categories in one game, none in the
+  other), and a file that describes another game fails (`by-game-build.test.ts`).
+- **GAMECODE-35** Building an unchanged plugin again writes the same files and the same manifest. Held by:
+  two builds compared byte for byte (`by-game-build.test.ts`).
+- **GAMECODE-36** What the build writes loads: the manifest passes the schema, and the real `openGame` opens one
+  game from it, describing that game's pack and no other. Held by: `by-game-build.test.ts` (the real
+  `PluginSandbox`, through `openGame`).
 - _GAMECODE-24 (not built) A plugin's work and letters at a load are limited for one game, not for the sum
   of its games. Held by: the plugin template's load test, which fails on one game past the limit and not
   on many below it._
