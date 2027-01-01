@@ -815,7 +815,13 @@ while the emulator starts (Final Fantasy VII), another place's name for six seco
 question has never been answered is looked at from that question on, for it is the first thing a player sees (2026-12-30).
 - **A mark in `support.json` is written with its proof in the same change:** a test that fails without the feature, or who looked, when and at
   what. Never a look nobody made. Try a gesture before marking it: a turned map had lost its top (Super Metroid, 2026-12-31).
-- **Look at Chat on a real save before adding questions:** at most four show, and the app's own come first.
+  "One was seen" names the one, and a test over the memory dumps checks that it has the flag the mark counts: a boss "seen right" was an
+  ordinary enemy in the pack's own list, and the mark stood at half (Super Mario Sunshine, 2027-01-01).
+- **Look at Chat on a real save before adding questions:** at most four show, the app's own about a goal or a pin first and "Next step here" last
+  (`buildContextualChatPrompts` in the core's `packages/web/src/ai/chat-chips.ts`, as read on 2027-01-01; look there again).
+  Three that always hold are enough, with one that waits for its moment put before them.
+- **Dots against a picture, with no camera read:** note how far across each enemy stands, and let a test look for one camera behind the player that
+  explains them all. It proves direction, not distance or height, so its name says so (Super Mario Sunshine, 2027-01-01).
 - **Moving the player by program carries the walked rooms of the old area along,** so the Map shows rooms nobody entered. Say so on the picture.
 
 ## 6. Record the result

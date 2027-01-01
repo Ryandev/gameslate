@@ -359,6 +359,13 @@ Read before you read the game's actor list, or put enemies or people on a map or
 - **A list of enemies made from who stands there as a battle begins leaves out whoever comes later.** Read every place of each battle, filled or not,
   each enemy's own orders for who it calls in, and who is fought for a bet: seven had no card and no mark, bosses among them. A test lists
   everybody who can come and the few left out, each with why (Final Fantasy VI, 2027-01-01).
+- **An enemy in front of the player is a met one, and its card must agree.** A card without `seenWhen`, or whose mark the game sets later, says
+  "Where: ? Reveal" under the very enemy tapped. Where the game keeps a record of what opens its places, build `seenWhen` from that, and add
+  `{ at: <place> }` for each place it stands in; a test stands a new player in every scene of the disc and asks it of each enemy there
+  (Super Mario Sunshine, 2027-01-01).
+- **Trace a class to the list its parent registers in before claiming the game lists it.** A boss built as scenery was in none of the lists read, and
+  the made-up memory put him in one all the same. A sleeping double has a class of its own too: leave it out, or the boss is named an
+  episode early; and hide a sleeper by his place, not by his course's number, which his arena shares (Super Mario Sunshine, 2027-01-01).
 - **Who may be named, and when, holds for the live marks too.** A live mark's label is drawn at every spoiler level; only Ref's names wait. So the one
   table or test that says who may be named when (steps, side quests, Ref) is also run over the labels of everybody the game places as a room loads,
   those who wait for a scene included, and over whoever fights as he is talked to or as the player walks in: those are called by what they are.
