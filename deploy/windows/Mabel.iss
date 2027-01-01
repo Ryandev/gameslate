@@ -52,6 +52,9 @@ WelcomeLabel1=Install Mabel
 WelcomeLabel2=Mabel {#AppVersion} turns your phone into a second screen for the game you play on this computer.%n%nInstall puts it in your own programs folder, with a Start menu entry, and asks nothing else.%n%nAdvanced install lets you choose the folder and add a desktop icon.%n%nInstall also adds Mabel's game plugins; Advanced install lets you leave some out, and you can see what each may do in Settings > Plugins.
 FinishedLabel=Mabel is installed. It runs in the tray, by the clock, and opens in your browser.%n%nStart it again from the Start menu: Mabel.
 ClickNext=Click Install, or Advanced install... to choose the folder, or Cancel to exit Setup.
+; under why Setup stopped before copying a file, in place of Inno's "Setup cannot continue. Please
+; click Cancel to exit": Back is there, and pressing Install again asks again (INSTALLER-16)
+CannotContinue=Click Back and then Install to try again, or Cancel to exit Setup.
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop icon"; Flags: unchecked

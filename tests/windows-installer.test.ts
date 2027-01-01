@@ -184,6 +184,10 @@ describe('the installer script', () => {
         expect(unasked).toMatch(/your account may not change the files in ' \+ Dir/);
         /* the launcher's cmd.exe gets the same second as where Windows answered */
         expect(unasked).toMatch(/else\s+\{[^}]*\}\s+Sleep\(1000\);/);
+        /* Inno's own words below the sentence say to leave; Back and Install do try again */
+        expect(section('Messages')).toContain(
+            'CannotContinue=Click Back and then Install to try again, or Cancel to exit Setup.',
+        );
         expect(setup).toContain('SetupLogging=yes');
         expect(setup).toContain('UninstallLogging=yes');
         expect(routine('function CannotChange')).toMatch(
