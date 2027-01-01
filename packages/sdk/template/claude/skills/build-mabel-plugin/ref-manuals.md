@@ -39,6 +39,8 @@ Read when you write a walkthrough, a Ref manual or hint text.
     releases share (the story, a boss's name and country) counts where a source on the pack's own
     release agrees; a tip, a button, a stage list or a first appearance doesn't (mabelguide-xbox360
     SU-22, 2026-12-21).
+  - **A story page from general knowledge is held against the game's own text on the disc before it counts.** Of Pikmin's, two
+    statements were wrong and two belonged to Pikmin 2 (2027-01-01).
   - **Fetch sources that serve plain pages, and never work around a bot wall.** GameFAQs,
     StrategyWiki, the Fandom and wiki.gg wikis, IGN, Neoseeker and SuperCheats answer a script
     with a challenge page (403); fetching their archived copies instead was refused as getting
