@@ -4,6 +4,8 @@ export const FAQ_PATH: string;
 export const WARNING_PATH: string;
 export const SOH_PATH: string;
 export const REPO_URL: string;
+export const SITE_URL: string;
+export const MADE_FROM: string;
 export const RELEASES_URL: string;
 export const ISSUES_URL: string;
 export const REPORT_URL: string;

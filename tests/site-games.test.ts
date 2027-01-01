@@ -72,7 +72,7 @@ describe("the front page's games", () => {
         })),
     }));
 
-    it('SITE-10: lists every game the release carries, and no other, and counts each once', () => {
+    it('SITE-10: lists every game of the plugins, and no other, and counts each once', () => {
         /* worked out here from the file, not through the page's own code */
         const games = support.plugins.flatMap(p => p.games);
         expect(games.length).toBeGreaterThan(50);
@@ -232,12 +232,13 @@ describe('what the site says of Windows', () => {
     });
 
     it('SITE-11: a Windows build nobody has run is shown untested, and Windows as missing', () => {
+        const listed = WINDOWS_PROGRAMS[0].buildId;
         const game = (verification: string) =>
             made({
                 gameId: 'twilight-princess',
                 builds: [
                     { id: 'a', label: 'Dusklight 2.0.4, Linux', verification: 'live_route' },
-                    { id: 'b', label: 'Dusklight 2.0.4, Windows (not run)', verification },
+                    { id: listed, label: 'Dusklight 2.0.4, Windows (not run)', verification },
                 ],
             });
         const [e] = siteGames(game('unit_only'), READS).entries;

@@ -1,6 +1,7 @@
 /*
- * Writes tools/site/support.json: the support data of the plugins a Mabel release carries, for
- * the site's games, stars and "Verified" tables (docs/specs/site.md, SITE-10, SITE-12). Each plugin
+ * Writes tools/site/support.json: the support data of the plugins a Mabel release carries
+ * (docs/specs/site.md, SITE-12): what a player of it can get (SITE-53), and the games of a site built to
+ * look at. The published site lists each plugin's own newest release, read the same way (released.mjs). Each plugin
  * repository's game folders hold the game's support record in a `support.json`, or, in a repository
  * that has not moved yet, in the YAML at the top of its `README.md`. For a release tag this reads
  * `plugins.lock.json` as the tag has it; for `main`, as `origin/main` has it now, whatever this
@@ -11,17 +12,21 @@
  *
  * The version package.json names, before its tag is made, is read from the checkout too: the release
  * commit carries its own data. `main` is for building the site ahead of a release: what is
- * published must be a release's (tools/site/ready.mjs). Needs the network and `gh`. The site's build
+ * published must name a release (tools/site/ready.mjs). Needs the network and `gh`. The site's build
  * and its tests read the file, never the network.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Misfit } from './github.mjs';
 import { FEATURE_LIST, parseGameSupportReadme, parseSupportFile, statesFromFlags } from './sdk.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const SUPPORT_FILE = path.join(ROOT, 'tools/site/support.json');
+
+/* each file is one more request: many times what a plugin has games */
+const RECORD_FILES_MAX = 200;
 
 const run = (cmd, args) =>
     execFileSync(cmd, args, { encoding: 'utf8', cwd: ROOT, maxBuffer: 64 * 1024 * 1024 });
@@ -119,12 +124,15 @@ export function collectPlugins(pins, gh) {
         const ref = `v${pin.version}`;
         const tree = `repos/${pin.repo}/git/trees/${ref}?recursive=1`;
         const games = [];
-        for (const { file, readme } of recordFiles(
-            gh(['api', tree, '-q', '.tree[].path']).split('\n'),
-        )) {
+        const files = recordFiles(gh(['api', tree, '-q', '.tree[].path']).split('\n'));
+        if (files.length > RECORD_FILES_MAX)
+            throw new Misfit(
+                `${pin.repo}@${ref}: ${files.length} files may be support records, over ${RECORD_FILES_MAX}`,
+            );
+        for (const { file, readme } of files) {
             const text = gh([
                 'api',
-                `repos/${pin.repo}/contents/${file}?ref=${ref}`,
+                `repos/${pin.repo}/contents/${file.split('/').map(encodeURIComponent).join('/')}?ref=${ref}`,
                 '-H',
                 'Accept: application/vnd.github.raw',
             ]);
@@ -132,11 +140,11 @@ export function collectPlugins(pins, gh) {
                 const support = file.endsWith('.json') ? supportOfJson(text) : supportOf(text);
                 if (support) games.push({ ...support, path: readme });
             } catch (cause) {
-                throw new Error(`${pin.repo}@${ref} ${file}: ${cause.message}`, { cause });
+                throw new Misfit(`${pin.repo}@${ref} ${file}: ${cause.message}`, { cause });
             }
         }
         if (games.length === 0)
-            throw new Error(
+            throw new Misfit(
                 `${pin.repo}@${ref}: no game's support record found, so nothing was written`,
             );
         games.sort((a, b) => a.title.localeCompare(b.title));

@@ -126,6 +126,12 @@ Read before you name anything the player may not have met: missions, checklist r
 - **A counter labelled exactly like a gated Ref title is hidden by the app's spoiler rule,** and
   its AI line dropped: test labels and AI lines with `unseenNames` and `namesMatcher`
   (mabelguide-ps3 0.2.12, 2026-12-23).
+- **A card that names things has a test that runs the app's own holding back (`unseenNames`, `namesMatcher`) over it at every step, with nothing bought:** shops' cards in
+  three games hid their own goods, and a longer page title that freed one gave its person away on a button in Chat (2027-01-01).
+- **Where a thing's name changes as it is upgraded, or is its kind's name too, run `unseenNames` with the later form held:** the earlier weapons'
+  plain names went back to "?" once a better one was carried (Secret of Mana, 2027-01-01).
+- **A row that says where to buy a thing needs the proof its place needs:** the app doesn't look for places' names in those rows, so give it what
+  the place's `reachedWhen` asks, and that the seller is there by then (Secret of Mana, 2027-01-01).
 - **A name the game's own menu shows from the first minute is no spoiler:** check the menu in a
   fresh save before gating it (mabelguide-ps3 0.2.12, 2026-12-23).
 - **"Area reached" can't rest on the area's name card:** it shows in one room, or never, so a player who
@@ -171,6 +177,10 @@ Read before you name anything the player may not have met: missions, checklist r
   words the same way (The Wind Waker, 2026-12-27).
 - **"Been there" names an enemy only if it was there for the player then.** Compare a place's lists by age or time
   before a visit counts as a meeting: a child was told of Big Poes, and ten more kinds (2026-12-27).
+- **"May be named" and "has been there" are two questions, each with its own proof.** A step being over may let a place be named, and doesn't show that
+  the player was there: many steps tick from another map, so search every map for what sets the mark (EarthBound, Super Mario RPG, 2027-01-01).
+- **A boss's room is not its fight.** A name that waits for the room is told when the player first walks through it: four bosses of Metroid Prime and
+  its sequel were. Wait for the fight's own mark, or the scan (2027-01-01).
 - **Text that is the same on every save says nothing relative to the player.** "Later places" is false for one
   standing in one of them; "other places" is true (2026-12-27).
 - **A set an older launch wrapper doesn't send is "unknown", and the Map draws unknown ground as explored.**
