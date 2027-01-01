@@ -1,0 +1,1 @@
+- **NEXT** (PLUGINLOAD-34): a load's 3 seconds (10 for asset code) are counted in the thread's own work, not in the time that passes, with 15 seconds of that behind them: a busy PC no longer refuses a good plugin

@@ -1,0 +1,1 @@
+- **NEXT** (PLUGINLOAD-35): `mabel-plugin validate` always ends: live code that never does is refused with its time as the reason, also code that the engine can't interrupt, such as a regular expression that tries every way to match a text

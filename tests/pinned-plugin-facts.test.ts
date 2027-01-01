@@ -45,6 +45,7 @@ describe('the pinned plugins stay within the facts limits', () => {
                         sources.map(s => s.unsupportedExecutables?.length ?? 0),
                     ),
                     hintsPerSource: most(sources.map(s => s.executableHints.length)),
+                    buildsPerSource: most(sources.map(s => s.supportedBuildIds.size)),
                     programChars: most([
                         ...sources.flatMap(s => s.executableHints.map(chars)),
                         ...refusals.map(r => chars(r.executable)),

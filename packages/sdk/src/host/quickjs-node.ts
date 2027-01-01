@@ -36,8 +36,10 @@ function readEngineBytes(): ArrayBuffer {
 
 /** The most WebAssembly memory a live plugin's engine may have: the runtime's heap is capped at
  * 32 MB (`SANDBOX_LIMITS.memoryBytes`), and the engine's own memory holds that and what the engine
- * keeps beside it. **A proposal: the maintainer chooses it with the figure of PLUGINLOAD-17.** */
-export const LIVE_ENGINE_MAX_BYTES = 64 * 1024 * 1024;
+ * keeps beside it. The maintainer raised it from 64 MB "for now" (2027-01-01, PLUGINLOAD-35): PlayStation,
+ * with 21 games in one file, needs 64. Lower it again once each of its games has a file of its own
+ * (#1249, #1428). */
+export const LIVE_ENGINE_MAX_BYTES = 80 * 1024 * 1024;
 
 /* the pages the engine's build starts with (16 MB): a memory handed in must start there */
 const ENGINE_INITIAL_PAGES = 256;
