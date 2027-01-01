@@ -168,6 +168,20 @@ describe('TEMPLATE-33: liveLabelsHeld', () => {
         expect(liveLabelsHeld(safe, [{ name: 'room', state }], { actors }).problems).toEqual([]);
     });
 
+    it('QUEST-106: a label names an enemy that namedWhen opens, and not one it still holds back', () => {
+        const cat: Catalogue = { ...pack(), reference: [] };
+        const actors = { warden: { name: 'Orrin', namedWhen: { flag: 'keep_reached' } } };
+        const problemsWith = (isReached: boolean) => {
+            const state = at(cat, s => {
+                s.flags = { ...s.flags, keep_reached: isReached };
+                s.enemies = [mark('Orrin', true)];
+            });
+            return liveLabelsHeld(cat, [{ name: 'room', state }], { actors }).problems;
+        };
+        expect(problemsWith(true)).toEqual([]);
+        expect(problemsWith(false)).toEqual([expect.stringContaining('enemy "Orrin"')]);
+    });
+
     it('does not name a label for sharing a word with an item that is not held yet', () => {
         const cat: Catalogue = { ...pack(), items: [{ id: 'potion', label: 'Fire Sword' }] };
         const state = at(cat, s => {

@@ -2,16 +2,17 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { render } from '../testing/render.js';
 import { describe, expect, it } from 'vitest';
-import { widestWordEm, PictureGrid } from './PictureGrid.js';
+import { PictureGrid } from './PictureGrid.js';
+import { widestPartEm } from './TileName.js';
 
 const read = (file: string) => readFileSync(path.resolve(__dirname, file), 'utf8');
 
 describe('REFMAN-43: a tile’s name is sized by its widest word', () => {
     it('measures the widest word alone, a narrow letter as less than a wide one', () => {
-        expect(widestWordEm('Alucard Shield')).toBe(widestWordEm('Alucard'));
-        expect(widestWordEm('Blade-soldier')).toBe(widestWordEm('soldier'));
-        expect(widestWordEm('till')).toBeLessThan(widestWordEm('seen'));
-        expect(widestWordEm('seen')).toBeLessThan(widestWordEm('mown'));
+        expect(widestPartEm('Alucard Shield')).toBe(widestPartEm('Alucard'));
+        expect(widestPartEm('Blade-soldier')).toBe(widestPartEm('soldier'));
+        expect(widestPartEm('till')).toBeLessThan(widestPartEm('seen'));
+        expect(widestPartEm('seen')).toBeLessThan(widestPartEm('mown'));
     });
 
     it('hands its width to the stylesheet, which draws the manual’s phone tiles by it', () => {
@@ -28,7 +29,7 @@ describe('REFMAN-43: a tile’s name is sized by its widest word', () => {
         );
         const name = container.querySelector<HTMLElement>('.actor-tile-name');
         expect(name?.style.getPropertyValue('--word-em')).toBe(
-            widestWordEm('Thunderstaff10').toFixed(2),
+            widestPartEm('Thunderstaff10').toFixed(2),
         );
         expect(read('../manual/manual.css')).toMatch(/font-size: clamp\([^;]*var\(--word-em/);
     });

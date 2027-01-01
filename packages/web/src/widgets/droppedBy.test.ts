@@ -71,6 +71,19 @@ describe('ITEMS-93: the "Dropped by" line, at every spoiler level', () => {
     );
 
     it.each(LEVELS.filter(l => l !== 'all'))(
+        'QUEST-106: at level %s an actor that namedWhen opens is named, and one it holds back is not',
+        level => {
+            const notes: Record<string, ActorFacts> = {
+                crab: { name: 'Crab', namedWhen: { flag: 'beach' }, ...drops('ring') },
+                wolf: { name: 'Wolf', namedWhen: { flag: 'forest' }, ...drops('ring') },
+            };
+            expect(namesOf(line(level, { beach: true, forest: false }, { notes }))).toEqual([
+                'Crab',
+            ]);
+        },
+    );
+
+    it.each(LEVELS.filter(l => l !== 'all'))(
         'ITEMS-93: at level %s with none met, before the state arrives, or with no record the sentence is the line',
         level => {
             const sentence = { kind: 'sentence', text: 'Some enemies' };
