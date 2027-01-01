@@ -207,6 +207,15 @@ describe('namesMatcher (SPOILERS-07, BROWSER-11)', () => {
     });
 });
 
+const chapterFor = (title: string, done: Condition) =>
+    WalkthroughChapterSchema.parse({
+        id: title.toLowerCase().replace(/\W+/g, '-'),
+        title,
+        steps: [
+            { id: `${title.toLowerCase().replace(/\W+/g, '-')}-1`, title: 'Go', text: 'x', done },
+        ],
+    });
+
 describe('namesMatcher with names that may be shown (SPOILERS-87)', () => {
     const held = ['Fry pan', 'Ribbon'];
     const shown = ['Thick fry pan', 'Red ribbon'];
@@ -459,6 +468,57 @@ describe('unseenNames (SPOILERS-07)', () => {
         /* a name is in one list only */
         expect(shown.filter(n => unseenNames(input).includes(n))).toEqual([]);
         expect(shownNames({ ...input, level: 'all' })).toEqual([]);
+    });
+    it('SPOILERS-87: only what the player has been told of may be shown, not a title merely drawn', () => {
+        const told = chapterFor('Act II, Play Ellone', MET);
+        const amy = ItemSchema.parse({ id: 'amy', label: 'Amy' });
+        const ellone = ItemSchema.parse({ id: 'ellone', label: 'Ellone' });
+        const ask = (level: SpoilerLevel) =>
+            shownNames({
+                catalogue: {
+                    ...empty,
+                    items: [amy, ellone],
+                    missions: [
+                        MissionSchema.parse({
+                            id: 'q',
+                            title: 'Playing as Amy',
+                            group: 'main',
+                            done: UNMET,
+                        }),
+                    ],
+                    walkthrough: { chapters: [told] },
+                    reference: [
+                        {
+                            id: 'who',
+                            title: 'Who',
+                            /* nobody finds these: `none` is drawn at every level but earned at none */
+                            entries: [{ id: 'g', title: 'E-102 Gamma, the robot with a gun arm' }],
+                        },
+                    ],
+                },
+                state: { ...state, inventory: ['ellone'] },
+                ctx: {},
+                level,
+                isRevealed: () => false,
+                unvisitedAreas: [],
+            });
+        for (const level of ['found', 'left'] as const) {
+            const shown = ask(level);
+            expect(shown, level).not.toContain('Playing as Amy');
+            expect(shown, level).not.toContain('E-102 Gamma, the robot with a gun arm');
+            /* what the player holds and a chapter they are in are told of */
+            expect(shown, level).toEqual(expect.arrayContaining(['Ellone', 'Act II, Play Ellone']));
+        }
+        /* a Reveal pressed is being told */
+        const revealed = shownNames({
+            catalogue: { ...empty, items: [amy] },
+            state,
+            ctx: {},
+            level: 'found',
+            isRevealed: key => key === spoilerKey.item('amy'),
+            unvisitedAreas: [],
+        });
+        expect(revealed).toContain('Amy');
     });
     it('SPOILERS-13: a revealed thing stops being unseen', () => {
         expect(names('left', [spoilerKey.item('hookshot')])).not.toContain('Hookshot');

@@ -538,5 +538,8 @@ device and never sent anywhere but as the filter above.
   with "Fry pan" kept back and "Thick fry pan" already told of, a shop that "Sells Thick fry pan" is shown. The
   longest name at a spot decides, among the names kept back and the names that may be shown. The other way
   round is as it was (a kept-back long name hides the text though the short name in it is known), and a kept-back
-  name standing on its own elsewhere in the same text still hides it. A name in both lists is kept back.
+  name standing on its own elsewhere in the same text still hides it. A name in both lists is kept back. A name
+  may be shown only when the player has been told of it: its item held, its place visited, its quest, chapter or
+  Ref entry found or its `revealWhen` holding, or Reveal pressed ("already told of"); a title drawn at the level
+  but not earned (a Ref entry nobody finds, a quest ahead) is not one, so the kept-back name inside it still hides it.
   _(#1432; the pinned plugins' texts that change by it are listed before it merges)_

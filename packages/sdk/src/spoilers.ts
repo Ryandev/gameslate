@@ -203,31 +203,39 @@ export interface UnseenInput {
 const safeOf = (c: Condition | undefined, state: GameState, ctx: EvaluationContext) =>
     c ? evaluate(c, state, ctx) : undefined;
 
-/** The names the scope knows of, apart: those a level keeps back and those that may be shown. */
+/** The names the scope knows of, apart: those a level keeps back and those the player has been told of. */
 export interface NameLists {
     held: string[];
     shown: string[];
 }
 
+/** `held` is kept back at this level; `told` is drawn and the player has been told of it (found, its
+ * reveal condition holds, or Reveal pressed); `open` is drawn but nobody has earned it (SPOILERS-87). */
+type NameVerdict = 'held' | 'told' | 'open';
+
+const toldOf = (f: SpoilerFacts): boolean =>
+    f.found === 'met' || f.revealed === true || f.safe === 'met';
+
 /** Both lists from one walk of the catalogue: the scope asks once per state the game sends. */
 export function nameLists(p: UnseenInput): NameLists {
     const { catalogue: cat, state, ctx, level } = p;
     const lists: NameLists = { held: [], shown: [] };
-    const add = (name: string, isHeld: boolean): void => {
-        const list = isHeld ? lists.held : lists.shown;
-        list.push(name);
+    /* a name is `shown` only when the player has been told of it (SPOILERS-87): drawn at this level is
+     * not that, or a title nobody has earned would give away the name inside it */
+    const add = (name: string, verdict: NameVerdict): void => {
+        if (verdict === 'held') lists.held.push(name);
+        else if (verdict === 'told') lists.shown.push(name);
     };
     if (level === 'all') return lists;
-    const unseen = (key: string, facts: SpoilerFacts) =>
-        spoilerView(level, {
-            ...facts,
-            revealed: p.isRevealed(key),
-            saveRead: saveReadIn(state),
-        }) !== 'shown';
+    const verdictOf = (key: string, facts: SpoilerFacts): NameVerdict => {
+        const full = { ...facts, revealed: p.isRevealed(key), saveRead: saveReadIn(state) };
+        if (spoilerView(level, full) !== 'shown') return 'held';
+        return toldOf(full) ? 'told' : 'open';
+    };
     for (const i of cat.items) {
         add(
             i.label,
-            unseen(spoilerKey.item(i.id), {
+            verdictOf(spoilerKey.item(i.id), {
                 found: evaluate({ has: i.id }, state, ctx),
                 safe: safeOf(i.revealWhen, state, ctx),
                 kind: 'find',
@@ -241,23 +249,30 @@ export function nameLists(p: UnseenInput): NameLists {
             state,
             ctx,
         );
-        add(m.title, sectionOut || unseen(spoilerKey.mission(m.id), missionFacts(m, state, ctx)));
+        add(
+            m.title,
+            sectionOut ? 'held' : verdictOf(spoilerKey.mission(m.id), missionFacts(m, state, ctx)),
+        );
     }
-    for (const c of cat.walkthrough ? chapterNames(cat.walkthrough, state, ctx, unseen) : []) {
-        add(c.title, c.isHeld);
+    for (const c of cat.walkthrough ? chapterNames(cat.walkthrough, state, ctx, verdictOf) : []) {
+        add(c.title, c.verdict);
     }
     for (const sec of cat.reference) {
         for (const e of sec.entries) {
-            add(e.title, unseen(spoilerKey.reference(sec.id, e.id), referenceFacts(e, state, ctx)));
+            add(
+                e.title,
+                verdictOf(spoilerKey.reference(sec.id, e.id), referenceFacts(e, state, ctx)),
+            );
         }
     }
     /* SPOILERS-29: a section left out keeps its heading back too */
     for (const section of new Set(cat.missions.flatMap(m => (m.section ? [m.section] : [])))) {
         const sections = cat.missionSections;
-        add(section, isMissionSectionWithheld(level, { section, sections }, state, ctx));
+        const withheld = isMissionSectionWithheld(level, { section, sections }, state, ctx);
+        add(section, withheld ? 'held' : 'open');
     }
-    for (const area of p.unvisitedAreas) add(area, true);
-    for (const area of p.visitedAreas ?? []) add(area, false);
+    for (const area of p.unvisitedAreas) add(area, 'held');
+    for (const area of p.visitedAreas ?? []) add(area, 'told');
     return lists;
 }
 
@@ -286,26 +301,26 @@ function chapterNames(
     walkthrough: Walkthrough,
     state: GameState,
     ctx: EvaluationContext,
-    unseen: (key: string, facts: SpoilerFacts) => boolean,
-): { title: string; isHeld: boolean }[] {
+    verdictOf: (key: string, facts: SpoilerFacts) => NameVerdict,
+): { title: string; verdict: NameVerdict }[] {
     const reach = walkthroughReach(walkthrough, state, ctx);
     /* left out, its story another or unread, is not reached; a title screen knows nothing */
     const leftOut = saveReadIn(state) ? 'unmet' : 'unknown';
     const chapters = walkthrough.chapters.map(c => {
         const there = chapterThere(c, state, ctx);
-        const isUnseen = unseen(spoilerKey.chapter(c.id), {
+        const verdict = verdictOf(spoilerKey.chapter(c.id), {
             found: there === 'met' ? reach.chapter(c.id) : leftOut,
             safe: safeOf(c.revealWhen, state, ctx),
             kind: 'title',
         });
-        return { title: c.title, isThere: there === 'met', isUnseen };
+        return { title: c.title, isThere: there === 'met', verdict };
     });
     const said = new Set(
-        chapters.filter(c => c.isThere && !c.isUnseen).map(c => foldName(c.title)),
+        chapters.filter(c => c.isThere && c.verdict !== 'held').map(c => foldName(c.title)),
     );
     return chapters.flatMap(c =>
-        !c.isUnseen || c.isThere || !said.has(foldName(c.title))
-            ? [{ title: c.title, isHeld: c.isUnseen }]
+        c.verdict !== 'held' || c.isThere || !said.has(foldName(c.title))
+            ? [{ title: c.title, verdict: c.verdict }]
             : [],
     );
 }
