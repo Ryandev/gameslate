@@ -40,6 +40,8 @@ describe('the plugins’ side of the one Updates switch', () => {
             checkForPluginUpdates: true,
         });
         expect(part.on()).toBe(true);
+        /* replaced whole: nothing is left beside it, and the mode stays private */
+        expect(fs.readdirSync(dir)).toEqual(['config.json']);
         expect(part.record()).toEqual({ lastCheckAt: 9, lastSuccessAt: 8, failure: 'unreadable' });
     });
 });

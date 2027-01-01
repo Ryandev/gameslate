@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DaemonConfigFileSchema, type DaemonConfigFile } from './boundaries.js';
 import { getPrimaryLanIp } from '../network/mdns.js';
+import { replaceFile } from './replace-file.js';
 
 export function loadOrCreateDaemonConfig(configDir: string): {
     config: DaemonConfigFile;
@@ -72,9 +73,10 @@ export function savePluginUpdateChecks(configDir: string, on: boolean): void {
         ? DaemonConfigFileSchema.parse(JSON.parse(fs.readFileSync(cfgPath, 'utf8')))
         : {};
     fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
-    fs.writeFileSync(
-        cfgPath,
-        JSON.stringify({ ...cfg, checkForPluginUpdates: on }, null, 2) + '\n',
-        { mode: 0o600 },
-    );
+    /* written beside and moved over, so a power cut leaves the old file or the new one whole */
+    const temp = `${cfgPath}.new`;
+    fs.writeFileSync(temp, JSON.stringify({ ...cfg, checkForPluginUpdates: on }, null, 2) + '\n', {
+        mode: 0o600,
+    });
+    replaceFile(temp, cfgPath);
 }
