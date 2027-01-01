@@ -15,6 +15,7 @@ const desktop: OsDesktop = {
     uninstallsFromPage: false,
     installFolderOf: () => null,
     findInstall: () => ({ install: { kind: 'unsupported' }, uninstaller: null }),
+    recordInstalledVersion: () => Promise.resolve('unsupported'),
     pathSeparator: '/',
     hasScreen: () => true,
     elevated: () => false,
