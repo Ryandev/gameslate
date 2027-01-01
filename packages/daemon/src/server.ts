@@ -110,7 +110,9 @@ export class MabelDaemon {
     );
     private pluginControl: PluginControl | null = null;
     private pluginOpener: PluginOpener | null = null;
-    private readonly openedForGames = new Set<string>();
+    /* each wrapped game whose plugin was opened for it, with the call that lets that plugin go */
+    private readonly openedForGames = new Map<string, (() => void) | null>();
+    private readonly firstStateAsks = new Map<string, object>();
     /** what the readers are reading now (SETTINGS-71) */
     readonly readingNow = new ReadingNow(wallClockMs);
     private problems: { routes: ProblemRoutes; log: ProblemLog } | null = null;
@@ -233,7 +235,11 @@ export class MabelDaemon {
     /* a wrapped game's plugin is opened once, for its first accepted state, until the game stops */
     private openForFirstState(gameId: string): void {
         if (this.openedForGames.has(gameId)) return;
-        this.openedForGames.add(gameId);
+        this.openedForGames.set(gameId, null);
+        /* one token for each ask: an ask that ends after the game stopped and started again is not
+         * the one now wanted, and lets its hold go at once */
+        const ask = {};
+        this.firstStateAsks.set(gameId, ask);
         const owner = this.pluginControl
             ?.manifests()
             .find(p => p.manifest.games.some(g => g.id === gameId));
@@ -241,10 +247,16 @@ export class MabelDaemon {
         const pluginId = owner.manifest.id;
         /* a failed open is logged in the handler; no state waits on it */
         void this.pluginOpener.open(pluginId).then(opened => {
-            if (!opened.success)
+            if (!opened.success) {
                 console.error(
                     `[plugins] ${pluginId} could not be opened for ${gameId}: ${opened.kind}`,
                 );
+                return;
+            }
+            /* held while the game streams, so its plugin isn't closed under it (PLUGINLOAD-11) */
+            const release = opened.value.hold();
+            if (this.firstStateAsks.get(gameId) === ask) this.openedForGames.set(gameId, release);
+            else release();
         });
     }
 
@@ -506,7 +518,9 @@ export class MabelDaemon {
 
     ingestGameStopped(gameId: string): void {
         /* a game whose first reads failed stops without ever streaming */
+        this.openedForGames.get(gameId)?.();
         this.openedForGames.delete(gameId);
+        this.firstStateAsks.delete(gameId);
         this.reading.clear(gameId);
         this.readingNow.end(gameId);
         this.consent.gameStopped(gameId);

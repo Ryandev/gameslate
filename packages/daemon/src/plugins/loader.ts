@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
+import type { GameMemory } from '@mabelguide/sdk/plugin';
 import {
     declaredPinCategories,
     minSdkProblem,
@@ -25,6 +26,7 @@ import { pluginFolderProblem, type PcGameFolders } from '../game-folders/game-fo
 import type { PackProvider } from '../pack/pack-views.js';
 import { packsSource, type PackSource } from '../pack/pack-source.js';
 import type { KnownEntry } from '../install/known-plugins.js';
+import type { SessionRoute } from './plugin-opener.js';
 import { releasePinned } from './release-pin.js';
 
 /*
@@ -70,7 +72,7 @@ export interface LoadedPlugins {
     refused: RefusedPlugin[];
     /** each loaded plugin's live sandbox, by plugin id, freed once a reload replaces it
      * (`disposeReplaced`) */
-    sandboxes: Map<string, { dispose: () => void }>;
+    sandboxes: Map<string, { dispose: () => void; describedSha256: string }>;
 }
 
 export interface LoadOptions {
@@ -90,6 +92,9 @@ export interface LoadOptions {
     known?: readonly KnownEntry[];
     /** only the plugin in this folder is loaded (the developer build's one plugin folder) */
     only?: string;
+    /** where a loaded source's sessions are made: the daemon's opener, which runs each open in an
+     * engine of its own (PLUGINLOAD-14). With none, the load's own sandbox makes them. */
+    route?: SessionRoute;
 }
 
 type Candidate = { manifest: PluginManifest; dir: string };
@@ -232,13 +237,25 @@ export function assetCodeOf(
 function partOf(
     candidate: Candidate,
     inspected: InspectedPlugin,
-    known?: readonly KnownEntry[],
+    opts: Pick<LoadOptions, 'known' | 'route'>,
 ): LoadedPlugins {
+    const { known, route } = opts;
     const pinned = releasePinned(candidate.manifest, known);
+    const pluginId = candidate.manifest.id;
+    /* with a route, a session is made in the sandbox the opener opened, never the load's */
+    const sources = route
+        ? inspected.live.sources.map(source => ({
+              ...source,
+              createSession: (memory: GameMemory) =>
+                  route.createSession({ pluginId, gameId: source.gameId }, memory),
+              switchedOff: () => route.switchedOff(pluginId),
+              holdWhileRead: () => route.holdWhileRead(pluginId),
+          }))
+        : inspected.live.sources;
     const part: LoadedPlugins = {
         plugins: [candidate],
         packs: [...inspected.live.packs],
-        sources: pinnedSources(candidate.manifest, inspected.live.sources).map(source => ({
+        sources: pinnedSources(candidate.manifest, sources).map(source => ({
             ...source,
             releasePinned: pinned,
         })),
@@ -319,7 +336,7 @@ export async function loadPlugins(
             out.refused.push({ name: manifest.id, version: manifest.version, reason: loaded });
             continue;
         }
-        addLoaded(out, partOf(candidate, loaded, opts.known));
+        addLoaded(out, partOf(candidate, loaded, opts));
     }
     return out;
 }
