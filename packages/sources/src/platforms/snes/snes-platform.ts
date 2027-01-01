@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { unverifiedDiscRevision } from '../common/disc-revision.js';
 import { RETROARCH_PROGRAM } from '../common/emulator-programs.js';
+import { errorReason } from '../common/error-reason.js';
 import { readFileStart } from '../common/file-start.js';
 import type { ConsoleImage, Platform } from '../platform.js';
 import { snesMemoryOf } from './snes-memory.js';
@@ -89,14 +90,8 @@ export function createSnesPlatform(files: SnesFiles = {}): Platform<SnesImage> {
                     rom = head ? readSnesRom(head) : null;
                 } catch (e) {
                     /* by the file's name: Node's message carries the player's folders */
-                    const why =
-                        e instanceof Error && 'code' in e && typeof e.code === 'string'
-                            ? e.code
-                            : e instanceof Error
-                              ? e.message
-                              : String(e);
                     throw new Error(
-                        `a Super Nintendo cartridge on the command line couldn't be read: ${why} (${path.basename(arg)})`,
+                        `a Super Nintendo cartridge on the command line couldn't be read: ${errorReason(e)} (${path.basename(arg)})`,
                         { cause: e },
                     );
                 }

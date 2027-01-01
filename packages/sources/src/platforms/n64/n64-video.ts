@@ -21,6 +21,8 @@ const MODE_CTRL = 4;
 const MODE_WIDTH = 8;
 const CTRL_TYPE_32 = 3;
 const CTRL_TYPE_16 = 2;
+/* by the control word's pixel type; any other type (blank, reserved) is off */
+const BYTES_PER_PIXEL: Readonly<Record<number, number>> = { [CTRL_TYPE_32]: 4, [CTRL_TYPE_16]: 2 };
 
 const isKseg0 = (v: number) => v >>> 24 === 0x80;
 const guest = (v: number) => BigInt(((v & PHYSICAL_MASK) | KSEG0) >>> 0);
@@ -98,7 +100,7 @@ function screenLayout(mem: GameMemory, viCurr: bigint) {
         ctrl !== null && width !== null && width !== 0 && !(width > MODE_WIDTH_MAX),
         "can't read the video mode",
     );
-    const bytesPerPixel = (ctrl & 3) === CTRL_TYPE_32 ? 4 : (ctrl & 3) === CTRL_TYPE_16 ? 2 : 0;
+    const bytesPerPixel = BYTES_PER_PIXEL[ctrl & 3] ?? 0;
     guard(bytesPerPixel, 'the video is off (no pixel format)');
     /* 320 or 640 wide: 240 or 480 lines (NTSC; PAL games letterbox in the same buffer) */
     return { framep, width, height: width > 320 ? 480 : 240, bytesPerPixel };

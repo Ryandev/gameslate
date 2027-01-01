@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PluginIdSchema } from '@mabelguide/sdk';
 import { z } from 'zod';
+import { compareByKey } from '../compare-text.js';
 import { writePrivateFileOrThrow } from '../config/boundaries.js';
 import { PluginFeatureSchema, type PluginFeature } from '../plugins/settings.js';
 import {
@@ -92,11 +93,11 @@ const isDefault = (r: GameRecord) =>
 
 /** The file's text for `content`: sorted, default records and empty holds left out. */
 function textOf(content: PermissionContent, seen: LegacySeen | undefined): string {
-    const games = [...content.games].filter(([, r]) => !isDefault(r)).sort(byKey);
+    const games = [...content.games].filter(([, r]) => !isDefault(r)).sort(compareByKey);
     const held = [...content.held]
         .filter(([, features]) => features.size > 0)
         .map(([id, features]) => [id, [...features].sort()] as const)
-        .sort(byKey);
+        .sort(compareByKey);
     const file = {
         version: 1,
         games: Object.fromEntries(games),
@@ -114,12 +115,9 @@ export function seenOf(legacy: LegacyState): LegacySeen {
     const off = Object.entries(legacy.off)
         .filter(([, features]) => features.length > 0)
         .map(([id, features]) => [id, [...features].sort()] as const)
-        .sort(byKey);
+        .sort(compareByKey);
     return { games: [...legacy.blockedGames].sort(), off: Object.fromEntries(off) };
 }
-
-const byKey = (a: readonly [string, unknown], b: readonly [string, unknown]) =>
-    a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0;
 
 type Read =
     | { kind: 'absent' }

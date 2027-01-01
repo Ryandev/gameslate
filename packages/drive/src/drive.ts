@@ -1,3 +1,4 @@
+import { accessSizeOf } from './common/access-size.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -58,8 +59,7 @@ function frozen<T>(pid: number, read: () => T): T {
 export function parsePeek(spec: string): { address: bigint; size: 1 | 2 | 4 } {
     const m = /^0x([0-9a-fA-F]{1,8}):([124])$/.exec(spec);
     guard(m?.[1] && m[2], `"${spec}" isn't 0x<address>:<1|2|4>`);
-    const size = Number(m[2]);
-    return { address: BigInt(`0x${m[1]}`), size: size === 1 ? 1 : size === 2 ? 2 : 4 };
+    return { address: BigInt(`0x${m[1]}`), size: accessSizeOf(m[2]) };
 }
 
 function peek(memory: ConsoleMemory, spec: string): number {

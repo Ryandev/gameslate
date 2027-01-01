@@ -16,6 +16,12 @@ export interface FakeRomOptions {
     title?: string;
 }
 
+/* the header's map-mode byte: HiROM, an SA-1 cartridge, or plain LoROM */
+function mapModeOf(hiRom: boolean | undefined, chips: number): number {
+    if (hiRom) return 0x21;
+    return chips === SA1.chips ? 0x23 : 0x20;
+}
+
 /** A cartridge file with a header where its layout has it. */
 export function fakeSnesRom({
     hiRom,
@@ -31,7 +37,7 @@ export function fakeSnesRom({
         at,
     );
     const v = new DataView(rom.buffer);
-    v.setUint8(at + 0x15, hiRom ? 0x21 : chips === SA1.chips ? 0x23 : 0x20);
+    v.setUint8(at + 0x15, mapModeOf(hiRom, chips));
     v.setUint8(at + 0x16, chips);
     v.setUint8(at + 0x18, ramSize);
     v.setUint8(at + 0x1b, 1);

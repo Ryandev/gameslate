@@ -58,9 +58,12 @@ function countOf(
 
 /* what an unanswered feature's entry can say, from what the code finds */
 const answerFrom = (def: FullFeatureDef, count: RecordedCount): string => {
-    const isThere = def.count.kind === 'there';
-    const mark = isThere ? (count.have > 0 ? 'yes' : 'no') : markForCount(def, count);
-    return `can be answered "${mark}"`;
+    return `can be answered "${markFor(def, count)}"`;
+};
+
+const markFor = (def: FullFeatureDef, count: RecordedCount): string => {
+    if (def.count.kind !== 'there') return markForCount(def, count);
+    return count.have > 0 ? 'yes' : 'no';
 };
 
 /* a gap that is part of another: it is filled with that one */

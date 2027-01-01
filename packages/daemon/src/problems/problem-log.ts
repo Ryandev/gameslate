@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { compareByKey } from '../compare-text.js';
 import {
     ProblemRecordSchema,
     ProblemStatusSchema,
@@ -59,7 +60,7 @@ export function sourceOf(record: ProblemRecord, coreVersion: string): string {
 function signatureOf(value: unknown): string {
     if (Array.isArray(value)) return `[${value.map(signatureOf).join(',')}]`;
     if (typeof value === 'object' && value !== null) {
-        const entries = Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+        const entries = Object.entries(value).sort(compareByKey);
         return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${signatureOf(v)}`).join(',')}}`;
     }
     return JSON.stringify(value);

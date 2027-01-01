@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { errorReason } from '../common/error-reason.js';
 import createDebug from 'debug';
 import { fileSha1 } from '../common/file-sha1.js';
 import { unverifiedDiscRevision } from '../common/disc-revision.js';
@@ -27,13 +28,6 @@ import { RETROARCH_PROGRAM } from '../common/emulator-programs.js';
 const log = createDebug('mabel:gamecube');
 
 const DISC_IMAGE = /\.(iso|gcm)$/i;
-
-const reasonOf = (e: unknown) =>
-    e instanceof Error && 'code' in e && typeof e.code === 'string'
-        ? e.code
-        : e instanceof Error
-          ? e.message
-          : String(e);
 
 /** A GameCube game an emulator runs: its disc's header, and the image it was read from. */
 export interface GameCubeImage extends ConsoleImage {
@@ -100,7 +94,7 @@ export function createGameCubePlatform(files: GameCubeFiles = {}): Platform<Game
                      * "not a game"; by its file's name and the error's code, as Node's message
                      * carries the whole path and with it the player's folders */
                     throw new Error(
-                        `a GameCube disc on the command line couldn't be read: ${reasonOf(e)} (${path.basename(arg)})`,
+                        `a GameCube disc on the command line couldn't be read: ${errorReason(e)} (${path.basename(arg)})`,
                         { cause: e },
                     );
                 }

@@ -78,11 +78,16 @@ async function freePort() {
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+function pluginIdsFor(which, built) {
+    if (which === 'all') return built;
+    return which === 'none' ? [] : which.split(',');
+}
+
 /* the plugins' folder: every built plugin, or the named ones, or none, linked into `home` */
 function pluginsFolder(home, which) {
     const built = path.join(ROOT, 'dist/plugins');
     const all = fs.existsSync(built) ? fs.readdirSync(built) : [];
-    const ids = which === 'all' ? all : which === 'none' ? [] : which.split(',');
+    const ids = pluginIdsFor(which, all);
     const dir = path.join(home, 'plugins');
     fs.mkdirSync(dir);
     for (const id of ids) {

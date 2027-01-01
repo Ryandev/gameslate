@@ -1,3 +1,4 @@
+import { accessSizeOf } from '../common/access-size.js';
 import { type Resume, type Watch, bizhawkSnapshotLua } from '../common/bizhawk.js';
 import { N64_LUA_RAM } from './n64-lua-ram.js';
 import { type Poke, pokeLua } from './poke.js';
@@ -29,8 +30,7 @@ export {
 export function parseWatch(spec: string): Watch {
     const m = /^0x(80[0-7][0-9a-f]{5}):([124])$/i.exec(spec);
     guard(m?.[1] && m[2], `"${spec}" isn't 0x80xxxxxx:<1|2|4> in RDRAM`);
-    const size = Number(m[2]);
-    return { address: Number.parseInt(m[1], 16), size: size === 1 ? 1 : size === 2 ? 2 : 4 };
+    return { address: Number.parseInt(m[1], 16), size: accessSizeOf(m[2]) };
 }
 
 /**

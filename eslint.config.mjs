@@ -436,6 +436,25 @@ export default tseslint.config(
         },
     },
     {
+        /* No chained ternaries (#1440, rule 1): a small named function with a switch or early
+         * returns reads top to bottom. Tests are left out. */
+        files: ['**/*.{ts,tsx,mjs}'],
+        ignores: [
+            '**/*.test.ts',
+            '**/*.test.tsx',
+            'tests/**',
+            'packages/sdk/template/**',
+            'packages/web/**',
+        ],
+        rules: { 'no-nested-ternary': 'error' },
+    },
+    {
+        /* The web app's chained ternaries are capped warnings until its own pass (#1440). */
+        files: ['packages/web/**/*.{ts,tsx}'],
+        ignores: ['**/*.test.ts', '**/*.test.tsx'],
+        rules: { 'no-nested-ternary': 'warn' },
+    },
+    {
         /* A dropped result (#235 part 6): needs type information, so only the typed .ts files.
          * A capped warning until every area is at zero (lint-caps.md). */
         files: ['**/*.ts', '**/*.tsx'],

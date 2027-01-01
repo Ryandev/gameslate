@@ -265,12 +265,11 @@ export async function checkSound(page) {
             () =>
                 new Promise((resolve, reject) => {
                     const until = Date.now() + 20000;
-                    const look = () =>
-                        window.soundGains.length > 0
-                            ? resolve()
-                            : Date.now() > until
-                              ? reject(new Error('no sound'))
-                              : setTimeout(look, 200);
+                    const look = () => {
+                        if (window.soundGains.length > 0) resolve();
+                        else if (Date.now() > until) reject(new Error('no sound'));
+                        else setTimeout(look, 200);
+                    };
                     look();
                 }),
         )

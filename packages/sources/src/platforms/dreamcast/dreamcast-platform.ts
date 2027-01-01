@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { errorReason } from '../common/error-reason.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import createDebug from 'debug';
@@ -31,13 +32,6 @@ const log = createDebug('mabel:dreamcast');
 const GDI = /\.gdi$/i;
 /* a .gdi lists at most 99 tracks of a few dozen characters */
 const GDI_MAX_BYTES = 16 * 1024;
-
-const reasonOf = (e: unknown) =>
-    e instanceof Error && 'code' in e && typeof e.code === 'string'
-        ? e.code
-        : e instanceof Error
-          ? e.message
-          : String(e);
 
 /** A Dreamcast game an emulator runs: its IP.BIN, and the data tracks of its high-density area
  * (the first is the image's file: IP.BIN is there). */
@@ -74,7 +68,7 @@ export async function tracksSha1(files: readonly string[]): Promise<string> {
                 hash.update(chunk);
             }
         } catch (e) {
-            throw new Error(`${path.basename(file)} couldn't be hashed: ${reasonOf(e)}`, {
+            throw new Error(`${path.basename(file)} couldn't be hashed: ${errorReason(e)}`, {
                 cause: e,
             });
         }
@@ -163,7 +157,7 @@ export function createDreamcastPlatform(files: DreamcastFiles = {}): Platform<Dr
                      * "not a game"; by its file's name and the error's code, as Node's message
                      * carries the whole path and with it the player's folders */
                     throw new Error(
-                        `a Dreamcast disc on the command line couldn't be read: ${reasonOf(e)} (${path.basename(arg)})`,
+                        `a Dreamcast disc on the command line couldn't be read: ${errorReason(e)} (${path.basename(arg)})`,
                         { cause: e },
                     );
                 }

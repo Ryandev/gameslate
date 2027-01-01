@@ -1,3 +1,4 @@
+import { accessSizeOf } from '../common/access-size.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -38,7 +39,7 @@ export function parsePsxWatch(spec: string): PsxWatch {
     const m = /^0x([0-9a-fA-F]{8}):([124])$/.exec(spec);
     guard(m?.[1] && m[2], `"${spec}" isn't 0x8xxxxxxx:<1|2|4>`);
     const raw = Number.parseInt(m[1], 16);
-    const size = m[2] === '1' ? 1 : m[2] === '2' ? 2 : 4;
+    const size = accessSizeOf(m[2]);
     const segment = raw >= KSEG1 ? KSEG1 : KSEG0;
     const offset = raw - segment;
     guard(

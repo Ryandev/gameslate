@@ -1,13 +1,8 @@
 import type { MemoryReader } from '../../memory.js';
-import {
-    OsUnsupportedError,
-    type OpenRefused,
-    type OsProcesses,
-    type ProcessEntry,
-} from '../os.js';
+import { OsUnsupportedError, type OsProcesses, type ProcessEntry } from '../os.js';
 import {
     emulatorProcesses,
-    ERROR_ACCESS_DENIED,
+    openRefusal,
     ERROR_INVALID_PARAMETER,
     WindowsProcessMemory,
     type Kernel32,
@@ -29,13 +24,6 @@ const refuse = (operation: string, why: string): never => {
 
 const NEEDS_OPEN =
     "it needs the process opened, and Mabel opens known emulators' memory, and a listed PC game's after the player's yes through `Os.games` only (WINMEM-02, WINGAME-07)";
-
-/* Windows' codes for why a process won't open, in terms every OS shares */
-function refusal(code: number): OpenRefused {
-    if (code === ERROR_INVALID_PARAMETER) return { refused: 'gone', code };
-    if (code === ERROR_ACCESS_DENIED) return { refused: 'access-denied', code };
-    return { refused: 'failed', code };
-}
 
 const IMAGE_NEVER_READ =
     "a Windows emulator is read only through its console's search of its memory, never as a program image";
@@ -85,9 +73,9 @@ export function createWindowsProcesses(kernel32: () => Kernel32, ownPid: number)
             guard(pid !== ownPid, "Mabel's own process is never opened");
             const entry = entryOf(pid);
             /* gone between the list and the open: Windows' own code for it */
-            if (!entry) return refusal(ERROR_INVALID_PARAMETER);
+            if (!entry) return openRefusal(ERROR_INVALID_PARAMETER);
             const opened = WindowsProcessMemory.open(k32(), entry);
-            return 'refused' in opened ? refusal(opened.refused) : readerOf(opened, entry);
+            return 'refused' in opened ? openRefusal(opened.refused) : readerOf(opened, entry);
         },
         ownerUid: () => refuse('ownerUid', 'Windows has no user ids, and ' + NEEDS_OPEN),
         exePath: () => refuse('exePath', NEEDS_OPEN),

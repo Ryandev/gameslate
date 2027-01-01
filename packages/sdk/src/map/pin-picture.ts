@@ -60,6 +60,15 @@ export function bossNotesKeys(
     );
 }
 
+/* the pin's own entry when it has one, else the boss entries its label names */
+function notesKeysOf(
+    notes: ActorNotes,
+    pin: { label: string; category?: string | undefined },
+    own: string | undefined,
+): string[] {
+    return own === undefined ? bossNotesKeys(notes, pin) : [own];
+}
+
 /** Whether the app draws a boss for its pin: on the mark, or on the card a tap opens. */
 export function hasBossPicture(
     pin: PinRef & { notes?: string | undefined; category?: string | undefined },
@@ -68,7 +77,7 @@ export function hasBossPicture(
 ): boolean {
     const notes = built.actorNotes;
     const own = notes ? actorNotesKey(notes, pin) : undefined;
-    const keys = notes ? (own === undefined ? bossNotesKeys(notes, pin) : [own]) : [];
+    const keys = notes ? notesKeysOf(notes, pin, own) : [];
     const isDrawn = (picture: string | undefined) =>
         picture !== undefined && (built.actors?.has(picture) ?? false);
     return (

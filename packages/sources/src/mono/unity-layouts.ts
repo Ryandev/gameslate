@@ -1,4 +1,5 @@
 import type { UnityNative, UnityNativeOffsets } from '@mabelguide/sdk';
+import type { LoadedModule } from '../memory.js';
 import { UNITY_PLAYERS } from './mono-layouts.js';
 import { NotYet, type MonoProcess } from './mono-memory.js';
 
@@ -127,6 +128,11 @@ export function offsetsAt(
     };
 }
 
+/* the id of the engine file's build, null when it has none to give */
+function engineBuildId(build: LoadedModule['build']): string | null {
+    return build.kind === 'id' ? build.id : null;
+}
+
 /** What is known of the engine the game runs on. */
 export function unityNativeOf(
     game: Pick<MonoProcess, 'buildId' | 'findModule'>,
@@ -138,7 +144,7 @@ export function unityNativeOf(
         player: null,
     };
     if (player?.build.kind === 'unreadable') throw new NotYet(`${file} to be readable`);
-    const buildId = player ? (player.build.kind === 'id' ? player.build.id : null) : game.buildId;
+    const buildId = player ? engineBuildId(player.build) : game.buildId;
     const layout = layouts.find(l => l.buildId === buildId);
     if (layout) return { kind: 'known', offsets: offsetsAt(layout, player?.base ?? 0n) };
     const said = buildId === null ? 'no build id' : `build ${buildId}`;

@@ -28,13 +28,20 @@ export function openAfter(unprovenFlag: string, { atLeast }: { atLeast: Conditio
     return { all: [{ flag: unprovenFlag }, atLeast] };
 }
 
+/* the parts of an `all` or an `any`; null for any other condition */
+function partsOf(c: Condition): readonly Condition[] | null {
+    if ('all' in c) return c.all;
+    if ('any' in c) return c.any;
+    return null;
+}
+
 /* Whether `c` can only hold when a proven condition does, at any depth. A leaf that is not an
  * unproven flag is proven; an `all` needs one such part, an `any` needs every part to, and a `not`
  * swaps which of the two a part is (so `negated` is odd under a `not`). */
 function needsProven(c: Condition, flags: ReadonlySet<string>, negated: boolean): boolean {
     if ('flag' in c) return !flags.has(c.flag);
     if ('not' in c) return needsProven(c.not, flags, !negated);
-    const parts = 'all' in c ? c.all : 'any' in c ? c.any : null;
+    const parts = partsOf(c);
     if (parts === null) return true;
     return 'all' in c !== negated
         ? parts.some(p => needsProven(p, flags, negated))
@@ -51,7 +58,7 @@ function unpairedFlags(
 ): string[] {
     if ('flag' in c) return flags.has(c.flag) && !paired ? [c.flag] : [];
     if ('not' in c) return unpairedFlags(c.not, flags, paired, !negated);
-    const parts = 'all' in c ? c.all : 'any' in c ? c.any : null;
+    const parts = partsOf(c);
     if (parts === null) return [];
     const needsAll = 'all' in c !== negated;
     const covered = paired || (needsAll && parts.some(p => needsProven(p, flags, negated)));

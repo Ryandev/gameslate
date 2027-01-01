@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { errorReason } from '../common/error-reason.js';
 import createDebug from 'debug';
 import { currentOs } from '../../os/current.js';
 import { processesOf } from '../../os/os.js';
@@ -77,13 +78,6 @@ function hdd0FromSettings(): (configDir: string) => string {
         return hdd0;
     };
 }
-
-const reasonOf = (e: unknown) =>
-    e instanceof Error && 'code' in e && typeof e.code === 'string'
-        ? e.code
-        : e instanceof Error
-          ? e.message
-          : String(e);
 
 const readEnvironFile = (pid: number) => processesOf(currentOs()).environment(pid);
 
@@ -168,7 +162,7 @@ function configDirOf(pid: number | undefined, files: Required<Ps3Files>): string
         environ = files.readEnviron(pid);
     } catch (e) {
         throw new Error(
-            `RPCS3's environment couldn't be read, so where its updates are installed isn't known: ${reasonOf(e)}`,
+            `RPCS3's environment couldn't be read, so where its updates are installed isn't known: ${errorReason(e)}`,
             { cause: e },
         );
     }

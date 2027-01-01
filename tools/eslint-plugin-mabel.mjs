@@ -19,8 +19,10 @@ const isErrorThrow = node =>
     node.argument.arguments.length <= 1;
 
 /** The one statement an `if` runs, whether or not it has braces. */
-const onlyStatement = node =>
-    node.type === 'BlockStatement' ? (node.body.length === 1 ? node.body[0] : null) : node;
+const onlyStatement = node => {
+    if (node.type !== 'BlockStatement') return node;
+    return node.body.length === 1 ? node.body[0] : null;
+};
 
 const noManualGuard = {
     meta: {
@@ -208,12 +210,10 @@ const lineageOf = (checker, type, seen = new Set()) => {
 };
 
 /** The name a call is made by: `f()` and `x.f()`, not `x[f]()`. */
-const calleeName = callee =>
-    callee.type === 'Identifier'
-        ? callee.name
-        : callee.type === 'MemberExpression' && !callee.computed
-          ? callee.property.name
-          : null;
+const calleeName = callee => {
+    if (callee.type === 'Identifier') return callee.name;
+    return callee.type === 'MemberExpression' && !callee.computed ? callee.property.name : null;
+};
 
 /** Whether a call's result is one of the kinds nobody needs (the lists above). */
 const makeIsMutatorCall = (ts, checker, services, typeOf) => call => {
@@ -367,6 +367,18 @@ const noSpreadCall = {
  * such a line loads.
  */
 const DEBUG_MODULE = /^debug(?:\/|$)/;
+
+/* the text of a string literal or a template with nothing in it; undefined for anything computed */
+const specifierText = specifier => {
+    if (specifier.type === 'Literal') {
+        return typeof specifier.value === 'string' ? specifier.value : undefined;
+    }
+    const isPlainTemplate =
+        specifier.type === 'TemplateLiteral' &&
+        specifier.expressions.length === 0 &&
+        specifier.quasis.length === 1;
+    return isPlainTemplate ? specifier.quasis[0].value.cooked : undefined;
+};
 const noDebugModule = {
     meta: {
         type: 'problem',
@@ -378,14 +390,7 @@ const noDebugModule = {
     create(context) {
         const check = (node, specifier) => {
             if (!specifier) return;
-            const text =
-                specifier.type === 'Literal' && typeof specifier.value === 'string'
-                    ? specifier.value
-                    : specifier.type === 'TemplateLiteral' &&
-                        specifier.expressions.length === 0 &&
-                        specifier.quasis.length === 1
-                      ? specifier.quasis[0].value.cooked
-                      : undefined;
+            const text = specifierText(specifier);
             if (text !== undefined && DEBUG_MODULE.test(text))
                 context.report({ node, messageId: 'debug' });
         };

@@ -25,7 +25,10 @@ function getsIt({ release, sdk, brings }, plugin, updatesSince) {
     );
 }
 
-const degree = ({ yes, partial }, id) => (yes.includes(id) ? 2 : id in partial ? 1 : 0);
+const degree = ({ yes, partial }, id) => {
+    if (yes.includes(id)) return 2;
+    return id in partial ? 1 : 0;
+};
 
 /** What of `builds` of a game needs the next Mabel: 'all', 'some', or '' for nothing. */
 export function needsNext(support, { plugin, game, builds }, updatesSince = UPDATES_PLUGINS_SINCE) {

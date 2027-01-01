@@ -32,7 +32,10 @@ const parse = v => {
 /* Negative, zero or positive, like a comparator, over parsed [major, minor, patch]. */
 const compare = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 
-const changeKind = (from, to) => (to[0] > from[0] ? 'major' : to[1] > from[1] ? 'minor' : 'patch');
+const changeKind = (from, to) => {
+    if (to[0] > from[0]) return 'major';
+    return to[1] > from[1] ? 'minor' : 'patch';
+};
 
 /*
  * The versions above `current` that are at least `days` old and a real, current release: the
@@ -56,11 +59,8 @@ function newestOldEnough({ name, data, current, now, days }) {
         best = newer(best, found);
         if (parsed[0] === current[0]) inMajor = newer(inMajor, found);
     }
-    return best && inMajor && inMajor.version !== best.version
-        ? [inMajor, best]
-        : best
-          ? [best]
-          : [];
+    if (!best) return [];
+    return inMajor && inMajor.version !== best.version ? [inMajor, best] : [best];
 }
 
 /* The higher of two found versions (either may be undefined). */

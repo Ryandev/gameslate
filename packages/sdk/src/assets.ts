@@ -161,9 +161,15 @@ function layerToSvg(layer: FloorplanLayer): string[] {
     );
 }
 
+function heightMarkOf(layer: FloorplanLayer): string | null {
+    if (layer.ground) return GROUND_ATTR;
+    if (layer.walls) return WALLS_ATTR;
+    return null;
+}
+
 /* a ground or walls layer, in a group that says so: the app that shades by height leaves it out */
 function markedLayerToSvg(layer: FloorplanLayer): string[] {
-    const mark = layer.ground ? GROUND_ATTR : layer.walls ? WALLS_ATTR : null;
+    const mark = heightMarkOf(layer);
     const lines = layerToSvg(layer);
     return mark === null ? lines : [`  <g ${mark}="">`, ...lines, '  </g>'];
 }

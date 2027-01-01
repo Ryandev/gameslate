@@ -21,13 +21,13 @@ export async function answerForSeededAi(page) {
     const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
     const chunk = { choices: [{ delta: { content: 'Head for the exit.' } }] };
     const reply = [`data: ${JSON.stringify(chunk)}`, 'data: [DONE]', ''].join('\n\n');
-    await page.route('https://api.openai.com/**', route =>
-        route.request().method() === 'OPTIONS'
-            ? route.fulfill({ headers, status: 204 })
-            : route.request().url().endsWith('/models')
-              ? route.fulfill({ headers, json: { data: [{ id: 'gpt-4o' }] } })
-              : route.fulfill({ headers, contentType: 'text/event-stream', body: reply }),
-    );
+    await page.route('https://api.openai.com/**', route => {
+        if (route.request().method() === 'OPTIONS') return route.fulfill({ headers, status: 204 });
+        if (route.request().url().endsWith('/models')) {
+            return route.fulfill({ headers, json: { data: [{ id: 'gpt-4o' }] } });
+        }
+        return route.fulfill({ headers, contentType: 'text/event-stream', body: reply });
+    });
 }
 
 /** The device with the AI set up and Chat open, for what `inChat` does; then the AI taken away again and the

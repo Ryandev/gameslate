@@ -4,6 +4,7 @@ import path from 'node:path';
 import { LocalManifestSchema, guard, usesRetiredPinFields } from '@mabelguide/sdk';
 import { inputName, type WasmFile } from '@mabelguide/sdk/host';
 import { z } from 'zod';
+import { compareByKey } from '../compare-text.js';
 import { replaceFile } from '../config/replace-file.js';
 import { filesFormat } from './job-format.js';
 import { AssetIndexSchema, type AssetIndex } from './writer.js';
@@ -39,8 +40,6 @@ const StampsSchema = z.object({
 const OlderStampsSchema = z.object({ schemaVersion: z.union([z.literal(1), z.literal(2)]) });
 
 type Stamp = z.infer<typeof StampSchema>;
-
-const byKey = ([a]: [string, unknown], [b]: [string, unknown]) => (a < b ? -1 : a > b ? 1 : 0);
 
 /* the key of an asset whose last build failed: never up to date, but its earlier entries stand */
 const FAILED_KEY = '';
@@ -97,7 +96,7 @@ export function runKey(run: StampInputs): string {
     const files = run.inputs
         .map(p => [inputName(p, run.inputRoot), fileIdentity(p)] as const)
         .concat((run.namedInputs ?? []).map(n => [n.name, fileIdentity(n.path)] as const))
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+        .sort(compareByKey);
     hash.update(JSON.stringify(files));
     return hash.digest('hex');
 }
@@ -220,7 +219,7 @@ export class AssetStamps {
 
     save(): void {
         /* by id, not by the order builder threads finished in, so a rerun writes the same file */
-        const assets = Object.fromEntries(Object.entries(this.assets).sort(byKey));
+        const assets = Object.fromEntries(Object.entries(this.assets).sort(compareByKey));
         const stamps = { schemaVersion: 3, assets };
         /* replaced whole (MAP-323): saved after every part, so a kill mid-write can't leave half a file */
         const temp = `${this.file}.tmp`;

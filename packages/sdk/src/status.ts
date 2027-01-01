@@ -193,15 +193,17 @@ function timeReading(counter: CatalogueCounter, value: number, max: number | nul
         : { kind: 'malformed', ...packFault(counter, `${value} isn't whole milliseconds`) };
 }
 
+/* a counter's total: a number it declares, or the value another counter holds; null when neither */
+function counterMax(counter: CatalogueCounter, state: GameState): number | null {
+    if (typeof counter.max === 'number') return counter.max;
+    if (!counter.max) return null;
+    return readCounter(state, counter.max) ?? null;
+}
+
 export function readCounterView(counter: CatalogueCounter, state: GameState): CounterReading {
     const value = readCounter(state, counter.id);
     if (value === undefined) return { kind: 'unread' };
-    const max =
-        typeof counter.max === 'number'
-            ? counter.max
-            : counter.max
-              ? (readCounter(state, counter.max) ?? null)
-              : null;
+    const max = counterMax(counter, state);
     if (counter.format === 'duration' || counter.format === 'playtime')
         return timeReading(counter, value, max);
     if (counter.format === 'percent') {

@@ -29,6 +29,12 @@ export const RELEASE_DOWNLOADS = 'https://github.com/mabelguide/mabelguide/relea
 export const MAX_NOTES_CHARS = 4000;
 const RAW_KEY_BYTES = 32;
 
+/* by code unit, so the manifest lists its files in one order on every machine */
+function comparePaths(first, second) {
+    if (first === second) return 0;
+    return first < second ? -1 : 1;
+}
+
 /** A public key as the files carry it: its 32 raw bytes in base64. */
 export function publicKeyText(key) {
     const jwk = crypto.createPublicKey(key).export({ format: 'jwk' });
@@ -174,7 +180,7 @@ export function manifestText({ version, zipName, zip, nodePin, notes }) {
                 size: data.length,
                 sha256: sha256Of(data),
             }))
-            .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
+            .sort((first, second) => comparePaths(first.path, second.path)),
         node: { version: nodePin.version, sha256: nodePin.sha256 },
         notes: releaseNotes(notes),
     };

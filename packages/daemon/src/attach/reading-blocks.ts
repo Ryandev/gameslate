@@ -83,6 +83,10 @@ export type BlocksNow =
       }
     | { kind: 'problem'; reason: string };
 
+/* a list with `name` on it once */
+const withName = (list: readonly string[], name: string): readonly string[] =>
+    list.includes(name) ? list : [...list, name];
+
 /** The folders a player blocked live in `reading-blocks.json`; the per-game switches live in
  * `permissions.json`, which this reads and (through setGame) writes, so every reader of the blocks
  * sees them (docs/specs/settings.md, SETTINGS-264). */
@@ -211,11 +215,7 @@ export class ReadingBlocks {
         if (blocked && !offered)
             return `nothing offers that ${kind === 'games' ? 'game' : 'folder'}`;
         if (blocked && name.length > maxName) return 'that name is too long';
-        const next = blocked
-            ? list.includes(name)
-                ? list
-                : [...list, name]
-            : list.filter(n => n !== name);
+        const next = blocked ? withName(list, name) : list.filter(other => other !== name);
         if (next.length > MAX_BLOCKS) return `at most ${MAX_BLOCKS} blocks are kept`;
         try {
             /* a file another reader sees whole or not changed: never a half-written one, which

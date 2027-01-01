@@ -407,6 +407,13 @@ export function pokedFramesIn(
 const accessFn = (ram: LuaRam, bytes: 1 | 2 | 4) =>
     bytes === 1 ? 'u8' : `u${bytes * 8}_${ram.order}`;
 
+/* the Lua test for the frames a poke is due on: one frame, or a hold's run (open-ended or not) */
+function luaWhen(poke: Poke, end: number | undefined): string {
+    if (!poke.hold) return `n == ${poke.frame}`;
+    if (end === undefined) return `n >= ${poke.frame}`;
+    return `n >= ${poke.frame} and n < ${end}`;
+}
+
 /**
  * The Lua `poke(n)` the snapshot script calls on each frame after any snapshot of it: writes
  * each poke due at frame n in the console's RAM domain, in the byte order the dumps read it,
@@ -419,11 +426,7 @@ export function pokeLuaIn(ram: LuaRam, pokes: readonly Poke[]): string {
         const fn = accessFn(ram, BYTES[p.type]);
         const bits = pokeBits(p);
         const end = p.hold ? holdEnd(p, pokes) : undefined;
-        const when = !p.hold
-            ? `n == ${p.frame}`
-            : end === undefined
-              ? `n >= ${p.frame}`
-              : `n >= ${p.frame} and n < ${end}`;
+        const when = luaWhen(p, end);
         const what = `${p.type} 0x${p.address.toString(16)} = ${p.value}${p.hold ? ' hold' : ''}`;
         return `  if ${when} then
     memory.write_${fn}(${at}, ${bits})
