@@ -32,7 +32,7 @@ export interface InstallerOptions {
      * install or update the player confirmed accepts its own (FILES-07, 10) */
     fileGrants: Pick<
         FileGrants,
-        'findUnaccepted' | 'getUnaccepted' | 'acceptAll' | 'forget' | 'problem'
+        'findUnaccepted' | 'getUnaccepted' | 'getAsked' | 'acceptAll' | 'forget' | 'problem'
     >;
     /** the core's index of known plugins; tests pass their own */
     known?: readonly known.KnownEntry[];

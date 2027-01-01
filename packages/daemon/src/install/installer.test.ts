@@ -430,18 +430,14 @@ describe('PluginInstaller: updates', () => {
         expect(versionOn()).toBe('1.1.0');
     });
 
-    it('FILES-13: a plugin installed before the files were recorded lists them at its next update', async () => {
+    it('FILES-13, FILES-48: a plugin installed before the files were recorded installs an update that adds no line, and allows nothing', async () => {
         const s = setup();
         const installer = await installLatest(s, { folders: ['~/Games/Demo'] });
         fs.rmSync(path.join(root, 'config', 'plugin-files.json'));
         s.latest({ version: '1.1.0', folders: ['~/Games/Demo'] });
         await installer.checkForUpdates();
-        expect(versionOn()).toBe('1.0.0');
-        expect(
-            installer
-                .info('demo', path.join(root, 'plugins/demo'))
-                ?.update?.wants.map(p => p.label),
-        ).toEqual(['Read every file in ~/Games/Demo to build maps']);
+        expect(versionOn()).toBe('1.1.0');
+        expect(fs.existsSync(path.join(root, 'config', 'plugin-files.json'))).toBe(false);
     });
 
     /* The 2026-12-19 security audit's Note 1: a yes given to one plugin covered another later
@@ -496,6 +492,7 @@ describe('PluginInstaller: updates', () => {
             fileGrants: {
                 findUnaccepted: m => grants.findUnaccepted(m),
                 getUnaccepted: m => grants.getUnaccepted(m),
+                getAsked: (m, installed) => grants.getAsked(m, installed),
                 forget: id => grants.forget(id),
                 problem: () => grants.problem(),
                 acceptAll: () => {

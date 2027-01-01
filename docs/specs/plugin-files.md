@@ -108,7 +108,8 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   on its first build in a new Mabel. The refusal is the daemon's, not only the page's: a
   `POST /api/jobs/start` for that plugin is refused the same way.
 - **FILES-10** An update or a new version "asks for more" when its manifest
-  pairs a folder and a pattern the player hasn't accepted, word for word. Removing a pattern
+  pairs a folder and a pattern the installed version's manifest didn't pair, word for word, and the
+  player hasn't accepted (FILES-48). Removing a pattern
   or a folder never asks. A pattern rewritten to match fewer files (`*.json` to
   `shipofharkinian.json`) asks too: Mabel doesn't compare what two patterns match, so it
   never takes a new one as covered by an old one. Then:
@@ -123,6 +124,16 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
     Mabel update records no grant, so that plugin's next build still asks (FILES-09);
   - a version on the PC whose grants weren't all accepted (one a Mabel update installed) is
     held by FILES-09 at its next build.
+- **FILES-48** An update asks only for a file line its installed version's manifest didn't pair,
+  word for word (FILES-10): a line the installed version already listed is never asked again, whether
+  or not it was ever allowed. So a plugin chosen in Setup, which has no yes to its files yet
+  (PLUGINS-63), installs its update by itself when it adds no line, and allows nothing by it; a line
+  never allowed is still asked at the next map build (FILES-09). When it does add a line, the update
+  waits, and the list names the added line; "Allow and update" shows and accepts every line not yet
+  allowed. One function (`FileGrants.getAsked`) gives this answer to the installer, the plugin list
+  and Settings, for an update found at the plugin's link and for this Mabel's own pin (PLUGINS-102).
+  While the record of allowed files can't be read, the update asks as before (FILES-07). A new game
+  is a new permission and still waits for a yes.
 - **FILES-11** A game's permissions page lists the files its maps are built from and every folder they
   are read from (FILES-34, SETTINGS-857), whenever its plugin has files to read, so what is read can be
   looked at any time. Showing a hidden built-in plugin again, or

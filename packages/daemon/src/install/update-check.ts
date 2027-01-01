@@ -1,5 +1,5 @@
 import createDebug from 'debug';
-import { compareVersions, fileGrantPermissions, guard } from '@mabelguide/sdk';
+import { compareVersions, fileGrantPermissions, guard, type PluginManifest } from '@mabelguide/sdk';
 import { addedHere } from '../config/permissions-here.js';
 import type { FileGrants } from '../plugins/file-grants.js';
 import { fetchPluginSource, githubHost, NetworkFailure, type FetchFn } from './fetch-plugin.js';
@@ -69,14 +69,17 @@ function waitOf(
  * and the zip's address are made from the index, on GitHub's hosts only, whatever the record or
  * the manifest holds (PLUGINS-97). */
 export async function checkedEntry(
-    deps: { fetch: FetchFn; fileGrants: Pick<FileGrants, 'getUnaccepted'>; now: () => number },
+    deps: { fetch: FetchFn; fileGrants: Pick<FileGrants, 'getAsked'>; now: () => number },
     id: string,
     entry: InstalledPlugin,
     {
         index,
         takeAtOnce = false,
         withdrawnBy,
+        installed,
     }: {
+        /** the manifest of the installed version: the file lines it pairs are not asked again (FILES-10) */
+        installed?: PluginManifest;
         /** the index's entry of an index plugin */
         index?: KnownEntry;
         /** the player installed this plugin themselves and it has not been checked yet (PLUGINS-98) */
@@ -105,7 +108,7 @@ export async function checkedEntry(
         const newer = !taken && compareVersions(manifest.version, entry.version) > 0;
         const wants = [
             ...addedHere(entry.permissions, manifest),
-            ...fileGrantPermissions(deps.fileGrants.getUnaccepted(manifest)),
+            ...fileGrantPermissions(deps.fileGrants.getAsked(manifest, installed)),
         ];
         const failed = entry.failedSha256 === bundle.sha256;
         return {
@@ -138,14 +141,15 @@ export async function checkedEntry(
 /** A plugin kept at this Mabel's pin (PLUGINS-102): the pin waits as its update when it is newer
  * than what is installed, with what it adds; nothing is asked on the network. */
 export function pinnedEntry(
-    deps: { fileGrants: Pick<FileGrants, 'getUnaccepted'> },
+    deps: { fileGrants: Pick<FileGrants, 'getAsked'> },
     entry: InstalledPlugin,
     pin: KnownEntry,
+    installed: PluginManifest | undefined,
 ): InstalledPlugin {
     if (!pinIsNewer(pin, entry.version)) return { ...entry, pending: null };
     const wants = [
         ...addedHere(entry.permissions, pin.manifest),
-        ...fileGrantPermissions(deps.fileGrants.getUnaccepted(pin.manifest)),
+        ...fileGrantPermissions(deps.fileGrants.getAsked(pin.manifest, installed)),
     ];
     const bundle = { url: pin.url, sha256: pin.sha256 };
     /* Mabel's own pin has waited as long as a release needs: it carries no first-seen day */

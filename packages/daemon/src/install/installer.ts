@@ -151,7 +151,7 @@ export class PluginInstaller {
             index: known.pinAhead(
                 entry.kind === 'index' ? known.knownEntry(id, this.index) : undefined,
                 entry,
-                m => fileGrantPermissions(this.opts.fileGrants.getUnaccepted(m)),
+                m => this.fileWantsOf(m),
             ),
         };
     }
@@ -191,7 +191,7 @@ export class PluginInstaller {
                     version: manifest.version,
                     permissions: pluginPermissions(manifest, PERMISSION_CONTEXT),
                 },
-                m => fileGrantPermissions(this.opts.fileGrants.getUnaccepted(m)),
+                m => this.fileWantsOf(m, manifest),
             ),
         };
     }
@@ -410,6 +410,7 @@ export class PluginInstaller {
                     index,
                     takeAtOnce: firstLook,
                     withdrawnBy: known.knownEntry(id, this.index),
+                    installed: this.installedManifest(id),
                 });
                 this.save(id, result.entry);
                 /* a check that read the manifest is the first look; one that failed leaves it for the next */
@@ -481,7 +482,12 @@ export class PluginInstaller {
         for (const [id, entry] of Object.entries(this.state.plugins)) {
             const pin = known.knownEntry(id, this.index);
             if (!pin || !this.heldAtPin(id, entry)) continue;
-            const next = pinnedEntry({ fileGrants: this.opts.fileGrants }, entry, pin);
+            const next = pinnedEntry(
+                { fileGrants: this.opts.fileGrants },
+                entry,
+                pin,
+                this.installedManifest(id),
+            );
             if (next.pending?.bundle.sha256 !== entry.pending?.bundle.sha256) this.save(id, next);
         }
     }
@@ -509,11 +515,26 @@ export class PluginInstaller {
         }
     }
 
+    /* the manifest of the version in use, the one whose file lines an update never asks again */
+    private installedManifest(id: string): PluginManifest | undefined {
+        return this.opts.loaded().find(p => p.manifest.id === id)?.manifest;
+    }
+
+    /* the file lines an update to `next` asks for (FILES-10, 48): what the installed version didn't
+     * pair, from `FileGrants.getAsked`, the one answer for the installer, the list and Settings.
+     * `installed` is the version in use, when not the one loaded under this id. */
+    private fileWantsOf(next: PluginManifest, installed?: PluginManifest): PluginPermission[] {
+        const version = installed ?? this.installedManifest(next.id);
+        return fileGrantPermissions(this.opts.fileGrants.getAsked(next, version));
+    }
+
     /* what a pending update asks for now: a file line the player has since allowed elsewhere
      * (Review files, the map switch) no longer holds it; while the record can't be read, all
      * it asked for when found. A line stored under an older form of its key (a `*` folder part
      * before the mark, FILES-29) is still asked, as the line it is now (FILES-30): never
-     * counted as allowed. */
+     * counted as allowed. What was found asks only for the lines the version in use didn't pair
+     * (FILES-48); "Allow and update" shows again any other line not yet allowed before its yes
+     * (`applyPending`). */
     private wantsNow(pending: NonNullable<InstalledPlugin['pending']>): PluginPermission[] {
         const found = this.opts.fileGrants.findUnaccepted(pending.manifest);
         if (found.kind === 'problem') return pending.wants;
