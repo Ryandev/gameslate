@@ -43,6 +43,9 @@ from can see your PC's internet address, as with any download.
   you confirm), it fetches that version's zip. A plugin added as a plain zip is never checked.
   Where Mabel reads a PC game by its own program (Windows), a plugin of ours with such a game is
   not asked at all: its newer version comes with a new Mabel.
+  The switch "Check for plugin updates" stops the daily look, not an update already found, and not
+  this Mabel's own newer version of such a plugin: those still install when no game of the plugin
+  runs, and each fetches its zip from GitHub.
 - **Files a plugin declares as downloads, when you build its maps.** A plugin may name exact files
   it needs from the web, each pinned by its sha256 and shown among its permissions (adding or
   changing one asks again). The daemon fetches them only when a build for that game starts,
