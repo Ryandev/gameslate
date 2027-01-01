@@ -90,7 +90,7 @@ file was downloaded, not by whom.
 | The installer's choice: plugin ids, in `plugins-wanted.json` beside the install (never sent) | the player, on the installer's Plugins page, the one-line command's list, and the core's list of ids | the daemon on the same PC, read from disk; an id the index does not hold is refused (PLUGINS-27); nothing leaves |
 | The installers' own requests | none new: the installers fetch no plugin and run no plugin code (PLUGINS-04); the Linux stub's own requests are `linux-install.md`'s | nobody |
 | A plugin zip request: a GET of `https://github.com/<repo>/releases/download/v<version>/<id>-<version>.zip` with no query, cookie, referrer or body, once per plugin installed or updated, repeated at most five times after a network failure (PLUGINS-25) | the core: the URL is read from its own index or from the verified list (same shape, SETTINGS-87); the player's choice decides which | github.com over https; its redirects (5 at most, each https, github.com, `objects.githubusercontent.com` or `release-assets.githubusercontent.com` only) go on to a signed CDN address (`fetch-plugin.ts:246-252, 256`; SETTINGS-91) |
-| **The plugin list request:** GETs of `https://github.com/mabelguide/mabelguide/releases/download/plugin-list/plugin-list.json`, its `.sig`, and the statement `release-key.json` and its `.sig` from the same release; no query, cookie, referrer or body. At most once a day automatically (the daemon's start, Settings → Plugins opening, in the tester's build Mabel's own check), never with no index plugin installed, once at the first start for a wanted install, and on Check now (PLUGINS-21) | the core: four fixed URLs; the player's asking and the switch decide when | github.com, redirects as above; the repository's owner sees how many times the files were downloaded, not by whom |
+| **(Replaced by PLUGINS-106, #1434.) The plugin list request:** GETs of `https://github.com/mabelguide/mabelguide/releases/download/plugin-list/plugin-list.json`, its `.sig`, and the statement `release-key.json` and its `.sig` from the same release; no query, cookie, referrer or body. At most once a day automatically (the daemon's start, Settings → Plugins opening, in the tester's build Mabel's own check), never with no index plugin installed, once at the first start for a wanted install, and on Check now (PLUGINS-21) | the core: four fixed URLs; the player's asking and the switch decide when | github.com, redirects as above; the repository's owner sees how many times the files were downloaded, not by whom |
 | The request's headers | the core: none are set (`install/public-host.ts:114` passes only the redirect mode and a timeout), so Node's own defaults go out | the same |
 | The PC's IP address, the time, TLS client details, the DNS question for the host | the network and the PC | the same, and the resolver |
 | That a Mabel was installed, or asked for a list (a download count rises) | the player's choice and asking | the repository's owner, as a number; for a plugin zip that is the plugin's author, who learns that a copy was fetched and when, not by whom |
@@ -205,7 +205,7 @@ that fails a check is used, and a failed list never lowers what the core's own i
 ### First start and the player's choice
 
 - _PLUGINS-06 (partly built: #547, #1093; the signed list is not built, PLUGINS-14 to 24) At its first start the daemon asks for the signed list once
-  (PLUGINS-21), so a new player gets each plugin's published version and not the core's older pin
+  (PLUGINS-21, replaced by PLUGINS-97/98 in #1434), so a new player gets each plugin's published version and not the core's older pin
   (a list that fails any check is not used: the core's pin is), and then installs each wanted id the
   index holds and nothing loads, through `installKnown`: one GET of the pinned zip each, one at a
   time, the sha256 checked, the manifest's id, version and permissions checked (SETTINGS-91, 92).
@@ -259,7 +259,7 @@ that fails a check is used, and a failed list never lowers what the core's own i
   out is under "Not installed". (the maintainer, 2026-12-25, #547)_
 - **PLUGINS-08** The daemon makes no request for a plugin the player did not
   choose, and none while no plugin is wanted: a PC where every box was unticked makes no plugin
-  request until the player presses Install on a Known plugin (a list check, PLUGINS-21, is a
+  request until the player presses Install on a Known plugin (a plugin's own update check, PLUGINS-100, is a
   different request and follows its own rule). An update of Mabel keeps the choice and never
   puts back a plugin the player left out or removed. (the maintainer, 2026-12-25, #547) Built in
   #1093: held by `first-start-choice.test.ts` (no file or a choice of none: no request; a removed
@@ -554,7 +554,7 @@ no list, or a list that fails a check, nothing changes and every install works a
   manifest and its permissions as for any index install (SETTINGS-92). (the maintainer, 2026-12-25,
   #547) Built as the reading side (`plugin-list/`): the checks, the state and the entry rule; an
   installer's use of an entry, and PLUGINS-20's words, come later.
-- **PLUGINS-17** (removed with the list's code, PLUGINS-107; #1434) `plugin-list-state.json` in the install folder holds the highest
+- **PLUGINS-17** (removed with the list's code, PLUGINS-107; #1434; the shared statement record's rules in it stay as PLUGINS-107 says) `plugin-list-state.json` in the install folder holds the highest
   (statement serial, `sequence`) seen, that list's sha256 and the time it was last checked, written
   to a new file and renamed (as UPDATES-20), before any entry of the list is used; the last verified
   list is kept beside it so that its entries stay known after a restart. A list below the pair is
@@ -578,7 +578,7 @@ no list, or a list that fails a check, nothing changes and every install works a
 - _PLUGINS-18 (replaced: #1434) Nobody signs a list, so there is no job to start and no sequence number. (#1434)_
 - _PLUGINS-19 (replaced: #1434) A plugin release costs the maintainer no list and no signing run. (#1434)_
 - _PLUGINS-20 (replaced: #1434, by PLUGINS-100) What a player sees of a check comes from a fixed list of sentences in the core's words. (#1434)_
-- **PLUGINS-21** (replaced in the change that builds PLUGINS-100: the switch, the once-a-day rule and Check now stay, for every plugin and not for a list; #1434) When the list is asked for, with no new timer and one switch on both
+- **PLUGINS-21** (replaced by PLUGINS-100 in #1434: only the switch, the once-a-day rule and Check now stay, for every plugin and not for a list; everything else below about the list, the hourly check of plugins added by link and UPDATES-17 does not hold once PLUGINS-100 and 102 are built) When the list is asked for, with no new timer and one switch on both
   systems. Automatically it is asked for **at most once a day**: at the daemon's start and when
   Settings → Plugins opens, each only when the last check is older than a day, and in the tester's
   build also with Mabel's own daily check (UPDATES-09). It is **not asked for at all while no
@@ -623,7 +623,7 @@ in the order of #1434 (specs, then small PRs; the signed list's code last).
   offers it. This is the one exception to PLUGINS-98's "nothing lower", so a version number set too high cannot
   stop every later one from being newer._
 - _PLUGINS-100 (not built: #1434) **When it checks.** Once a day and on **Check now**, not every hour. One switch,
-  "Check for plugin updates" (its default as PLUGINS-21 has it), stops the automatic checks for every plugin on
+  "Check for plugin updates" (on by default, as PLUGINS-21 had it), stops the automatic checks for every plugin on
   Linux and Windows; each plugin keeps its own switch; Check now always asks once. Settings says when the last
   check succeeded, and a failed check shows one of a fixed list of sentences in the core's words, never a
   plugin's or a server's text. A newer zip is **downloaded at the check** and installed when no game of it runs
@@ -638,9 +638,11 @@ in the order of #1434 (specs, then small PRs; the signed list's code last).
   Windows PC games keep their hand-made list (WINGAME-01, 02): a plugin with a game on it (today only
   `shipofharkinian`) stays at the version this Mabel pins on Windows, its card says its updates come with Mabel,
   and a newer pin installs by itself when it asks for nothing new. On Linux it updates like the rest. The
-  unsupported-version notice reads the loaded manifest, not the index._
+  unsupported-version notice reads the loaded manifest, not the index. **PLUGINS-50 and WINGAME-02 read "the pinned one"** as
+  this Mabel's pin, so a plugin updated from its link is no longer it: its Windows games are not read and its card
+  says so, as above._
 - _PLUGINS-103 (not built: #1434) **A newer plugin that needs a newer Mabel** (`minSdk`) waits, and Settings says so in
-  the core's words; the website says so at the game (lead session)._
+  the core's words._
 - _PLUGINS-104 (not built: #1434) **The QR code holds the repository's address**, `https://github.com/<owner>/<repo>`.
   Only exactly that form is turned into a manifest link; a link with a name, password, query or fragment is
   refused at Add. A full link to a manifest elsewhere still works, typed or scanned. Add shows what it will
@@ -664,7 +666,8 @@ in the order of #1434 (specs, then small PRs; the signed list's code last).
   again; the `plugin-list` release and workflow steps go with it._
 - _PLUGINS-108 (not built: #1434) Done when, tried on a real install of a released Mabel, old to new: a plugin made
   from the template by somebody else is scanned, installed and updated to a second version with nothing typed,
-  on Linux and on the packaged Windows build; one of ours gets a new version with no new Mabel; each rule above
+  on Linux and on the packaged Windows build; one of ours gets a new version with no new Mabel (no Mabel release is made only to carry newer plugins, but one
+  Mabel release has to bring this updating, since the released 2.6.0 does not have it); each rule above
   has a test that fails without it._
 - **PLUGINS-60** `mabel-plugin validate` refuses a plugin with a pack whose game says it has a
   map (its `panels.map` is not `false`) yet has neither `registry/games/<id>/manifest.json` nor
@@ -732,7 +735,7 @@ What changes, with the first place to look (each is a place to grep again when b
 | `docs/specs/updates.md`, `windows.md`, `windows-installer.md`, `linux-install.md`, `settings.md` (the top of "Known plugins", SETTINGS-89, 93, 99, 100), `docs/plugin-architecture.md` ("bundled"), `docs/signing.md`, `README.md`, `tools/site/faq.mjs` | say the plugins come with it | reworded when built; this file is the order |
 | `docs/specs/windows-games.md` WINGAME-02 and its code and tests (the manifest compared with the index's entry) | "the plugin code this release pins" | the index's entry or a verified list's entry, by the whole manifest (PLUGINS-22) |
 | `docs/signing.md`, `.github/workflows/release.yml`, `tests/release-workflow.test.ts`, `tests/workflow-pins.test.ts` | one kind of tag, `v*` | `plugin-list-*` tags too, the leak and expiry steps name the `plugin-list` release (PLUGINS-14, 18) |
-| `PRINCIPLES.md` 4 | lists what goes online | gains the list fetch when it is built (PLUGINS-21) |
+| `PRINCIPLES.md` 4 | lists what goes online | gains the fetch of PLUGINS-97 to 106 when it is built (the list fetch of PLUGINS-21 is replaced) |
 | the Linux install (`docs/specs/linux-install.md`, its installer script and tarball line) | the tarball holds `plugins/` and `linux-manifest.json` vouches for them | the stub's `--plugins` choice (PLUGINS-27), all by default; the unit's first start installs them (PLUGINS-06) |
 
 ## Build order (small pull requests, each one green on its own)
@@ -757,7 +760,7 @@ test), the installers' choice pages, and the retries.
    workflow with its summary job, the label in `tools/signing-keys.mjs` and its tests with
    throwaway keys, the prerelease test, `docs/signing.md` (the two settings, the leak and expiry
    steps). The maintainer's two settings come first (no key read by an agent).
-5. **The signed plugin list, daemon side** (PLUGINS-16, 17, 20 to 24, and the shared statement
+5. **(Replaced by PLUGINS-97 to 108, #1434: one link for every plugin, the list's code removed last as PLUGINS-107 says.) The signed plugin list, daemon side** (PLUGINS-16, 17, 20 to 24, and the shared statement
    record): fetch, verify, state file, the card, the switch, the checks' triggers, WINGAME-02's
    widening; its tests.
 6. **Stop bundling** (PLUGINS-01): `package-windows-tester.mjs`, `package-release.mjs`,
@@ -766,7 +769,7 @@ test), the installers' choice pages, and the retries.
    way a plugin updates between releases. Before the first public release. The maintainer's PC is
    cleared by hand in the same release.
 7. **Words**: README, the site, `README-tester.md`, `plugin-architecture.md`, `docs/safety.md`,
-   `PRINCIPLES.md` 4 (the list fetch, with PLUGINS-21's build), `settings.md` (SETTINGS-93, 95, 99,
+   `PRINCIPLES.md` 4 (the fetch of PLUGINS-97 to 106), `settings.md` (SETTINGS-93, 95, 99,
    100 replaced by PLUGINS-), with the retired-words test of `tests/only-paired-words.test.ts`'s
    kind if wanted.
 
