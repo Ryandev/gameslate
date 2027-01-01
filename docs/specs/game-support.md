@@ -227,8 +227,9 @@ and the cut-offs stay the maintainer's.
 - **SUPPORT-45** A record says which list it answers. With no `featureList` it is read as before: the 66
   are required, and any of the 31 may be answered beside them, so a game can fill them in one by one and
   a repo that hasn't is not refused. With `featureList: 2` all 97 are required, and one left out is
-  named. What the app gives every game is filled in either way. A game takes `featureList: 2` when it
-  has been counted and its own work is next released, never all games at once. _(the lead, 2026-12-31)_
+  named. What the app gives every game is filled in either way. A game takes `featureList: 2` in the
+  next work done on it, so that what is missing is the list that work follows; never all games at once.
+  _(the maintainer's direction to be granular, 2027-01-01)_
 - **SUPPORT-46** The stars, the website and the README's block go on reading the 66 until the lead turns
   the full list on: a record scores the same with the 31 answered or not. `fullListPercent` gives the
   score on the full list, by the same five weights, for setting the two side by side: The look shares

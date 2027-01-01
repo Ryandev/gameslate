@@ -123,3 +123,10 @@ export function readerDaemon(
     daemon.setPluginControl(control);
     return { daemon, control, update };
 }
+
+/* A process table where one launch wrapper is connected and every pid below 1000 runs under it: the
+ * ordinary case, a wrapper in the host's own process namespace (SETTINGS-545). */
+export const UNDER_A_WRAPPER = {
+    wrappers: () => [{ pid: 1000, startTime: 't' }],
+    readStat: (pid: number) => ({ ppid: pid === 1000 ? 1 : 1000, startTime: 't' }),
+};

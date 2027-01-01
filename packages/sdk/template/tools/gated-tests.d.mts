@@ -11,20 +11,28 @@ export function isGated(file: string, source: string): boolean;
 export function gameOfTest(file: string): string | undefined;
 export function wantedVariables(source: string): string[];
 export function gatedFiles(
-    report: { testResults: { name: string; assertionResults: { status: string }[] }[] },
+    report: {
+        testResults: { name: string; status?: string; assertionResults: { status: string }[] }[];
+    },
     root: string,
     readSource: (file: string) => string,
 ): GatedFile[];
 export function skippedLines(files: GatedFile[], readSource: (file: string) => string): string[];
-export function recordOf(
-    files: GatedFile[],
-    tree: string,
-): { tree: string; games: Record<string, { passed: number; skipped: number }> };
+export interface GatedRecord {
+    tree: string;
+    /** `failed` is missing in a record from before #1433 */
+    games: Record<string, { passed: number; skipped: number; failed?: number }>;
+}
+export function recordOf(files: GatedFile[], tree: string): GatedRecord;
+export function mergeRecords(was: GatedRecord | undefined, now: GatedRecord): GatedRecord;
+export function gameLines(record: GatedRecord, now?: GatedRecord): string[];
+export function runOptions(args: string[]): { onlyGated?: boolean; games?: string[] } | undefined;
 export function workingTree(repo: string): string;
 export function run(
     repo: string,
     options?: {
         onlyGated?: boolean;
+        games?: string[];
         spawn?: (command: string, args: string[], options: object) => { status: number | null };
     },
 ): number;
