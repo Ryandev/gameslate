@@ -63,6 +63,14 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   reveals it; a name a `revealWhen` or a walkthrough chapter could open is not counted as held back. It throws, naming it, on a condition it can't make hold, and on a
   `story` naming a variant the catalogue lacks, as `playAsNext` does. _(#1188: thirteen Final Fantasy IX side quests would never have
   shown their titles, with every test green)_
+- **TEMPLATE-33** `@mabelguide/sdk/testing` exports `liveLabelsHeld(catalogue, samples, level?)` (#1411): for each sample state (a name and a
+  `GameState`) it holds each live enemy's and person's `label` against the names the pack's own pages keep back in that state
+  (`unseenNames`: the Ref entries, Missions rows, items and walkthrough titles whose reveal has not come, at `level`, the default
+  a new player has), and gives a line for each label that names one, naming the sample, the mark and the held-back name. An ordinary
+  enemy whose Ref entry opens in the same state is not flagged. It also gives how many live marks it looked at and how many states hold a
+  boss, and a sentence that says when it found no live mark and when no state has a boss waiting, so an empty list is never read as
+  a pass on nothing. Held by: `plugin-testing/live-labels.test.ts`. _(2027-01-01: a strong enemy stood waiting as a room loaded and the Map
+  named him from the first step in while Ref hid the name, three times in unreleased work)_
 - **TEMPLATE-22** The template's next-step test asserts `unseenRows` is empty for every pack, so every new plugin repo gets the check,
   and it carries no copy of the play.
 - **TEMPLATE-23** A plugin repo's check (`plugin/verification-evidence.test.ts`) fails, naming the game, when a build is labelled
