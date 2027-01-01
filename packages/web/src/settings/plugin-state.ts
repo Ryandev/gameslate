@@ -32,23 +32,23 @@ const STATES: readonly [(p: PluginView) => boolean, PluginState][] = [
     [hasUpdate, { word: 'Update ready', waiting: false }],
     [p => p.updateNotices.length > 0, { word: 'Needs an update', waiting: false }],
     [p => p.untested, { word: 'Not tested with this version', waiting: false }],
-    [p => Boolean(p.installed?.checkError), { word: "Couldn't check for updates", waiting: false }],
+    [p => Boolean(p.installed?.checkError), { word: 'Not checked', waiting: false }],
     [p => p.installed === null, { word: 'Built in', waiting: false }],
     [p => p.installed?.updates === false, { word: 'No updates: added from a zip', waiting: false }],
 ];
 
 /* the core's newer pin, unless the PC says it can't be installed yet: such an update is never
  * ready and never waits on the player (the ticket: never in "Needs you") */
-const installablePin = (p: PluginView) =>
+export const installablePin = (p: PluginView) =>
     p.installed?.index && p.installed.index.blocked === null ? p.installed.index : null;
 
-function wantsMore(p: PluginView): boolean {
+export function wantsMore(p: PluginView): boolean {
     return (
         (p.installed?.update?.wants.length ?? 0) > 0 || (installablePin(p)?.wants.length ?? 0) > 0
     );
 }
 
-function hasUpdate(p: PluginView): boolean {
+export function hasUpdate(p: PluginView): boolean {
     return (p.installed?.update ?? null) !== null || installablePin(p) !== null;
 }
 

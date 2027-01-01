@@ -76,9 +76,9 @@ describe('SETTINGS-312: a plugin states its state in a word, after a mark', () =
         ],
         ['untested', view({ untested: true }), 'Not tested with this version', false],
         [
-            'a failed check',
+            'SETTINGS-907: a failed check',
             view({ installed: info({ checkError: 'offline' }) }),
-            "Couldn't check for updates",
+            'Not checked',
             false,
         ],
         ['a preset', view({ installed: null }), 'Built in', false],

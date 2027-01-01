@@ -72,6 +72,8 @@ export function RowGroup(props: { title: string; children: ReactNode }) {
 export function InstalledRow(props: {
     plugin: PluginView;
     playing: boolean;
+    /** the word Settings → Updates draws in place of the list's (UPDATES-45) */
+    state?: { word: string; waiting: boolean };
     onGo: (place: PluginPlace) => void;
 }) {
     const { plugin } = props;
@@ -81,7 +83,7 @@ export function InstalledRow(props: {
             place={{ id: plugin.id, credits: false }}
             name={plugin.name}
             line={`${authorLine(plugin)} · ${plugin.version}`}
-            state={stateOf(plugin)}
+            state={props.state ?? stateOf(plugin)}
             onGo={props.onGo}
         />
     );

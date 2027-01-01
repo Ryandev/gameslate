@@ -57,7 +57,7 @@ export interface LinuxUpdaterOptions {
     run: (program: string, args: readonly string[]) => Promise<number | null>;
 }
 
-const wentWrong = (reason: 'busy' | 'no-answer' | 'internal'): LinuxOutcome => ({
+const wentWrong = (reason: 'busy' | 'no-answer' | 'silent' | 'internal'): LinuxOutcome => ({
     kind: 'failed',
     reason,
 });
@@ -309,7 +309,7 @@ export class LinuxUpdater {
     /* the old install is back whole and doesn't answer: the switch doesn't try `version` again */
     private oldIsSilent(version: string): LinuxOutcome {
         this.hold(version);
-        return wentWrong('no-answer');
+        return wentWrong('silent');
     }
 
     /* the installer was killed, or is a later one with an end this Mabel doesn't know */

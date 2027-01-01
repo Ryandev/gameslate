@@ -1,4 +1,4 @@
-import { useContext, useState, type ReactNode } from 'react';
+import { Fragment, useContext, useState, type ReactNode } from 'react';
 import type { JobStatus, PluginView } from '@mabelguide/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import type { PluginPlace } from '../settings/settings-route.js';
@@ -26,6 +26,25 @@ function Fact(props: { name: string; children: ReactNode }) {
     );
 }
 
+/* an address that breaks after a slash, never in the middle of a word; it stays on one line where it fits */
+export function AddressText({ url }: { url: string }) {
+    /* each piece ends at a slash; its start in the address is its key */
+    const pieces = (url.match(/[^/]*\/|[^/]+$/g) ?? []).map((text, at, all) => ({
+        text,
+        start: all.slice(0, at).join('').length,
+    }));
+    return (
+        <bdi dir="ltr" className="plugin-address">
+            {pieces.map(({ text, start }) => (
+                <Fragment key={start}>
+                    {start > 0 && <wbr />}
+                    {text}
+                </Fragment>
+            ))}
+        </bdi>
+    );
+}
+
 /** The plugin's facts: version, who made it, where it came from (SETTINGS-314). */
 function Facts({ plugin }: { plugin: PluginView }) {
     const mayChange = useContext(MayChange);
@@ -36,7 +55,7 @@ function Facts({ plugin }: { plugin: PluginView }) {
             <Fact name="Added from">
                 {/* the address is what its owner typed, and may carry a token: only a screen that may
                  * change plugins reads it (as the old card had it) */}
-                {plugin.installed && mayChange && <bdi dir="ltr">{plugin.installed.url}</bdi>}
+                {plugin.installed && mayChange && <AddressText url={plugin.installed.url} />}
                 {plugin.installed && !mayChange && 'Added by link'}
                 {!plugin.installed && 'Built in with Mabel'}
             </Fact>
