@@ -13,7 +13,7 @@
     "validate": "mabel-plugin validate dist/{{id}}",
     "support": "mabel-plugin support plugin --built dist/{{id}}",
     "check": "node tools/wait-for-quiet.mjs -- yarn run check:run",
-    "check:run": "yarn typecheck && yarn lint:caps && yarn test && yarn build && yarn validate && yarn support",
+    "check:run": "yarn typecheck && yarn lint:caps && node tools/gated-tests.mjs run && yarn build && yarn validate && yarn support && node tools/gated-tests.mjs report",
     "check-and-commit": "node tools/check-and-commit.mjs",
     "wait-for-quiet": "node tools/wait-for-quiet.mjs",
     "audit:deps": "node tools/audit-deps.mjs",

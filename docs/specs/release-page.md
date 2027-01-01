@@ -126,3 +126,18 @@ the signed manifests are held to the repo's by the job that signs (RELPAGE-11, 1
   putting on GitHub by hand; it changes nothing itself. Its links have the
   project's own name, whatever the clone's origin says. A release from before the picture links it at the commit that
   brought it in. A version with no tag, or one never released (RELPAGE-13), is refused.
+- **RELPAGE-17** A plugin repo's `yarn run check` ends by naming each `*.disc.test.ts` and `*.cart.test.ts` file whose tests all
+  skipped, and the names of the variables it wanted (never a value): a skipped test still exits 0, and 1 passed with 59
+  skipped read as a pass (#1390, 2027-01-01). It also leaves `.gated-tests.json` (git-ignored): per game, how many gated tests
+  passed and skipped, and the tree they ran on. The record holds no path, no disc file name and no machine's name
+  (`tools/gated-tests.mjs`).
+- **RELPAGE-18** `release-page.mjs check` asks, for each game with a heading in the notes that has gated tests at the
+  released commit, for that record: none, one from another tree than the release's, or one with no test passed, stops the
+  release and names the game. A game with no gated tests, or no heading, asks for nothing, and neither does the core. The tag
+  message and the page ask nothing (the release run has no disc).
+- **RELPAGE-19** A gated test file is told by what it does, not by its name: a `plugin/<game>/*.test.ts` whose source has
+  `skipIf`, `runIf` or a `? describe :` (`machine-paths`, `env-example` and `assets.sandbox` gate on something else). `yarn run check`
+  names every gated file with a skipped test, and its counts, and RELPAGE-18 refuses a game with any skipped one (1 passed and
+  59 skipped included), unless the notes carry "Not run: <game id>: <why>", which stays off the page as "Left out" does and
+  excuses the skips, never a missing record. `node tools/gated-tests.mjs run --only-gated` runs the gated files alone, on the
+  machine that has the discs, and writes the record for the tree it ran on; the refusal names that command (#1390, 2027-01-01).

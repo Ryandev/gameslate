@@ -359,6 +359,7 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
             '.github/workflows/release.yml',
             'tools/package-*.mjs',
             'tools/release-manifest.mjs',
+            'tools/gated-tests.mjs',
             'tools/release-draft.mjs',
             'tools/release-notes.mjs',
             'tools/release-page.mjs',
