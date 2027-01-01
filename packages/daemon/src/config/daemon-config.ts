@@ -54,3 +54,27 @@ export function pluginUpdateChecksOnAt(configDir: string): boolean {
         DaemonConfigFileSchema.parse(JSON.parse(fs.readFileSync(cfgPath, 'utf8'))),
     );
 }
+
+/** The switch as saved, or undefined when nothing was ever saved: "nothing saved" is a different
+ * answer from "on" (the one Updates switch falls back to the updater's saved answer then). */
+export function savedPluginUpdateChecksAt(configDir: string): boolean | undefined {
+    const cfgPath = path.join(configDir, 'config.json');
+    if (!fs.existsSync(cfgPath)) return undefined;
+    return DaemonConfigFileSchema.parse(JSON.parse(fs.readFileSync(cfgPath, 'utf8')))
+        .checkForPluginUpdates;
+}
+
+/** Saves the plugins' switch in config.json beside the rest, on as well as off: a saved answer
+ * always wins over what a fresh install would choose. Throws when it can't. */
+export function savePluginUpdateChecks(configDir: string, on: boolean): void {
+    const cfgPath = path.join(configDir, 'config.json');
+    const cfg: DaemonConfigFile = fs.existsSync(cfgPath)
+        ? DaemonConfigFileSchema.parse(JSON.parse(fs.readFileSync(cfgPath, 'utf8')))
+        : {};
+    fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(
+        cfgPath,
+        JSON.stringify({ ...cfg, checkForPluginUpdates: on }, null, 2) + '\n',
+        { mode: 0o600 },
+    );
+}

@@ -9,7 +9,7 @@ import { NO_MISSION_LABELS } from '../pack/mission-labels.js';
 import { PackCatalog } from '../pack/pack-views.js';
 import { fakeFetch } from '../testing/plugin-release.js';
 import { newKey } from '../testing/tester-release.js';
-import { UpdateRoutes } from './update-routes.js';
+import { UpdateRoutes, type PluginUpdates } from './update-routes.js';
 import { Updater } from './updater.js';
 import { noPairing } from '../testing/pairing.js';
 
@@ -25,7 +25,25 @@ afterEach(async () => {
 });
 
 /* the daemon's request handler with only the update routes, over an updater with no network */
-async function serve(withUpdater: boolean, o: { noKey?: boolean } = {}) {
+function fakePlugins(o: { on?: boolean } = {}) {
+    const calls: string[] = [];
+    let on = o.on ?? true;
+    const plugins: PluginUpdates = {
+        on: () => on,
+        setOn: value => {
+            calls.push(`setOn ${value}`);
+            on = value;
+        },
+        checkNow: () => {
+            calls.push('check');
+            return Promise.resolve();
+        },
+        record: () => ({ lastCheckAt: 5, lastSuccessAt: 4, failure: 'unreachable' }),
+    };
+    return { plugins, calls };
+}
+
+async function serve(withUpdater: boolean, o: { noKey?: boolean; plugins?: PluginUpdates } = {}) {
     const net = fakeFetch(new Map());
     const updater = withUpdater
         ? new Updater({
@@ -40,6 +58,8 @@ async function serve(withUpdater: boolean, o: { noKey?: boolean } = {}) {
               restart: () => {},
           })
         : null;
+    const routes = new UpdateRoutes(updater);
+    if (o.plugins) routes.plugins = o.plugins;
     const ctx: HttpContext = {
         policy: { hostname: 'testhost', mdnsFqdn: 'mabel-testhost.local', extraHosts: [] },
         webDistDir: tmp,
@@ -48,7 +68,7 @@ async function serve(withUpdater: boolean, o: { noKey?: boolean } = {}) {
         registry: new Map(),
         pluginControl: null,
         problems: null,
-        updates: new UpdateRoutes(updater),
+        updates: routes,
         uninstall: { routes: () => [] },
         activeGameId: null,
         seq: 0,
@@ -103,7 +123,10 @@ describe('UpdateRoutes', () => {
         const { call } = await serve(false);
         expect(await call('GET', '/api/updates')).toEqual({
             status: 200,
-            body: { updater: false },
+            body: {
+                updater: false,
+                plugins: { on: true, lastCheckAt: null, lastSuccessAt: null, failure: null },
+            },
         });
         expect((await call('POST', '/api/updates/switch', '{"on":true}')).status).toBe(404);
     });
@@ -197,6 +220,57 @@ describe('UpdateRoutes', () => {
             body: { error: "the switch couldn't be saved" },
         });
         error.mockRestore();
+    });
+
+    it('UPDATES-36: the one switch saves both answers, on as well as off; Check now asks Mabel and the plugins once each, switch or not', async () => {
+        const { plugins, calls } = fakePlugins({ on: false });
+        const { call, updater } = await serve(true, { plugins });
+        if (!updater) throw new Error('no updater');
+        const updaterCheck = vi.spyOn(updater, 'checkNow').mockResolvedValue();
+        expect((await call('POST', '/api/updates/switch', '{"on":false}')).status).toBe(200);
+        expect(updater.view().on).toBe(false);
+        expect((await call('POST', '/api/updates/switch', '{"on":true}')).status).toBe(200);
+        expect(updater.view().on).toBe(true);
+        expect(calls).toEqual(['setOn false', 'setOn true']);
+        expect((await call('POST', '/api/updates/check', '{}')).status).toBe(200);
+        expect(calls.filter(c => c === 'check')).toHaveLength(1);
+        expect(updaterCheck).toHaveBeenCalledTimes(1);
+    });
+
+    it('UPDATES-36: with no updater, or no update key, the switch and Check now reach the plugins alone; install is refused', async () => {
+        for (const [withUpdater, noKey] of [
+            [false, false],
+            [true, true],
+        ] as const) {
+            const { plugins, calls } = fakePlugins();
+            const { call, net } = await serve(withUpdater, { noKey, plugins });
+            expect((await call('POST', '/api/updates/switch', '{"on":false}')).status).toBe(200);
+            expect((await call('POST', '/api/updates/check', '{}')).status).toBe(200);
+            expect(calls).toEqual(['setOn false', 'check']);
+            expect((await call('POST', '/api/updates/install', '{}')).status).toBe(
+                withUpdater ? 409 : 404,
+            );
+            expect(net.requests).toEqual([]);
+        }
+    });
+
+    it('UPDATES-36: the GET carries the plugins’ part, with and without an updater', async () => {
+        for (const withUpdater of [false, true]) {
+            const { plugins } = fakePlugins({ on: false });
+            const { call } = await serve(withUpdater, { plugins });
+            expect(await call('GET', '/api/updates')).toMatchObject({
+                status: 200,
+                body: {
+                    updater: withUpdater,
+                    plugins: {
+                        on: false,
+                        lastCheckAt: 5,
+                        lastSuccessAt: 4,
+                        failure: 'unreachable',
+                    },
+                },
+            });
+        }
     });
 });
 

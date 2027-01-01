@@ -58,7 +58,10 @@ describe('startTesterUpdates', () => {
                 shutdown,
             ),
         ).toEqual([]);
-        expect(daemon.updates.view()).toEqual({ updater: false });
+        expect(daemon.updates.view()).toEqual({
+            updater: false,
+            plugins: { on: true, lastCheckAt: null, lastSuccessAt: null, failure: null },
+        });
         expect(timeouts).toEqual([]);
     });
 

@@ -22,11 +22,22 @@ const UPDATE_CHECK_MS = 60 * 60 * 1000;
  * opening: it asks only when the switch is on and the last check ended over a day ago, and records
  * the outcome, on every OS (PLUGINS-102). */
 export function dailyPluginCheck(deps: UpdateTimerDeps): () => Promise<void> {
-    const { installer, checksOn, record, now = wallClockMs } = deps;
+    const { checksOn, record, now = wallClockMs } = deps;
+    const checkNow = pluginCheckNow(deps);
     return async () => {
         if (!checksOn()) return;
+        if (!listCheckDue(record.read().lastCheckAt, now())) return;
+        await checkNow();
+    };
+}
+
+/** Check now (PLUGINS-100): asks once whatever the switch and the last check say, and records the outcome. */
+export function pluginCheckNow(
+    deps: Pick<UpdateTimerDeps, 'installer' | 'record' | 'now'>,
+): () => Promise<void> {
+    const { installer, record, now = wallClockMs } = deps;
+    return async () => {
         const before = record.read();
-        if (!listCheckDue(before.lastCheckAt, now())) return;
         const { checked, failure } = await installer.checkForUpdates();
         /* nothing was asked about: there is no success or failure to say */
         if (checked === 0) return;

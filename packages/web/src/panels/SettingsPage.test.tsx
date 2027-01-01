@@ -170,6 +170,7 @@ const heads = (r: ReturnType<typeof render>) =>
     ]);
 
 /** One row's [title, word] by its title. */
+const NO_PLUGINS = { on: true, lastCheckAt: null, lastSuccessAt: null, failure: null };
 const headOf = (r: ReturnType<typeof render>, title: string) => heads(r).find(h => h[0] === title);
 
 /** The home list's row for a page, found by the start of its title. */
@@ -422,24 +423,25 @@ describe('SettingsPage', () => {
 
     it('SETTINGS-158: an address for Updates when the PC has no updater shows the list, and the address says so', async () => {
         window.location.hash = '#settings/updates';
-        const r = await withUpdates({ updater: false });
+        const r = await withUpdates({ updater: false, plugins: NO_PLUGINS });
         expect(r.container.querySelector('.settings-row')).not.toBeNull();
         expect(window.location.hash).toBe('#settings');
     });
 
     it('SETTINGS-158: an address for a page that is not in the list shows the list, and the address says so', async () => {
         window.location.hash = '#settings/nope';
-        const r = await withUpdates({ updater: false });
+        const r = await withUpdates({ updater: false, plugins: NO_PLUGINS });
         expect(r.container.querySelector('.settings-row')).not.toBeNull();
         expect(window.location.hash).toBe('#settings');
     });
 
     it('UPDATES-08: an Updates card, before About, only when the PC has an updater', async () => {
-        const none = await withUpdates({ updater: false });
+        const none = await withUpdates({ updater: false, plugins: NO_PLUGINS });
         expect(heads(none).map(h => h[0])).not.toContain('Updates');
         leave(none);
         const tester = await withUpdates({
             updater: true,
+            plugins: NO_PLUGINS,
             installed: '2.4.0',
             on: false,
             lastCheckAt: null,
