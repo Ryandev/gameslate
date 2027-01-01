@@ -5,6 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { insertGameSupportBlock } from '../game-support/support-render.js';
+import { SAMPLE_BODY } from '../game-support/testing/sample-game.js';
+import { sampleFile } from '../game-support/testing/sample-file.js';
+import { folderOf, sampleMaps, samplePlugin } from './testing/sample-plugin.js';
 
 /* The bin imports the built lib/ (git-ignored, made by the sdk's prepack): build it as prepack does. */
 const sdkDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -172,6 +176,43 @@ describe('mabel-plugin overlap --order', () => {
             const r = run(dir, path.join(tmp, 'guide.md'), '--order');
             expect(r.stdout).toContain('warning: scan.txt has very few whole sentences');
             expect(r.status).toBe(0);
+        },
+        SPAWN_TEST_TIMEOUT_MS,
+    );
+});
+
+/* here for the built lib/: a second build of it in a file of its own would race this one */
+describe('mabel-plugin support and open-list --maps', () => {
+    it(
+        'SUPPORT-51, SUPPORT-52: both end on 1 when a mark is higher than the built maps show, and say which were not checked',
+        () => {
+            const base = sampleFile();
+            const logo = { state: 'yes', seen: 'a run' };
+            const record = { ...base, features: { ...base.features, 'look.logo': logo } };
+            const games = folderOf({
+                'sample-game/support.json': record,
+                'sample-game/README.md': insertGameSupportBlock(SAMPLE_BODY, base),
+            });
+            const [plugin, none, all] = [samplePlugin(), sampleMaps([]), sampleMaps(['logo'])];
+            const run = (command: string, ...more: string[]) =>
+                spawnSync(process.execPath, [bin, command, games, '--built', plugin, ...more], {
+                    encoding: 'utf8',
+                });
+            try {
+                const high = run('open-list', '--maps', none);
+                expect(high.stdout).toContain('look.logo is "yes"');
+                expect(high.status).toBe(1);
+                expect(run('open-list', '--maps', all).status).toBe(0);
+                const support = run('support', '--maps', none);
+                expect(support.stderr).toMatch(
+                    /refused: .*sample-game\/support\.json: look\.logo is/,
+                );
+                expect(support.status).toBe(1);
+                expect(run('support').stderr).toMatch(/not checked.*look\.logo/);
+            } finally {
+                for (const dir of [games, plugin, none, all])
+                    fs.rmSync(dir, { recursive: true, force: true });
+            }
         },
         SPAWN_TEST_TIMEOUT_MS,
     );

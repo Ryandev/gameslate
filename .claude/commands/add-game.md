@@ -20,8 +20,11 @@ Scaffold a game pack for `$ARGUMENTS`.
    frontmatter + 5 sections), `pack.ts`, `decode.ts` + `decode.test.ts` (start from a fixture),
    a catalogue (missions, items, collectibles, counters, reference: start small but real), and
    `fixtures/`; list it in `plugin/live.ts` and `plugin/manifest.json`.
-4. Run the plugin's `yarn run check`, then in the core add a demo state to
+4. Print the open list (`yarn mabel-plugin open-list plugin --built dist/<id> --game <game> --maps <folder>`):
+   every feature a game can have that this one doesn't, counted and by name. Work down it, and answer each
+   in `support.json`; what is left goes in the README's Limitations.
+5. Run the plugin's `yarn run check`, then in the core add a demo state to
    `tools/demo-session.mjs` and run `yarn build && yarn ui:demo` with `MABEL_LOCAL_PLUGINS`
    naming the plugin's `dist/<id>`.
-5. Add the game to `docs/game-roadmap.md` with what is verified offline vs what still needs the
+6. Add the game to `docs/game-roadmap.md` with what is verified offline vs what still needs the
    PC.

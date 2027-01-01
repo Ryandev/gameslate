@@ -7,6 +7,9 @@ export const THEME_HEADING_FONTS = ['cinzel'] as const;
 
 const IconId = z.string().min(1);
 
+/** The app's panels, in the order of its tabs. */
+export const PANEL_IDS = ['map', 'inventory', 'missions', 'reference', 'chat'] as const;
+
 /** One entry per panel the app has: a theme may give each its own icon or title. */
 const perPanel = <T extends z.ZodTypeAny>(value: T) =>
     z

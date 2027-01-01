@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { hashOfPermissionGame } from './permissions-state.js';
 import {
+    hashOfHelpQuestion,
     hashOfPlace,
+    helpQuestionFromHash,
     hashOfShareStep,
     hashOfUrl,
     isCanonicalHash,
@@ -56,6 +58,20 @@ describe('Settings addresses', () => {
         for (const hash of ['#settings/share', '#settings/share/', '#settings/share/add/x'])
             expect(shareStepFromHash(hash)).toBeNull();
         expect(placeFromHash('#settings/share/<img src=x>')).toBeNull();
+    });
+
+    it('SETTINGS-158, SETTINGS-901: the two questions the card leads to have an address each under Help, and any other is the list', () => {
+        for (const id of ['set-up', 'no-show'] as const) {
+            const hash = hashOfHelpQuestion(id);
+            expect(hash).toBe(`#settings/help/${id}`);
+            expect(helpQuestionFromHash(hash)).toBe(id);
+            expect(placeFromHash(hash)).toBe('help');
+            expect(isCanonicalHash(hash, 'help')).toBe(true);
+            expect(isCanonicalHash(hash, 'share')).toBe(false);
+        }
+        for (const other of ['#settings/help', '#settings/help/', '#settings/help/set-up/x'])
+            expect(helpQuestionFromHash(other)).toBeNull();
+        expect(placeFromHash('#settings/help/<img src=x>')).toBeNull();
     });
 
     it('SETTINGS-158: knows its own hashes from a pairing link or an older link', () => {

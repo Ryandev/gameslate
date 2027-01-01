@@ -5,7 +5,6 @@ import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { LIVE_FILES_SDK, PluginManifestSchema, SDK_API } from '../plugin-package/manifest.js';
-import { inspectPlugin } from './inspect.js';
 import { loadQuickJs } from './live-sandbox.js';
 import { openGame, type OpenedGame } from './open-game.js';
 
@@ -195,16 +194,5 @@ describe('GAMECODE-10: the bytes that are hashed at the open are the bytes that 
         expect(reads).toBe(1);
         expect(game.live.packs.map(p => p.id)).toEqual(['a']);
         game.dispose();
-    });
-});
-
-describe('a plugin by game is not loaded whole (the seam: the loader opens games in the next change)', () => {
-    it('inspecting it as one file refuses it, so no half of it runs', () => {
-        const { dir, manifest } = plugin();
-        const result = inspectPlugin(quickJs, dir, manifest, {
-            coreVersion: '1.0.0',
-            log: () => undefined,
-        });
-        expect(typeof result).toBe('string');
     });
 });

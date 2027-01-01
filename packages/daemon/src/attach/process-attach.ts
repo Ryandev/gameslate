@@ -11,6 +11,7 @@ import {
 } from '@mabelguide/sources';
 import { isNeverRead, type ProblemRecord } from '@mabelguide/sdk';
 import type { PinnedSource } from '../config/build-pins.js';
+import { openedFirst } from './open-first.js';
 import { isPlainWindowsPath } from '../game-folders/windows-rule.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { lookForRam } from './emulator-ram.js';
@@ -383,15 +384,16 @@ export class ProcessAttach {
     private startReading(
         entry: ProcessEntry,
         run: RunIdentity,
-        game: DiscGame,
-        found: { emulator: OpenEmulator; memory: ConsoleMemory },
+        { image, plugin }: DiscGame,
+        { emulator, memory }: { emulator: OpenEmulator; memory: ConsoleMemory },
     ): 'streaming' | null {
-        const { image, plugin } = game;
-        const { emulator, memory } = found;
+        /* a plugin by game's file is opened after the open step and only for a game the emulator holds
+         * (PLUGINLOAD-04, GAMECODE-12): never for another game or a menu */
+        const wanted = () => this.mayLook(plugin, image.buildId);
+        if (!openedFirst(plugin, line => this.host.log(line), wanted)) return null;
         const session = sessionOn(plugin, memory);
         if (!session) return null;
-        const { exeName } = entry;
-        this.streamingNow = { plugin, session, emulator, run, exeName, failures: 0 };
+        this.streamingNow = { plugin, session, emulator, run, exeName: entry.exeName, failures: 0 };
         this.closeOpened(new Set([entry.pid]));
         this.say(null);
         this.daemon.readingNow.begin(plugin.gameId, {

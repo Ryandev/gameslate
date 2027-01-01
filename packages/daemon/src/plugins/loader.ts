@@ -19,12 +19,14 @@ import {
     REGISTRY_DIR,
     type InspectedPlugin,
     type InspectOptions,
+    type OpenGames,
 } from '@mabelguide/sdk/host';
 import { assetCodeHash, type InstalledAssetCode } from '../assets/build-record.js';
 import { pinnedSources, type PinnedSource } from '../config/build-pins.js';
 import { pluginFolderProblem, type PcGameFolders } from '../game-folders/game-folders.js';
 import type { PackProvider } from '../pack/pack-views.js';
 import { packsSource, type PackSource } from '../pack/pack-source.js';
+import { byGamePacks } from '../pack/by-game-packs.js';
 import type { KnownEntry } from '../install/known-plugins.js';
 import type { SessionRoute } from './plugin-opener.js';
 import { releasePinned } from './release-pin.js';
@@ -72,7 +74,10 @@ export interface LoadedPlugins {
     refused: RefusedPlugin[];
     /** each loaded plugin's live sandbox, by plugin id, freed once a reload replaces it
      * (`disposeReplaced`) */
-    sandboxes: Map<string, { dispose: () => void; describedSha256: string }>;
+    sandboxes: Map<string, { dispose: () => void; describedSha256: string | null }>;
+    /** each loaded plugin by game's open games, by game id: its pack is asked of them and its
+     * sources open them (GAMECODE-09, 12) */
+    byGame: Map<string, OpenGames>;
 }
 
 export interface LoadOptions {
@@ -92,12 +97,14 @@ export interface LoadOptions {
     known?: readonly KnownEntry[];
     /** only the plugin in this folder is loaded (the developer build's one plugin folder) */
     only?: string;
+    /** the sdk version this core speaks, for a plugin's `minSdk`: a test gives its own */
+    sdkVersion?: string;
     /** where a loaded source's sessions are made: the daemon's opener, which runs each open in an
      * engine of its own (PLUGINLOAD-14). With none, the load's own sandbox makes them. */
     route?: SessionRoute;
 }
 
-type Candidate = { manifest: PluginManifest; dir: string };
+export type Candidate = { manifest: PluginManifest; dir: string };
 
 /** Whether two folder paths name one folder: Windows' paths differ by letter case alone. */
 export function sameFolder(a: string, b: string, windows = path.sep === '\\'): boolean {
@@ -111,6 +118,7 @@ function discover(
     dirs: readonly string[],
     log: LoadOptions['log'],
     only?: string,
+    sdkVersion?: string,
 ): { found: Candidate[]; refused: RefusedPlugin[] } {
     const byId = new Map<string, Candidate>();
     const refused: RefusedPlugin[] = [];
@@ -120,7 +128,7 @@ function discover(
             if (!entry.isDirectory()) continue;
             const dir = path.join(root, entry.name);
             if (only !== undefined && !sameFolder(dir, only)) continue;
-            const read = readPluginManifest(dir);
+            const read = readPluginManifest(dir, sdkVersion);
             if ('problem' in read) {
                 log(`[plugins] ${dir}: ${read.problem}`);
                 refused.push({ name: entry.name, version: null, reason: read.problem });
@@ -157,7 +165,7 @@ function loadOne(
     candidate: Candidate,
     opts: LoadOptions,
 ): InspectedPlugin | string {
-    const tooNew = minSdkProblem(candidate.manifest);
+    const tooNew = minSdkProblem(candidate.manifest, opts.sdkVersion);
     if (tooNew) return tooNew;
     const inspected = inspectPlugin(quickJs, candidate.dir, candidate.manifest, opts);
     if (typeof inspected === 'string') return inspected;
@@ -169,7 +177,7 @@ function loadOne(
     return inspected;
 }
 
-function loadSafely(
+export function loadSafely(
     quickJs: QuickJSWASMModule,
     candidate: Candidate,
     opts: LoadOptions,
@@ -203,6 +211,7 @@ function reusable(previous: LoadedPlugins | undefined, candidate: Candidate): Lo
         hidden: [],
         refused: [],
         sandboxes: new Map([...previous.sandboxes].filter(([id]) => id === same.manifest.id)),
+        byGame: ofGames(previous.byGame),
     };
 }
 
@@ -214,6 +223,7 @@ function addLoaded(out: LoadedPlugins, part: LoadedPlugins): void {
     for (const [game, value] of part.registry) out.registry.set(game, value);
     for (const [game, value] of part.registryManifests) out.registryManifests.set(game, value);
     for (const [id, sandbox] of part.sandboxes) out.sandboxes.set(id, sandbox);
+    for (const [game, open] of part.byGame) out.byGame.set(game, open);
 }
 
 /** One game's asset code as installed: the plugin's hash and version, with the game's own
@@ -234,7 +244,7 @@ export function assetCodeOf(
 }
 
 /** The loaded parts of one plugin that passed `loadOne`. */
-function partOf(
+export function partOf(
     candidate: Candidate,
     inspected: InspectedPlugin,
     opts: Pick<LoadOptions, 'known' | 'route'>,
@@ -242,14 +252,17 @@ function partOf(
     const { known, route } = opts;
     const pinned = releasePinned(candidate.manifest, known);
     const pluginId = candidate.manifest.id;
-    /* with a route, a session is made in the sandbox the opener opened, never the load's */
+    /* with a route, a session is made in the sandbox the opener opened, never the load's; a plugin
+     * by game has no `open` of its own then: the opener opens each game's file, in an engine that
+     * closes after its last session, so no copy is left in the load's (GAMECODE-19) */
     const sources = route
         ? inspected.live.sources.map(source => ({
               ...source,
+              open: undefined,
               createSession: (memory: GameMemory) =>
                   route.createSession({ pluginId, gameId: source.gameId }, memory),
-              switchedOff: () => route.switchedOff(pluginId),
-              holdWhileRead: () => route.holdWhileRead(pluginId),
+              switchedOff: () => route.switchedOff(pluginId, source.gameId),
+              holdWhileRead: () => route.holdWhileRead(pluginId, source.gameId),
           }))
         : inspected.live.sources;
     const part: LoadedPlugins = {
@@ -265,7 +278,10 @@ function partOf(
         hidden: [],
         refused: [],
         sandboxes: new Map([[candidate.manifest.id, inspected]]),
+        byGame: new Map(),
     };
+    const { byGame } = inspected;
+    if (byGame) for (const game of candidate.manifest.games) part.byGame.set(game.id, byGame.games);
     for (const game of inspected.assets?.games ?? []) {
         if (inspected.assets)
             part.assets.set(game, {
@@ -273,7 +289,9 @@ function partOf(
                 code: inspected.assets.code,
                 assetCode: assetCodeOf(candidate.manifest, game, inspected.assets.sha256),
                 wasm: inspected.assets.wasm,
-                pinCategories: declaredPinCategories(inspected.live.packs, game),
+                pinCategories: byGame
+                    ? (byGame.pinCategories.get(game) ?? 'no pack')
+                    : declaredPinCategories(inspected.live.packs, game),
             });
     }
     /* one plugin per game (claimProblem refuses a second), so one registry folder per game */
@@ -284,11 +302,16 @@ function partOf(
     return part;
 }
 
-/** The one call the loaded plugins hand a game's pack out through (GAMECODE-09). Every loaded plugin
- * is a one-file plugin until #1249 step 6, so it answers at once from what the load described.
+/** The one call the loaded plugins hand a game's pack out through (GAMECODE-09). A one-file plugin
+ * answers at once from what the load described; a plugin by game opens the game's file, once.
  * Made for each load: a reload makes a new one, so nothing it kept outlives the plugins' reload. */
 export function packSourceOf(plugins: LoadedPlugins): PackSource {
-    return packsSource(plugins.packs);
+    const files = packsSource(plugins.packs);
+    const byGame = byGamePacks(plugins.byGame);
+    return {
+        lists: gameId => byGame.lists(gameId) || files.lists(gameId),
+        ask: gameId => (byGame.lists(gameId) ? byGame.ask(gameId) : files.ask(gameId)),
+    };
 }
 
 /** Each loaded game's plugin id and version, for the PackCatalog. */
@@ -299,6 +322,10 @@ export function packProvidersOf(plugins: LoadedPlugins['plugins']): Map<string, 
         ),
     );
 }
+
+/* what each load was made with: a launch wrapper's reload of an updated plugin loads as the first
+ * load did, and tells its failures where the first did (GAMECODE-28) */
+export const loadedWith = new WeakMap<LoadedPlugins, LoadOptions>();
 
 export async function loadPlugins(
     dirs: readonly string[],
@@ -314,8 +341,12 @@ export async function loadPlugins(
         hidden: [],
         refused: [],
         sandboxes: new Map(),
+        byGame: new Map(),
     };
-    const { found, refused } = discover(dirs, opts.log, opts.only);
+    /* without `previous`, which holds its own: kept, every reload would keep every earlier load alive */
+    const { previous: _previous, ...withoutPrevious } = opts;
+    loadedWith.set(out, withoutPrevious);
+    const { found, refused } = discover(dirs, opts.log, opts.only, opts.sdkVersion);
     out.refused = refused;
     out.hidden = found.filter(c => opts.isHidden?.(c) ?? false);
     const candidates = found.filter(c => !out.hidden.includes(c));
@@ -348,6 +379,18 @@ export function disposeReplaced(previous: LoadedPlugins, next: LoadedPlugins): v
     for (const sandbox of previous.sandboxes.values()) {
         if (!kept.has(sandbox)) sandbox.dispose();
     }
+}
+
+/** The plugin in `dir` as the installer checks it: loaded, or the reason it can't be. The caller
+ * frees it. A plugin by game is only started: its games are opened one at a time (GAMECODE-22). */
+export function startForInstall(
+    quickJs: QuickJSWASMModule,
+    dir: string,
+    manifest: PluginManifest,
+    opts: InspectOptions & Pick<LoadOptions, 'gameFolders'>,
+): InspectedPlugin | string {
+    const folders = pluginFolderProblem(manifest, opts.gameFolders);
+    return folders ?? inspectPlugin(quickJs, dir, manifest, opts);
 }
 
 /** For the installer: why the plugin in `dir` can't run, or null. Its sandbox is freed at once,

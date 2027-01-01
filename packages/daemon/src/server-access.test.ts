@@ -153,6 +153,7 @@ function startDaemon() {
                 hidden: [],
                 refused: [],
                 sandboxes: new Map(),
+                byGame: new Map(),
             },
             consent: daemon.consent,
             blocks: new ReadingBlocks(tmp, () => {}),

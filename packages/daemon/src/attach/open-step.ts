@@ -24,10 +24,10 @@ export type OpenStepResult = 'ready' | 'failed' | 'changed';
 
 export async function openStep(
     opener: PluginOpener,
-    plugin: Pick<PinnedSource, 'pluginId'>,
+    plugin: Pick<PinnedSource, 'pluginId' | 'gameId'>,
     asks: OpenStepAsks,
 ): Promise<OpenStepResult> {
-    const opened = await opener.open(plugin.pluginId);
+    const opened = await opener.open(plugin.pluginId, plugin.gameId);
     if (!opened.success) return 'failed';
     return asks.stillAllowed() && asks.stillTheSame() ? 'ready' : 'changed';
 }
