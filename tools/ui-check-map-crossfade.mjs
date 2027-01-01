@@ -19,13 +19,35 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ASSETS = path.join(ROOT, 'packages/web/dist/assets');
 const SRC_CSS = path.join(ROOT, 'packages/web/src/styles.css');
 
-/* the hook starts the fade in an effect, a frame after the change */
-const FRAMES = `window.frames = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-window.__atOnceFresh = () => {
-    const r = window.__atOnce();
-    r.fresh = [...document.querySelectorAll('.map-floor-layer')].every(el => !window.__before.includes(el));
-    return r;
-};`;
+/* how long a fade that never begins is waited for */
+const NO_FADE_MS = 5000;
+
+/* Runs in the page, called before the change: what `atOnce` sees the moment an old floor starts to go,
+ * or null when none does. Never by counting frames: on a slow machine two frames can come after the
+ * 200 ms fade is over, and the old floor is gone. */
+function atFadeStart(limitMs) {
+    const going = () => document.querySelector('.map-floor-layer.is-fading-out');
+    let before = going();
+    return new Promise(resolve => {
+        const end = seen => {
+            watch.disconnect();
+            clearTimeout(limit);
+            resolve(seen);
+        };
+        const watch = new window.MutationObserver(() => {
+            const now = going();
+            if (now === null) before = null;
+            else if (now !== before) end(window.atOnce());
+        });
+        const limit = setTimeout(() => end(null), limitMs);
+        watch.observe(document.body, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: ['class'],
+        });
+    });
+}
 
 /* runs in the page (the 200 is FADE_MS, hooks/useFloorCrossfade.ts) */
 function atOnce() {
@@ -75,8 +97,7 @@ async function scenario(browser, pages, { reduce }, run) {
             '<div id="viewport" class="map-viewport" style="position:relative;width:600px;height:400px"></div></body></html>',
     );
     await page.addScriptTag({ content: pages.script });
-    await page.addScriptTag({ content: FRAMES });
-    await page.addScriptTag({ content: `window.__atOnce = ${atOnce.toString()};` });
+    await page.addScriptTag({ content: `${atOnce.toString()}\n${atFadeStart.toString()}` });
     await page.evaluate(() => window.mountStage());
     try {
         return await run(page);
@@ -89,10 +110,12 @@ async function scenario(browser, pages, { reduce }, run) {
  * never faded, so no moment dims the ground */
 async function checkTap(browser, pages, need) {
     await scenario(browser, pages, { reduce: false }, async page => {
-        const m = await page.evaluate(() => {
+        const m = await page.evaluate(limitMs => {
+            const seen = window.atFadeStart(limitMs);
             window.setFloor('f2');
-            return window.frames().then(() => window.__atOnce());
-        });
+            return seen;
+        }, NO_FADE_MS);
+        if (m === null) return need(false, 'after a tap the old floor never starts to fade');
         need(m.layers === 2, `after a tap ${m.layers} layers are drawn, not 2`);
         need(m.sameBox, 'the held layer is not in the same box as the new one');
         need(m.pointerEvents === 'none', `the held layer takes touch (${m.pointerEvents})`);
@@ -126,10 +149,16 @@ async function checkSecondTap(browser, pages, need) {
             window.__before = [...document.querySelectorAll('.map-floor-layer')];
         });
         await page.waitForTimeout(100);
-        const m = await page.evaluate(() => {
+        const m = await page.evaluate(async limitMs => {
+            const seen = window.atFadeStart(limitMs);
             window.setFloor('f3');
-            return window.frames().then(window.__atOnceFresh);
-        });
+            const looked = await seen;
+            const layers = [...document.querySelectorAll('.map-floor-layer')];
+            return (
+                looked && { ...looked, fresh: layers.every(el => !window.__before.includes(el)) }
+            );
+        }, NO_FADE_MS);
+        if (m === null) return need(false, 'after a second tap the old floor never starts to fade');
         need(
             m.leavingFloor === 'f2' && m.liveFloor === 'f3',
             'the second tap holds the wrong floor',
@@ -165,8 +194,12 @@ async function checkHold(browser, pages, need) {
             held.opacity === '1' && held.animations === 0,
             `the old floor waits at ${held.opacity} with ${held.animations} animations`,
         );
-        await page.evaluate(() => window.release());
-        const m = await page.evaluate(() => window.__atOnce());
+        const m = await page.evaluate(limitMs => {
+            const seen = window.atFadeStart(limitMs);
+            window.release();
+            return seen;
+        }, NO_FADE_MS);
+        if (m === null) return need(false, 'the old floor waits on once the picture is drawn');
         need(
             m.name === 'map-floor-out' && m.time < 50,
             'the old floor does not fade once the picture is drawn',
