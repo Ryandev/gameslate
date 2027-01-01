@@ -46,7 +46,8 @@ export interface GestureEnv {
     stageElRef: MutableRefObject<HTMLDivElement | null>;
     camRef: MutableRefObject<Camera>;
     angles3dRef: MutableRefObject<Camera3DAngles>;
-    setAngles3d: (angles: Camera3DAngles) => void;
+    /** turns or tilts the map, the spot at `at` (or in the middle of the page) staying there (MAP-648) */
+    turnTo: (angles: Camera3DAngles, at?: { clientX: number; clientY: number }) => void;
     applyCameraDom: () => void;
     syncHudState: () => void;
     clampPan: (zoom: number, panX: number, panY: number) => { panX: number; panY: number };
@@ -176,7 +177,8 @@ interface PinchSample {
 }
 
 /* Twisting two fingers rotates the map once past a small dead zone; dragging them up or down
- * together tilts a 3D mesh (up: steeper cutaway, down to 30°; down: flat at 90°). */
+ * together tilts a 3D mesh (up: steeper cutaway, down to 30°; down: flat at 90°). What is between them
+ * stays there (MAP-648). */
 function twistAndTilt(ctx: GestureCtx, { newAngleRad, midY, scaleFactor }: PinchSample): void {
     const { g } = ctx;
     const env = ctx.env();
@@ -202,8 +204,9 @@ function twistAndTilt(ctx: GestureCtx, { newAngleRad, midY, scaleFactor }: Pinch
         Math.abs(nextYaw - env.angles3dRef.current.yawDeg) > 0.05 ||
         Math.abs(nextPitch - env.angles3dRef.current.pitchDeg) > 0.05
     ) {
-        env.angles3dRef.current = { yawDeg: nextYaw, pitchDeg: nextPitch };
-        env.setAngles3d(env.angles3dRef.current);
+        /* about where the fingers were: the pan then goes with them (`pinchZoom`) */
+        const between = { clientX: g.lastMidX, clientY: g.lastMidY };
+        env.turnTo({ yawDeg: nextYaw, pitchDeg: nextPitch }, between);
     }
 }
 

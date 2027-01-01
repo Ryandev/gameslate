@@ -477,6 +477,20 @@ describe("a game's page", () => {
         expect(words(pageOf(other).querySelector('.notes h2'))).toBe('Notes');
     });
 
+    it('SITE-31: a game an old Dolphin core can freeze says to update it first', () => {
+        const [pikmin] = siteGames(made({ gameId: 'pikmin' }, 'gamecube'), READS).entries;
+        const [zelda] = entries.filter(
+            e => e.gameId === 'twilight-princess' && e.system === 'GameCube',
+        );
+        for (const e of [pikmin, zelda])
+            expect(words(pageOf(e).querySelector('.notes')), e.title).toMatch(
+                /RetroArch.s Dolphin core *Update it first\. One from before 23 October 2026 can freeze/,
+            );
+        /* never seen there */
+        const [second] = siteGames(made({ gameId: 'pikmin-2' }, 'gamecube'), READS).entries;
+        expect(notesOf(second)).toEqual([]);
+    });
+
     it('SITE-31: a port’s notes say how its own features do, Randomizer first', () => {
         for (const slug of ['ship-of-harkinian', '2-ship-2-harkinian']) {
             const page = pageOf(entry(slug));

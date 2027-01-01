@@ -100,7 +100,7 @@ export function MapBottomBar({
                     canTilt={baseMap.tilts}
                     isTiltedOrRotated={v.isTiltedOrRotated}
                     angles={v.angles3d}
-                    setAngles={v.setAngles3d}
+                    setAngles={v.turnTo}
                     modes={base.modes}
                     mode={base.mode}
                     onChangeMode={mapMode =>

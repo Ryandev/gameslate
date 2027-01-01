@@ -54,7 +54,7 @@ function mount(initial: MapLayer) {
             tookZoom: v.camera.tookZoom,
             tookDrag: v.camera.tookDrag,
             angles3dRef: v.angles3dRef,
-            setAngles3d: v.setAngles3d,
+            turnTo: v.turnTo,
             gesturesEnabledRef: v.gesturesEnabledRef,
             canTiltRef: v.canTiltRef,
             recomputeStageGeometryRef: v.recomputeStageGeometryRef,

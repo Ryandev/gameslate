@@ -2136,3 +2136,12 @@ holds that table, so the plugin's build fills it in on the player's PC and it is
     with a painted picture has Tilt without its mesh being read, which happens only once it is tilted.
   - The button never comes only to go: on a game's first floor it waits until the mesh is read, and on the next
     ones it stays as it was on the floor before until theirs is. A view tilted meanwhile is laid flat.
+- **MAP-648** Turning or tilting the Map with two fingers keeps what is between them where it is, as a pinch does, at
+  every level past the whole map and anywhere on the floor, its corners too, flat or in 3D. Turned with the North or
+  Tilt button or with the mouse, what is in the middle of the page stays there. _(Found in an iPad's engine, 2027-01-01:
+  at 8 times the map turned about its drawing's middle, far off the page, and the place looked at was gone.)_
+  - The floor's edge still holds the map as far in as it does when dragged, measured on the floor as it is turned; a
+    place on the page never leaves the page by it. The whole map turns about its own middle and stays there.
+  - With Follow on, Follow keeps the player in the middle.
+  - On a tilted map the spot is the one at the height the map turns about. A place above or below it moves by a part
+    of its height.

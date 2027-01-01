@@ -53,7 +53,7 @@ function Panel({ layer }: { layer: MapLayer }) {
         stageElRef: stage,
         camRef: camera.camRef,
         angles3dRef: { current: { yawDeg: 0, pitchDeg: 90 } },
-        setAngles3d: () => undefined,
+        turnTo: () => undefined,
         applyCameraDom: camera.applyCameraDom,
         syncHudState: camera.syncHudState,
         clampPan: camera.clampPan,

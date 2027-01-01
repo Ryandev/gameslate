@@ -4,15 +4,19 @@ import { MIN_ZOOM, isWholeMap, zoomWithin } from './mapZoomGestures.js';
 import type { Camera } from './useMapGestures.js';
 import { FOLLOW_ZOOM, levelAt, nextLevel, openingZoom, type MapPoint } from '../map/zoomPresets.js';
 import { FIRST_HUD, sameHud, type HudState } from './hudState.js';
+import type { Camera3DAngles } from '../map/map-projection.js';
+import { turnedPoint, turnedShare } from '../map/mesh-turn.js';
+import { useStageResize } from './useStageResize.js';
 import { GroundStandIn, groundDrawn } from './groundStandIn.js';
 import {
     clampPanTo,
     fitMap,
+    focalPoint,
     isAnotherPage,
     measureBars,
     middleAt,
     settleOut,
-    watchBars,
+    type PagePoint,
     type Pan,
     type StageGeometry,
 } from './mapRoom.js';
@@ -28,7 +32,6 @@ const OFF_MIDDLE_PX = 4;
 
 /* two zooms this near are the same one */
 const SAME_ZOOM = 0.001;
-const RESIZE_SETTLE_MS = 120;
 
 /* until the stage is measured */
 const UNMEASURED = { stW: 360, stH: 342, headH: 0, barH: 0, toolsH: 0, footH: 0, clearW: 360 };
@@ -53,6 +56,8 @@ export class MapCamera {
     arrival: { layerId: string; x: number; z: number } | null = null;
     vbW = 1;
     vbH = 1;
+    /** how the map is turned and tilted */
+    angles: Camera3DAngles = { yawDeg: 0, pitchDeg: 90 };
     onResetAngles: () => void = () => undefined;
     /** the floor shown */
     floor = '';
@@ -281,7 +286,8 @@ export class MapCamera {
     /** the pan the map may have at `zoom`; one lower than now takes it back toward the middle */
     clampPan = (zoom: number, panX: number, panY: number): Pan => {
         const geom = this.geomRef.current;
-        const kept = clampPanTo(geom, zoom, panX, panY);
+        const turned = turnedShare(this.vbW, this.vbH, this.angles);
+        const kept = clampPanTo(geom, zoom, { panX, panY }, turned);
         return settleOut(geom, { from: this.camRef.current.zoom, to: zoom }, kept);
     };
 
@@ -342,6 +348,28 @@ export class MapCamera {
         this.applyCameraDom();
     };
 
+    /**
+     * MAP-648: the map is turned or tilted to `to`, and what is drawn at `at` (the middle of the page where
+     * none is given) stays there. Followed, the player is kept in the middle by Follow itself; the whole map
+     * turns about its own middle. The page is drawn by the caller, with the angles.
+     */
+    turnTo = (to: Camera3DAngles, at?: PagePoint): void => {
+        const stage = this.stageElRef.current;
+        const c = this.camRef.current;
+        if (stage) this.recomputeStageGeometry();
+        const from = this.angles;
+        this.angles = to;
+        if (!stage || c.follow || isWholeMap(c.zoom)) return;
+        const asOpened = this.isAsOpened();
+        const { x, y } = focalPoint(stage, at);
+        const { vpW, vpH } = this.geomRef.current;
+        const [perU, perV] = [(vpW * c.zoom) / this.vbW, (vpH * c.zoom) / this.vbH];
+        const was = { u: (x - c.panX) / perU, v: (y - c.panY) / perV };
+        const is = turnedPoint(was, { from, to }, this);
+        this.setPan(c.zoom, x - is.u * perU, y - is.v * perV);
+        if (asOpened) this.noteOpened();
+    };
+
     /** Zoom keeping the map point under (clientX, clientY), or the stage centre, in place. */
     zoomAroundPoint = (nextZoomRaw: number, clientX?: number, clientY?: number): void => {
         const stage = this.stageElRef.current;
@@ -351,12 +379,12 @@ export class MapCamera {
             c.zoom = nextZoom;
         } else {
             this.recomputeStageGeometry();
-            const rect = stage.getBoundingClientRect();
-            const focalX = clientX !== undefined ? clientX - rect.left : rect.width * 0.5;
-            const focalY = clientY !== undefined ? clientY - rect.top : rect.height * 0.5;
-            const mapX = (focalX - c.panX) / c.zoom;
-            const mapY = (focalY - c.panY) / c.zoom;
-            this.setPan(nextZoom, focalX - mapX * nextZoom, focalY - mapY * nextZoom);
+            const at =
+                clientX === undefined || clientY === undefined ? undefined : { clientX, clientY };
+            const { x, y } = focalPoint(stage, at);
+            const mapX = (x - c.panX) / c.zoom;
+            const mapY = (y - c.panY) / c.zoom;
+            this.setPan(nextZoom, x - mapX * nextZoom, y - mapY * nextZoom);
             if (isWholeMap(nextZoom)) c.follow = false;
         }
         this.redraw();
@@ -505,27 +533,7 @@ export function useMapCamera(opts: {
         return () => camera.standIn.dispose();
     }, [camera]);
 
-    /* Re-measure on resize/rotation (again once the layout settles) and when the stage resizes. */
-    useEffect(() => {
-        const measure = camera.resize;
-        measure();
-        const stage = stageElRef.current;
-        let settled: number | undefined;
-        const onWinResize = () => {
-            measure();
-            window.clearTimeout(settled);
-            settled = window.setTimeout(measure, RESIZE_SETTLE_MS);
-        };
-        window.addEventListener('resize', onWinResize);
-        window.addEventListener('orientationchange', onWinResize);
-        const unwatch = stage ? watchBars(stage, measure) : null;
-        return () => {
-            window.clearTimeout(settled);
-            window.removeEventListener('resize', onWinResize);
-            window.removeEventListener('orientationchange', onWinResize);
-            unwatch?.();
-        };
-    }, [camera, stageElRef, vbW, vbH]);
+    useStageResize(camera, { stageElRef, vbW, vbH });
 
     return { camera, hudState };
 }

@@ -1,5 +1,6 @@
 import type React from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { goalPinVisible, type MapLayer, type MapTrail } from '@mabelguide/sdk';
 import { floorDrawingUrl } from '../session/floorDrawingUrl.js';
 import {
@@ -18,6 +19,7 @@ import type { MapPanelProps } from '../map/map-types.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import { useLatest } from './useLatest.js';
 import { useMapCamera, type MapCamera } from './useMapCamera.js';
+import type { PagePoint } from './mapRoom.js';
 import { useCentreOnWorld } from './useCentreOnWorld.js';
 import { useVectorFloorplan, type VectorFloorplanResult } from './useVectorFloorplan.js';
 
@@ -123,6 +125,25 @@ function useCameraRooms(
 const pivotYFor = (meshCenterY: number | null, layer: MapLayer): number =>
     meshCenterY ?? (layer.yRange ? 0.5 * (layer.yRange[0] + layer.yRange[1]) : 0);
 
+interface Angles {
+    angles3d: Camera3DAngles;
+    angles3dRef: MutableRefObject<Camera3DAngles>;
+    setAngles3d: (next: Camera3DAngles) => void;
+}
+
+/** MAP-648: every turn of the player's own. Drawn at once, with the pan that keeps the spot in place: a
+ * frame of the one without the other is the map jumping. */
+function useTurn(camera: MapCamera, { angles3d, angles3dRef, setAngles3d }: Angles) {
+    camera.angles = angles3d;
+    return (next: Camera3DAngles, at?: PagePoint) => {
+        angles3dRef.current = next;
+        camera.turnTo(next, at);
+        flushSync(() => setAngles3d(next));
+        camera.applyCameraDom();
+        camera.syncHudState();
+    };
+}
+
 /**
  * How the map is viewed: the camera (pan, zoom, follow), the 3D angles, which base layer draws
  * (mesh, pre-rendered image, vector or raw SVG) and the projection pins use.
@@ -131,8 +152,7 @@ export function useMapView(o: MapViewOptions) {
     const { activeLayer, mapConfig, mapOptions } = o;
     const [vbW, vbH] = mapConfig.viewBox;
     const [angles3d, setAngles3d] = useState<Camera3DAngles>(TOP_DOWN);
-    const angles3dRef = useRef<Camera3DAngles>(angles3d);
-    angles3dRef.current = angles3d;
+    const angles3dRef = useLatest(angles3d);
     const { camera, hudState } = useMapCamera({
         stageElRef: o.stageElRef,
         viewportElRef: o.viewportElRef,
@@ -140,6 +160,7 @@ export function useMapView(o: MapViewOptions) {
         vbH,
         onResetAngles: () => setAngles3d(TOP_DOWN),
     });
+    const turnTo = useTurn(camera, { angles3d, angles3dRef, setAngles3d });
     /* The gesture handlers take these as refs; the camera's methods never change identity. */
     const [recomputeStageGeometryRef] = useState(() => ({
         current: camera.recomputeStageGeometry,
@@ -148,8 +169,7 @@ export function useMapView(o: MapViewOptions) {
     const [meshCenterY, setMeshCenterY] = useState<number | null>(null);
     const urls = baseLayerFor(o);
     const { hasMeshLayer, hasCamera } = urls;
-    const gesturesEnabledRef = useRef<boolean>(false);
-    gesturesEnabledRef.current = mapOptions.enable3dGestures !== false && !hasCamera;
+    const gesturesEnabledRef = useLatest(mapOptions.enable3dGestures !== false && !hasCamera);
     const canTiltRef = useRef<boolean>(false);
     /* A new floor drops the mesh pivot and takes the angles it can show (anglesOnArrival). */
     useEffect(() => {
@@ -159,7 +179,7 @@ export function useMapView(o: MapViewOptions) {
             angles3dRef.current = next;
             setAngles3d(next);
         }
-    }, [activeLayer.id, hasCamera, hasMeshLayer]);
+    }, [activeLayer.id, angles3dRef, hasCamera, hasMeshLayer]);
 
     const isTiltedOrRotated = isTurnedOrTilted(angles3d);
     const pivotY = pivotYFor(meshCenterY, activeLayer);
@@ -201,6 +221,7 @@ export function useMapView(o: MapViewOptions) {
         hudState,
         angles3d,
         setAngles3d,
+        turnTo,
         angles3dRef,
         pivotYRef,
         gesturesEnabledRef,
